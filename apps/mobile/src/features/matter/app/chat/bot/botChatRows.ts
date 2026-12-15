@@ -3,22 +3,41 @@ import {
   type MatterAiStatusPhase,
   type MatterAiStatusPhaseCount,
 } from "@t3tools/client-runtime/matter/ai-status";
+import { parseMatterBotCardReceiptId, type MatterBotCardRef } from "@t3tools/contracts";
+import { matterCardFromToolItem } from "@t3tools/shared/matterBotCardOutput";
 
 /**
- * Tools whose name starts with this draw a bot's generative-UI card; another package defines
- * their contract. A bot chat keeps them as rows of their own, never inside a run's activity line.
+ * A bot card's tool call: a finished call whose output names a card (`matterCard`). A bot chat
+ * keeps it as a row of its own, never inside a run's activity line.
  */
-export const MATTER_BOT_CARD_TOOL_PREFIX = "matter_bot_card";
-
-/** A bot card's tool call, whether its harness names it bare or with its MCP server in front. */
 export function isMatterBotCardItem(item: {
   readonly type: string;
   readonly toolName?: string | null;
+  readonly status?: string;
+  readonly output?: unknown;
 }): boolean {
-  if (item.type !== "dynamic_tool" || !item.toolName) return false;
-  const bare = item.toolName.split(/__|\//u).at(-1) ?? item.toolName;
-  return bare.startsWith(MATTER_BOT_CARD_TOOL_PREFIX);
+  return botCardRefOfItem(item) !== undefined;
 }
+
+export function botCardRefOfItem(item: {
+  readonly type: string;
+  readonly toolName?: string | null;
+  readonly status?: string;
+  readonly output?: unknown;
+}): MatterBotCardRef | undefined {
+  return item.type === "dynamic_tool" && item.status === "completed"
+    ? matterCardFromToolItem({ toolName: item.toolName, output: item.output })
+    : undefined;
+}
+
+/** The queued message telling a bot what the user did on its card, drawn as a receipt line. */
+export const isMatterBotCardReceipt = (item: {
+  readonly type: string;
+  readonly messageId?: string;
+}) =>
+  item.type === "user_message" &&
+  item.messageId !== undefined &&
+  parseMatterBotCardReceiptId(item.messageId) !== null;
 
 /**
  * A run's activity as one string, so a row that carries it compares by value and a streamed token

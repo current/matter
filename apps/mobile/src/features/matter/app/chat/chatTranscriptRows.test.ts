@@ -568,8 +568,10 @@ describe("bot chats", () => {
   const cardTool = (id: string, second: number): OrchestrationV2TurnItem => ({
     ...base(id, second),
     type: "dynamic_tool",
-    toolName: "mcp__t3-code__matter_bot_card_email_draft",
+    toolName: "mcp__t3-code__matter_bot_show",
+    status: "completed",
     input: {},
+    output: { matterCard: { cardId: "mbc_abcdefghijkl", kind: "table", revision: 1 } },
   });
   const bot: ChatRowOptions = {
     ...idle,

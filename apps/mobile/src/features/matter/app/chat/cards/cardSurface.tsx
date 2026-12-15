@@ -53,7 +53,7 @@ export function CardHeader(props: {
   const tile = 28 * Math.min(scale, 1.5);
   // At accessibility sizes the trailing control goes under the title, or it squeezes it to a word.
   const header = (
-    <View style={styles.header}>
+    <View style={[styles.header, large ? styles.headerTop : null]}>
       <View
         style={[
           styles.tile,
@@ -153,6 +153,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   header: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
+  // At accessibility sizes the title wraps; the glyph stays beside its first line.
+  headerTop: { alignItems: "flex-start" },
   note: { flexDirection: "row", alignItems: "center", gap: 8 },
   noteText: { flex: 1, minWidth: 0 },
   tile: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },

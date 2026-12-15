@@ -28,6 +28,7 @@ import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
+import { BotSendRules } from "./BotSendRules";
 import { useBotRequest } from "./useBotRequest";
 
 export function BotPermissionsSheet() {
@@ -156,6 +157,7 @@ function Permissions({
         {group(true)}
       </MSection>
       <MSection header={gt`Actions`}>{group(false)}</MSection>
+      <BotSendRules environmentId={environmentId} botId={bot.id} botName={bot.name} />
       {addons.error || host.error ? (
         <MSection>
           <MRow

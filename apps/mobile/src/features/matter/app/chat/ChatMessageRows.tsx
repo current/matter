@@ -68,7 +68,7 @@ import {
 import { BubbleFit, fittedBubbleWidth, forgetBubbleFit, ProseFit } from "./bot/BubbleFit";
 import { bubbleMeasureRuns, canFitBubble, glueLinkSeparators } from "./bot/botChatRows";
 import { BotMessageFrame } from "./bot/BotMessageFrame";
-import { MATTER_CHAT_CARDS } from "./cards";
+import { MATTER_BOT_CARD_RECEIPT, MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
 import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
@@ -1149,7 +1149,10 @@ function ChatDetailsFold(props: {
 
 function ChatCard(props: { readonly entry: ChatTurnEntry }) {
   const transcript = useChatTranscript();
-  const Card = MATTER_CHAT_CARDS[props.entry.item.type];
+  const Card =
+    props.entry.item.type === "user_message"
+      ? MATTER_BOT_CARD_RECEIPT
+      : MATTER_CHAT_CARDS[props.entry.item.type];
   if (!Card) return null;
   return (
     <Card

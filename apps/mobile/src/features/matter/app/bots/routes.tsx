@@ -25,6 +25,8 @@ import { BotConversationFilesSheet } from "./BotConversationFilesSheet";
 import { BotComputerSheet } from "./BotComputerSheet";
 import { BotConnectionsSheet } from "./BotConnectionsSheet";
 import { BotEmailSheet } from "./BotEmailSheet";
+import { EmailDraftEditorSheet } from "../chat/cards/bot/EmailDraftEditorSheet";
+import { BotCardItemSheet } from "../chat/cards/bot/PickCards";
 import { BotMemorySheet } from "./BotMemorySheet";
 import { BotMoveSheet } from "./BotMoveSheet";
 import { BotPermissionsSheet } from "./BotPermissionsSheet";
@@ -69,6 +71,15 @@ export type BotSheetsParamList = {
         readonly params: ArtifactStackParams["Artifact"];
       });
   BotEmail: BotParams;
+  /** A bot's email draft card in the full editor. */
+  BotEmailDraft: BotParams & { readonly cardId: string };
+  /** A product, place or picture of a bot's card, in full. */
+  BotCardItem: BotParams & {
+    readonly cardId: string;
+    readonly itemId: string;
+    /** Whether the card it opened from could still be picked on this device. */
+    readonly canPick?: boolean;
+  };
   BotComputer: BotParams & { readonly threadId?: ThreadId; readonly placement?: "pushed" | "page" };
   NewBotRoom: { readonly environmentId?: string } | undefined;
   BotRoom: RoomParams;
@@ -209,6 +220,18 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotEmail"
       component={BotEmailSheet}
       options={full(gt`Email`)}
+    />,
+    <Stack.Screen
+      key="BotEmailDraft"
+      name="BotEmailDraft"
+      component={EmailDraftEditorSheet}
+      options={{ ...full(gt`New Message`), gestureEnabled: false }}
+    />,
+    <Stack.Screen
+      key="BotCardItem"
+      name="BotCardItem"
+      component={BotCardItemSheet}
+      options={sheetOptions("")}
     />,
     <Stack.Screen
       key="BotRoom"

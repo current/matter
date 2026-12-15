@@ -11,7 +11,12 @@ import {
   type MatterBotEmailDraftSource,
 } from "@t3tools/contracts";
 import type {
+  MatterBotCard,
+  MatterBotCardKind,
+  MatterBotEventPayload,
+  MatterBotFormField,
   MatterBotContactPayload,
+  MatterBotFlightLeg,
   MatterBotFlightStatus,
   MatterBotPlacePayload,
   MatterBotRecipePayload,
@@ -420,4 +425,201 @@ export function recipeIngredientsText(
     lines.push(`- ${item.text}`);
   }
   return lines.join("\n");
+}
+
+export * from "./store.ts";
+
+/** Kinds that wait on the user while open, so they show Needs you. */
+const MATTER_BOT_CARD_ASK_KINDS: ReadonlySet<MatterBotCardKind> = new Set([
+  "email_draft",
+  "message_draft",
+  "choice",
+  "form",
+  "confirm",
+  "event",
+  "connect",
+  "time_slots",
+]);
+
+/** What a card's status pill says, by meaning; each client words it. */
+export type BotCardStatusKey =
+  | "needs_you"
+  | "sending"
+  | "failed"
+  | "expired"
+  | "replaced"
+  | "discarded"
+  | "cancelled"
+  | "dismissed"
+  | "sent"
+  | "saved_draft"
+  | "none_of_these"
+  | "picked"
+  | "answered"
+  | "confirmed"
+  | "added"
+  | "other_time"
+  | "done";
+
+const PICK_KINDS: ReadonlySet<MatterBotCardKind> = new Set([
+  "product",
+  "places",
+  "comparison",
+  "time_slots",
+]);
+
+/** The status pill: what the card waits for, or what became of it. Null shows none. */
+export function matterBotCardStatus(
+  card: Pick<MatterBotCard, "kind" | "state" | "result">,
+): { readonly key: BotCardStatusKey; readonly tone: CardTone } | null {
+  const action = card.result?.action;
+  switch (card.state) {
+    case "open":
+      return MATTER_BOT_CARD_ASK_KINDS.has(card.kind)
+        ? { key: "needs_you", tone: "warning" }
+        : null;
+    case "sending":
+      return { key: "sending", tone: "accent" };
+    case "failed":
+      return { key: "failed", tone: "danger" };
+    case "expired":
+      return { key: "expired", tone: "neutral" };
+    case "superseded":
+      return { key: "replaced", tone: "neutral" };
+    case "dismissed":
+      return {
+        key: action === "discard" ? "discarded" : action === "cancel" ? "cancelled" : "dismissed",
+        tone: "neutral",
+      };
+    case "done":
+      switch (action) {
+        case "send":
+          return { key: "sent", tone: "success" };
+        case "save_draft":
+          return { key: "saved_draft", tone: "success" };
+        case "submit":
+          if (card.kind === "time_slots" && (card.result?.ids ?? []).length === 0)
+            return { key: "none_of_these", tone: "neutral" };
+          return PICK_KINDS.has(card.kind)
+            ? { key: "picked", tone: "success" }
+            : { key: "answered", tone: "success" };
+        case "confirm":
+          return { key: "confirmed", tone: "success" };
+        case "cancel":
+          return { key: "cancelled", tone: "neutral" };
+        case "add":
+          return { key: "added", tone: "success" };
+        case "suggest_time":
+          return { key: "other_time", tone: "neutral" };
+        case "discard":
+          return { key: "discarded", tone: "neutral" };
+        case "dismiss":
+          return { key: "dismissed", tone: "neutral" };
+        default:
+          return { key: "done", tone: "success" };
+      }
+  }
+}
+
+export type BotFormValue = string | number | boolean;
+
+/** A form's starting values: each field's default, unchecked boxes as false. */
+export function botFormInitialValues(
+  fields: readonly MatterBotFormField[],
+): Record<string, BotFormValue> {
+  const values: Record<string, BotFormValue> = {};
+  for (const field of fields) {
+    if (field.default !== undefined) values[field.name] = field.default;
+    else if (field.kind === "checkbox") values[field.name] = false;
+  }
+  return values;
+}
+
+export const isBotFormFieldFilled = (field: MatterBotFormField, value: BotFormValue | undefined) =>
+  field.kind === "checkbox"
+    ? value === true || !field.required
+    : value !== undefined && String(value).trim().length > 0;
+
+/** What a form sends: empty optional fields are left out, numbers go as numbers. */
+export function botFormValuesToSend(
+  fields: readonly MatterBotFormField[],
+  values: Readonly<Record<string, BotFormValue>>,
+): Record<string, BotFormValue> {
+  const out: Record<string, BotFormValue> = {};
+  for (const field of fields) {
+    const value = values[field.name];
+    if (value === undefined || (typeof value === "string" && value.trim() === "")) continue;
+    if (field.kind === "number" && typeof value === "string") {
+      const number = Number(value);
+      if (Number.isFinite(number)) out[field.name] = number;
+    } else out[field.name] = value;
+  }
+  return out;
+}
+
+/** A proposed meeting as an .ics file the user's calendar opens. */
+export function eventIcs(
+  id: string,
+  title: string,
+  payload: MatterBotEventPayload,
+  now: Date = new Date(),
+): string {
+  const start = icsWhen("DTSTART", payload.start);
+  const end = icsWhen("DTEND", payload.end);
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Matter//Bot card//EN",
+    "BEGIN:VEVENT",
+    `UID:${id}@matter`,
+    `DTSTAMP:${icsStamp(now)}`,
+    ...(start ? [start] : []),
+    ...(end ? [end] : []),
+    `SUMMARY:${vText(title)}`,
+    ...(payload.location ? [`LOCATION:${vText(payload.location)}`] : []),
+    ...(payload.description ? [`DESCRIPTION:${vText(payload.description)}`] : []),
+    ...payload.attendees.map((address) => `ATTENDEE:mailto:${address}`),
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+}
+
+/** Each leg of a trip as one event, at the times the airline last gave. */
+export function flightIcs(
+  id: string,
+  legs: ReadonlyArray<MatterBotFlightLeg>,
+  confirmation?: string,
+  now: Date = new Date(),
+): string {
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Matter//Bot card//EN",
+    ...legs.flatMap((leg, index) => {
+      const start = icsWhen("DTSTART", leg.from.estimated ?? leg.from.time);
+      const end = icsWhen("DTEND", leg.to.estimated ?? leg.to.time);
+      const flight = [leg.airline, leg.flightNumber].filter(Boolean).join(" ");
+      const where = [
+        leg.from.airport,
+        leg.from.terminal ? `T${leg.from.terminal}` : null,
+        leg.from.gate ? `Gate ${leg.from.gate}` : null,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return [
+        "BEGIN:VEVENT",
+        `UID:${id}-${index}@matter`,
+        `DTSTAMP:${icsStamp(now)}`,
+        ...(start ? [start] : []),
+        ...(end ? [end] : []),
+        `SUMMARY:${vText(`${flight} ${leg.from.airport} → ${leg.to.airport}`)}`,
+        `LOCATION:${vText(where)}`,
+        ...(confirmation ? [`DESCRIPTION:${vText(`Confirmation ${confirmation}`)}`] : []),
+        "END:VEVENT",
+      ];
+    }),
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
 }

@@ -15,16 +15,17 @@ import {
 } from "./botChatRows";
 
 describe("isMatterBotCardItem", () => {
-  it("matches bot card tools by their bare name", () => {
-    expect(isMatterBotCardItem({ type: "dynamic_tool", toolName: "matter_bot_card_form" })).toBe(
-      true,
-    );
-    expect(
-      isMatterBotCardItem({ type: "dynamic_tool", toolName: "mcp__t3-code__matter_bot_card" }),
-    ).toBe(true);
-    expect(isMatterBotCardItem({ type: "dynamic_tool", toolName: "matter_bot_memory_write" })).toBe(
-      false,
-    );
+  const ref = { cardId: "mbc_abcdefghijkl", kind: "choice", revision: 1 };
+  it("matches finished card tools by the card their output names", () => {
+    const tool = (status: string, output: unknown) => ({
+      type: "dynamic_tool",
+      toolName: "mcp__t3-code__matter_bot_ask",
+      status,
+      output,
+    });
+    expect(isMatterBotCardItem(tool("completed", { matterCard: ref }))).toBe(true);
+    expect(isMatterBotCardItem(tool("running", { matterCard: ref }))).toBe(false);
+    expect(isMatterBotCardItem(tool("completed", { ok: true }))).toBe(false);
     expect(isMatterBotCardItem({ type: "command_execution" })).toBe(false);
   });
 });

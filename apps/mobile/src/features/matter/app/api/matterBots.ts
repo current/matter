@@ -191,6 +191,43 @@ export async function matterBotsDownload(
  * path (Bearer, cookie, DPoP). An error status rejects with {@link MatterBotsRequestError}.
  */
 async function send<T>(environmentId: EnvironmentId, input: BotRequest): Promise<T> {
+  const result = await sendWithStatus(environmentId, input);
+  if (!result.ok) {
+    const code =
+      typeof result.body === "object" && result.body !== null && "error" in result.body
+        ? String((result.body as { error: unknown }).error)
+        : null;
+    throw new MatterBotsRequestError({ status: result.status, code });
+  }
+  return result.body as T;
+}
+
+/** A call whose error answers carry what the caller needs (a 409's current copy). */
+export async function matterBotsRequestWithStatus(
+  environmentId: EnvironmentId,
+  input: BotRequest,
+): Promise<{ readonly status: number; readonly ok: boolean; readonly body: unknown }> {
+  return sendWithStatus(environmentId, input);
+}
+
+/** A GET whose body the caller reads itself (an event stream); `signal` ends both. */
+export async function matterBotsStream(
+  environmentId: EnvironmentId,
+  path: string,
+  signal: AbortSignal,
+): Promise<Response> {
+  const response = await Effect.runPromise(
+    authorizedRequest(environmentId, { method: "GET", path, signal }, "text/event-stream"),
+    { signal },
+  );
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined);
+    throw new MatterBotsRequestError({ status: response.status, code: null });
+  }
+  return response;
+}
+
+async function sendWithStatus(environmentId: EnvironmentId, input: BotRequest) {
   const result = await Effect.runPromise(
     authorizedRequest(environmentId, input, "application/json").pipe(
       Effect.flatMap((response) =>
@@ -215,14 +252,7 @@ async function send<T>(environmentId: EnvironmentId, input: BotRequest): Promise
     ),
     input.signal ? { signal: input.signal } : undefined,
   );
-  if (!result.ok) {
-    const code =
-      typeof result.body === "object" && result.body !== null && "error" in result.body
-        ? String((result.body as { error: unknown }).error)
-        : null;
-    throw new MatterBotsRequestError({ status: result.status, code });
-  }
-  return result.body as T;
+  return result;
 }
 
 const botPath = (id: string) => `${BOTS_PATH}/${encodeURIComponent(id)}`;

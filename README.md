@@ -121,7 +121,7 @@ persistent teammates with their own memory, on any computer you connect (the mat
 - **routines** — schedules, page and inbox watches, project events and webhooks keep running with the app closed. for overnight work, use a [linux server](matter/bot-computer/README.md).
 - **crew and the bot inbox** — bots and rooms live in the sidebar, and the bot inbox lists every card, approval and question waiting on you across computers.
 - **rooms** — group chats with two to six bots, with separate discussions and shared goals.
-- **cards, not walls of text** — bots ask and show through cards: choices, forms, time slots, tables, places, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.
+- **cards, not walls of text** — on mac, web and ios, bots ask and show through cards: choices, forms, time slots, tables, places, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.
 - **reach them anywhere** — email, slack, telegram, discord and imessage. gmail and google calendar come through your existing claude code connectors or an mcp server.
 - **their own computer** — a private browser you can watch and take over, a documents folder, and versioned artifacts you can share. move a bot to another computer with its memory intact.
 
