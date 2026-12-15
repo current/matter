@@ -150,6 +150,7 @@ describe("routine edits without trigger controls", () => {
     id: ScheduledTaskId.make("watch"),
     title: "Watch",
     prompt: "Tell me what changed",
+    sendMode: "queue",
     botId: "lead",
     threadId: ThreadId.make("main"),
     threadMode: "continue",

@@ -143,11 +143,7 @@ export function ChatWorkPill(props: {
       {hasSideChats ? (
         <SideChatLane key={props.threadId} margin={margin}>
           {work}
-          <ThreadSideChatButtons
-            environmentId={props.environmentId}
-            sideChats={sideChats}
-            renderPill={renderSideChatPill}
-          />
+          <ThreadSideChatButtons sideChats={sideChats} renderPill={renderSideChatPill} />
         </SideChatLane>
       ) : work === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">

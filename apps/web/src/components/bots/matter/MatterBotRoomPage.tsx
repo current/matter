@@ -2134,6 +2134,7 @@ function RoomComposer({
       const field = event.currentTarget;
       const key = getTimelinePageScrollKey({
         altKey: event.altKey,
+        caretAtBoundary: false,
         clientHeight: field.clientHeight,
         ctrlKey: event.ctrlKey,
         defaultPrevented: event.defaultPrevented,
@@ -2145,7 +2146,7 @@ function RoomComposer({
         scrollTop: field.scrollTop,
         shiftKey: event.shiftKey,
       });
-      if (!key) return pagerRef.current?.releaseActiveKey();
+      if (key !== "PageUp" && key !== "PageDown") return pagerRef.current?.releaseActiveKey();
       event.preventDefault();
       pagerRef.current?.handleKeyDown(key);
       return;

@@ -39,11 +39,6 @@ vi.mock(
   },
 );
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 describe("MatterComposerReplyBar component", () => {
   it("renders crisp non-italic reply metadata inside the composer card and invokes jump & dismiss", async () => {
     const onJump = vi.fn();

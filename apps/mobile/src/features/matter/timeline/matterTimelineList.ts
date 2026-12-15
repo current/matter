@@ -20,12 +20,12 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 
 import { scopedProjectKey } from "../../../lib/scopedEntities";
 import {
-  resolveThreadListV2RowStatus,
+  resolveThreadListRowStatus,
   threadHasUnseenCompletion,
-  threadListV2ListItemsAreEqual,
-  type ThreadListV2ListItem,
-  type ThreadListV2ThreadListItem,
-} from "../../threads/threadListV2";
+  threadListRowsAreEqual,
+  type ThreadListRowItem,
+  type ThreadListThreadRow,
+} from "../../threads/threadList";
 
 export interface MatterTimelineSectionListItem {
   readonly type: "matter-timeline-section";
@@ -61,12 +61,12 @@ export interface MatterTimelineRowInfo {
   readonly pullRequestState: MatterPullRequestState | null;
 }
 
-export type MatterTimelineThreadListItem = ThreadListV2ThreadListItem & {
+export type MatterTimelineThreadListItem = ThreadListThreadRow & {
   readonly matter?: MatterTimelineRowInfo;
 };
 
 export type MatterTimelineListItem =
-  | Exclude<ThreadListV2ListItem, ThreadListV2ThreadListItem>
+  | Exclude<ThreadListRowItem, ThreadListThreadRow>
   | MatterTimelineThreadListItem
   | MatterTimelineSectionListItem;
 
@@ -105,7 +105,7 @@ export function buildMatterTimelineItems(input: {
         projectName === undefined ? null : { key: projectKey, name: projectName },
         input.nowIso,
         {
-          status: resolveThreadListV2RowStatus(thread),
+          status: resolveThreadListRowStatus(thread),
           unread: threadHasUnseenCompletion(thread),
         },
       ),
@@ -134,7 +134,7 @@ export function parentsWithNeedsDescendant(
   return parents;
 }
 
-type TimelineRow = MatterThreadItem & { readonly row: ThreadListV2ThreadListItem };
+type TimelineRow = MatterThreadItem & { readonly row: ThreadListThreadRow };
 
 function rowInfo(
   item: TimelineRow,
@@ -169,7 +169,7 @@ function rowInfo(
  * section headers are the Timeline's. A folded section still shows the open thread.
  */
 export function arrangeMatterTimelineList(input: {
-  readonly items: ReadonlyArray<ThreadListV2ListItem>;
+  readonly items: ReadonlyArray<ThreadListRowItem>;
   readonly timelineItems: ReadonlyMap<string, MatterThreadItem>;
   readonly folds: Readonly<Record<string, boolean>>;
   readonly nowMs: number;
@@ -181,8 +181,8 @@ export function arrangeMatterTimelineList(input: {
   const pending: MatterTimelineListItem[] = [];
   const rows: TimelineRow[] = [];
   for (const entry of input.items) {
-    if (entry.type === "v2-pending") pending.push(entry);
-    if (entry.type !== "v2-thread") continue;
+    if (entry.type === "list-pending") pending.push(entry);
+    if (entry.type !== "list-thread") continue;
     const { thread, pinned, snoozed, variant } = entry.item;
     const item = input.timelineItems.get(`${thread.environmentId}:${thread.id}`);
     if (item === undefined) continue;
@@ -202,7 +202,7 @@ export function arrangeMatterTimelineList(input: {
     sections.push(emptyTimelineSettledSection<TimelineRow>());
   }
   const result: MatterTimelineListItem[] = pending.map((entry) =>
-    entry.type === "v2-pending" ? { ...entry, showTrailingDivider: false } : entry,
+    entry.type === "list-pending" ? { ...entry, showTrailingDivider: false } : entry,
   );
   sections.forEach((section, index) => {
     const open = isTimelineSectionOpen(section, input.folds);
@@ -284,10 +284,10 @@ export function matterTimelineListItemsAreEqual(
       previous.first === item.first
     );
   }
-  if (!threadListV2ListItemsAreEqual(previous, item)) return false;
+  if (!threadListRowsAreEqual(previous, item)) return false;
   return (
-    item.type !== "v2-thread" ||
-    previous.type !== "v2-thread" ||
+    item.type !== "list-thread" ||
+    previous.type !== "list-thread" ||
     rowInfoEqual(previous.matter, item.matter)
   );
 }

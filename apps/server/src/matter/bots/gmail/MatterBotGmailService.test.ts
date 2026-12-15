@@ -2,8 +2,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ThreadId, type MatterBot } from "@t3tools/contracts";
 import type {
-  ProviderAdapterV2McpApps,
-  ProviderAdapterV2SessionRuntime,
+  ProviderAdapterMcpApps,
+  ProviderAdapterSessionRuntime,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Option from "effect/Option";
 import { ProjectionStoreV2 } from "../../../orchestration-v2/ProjectionStore.ts";
@@ -197,7 +197,7 @@ it.effect(
 
 const sessionSources = Effect.fnUntraced(function* (
   driver: "codex" | "claudeAgent",
-  getApps: () => ProviderAdapterV2McpApps | undefined,
+  getApps: () => ProviderAdapterMcpApps | undefined,
 ) {
   const id = "609aba6a-07fe-4cff-bca4-25e42592f059";
   const mainThreadId = ThreadId.make("matter-bot-" + id);
@@ -239,7 +239,7 @@ const sessionSources = Effect.fnUntraced(function* (
             Effect.sync(() => {
               const mcpApps = getApps();
               return mcpApps
-                ? Option.some({ mcpApps } as ProviderAdapterV2SessionRuntime)
+                ? Option.some({ mcpApps } as ProviderAdapterSessionRuntime)
                 : Option.none();
             }),
         }),
@@ -258,7 +258,7 @@ it.effect.each([
     Effect.gen(function* () {
       const calls: unknown[] = [];
       const claude = driver === "claudeAgent";
-      const mcpApps: ProviderAdapterV2McpApps = {
+      const mcpApps: ProviderAdapterMcpApps = {
         listTools: (input) => {
           expect(input.server).toBe(server);
           return Effect.succeed(

@@ -31,9 +31,9 @@ import {
 } from "../../../home/homeThreadList";
 import { useThreadListNow } from "../../../threads/use-thread-list-now";
 import {
-  THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
-  THREAD_LIST_V2_SETTLED_PAGE_COUNT,
-} from "../../../threads/threadListV2";
+  THREAD_LIST_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
+} from "../../../threads/threadList";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
@@ -210,12 +210,12 @@ export function useChatsTimeline(
     () => (openArchived ? { ...folds, [settledSection.id]: true } : folds),
     [openArchived, folds, settledSection.id],
   );
-  const [archivedLimit, setArchivedLimit] = useState(THREAD_LIST_V2_SETTLED_INITIAL_COUNT);
+  const [archivedLimit, setArchivedLimit] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   // A new filter starts Archived over at its first page.
   const [limitScope, setLimitScope] = useState(scope);
   if (limitScope !== scope) {
     setLimitScope(scope);
-    setArchivedLimit(THREAD_LIST_V2_SETTLED_INITIAL_COUNT);
+    setArchivedLimit(THREAD_LIST_SETTLED_INITIAL_COUNT);
   }
   const scopes = useMemo(
     () => olderArchivedScopes(scope, settlementEnvironmentIds),
@@ -288,7 +288,7 @@ export function useChatsTimeline(
       failed: shelf.failed,
       showMore: () => {
         shelf.retry();
-        setArchivedLimit((limit) => limit + THREAD_LIST_V2_SETTLED_PAGE_COUNT);
+        setArchivedLimit((limit) => limit + THREAD_LIST_SETTLED_PAGE_COUNT);
       },
     },
   };

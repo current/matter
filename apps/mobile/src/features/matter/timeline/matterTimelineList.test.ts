@@ -3,7 +3,7 @@ import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/con
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadShellFixture } from "../../../test-fixtures";
-import { buildThreadListV2Items, buildThreadListV2ListItems } from "../../threads/threadListV2";
+import { buildThreadListItems, buildThreadListRowItems } from "../../threads/threadList";
 import {
   arrangeMatterTimelineList,
   buildMatterTimelineItems,
@@ -48,7 +48,7 @@ function arrange(
   options: { folds?: Record<string, boolean>; selectedThreadKey?: string | null } = {},
 ) {
   const settledOpen = options.folds?.settled === true;
-  const layout = buildThreadListV2Items({
+  const layout = buildThreadListItems({
     threads,
     environmentId: null,
     searchQuery: "",
@@ -59,7 +59,7 @@ function arrange(
     settledShelfExpanded: settledOpen,
     selectedThreadKey: options.selectedThreadKey ?? null,
   });
-  const items = buildThreadListV2ListItems({
+  const items = buildThreadListRowItems({
     items: layout.items,
     pendingTasks: [],
     workingCount: layout.workingCount,
@@ -91,7 +91,7 @@ function shape(list: ReadonlyArray<MatterTimelineListItem>) {
   return list.map((item) =>
     isMatterTimelineSectionListItem(item)
       ? `# ${item.sectionId} ${item.count}${item.open ? "" : " (folded)"}`
-      : item.type === "v2-thread"
+      : item.type === "list-thread"
         ? `${item.item.thread.title} ${item.matter?.tone ?? "?"} ${item.matter?.timeText ?? ""}`
         : item.type,
   );
@@ -152,7 +152,7 @@ describe("arrangeMatterTimelineList", () => {
 
   it("leaves section headers out of the rows upstream helpers read", () => {
     expect(threadListItemsOf(arrange([thread("today")])).map((item) => item.type)).toEqual([
-      "v2-thread",
+      "list-thread",
     ]);
   });
 

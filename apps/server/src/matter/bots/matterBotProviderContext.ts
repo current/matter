@@ -1,6 +1,6 @@
-import type { ProviderAdapterV2TurnInput } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterTurnInput } from "@t3tools/provider-core/server/ProviderAdapter";
 
-type Entries = ProviderAdapterV2TurnInput["appContext"];
+type Entries = ProviderAdapterTurnInput["appContext"];
 
 export function nativeBotNotes(entries: Entries) {
   return (entries ?? [])

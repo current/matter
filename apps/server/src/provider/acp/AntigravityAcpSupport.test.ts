@@ -1,7 +1,10 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ChildProcessSpawner } from "effect/process";
 import { describe, expect, it } from "@effect/vitest";
 import { ANTIGRAVITY_DEFAULT_MODEL, type ChatAttachment } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
@@ -16,6 +19,7 @@ import {
   antigravitySessionMeta,
   antigravitySessionMode,
   buildAntigravityPrompt,
+  makeAntigravityAcpRuntime,
   readAntigravityProfileMcpNames,
 } from "./AntigravityAcpSupport.ts";
 
@@ -66,7 +70,7 @@ describe("antigravityServesT3Code", () => {
   });
 });
 
-describe("Antigravity system prompt append", () => {
+describe("Antigravity session _meta", () => {
   it.each([false, true])("advertised append %s", (advertisedAppend) => {
     const initialize = {
       protocolVersion: 1,
@@ -84,6 +88,29 @@ describe("Antigravity system prompt append", () => {
     expect(antigravitySessionMeta(initialize, () => "<computed/>")).toEqual(
       advertisedAppend ? { antigravity: { systemPrompt: { append: "<computed/>" } } } : undefined,
     );
+  });
+
+  it("names eager MCP servers from agy 1.5.26", () => {
+    const initialize = (version?: string, append = false) => ({
+      protocolVersion: 1,
+      ...(version === undefined ? {} : { agentInfo: { name: "agy", version } }),
+      ...(append
+        ? { agentCapabilities: { _meta: { antigravity: { systemPrompt: { append: true } } } } }
+        : {}),
+    });
+    const eager = ["t3-code"];
+    expect(antigravitySessionMeta(initialize(), undefined, eager)).toBeUndefined();
+    expect(antigravitySessionMeta(initialize("1.5.25"), undefined, eager)).toBeUndefined();
+    expect(antigravitySessionMeta(initialize("1.5.25", true), "<x/>", eager)).toEqual({
+      antigravity: { systemPrompt: { append: "<x/>" } },
+    });
+    expect(antigravitySessionMeta(initialize("1.5.26"))).toBeUndefined();
+    expect(antigravitySessionMeta(initialize("1.5.26"), undefined, eager)).toEqual({
+      antigravity: { eagerMcpServers: ["t3-code"] },
+    });
+    expect(antigravitySessionMeta(initialize("1.5.30", true), "<x/>", eager)).toEqual({
+      antigravity: { systemPrompt: { append: "<x/>" }, eagerMcpServers: ["t3-code"] },
+    });
   });
 });
 
@@ -556,5 +583,55 @@ describe("readAntigravityProfileMcpNames", () => {
 
       expect(yield* readAntigravityProfileMcpNames(profile)).toEqual(["on_srv"]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect.each([false, true])(
+    "deduplicates profile MCP servers only for ordinary sessions (botScoped=%s)",
+    (botScoped) =>
+      Effect.gen(function* () {
+        const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const mockAgentPath = yield* path.fromFileUrl(
+          new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
+        );
+        const logs = yield* fs.makeTempDirectoryScoped({ prefix: "t3-ag-profile-mcp-" });
+        const requestLog = path.join(logs, "requests.ndjson");
+        const stdio = { type: "stdio" as const, env: [] };
+        const t3 = { ...stdio, name: "t3-code", command: "t3", args: [] };
+        const echoes = { ...stdio, name: "echoes", command: "node", args: ["echoes.mjs"] };
+        const other = { ...stdio, name: "other", command: "node", args: ["other.mjs"] };
+        const runtime = yield* makeAntigravityAcpRuntime({
+          cwd: logs,
+          childProcessSpawner,
+          spawn: {
+            command: process.execPath,
+            args: [mockAgentPath],
+            cwd: logs,
+            env: { T3_ACP_ANTIGRAVITY: "1", T3_ACP_REQUEST_LOG_PATH: requestLog },
+          },
+          mcpServers: [t3, echoes, other],
+          botScoped,
+          profileMcpNames: ["echoes"],
+        });
+        yield* runtime.start();
+        yield* runtime.newSession({ mcpServers: [t3, echoes, other] });
+        yield* runtime.newSession({ botScoped: true, mcpServers: [t3, echoes] });
+        const sessionNews = (yield* fs.readFileString(requestLog))
+          .trim()
+          .split("\n")
+          .map(
+            (line) =>
+              JSON.parse(line) as {
+                method?: string;
+                params?: { mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer> };
+              },
+          )
+          .filter((request) => request.method === "session/new")
+          .map((request) => request.params?.mcpServers);
+        // agy keeps both copies of a same-named server and renames the second `echoes_<hash>`.
+        const expected = botScoped ? [t3, echoes, other] : [t3, other];
+        expect(sessionNews).toEqual([expected, expected, [t3, echoes]]);
+      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });

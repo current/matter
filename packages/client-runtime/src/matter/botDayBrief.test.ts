@@ -82,6 +82,7 @@ const routine: ScheduledTask = {
   id: ScheduledTaskId.make("daily"),
   title: "Daily",
   prompt: "private",
+  sendMode: "queue",
   enabled: true,
   botId: id,
   threadId: main,

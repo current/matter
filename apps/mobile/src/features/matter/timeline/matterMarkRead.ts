@@ -8,7 +8,7 @@ import { msg } from "gt-react-native";
 
 import type { MenuAction } from "@react-native-menu/menu";
 import type { MessageResolver } from "../../../i18n/messages";
-import { threadHasUnseenCompletion } from "../../threads/threadListV2";
+import { threadHasUnseenCompletion } from "../../threads/threadList";
 
 const MARK_AS_READ = msg("Mark as read");
 

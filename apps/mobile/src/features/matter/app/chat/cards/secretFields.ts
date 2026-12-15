@@ -56,7 +56,10 @@ export function secretCardCanSave(
   fields: ReadonlyArray<SecretCardField>,
   filled: ReadonlySet<string>,
 ): boolean {
-  return fields.length > 0 && fields.every((field) => filled.has(field.key));
+  return (
+    fields.some((field) => filled.has(field.key)) &&
+    fields.every((field) => field.optional || filled.has(field.key))
+  );
 }
 
 /** The save answer for the typed values, or null until every field has a value. */

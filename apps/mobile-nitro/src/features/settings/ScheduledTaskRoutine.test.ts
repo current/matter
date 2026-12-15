@@ -13,6 +13,7 @@ it("blocks stale routine edits across pin, invalidation and clear, including a c
     id: ScheduledTaskId.make("timer"),
     title: "Report",
     prompt: "Summarize",
+    sendMode: "queue",
     botId: "reporter",
     threadId: ThreadId.make("main"),
     projectId: ProjectId.make("project"),

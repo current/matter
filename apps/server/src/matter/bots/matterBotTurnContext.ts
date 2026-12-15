@@ -231,13 +231,11 @@ export const makeTurnContext = Effect.gen(function* () {
 });
 
 export function withBotContext(
-  session: Adapter.ProviderAdapterV2SessionRuntime,
-  entries: NonNullable<Adapter.ProviderAdapterV2TurnInput["appContext"]>,
-): Adapter.ProviderAdapterV2SessionRuntime {
+  session: Adapter.ProviderAdapterSessionRuntime,
+  entries: NonNullable<Adapter.ProviderAdapterTurnInput["appContext"]>,
+): Adapter.ProviderAdapterSessionRuntime {
   if (!entries.length) return session;
-  const add = <
-    T extends { readonly appContext?: Adapter.ProviderAdapterV2TurnInput["appContext"] },
-  >(
+  const add = <T extends { readonly appContext?: Adapter.ProviderAdapterTurnInput["appContext"] }>(
     input: T,
   ) => ({ ...input, appContext: [...entries, ...(input.appContext ?? [])] });
   return {

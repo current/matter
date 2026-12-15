@@ -46,11 +46,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 const insertText = (text: string) => cdp().send("Input.insertText", { text });
 
 /** Default draws nothing beside the composer's +; Plan and Goal show a pill. */

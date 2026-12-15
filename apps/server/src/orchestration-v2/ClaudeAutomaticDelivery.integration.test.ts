@@ -30,7 +30,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as ClaudeAdapterV2 from "./Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "./Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -41,7 +41,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 
 const sessionId = "automatic-delivery-session";
@@ -134,7 +134,7 @@ it.effect.each(deliveries)(
       const nativeQueue: SDKUserMessage[] = [];
       // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- The fake SDK interrupts its batch independently of the test fiber.
       const batchAbort = new AbortController();
-      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
         instanceId: modelSelection.instanceId,
         settings,
         environment: {},
@@ -268,7 +268,7 @@ it.effect.each(deliveries)(
                   parentNodeId: parent.rootNodeId,
                   origin: "app_owned",
                   createdBy: "agent",
-                  driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
+                  driver: ClaudeAdapter.CLAUDE_PROVIDER,
                   providerInstanceId: modelSelection.instanceId,
                   providerThreadId: null,
                   childThreadId: null,
@@ -507,13 +507,11 @@ it.effect("offers a continuation for a later wake after a queued continuation is
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const continuations: ProviderContinuationRequests.ProviderContinuationRequest[] = [];
     const services =
-      yield* Effect.context<
-        Effect.Services<ReturnType<typeof ClaudeAdapterV2.makeClaudeAdapterV2>>
-      >();
+      yield* Effect.context<Effect.Services<ReturnType<typeof ClaudeAdapter.makeClaudeAdapter>>>();
     const registry = ProviderAdapterRegistry.layerFromAdaptersEffect(
       Effect.gen(function* () {
         const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-        const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+        const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
           instanceId: modelSelection.instanceId,
           settings,
           environment: {},
@@ -736,7 +734,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
       const cwd = yield* checkpointWorkspace("claude-unread-steer");
       const sdkMessages = yield* Queue.unbounded<SDKMessage>();
       const offers: SDKUserMessage[] = [];
-      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
         instanceId: modelSelection.instanceId,
         settings,
         environment: {},
@@ -1066,7 +1064,7 @@ const exitWhileIdle = (options: {
       const taskId = "b8sleep180";
       const registry = Layer.unwrap(
         Effect.gen(function* () {
-          const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+          const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
             instanceId: modelSelection.instanceId,
             settings,
             environment: {},
@@ -1337,13 +1335,13 @@ it.effect.each([
     const opens: { resume?: string; sessionId?: string }[] = [];
     let sessionNumber = 0;
     let historyUnavailable = false;
-    const missing = new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
+    const missing = new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
       method: "fromAsyncIterable",
-      cause: new ClaudeAdapterV2.ClaudeConversationNotFoundError({
+      cause: new ClaudeAdapter.ClaudeConversationNotFoundError({
         cause: new Error("Claude Code process exited with code 1"),
       }),
     });
-    const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+    const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
       instanceId: modelSelection.instanceId,
       settings,
       environment: { CLAUDE_CONFIG_DIR: configDir },
@@ -1428,7 +1426,7 @@ it.effect.each([
               stopTask: () => Effect.void,
               interrupt: Effect.void,
               close: Queue.shutdown(replies),
-            } satisfies ClaudeAdapterV2.ClaudeAgentSdkQuerySession;
+            } satisfies ClaudeAdapter.ClaudeAgentSdkQuerySession;
           }),
         forkSession: () => Effect.die("unused"),
         subagentLaunchToolUseId: () => Effect.succeed(null),

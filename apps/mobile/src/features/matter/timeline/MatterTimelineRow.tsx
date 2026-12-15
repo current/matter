@@ -8,11 +8,11 @@ import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { cn } from "../../../lib/cn";
 import { QueuedMessageIcon } from "../../threads/queued-message-icon";
-import { ThreadListV2Row } from "../../threads/thread-list-v2-items";
+import { ThreadListRow } from "../../threads/thread-list-items";
 import {
   selectedThreadRowColors,
-  type getThreadListV2RowAppearance,
-} from "../../threads/thread-list-v2-row-appearance";
+  type getThreadListRowAppearance,
+} from "../../threads/thread-list-row-appearance";
 import {
   matterTimelineRowAccessibilityLabel,
   matterTimelineStateLabel,
@@ -22,7 +22,7 @@ import type { MatterTimelineRowInfo } from "./matterTimelineList";
 import { MatterStillArc } from "./MatterStillArc";
 import { useMatterQuietFor } from "./useMatterQuietFor";
 
-type RowProps = ComponentProps<typeof ThreadListV2Row>;
+type RowProps = ComponentProps<typeof ThreadListRow>;
 
 // text-sm and text-2xs line heights; the icon sits one step above the 14px title.
 const TITLE_LINE_HEIGHT = 19;
@@ -62,7 +62,7 @@ export const MatterTimelineRow = memo(function MatterTimelineRow({
 }: RowProps & { readonly matter?: MatterTimelineRowInfo | undefined }) {
   const m = useMessages();
   const quietFor = useMatterQuietFor(props.thread, matter?.tone === "running");
-  if (matter === undefined) return <ThreadListV2Row {...props} />;
+  if (matter === undefined) return <ThreadListRow {...props} />;
   const providerInstance = props.providerInstance;
   const providerIconUrl = props.providers?.find(
     (candidate) =>
@@ -83,7 +83,7 @@ export const MatterTimelineRow = memo(function MatterTimelineRow({
       : null;
   const timeText = snoozeWakeLabel ?? matter.timeText;
   return (
-    <ThreadListV2Row
+    <ThreadListRow
       {...props}
       // Timeline orders rows by state and time, so manual arrangement has no place here.
       reorderSupported={false}
@@ -117,7 +117,7 @@ export const MatterTimelineRow = memo(function MatterTimelineRow({
 
 function MatterTimelineRowContent(
   props: RowProps & {
-    readonly appearance: ReturnType<typeof getThreadListV2RowAppearance>;
+    readonly appearance: ReturnType<typeof getThreadListRowAppearance>;
     readonly info: MatterTimelineRowInfo;
     readonly timeText: string;
     readonly quiet: boolean;

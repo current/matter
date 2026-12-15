@@ -18,9 +18,9 @@ import { useAtomCommand } from "../../../../state/use-atom-command";
 import { threadCanArchive } from "../../../home/threadArchive";
 import { useThreadListActions } from "../../../home/useThreadListActions";
 import {
-  resolveThreadListV2SnoozeMenuSelection,
-  resolveThreadListV2SnoozePresets,
-} from "../../../threads/threadListV2";
+  resolveThreadListSnoozeMenuSelection,
+  resolveThreadListSnoozePresets,
+} from "../../../threads/threadList";
 import { markMatterThreadRead } from "../../timeline/matterMarkRead";
 import type { MatterColorName } from "../ui/tokens";
 
@@ -75,7 +75,7 @@ export function useChatRowActions() {
   const [customSnooze, setCustomSnooze] = useState<EnvironmentThreadShell | null>(null);
 
   const snoozePresets = (thread: EnvironmentThreadShell) =>
-    resolveThreadListV2SnoozePresets(
+    resolveThreadListSnoozePresets(
       {
         secondary: "snooze",
         now: new Date().toISOString(),
@@ -265,7 +265,7 @@ export function useChatRowActions() {
         return setCustomSnooze(thread);
     }
     if (!id.startsWith("snooze:")) return;
-    const selection = resolveThreadListV2SnoozeMenuSelection({
+    const selection = resolveThreadListSnoozeMenuSelection({
       event: id,
       displayedPresets: snoozePresets(thread),
       now: new Date(),

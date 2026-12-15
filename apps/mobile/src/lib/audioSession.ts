@@ -72,6 +72,7 @@ export function activateAudioSession(
     readonly keepAliveInBackground?: boolean;
     readonly shouldRouteThroughEarpiece?: boolean;
     readonly backgroundPlayback?: boolean;
+    readonly mixWithOthers?: boolean;
   } = {},
 ): Promise<boolean> {
   return enqueue(async () => {
@@ -86,7 +87,7 @@ export function activateAudioSession(
       ...(options.shouldRouteThroughEarpiece === undefined
         ? {}
         : { shouldRouteThroughEarpiece: options.shouldRouteThroughEarpiece }),
-      interruptionMode: "doNotMix",
+      interruptionMode: options.mixWithOthers ? "mixWithOthers" : "doNotMix",
       playsInSilentMode: true,
       shouldPlayInBackground:
         (options.keepAliveInBackground ?? false) || (options.backgroundPlayback ?? false),

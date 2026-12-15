@@ -170,6 +170,7 @@ export function taskThreadState<T extends MatterTaskThreadShell>(
   const status = resolveStatus(thread);
   switch (status) {
     case "approval":
+    case "action":
     case "input":
     case "request":
     case "limited":

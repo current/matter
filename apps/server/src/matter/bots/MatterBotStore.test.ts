@@ -315,14 +315,14 @@ it.effect(
       expect(childText).not.toContain("matter_bot_memory_write");
       const seen: string[][] = [];
       const injected: string[] = [];
-      const record = (input: Pick<ProviderAdapter.ProviderAdapterV2TurnInput, "appContext">) =>
+      const record = (input: Pick<ProviderAdapter.ProviderAdapterTurnInput, "appContext">) =>
         Effect.sync(() => {
           seen.push((input.appContext ?? []).map((e) => e.key));
         });
       const session = withBotContext(
         {
           driver: "codex",
-          injectHistory: ({ context }: ProviderAdapter.ProviderAdapterV2HistoricalContext) =>
+          injectHistory: ({ context }: ProviderAdapter.ProviderAdapterHistoricalContext) =>
             Effect.sync(() => {
               injected.push(context);
               return true;
@@ -330,12 +330,12 @@ it.effect(
           startTurn: record,
           resumeTurn: record,
           compactThread: record,
-        } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime,
+        } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime,
         entries,
       );
       const input = {
         appContext: [{ key: "other", text: "other context" }],
-      } as unknown as ProviderAdapter.ProviderAdapterV2TurnInput;
+      } as unknown as ProviderAdapter.ProviderAdapterTurnInput;
       yield* session.startTurn(input);
       yield* session.resumeTurn!({ ...input, messageId: MessageId.make("resume") });
       yield* session.compactThread!(input);

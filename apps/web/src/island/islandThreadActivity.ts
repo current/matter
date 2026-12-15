@@ -42,6 +42,7 @@ export function islandShellState(
 ): IslandShellState {
   switch (sidebarStatus) {
     case "approval":
+    case "action":
     case "input":
     case "request":
       return "needs-you";

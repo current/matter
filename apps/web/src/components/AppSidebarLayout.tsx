@@ -41,6 +41,7 @@ import {
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
+import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
 import { MatterCollapsedSidebarHeader } from "./sidebar/MatterCollapsedSidebarHeader";
 import { MatterAttentionCycling } from "./sidebar/matter/MatterAttentionCycling.matter";
@@ -515,6 +516,7 @@ export function AppSidebarLayout({
         {children}
         <MatterStatusBar />
         <BackgroundThreadAnnouncer />
+        <RecentThreadSwitcher />
         <MatterAttentionCycling />
         <MatterBotInboxHost />
         {showSidebar ? <MatterCollapsedSidebarHeader /> : null}

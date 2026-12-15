@@ -26,8 +26,8 @@ import { vi } from "vite-plus/test";
 import * as McpClientOAuth from "../../../mcp/McpClientOAuth.ts";
 import * as McpGateway from "../../../mcp/McpGateway.ts";
 import { agentTools } from "../../../mcp/resolveAgentTools.ts";
-import * as ClaudeAdapterV2 from "../../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
-import * as CodexAdapterV2 from "../../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as ClaudeAdapter from "../../../orchestration-v2/Adapters/ClaudeAdapter.ts";
+import * as CodexAdapter from "../../../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import {
   botIdForThread,
@@ -189,7 +189,7 @@ describe("provider session config", () => {
       );
       assert.notInclude(routed.fingerprint, "private");
       const mcpSession = { ...config, tools: routed };
-      const claude = ClaudeAdapterV2.claudeMcpQueryOverrides({
+      const claude = ClaudeAdapter.claudeMcpQueryOverrides({
         mcpSession,
         readOnlySandbox: false,
       });
@@ -198,7 +198,7 @@ describe("provider session config", () => {
         ask: ["mcp__executor__call"],
         deny: ["mcp__executor__execute"],
       });
-      const codex = CodexAdapterV2.codexThreadRuntimeParams({
+      const codex = CodexAdapter.codexThreadRuntimeParams({
         threadId: BOT_THREAD,
         mcpSession,
         backgroundCompaction: false,
@@ -232,7 +232,7 @@ describe("provider session config", () => {
   );
 
   it("Claude: only granted servers, with allow, ask and deny rules", () => {
-    const overrides = ClaudeAdapterV2.claudeMcpQueryOverrides({
+    const overrides = ClaudeAdapter.claudeMcpQueryOverrides({
       mcpSession: session(restricted),
       readOnlySandbox: false,
     });
@@ -250,7 +250,7 @@ describe("provider session config", () => {
   });
 
   it("Claude: a thread with no tool rules gets no permission settings", () => {
-    const overrides = ClaudeAdapterV2.claudeMcpQueryOverrides({
+    const overrides = ClaudeAdapter.claudeMcpQueryOverrides({
       mcpSession: session([stdio("github")]),
       readOnlySandbox: false,
     });
@@ -258,7 +258,7 @@ describe("provider session config", () => {
   });
 
   it("Codex: only granted servers; off tools disabled, allowed approved, the rest prompt", () => {
-    const { config } = CodexAdapterV2.codexThreadRuntimeParams({
+    const { config } = CodexAdapter.codexThreadRuntimeParams({
       threadId: BOT_THREAD,
       mcpSession: session(restricted),
       backgroundCompaction: false,
@@ -297,7 +297,7 @@ describe("provider session config", () => {
       mcpSession,
       backgroundCompaction: false,
     };
-    const { config } = CodexAdapterV2.codexThreadRuntimeParams({
+    const { config } = CodexAdapter.codexThreadRuntimeParams({
       ...params,
       mcpSession: { ...mcpSession, botScoped: true },
     });
@@ -312,13 +312,13 @@ describe("provider session config", () => {
       Object.keys(config).filter((key) => key.startsWith("mcp_servers.")),
       [],
     );
-    const chat = CodexAdapterV2.codexThreadRuntimeParams(params);
+    const chat = CodexAdapter.codexThreadRuntimeParams(params);
     assert.isUndefined(chat.config.mcp_servers);
     assert.strictEqual(chat.config["mcp_servers.personal.env.T3CODE_THREAD_ID"], BOT_THREAD);
   });
 
   it("Codex: a server without tool rules is passed as before", () => {
-    const { config } = CodexAdapterV2.codexThreadRuntimeParams({
+    const { config } = CodexAdapter.codexThreadRuntimeParams({
       threadId: ThreadId.make("thread-1"),
       mcpSession: session([stdio("github")]),
       backgroundCompaction: false,

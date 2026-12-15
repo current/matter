@@ -90,6 +90,7 @@ const setup = Effect.fn("setup")(function* (gmail = false) {
     workspaceStrategy: { type: "root" },
     runtimeMode: "full-access",
     interactionMode: "default",
+    sendMode: "queue",
     nextRunAt: null,
     lastRunAt: updatedAt,
     lastRunStatus: "succeeded",

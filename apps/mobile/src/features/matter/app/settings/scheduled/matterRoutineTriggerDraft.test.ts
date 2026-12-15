@@ -232,6 +232,7 @@ describe("saved inputs for timed bot routines", () => {
     modelSelection: { instanceId: ProviderInstanceId.make("replay"), model: "fixture" },
     runtimeMode: "approval-required",
     interactionMode: "default",
+    sendMode: "queue",
     createdBy: "user",
     creationSource: "mobile",
     createdAt: "2026-12-01T00:00:00.000Z",

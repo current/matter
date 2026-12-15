@@ -79,6 +79,8 @@
   "apps/server/src/mcp/toolkits/preview/handlers.test.ts",
   "apps/server/src/orchestration-v2/ProviderSessionManager.test.ts",
   "apps/server/src/orchestration-v2/ThreadManagementService.test.ts",
+  "apps/server/src/orchestration-v2/ThreadMessageIntake.test.ts",
+  "apps/server/src/orchestration-v2/UsageLimitRecoveryWorker.test.ts",
   "apps/server/src/orchestration-v2/runtimeLayer.test.ts",
   "apps/server/src/peer/linkRequestReportsHttp.test.ts",
   "apps/web/src/addons/AddonsSettingsPanel.browser.test.tsx",

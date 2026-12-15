@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import { ClaudeSettings, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { claudeUpkeepAllows } from "./claudeUpkeepGuard.ts";
 
 const live = process.env.MATTER_CLAUDE_LIVE_TEST === "1";
@@ -150,7 +150,7 @@ async function runTurn(upkeep: boolean) {
       }),
     ],
   });
-  const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+  const options = ClaudeAdapter.makeClaudeQueryOptions({
     modelSelection: {
       instanceId: ProviderInstanceId.make("claudeAgent"),
       model: "claude-sonnet-4-6",

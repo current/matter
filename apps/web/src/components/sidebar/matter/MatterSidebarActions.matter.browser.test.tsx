@@ -36,11 +36,6 @@ vi.mock(
   },
 );
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 const EARLIER = DateTime.makeUnsafe("2026-03-17T10:00:00.000Z");
 const TOMORROW = DateTime.makeUnsafe("2099-01-02T09:00:00.000Z");
 

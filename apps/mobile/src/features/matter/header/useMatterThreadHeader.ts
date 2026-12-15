@@ -14,7 +14,8 @@ import { withMatterThreadMenuItems } from "./matterThreadHeaderMenu";
 
 /**
  * Matter's additions to the thread header's menu: Next that needs you while another chat waits
- * (never for the open one) and Recap thread…, in their own section ahead of the git rows. They
+ * (never for the open one) and Recap thread…, after upstream's activity rows (side chats,
+ * background work), in their own section ahead of the git rows. They
  * live in the menu so the header never grows a button that squeezes the title.
  */
 export function useMatterThreadHeader(
@@ -24,6 +25,7 @@ export function useMatterThreadHeader(
     "environmentId" | "threadId" | "hasThread" | "gitStatus" | "tracksRepositories"
   >,
   draft: boolean,
+  activityMenu?: AppBarMenu | null,
 ): { readonly gitMenu: AppBarMenu | null; readonly moreMenu: AppBarMenu | null } {
   const gt = useGT();
   const navigation = useNavigation();
@@ -36,28 +38,28 @@ export function useMatterThreadHeader(
         }
       : null;
   const waiting = useMatterAttentionWaiting(target);
-  if (target === null) return { gitMenu, moreMenu: null };
-  const items: AppBarMenuItem[] = [
-    ...(waiting > 0
-      ? [
-          {
-            id: "matter-next-attention",
-            title: gt`Next that needs you (${{ count: waiting }})`,
-            icon: "bell.badge",
-            onPress: () => {
-              const { next } = jumpToMatterAttention(target);
-              if (next !== null) selectDetail(matterThreadDetail(next));
-            },
-          },
-        ]
-      : []),
-    {
+  const activity = activityMenu?.items ?? [];
+  if (target === null && activity.length === 0) return { gitMenu, moreMenu: null };
+  const items: AppBarMenuItem[] = [...activity];
+  if (target !== null && waiting > 0) {
+    items.push({
+      id: "matter-next-attention",
+      title: gt`Next that needs you (${{ count: waiting }})`,
+      icon: "bell.badge",
+      onPress: () => {
+        const { next } = jumpToMatterAttention(target);
+        if (next !== null) selectDetail(matterThreadDetail(next));
+      },
+    });
+  }
+  if (target !== null) {
+    items.push({
       id: "matter-recap",
       title: gt`Recap thread…`,
       icon: "text.alignleft",
       onPress: () => navigation.navigate("MatterThreadRecap", target),
-    },
-  ];
+    });
+  }
   return withMatterThreadMenuItems(
     gitMenu,
     items,

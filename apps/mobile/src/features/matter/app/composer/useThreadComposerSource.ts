@@ -312,7 +312,7 @@ export function useThreadComposerSource(input: {
         selectThreadModel(
           { ...ref, draftKey },
           withStoredThreadModelOptions(
-            withRememberedModelOptions(option.selection),
+            { ...option, selection: withRememberedModelOptions(option.selection) },
             shell.modelSelection,
           ),
         ),

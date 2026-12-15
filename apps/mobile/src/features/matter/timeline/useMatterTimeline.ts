@@ -5,8 +5,8 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useMemo } from "react";
 
-import { useThreadListV2ShelfPreferences } from "../../threads/use-thread-list-v2-shelf-preferences";
-import type { ThreadListV2Layout, ThreadListV2ListItem } from "../../threads/threadListV2";
+import { useThreadListShelfPreferences } from "../../threads/use-thread-list-shelf-preferences";
+import type { ThreadListLayout, ThreadListRowItem } from "../../threads/threadList";
 import {
   arrangeMatterTimelineList,
   buildMatterTimelineItems,
@@ -26,7 +26,7 @@ export interface MatterTimelineState {
  * and Archived pages its older rows in only while that section is open.
  */
 export function useMatterTimelineShelfPreferences(searchQuery: string) {
-  const preferences = useThreadListV2ShelfPreferences();
+  const preferences = useThreadListShelfPreferences();
   const { folds, loaded } = useMatterTimelineFolds();
   const active = searchQuery.trim().length === 0;
   const matterTimeline: MatterTimelineState = { active, folds };
@@ -45,8 +45,8 @@ export function useMatterTimelineShelfPreferences(searchQuery: string) {
 /** The list's rows in Timeline order with section headers, or the rows untouched while off. */
 export function useMatterTimelineListItems(input: {
   readonly timeline: MatterTimelineState;
-  readonly items: ReadonlyArray<ThreadListV2ListItem>;
-  readonly layout: Pick<ThreadListV2Layout, "snoozedCount" | "settledCount">;
+  readonly items: ReadonlyArray<ThreadListRowItem>;
+  readonly layout: Pick<ThreadListLayout, "snoozedCount" | "settledCount">;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly projectNameByKey: ReadonlyMap<string, string>;
   readonly now: string;

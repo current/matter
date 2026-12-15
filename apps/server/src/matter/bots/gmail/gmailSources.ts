@@ -44,7 +44,7 @@ const gmailServer = (name: string, config: McpServerConfig) =>
   (config.transport.type === "http" &&
     config.transport.url.startsWith("https://gmailmcp.googleapis.com/"));
 
-// ClaudeAdapterV2 reports {type:"object"} for every tool. Supply only known fields
+// ClaudeAdapter reports {type:"object"} for every tool. Supply only known fields
 // on Claude's Gmail server. Never infer a send schema or replace a real schema.
 function claudeGmailTool(tool: GmailMcpClient["tools"][number]) {
   const schema = tool.inputSchema;

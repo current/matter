@@ -23,7 +23,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
-import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
+import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -31,7 +31,7 @@ import { encodeThreadHistoryCursor } from "./threadHistoryPaging.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import { UNATTENDED_APPROVAL_DECLINED } from "./RunExecutionService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 
 const driver = ProviderDriverKind.make("claudeAgent");
@@ -39,8 +39,8 @@ const instanceId = ProviderInstanceId.make("claudeAgent");
 const modelSelection = { instanceId, model: "claude-test" };
 
 interface StartedTurn {
-  readonly turn: ProviderAdapter.ProviderAdapterV2TurnInput;
-  readonly events: Queue.Queue<ProviderAdapter.ProviderAdapterV2Event>;
+  readonly turn: ProviderAdapter.ProviderAdapterTurnInput;
+  readonly events: Queue.Queue<ProviderAdapter.ProviderAdapterEvent>;
 }
 
 const withOrchestrator = <A, E, R>(
@@ -50,7 +50,7 @@ const withOrchestrator = <A, E, R>(
     | { readonly runtimeMode: "full-access"; readonly interactionMode: "plan" },
   body: (harness: {
     readonly turns: Array<StartedTurn>;
-    readonly responses: Array<ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput>;
+    readonly responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput>;
     readonly threadId: ThreadId;
   }) => Effect.Effect<A, E, R>,
 ) =>
@@ -59,16 +59,16 @@ const withOrchestrator = <A, E, R>(
     const path = yield* Path.Path;
     const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-unattended-" });
     const turns: Array<StartedTurn> = [];
-    const responses: Array<ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput> = [];
-    const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+    const responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> = [];
+    const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
       instanceId,
       driver,
-      getCapabilities: () => Effect.succeed(ClaudeProviderCapabilitiesV2),
+      getCapabilities: () => Effect.succeed(ClaudeProviderCapabilities),
       planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
       openSession: (input) =>
         Effect.gen(function* () {
           const now = yield* DateTime.now;
-          const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+          const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
           return {
             instanceId,
             driver,
@@ -80,7 +80,7 @@ const withOrchestrator = <A, E, R>(
               status: "ready",
               cwd,
               model: modelSelection.model,
-              capabilities: ClaudeProviderCapabilitiesV2,
+              capabilities: ClaudeProviderCapabilities,
               createdAt: now,
               updatedAt: now,
               lastError: null,

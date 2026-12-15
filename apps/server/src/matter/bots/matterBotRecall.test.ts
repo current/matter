@@ -16,7 +16,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
-import { buildCodexTurnStartParams } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { buildCodexTurnStartParams } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import { MATTER_BOT_TASKS_NOTE, makeTurnContext } from "./matterBotTurnContext.ts";
 import * as Config from "../../config.ts";

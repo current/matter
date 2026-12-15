@@ -83,6 +83,7 @@ export type MatterRowStatusInput =
   | "reconnecting"
   | "offline"
   | "approval"
+  | "action"
   | "input"
   | "request"
   | "limited"
@@ -118,6 +119,10 @@ export function buildMatterThreadItem(
     case "limited":
       attention = "needs";
       needsKind = status;
+      break;
+    case "action":
+      attention = "needs";
+      needsKind = "input";
       break;
     case "preparing":
     case "working":

@@ -18,7 +18,7 @@ import type {
 import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
-import { resolveThreadListV2RowStatus } from "../../threads/threadListV2";
+import { resolveThreadListRowStatus } from "../../threads/threadList";
 import { isMatterTasksApiError, isMatterTasksUnreachable } from "./matterTasksWire";
 
 /** A task with the environment whose server keeps it: each server holds its own list. */
@@ -71,7 +71,7 @@ export function awaitingTaskKeys(
   const ids = awaitingTaskIds(
     entries.map((entry) => entry.task),
     threads,
-    resolveThreadListV2RowStatus,
+    resolveThreadListRowStatus,
   );
   return new Set(entries.filter((entry) => ids.has(entry.task.id)).map((entry) => entry.key));
 }
@@ -91,7 +91,7 @@ export function linkedTaskThread(
   if (task.linkedThreadRef === null) return null;
   const thread = threadsByKey.get(taskThreadKey(task.linkedThreadRef)) ?? null;
   if (thread === null) return null;
-  const state = taskThreadState(thread, resolveThreadListV2RowStatus);
+  const state = taskThreadState(thread, resolveThreadListRowStatus);
   return { thread, state, label: taskThreadStateLabel(state, thread, resolve) };
 }
 
@@ -115,7 +115,7 @@ function taskThreadStateLabel(
     case "running":
       return resolve(msg({ context: "an agent thread is working on a task" })`Running`);
     case "needs":
-      switch (resolveThreadListV2RowStatus(thread)) {
+      switch (resolveThreadListRowStatus(thread)) {
         case "approval":
           return resolve(msg({ context: "a task's thread waits for an approval" })`Approval`);
         case "input":

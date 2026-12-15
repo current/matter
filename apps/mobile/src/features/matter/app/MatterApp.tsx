@@ -14,7 +14,7 @@ import { notePostureCoverPage } from "../../../native/posture-cover";
 import type { AppScreenOptions } from "../../../native/glass-header-options";
 import { setAgentNotificationPathname } from "../../agent-awareness/notificationNavigation";
 import { settleLaunchSplashHomeRows } from "../../home/home-launch-splash";
-import { SettingsAuthRouteScreen } from "../../settings/SettingsAuthRouteScreen";
+import { AccountRouteScreen } from "../../layout/account-presentation";
 import { useChatGround } from "./chat/chatColors";
 import { asideSheets } from "./aside/routes";
 import { botSheets } from "./bots/routes";
@@ -157,7 +157,7 @@ export function MatterApp() {
         )}
         <Root.Screen
           name="Account"
-          component={SettingsAuthRouteScreen}
+          component={AccountRouteScreen}
           options={{ headerShown: false, presentation: "modal" }}
         />
       </Root.Navigator>

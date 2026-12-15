@@ -33,6 +33,7 @@ describe("secret card", () => {
         label: "OpenAI API key",
         placeholder: "Paste the secret",
         secret: true,
+        optional: false,
         accessibilityLabel: "OpenAI API key",
         showsLabel: false,
         returnKeyType: "done",
@@ -47,6 +48,7 @@ describe("secret card", () => {
         label: "Email",
         placeholder: "",
         secret: false,
+        optional: false,
         accessibilityLabel: "Email",
         showsLabel: true,
         returnKeyType: "next",
@@ -56,6 +58,7 @@ describe("secret card", () => {
         label: "Password",
         placeholder: "••••",
         secret: true,
+        optional: false,
         accessibilityLabel: "Password",
         showsLabel: true,
         returnKeyType: "done",
@@ -63,7 +66,7 @@ describe("secret card", () => {
     ]);
   });
 
-  it("allows Save only once every field holds more than spaces", () => {
+  it("allows Save only once every required field holds more than spaces", () => {
     const fields = secretCardFields(login);
     let filled: ReadonlySet<string> = new Set();
     filled = secretCardFilled(filled, "email", "a@b.dev");
@@ -74,6 +77,13 @@ describe("secret card", () => {
     expect(secretCardCanSave(fields, filled)).toBe(true);
     expect(secretCardFilled(filled, "password", "hunter22")).toBe(filled);
     expect(secretCardCanSave(fields, secretCardFilled(filled, "email", ""))).toBe(false);
+
+    const optionalEmail = secretCardFields({
+      ...login,
+      fields: [{ ...login.fields[0]!, optional: true }, login.fields[1]!],
+    });
+    expect(secretCardCanSave(optionalEmail, new Set(["password"]))).toBe(true);
+    expect(secretCardCanSave(optionalEmail, new Set(["email"]))).toBe(false);
   });
 
   it("sends a plain request's value as the secret, trimmed", () => {
