@@ -113,6 +113,8 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 
 a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. android keeps the classic app.
 
+with bots enabled, the ios sidebar shows up to four bot tiles and three rooms above your projects. pin bots in all bots to keep them near the top. tap recents to switch back to activity order.
+
 ### bots
 
 persistent teammates with their own memory, on any computer you connect (the matter bots add-on).

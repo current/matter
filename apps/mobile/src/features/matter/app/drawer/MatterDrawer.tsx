@@ -15,6 +15,7 @@ import {
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -85,6 +86,7 @@ import {
   type DrawerChat,
 } from "./DrawerRows";
 import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
+import { CrewFooter, SidebarCrew } from "./SidebarCrew";
 import { SidebarDestinations } from "./SidebarDestinations";
 import { SidebarHeader, SidebarIconButton } from "./SidebarHeader";
 import { SidebarRail, type SidebarNav } from "./SidebarRail";
@@ -207,8 +209,10 @@ export function MatterDrawer() {
   const chatsFilterMenu = useChatsFilterMenu(filter);
   const timeline = useChatsTimeline(filter.scope, { pageArchived: false });
   const { folds } = useMatterTimelineFolds();
-  const grouping = folds[BY_PROJECT_FOLD] ? "project" : "activity";
-  // The Filter menu also picks how the list is filed; Activity is the default, as on the Mac.
+  const crew =
+    Platform.OS === "ios" && chrome.sections.includes("BotsTab") && !chrome.botMode && !chrome.zen;
+  const grouping = (folds[BY_PROJECT_FOLD] ?? crew) ? "project" : "activity";
+  // The crew starts with projects until the user picks a grouping.
   const filterMenu = {
     actions: [
       {
@@ -246,9 +250,17 @@ export function MatterDrawer() {
   const entries = useMemo(
     () =>
       showColumn
-        ? buildDrawerChats({ items: scoped, nowMs, folds, grouping, shells: shellByKey, replies })
+        ? buildDrawerChats({
+            items: scoped,
+            nowMs,
+            folds,
+            grouping,
+            projectFolders: crew,
+            shells: shellByKey,
+            replies,
+          })
         : NO_ENTRIES,
-    [showColumn, scoped, nowMs, folds, grouping, shellByKey, replies],
+    [crew, showColumn, scoped, nowMs, folds, grouping, shellByKey, replies],
   );
   const unfolded = useMemo(
     () =>
@@ -257,12 +269,13 @@ export function MatterDrawer() {
             items: scoped,
             nowMs,
             folds: {},
+            projectFolders: crew,
             grouping,
             shells: shellByKey,
             replies,
           })
         : NO_ENTRIES,
-    [showRail, scoped, nowMs, grouping, shellByKey, replies],
+    [crew, showRail, scoped, nowMs, grouping, shellByKey, replies],
   );
   // Folded to the Duo's rail no list shows, so the keyboard walks them all; over a phone's page
   // this is the only list.
@@ -474,11 +487,24 @@ export function MatterDrawer() {
       <MSymbol name="xmark.circle.fill" size={13 * glyphScale} tintColor={tint} />
     </Pressable>
   ) : null;
-  const capsule = !barHoldsNewChat;
+  const crewNavs = columnNavs.filter(
+    (nav) => !["BotsTab", "UsageTab", "ArchivedTab"].includes(nav.key),
+  );
+  const footer: SidebarNav[] = [
+    {
+      key: "group",
+      title: grouping === "project" ? gt`Recents` : gt`Projects`,
+      icon: grouping === "project" ? "bubble.left.and.bubble.right" : "folder",
+      selected: false,
+      onPress: () => setMatterTimelineFold(BY_PROJECT_FOLD, grouping !== "project"),
+    },
+    ...navs.filter((nav) => nav.key === "UsageTab" || nav.key === "ArchivedTab"),
+  ];
+  const capsule = !crew && !barHoldsNewChat;
   // The list runs to the bottom edge, keeping only the inset the system reports there, and room
   // for the New chat capsule where it floats. In the Duo's tabletop pose it ends at the crease,
   // and New chat joins the page's bar under it.
-  const listBottom = deck > 0 ? 8 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
+  const listBottom = crew ? 8 : deck > 0 ? 8 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
   const floor = Math.max(12, insets.bottom);
 
   return (
@@ -521,7 +547,7 @@ export function MatterDrawer() {
                 />
               ) : null}
             </SidebarHeader>
-            {rows === null ? (
+            {!crew && rows === null ? (
               <SidebarDestinations
                 items={columnNavs}
                 edge={edge}
@@ -537,10 +563,22 @@ export function MatterDrawer() {
               recycleItems={false}
               keyExtractor={(entry) => entry.key}
               contentContainerStyle={{ paddingBottom: listBottom }}
-              style={[styles.fill, { marginRight: crease, marginBottom: deck }]}
+              style={[styles.fill, { marginRight: crease, marginBottom: crew ? 0 : deck }]}
               ListHeaderComponent={
                 <>
-                  {(rows === null ? null : columnNavs)?.map((nav) => {
+                  {crew ? (
+                    <SidebarCrew
+                      edge={edge}
+                      selectedKey={selectedKey}
+                      onAll={() => chrome.openSection("BotsTab")}
+                    />
+                  ) : null}
+                  {(crew
+                    ? crewNavs.filter((nav) => nav.badge)
+                    : rows === null
+                      ? null
+                      : columnNavs
+                  )?.map((nav) => {
                     const row = (
                       <SidebarNavRow
                         key={nav.key}
@@ -557,6 +595,53 @@ export function MatterDrawer() {
                     );
                     return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
                   })}
+                  {crew ? (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        paddingHorizontal: edge,
+                        minHeight: 46,
+                      }}
+                    >
+                      <Text
+                        accessibilityRole="header"
+                        style={{
+                          flex: 1,
+                          fontWeight: "600",
+                          fontSize: 17,
+                          color: MatterColors.label,
+                        }}
+                      >
+                        {grouping === "project" ? gt`Projects` : gt`Recents`}
+                      </Text>
+                      {crewNavs.some((nav) => !nav.badge) ? (
+                        <AccessibleMenuView
+                          accessible
+                          accessibilityRole="button"
+                          accessibilityLabel={gt`More`}
+                          actions={crewNavs
+                            .filter((nav) => !nav.badge)
+                            .map((nav) => ({ id: nav.key, title: nav.title, image: nav.icon }))}
+                          onPressAction={({ nativeEvent }) =>
+                            crewNavs.find((nav) => nav.key === nativeEvent.event)?.onPress()
+                          }
+                        >
+                          <SidebarIconButton
+                            icon="ellipsis"
+                            label={gt`More`}
+                            onPress={() => undefined}
+                          />
+                        </AccessibleMenuView>
+                      ) : null}
+                      <SidebarIconButton
+                        icon="plus"
+                        label={gt`New Chat`}
+                        tint={tint}
+                        onPress={newChat}
+                      />
+                    </View>
+                  ) : null}
                   {offline && !noChats ? <OfflineNotice /> : null}
                 </>
               }
@@ -598,6 +683,7 @@ export function MatterDrawer() {
                 if (entry.type === "project") {
                   return (
                     <SidebarSectionHeader
+                      project={crew}
                       title={entry.name ?? gt`No Project`}
                       edge={edge}
                       open={entry.open}
@@ -611,6 +697,7 @@ export function MatterDrawer() {
                 }
                 return (
                   <DrawerChatRow
+                    outline={crew && entry.grouped}
                     entry={entry}
                     selected={entry.key === selectedKey}
                     edge={edge}
@@ -625,7 +712,14 @@ export function MatterDrawer() {
                 );
               }}
             />
-            {deck > 0 ? (
+            {crew ? (
+              <CrewFooter
+                edge={edge}
+                trailing={trailing}
+                items={footer}
+                bottom={deck > 0 ? deck + 8 : floor}
+              />
+            ) : deck > 0 ? (
               // Rows scrolling down to the crease fade out there instead of being cut.
               <View
                 pointerEvents="none"
@@ -659,7 +753,13 @@ export function MatterDrawer() {
             ) : null}
             <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { right: crease }]}>
               <ChatsUndoNotice
-                bottom={deckBar !== null || !capsule ? floor : floor + CAPSULE_HEIGHT + 12}
+                bottom={
+                  crew
+                    ? floor + 56
+                    : deckBar !== null || !capsule
+                      ? floor
+                      : floor + CAPSULE_HEIGHT + 12
+                }
                 margin={edge}
               />
             </View>

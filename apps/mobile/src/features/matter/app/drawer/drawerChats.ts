@@ -127,7 +127,7 @@ export function projectFold(projectKey: string | null): string {
 
 /**
  * By activity, the Mac Timeline's sections (older days join Earlier). By project, Pinned then
- * Recents, each project of two or more chats under its own header, a lone chat a plain row.
+ * Recents, each project of two or more chats under its own header, a lone chat a plain row unless projectFolders is set.
  * Snoozed and archived chats stay out; they come back by themselves or through Search.
  */
 export function buildDrawerChats(input: {
@@ -135,6 +135,7 @@ export function buildDrawerChats(input: {
   readonly nowMs: number;
   readonly folds: Readonly<Record<string, boolean>>;
   readonly grouping?: DrawerGrouping;
+  readonly projectFolders?: boolean;
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
 }): ReadonlyArray<DrawerChatsEntry> {
@@ -219,21 +220,21 @@ export function buildDrawerChats(input: {
   const shared = [...projects.values()].some(
     (chats) => chats.length > 1 && chats[0]!.projectKey !== null,
   );
-  if (!shared) {
+  if (!shared && !input.projectFolders) {
     return [
       ...pinnedEntries,
       ...(recents.length > 0 ? [RECENTS] : []),
       ...recents.flatMap((item) => rows(item, false, false)),
     ];
   }
-  const leadsAlone = [...projects.values()][0]!.length < 2;
+  const leadsAlone = !input.projectFolders && [...projects.values()][0]!.length < 2;
   return [
     ...pinnedEntries,
     // A lone chat leading Recents would otherwise sit under Pinned with no header of its own.
     ...(leadsAlone ? [RECENTS] : []),
     ...[...projects].flatMap(([fold, chats]): ReadonlyArray<DrawerChatsEntry> => {
       const first = chats[0]!;
-      if (chats.length < 2) return rows(first, false, false);
+      if (!input.projectFolders && chats.length < 2) return rows(first, false, false);
       return [
         {
           type: "project",

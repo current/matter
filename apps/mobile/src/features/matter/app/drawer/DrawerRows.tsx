@@ -159,6 +159,7 @@ export function SidebarNavRow(props: {
  * rows indented under it, folding from the chevron that ends where their times end.
  */
 export function SidebarSectionHeader(props: {
+  readonly project?: boolean;
   readonly title: string;
   readonly edge: number;
   readonly open?: boolean;
@@ -168,13 +169,18 @@ export function SidebarSectionHeader(props: {
   const gt = useGT();
   const scale = useMatterGlyphScale();
   const [pressed, setPressed] = useState(false);
+  const folderTint = useMatterTint();
   const toggles = props.onToggle !== undefined;
   const faded = { opacity: pressed ? 0.6 : 1 };
   // The fold's button lies under the words, so a trailing control (the filter's chip) stays its
   // own VoiceOver element instead of being swallowed by the header's.
   return (
     <View
-      style={[styles.header, { paddingLeft: props.edge, paddingRight: props.edge - TRAILING_INK }]}
+      style={[
+        styles.header,
+        props.project ? { paddingTop: 0, paddingBottom: 0, minHeight: 44 } : null,
+        { paddingLeft: props.edge, paddingRight: props.edge - TRAILING_INK },
+      ]}
     >
       {toggles ? (
         <Pressable
@@ -194,12 +200,19 @@ export function SidebarSectionHeader(props: {
         pointerEvents={toggles ? "none" : "auto"}
         accessibilityElementsHidden={toggles}
         importantForAccessibility={toggles ? "no-hide-descendants" : "auto"}
-        style={[styles.label, faded]}
+        style={[
+          styles.label,
+          faded,
+          props.project ? { flexDirection: "row", alignItems: "center", gap: 10 } : null,
+        ]}
       >
+        {props.project ? <MSymbol name="folder" size={20} tintColor={folderTint} /> : null}
         <MText
-          variant="footnote"
+          variant={props.project ? "subheadline" : "footnote"}
+          numberOfLines={props.project ? 1 : undefined}
+          style={props.project ? { flexShrink: 1 } : undefined}
           weight="600"
-          color="secondaryLabel"
+          color={props.project ? "label" : "secondaryLabel"}
           accessibilityRole={toggles ? undefined : "header"}
         >
           {props.title}
@@ -428,6 +441,7 @@ function firstSentence(text: string): string {
 }
 
 function DrawerChatRowView(props: {
+  readonly outline?: boolean;
   readonly entry: DrawerChat;
   readonly selected: boolean;
   readonly edge: number;
@@ -485,6 +499,7 @@ function DrawerChatRowView(props: {
       style={[
         styles.chatRow,
         oneLine && styles.oneLine,
+        props.outline && oneLine && { minHeight: 44 },
         { marginHorizontal: margin, paddingRight: props.edge - margin - TRAILING_INK },
       ]}
     >
@@ -502,7 +517,20 @@ function DrawerChatRowView(props: {
               still start on the sidebar's one text column, and its mark moves in beside them, as
               Mail's unread dot sits by its sender. A subagent steps in one more level, its mark
               under its parent's title, as an outline indents a child. */}
-          {tiled ? null : (
+          {props.outline ? (
+            <View style={{ width: nested ? 34 : 16, alignSelf: "stretch" }}>
+              <View
+                style={{
+                  position: "absolute",
+                  left: 13,
+                  top: -9,
+                  bottom: -9,
+                  width: 1,
+                  backgroundColor: MatterColors.secondaryFill,
+                }}
+              />
+            </View>
+          ) : tiled ? null : (
             <View style={{ width: tile + TILE_GAP + (nested ? gutter + GUTTER_GAP : 0) }} />
           )}
           {/* Beside a tile the mark centres on the row, as Messages' unread dot does by its
