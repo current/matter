@@ -11,6 +11,7 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
 import { BUILD_ENV } from "./build-env.mjs";
+import { lastUpstreamCommit, mergeUpstream, UPSTREAM_URL } from "./upstream-merge.mjs";
 
 const { values } = NodeUtil.parseArgs({
   allowNegative: true,
@@ -34,7 +35,6 @@ const buildRoot = NodePath.resolve(
   values["build-root"] ?? NodePath.join(NodePath.dirname(repoRoot), "matter-ship"),
 );
 const signingDir = NodePath.join(NodeOS.homedir(), ".antimatter-signing");
-const UPSTREAM_URL = "https://github.com/pingdotgg/t3code.git";
 const FORK_URL = "https://github.com/current/matter.git";
 const NODE = "node@26.13.1";
 const BUNDLE_ID = "com.current.antimatter";
@@ -104,11 +104,18 @@ const git = (args, options = {}) => run("git", args, { cwd: buildRoot, ...option
 const mise = (args, options = {}) => run("mise", ["exec", NODE, "--", ...args], options);
 
 function nightlyTags(remote) {
-  return read("git", ["ls-remote", "--tags", remote, "v*-nightly.*"], { cwd: repoRoot })
-    .split("\n")
-    .map((line) => line.split("refs/tags/")[1])
-    .filter((tag) => tag && !tag.endsWith("^{}"))
-    .map((tag) => ({ tag, match: /^v(.+-nightly\.(\d{8}))\.(\d+)$/.exec(tag) }))
+  const commits = new Map();
+  for (const line of read("git", ["ls-remote", "--tags", remote, "v*-nightly.*"], {
+    cwd: repoRoot,
+  }).split("\n")) {
+    const [sha, ref] = line.split("\t");
+    const tag = ref?.split("refs/tags/")[1];
+    if (!tag) continue;
+    const name = tag.replace(/\^\{\}$/, "");
+    if (tag.endsWith("^{}") || !commits.has(name)) commits.set(name, sha);
+  }
+  return [...commits]
+    .map(([tag, sha]) => ({ tag, sha, match: /^v(.+-nightly\.(\d{8}))\.(\d+)$/.exec(tag) }))
     .filter((entry) => entry.match !== null);
 }
 
@@ -138,20 +145,12 @@ if (values.upstream) {
 } else {
   step(`Finding the upstream nightly ${values.ref} already contains`);
   // The version follows the last upstream nightly merged into the ref, so the next CI
-  // release (which merges a newer one) still shows up as an update. Fork release tags match
-  // the same pattern and are reachable from the ref too, so only upstream's own tags count.
-  const merged = new Set(
-    read("git", ["tag", "--merged", mainSha, "--list", "v*-nightly.*"], { cwd: repoRoot }).split(
-      "\n",
-    ),
-  );
-  upstreamTag = nightlyTags(UPSTREAM_URL)
-    .filter((entry) => merged.has(entry.tag))
-    .sort(byNightlyOrder)
-    .at(-1)?.tag;
+  // release (which merges a newer one) still shows up as an update.
+  const merged = lastUpstreamCommit(repoRoot, mainSha);
+  upstreamTag = nightlyTags(UPSTREAM_URL).find((entry) => entry.sha === merged)?.tag;
   if (!upstreamTag) {
     throw new Error(
-      `No upstream nightly tag is merged into ${values.ref}; run git fetch upstream --tags.`,
+      `${values.ref} last merged upstream ${merged}, which no upstream nightly tag names.`,
     );
   }
 }
@@ -179,29 +178,11 @@ git(["reset", "--hard", "--quiet"]);
 git(["clean", "-fdq", "-e", "node_modules", "-e", ".t3"]);
 git(["checkout", "--quiet", "--detach", mainSha]);
 if (values.upstream) {
-  git([
-    "fetch",
-    "--quiet",
-    "--no-tags",
-    UPSTREAM_URL,
-    `refs/tags/${upstreamTag}:refs/tags/${upstreamTag}`,
-  ]);
-  try {
-    git([
-      "-c",
-      "user.name=matter-ship",
-      "-c",
-      "user.email=matter-ship@localhost",
-      "merge",
-      "--quiet",
-      "--no-edit",
-      upstreamTag,
-    ]);
-  } catch {
-    const files = read("git", ["diff", "--name-only", "--diff-filter=U"], { cwd: buildRoot });
-    git(["merge", "--abort"]);
+  const merge = mergeUpstream({ cwd: buildRoot, tag: upstreamTag, url: UPSTREAM_URL });
+  if (merge.status === "conflict") {
     throw new Error(
-      `Merging ${upstreamTag} into ${values.ref} conflicts in:\n${files}\nResolve it on main first, ` +
+      `Merging ${upstreamTag} into ${values.ref} conflicts in:\n${merge.files.join("\n")}\n` +
+        `Merge it on main first (node matter/upstream-merge.mjs ${upstreamTag} --resolve), ` +
         `or rerun with --no-upstream to ship ${values.ref} without the newest upstream nightly.`,
     );
   }

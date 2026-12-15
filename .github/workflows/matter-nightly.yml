@@ -134,8 +134,8 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       UPSTREAM_TAG: ${{ needs.plan.outputs.upstream_tag }}
     steps:
-      # Single-branch shallow fetch (14 days) skips 500+ stale branches, tags, and
-      # the vendored .repos/ tree; Merge below unshallows if the merge base is older.
+      # Single-branch shallow fetch (14 days) skips tags and the vendored .repos/ tree;
+      # Merge below unshallows if no upstream sync is that recent.
       - name: Checkout main
         env:
           GIT_TERMINAL_PROMPT: "0"
@@ -157,27 +157,26 @@ jobs:
           echo "main_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git config user.name "matter-bot"
           git config user.email "matter-bot@users.noreply.github.com"
-          git fetch --no-tags --shallow-since="14 days ago" "https://github.com/${UPSTREAM}.git" "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}" || \
-            git fetch --no-tags --depth=200 "https://github.com/${UPSTREAM}.git" "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
-          if ! git merge-base HEAD "${UPSTREAM_TAG}" >/dev/null 2>&1; then
-            echo "Merge base is older than 14 days; unshallowing main and ${UPSTREAM_TAG}..."
-            if [[ -f .git/shallow ]]; then
-              git fetch --no-tags --unshallow origin "refs/heads/main:refs/remotes/origin/main"
-            fi
-            git fetch --no-tags "https://github.com/${UPSTREAM}.git" "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
+          # main shares no history with upstream: each sync records the upstream commit it took
+          # in an Upstream-Commit trailer, which the merge uses as its base.
+          if [[ -z "$(git log -1 --grep='^Upstream-Commit: ' --format=%H HEAD)" && -f .git/shallow ]]; then
+            git fetch --no-tags --unshallow origin "refs/heads/main:refs/remotes/origin/main"
           fi
-          if ! git merge --no-edit "${UPSTREAM_TAG}"; then
-            files=$(git diff --name-only --diff-filter=U)
-            git merge --abort
+          status=0
+          out=$(node matter/upstream-merge.mjs "${UPSTREAM_TAG}" 2>&1) || status=$?
+          echo "$out"
+          if [[ $status -eq 2 ]]; then
+            files=$(printf '%s\n' "$out" | sed '1d;$d')
             echo "conflict=true" >> "$GITHUB_OUTPUT"
             title="Matter: merge conflict with ${UPSTREAM_TAG}"
-            body=$(printf 'Merging upstream `%s` into `main` conflicts in:\n\n```\n%s\n```\n\nResolve it locally: `git fetch upstream --tags && git merge %s`, then push main. Builds resume on the push.\n' "$UPSTREAM_TAG" "$files" "$UPSTREAM_TAG")
+            body=$(printf 'Merging upstream `%s` into `main` conflicts in:\n\n```\n%s\n```\n\nResolve it locally: `git fetch upstream --tags && node matter/upstream-merge.mjs %s --resolve`, fix and `git add` the files, run `node matter/upstream-merge.mjs --continue`, then push main. Builds resume on the push.\n' "$UPSTREAM_TAG" "$files" "$UPSTREAM_TAG")
             if [[ -z "$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')" ]]; then
               gh issue create --title "$title" --body "$body" || true
             fi
             echo "::error::Merge conflict with ${UPSTREAM_TAG}: ${files//$'\n'/, }"
             exit 1
           fi
+          [[ $status -eq 0 ]] || exit "$status"
 
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps

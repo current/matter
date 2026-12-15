@@ -147,11 +147,46 @@ export function runLand(options = {}) {
       }
     }
   };
+  // main's history was rewritten on 2026-12-14 to hold only Chris's commits (same trees).
+  // A branch cut from the old history shares no commit with main, so its own commits are
+  // replayed from where it left the old main (refs/matter/old-main).
   const rebaseOntoMain = () => {
-    const base = read("git", ["merge-base", "HEAD", "main"], { cwd: topLevel });
-    carryLocalEdits(topLevel, base, "main", () =>
-      run("git", ["rebase", "main"], { cwd: topLevel }),
-    );
+    let base;
+    let args = ["rebase", "main"];
+    try {
+      base = read("git", ["merge-base", "HEAD", "main"], { cwd: topLevel });
+    } catch {
+      base = read("git", ["merge-base", "HEAD", "refs/matter/old-main"], { cwd: topLevel });
+      args = ["rebase", "--onto", "main", base];
+    }
+    carryLocalEdits(topLevel, base, "main", () => run("git", args, { cwd: topLevel }));
+  };
+  // GitHub lists every commit author and Co-authored-by trailer on main as a contributor, and
+  // main holds only the repo owner's commits.
+  const ensureOwnCommits = () => {
+    const owner = read("git", ["config", "user.email"], { cwd: mainCheckout });
+    let range = "origin/main..main";
+    try {
+      read("git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: mainCheckout });
+    } catch {
+      range = "main";
+    }
+    const foreign = read(
+      "git",
+      ["log", "--format=%h %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)", range],
+      { cwd: mainCheckout },
+    )
+      .split("\n")
+      .filter((line) => {
+        const [, email, coAuthors] = line.split(" ");
+        return line && (email !== owner || Boolean(coAuthors));
+      });
+    if (foreign.length > 0) {
+      throw new Error(
+        `main has commits not authored by ${owner} alone (author, co-authors):\n${foreign.join("\n")}\n` +
+          "Rewrite them as your own commits without Co-authored-by trailers before pushing.",
+      );
+    }
   };
   const fastForwardMain = () =>
     carryLocalEdits(mainCheckout, "HEAD", branch, () =>
@@ -204,6 +239,7 @@ export function runLand(options = {}) {
   }
 
   if (push) {
+    ensureOwnCommits();
     step("Push origin main");
     run("git", ["-C", mainCheckout, "push", "origin", "main"]);
   }
