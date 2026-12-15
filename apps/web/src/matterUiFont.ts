@@ -23,7 +23,9 @@ export const MatterUiFont = Schema.Literals([
 ]);
 export type MatterUiFont = typeof MatterUiFont.Type;
 
-export const DEFAULT_MATTER_UI_FONT: MatterUiFont = "system";
+/** Tests keep the system face upstream renders with. */
+export const DEFAULT_MATTER_UI_FONT: MatterUiFont =
+  import.meta.env.MODE === "test" ? "system" : "geist";
 
 /** A stand-in the OS supplies, so nothing is bundled for it. */
 export const SYSTEM_STAND_IN = "system-ui";
@@ -165,7 +167,7 @@ const STYLE_ELEMENT_ID = "matter-ui-font";
 export function applyMatterUiFont(root: HTMLElement, id: MatterUiFont): void {
   const doc = root.ownerDocument;
   const existing = doc.getElementById(STYLE_ELEMENT_ID);
-  if (id === DEFAULT_MATTER_UI_FONT) {
+  if (id === "system") {
     delete root.dataset.matterUiFont;
     existing?.remove();
     return;

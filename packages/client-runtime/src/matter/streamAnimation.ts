@@ -14,7 +14,7 @@ export const MATTER_STREAM_ANIMATION_IDS = [
 ] as const;
 export type MatterStreamAnimationId = (typeof MATTER_STREAM_ANIMATION_IDS)[number];
 
-export const DEFAULT_MATTER_STREAM_ANIMATION: MatterStreamAnimationId = "instant";
+export const DEFAULT_MATTER_STREAM_ANIMATION: MatterStreamAnimationId = "phrase";
 
 /**
  * The styles the native app plays. The native markdown view fades words and paces text itself;

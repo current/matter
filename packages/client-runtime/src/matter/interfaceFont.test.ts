@@ -17,13 +17,14 @@ describe("parseStoredInterfaceFont", () => {
     expect(parseStoredInterfaceFont(stored("ibm-plex-sans"))).toBe("ibm-plex-sans");
   });
 
-  it("reads anything else as the system font", () => {
-    expect(parseStoredInterfaceFont(null)).toBe("system");
-    expect(parseStoredInterfaceFont("not json")).toBe("system");
-    expect(parseStoredInterfaceFont("null")).toBe("system");
+  it("reads anything else as the default face", () => {
+    expect(parseStoredInterfaceFont(stored("system"))).toBe("system");
+    expect(parseStoredInterfaceFont(null)).toBe("geist");
+    expect(parseStoredInterfaceFont("not json")).toBe("geist");
+    expect(parseStoredInterfaceFont("null")).toBe("geist");
     // A desktop-only face (licensed, no bundled stand-in on the phone).
-    expect(parseStoredInterfaceFont(stored("berkeley-mono"))).toBe("system");
-    expect(parseStoredInterfaceFont(stored(3))).toBe("system");
+    expect(parseStoredInterfaceFont(stored("berkeley-mono"))).toBe("geist");
+    expect(parseStoredInterfaceFont(stored(3))).toBe("geist");
   });
 });
 

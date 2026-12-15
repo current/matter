@@ -68,7 +68,7 @@ describe("islandSettingsStore", () => {
       },
     });
     expect(rejected.voiceAssistant.elevenlabsModel).toBe("eleven_v4_turbo");
-    expect(rejected.voiceAssistant.elevenlabsVoice).toBe("SAz9YHcvj6GT2YYXdXww");
+    expect(rejected.voiceAssistant.elevenlabsVoice).toBe("EXAVITQu4vr4xnSDxMaL");
     expect(rejected.voiceAssistant.elevenlabsCustomVoiceId).toBe("");
     expect(rejected.voiceAssistant.elevenlabsStability).toBe(1);
     expect(rejected.voiceAssistant.elevenlabsSpeed).toBe(0.7);

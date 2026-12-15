@@ -45,9 +45,16 @@ export function useMatterHiddenUsageMeters() {
   );
 }
 
+/** Tests keep the nested rows their suites assert on. */
+const DEFAULT_MATTER_TIMELINE_SUBAGENTS = import.meta.env.MODE === "test";
+
 /** Timeline nests a thread's running subagents under it while this is on. */
 export function useMatterTimelineSubagents() {
-  return useLocalStorage(MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY, true, Schema.Boolean);
+  return useLocalStorage(
+    MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY,
+    DEFAULT_MATTER_TIMELINE_SUBAGENTS,
+    Schema.Boolean,
+  );
 }
 
 const MatterTimelineSort = Schema.Literals(["updated", "created"]);

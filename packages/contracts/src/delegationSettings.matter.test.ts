@@ -21,8 +21,8 @@ describe("Matter delegation settings", () => {
     expect(DEFAULT_SERVER_SETTINGS.mattrMultiProviderDelegation).toBe(true);
     expect(DEFAULT_SERVER_SETTINGS.mattrDelegationExcludedInstanceIds).toEqual([]);
     expect(DEFAULT_SERVER_SETTINGS.mattrDelegationBalanceByPace).toBe(true);
-    expect(decoded.mattrDelegationMaxPerAccount).toBe(4);
-    expect(DEFAULT_SERVER_SETTINGS.mattrDelegationMaxPerAccount).toBe(4);
+    expect(decoded.mattrDelegationMaxPerAccount).toBe(0);
+    expect(DEFAULT_SERVER_SETTINGS.mattrDelegationMaxPerAccount).toBe(0);
   });
 
   it("keeps a saved choice", () => {

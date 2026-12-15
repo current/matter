@@ -40,7 +40,7 @@ export const ICON_PACK_OPTIONS: ReadonlyArray<{
   { id: "lucide-orca", label: "Lucide · Orca", shortLabel: "Orca" },
 ];
 
-export const DEFAULT_ICON_PACK: IconPackId = "sf-symbols-fill";
+export const DEFAULT_ICON_PACK: IconPackId = "hugeicons";
 const STORAGE_KEY = "mattr:icon-pack:v1";
 
 /** lucide name → [svg body, viewBox] */

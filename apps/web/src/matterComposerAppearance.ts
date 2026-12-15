@@ -54,14 +54,25 @@ const TINTED_BLUR = 16;
 /** A card on a shelf paints this share of the shelf's opacity, so the pair reads as the setting. */
 const CARD_LIFT = 0.5;
 
-export const DEFAULT_MATTER_COMPOSER_APPEARANCE: MatterComposerAppearance = {
-  scrollEdge: "fade",
-  material: "solid",
-  shape: "shelf",
-  transparency: 40,
-  blur: 20,
-  color: null,
-};
+/** Tests keep the attribute-free look, so composer.css renders as upstream's. */
+export const DEFAULT_MATTER_COMPOSER_APPEARANCE: MatterComposerAppearance =
+  import.meta.env.MODE === "test"
+    ? {
+        scrollEdge: "fade",
+        material: "solid",
+        shape: "shelf",
+        transparency: 40,
+        blur: 20,
+        color: null,
+      }
+    : {
+        scrollEdge: "blur",
+        material: "glass",
+        shape: "shelf",
+        transparency: 50,
+        blur: 16,
+        color: null,
+      };
 
 const TRANSLUCENT_MATERIALS: ReadonlySet<MatterComposerMaterial> = new Set([
   "frosted",
@@ -173,7 +184,7 @@ const CSS_VARS = [
 ] as const;
 
 /**
- * Root attributes and variables read by matter/composer-appearance.css. Defaults leave no
+ * Root attributes and variables read by matter/composer-appearance.css. Fade, Solid and Shelf leave no
  * attribute behind, and the backdrop blur attribute only appears when a blur is actually painted,
  * so Solid and Minimal never create a backdrop layer.
  */

@@ -57,7 +57,7 @@ async function renderSettings(settings: Partial<ClientSettings> = {}) {
 
 describe("MatterShellAppearanceSettings", () => {
   it("hides the intensity rows for Solid and shows the color swatches", async () => {
-    await using _screen = await renderSettings();
+    await using _screen = await renderSettings({ shellMaterial: "solid" });
     await expect.element(page.getByRole("group", { name: "Shell color" })).toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Default" }))
@@ -71,8 +71,8 @@ describe("MatterShellAppearanceSettings", () => {
     await using _screen = await renderSettings({ shellMaterial: "blur" });
     const transparency = page.getByRole("slider", { name: "Shell transparency" });
     const blur = page.getByRole("slider", { name: "Blur amount" });
-    await expect.element(transparency).toHaveValue("50");
-    await expect.element(blur).toHaveValue("60");
+    await expect.element(transparency).toHaveValue("15");
+    await expect.element(blur).toHaveValue("100");
 
     await userEvent.fill(transparency, "80");
     expect(state.updateSettings).toHaveBeenLastCalledWith({ shellTransparency: 80 });

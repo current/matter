@@ -157,7 +157,7 @@ export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePresetSetting> = [
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
 export const MAX_MATTER_DELEGATION_PER_ACCOUNT = 8;
-const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 4;
+const DEFAULT_MATTER_DELEGATION_MAX_PER_ACCOUNT = 0;
 export const MatterDelegationMaxPerAccount = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: MAX_MATTER_DELEGATION_PER_ACCOUNT }),
 );
@@ -169,11 +169,11 @@ export const GlassOpacity = Schema.Int.check(
   }),
 );
 export type GlassOpacity = typeof GlassOpacity.Type;
-const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
+const DEFAULT_GLASS_OPACITY: GlassOpacity = 100;
 
 export const ShellMaterial = Schema.Literals(["solid", "transparent", "blur", "liquid-glass"]);
 export type ShellMaterial = typeof ShellMaterial.Type;
-const DEFAULT_SHELL_MATERIAL: ShellMaterial = "solid";
+const DEFAULT_SHELL_MATERIAL: ShellMaterial = "liquid-glass";
 
 export const MIN_SHELL_GRAIN = 0;
 export const MAX_SHELL_GRAIN = 100;
@@ -184,7 +184,7 @@ export const ShellGrain = Schema.Int.check(
   }),
 );
 export type ShellGrain = typeof ShellGrain.Type;
-const DEFAULT_SHELL_GRAIN: ShellGrain = 0;
+const DEFAULT_SHELL_GRAIN: ShellGrain = 35;
 
 // Matter: how see-through the frame is for non-solid materials, the Blur material's native blur
 // radius, the Liquid Glass style, and an Arc-style frame color (null keeps the theme's frame).
@@ -194,7 +194,7 @@ export const ShellTransparency = Schema.Int.check(
   Schema.isBetween({ minimum: MIN_SHELL_TRANSPARENCY, maximum: MAX_SHELL_TRANSPARENCY }),
 );
 export type ShellTransparency = typeof ShellTransparency.Type;
-const DEFAULT_SHELL_TRANSPARENCY: ShellTransparency = 50;
+const DEFAULT_SHELL_TRANSPARENCY: ShellTransparency = 15;
 
 export const MIN_SHELL_BLUR = 0;
 export const MAX_SHELL_BLUR = 100;
@@ -202,7 +202,7 @@ export const ShellBlur = Schema.Int.check(
   Schema.isBetween({ minimum: MIN_SHELL_BLUR, maximum: MAX_SHELL_BLUR }),
 );
 export type ShellBlur = typeof ShellBlur.Type;
-const DEFAULT_SHELL_BLUR: ShellBlur = 60;
+const DEFAULT_SHELL_BLUR: ShellBlur = 100;
 
 export const ShellGlassStyle = Schema.Literals(["regular", "clear"]);
 export type ShellGlassStyle = typeof ShellGlassStyle.Type;
@@ -271,7 +271,7 @@ export const EnvironmentIdentificationMode = Schema.Literals([
   "none",
 ]);
 export type EnvironmentIdentificationMode = typeof EnvironmentIdentificationMode.Type;
-export const DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE: EnvironmentIdentificationMode = "artwork";
+export const DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE: EnvironmentIdentificationMode = "none";
 
 export const SnapShotKeyChord = KeybindingShortcut.check(
   Schema.makeFilter(
@@ -586,7 +586,7 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   fontFamilyCode: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   fontFamilyComposer: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  fontFamilySans: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  fontFamilySans: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed("Geneva"))),
   fontFamilyTerminal: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
 
   fontSmoothing: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -598,7 +598,7 @@ export const ClientSettingsSchema = Schema.Struct({
   githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   labsWarningAccepted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   persistComposerContextStrip: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
+    Schema.withDecodingDefault(Effect.succeed(false)),
   ),
 
   favorites: ModelFavorites.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
@@ -716,7 +716,7 @@ export const ClientSettingsSchema = Schema.Struct({
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
-  mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 export type ClientSettingsPatch = Partial<ClientSettings>;
@@ -1484,12 +1484,12 @@ export const StorageCleanupSettings = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
   ),
-  worktreeAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  worktreeAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(14))),
   worktreeSettledAfterDays: SettledWorktreeRetentionDays.pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
+    Schema.withDecodingDefault(Effect.succeed(2)),
   ),
-  worktreeOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  worktreeOnDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  worktreeOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  worktreeOnDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   worktreeUnchanged: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   browserArtifactsAfterDays: StorageRetentionDays.pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -1532,7 +1532,7 @@ export const ServerSettings = Schema.Struct({
 
   worktreesDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** macOS only, Labs beta: clone new worktrees from a cached checkout instead of writing every file. */
-  fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Server-maintained history keeps old worktrees eligible for cleanup and review diffs. */
   previousWorktreesDirectories: Schema.Array(TrimmedString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -1595,7 +1595,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   fallbackToAvailableAccounts: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
+    Schema.withDecodingDefault(Effect.succeed(true)),
   ),
   /** Matter: instances automatic account switching never moves work onto. */
   fallbackExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
@@ -1632,9 +1632,9 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
 
-  enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Enabling the Device panel must not grant providers device control. */
-  enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   deviceHosts: SshDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
@@ -1650,9 +1650,9 @@ export const ServerSettings = Schema.Struct({
   ),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Off keeps provider usage out of agent context. */
-  agentUsageLimitsVisible: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  agentUsageLimitsVisible: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -1688,7 +1688,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
-  mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Matter: run one copy of each shareable stdio MCP server per machine or project, reached over HTTP. */
   matterSharedMcpEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Matter: per-server sharing, by server name; a name left out takes the suggested scope. */

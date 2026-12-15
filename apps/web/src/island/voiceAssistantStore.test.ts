@@ -489,7 +489,9 @@ describe("ElevenLabs TTS preferences", () => {
         useSpeakerBoost: true,
       },
     });
-    expect(buildVoiceSpeakOptions(DEFAULT_VOICE_ASSISTANT_SETTINGS)).toEqual({
+    expect(
+      buildVoiceSpeakOptions({ ...DEFAULT_VOICE_ASSISTANT_SETTINGS, ttsProvider: "auto" }),
+    ).toEqual({
       provider: "auto",
       model: "eleven_v4_turbo",
       speed: 1.08,
@@ -520,7 +522,7 @@ describe("ElevenLabs TTS preferences", () => {
     ).toEqual({
       ttsProvider: "deepgram",
       elevenlabsModel: "eleven_v4_turbo",
-      elevenlabsVoice: "SAz9YHcvj6GT2YYXdXww",
+      elevenlabsVoice: "EXAVITQu4vr4xnSDxMaL",
       deepgramVoice: "aura-2-orion-en",
       customVoiceId: "",
       stability: 0.5,
@@ -1029,7 +1031,10 @@ describe("streamed voice turns", () => {
     await vi.waitFor(() => expect(players[0]?.ended).toBe(true));
     expect(players[0]!.chunks).toEqual(["First one.", "Second one."]);
     expect(getVoiceAssistantState().speaking).toBe(true);
-    expect(body).toMatchObject({ utterance: "focus the window", speak: { provider: "auto" } });
+    expect(body).toMatchObject({
+      utterance: "focus the window",
+      speak: { provider: "elevenlabs" },
+    });
 
     players[0]!.finish();
     const response = await turn;

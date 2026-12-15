@@ -77,16 +77,15 @@ async function dispatchEscape(input: { element(): Element }) {
 describe("TypographySection", () => {
   it("trims whitespace from font family input before saving", async () => {
     using _storage = setup(null);
+    state.settings = { ...DEFAULT_UNIFIED_SETTINGS, fontFamilySans: "" };
     await using screen = await render(<TypographySection />);
     using _timers = fakeTimers();
     const input = screen.getByRole("textbox", { name: "Interface font family" });
-    const resetButton = screen.getByRole("button", { name: "Reset interface font to default" });
 
     const initialSettings = state.settings;
     await input.fill("   ");
     await userEvent.keyboard("{Enter}");
     await expect.element(input).toHaveValue("");
-    await expect.element(resetButton).not.toBeInTheDocument();
     expect(state.settings).toBe(initialSettings);
 
     await input.fill("  monospace  ");

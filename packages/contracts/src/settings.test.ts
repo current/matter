@@ -38,13 +38,13 @@ const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 describe("storage cleanup settings", () => {
-  it("keeps cleanup disabled for existing installations", () => {
+  it("cleans up worktrees by default without a legacy cleanup mode", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
     expect(decodeServerSettings({}).storageCleanup).toEqual({
-      worktreeAfterDays: null,
-      worktreeSettledAfterDays: null,
-      worktreeOnMerge: false,
-      worktreeOnDelete: false,
+      worktreeAfterDays: 14,
+      worktreeSettledAfterDays: 2,
+      worktreeOnMerge: true,
+      worktreeOnDelete: true,
       worktreeUnchanged: false,
       worktreeKeepWhen: "uncommitted-changes",
       browserArtifactsAfterDays: null,
@@ -77,10 +77,10 @@ describe("storage cleanup settings", () => {
 });
 
 describe("ServerSettings agent usage limits", () => {
-  it("keeps usage hidden from agents for settings without a saved value", () => {
-    expect(decodeServerSettings({}).agentUsageLimitsVisible).toBe(false);
-    expect(decodeServerSettingsPatch({ agentUsageLimitsVisible: true })).toEqual({
-      agentUsageLimitsVisible: true,
+  it("shows usage to agents for settings without a saved value", () => {
+    expect(decodeServerSettings({}).agentUsageLimitsVisible).toBe(true);
+    expect(decodeServerSettingsPatch({ agentUsageLimitsVisible: false })).toEqual({
+      agentUsageLimitsVisible: false,
     });
   });
 });

@@ -74,6 +74,7 @@ describe("icon pack store", () => {
   });
 
   it("keeps the last pack on screen until a lazy pack loads, then switches", async () => {
+    localStorage.setItem("mattr:icon-pack:v1", "sf-symbols-fill");
     vi.resetModules();
     const store = await import("../../../matter/icons/iconPack");
     expect(store.getIconPackState()).toMatchObject({
@@ -134,6 +135,6 @@ describe("icon pack store", () => {
     localStorage.setItem("mattr:icon-pack:v1", "iconoir");
     vi.resetModules();
     const store = await import("../../../matter/icons/iconPack");
-    expect(store.getIconPack()).toBe("sf-symbols-fill");
+    expect(store.getIconPack()).toBe("hugeicons");
   });
 });

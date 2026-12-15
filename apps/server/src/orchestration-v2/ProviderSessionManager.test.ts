@@ -2148,6 +2148,7 @@ it.effect(
             mcpConfigs,
             serverSettingsLayer: ServerSettings.layerTest({
               enableAgentBrowserAccess: false,
+              enableAgentDeviceAccess: false,
             }).pipe(Layer.orDie),
           }),
         ),

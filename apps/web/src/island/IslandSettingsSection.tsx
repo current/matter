@@ -174,8 +174,8 @@ const ELEVENLABS_VOICE_OPTIONS: ReadonlyArray<{
   readonly value: string;
   readonly label: string;
 }> = [
-  { value: "SAz9YHcvj6GT2YYXdXww", label: msg("River (relaxed, default)") },
-  { value: "EXAVITQu4vr4xnSDxMaL", label: msg("Sarah (reassuring)") },
+  { value: "SAz9YHcvj6GT2YYXdXww", label: msg("River (relaxed)") },
+  { value: "EXAVITQu4vr4xnSDxMaL", label: msg("Sarah (reassuring, default)") },
   { value: "cgSgspJ2msm6clMCkdW9", label: msg("Jessica (playful)") },
   { value: "cjVigY5qzO86Huf0OWal", label: msg("Eric (smooth)") },
   { value: "CwhRBWXzGAHq8TQ4Fs17", label: msg("Roger (laid-back)") },

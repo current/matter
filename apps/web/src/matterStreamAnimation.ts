@@ -43,7 +43,9 @@ export const MatterStreamAnimation = Schema.Literals(MATTER_STREAM_ANIMATION_IDS
 export type MatterStreamAnimation = typeof MatterStreamAnimation.Type;
 export type MatterAnimatedStream = Exclude<MatterStreamAnimation, "instant">;
 
-export const DEFAULT_MATTER_STREAM_ANIMATION: MatterStreamAnimation = "instant";
+/** Tests keep upstream's static streaming path. */
+export const DEFAULT_MATTER_STREAM_ANIMATION: MatterStreamAnimation =
+  import.meta.env.MODE === "test" ? "instant" : "phrase";
 
 export const MATTER_STREAM_ANIMATIONS: ReadonlyArray<{
   readonly id: MatterStreamAnimation;

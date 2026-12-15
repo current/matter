@@ -136,10 +136,11 @@ export interface VoiceAssistantSettings {
 export const DEFAULT_VOICE_ASSISTANT_SETTINGS: VoiceAssistantSettings = {
   defaultMode: "smart",
   speakReplies: true,
-  ttsProvider: "auto",
+  ttsProvider: "elevenlabs",
   ttsVoice: "",
   elevenlabsModel: DEFAULT_ELEVENLABS_MODEL,
-  elevenlabsVoice: DEFAULT_ELEVENLABS_VOICE,
+  // Sarah; the server's own fallback (`DEFAULT_ELEVENLABS_VOICE`) stays River.
+  elevenlabsVoice: "EXAVITQu4vr4xnSDxMaL",
   elevenlabsCustomVoiceId: "",
   elevenlabsStability: DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability,
   elevenlabsSimilarityBoost: DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost,

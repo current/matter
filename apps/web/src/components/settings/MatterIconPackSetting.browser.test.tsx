@@ -44,7 +44,7 @@ describe("MatterIconPackSetting", () => {
     );
     const trigger = page.getByRole("combobox", { name: "Icon pack" });
     const probe = page.getByTestId("pack-probe");
-    await expect.element(trigger).toHaveTextContent("SF Symbols Fill");
+    await expect.element(trigger).toHaveTextContent("Hugeicons · Synara");
     await expect.element(probe).toHaveTextContent(DEFAULT_ICON_PACK);
 
     await userEvent.click(trigger);

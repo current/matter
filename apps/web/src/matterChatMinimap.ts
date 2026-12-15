@@ -11,7 +11,7 @@ export type MatterChatMinimapMode = typeof MatterChatMinimapMode.Type;
 
 /** Tests keep upstream's minimap ("always" renders it untouched). */
 export const DEFAULT_MATTER_CHAT_MINIMAP: MatterChatMinimapMode =
-  import.meta.env.MODE === "test" ? "always" : "auto";
+  import.meta.env.MODE === "test" ? "always" : "hover";
 
 export const MATTER_CHAT_MINIMAP_MODES: ReadonlyArray<{
   readonly id: MatterChatMinimapMode;

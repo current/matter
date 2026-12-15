@@ -12,9 +12,13 @@ import { writeFileAtomically } from "../../../lib/atomic-file";
 // without a field in upstream's preferences schema.
 const FILE_NAME = "matter-stream-animation.json";
 
-let animation: MatterNativeStreamAnimationId = parseMatterNativeStreamAnimation(
-  DEFAULT_MATTER_STREAM_ANIMATION,
-);
+/** Android keeps Instant until the device picks another style. */
+const DEFAULT_ANIMATION: MatterNativeStreamAnimationId =
+  process.env.EXPO_OS === "ios"
+    ? parseMatterNativeStreamAnimation(DEFAULT_MATTER_STREAM_ANIMATION)
+    : "instant";
+
+let animation = DEFAULT_ANIMATION;
 let changedBeforeLoad = false;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();

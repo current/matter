@@ -9,8 +9,8 @@ describe("Matter shell settings", () => {
   it("fills defaults for settings files written before the shell controls existed", () => {
     const decoded = decodeClientSettings({ shellMaterial: "blur", shellGrain: 20 });
     expect(decoded.shellMaterial).toBe("blur");
-    expect(decoded.shellTransparency).toBe(50);
-    expect(decoded.shellBlur).toBe(60);
+    expect(decoded.shellTransparency).toBe(15);
+    expect(decoded.shellBlur).toBe(100);
     expect(decoded.shellGlassStyle).toBe("regular");
     expect(decoded.shellColor).toBeNull();
     expect(DEFAULT_CLIENT_SETTINGS.shellColor).toBeNull();

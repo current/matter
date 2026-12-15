@@ -1960,9 +1960,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         yield* service.updateSettings({ enableAgentDeviceAccess: false, defaultAutoPull: true });
         assert.isTrue((yield* service.getSettings).defaultAutoPull);
 
-        // The user's own value stays on disk, ready for when the policy is removed.
+        // The policy's value never reaches the file, so the user's own (the default) returns with it.
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
-        assert.isTrue(stored.enableAgentDeviceAccess);
+        assert.notStrictEqual(stored.enableAgentDeviceAccess, false);
       }).pipe(Effect.provide(layerServerSettings(policy))),
     );
 

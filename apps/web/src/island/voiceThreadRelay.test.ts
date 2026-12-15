@@ -1454,7 +1454,11 @@ describe("voice thread relay (a bot's Talk)", () => {
 
   it("speaks in the bot's voice through ElevenLabs, or Voice Mode's own voice without one", () => {
     updateVoiceAssistantSettings({ ttsProvider: "auto", elevenlabsVoice: "VoiceModeVoice" });
-    const settings = { ...DEFAULT_VOICE_ASSISTANT_SETTINGS, elevenlabsVoice: "VoiceModeVoice" };
+    const settings = {
+      ...DEFAULT_VOICE_ASSISTANT_SETTINGS,
+      ttsProvider: "auto" as const,
+      elevenlabsVoice: "VoiceModeVoice",
+    };
     expect(buildRelaySpeakOptions(settings, "BotVoice")).toMatchObject({
       provider: "elevenlabs",
       voice: "BotVoice",

@@ -45,7 +45,7 @@ export const INTERFACE_FONTS: readonly InterfaceFontDefinition[] = [
   { id: "figtree", name: "Figtree", faces: googleFont("figtree", "Figtree", "Figtree") },
 ];
 
-export const DEFAULT_INTERFACE_FONT: InterfaceFontId = "system";
+export const DEFAULT_INTERFACE_FONT: InterfaceFontId = "geist";
 
 const FONTS_BY_ID = new Map(INTERFACE_FONTS.map((font) => [font.id, font]));
 
