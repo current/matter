@@ -59,7 +59,7 @@ import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./Chat
 import { ChatDeckBar } from "./ChatDeckBar";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
-import { ChatHeaderEdge } from "./ChatHeaderEdge";
+import { ChatHeaderEdge, useSideStatusBar } from "./ChatHeaderEdge";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
 import { endPin, makeSendPinState } from "./chatSendToTop";
 import { ChatTranscript } from "./ChatTranscript";
@@ -171,7 +171,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       ? binding.roomId
       : null;
   // The bot's own conversations speak as it: Main, its topics and its side of a room.
-  // The bar heads a bot's Main with its title capsule (`useBotChatTitle`).
+  const sideStatusBar = useSideStatusBar();
   const capsuleBar = owner !== null && owner.bot.mainThreadId === thread.threadId;
   const botChat = useBotChatPresentation(
     owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
@@ -288,7 +288,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                 />
               </BotChatAssignments>
             </BotChatArtifacts>
-            <ChatHeaderEdge statusOnly={capsuleBar} />
+            {!sideStatusBar ? <ChatHeaderEdge statusOnly={capsuleBar} /> : null}
             {deck > 0 ? (
               <ChatDeckBar
                 chat={props.chat}

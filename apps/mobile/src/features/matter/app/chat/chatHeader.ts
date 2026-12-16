@@ -42,6 +42,7 @@ import { asideModelLabel } from "../aside/asideCopy";
 import { useAsideSession } from "../aside/asideStore";
 import { useBotForChat } from "../api/matterBots";
 import { botChatReadOnly } from "../bots/botTopics";
+import { RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
 import { useBotChatTitle } from "../bots/BotChatTitle";
 import {
   useMatterNavigation,
@@ -486,6 +487,15 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   };
 }
 
+function chatTitleOptions(headerTitle: NativeStackNavigationOptions["headerTitle"]) {
+  if (!headerTitle) return { headerTitle: undefined };
+  return {
+    headerTitle,
+    unstable_headerSubtitle: "",
+    scrollEdgeEffects: { top: "hidden", bottom: "soft", left: "hidden", right: "hidden" },
+  } as const;
+}
+
 /**
  * The chat's native bar. A pushed chat leads with Back; one in Home's place (`page`) with the
  * drawer's menu button, if any. In the Duo's tabletop pose the bar keeps only the title: its
@@ -503,7 +513,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     chat,
     placement,
   );
-  const botTitle = useBotChatTitle(chat, subtitle);
+  const side = useSideStatusBar();
+  const chatTitle = useBotChatTitle(chat, subtitle) ?? (side ? RailChatTitle : undefined);
   const minimal = chrome?.zen === true;
   const root = useMatterRootNavigation();
   // In a page a subagent has no stack to pop, so its Back opens the chat it runs under there,
@@ -601,10 +612,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
             // The chat's ground under the bar's glass from the push on, not white until the view mounts.
             contentStyle: { backgroundColor: ground },
           }),
-      // A bot's title carries its own second line.
-      ...(botTitle === null
-        ? { headerTitle: undefined }
-        : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
+      ...chatTitleOptions(chatTitle),
       unstable_headerRightItems: () => items,
     } as NativeStackNavigationOptions;
     if (placement === "page" && setPageBar !== null) setPageBar(chat, options);
@@ -622,7 +630,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     ground,
     back,
     minimal,
-    botTitle,
+    chatTitle,
   ]);
 }
 
@@ -713,7 +721,9 @@ export function useOpeningChatBar(
   const compact = useCompactPageBar(2) || minimal;
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
-  const botTitle = useBotChatTitle(chat, project?.title ?? "");
+  const side = useSideStatusBar();
+  const chatTitle =
+    useBotChatTitle(chat, project?.title ?? "") ?? (side ? RailChatTitle : undefined);
   // A bot's chat has no git menu; Computer takes its place while the bot may browse.
   const owner = useBotForChat(chat, shell);
   const asideId = asideSessionIdOfThread(chat?.threadId);
@@ -751,9 +761,7 @@ export function useOpeningChatBar(
         : null,
       minimal,
     ),
-    ...(botTitle === null
-      ? { headerTitle: undefined }
-      : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
+    ...chatTitleOptions(chatTitle),
     unstable_headerRightItems: () =>
       tabletop
         ? []

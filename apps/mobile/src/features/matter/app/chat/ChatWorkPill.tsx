@@ -50,7 +50,7 @@ import { ComposerFold } from "../composer/ComposerFold";
 import { COMPOSER_SPRING } from "../composer/composerMotion";
 import { composerCircleLook } from "../composer/composerLogic";
 import { useComposerQuietInk } from "../composer/ComposerRow";
-import { GlassControl } from "../ui/GlassMaterial";
+import { ComposerSurface } from "../composer/ComposerSurface";
 import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -275,12 +275,7 @@ function SideChatLane(props: {
 }
 
 function PillGlass({ children }: { readonly children: ReactNode }) {
-  const ground = useChatGround();
-  return (
-    <View style={{ borderRadius: PILL_HEIGHT / 2, backgroundColor: ground.hex }}>
-      <GlassControl radius={PILL_HEIGHT / 2}>{children}</GlassControl>
-    </View>
-  );
+  return <ComposerSurface radius={PILL_HEIGHT / 2}>{children}</ComposerSurface>;
 }
 
 function renderSideChatPill(title: string, indicator: ReactNode) {
