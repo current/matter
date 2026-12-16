@@ -190,7 +190,7 @@
   color: var(--mlr-muted);
 }
 
-/* Servers: a green chip with the first port; the rest live in the Servers panel. */
+/* The first port and overflow share the same neutral ink as the globe. */
 [data-matter-live-server] {
   display: inline-flex;
   flex: none;
@@ -199,10 +199,20 @@
   height: 18px;
   padding-inline: 6px;
   border-radius: 999px;
-  background-color: color-mix(in srgb, var(--mr-add) 14%, transparent);
-  color: var(--mr-add);
+  background-color: color-mix(in srgb, var(--mlr-ink) 8%, transparent);
+  color: color-mix(in srgb, var(--mlr-ink) 65%, var(--mlr-muted));
   font-size: 11px;
   font-weight: 500;
+}
+
+:is([data-matter-live-toggle], [data-matter-live-footer-link]):is(
+    :hover,
+    :focus-visible,
+    [data-popup-open]
+  )
+  [data-matter-live-server] {
+  background-color: color-mix(in srgb, var(--mlr-ink) 12%, transparent);
+  color: var(--mlr-ink);
 }
 
 [data-matter-live-server] svg {

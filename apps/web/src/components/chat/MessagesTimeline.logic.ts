@@ -10,6 +10,7 @@ import {
   worktreeSetupSettledTurn,
 } from "@t3tools/client-runtime/worktree-setup";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
+import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import {
   isLiveSubagentTurnItem,
@@ -706,6 +707,8 @@ type MessagesTimelineRowContent =
       groupedWithPrevious?: boolean;
       /** Set when the message above is a steer too, so the label shows once. */
       continuesSteer?: boolean;
+      /** Steer receipt for the newest user message, or "earlier" for older steers. */
+      steer?: SteerReceipt | "earlier" | null;
     }
   | {
       kind: "assistant-meta";
@@ -2869,19 +2872,71 @@ export function deriveMessagesTimelineRows(
   const result = attachTrailingToolGroupsToAssistant(
     attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
   );
+  const newestUserMessageIndex = result.findLastIndex(
+    (row) => row.kind === "message" && row.message.role === "user",
+  );
   return result.map((row, index) => {
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {
       return { ...row, continuesWorkLog: true };
     }
-    if (!timelineRowIsOwnUserMessage(row)) return row;
+    if (row.kind !== "message" || row.message.role !== "user") return row;
+    const steer = resolveTimelineRowSteer(row, index === newestUserMessageIndex);
+    if (resolveUserMessagePresentation(row.message).attribution !== null) {
+      return steer === null ? row : { ...row, steer };
+    }
     const previous = result[index - 1];
     const groupedWithNext = timelineRowIsOwnUserMessage(result[index + 1]);
     const groupedWithPrevious = timelineRowIsOwnUserMessage(previous);
     const continuesSteer =
       groupedWithPrevious && messageIsSteer(row.message) && messageIsSteer(previous.message);
-    if (!groupedWithNext && !groupedWithPrevious) return row;
-    return { ...row, groupedWithNext, groupedWithPrevious, continuesSteer };
+    if (!groupedWithNext && !groupedWithPrevious && steer === null) return row;
+    return {
+      ...row,
+      groupedWithNext,
+      groupedWithPrevious,
+      continuesSteer,
+      ...(steer === null ? {} : { steer }),
+    };
   });
+}
+
+function resolveTimelineRowSteer(
+  row: Extract<MessagesTimelineRow, { kind: "message" }>,
+  isNewestUserMessage: boolean,
+): SteerReceipt | "earlier" | null {
+  const item = row.projectedItem?.item;
+  const raw =
+    item?.type === "user_message"
+      ? steerReceipt({
+          inputIntent: item.inputIntent,
+          status: item.status,
+          startedAtMs: item.startedAt === null ? null : DateTime.toEpochMillis(item.startedAt),
+          completedAtMs:
+            item.completedAt === null ? null : DateTime.toEpochMillis(item.completedAt),
+          steerUnread: item.steerUnread,
+        })
+      : row.message.inputIntent === undefined
+        ? null
+        : steerReceipt({
+            inputIntent: row.message.inputIntent,
+            status: "pending",
+            startedAtMs: null,
+            completedAtMs: null,
+          });
+  if (raw === null) return null;
+  if (isNewestUserMessage) return raw;
+  // A steer that opened its own turn reads as any other message once it isn't the newest.
+  return raw.kind === "sent-next" ? null : "earlier";
+}
+
+function sameSteerReceipt(
+  a: SteerReceipt | "earlier" | null | undefined,
+  b: SteerReceipt | "earlier" | null | undefined,
+): boolean {
+  if (a === b) return true;
+  if (a == null || b == null || a === "earlier" || b === "earlier") return false;
+  if (a.kind !== b.kind) return false;
+  return a.kind !== "read" || (b.kind === "read" && a.atMs === b.atMs);
 }
 
 function timelineRowIsOwnUserMessage(
@@ -3373,7 +3428,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.revertTurnCount === bm.revertTurnCount &&
         a.groupedWithNext === bm.groupedWithNext &&
         a.groupedWithPrevious === bm.groupedWithPrevious &&
-        a.continuesSteer === bm.continuesSteer
+        a.continuesSteer === bm.continuesSteer &&
+        sameSteerReceipt(a.steer, bm.steer)
       );
     }
   }

@@ -60,7 +60,13 @@ export function matterRibbonOverflows(density: MatterRibbonDensity, item: "pr" |
   return true;
 }
 
-export type MatterLineageView = "main" | "previous" | "sideChats" | "servers" | "automations";
+export type MatterLineageView =
+  | "main"
+  | "previous"
+  | "sideChats"
+  | "commands"
+  | "servers"
+  | "automations";
 
 interface LineagePopoverState {
   readonly threadKey: string | null;

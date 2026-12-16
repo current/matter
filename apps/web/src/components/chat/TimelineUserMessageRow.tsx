@@ -50,7 +50,6 @@ import {
   type LucideIcon,
   MessagesSquareIcon,
   MonitorUpIcon,
-  Redo2Icon,
   PaperclipIcon,
   PencilIcon,
   LinkIcon,
@@ -126,6 +125,7 @@ import { MatterSentReplyHeader, MatterUserReplyButton } from "./MatterComposerRe
 import { extractLeadingReplyReference } from "./matterMessageReply.matter";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { MatterPhoneResultLink } from "./MatterPhoneResultLink.matter";
+import { isSteerNotDelivered, MatterSteerReceipt } from "./MatterSteerReceipt.matter";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -515,13 +515,6 @@ function AutomationMessageRow({
 
   return (
     <div className="group flex flex-col items-end gap-1" data-user-message-attribution="automation">
-      {row.message.inputIntent === "steer" ||
-      row.message.inputIntent === "promoted_queued_to_steer" ? (
-        <UserMessageIntentMarker
-          intent={row.message.inputIntent}
-          unread={row.projectedItem?.item.status === "pending"}
-        />
-      ) : null}
       <div
         className={cn(
           "min-w-0 max-w-[80%] rounded-2xl bg-message text-message-foreground",
@@ -555,6 +548,7 @@ function AutomationMessageRow({
         ) : null}
       </div>
       <UserMessageProjectedStatus row={row} />
+      <MatterSteerReceipt row={row} />
       {note ? <div className="flex max-w-full justify-end pe-1">{note}</div> : null}
       {expanded ? (
         <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
@@ -690,7 +684,8 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
     status === undefined ||
     status === "completed" ||
     status === "pending" ||
-    status === "waiting"
+    status === "waiting" ||
+    (status === "cancelled" && isSteerNotDelivered(row))
   )
     return null;
   return (
@@ -1235,14 +1230,6 @@ function UserTimelineRow({
           <GuestMessageName name={userMessage.guestName} />
         </div>
       ) : null}
-      {(row.message.inputIntent === "steer" ||
-        row.message.inputIntent === "promoted_queued_to_steer") &&
-      !row.continuesSteer ? (
-        <UserMessageIntentMarker
-          intent={row.message.inputIntent}
-          unread={row.projectedItem?.item.status === "pending"}
-        />
-      ) : null}
       {leadingReply ? (
         <MatterSentReplyHeader record={leadingReply.record} currentThreadRef={ctx.threadRef} />
       ) : null}
@@ -1478,6 +1465,7 @@ function UserTimelineRow({
       </div>
       <DirectReaction item={row.projectedItem} messageId={row.message.id} />
       <UserMessageProjectedStatus row={row} />
+      <MatterSteerReceipt row={row} />
       {note ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
           {footerActions}
@@ -1492,38 +1480,6 @@ function UserTimelineRow({
 
 const ACTIONS_REVEAL_CLASS_NAME =
   "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
-
-function UserMessageIntentMarker({
-  intent,
-  unread,
-}: {
-  readonly intent: "steer" | "promoted_queued_to_steer";
-  readonly unread: boolean;
-}) {
-  const gt = useGT();
-  return (
-    <SharedTooltipTrigger
-      render={
-        <div
-          className="me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground"
-          data-user-message-intent={intent}
-        />
-      }
-      label={
-        unread
-          ? gt`Waiting for the agent to read this. It reads steers between steps, after a running command finishes.`
-          : intent === "promoted_queued_to_steer"
-            ? gt`Originally queued, then promoted to steer the active turn`
-            : gt`Steered the active turn`
-      }
-    >
-      <Redo2Icon aria-hidden="true" className="size-3" />
-      {unread
-        ? gt`Steer · waiting to be read`
-        : gt({ context: "noun, a message that steers the running turn" })`Steer`}
-    </SharedTooltipTrigger>
-  );
-}
 
 function RevertUserMessageButton({
   turnCount,

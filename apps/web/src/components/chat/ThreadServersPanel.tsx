@@ -15,8 +15,9 @@ import {
 import { isLoopbackHost } from "@t3tools/shared/preview";
 import { T, useGT, Var } from "gt-react";
 import { m } from "~/i18n/messages";
-import { CableIcon, GlobeIcon, SquareIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { CableIcon, SquareIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { type MouseEvent, useState } from "react";
+import { MatterServerIcon } from "./MatterServerIcon.matter";
 
 import {
   resolveExternalServerUrl,
@@ -207,7 +208,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                     />
                   }
                 >
-                  <GlobeIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+                  <MatterServerIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
                   {/* The end padding keeps text clear of the stop button. */}
                   <span
                     className={cn(

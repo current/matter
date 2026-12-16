@@ -26,8 +26,8 @@ html[data-matter-native] [data-matter-status="failed"] {
 
 /* ---------- Labels beside a user bubble: on its text edge ---------- */
 
-/* Tighter's bubble pads 12px inline (chat-messages.css), so the time and actions under it, the
-   Steer and guest labels above it and the status pill under it end where its text does. */
+/* Tighter's bubble pads 12px inline (chat-messages.css), so the time, actions, Steer receipt and
+   status pill under it and the guest/attribution labels above it end where its text does. */
 html[data-matter-native]
   [data-matter-user-row]
   > :is(
@@ -96,11 +96,10 @@ html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
   margin-inline-end: 6px;
 }
 
-/* Every label above a bubble (Sent by, guest name, Steer, reply header) gets the same 14px line,
-   so each baseline sits 6px over the bubble whatever its size (upstream's 16px, 12px and 15.5px
-   lines left them 5 to 9px apart). The reply header's hover pill gives its 2px bottom padding back
-   to the row's gap (only the bottom: the row clips its paint, so a negative top would cut the
-   pill's top and its focus ring). */
+/* Every caption beside a bubble (Sent by, guest name, Steer receipt, reply header) gets the same
+   14px line, so each baseline sits consistently beside the bubble whatever its size. The reply
+   header's hover pill gives its 2px bottom padding back to the row's gap (only the bottom: the row
+   clips its paint, so a negative top would cut the pill's top and its focus ring). */
 html[data-matter-native]
   [data-matter-user-row]
   > :is([data-user-message-attribution="t3code"], [data-user-message-intent]),

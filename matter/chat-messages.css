@@ -14,6 +14,27 @@
   padding: 10px 12px;
 }
 
+/* Steer receipt sits directly under its bubble, matching iOS Messages-style receipts. */
+@keyframes matter-steer-receipt-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+[data-matter-steer-receipt] {
+  font-size: 11px;
+  line-height: 14px;
+  margin-block-start: -1px;
+}
+[data-matter-steer-receipt][data-grouped-next] {
+  margin-block-end: 4px;
+}
+[data-matter-steer-receipt-text] {
+  animation: matter-steer-receipt-in 180ms var(--matter-msg-ease);
+}
+
 /* The time rides the bubble's edge, at 11px, and fades in with the buttons beside it. */
 [data-matter-actions-below] {
   opacity: 1;
@@ -223,5 +244,8 @@
     transform: none !important;
     transition-property: opacity, background-color, color;
     transition-delay: 0ms !important;
+  }
+  [data-matter-steer-receipt-text] {
+    animation: none;
   }
 }

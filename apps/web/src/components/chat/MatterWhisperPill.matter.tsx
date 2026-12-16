@@ -23,6 +23,7 @@ import {
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
+import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
@@ -33,7 +34,6 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   CloudIcon,
-  GlobeIcon,
   HistoryIcon,
   MessagesSquareIcon,
   TerminalIcon,
@@ -64,6 +64,8 @@ import { AgentElapsed } from "./AgentElapsed";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { useMatterChildQuestions } from "./matterChildQuestions.matter";
+import { MatterServerIcon } from "./MatterServerIcon.matter";
+import { ShellCommandBlock } from "./ShellCommandBlock";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -127,6 +129,7 @@ export function useMatterLineageModel(props: LineageThreadProps) {
     ref,
     threadKey: scopedThreadKey(ref),
     rows,
+    commands: props.backgroundWork.tasks.filter((task) => task.kind !== "subagent"),
     cloudRuns,
     previousCount: countMatterPreviousAgents(subagents),
     sideChatCount,
@@ -384,6 +387,7 @@ function useMatterLineageStops(
 
 function useMatterLineageViewTitle(view: Exclude<MatterLineageView, "main">): string {
   const gt = useGT();
+  if (view === "commands") return gt`Terminal`;
   return view === "previous"
     ? gt`Previous agents`
     : view === "sideChats"
@@ -397,6 +401,7 @@ function useMatterLineageViewTitle(view: Exclude<MatterLineageView, "main">): st
 function MatterLineageDrilldown(
   props: Omit<LineageThreadProps, "backgroundWork"> & {
     readonly view: Exclude<MatterLineageView, "main">;
+    readonly commands?: MatterBackgroundWork["tasks"] | undefined;
   },
 ) {
   return (
@@ -408,6 +413,19 @@ function MatterLineageDrilldown(
           showLineage={props.view === "previous"}
           showSideChats={props.view === "sideChats"}
         />
+      ) : props.view === "commands" ? (
+        <ul className="divide-y divide-border">
+          {props.commands?.map((task) => (
+            <li
+              key={task.taskId}
+              className="p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+            >
+              <ShellCommandBlock
+                command={commandDisplayText(task.description?.trim() || task.taskId)}
+              />
+            </li>
+          ))}
+        </ul>
       ) : props.view === "servers" ? (
         <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
       ) : (
@@ -461,6 +479,7 @@ export function MatterLineagePopoverContent(
           environmentId={props.environmentId}
           threadId={props.threadId}
           view={props.view}
+          commands={props.model.commands}
         />
       </div>
     );
@@ -537,9 +556,17 @@ export function MatterLineagePopoverContent(
           count={sideChatCount}
           onClick={() => setMatterLineageView("sideChats")}
         />
+        {props.model.commands.length > 0 ? (
+          <LineageFooterLink
+            icon={<TerminalIcon aria-hidden />}
+            label={gt`Terminal`}
+            count={props.model.commands.length}
+            onClick={() => setMatterLineageView("commands")}
+          />
+        ) : null}
         {props.serverCount > 0 ? (
           <LineageFooterLink
-            icon={<GlobeIcon aria-hidden />}
+            icon={<MatterServerIcon />}
             label={<T context="running dev servers">Servers</T>}
             count={props.serverCount}
             onClick={() => setMatterLineageView("servers")}
@@ -901,6 +928,7 @@ function LiveFooterDrill(props: {
   readonly threadId: ThreadId;
   readonly threadKey: string;
   readonly view: Exclude<MatterLineageView, "main">;
+  readonly commands?: MatterBackgroundWork["tasks"] | undefined;
   readonly children: ReactNode;
   readonly label: string;
   readonly tone?: "server";
@@ -941,6 +969,7 @@ function LiveFooterDrill(props: {
               environmentId={props.environmentId}
               threadId={props.threadId}
               view={props.view}
+              commands={props.commands}
             />
           </div>
         ) : null}
@@ -991,8 +1020,12 @@ export function MatterWhisperPill(props: LineageThreadProps) {
 
   const forcedOpen = approvals.length > 0;
   const expanded = open || forcedOpen;
+  const agents = rows.filter((row) => row.kind === "subagent");
+  const agentsOnly =
+    !expanded && (agents.length > 0 || cloudRuns.length > 0 || questions.length > 0);
+  const visibleRows = agentsOnly ? agents : rows;
   const oldest = [
-    oldestMatterWhisperStart(rows),
+    oldestMatterWhisperStart(visibleRows),
     ...cloudRuns.map((run) => Date.parse(run.startedAt)),
   ]
     .filter((start): start is number => start !== null && Number.isFinite(start))
@@ -1008,8 +1041,8 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const requestRows = new Map<string, MatterWhisperRow>();
   const linesWithoutApproval =
     requested.size === 0
-      ? rows
-      : rows.filter((row) => {
+      ? visibleRows
+      : visibleRows.filter((row) => {
           const child =
             row.remoteChild ??
             (row.childThreadId === null
@@ -1075,7 +1108,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const serverChip =
     servers.length > 0 ? (
       <span data-matter-live-server>
-        <GlobeIcon aria-hidden />
+        <MatterServerIcon />
         <span>:{servers[0]!.port}</span>
         {servers.length > 1 ? <span>+{servers.length - 1}</span> : null}
       </span>
@@ -1084,11 +1117,12 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   if (!expanded) {
     const cloudLead =
       cloudRuns.find((run) => run.waitsOn === "user") ??
-      (rows.length === 0 ? cloudRuns[0] : undefined);
+      (visibleRows.length === 0 ? cloudRuns[0] : undefined);
     const questionLead = questions[0];
-    const lead = cloudLead === undefined && questionLead === undefined ? (rows[0] ?? null) : null;
+    const lead =
+      cloudLead === undefined && questionLead === undefined ? (visibleRows[0] ?? null) : null;
     const avatars = stackMatterWhisperAvatars(
-      uniqueMatterWhisperAgents(rows, (row) =>
+      uniqueMatterWhisperAgents(visibleRows, (row) =>
         row.kind === "subagent"
           ? (row.driver ??
             providers?.find((entry) => entry.instanceId === row.providerInstanceId)?.driver ??
@@ -1175,8 +1209,12 @@ export function MatterWhisperPill(props: LineageThreadProps) {
               <span data-matter-live-line-title>{label}</span>
             )}
           </span>
-          {serverChip}
-          {servers.length > 0 ? <span className="sr-only">{serverLabel}</span> : null}
+          {!agentsOnly && serverChip ? (
+            <>
+              {serverChip}
+              <span className="sr-only">{serverLabel}</span>
+            </>
+          ) : null}
           {runningCount > 0 ? (
             <span data-matter-live-count aria-hidden>
               {labelView}
@@ -1261,6 +1299,20 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         </ul>
       ) : null}
       <div data-matter-live-footer>
+        {model.commands.length > 0 ? (
+          <LiveFooterDrill
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            threadKey={model.threadKey}
+            view="commands"
+            commands={model.commands}
+            label={gt`Terminal`}
+          >
+            <TerminalIcon aria-hidden />
+            {gt`Terminal`}
+            <span data-matter-live-footer-count>{model.commands.length}</span>
+          </LiveFooterDrill>
+        ) : null}
         {servers.length > 0 ? (
           <LiveFooterDrill
             environmentId={props.environmentId}
