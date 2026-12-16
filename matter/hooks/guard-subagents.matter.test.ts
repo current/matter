@@ -21,7 +21,7 @@ describe("matter/hooks/guard-subagents", () => {
     expect(res.allow).toBe(true);
   });
 
-  it("blocks Antigravity while it is paused, by instance or driver", () => {
+  it("allows Antigravity, by instance or driver", () => {
     for (const target of [
       { providerInstanceId: "antigravity", model: "gemini-4-neon" },
       { providerInstanceId: "agy-work", driverKind: "antigravity" },
@@ -30,7 +30,7 @@ describe("matter/hooks/guard-subagents", () => {
         tool_name: "mcp__t3-code__delegate_task",
         tool_input: { target, role: "implementation" },
       });
-      expect(res.allow).toBe(false);
+      expect(res.allow).toBe(true);
     }
   });
 
