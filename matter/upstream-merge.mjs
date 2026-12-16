@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// main shares no history with upstream, so `git merge` finds no base: each sync records the
-// upstream commit it took in an Upstream-Commit trailer, and the next merges from that base.
+// Each sync is a merge commit whose second parent is the upstream commit it took, named again
+// in an Upstream-Commit trailer on main's first-parent line; the next sync merges from that base.
 // Usage: node matter/upstream-merge.mjs <tag> [--resolve] | --continue
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -19,7 +19,14 @@ const tryGit = (args, opts = {}) => {
 
 export function lastUpstreamCommit(cwd, ref = "HEAD") {
   const values = git(
-    ["log", "-1", `--grep=^${TRAILER}: `, `--format=%(trailers:key=${TRAILER},valueonly)`, ref],
+    [
+      "log",
+      "-1",
+      "--first-parent",
+      `--grep=^${TRAILER}: `,
+      `--format=%(trailers:key=${TRAILER},valueonly)`,
+      ref,
+    ],
     { cwd },
   ).split("\n");
   const sha = values.filter(Boolean).at(-1);
@@ -27,9 +34,29 @@ export function lastUpstreamCommit(cwd, ref = "HEAD") {
   return sha;
 }
 
+const fetchCommit = (cwd, url, sha, ref, depth) =>
+  git(["fetch", "--quiet", "--no-tags", `--depth=${depth}`, url, ref ? `${ref}:${ref}` : sha], {
+    cwd,
+  });
+
 function ensureCommit(cwd, url, sha, ref) {
   if (tryGit(["cat-file", "-e", `${sha}^{commit}`], { cwd }).ok) return;
-  git(["fetch", "--quiet", "--no-tags", "--depth=1", url, ref ? `${ref}:${ref}` : sha], { cwd });
+  fetchCommit(cwd, url, sha, ref, 1);
+}
+
+// A shallow clone (CI) fetches the tag at depth 1; deepen it until it reaches the base, so the
+// merge's upstream parent carries its history back to commits main already holds.
+function ensureUpstreamHistory(cwd, url, tag, base, target) {
+  const connected = () => tryGit(["merge-base", "--is-ancestor", base, target], { cwd }).ok;
+  const shallow = () => git(["rev-parse", "--is-shallow-repository"], { cwd }) === "true";
+  for (const depth of [64, 512, 4096]) {
+    if (connected() || !shallow()) return;
+    fetchCommit(cwd, url, target, `refs/tags/${tag}`, depth);
+  }
+  if (!connected() && shallow())
+    throw new Error(
+      `Upstream ${tag} doesn't reach ${base} within 4096 commits of this shallow clone.`,
+    );
 }
 
 const statePath = (cwd) =>
@@ -37,7 +64,10 @@ const statePath = (cwd) =>
 const message = (tag, target) => `chore: merge upstream ${tag}\n\n${TRAILER}: ${target}\n`;
 
 function commit(cwd, tree, target, tag) {
-  return git(["commit-tree", tree, "-p", "HEAD", "-F", "-"], { cwd, input: message(tag, target) });
+  return git(["commit-tree", tree, "-p", "HEAD", "-p", target, "-F", "-"], {
+    cwd,
+    input: message(tag, target),
+  });
 }
 
 export function mergeUpstream({ cwd = process.cwd(), tag, url = UPSTREAM_URL, resolve = false }) {
@@ -46,6 +76,7 @@ export function mergeUpstream({ cwd = process.cwd(), tag, url = UPSTREAM_URL, re
   ensureCommit(cwd, url, `refs/tags/${tag}`, `refs/tags/${tag}`);
   const target = git(["rev-parse", `refs/tags/${tag}^{commit}`], { cwd });
   if (target === base) return { status: "up-to-date", target };
+  ensureUpstreamHistory(cwd, url, tag, base, target);
 
   const merged = tryGit(["merge-tree", "--write-tree", `--merge-base=${base}`, "HEAD", target], {
     cwd,
