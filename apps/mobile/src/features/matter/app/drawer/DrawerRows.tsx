@@ -223,7 +223,7 @@ export function SidebarSectionHeader(props: {
           variant={props.project ? "subheadline" : "footnote"}
           numberOfLines={props.project ? 1 : undefined}
           style={props.project ? { flexShrink: 1 } : undefined}
-          weight="600"
+          weight={props.project ? "500" : "600"}
           color={props.project ? "label" : "secondaryLabel"}
           accessibilityRole={toggles ? undefined : "header"}
         >
@@ -476,7 +476,9 @@ function DrawerChatRowView(props: {
   const selectedFill = useSelectionFill();
   const [menuOpen, setMenuOpen] = useState(false);
   const accessibilityLabel = useChatAccessibilityLabel(props.entry);
-  const preview = useChatPreviewText(props.entry.preview);
+  const detail = useChatPreviewText(props.entry.preview);
+  const preview = props.outline && props.entry.preview.kind === "reply" ? null : detail;
+  const timedDetail = props.outline && preview !== null && !stacked;
   const time = useChatRowTimeText(props.entry.time);
   const { item, grouped, nested } = props.entry;
   const actionSet = props.shell
@@ -503,7 +505,7 @@ function DrawerChatRowView(props: {
   const tiled = !props.outline && !nested && !grouped;
   // The header's folder starts on the content edge; the row's content starts inside its pill.
   const guide = props.edge - margin + folderWidth(scale) / 2;
-  const outlineLead = guide - PILL_PAD + 28 + (nested ? OUTLINE_STEP : 0);
+  const outlineLead = guide - PILL_PAD + 33 + (nested ? OUTLINE_STEP : 0);
   const timeText = time ? (
     <MText
       variant={props.outline ? "caption1" : "footnote"}
@@ -528,7 +530,6 @@ function DrawerChatRowView(props: {
         styles.chatRow,
         oneLine && styles.oneLine,
         props.outline && styles.outlineRow,
-        props.outline && oneLine && { minHeight: NAV_ROW },
         { marginHorizontal: margin, paddingRight: props.edge - margin - TRAILING_INK },
       ]}
     >
@@ -538,7 +539,15 @@ function DrawerChatRowView(props: {
             <View
               style={[
                 styles.chatPill,
-                { backgroundColor: pressed || !props.selected ? PRESSED : selectedFill },
+                props.outline && { left: guide + 8, top: 3, bottom: 3, borderRadius: 10 },
+                {
+                  backgroundColor:
+                    pressed || !props.selected
+                      ? PRESSED
+                      : props.outline
+                        ? MatterColors.fill
+                        : selectedFill,
+                },
               ]}
             />
           ) : null}
@@ -585,16 +594,20 @@ function DrawerChatRowView(props: {
               >
                 {item.title}
               </MText>
-              {stacked ? null : timeText}
+              {stacked || timedDetail ? null : timeText}
             </View>
             {preview === null ? null : (
-              <MText
-                variant={props.outline ? "caption1" : "footnote"}
-                color="secondaryLabel"
-                numberOfLines={stacked ? 3 : 1}
-              >
-                {preview}
-              </MText>
+              <View style={timedDetail ? styles.titleLine : undefined}>
+                <MText
+                  style={timedDetail ? styles.label : undefined}
+                  variant={props.outline ? "caption1" : "footnote"}
+                  color="secondaryLabel"
+                  numberOfLines={stacked ? 3 : 1}
+                >
+                  {preview}
+                </MText>
+                {timedDetail ? timeText : null}
+              </View>
             )}
             {/* At accessibility sizes the time takes its own line, so the title keeps the width. */}
             {stacked ? timeText : null}
@@ -677,8 +690,8 @@ const styles = StyleSheet.create({
   },
   oneLine: { alignItems: "center" },
   time: { flexShrink: 0 },
-  outlineTitle: { fontSize: 14, lineHeight: 20, letterSpacing: -0.15 },
-  outlineRow: { minHeight: 52, paddingVertical: 8 },
+  outlineTitle: { fontSize: 14.5, lineHeight: 20, letterSpacing: -0.15 },
+  outlineRow: { minHeight: NAV_ROW, paddingVertical: 6 },
   branch: {
     position: "absolute",
     top: 0,
@@ -686,7 +699,7 @@ const styles = StyleSheet.create({
     width: 1,
     backgroundColor: MatterColors.fill,
   },
-  outlineLead: { justifyContent: "center", alignItems: "flex-end", paddingRight: 8 },
+  outlineLead: { justifyContent: "center", alignItems: "flex-end", paddingRight: 6 },
   projectHeader: { paddingTop: 0, paddingBottom: 0, minHeight: NAV_ROW },
   chatPill: { ...StyleSheet.absoluteFill, borderRadius: PILL_RADIUS, borderCurve: "continuous" },
   gutter: { alignItems: "center", justifyContent: "center", marginRight: GUTTER_GAP },

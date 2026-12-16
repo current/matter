@@ -540,6 +540,22 @@ export function MatterDrawer() {
                 />
               )}
               {filterButton}
+              {crew && crewNavs.some((nav) => !nav.badge) ? (
+                <AccessibleMenuView
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`More`}
+                  actions={crewNavs
+                    .filter((nav) => !nav.badge)
+                    .map((nav) => ({ id: nav.key, title: nav.title, image: nav.icon }))}
+                  onPressAction={({ nativeEvent }) =>
+                    crewNavs.find((nav) => nav.key === nativeEvent.event)?.onPress()
+                  }
+                >
+                  <SidebarIconButton icon="ellipsis" label={gt`More`} onPress={() => undefined} />
+                </AccessibleMenuView>
+              ) : null}
+
               {toggle ? (
                 <SidebarIconButton
                   icon="sidebar.left"
@@ -572,7 +588,7 @@ export function MatterDrawer() {
               renderScrollComponent={NativeScrollView}
               data={noChats ? [] : entries}
               estimatedItemSize={56}
-              extraData={`${selectedKey}:${edge}:${filter.active}`}
+              extraData={`${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}`}
               recycleItems={false}
               keyExtractor={(entry) => entry.key}
               contentContainerStyle={{ paddingBottom: listBottom }}
@@ -613,8 +629,9 @@ export function MatterDrawer() {
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
-                        paddingHorizontal: edge,
-                        marginTop: 12,
+                        paddingLeft: edge,
+                        paddingRight: Math.max(0, edge - 15),
+                        marginTop: 6,
                         minHeight: 44,
                       }}
                     >
@@ -629,25 +646,6 @@ export function MatterDrawer() {
                       >
                         {grouping === "project" ? gt`Projects` : gt`Recents`}
                       </Text>
-                      {crewNavs.some((nav) => !nav.badge) ? (
-                        <AccessibleMenuView
-                          accessible
-                          accessibilityRole="button"
-                          accessibilityLabel={gt`More`}
-                          actions={crewNavs
-                            .filter((nav) => !nav.badge)
-                            .map((nav) => ({ id: nav.key, title: nav.title, image: nav.icon }))}
-                          onPressAction={({ nativeEvent }) =>
-                            crewNavs.find((nav) => nav.key === nativeEvent.event)?.onPress()
-                          }
-                        >
-                          <SidebarIconButton
-                            icon="ellipsis"
-                            label={gt`More`}
-                            onPress={() => undefined}
-                          />
-                        </AccessibleMenuView>
-                      ) : null}
                       <SidebarIconButton
                         icon="plus"
                         label={gt`New Chat`}

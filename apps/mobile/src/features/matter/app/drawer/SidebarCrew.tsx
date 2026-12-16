@@ -9,6 +9,7 @@ import { chatKey } from "../navigation/chatPlacement";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useShellChrome } from "../navigation/shellChrome";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { selectionHaptic } from "../ui/haptics";
@@ -79,6 +80,27 @@ export function SidebarCrew({
   const root = useMatterRootNavigation();
   const chrome = useShellChrome();
   const open = useOpenChat();
+  const availableRooms = data.rooms.filter((room) =>
+    online.has(EnvironmentId.make(room.params.environmentId)),
+  );
+  const [firstRoom] = availableRooms;
+  const openRoom = (key: string) => {
+    const target = availableRooms.find((room) => room.key === key);
+    if (!target) return;
+    selectionHaptic();
+    chrome.drawer?.closeAfterMount();
+    root.navigate("BotRoom", target.params);
+  };
+  const counts = new Map(
+    rooms.rooms.map(({ environmentId, room }) => [
+      environmentId + ":" + room.id,
+      room.memberIds.length,
+    ]),
+  );
+  const countLabel = (room: (typeof availableRooms)[number]) => {
+    const count = counts.get(room.params.environmentId + ":" + room.params.roomId);
+    return count === undefined ? undefined : gt`${{ count }} bots`;
+  };
   const bots = data.crew.slice(0, 4);
   const stride = stacked ? 1 : 2;
   return (
@@ -123,39 +145,39 @@ export function SidebarCrew({
           </View>
         ),
       )}
-      {data.rooms
-        .filter((room) => online.has(EnvironmentId.make(room.params.environmentId)))
-        .slice(0, 3)
-        .map((room) => {
-          const source = rooms.rooms.find(
-            (item) =>
-              item.environmentId === room.params.environmentId &&
-              item.room.id === room.params.roomId,
-          );
-          return (
-            <Pressable
-              key={room.key}
-              accessibilityRole="button"
-              style={styles.line}
-              onPress={() => {
-                selectionHaptic();
-                chrome.drawer?.closeAfterMount();
-                root.navigate("BotRoom", room.params);
-              }}
-            >
-              <MSymbol name="person.2" size={20} color="label" />
-              <Text numberOfLines={1} style={styles.room}>
-                {room.title}
-              </Text>
-              {source ? (
-                <Text
-                  style={styles.detail}
-                >{gt`${{ count: source.room.memberIds.length }} bots`}</Text>
-              ) : null}
-              <MSymbol name="chevron.right" size={13} color="secondaryLabel" />
-            </Pressable>
-          );
-        })}
+      {availableRooms.length > 1 ? (
+        <AccessibleMenuView
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`Rooms`}
+          actions={availableRooms.map((room) => ({
+            id: room.key,
+            title: room.title,
+            subtitle: countLabel(room),
+          }))}
+          onPressAction={({ nativeEvent }) => openRoom(nativeEvent.event)}
+        >
+          <View style={[styles.line, styles.rooms]}>
+            <MSymbol name="person.2" size={19} color="label" />
+            <Text style={styles.room}>{gt`Rooms`}</Text>
+            <Text style={styles.detail}>{availableRooms.length}</Text>
+            <MSymbol name="chevron.up.chevron.down" size={12} color="secondaryLabel" />
+          </View>
+        </AccessibleMenuView>
+      ) : firstRoom ? (
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.line, styles.rooms]}
+          onPress={() => openRoom(firstRoom.key)}
+        >
+          <MSymbol name="person.2" size={19} color="label" />
+          <Text numberOfLines={1} style={styles.room}>
+            {firstRoom.title}
+          </Text>
+          <Text style={styles.detail}>{countLabel(firstRoom)}</Text>
+          <MSymbol name="chevron.right" size={12} color="secondaryLabel" />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -172,6 +194,7 @@ export function CrewFooter({
   bottom: number;
 }) {
   const tint = useMatterTint();
+  const stacked = useAccessibilityTextSize();
   return (
     <View
       style={{ paddingLeft: edge, paddingRight: trailing, paddingBottom: bottom, paddingTop: 8 }}
@@ -183,7 +206,11 @@ export function CrewFooter({
             accessibilityLabel={nav.title}
             accessibilityState={{ selected: nav.selected }}
             key={nav.key}
-            style={({ pressed }) => [styles.action, { opacity: pressed ? 0.55 : 1 }]}
+            style={({ pressed }) => [
+              styles.action,
+              stacked && styles.stacked,
+              { opacity: pressed ? 0.55 : 1 },
+            ]}
             onPress={() => {
               selectionHaptic();
               nav.onPress();
@@ -191,7 +218,7 @@ export function CrewFooter({
           >
             <MSymbol
               name={nav.icon}
-              size={18}
+              size={stacked ? 18 : 15}
               tintColor={nav.selected ? tint : MatterColors.label}
             />
             <Text
@@ -199,7 +226,11 @@ export function CrewFooter({
               adjustsFontSizeToFit
               minimumFontScale={0.85}
               maxFontSizeMultiplier={1.3}
-              style={[styles.actionLabel, { color: nav.selected ? tint : MatterColors.label }]}
+              style={[
+                styles.actionLabel,
+                stacked && styles.stackedLabel,
+                { color: nav.selected ? tint : MatterColors.label },
+              ]}
             >
               {nav.title}
             </Text>
@@ -234,16 +265,19 @@ const styles = StyleSheet.create({
   },
   detail: { fontSize: 12, color: MatterColors.secondaryLabel },
   room: { flex: 1, fontSize: 15, color: MatterColors.label },
-  // As iOS 26's floating tab bar: each item's glyph over its name, so every name keeps its room.
-  bar: { flexDirection: "row", paddingHorizontal: 8, paddingVertical: 3, minHeight: 50 },
+  rooms: { marginTop: 8, gap: 10 },
+  bar: { flexDirection: "row", paddingHorizontal: 5, paddingVertical: 3, minHeight: 50 },
   action: {
     flex: 1,
     minWidth: 0,
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     minHeight: 44,
-    paddingHorizontal: 4,
-    gap: 1,
+    paddingHorizontal: 2,
+    gap: 5,
   },
-  actionLabel: { fontSize: 11, fontWeight: "500", letterSpacing: 0.06 },
+  stacked: { flexDirection: "column", gap: 1 },
+  stackedLabel: { fontSize: 11 },
+  actionLabel: { flexShrink: 1, fontSize: 12, fontWeight: "500", letterSpacing: 0.06 },
 });
