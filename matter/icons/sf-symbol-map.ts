@@ -107,6 +107,7 @@ export const SF_SYMBOL_FOR_LUCIDE: Readonly<Record<string, string | null>> = {
   CodeIcon: "chevron.left.forwardslash.chevron.right",
   Columns2Icon: "rectangle.split.2x1",
   Columns3Icon: "rectangle.split.3x1",
+  CompassIcon: "safari",
   ComponentIcon: null,
   ContactRoundIcon: "person.text.rectangle",
   CookingPotIcon: "frying.pan",

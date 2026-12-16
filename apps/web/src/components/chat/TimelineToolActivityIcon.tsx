@@ -26,6 +26,7 @@ import {
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { TimelineRowCtx } from "./timelineRowContext";
+import { matterWorkGlyph, type MatterWorkEntryIconName } from "./matterWorkGlyphs.matter";
 
 export const failedToolIconClassName = "text-tool-error-icon/40";
 
@@ -34,6 +35,7 @@ export function toolIconAcceptsTint(toolIcon: ToolActivityIcon | undefined): boo
 }
 
 export type WorkEntryIconName =
+  | MatterWorkEntryIconName
   | "bot"
   | "brain"
   | "browser"
@@ -231,6 +233,8 @@ function ToolActivityImageIcon(props: {
 }
 
 function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className: string }) {
+  const matterGlyph = matterWorkGlyph(name, className);
+  if (matterGlyph) return matterGlyph;
   switch (name) {
     case "pull-request":
       return <PullRequestGlyph.pullRequest className={className} aria-hidden />;

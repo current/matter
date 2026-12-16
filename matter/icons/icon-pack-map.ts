@@ -1234,6 +1234,18 @@ export const PACK_ICON_NAMES: Readonly<Record<string, ReadonlyArray<string | nul
     "columns",
     null,
   ],
+  CompassIcon: [
+    "compass",
+    null,
+    "safari",
+    "compass",
+    "safari",
+    "compass-northwest",
+    "compass",
+    "explore",
+    "compass",
+    "safari",
+  ],
   ComponentIcon: [
     "diamonds-four",
     null,

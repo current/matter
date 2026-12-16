@@ -23,7 +23,7 @@ export function toolGroupSummaryIconName(
     case "unwatch-pr":
       return "pull-request";
     case "read":
-      return "eye";
+      return "book";
     case "edit":
       return "square-pen";
     case "command":
@@ -51,6 +51,7 @@ export function toolGroupSummaryIconName(
     case "tone-tool":
       return "zap";
     case "update":
+      return "rotate";
     case "mixed":
       return "hammer";
   }
