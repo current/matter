@@ -75,6 +75,7 @@ import { MATTER_BOT_CARD_RECEIPT, MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
 import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
+import { useDeferredWorkGroup, WorkGroupLoadingSkeleton } from "./ChatDeferredWork";
 import { ChatFoldBody } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
 import { ChatSwipeToReply } from "./ChatSwipeToReply";
@@ -1227,16 +1228,21 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   const { group } = props;
   const elapsedMs = group.endedAtMs - group.startedAtMs;
   // Steps with no completion time (Aside's thoughts) span a millisecond; that is no duration.
-  const label = group.live
-    ? gt`Working`
-    : elapsedMs < 1000
-      ? gt`Worked`
-      : gt`Worked for ${{ duration: formatDuration(elapsedMs, m) }}`;
+  const label = group.earlier
+    ? gt`Earlier work`
+    : group.live
+      ? gt`Working`
+      : elapsedMs < 1000
+        ? gt`Worked`
+        : gt`Worked for ${{ duration: formatDuration(elapsedMs, m) }}`;
   const steps = gt`${plural(
     { count: group.count },
     { one: part`${n} step`, other: part`${n} steps` },
   )}`;
   const lines = useAccessibilityLines();
+  const deferred = useDeferredWorkGroup(group, () =>
+    transcript.onToggleGroup(group.key, !group.open),
+  );
   const ref = useRef<ComponentRef<typeof View>>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a reply's tap opened this group above the end-anchored view; bring it in once mounted
   useLayoutEffect(() => {
@@ -1248,27 +1254,30 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
     }, REVEAL_AFTER_GROW_MS);
   }, [transcript, group.key]);
   return (
-    <Pressable
-      ref={ref}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${steps}`}
-      accessibilityState={{ expanded: group.open }}
-      onPress={() => {
-        selectionHaptic();
-        transcript.onToggleGroup(group.key, !group.open);
-      }}
-      style={({ pressed }) => [styles.groupHeader, { opacity: pressed ? 0.55 : 1 }]}
-    >
-      <MText
-        variant="subheadline"
-        color="secondaryLabel"
-        numberOfLines={lines}
-        style={styles.flexText}
+    <View>
+      <Pressable
+        ref={ref}
+        accessibilityRole="button"
+        accessibilityLabel={
+          deferred.error === null ? `${label}, ${steps}` : `${label}, ${steps}, ${deferred.error}`
+        }
+        accessibilityState={{ expanded: group.open, busy: deferred.loading }}
+        onPress={deferred.onPress}
+        style={({ pressed }) => [styles.groupHeader, { opacity: pressed ? 0.55 : 1 }]}
       >
-        {label}
-      </MText>
-      <DisclosureChevron open={group.open} />
-    </Pressable>
+        <MText
+          variant="subheadline"
+          color="secondaryLabel"
+          numberOfLines={lines}
+          style={styles.flexText}
+        >
+          {label}
+          {deferred.error === null ? null : ` · ${deferred.error}`}
+        </MText>
+        <DisclosureChevron open={group.open} />
+      </Pressable>
+      {deferred.loading ? <WorkGroupLoadingSkeleton /> : null}
+    </View>
   );
 }
 

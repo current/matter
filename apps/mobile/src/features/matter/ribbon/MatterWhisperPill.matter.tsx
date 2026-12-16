@@ -1,9 +1,5 @@
-import { useNavigation } from "@react-navigation/native";
-import { useDescendantSubagentShells } from "../../../state/entities";
+import { useMatterWork, useOpenMatterWork } from "./useMatterWork";
 import {
-  deriveMatterWhisperRows,
-  deriveMatterWhisperSegments,
-  isMatterWhisperActive,
   oldestMatterWhisperStart,
   uniqueMatterWhisperAgents,
   type MatterWhisperRow,
@@ -19,18 +15,14 @@ import type {
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode } from "react";
-import { Keyboard, Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import Animated, { FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../components/ProviderIcon";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../../components/ui/AppSymbol";
 import { cn } from "../../../lib/cn";
-import { useEnvironmentQuery } from "../../../state/query";
-import { previewEnvironment } from "../../../state/preview";
-import { serverEnvironment } from "../../../state/server";
 import { useAppearancePreferences } from "../../settings/appearance/AppearancePreferencesProvider";
-import { openSettings } from "../../settings/settings-navigation";
 import { useVisibleSecondClock } from "../../threads/use-visible-second-clock";
 
 const PILL_ENTERING = FadeInDown.duration(180).reduceMotion(ReduceMotion.System);
@@ -154,63 +146,11 @@ export function MatterWhisperPill(props: {
   readonly hidden?: boolean;
 }) {
   const gt = useGT();
-  const navigation = useNavigation();
   const { themeAppearance } = useAppearancePreferences();
-  const serversQuery = useEnvironmentQuery(
-    props.hidden === true
-      ? null
-      : previewEnvironment.discoveredServers({ environmentId: props.environmentId, input: {} }),
-  );
-  const tasksQuery = useEnvironmentQuery(
-    props.hidden === true
-      ? null
-      : serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} }),
-  );
-  const servers = (serversQuery.data?.servers ?? []).filter(
-    (server) =>
-      server.terminal?.threadId === props.threadId || server.agent?.threadId === props.threadId,
-  );
-  const runningAutomations = (tasksQuery.data?.tasks ?? []).filter(
-    (task) => task.threadId === props.threadId && task.lastRunStatus === "running",
-  ).length;
-  const rows = deriveMatterWhisperRows({
-    childShells: useDescendantSubagentShells({
-      environmentId: props.environmentId,
-      threadId: props.threadId,
-    }),
-    subagents: props.subagents,
-    backgroundTasks: props.backgroundTasks,
-    fallbackTitle: gt`Subagent`,
-  });
-  const summary = deriveMatterWhisperSegments({
-    rows,
-    serverCount: servers.length,
-    runningAutomationCount: runningAutomations,
-  });
-  if (
-    props.hidden === true ||
-    !isMatterWhisperActive({
-      rowCount: rows.length,
-      serverCount: servers.length,
-      runningAutomationCount: runningAutomations,
-    })
-  ) {
-    return null;
-  }
+  const { summary, servers, runningAutomations } = useMatterWork(props);
+  const open = useOpenMatterWork(props);
+  if (props.hidden || summary.segments.length === 0) return null;
 
-  const target = { environmentId: props.environmentId, threadId: props.threadId };
-  const open = (segment: MatterWhisperSegmentKind) => {
-    Keyboard.dismiss();
-    if (segment === "agents" && props.subagents.length > 0) {
-      navigation.navigate("ThreadAgents", target);
-    } else if (segment === "agents" || segment === "commands") {
-      navigation.navigate("ThreadBackgroundWork", target);
-    } else if (segment === "servers") {
-      navigation.navigate("ThreadBrowserPreview", target);
-    } else {
-      openSettings(navigation, "SettingsScheduledTasks");
-    }
-  };
   const oldestAgent = oldestMatterWhisperStart(summary.agents);
   const canStop = props.backgroundTasks.length > 0;
   const isDark = themeAppearance === "dark";

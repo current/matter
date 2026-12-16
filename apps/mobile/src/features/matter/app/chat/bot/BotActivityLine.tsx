@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterSpace } from "../../ui/tokens";
-import { selectionHaptic } from "../../ui/haptics";
 import { PHASE_GLYPHS, WORK_GLYPH_WEIGHT } from "../cards/workGlyph";
 import { useWorkLane } from "../cards/workLane";
+import { useDeferredWorkGroup, WorkGroupLoadingSkeleton } from "../ChatDeferredWork";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import type { ChatWorkGroup } from "../chatTranscriptRows";
 import { DisclosureChevron, useAccessibilityLines } from "../DisclosureChevron";
@@ -41,37 +41,42 @@ export function BotActivityLine(props: { readonly group: ChatWorkGroup }) {
       : null;
   const first = counts[0]?.phase;
   const firstPhase = first === undefined || first === "input" ? "working" : first;
+  const deferred = useDeferredWorkGroup(group, () =>
+    transcript.onToggleGroup(group.key, !group.open),
+  );
+  const accessibilityLabel = [summary, failedText, deferred.error].filter(Boolean).join(", ");
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={failedText === null ? summary : `${summary}, ${failedText}`}
-      accessibilityState={{ expanded: group.open }}
-      accessibilityHint={group.open ? gt`Hides the steps` : gt`Shows the steps`}
-      onPress={() => {
-        selectionHaptic();
-        transcript.onToggleGroup(group.key, !group.open);
-      }}
-      hitSlop={ROW_SLOP}
-      style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
-    >
-      <View style={[styles.glyph, { width: lane }]}>
-        <MSymbol
-          name={failed > 0 ? "exclamationmark.circle" : PHASE_GLYPHS[firstPhase]}
-          size={glyph}
-          weight={WORK_GLYPH_WEIGHT}
-          color={failed > 0 ? "errorInk" : "secondaryLabel"}
-        />
-      </View>
-      <MText variant="footnote" color="secondaryLabel" numberOfLines={lines} style={styles.text}>
-        {summary}
-        {failedText === null ? null : (
-          <MText variant="footnote" weight="600" color="errorInk">
-            {` · ${failedText}`}
-          </MText>
-        )}
-      </MText>
-      <DisclosureChevron open={group.open} />
-    </Pressable>
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ expanded: group.open, busy: deferred.loading }}
+        accessibilityHint={group.open ? gt`Hides the steps` : gt`Shows the steps`}
+        onPress={deferred.onPress}
+        hitSlop={ROW_SLOP}
+        style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
+      >
+        <View style={[styles.glyph, { width: lane }]}>
+          <MSymbol
+            name={failed > 0 ? "exclamationmark.circle" : PHASE_GLYPHS[firstPhase]}
+            size={glyph}
+            weight={WORK_GLYPH_WEIGHT}
+            color={failed > 0 ? "errorInk" : "secondaryLabel"}
+          />
+        </View>
+        <MText variant="footnote" color="secondaryLabel" numberOfLines={lines} style={styles.text}>
+          {summary}
+          {failedText === null ? null : (
+            <MText variant="footnote" weight="600" color="errorInk">
+              {` · ${failedText}`}
+            </MText>
+          )}
+          {deferred.error === null ? null : ` · ${deferred.error}`}
+        </MText>
+        <DisclosureChevron open={group.open} />
+      </Pressable>
+      {deferred.loading ? <WorkGroupLoadingSkeleton indent={lane + gap} /> : null}
+    </View>
   );
 }
 

@@ -1,16 +1,19 @@
+import { useAtomValue } from "@effect/atom-react";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
+import { environmentCatalog } from "../../../../connection/catalog";
 import { useThreadShell } from "../../../../state/entities";
 import { useEnvironmentShellReadiness } from "../../../../state/shell";
-import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import {
   lastChatRestoreStep,
+  pendingLastChat,
   setLastChat,
   settleLastChatRestore,
   useLastChat,
 } from "./lastChatStore";
+import { preopenLastChat } from "./launchChat";
 import type { ChatParams } from "./matterRoutes";
 import type { ShellChrome } from "./shellChrome";
 
@@ -31,7 +34,13 @@ export function useRestoreLastChat(
   // page is not a choice to record.
   const reopening = useRef(false);
   const pending = settled ? null : stored.value;
-  const environmentId = pending?.environmentId ?? null;
+  const enabled = useAtomValue(
+    environmentCatalog.catalogValueAtom,
+    (catalog) =>
+      pending !== null &&
+      catalog.entries.get(pending.environmentId as EnvironmentId)?.enabled === true,
+  );
+  const environmentId = enabled ? (pending?.environmentId ?? null) : null;
   const threadId = pending?.threadId ?? null;
   const ref = useMemo(
     () =>
@@ -50,7 +59,7 @@ export function useRestoreLastChat(
         onHome: chrome.section === "HomeTab",
         open: chrome.chat,
         loaded: stored.loaded,
-        stored: stored.value,
+        stored: enabled ? stored.value : null,
         threadKnown: thread !== null,
         machineLive: machine.status === "live",
         expired,
@@ -64,17 +73,13 @@ export function useRestoreLastChat(
   }, [settled]);
 
   const act = useEffectEvent((next: "restore" | "give-up") => {
-    settleLastChatRestore();
     const chat = stored.value;
-    if (next !== "restore" || chat === null || chrome.openChat === null) return;
-    reopening.current = true;
-    if (asideSessionIdOfThread(chat.threadId) === null) {
-      startOpeningEnvironmentThread(
-        EnvironmentId.make(chat.environmentId),
-        ThreadId.make(chat.threadId),
-      );
+    if (next === "restore" && chat && chrome.openChat && pendingLastChat() === chat) {
+      reopening.current = true;
+      preopenLastChat(chat);
+      chrome.openChat(chat);
     }
-    chrome.openChat(chat);
+    settleLastChatRestore();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening the chat is a navigation, once the shell's thread arrives from the cache or the machine
   useEffect(() => {

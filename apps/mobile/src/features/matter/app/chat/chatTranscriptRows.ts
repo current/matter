@@ -1,5 +1,6 @@
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-status";
+import type { ThreadHistoryRow } from "@t3tools/client-runtime/state/thread-history-merge";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -52,6 +53,10 @@ export interface ChatWorkGroup {
   /** A step is still running. */
   readonly live: boolean;
   readonly open: boolean;
+  /** Earlier deferred work inside a running turn, kept folded apart from its live steps. */
+  readonly earlier?: boolean;
+  /** Source item IDs of deferred-work anchors whose omitted steps load when expanded. */
+  readonly deferredWorkItemIds?: ReadonlyArray<string>;
   /** A bot chat's activity line: its steps by phase (`encodeBotActivity`) and how many failed. */
   readonly activity?: string;
   readonly failed?: number;
@@ -182,6 +187,42 @@ function itemEndMs(item: TurnItem): number {
   return DateTime.toEpochMillis(item.completedAt ?? item.updatedAt);
 }
 
+function workAnchorIdOf(entry: ChatTurnEntry): string | undefined {
+  return (entry as ThreadHistoryRow).workAnchorId;
+}
+
+function splitWorkRun(
+  run: ReadonlyArray<ChatTurnEntry>,
+  splitEarlier: boolean,
+): ReadonlyArray<{ readonly entries: ReadonlyArray<ChatTurnEntry>; readonly earlier: boolean }> {
+  if (
+    !splitEarlier ||
+    !run.some(
+      (entry) => entry.item.deferredWork !== undefined || workAnchorIdOf(entry) !== undefined,
+    )
+  ) {
+    return [{ entries: run, earlier: false }];
+  }
+  const chunks: Array<{ readonly entries: ChatTurnEntry[]; readonly earlier: boolean }> = [];
+  let currentKey: string | null = null;
+  for (const entry of run) {
+    const anchorKey =
+      entry.item.deferredWork !== undefined
+        ? `deferred:${entry.sourceItemId}`
+        : workAnchorIdOf(entry) !== undefined
+          ? `anchor:${workAnchorIdOf(entry)}`
+          : null;
+    const previous = chunks.at(-1);
+    if (previous !== undefined && currentKey === anchorKey) {
+      previous.entries.push(entry);
+    } else {
+      chunks.push({ entries: [entry], earlier: anchorKey !== null });
+      currentKey = anchorKey;
+    }
+  }
+  return chunks;
+}
+
 /**
  * The transcript's rows. User rows are keyed by message id, so a sent message keeps its row when
  * the outbox hands it to the server. Runs of work-log items become one "Worked for" group whose
@@ -223,48 +264,80 @@ export function buildChatTranscriptRows(
     lastReply = null;
   };
 
-  const flushRun = (trailing: boolean) => {
+  const flushRun = (trailing: boolean, nextItem?: TurnItem) => {
     if (run.length === 0) return;
-    const first = run[0]!.item;
-    const key = `work:${first.id}`;
-    // Between steps nothing runs, yet the turn's newest group is still being worked on.
-    const live =
-      run.some((entry) => RUNNING_STATUSES.has(entry.item.status)) || (trailing && options.working);
-    const open =
-      options.folds.get(key) ?? (trailing && options.working && !hideWork && bot === null);
-    const group: ChatWorkGroup = {
-      key,
-      count: run.length,
-      startedAtMs: itemStartMs(first),
-      endedAtMs: Math.max(...run.map((entry) => itemEndMs(entry.item))),
-      live,
-      open,
-      ...(bot === null
-        ? {}
-        : {
-            activity: encodeBotActivity(
-              run.flatMap((entry) => {
-                const phase = bot.phaseOf(entry.item);
-                return phase === null ? [] : [phase];
-              }),
-            ),
-            failed: run.filter((entry) => entry.item.status === "failed").length,
-          }),
-    };
-    if (trailing && live) liveGroup = group;
-    unowned.push(group);
-    rows.push({ kind: "work-group", key, group });
-    if (open) {
-      run.forEach((entry, index) =>
-        rows.push({
-          kind: "work",
-          key: `item:${entry.item.id}`,
-          entry,
-          groupKey: key,
-          last: index === run.length - 1,
-        }),
+    const chunks = splitWorkRun(run, trailing && options.working);
+    chunks.forEach(({ entries: chunk, earlier }, chunkIndex) => {
+      const first = chunk[0]!.item;
+      const key = `work:${first.id}`;
+      const isLastChunk = chunkIndex === chunks.length - 1;
+      const deferredWorkItemIds = chunk.flatMap((entry) =>
+        entry.item.deferredWork ? [String(entry.sourceItemId)] : [],
       );
-    }
+      const hasDeferred = deferredWorkItemIds.length > 0;
+      // Between steps nothing runs, yet the turn's newest group is still being worked on.
+      const live =
+        !earlier &&
+        (chunk.some((entry) => RUNNING_STATUSES.has(entry.item.status)) ||
+          (trailing && isLastChunk && options.working));
+      // Deferred groups always stay closed until the reader explicitly opens them.
+      const open =
+        options.folds.get(key) ??
+        (!earlier &&
+          !hasDeferred &&
+          trailing &&
+          isLastChunk &&
+          options.working &&
+          !hideWork &&
+          bot === null);
+      const runEndedAtMs = Math.max(...chunk.map((entry) => itemEndMs(entry.item)));
+      const sameRunNextStartMs =
+        hasDeferred &&
+        isLastChunk &&
+        nextItem !== undefined &&
+        nextItem.runId !== null &&
+        nextItem.runId === first.runId
+          ? itemStartMs(nextItem)
+          : null;
+      const group: ChatWorkGroup = {
+        key,
+        count: chunk.reduce((total, entry) => total + (entry.item.deferredWork?.itemCount ?? 1), 0),
+        startedAtMs: itemStartMs(first),
+        endedAtMs:
+          sameRunNextStartMs === null ? runEndedAtMs : Math.max(runEndedAtMs, sameRunNextStartMs),
+        live,
+        open,
+        ...(earlier ? { earlier: true } : {}),
+        ...(hasDeferred ? { deferredWorkItemIds } : {}),
+        ...(bot === null
+          ? {}
+          : {
+              activity: hasDeferred
+                ? ""
+                : encodeBotActivity(
+                    chunk.flatMap((entry) => {
+                      const phase = bot.phaseOf(entry.item);
+                      return phase === null ? [] : [phase];
+                    }),
+                  ),
+              failed: chunk.filter((entry) => entry.item.status === "failed").length,
+            }),
+      };
+      if (trailing && isLastChunk && live) liveGroup = group;
+      unowned.push(group);
+      rows.push({ kind: "work-group", key, group });
+      if (open && !hasDeferred) {
+        chunk.forEach((entry, index) =>
+          rows.push({
+            kind: "work",
+            key: `item:${entry.item.id}`,
+            entry,
+            groupKey: key,
+            last: index === chunk.length - 1,
+          }),
+        );
+      }
+    });
     run = [];
   };
 
@@ -277,7 +350,7 @@ export function buildChatTranscriptRows(
     if (item.type === "user_message") delivered.add(item.messageId);
     const row = messageRow(entry, options);
     if (row === null) continue;
-    flushRun(false);
+    flushRun(false, item);
     if (row.kind === "user") endTurn();
     if (row.kind === "assistant" && row.item.text.trim().length > 0) {
       own(row.key, unowned);
@@ -458,6 +531,13 @@ type Fields = Readonly<Record<string, unknown>>;
 const isFields = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const sameGroupField = (x: unknown, y: unknown): boolean =>
+  Object.is(x, y) ||
+  (Array.isArray(x) &&
+    Array.isArray(y) &&
+    x.length === y.length &&
+    x.every((value, index) => Object.is(value, y[index])));
+
 // Entries and items come from the projection; groups and waiting messages are rebuilt each pass.
 const sameRow = (a: ChatRow, b: ChatRow) =>
   sameFields(
@@ -465,14 +545,14 @@ const sameRow = (a: ChatRow, b: ChatRow) =>
     b,
     (x, y) =>
       x === y ||
-      (isFields(x) && isFields(y) && sameFields(x, y, Object.is)) ||
+      (isFields(x) && isFields(y) && sameFields(x, y, sameGroupField)) ||
       // A reply's groups (Hide Work Details) are rebuilt each pass too.
       (Array.isArray(x) &&
         Array.isArray(y) &&
         x.length === y.length &&
         x.every((value, index) => {
           const other: unknown = y[index];
-          return isFields(value) && isFields(other) && sameFields(value, other, Object.is);
+          return isFields(value) && isFields(other) && sameFields(value, other, sameGroupField);
         })),
   );
 

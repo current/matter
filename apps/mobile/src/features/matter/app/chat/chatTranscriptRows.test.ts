@@ -703,4 +703,131 @@ describe("bot chats", () => {
     });
     expect(rows.map((row) => row.kind)).toEqual(["user", "work-group"]);
   });
+
+  it("defers completed work behind a closed group, keeps reuseChatRows stable, and animates loaded steps in", () => {
+    const deferredAnchor: OrchestrationV2TurnItem = {
+      ...reasoning("r1", 1),
+      deferredWork: { cursor: "work-cursor", itemCount: 12, lastOrdinal: 12, deferredTurn: true },
+    };
+    const cold = entries([user("u", 0), deferredAnchor, assistant("a", 45)]);
+
+    const closed = buildChatRows(cold, [], idle);
+    expect(closed.map((row) => row.kind)).toEqual(["user", "work-group", "assistant"]);
+    const groupRow = closed[1]!;
+    if (groupRow.kind !== "work-group") throw new Error("expected a group");
+    expect(groupRow.group).toMatchObject({
+      key: "work:r1",
+      count: 12,
+      live: false,
+      open: false,
+      deferredWorkItemIds: ["r1"],
+    });
+    expect(groupRow.group.endedAtMs - groupRow.group.startedAtMs).toBe(44_000);
+
+    // Identical rebuilds reuse the previous row array, including deferredWorkItemIds.
+    expect(reuseChatRows(closed, buildChatRows(cold, [], idle))).toBe(closed);
+    const hiddenClosed = buildChatRows(cold, [], { ...idle, hideWork: true });
+    expect(reuseChatRows(hiddenClosed, buildChatRows(cold, [], { ...idle, hideWork: true }))).toBe(
+      hiddenClosed,
+    );
+
+    // While expanded and still deferred, no raw anchor work row emits before history loads.
+    const loading = buildChatRows(cold, [], { ...idle, folds: new Map([["work:r1", true]]) });
+    expect(loading.map((row) => row.kind)).toEqual(["user", "work-group", "assistant"]);
+    expect(loading[1]).toMatchObject({
+      kind: "work-group",
+      group: { open: true, deferredWorkItemIds: ["r1"] },
+    });
+
+    // Once deferredWork clears and steps splice in, all steps arrive as unfolded rows.
+    const loaded = buildChatRows(
+      entries([user("u", 0), reasoning("r1", 1), command("c2", 10), assistant("a", 45)]),
+      [],
+      { ...idle, folds: new Map([["work:r1", true]]) },
+    );
+    expect(loaded.map((row) => row.kind)).toEqual([
+      "user",
+      "work-group",
+      "work",
+      "work",
+      "assistant",
+    ]);
+    const reopened = Date.parse("2026-12-02T11:00:00.000Z");
+    expect([...arrivedRowKeys(loading, loaded, new Set(), reopened)]).toEqual([
+      "item:r1",
+      "item:c2",
+    ]);
+  });
+
+  it("keeps earlier deferred work in a running turn closed apart from live trailing steps", () => {
+    const earlierAnchor: OrchestrationV2TurnItem = {
+      ...command("c1", 1),
+      deferredWork: { cursor: "earlier-cursor", itemCount: 150, lastOrdinal: 150 },
+    };
+    const liveStep: OrchestrationV2TurnItem = { ...command("c151", 51), status: "running" };
+    const built = buildChatTranscriptRows(
+      entries([user("u", 0), earlierAnchor, liveStep]),
+      [],
+      running,
+    );
+    expect(built.rows.map((row) => row.kind)).toEqual(["user", "work-group", "work-group", "work"]);
+    expect(built.rows[1]).toMatchObject({
+      kind: "work-group",
+      group: {
+        key: "work:c1",
+        count: 150,
+        earlier: true,
+        live: false,
+        open: false,
+        deferredWorkItemIds: ["c1"],
+      },
+    });
+    expect(built.rows[2]).toMatchObject({
+      kind: "work-group",
+      group: { key: "work:c151", count: 1, live: true, open: true },
+    });
+    expect(built.live?.key).toBe("work:c151");
+
+    // After expanding earlier work while still running, workAnchorId keeps its steps in the earlier group.
+    const expandedEntries = [
+      ...entries([user("u", 0)]),
+      { ...entries([command("c1", 1)])[0]!, workAnchorId: "c1" },
+      { ...entries([command("c2", 2)])[0]!, workAnchorId: "c1" },
+      ...entries([liveStep]),
+    ];
+    const expanded = buildChatRows(expandedEntries, [], {
+      ...running,
+      folds: new Map([["work:c1", true]]),
+    });
+    expect(expanded.map((row) => [row.kind, row.key])).toEqual([
+      ["user", "msg:m-u"],
+      ["work-group", "work:c1"],
+      ["work", "item:c1"],
+      ["work", "item:c2"],
+      ["work-group", "work:c151"],
+      ["work", "item:c151"],
+    ]);
+  });
+
+  it("omits partial bot activity phases while a bot work group is still deferred", () => {
+    const deferredCommand: OrchestrationV2TurnItem = {
+      ...command("c1", 1),
+      deferredWork: { cursor: "bot-cursor", itemCount: 9, lastOrdinal: 9 },
+    };
+    const rows = buildChatRows(
+      entries([user("u", 0), deferredCommand, assistant("a", 20)]),
+      [],
+      bot,
+    );
+    expect(rows[1]).toMatchObject({
+      kind: "work-group",
+      group: {
+        key: "work:c1",
+        count: 9,
+        activity: "",
+        open: false,
+        deferredWorkItemIds: ["c1"],
+      },
+    });
+  });
 });

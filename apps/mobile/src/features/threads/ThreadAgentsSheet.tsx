@@ -28,6 +28,10 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
+import { NavigationRow } from "../../components/ui/NavigationRow";
+import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { useMatterWork, useOpenMatterWork } from "../matter/ribbon/useMatterWork";
+import { useThreadTurnSubagents } from "../matter/ribbon/useThreadTurnSubagents";
 import { ListSection } from "../../components/ui/ListSection";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SheetPane } from "../../components/ui/SheetPane";
@@ -245,6 +249,60 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
     node.children.forEach((child) => addAgent(child));
   }
 
+  const backgroundTasks = useAtomValue(
+    environmentThreadShells.threadShellAtom(target),
+    (shell) => shell?.pendingBackgroundTasks,
+  );
+  const { summary } = useMatterWork({
+    ...target,
+    subagents: useThreadTurnSubagents(target)?.subagents ?? [],
+    backgroundTasks: backgroundTasks ?? [],
+  });
+  const openWork = useOpenMatterWork(target);
+  const shortcuts: {
+    kind: "commands" | "servers" | "automations";
+    icon: AppSymbolName & string;
+    title: string;
+  }[] = [];
+  const fallbackAgents = summary.agents.filter(
+    (agent) =>
+      agent.key.startsWith("task:") &&
+      (agent.childThreadId === null ||
+        !overview.rows.some((row) => row.childThreadId === agent.childThreadId)),
+  );
+  if (fallbackAgents.length > 0) {
+    const count = fallbackAgents.length;
+    shortcuts.push({
+      kind: "commands",
+      icon: "person.2",
+      title: gt`${plural({ count }, { one: part`${{ count }} agent running`, other: part`${{ count }} agents running` })}`,
+    });
+  }
+  if (summary.commands.length > 0) {
+    const count = summary.commands.length;
+    shortcuts.push({
+      kind: "commands",
+      icon: "terminal",
+      title: gt`${plural({ count }, { one: part`${{ count }} background command`, other: part`${{ count }} background commands` })}`,
+    });
+  }
+  if (summary.serverCount > 0) {
+    const count = summary.serverCount;
+    shortcuts.push({
+      kind: "servers",
+      icon: "globe",
+      title: gt`${plural({ count }, { one: part`${{ count }} server`, other: part`${{ count }} servers` })}`,
+    });
+  }
+  if (summary.runningAutomationCount > 0) {
+    const count = summary.runningAutomationCount;
+    shortcuts.push({
+      kind: "automations",
+      icon: "calendar.badge.clock",
+      title: gt`${plural({ count }, { one: part`${{ count }} automation running`, other: part`${{ count }} automations running` })}`,
+    });
+  }
+
   const content = (
     <ScrollView
       nestedScrollEnabled
@@ -254,7 +312,22 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       contentContainerClassName="gap-4 px-5 pt-2 pb-6"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
-      {sections.length === 0 ? (
+      {shortcuts.length > 0 ? (
+        <ListSection>
+          {shortcuts.map(({ kind, icon, title }, index) => (
+            <NavigationRow
+              key={icon}
+              title={title}
+              className={index > 0 ? "border-t border-border-subtle" : undefined}
+              leading={<SymbolView name={icon} size={18} tintColorClassName="accent-icon" />}
+              onPress={() =>
+                closeInspectorSheet ? closeInspectorSheet(() => openWork(kind)) : openWork(kind)
+              }
+            />
+          ))}
+        </ListSection>
+      ) : null}
+      {sections.length === 0 && fallbackAgents.length === 0 ? (
         <Text className="pt-6 text-center text-sm text-foreground-muted">
           <T>No agents yet</T>
         </Text>

@@ -1,13 +1,15 @@
 import { useNavigation } from "@react-navigation/native";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { use } from "react";
 import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   type SharedValue,
+  useAnimatedReaction,
   useAnimatedStyle,
-  withDelay,
+  useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useKeyboardState } from "react-native-keyboard-controller";
+import { ChatEndContext } from "./ChatMotionHeight";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
@@ -40,22 +42,44 @@ export function RailChatTitle(props: {
   );
   const navigation = useNavigation();
   const reader = useScreenReaderEnabled();
-  const keyboard = useKeyboardState((state) => state.isVisible);
+  const end = use(ChatEndContext);
+  const hidden = useSharedValue(false);
+  const travel = useSharedValue(0);
   const margin = useLayoutMargin();
   const top = Math.max(14, useBarInset() - IOS_NAV_BAR_HEIGHT);
+  useAnimatedReaction(
+    () => ({
+      y: Math.max(0, end?.scrollY.get() ?? 0),
+      pinned: end?.pinned.get() ?? true,
+      dragging: dragging.get(),
+      momentum: momentum.get(),
+    }),
+    (next, previous) => {
+      if (reader) hidden.set(false);
+      if (reader || !previous || (next.pinned && previous.pinned)) {
+        travel.set(0);
+        return;
+      }
+      const delta = next.y - previous.y;
+      if (!next.dragging && !next.momentum) {
+        if (previous.momentum || delta !== 0) travel.set(0);
+        return;
+      }
+      const distance = next.dragging && !previous.dragging ? 0 : travel.get();
+      // Momentum can finish a drag, but a spring back from an edge cannot reverse it.
+      if (!next.dragging && distance * delta <= 0) return;
+      const moved = distance * delta < 0 ? delta : distance + delta;
+      travel.set(moved);
+      if (Math.abs(moved) >= 8) hidden.set(moved > 0);
+    },
+  );
   const motion = useAnimatedStyle(() => {
-    const hide = !reader && (dragging.get() || momentum.get());
+    const hide = !reader && hidden.get();
     return {
-      transform: [
-        {
-          translateY: hide
-            ? withTiming(-top - 64, { duration: 145 })
-            : withDelay(330, withTiming(0, { duration: 185 })),
-        },
-      ],
+      transform: [{ translateY: withTiming(hide ? -top - 64 : 0, { duration: hide ? 145 : 185 }) }],
     };
   });
-  if (!shell?.title || (keyboard && !reader)) return null;
+  if (!shell?.title) return null;
   return (
     <Animated.View style={[styles.title, { top, left: margin }, motion]}>
       <Pressable
@@ -72,7 +96,7 @@ export function RailChatTitle(props: {
           );
         }}
       >
-        <GlassLayer radius={19}>
+        <GlassLayer radius={22}>
           <View style={styles.row}>
             <ChatTile project={project ?? undefined} size={25} />
             <MText
@@ -111,9 +135,9 @@ export function ChatHeaderEdge(props: { readonly statusOnly?: boolean }) {
 const styles = StyleSheet.create({
   title: { position: "absolute", maxWidth: "75%" },
   row: {
-    minHeight: 38,
-    paddingLeft: 6,
-    paddingRight: 12,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     flexDirection: "row",
     gap: 7,
     alignItems: "center",

@@ -28,15 +28,16 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 if (Platform.OS === "ios") SplashScreen.setOptions({ fade: true, duration: 250 });
 prewarmDpopProofKeyPair();
 
-/**
- * On wide iOS layouts (iPad / unfolded columns), starts reading the remembered thread's cached
- * snapshot and registers its opening-session subscription as soon as preferences and the saved
- * catalog resolve, instead of waiting for navigation to mount and run `launchWorkspaceURL`.
- */
 function startRememberedThreadPreopen(): () => void {
   if (Platform.OS !== "ios") return () => {};
-  if (!Platform.isPad && Dimensions.get("window").width < 600) return () => {};
+  const { startLaunchChatPreopen } =
+    require("./features/matter/app/navigation/launchChat") as typeof import("./features/matter/app/navigation/launchChat");
+  const wide = Platform.isPad || Dimensions.get("window").width >= 600;
+  return startLaunchChatPreopen(wide ? startWorkspaceThreadPreopen : undefined);
+}
 
+/** Classic reopens the workspace selection only on wide iOS layouts. */
+function startWorkspaceThreadPreopen(): () => void {
   let done = false;
   let unsubPrefs: (() => void) | null = null;
   let unsubCatalog: (() => void) | null = null;

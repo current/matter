@@ -83,7 +83,13 @@ vi.mock("../../settings/settings-navigation", () => ({ openSettings: vi.fn() }))
 vi.mock("../../threads/use-visible-second-clock", () => ({
   useVisibleSecondClock: () => Date.parse("2026-11-26T10:02:05.000Z"),
 }));
-vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate }) }));
+vi.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({
+    navigate,
+    getParent: () => undefined,
+    getState: () => ({ routeNames: ["Main"] }),
+  }),
+}));
 
 import { MatterWhisperPill } from "./MatterWhisperPill.matter";
 
@@ -155,9 +161,9 @@ describe("MatterWhisperPill", () => {
     expect(screen.container.innerHTML).toBe("");
   });
 
-  it("opens the agents and background work sheets, and stops background work", () => {
-    queries.servers = [];
-    queries.tasks = [];
+  it("shows only agents and Stop while agents run", () => {
+    queries.servers = [{ port: 5173, terminal: { threadId: THREAD } }];
+    queries.tasks = [{ threadId: THREAD, lastRunStatus: "running" }];
     const stop = vi.fn();
     using screen = renderPill({
       subagents: [subagent("running")],
@@ -173,13 +179,46 @@ describe("MatterWhisperPill", () => {
       environmentId: "env-1",
       threadId: THREAD,
     });
+    expect(screen.container.querySelectorAll("button")).toHaveLength(2);
+    screen.press("Stop background work");
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("opens the agents sheet for a pending subagent without a projection", () => {
+    queries.servers = [{ port: 5173, terminal: { threadId: THREAD } }];
+    queries.tasks = [];
+    using screen = renderPill({
+      backgroundTasks: [{ ...COMMAND, kind: "subagent", taskId: "child" }, COMMAND],
+    });
+    screen.press("1 agent running");
+    expect(navigate).toHaveBeenLastCalledWith("ThreadAgents", {
+      environmentId: "env-1",
+      threadId: THREAD,
+    });
+    expect(screen.container.querySelectorAll("button")).toHaveLength(2);
+  });
+
+  it("restores background work after agents finish", () => {
+    queries.servers = [];
+    queries.tasks = [];
+    using screen = renderPill({ subagents: [subagent("completed")], backgroundTasks: [COMMAND] });
     screen.press("1 background command");
     expect(navigate).toHaveBeenLastCalledWith("ThreadBackgroundWork", {
       environmentId: "env-1",
       threadId: THREAD,
     });
-    screen.press("Stop background work");
-    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("opens scheduled tasks in Matter when no agents run", () => {
+    queries.servers = [];
+    queries.tasks = [{ threadId: THREAD, lastRunStatus: "running" }];
+    using screen = renderPill({});
+    screen.press("1 automation running");
+    expect(navigate).toHaveBeenCalledWith(
+      "Main",
+      { screen: "SettingsTab", params: { screen: "ScheduledTasks", initial: false } },
+      { pop: true },
+    );
   });
 
   it("keeps showing a server the thread started, with no Stop", () => {

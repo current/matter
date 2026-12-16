@@ -146,11 +146,7 @@ function StepDetail(props: { readonly entry: MatterChatCardProps["entry"] }) {
   const { item } = props.entry;
   switch (item.type) {
     case "reasoning":
-      return (
-        <MText variant="footnote" color="secondaryLabel" selectable>
-          {item.text.trim()}
-        </MText>
-      );
+      return <ReasoningDetail entry={props.entry} item={item} />;
     case "command_execution":
       return <CommandDetail entry={props.entry} item={item} />;
     case "file_change":
@@ -176,6 +172,39 @@ function StepDetail(props: { readonly entry: MatterChatCardProps["entry"] }) {
     default:
       return null;
   }
+}
+
+/** Full reasoning text, fetching on demand when cold open preview-compacted it. */
+function ReasoningDetail(props: {
+  readonly entry: MatterChatCardProps["entry"];
+  readonly item: Extract<Item, { type: "reasoning" }>;
+}) {
+  const gt = useGT();
+  const transcript = useChatTranscript();
+  const fetches = transcript.externalEntries === null && turnItemNeedsDetailFetch(props.item);
+  const detail = useTurnItemDetail(
+    fetches ? { environmentId: transcript.environmentId, row: props.entry } : null,
+  );
+  const fetched = detail.data?.item?.type === "reasoning" ? detail.data.item : null;
+  const text = (fetched?.text ?? props.item.text).trim();
+  const note =
+    !fetches || fetched !== null
+      ? null
+      : detail.error
+        ? gt`Couldn't load output: ${{ error: detail.error }}`
+        : detail.data
+          ? gt`Output is no longer available.`
+          : gt`Loading output…`;
+  return (
+    <View style={styles.detail}>
+      {text.length > 0 ? (
+        <MText variant="footnote" color="secondaryLabel" selectable>
+          {text}
+        </MText>
+      ) : null}
+      {note !== null ? <OutputNote text={note} /> : null}
+    </View>
+  );
 }
 
 /** A command over its output, in one well, the way a terminal prints them. */
@@ -246,23 +275,46 @@ function StreamedOutput(props: { readonly entry: MatterChatCardProps["entry"] })
 
 /** Output stored on the item, or fetched once when the transcript left it out. */
 function FetchedOutput(props: { readonly entry: MatterChatCardProps["entry"] }) {
-  const gt = useGT();
   const transcript = useChatTranscript();
-  const fetches = turnItemNeedsDetailFetch(props.entry.item);
+  const fetches = transcript.externalEntries === null && turnItemNeedsDetailFetch(props.entry.item);
   const detail = useTurnItemDetail(
     fetches ? { environmentId: transcript.environmentId, row: props.entry } : null,
   );
-  const shown = detail.data?.item ?? (fetches ? null : props.entry.item);
+  return (
+    <FetchedOutputContent
+      item={props.entry.item}
+      fetches={fetches}
+      fetched={detail.data?.item ?? null}
+      hasResponse={detail.data !== null && detail.data !== undefined}
+      error={detail.error}
+    />
+  );
+}
+
+function FetchedOutputContent(props: {
+  readonly item: Item;
+  readonly fetches: boolean;
+  readonly fetched: Item | null;
+  readonly hasResponse: boolean;
+  readonly error: string | null;
+}) {
+  const gt = useGT();
+  const outputOmitted =
+    (props.item.type === "command_execution" || props.item.type === "dynamic_tool") &&
+    props.item.outputOmitted === true;
+  const shown = props.fetched ?? (outputOmitted ? null : props.item);
   const text = shown ? turnItemOutputText(shown) : null;
   if (text) return <OutputText text={terminalOutputPlainText(text)} />;
   return (
     <OutputNote
       text={
-        detail.error
-          ? gt`Couldn't load output: ${{ error: detail.error }}`
-          : fetches && !detail.data
-            ? gt`Loading output…`
-            : isLive(props.entry.item)
+        props.error
+          ? gt`Couldn't load output: ${{ error: props.error }}`
+          : props.fetches && props.fetched === null
+            ? props.hasResponse
+              ? gt`Output is no longer available.`
+              : gt`Loading output…`
+            : isLive(props.item)
               ? gt`No output yet.`
               : gt`No output.`
       }
@@ -368,7 +420,14 @@ function ToolDetail(props: {
   readonly entry: MatterChatCardProps["entry"];
   readonly item: Extract<Item, { type: "dynamic_tool" }>;
 }) {
-  const call = toolCallLines({ args: props.item.input });
+  const transcript = useChatTranscript();
+  const fetches = transcript.externalEntries === null && turnItemNeedsDetailFetch(props.item);
+  const detail = useTurnItemDetail(
+    fetches ? { environmentId: transcript.environmentId, row: props.entry } : null,
+  );
+  const fetched = detail.data?.item?.type === "dynamic_tool" ? detail.data.item : null;
+  const shown = fetched ?? props.item;
+  const call = toolCallLines({ args: shown.input });
   return (
     <Well>
       {call.args?.map((argument) => (
@@ -392,7 +451,13 @@ function ToolDetail(props: {
         </Text>
       ) : null}
       {call.args || call.argsText ? <View style={styles.wellRule} /> : null}
-      <FetchedOutput entry={props.entry} />
+      <FetchedOutputContent
+        item={props.item}
+        fetches={fetches}
+        fetched={fetched}
+        hasResponse={detail.data !== null && detail.data !== undefined}
+        error={detail.error}
+      />
       <AsideToolShots itemId={props.item.id} />
     </Well>
   );

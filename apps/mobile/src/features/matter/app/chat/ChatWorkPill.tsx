@@ -1,9 +1,6 @@
+import { useMatterWork, useOpenMatterWork } from "../../ribbon/useMatterWork";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
-import { useNavigation } from "@react-navigation/native";
 import {
-  deriveMatterWhisperRows,
-  deriveMatterWhisperSegments,
-  isMatterWhisperActive,
   oldestMatterWhisperStart,
   uniqueMatterWhisperAgents,
   type MatterWhisperRow,
@@ -22,7 +19,6 @@ import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import {
-  Keyboard,
   ScrollView,
   Pressable,
   StyleSheet,
@@ -39,11 +35,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
-import { useDescendantSubagentShells, useSideChats } from "../../../../state/entities";
-import { useEnvironmentQuery } from "../../../../state/query";
-import { previewEnvironment } from "../../../../state/preview";
-import { serverEnvironment } from "../../../../state/server";
-import { openSettings } from "../../../settings/settings-navigation";
+import { useSideChats } from "../../../../state/entities";
 import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { ComposerFold } from "../composer/ComposerFold";
@@ -89,45 +81,15 @@ export function ChatWorkPill(props: {
   /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
   readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
 }) {
-  const gt = useGT();
   const margin = useLayoutMargin();
   const linked = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
   const sideChats = [...new Map(linked.map((chat) => [chat.id, chat])).values()];
   const hasSideChats = sideChats.length > 0;
-  const serversQuery = useEnvironmentQuery(
-    previewEnvironment.discoveredServers({ environmentId: props.environmentId, input: {} }),
-  );
-  const tasksQuery = useEnvironmentQuery(
-    serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} }),
-  );
-  const servers = (serversQuery.data?.servers ?? []).filter(
-    (server) =>
-      server.terminal?.threadId === props.threadId || server.agent?.threadId === props.threadId,
-  );
-  const runningAutomations = (tasksQuery.data?.tasks ?? []).filter(
-    (task) => task.threadId === props.threadId && task.lastRunStatus === "running",
-  ).length;
-  const rows = deriveMatterWhisperRows({
-    childShells: useDescendantSubagentShells({
-      environmentId: props.environmentId,
-      threadId: props.threadId,
-    }),
-    subagents: props.subagents,
-    backgroundTasks: props.backgroundTasks,
-    fallbackTitle: gt`Subagent`,
-  });
-  const active = isMatterWhisperActive({
-    rowCount: rows.length,
-    serverCount: servers.length,
-    runningAutomationCount: runningAutomations,
-  });
+  const { summary, servers } = useMatterWork(props);
+  const active = summary.segments.length > 0;
   const current: PillContent | null = active
     ? {
-        summary: deriveMatterWhisperSegments({
-          rows,
-          serverCount: servers.length,
-          runningAutomationCount: runningAutomations,
-        }),
+        summary,
         serverPorts: servers.map((server) => server.port),
         canStop: props.backgroundTasks.length > 0,
       }
@@ -323,22 +285,9 @@ function PillCapsule(
   props: Parameters<typeof ChatWorkPill>[0] & { readonly content: PillContent },
 ) {
   const gt = useGT();
-  const navigation = useNavigation();
   const dark = useColorScheme() === "dark";
   const { summary, serverPorts, canStop } = props.content;
-  const target = { environmentId: props.environmentId, threadId: props.threadId };
-  const open = (segment: MatterWhisperSegmentKind) => {
-    Keyboard.dismiss();
-    if (segment === "agents" && props.subagents.length > 0) {
-      navigation.navigate("ThreadAgents", target);
-    } else if (segment === "agents" || segment === "commands") {
-      navigation.navigate("ThreadBackgroundWork", target);
-    } else if (segment === "servers") {
-      navigation.navigate("ThreadBrowserPreview", target);
-    } else {
-      openSettings(navigation, "SettingsScheduledTasks");
-    }
-  };
+  const open = useOpenMatterWork(props);
   const oldestAgent = oldestMatterWhisperStart(summary.agents);
   const solo = summary.segments.length === 1;
   const stopLook = composerCircleLook({

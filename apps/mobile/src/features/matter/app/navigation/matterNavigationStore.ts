@@ -50,7 +50,7 @@ async function storeFile() {
   return new File(Paths.document, FILE_NAME);
 }
 
-function load() {
+export function loadMatterNavigation() {
   loading ??= storeFile()
     .then(async (file) => (file.exists ? parseStoredMatterNavigation(await file.text()) : DEFAULT))
     .catch(() => DEFAULT)
@@ -58,18 +58,19 @@ function load() {
       // A choice made before the file was read wins over the file.
       if (!snapshot.loaded) emit({ loaded: true, ...value });
     });
+  return loading;
 }
 
 // Read at import, so the shell rarely waits on the file before its first frame.
-load();
+void loadMatterNavigation();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  load();
+  void loadMatterNavigation();
   return () => listeners.delete(listener);
 }
 
-const getSnapshot = () => snapshot;
+export const getMatterNavigation = () => snapshot;
 
 export function setMatterNavigationMode(value: MatterNavigationMode) {
   update({ value, zen: false, bot: false });
@@ -97,7 +98,7 @@ function update({ value, zen, bot }: NavigationChoice) {
 
 /** This device's navigation; `loaded` is false until the stored choice has been read. */
 export function useMatterNavigationMode(): Snapshot {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useSyncExternalStore(subscribe, getMatterNavigation, getMatterNavigation);
 }
 
 /** The choice outside React; Sidebar until the stored one is read. */

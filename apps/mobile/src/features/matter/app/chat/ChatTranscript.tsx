@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useIsFocused } from "@react-navigation/native";
 import { ACCESSIBILITY_FONT_SCALE, BotGroupTailContext } from "./bot/BotChatContext";
 import {
   pinnedReplyPastEnd,
@@ -7,7 +8,13 @@ import {
 } from "@t3tools/client-runtime/matter/send-to-top";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { EMPTY_THREAD_HISTORY_META } from "@t3tools/client-runtime/state/thread-history-merge";
-import { threadErrorText } from "@t3tools/client-runtime/state/threads";
+import {
+  INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
+  resolveThreadHistoryPrefetchDistance,
+  threadErrorText,
+  type ThreadHistoryAutoLoadState,
+  type ThreadHistoryAutoLoadViewport,
+} from "@t3tools/client-runtime/state/threads";
 import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
@@ -34,6 +41,7 @@ import {
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
+  type NativeScrollEvent,
 } from "react-native";
 import {
   KeyboardChatScrollView,
@@ -61,7 +69,9 @@ import Animated, {
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
 import { useBarInset } from "../../../../components/ui/useBarInset";
+import { isAppActive, useAppActive } from "../../../../lib/appState";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
+import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
@@ -101,6 +111,12 @@ import {
   type ChatShellMotion,
 } from "./ChatMotionHeight";
 import { resolveChatTranscriptOpening, useChatCreationDetail } from "./chatCreation";
+import {
+  advanceChatHistory,
+  chatHistoryScroll,
+  chatHistoryViewport,
+  type ChatHistoryEvent,
+} from "./chatHistoryPrefetch";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
@@ -140,6 +156,7 @@ import {
 } from "./chatTranscriptRows";
 import { useMessageReactions } from "./useMessageReactions";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
+import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useHideWorkSetting } from "./hideWorkStore";
 import {
   PageContentWidthContext,
@@ -677,6 +694,7 @@ export function ChatTranscript({
     label: "load earlier thread history",
     reportFailure: false,
   });
+  const hasEarlier = firstIndex > 0 || history.hasMoreHistory;
   const showEarlier = () => {
     if (firstIndex > 0) {
       setFirstKey(rows[Math.max(0, firstIndex - WINDOW_ROWS)]!.key);
@@ -830,6 +848,7 @@ export function ChatTranscript({
   // While rows rewrap at a new width, the list's anchor misses heights set on the UI thread, so the
   // end is put back on the list's bottom in the frame it moves, not once the rows settle.
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const containerRef = useAnimatedRef<View>();
   const headRef = useAnimatedRef<View>();
   const markerRef = useAnimatedRef<View>();
   const reserveRef = useAnimatedRef<View>();
@@ -866,10 +885,133 @@ export function ChatTranscript({
     runOnJS(onFarFromEndChange)(isFar);
   };
   const sideBar = useSideStatusBar();
+  const navigation = useMatterNavigation();
+  const focused = useIsFocused();
+  const active = useAppActive();
+  const visible = focused && active && onScreen && !holdsRows;
+  const canPrefetch =
+    visible &&
+    opened &&
+    !pinning &&
+    source === null &&
+    detailRef !== null &&
+    (status === "live" || (status === "cached" && firstIndex > 0)) &&
+    jumpTo === null &&
+    pin.phase !== PIN_RISING &&
+    hasEarlier &&
+    history.error === null;
+  // A cached window is a page too. Only its last prepend exposes the server cursor.
+  const leading = firstIndex > 0 ? rows[firstIndex]!.key : history.historyCursor;
+  const historyState = useRef<ThreadHistoryAutoLoadState>(INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE);
+  const historyY = useSharedValue<number | null>(null);
+  const historyReach = resolveThreadHistoryPrefetchDistance(viewport.height, Infinity);
+  const prefetch = useStableCallback(
+    (
+      key: string,
+      boundary: string | null,
+      type: ChatHistoryEvent,
+      sample: ThreadHistoryAutoLoadViewport,
+      historyLoading: boolean = history.loading,
+    ) => {
+      if (
+        !canPrefetch ||
+        key !== threadKey ||
+        boundary !== leading ||
+        !listRef.current ||
+        !navigation.isFocused() ||
+        !isAppActive() ||
+        isRelaying(end) ||
+        pendingThreadMessageJump(key) !== null
+      )
+        return;
+      const state = historyState.current;
+      if (type === "layout-settled" && state.phase !== "settling") return;
+      const next = advanceChatHistory(state, type, sample, leading, historyLoading);
+      historyState.current = next.state;
+      if (next.effect?.target.kind === "top") showEarlier();
+    },
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reset native gesture intent across navigation, jumps and programmatic positioning
+  useLayoutEffect(() => {
+    if (!canPrefetch) return;
+    return () => {
+      historyState.current = INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE;
+      historyY.set(null);
+    };
+  }, [canPrefetch, historyY]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- settle each prepend at UIKit's anchored offset before considering another page
+  useLayoutEffect(() => {
+    const previous = historyState.current.lastScroll;
+    if (!canPrefetch || !previous || historyState.current.phase === "idle") return;
+    prefetch(
+      threadKey,
+      leading,
+      "sync",
+      {
+        ...previous,
+        scrollOffset: previous.offset,
+        timestampMs: performance.now(),
+        suppressed: false,
+      },
+      history.loading,
+    );
+    if (historyState.current.phase !== "settling") return;
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => {
+          const list = measure(scrollRef);
+          const content = measure(containerRef);
+          if (!list || !content || end.relayoutTail.get() > 0) return;
+          runOnJS(prefetch)(
+            threadKey,
+            leading,
+            "layout-settled",
+            chatHistoryViewport(
+              list.pageY - content.pageY,
+              content.height,
+              list.height,
+              contentTop.get(),
+              end.insetBottom.get(),
+              performance.now(),
+            ),
+          );
+        });
+      })(),
+    );
+  }, [
+    canPrefetch,
+    threadKey,
+    leading,
+    history.loading,
+    prefetch,
+    scrollRef,
+    containerRef,
+    contentTop,
+    end,
+  ]);
+  const reportHistory = (event: NativeScrollEvent, type: "begin" | "scroll" | "intent-up") => {
+    "worklet";
+    historyY.set(event.contentOffset.y);
+    runOnJS(prefetch)(
+      threadKey,
+      leading,
+      type,
+      chatHistoryViewport(
+        event.contentOffset.y,
+        event.contentSize.height,
+        event.layoutMeasurement.height,
+        contentTop.get(),
+        event.contentInset.bottom,
+        performance.now(),
+      ),
+    );
+  };
   const onScroll = useAnimatedScrollHandler({
-    onBeginDrag: () => {
+    onBeginDrag: (event) => {
       end.dragging.set(true);
       capPinRoom(sendPin);
+      if (canPrefetch) reportHistory(event, "begin");
       // Holds sit below the end; a drag could pull them into view, so they all go now.
       end.epoch.set(end.epoch.get() + 1);
       end.holding.set(0);
@@ -885,6 +1027,15 @@ export function ChatTranscript({
       const phase = sendPin.phase.get();
       const inset = Math.max(0, event.contentInset.bottom);
       if (end.dragging.get() || momentum.get()) {
+        if (canPrefetch && phase !== PIN_RISING && end.relayoutTail.get() === 0) {
+          const type = chatHistoryScroll(
+            historyY.get(),
+            event.contentOffset.y,
+            end.dragging.get(),
+            historyReach,
+          );
+          if (type !== null) reportHistory(event, type);
+        }
         const atEnd = fromEnd <= FOLLOW_END_PT;
         end.pinned.set(atEnd);
         // The reader scrolls a pinned turn: its room past the bottom edge goes as it scrolls out.
@@ -924,6 +1075,7 @@ export function ChatTranscript({
     },
     onMomentumEnd: () => {
       momentum.set(false);
+      historyY.set(null);
     },
   });
 
@@ -948,7 +1100,6 @@ export function ChatTranscript({
   const hasTurnRow = useSharedValue(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the pin measures the previous exchange on the UI thread only while its row is the one referenced
   useLayoutEffect(() => hasTurnRow.set(turnKey !== null), [hasTurnRow, turnKey]);
-  const containerRef = useAnimatedRef<View>();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the list's content view to the UI thread, which reads the rows' content offsets from it
   useLayoutEffect(() => {
     const inner = listRef.current?.getInnerViewRef();
@@ -1141,7 +1292,7 @@ export function ChatTranscript({
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
   // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go.
   const floorIndex = Math.max(0, rows.length - WINDOW_ROWS);
-  const grows = growing && firstIndex > floorIndex;
+  const grows = growing && visible && firstIndex > floorIndex;
   const [growStep, setGrowStep] = useState(0);
   const [grownStep, setGrownStep] = useState(0);
   if (growStep !== grownStep) {
@@ -1182,7 +1333,6 @@ export function ChatTranscript({
     );
   };
 
-  const hasEarlier = firstIndex > 0 || history.hasMoreHistory;
   const historyHeader =
     hasEarlier || history.error !== null ? (
       <View style={styles.history}>

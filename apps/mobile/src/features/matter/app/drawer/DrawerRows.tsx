@@ -16,7 +16,6 @@ import {
 } from "react-native";
 
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
-import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
 import type { ChatRowActionSet } from "../chats/chatRowActions";
 import { preloadChat } from "../navigation/useOpenChat";
@@ -33,7 +32,6 @@ import {
 import type { ChatPreview, ChatRowTime } from "./chatPreview";
 import { chatPreviewText, subagentCountText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
-import { useLightSquareFavicon } from "./faviconGround";
 import { projectTileSymbol, projectTileTint } from "./projectTile";
 
 export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
@@ -407,11 +405,6 @@ function projectTint(project: EnvironmentProject): ColorValue {
   return PlatformColor(projectTileTint(project));
 }
 
-/**
- * A chat's tile: its project's favicon, else the project's SF Symbol in white on its colour (a grey
- * `bubble.left.fill` without a project). In dark mode a favicon on a light square takes the symbol
- * tile, since it would outshine the titles. Picked emoji or letters stay; generated monograms don't.
- */
 export function ChatTile(props: {
   readonly project: EnvironmentProject | undefined;
   readonly size: number;
@@ -427,18 +420,10 @@ export function ChatTile(props: {
           faviconPath: project.faviconPath,
         }),
   );
-  const dark = useColorScheme() === "dark";
-  const favicon = url !== null && !isProjectFaviconFallbackUrl(url) ? url : null;
-  const lightSquare = useLightSquareFavicon(
-    dark && favicon !== null
-      ? favicon.startsWith("data:")
-        ? resolveProjectFaviconColorScheme(favicon, "dark")
-        : favicon
-      : null,
-  );
+  const hasFavicon = url !== null && !isProjectFaviconFallbackUrl(url);
   const tile = [styles.tile, { width: size, height: size, borderRadius: size / 4 }];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
-  if (project && (picked || (favicon !== null && !(dark && lightSquare)))) {
+  if (project && (picked || hasFavicon)) {
     // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
     return (
       <View style={[tile, styles.faviconRim]}>

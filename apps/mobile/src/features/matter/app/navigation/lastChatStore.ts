@@ -78,7 +78,7 @@ async function storeFile() {
   return new File(Paths.document, FILE_NAME);
 }
 
-function load() {
+export function loadLastChat() {
   loading ??= storeFile()
     .then(async (file) => (file.exists ? parseStoredLastChat(await file.text()) : null))
     .catch(() => null)
@@ -86,11 +86,16 @@ function load() {
       // A chat recorded before the file was read wins over the file.
       if (!snapshot.loaded) emit({ ...snapshot, loaded: true, value });
     });
+  return loading;
+}
+
+export function pendingLastChat(): ChatParams | null {
+  return snapshot.settled ? null : snapshot.value;
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  load();
+  void loadLastChat();
   return () => listeners.delete(listener);
 }
 

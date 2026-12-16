@@ -19,6 +19,7 @@ import { pairingLinksAllowed } from "../../../connection/devAutoConnect";
 import { startMatterAutoPair } from "../machines/matterAutoPair";
 import { launchedMatterInterface } from "../matterInterfaceStore";
 import { withLinkedChatPlacement } from "./chatPlacement";
+import { settleLastChatRestore } from "./lastChatStore";
 import type { ChatParams, MatterRootParamList, PairMachineParams } from "./matterRoutes";
 import { chatOpensInPageNow } from "./regularShell";
 
@@ -176,7 +177,12 @@ export const matterLinking: LinkingOptions<MatterRootParamList> = {
     launchLinkRead = true;
     return Linking.getInitialURL();
   },
-  getStateFromPath: (path) => matterStateFromPath(path),
+  getStateFromPath: (path) => {
+    const state = matterStateFromPath(path);
+    // A link can push a page over an otherwise empty Home, invisible to the restore hook.
+    if (state) settleLastChatRestore();
+    return state;
+  },
 };
 
 let pendingLinks: string[] = [];
@@ -190,6 +196,7 @@ export function flushMatterLinks(): void {
 
 /** Opens an in-app path (a notification tap, a quick action) in the new app. */
 export function linkToMatterPath(href: string): void {
+  settleLastChatRestore();
   if (!matterNavigationRef.isReady()) {
     pendingLinks.push(href);
     return;
