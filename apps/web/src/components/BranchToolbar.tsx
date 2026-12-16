@@ -96,6 +96,12 @@ import {
   MatterComposerProjectLabel,
   matterTrayWorkspaceLabel,
 } from "./chat/MatterComposerParts.matter";
+import {
+  MATTER_CLOUD_WORKSPACE_VALUE,
+  MatterCloudWorkspaceLabel,
+  MatterCloudWorkspaceRadioItem,
+  useMatterCloudWorkspace,
+} from "./chat/matterCloudWorkspace.matter";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { cn } from "~/lib/utils";
 
@@ -233,6 +239,7 @@ interface RunContextSelectorProps {
   onUsePreviousWorktree: () => void;
   addTargets: readonly AddProjectTarget[];
   onAddToMachine: (environmentId: EnvironmentId) => void;
+  cloudDraftId?: DraftId | null;
 }
 
 const RunContextSelector = memo(function RunContextSelector({
@@ -258,7 +265,9 @@ const RunContextSelector = memo(function RunContextSelector({
   onUsePreviousWorktree,
   addTargets,
   onAddToMachine,
+  cloudDraftId = null,
 }: RunContextSelectorProps) {
+  const cloud = useMatterCloudWorkspace(mode === "toolbar" ? cloudDraftId : null);
   const gt = useGT();
   const m = useMessages();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -351,7 +360,11 @@ const RunContextSelector = memo(function RunContextSelector({
     </SharedTooltipTrigger>
   );
   const icon = showEnvironmentIndicator ? environmentIcon : workspaceIcon;
-  const triggerContent = (
+  const triggerContent = cloud.selected ? (
+    <ComposerContextLabel displayMode="toolbar">
+      <MatterCloudWorkspaceLabel />
+    </ComposerContextLabel>
+  ) : (
     <>
       {icon}
       <ComposerContextLabel displayMode={isPanel ? "panel" : "toolbar"}>
@@ -537,8 +550,9 @@ const RunContextSelector = memo(function RunContextSelector({
               <T>Workspace</T>
             </MenuGroupLabel>
             <MenuRadioGroup
-              value={effectiveEnvMode}
+              value={cloud.selected ? MATTER_CLOUD_WORKSPACE_VALUE : effectiveEnvMode}
               onValueChange={(value) => {
+                if (cloud.choose(value)) return;
                 if (value === "previous-worktree") {
                   onUsePreviousWorktree();
                   return;
@@ -566,6 +580,7 @@ const RunContextSelector = memo(function RunContextSelector({
                   <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
                 </span>
               </MenuRadioItem>
+              <MatterCloudWorkspaceRadioItem offered={cloud.offered && !envModeLocked} />
               {previousWorktreeLabel ? (
                 <MenuRadioItem disabled={envModeLocked} value="previous-worktree" closeOnClick>
                   <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
@@ -870,6 +885,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     onUsePreviousWorktree,
     addTargets,
     onAddToMachine,
+    cloudDraftId: isServerThread ? null : (draftId ?? null),
   } satisfies RunContextSelectorProps;
 
   if (layout === "panel") {
@@ -968,6 +984,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
               onUsePreviousWorktree={onUsePreviousWorktree}
+              cloudDraftId={isServerThread ? null : (draftId ?? null)}
             />
           ) : null}
         </div>

@@ -12,6 +12,13 @@ import {
 } from "./BranchToolbar.logic";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { matterTrayWorkspaceLabel } from "./chat/MatterComposerParts.matter";
+import {
+  MATTER_CLOUD_WORKSPACE_VALUE,
+  MatterCloudWorkspaceLabel,
+  MatterCloudWorkspaceSelectItem,
+  useMatterCloudWorkspace,
+} from "./chat/matterCloudWorkspace.matter";
+import type { DraftId } from "../composerDraftStore";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import {
   Select,
@@ -37,6 +44,7 @@ interface BranchToolbarEnvModeSelectorProps {
   previousWorktreeLabel?: string | null;
   previousWorktreeBranch?: string | null;
   onUsePreviousWorktree?: () => void;
+  cloudDraftId?: DraftId | null;
 }
 
 export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSelector({
@@ -48,7 +56,9 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   previousWorktreeLabel,
   previousWorktreeBranch = null,
   onUsePreviousWorktree,
+  cloudDraftId = null,
 }: BranchToolbarEnvModeSelectorProps) {
+  const cloud = useMatterCloudWorkspace(cloudDraftId);
   const gt = useGT();
   const m = useMessages();
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -65,6 +75,14 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     { value: "worktree", label: resolveEnvModeLabel("worktree", m) },
     ...(showPreviousWorktree && previousWorktreeLabel
       ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
+      : []),
+    ...(cloud.offered
+      ? [
+          {
+            value: MATTER_CLOUD_WORKSPACE_VALUE,
+            label: gt({ context: "workspace where a new chat runs: Claude Cloud" })`Cloud`,
+          },
+        ]
       : []),
   ];
 
@@ -123,8 +141,9 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   return (
     <Select
       modal={false}
-      value={effectiveEnvMode}
+      value={cloud.selected ? MATTER_CLOUD_WORKSPACE_VALUE : effectiveEnvMode}
       onValueChange={(value: string | null) => {
+        if (cloud.choose(value)) return;
         if (value === PREVIOUS_WORKTREE_SELECT_VALUE) {
           onUsePreviousWorktree?.();
           return;
@@ -153,16 +172,24 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           </>
         }
       >
-        {effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
-        ) : activeWorktreePath ? (
-          <FolderGitIcon className="size-3" />
+        {cloud.selected ? (
+          <ComposerContextLabel>
+            <MatterCloudWorkspaceLabel />
+          </ComposerContextLabel>
         ) : (
-          <FolderIcon className="size-3" />
+          <>
+            {effectiveEnvMode === "worktree" ? (
+              <FolderGit2Icon className="size-3" />
+            ) : activeWorktreePath ? (
+              <FolderGitIcon className="size-3" />
+            ) : (
+              <FolderIcon className="size-3" />
+            )}
+            <ComposerContextLabel>
+              <SelectValue>{trayLabel("")}</SelectValue>
+            </ComposerContextLabel>
+          </>
         )}
-        <ComposerContextLabel>
-          <SelectValue>{trayLabel("")}</SelectValue>
-        </ComposerContextLabel>
       </SharedTooltipTrigger>
       <SelectPopup
         alignItemWithTrigger={false}
@@ -189,6 +216,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
               {resolveEnvModeLabel("worktree", m)}
             </span>
           </SelectItem>
+          <MatterCloudWorkspaceSelectItem offered={cloud.offered} />
           {showPreviousWorktree && previousWorktreeLabel ? (
             <SelectItem value={PREVIOUS_WORKTREE_SELECT_VALUE}>
               <PreviousWorktreeItemContent branch={previousWorktreeBranch} />

@@ -28875,6 +28875,10 @@
     " プランで実行されます。このプランの規約では他の人との共有は認められていません。"
   ],
   "9eedbd915f56610b": "ゲストのメッセージはこのスレッドのアカウントで実行されます。個人用プランの場合、その規約では他の人との共有はおそらく認められていません。",
+  "6abf73e9a6a721a9": "Cloud",
+  "e5e772783bd1a01b": "New cloud chat",
+  "3dc4517da1e5bd01": "Starting a cloud session…",
+  "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
   "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
 }

@@ -70,6 +70,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CloudDownloadIcon,
+  CloudIcon,
   CloudUploadIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
@@ -97,6 +98,7 @@ import {
 import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
 import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
+import { selectMatterCloudWorkspace } from "./chat/matterCloudWorkspace.matter";
 import { useAsidePaletteItems } from "./aside/useAsidePaletteItems";
 import { matterAttentionPaletteItem } from "./sidebar/matter/MatterAttentionCycling.matter";
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
@@ -2227,6 +2229,21 @@ function OpenCommandPaletteDialog(props: {
         });
       },
     });
+    if (cloudProject !== null) {
+      actionItems.push({
+        kind: "action",
+        value: "action:claude-cloud-new-chat",
+        searchTerms: ["claude", "cloud", "new", "chat", "thread", "remote", "vm"],
+        title: gt`New cloud chat`,
+        icon: <CloudIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          const draft = await handleNewThread(
+            scopeProjectRef(cloudProject.environmentId, cloudProject.id),
+          );
+          if (draft !== null) selectMatterCloudWorkspace(draft.draftId);
+        },
+      });
+    }
     actionItems.push({
       kind: "action",
       value: "action:claude-cloud-teleport",
