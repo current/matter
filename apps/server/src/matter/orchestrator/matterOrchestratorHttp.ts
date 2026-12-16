@@ -31,8 +31,11 @@ const layerRoutes = Layer.unwrap(
       "/api/mattr/orchestrator/threads",
       Effect.gen(function* () {
         yield* authenticate(AuthOrchestrationReadScope);
-        return yield* orchestrator.enabledThreadIds.pipe(
-          Effect.map((threadIds) => json({ threadIds })),
+        // threadIds stays for clients that predate the per-thread counts.
+        return yield* orchestrator.threadSummaries.pipe(
+          Effect.map((threads) =>
+            json({ threadIds: threads.map((thread) => thread.threadId), threads }),
+          ),
           Effect.catchTags({ MatterOrchestratorError: errorResponse }),
         );
       }).pipe(catchAuthErrors),

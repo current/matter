@@ -1,4 +1,9 @@
-import type { MatterOrchestratorAsk, MatterOrchestratorAskState } from "@t3tools/contracts";
+import type {
+  MatterOrchestratorAsk,
+  MatterOrchestratorAskState,
+  MatterOrchestratorThreadsResponse,
+  MatterOrchestratorThreadSummary,
+} from "@t3tools/contracts";
 
 /** Done and dropped asks fold away; the rest still need the lead or the user. */
 const isMatterAskClosed = (state: MatterOrchestratorAskState): boolean =>
@@ -55,4 +60,35 @@ export function parseMatterOrchestrateCommand(text: string): MatterOrchestrateCo
   if (/^(off|stop)$/iu.test(rest)) return { enabled: false, prompt: null };
   if (rest.length === 0 || /^on$/iu.test(rest)) return { enabled: true, prompt: null };
   return { enabled: true, prompt: rest };
+}
+
+/**
+ * The list response's threads with their counts. A server that predates the counts sends only
+ * `threadIds`; those threads read as Orchestrate threads with nothing waiting.
+ */
+export function matterOrchestratorSummaries(
+  response: MatterOrchestratorThreadsResponse,
+): ReadonlyArray<MatterOrchestratorThreadSummary> {
+  return (
+    response.threads ??
+    response.threadIds.map((threadId) => ({ threadId, openAsks: 0, waitingOnUser: 0 }))
+  );
+}
+
+export interface MatterAskCounts {
+  /** Asks not yet done or dropped. */
+  readonly open: number;
+  /** Asks waiting on the user's decision. */
+  readonly decisions: number;
+}
+
+export function matterAskCounts(asks: ReadonlyArray<MatterOrchestratorAsk>): MatterAskCounts {
+  let open = 0;
+  let decisions = 0;
+  for (const ask of asks) {
+    if (isMatterAskClosed(ask.state)) continue;
+    open += 1;
+    if (ask.state === "waiting_on_user") decisions += 1;
+  }
+  return { open, decisions };
 }

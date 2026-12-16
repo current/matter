@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   groupMatterAsks,
+  matterAskCounts,
+  matterOrchestratorSummaries,
   matterAskFirstLine,
   parseMatterOrchestrateCommand,
 } from "./orchestratorAsks.ts";
@@ -58,5 +60,29 @@ describe("parseMatterOrchestrateCommand", () => {
     });
     expect(parseMatterOrchestrateCommand("/orchestrated")).toBeNull();
     expect(parseMatterOrchestrateCommand("please /orchestrate")).toBeNull();
+  });
+});
+
+describe("matterAskCounts", () => {
+  it("counts asks still open and the decisions among them", () => {
+    expect(
+      matterAskCounts([
+        ask("a", "open", "2026-01-01T00:00:00Z"),
+        ask("b", "waiting_on_user", "2026-01-01T00:01:00Z"),
+        ask("c", "delegated", "2026-01-01T00:02:00Z"),
+        ask("d", "done", "2026-01-01T00:03:00Z"),
+      ]),
+    ).toEqual({ open: 3, decisions: 1 });
+  });
+});
+
+describe("matterOrchestratorSummaries", () => {
+  it("reads an older server's bare ids as threads with nothing waiting", () => {
+    const lead = ThreadId.make("lead");
+    expect(matterOrchestratorSummaries({ threadIds: [lead] })).toEqual([
+      { threadId: lead, openAsks: 0, waitingOnUser: 0 },
+    ]);
+    const threads = [{ threadId: lead, openAsks: 2, waitingOnUser: 1 }];
+    expect(matterOrchestratorSummaries({ threadIds: [lead], threads })).toBe(threads);
   });
 });

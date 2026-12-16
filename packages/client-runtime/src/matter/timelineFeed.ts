@@ -71,6 +71,41 @@ export interface MatterThreadItem {
   readonly interactionMode?: ProviderInteractionMode;
   /** The Matter Bot whose conversation this is; its Crew row lists it, never the Timeline. */
   readonly botId?: string | null;
+  /** An Orchestrate thread, which rows mark with a glyph. */
+  readonly orchestrator?: boolean;
+  /** Asks its lead marked waiting on the user: decisions that file it under Needs you. */
+  readonly decisions?: number;
+}
+
+/** An Orchestrate thread's ask counts, as `/api/mattr/orchestrator/threads` reports them. */
+export interface MatterOrchestratorRowSummary {
+  readonly openAsks: number;
+  readonly waitingOnUser: number;
+}
+
+/**
+ * Whether an Orchestrate thread needs the user: any ask its lead marked waiting on them, even
+ * while the lead or its children keep working. Open asks alone are the lead's to handle.
+ */
+function matterOrchestratorNeedsUser(summary: MatterOrchestratorRowSummary): boolean {
+  return summary.waitingOnUser > 0;
+}
+
+/** Marks Orchestrate threads and their pending decisions, keyed by scoped thread key. */
+export function withOrchestratorAsks<T extends MatterThreadItem>(
+  items: ReadonlyArray<T>,
+  summaries: ReadonlyMap<string, MatterOrchestratorRowSummary>,
+): ReadonlyArray<T> {
+  if (summaries.size === 0) return items;
+  return items.map((item) => {
+    const summary = summaries.get(item.key);
+    if (summary === undefined) return item;
+    return {
+      ...item,
+      orchestrator: true,
+      decisions: matterOrchestratorNeedsUser(summary) ? summary.waitingOnUser : 0,
+    };
+  });
 }
 
 /**
@@ -404,14 +439,16 @@ function runningAt(item: MatterThreadItem): number {
 }
 
 /**
- * Whether a thread waits on the user: its own request, a subagent's, or a failed run nobody has
- * looked at yet. Opening a failed thread reads it, which drops it back to its day.
+ * Whether a thread waits on the user: its own request, a subagent's, an Orchestrate lead's
+ * decision, or a failed run nobody has looked at yet. Opening a failed thread reads it, which
+ * drops it back to its day.
  */
 export function timelineRaisesHand(
   item: MatterThreadItem,
   needsChildParents: ReadonlySet<string>,
 ): boolean {
   if (item.attention === "needs" || needsChildParents.has(item.key)) return true;
+  if ((item.decisions ?? 0) > 0) return true;
   return item.failed && item.unread && !item.settled && !item.snoozed;
 }
 
@@ -666,10 +703,16 @@ export function isTimelineSectionOpen(
   return folds[section.id] ?? section.openByDefault;
 }
 
-export type MatterTimelineNeedsKind = MatterNeedsKind | "subagent";
+export type MatterTimelineNeedsKind = MatterNeedsKind | "subagent" | "decision";
 
 export type MatterTimelineRowState =
-  | { readonly tone: "needs"; readonly kind: MatterTimelineNeedsKind; readonly age: string }
+  | {
+      readonly tone: "needs";
+      readonly kind: MatterTimelineNeedsKind;
+      readonly age: string;
+      /** How many decisions wait, for kind "decision". */
+      readonly count?: number;
+    }
   | { readonly tone: "running"; readonly elapsed: string }
   | { readonly tone: "background"; readonly elapsed: string }
   | { readonly tone: "failed"; readonly age: string }
@@ -690,6 +733,11 @@ export function timelineRowState(
     return { tone: "needs", kind: item.needsKind ?? "request", age: waited };
   }
   if (options.childNeedsYou) return { tone: "needs", kind: "subagent", age: waited };
+  // A real request or an unread failure keeps its own word; decisions come after them.
+  const decisions = item.decisions ?? 0;
+  if (decisions > 0 && !(item.failed && item.unread)) {
+    return { tone: "needs", kind: "decision", age: waited, count: decisions };
+  }
   if (item.attention === "running") {
     return {
       tone: item.waitsOnBackground ? "background" : "running",

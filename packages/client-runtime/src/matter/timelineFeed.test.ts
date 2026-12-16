@@ -11,6 +11,7 @@ import {
   nextAttentionKey,
   timelineRowState,
   withDescendantWork,
+  withOrchestratorAsks,
   workingDescendantSince,
   type MatterThreadItem,
 } from "./timelineFeed.ts";
@@ -241,6 +242,51 @@ describe("timelineRowState", () => {
     ).toEqual({ tone: "background", elapsed: "1h" });
     expect(state(item("e", { failed: true }))).toEqual({ tone: "failed", age: "1h" });
     expect(state(item("f"))).toEqual({ tone: "idle", age: "1h" });
+  });
+});
+
+describe("Orchestrate decisions", () => {
+  const summaries = new Map([
+    ["local:lead", { openAsks: 3, waitingOnUser: 2 }],
+    ["local:quiet", { openAsks: 2, waitingOnUser: 0 }],
+  ]);
+  const items = withOrchestratorAsks(
+    [
+      item("lead", { attention: "running", runningSince: local(3, 10, 11) }),
+      item("quiet", { attention: "running", runningSince: local(3, 10, 11) }),
+      item("plain"),
+    ],
+    summaries,
+  );
+
+  it("marks Orchestrate threads and files a waiting decision under Needs you while it runs", () => {
+    expect(items.map((entry) => [entry.title, entry.orchestrator, entry.decisions])).toEqual([
+      ["lead", true, 2],
+      ["quiet", true, 0],
+      ["plain", undefined, undefined],
+    ]);
+    expect(shape(buildTimelineSections(items, options))).toEqual([
+      ["needs", ["lead"]],
+      ["working", ["quiet"]],
+      ["today", ["plain"]],
+    ]);
+    expect(matterAttentionQueue(items, { needsChildParents: new Set(), sort: "updated" })).toEqual([
+      "local:lead",
+    ]);
+  });
+
+  it("says how many decisions wait, unless a real request or an unread failure wins", () => {
+    const state = (entry: MatterThreadItem, childNeedsYou = false) =>
+      timelineRowState(entry, { childNeedsYou, sort: "updated", nowMs: NOW_MS });
+    expect(state(items[0]!)).toEqual({ tone: "needs", kind: "decision", age: "1h", count: 2 });
+    expect(state(items[1]!)).toMatchObject({ tone: "running" });
+    expect(state({ ...items[0]!, attention: "needs", needsKind: "approval" })).toMatchObject({
+      kind: "approval",
+    });
+    expect(state(items[0]!, true)).toMatchObject({ kind: "subagent" });
+    expect(state({ ...items[0]!, attention: "review", failed: true, unread: true })).toMatchObject({
+      tone: "failed",
+    });
   });
 });
 

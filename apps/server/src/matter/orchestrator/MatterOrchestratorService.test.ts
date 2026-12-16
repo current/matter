@@ -143,6 +143,11 @@ it.layer(Sqlite.layerMemory)("MatterOrchestratorService", (it) => {
           taskId: "task-1",
         });
         expect(updated).toMatchObject({ state: "delegated", taskId: "task-1", note: null });
+        yield* api.updateAsk(LEAD, "msg-5", { state: "waiting_on_user", note: "Which README?" });
+        yield* api.updateAsk(LEAD, "msg-6", { state: "done" });
+        expect(yield* api.threadSummaries).toEqual([
+          { threadId: LEAD, openAsks: 2, waitingOnUser: 1 },
+        ]);
         const block = yield* matterOrchestratorTurnContext(LEAD, "msg-9", false);
         expect(block).toContain("<matter_orchestrator>");
         expect(block).toContain("msg-1 (delegated, task task-1)");

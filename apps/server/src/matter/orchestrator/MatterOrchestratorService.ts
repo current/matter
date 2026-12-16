@@ -6,6 +6,7 @@ import {
   type MatterOrchestratorAskState,
   type MatterOrchestratorAskUpdateState,
   type MatterOrchestratorThreadState,
+  type MatterOrchestratorThreadSummary,
   MessageId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
@@ -70,6 +71,10 @@ export class MatterOrchestratorService extends Context.Service<
       enabled: boolean,
     ) => Effect.Effect<MatterOrchestratorThreadState, MatterOrchestratorError>;
     readonly enabledThreadIds: Effect.Effect<ReadonlyArray<ThreadId>, MatterOrchestratorError>;
+    readonly threadSummaries: Effect.Effect<
+      ReadonlyArray<MatterOrchestratorThreadSummary>,
+      MatterOrchestratorError
+    >;
     readonly updateAsk: (
       threadId: string,
       messageId: string,
@@ -176,6 +181,26 @@ const make = Effect.gen(function* () {
     thread_id: string;
   }>`SELECT thread_id FROM matter_orchestrator_threads WHERE enabled=1`.pipe(
     Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+    Effect.mapError(storeFailed),
+  );
+
+  const threadSummaries = sql<{
+    thread_id: string;
+    open_asks: number | null;
+    waiting_on_user: number | null;
+  }>`SELECT t.thread_id,
+      SUM(CASE WHEN a.state NOT IN ('done', 'dropped') THEN 1 ELSE 0 END) AS open_asks,
+      SUM(CASE WHEN a.state = 'waiting_on_user' THEN 1 ELSE 0 END) AS waiting_on_user
+    FROM matter_orchestrator_threads t
+    LEFT JOIN matter_orchestrator_asks a ON a.thread_id = t.thread_id
+    WHERE t.enabled=1 GROUP BY t.thread_id`.pipe(
+    Effect.map((rows) =>
+      rows.map((row): MatterOrchestratorThreadSummary => ({
+        threadId: ThreadId.make(row.thread_id),
+        openAsks: Number(row.open_asks ?? 0),
+        waitingOnUser: Number(row.waiting_on_user ?? 0),
+      })),
+    ),
     Effect.mapError(storeFailed),
   );
 
@@ -336,7 +361,7 @@ const make = Effect.gen(function* () {
   yield* follow.pipe(Effect.retry(Schedule.spaced("5 seconds")), Effect.forkScoped);
   yield* reminders.pipe(Effect.forkScoped);
 
-  return { get, setEnabled, enabledThreadIds, updateAsk };
+  return { get, setEnabled, enabledThreadIds, threadSummaries, updateAsk };
 });
 
 export const layer = Layer.effect(MatterOrchestratorService, make);

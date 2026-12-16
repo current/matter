@@ -66,7 +66,19 @@ export type MatterOrchestratorThreadState = typeof MatterOrchestratorThreadState
 export const MatterOrchestratorSetRequest = Schema.Struct({ enabled: Schema.Boolean });
 export type MatterOrchestratorSetRequest = typeof MatterOrchestratorSetRequest.Type;
 
+/** An enabled thread's ask counts, for list rows: open asks and the decisions among them. */
+export const MatterOrchestratorThreadSummary = Schema.Struct({
+  threadId: ThreadId,
+  /** Asks not yet done or dropped. */
+  openAsks: Schema.Number,
+  /** Asks the lead marked waiting on the user: decisions only the user can make. */
+  waitingOnUser: Schema.Number,
+});
+export type MatterOrchestratorThreadSummary = typeof MatterOrchestratorThreadSummary.Type;
+
 export const MatterOrchestratorThreadsResponse = Schema.Struct({
   threadIds: Schema.Array(ThreadId),
+  /** Absent from servers that predate it; read `threadIds` with no counts then. */
+  threads: Schema.optional(Schema.Array(MatterOrchestratorThreadSummary)),
 });
 export type MatterOrchestratorThreadsResponse = typeof MatterOrchestratorThreadsResponse.Type;
