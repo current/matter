@@ -911,7 +911,7 @@ export function ChatTranscript({
       boundary: string | null,
       type: ChatHistoryEvent,
       sample: ThreadHistoryAutoLoadViewport,
-      historyLoading: boolean = history.loading,
+      historyLoading?: boolean,
     ) => {
       if (
         !canPrefetch ||
@@ -926,7 +926,13 @@ export function ChatTranscript({
         return;
       const state = historyState.current;
       if (type === "layout-settled" && state.phase !== "settling") return;
-      const next = advanceChatHistory(state, type, sample, leading, historyLoading);
+      const next = advanceChatHistory(
+        state,
+        type,
+        sample,
+        leading,
+        historyLoading ?? history.loading,
+      );
       historyState.current = next.state;
       if (next.effect?.target.kind === "top") showEarlier();
     },
