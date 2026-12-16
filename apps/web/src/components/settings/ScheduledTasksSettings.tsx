@@ -3,6 +3,7 @@ import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
 import {
   AlarmClockIcon,
@@ -70,7 +71,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } from "gt-react";
-import { m } from "../../i18n/messages";
 
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
@@ -91,7 +91,11 @@ import {
   useEnvironmentHttpBaseUrl,
   type EnvironmentPresentation,
 } from "../../state/environments";
-import { useProjects, useQuietThreadShell, useVisibleThreadShells } from "../../state/entities";
+import {
+  useDestinationThreadShells,
+  useProjects,
+  useQuietThreadShellSelector,
+} from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -1045,6 +1049,7 @@ export function ScheduledTaskRow({
   const routine = useRoutineStatus(task);
   const count = task.matterInputs?.files.length ?? 0;
   const evidence = showRoutineStatus && routine?.evidence;
+  const runStatus = reportedScheduledRunStatus(task);
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
   });
@@ -1148,11 +1153,11 @@ export function ScheduledTaskRow({
           ) : count ? (
             <span>{gt`${plural({ count }, { one: part`${{ count }} saved input`, other: part`${{ count }} saved inputs` })}`}</span>
           ) : null}
-          {reportedScheduledRunStatus(task) === "queued" ? (
+          {runStatus === "queued" ? (
             <Badge variant="outline">{gt({ context: "scheduled task run status" })`Queued`}</Badge>
-          ) : !evidence && task.lastRunStatus !== "never" ? (
-            <Badge variant={statusVariant(task.lastRunStatus)}>
-              {messages(RUN_STATUS_LABELS[task.lastRunStatus])}
+          ) : !evidence && runStatus !== "never" ? (
+            <Badge variant={statusVariant(runStatus)}>
+              {messages(RUN_STATUS_LABELS[runStatus])}
             </Badge>
           ) : null}
           {task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread" ? (
@@ -1224,6 +1229,13 @@ export function ScheduledTaskRow({
   );
 }
 
+const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.title.trim();
+const selectShellModelInstanceId = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.modelSelection.instanceId;
+const selectShellModel = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.modelSelection.model;
+
 function ScheduledTaskThreadLink({
   environmentId,
   threadId,
@@ -1233,7 +1245,7 @@ function ScheduledTaskThreadLink({
 }) {
   const gt = useGT();
   const ref = scopeThreadRef(environmentId, threadId);
-  const title = useQuietThreadShell(ref)?.title.trim();
+  const title = useQuietThreadShellSelector(ref, selectShellTitle);
   return (
     <Link
       to="/$environmentId/$threadId"
@@ -1605,14 +1617,40 @@ const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   fresh_session: msg("One thread, fresh session each run"),
 };
 
-function useScheduledTaskThread(environmentId: EnvironmentId, threadId: ThreadId | null) {
+function useScheduledTaskThreadTitle(
+  environmentId: EnvironmentId,
+  threadId: ThreadId | null,
+): string | null {
   const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
-  const shell = useQuietThreadShell(ref);
+  const shellTitle = useQuietThreadShellSelector(ref, selectShellTitle);
   // The shell can omit older settled threads; their family read still carries the row.
   const family = useEnvironmentQuery(
-    ref !== null && shell === null ? threadFamilies.familyAtom(environmentId, ref.threadId) : null,
+    ref !== null && shellTitle === null
+      ? threadFamilies.familyAtom(environmentId, ref.threadId)
+      : null,
   );
-  return shell ?? family.data?.threads.find((row) => row.id === threadId) ?? null;
+  return (
+    shellTitle ?? family.data?.threads.find((row) => row.id === threadId)?.title.trim() ?? null
+  );
+}
+
+function useScheduledTaskThreadModelSelection(
+  environmentId: EnvironmentId,
+  threadId: ThreadId | null,
+): { readonly instanceId: ProviderInstanceId; readonly model: string } | null {
+  const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
+  const shellInstanceId = useQuietThreadShellSelector(ref, selectShellModelInstanceId);
+  const shellModel = useQuietThreadShellSelector(ref, selectShellModel);
+  // The shell can omit older settled threads; their family read still carries the row.
+  const family = useEnvironmentQuery(
+    ref !== null && shellInstanceId === null
+      ? threadFamilies.familyAtom(environmentId, ref.threadId)
+      : null,
+  );
+  if (shellInstanceId !== null && shellModel !== null) {
+    return { instanceId: shellInstanceId, model: shellModel };
+  }
+  return family.data?.threads.find((row) => row.id === threadId)?.modelSelection ?? null;
 }
 
 function ScheduledTaskDestination({
@@ -1638,14 +1676,14 @@ function ScheduledTaskDestination({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
-  const thread = useScheduledTaskThread(environmentId, threadId);
+  const threadTitle = useScheduledTaskThreadTitle(environmentId, threadId);
   const currentLabel =
     ref !== null
-      ? thread?.title.trim() || gt`Thread ${{ id: ref.threadId }}`
+      ? threadTitle || gt`Thread ${{ id: ref.threadId }}`
       : threadMode === "new_thread"
         ? gt`New thread each run`
         : gt`Started by the first run`;
-  const shells = useVisibleThreadShells(open);
+  const shells = useDestinationThreadShells(open);
   // Mounts older settled threads matching the query, which shells may leave out.
   useThreadSearch(open && projectId ? [environmentId] : [], query, {
     titlesOnly: true,
@@ -1965,7 +2003,7 @@ function ScheduledTaskEditorForm({
   const activeInstanceId =
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
-  const boundThread = useScheduledTaskThread(
+  const boundModelSelection = useScheduledTaskThreadModelSelection(
     environmentId,
     draft.threadId ? (draft.threadId as ThreadId) : null,
   );
@@ -1995,7 +2033,7 @@ function ScheduledTaskEditorForm({
   });
   // Bound runs use the thread's current model, so the locked picker shows that one.
   const shownSelection = draft.threadId
-    ? (boundThread?.modelSelection ?? null)
+    ? boundModelSelection
     : { instanceId: activeInstanceId, model: activeModel };
   const shownInstanceId = shownSelection?.instanceId ?? activeInstanceId;
   const shownModel = shownSelection?.model ?? "";
@@ -2013,7 +2051,9 @@ function ScheduledTaskEditorForm({
         type: "error",
         title,
         description:
-          error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error),
+          error instanceof Error
+            ? (thrownErrorMessage(error, messages) ?? error.message)
+            : String(error),
       }),
     );
   };
@@ -2050,7 +2090,7 @@ function ScheduledTaskEditorForm({
       reportFailure(gt`Scheduled task is incomplete`, gt`Add a title, prompt, project, and model.`);
       return;
     }
-    const parsedFilters = parseWebhookFilterDrafts(draft.filters, m);
+    const parsedFilters = parseWebhookFilterDrafts(draft.filters, messages);
     if (
       matter.kind === "schedule" &&
       draft.scheduleMode === "webhook" &&
@@ -2059,9 +2099,12 @@ function ScheduledTaskEditorForm({
       reportFailure(gt`Invalid filter`, parsedFilters.error);
       return;
     }
-    const schedule = bot ? routineScheduleFromDraft(draft, matter, task) : scheduleFromDraft(draft);
+    const schedule = bot
+      ? routineScheduleFromDraft(draft, matter, task, messages)
+      : scheduleFromDraft(draft, messages);
     if (schedule === null) {
-      for (const error of scheduleDraftErrors(draft)) reportFailure(error.title, error.description);
+      for (const error of scheduleDraftErrors(draft, messages))
+        reportFailure(error.title, error.description);
       return;
     }
     const matterError =

@@ -55,7 +55,9 @@ export const layer = Layer.unwrap(
           (port !== 80 && port !== 443)
         )
           return HttpServerResponse.empty({ status: 400 });
-        const addresses = yield* Effect.promise(() => publicAddresses(host, new Map()));
+        const networkInterfaces = yield* HostProcess.NetworkInterfaces;
+        const addresses = yield* Effect.promise(() =>
+          publicAddresses(host, new Map(), networkInterfaces));
         const address = addresses?.find((a) => a.family === 4) ?? addresses?.[0];
         if (!address) return HttpServerResponse.empty({ status: 403 });
         const upstream = yield* NodeSocket.makeNet({

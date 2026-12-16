@@ -15,16 +15,23 @@ interface CanvasEdges {
   readonly bottom: number;
 }
 
-export interface RightPanelWidthTransition {
-  readonly startWidth: number;
-  readonly endWidth: number;
+/** One frame of the lane the chat keeps beside an open inline details card. */
+export interface CardLaneAnchor {
+  readonly width: number;
+  /** How far from the canvas's end edge the card, or its stand-in during a transition, starts. */
+  readonly cardReserve: number;
+  readonly chatLeft: number;
 }
 
 export interface ChatCanvasMeasurements {
   readonly width: number;
   readonly narrowestWidth?: number;
-  /** Canvas width at the start and end of an inline right-panel width transition. */
-  readonly rightPanelTransition?: RightPanelWidthTransition | null;
+  /** Set while panel transitions resize the canvas. */
+  readonly transition?: {
+    /** The last frame before these transitions took over. */
+    readonly from: CardLaneAnchor;
+    readonly endWidth: number;
+  };
   readonly height: number;
   readonly padding: number;
   readonly maxChatWidth: number;
@@ -70,17 +77,13 @@ const sameEdges = (a: CanvasEdges | null, b: CanvasEdges | null) =>
   a === b ||
   (a !== null && b !== null && a.left === b.left && a.right === b.right && a.bottom === b.bottom);
 
-const sameRightPanelTransition = (
-  a: RightPanelWidthTransition | null | undefined,
-  b: RightPanelWidthTransition | null | undefined,
-) =>
-  (a ?? null) === (b ?? null) ||
-  (a != null && b != null && a.startWidth === b.startWidth && a.endWidth === b.endWidth);
-
 const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) =>
   a.width === b.width &&
   a.narrowestWidth === b.narrowestWidth &&
-  sameRightPanelTransition(a.rightPanelTransition, b.rightPanelTransition) &&
+  a.transition?.from.width === b.transition?.from.width &&
+  a.transition?.from.cardReserve === b.transition?.from.cardReserve &&
+  a.transition?.from.chatLeft === b.transition?.from.chatLeft &&
+  a.transition?.endWidth === b.transition?.endWidth &&
   a.height === b.height &&
   a.padding === b.padding &&
   a.maxChatWidth === b.maxChatWidth &&
@@ -146,73 +149,35 @@ export function resolveChatCanvasModel({
   const { findBar } = measurements;
   const detailsCardTopInset = findBar?.bottom ?? 0;
   const lane = { padding: measurements.padding, minChatWidth: measurements.minChatWidth };
-  const transition = measurements.rightPanelTransition ?? null;
-  const narrowestWidth = measurements.narrowestWidth ?? measurements.width;
   // The preview avoids where an open inline card would sit, whether or not a
   // preview overlap has pushed the card itself into popover mode.
-  const steadyPreferredDetailsCard = resolveThreadDetailsCardLayout({
+  const preferredDetailsCard = resolveThreadDetailsCardLayout({
     container,
-    narrowestWidth,
+    narrowestWidth: measurements.narrowestWidth ?? measurements.width,
     width: measurements.detailsCardWidth,
-
     lane,
     frame: null,
     topInset: detailsCardTopInset,
   });
-  // When a closing right panel widens the canvas enough for the docked card, mount it at its
-  // destination x immediately so it reveals behind the retreating panel without a second reflow.
-  const closingDetailsCard =
-    steadyPreferredDetailsCard === null &&
-    transition !== null &&
-    transition.endWidth > transition.startWidth
-      ? resolveThreadDetailsCardLayout({
-          container: { width: transition.endWidth, height: container.height },
-          narrowestWidth: transition.endWidth,
-          width: measurements.detailsCardWidth,
-
-          lane,
-          frame: null,
-          topInset: detailsCardTopInset,
-        })
-      : null;
-  // When an opening right panel hides a docked card that fit before the slide, keep its lane
-  // boundary until the narrowing canvas passes it so chat doesn't jump wider before narrowing.
-  const openingObstacleCard =
-    steadyPreferredDetailsCard === null &&
-    transition !== null &&
-    transition.endWidth < transition.startWidth
-      ? resolveThreadDetailsCardLayout({
-          container: { width: transition.startWidth, height: container.height },
-          narrowestWidth: transition.startWidth,
-          width: measurements.detailsCardWidth,
-
-          lane,
-          frame: null,
-          topInset: detailsCardTopInset,
-        })
-      : null;
-  const preferredDetailsCard = closingDetailsCard ?? steadyPreferredDetailsCard;
-  const detailsCardForLane = preferredDetailsCard ?? openingObstacleCard;
-  // The canvas outlives thread switches, so a measurement only counts for the
-  // thread whose card is shown now.
   const measuredHeight =
     threadRef !== null &&
     detailsCardMeasurement !== null &&
     detailsCardMeasurement.threadRef.environmentId === threadRef.environmentId &&
     detailsCardMeasurement.threadRef.threadId === threadRef.threadId &&
-    detailsCardMeasurement.width === detailsCardForLane?.width
+    detailsCardMeasurement.width === preferredDetailsCard?.width
       ? detailsCardMeasurement.fullContentHeight
       : null;
   // Only the mini player uses detailsCard.bottom; reserve the card's lane immediately on thread
   // switch when no preview is active so chat width stays steady until the card measures.
   const detailsCard =
     threadRef !== null &&
-    detailsCardForLane &&
+    preferredDetailsCard &&
     (measuredHeight === null ? preview === null : measuredHeight > 0)
       ? {
-          left: detailsCardForLane.x,
-          right: detailsCardForLane.x + detailsCardForLane.width,
-          bottom: detailsCardForLane.y + Math.min(measuredHeight ?? 0, detailsCardForLane.height),
+          left: preferredDetailsCard.x,
+          right: preferredDetailsCard.x + preferredDetailsCard.width,
+          bottom:
+            preferredDetailsCard.y + Math.min(measuredHeight ?? 0, preferredDetailsCard.height),
         }
       : null;
   const resolveLayout = (card: typeof detailsCard) =>
@@ -227,7 +192,15 @@ export function resolveChatCanvasModel({
       detailsCard: card,
       findBar,
     });
-  const layout = resolveLayout(detailsCardInlineOpen ? detailsCard : null);
+  const { layout, chatLaneInsetEnd } = reserveWaitingCardLane(
+    resolveLayout(detailsCardInlineOpen ? detailsCard : null),
+    {
+      measurements,
+      preview,
+      cardWaitsForTransition:
+        detailsCardInlineOpen && threadRef !== null && preferredDetailsCard === null,
+    },
+  );
   // A closed card reports the presentation it would open in; otherwise opening it under a
   // dragged preview lands inline, flips to a closed popover, and the click does nothing.
   // Before it has measured, it is assumed to fill its column.
@@ -242,54 +215,146 @@ export function resolveChatCanvasModel({
       : null);
   const openLayout =
     detailsCardInlineOpen || !openCard || !preview ? layout : resolveLayout(openCard);
-  const resolvedDetailsCardPlacement =
-    closingDetailsCard !== null && transition !== null
-      ? resolveThreadDetailsCardLayout({
-          container: { width: transition.endWidth, height: container.height },
-          narrowestWidth: transition.endWidth,
-          width: measurements.detailsCardWidth,
-
-          lane,
-          frame: openLayout.frame,
-          overlapsDetailsCard: openLayout.overlapsDetailsCard,
-          topInset: detailsCardTopInset,
-        })
-      : resolveThreadDetailsCardLayout({
-          container,
-          narrowestWidth,
-          width: measurements.detailsCardWidth,
-
-          lane,
-          frame: openLayout.frame,
-          overlapsDetailsCard: openLayout.overlapsDetailsCard,
-          topInset: detailsCardTopInset,
-        });
-  const detailsCardPlacement:
-    | (NonNullable<typeof resolvedDetailsCardPlacement> & { readonly pinnedLeft?: true })
-    | null =
-    resolvedDetailsCardPlacement !== null && closingDetailsCard !== null
-      ? { ...resolvedDetailsCardPlacement, pinnedLeft: true }
-      : resolvedDetailsCardPlacement;
+  const detailsCardPlacement = resolveThreadDetailsCardLayout({
+    container,
+    narrowestWidth: measurements.narrowestWidth ?? measurements.width,
+    width: measurements.detailsCardWidth,
+    lane,
+    frame: openLayout.frame,
+    overlapsDetailsCard: openLayout.overlapsDetailsCard,
+    topInset: detailsCardTopInset,
+  });
   const detailsCardMode: ThreadPanelPresentation = detailsCardPlacement ? "inline" : "popover";
-  // Closed-form width threshold where insetEnd = max(0, width - laneClampWidth) matches
-  // resolveChatCanvasLayout, letting CSS track a right-panel slide with zero 1-frame lag.
-  const laneClampWidth =
-    (closingDetailsCard !== null || openingObstacleCard !== null) &&
-    detailsCard !== null &&
-    preview === null
-      ? Math.max(
-          detailsCard.left - DETAILS_CARD_CLEARANCE + measurements.padding,
-          (detailsCard.left - DETAILS_CARD_CLEARANCE) * 2 - measurements.maxChatWidth,
-        )
-      : null;
   return {
     container,
     lane,
     layout,
-    laneClampWidth,
+    chatLaneInsetEnd,
     detailsCardTopInset,
     preferredDetailsCard,
     detailsCardPlacement,
     detailsCardMode,
+  };
+}
+
+function layoutBesideCard(
+  measurements: ChatCanvasMeasurements,
+  width: number,
+  cardReserve: number,
+) {
+  return resolveChatCanvasLayout({
+    container: { width, height: measurements.height },
+    preview: null,
+    padding: measurements.padding,
+    maxChatWidth: measurements.maxChatWidth,
+    maxHtmlPreviewWidth: measurements.maxHtmlPreviewWidth,
+    minChatWidth: measurements.minChatWidth,
+    detailsCard: {
+      left: width - cardReserve,
+      right: width - cardReserve + measurements.detailsCardWidth,
+      bottom: 0,
+    },
+  });
+}
+
+// An open inline card's lane once the canvas settles at `width`. Without a card the reserve is
+// what leaves the chat its padding.
+function settledCardLane(measurements: ChatCanvasMeasurements, width: number): CardLaneAnchor {
+  const card = resolveThreadDetailsCardLayout({
+    container: { width, height: measurements.height },
+    width: measurements.detailsCardWidth,
+    lane: { padding: measurements.padding, minChatWidth: measurements.minChatWidth },
+    frame: null,
+    topInset: measurements.findBar?.bottom ?? 0,
+  });
+  const cardReserve = card ? width - card.x : measurements.padding - DETAILS_CARD_CLEARANCE;
+  return {
+    width,
+    cardReserve,
+    chatLeft: layoutBesideCard(measurements, width, cardReserve).chat.left,
+  };
+}
+
+// The lane across a panel transition. The reserve is a line over the canvas width, clamped
+// between both ends' reserves. Where the canvas grows by more than the reserve does, the line
+// follows the canvas edge from the wide end, so the chat stands still while a panel slides past
+// it. The chat's left edge never passes the further of both ends, so it moves one way only.
+function waitingCardLane(measurements: ChatCanvasMeasurements) {
+  const { transition, width } = measurements;
+  const to = settledCardLane(measurements, transition?.endWidth ?? width);
+  const from = transition?.from ?? to;
+  const [narrow, wide] = from.width < to.width ? [from, to] : [to, from];
+  const rise =
+    from.width === to.width
+      ? 0
+      : (wide.cardReserve - narrow.cardReserve) / (wide.width - narrow.width);
+  const anchor = from.width === to.width ? to : wide;
+  const slope = rise > 0 ? Math.max(1, rise) : rise;
+  const min = rise === 0 ? to.cardReserve : Math.min(from.cardReserve, to.cardReserve);
+  const max = rise === 0 ? to.cardReserve : Math.max(from.cardReserve, to.cardReserve);
+  const cardReserve = Math.min(
+    max,
+    Math.max(min, anchor.cardReserve + (width - anchor.width) * slope),
+  );
+  const maxChatLeft = Math.max(from.chatLeft, to.chatLeft);
+  const layout = layoutBesideCard(measurements, width, cardReserve);
+  return {
+    layout,
+    cardReserve,
+    chatLeft: Math.min(layout.chat.left, maxChatLeft),
+    maxChatLeft,
+    // The reserve against the live width, which the measured one trails by a frame.
+    liveCardReserve: `clamp(${min}px, ${anchor.cardReserve}px + (100% - ${anchor.width}px) * ${slope}, ${max}px)`,
+  };
+}
+
+/**
+ * This measurement's frame of the lane beside an open inline card. Panel transitions start from
+ * it, so one that replaces a running transition carries on from the frame it interrupted.
+ */
+export function resolveCardLaneAnchor(measurements: ChatCanvasMeasurements): CardLaneAnchor {
+  const { cardReserve, chatLeft } = waitingCardLane(measurements);
+  return { width: measurements.width, cardReserve, chatLeft };
+}
+
+// An open card that does not fit throughout a panel transition is hidden until it ends. Meanwhile
+// the chat keeps clear of a stand-in for it, so both ends match their settled layouts and the chat
+// never recenters or resizes when the card appears.
+function reserveWaitingCardLane(
+  layout: ReturnType<typeof resolveChatCanvasLayout>,
+  {
+    measurements,
+    preview,
+    cardWaitsForTransition,
+  }: {
+    measurements: ChatCanvasMeasurements;
+    preview: ChatCanvasPreview | null;
+    cardWaitsForTransition: boolean;
+  },
+) {
+  if (!cardWaitsForTransition || preview !== null || !measurements.transition) {
+    return { layout, chatLaneInsetEnd: `${layout.chat.insetEnd}px` };
+  }
+  const { width, padding, maxChatWidth } = measurements;
+  const lane = waitingCardLane(measurements);
+  const { chat, htmlPreview } = lane.layout;
+  return {
+    layout: {
+      ...layout,
+      htmlPreview: {
+        left: Math.max(padding, htmlPreview.left - (chat.left - lane.chatLeft)),
+        width: htmlPreview.width,
+      },
+      chat: {
+        left: lane.chatLeft,
+        width: chat.width,
+        insetStart: 0,
+        insetEnd: Math.max(0, width - lane.chatLeft * 2 - chat.width),
+      },
+    },
+    // resolveChatCanvasLayout's end inset beside the stand-in, for the live width: the chat stops
+    // at the card's clearance, a chat at full width is pushed off center by it, and its left edge
+    // stays within maxChatLeft.
+    chatLaneInsetEnd: `max(0px, min(${lane.liveCardReserve} - ${padding - DETAILS_CARD_CLEARANCE}px, 2 * ${lane.liveCardReserve} + ${DETAILS_CARD_CLEARANCE * 2 + maxChatWidth}px - 100%), 100% - ${lane.maxChatLeft * 2 + maxChatWidth}px)`,
   };
 }

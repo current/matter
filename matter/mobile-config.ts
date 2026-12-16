@@ -148,7 +148,7 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
                 {
                   ...plugin[1],
                   cameraPermission:
-                    "Allow Matter to use your camera to scan pairing QR codes and take photos for your messages.",
+                    "Allow Matter to use your camera to scan pairing QR codes and capture photos and videos for your messages.",
                 },
               ]
             : plugin,

@@ -507,24 +507,6 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     margin-inline-start: 0;
   }
 
-  /* While a right panel slides open or closed beside a docked details card, derive the lane inset
-     from the live canvas width (100%) so chat stays frame-locked to the CSS transition. */
-  [data-chat-canvas][data-chat-lane-clamp] .chat-composer-lane {
-    padding-inline-end: calc(
-      env(safe-area-inset-right) + 3rem + max(0px, 100% - var(--chat-lane-clamp-width))
-    );
-  }
-
-  [data-chat-canvas][data-chat-lane-clamp] .messages-timeline-scroll {
-    padding-inline-end: calc(
-      3rem + max(0px, 100% - var(--chat-lane-clamp-width)) - var(--chat-timeline-gutter, 0px)
-    );
-  }
-
-  [data-chat-canvas][data-chat-lane-clamp] :is(.chat-scroll-to-bottom, .chat-banner-lane) {
-    inset-inline-end: max(0px, 100% - var(--chat-lane-clamp-width));
-  }
-
   /* `main:where()`, not a bare [data-slot]: Blink invalidates by the subject's attribute name, so
      that would restyle every [data-slot] element on each sidebar toggle. */
   [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]

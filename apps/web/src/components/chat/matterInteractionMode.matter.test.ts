@@ -434,12 +434,15 @@ describe("resolveMultipleModelTargets", () => {
   ] as unknown as Parameters<typeof resolveMultipleModelTargets>[0]["selections"];
 
   it("adds `/goal` only for targets whose provider runs native goals", () => {
-    const targets = resolveMultipleModelTargets({
-      selections,
-      providerInstanceEntries,
-      messageText: "ship the release",
-      startsNativeGoal: true,
-    });
+    const targets = resolveMultipleModelTargets(
+      {
+        selections,
+        providerInstanceEntries,
+        messageText: "ship the release",
+        startsNativeGoal: true,
+      },
+      english as never,
+    );
     expect(targets.map((target) => ("text" in target ? target.text : target.error))).toEqual([
       "/goal ship the release",
       "ship the release",
@@ -447,11 +450,14 @@ describe("resolveMultipleModelTargets", () => {
   });
 
   it("leaves every target's text alone outside a new Goal", () => {
-    const targets = resolveMultipleModelTargets({
-      selections,
-      providerInstanceEntries,
-      messageText: "ship the release",
-    });
+    const targets = resolveMultipleModelTargets(
+      {
+        selections,
+        providerInstanceEntries,
+        messageText: "ship the release",
+      },
+      english as never,
+    );
     expect(targets.map((target) => ("text" in target ? target.text : target.error))).toEqual([
       "ship the release",
       "ship the release",

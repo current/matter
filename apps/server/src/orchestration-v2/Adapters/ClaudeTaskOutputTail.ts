@@ -1,4 +1,5 @@
 import * as Deferred from "effect/Deferred";
+import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -56,7 +57,10 @@ const locate = Effect.fn("ClaudeTaskOutputTail.locate")(function* (input: {
     const candidate = candidateIn(known);
     return (yield* exists(candidate)) ? Option.some(candidate) : Option.none<string>();
   }
-  const projects = yield* fileSystem.readDirectory(input.root).pipe(Effect.orElseSucceed(() => []));
+  const projects = yield* fileSystem.readDirectoryEntries(input.root).pipe(
+    Effect.map(directoryCandidateNames),
+    Effect.orElseSucceed(() => []),
+  );
   for (const project of projects) {
     const candidate = candidateIn(project);
     if (yield* exists(candidate)) {
