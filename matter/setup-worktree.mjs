@@ -156,4 +156,25 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.removeAllListeners(signal);
   process.on(signal, () => setup.kill(signal));
 }
-setup.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+setup.on("exit", (code, signal) => {
+  if (code === 0) ensureTestBrowser();
+  process.exit(code ?? (signal ? 1 : 0));
+});
+
+// Browser tests need the headless shell of apps/web's Playwright version. A no-op when present.
+// Playwright's install also deletes every browser whose linked checkout is gone, and worktrees
+// come and go, so it would delete the browsers other checkouts still use: skip that GC.
+function ensureTestBrowser() {
+  const cli = NodePath.join(worktree, "apps", "web", "node_modules", ".bin", "playwright");
+  if (!NodeFS.existsSync(cli)) return;
+  const result = NodeChildProcess.spawnSync(cli, ["install", "chromium", "--only-shell"], {
+    cwd: NodePath.join(worktree, "apps", "web"),
+    stdio: "inherit",
+    env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_GC: "1" },
+  });
+  if (result.status !== 0) {
+    console.log(
+      "[matter-setup] Could not install Playwright's headless shell; browser tests may fail.",
+    );
+  }
+}
