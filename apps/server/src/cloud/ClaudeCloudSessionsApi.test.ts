@@ -55,6 +55,7 @@ const DEFAULT_INSTANCE = ProviderInstanceId.make("claudeAgent");
 const ALT_INSTANCE = ProviderInstanceId.make("claude-alt");
 const ALT_SERVICE = "Claude Code-credentials-465abecf";
 const DEFAULT_SERVICE = "Claude Code-credentials";
+const KEYCHAIN_ACCOUNT = "synthetic-user";
 
 interface RecordedExec {
   readonly command: string;
@@ -197,9 +198,15 @@ const layerFakeRunner = Layer.succeed(ClaudeCloudRunner.ClaudeCloudRunner, {
       if (input.command === "security") {
         const serviceIndex = input.args.indexOf("-s");
         const service = serviceIndex >= 0 ? (input.args[serviceIndex + 1] ?? "") : "";
+        const accountIndex = input.args.indexOf("-a");
+        // Entries keyed `service#account` match only that account; plain keys match any.
+        const accountKey =
+          accountIndex >= 0 ? `${service}#${input.args[accountIndex + 1] ?? ""}` : undefined;
         const count = state.keychainReads[service] ?? 0;
         state.keychainReads[service] = count + 1;
-        const responses = state.keychain[service];
+        const responses =
+          (accountKey === undefined ? undefined : state.keychain[accountKey]) ??
+          state.keychain[service];
         if (!responses || responses.length === 0) {
           return failExec("item not found");
         }
@@ -318,6 +325,7 @@ const makeBaseLayer = (homeDir: string, platform: NodeJS.Platform = "darwin") =>
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     Layer.provideMerge(Layer.succeed(HostProcess.Platform, platform)),
     Layer.provideMerge(Layer.succeed(HostProcess.HomeDirectory, homeDir)),
+    Layer.provideMerge(Layer.succeed(HostProcess.Environment, { USER: KEYCHAIN_ACCOUNT })),
   );
 
 const enableAddon = Effect.gen(function* () {
@@ -469,6 +477,59 @@ describe("ClaudeCloudSessionsApi", () => {
           ),
         ),
       ),
+  );
+
+  it.effect("reads the Keychain item of the CLI's own account and names a missing sign-in", () =>
+    Effect.gen(function* () {
+      yield* enableAddon;
+      // Another writer's same-named item under a different account holds only MCP sign-ins,
+      // and an unqualified read finds it first.
+      state.keychain[DEFAULT_SERVICE] = [
+        { exitCode: 0, stdout: JSON.stringify({ mcpOAuth: { "doop|abc": { accessToken: "" } } }) },
+      ];
+      state.keychain[`${DEFAULT_SERVICE}#${KEYCHAIN_ACCOUNT}`] = [
+        {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            mcpOAuth: {},
+            claudeAiOauth: {
+              accessToken: "tok-account-1",
+              refreshToken: "refresh-synthetic",
+              expiresAt: FAR_FUTURE_MS,
+              scopes: ["user:inference"],
+              subscriptionType: "max",
+            },
+          }),
+        },
+        {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            claudeAiOauth: { accessToken: "", refreshToken: "", expiresAt: 0 },
+          }),
+        },
+      ];
+      state.httpResponder = () =>
+        Effect.succeed({ status: 200, body: makeRemoteSessionApi({ id: "session_01ACCT000001" }) });
+      const api = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+
+      yield* api.getSession({ sessionId: "session_01ACCT000001", instanceId: DEFAULT_INSTANCE });
+      assert.strictEqual(state.httpCalls[0]?.authorization, "Bearer tok-account-1");
+      assert.deepStrictEqual(state.execCalls.find((call) => call.command === "security")?.args, [
+        "find-generic-password",
+        "-a",
+        KEYCHAIN_ACCOUNT,
+        "-s",
+        DEFAULT_SERVICE,
+        "-w",
+      ]);
+
+      // A signed-out item says so instead of "could not be parsed".
+      state.httpResponder = () => Effect.succeed({ status: 401, body: { error: "revoked" } });
+      const failure = yield* api
+        .getSession({ sessionId: "session_01ACCT000001", instanceId: DEFAULT_INSTANCE })
+        .pipe(Effect.flip);
+      assert.strictEqual(failure.message, "Claude is signed out. Run `claude` and sign in again.");
+    }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
   );
 
   it.effect("reads credentials from .credentials.json off macOS", () =>

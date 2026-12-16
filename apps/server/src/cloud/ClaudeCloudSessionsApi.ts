@@ -189,27 +189,43 @@ export const claudeKeychainServiceName = Effect.fn(
   return `Claude Code-credentials-${suffix}`;
 });
 
-interface ParsedCredentials {
+// The Keychain account `claude` stores its item under. Other tools can add a same-named service
+// under another account (e.g. "unknown", holding only MCP sign-ins), so reads must name it.
+const claudeKeychainAccount = (env: NodeJS.ProcessEnv, username: string | null) =>
+  env.USER?.trim() || username || "claude-code-user";
+
+interface OAuthToken {
   readonly accessToken: Redacted.Redacted<string>;
   readonly expiresAt: number | null;
 }
 
-const parseOAuthCredentials = (raw: string): ParsedCredentials | null => {
+type ParsedCredentials = OAuthToken | { readonly problem: string };
+
+const parseOAuthCredentials = (raw: string): ParsedCredentials => {
+  const unreadable = {
+    problem: "Claude credentials could not be read. Run `claude` once to sign in.",
+  };
   const trimmed = raw.trim();
-  if (trimmed.length === 0) return null;
+  if (trimmed.length === 0) return unreadable;
   let jsonText: string;
   if (trimmed.startsWith("{")) {
     jsonText = trimmed;
   } else if (trimmed.length % 2 === 0 && HEX_PATTERN.test(trimmed)) {
     jsonText = Buffer.from(trimmed, "hex").toString("utf8").replace(/\0+$/g, "").trim();
   } else {
-    return null;
+    return unreadable;
   }
   const parsed = decodeOAuthCredentials(jsonText);
-  if (Option.isNone(parsed)) return null;
-  const accessToken = parsed.value.claudeAiOauth?.accessToken?.trim();
-  if (!accessToken) return null;
-  const expiresAt = parsed.value.claudeAiOauth?.expiresAt;
+  if (Option.isNone(parsed)) return unreadable;
+  const oauth = parsed.value.claudeAiOauth;
+  if (oauth === undefined) {
+    return { problem: "Claude has no claude.ai sign-in saved. Run `claude` once to sign in." };
+  }
+  const accessToken = oauth.accessToken?.trim();
+  if (!accessToken) {
+    return { problem: "Claude is signed out. Run `claude` and sign in again." };
+  }
+  const expiresAt = oauth.expiresAt;
   return {
     accessToken: Redacted.make(accessToken),
     expiresAt: typeof expiresAt === "number" && Number.isFinite(expiresAt) ? expiresAt : null,
@@ -390,7 +406,7 @@ const sortSessionsNewestFirst = (sessions: Array<ClaudeCloudRemoteSession>) =>
     return a.id.localeCompare(b.id);
   });
 
-interface CachedCredentials extends ParsedCredentials {
+interface CachedCredentials extends OAuthToken {
   readonly organizationUuid: string | null;
 }
 
@@ -554,6 +570,8 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
   const digester = yield* Digest.Digest;
   const home = yield* HostProcess.HomeDirectory;
   const platform = yield* HostProcess.Platform;
+  const hostEnv = yield* HostProcess.Environment;
+  const hostUsername = yield* HostProcess.Username;
   const fsServices = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   const mapEvents = options?.mapEvents ?? mapClaudeCloudEvents;
 
@@ -604,24 +622,28 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       const serviceName = yield* claudeKeychainServiceName(account.configDir).pipe(
         Effect.provideService(Digest.Digest, digester),
       );
-      const result = yield* runner
-        .exec({
-          command: "security",
-          args: ["find-generic-password", "-s", serviceName, "-w"],
-          cwd: home,
-          env: process.env,
-          timeoutMs: KEYCHAIN_TIMEOUT_MS,
-        })
-        .pipe(
-          Effect.mapError(
-            () =>
-              // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
-              new ClaudeCloudService.ClaudeCloudError({
-                code: "api_unavailable",
-                message: "Could not read Claude credentials from Keychain.",
-              }),
-          ),
-        );
+      const findPassword = (accountArgs: ReadonlyArray<string>) =>
+        runner
+          .exec({
+            command: "security",
+            args: ["find-generic-password", ...accountArgs, "-s", serviceName, "-w"],
+            cwd: home,
+            env: process.env,
+            timeoutMs: KEYCHAIN_TIMEOUT_MS,
+          })
+          .pipe(
+            Effect.mapError(
+              () =>
+                // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
+                new ClaudeCloudService.ClaudeCloudError({
+                  code: "api_unavailable",
+                  message: "Could not read Claude credentials from Keychain.",
+                }),
+            ),
+          );
+      let result = yield* findPassword(["-a", claudeKeychainAccount(hostEnv, hostUsername)]);
+      // Items written under another account name (older CLIs) still load.
+      if (!result.timedOut && result.exitCode !== 0) result = yield* findPassword([]);
       if (result.timedOut || result.exitCode !== 0) {
         return yield* fail("api_unavailable", "Could not read Claude credentials from Keychain.");
       }
@@ -641,12 +663,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     }
 
     const parsed = parseOAuthCredentials(raw);
-    if (parsed === null) {
-      return yield* fail(
-        "api_unavailable",
-        "Claude credentials could not be parsed. Run `claude` once to sign in.",
-      );
-    }
+    if ("problem" in parsed) return yield* fail("api_unavailable", parsed.problem);
     const accountConfigPath = yield* claudeAccountConfigPath(account.configDir).pipe(
       Effect.provide(fsServices),
     );
