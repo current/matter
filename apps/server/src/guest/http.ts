@@ -11,6 +11,10 @@ import {
   GUEST_MESSAGE_MAX_ATTACHMENTS,
   GUEST_SHARE_TTL_MS,
   GuestRedeemRequest,
+  GuestRespondRequest,
+  GUEST_RESPOND_ROUTE,
+  GUEST_STOP_ROUTE,
+  GuestStopRequest,
   GuestStreamEvent,
   GuestSubmitRequest,
   guestSessionCookieName,
@@ -44,6 +48,8 @@ const FILE_HEADERS = {
 
 const decodeRedeem = Schema.decodeUnknownEffect(GuestRedeemRequest);
 const decodeSubmit = Schema.decodeUnknownEffect(GuestSubmitRequest);
+const decodeStop = Schema.decodeUnknownEffect(GuestStopRequest);
+const decodeRespond = Schema.decodeUnknownEffect(GuestRespondRequest);
 // The owner's thread types hold DateTime values; the JSON codec writes them as strings.
 const encodeStreamEvent = Schema.encodeEffect(
   Schema.fromJsonString(Schema.toCodecJson(GuestStreamEvent)),
@@ -64,6 +70,7 @@ const errorResponse = (error: GuestShareAccessError) =>
           : error.reason === "empty" ||
               error.reason === "too_many_files" ||
               error.reason === "too_large" ||
+              error.reason === "answer_too_long" ||
               error.reason === "unsupported_file"
             ? 400
             : 409,
@@ -198,6 +205,41 @@ const submitRoute = HttpRouter.add(
     // The parser's temporary files are removed once the response is ready.
     Effect.scoped,
   ),
+);
+
+/** A full-access guest's action on the share the request names in `?share=`, as JSON. */
+const guestActionRoute = <A>(
+  path: HttpRouter.PathInput,
+  decode: (input: unknown) => Effect.Effect<A, unknown>,
+  act: (
+    guestShares: GuestShareService["Service"],
+    session: string,
+    body: A,
+  ) => Effect.Effect<void, GuestShareAccessError>,
+) =>
+  HttpRouter.add(
+    "POST",
+    path,
+    Effect.gen(function* () {
+      const guestShares = yield* GuestShareService;
+      const session = yield* sessionToken;
+      // Only a guest of a live share gets its body read.
+      yield* guestShares.check(session);
+      const body = yield* readJson.pipe(Effect.flatMap(decode), Effect.option);
+      if (body._tag === "None") return yield* badRequest;
+      yield* act(guestShares, session, body.value);
+      return HttpServerResponse.empty({ status: 204, headers: NO_STORE });
+    }).pipe(Effect.catchTags({ GuestShareAccessError: errorResponse })),
+  );
+
+const stopRoute = guestActionRoute(GUEST_STOP_ROUTE, decodeStop, (guestShares, session, body) =>
+  guestShares.stop(session, body),
+);
+
+const respondRoute = guestActionRoute(
+  GUEST_RESPOND_ROUTE,
+  decodeRespond,
+  (guestShares, session, body) => guestShares.respond(session, body),
 );
 
 const streamRoute = HttpRouter.add(
@@ -365,6 +407,8 @@ export const layer = Layer.mergeAll(
   redeemRoute,
   sessionRoute,
   submitRoute,
+  stopRoute,
+  respondRoute,
   streamRoute,
   renderRoute,
   itemRoute,

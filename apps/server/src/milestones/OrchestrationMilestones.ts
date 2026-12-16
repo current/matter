@@ -1,6 +1,7 @@
 import {
   type GuestMessageId,
   type GuestShareId,
+  guestShareAccess,
   type MilestoneActor,
   type MilestoneEvent,
   MilestoneId,
@@ -101,7 +102,9 @@ const make = Effect.gen(function* () {
         id: share.id,
         ...(share.guestName === null ? {} : { label: share.guestName }),
       };
-      for (const message of share.messages) {
+      // A full-access guest's message is sent as it arrives; it never waits on the owner.
+      const waiting = guestShareAccess(share) === "full" ? [] : share.messages;
+      for (const message of waiting) {
         if (message.status !== "pending") {
           if (before.has(message.id)) resolved(share.id, message.id, message.status);
           continue;
@@ -194,6 +197,11 @@ const make = Effect.gen(function* () {
         case "thread.archived":
         case "thread.deleted":
           out.push(...guestMilestones({ ...event.payload, guestShare: null }, event.occurredAt));
+          break;
+        // Moving the thread to another machine ends the link with a metadata update.
+        case "thread.metadata-updated":
+          if (event.payload.guestShare != null || !guestPending.has(event.threadId)) return;
+          out.push(...guestMilestones(event.payload, event.occurredAt));
           break;
         case "message.updated": {
           const message = event.payload;
