@@ -226,42 +226,48 @@
   flex-direction: column;
   align-items: flex-start;
   /* Upstream's reply row insets its bubble by 4px; the line and its author share that edge. */
-  padding: 2px 0 8px 4px;
+  padding: 2px 0 2px 4px;
 }
 
 .mbc-activity-line {
+  position: relative;
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
-  min-height: 26px;
+  min-height: 20px;
   align-items: center;
-  gap: 7px;
-  padding: 3px 10px 3px 9px;
-  border-radius: 999px;
-  background: var(--mk-fill, color-mix(in srgb, var(--foreground) 5%, transparent));
-  color: var(--mbc-ink-2);
-  font-size: 12.5px;
+  gap: 5px;
+  padding: 1px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mla-ink-3, var(--mk-muted, var(--mbc-ink-2)));
+  font-size: 12px;
+  font-weight: 400;
   line-height: 1.35;
   text-align: start;
   cursor: pointer;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
+  transition: color 120ms ease;
 }
 
-.mbc-activity-line:hover {
-  background: var(--mk-fill-hover, color-mix(in srgb, var(--foreground) 9%, transparent));
+[data-matter-bot-presentation]
+  [data-timeline-row-kind="turn-fold"]
+  .mbc-activity-line:is(:hover, :focus-visible) {
   color: var(--foreground);
+}
+
+.mbc-activity-line[aria-busy="true"] {
+  opacity: 0.7;
 }
 
 .mbc-activity-line:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .mbc-activity-glyph {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   flex: none;
 }
 
@@ -307,11 +313,11 @@ html[data-matter-native]
 .mbc-activity-duration {
   flex: none;
   /* The flex gap plus the dot's own space would read wider than the other separators. */
-  margin-inline-start: -3px;
+  margin-inline-start: -2px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
 
-.mbc-activity-steps,
 .mbc-typing-steps {
   display: inline-flex;
   flex: none;
@@ -322,21 +328,35 @@ html[data-matter-native]
 }
 
 .mbc-activity-chevron {
-  width: 12px;
-  height: 12px;
-  transition: transform 160ms ease;
+  width: 11px;
+  height: 11px;
+  flex: none;
+  opacity: 0.72;
+  transition:
+    transform 160ms ease,
+    opacity 120ms ease;
 }
 
-[aria-expanded="true"] > .mbc-activity-chevron,
-[aria-expanded="true"] .mbc-activity-chevron {
+.mbc-activity-line:is(:hover, :focus-visible) .mbc-activity-chevron {
+  opacity: 1;
+}
+
+/* chat-worklog.css animates turn-fold SVGs on click; the bot chevron uses its own transition. */
+[data-matter-bot-presentation]
+  [data-timeline-row-kind="turn-fold"]
+  .mbc-activity
+  button.mbc-activity-line[aria-expanded]
+  svg {
+  animation: none;
+}
+
+.mbc-activity-line[aria-expanded="true"] .mbc-activity-chevron {
   transform: rotate(90deg);
 }
 
-/* "Show steps" names the chevron while the pointer or focus is on the line; touch keeps it. */
-@media (hover: hover) and (pointer: fine) {
-  .mbc-activity-line:not(:hover, :focus-visible) .mbc-activity-steps {
-    font-size: 0;
-    gap: 0;
+@media (prefers-reduced-motion: reduce) {
+  .mbc-activity-chevron {
+    transition: none;
   }
 }
 
