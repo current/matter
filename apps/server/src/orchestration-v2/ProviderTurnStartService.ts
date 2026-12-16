@@ -103,6 +103,7 @@ import {
   withBotContext,
 } from "../matter/bots/matterBotTurnContext.ts";
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
+import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
 import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -1334,7 +1335,8 @@ export const layer: Layer.Layer<
                 // A scheduled delivery keeps its task author's createdBy.
                 sentByPerson:
                   providerMessage.createdBy === "user" &&
-                  providerMessage.scheduledTaskId === undefined,
+                  providerMessage.scheduledTaskId === undefined &&
+                  !isMatterGuestMessage(providerMessage),
               }),
             );
         if (isEmptyCompaction || authResult?._tag === "Failure" || authResult?.success) {

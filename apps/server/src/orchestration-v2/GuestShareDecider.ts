@@ -16,6 +16,8 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 
+import { matterGuestAgentText } from "../matter/guests/guestAgentText.ts";
+
 export type GuestShareCommand = Extract<
   OrchestrationV2ServerCommand,
   {
@@ -67,11 +69,9 @@ export function liveFullGuestShare(
   return Result.succeed({ ...share, guestName: share.guestName });
 }
 
-/** The agent's copy of a guest's words names the guest, so it is never taken as the owner's. */
-const guestAgentText = (share: ThreadGuestShare, name: string, text: string) =>
-  guestShareAccess(share) === "full"
-    ? `Message from guest ${name}:\n\n${text}`
-    : `Message from guest ${name}, sent by the owner:\n\n${text}`;
+/** Matter: the agent reads a guest's words unmarked (matter/guests/guestAgentText.ts). */
+const guestAgentText = (_share: ThreadGuestShare, _name: string, text: string) =>
+  matterGuestAgentText(text);
 
 /**
  * A full-access guest's message, recorded on the share as already sent so the send and the record

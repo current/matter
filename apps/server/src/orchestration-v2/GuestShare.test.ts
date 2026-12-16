@@ -134,10 +134,8 @@ it.effect("redeems a guest link once and sends each guest message once, with its
       ["sent"],
     );
     const sent = projection.messages.find((message) => message.id === MessageId.make("send-1"));
-    assert.equal(
-      sent?.text,
-      "Message from guest Sam, sent by the owner:\n\nWhy not keep the old cache?",
-    );
+    // Matter: the agent reads the guest's words as the owner's; the name stays on the context.
+    assert.equal(sent?.text, "Why not keep the old cache?");
     assert.deepEqual(sent?.context?.guest, {
       guestMessageId,
       name: "Sam",

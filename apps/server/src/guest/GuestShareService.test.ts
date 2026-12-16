@@ -780,6 +780,8 @@ it.effect("sends a full-access guest's message to the agent without waiting on t
     );
     if (sent?.type !== "user_message") return assert.fail("Expected the guest's message.");
     assert.equal(sent.context?.guest?.name, "Sam");
+    // Matter: the text the agent gets is the guest's own, with no guest prefix.
+    assert.equal(sent.text, "Run the tests");
     // A request the thread does not have is not the guest's to answer.
     const answer = guestShares.respond(session, {
       shareId,
