@@ -7965,6 +7965,7 @@
   "11231c8a87ed2e39": "Nie udało się zmienić bota od wiadomości prywatnych",
   "9dc95ebc0cd2d47a": "Dodaj drugi token, aby się połączyć.",
   "fdf448f86085a634": "Brak połączenia. Utwórz aplikację Slack, a potem dodaj jej dwa tokeny.",
+  "d057105ca5e404ee": "Wyłączone, dopóki ten komputer nie hostuje żadnych botów. Slack połączy się po dodaniu bota.",
   "197fffb8b81abaa2": "Łączenie ze Slackiem…",
   "1ff66d7fa6f96c62": ["Połączono z ", ["team"], " jako @", ["user"], "."],
   "e071ce998a1e8c96": "Połączono ze Slackiem.",

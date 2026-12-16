@@ -7195,6 +7195,7 @@
   "11231c8a87ed2e39": "Kunde inte byta bot för DM",
   "9dc95ebc0cd2d47a": "Lägg till den andra token för att ansluta.",
   "fdf448f86085a634": "Inte ansluten. Skapa Slack-appen och lägg sedan till dess två token.",
+  "d057105ca5e404ee": "Av så länge den här datorn inte är värd för några bottar. Slack ansluter när en läggs till.",
   "197fffb8b81abaa2": "Ansluter till Slack …",
   "1ff66d7fa6f96c62": ["Ansluten till ", ["team"], " som @", ["user"], "."],
   "e071ce998a1e8c96": "Ansluten till Slack.",

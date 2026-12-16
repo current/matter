@@ -131,13 +131,15 @@ export function BotSlackAddonSettings({ canWrite }: { canWrite: boolean }) {
       ? data.botToken || data.appToken
         ? gt`Add the other token to connect.`
         : gt`Not connected. Create the Slack app, then add its two tokens.`
-      : data.state === "connecting"
-        ? gt`Connecting to Slack…`
-        : data.state === "connected"
-          ? data.team
-            ? gt`Connected to ${{ team: data.team }} as @${{ user: data.botUser ?? "matter" }}.`
-            : gt`Connected to Slack.`
-          : slackErrorText(gt, data.detail ?? "");
+      : data.state === "connecting" && bots.data !== undefined && live.length === 0
+        ? gt`Off while this computer hosts no bots. Slack connects when one is added.`
+        : data.state === "connecting"
+          ? gt`Connecting to Slack…`
+          : data.state === "connected"
+            ? data.team
+              ? gt`Connected to ${{ team: data.team }} as @${{ user: data.botUser ?? "matter" }}.`
+              : gt`Connected to Slack.`
+            : slackErrorText(gt, data.detail ?? "");
   // The last state is kept on screen; say when it can't be refreshed.
   const stale = status.error !== null && status.error !== undefined;
 

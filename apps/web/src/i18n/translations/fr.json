@@ -7282,6 +7282,7 @@
   "11231c8a87ed2e39": "Impossible de changer le bot des messages privés",
   "9dc95ebc0cd2d47a": "Ajoutez l’autre jeton pour vous connecter.",
   "fdf448f86085a634": "Non connecté. Créez l’app Slack, puis ajoutez ses deux jetons.",
+  "d057105ca5e404ee": "Désactivé tant que cet ordinateur n’héberge aucun bot. Slack se connecte dès qu’un bot est ajouté.",
   "197fffb8b81abaa2": "Connexion à Slack…",
   "1ff66d7fa6f96c62": ["Connecté à ", ["team"], " en tant que @", ["user"], "."],
   "e071ce998a1e8c96": "Connecté à Slack.",

@@ -7254,6 +7254,7 @@
   "11231c8a87ed2e39": "No se pudo cambiar el bot de los MD",
   "9dc95ebc0cd2d47a": "Añade el otro token para conectar.",
   "fdf448f86085a634": "Sin conexión. Crea la app de Slack y luego añade sus dos tokens.",
+  "d057105ca5e404ee": "Desactivado mientras este equipo no aloje bots. Slack se conecta cuando se añada uno.",
   "197fffb8b81abaa2": "Conectando con Slack…",
   "1ff66d7fa6f96c62": ["Conectado a ", ["team"], " como @", ["user"], "."],
   "e071ce998a1e8c96": "Conectado a Slack.",

@@ -7119,6 +7119,7 @@
   "11231c8a87ed2e39": "Could not change the bot for DMs",
   "9dc95ebc0cd2d47a": "Add the other token to connect.",
   "fdf448f86085a634": "Not connected. Create the Slack app, then add its two tokens.",
+  "d057105ca5e404ee": "Off while this computer hosts no bots. Slack connects when one is added.",
   "197fffb8b81abaa2": "Connecting to Slack…",
   "1ff66d7fa6f96c62": ["Connected to ", ["team"], " as @", ["user"], "."],
   "e071ce998a1e8c96": "Connected to Slack.",
