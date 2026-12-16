@@ -46,11 +46,11 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
     steps:
       # Upstream's own workflows need T3's private runners and secrets. Keep
-      # only this one running in the fork.
+      # only Matter's own (this one and matter-issues.yml) running in the fork.
       - name: Disable upstream workflows
         run: |
           gh workflow list --all --json name,path,state \
-            --jq '.[] | select(.state == "active" and (.path | endswith("matter-nightly.yml") | not)) | .path' |
+            --jq '.[] | select(.state == "active" and (.path | test("/matter-(nightly|issues)\\.yml$") | not)) | .path' |
           while read -r path; do
             echo "Disabling ${path}"
             gh workflow disable "$(basename "$path")" || true
@@ -157,9 +157,9 @@ jobs:
           echo "main_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git config user.name "matter-bot"
           git config user.email "matter-bot@users.noreply.github.com"
-          # main shares no history with upstream: each sync records the upstream commit it took
-          # in an Upstream-Commit trailer, which the merge uses as its base.
-          if [[ -z "$(git log -1 --grep='^Upstream-Commit: ' --format=%H HEAD)" && -f .git/shallow ]]; then
+          # Each sync names the upstream commit it took in an Upstream-Commit trailer on main's
+          # first-parent line, which the merge uses as its base.
+          if [[ -z "$(git log -1 --first-parent --grep='^Upstream-Commit: ' --format=%H HEAD)" && -f .git/shallow ]]; then
             git fetch --no-tags --unshallow origin "refs/heads/main:refs/remotes/origin/main"
           fi
           status=0

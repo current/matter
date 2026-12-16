@@ -147,22 +147,27 @@ export function runLand(options = {}) {
       }
     }
   };
-  // main's history was rewritten on 2026-12-14 to hold only Chris's commits (same trees).
-  // A branch cut from the old history shares no commit with main, so its own commits are
-  // replayed from where it left the old main (refs/matter/old-main).
-  const rebaseOntoMain = () => {
-    let base;
-    let args = ["rebase", "main"];
+  const tryRead = (args) => {
     try {
-      base = read("git", ["merge-base", "HEAD", "main"], { cwd: topLevel });
+      return read("git", args, { cwd: topLevel });
     } catch {
-      base = read("git", ["merge-base", "HEAD", "refs/matter/old-main"], { cwd: topLevel });
-      args = ["rebase", "--onto", "main", base];
+      return null;
     }
+  };
+  // main's history was rewritten on 2026-12-14 (same trees). A branch cut from the old main
+  // (refs/matter/old-main) left it at a commit the new main lacks, though both share upstream's
+  // commits, so only the branch's own commits are replayed, from that fork point.
+  const rebaseOntoMain = () => {
+    const oldFork = tryRead(["merge-base", "HEAD", "refs/matter/old-main"]);
+    const legacy =
+      oldFork !== null && tryRead(["merge-base", "--is-ancestor", oldFork, "main"]) === null;
+    const base = legacy ? oldFork : read("git", ["merge-base", "HEAD", "main"], { cwd: topLevel });
+    const args = legacy ? ["rebase", "--onto", "main", base] : ["rebase", "main"];
     carryLocalEdits(topLevel, base, "main", () => run("git", args, { cwd: topLevel }));
   };
-  // GitHub lists every commit author and Co-authored-by trailer on main as a contributor, and
-  // main holds only the repo owner's commits.
+  // Matter's own commits on main are the repo owner's alone (GitHub lists every author and
+  // Co-authored-by trailer as a contributor); upstream's commits, which syncs bring in as merge
+  // parents, keep their own authors and are left out of the check.
   const ensureOwnCommits = () => {
     const owner = read("git", ["config", "user.email"], { cwd: mainCheckout });
     let range = "origin/main..main";
@@ -171,9 +176,32 @@ export function runLand(options = {}) {
     } catch {
       range = "main";
     }
+    // Only a sync merge's own second parent, named by its trailer, is upstream's history.
+    const upstream = read(
+      "git",
+      [
+        "log",
+        "--first-parent",
+        "--merges",
+        "--format=%P%x09%(trailers:key=Upstream-Commit,valueonly,separator=%x2C)",
+        range,
+      ],
+      { cwd: mainCheckout },
+    )
+      .split("\n")
+      .flatMap((line) => {
+        const [parents = "", trailer = ""] = line.split("\t");
+        const [, second, ...more] = parents.split(" ");
+        return second && more.length === 0 && trailer.trim() === second ? [`^${second}`] : [];
+      });
     const foreign = read(
       "git",
-      ["log", "--format=%h %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)", range],
+      [
+        "log",
+        "--format=%h %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)",
+        range,
+        ...upstream,
+      ],
       { cwd: mainCheckout },
     )
       .split("\n")
