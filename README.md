@@ -107,7 +107,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 
 - **shell** — a frameless window in liquid glass, blur, transparent or solid, with its own transparency, tint and film grain.
 - **type and icons** — choose the interface font and a solid icon pack (sf symbols, hugeicons, phosphor, solar and more), switched live.
-- **composer and edges** — composer material, style and color, and how content meets the top edge (fade, shadow, blur, frost).
+- **composer and edges** — composer material, style and color, how content meets the top edge (fade, shadow, blur, frost), and whether a second account of a provider shows as a dot or its own logo color in the model picker.
 - **app icon** — dark or light, for the mac dock and the iphone home screen, independent of the theme.
 
 ### iphone, ipad and duo

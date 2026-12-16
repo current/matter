@@ -27,6 +27,7 @@ import {
 } from "../matter/statusbar/matterStatusBarStore";
 import { MatterAppIconSetting } from "./MatterAppIconSetting";
 import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
+import { MatterAccountMarkSetting } from "./MatterAccountMarkSetting";
 import { MatterChatMinimapSetting } from "./MatterChatMinimapSetting";
 import {
   AppearanceSlider,
@@ -296,6 +297,7 @@ export function MatterShellAppearanceSettings() {
       <MatterStreamAnimationSetting />
       <MatterChatMinimapSetting />
       <MatterComposerAppearanceSettings />
+      <MatterAccountMarkSetting />
       <SettingsRow
         id="matter-gooey-voice"
         title={gt`Gooey voice button`}
