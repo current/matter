@@ -43,6 +43,7 @@ import { threadEnvironment } from "../../../state/threads";
 import { useOrchestrationCommand } from "../../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
+import { useMatterOrchestratorSummaries } from "../../chat/matterOrchestrator.matter";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
 import { useSidebarMobile } from "../../ui/sidebar";
@@ -51,6 +52,7 @@ import {
   toMatterThreadItem,
   withDescendantWork,
   withNativeSubagentWork,
+  withOrchestratorAsks,
   workingDescendantSince,
   workingNativeSubagentKeys,
   type MatterProjectRef,
@@ -113,6 +115,9 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const providersByEnvironment = useEnvironmentProviders();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const cloudRunList = useMatterCloudRuns();
+  const orchestratorSummaries = useMatterOrchestratorSummaries(
+    [...new Set(threads.map((thread) => thread.environmentId))].toSorted(),
+  );
   const nowMinute = useNowMinute();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const routeTarget = useShownThreadRouteTarget().shownTarget;
@@ -213,15 +218,22 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     matterCloudRunWork(cloudRunList, cloudThreadKey),
   );
   // A chat whose cloud run waits on the user (its agent left it) needs you, as for a subagent.
-  const items = withCloudRunsNeedingUser(
-    withDescendantWork(listedItems, workingSince),
-    cloudRunList,
-    cloudThreadKey,
+  // An Orchestrate lead's pending decision needs you too, even while it keeps working.
+  const items = withOrchestratorAsks(
+    withCloudRunsNeedingUser(
+      withDescendantWork(listedItems, workingSince),
+      cloudRunList,
+      cloudThreadKey,
+    ),
+    orchestratorSummaries,
   );
-  const children = withCloudRunsNeedingUser(
-    withDescendantWork(childItems, workingSince),
-    cloudRunList,
-    cloudThreadKey,
+  const children = withOrchestratorAsks(
+    withCloudRunsNeedingUser(
+      withDescendantWork(childItems, workingSince),
+      cloudRunList,
+      cloudThreadKey,
+    ),
+    orchestratorSummaries,
   );
 
   const closeMobile = () => {

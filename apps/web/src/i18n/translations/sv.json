@@ -29044,6 +29044,16 @@
   ],
   "2d3081454819881e": ["Väntar på bakgrundsarbete för ", ["duration"]],
   "b589f35e5c9fa802": ["Gren ", ["branch"]],
+  "0c52e720d7999da5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " beslut"],
+        "other": [["count"], " beslut"]
+      }
+    ]
+  ],
   "2e9a697e6dd6b0d5": "Godkännande",
   "83ec8ce7cc60a555": "Fråga",
   "c214ddd5bbe0f3ed": "Användningsgräns",

@@ -124,7 +124,6 @@ import {
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
-import { useMatterOrchestratorThreadIds } from "../../chat/matterOrchestrator.matter";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
@@ -187,8 +186,15 @@ function moveRowFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
   next.focus();
 }
 
-function needsLabel(kind: MatterTimelineNeedsKind, gt: GT): string {
+function needsLabel(kind: MatterTimelineNeedsKind, gt: GT, count = 1): string {
   switch (kind) {
+    case "decision":
+      return gt({
+        context: "an orchestrator thread's lead is waiting for the user to decide",
+      })`${plural(
+        { count },
+        { one: part`${{ count }} decision`, other: part`${{ count }} decisions` },
+      )}`;
     case "approval":
       return gt({ context: "a thread is waiting for the user to approve an action" })`Approval`;
     case "input":
@@ -258,7 +264,7 @@ function rowSummary(
   const parts: string[] = [];
   switch (state.tone) {
     case "needs":
-      parts.push(gt`Needs you: ${{ reason: needsLabel(state.kind, gt) }}`, state.age);
+      parts.push(gt`Needs you: ${{ reason: needsLabel(state.kind, gt, state.count) }}`, state.age);
       break;
     case "running":
       if (quietFor === null) {
@@ -375,9 +381,6 @@ function TimelineRow({
   const revealKey = active ? item.key : holdsActive ? model.activeThreadKey : null;
   const jumpLabel = context.jumpLabels?.get(item.key);
   const quietSince = useMatterNoActivity(item.ref, state.tone === "running");
-  const orchestrates = useMatterOrchestratorThreadIds(item.ref.environmentId).has(
-    item.ref.threadId,
-  );
   const quietFor = quietSince === null ? null : compactAge(quietSince, model.nowMs);
   const subagentCount =
     state.tone === "running" || state.tone === "background"
@@ -442,7 +445,7 @@ function TimelineRow({
         {item.interactionMode === "goal" ? (
           <TargetGlyph className="mts-goal" role="img" aria-label={gt`Goal mode`} />
         ) : null}
-        {orchestrates ? (
+        {item.orchestrator === true ? (
           <OrchestrateGlyph className="mts-goal" role="img" aria-label={gt`Orchestrate`} />
         ) : null}
         {item.pinned ? <PinGlyph className="mts-pin" role="img" aria-label={gt`Pinned`} /> : null}
@@ -549,7 +552,7 @@ function TimelineRow({
           ) : null}
           {state.tone === "needs" ? (
             <span className="mlf-st" data-tone="needs">
-              {needsLabel(state.kind, gt)}
+              {needsLabel(state.kind, gt, state.count)}
             </span>
           ) : state.tone === "failed" ? (
             <span className="mlf-st" data-tone="failed">

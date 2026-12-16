@@ -1,3 +1,10 @@
+import { useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  matterAskCounts,
+  matterOrchestratorSummaries,
+} from "@t3tools/client-runtime/matter/orchestrator-asks";
+import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
 import type {
   EnvironmentId,
   MatterOrchestratorThreadState,
@@ -5,10 +12,17 @@ import type {
   ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { useGT } from "gt-react";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { type MatterApiConfig, matterApiRequest, useMatterApiConfig } from "../../addons/matterApi";
+import {
+  type MatterApiConfig,
+  matterApiConfigFor,
+  matterApiRequest,
+  useMatterApiConfig,
+} from "../../addons/matterApi";
+import { preparedConnectionsAtom } from "../../state/session";
 import { toastManager } from "../ui/toast";
 import type { MatterOrchestrateControl } from "./MatterComposerModeControl.matter";
 
@@ -17,7 +31,12 @@ import type { MatterOrchestrateControl } from "./MatterComposerModeControl.matte
  * One module store so the composer, the Whisper Pill and the sidebar share each read.
  */
 const threads = new Map<string, MatterOrchestratorThreadState>();
-const enabledByEnvironment = new Map<EnvironmentId, ReadonlySet<ThreadId>>();
+/** Each environment's Orchestrate threads with their ask counts, for the sidebar's rows. */
+const summariesByEnvironment = new Map<
+  EnvironmentId,
+  ReadonlyMap<ThreadId, MatterOrchestratorRowSummary>
+>();
+let summariesVersion = 0;
 const inFlight = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
@@ -36,18 +55,34 @@ function subscribe(listener: () => void) {
   };
 }
 
-function setEnabledId(environmentId: EnvironmentId, threadId: ThreadId, enabled: boolean) {
-  const known = enabledByEnvironment.get(environmentId) ?? new Set<ThreadId>();
-  if (known.has(threadId) === enabled) return;
-  const next = new Set(known);
-  if (enabled) next.add(threadId);
-  else next.delete(threadId);
-  enabledByEnvironment.set(environmentId, next);
+function emitSummaries() {
+  summariesVersion += 1;
+  emit();
+}
+
+/** Keeps the list in step with a thread read, so an open chat's ledger reaches its row at once. */
+function setSummary(environmentId: EnvironmentId, state: MatterOrchestratorThreadState) {
+  const known = summariesByEnvironment.get(environmentId) ?? new Map();
+  const before = known.get(state.threadId);
+  const counts = matterAskCounts(state.asks);
+  const next = state.enabled ? { openAsks: counts.open, waitingOnUser: counts.decisions } : null;
+  if (
+    next === null
+      ? before === undefined
+      : before?.openAsks === next.openAsks && before.waitingOnUser === next.waitingOnUser
+  ) {
+    return;
+  }
+  const updated = new Map(known);
+  if (next === null) updated.delete(state.threadId);
+  else updated.set(state.threadId, next);
+  summariesByEnvironment.set(environmentId, updated);
+  summariesVersion += 1;
 }
 
 function store(ref: ScopedThreadRef, state: MatterOrchestratorThreadState) {
   threads.set(keyOf(ref), state);
-  setEnabledId(ref.environmentId, ref.threadId, state.enabled);
+  setSummary(ref.environmentId, state);
   emit();
 }
 
@@ -73,12 +108,17 @@ function loadThread(config: MatterApiConfig, ref: ScopedThreadRef) {
 
 function loadEnabled(config: MatterApiConfig, environmentId: EnvironmentId) {
   return once(`list:${environmentId}`, async () => {
-    const { threadIds } = await matterApiRequest<MatterOrchestratorThreadsResponse>(
+    const response = await matterApiRequest<MatterOrchestratorThreadsResponse>(
       config,
       "/api/mattr/orchestrator/threads",
     );
-    enabledByEnvironment.set(environmentId, new Set(threadIds));
-    emit();
+    summariesByEnvironment.set(
+      environmentId,
+      new Map(
+        matterOrchestratorSummaries(response).map(({ threadId, ...counts }) => [threadId, counts]),
+      ),
+    );
+    emitSummaries();
   });
 }
 
@@ -106,7 +146,12 @@ async function setMatterOrchestratorEnabled(
   } catch (error) {
     if (before === undefined) {
       threads.delete(keyOf(ref));
-      setEnabledId(ref.environmentId, ref.threadId, !enabled);
+      setSummary(ref.environmentId, {
+        threadId: ref.threadId,
+        enabled: !enabled,
+        since: null,
+        asks: [],
+      });
       emit();
     } else store(ref, before);
     throw error;
@@ -176,32 +221,65 @@ export function useMatterOrchestrateControl(ref: ScopedThreadRef) {
 const listHolders = new Map<EnvironmentId, number>();
 const listTimers = new Map<EnvironmentId, ReturnType<typeof setInterval>>();
 
-/** Which threads of an environment run in Orchestrate, for the sidebar's rows. */
-export function useMatterOrchestratorThreadIds(
-  environmentId: EnvironmentId,
-): ReadonlySet<ThreadId> {
-  const config = useMatterApiConfig(environmentId);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one shared read per environment while any row shows, renewed each minute for agents that turn it on
-  useEffect(() => {
-    if (config === null) return;
-    const held = listHolders.get(environmentId) ?? 0;
-    listHolders.set(environmentId, held + 1);
-    if (held === 0) {
-      void loadEnabled(config, environmentId);
-      listTimers.set(
-        environmentId,
-        setInterval(() => void loadEnabled(config, environmentId), LIST_POLL_MS),
-      );
-    }
-    return () => {
-      const left = (listHolders.get(environmentId) ?? 1) - 1;
-      listHolders.set(environmentId, left);
-      if (left > 0) return;
-      clearInterval(listTimers.get(environmentId));
-      listTimers.delete(environmentId);
-    };
-  }, [config, environmentId]);
-  return useSyncExternalStore(subscribe, () => enabledByEnvironment.get(environmentId) ?? EMPTY);
+/** One shared list read per environment while anything shows it, renewed each minute. */
+function holdList(config: MatterApiConfig, environmentId: EnvironmentId): () => void {
+  const held = listHolders.get(environmentId) ?? 0;
+  listHolders.set(environmentId, held + 1);
+  if (held === 0) {
+    void loadEnabled(config, environmentId);
+    listTimers.set(
+      environmentId,
+      setInterval(() => void loadEnabled(config, environmentId), LIST_POLL_MS),
+    );
+  }
+  return () => {
+    const left = (listHolders.get(environmentId) ?? 1) - 1;
+    listHolders.set(environmentId, left);
+    if (left > 0) return;
+    clearInterval(listTimers.get(environmentId));
+    listTimers.delete(environmentId);
+  };
 }
 
-const EMPTY: ReadonlySet<ThreadId> = new Set();
+let summariesSnapshot: {
+  version: number;
+  key: string;
+  value: Map<string, MatterOrchestratorRowSummary>;
+} | null = null;
+
+/**
+ * Orchestrate threads and their ask counts across the given environments, by scoped thread key,
+ * for the sidebar model: a decision waiting on the user files its thread under Needs you.
+ */
+export function useMatterOrchestratorSummaries(
+  environmentIds: ReadonlyArray<EnvironmentId>,
+): ReadonlyMap<string, MatterOrchestratorRowSummary> {
+  // Keyed by the ids' text, so a caller's new array of the same ids changes nothing.
+  const idsKey = environmentIds.join("\n");
+  const prepared = useAtomValue(preparedConnectionsAtom(idsKey));
+  const ids = idsKey === "" ? [] : (idsKey.split("\n") as EnvironmentId[]);
+  const targets = ids.flatMap((environmentId, index) => {
+    const connection = Option.getOrNull(prepared[index] ?? Option.none());
+    return connection === null ? [] : [{ environmentId, config: matterApiConfigFor(connection) }];
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one shared list read per environment while the sidebar shows, renewed each minute for agents that turn it on
+  useEffect(() => {
+    const releases = targets.map(({ config, environmentId }) => holdList(config, environmentId));
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [targets]);
+  return useSyncExternalStore(subscribe, () => {
+    if (summariesSnapshot?.version === summariesVersion && summariesSnapshot.key === idsKey) {
+      return summariesSnapshot.value;
+    }
+    const value = new Map<string, MatterOrchestratorRowSummary>();
+    for (const environmentId of ids) {
+      for (const [threadId, summary] of summariesByEnvironment.get(environmentId) ?? []) {
+        value.set(scopedThreadKey(scopeThreadRef(environmentId, threadId)), summary);
+      }
+    }
+    summariesSnapshot = { version: summariesVersion, key: idsKey, value };
+    return value;
+  });
+}

@@ -16,6 +16,7 @@ export {
   workingNativeSubagentKeys,
   withDescendantWork,
   withNativeSubagentWork,
+  withOrchestratorAsks,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 export type {
   MatterNeedsKind,

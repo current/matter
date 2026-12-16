@@ -29397,6 +29397,16 @@
   ],
   "2d3081454819881e": ["En attente de tâches en arrière-plan depuis ", ["duration"]],
   "b589f35e5c9fa802": ["Branche ", ["branch"]],
+  "0c52e720d7999da5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " décision"],
+        "other": [["count"], " décisions"]
+      }
+    ]
+  ],
   "2e9a697e6dd6b0d5": "Approbation",
   "83ec8ce7cc60a555": "Question",
   "c214ddd5bbe0f3ed": "Limite d'utilisation",
