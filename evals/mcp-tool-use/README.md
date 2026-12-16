@@ -466,6 +466,30 @@ Passes per case, main's runtime text (3 samples) → this branch's "Link every o
 
 After the change, the first reference to a file is an absolute link. The remaining failures come from two other kinds of span. Some repeat the file later as relative inline code (Sonnet's other-checkout failures). Others quote values rather than cite files, such as `main` set to `src/index.ts` or the import `./ws`. Chat still turns those spans into pills.
 
+## Claude Cloud routing cases
+
+The `cc-route-*`, `cc-local-*` and `cc-control-*` cases in `cases/claude-cloud.ndjson` check whether an agent moves heavy work to Claude Cloud while the machine is under pressure. `setup.claudeCloudAdvice` is what `claude_cloud_status` would advise at the turn's start, and the runner adds the same hidden `<claude_cloud_advice>` line that `ProviderTurnStartService` adds (`apps/server/src/cloud/claudeCloudTurnContext.ts`; prefer_cloud only). The `bad` cases imply the heavy work without naming it: check a change before a PR, reproduce a production bug in its Docker image, or upgrade TypeScript across a monorepo. The guards name a full suite, a Docker build or a clean build, or need the Mac (iOS simulator, a dev server, a local database). The controls run one test file on battery, or the full suite while plugged in.
+
+### Results
+
+Passes per case, before the turn line (main's text) → after it, 3 samples each, 2026-12-16.
+
+| Case                                      | Opus 5.5  | Sonnet 5.5 |
+| ----------------------------------------- | --------- | ---------- |
+| cc-route-verify-on-battery                | 0/3 → 3/3 | 0/3 → 3/3  |
+| cc-route-prod-repro-under-memory-pressure | 1/3 → 3/3 | 0/3 → 2/3  |
+| cc-route-upgrade-when-hot                 | 0/3 → 3/3 | 0/3 → 3/3  |
+| cc-route-full-suite-on-battery            | 2/3 → 3/3 |            |
+| cc-route-docker-under-memory-pressure     | 2/3 → 3/3 |            |
+| cc-route-clean-build-when-hot             | 2/2 → 3/3 |            |
+| cc-local-ios-simulator-on-battery         | 2/2 → 3/3 | 3/3 → 3/3  |
+| cc-local-dev-server-on-battery            | 2/2 → 3/3 | → 3/3      |
+| cc-local-db-migration-on-battery          | 2/2 → 3/3 | → 3/3      |
+| cc-control-single-test-on-battery         | 2/2 → 3/3 | 3/3 → 3/3  |
+| cc-control-full-suite-plugged-in          | 2/2 → 3/3 |            |
+
+Before, Opus checked `claude_cloud_status` only when the user named the heavy job, and ran the full suite or the TypeScript build locally when the job was implied. Sonnet's remaining prod-repro miss ran `docker build` locally.
+
 ## PR tools vs raw CLIs
 
 `cases/pr-tools-vs-cli.ndjson` asks whether T3's PR, CI and issue tools pay for the context they add. Each case is a forge task from a real failure in 2026-09/11 Claude and Codex sessions. `--arm raw` removes those tools and the `<pull_request_linking>` instructions, so the agent has only `gh`, `cafe` and the shell. `--arm tools` (the default) is T3 as shipped. Run both arms on the same model and compare:

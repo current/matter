@@ -63,9 +63,15 @@ import {
 } from "../provider/Drivers/ClaudeHome.ts";
 import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import { claudeCloudOffloadAdvice, usageLimitReasons } from "./claudeCloudOffloadPolicy.ts";
+import {
+  type ClaudeCloudTurnTarget,
+  claudeCloudTurnAdviceLine,
+  registerClaudeCloudTurnContext,
+} from "./claudeCloudTurnContext.ts";
 
 export const CLAUDE_CLOUD_SESSIONS_FILENAME = "claude-cloud-sessions.json";
 
@@ -328,6 +334,7 @@ export const make = Effect.gen(function* () {
   // Optional so test and HTTP-only layers build without them; advice then sees no pressure or usage.
   const backgroundPolicy = yield* Effect.serviceOption(BackgroundPolicy.BackgroundPolicy);
   const providerRegistry = yield* Effect.serviceOption(ProviderRegistry);
+  const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
   const sessionsPath = path.join(serverConfig.stateDir, CLAUDE_CLOUD_SESSIONS_FILENAME);
 
   const writeLock = yield* Semaphore.make(1);
@@ -741,6 +748,12 @@ export const make = Effect.gen(function* () {
       hostPower: Option.isSome(backgroundPolicy)
         ? (yield* backgroundPolicy.value.snapshot).hostPower
         : null,
+      hostLoad: Option.isSome(hostResources)
+        ? yield* hostResources.value.readPressure.pipe(
+            Effect.timeout("1 second"),
+            Effect.orElseSucceed(() => null),
+          )
+        : null,
       usageWindows: input.instanceId === null ? [] : yield* usageWindowsFor(input.instanceId),
       account: input.account,
       blockers: input.blockers,
@@ -819,6 +832,49 @@ export const make = Effect.gen(function* () {
       sessions,
     } satisfies ClaudeCloudStatus;
   });
+
+  /**
+   * A turn's live advice line. Repository checks run only once the machine's state says prefer
+   * the cloud, and only the two that block a launch, so a calm turn spawns no git.
+   */
+  const turnContext = Effect.fn("ClaudeCloudService.turnContext")(function* (
+    target: ClaudeCloudTurnTarget,
+  ) {
+    const { enabled, settings } = snapshot;
+    if (!enabled || settings.agentDelegationMode === "off") return "";
+    const likely = yield* likelyInstance(settings);
+    const base = { settings, instanceId: likely.instanceId, account: likely.account };
+    const machine = yield* adviceFor({
+      ...base,
+      blockers: likely.instanceId === null ? ["account_not_ready"] : [],
+    });
+    if (machine.level !== "prefer_cloud") return "";
+    const cwd =
+      target.cwd ?? (yield* projectRoot(target.projectId).pipe(Effect.orElseSucceed(() => null)));
+    if (cwd === null) return "";
+    const [remote, branch] = yield* Effect.all(
+      [
+        gitOut(cwd, ["remote", "get-url", "origin"], 2_000),
+        gitOut(cwd, ["rev-parse", "--abbrev-ref", "HEAD"], 2_000),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const blockers: Array<ClaudeCloudBlocker> = [];
+    if (remote === null || !isGithubRemote(remote)) blockers.push("no_github_remote");
+    if (branch === null || branch === "HEAD") blockers.push("detached_head");
+    return claudeCloudTurnAdviceLine(
+      blockers.length === 0 ? machine : yield* adviceFor({ ...base, blockers }),
+      settings,
+    );
+  });
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      registerClaudeCloudTurnContext((target) =>
+        turnContext(target).pipe(Effect.orElseSucceed(() => "")),
+      ),
+    ),
+    () => Effect.sync(() => registerClaudeCloudTurnContext(null)),
+  );
 
   const updateSettings = Effect.fn("ClaudeCloudService.updateSettings")(function* (
     patch: ClaudeCloudSettingsPatch,

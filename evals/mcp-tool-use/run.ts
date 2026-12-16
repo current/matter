@@ -41,6 +41,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { SourceControlRateLimitPausedError } from "../../packages/source-control-core/src/server/SourceControlRateLimit.ts";
 import { remoteQuestionNotice } from "../../apps/server/src/peer/remoteQuestion.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
+import { claudeCloudTurnAdviceLine } from "../../apps/server/src/cloud/claudeCloudTurnContext.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
 import * as Contracts from "@t3tools/contracts";
@@ -458,6 +459,8 @@ export const McpToolUseCase = Schema.Struct({
         ),
       }),
     ),
+    /** What `claude_cloud_status` would advise at this turn's start; T3 adds its turn line from it. */
+    claudeCloudAdvice: Schema.optional(Contracts.ClaudeCloudOffloadAdvice),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
@@ -1507,9 +1510,13 @@ export const buildMessages = (sample: Sample) => {
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
   const scheduled = testCase.setup.precedingScheduledResponse;
   const orchestrator = testCase.setup.matterOrchestrator;
-  // ProviderTurnStartService puts the Orchestrate block in the turn's inline context.
+  const cloudAdvice = testCase.setup.claudeCloudAdvice;
+  // ProviderTurnStartService joins a turn's hidden context parts in this order.
   const turnContext = [
     sideChatContext ?? (scheduled === undefined ? undefined : scheduledResponseContext(scheduled)),
+    cloudAdvice === undefined
+      ? undefined
+      : claudeCloudTurnAdviceLine(cloudAdvice, CLAUDE_CLOUD_DEFAULT_SETTINGS),
     orchestrator === undefined || process.env.MATTER_EVAL_NO_ORCHESTRATOR_BLOCK === "1"
       ? undefined
       : matterOrchestratorTurnBlock(

@@ -11,6 +11,7 @@ import {
   type ClaudeCloudOffloadInput,
   claudeCloudOffloadAdvice,
 } from "./claudeCloudOffloadPolicy.ts";
+import { claudeCloudTurnAdviceLine } from "./claudeCloudTurnContext.ts";
 
 const power = (patch: Partial<HostPowerSnapshot> = {}): HostPowerSnapshot => ({
   source: "electron-main",
@@ -77,6 +78,18 @@ describe("claudeCloudOffloadAdvice", () => {
     expect(claudeCloudOffloadAdvice(input({ hostPower: null })).level).toBe("cloud_ok");
   });
 
+  it("counts stalling memory or CPU as pressure while plugged in", () => {
+    expect(
+      claudeCloudOffloadAdvice(input({ hostLoad: { memory: "elevated", cpu: "severe" } })),
+    ).toEqual({
+      level: "prefer_cloud",
+      reasons: ["Memory is under pressure", "The CPU is saturated"],
+    });
+    expect(
+      claudeCloudOffloadAdvice(input({ hostLoad: { memory: "none", cpu: "none" } })).level,
+    ).toBe("cloud_ok");
+  });
+
   it("keeps work local on AC power under Battery saver, and in the cloud under Cloud first", () => {
     expect(claudeCloudOffloadAdvice(input({ policy: "battery_saver" })).level).toBe("prefer_local");
     expect(
@@ -124,5 +137,22 @@ describe("claudeCloudOffloadAdvice", () => {
       level: "prefer_cloud",
       reasons: ["On battery power", "The branch has unpushed commits; launch with pushFirst"],
     });
+  });
+
+  it("adds a turn line only while the advice prefers the cloud and routing is on", () => {
+    const preferCloud = { level: "prefer_cloud" as const, reasons: ["On battery power"] };
+    const line = claudeCloudTurnAdviceLine(preferCloud, { offloadPolicy: "balanced" });
+    expect(line).toContain("prefer_cloud (On battery power)");
+    expect(line).not.toContain("userApproved");
+    expect(claudeCloudTurnAdviceLine(preferCloud, { offloadPolicy: "ask" })).toContain(
+      "`userApproved: true`",
+    );
+    expect(claudeCloudTurnAdviceLine(preferCloud, { offloadPolicy: "off" })).toBe("");
+    expect(
+      claudeCloudTurnAdviceLine(
+        { level: "cloud_ok", reasons: [] },
+        { offloadPolicy: "cloud_first" },
+      ),
+    ).toBe("");
   });
 });

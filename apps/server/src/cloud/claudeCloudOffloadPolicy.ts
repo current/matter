@@ -4,6 +4,7 @@ import type {
   ClaudeCloudOffloadAdvice,
   ClaudeCloudOffloadPolicy,
   HostPowerSnapshot,
+  HostPressure,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 
@@ -29,20 +30,30 @@ const BLOCKER_REASONS: Record<ClaudeCloudBlocker, string> = {
 export interface ClaudeCloudOffloadInput {
   readonly policy: ClaudeCloudOffloadPolicy;
   readonly hostPower: HostPowerSnapshot | null;
+  /** Memory and CPU stalls; null when not measured. */
+  readonly hostLoad?: Pick<HostPressure, "memory" | "cpu"> | null;
   readonly usageWindows: ReadonlyArray<ServerProviderUsageWindow>;
   readonly account: ClaudeCloudAccountStatus | null;
   readonly blockers: ReadonlyArray<ClaudeCloudBlocker>;
 }
 
-/** Power reasons to prefer the cloud. A stale reading counts as no pressure. */
-const hostPressureReasons = (hostPower: HostPowerSnapshot | null): Array<string> => {
-  if (hostPower === null || hostPower.stale) return [];
+/** Power and load reasons to prefer the cloud. A stale power reading counts as no pressure. */
+const hostPressureReasons = (
+  hostPower: HostPowerSnapshot | null,
+  hostLoad: Pick<HostPressure, "memory" | "cpu"> | null | undefined,
+): Array<string> => {
   const reasons: Array<string> = [];
-  if (hostPower.onBattery === "true") reasons.push("On battery power");
-  if (hostPower.lowPowerMode === "true") reasons.push("Low Power Mode is on");
-  if (hostPower.thermalState === "serious" || hostPower.thermalState === "critical") {
-    reasons.push("This machine is running hot");
+  if (hostPower !== null && !hostPower.stale) {
+    if (hostPower.onBattery === "true") reasons.push("On battery power");
+    if (hostPower.lowPowerMode === "true") reasons.push("Low Power Mode is on");
+    if (hostPower.thermalState === "serious" || hostPower.thermalState === "critical") {
+      reasons.push("This machine is running hot");
+    }
   }
+  // Levels mean work is stalling, not merely busy, so a build on an idle machine never trips them.
+  const load = hostLoad ?? null;
+  if (load !== null && load.memory !== "none") reasons.push("Memory is under pressure");
+  if (load !== null && load.cpu !== "none") reasons.push("The CPU is saturated");
   return reasons;
 };
 
@@ -86,7 +97,7 @@ export const claudeCloudOffloadAdvice = (
   if (limits.length > 0) {
     return { level: "prefer_local", reasons: [...limits, ...notes] };
   }
-  const pressure = hostPressureReasons(input.hostPower);
+  const pressure = hostPressureReasons(input.hostPower, input.hostLoad);
   const underPressure = pressure.length > 0;
   switch (input.policy) {
     case "cloud_first":
