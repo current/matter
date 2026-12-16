@@ -303,19 +303,43 @@ describe("composerRowChips", () => {
     hasModelChip: true,
   };
   it("shows both chips when they fit, the mode pill first when only one does", () => {
-    expect(composerRowChips(base)).toEqual({ modePill: true, modelChip: true, compactChip: false });
+    expect(composerRowChips(base)).toEqual({
+      modePill: true,
+      orchestrateChip: false,
+      modelChip: true,
+      compactChip: false,
+    });
     expect(composerRowChips({ ...base, freeWidth: 150 })).toEqual({
       modePill: true,
+      orchestrateChip: false,
       modelChip: false,
       compactChip: false,
     });
     expect(composerRowChips({ ...base, freeWidth: 150, hasModePill: false })).toEqual({
       modePill: false,
+      orchestrateChip: false,
       modelChip: true,
       compactChip: false,
     });
     expect(composerRowChips({ ...base, freeWidth: 60 })).toEqual({
       modePill: false,
+      orchestrateChip: false,
+      modelChip: false,
+      compactChip: false,
+    });
+  });
+
+  it("ranks Orchestrate after the mode pill and before the model", () => {
+    const orchestrating = { ...base, hasOrchestrateChip: true };
+    expect(composerRowChips({ ...orchestrating, freeWidth: 340 })).toEqual({
+      modePill: true,
+      orchestrateChip: true,
+      modelChip: true,
+      compactChip: false,
+    });
+    expect(composerRowChips({ ...orchestrating, freeWidth: 240 })).toEqual({
+      modePill: true,
+      orchestrateChip: true,
       modelChip: false,
       compactChip: false,
     });
@@ -328,14 +352,24 @@ describe("composerRowChips", () => {
       freeWidth: 200,
       compactWidth: 86,
     });
-    expect(fits).toEqual({ modePill: false, modelChip: true, compactChip: true });
+    expect(fits).toEqual({
+      modePill: false,
+      orchestrateChip: false,
+      modelChip: true,
+      compactChip: true,
+    });
     const tight = composerRowChips({
       ...base,
       hasModePill: false,
       freeWidth: 150,
       compactWidth: 86,
     });
-    expect(tight).toEqual({ modePill: false, modelChip: true, compactChip: false });
+    expect(tight).toEqual({
+      modePill: false,
+      orchestrateChip: false,
+      modelChip: true,
+      compactChip: false,
+    });
     const roomy = composerRowChips({
       ...base,
       hasModePill: false,
@@ -343,18 +377,25 @@ describe("composerRowChips", () => {
       freeWidth: 90,
       compactWidth: 86,
     });
-    expect(roomy).toEqual({ modePill: false, modelChip: false, compactChip: true });
+    expect(roomy).toEqual({
+      modePill: false,
+      orchestrateChip: false,
+      modelChip: false,
+      compactChip: true,
+    });
   });
 
   it("keeps them at accessibility sizes, where their text stops growing", () => {
     const largest = { ...base, textScale: 3.571 };
     expect(composerRowChips({ ...largest, freeWidth: 900 })).toEqual({
       modePill: true,
+      orchestrateChip: false,
       modelChip: true,
       compactChip: false,
     });
     expect(composerRowChips({ ...largest, freeWidth: 250 })).toEqual({
       modePill: true,
+      orchestrateChip: false,
       modelChip: false,
       compactChip: false,
     });

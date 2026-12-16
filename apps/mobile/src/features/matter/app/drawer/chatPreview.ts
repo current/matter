@@ -23,6 +23,7 @@ export type ChatPreview =
   | { readonly kind: "question" }
   | { readonly kind: "guest" }
   | { readonly kind: "subagent" }
+  | { readonly kind: "decision"; readonly count: number }
   | { readonly kind: "limited" }
   | { readonly kind: "plan" }
   | { readonly kind: "failed"; readonly error: string | null }
@@ -117,6 +118,8 @@ export function chatPreview(input: {
           return { kind: "subagent" };
         case "limited":
           return { kind: "limited" };
+        case "decision":
+          return { kind: "decision", count: state.count ?? 1 };
       }
       break;
     case "background":

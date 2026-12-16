@@ -36,6 +36,7 @@ import {
 } from "../../../threads/threadList";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
+import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { buildChatsList, inChatsScope, type ChatsScope } from "./chatsTimeline";
 
@@ -227,9 +228,17 @@ export function useChatsTimeline(
     visibleCount: archivedLimit,
   });
 
+  const orchestrator = useAtomValue(matterOrchestratorSummariesAtom);
   const allItems = useMemo(
-    () => [...buildMatterTimelineItems({ threads, projectNameByKey, nowIso: now }).values()],
-    [threads, projectNameByKey, now],
+    () => [
+      ...buildMatterTimelineItems({
+        threads,
+        projectNameByKey,
+        nowIso: now,
+        orchestrator,
+      }).values(),
+    ],
+    [threads, projectNameByKey, now, orchestrator],
   );
   const { isListed, unloadedCount } = shelf;
   const { items, listedArchived, archivedTotal } = useMemo(() => {

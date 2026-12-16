@@ -18987,5 +18987,58 @@
   ],
   "4d0626f16298fcc6": "Restaurado para a versão anterior",
   "5e92ea830a2e72ff": "Abre este design na tela.",
-  "b0382172ec312d17": "Abre a prévia interativa do quadro."
+  "b0382172ec312d17": "Abre a prévia interativa do quadro.",
+  "25f7ef202b4dbf8b": "Seus pedidos",
+  "f45c943d26d4b678": "Decisão",
+  "b0c91a8412feb8fd": "Orquestrar",
+  "32d3f78f8ce234d8": "Planeja e delega; não edita arquivos por conta própria",
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decisão"],
+        "other": [["count"], " decisões"]
+      }
+    ]
+  ],
+  "d6cf70809522e27c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pedido"],
+        "other": [["count"], " pedidos"]
+      }
+    ]
+  ],
+  "91bf3a7c334cfa8e": "Lista o que você pediu ao agente principal e em que pé está cada pedido",
+  "c7db77940d83b71a": "Nenhum pedido ainda",
+  "6bc26e5e66238dc2": "O que você pedir ao agente principal aparece aqui, com o andamento de cada pedido.",
+  "d5d52c128c72fe7f": "Aguardando você",
+  "35d9b1a075c828f8": "Abertos",
+  "678b4d4c5c8fb99d": "Não iniciado",
+  "0fdad35d1760ffd7": "Planejado",
+  "de77cb74771b8ed6": "Delegado",
+  "f6b970895ebd8ae3": "Precisa da sua resposta",
+  "39286d45a422bbef": "Concluído",
+  "7dda11f0d41912f3": "Descartado",
+  "74b0928caf6f8aae": "Abre o chat que está trabalhando nisso",
+  "8d20432f01f27297": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " concluído"],
+        "other": [["count"], " concluídos"]
+      }
+    ]
+  ],
+  "b568db73c242ab2a": "Orquestrar, ativado",
+  "92349027680bf5de": "Desativa Orquestrar",
+  "047394376bbddabc": "Orquestrar",
+  "9d55d10c9b5e2cd6": "Orquestrar",
+  "a893c84adb5dcdea": "Não foi possível ativar Orquestrar",
+  "b8528f3130844121": "Não foi possível desativar Orquestrar",
+  "dbea09f11d2fd169": "O Matter desta máquina pode ser antigo demais para isso, ou ela está offline."
 }

@@ -19099,5 +19099,58 @@
   ],
   "4d0626f16298fcc6": "Vorherige Version wiederhergestellt",
   "5e92ea830a2e72ff": "Öffnet dieses Design auf der Leinwand.",
-  "b0382172ec312d17": "Öffnet die interaktive Rahmenvorschau."
+  "b0382172ec312d17": "Öffnet die interaktive Rahmenvorschau.",
+  "25f7ef202b4dbf8b": "Deine Anliegen",
+  "f45c943d26d4b678": "Entscheidung",
+  "b0c91a8412feb8fd": "Orchestrieren",
+  "32d3f78f8ce234d8": "Plant und delegiert, bearbeitet selbst keine Dateien",
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Entscheidung"],
+        "other": [["count"], " Entscheidungen"]
+      }
+    ]
+  ],
+  "d6cf70809522e27c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Anliegen"],
+        "other": [["count"], " Anliegen"]
+      }
+    ]
+  ],
+  "91bf3a7c334cfa8e": "Zeigt, worum du den Leiter gebeten hast und wie weit jedes Anliegen ist",
+  "c7db77940d83b71a": "Noch keine Anliegen",
+  "6bc26e5e66238dc2": "Worum du den Leiter bittest, erscheint hier, zusammen mit dem Stand jedes Anliegens.",
+  "d5d52c128c72fe7f": "Wartet auf dich",
+  "35d9b1a075c828f8": "Offen",
+  "678b4d4c5c8fb99d": "Nicht begonnen",
+  "0fdad35d1760ffd7": "Geplant",
+  "de77cb74771b8ed6": "Delegiert",
+  "f6b970895ebd8ae3": "Braucht deine Antwort",
+  "39286d45a422bbef": "Erledigt",
+  "7dda11f0d41912f3": "Verworfen",
+  "74b0928caf6f8aae": "Öffnet den Chat, der daran arbeitet",
+  "8d20432f01f27297": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " erledigt"],
+        "other": [["count"], " erledigt"]
+      }
+    ]
+  ],
+  "b568db73c242ab2a": "Orchestrieren, an",
+  "92349027680bf5de": "Schaltet Orchestrieren aus",
+  "047394376bbddabc": "Orchestrieren",
+  "9d55d10c9b5e2cd6": "Orchestrieren",
+  "a893c84adb5dcdea": "Orchestrieren konnte nicht eingeschaltet werden",
+  "b8528f3130844121": "Orchestrieren konnte nicht ausgeschaltet werden",
+  "dbea09f11d2fd169": "Matter auf diesem Rechner ist dafür vielleicht zu alt, oder er ist offline."
 }

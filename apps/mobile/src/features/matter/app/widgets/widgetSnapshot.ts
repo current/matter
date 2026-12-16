@@ -34,6 +34,8 @@ export interface WidgetChatRow {
   readonly line: string | null;
   readonly at: number;
   readonly url: string;
+  /** An Orchestrate chat, marked after its title. */
+  readonly orchestrator?: boolean;
 }
 
 export interface WidgetUsageAccount {
@@ -172,6 +174,7 @@ export function buildWidgetActivity(input: {
       line: chatPreviewText(preview, resolve),
       at: live ? runStart(item) : activityMs(item),
       url: input.chatUrl(item.ref),
+      ...(item.orchestrator === true ? { orchestrator: true } : {}),
     } satisfies WidgetChatRow;
   });
   return { needsYouCount: needs.length, workingCount: running.length, rows };

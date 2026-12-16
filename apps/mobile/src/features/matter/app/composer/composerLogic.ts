@@ -58,6 +58,12 @@ const PLUS_MENU_COPY = {
   compact: msg({
     context: "composer menu toggle: compact the conversation before the next send",
   })`Compact History`,
+  orchestrate: msg({
+    context: "composer menu toggle: the chat's agent plans and delegates instead of editing",
+  })`Orchestrate`,
+  orchestrateDescription: msg({
+    context: "subtitle of the composer's Orchestrate toggle",
+  })`Plans and delegates; doesn’t edit files itself`,
 } as const;
 
 export const PLUS_ACTION = {
@@ -66,6 +72,7 @@ export const PLUS_ACTION = {
   files: "files",
   moreModelOptions: "model:more",
   compact: "compact",
+  orchestrate: "orchestrate",
 } as const;
 const MODEL_ACTION_PREFIX = "model:";
 const MODE_ACTION_PREFIX = "mode:";
@@ -296,6 +303,8 @@ export function buildPlusMenuActions(
     } | null;
     /** A new-thread draft's project and workspace rows, just past the attachments. */
     readonly project?: ReadonlyArray<MenuAction>;
+    /** Orchestrate, a toggle beside the mode; absent where it can't change. */
+    readonly orchestrate?: { readonly enabled: boolean } | null;
   },
   resolve: MessageResolver = m,
 ): MenuAction[] {
@@ -363,6 +372,15 @@ export function buildPlusMenuActions(
       image: COMPOSER_MODE_COPY[mode.current].symbol,
       attributes: mode.canChange ? undefined : { disabled: true },
       subactions: buildModeMenuActions(mode.current, resolve),
+    });
+  }
+  if (input.orchestrate) {
+    work.push({
+      id: PLUS_ACTION.orchestrate,
+      title: resolve(PLUS_MENU_COPY.orchestrate),
+      subtitle: resolve(PLUS_MENU_COPY.orchestrateDescription),
+      image: "point.3.connected.trianglepath.dotted",
+      state: input.orchestrate.enabled ? "on" : "off",
     });
   }
   if (input.permissions) {
@@ -471,8 +489,8 @@ export const COMPOSER_CHIP_TEXT_MAX_SCALE = 1.6;
 
 /**
  * Which quiet chips fit in the control row between + and the mic, in rank: the mode pill (the only
- * place that shows the mode), the model, then the context count. What doesn't fit is still in the
- * + menu.
+ * place that shows the mode), Orchestrate, the model, then the context count. What doesn't fit is
+ * still in the + menu.
  */
 export function composerRowChips(input: {
   /** The row's free width between the + target and the trailing targets. */
@@ -480,19 +498,33 @@ export function composerRowChips(input: {
   readonly textScale: number;
   readonly hasModePill: boolean;
   readonly hasModelChip: boolean;
+  readonly hasOrchestrateChip?: boolean;
   /** The context count's width at the default text size, or 0 without one. */
   readonly compactWidth?: number;
-}): { readonly modePill: boolean; readonly modelChip: boolean; readonly compactChip: boolean } {
+}): {
+  readonly modePill: boolean;
+  readonly orchestrateChip: boolean;
+  readonly modelChip: boolean;
+  readonly compactChip: boolean;
+} {
   const gap = 4;
   const scale = Math.min(input.textScale, COMPOSER_CHIP_TEXT_MAX_SCALE);
   const modeWidth = Math.ceil(96 * scale);
   const modelWidth = Math.ceil(104 * scale);
   const compactWidth = Math.ceil((input.compactWidth ?? 0) * scale);
+  const orchestrateWidth = Math.ceil(124 * scale);
   const modePill = input.hasModePill && input.freeWidth >= modeWidth;
   let left = input.freeWidth - (modePill ? modeWidth + gap : 0);
+  const orchestrateChip = input.hasOrchestrateChip === true && left >= orchestrateWidth;
+  left -= orchestrateChip ? orchestrateWidth + gap : 0;
   const modelChip = input.hasModelChip && left >= modelWidth;
   left -= modelChip ? modelWidth + gap : 0;
-  return { modePill, modelChip, compactChip: compactWidth > 0 && left >= compactWidth };
+  return {
+    modePill,
+    orchestrateChip,
+    modelChip,
+    compactChip: compactWidth > 0 && left >= compactWidth,
+  };
 }
 
 /** UIKit's text sizes for one Dynamic Type style, from xSmall to AX5. */

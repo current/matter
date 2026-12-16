@@ -13,6 +13,7 @@ import type { ArchivePagesParamList } from "../archive/routes";
 import type { AsideSheetsParamList, MatterAsideStackParamList } from "../aside/routes";
 import type { BotSheetsParamList, MatterBotsStackParamList } from "../bots/routes";
 import type { CanvasPagesParamList, MatterCanvasStackParamList } from "../canvas/routes";
+import type { OrchestrateSheetsParamList } from "../orchestrate/routes";
 import type { PhoneSheetsParamList } from "../phone/routes";
 import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
@@ -90,6 +91,7 @@ export type MatterRootParamList = {
 } & BotSheetsParamList &
   AsideSheetsParamList &
   PhoneSheetsParamList &
+  OrchestrateSheetsParamList &
   CanvasPagesParamList;
 
 /**

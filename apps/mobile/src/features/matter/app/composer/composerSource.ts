@@ -17,6 +17,7 @@ import type { ComposerMediaSource } from "../../../../lib/composerImages";
 import type { RemoteClientConnectionState } from "../../../../lib/connection";
 import type { ModelOption } from "../../../../lib/modelOptions";
 import type { MatterMobileInteractionModeState } from "../../composer/matterComposerLogic";
+import type { ComposerOrchestrate } from "../orchestrate/useComposerOrchestrate";
 
 /** A thread the composer's send created or wrote to. */
 export interface ComposerThreadRef {
@@ -92,6 +93,11 @@ export interface ComposerSource {
     readonly pasteText: (paste: ComposerTextPaste) => Promise<boolean>;
     readonly remove: (attachmentId: string) => void;
   };
+  /**
+   * Orchestrate mode: on an existing chat it is saved on the machine at once; a draft holds it until
+   * its send creates the thread. Null where it can't change (offline, read-only).
+   */
+  readonly orchestrate: ComposerOrchestrate | null;
   /** Why sending can't happen right now (setup still running, no project), or null. */
   readonly sendBlockedReason: string | null;
   /**

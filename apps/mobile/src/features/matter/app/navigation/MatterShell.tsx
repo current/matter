@@ -16,6 +16,7 @@ import { useLoadMatterBots, useMatterBotsMachines } from "../api/matterBots";
 import { useLoadMatterPhone, useMatterPhoneMachines } from "../api/matterPhone";
 import { useCallAnnouncements } from "../phone/useCallAnnouncements";
 import { useMatterWidgetFeed } from "../widgets/widgetFeed";
+import { useLoadMatterOrchestrator } from "../orchestrate/orchestratorStore";
 import { useAsideAddonMachines } from "../aside/asideApi";
 import { useLoadAsideMachines } from "../aside/asideStore";
 import { asidePage, MatterAsideTab } from "../aside/routes";
@@ -189,6 +190,7 @@ export function MatterShell() {
   useLoadMatterPhone(useMatterPhoneMachines());
   useCallAnnouncements();
   useMatterWidgetFeed();
+  useLoadMatterOrchestrator();
   const mode = useMatterNavigationMode();
   const needsYou = useMatterNeedsYouCount();
   const wide = isRegularShell(useWindowDimensions());

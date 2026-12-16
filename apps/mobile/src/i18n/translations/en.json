@@ -18735,5 +18735,58 @@
   ],
   "4d0626f16298fcc6": "Restored to the previous version",
   "5e92ea830a2e72ff": "Opens this design on the canvas.",
-  "b0382172ec312d17": "Opens the interactive frame preview."
+  "b0382172ec312d17": "Opens the interactive frame preview.",
+  "25f7ef202b4dbf8b": "Your Asks",
+  "f45c943d26d4b678": "Decision",
+  "b0c91a8412feb8fd": "Orchestrate",
+  "32d3f78f8ce234d8": "Plans and delegates; doesn’t edit files itself",
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision"],
+        "other": [["count"], " decisions"]
+      }
+    ]
+  ],
+  "d6cf70809522e27c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ask"],
+        "other": [["count"], " asks"]
+      }
+    ]
+  ],
+  "91bf3a7c334cfa8e": "Lists what you asked the lead and where each ask stands",
+  "c7db77940d83b71a": "No Asks Yet",
+  "6bc26e5e66238dc2": "What you ask the lead shows here, with where each ask stands.",
+  "d5d52c128c72fe7f": "Waiting on You",
+  "35d9b1a075c828f8": "Open",
+  "678b4d4c5c8fb99d": "Not started",
+  "0fdad35d1760ffd7": "Planned",
+  "de77cb74771b8ed6": "Delegated",
+  "f6b970895ebd8ae3": "Needs your answer",
+  "39286d45a422bbef": "Done",
+  "7dda11f0d41912f3": "Dropped",
+  "74b0928caf6f8aae": "Opens the chat working on it",
+  "8d20432f01f27297": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " finished"],
+        "other": [["count"], " finished"]
+      }
+    ]
+  ],
+  "b568db73c242ab2a": "Orchestrate, on",
+  "92349027680bf5de": "Turns Orchestrate off",
+  "047394376bbddabc": "Orchestrate",
+  "9d55d10c9b5e2cd6": "Orchestrate",
+  "a893c84adb5dcdea": "Couldn’t Turn On Orchestrate",
+  "b8528f3130844121": "Couldn’t Turn Off Orchestrate",
+  "dbea09f11d2fd169": "This machine’s Matter may be too old for it, or offline."
 }

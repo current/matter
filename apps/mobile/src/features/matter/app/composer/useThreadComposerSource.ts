@@ -62,6 +62,7 @@ import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-set
 import { useStartSideChat } from "../../../threads/useStartSideChat";
 import { deriveMatterMobileInteractionMode } from "../../composer/matterComposerLogic";
 import { useHoldWhileRevealing } from "../chat/ChatMotionHeight";
+import { useThreadOrchestrate } from "../orchestrate/useComposerOrchestrate";
 import type { ComposerSource } from "./composerSource";
 
 /** What only an existing thread's composer has: its run, queue, notices and approvals. */
@@ -175,6 +176,11 @@ export function useThreadComposerSource(input: {
 
   // A run ending as its last chunk lands keeps Stop until the reply has grown in.
   const canStop = useHoldWhileRevealing(composer.interruptibleRunId !== null);
+
+  const orchestrate = useThreadOrchestrate(ref, {
+    available: connectionState === "connected" && canOperateThread,
+    refreshKey: `${shell?.latestRun?.runId ?? ""}:${shell?.latestRun?.status ?? ""}`,
+  });
 
   if (shell === null) return null;
   const modelSelection = composer.modelSelection ?? shell.modelSelection;
@@ -343,6 +349,7 @@ export function useThreadComposerSource(input: {
       set: (mode) => updateComposerDraftSettings(threadKey, { runtimeMode: mode }),
     },
     project: null,
+    orchestrate,
     attachments: {
       pickMedia: composer.onPickDraftMedia,
       pickFiles: composer.onPickDraftFiles,

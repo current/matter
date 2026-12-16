@@ -57,6 +57,11 @@ import {
   deriveMatterMobileInteractionMode,
   resolveMatterMobileModeSend,
 } from "../../composer/matterComposerLogic";
+import {
+  clearDraftOrchestrate,
+  useApplyDraftOrchestrate,
+  useDraftOrchestrate,
+} from "../orchestrate/useComposerOrchestrate";
 import type { ComposerSendResult, ComposerSource } from "./composerSource";
 import {
   buildDraftProjectMenuActions,
@@ -91,6 +96,8 @@ export function useDraftComposerSource(input: {
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const hasOperateScope = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const draft = useComposerDraft(flow.draftKey);
+  const orchestrate = useDraftOrchestrate(flow.draftKey, environmentConnected && hasOperateScope);
+  const applyDraftOrchestrate = useApplyDraftOrchestrate();
 
   const isScratch = (project: EnvironmentProject) =>
     isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot);
@@ -324,8 +331,17 @@ export function useDraftComposerSource(input: {
       interactionModeOverride: modeSend.interactionMode,
     });
     if (!message) return NOT_SENT;
-    // Persist locally before clearing the draft; server setup runs on the thread.
+    // Orchestrate is saved on the thread's id before the message can start its first turn.
     flow.setSubmitting(true);
+    const orchestrated = await applyDraftOrchestrate(draftKey, {
+      environmentId: message.environmentId,
+      threadId: message.threadId,
+    });
+    if (!orchestrated) {
+      flow.setSubmitting(false);
+      return NOT_SENT;
+    }
+    // Persist locally before clearing the draft; server setup runs on the thread.
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
     flow.setSubmitting(false);
     if (AsyncResult.isFailure(queued)) {
@@ -337,6 +353,7 @@ export function useDraftComposerSource(input: {
       return NOT_SENT;
     }
     rememberProject(project);
+    clearDraftOrchestrate(draftKey);
     // The message owns the draft's content now; a pick still converting would resurrect it.
     abortComposerDraftOperations(draftKey);
     const sentSnapshot = getComposerDraftSnapshot(draftKey);
@@ -434,6 +451,7 @@ export function useDraftComposerSource(input: {
       actions: projectActions,
       pick: pickProjectAction,
     },
+    orchestrate,
     attachments: {
       pickMedia: attachmentActions.onPickDraftMedia,
       pickFiles: attachmentActions.onPickDraftFiles,

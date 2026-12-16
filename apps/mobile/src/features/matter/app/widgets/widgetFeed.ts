@@ -18,6 +18,7 @@ import { MATTER_AI_STATUS_LABELS } from "../../chat/matterAiStatus";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
 import { chatAiStatusPhase } from "../chat/cards/chatAiStatus";
 import { currentLatestReplies, subscribeLatestReplies } from "../drawer/latestReplies";
+import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import { createRunActivityFeed, focusedChatKeyFromState } from "./runActivity";
 import { endRunActivity, presentRunActivity, setWidgetSnapshot } from "./widgetNative";
@@ -69,6 +70,7 @@ function readState() {
       threads,
       projectNameByKey: new Map([...projectByKey].map(([key, project]) => [key, project.title])),
       nowIso: new Date(nowMs).toISOString(),
+      orchestrator: appAtomRegistry.get(matterOrchestratorSummariesAtom),
     }).values(),
   ];
   const shells = new Map(threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]));
@@ -158,6 +160,7 @@ export function installMatterWidgetFeed(): () => void {
 
   const unsubscribe = [
     appAtomRegistry.subscribe(steadyNavigationThreadShellsAtom, changed),
+    appAtomRegistry.subscribe(matterOrchestratorSummariesAtom, changed),
     appAtomRegistry.subscribe(environmentProjects.projectsAtom, () => snapshot.request()),
     appAtomRegistry.subscribe(environmentPresentations.presentationsWithProvidersAtom, () =>
       snapshot.request(),

@@ -8,6 +8,7 @@ import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
 import type { ChatsListEntry } from "../chats/chatsTimeline";
 import { useLatestReplies } from "../drawer/latestReplies";
 import { projectTileTint } from "../drawer/projectTile";
+import { OrchestrateMark, useOrchestrateLabel } from "../orchestrate/OrchestrateMark";
 import { tapHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MatterColors, type PageMargins } from "../ui/tokens";
@@ -84,6 +85,7 @@ function NowCard(props: {
   readonly onOpen: (entry: ChatEntry) => void;
 }) {
   const m = useMessages();
+  const orchestrate = useOrchestrateLabel();
   const dark = useColorScheme() === "dark";
   const replies = useLatestReplies();
   const { item, state } = props.entry;
@@ -98,7 +100,15 @@ function NowCard(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[item.title, label, name, reply].filter(Boolean).join(", ")}
+      accessibilityLabel={[
+        item.title,
+        item.orchestrator === true ? orchestrate : null,
+        label,
+        name,
+        reply,
+      ]
+        .filter(Boolean)
+        .join(", ")}
       onPress={() => {
         tapHaptic();
         props.onOpen(props.entry);
@@ -117,6 +127,11 @@ function NowCard(props: {
       />
       <View style={styles.top}>
         <ChatTile project={props.project} size={BAR_CARD.glyph} />
+        {item.orchestrator === true ? (
+          <View style={styles.mark}>
+            <OrchestrateMark size={15} />
+          </View>
+        ) : null}
       </View>
       <View style={styles.text}>
         <MText variant="headline" numberOfLines={2}>
@@ -169,6 +184,7 @@ const styles = StyleSheet.create({
     backgroundColor: MatterColors.groupedCell,
   },
   top: { flexDirection: "row" },
+  mark: { flex: 1, alignItems: "flex-end" },
   text: { gap: 3 },
   state: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   dot: { width: BAR_CARD.dot, height: BAR_CARD.dot, borderRadius: BAR_CARD.dot / 2 },

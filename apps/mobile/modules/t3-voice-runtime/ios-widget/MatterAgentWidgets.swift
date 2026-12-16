@@ -302,11 +302,19 @@ private struct ActivityRow: View {
       ChatStateMark(state: row.state, size: 7)
       ProjectTile(symbol: row.tile.symbol, tint: row.tile.tint, size: large ? 28 : 22)
       VStack(alignment: .leading, spacing: 1) {
-        Text(row.title)
-          .font(
-            (large ? Font.subheadline : .footnote)
-              .weight(row.state == "unread" || row.state == "needs" ? .semibold : .medium))
-          .lineLimit(1)
+        HStack(spacing: 4) {
+          Text(row.title)
+            .font(
+              (large ? Font.subheadline : .footnote)
+                .weight(row.state == "unread" || row.state == "needs" ? .semibold : .medium))
+            .lineLimit(1)
+          if row.orchestrator == true {
+            Image(systemName: "point.3.connected.trianglepath.dotted")
+              .font(.caption2.weight(.medium))
+              .foregroundStyle(.secondary)
+              .accessibilityHidden(true)
+          }
+        }
         if let line = row.line {
           Text(line)
             .font(large ? .footnote : .caption2)

@@ -40,6 +40,7 @@ import {
   type MatterColorName,
   type PageMargins,
 } from "../ui/tokens";
+import { OrchestrateMark, useOrchestrateLabel } from "../orchestrate/OrchestrateMark";
 import type { ChatRowActionSet, ChatRowState, ChatSwipeAction } from "./chatRowActions";
 import type { ChatsListEntry } from "./chatsTimeline";
 
@@ -97,6 +98,7 @@ interface ChatRowProps {
 }
 function ChatRowView(props: ChatRowProps) {
   const gt = useGT();
+  const orchestrate = useOrchestrateLabel();
   const m = useMessages();
   const dark = useColorScheme() === "dark";
   const [menuOpen, setMenuOpen] = useState(false);
@@ -171,6 +173,7 @@ function ChatRowView(props: ChatRowProps) {
       accessibilityRole={props.selecting ? "checkbox" : "button"}
       accessibilityLabel={[
         item.title,
+        item.orchestrator === true ? orchestrate : null,
         item.unread && !needs ? gt`Unread` : null,
         label,
         time,
@@ -234,10 +237,16 @@ function ChatRowView(props: ChatRowProps) {
                 numberOfLines={stacked ? 3 : 1}
                 weight={item.unread || needs ? "600" : undefined}
                 color={quiet ? "secondaryInk" : "label"}
-                style={styles.title}
+                style={[styles.title, item.orchestrator === true && styles.titleHug]}
               >
                 {item.title}
               </MText>
+              {item.orchestrator === true ? (
+                <>
+                  <OrchestrateMark size={13} />
+                  <View style={styles.titleFill} />
+                </>
+              ) : null}
               {stacked ? null : stateText}
               {stacked || !detailText ? dotView : null}
             </View>
@@ -394,6 +403,7 @@ function entryLooks(entry: ChatEntry) {
     entry.last,
     entry.detail,
     item.title,
+    item.orchestrator,
     item.unread,
     item.settled,
     item.snoozed,
@@ -500,6 +510,9 @@ const styles = StyleSheet.create({
   },
   line: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   title: { flex: 1, minWidth: 0 },
+  /** The Orchestrate mark follows the title's words, so the title hugs them. */
+  titleHug: { flex: 0, flexShrink: 1 },
+  titleFill: { flex: 1 },
   tiles: { flexDirection: "row", alignItems: "stretch" },
   tileSlot: { width: TILE_WIDTH },
   tile: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 4 },

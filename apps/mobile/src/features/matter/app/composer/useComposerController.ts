@@ -5,6 +5,7 @@ import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/at
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import { composerRunsDraftLocally } from "@t3tools/client-runtime/state/composer-dispatch";
 import { resolveInteractionModeSend } from "@t3tools/client-runtime/matter/interaction-mode";
+import { parseMatterOrchestrateCommand } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -97,6 +98,7 @@ import {
 } from "./composerLogic";
 import { prewarmThreadSession } from "../../sessionPrewarm/prewarmThreadSession";
 import type { ComposerSource, ComposerThreadRef } from "./composerSource";
+import type { ComposerOrchestrate } from "../orchestrate/useComposerOrchestrate";
 import type { ComposerThreadState } from "./useThreadComposerSource";
 
 const NO_MACHINES: never[] = [];
@@ -439,6 +441,12 @@ export function useComposerController(input: {
     reportFailure: false,
   });
 
+  // A bot's chat is a conversation: its model and effort live in the bot's menu, and the +
+  // menu keeps to attachments. A Plan or Goal mode still shows, so the reader can leave it.
+  const botChat = useBotChat() !== null && thread !== null;
+  // A bot's chat is the bot's to run; Orchestrate is for agent chats.
+  const orchestrate = botChat ? null : source.orchestrate;
+
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
     if (locked || sendBlockedReason !== null || draftKey === null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
@@ -459,6 +467,10 @@ export function useComposerController(input: {
     setAwaitingRun(true);
     setDispatching(true);
     await flushed;
+    const orchestrated = await applyOrchestrateCommand(
+      queuedEdit === null ? orchestrate : null,
+      draftKey,
+    );
     const atSend = getComposerDraftSnapshot(draftKey);
     const stillSendable = () => {
       const current = getComposerDraftSnapshot(draftKey);
@@ -472,14 +484,18 @@ export function useComposerController(input: {
         )
       );
     };
-    const sent = await settlePromise(() =>
-      source.send({ ...(followUp ? { followUp } : {}), stillSendable }),
-    );
+    // A standalone `/orchestrate`, or one that couldn't change the mode, sends nothing.
+    const sent =
+      orchestrated === "stop"
+        ? null
+        : await settlePromise(() =>
+            source.send({ ...(followUp ? { followUp } : {}), stillSendable }),
+          );
     inFlightRef.current = false;
     setDispatching(false);
-    if (AsyncResult.isFailure(sent) || !sent.value.sent) {
+    if (sent === null || AsyncResult.isFailure(sent) || !sent.value.sent) {
       setAwaitingRun(false);
-      if (AsyncResult.isFailure(sent)) {
+      if (sent !== null && AsyncResult.isFailure(sent)) {
         console.error("[composer] send failed", squashAtomCommandFailure(sent));
       }
       return;
@@ -812,6 +828,10 @@ export function useComposerController(input: {
     }
     if (actionId === PLUS_ACTION.files) return void source.attachments.pickFiles();
     if (actionId === PLUS_ACTION.compact) return thread?.compactBeforeSend?.toggleKeepFullHistory();
+    if (actionId === PLUS_ACTION.orchestrate) {
+      if (orchestrate !== null) void orchestrate.set(!orchestrate.enabled);
+      return;
+    }
     pickModel(actionId);
     const mode = modeForAction(actionId, modeState.mode);
     if (mode !== null) source.mode.set(mode);
@@ -819,9 +839,6 @@ export function useComposerController(input: {
     if (runtimeMode !== null) source.permissions.set(runtimeMode);
   };
   const menuCompact = thread?.compactBeforeSend ?? null;
-  // A bot's chat is a conversation: its model and effort live in the bot's menu, and the +
-  // menu keeps to attachments. A Plan or Goal mode still shows, so the reader can leave it.
-  const botChat = useBotChat() !== null && thread !== null;
   const plusActions = buildPlusMenuActions(
     {
       model: botChat ? null : plusModel,
@@ -829,6 +846,7 @@ export function useComposerController(input: {
       supportsFiles: source.serverConfig !== null,
       supportsCamera: COMPOSER_SUPPORTS_CAMERA,
       mode: botChat ? null : modeMenu,
+      orchestrate: orchestrate === null || queuedEdit !== null ? null : orchestrate,
       permissions: botChat ? null : permissions,
       compact:
         !botChat && menuCompact !== null && !showResume && queuedEdit === null
@@ -1033,9 +1051,30 @@ export function useComposerController(input: {
               toggle: compact.toggleKeepFullHistory,
             }
           : null,
+      orchestrate:
+        orchestrate?.enabled === true
+          ? { turnOff: () => void orchestrate.set(false), canChange: !locked }
+          : null,
     },
     usageLimitsOffered,
   };
 }
 
 export type ComposerController = ReturnType<typeof useComposerController>;
+
+/**
+ * `/orchestrate` changes the mode and sends nothing; with a prompt it turns Orchestrate on, then
+ * sends the rest, as on the Mac. "stop" when nothing is to be sent.
+ */
+async function applyOrchestrateCommand(
+  orchestrate: ComposerOrchestrate | null,
+  draftKey: string,
+): Promise<"send" | "stop"> {
+  if (orchestrate === null) return "send";
+  const command = parseMatterOrchestrateCommand(getComposerDraftSnapshot(draftKey).text);
+  if (command === null) return "send";
+  const changed = await orchestrate.set(command.enabled);
+  if (!changed) return "stop";
+  setComposerDraftText(draftKey, command.prompt ?? "");
+  return command.prompt === null ? "stop" : "send";
+}

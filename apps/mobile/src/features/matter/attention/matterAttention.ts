@@ -4,6 +4,7 @@ import {
   nextAttentionKey,
   timelineRaisesHand,
 } from "@t3tools/client-runtime/matter/timeline-feed";
+import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
@@ -34,10 +35,9 @@ export function matterNextAttention(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   activeKey: string | null,
   nowIso: string,
+  orchestrator?: OrchestratorSummaries,
 ): MatterNextAttention {
-  const chats = matterAttentionChatsOf(
-    buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso }),
-  );
+  const chats = matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator));
   const queue = chats.map((chat) => chat.key);
   const nextKey = nextAttentionKey(queue, activeKey);
   const next =
@@ -51,6 +51,21 @@ export function matterNextAttention(
   };
 }
 
+type OrchestratorSummaries = ReadonlyMap<string, MatterOrchestratorRowSummary>;
+
+function itemsOf(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  nowIso: string,
+  orchestrator: OrchestratorSummaries | undefined,
+) {
+  return buildMatterTimelineItems({
+    threads,
+    projectNameByKey: new Map(),
+    nowIso,
+    ...(orchestrator === undefined ? {} : { orchestrator }),
+  });
+}
+
 function matterAttentionChatsOf(items: ReturnType<typeof buildMatterTimelineItems>) {
   return matterAttentionChats(items, {
     needsChildParents: parentsWithNeedsDescendant(items),
@@ -62,10 +77,9 @@ function matterAttentionChatsOf(items: ReturnType<typeof buildMatterTimelineItem
 export function matterAttentionKeys(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
+  orchestrator?: OrchestratorSummaries,
 ): ReadonlyArray<string> {
-  return matterAttentionChatsOf(
-    buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso }),
-  ).map((chat) => chat.key);
+  return matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator)).map((chat) => chat.key);
 }
 
 export interface MatterNeedsYouChat {
@@ -85,8 +99,9 @@ export interface MatterNeedsYouChat {
 export function matterNeedsYouChats(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
+  orchestrator?: OrchestratorSummaries,
 ): ReadonlyArray<MatterNeedsYouChat> {
-  const items = buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso });
+  const items = itemsOf(threads, nowIso, orchestrator);
   const needsChildParents = parentsWithNeedsDescendant(items);
   const bots = new Set<string>();
   return matterAttentionChatsOf(items).flatMap((chat) => {
@@ -108,8 +123,9 @@ export function matterNeedsYouChats(
 export function matterNeedsYouCount(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
+  orchestrator?: OrchestratorSummaries,
 ): number {
-  return matterNeedsYouChats(threads, nowIso).length;
+  return matterNeedsYouChats(threads, nowIso, orchestrator).length;
 }
 
 export function matterActiveThreadKey(ref: ScopedThreadRef | null): string | null {

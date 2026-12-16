@@ -45,6 +45,18 @@ export function chatPreviewText(preview: ChatPreview, resolve: MessageResolver):
       return resolve(msg`A guest is waiting for you`);
     case "subagent":
       return resolve(msg`A subagent needs you`);
+    case "decision": {
+      const count = preview.count;
+      return resolve(
+        msg`${plural(
+          { count },
+          {
+            one: part`${{ count }} decision`,
+            other: part`${{ count }} decisions`,
+          },
+        )}`,
+      );
+    }
     case "limited":
       return resolve(msg`Paused at its usage limit`);
     case "plan":

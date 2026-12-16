@@ -19028,5 +19028,58 @@
   ],
   "4d0626f16298fcc6": "Se ha restaurado la versión anterior",
   "5e92ea830a2e72ff": "Abre este diseño en el lienzo.",
-  "b0382172ec312d17": "Abre la vista previa interactiva del marco."
+  "b0382172ec312d17": "Abre la vista previa interactiva del marco.",
+  "25f7ef202b4dbf8b": "Tus peticiones",
+  "f45c943d26d4b678": "Decisión",
+  "b0c91a8412feb8fd": "Orquestar",
+  "32d3f78f8ce234d8": "Planifica y delega; no edita archivos por sí mismo",
+  "3d645f0aa6a3210d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decisión"],
+        "other": [["count"], " decisiones"]
+      }
+    ]
+  ],
+  "d6cf70809522e27c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " petición"],
+        "other": [["count"], " peticiones"]
+      }
+    ]
+  ],
+  "91bf3a7c334cfa8e": "Muestra lo que le pediste al agente principal y en qué punto está cada petición",
+  "c7db77940d83b71a": "Aún no hay peticiones",
+  "6bc26e5e66238dc2": "Lo que le pidas al agente principal aparece aquí, con el estado de cada petición.",
+  "d5d52c128c72fe7f": "Esperan tu respuesta",
+  "35d9b1a075c828f8": "Abiertas",
+  "678b4d4c5c8fb99d": "Sin empezar",
+  "0fdad35d1760ffd7": "Planificado",
+  "de77cb74771b8ed6": "Delegado",
+  "f6b970895ebd8ae3": "Necesita tu respuesta",
+  "39286d45a422bbef": "Hecho",
+  "7dda11f0d41912f3": "Descartado",
+  "74b0928caf6f8aae": "Abre el chat que trabaja en ella",
+  "8d20432f01f27297": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " terminada"],
+        "other": [["count"], " terminadas"]
+      }
+    ]
+  ],
+  "b568db73c242ab2a": "Orquestar, activado",
+  "92349027680bf5de": "Desactiva Orquestar",
+  "047394376bbddabc": "Orquestar",
+  "9d55d10c9b5e2cd6": "Orquestar",
+  "a893c84adb5dcdea": "No se pudo activar Orquestar",
+  "b8528f3130844121": "No se pudo desactivar Orquestar",
+  "dbea09f11d2fd169": "Puede que Matter en esta máquina sea demasiado antiguo para esto o que esté sin conexión."
 }

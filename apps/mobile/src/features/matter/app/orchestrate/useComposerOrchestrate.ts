@@ -1,0 +1,110 @@
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import { useSyncExternalStore } from "react";
+import { Alert } from "react-native";
+
+import { errorHaptic } from "../ui/haptics";
+import { setMatterOrchestratorEnabled, useMatterOrchestratorThread } from "./orchestratorStore";
+
+/** Orchestrate as the composer offers it: the + menu's row, `/orchestrate` and the chip. */
+export interface ComposerOrchestrate {
+  readonly enabled: boolean;
+  /** Resolves false when the change didn't take; the user has been told. */
+  readonly set: (enabled: boolean) => Promise<boolean>;
+}
+
+function useFailureNotice() {
+  const gt = useGT();
+  return (enabled: boolean) => {
+    errorHaptic();
+    Alert.alert(
+      enabled ? gt`Couldn’t Turn On Orchestrate` : gt`Couldn’t Turn Off Orchestrate`,
+      gt`This machine’s Matter may be too old for it, or offline.`,
+    );
+  };
+}
+
+/** An existing chat's Orchestrate, saved on its machine at once. Null while it can't change. */
+export function useThreadOrchestrate(
+  ref: ScopedThreadRef,
+  options: { readonly available: boolean; readonly refreshKey: string | null },
+): ComposerOrchestrate | null {
+  const notify = useFailureNotice();
+  const enabled =
+    useMatterOrchestratorThread(ref, { refreshKey: options.refreshKey })?.enabled === true;
+  if (!options.available) return null;
+  return {
+    enabled,
+    set: async (next) => {
+      try {
+        await setMatterOrchestratorEnabled(ref, next);
+        return true;
+      } catch {
+        notify(next);
+        return false;
+      }
+    },
+  };
+}
+
+/**
+ * A new chat's Orchestrate is a choice the draft holds until its send names the thread; the send
+ * then saves it on the machine before the message goes out ({@link applyDraftOrchestrate}).
+ */
+const pendingDrafts = new Set<string>();
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function setDraftPending(draftKey: string, enabled: boolean) {
+  if (pendingDrafts.has(draftKey) === enabled) return;
+  if (enabled) pendingDrafts.add(draftKey);
+  else pendingDrafts.delete(draftKey);
+  for (const listener of listeners) listener();
+}
+
+export function useDraftOrchestrate(
+  draftKey: string | null,
+  available: boolean,
+): ComposerOrchestrate | null {
+  const enabled = useSyncExternalStore(
+    subscribe,
+    () => draftKey !== null && pendingDrafts.has(draftKey),
+  );
+  if (draftKey === null || !available) return null;
+  return {
+    enabled,
+    set: async (next) => {
+      setDraftPending(draftKey, next);
+      return true;
+    },
+  };
+}
+
+/**
+ * Turns Orchestrate on for the thread a draft's send is about to create, when the draft asked for
+ * it. False when the machine refused, and the message must not go out.
+ */
+export function useApplyDraftOrchestrate() {
+  const notify = useFailureNotice();
+  return async (draftKey: string, thread: ScopedThreadRef): Promise<boolean> => {
+    if (!pendingDrafts.has(draftKey)) return true;
+    try {
+      await setMatterOrchestratorEnabled(thread, true);
+      return true;
+    } catch {
+      notify(true);
+      return false;
+    }
+  };
+}
+
+/** The draft started its thread; the next one starts without Orchestrate, as the mode resets. */
+export function clearDraftOrchestrate(draftKey: string) {
+  setDraftPending(draftKey, false);
+}

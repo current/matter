@@ -41,6 +41,7 @@ import { WindowSafeArea } from "./navigation/WindowSafeArea";
 import { isSplitShellNow } from "./navigation/regularShell";
 import { pageOptions, sheetOptions, useLargeTitle } from "./navigation/matterScreenOptions";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
+import { orchestrateSheets } from "./orchestrate/routes";
 import { phoneSheets } from "./phone/routes";
 import { pullRequestPages } from "./pullRequests/routes";
 import { SearchScreen } from "./search/SearchScreen";
@@ -141,6 +142,7 @@ export function MatterApp() {
             {botSheets(Root, gt)}
             {asideSheets(Root, gt)}
             {phoneSheets(Root, gt)}
+            {orchestrateSheets(Root, gt)}
             {canvasPages(Root, gt, large)}
           </>
         ) : (

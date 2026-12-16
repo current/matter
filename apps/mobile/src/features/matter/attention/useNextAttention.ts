@@ -9,6 +9,7 @@ import { nextAttentionKey } from "@t3tools/client-runtime/matter/timeline-feed";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { matterNavigationRef } from "../app/navigation/matterLinking";
 import { waitingBotComputers, useBotSignInCount } from "../app/api/matterBots";
+import { matterOrchestratorSummariesAtom } from "../app/orchestrate/orchestratorStore";
 import { mSource as m } from "gt-react-native";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { steadyNavigationThreadShellsAtom } from "../../../state/threads";
@@ -36,7 +37,11 @@ let lastKeys = NO_KEYS;
  * queue is unchanged, so a streaming thread doesn't re-render the headers.
  */
 const matterAttentionKeysAtom = Atom.make((get) => {
-  const keys = matterAttentionKeys(get(steadyNavigationThreadShellsAtom), new Date().toISOString());
+  const keys = matterAttentionKeys(
+    get(steadyNavigationThreadShellsAtom),
+    new Date().toISOString(),
+    get(matterOrchestratorSummariesAtom),
+  );
   if (!sameKeys(keys, lastKeys)) lastKeys = keys;
   return lastKeys;
 });
@@ -54,6 +59,7 @@ const matterNeedsYouChatsAtom = Atom.make((get) => {
   const chats = matterNeedsYouChats(
     get(steadyNavigationThreadShellsAtom),
     new Date().toISOString(),
+    get(matterOrchestratorSummariesAtom),
   );
   if (!sameChats(chats, lastChats)) lastChats = chats;
   return lastChats;

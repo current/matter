@@ -1,4 +1,5 @@
 import { useMessages, useGT } from "gt-react-native";
+import { OrchestrateChip } from "../orchestrate/OrchestrateChip";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
@@ -288,6 +289,7 @@ function useInlineRow(controller: ComposerController, pad: boolean, ghost: boole
     !wrapped &&
     !cramped &&
     chips.mode === null &&
+    chips.orchestrate === null &&
     chips.model === null &&
     chips.compact === null;
   const progress = useSharedValue(on ? 1 : 0);
@@ -554,6 +556,7 @@ function ControlRow(props: {
     freeWidth,
     textScale: metrics.textScale,
     hasModePill: chips.mode !== null,
+    hasOrchestrateChip: chips.orchestrate !== null,
     hasModelChip: chips.model !== null,
     compactWidth: chips.compact ? COMPACT_CHIP_WIDTH : 0,
   });
@@ -619,6 +622,18 @@ function ControlRow(props: {
                 }}
               />
             ) : null}
+            {chips.orchestrate !== null && fitted.orchestrateChip ? (
+              <OrchestrateChip
+                metrics={metrics}
+                ink={dark ? MODE_INK.dark : MODE_INK.light}
+                besidePlus={!(chips.mode !== null && fitted.modePill)}
+                disabled={!chips.orchestrate.canChange}
+                onTurnOff={() => {
+                  selectionHaptic();
+                  chips.orchestrate?.turnOff();
+                }}
+              />
+            ) : null}
             {chips.model !== null && fitted.modelChip ? (
               <ComposerQuietChip
                 metrics={metrics}
@@ -626,7 +641,10 @@ function ControlRow(props: {
                 detail={chips.model.effort}
                 accessibilityLabel={gt`Model: ${{ model: chips.model.fullLabel }}`}
                 indicator={false}
-                besidePlus={!(chips.mode !== null && fitted.modePill)}
+                besidePlus={
+                  !(chips.mode !== null && fitted.modePill) &&
+                  !(chips.orchestrate !== null && fitted.orchestrateChip)
+                }
                 actions={chips.model.actions}
                 disabled={!chips.model.canChange}
                 onPick={(id) => {

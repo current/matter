@@ -59,6 +59,8 @@ struct MatterWidgetSnapshot: Codable {
     var line: String?
     var at: Double
     var url: String
+    /// An Orchestrate chat; absent from older snapshots.
+    var orchestrator: Bool?
   }
 
   struct Activity: Codable {

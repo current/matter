@@ -29,6 +29,7 @@ import {
   useMatterGlyphScale,
   useMatterTint,
 } from "../ui/tokens";
+import { OrchestrateMark, useOrchestrateLabel } from "../orchestrate/OrchestrateMark";
 import type { ChatPreview, ChatRowTime } from "./chatPreview";
 import { chatPreviewText, subagentCountText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
@@ -610,12 +611,14 @@ function useChatAccessibilityLabel(entry: DrawerChat): string {
   const preview = useChatPreviewText(entry.preview);
   const time = useChatRowTimeText(entry.time);
   const state = useChatStateWords(entry);
+  const orchestrate = useOrchestrateLabel();
   const subagents =
     entry.workingSubagents > 0 && !previewAlreadyNamesSubagents(entry.preview)
       ? subagentCountText(entry.workingSubagents, messages)
       : null;
   return [
     entry.item.title,
+    entry.item.orchestrator === true ? orchestrate : null,
     preview && firstSentence(preview),
     subagents,
     time,
@@ -802,10 +805,17 @@ function DrawerChatRowView(props: {
                   styles.label,
                   props.outline ? styles.outlineTitle : styles.recentTitle,
                   nested && !activeSelected && { color: MatterColors.secondaryLabel },
+                  item.orchestrator === true && styles.titleHug,
                 ]}
               >
                 {item.title}
               </MText>
+              {item.orchestrator === true ? (
+                <>
+                  <OrchestrateMark />
+                  <View style={styles.titleFill} />
+                </>
+              ) : null}
               {!stacked && subagentPill ? subagentPill : null}
               {stacked || timedDetail ? null : timeText}
             </View>
@@ -879,6 +889,7 @@ function looks(entry: DrawerChat) {
     entry.workingSubagents,
     entry.lastInGroup,
     item.title,
+    item.orchestrator,
     item.unread,
     item.settled,
     item.snoozed,
@@ -910,6 +921,9 @@ const styles = StyleSheet.create({
   lane: { alignItems: "center", justifyContent: "center" },
   laneTop: { alignSelf: "flex-start", paddingTop: 4 },
   label: { flex: 1, minWidth: 0 },
+  /** The Orchestrate mark follows the title's words, so the title hugs them. */
+  titleHug: { flex: 0, flexShrink: 1 },
+  titleFill: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
   chatRow: {
     flexDirection: "row",

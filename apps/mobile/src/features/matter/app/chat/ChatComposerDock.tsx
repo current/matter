@@ -43,6 +43,7 @@ import { useComposerRestPadding } from "../composer/ComposerCard";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
+import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
 import { LiveCallLane } from "../phone/LiveCallLane";
 import { PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
@@ -261,6 +262,9 @@ export function ChatComposerDock(props: {
             </Animated.View>
           ) : null}
           <LiveCallLane thread={thread} />
+          {replyActive ? null : (
+            <OrchestrateAsksLane thread={thread} latestRun={shell.latestRun ?? null} />
+          )}
           {replyActive ? null : (
             <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
               <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />

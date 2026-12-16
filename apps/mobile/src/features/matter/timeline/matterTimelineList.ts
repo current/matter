@@ -7,8 +7,10 @@ import {
   timelineRowState,
   withDescendantWork,
   withNativeSubagentWork,
+  withOrchestratorAsks,
   workingDescendantSince,
   workingNativeSubagentKeys,
+  type MatterOrchestratorRowSummary,
   type MatterPullRequestState,
   type MatterThreadItem,
   type MatterTimelineNeedsKind,
@@ -94,6 +96,8 @@ export function buildMatterTimelineItems(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly projectNameByKey: ReadonlyMap<string, string>;
   readonly nowIso: string;
+  /** Orchestrate threads' ask counts by scoped thread key; their decisions file them under Needs you. */
+  readonly orchestrator?: ReadonlyMap<string, MatterOrchestratorRowSummary>;
 }): ReadonlyMap<string, MatterThreadItem> {
   const items = input.threads.flatMap((thread) => {
     if (thread.archivedAt !== null) return [];
@@ -113,7 +117,9 @@ export function buildMatterTimelineItems(input: {
   });
   const withNative = withNativeSubagentWork(items, workingNativeSubagentKeys(input.threads));
   const lifted = withDescendantWork(withNative, workingDescendantSince(withNative));
-  return new Map(lifted.map((item) => [item.key, item]));
+  const marked =
+    input.orchestrator === undefined ? lifted : withOrchestratorAsks(lifted, input.orchestrator);
+  return new Map(marked.map((item) => [item.key, item]));
 }
 
 /** Threads whose subagent or delegated task, at any depth, waits on the user. */

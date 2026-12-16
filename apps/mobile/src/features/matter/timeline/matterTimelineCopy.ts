@@ -45,6 +45,7 @@ const NEEDS_LABEL: Record<MatterTimelineNeedsKind, string | Msg> = {
   limited: msg({ context: "a thread stopped at its provider's usage limit" })`Usage limit`,
   subagent: msg({ context: "one of a thread's subagents is waiting for the user" })`Subagent`,
   request: msg({ context: "a guest of a thread is waiting for its owner" })`Guest`,
+  decision: msg({ context: "an Orchestrate thread's lead waits on the user's decision" })`Decision`,
 };
 
 const STATE_LABEL = {
