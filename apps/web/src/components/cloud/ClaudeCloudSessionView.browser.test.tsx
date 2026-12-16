@@ -372,7 +372,7 @@ describe("ClaudeCloudSessionView", () => {
       .element(page.getByRole("button", { name: "Permissions: Supervised" }))
       .toBeVisible();
 
-    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await page.getByRole("button", { name: "Stop generation" }).click();
     await vi.waitFor(() =>
       expect(server.writes.at(-1)).toMatchObject({
         path: "interrupt",

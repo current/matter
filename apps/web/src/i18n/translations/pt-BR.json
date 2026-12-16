@@ -25551,7 +25551,6 @@
   "bcb91bd657501905": "Deny",
   "4513c03c10b2eb1a": ["Always allow ", ["rule"]],
   "a8ae410c17aa1caa": "Allow",
-  "32123a037f15a892": "Claude Cloud pão crumb",
   "e3b3f00659500163": "Esta sessão na nuvem não está disponível",
   "e085b3ddb83f3614": "Pode ter sido excluído, ou nenhuma das suas contas Claude pode lê-lo.",
   "6bc16c2986fda4d3": "Link copiado",
@@ -25560,7 +25559,6 @@
   "01ec1da2cf1b105a": "Session restored",
   "acb8d493dd6530b0": "Couldn't archive the session",
   "f4f129a31e3d89e7": "Couldn't restore the session",
-  "ee0d507eca20ce1b": "Puxe o ramo desta sessão para um local worktree e continue aqui",
   "496d706e00ae616a": "Traz de volta",
   "7749f24b1179447a": "Abrir em claude.ai",
   "3d7bbc303ccd2dd1": "Mais ações",
@@ -29994,5 +29992,7 @@
     ["plan"],
     ", cujos termos não permitem compartilhá-lo com outras pessoas."
   ],
-  "9eedbd915f56610b": "As mensagens dos convidados rodam na conta desta thread. Se for um plano pessoal, provavelmente seus termos não permitem compartilhá-lo com outras pessoas."
+  "9eedbd915f56610b": "As mensagens dos convidados rodam na conta desta thread. Se for um plano pessoal, provavelmente seus termos não permitem compartilhá-lo com outras pessoas.",
+  "b3b87fb870e58948": "Unpin",
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
 }

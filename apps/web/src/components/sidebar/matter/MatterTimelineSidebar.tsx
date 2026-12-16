@@ -78,6 +78,7 @@ import {
   ChevronDownGlyph,
   ChevronGlyph,
   ClockGlyph,
+  CloudGlyph,
   CloseGlyph,
   ComposeGlyph,
   GearGlyph,
@@ -380,7 +381,8 @@ function TimelineRow({
   const PrGlyph = pr === null ? null : PR_GLYPH[pr.state];
   const revealKey = active ? item.key : holdsActive ? model.activeThreadKey : null;
   const jumpLabel = context.jumpLabels?.get(item.key);
-  const quietSince = useMatterNoActivity(item.ref, state.tone === "running");
+  const cloud = item.cloud != null;
+  const quietSince = useMatterNoActivity(item.ref, state.tone === "running" && !cloud);
   const quietFor = quietSince === null ? null : compactAge(quietSince, model.nowMs);
   const subagentCount =
     state.tone === "running" || state.tone === "background"
@@ -419,7 +421,7 @@ function TimelineRow({
         aria-describedby={summaryId(item.key)}
         aria-current={active ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
-        onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
+        onPointerDown={cloud ? undefined : (event) => warmThreadOnPress(event, item.ref)}
         {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">
@@ -442,6 +444,9 @@ function TimelineRow({
           )}
         </span>
         <MatterRowTitle model={model} item={item} className="mts-t" />
+        {cloud ? (
+          <CloudGlyph className="mts-goal" role="img" aria-label={gt`Claude Cloud`} />
+        ) : null}
         {item.interactionMode === "goal" ? (
           <TargetGlyph className="mts-goal" role="img" aria-label={gt`Goal mode`} />
         ) : null}

@@ -25635,7 +25635,6 @@
   "bcb91bd657501905": "Deny",
   "4513c03c10b2eb1a": ["Always allow ", ["rule"]],
   "a8ae410c17aa1caa": "Allow",
-  "32123a037f15a892": "Navigationspfad für Claude Cloud",
   "e3b3f00659500163": "Diese Cloud-Sitzung ist nicht verfügbar",
   "e085b3ddb83f3614": "Sie wurde möglicherweise gelöscht oder keines Ihrer Claude-Konten kann sie lesen.",
   "6bc16c2986fda4d3": "Link kopiert",
@@ -25644,7 +25643,6 @@
   "01ec1da2cf1b105a": "Session restored",
   "acb8d493dd6530b0": "Couldn't archive the session",
   "f4f129a31e3d89e7": "Couldn't restore the session",
-  "ee0d507eca20ce1b": "Branch dieser Sitzung in einen lokalen Worktree übernehmen und dort fortsetzen",
   "496d706e00ae616a": "Lokal übernehmen",
   "7749f24b1179447a": "In claude.ai öffnen",
   "3d7bbc303ccd2dd1": "Weitere Aktionen",
@@ -30077,5 +30075,7 @@
     ["plan"],
     "-Abo, dessen Bedingungen nicht erlauben, es mit anderen zu teilen."
   ],
-  "9eedbd915f56610b": "Nachrichten von Gästen laufen über das Konto dieses Threads. Ist es ein persönliches Abo, erlauben seine Bedingungen wahrscheinlich nicht, es mit anderen zu teilen."
+  "9eedbd915f56610b": "Nachrichten von Gästen laufen über das Konto dieses Threads. Ist es ein persönliches Abo, erlauben seine Bedingungen wahrscheinlich nicht, es mit anderen zu teilen.",
+  "b3b87fb870e58948": "Unpin",
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
 }

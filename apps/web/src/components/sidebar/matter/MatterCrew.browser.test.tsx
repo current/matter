@@ -317,7 +317,7 @@ describe("Crew", () => {
     expect(getComputedStyle(tile!).height).toBe("24px");
   });
 
-  it("minimizes idle Claude Cloud and Aside with one-click restore, menu access and persisted preference", async () => {
+  it("minimizes idle Aside with one-click restore, menu access and persisted preference", async () => {
     using _server = useServer(true, {
       extraAddons: ["claude-cloud", "aside"],
       cloudSessions: [cloudSession({ state: "idle", unread: false })],
@@ -329,41 +329,40 @@ describe("Crew", () => {
       </SidebarProvider>,
     );
     const crew = page.getByRole("region", { name: "Crew" });
-    const restoreCloud = crew.getByRole("button", { name: "Show Claude Cloud" });
     const restoreAside = crew.getByRole("button", { name: "Show Aside" });
-    await expect.element(restoreCloud).toBeVisible();
     await expect.element(restoreAside).toBeVisible();
+    // Cloud sessions are Timeline chat rows now, never a Crew row or strip entry.
+    expect(screen.container.querySelector('[data-matter-crew-restore="cloud"]')).toBeNull();
     expect(screen.container.querySelector('[data-matter-crew-parent="cloud"]')).toBeNull();
     expect(screen.container.querySelector('[data-matter-crew-parent="aside"]')).toBeNull();
 
-    // Crew header menus still keep direct actions for both services while minimized.
+    // The Crew header menu still opens the Claude Cloud list page.
     await crew.getByRole("button", { name: "More Crew pages" }).click();
     await expect.element(page.getByRole("menuitem", { name: "Claude Cloud" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Aside" })).toBeVisible();
     await expect
-      .element(page.getByRole("menuitemcheckbox", { name: "Show Claude Cloud when idle" }))
+      .element(page.getByRole("menuitemcheckbox", { name: "Show Aside when idle" }))
       .not.toBeChecked();
     await crew.getByRole("button", { name: "More Crew pages" }).click();
 
-    // One click restores Claude Cloud and saves the device preference.
-    await restoreCloud.click();
-    await expect.element(crew.getByRole("link", { name: "Claude Cloud" })).toBeVisible();
-    await expect.element(restoreCloud).not.toBeInTheDocument();
+    // One click restores Aside and saves the device preference.
+    await restoreAside.click();
+    await expect.element(crew.getByRole("link", { name: "Aside" })).toBeVisible();
+    await expect.element(restoreAside).not.toBeInTheDocument();
+    expect(
+      JSON.parse(window.localStorage.getItem(MATTER_CREW_IDLE_SERVICES_STORAGE_KEY) ?? "{}"),
+    ).toEqual({ aside: true });
+
+    // Minimizing the idle restored row returns it to the quiet strip.
+    const minimizeAside = crew.getByRole("button", { name: "Hide Aside when idle" });
+    await minimizeAside.click({ force: true });
     await expect.element(restoreAside).toBeVisible();
     expect(
       JSON.parse(window.localStorage.getItem(MATTER_CREW_IDLE_SERVICES_STORAGE_KEY) ?? "{}"),
-    ).toEqual({ cloud: true });
-
-    // Minimizing the idle restored row returns it to the quiet strip.
-    const minimizeCloud = crew.getByRole("button", { name: "Hide Claude Cloud when idle" });
-    await minimizeCloud.click({ force: true });
-    await expect.element(restoreCloud).toBeVisible();
-    expect(
-      JSON.parse(window.localStorage.getItem(MATTER_CREW_IDLE_SERVICES_STORAGE_KEY) ?? "{}"),
-    ).toEqual({ cloud: false });
+    ).toEqual({ aside: false });
   });
 
-  it("always reveals Claude Cloud and Aside when active or waiting, even while idle preference is minimized", async () => {
+  it("always reveals Aside when active, and leaves a waiting cloud session to the Timeline", async () => {
     using _server = useServer(true, {
       extraAddons: ["claude-cloud", "aside"],
       cloudSessions: [cloudSession({ state: "needs_input", title: "Approve deploy" })],
@@ -375,12 +374,10 @@ describe("Crew", () => {
       </SidebarProvider>,
     );
     const crew = page.getByRole("region", { name: "Crew" });
-    await expect.element(crew.getByRole("link", { name: /Claude Cloud/ })).toBeVisible();
-    await expect.element(crew.getByRole("link", { name: /Approve deploy/ })).toBeVisible();
     await expect.element(crew.getByRole("link", { name: /Aside/ })).toBeVisible();
     await expect.element(crew.getByRole("link", { name: /Live browser search/ })).toBeVisible();
+    expect(screen.container.querySelector('[data-matter-crew-parent="cloud"]')).toBeNull();
     expect(screen.container.querySelector("[data-matter-crew-minimized]")).toBeNull();
-    expect(screen.container.querySelector("[data-matter-crew-minimize]")).toBeNull();
   });
 });
 

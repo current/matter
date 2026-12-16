@@ -64,7 +64,7 @@ type AttributedSession = Pick<ClaudeCloudRemoteSession, "state" | "updatedAt"> &
  * it while that chat is still listed. Null when the user owns it: they launched it themselves,
  * its chat is gone, archived or hidden, or it was brought back into a local thread.
  */
-function cloudRunOwnerChat(
+export function cloudRunOwnerChat(
   session: AttributedSession,
   chatFor: MatterCloudRunChatLookup,
 ): MatterCloudRunChat | null {

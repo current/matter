@@ -573,7 +573,6 @@ function CrewHeaderMenus({
   crew,
   cloud,
   aside,
-  showIdleCloud,
   showIdleAside,
   onToggleIdleService,
   today,
@@ -582,7 +581,6 @@ function CrewHeaderMenus({
   crew: ReturnType<typeof useCrewBots>;
   cloud: boolean;
   aside: boolean;
-  showIdleCloud: boolean;
   showIdleAside: boolean;
   onToggleIdleService: (service: MatterCrewIdleService, visible: boolean) => void;
   today: boolean;
@@ -686,21 +684,7 @@ function CrewHeaderMenus({
                 onClick={() => void navigate({ to: "/aside" })}
               />
             ) : null}
-            {cloud || aside ? <div className="mk-menu-sep" /> : null}
-            {cloud ? (
-              <MenuPrimitive.CheckboxItem
-                className="mk-menu-item"
-                checked={showIdleCloud}
-                onCheckedChange={(checked: boolean) => onToggleIdleService("cloud", checked)}
-              >
-                <span className="inline-flex size-3.5 items-center justify-center">
-                  <MenuPrimitive.CheckboxItemIndicator>
-                    <CheckIcon aria-hidden className="mk-menu-check" />
-                  </MenuPrimitive.CheckboxItemIndicator>
-                </span>
-                <span className="mk-menu-text">{gt`Show Claude Cloud when idle`}</span>
-              </MenuPrimitive.CheckboxItem>
-            ) : null}
+            {aside ? <div className="mk-menu-sep" /> : null}
             {aside ? (
               <MenuPrimitive.CheckboxItem
                 className="mk-menu-item"
@@ -828,7 +812,7 @@ export function MatterCrew({
   const navigate = useNavigate();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const asideEnabled = useIsAddonEnabled("aside");
-  const cloud = useClaudeCloudCrewSummary(cloudEnabled);
+  const cloud = useClaudeCloudCrewSummary(false);
   const aside = useAsideCrewSummary(asideEnabled);
   const [idleServices, setIdleServices] = useMatterCrewIdleServices();
   const { roomHosts, openNewBot } = crew.native;
@@ -920,7 +904,6 @@ export function MatterCrew({
             crew={crew}
             cloud={cloudEnabled}
             aside={asideEnabled}
-            showIdleCloud={showIdleCloud}
             showIdleAside={showIdleAside}
             onToggleIdleService={setIdleService}
             today={projectFilter === null}

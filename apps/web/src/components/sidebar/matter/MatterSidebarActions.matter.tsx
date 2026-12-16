@@ -1,5 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { matterCloudChatActions } from "@t3tools/client-runtime/matter/cloud-chats";
+import type { MatterCloudChatRef } from "@t3tools/client-runtime/matter/timeline-feed";
 import {
   MATTER_MARK_READ_MENU_ID,
   withMatterMarkRead,
@@ -13,7 +15,9 @@ import {
   CheckIcon,
   ChevronRightIcon,
   ClockIcon,
+  CloudDownloadIcon,
   CopyIcon,
+  ExternalLinkIcon,
   EyeOffIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -29,6 +33,7 @@ import {
   PinOffIcon,
   RefreshCwIcon,
   SettingsIcon,
+  SquareIcon,
   SquarePenIcon,
   TextSearchIcon,
   TimerIcon,
@@ -46,6 +51,7 @@ import {
   type MouseEvent,
 } from "react";
 
+import { useMatterApiConfig } from "../../../addons/matterApi";
 import { contextMenuSourceOf } from "../../../contextMenuSource";
 import { useCopyToClipboard } from "../../../hooks/useCopyToClipboard";
 import { useProjectPin } from "../../../hooks/useProjectGroupUpdate";
@@ -55,6 +61,16 @@ import { readThreadShell, useProjects } from "../../../state/entities";
 import { readEnvironmentScope } from "../../../state/session";
 import { canShareWithGuestAtom } from "../../chat/guestShareAvailability";
 import type { ThreadActionMenuId } from "../../threadActionMenu.logic";
+import {
+  markCloudChatRead,
+  markCloudChatUnread,
+  setCloudChatPinned,
+} from "../../cloud/cloudChatMarks";
+import {
+  archiveCloudSession,
+  bringBackCloudSession,
+  stopCloudSession,
+} from "../../cloud/cloudSessionCommands";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
 import type { MatterThreadItem } from "./matterSidebar.logic";
@@ -79,12 +95,15 @@ const MENU_ICONS: Readonly<Record<string, LucideIcon>> = {
   "mail-open": MailOpenIcon,
   "message-square": MessageSquareIcon,
   "message-square-plus": MessageSquarePlusIcon,
+  "cloud-download": CloudDownloadIcon,
+  "external-link": ExternalLinkIcon,
   "monitor-up": LaptopIcon,
   pencil: SquarePenIcon,
   pin: PinIcon,
   "pin-off": PinOffIcon,
   "refresh-cw": RefreshCwIcon,
   settings: SettingsIcon,
+  square: SquareIcon,
   "square-pen": SquarePenIcon,
   "text-search": TextSearchIcon,
   timer: TimerIcon,
@@ -300,6 +319,144 @@ function ThreadMenu({
   );
 }
 
+type CloudMenuId =
+  | "pin"
+  | "unpin"
+  | "mark-read"
+  | "mark-unread"
+  | "stop"
+  | "bring-back"
+  | "open-web"
+  | "copy-link"
+  | "archive"
+  | "unarchive";
+
+/** A cloud chat's menu: what Claude's sessions API and this device can do with it, nothing more. */
+function CloudThreadMenu({
+  model,
+  item,
+  cloud,
+  anchor,
+  open,
+  onClosed,
+}: {
+  model: MatterSidebarModel;
+  item: MatterThreadItem;
+  cloud: MatterCloudChatRef;
+  anchor: MatterMenuAnchor;
+  open: boolean;
+  onClosed: () => void;
+}) {
+  const gt = useGT();
+  const config = useMatterApiConfig();
+  const { copyToClipboard } = useCopyToClipboard<undefined>({
+    onCopy: () => toastManager.add({ type: "success", title: gt`Link copied` }),
+  });
+  const can = matterCloudChatActions(cloud.state);
+  const target = { sessionId: cloud.sessionId, instanceId: cloud.instanceId };
+  const items: Array<ContextMenuItem<CloudMenuId>> = [];
+  if (can.archive) {
+    items.push(
+      item.pinned
+        ? { id: "unpin", label: gt`Unpin`, icon: "pin-off" }
+        : { id: "pin", label: gt`Pin`, icon: "pin" },
+    );
+  }
+  items.push(
+    item.unread
+      ? { id: "mark-read", label: gt`Mark as read`, icon: "mail" }
+      : { id: "mark-unread", label: gt`Mark unread`, icon: "mail-open" },
+  );
+  if (can.stop) {
+    items.push({
+      id: "stop",
+      label: gt({ context: "verb, stops the running agent" })`Stop`,
+      icon: "square",
+      separatorBefore: true,
+    });
+  }
+  if (can.bringBack) {
+    items.push({
+      id: "bring-back",
+      label: gt`Bring it back`,
+      icon: "cloud-download",
+      separatorBefore: !can.stop,
+    });
+  }
+  items.push(
+    {
+      id: "open-web",
+      label: gt`Open in claude.ai`,
+      icon: "external-link",
+      separatorBefore: true,
+    },
+    { id: "copy-link", label: gt`Copy link`, icon: "copy" },
+    can.unarchive
+      ? {
+          id: "unarchive",
+          label: gt({ context: "verb, brings back an archived cloud session" })`Unarchive`,
+          icon: "undo",
+          separatorBefore: true,
+        }
+      : {
+          id: "archive",
+          label: gt({ context: "verb, archives a cloud session" })`Archive`,
+          icon: "archive",
+          separatorBefore: true,
+        },
+  );
+  const archiveCopy = {
+    archived: gt`Session archived`,
+    unarchived: gt`Session restored`,
+    archiveFailed: gt`Couldn't archive the session`,
+    unarchiveFailed: gt`Couldn't restore the session`,
+  };
+  return (
+    <MatterContextMenu
+      open={open}
+      anchor={anchor}
+      label={gt`Actions for ${{ title: item.title }}`}
+      items={items}
+      onClose={model.actions.closeMenu}
+      onClosed={onClosed}
+      onSelect={(id) => {
+        switch (id) {
+          case "pin":
+          case "unpin":
+            setCloudChatPinned(cloud.sessionId, id === "pin");
+            return;
+          case "mark-read":
+            markCloudChatRead(cloud.sessionId, item.activityAt);
+            return;
+          case "mark-unread":
+            markCloudChatUnread(cloud.sessionId);
+            return;
+          case "stop":
+            if (config === null) return;
+            void stopCloudSession(config, target, {
+              stopFailed: gt`Couldn't stop the session`,
+            });
+            return;
+          case "bring-back":
+            bringBackCloudSession({ ...target, projectId: cloud.projectId });
+            return;
+          case "open-web":
+            window.open(cloud.url, "_blank", "noopener,noreferrer");
+            return;
+          case "copy-link":
+            copyToClipboard(cloud.url, undefined);
+            return;
+          case "archive":
+          case "unarchive":
+            if (config === null) return;
+            void archiveCloudSession(config, target, id === "archive", archiveCopy);
+            return;
+        }
+      }}
+    />
+  );
+}
+
 type ProjectMenuId = "new-thread" | "copy-path" | "pin" | "unpin" | "project-settings";
 
 function ProjectMenu({
@@ -379,6 +536,19 @@ export function MatterSidebarMenus({ model }: { model: MatterSidebarModel }) {
   if (shown === null) return null;
   const open = model.menu !== null;
   const onClosed = () => setShown(null);
+  if (shown.kind === "thread" && shown.item.cloud != null) {
+    return (
+      <CloudThreadMenu
+        key={shown.item.key}
+        model={model}
+        item={shown.item}
+        cloud={shown.item.cloud}
+        anchor={shown.anchor}
+        open={open}
+        onClosed={onClosed}
+      />
+    );
+  }
   return shown.kind === "thread" ? (
     <ThreadMenu
       key={shown.item.key}
@@ -406,6 +576,7 @@ function canOperate(item: MatterThreadItem) {
 
 /** F2 or a double-click on a row starts renaming it in place, as in upstream's sidebar. */
 export function renameTriggers(model: MatterSidebarModel, item: MatterThreadItem) {
+  if (item.cloud != null) return {};
   return {
     onKeyDown: (event: KeyboardEvent) => {
       if (event.key !== "F2" || event.target !== event.currentTarget || !canOperate(item)) return;

@@ -75,6 +75,8 @@ export interface MatterThreadItem {
   readonly orchestrator?: boolean;
   /** Asks its lead marked waiting on the user: decisions that file it under Needs you. */
   readonly decisions?: number;
+  /** A Claude Cloud session shown as a chat; its `ref` is synthetic and names no thread. */
+  readonly cloud?: MatterCloudChatRef | null;
 }
 
 /** An Orchestrate thread's ask counts, as `/api/mattr/orchestrator/threads` reports them. */
@@ -106,6 +108,16 @@ export function withOrchestratorAsks<T extends MatterThreadItem>(
       decisions: matterOrchestratorNeedsUser(summary) ? summary.waitingOnUser : 0,
     };
   });
+}
+
+/** What a cloud chat row needs to open and act on its session. */
+export interface MatterCloudChatRef {
+  readonly sessionId: string;
+  /** The Claude instance whose sign-in reads and writes the session. */
+  readonly instanceId: string;
+  readonly url: string;
+  readonly state: "running" | "idle" | "needs_input" | "failed" | "archived";
+  readonly projectId: string | null;
 }
 
 /**

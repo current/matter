@@ -25383,7 +25383,6 @@
   "bcb91bd657501905": "Deny",
   "4513c03c10b2eb1a": ["Always allow ", ["rule"]],
   "a8ae410c17aa1caa": "Allow",
-  "32123a037f15a892": "Navigeringssökväg för Claude Cloud",
   "e3b3f00659500163": "Molnsessionen är inte tillgänglig",
   "e085b3ddb83f3614": "Den kan ha tagits bort eller så kan inget av dina Claude-konton läsa den.",
   "6bc16c2986fda4d3": "Länken kopierades",
@@ -25392,7 +25391,6 @@
   "01ec1da2cf1b105a": "Session restored",
   "acb8d493dd6530b0": "Couldn't archive the session",
   "f4f129a31e3d89e7": "Couldn't restore the session",
-  "ee0d507eca20ce1b": "Hämta sessionens gren till ett lokalt worktree och fortsätt här",
   "496d706e00ae616a": "Hämta lokalt",
   "7749f24b1179447a": "Öppna i claude.ai",
   "3d7bbc303ccd2dd1": "Fler åtgärder",
@@ -29781,5 +29779,7 @@
     ["plan"],
     "-plan, vars villkor inte tillåter att du delar den med andra."
   ],
-  "9eedbd915f56610b": "Gästers meddelanden körs på den här trådens konto. Om det är en personlig plan tillåter villkoren troligen inte att du delar den med andra."
+  "9eedbd915f56610b": "Gästers meddelanden körs på den här trådens konto. Om det är en personlig plan tillåter villkoren troligen inte att du delar den med andra.",
+  "b3b87fb870e58948": "Unpin",
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
 }

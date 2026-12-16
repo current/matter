@@ -18,13 +18,9 @@ import {
 import {
   ArchiveIcon,
   CircleAlertIcon,
-  CloudDownloadIcon,
-  EllipsisIcon,
   ExternalLinkIcon,
-  LinkIcon,
   MessageCircleQuestionIcon,
   ShieldIcon,
-  SquareIcon,
   Undo2Icon,
 } from "lucide-react";
 import {
@@ -40,7 +36,6 @@ import {
 
 import {
   interruptClaudeCloudSession,
-  openClaudeCloudDialog,
   respondToClaudeCloudRequest,
   sendClaudeCloudFollowUp,
   setClaudeCloudArchived,
@@ -48,7 +43,6 @@ import {
 } from "../../addons/claudeCloudApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn, randomUUID } from "../../lib/utils";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { ComposerBanner } from "../chat/ComposerBanner";
@@ -56,6 +50,7 @@ import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { ClaudeAI } from "../Icons";
+import { ProjectFavicon } from "../ProjectFavicon";
 import { MatterProviderMark } from "../sidebar/matter/MatterRailParts";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -64,12 +59,10 @@ import {
   Menu,
   MenuGroup,
   MenuGroupLabel,
-  MenuItem,
   MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
   MenuRadioItemIndicator,
-  MenuSeparator,
   MenuTrigger,
 } from "../ui/menu";
 import { SidebarInset } from "../ui/sidebar";
@@ -106,6 +99,9 @@ import {
 import { ClaudeCloudTimeline } from "./ClaudeCloudTimeline";
 import { MatterCloudSourceChip } from "./MatterCloudSourceChip.matter";
 import { useCloudRunChats } from "./useMatterCloudRuns.matter";
+import { useCloudSessionProject } from "./useMatterCloudChats.matter";
+import { useMarkCloudChatSeen } from "./cloudChatMarks";
+import { CloudSessionRibbon } from "./CloudSessionRibbon.matter";
 import {
   cloudEchoMessage,
   cloudSessionSource,
@@ -148,6 +144,8 @@ export function ClaudeCloudSessionView({
   const [echoes, setEchoes] = useState<ReadonlyArray<CloudEcho>>([]);
   // A sent message the transcript hasn't shown yet is about to start a turn.
   const sending = pendingCloudEchoes(echoes, transcript.rows).length > 0;
+  const project = useCloudSessionProject(session);
+  useMarkCloudChatSeen(sessionId, session?.updatedAt ?? null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the session's transcript and the account's session list on the server while the page is open
   useEffect(() => {
@@ -163,10 +161,22 @@ export function ClaudeCloudSessionView({
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron}>
-        <WorkspaceBreadcrumb ariaLabel={gt`Claude Cloud breadcrumb`} className="flex-1">
-          <WorkspaceBreadcrumbItem className="shrink-0 gap-1.5">
-            <MatterProviderMark driver={CLAUDE_DRIVER} />
-            <WorkspaceBreadcrumbText>{gt`Claude Cloud`}</WorkspaceBreadcrumbText>
+        <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`} className="flex-1">
+          <WorkspaceBreadcrumbItem className="shrink gap-1.5">
+            {project !== null ? (
+              <span
+                className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground"
+                data-matter-project-crumb
+              >
+                <ProjectFavicon project={project} className="size-3.5" />
+                <WorkspaceBreadcrumbText>{project.title}</WorkspaceBreadcrumbText>
+              </span>
+            ) : (
+              <>
+                <MatterProviderMark driver={CLAUDE_DRIVER} />
+                <WorkspaceBreadcrumbText>{gt`Claude Cloud`}</WorkspaceBreadcrumbText>
+              </>
+            )}
           </WorkspaceBreadcrumbItem>
           <WorkspaceBreadcrumbSeparator>
             <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
@@ -180,11 +190,12 @@ export function ClaudeCloudSessionView({
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
         {config !== null ? (
-          <CloudSessionActions
+          <CloudSessionRibbon
             config={config}
             sessionId={sessionId}
             session={session}
             instanceId={instanceId}
+            projectId={project?.id ?? null}
           />
         ) : null}
       </WorkspacePageHeader>
@@ -282,139 +293,6 @@ function CloudSessionMeta({
       <TooltipTrigger render={<span className="flex shrink-0" />}>{badge}</TooltipTrigger>
       <TooltipPopup>{details.join(" · ")}</TooltipPopup>
     </Tooltip>
-  );
-}
-
-function CloudSessionActions({
-  config,
-  sessionId,
-  session,
-  instanceId,
-}: {
-  config: MatterApiConfig;
-  sessionId: string;
-  session: ClaudeCloudRemoteSession | null;
-  instanceId: string | null;
-}) {
-  const gt = useGT();
-  const url = session?.url ?? claudeCloudSessionUrl(sessionId);
-  const tracked = session?.tracked ?? null;
-  const [busy, setBusy] = useState(false);
-  const { copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toastManager.add({ type: "success", title: gt`Link copied` }),
-  });
-  const state = session?.state ?? null;
-  const running = state === "running" || state === "needs_input";
-  const archived = state === "archived";
-  const owner = Option.getOrUndefined(decodeInstanceId(instanceId));
-
-  const stop = async () => {
-    setBusy(true);
-    const result = await settle(
-      interruptClaudeCloudSession(config, { sessionId, ...(owner ? { instanceId: owner } : {}) }),
-    );
-    setBusy(false);
-    pollClaudeCloudTranscriptSoon(sessionId);
-    if (!result.ok) {
-      toastManager.add({
-        type: "error",
-        title: gt`Couldn't stop the session`,
-        description: result.error,
-      });
-    }
-  };
-
-  const archive = async (next: boolean) => {
-    setBusy(true);
-    const result = await settle(
-      setClaudeCloudArchived(config, {
-        sessionId,
-        archived: next,
-        ...(owner ? { instanceId: owner } : {}),
-      }),
-    );
-    setBusy(false);
-    pollClaudeCloudTranscriptSoon(sessionId);
-    refreshClaudeCloudSessions();
-    toastManager.add(
-      result.ok
-        ? { type: "success", title: next ? gt`Session archived` : gt`Session restored` }
-        : {
-            type: "error",
-            title: next ? gt`Couldn't archive the session` : gt`Couldn't restore the session`,
-            description: result.error,
-          },
-    );
-  };
-
-  return (
-    <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-      {running ? (
-        <Button
-          size="xs"
-          variant="outline"
-          data-claude-cloud-header-stop=""
-          disabled={busy}
-          onClick={() => void stop()}
-        >
-          <SquareIcon aria-hidden="true" />
-          <span>{gt({ context: "verb, stops the running agent" })`Stop`}</span>
-        </Button>
-      ) : null}
-      <Button
-        size="xs"
-        variant="outline"
-        data-claude-cloud-teleport=""
-        title={gt`Pull this session's branch into a local worktree and continue it here`}
-        onClick={() =>
-          openClaudeCloudDialog({
-            mode: "teleport",
-            sessionId,
-            projectId: tracked?.projectId ?? null,
-            ...(session ? { instanceId: session.instanceId } : {}),
-          })
-        }
-      >
-        <CloudDownloadIcon aria-hidden="true" />
-        <span>{gt`Bring it back`}</span>
-      </Button>
-      <Button
-        size="xs"
-        variant="outline"
-        render={<a href={url} target="_blank" rel="noreferrer noopener" />}
-      >
-        <ExternalLinkIcon aria-hidden="true" />
-        <span className="hidden md:inline">{gt`Open in claude.ai`}</span>
-      </Button>
-      <Menu>
-        <MenuTrigger
-          render={<Button size="icon-xs" variant="outline" aria-label={gt`More actions`} />}
-        >
-          <EllipsisIcon aria-hidden="true" />
-        </MenuTrigger>
-        <MenuPopup align="end">
-          <MenuItem onClick={() => copyToClipboard(url, undefined)}>
-            <LinkIcon aria-hidden="true" />
-            {gt`Copy link`}
-          </MenuItem>
-          {state !== null ? (
-            <>
-              <MenuSeparator />
-              <MenuItem
-                disabled={busy}
-                data-claude-cloud-archive={archived ? "restore" : "archive"}
-                onClick={() => void archive(!archived)}
-              >
-                {archived ? <Undo2Icon aria-hidden="true" /> : <ArchiveIcon aria-hidden="true" />}
-                {archived
-                  ? gt({ context: "verb, brings back an archived cloud session" })`Unarchive`
-                  : gt({ context: "verb, archives a cloud session" })`Archive`}
-              </MenuItem>
-            </>
-          ) : null}
-        </MenuPopup>
-      </Menu>
-    </div>
   );
 }
 

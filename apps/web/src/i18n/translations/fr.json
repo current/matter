@@ -25671,7 +25671,6 @@
   "bcb91bd657501905": "Deny",
   "4513c03c10b2eb1a": ["Always allow ", ["rule"]],
   "a8ae410c17aa1caa": "Allow",
-  "32123a037f15a892": "Fil d’Ariane de Claude Cloud",
   "e3b3f00659500163": "Cette session cloud est indisponible",
   "e085b3ddb83f3614": "La session a peut-être été supprimée, ou aucun de vos comptes Claude ne peut la lire.",
   "6bc16c2986fda4d3": "Lien copié",
@@ -25680,7 +25679,6 @@
   "01ec1da2cf1b105a": "Session restored",
   "acb8d493dd6530b0": "Couldn't archive the session",
   "f4f129a31e3d89e7": "Couldn't restore the session",
-  "ee0d507eca20ce1b": "Récupérez la branche de cette session dans un worktree local pour la poursuivre ici",
   "496d706e00ae616a": "Rétablir",
   "7749f24b1179447a": "Ouvrir dans claude.ai",
   "3d7bbc303ccd2dd1": "Plus d’actions",
@@ -30140,5 +30138,7 @@
     ["plan"],
     ", dont les conditions n'autorisent pas le partage avec d'autres personnes."
   ],
-  "9eedbd915f56610b": "Les messages des invités utilisent le compte de ce fil. S'il s'agit d'un forfait personnel, ses conditions n'autorisent probablement pas le partage avec d'autres personnes."
+  "9eedbd915f56610b": "Les messages des invités utilisent le compte de ce fil. S'il s'agit d'un forfait personnel, ses conditions n'autorisent probablement pas le partage avec d'autres personnes.",
+  "b3b87fb870e58948": "Unpin",
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
 }

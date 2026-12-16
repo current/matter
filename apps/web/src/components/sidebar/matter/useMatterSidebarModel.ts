@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/matter/cloud-runs";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { matterBotChat } from "@t3tools/client-runtime/matter/timeline-feed";
+import { cloudChatThreadId } from "@t3tools/client-runtime/matter/cloud-chats";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -42,6 +43,7 @@ import { readEnvironmentScope } from "../../../state/session";
 import { threadEnvironment } from "../../../state/threads";
 import { useOrchestrationCommand } from "../../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../../threadRoutes";
+import { useMatterCloudChatItems } from "../../cloud/useMatterCloudChats.matter";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
 import { useMatterOrchestratorSummaries } from "../../chat/matterOrchestrator.matter";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
@@ -144,6 +146,11 @@ export function useMatterSidebarModel(): MatterSidebarModel {
         thread.lineage.rootThreadId === botPage.main &&
         thread.lineage.parentThreadId === null,
     );
+  const cloudPage = useMatch({
+    from: "/_chat/cloud/$sessionId",
+    shouldThrow: false,
+    select: ({ params }) => params.sessionId,
+  });
   const { handleNewThread } = useHandleNewThread();
   const { reorderPinnedThread } = useThreadActions();
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -161,6 +168,9 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     name: group.displayName,
     group,
   }));
+  const cloudChatItems = useMatterCloudChatItems(
+    projects.map((project) => ({ ...project, memberProjectRefs: project.group.memberProjectRefs })),
+  );
   const projectByMemberKey = new Map<string, MatterSidebarProject>();
   for (const project of projects) {
     for (const ref of project.group.memberProjectRefs) {
@@ -219,14 +229,18 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   );
   // A chat whose cloud run waits on the user (its agent left it) needs you, as for a subagent.
   // An Orchestrate lead's pending decision needs you too, even while it keeps working.
-  const items = withOrchestratorAsks(
-    withCloudRunsNeedingUser(
-      withDescendantWork(listedItems, workingSince),
-      cloudRunList,
-      cloudThreadKey,
+  const items = [
+    ...withOrchestratorAsks(
+      withCloudRunsNeedingUser(
+        withDescendantWork(listedItems, workingSince),
+        cloudRunList,
+        cloudThreadKey,
+      ),
+      orchestratorSummaries,
     ),
-    orchestratorSummaries,
-  );
+    // Cloud sessions that are chats of their own; ones a chat launched nest under it instead.
+    ...cloudChatItems,
+  ];
   const children = withOrchestratorAsks(
     withCloudRunsNeedingUser(
       withDescendantWork(childItems, workingSince),
@@ -258,6 +272,14 @@ export function useMatterSidebarModel(): MatterSidebarModel {
 
   const openThread = (item: MatterThreadItem) => {
     closeMobile();
+    if (item.cloud != null) {
+      void router.navigate({
+        to: "/cloud/$sessionId",
+        params: { sessionId: item.cloud.sessionId },
+        search: { instanceId: item.cloud.instanceId },
+      });
+      return;
+    }
     const botChat = matterBotChat(item);
     if (botChat !== null) {
       void router.navigate({
@@ -295,6 +317,8 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   };
 
   const startRename = (item: MatterThreadItem) => {
+    // Claude's sessions API has no rename; a cloud chat keeps the title claude.ai gives it.
+    if (item.cloud != null) return;
     if (!readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)) return;
     setMenu(null);
     setRenamingKey(item.key);
@@ -318,8 +342,11 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   };
 
   const reorderPinned = (orderedKeys: ReadonlyArray<string>, movedKey: string) => {
+    // Cloud chats pin on this device only and keep pin order by when they were pinned.
     const pinned = new Map(
-      items.filter((item) => item.pinned).map((item) => [item.key, item] as const),
+      items
+        .filter((item) => item.pinned && item.cloud == null)
+        .map((item) => [item.key, item] as const),
     );
     const moved = pinned.get(movedKey);
     if (moved === undefined) return;
@@ -345,13 +372,17 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     children,
     cloudRuns,
     projects,
-    activeThreadKey: botPage
-      ? selectedBotChat
-        ? scopedThreadKey(scopeThreadRef(selectedBotChat.environmentId, selectedBotChat.id))
-        : null
-      : routeTarget?.kind === "server" && !crewPage
-        ? scopedThreadKey(routeTarget.threadRef)
-        : null,
+    activeThreadKey: cloudPage
+      ? primaryEnvironmentId === null
+        ? null
+        : scopedThreadKey(scopeThreadRef(primaryEnvironmentId, cloudChatThreadId(cloudPage)))
+      : botPage
+        ? selectedBotChat
+          ? scopedThreadKey(scopeThreadRef(selectedBotChat.environmentId, selectedBotChat.id))
+          : null
+        : routeTarget?.kind === "server" && !crewPage
+          ? scopedThreadKey(routeTarget.threadRef)
+          : null,
     nowMs,
     keybindings,
     menu,
