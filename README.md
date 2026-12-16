@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://github.com/current/matter/releases">download</a> ·
   <a href="./docs/README.md">docs</a> ·
+  <a href="https://github.com/current/matter/tree/upstream-issues">upstream issues</a> ·
   <a href="./LICENSE">mit</a>
 </p>
 
