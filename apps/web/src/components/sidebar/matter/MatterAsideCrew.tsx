@@ -8,7 +8,7 @@ import type { AsideChild, AsideSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { GlobeIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { ASIDE_ACTIVITY_LABELS } from "../../aside/asideChat.logic";
@@ -19,6 +19,7 @@ import {
   useAsideReportedChildren,
   useAsideSessionsState,
 } from "../../aside/asideStore";
+import type { CrewServicePresence } from "./matterCrewServices.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CREW_NEST_LIMIT, MatterCrewParent } from "./MatterCrewParent";
 
@@ -41,19 +42,25 @@ export function useAsideCrewSessions(enabled: boolean) {
   return enabled ? state : null;
 }
 
-/** Crew → Aside: one row that opens the chat list, over the chats at work and their subagents. */
-export function MatterAsideCrew({
-  sessions,
-  nowMs,
-}: {
-  sessions: ReadonlyArray<AsideSession>;
-  nowMs: number;
-}) {
-  const gt = useGT();
-  const { error } = useAsideSessionsState();
+export interface AsideCrewSummary {
+  readonly nested: ReadonlyArray<AsideSessionGroup>;
+  readonly more: number;
+  readonly active: boolean;
+  readonly waiting: number;
+  readonly running: number;
+  readonly unread: number;
+  readonly error: string | null;
+  readonly presence: CrewServicePresence;
+}
+
+/** Summarizes Aside activity for Crew while keeping background chat polling alive. */
+export function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
+  const state = useAsideCrewSessions(enabled);
   const seen = useAsideSeen();
   const pathname = useAsidePathname();
-  const ranked = groupAsideSessions(sessions, useAsideReportedChildren());
+  const reportedChildren = useAsideReportedChildren();
+  if (state === null) return null;
+  const ranked = groupAsideSessions(state.sessions ?? [], reportedChildren);
   const working = ranked.filter(
     (group) => group.activity === "running" || group.activity === "needs_input",
   );
@@ -64,6 +71,7 @@ export function MatterAsideCrew({
       isAsideUnread({ ...group.session, activity: group.activity }, seen[group.session.id] ?? null),
   ).length;
   const waiting = working.filter((group) => group.activity === "needs_input").length;
+  const running = working.length - waiting;
   const nested = working.slice(0, CREW_NEST_LIMIT);
   const more = working.length - nested.length;
   const nestedOpen = nested.some(
@@ -74,6 +82,41 @@ export function MatterAsideCrew({
   const active =
     pathname === "/aside" ||
     (pathname.startsWith("/aside/") && pathname !== "/aside/new" && !nestedOpen);
+  const viewingAside = pathname === "/aside" || pathname.startsWith("/aside/");
+  return {
+    nested,
+    more,
+    active,
+    waiting,
+    running,
+    unread,
+    error: state.error,
+    presence: {
+      waiting,
+      running,
+      unread,
+      active: viewingAside,
+      hasError: state.error !== null,
+    },
+  };
+}
+
+/** Crew → Aside: one row that opens the chat list, over the chats at work and their subagents. */
+export function MatterAsideCrew({
+  summary,
+  nowMs,
+  onMinimize,
+  onContextMenu,
+  onKeyDown,
+}: {
+  summary: AsideCrewSummary;
+  nowMs: number;
+  onMinimize?: (() => void) | undefined;
+  onContextMenu?: ((event: MouseEvent) => void) | undefined;
+  onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
+}) {
+  const gt = useGT();
+  const { nested, more, active, waiting, running, unread, error } = summary;
   return (
     <MatterCrewParent
       id="crew:aside"
@@ -87,11 +130,15 @@ export function MatterAsideCrew({
       title={gt`Aside`}
       active={active}
       waiting={waiting}
-      running={working.length - waiting}
+      running={running}
       unread={unread}
       nested={nested.length}
       more={more}
       foldLabel={gt`Aside chats at work`}
+      onMinimize={onMinimize}
+      minimizeLabel={gt`Hide Aside when idle`}
+      onContextMenu={onContextMenu}
+      onKeyDown={onKeyDown}
       notice={
         error !== null ? (
           <div className="mfs-sub">

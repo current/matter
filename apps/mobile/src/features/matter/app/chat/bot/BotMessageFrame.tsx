@@ -22,6 +22,7 @@ export function BotMessageFrame(props: {
   readonly children: ReactNode;
 }) {
   const { hex } = useChatGround();
+  if (props.bot.direct) return <View style={styles.direct}>{props.children}</View>;
   return (
     <View>
       {props.lead ? (
@@ -60,6 +61,7 @@ export function BotMessageFrame(props: {
 }
 
 const styles = StyleSheet.create({
+  direct: { alignItems: "flex-start" },
   row: { flexDirection: "row", gap: BOT_AVATAR_GAP },
   // The art's drawn foot sits on the bubble's: its view box keeps about 28 units of 259 under it.
   avatar: {

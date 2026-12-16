@@ -12,7 +12,8 @@ import {
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { use, useRef, useState } from "react";
+import { readAloudController } from "../../../read-aloud/playback";
+import { use, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
@@ -56,6 +57,7 @@ import { useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { ChatDeckBar } from "./ChatDeckBar";
+import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge } from "./ChatHeaderEdge";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
@@ -78,8 +80,17 @@ export function ChatScreen() {
 }
 
 function PushedChat(props: { readonly chat: ChatParams }) {
+  return (
+    <>
+      <PushedChatHeader chat={props.chat} />
+      <ChatBody chat={props.chat} placement="pushed" />
+    </>
+  );
+}
+
+function PushedChatHeader(props: { readonly chat: ChatParams }) {
   useChatHeader(props.chat, "pushed");
-  return <ChatBody chat={props.chat} placement="pushed" />;
+  return null;
 }
 
 /**
@@ -120,6 +131,16 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   };
   const zen = use(ShellChromeContext)?.zen;
   const focused = useIsFocused();
+  const speechPrefix = `${thread.environmentId}:${thread.threadId}:`;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Speech belongs to the focused chat and can outlive its screen.
+  useEffect(() => {
+    if (!focused) return;
+    return () => {
+      if (readAloudController.getSnapshot().id?.startsWith(speechPrefix)) {
+        readAloudController.stop();
+      }
+    };
+  }, [focused, speechPrefix]);
   const canRead = useEnvironmentScope(thread.environmentId, AuthOrchestrationReadScope);
   const canReply = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
@@ -154,6 +175,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const capsuleBar = owner !== null && owner.bot.mainThreadId === thread.threadId;
   const botChat = useBotChatPresentation(
     owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
+    !reserved,
   );
   const project = useProject(
     shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
@@ -261,7 +283,6 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                   end={end}
                   sendToTop={sendToTop}
                   sendPin={sendPin}
-                  capsuleBar={capsuleBar}
                   onPreview={setPreview}
                   onFarFromEndChange={setFarFromEnd}
                 />
@@ -313,7 +334,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
  * The whole thread changes with every event of a running turn, so this renders nothing of its own.
  */
 function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
-  useEnvironmentThread(props.thread.environmentId, props.thread.threadId);
+  const { detailRef } = useChatCreationDetail(props.thread);
+  useEnvironmentThread(detailRef?.environmentId ?? null, detailRef?.threadId ?? null);
   useAtomMount(chatVisitTracker(props.thread));
   return null;
 }

@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { matterBotAvatarColorHex } from "@t3tools/client-runtime/matter/bot-avatar";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import type { BotIdentity, ContextMenuItem, ProviderDriverKind } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
@@ -20,7 +21,17 @@ import {
   UnplugIcon,
   UsersIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+
+import "./matterCrewSidebar.css";
 
 import { openClaudeCloudDialog } from "../../../addons/claudeCloudApi";
 import { matterApiConfigFor, useMatterApiConfig } from "../../../addons/matterApi";
@@ -47,6 +58,7 @@ import {
   type NativeCrewBot,
   useMatterBotRoster,
 } from "../../bots/matter/matterBotHosts";
+import { matterBotIdentityFace } from "../../bots/matter/MatterBotIdentityAvatar";
 import { useBotInbox } from "../../bots/matter/inbox/botInbox";
 import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
 import { useBotPins } from "../../bots/matter/useBotPins";
@@ -64,11 +76,22 @@ import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
 import { crewRows, hostDotTone, shortHostLabel } from "./matterBots.logic";
+import {
+  crewServiceHasActivity,
+  isCrewIdleServiceShown,
+  resolveCrewServiceDisplay,
+  withCrewIdleServiceVisibility,
+  type MatterCrewIdleService,
+} from "./matterCrewServices.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
-import { MatterAsideCrew, useAsideCrewSessions } from "./MatterAsideCrew";
-import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
+import { MatterAsideCrew, useAsideCrewSummary } from "./MatterAsideCrew";
+import { MatterCloudCrew, useClaudeCloudCrewSummary } from "./MatterCloudCrew";
 import { MatterCrewArchivedRooms, MatterCrewRooms, MatterCrewRoomsMenu } from "./MatterCrewRooms";
-import { useMatterInboxProjectFilter, useMatterTimelineSubagents } from "./matterSidebarStore";
+import {
+  useMatterCrewIdleServices,
+  useMatterInboxProjectFilter,
+  useMatterTimelineSubagents,
+} from "./matterSidebarStore";
 import { PinGlyph, StarGlyph } from "./MatterTimelineIcons";
 
 /** A thread's provider as its own colored brand mark. */
@@ -291,6 +314,12 @@ function botActivityAt(bot: BotIdentity): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function botTileTone(bot: BotIdentity): string | undefined {
+  if (bot.providerId !== "matter") return undefined;
+  const face = matterBotIdentityFace(bot);
+  return face.avatar.kind === "mascot" ? matterBotAvatarColorHex(face.avatar.color) : undefined;
+}
+
 type CrewBotAction =
   | "pin"
   | "unpin"
@@ -434,6 +463,8 @@ function CrewBotRow({
       {age || (bot.status === "idle" ? null : m(BOT_ACTIVITY_LABELS[bot.status]))}
     </span>
   );
+  const tileTone = botTileTone(bot);
+  const mutedTile = paused || native?.disconnected === true;
   return (
     <li>
       <Link
@@ -456,11 +487,17 @@ function CrewBotRow({
         onContextMenu={(event) => void showMenu(event)}
         onKeyDown={openContextMenuFromKeyboard}
         data-unread={unread || needsYou ? "" : undefined}
+        data-matter-bot-row=""
+        data-multiline={shownSite || hostLabel ? "" : undefined}
         className="mfs-row"
-        style={shownSite || hostLabel ? { height: "auto", minHeight: 40 } : undefined}
       >
-        <span className="mfs-av">
-          <BotAvatar bot={bot} size={16} activity={bot.status} still />
+        <span
+          className="mfs-av"
+          data-matter-bot-tile=""
+          data-muted={mutedTile ? "" : undefined}
+          style={tileTone ? ({ "--mfs-bot-tone": tileTone } as CSSProperties) : undefined}
+        >
+          <BotAvatar bot={bot} size={20} activity={bot.status} still />
         </span>
         {shownSite || hostLabel ? (
           <span className="min-w-0 flex-1 py-1 leading-tight">
@@ -536,12 +573,18 @@ function CrewHeaderMenus({
   crew,
   cloud,
   aside,
+  showIdleCloud,
+  showIdleAside,
+  onToggleIdleService,
   today,
   nowMs,
 }: {
   crew: ReturnType<typeof useCrewBots>;
   cloud: boolean;
   aside: boolean;
+  showIdleCloud: boolean;
+  showIdleAside: boolean;
+  onToggleIdleService: (service: MatterCrewIdleService, visible: boolean) => void;
   today: boolean;
   nowMs: number;
 }) {
@@ -594,36 +637,84 @@ function CrewHeaderMenus({
           </MatterMenuPopup>
         </MenuPrimitive.Root>
       ) : null}
-      {bots ? (
+      {bots || cloud || aside ? (
         <MenuPrimitive.Root>
           <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`More Crew pages`}>
             <EllipsisIcon aria-hidden />
           </MenuPrimitive.Trigger>
           <MatterMenuPopup align="end">
-            {today && dayHosts.length > 0 ? (
+            {bots ? (
+              <>
+                {today && dayHosts.length > 0 ? (
+                  <MatterMenuItem
+                    icon={<CalendarDaysIcon aria-hidden />}
+                    label={gt`Today`}
+                    onClick={() => setTodayOpen(true)}
+                  />
+                ) : null}
+                <MatterMenuItem
+                  icon={<InboxIcon aria-hidden />}
+                  label={gt`Bot inbox`}
+                  hint={
+                    crew.inboxCount > 0 ? (
+                      <span className="mk-menu-hint">{crew.inboxCount}</span>
+                    ) : undefined
+                  }
+                  onClick={() => void navigate({ to: "/bots/inbox" })}
+                />
+                <MatterMenuItem
+                  icon={<ActivityIcon aria-hidden />}
+                  label={gt`Fleet health`}
+                  onClick={() => void navigate({ to: "/bots/matter/health" })}
+                />
+                <div className="mk-menu-sep" />
+                <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
+              </>
+            ) : null}
+            {bots && (cloud || aside) ? <div className="mk-menu-sep" /> : null}
+            {cloud ? (
               <MatterMenuItem
-                icon={<CalendarDaysIcon aria-hidden />}
-                label={gt`Today`}
-                onClick={() => setTodayOpen(true)}
+                icon={<ClaudeAI aria-hidden className="fill-current" />}
+                label={gt`Claude Cloud`}
+                onClick={() => void navigate({ to: "/cloud" })}
               />
             ) : null}
-            <MatterMenuItem
-              icon={<InboxIcon aria-hidden />}
-              label={gt`Bot inbox`}
-              hint={
-                crew.inboxCount > 0 ? (
-                  <span className="mk-menu-hint">{crew.inboxCount}</span>
-                ) : undefined
-              }
-              onClick={() => void navigate({ to: "/bots/inbox" })}
-            />
-            <MatterMenuItem
-              icon={<ActivityIcon aria-hidden />}
-              label={gt`Fleet health`}
-              onClick={() => void navigate({ to: "/bots/matter/health" })}
-            />
-            <div className="mk-menu-sep" />
-            <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
+            {aside ? (
+              <MatterMenuItem
+                icon={<GlobeIcon aria-hidden />}
+                label={gt`Aside`}
+                onClick={() => void navigate({ to: "/aside" })}
+              />
+            ) : null}
+            {cloud || aside ? <div className="mk-menu-sep" /> : null}
+            {cloud ? (
+              <MenuPrimitive.CheckboxItem
+                className="mk-menu-item"
+                checked={showIdleCloud}
+                onCheckedChange={(checked: boolean) => onToggleIdleService("cloud", checked)}
+              >
+                <span className="inline-flex size-3.5 items-center justify-center">
+                  <MenuPrimitive.CheckboxItemIndicator>
+                    <CheckIcon aria-hidden className="mk-menu-check" />
+                  </MenuPrimitive.CheckboxItemIndicator>
+                </span>
+                <span className="mk-menu-text">{gt`Show Claude Cloud when idle`}</span>
+              </MenuPrimitive.CheckboxItem>
+            ) : null}
+            {aside ? (
+              <MenuPrimitive.CheckboxItem
+                className="mk-menu-item"
+                checked={showIdleAside}
+                onCheckedChange={(checked: boolean) => onToggleIdleService("aside", checked)}
+              >
+                <span className="inline-flex size-3.5 items-center justify-center">
+                  <MenuPrimitive.CheckboxItemIndicator>
+                    <CheckIcon aria-hidden className="mk-menu-check" />
+                  </MenuPrimitive.CheckboxItemIndicator>
+                </span>
+                <span className="mk-menu-text">{gt`Show Aside when idle`}</span>
+              </MenuPrimitive.CheckboxItem>
+            ) : null}
           </MatterMenuPopup>
         </MenuPrimitive.Root>
       ) : null}
@@ -638,6 +729,65 @@ function CrewHeaderMenus({
         <MatterCrewArchivedRooms host={archivedHost} close={() => setArchivedHost(null)} />
       ) : null}
     </span>
+  );
+}
+
+type CrewServiceMenuAction = "open" | "new" | "toggle-idle";
+
+/** Quiet restore pills for idle Claude Cloud and Aside sections. */
+function CrewMinimizedStrip({
+  cloud,
+  aside,
+  onRestore,
+  onContextMenu,
+}: {
+  cloud: boolean;
+  aside: boolean;
+  onRestore: (service: MatterCrewIdleService) => void;
+  onContextMenu: (service: MatterCrewIdleService, event: MouseEvent) => void;
+}) {
+  const gt = useGT();
+  if (!cloud && !aside) return null;
+  return (
+    <div
+      className="mfs-crew-minimized"
+      role="group"
+      aria-label={gt`Hidden when idle`}
+      data-matter-crew-minimized=""
+    >
+      {cloud ? (
+        <button
+          type="button"
+          className="mfs-crew-chip"
+          data-matter-crew-restore="cloud"
+          aria-label={gt`Show Claude Cloud`}
+          onClick={() => onRestore("cloud")}
+          onContextMenu={(event) => onContextMenu("cloud", event)}
+          onKeyDown={openContextMenuFromKeyboard}
+        >
+          <span className="mfs-crew-chip-mark" data-cloud="" aria-hidden>
+            <ClaudeAI aria-hidden />
+          </span>
+          <span className="truncate">{gt`Claude Cloud`}</span>
+        </button>
+      ) : null}
+      {aside ? (
+        <button
+          type="button"
+          className="mfs-crew-chip"
+          data-matter-crew-restore="aside"
+          aria-label={gt`Show Aside`}
+          onClick={() => onRestore("aside")}
+          onContextMenu={(event) => onContextMenu("aside", event)}
+          onKeyDown={openContextMenuFromKeyboard}
+        >
+          <span className="mfs-crew-chip-mark" data-aside="" aria-hidden>
+            <GlobeIcon aria-hidden />
+          </span>
+          <span className="truncate">{gt`Aside`}</span>
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -675,20 +825,92 @@ export function MatterCrew({
   nowMs: number;
 }) {
   const gt = useGT();
+  const navigate = useNavigate();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const asideEnabled = useIsAddonEnabled("aside");
-  const cloud = useClaudeCloudCrewSessions(cloudEnabled);
-  const aside = useAsideCrewSessions(asideEnabled);
+  const cloud = useClaudeCloudCrewSummary(cloudEnabled);
+  const aside = useAsideCrewSummary(asideEnabled);
+  const [idleServices, setIdleServices] = useMatterCrewIdleServices();
   const { roomHosts, openNewBot } = crew.native;
   const [projectFilter] = useMatterInboxProjectFilter();
   const bots = roomHosts.length > 0;
   const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
-  if (
-    visible.length === 0 &&
-    crew.inboxCount === 0 &&
-    (needsOnly || (cloud === null && aside === null && !bots && !openNewBot))
-  )
-    return null;
+  const showIdleCloud = isCrewIdleServiceShown(idleServices, "cloud");
+  const showIdleAside = isCrewIdleServiceShown(idleServices, "aside");
+  const cloudDisplay =
+    cloud === null
+      ? "hidden"
+      : resolveCrewServiceDisplay({
+          enabled: cloudEnabled,
+          needsOnly,
+          showWhenIdle: showIdleCloud,
+          presence: cloud.presence,
+        });
+  const asideDisplay =
+    aside === null
+      ? "hidden"
+      : resolveCrewServiceDisplay({
+          enabled: asideEnabled,
+          needsOnly,
+          showWhenIdle: showIdleAside,
+          presence: aside.presence,
+        });
+  const setIdleService = (service: MatterCrewIdleService, next: boolean) => {
+    setIdleServices((current) => withCrewIdleServiceVisibility(current, service, next));
+  };
+  const showServiceMenu = async (service: MatterCrewIdleService, event: MouseEvent) => {
+    const api = readLocalApi();
+    if (!api) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget;
+    const shownWhenIdle = service === "cloud" ? showIdleCloud : showIdleAside;
+    const items: ContextMenuItem<CrewServiceMenuAction>[] = [
+      {
+        id: "open",
+        label: service === "cloud" ? gt`Open Claude Cloud` : gt`Open Aside`,
+      },
+      {
+        id: "new",
+        label: service === "cloud" ? gt`New cloud session` : gt`New Aside chat`,
+        icon: "plus",
+      },
+      {
+        id: "toggle-idle",
+        label:
+          service === "cloud"
+            ? shownWhenIdle
+              ? gt`Hide Claude Cloud when idle`
+              : gt`Show Claude Cloud when idle`
+            : shownWhenIdle
+              ? gt`Hide Aside when idle`
+              : gt`Show Aside when idle`,
+        icon: shownWhenIdle ? "eye-off" : "eye",
+        separatorBefore: true,
+      },
+    ];
+    const action = await api.contextMenu.show(
+      items,
+      { x: event.clientX, y: event.clientY },
+      contextMenuSourceOf(event),
+    );
+    if (!action || !target.isConnected) return;
+    if (action === "open") {
+      void navigate({ to: service === "cloud" ? "/cloud" : "/aside" });
+    } else if (action === "new") {
+      if (service === "cloud") openClaudeCloudDialog({ mode: "launch" });
+      else void navigate({ to: "/aside/new" });
+    } else {
+      setIdleService(service, !shownWhenIdle);
+    }
+  };
+  const hasExpandedService = cloudDisplay === "expanded" || asideDisplay === "expanded";
+  const hasMinimizedService = cloudDisplay === "minimized" || asideDisplay === "minimized";
+  const hasListRows =
+    crew.inboxCount > 0 || visible.length > 0 || (!needsOnly && bots) || hasExpandedService;
+  if (!hasListRows && (needsOnly || (!hasMinimizedService && !openNewBot))) return null;
+  const cloudIdle = cloud !== null && !crewServiceHasActivity(cloud.presence);
+  const asideIdle = aside !== null && !crewServiceHasActivity(aside.presence);
   return (
     <section className="mfs-crew" aria-label={gt`Crew`}>
       <div className="mfs-crew-head">
@@ -698,30 +920,55 @@ export function MatterCrew({
             crew={crew}
             cloud={cloudEnabled}
             aside={asideEnabled}
+            showIdleCloud={showIdleCloud}
+            showIdleAside={showIdleAside}
+            onToggleIdleService={setIdleService}
             today={projectFilter === null}
             nowMs={nowMs}
           />
         )}
       </div>
-      <ul>
-        {crew.inboxCount > 0 ? <CrewInboxRow count={crew.inboxCount} /> : null}
-        {visible.map((row) => (
-          <CrewBotRow
-            key={row.key}
-            row={row}
-            writable={crew.native.writable}
-            setPinned={crew.setPinned}
-            nowMs={nowMs}
-          />
-        ))}
-        {!needsOnly && bots ? <MatterCrewRooms hosts={roomHosts} nowMs={nowMs} /> : null}
-        {!needsOnly && cloud !== null ? (
-          <MatterCloudCrew sessions={cloud.sessions ?? []} nowMs={nowMs} />
-        ) : null}
-        {!needsOnly && aside !== null ? (
-          <MatterAsideCrew sessions={aside.sessions ?? []} nowMs={nowMs} />
-        ) : null}
-      </ul>
+      {hasListRows ? (
+        <ul>
+          {crew.inboxCount > 0 ? <CrewInboxRow count={crew.inboxCount} /> : null}
+          {visible.map((row) => (
+            <CrewBotRow
+              key={row.key}
+              row={row}
+              writable={crew.native.writable}
+              setPinned={crew.setPinned}
+              nowMs={nowMs}
+            />
+          ))}
+          {!needsOnly && bots ? <MatterCrewRooms hosts={roomHosts} nowMs={nowMs} /> : null}
+          {cloud !== null && cloudDisplay === "expanded" ? (
+            <MatterCloudCrew
+              summary={cloud}
+              nowMs={nowMs}
+              onMinimize={cloudIdle ? () => setIdleService("cloud", false) : undefined}
+              onContextMenu={(event) => void showServiceMenu("cloud", event)}
+              onKeyDown={openContextMenuFromKeyboard}
+            />
+          ) : null}
+          {aside !== null && asideDisplay === "expanded" ? (
+            <MatterAsideCrew
+              summary={aside}
+              nowMs={nowMs}
+              onMinimize={asideIdle ? () => setIdleService("aside", false) : undefined}
+              onContextMenu={(event) => void showServiceMenu("aside", event)}
+              onKeyDown={openContextMenuFromKeyboard}
+            />
+          ) : null}
+        </ul>
+      ) : null}
+      {!needsOnly ? (
+        <CrewMinimizedStrip
+          cloud={cloudDisplay === "minimized"}
+          aside={asideDisplay === "minimized"}
+          onRestore={(service) => setIdleService(service, true)}
+          onContextMenu={(service, event) => void showServiceMenu(service, event)}
+        />
+      ) : null}
     </section>
   );
 }

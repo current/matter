@@ -29263,5 +29263,14 @@
   "1d30ba15bca17f4b": "Sleep this computer? All apps will close. Only files saved in Documents will be kept.",
   "0765dd6bffe2bc11": "Take control on this device? The other device disconnected. Your bot will stay paused until you give control back.",
   "8e922725f13d1f02": "Control changed on another device. Check who’s connected and try again.",
-  "761604450239956f": "The computer didn’t start. Check the host and try again."
+  "761604450239956f": "The computer didn’t start. Check the host and try again.",
+  "a26019d670eeab4c": "Open Claude Cloud",
+  "85d4834e8c67218a": "Open Aside",
+  "e785226470a7940a": "Hide Aside when idle",
+  "adb3311550dcb271": "Show Aside",
+  "0464809bfb440a85": "Hide Claude Cloud when idle",
+  "ecf751c9bd97e8c4": "Show Claude Cloud",
+  "2530e948b4f5ab40": "Show Aside when idle",
+  "97ce52e351a15962": "Show Claude Cloud when idle",
+  "89c400ce5d96711f": "Hidden when idle"
 }

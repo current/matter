@@ -157,7 +157,7 @@ export function PushRevealDrawer(props: {
     // drag and leaves vertical ones to its list.
     const make = (onDrawer: boolean) =>
       Gesture.Pan()
-        .activeOffsetX(onDrawer ? -10 : [-10, 10])
+        .activeOffsetX(onDrawer ? -24 : [-10, 10])
         .failOffsetY([-14, 14])
         .onTouchesDown((event, manager) => {
           if (offset.get() > 0) return;

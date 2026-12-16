@@ -12,19 +12,19 @@ import {
   ThreadId,
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
-import { Option } from "effect";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import { createContext, createElement, use, useLayoutEffect } from "react";
 import { View } from "react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
+import { deriveUnsentThreadTitle } from "../../../../lib/projectThreadStartTurn";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useOpenPullRequest } from "../../../../native/useOpenPullRequest";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { useEnvironmentScope } from "../../../../state/session";
-import { useEnvironmentThread } from "../../../../state/threads";
+import { useQuietThreadStructure } from "../../../../state/use-thread-detail";
 import { useSelectedThreadGitActions } from "../../../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
@@ -56,6 +56,7 @@ import { MatterSpace } from "../ui/tokens";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { botModelMenuItems, useBotModelMenu } from "./bot/botModelMenuStore";
 import { useChatGround } from "./chatColors";
+import { useChatCreationDetail } from "./chatCreation";
 
 type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
 type NativeIcon = NonNullable<Extract<NativeStackHeaderItem, { type: "button" }>["icon"]>;
@@ -142,6 +143,7 @@ function parentChatOf(
  */
 export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"): ChatBarModel {
   const gt = useGT();
+  const messages = useMessages();
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
   // The chat's sheets keep their classic route names and params.
@@ -150,9 +152,11 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
     environmentId: EnvironmentId.make(chat.environmentId),
     threadId: ThreadId.make(chat.threadId),
   };
+  const { pendingCreation, detailRef } = useChatCreationDetail(target);
   const shell = useQuietThreadShell(target);
+  const projectId = shell?.projectId ?? pendingCreation?.message.creation?.projectId ?? null;
   const project = useProject(
-    shell === null ? null : { environmentId: target.environmentId, projectId: shell.projectId },
+    projectId === null ? null : { environmentId: target.environmentId, projectId },
   );
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const gitStatus = useEnvironmentQuery(
@@ -181,9 +185,12 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   const queued = useThreadQueuedCount(target);
 
   // Subagent and delegated threads have no shell; their loaded thread still carries the title.
-  const detail = useEnvironmentThread(target.environmentId, target.threadId).data;
-  const loaded = Option.getOrUndefined(detail)?.thread;
-  const title = shell?.title ?? loaded?.title ?? "";
+  // Gated on `detailRef` so a pending creation doesn't trigger a premature 404 subscription.
+  const loaded = useQuietThreadStructure(detailRef)?.projection.thread;
+  const title =
+    shell?.title ??
+    loaded?.title ??
+    (pendingCreation ? deriveUnsentThreadTitle(pendingCreation.message, messages) : "");
   const parentChat = parentChatOf(chat, loaded);
   const parentShell = useQuietThreadShell(
     parentChat === null
@@ -695,11 +702,11 @@ export function useOpeningChatBar(
           environmentId: EnvironmentId.make(chat.environmentId),
           threadId: ThreadId.make(chat.threadId),
         };
+  const { pendingCreation } = useChatCreationDetail(ref);
   const shell = useQuietThreadShell(ref);
+  const projectId = shell?.projectId ?? pendingCreation?.message.creation?.projectId ?? null;
   const project = useProject(
-    ref === null || shell === null
-      ? null
-      : { environmentId: ref.environmentId, projectId: shell.projectId },
+    ref === null || projectId === null ? null : { environmentId: ref.environmentId, projectId },
   );
   const chrome = use(ShellChromeContext);
   const minimal = chrome?.zen === true;
@@ -734,7 +741,8 @@ export function useOpeningChatBar(
     } as NativeStackNavigationOptions;
   return {
     ...pageChatBar(
-      shell?.title ?? "",
+      shell?.title ??
+        (pendingCreation ? deriveUnsentThreadTitle(pendingCreation.message, messages) : ""),
       project?.title ?? "",
       hasDrawer,
       ground,

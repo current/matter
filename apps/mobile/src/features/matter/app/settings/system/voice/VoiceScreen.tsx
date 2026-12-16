@@ -1,3 +1,4 @@
+import { ReadAloudSection } from "../../../../../settings/ReadAloudSection";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { MenuView, type MenuAction } from "@react-native-menu/menu";
 import { CLOUD_SPEECH_LABELS, type EnvironmentId } from "@t3tools/contracts";
@@ -45,7 +46,7 @@ import { VoicePickerSection } from "../../../voice/VoicePickerSection";
 import { MGroupedScreen } from "../../../ui/MScreen";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
-import { MatterSpace, useMatterTint } from "../../../ui/tokens";
+import { MatterSpace, useLayoutMargin, useMatterTint } from "../../../ui/tokens";
 import { MCheckRow } from "../../kit/MSettingsRows";
 import { isSpeechModelDownloading } from "./voiceModelRows";
 
@@ -118,6 +119,7 @@ function saveDestination(id: EnvironmentId | null) {
 }
 
 export function VoiceScreen() {
+  const margin = useLayoutMargin();
   const gt = useGT();
   const navigation = useMatterNavigation<SettingsStackParamList>();
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
@@ -207,9 +209,21 @@ export function VoiceScreen() {
       {hasEnvironmentVoiceCapture && grantEnvironment ? (
         <MethodSection environment={grantEnvironment} grant={grant} />
       ) : null}
+      {hasEnvironmentVoiceCapture ? (
+        <MSection
+          footer={gt`Attach a recording instead of transcribing it when the model supports audio.`}
+        >
+          <MSwitchRow
+            title={gt`Raw audio`}
+            value={preferences?.rawAudioEnabled === true}
+            disabled={!ready}
+            onValueChange={(rawAudioEnabled) => void savePreferences({ rawAudioEnabled })}
+          />
+        </MSection>
+      ) : null}
       {permission === "ask" || permission === "denied" ? (
         <MSection
-          header={gt`Microphone Access`}
+          header={permission === "denied" ? gt`Microphone Access` : undefined}
           footer={
             permission === "ask"
               ? gt`Allow microphone access to record and to see your microphones.`
@@ -226,6 +240,9 @@ export function VoiceScreen() {
       ) : null}
       <VoicePickerSection />
       <VoiceModeSettingsSection />
+      <View style={{ marginHorizontal: margin }}>
+        <ReadAloudSection />
+      </View>
       <MSection
         header={gt`Sound Cues`}
         footer={

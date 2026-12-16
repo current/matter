@@ -20,6 +20,7 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
+import { supportsLocalRunActivity } from "../widgets/widgetNative";
 
 type PageRoute = {
   [Name in keyof SettingsStackParamList]: SettingsStackParamList[Name] extends undefined
@@ -107,7 +108,7 @@ export function SettingsScreen() {
               ? null
               : gt`${{ connected }} of ${{ total: connectedEnvironments.length }}`,
         },
-        ...(cloud
+        ...(cloud || supportsLocalRunActivity
           ? [
               {
                 id: "SettingsNotifications",

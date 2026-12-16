@@ -13,6 +13,8 @@ interface WidgetNativeModule {
 const native =
   Platform.OS === "ios" ? requireOptionalNativeModule<WidgetNativeModule>("T3VoiceRuntime") : null;
 
+export const supportsLocalRunActivity = typeof native?.presentRunActivity === "function";
+
 /** Stores the widgets' snapshot and reloads their timelines; nothing on a build without them. */
 export function setWidgetSnapshot(json: string): void {
   native?.setWidgetSnapshot?.(json);

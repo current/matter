@@ -1,4 +1,10 @@
 import {
+  changeThreadSwipe,
+  DEFAULT_THREAD_SWIPES,
+  THREAD_SWIPE_ACTIONS,
+} from "@t3tools/client-runtime/state/thread-list";
+import { useDevicePreferences } from "../appearance/useDevicePreferences";
+import {
   DEFAULT_SERVER_SETTINGS,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
@@ -95,6 +101,7 @@ export function ThreadsScreen() {
   if (settings.targets.length === 0 || settings.reference === null) {
     return (
       <MGroupedScreen>
+        <SwipeSettings />
         <NoSettingsTargets projectSelected={settings.projectSelected} />
       </MGroupedScreen>
     );
@@ -108,6 +115,7 @@ export function ThreadsScreen() {
   return (
     <MGroupedScreen>
       <ServerSettingsHeader settings={settings} />
+      <SwipeSettings />
       <MSection
         header={gt`Default Workspace`}
         footer={choiceFooter(gt, settings, "defaultThreadEnvMode", workspaceMixed)}
@@ -315,5 +323,47 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
         </MSection>
       ) : null}
     </>
+  );
+}
+
+function SwipeSettings() {
+  const gt = useGT();
+  const { preferences, ready, save } = useDevicePreferences();
+  const swipes = preferences?.threadSwipes ?? DEFAULT_THREAD_SWIPES;
+  const labels = {
+    settle: gt({ context: "verb, thread action" })`Settle`,
+    pin: gt({ context: "verb, thread action" })`Pin`,
+    "copy-thread": gt`Copy thread`,
+    "mark-unread": gt`Mark unread`,
+    snooze: gt({ context: "verb, thread action" })`Snooze`,
+  };
+  return (
+    <MSection
+      header={gt`Swipe actions`}
+      footer={gt`A full swipe runs the first button. Snooze opens a time picker.`}
+    >
+      {(["full", "secondary"] as const).map((slot) => (
+        <MMenuRow
+          key={slot}
+          title={slot === "full" ? gt`Full swipe` : gt`Second button`}
+          disabled={!ready}
+          choices={THREAD_SWIPE_ACTIONS.filter((id) => slot === "full" || id !== swipes.full).map(
+            (value) => ({ value, label: labels[value] }),
+          )}
+          selected={swipes[slot]}
+          onSelect={(id) =>
+            save({
+              transform: (current) => ({
+                threadSwipes: changeThreadSwipe(
+                  current.threadSwipes ?? DEFAULT_THREAD_SWIPES,
+                  slot,
+                  id,
+                ),
+              }),
+            })
+          }
+        />
+      ))}
+    </MSection>
   );
 }

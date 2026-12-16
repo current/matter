@@ -29492,5 +29492,14 @@
   "1d30ba15bca17f4b": "Försätta den här datorn i vila? Alla appar stängs. Bara filer som sparats i Dokument behålls.",
   "0765dd6bffe2bc11": "Ta kontrollen på den här enheten? Den andra enheten kopplades från. Din bott förblir pausad tills du lämnar tillbaka kontrollen.",
   "8e922725f13d1f02": "Kontrollen över datorn ändrades på en annan enhet. Kontrollera vem som är ansluten och försök igen.",
-  "761604450239956f": "Datorn startade inte. Kontrollera värden och försök igen."
+  "761604450239956f": "Datorn startade inte. Kontrollera värden och försök igen.",
+  "a26019d670eeab4c": "Öppna Claude Cloud",
+  "85d4834e8c67218a": "Öppna Aside",
+  "e785226470a7940a": "Dölj Aside vid inaktivitet",
+  "adb3311550dcb271": "Visa Aside",
+  "0464809bfb440a85": "Dölj Claude Cloud vid inaktivitet",
+  "ecf751c9bd97e8c4": "Visa Claude Cloud",
+  "2530e948b4f5ab40": "Visa Aside även vid inaktivitet",
+  "97ce52e351a15962": "Visa Claude Cloud även vid inaktivitet",
+  "89c400ce5d96711f": "Dold vid inaktivitet"
 }

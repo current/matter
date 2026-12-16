@@ -1,9 +1,13 @@
+import { useAuth } from "@clerk/expo";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 
+import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { isDuoDevice } from "../../../../lib/device-type";
 import { useDeviceType } from "../../../../native/native-layout-metrics";
+import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
+import { useConnectionController } from "../../../connection/useConnectionController";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import type { MatterRootParamList } from "../navigation/matterRoutes";
 import { useDuoSpread } from "../navigation/useShellLayout";
@@ -29,7 +33,7 @@ export function PairMachineScreen() {
     });
   }, [navigation, gt, routeFor]);
   return (
-    <MGroupedScreen keyboard>
+    <PairingGroupedScreen allowRelayRefresh={routeFor === undefined}>
       <MatterPairingForm
         key={route.params?.pairingUrl ?? ""}
         pairingUrl={route.params?.pairingUrl}
@@ -38,7 +42,7 @@ export function PairMachineScreen() {
           if (navigation.canGoBack()) navigation.goBack();
         }}
       />
-    </MGroupedScreen>
+    </PairingGroupedScreen>
   );
 }
 
@@ -59,13 +63,43 @@ export function OnboardingPairScreen() {
     navigation.setOptions({ headerLargeTitle: duo });
   }, [navigation, duo]);
   return (
-    <MGroupedScreen keyboard>
+    <PairingGroupedScreen allowRelayRefresh>
       <MatterPairingForm
         key={route.params?.pairingUrl ?? ""}
         pairingUrl={route.params?.pairingUrl}
         onPaired={() => undefined}
         spread={book ? spread : null}
       />
+    </PairingGroupedScreen>
+  );
+}
+
+function PairingGroupedScreen(props: {
+  readonly allowRelayRefresh: boolean;
+  readonly children: ReactNode;
+}) {
+  if (!props.allowRelayRefresh || !hasCloudPublicConfig()) {
+    return <MGroupedScreen keyboard>{props.children}</MGroupedScreen>;
+  }
+  return <CloudRefreshPairingGroupedScreen>{props.children}</CloudRefreshPairingGroupedScreen>;
+}
+
+function CloudRefreshPairingGroupedScreen(props: { readonly children: ReactNode }) {
+  const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  const controller = useConnectionController();
+  return (
+    <MGroupedScreen
+      keyboard
+      refreshControl={
+        isSignedIn ? (
+          <RefreshControl
+            refreshing={controller.relayDiscovery.isRefreshing}
+            onRefresh={() => void controller.refreshRelayEnvironments()}
+          />
+        ) : undefined
+      }
+    >
+      {props.children}
     </MGroupedScreen>
   );
 }

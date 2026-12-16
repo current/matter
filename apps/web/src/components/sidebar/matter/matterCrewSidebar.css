@@ -1,0 +1,134 @@
+/* Crew refinements scoped inside apps/web:
+   - Slightly larger, framed bot tiles/avatars so bots stand out cleanly in Crew without altering
+     the rest of the Mac Timeline sidebar.
+   - Quiet minimized restore strip for idle Claude Cloud and Aside sections.
+   Selectors outrank `.mfs-row` / `.mfs-av` (0,1,0) so they hold regardless of whether
+   matter/shell.css loads before or after this module. */
+
+.mfs-crew .mfs-row[data-matter-bot-row] {
+  height: 34px;
+  min-height: 34px;
+  gap: 9px;
+  margin-bottom: 1px;
+  border-radius: 7px;
+}
+
+.mfs-crew .mfs-row[data-matter-bot-row][data-multiline] {
+  height: auto;
+  min-height: 44px;
+  padding-block: 4px;
+}
+
+.mfs-crew .mfs-av[data-matter-bot-tile] {
+  width: 24px;
+  height: 24px;
+  margin-inline: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 12%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 18%, transparent);
+}
+
+.dark .mfs-crew .mfs-av[data-matter-bot-tile] {
+  background: color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 18%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 24%, transparent);
+}
+
+.mfs-crew .mfs-row[data-matter-bot-row][aria-current="page"] .mfs-av[data-matter-bot-tile] {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 28%, transparent);
+}
+
+.dark .mfs-crew .mfs-row[data-matter-bot-row][aria-current="page"] .mfs-av[data-matter-bot-tile] {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 34%, transparent);
+}
+
+.mfs-crew .mfs-av[data-matter-bot-tile][data-muted] {
+  opacity: 0.72;
+}
+
+/* Quiet single-line restore strip for idle Claude Cloud and Aside sections. */
+.mfs-crew .mfs-crew-minimized {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 2px;
+}
+
+.mfs-crew .mfs-crew-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: 22px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px 0 5px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mfs-muted);
+  font-size: 11.5px;
+  font-weight: 450;
+  line-height: 1;
+}
+
+.mfs-crew .mfs-crew-chip:hover,
+.mfs-crew .mfs-crew-chip:focus-visible {
+  background: var(--mfs-hover);
+  color: var(--mfs-fg);
+}
+
+.mfs-crew .mfs-crew-chip:active {
+  background: var(--mfs-active);
+}
+
+.mfs-crew .mfs-crew-chip-mark {
+  display: flex;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3.5px;
+}
+
+.mfs-crew .mfs-crew-chip-mark[data-cloud] {
+  background: var(--mfs-claude);
+  color: #fff;
+  opacity: 0.85;
+}
+
+.mfs-crew .mfs-crew-chip-mark[data-cloud] svg {
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+}
+
+.mfs-crew .mfs-crew-chip-mark[data-aside] {
+  background: var(--mfs-fg);
+  color: var(--sidebar);
+  opacity: 0.72;
+}
+
+.mfs-crew .mfs-crew-chip-mark[data-aside] svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+}
+
+.mfs-crew .mfs-crew-chip:is(:hover, :focus-visible) .mfs-crew-chip-mark {
+  opacity: 1;
+}
+
+/* Keep the idle minimize button reachable on touch devices where hover does not fire. */
+@media (hover: none) {
+  .mfs-crew .mfs-row > .mfs-fold[data-matter-crew-minimize] {
+    width: 18px;
+    margin-left: -2px;
+    margin-right: -5px;
+    opacity: 0.6;
+    pointer-events: auto;
+  }
+}

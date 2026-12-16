@@ -58,17 +58,7 @@ import {
   type KeyboardChatScrollViewProps,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
-import Animated, {
-  FadeIn,
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useBarInset } from "../../../../../components/ui/useBarInset";
@@ -145,6 +135,7 @@ import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { useSentBubbleColor } from "../../ui/messageBubbleColor";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../../ui/tokens";
+import { useBotStateWords } from "../BotRow";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { setBotPinned, useBotPins } from "../botPins";
 import { describeBotError } from "../botErrors";
@@ -907,8 +898,13 @@ function RoomTitle(props: {
   );
 }
 
-// The composer floats over the list; the bar's edge and the composer's both blur softly.
-const ROOM_SCROLL_EDGES = { top: "soft", bottom: "soft", left: "hidden", right: "hidden" } as const;
+// The composer floats over the list; only the bottom needs a native scroll edge.
+const ROOM_SCROLL_EDGES = {
+  top: "hidden",
+  bottom: "soft",
+  left: "hidden",
+  right: "hidden",
+} as const;
 
 function RoomScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   return (
@@ -1556,7 +1552,6 @@ function RoomPage(props: {
         style={styles.dock}
         offset={{ closed: 0, opened: insets.bottom - 8 }}
       >
-        <ComposerEdge />
         <View
           pointerEvents="box-none"
           style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
@@ -1749,22 +1744,6 @@ function ArchivedBar(props: {
         />
       </GlassLayer>
     </View>
-  );
-}
-
-/** The page colour behind the composer, fading in above it, so the log never reads through the field. */
-function ComposerEdge() {
-  const page = useChatGround().rgb;
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.dockEdge,
-        {
-          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${page}, 0) 0%, rgba(${page}, 0.86) 34%, rgb(${page}) 58%)`,
-        },
-      ]}
-    />
   );
 }
 
@@ -2452,6 +2431,7 @@ function RoomDeliveryRow(
   const target = useDeliveryTarget(props);
   const activity = roomDeliveryActivity(target, delivery);
   const typing = activity === "typing";
+  const workingLabel = useBotStateWords("working", null);
   const candidate = activity === "typing" ? null : activity;
   const answered =
     useRequestAnswer(candidate?.thread ?? null, candidate?.pending.id ?? null) !== null;
@@ -2494,11 +2474,14 @@ function RoomDeliveryRow(
           <View
             accessible
             accessibilityLabel={gt`${{ name: bot.name }} is answering`}
-            style={styles.typingBubble}
+            style={styles.deliveryLink}
           >
-            <Dot index={0} />
-            <Dot index={1} />
-            <Dot index={2} />
+            <MText variant="subheadline" weight="600">
+              {bot.name}
+            </MText>
+            <MText variant="footnote" color="secondaryInk">
+              {workingLabel}
+            </MText>
           </View>
         ) : decision && candidate ? (
           <Pressable
@@ -2533,33 +2516,12 @@ function RoomDeliveryRow(
   );
 }
 
-function Dot(props: { readonly index: number }) {
-  const reduced = useReducedMotion();
-  const opacity = useSharedValue(0.35);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the dot's loop on the UI thread once it mounts
-  useEffect(() => {
-    if (reduced) return;
-    opacity.set(
-      withDelay(
-        props.index * 160,
-        withRepeat(
-          withSequence(withTiming(1, { duration: 360 }), withTiming(0.35, { duration: 360 })),
-          -1,
-        ),
-      ),
-    );
-  }, [opacity, props.index, reduced]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  return <Animated.View style={[styles.dot, style]} />;
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   gone: { display: "none" },
   page: { flex: 1 },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  dockEdge: { position: "absolute", left: 0, right: 0, top: -28, bottom: 0 },
   log: { flexGrow: 1, justifyContent: "flex-end" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 300 },
   titleText: { flexShrink: 1, minWidth: 0 },
@@ -2621,14 +2583,4 @@ const styles = StyleSheet.create({
   typingRow: { paddingTop: 14, alignItems: "center" },
   deliveryBody: { flex: 1, minWidth: 0, gap: 8, alignItems: "flex-start" },
   deliveryLink: { minHeight: 44, justifyContent: "center", borderRadius: 8 },
-  typingBubble: {
-    flexDirection: "row",
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    backgroundColor: BUBBLE_COLOR,
-  },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: MatterColors.secondaryLabel },
 });

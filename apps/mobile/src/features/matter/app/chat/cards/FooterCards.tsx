@@ -1,15 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, OrchestrationV2ProjectedTurnItem, ThreadId } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
 import { environmentThreadDetails } from "../../../../../state/threads";
+import { useChatCreationDetail } from "../chatCreation";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import { PendingApproval } from "./ApprovalCard";
 import { ChildApprovals } from "./ChildApprovals";
 import { PendingQuestions } from "./QuestionCard";
+
+const NO_ENTRIES_ATOM = Atom.make<ReadonlyArray<OrchestrationV2ProjectedTurnItem>>([]);
 
 /**
  * Drawn once after the last message: requests that wait with no turn item to answer them in,
@@ -20,9 +24,14 @@ export function MatterChatFooterCards(_props: {
   readonly threadId: ThreadId;
 }) {
   const thread = useChatThread();
+  const { detailRef } = useChatCreationDetail(thread);
   const { margin, columnWidth } = useChatTranscript();
   const pending = useSelectedThreadPendingRequests();
-  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
+  const entries = useAtomValue(
+    detailRef === null
+      ? NO_ENTRIES_ATOM
+      : environmentThreadDetails.timelineVisibleTurnItemsAtom(detailRef),
+  );
   const shownRequestIds = useMemo(() => {
     const ids = new Set<string>();
     for (const entry of entries) {

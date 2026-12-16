@@ -31379,5 +31379,14 @@
   "1d30ba15bca17f4b": "Uśpić ten komputer? Wszystkie aplikacje zostaną zamknięte. Zachowają się tylko pliki zapisane w folderze Dokumenty.",
   "0765dd6bffe2bc11": "Przejąć sterowanie na tym urządzeniu? Drugie urządzenie się rozłączyło. Bot pozostanie wstrzymany, dopóki nie oddasz sterowania.",
   "8e922725f13d1f02": "Na innym urządzeniu zmienił się stan sterowania. Sprawdź, kto jest połączony, i spróbuj ponownie.",
-  "761604450239956f": "Komputer się nie uruchomił. Sprawdź hosta i spróbuj ponownie."
+  "761604450239956f": "Komputer się nie uruchomił. Sprawdź hosta i spróbuj ponownie.",
+  "a26019d670eeab4c": "Otwórz Claude Cloud",
+  "85d4834e8c67218a": "Otwórz Aside",
+  "e785226470a7940a": "Ukryj Aside przy braku aktywności",
+  "adb3311550dcb271": "Pokaż Aside",
+  "0464809bfb440a85": "Ukryj Claude Cloud przy braku aktywności",
+  "ecf751c9bd97e8c4": "Pokaż Claude Cloud",
+  "2530e948b4f5ab40": "Pokazuj Aside także przy braku aktywności",
+  "97ce52e351a15962": "Pokazuj Claude Cloud także przy braku aktywności",
+  "89c400ce5d96711f": "Ukryte przy braku aktywności"
 }

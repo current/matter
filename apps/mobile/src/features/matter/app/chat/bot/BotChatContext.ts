@@ -3,6 +3,7 @@ import { createContext, use, useMemo } from "react";
 
 /** The bot a chat belongs to, which its transcript, status line and composer speak as. */
 export interface BotChatPresentation {
+  readonly direct: boolean;
   readonly id: string;
   readonly name: string;
   readonly avatar: MatterBotAvatar;
@@ -45,12 +46,14 @@ export const BOT_WORK_INDENT = BOT_GUTTER + BOT_BUBBLE_INSET_X - 1;
 /** The presentation by value: the roster hands a new bot object on every refresh. */
 export function useBotChatPresentation(
   bot: { readonly id: string; readonly name: string; readonly avatar: MatterBotAvatar } | null,
+  direct: boolean,
 ): BotChatPresentation | null {
   const id = bot?.id ?? null;
   const name = bot?.name ?? "";
   const avatarKey = bot === null ? "" : JSON.stringify(bot.avatar);
   return useMemo(
-    () => (id === null ? null : { id, name, avatar: JSON.parse(avatarKey) as MatterBotAvatar }),
-    [id, name, avatarKey],
+    () =>
+      id === null ? null : { direct, id, name, avatar: JSON.parse(avatarKey) as MatterBotAvatar },
+    [direct, id, name, avatarKey],
   );
 }

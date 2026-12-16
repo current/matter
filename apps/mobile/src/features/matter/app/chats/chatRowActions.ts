@@ -1,3 +1,7 @@
+import { DEFAULT_THREAD_SWIPES } from "@t3tools/client-runtime/state/thread-list";
+import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { copyThreadReference } from "../../../../lib/copyThreadReference";
+import { useDevicePreferences } from "../settings/appearance/useDevicePreferences";
 import { useAtomValue } from "@effect/atom-react";
 import { MATTER_MARK_READ_MENU_ID } from "@t3tools/client-runtime/matter/thread-menu";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -36,6 +40,7 @@ export interface ChatSwipeAction {
 
 export interface ChatRowActionSet {
   /** Swipe right: read state, then pin. */
+  readonly fullSwipe: boolean;
   readonly leading: ReadonlyArray<ChatSwipeAction>;
   /** Swipe left: archive (outermost), then snooze or wake. */
   readonly trailing: ReadonlyArray<ChatSwipeAction>;
@@ -68,6 +73,7 @@ export function useChatRowActions() {
   const m = useMessages();
   const dark = useColorScheme() === "dark";
   const actions = useThreadListActions();
+  const swipes = useDevicePreferences().preferences?.threadSwipes ?? DEFAULT_THREAD_SWIPES;
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const permissions = useAtomValue(threadRowPermissionsAtom);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
@@ -224,7 +230,26 @@ export function useChatRowActions() {
         displayInline: true,
         subactions: group,
       }));
-    return { leading: only([read, pin]), trailing: only([archive, snooze]), menu };
+    const options = {
+      settle: archive,
+      snooze,
+      pin,
+      "mark-unread": read,
+      "copy-thread": {
+        id: "copy-thread",
+        label: gt`Copy thread`,
+        symbol: "text.bubble",
+        color: "blue",
+      },
+    } satisfies Record<string, ChatSwipeAction | null>;
+    const primary = options[swipes.full];
+    const trailing = only([primary, options[swipes.secondary]]);
+    return {
+      leading: only([read, pin]).filter((action) => !trailing.includes(action)),
+      trailing,
+      menu,
+      fullSwipe: primary !== null && trailing[0] === primary,
+    };
   };
 
   const run = (thread: EnvironmentThreadShell, id: string) => {
@@ -252,6 +277,19 @@ export function useChatRowActions() {
         return actions.confirmDeleteThread(thread);
       case "rename":
         return actions.renameThread(thread);
+      case "copy-thread": {
+        const target = threadChipCopyTarget(
+          { environmentId: thread.environmentId, threadId: thread.id },
+          thread.title,
+          undefined,
+          m,
+        );
+        return void copyThreadReference(target).then((copied) => {
+          if (!copied) Dialog.alert(target.failureTitle, gt`Try copying this thread again.`);
+        });
+      }
+      case "snooze":
+        return setCustomSnooze(thread);
       case "copy-thread-id":
         return copyTextWithHaptic(thread.id, { target: "thread-id" });
       case MATTER_MARK_READ_MENU_ID:
@@ -283,6 +321,9 @@ export function useChatRowActions() {
 
   return {
     actionsFor,
+    actions,
+    environments,
+    permissions,
     run,
     /** The chat whose Custom… snooze sheet is open. */
     customSnooze,

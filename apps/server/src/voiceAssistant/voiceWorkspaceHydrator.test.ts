@@ -5,11 +5,14 @@ import {
   NodeId,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
   type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItem,
   type Project,
@@ -18,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import type { VoiceWorkspaceContext } from "../../../../matter/voice-assistant/types.ts";
+import { voiceWorkspacePrompt } from "../matter/voiceRuntime/voiceWorkspaceDigest.ts";
 import type { ActiveThreadListEntry } from "../orchestration-v2/ProjectionStore.ts";
 import {
   hydrateVoiceWorkspaceContext,
@@ -71,6 +75,13 @@ function makeShell(overrides: {
   readonly providerInstanceId?: string;
   readonly model?: string;
   readonly branch?: string | null;
+  readonly latestRunId?: string | null;
+  readonly activeRunId?: string | null;
+  readonly activityRunStatus?: OrchestrationV2ThreadShell["activityRunStatus"];
+  readonly latestRunStartedAtMs?: number | null;
+  readonly latestUserMessageAtMs?: number | null;
+  readonly pendingBackgroundTasks?: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
+  readonly runningSubagentCount?: number;
 }): OrchestrationV2ThreadShell {
   const updatedAt = DateTime.makeUnsafe(overrides.updatedAtMs ?? BASE_NOW_MS);
   const id = ThreadId.make(overrides.id);
@@ -88,7 +99,7 @@ function makeShell(overrides: {
     },
     runtimeMode: "approval-required",
     interactionMode: "default",
-    branch: overrides.branch ?? "main",
+    branch: overrides.branch === undefined ? "main" : overrides.branch,
     worktreePath: null,
     lineage: {
       parentThreadId: parentId,
@@ -97,14 +108,31 @@ function makeShell(overrides: {
     },
     forkedFrom: null,
     activeProviderThreadId: null,
-    latestRunId: null,
-    activeRunId: null,
+    latestRunId: overrides.latestRunId ? RunId.make(overrides.latestRunId) : null,
+    activeRunId: overrides.activeRunId ? RunId.make(overrides.activeRunId) : null,
+    ...(overrides.activityRunStatus !== undefined
+      ? { activityRunStatus: overrides.activityRunStatus }
+      : {}),
+    ...(overrides.latestRunStartedAtMs !== undefined
+      ? {
+          latestRunStartedAt:
+            overrides.latestRunStartedAtMs === null
+              ? null
+              : DateTime.makeUnsafe(overrides.latestRunStartedAtMs),
+        }
+      : {}),
     status: overrides.status ?? "idle",
     pendingRuntimeRequest: overrides.pendingRuntimeRequest ?? null,
     latestVisibleMessage: overrides.latestVisibleMessage ?? null,
-    latestUserMessageAt: null,
+    latestUserMessageAt:
+      overrides.latestUserMessageAtMs != null
+        ? DateTime.makeUnsafe(overrides.latestUserMessageAtMs)
+        : null,
     hasActionableProposedPlan: false,
-    pendingBackgroundTasks: [],
+    pendingBackgroundTasks: overrides.pendingBackgroundTasks ?? [],
+    ...(overrides.runningSubagentCount !== undefined
+      ? { runningSubagentCount: overrides.runningSubagentCount }
+      : {}),
     providerInstanceHistory: [],
     itemCount: 0,
     visibleItemCount: 0,
@@ -193,8 +221,500 @@ describe("voiceWorkspaceHydrator", () => {
       assert.strictEqual(context.threads.length, 1);
       assert.strictEqual(context.threads[0]?.botName, "Orchid");
       assert.strictEqual(context.threads[0]?.projectTitle, "Website");
+      assert.strictEqual(context.threads[0]?.branch, "main");
+      assert.strictEqual(context.threads[0]?.activeChildCount, 0);
       assert.strictEqual(context.threads[0]?.latestAssistantMessage, "Ready");
     }),
+  );
+
+  it.effect(
+    "connects scoped branch and deduplicated running child count without exposing other thread titles or content",
+    () =>
+      Effect.gen(function* () {
+        const main = makeShell({ id: "matter-bot-1", projectId: "p", title: "Orchid" });
+        const topic = makeShell({
+          id: "matter-topic-2",
+          rootThreadId: main.id,
+          projectId: "p",
+          title: "Release plan",
+          branch: "feat/ios-voice",
+          status: "completed",
+          runningSubagentCount: 1,
+          pendingBackgroundTasks: [
+            { kind: "subagent", taskId: "native-1" },
+            { kind: "command", taskId: "cmd-1" },
+          ],
+        });
+        const directLiveChild = makeShell({
+          id: "child-live",
+          projectId: "p",
+          title: "Secret Subagent Title",
+          parentThreadId: topic.id,
+          rootThreadId: main.id,
+          relationshipToParent: "subagent",
+          status: "running",
+        });
+        const directDoneChild = makeShell({
+          id: "child-done",
+          projectId: "p",
+          title: "Finished Subagent",
+          parentThreadId: topic.id,
+          rootThreadId: main.id,
+          relationshipToParent: "subagent",
+          status: "completed",
+        });
+        const siblingTopic = makeShell({
+          id: "matter-topic-other",
+          rootThreadId: main.id,
+          projectId: "p",
+          title: "Private Sibling Topic",
+          status: "running",
+        });
+        const otherTopicChild = makeShell({
+          id: "child-other-topic",
+          projectId: "p",
+          title: "Other Topic Subagent",
+          parentThreadId: siblingTopic.id,
+          rootThreadId: main.id,
+          relationshipToParent: "subagent",
+          status: "running",
+        });
+
+        const shells = [
+          main,
+          topic,
+          directLiveChild,
+          directDoneChild,
+          siblingTopic,
+          otherTopicChild,
+        ];
+        const recordReads: Array<{
+          readonly id: string;
+          readonly fields: ReadonlyArray<string>;
+        }> = [];
+        const snapshotRequests: Array<ReadonlyArray<string>> = [];
+
+        const context = yield* voiceChatContext({
+          environmentId: LOCAL_ENV,
+          threadId: topic.id,
+          projectService: {
+            getById: () => Effect.succeedSome(makeProject({ id: "p", title: "Website" })),
+          },
+          threadManagement: {
+            listActiveShellIndex: () =>
+              Effect.succeed(
+                shells.map((s) => ({
+                  id: s.id,
+                  projectId: s.projectId,
+                  lineage: s.lineage,
+                  settledOverride: null,
+                  settledAt: null,
+                  pinnedAt: null,
+                  pinOrderKey: null,
+                  snoozedUntil: null,
+                  mayBeLive: s.status === "running",
+                  hasRemoteTasks: false,
+                })),
+              ),
+            getShellSnapshot: (opts) => {
+              snapshotRequests.push(opts?.threadIds ?? []);
+              return Effect.succeed({
+                schemaVersion: 1,
+                snapshotSequence: 1,
+                threads: shells.filter((s) => opts?.threadIds?.includes(s.id)),
+                archivedThreads: [],
+              });
+            },
+            getThreadRecords: (id, fields) => {
+              recordReads.push({ id, fields: [...fields] });
+              const subagents: ReadonlyArray<
+                Pick<OrchestrationV2Subagent, "id" | "threadId" | "status" | "childThreadId">
+              > = [
+                {
+                  id: NodeId.make("sub-direct"),
+                  threadId: topic.id,
+                  status: "running",
+                  childThreadId: directLiveChild.id,
+                },
+                {
+                  id: NodeId.make("native-1"),
+                  threadId: topic.id,
+                  status: "running",
+                  childThreadId: null,
+                },
+                {
+                  id: NodeId.make("sub-done"),
+                  threadId: topic.id,
+                  status: "completed",
+                  childThreadId: directDoneChild.id,
+                },
+              ];
+              return Effect.succeed({
+                messages: [
+                  { role: "user", text: "Audit release" },
+                  { role: "assistant", text: "Started two checks." },
+                ],
+                runs: [],
+                subagents,
+              } as never);
+            },
+          },
+        });
+
+        assert.deepStrictEqual(recordReads, [
+          { id: topic.id, fields: ["messages", "runs", "subagents"] },
+        ]);
+        assert.isFalse(
+          snapshotRequests.some(
+            (ids) => ids.includes(siblingTopic.id) || ids.includes(otherTopicChild.id),
+          ),
+        );
+        assert.strictEqual(context.threads.length, 1);
+        assert.strictEqual(context.threads[0]?.branch, "feat/ios-voice");
+        assert.strictEqual(context.threads[0]?.activeChildCount, 2);
+        assert.isUndefined(context.threads[0]?.childTitles);
+        assert.strictEqual(context.threads[0]?.status, "running");
+
+        const prompt = voiceWorkspacePrompt(context);
+        for (const expected of [
+          '"bot":"Orchid"',
+          '"project":"Website"',
+          '"branch":"feat/ios-voice"',
+          '"status":"working"',
+          '"generating":true',
+          '"activeSubagents":2',
+        ]) {
+          assert.include(prompt, expected);
+        }
+        for (const forbidden of [
+          "Secret Subagent Title",
+          "subagentTitles",
+          "Private Sibling Topic",
+          "Other Topic Subagent",
+        ]) {
+          assert.notInclude(prompt, forbidden);
+        }
+      }),
+  );
+
+  it.effect(
+    "tracks accurate in-flight run status and never presents an old reply as the new answer",
+    () =>
+      Effect.gen(function* () {
+        const readContext = (input: {
+          readonly shell: OrchestrationV2ThreadShell;
+          readonly messages?: ReadonlyArray<Record<string, unknown>>;
+          readonly runs?: ReadonlyArray<Pick<OrchestrationV2Run, "id" | "ordinal" | "status">>;
+        }) =>
+          voiceChatContext({
+            environmentId: LOCAL_ENV,
+            threadId: input.shell.id,
+            projectService: {
+              getById: () => Effect.succeedSome(makeProject({ id: "p", title: "Website" })),
+            },
+            threadManagement: {
+              getShellSnapshot: (opts) =>
+                Effect.succeed({
+                  schemaVersion: 1,
+                  snapshotSequence: 1,
+                  threads: opts?.threadIds?.includes(input.shell.id) ? [input.shell] : [],
+                  archivedThreads: [],
+                }),
+              ...(input.messages !== undefined || input.runs !== undefined
+                ? {
+                    getThreadRecords: () =>
+                      Effect.succeed({
+                        messages: input.messages ?? [],
+                        runs: input.runs ?? [],
+                        subagents: [],
+                      } as never),
+                  }
+                : {}),
+            },
+          });
+
+        // 1. New run in flight in records.runs while shell still says completed + stale latestVisibleMessage.
+        const laggedShell = makeShell({
+          id: "thread-in-flight",
+          projectId: "p",
+          title: "Release plan",
+          status: "completed",
+          latestRunId: "run-1",
+          latestVisibleMessage: {
+            id: MessageId.make("m-old"),
+            role: "assistant",
+            text: "Old finished reply",
+            updatedAt: DateTime.makeUnsafe(BASE_NOW_MS - 10_000),
+          },
+        });
+        const awaitingNewReply = yield* readContext({
+          shell: laggedShell,
+          runs: [
+            { id: RunId.make("run-1"), ordinal: 1, status: "completed" },
+            { id: RunId.make("run-2"), ordinal: 2, status: "running" },
+          ],
+          messages: [
+            { role: "user", text: "Check build", runId: RunId.make("run-1"), streaming: false },
+            {
+              role: "assistant",
+              text: "Old finished reply",
+              runId: RunId.make("run-1"),
+              streaming: false,
+            },
+            {
+              role: "user",
+              text: "Now run iOS tests",
+              runId: RunId.make("run-2"),
+              streaming: false,
+            },
+          ],
+        });
+        assert.strictEqual(awaitingNewReply.threads[0]?.status, "running");
+        assert.strictEqual(awaitingNewReply.threads[0]?.latestUserMessage, "Now run iOS tests");
+        assert.isNull(awaitingNewReply.threads[0]?.latestAssistantMessage);
+        const awaitingPrompt = voiceWorkspacePrompt(awaitingNewReply);
+        assert.include(awaitingPrompt, '"generating":true');
+        assert.include(awaitingPrompt, '"latestReply":null');
+        assert.notInclude(awaitingPrompt, "Old finished reply");
+
+        // 2. Empty streaming placeholder must keep status running and never fall back to old reply.
+        const emptyStreaming = yield* readContext({
+          shell: laggedShell,
+          messages: [
+            { role: "user", text: "Check build", streaming: false },
+            { role: "assistant", text: "Old finished reply", streaming: false },
+            { role: "user", text: "Now run iOS tests", streaming: false },
+            { role: "assistant", text: "   ", streaming: true },
+          ],
+        });
+        assert.strictEqual(emptyStreaming.threads[0]?.status, "running");
+        assert.isNull(emptyStreaming.threads[0]?.latestAssistantMessage);
+
+        // 3. Partial streaming text for the current turn is surfaced while keeping generating=true.
+        const partialStreaming = yield* readContext({
+          shell: laggedShell,
+          messages: [
+            { role: "user", text: "Check build", runId: RunId.make("run-1"), streaming: false },
+            {
+              role: "assistant",
+              text: "Old finished reply",
+              runId: RunId.make("run-1"),
+              streaming: false,
+            },
+            {
+              role: "user",
+              text: "Now run iOS tests",
+              runId: RunId.make("run-2"),
+              streaming: false,
+            },
+            {
+              role: "assistant",
+              text: "Running iOS suite now...",
+              runId: RunId.make("run-2"),
+              streaming: true,
+            },
+          ],
+        });
+        assert.strictEqual(partialStreaming.threads[0]?.status, "running");
+        assert.strictEqual(
+          partialStreaming.threads[0]?.latestAssistantMessage,
+          "Running iOS suite now...",
+        );
+        const streamingPrompt = voiceWorkspacePrompt(partialStreaming);
+        assert.include(streamingPrompt, '"generating":true');
+        assert.include(streamingPrompt, "Running iOS suite now...");
+
+        // 4. Wake/continuation run in flight (no new user message) hides previous run's assistant reply.
+        const continuation = yield* readContext({
+          shell: makeShell({
+            id: "thread-in-flight",
+            projectId: "p",
+            title: "Release plan",
+            status: "running",
+            activeRunId: "run-2",
+            latestRunId: "run-2",
+          }),
+          messages: [
+            { role: "user", text: "Deploy staging", runId: RunId.make("run-1"), streaming: false },
+            {
+              role: "assistant",
+              text: "Old deploy summary",
+              runId: RunId.make("run-1"),
+              streaming: false,
+            },
+          ],
+        });
+        assert.strictEqual(continuation.threads[0]?.status, "running");
+        assert.isNull(continuation.threads[0]?.latestAssistantMessage);
+
+        // 5. Completed run in records.runs supersedes a stale running shell.
+        const finished = yield* readContext({
+          shell: makeShell({
+            id: "thread-in-flight",
+            projectId: "p",
+            title: "Release plan",
+            status: "running",
+            activeRunId: "run-2",
+            latestRunId: "run-2",
+          }),
+          runs: [{ id: RunId.make("run-2"), ordinal: 2, status: "completed" }],
+          messages: [
+            {
+              role: "user",
+              text: "Now run iOS tests",
+              runId: RunId.make("run-2"),
+              streaming: false,
+            },
+            {
+              role: "assistant",
+              text: "All 12 iOS tests passed.",
+              runId: RunId.make("run-2"),
+              streaming: false,
+            },
+          ],
+        });
+        assert.strictEqual(finished.threads[0]?.status, "done");
+        assert.strictEqual(finished.threads[0]?.latestAssistantMessage, "All 12 iOS tests passed.");
+        assert.notInclude(voiceWorkspacePrompt(finished), '"generating":true');
+
+        // 6. Without message records, stale latestVisibleMessage older than latestUserMessageAt is suppressed.
+        const fallbackStale = yield* readContext({
+          shell: makeShell({
+            id: "thread-in-flight",
+            projectId: "p",
+            title: "Release plan",
+            status: "running",
+            latestUserMessageAtMs: BASE_NOW_MS,
+            latestVisibleMessage: {
+              id: MessageId.make("m-old"),
+              role: "assistant",
+              text: "Old fallback reply",
+              updatedAt: DateTime.makeUnsafe(BASE_NOW_MS - 5_000),
+            },
+          }),
+        });
+        assert.strictEqual(fallbackStale.threads[0]?.status, "running");
+        assert.isNull(fallbackStale.threads[0]?.latestAssistantMessage);
+      }),
+  );
+
+  it.effect(
+    "preserves machine isolation and omits sensitive pending approval or input request payloads",
+    () =>
+      Effect.gen(function* () {
+        const approvalShell = makeShell({
+          id: "thread-approval",
+          projectId: "p",
+          title: "Deploy Script",
+          status: "waiting",
+          branch: "release/v2",
+          pendingRuntimeRequest: {
+            id: RuntimeRequestId.make("req-cmd"),
+            kind: "command",
+            createdAt: DateTime.makeUnsafe(BASE_NOW_MS),
+          },
+        });
+        const secretInputShell = makeShell({
+          id: "thread-secret",
+          projectId: "p",
+          title: "Prod Secrets",
+          status: "waiting",
+          pendingRuntimeRequest: {
+            id: RuntimeRequestId.make("req-secret"),
+            kind: "user_input",
+            userOnly: true,
+            createdAt: DateTime.makeUnsafe(BASE_NOW_MS),
+          },
+        });
+
+        const runWithProjection = (shell: OrchestrationV2ThreadShell) =>
+          voiceChatContext({
+            environmentId: LOCAL_ENV,
+            threadId: shell.id,
+            projectService: {
+              getById: () => Effect.succeedSome(makeProject({ id: "p", title: "Website" })),
+            },
+            threadManagement: {
+              getShellSnapshot: (opts) =>
+                Effect.succeed({
+                  schemaVersion: 1,
+                  snapshotSequence: 1,
+                  threads: opts?.threadIds?.includes(shell.id) ? [shell] : [],
+                  archivedThreads: [],
+                }),
+              getThreadProjection: () =>
+                Effect.succeed({
+                  messages: [{ role: "user", text: "Prepare release" }],
+                  runs: [],
+                  subagents: [],
+                  runtimeRequests: [
+                    {
+                      id: shell.pendingRuntimeRequest!.id,
+                      kind: shell.pendingRuntimeRequest!.kind,
+                      status: "pending",
+                    },
+                  ],
+                  turnItems: [
+                    {
+                      type: "approval_request",
+                      requestId: RuntimeRequestId.make("req-cmd"),
+                      prompt:
+                        "curl -H 'Authorization: Bearer top-secret-token' https://prod.internal",
+                      reason: "Push with prod token",
+                    },
+                    {
+                      type: "user_input_request",
+                      requestId: RuntimeRequestId.make("req-secret"),
+                      questions: [
+                        {
+                          id: "key",
+                          header: "API Key",
+                          question: "Paste the production API secret",
+                          options: [{ label: "Use vault secret" }],
+                        },
+                      ],
+                    },
+                  ],
+                } as never),
+            },
+          });
+
+        const approvalCtx = yield* runWithProjection(approvalShell);
+        assert.strictEqual(approvalCtx.activeEnvironmentId, LOCAL_ENV);
+        assert.strictEqual(approvalCtx.threads[0]?.environmentId, LOCAL_ENV);
+        assert.strictEqual(approvalCtx.threads[0]?.status, "approval");
+        assert.deepStrictEqual(approvalCtx.pendingApprovals, []);
+        assert.deepStrictEqual(approvalCtx.pendingQuestions, []);
+        const approvalPrompt = voiceWorkspacePrompt(approvalCtx);
+        assert.include(approvalPrompt, '"status":"waiting for your approval"');
+        assert.include(approvalPrompt, '"branch":"release/v2"');
+        for (const sensitive of [
+          "top-secret-token",
+          "Bearer",
+          "Push with prod token",
+          "pendingApprovals",
+        ]) {
+          assert.notInclude(approvalPrompt, sensitive);
+        }
+
+        const inputCtx = yield* runWithProjection(secretInputShell);
+        assert.strictEqual(inputCtx.threads[0]?.status, "input");
+        assert.deepStrictEqual(inputCtx.pendingApprovals, []);
+        assert.deepStrictEqual(inputCtx.pendingQuestions, []);
+        const inputPrompt = voiceWorkspacePrompt(inputCtx);
+        assert.include(inputPrompt, '"status":"waiting for your answer"');
+        for (const sensitive of ["production API secret", "Use vault secret", "pendingQuestions"]) {
+          assert.notInclude(inputPrompt, sensitive);
+        }
+
+        // Strict machine isolation: switching activeEnvironmentId cannot read this host's chat.
+        const wrongHostPrompt = voiceWorkspacePrompt({
+          ...approvalCtx,
+          activeEnvironmentId: REMOTE_ENV,
+        });
+        assert.include(wrongHostPrompt, "unavailable");
+        assert.notInclude(wrongHostPrompt, "Deploy Script");
+      }),
   );
 
   it.effect(

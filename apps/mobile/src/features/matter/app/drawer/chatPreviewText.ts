@@ -3,6 +3,32 @@ import { msg, part, plural } from "gt-react-native";
 import type { MessageResolver } from "../../../../i18n/messages";
 import type { ChatPreview } from "./chatPreview";
 
+/** Localized live subagent count phrase ("1 subagent" / "2 subagents"). */
+export function subagentCountText(count: number, resolve: MessageResolver): string {
+  return resolve(
+    msg`${plural(
+      { count },
+      {
+        one: part`${{ count }} subagent`,
+        other: part`${{ count }} subagents`,
+      },
+    )}`,
+  );
+}
+
+function joinWithAnd(parts: ReadonlyArray<string>, resolve: MessageResolver): string {
+  if (parts.length <= 1) return parts.join("");
+  return resolve(msg`${{ items: parts.slice(0, -1).join(", ") }} and ${{ last: parts.at(-1)! }}`);
+}
+
+function withSubagents(
+  base: string,
+  subagents: number | undefined,
+  resolve: MessageResolver,
+): string {
+  return subagents && subagents > 0 ? `${base} · ${subagentCountText(subagents, resolve)}` : base;
+}
+
 /**
  * Line two's words for a chat, as the sidebar and the widgets say them; null leaves the row one
  * line, its mark carrying the state.
@@ -53,18 +79,57 @@ export function chatPreviewText(preview: ChatPreview, resolve: MessageResolver):
           )}`,
         );
       }
+      if (subagents > 0 || (commands > 0 && other > 0)) {
+        const parts: string[] = [];
+        if (subagents > 0) parts.push(subagentCountText(subagents, resolve));
+        if (commands > 0) {
+          parts.push(
+            resolve(
+              msg`${plural(
+                { count: commands },
+                {
+                  one: part`${{ count: commands }} command`,
+                  other: part`${{ count: commands }} commands`,
+                },
+              )}`,
+            ),
+          );
+        }
+        if (other > 0) {
+          parts.push(
+            resolve(
+              msg`${plural(
+                { count: other },
+                {
+                  one: part`${{ count: other }} background task`,
+                  other: part`${{ count: other }} background tasks`,
+                },
+              )}`,
+            ),
+          );
+        }
+        return resolve(msg`Waiting on ${{ groups: joinWithAnd(parts, resolve) }}`);
+      }
       return resolve(msg`Waiting on background work`);
     }
     case "starting":
-      return resolve(msg`Starting…`);
+      return withSubagents(resolve(msg`Starting…`), preview.subagents, resolve);
     case "queued":
-      return resolve(msg({ context: "a chat's next run waits its turn to start" })`Queued`);
+      return withSubagents(
+        resolve(msg({ context: "a chat's next run waits its turn to start" })`Queued`),
+        preview.subagents,
+        resolve,
+      );
     case "finishing":
-      return resolve(msg`Wrapping up…`);
+      return withSubagents(resolve(msg`Wrapping up…`), preview.subagents, resolve);
     case "responding":
-      return preview.provider === null
-        ? resolve(msg`Responding…`)
-        : resolve(msg`${{ provider: preview.provider }} is responding…`);
+      return withSubagents(
+        preview.provider === null
+          ? resolve(msg`Responding…`)
+          : resolve(msg`${{ provider: preview.provider }} is responding…`),
+        preview.subagents,
+        resolve,
+      );
     case "none":
       return null;
   }

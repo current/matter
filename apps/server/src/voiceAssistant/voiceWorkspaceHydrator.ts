@@ -1,13 +1,17 @@
 import {
   isLiveSubagentShell,
   isMatterBotFamilyThread,
+  isOrchestrationV2WorkActive,
   ProviderRequestKind,
   ThreadId,
   type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItem,
   type Project,
+  type RunId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -59,6 +63,23 @@ interface HydratedThreadDetails {
   readonly latestAssistantMessage: string | null;
 }
 
+type ConversationMessageRecord = Pick<OrchestrationV2ConversationMessage, "role" | "text"> &
+  Partial<
+    Pick<OrchestrationV2ConversationMessage, "runId" | "streaming" | "updatedAt" | "idleCompaction">
+  >;
+
+type ScopedRunRecord = Pick<OrchestrationV2Run, "id" | "status"> &
+  Partial<Pick<OrchestrationV2Run, "ordinal" | "queueHeld" | "requestedAt" | "startedAt">>;
+
+type ScopedSubagentRecord = Pick<OrchestrationV2Subagent, "id" | "status"> &
+  Partial<Pick<OrchestrationV2Subagent, "threadId" | "runId" | "childThreadId" | "nativeTaskRef">>;
+
+interface ScopedThreadDetails {
+  readonly messages: ReadonlyArray<ConversationMessageRecord>;
+  readonly runs: ReadonlyArray<ScopedRunRecord>;
+  readonly subagents: ReadonlyArray<ScopedSubagentRecord>;
+}
+
 function compactSnippet(value: string | null | undefined, max: number): string | null {
   if (!value) return null;
   const compact = value.replace(/\s+/g, " ").trim();
@@ -67,24 +88,62 @@ function compactSnippet(value: string | null | undefined, max: number): string |
 }
 
 function latestMessagesFromRecords(
-  messages: ReadonlyArray<Pick<OrchestrationV2ConversationMessage, "role" | "text">>,
+  messages: ReadonlyArray<ConversationMessageRecord>,
+  options?: {
+    readonly inFlightRunId?: RunId | null;
+    readonly inFlightRunStartedAtMs?: number | null;
+  },
 ): {
   readonly latestUserMessage: string | null;
   readonly latestAssistantMessage: string | null;
+  readonly hasStreamingAssistant: boolean;
+  readonly hasMessages: boolean;
 } {
-  let latestUserMessage: string | null = null;
-  let latestAssistantMessage: string | null = null;
+  let latestUserIndex = -1;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
-    if (!message) continue;
-    if (latestUserMessage === null && message.role === "user") {
-      latestUserMessage = compactSnippet(message.text, 200);
-    } else if (latestAssistantMessage === null && message.role === "assistant") {
+    if (!message || message.role !== "user" || message.idleCompaction !== undefined) continue;
+    latestUserIndex = index;
+    break;
+  }
+
+  const latestUserMessage =
+    latestUserIndex >= 0 ? compactSnippet(messages[latestUserIndex]?.text, 200) : null;
+  const inFlightRunId = options?.inFlightRunId ?? null;
+  const inFlightRunStartedAtMs = options?.inFlightRunStartedAtMs ?? null;
+
+  let latestAssistantMessage: string | null = null;
+  let hasStreamingAssistant = false;
+  for (let index = messages.length - 1; index > latestUserIndex; index--) {
+    const message = messages[index];
+    if (!message || message.role !== "assistant") continue;
+    const isFromOtherRun =
+      inFlightRunId !== null &&
+      message.runId !== undefined &&
+      message.runId !== null &&
+      message.runId !== inFlightRunId;
+    if (isFromOtherRun) continue;
+    if (message.streaming === true) {
+      hasStreamingAssistant = true;
+    } else if (
+      inFlightRunStartedAtMs !== null &&
+      (message.runId === undefined || message.runId === null) &&
+      message.updatedAt !== undefined &&
+      DateTime.toEpochMillis(message.updatedAt) < inFlightRunStartedAtMs
+    ) {
+      continue;
+    }
+    if (latestAssistantMessage === null) {
       latestAssistantMessage = compactSnippet(message.text, 280);
     }
-    if (latestUserMessage !== null && latestAssistantMessage !== null) break;
   }
-  return { latestUserMessage, latestAssistantMessage };
+
+  return {
+    latestUserMessage,
+    latestAssistantMessage,
+    hasStreamingAssistant,
+    hasMessages: messages.length > 0,
+  };
 }
 
 function extractPendingRequestsFromRecords(input: {
@@ -171,8 +230,10 @@ function mapShellStatus(
   }
   if (
     LIVE_RUN_STATUSES.has(shell.status) ||
+    shell.activeRunId !== null ||
     (shell.activityRunStatus ?? null) !== null ||
-    (shell.pendingBackgroundTasks?.length ?? 0) > 0
+    (shell.pendingBackgroundTasks?.length ?? 0) > 0 ||
+    (shell.runningSubagentCount ?? 0) > 0
   ) {
     return "running";
   }
@@ -689,6 +750,273 @@ export const hydrateVoiceWorkspaceContext = Effect.fn(
   };
 });
 
+const isLiveRunRecord = (run: ScopedRunRecord): boolean =>
+  LIVE_RUN_STATUSES.has(run.status) && run.queueHeld !== true;
+
+function resolveScopedRunState(
+  shell: OrchestrationV2ThreadShell,
+  runs: ReadonlyArray<ScopedRunRecord>,
+) {
+  const unheldRuns = runs.filter((run) => run.status !== "rolled_back" && run.queueHeld !== true);
+  const sortedRuns = unheldRuns
+    .map((run, index) => ({ run, index }))
+    .toSorted((left, right) => {
+      const ordinalDiff = (right.run.ordinal ?? 0) - (left.run.ordinal ?? 0);
+      return ordinalDiff !== 0 ? ordinalDiff : right.index - left.index;
+    })
+    .map((entry) => entry.run);
+
+  const latestRun = sortedRuns[0] ?? null;
+  const liveRun = sortedRuns.find(isLiveRunRecord) ?? null;
+
+  if (liveRun !== null) {
+    const startedAt = liveRun.startedAt ?? liveRun.requestedAt ?? null;
+    return {
+      latestRun,
+      liveRun,
+      inFlightRunId: liveRun.id,
+      inFlightRunStartedAtMs: startedAt !== null ? DateTime.toEpochMillis(startedAt) : null,
+      isRunInFlight: true,
+    };
+  }
+
+  const shellRunLive =
+    LIVE_RUN_STATUSES.has(shell.status) ||
+    shell.activeRunId !== null ||
+    (shell.activityRunStatus ?? null) !== null;
+  const shellTargetRunId = shell.activeRunId ?? shell.latestRunId;
+  const runsCoverShellRun =
+    unheldRuns.length > 0 &&
+    (shellTargetRunId === null || unheldRuns.some((run) => run.id === shellTargetRunId));
+
+  if (!runsCoverShellRun && shellRunLive) {
+    const startedAt =
+      shell.activityRunStartedAt ?? shell.latestRunStartedAt ?? shell.latestRunRequestedAt ?? null;
+    return {
+      latestRun,
+      liveRun: null,
+      inFlightRunId: shellTargetRunId,
+      inFlightRunStartedAtMs: startedAt !== null ? DateTime.toEpochMillis(startedAt) : null,
+      isRunInFlight: true,
+    };
+  }
+
+  return {
+    latestRun,
+    liveRun: null,
+    inFlightRunId: null,
+    inFlightRunStartedAtMs: null,
+    isRunInFlight: false,
+  };
+}
+
+function countScopedRunningChildren(input: {
+  readonly shell: OrchestrationV2ThreadShell;
+  readonly subagents: ReadonlyArray<ScopedSubagentRecord>;
+  readonly rolledBackRunIds: ReadonlySet<string>;
+  readonly liveDirectChildIds: ReadonlyArray<ThreadId>;
+}): number {
+  const { shell, subagents, rolledBackRunIds, liveDirectChildIds } = input;
+  const liveChildThreadIds = new Set<string>();
+  const liveSubagentKeys = new Set<string>();
+  const claimedTaskIds = new Set<string>();
+
+  for (const subagent of subagents) {
+    if (subagent.threadId !== undefined && subagent.threadId !== shell.id) continue;
+    if (subagent.runId != null && rolledBackRunIds.has(subagent.runId)) continue;
+    if (!isOrchestrationV2WorkActive(subagent.status)) continue;
+    claimedTaskIds.add(subagent.id);
+    if (subagent.nativeTaskRef?.nativeId) {
+      claimedTaskIds.add(subagent.nativeTaskRef.nativeId);
+    }
+    if (subagent.childThreadId) {
+      liveChildThreadIds.add(subagent.childThreadId);
+    } else {
+      liveSubagentKeys.add(subagent.id);
+    }
+  }
+
+  for (const task of shell.pendingBackgroundTasks ?? []) {
+    if (task.kind !== "subagent") continue;
+    if (task.childThreadId) {
+      liveChildThreadIds.add(task.childThreadId);
+      if (task.taskId.length > 0) claimedTaskIds.add(task.taskId);
+      continue;
+    }
+    if (task.taskId.length > 0 && !claimedTaskIds.has(task.taskId)) {
+      claimedTaskIds.add(task.taskId);
+      liveSubagentKeys.add(task.taskId);
+    }
+  }
+
+  for (const childId of liveDirectChildIds) {
+    liveChildThreadIds.add(childId);
+  }
+
+  const counted = liveChildThreadIds.size + liveSubagentKeys.size;
+  const fromShellCount =
+    typeof shell.runningSubagentCount === "number" && shell.runningSubagentCount > 0
+      ? shell.runningSubagentCount
+      : 0;
+  return Math.max(fromShellCount, counted);
+}
+
+function mapScopedStatus(input: {
+  readonly shell: OrchestrationV2ThreadShell;
+  readonly runState: ReturnType<typeof resolveScopedRunState>;
+  readonly hasStreamingAssistant: boolean;
+  readonly activeChildCount: number;
+}): VoiceWorkspaceThreadSummary["status"] {
+  const { shell, runState, hasStreamingAssistant, activeChildCount } = input;
+  const hasNewerLiveRun =
+    runState.liveRun !== null &&
+    (shell.activeRunId !== null || shell.latestRunId !== null) &&
+    runState.liveRun.id !== shell.activeRunId &&
+    runState.liveRun.id !== shell.latestRunId;
+
+  if (!hasNewerLiveRun) {
+    if (
+      shell.pendingRuntimeRequest !== null &&
+      isApprovalRequestKind(shell.pendingRuntimeRequest.kind)
+    ) {
+      return "approval";
+    }
+    if (shell.pendingRuntimeRequest?.kind === "user_input") {
+      return "input";
+    }
+  }
+  if (
+    runState.isRunInFlight ||
+    hasStreamingAssistant ||
+    activeChildCount > 0 ||
+    (shell.pendingBackgroundTasks?.length ?? 0) > 0
+  ) {
+    return "running";
+  }
+  if (runState.latestRun !== null) {
+    if (runState.latestRun.status === "failed") {
+      return shell.lastErrorClass === "usage_limit" || shell.usageLimitResetAt
+        ? "limited"
+        : "failed";
+    }
+    if (runState.latestRun.status === "completed") {
+      return "done";
+    }
+    return "idle";
+  }
+  return mapShellStatus(shell, undefined);
+}
+
+function fallbackScopedVisibleMessages(input: {
+  readonly shell: OrchestrationV2ThreadShell;
+  readonly inFlightRunStartedAtMs: number | null;
+  readonly isRunInFlight: boolean;
+}): {
+  readonly latestUserMessage: string | null;
+  readonly latestAssistantMessage: string | null;
+} {
+  const last = input.shell.latestVisibleMessage;
+  if (!last) return { latestUserMessage: null, latestAssistantMessage: null };
+  if (last.role === "user") {
+    return { latestUserMessage: compactSnippet(last.text, 200), latestAssistantMessage: null };
+  }
+  if (last.role !== "assistant") {
+    return { latestUserMessage: null, latestAssistantMessage: null };
+  }
+  const lastMs = DateTime.toEpochMillis(last.updatedAt);
+  const userMs =
+    input.shell.latestUserMessageAt !== null
+      ? DateTime.toEpochMillis(input.shell.latestUserMessageAt)
+      : null;
+  if (userMs !== null && userMs > lastMs) {
+    return { latestUserMessage: null, latestAssistantMessage: null };
+  }
+  if (
+    input.isRunInFlight &&
+    input.inFlightRunStartedAtMs !== null &&
+    input.inFlightRunStartedAtMs > lastMs
+  ) {
+    return { latestUserMessage: null, latestAssistantMessage: null };
+  }
+  return { latestUserMessage: null, latestAssistantMessage: compactSnippet(last.text, 280) };
+}
+
+const readScopedThreadDetails = Effect.fn("voiceWorkspaceHydrator.readScopedThreadDetails")(
+  function* (input: {
+    readonly threadManagement: VoiceHydratorThreadManagement;
+    readonly threadId: ThreadId;
+  }): Effect.fn.Return<ScopedThreadDetails | null> {
+    const { threadManagement, threadId } = input;
+    if (typeof threadManagement.getThreadRecords === "function") {
+      const records = yield* threadManagement
+        .getThreadRecords(threadId, ["messages", "runs", "subagents"] as const)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (records === null) return null;
+      return {
+        messages: Array.isArray(records.messages) ? records.messages : [],
+        runs: "runs" in records && Array.isArray(records.runs) ? records.runs : [],
+        subagents:
+          "subagents" in records && Array.isArray(records.subagents) ? records.subagents : [],
+      };
+    }
+    if (typeof threadManagement.getThreadProjection === "function") {
+      const projection = yield* threadManagement
+        .getThreadProjection(threadId)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (projection === null) return null;
+      return {
+        messages: projection.messages,
+        runs: projection.runs,
+        subagents: projection.subagents,
+      };
+    }
+    return null;
+  },
+);
+
+const listDirectLiveChildIds = Effect.fn("voiceWorkspaceHydrator.listDirectLiveChildIds")(
+  function* (input: {
+    readonly threadManagement: VoiceHydratorThreadManagement;
+    readonly parentShell: OrchestrationV2ThreadShell;
+  }): Effect.fn.Return<ReadonlyArray<ThreadId>> {
+    const { threadManagement, parentShell } = input;
+    if (
+      typeof threadManagement.listActiveShellIndex !== "function" ||
+      typeof threadManagement.getShellSnapshot !== "function"
+    ) {
+      return [];
+    }
+    const shellIndex = yield* threadManagement
+      .listActiveShellIndex()
+      .pipe(Effect.orElseSucceed(() => null));
+    if (shellIndex === null || shellIndex.length === 0) return [];
+    const matchesParentLineage = (lineage: OrchestrationV2ThreadShell["lineage"]) =>
+      lineage.parentThreadId === parentShell.id &&
+      lineage.relationshipToParent === "subagent" &&
+      (lineage.rootThreadId === parentShell.lineage.rootThreadId ||
+        lineage.rootThreadId === parentShell.id);
+    const candidateChildIds = shellIndex.flatMap((entry) =>
+      entry.mayBeLive && entry.id !== parentShell.id && matchesParentLineage(entry.lineage)
+        ? [entry.id]
+        : [],
+    );
+    if (candidateChildIds.length === 0) return [];
+    const snapshot = yield* threadManagement
+      .getShellSnapshot({ location: "active", threadIds: candidateChildIds })
+      .pipe(Effect.orElseSucceed(() => null));
+    if (snapshot === null) return [];
+    return snapshot.threads.flatMap((child) =>
+      child.deletedAt === null &&
+      child.archivedAt === null &&
+      child.id !== parentShell.id &&
+      matchesParentLineage(child.lineage) &&
+      isLiveSubagentShell(child)
+        ? [child.id]
+        : [],
+    );
+  },
+);
+
 /** A scoped voice turn reads only its own messages, even when the bot has other conversations. */
 export const voiceChatContext = Effect.fn("voiceWorkspaceHydrator.voiceChatContext")(
   function* (input: {
@@ -730,17 +1058,56 @@ export const voiceChatContext = Effect.fn("voiceWorkspaceHydrator.voiceChatConte
       (!main || main.projectId !== shell.projectId || main.lineage.rootThreadId !== main.id)
     )
       return context;
-    const [project, details] = yield* Effect.all(
+    const [project, scopedDetails, liveDirectChildIds] = yield* Effect.all(
       [
         projectService.getById(shell.projectId).pipe(
           Effect.map(Option.getOrNull),
           Effect.orElseSucceed(() => null),
         ),
-        readThreadDetails({ threadManagement, environmentId, shell, includeRequests: false }),
+        readScopedThreadDetails({ threadManagement, threadId: shell.id }),
+        listDirectLiveChildIds({ threadManagement, parentShell: shell }),
       ],
       { concurrency: "unbounded" },
     );
-    const last = shell.latestVisibleMessage;
+    const runs = scopedDetails?.runs ?? [];
+    const rolledBackRunIds = new Set<string>(
+      runs.flatMap((run) => (run.status === "rolled_back" ? [run.id] : [])),
+    );
+    const runState = resolveScopedRunState(shell, runs);
+    const messageSummary =
+      scopedDetails !== null
+        ? latestMessagesFromRecords(scopedDetails.messages, {
+            inFlightRunId: runState.inFlightRunId,
+            inFlightRunStartedAtMs: runState.inFlightRunStartedAtMs,
+          })
+        : null;
+    const activeChildCount = countScopedRunningChildren({
+      shell,
+      subagents: scopedDetails?.subagents ?? [],
+      rolledBackRunIds,
+      liveDirectChildIds,
+    });
+    const status = mapScopedStatus({
+      shell,
+      runState,
+      hasStreamingAssistant: messageSummary?.hasStreamingAssistant ?? false,
+      activeChildCount,
+    });
+    const fallbackMessages =
+      messageSummary === null || !messageSummary.hasMessages
+        ? fallbackScopedVisibleMessages({
+            shell,
+            inFlightRunStartedAtMs: runState.inFlightRunStartedAtMs,
+            isRunInFlight:
+              runState.isRunInFlight || (messageSummary?.hasStreamingAssistant ?? false),
+          })
+        : null;
+    const latestUserMessage = messageSummary?.hasMessages
+      ? messageSummary.latestUserMessage
+      : (fallbackMessages?.latestUserMessage ?? null);
+    const latestAssistantMessage = messageSummary?.hasMessages
+      ? messageSummary.latestAssistantMessage
+      : (fallbackMessages?.latestAssistantMessage ?? null);
     const activeProject =
       project?.archivedAt === null && project.deletedAt === null && project.id === shell.projectId
         ? project
@@ -759,22 +1126,18 @@ export const voiceChatContext = Effect.fn("voiceWorkspaceHydrator.voiceChatConte
       threads: [
         {
           environmentId,
-          threadId,
+          threadId: shell.id,
           title: shell.title,
           projectId: shell.projectId,
           projectTitle: activeProject?.title ?? null,
           ...(bot && main ? { botName: main.title } : {}),
-          status: mapShellStatus(shell, undefined),
+          branch: shell.branch,
+          status,
           updatedAt: DateTime.formatIso(shell.updatedAt),
           isActive: true,
-          latestUserMessage:
-            last?.role === "user"
-              ? compactSnippet(last.text, 200)
-              : (details?.latestUserMessage ?? null),
-          latestAssistantMessage:
-            last?.role === "assistant"
-              ? compactSnippet(last.text, 280)
-              : (details?.latestAssistantMessage ?? null),
+          activeChildCount,
+          latestUserMessage,
+          latestAssistantMessage,
         },
       ],
     };

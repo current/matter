@@ -102,6 +102,7 @@ export function useHiddenChatActions() {
       },
     ];
     return {
+      fullSwipe: false,
       leading: [],
       trailing: [
         { id: "unarchive", label: unhide, symbol: "eye", color: "indigo" },

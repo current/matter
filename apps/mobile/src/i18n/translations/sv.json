@@ -18664,5 +18664,8 @@
   "857a3f34b5b451a6": "Ska jag köra testerna?",
   "a0d273f78b73a1f9": "Ja, kör.",
   "ff99014556b957c1": "Prata med agenten medan den arbetar",
-  "2fdcce3d4c0d5d92": "Anslut till datorn för den här chatten för att använda röstläget."
+  "2fdcce3d4c0d5d92": "Anslut till datorn för den här chatten för att använda röstläget.",
+  "4f1803d4447c125d": "Den här versionen kan visa liveaktiviteter utan pushnotiser. Uppdateringar kan pausas när Matter körs i bakgrunden.",
+  "19b4c0a75cb79bac": "Tryck för att skanna igen",
+  "af96352737147d90": "Kunde inte starta uppgiften"
 }

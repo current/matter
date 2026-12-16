@@ -7,7 +7,7 @@ import {
 import type { ClaudeCloudRemoteSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { useEffect } from "react";
+import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { CLAUDE_CLOUD_STATE_LABELS } from "../../cloud/claudeCloudCopy";
@@ -18,6 +18,7 @@ import {
 import { rankCloudSessions } from "../../cloud/claudeCloudTranscript.logic";
 import { useCloudRunChats } from "../../cloud/useMatterCloudRuns.matter";
 import { ClaudeAI } from "../../Icons";
+import type { CrewServicePresence } from "./matterCrewServices.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CREW_NEST_LIMIT, MatterCrewParent } from "./MatterCrewParent";
 
@@ -44,18 +45,24 @@ export function useClaudeCloudCrewSessions(enabled: boolean, background = true) 
   return enabled ? state : null;
 }
 
-/** Crew → Claude Cloud: one row that opens the session list, over the sessions at work. */
-export function MatterCloudCrew({
-  sessions,
-  nowMs,
-}: {
-  sessions: ReadonlyArray<ClaudeCloudRemoteSession>;
-  nowMs: number;
-}) {
-  const gt = useGT();
+export interface ClaudeCloudCrewSummary {
+  readonly nested: ReadonlyArray<ClaudeCloudRemoteSession>;
+  readonly more: number;
+  readonly active: boolean;
+  readonly waiting: number;
+  readonly running: number;
+  readonly unread: number;
+  readonly chatFor: MatterCloudRunChatLookup;
+  readonly presence: CrewServicePresence;
+}
+
+/** Summarizes Claude Cloud activity for Crew while keeping background session polling alive. */
+export function useClaudeCloudCrewSummary(enabled: boolean): ClaudeCloudCrewSummary | null {
+  const state = useClaudeCloudCrewSessions(enabled);
   const pathname = useLocation({ select: (location) => location.pathname });
   const chatFor = useCloudRunChats();
-  const ranked = rankCloudSessions(sessions);
+  if (state === null) return null;
+  const ranked = rankCloudSessions(state.sessions ?? []);
   const working = ranked.filter(
     (session) => session.state === "running" || session.state === "needs_input",
   );
@@ -64,12 +71,47 @@ export function MatterCloudCrew({
   ).length;
   // A run a live chat launched waits on that chat's agent, like a subagent: never on the user.
   const waiting = working.filter((session) => matterCloudRunNeedsUser(session, chatFor)).length;
+  const running = working.length - waiting;
   const nested = working.slice(0, CREW_NEST_LIMIT);
   const more = working.length - nested.length;
   const openSession = (id: string) => pathname === `/cloud/${encodeURIComponent(id)}`;
   const active =
     pathname === "/cloud" ||
     (pathname.startsWith("/cloud/") && !nested.some((session) => openSession(session.id)));
+  const viewingCloud = pathname === "/cloud" || pathname.startsWith("/cloud/");
+  return {
+    nested,
+    more,
+    active,
+    waiting,
+    running,
+    unread,
+    chatFor,
+    presence: {
+      waiting,
+      running,
+      unread,
+      active: viewingCloud,
+    },
+  };
+}
+
+/** Crew → Claude Cloud: one row that opens the session list, over the sessions at work. */
+export function MatterCloudCrew({
+  summary,
+  nowMs,
+  onMinimize,
+  onContextMenu,
+  onKeyDown,
+}: {
+  summary: ClaudeCloudCrewSummary;
+  nowMs: number;
+  onMinimize?: (() => void) | undefined;
+  onContextMenu?: ((event: MouseEvent) => void) | undefined;
+  onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
+}) {
+  const gt = useGT();
+  const { nested, more, active, waiting, running, unread, chatFor } = summary;
   return (
     <MatterCrewParent
       id="crew:cloud"
@@ -83,11 +125,15 @@ export function MatterCloudCrew({
       title={gt`Claude Cloud`}
       active={active}
       waiting={waiting}
-      running={working.length - waiting}
+      running={running}
       unread={unread}
       nested={nested.length}
       more={more}
       foldLabel={gt`Claude Cloud sessions at work`}
+      onMinimize={onMinimize}
+      minimizeLabel={gt`Hide Claude Cloud when idle`}
+      onContextMenu={onContextMenu}
+      onKeyDown={onKeyDown}
     >
       {nested.map((session) => (
         <CloudSessionRow key={session.id} session={session} nowMs={nowMs} chatFor={chatFor} />

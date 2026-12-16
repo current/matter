@@ -18775,5 +18775,8 @@
   "857a3f34b5b451a6": "Quer que eu rode os testes?",
   "a0d273f78b73a1f9": "Sim, pode rodar.",
   "ff99014556b957c1": "Fale com o agente enquanto ele trabalha",
-  "2fdcce3d4c0d5d92": "Conecte-se ao computador desta conversa para usar o modo de voz."
+  "2fdcce3d4c0d5d92": "Conecte-se ao computador desta conversa para usar o modo de voz.",
+  "4f1803d4447c125d": "Esta versão pode mostrar Atividades ao Vivo sem notificações push. As atualizações podem ser pausadas quando o Matter estiver em segundo plano.",
+  "19b4c0a75cb79bac": "Toque para escanear novamente",
+  "af96352737147d90": "Não foi possível iniciar a tarefa"
 }

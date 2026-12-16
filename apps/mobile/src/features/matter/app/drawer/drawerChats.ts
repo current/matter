@@ -13,6 +13,7 @@ import {
 import {
   chatPreview,
   chatRowTime,
+  shellRunningSubagentCount,
   type ChatPreview,
   type ChatPreviewShell,
   type ChatRowTime,
@@ -31,6 +32,10 @@ export type DrawerChatEntry = ChatEntry & {
   readonly preview: ChatPreview;
   /** When the chat last moved, as the trailing edge dates it. */
   readonly time: ChatRowTime | null;
+  /** Live working or waiting subagents under this chat (reconciled across shell and child threads). */
+  readonly workingSubagents: number;
+  /** True on the final visible row inside a project folder so its guide rail terminates cleanly. */
+  readonly lastInGroup: boolean;
 };
 
 /** The sidebar's sections: the Mac Timeline's by activity, or Pinned and Recents by project. */
@@ -54,6 +59,10 @@ export type DrawerChatsEntry =
       readonly kind: DrawerSectionKind;
       /** Null for a section that never folds. */
       readonly open: boolean | null;
+      readonly count: number;
+      readonly activeCount: number;
+      readonly unreadCount: number;
+      readonly first: boolean;
     }
   | {
       readonly type: "project";
@@ -63,6 +72,22 @@ export type DrawerChatsEntry =
       /** Null for chats outside any project. */
       readonly name: string | null;
       readonly open: boolean;
+      readonly count: number;
+      readonly activeCount: number;
+      readonly needsCount: number;
+      readonly unreadCount: number;
+      readonly workingSubagents: number;
+      readonly hasSelected: boolean;
+      readonly first: boolean;
+    }
+  | {
+      /** Trailing toggle inside a capped project group ("Show N more" / "Show less"). */
+      readonly type: "project-more";
+      readonly key: string;
+      readonly projectKey: string | null;
+      readonly expandKey: string;
+      /** Hidden chat count when capped; 0 when expanded so the user can collapse back. */
+      readonly hidden: number;
     }
   | DrawerChatEntry;
 
@@ -118,11 +143,83 @@ export function activeChildrenByRoot(
   return index;
 }
 
-const RECENTS: DrawerChatsEntry = { type: "section", key: "recents", kind: "recents", open: null };
+/**
+ * Live working or waiting subagent count per thread key, reconciling active child threads with
+ * each shell's `runningSubagentCount` (or pending background subagents) without double-counting.
+ */
+export function workingSubagentCounts(
+  items: ReadonlyArray<MatterThreadItem>,
+  shells?: ReadonlyMap<string, ChatPreviewShell>,
+): ReadonlyMap<string, number> {
+  const childrenByParent = new Map<string, MatterThreadItem[]>();
+  for (const item of items) {
+    if (item.parentKey === null) continue;
+    const bucket = childrenByParent.get(item.parentKey);
+    if (bucket) bucket.push(item);
+    else childrenByParent.set(item.parentKey, [item]);
+  }
+  const counts = new Map<string, number>();
+  const visiting = new Set<string>();
+  const countFor = (key: string): number => {
+    const cached = counts.get(key);
+    if (cached !== undefined) return cached;
+    if (visiting.has(key)) return 0;
+    visiting.add(key);
+    const children = childrenByParent.get(key) ?? [];
+    let directActive = 0;
+    let descendants = 0;
+    for (const child of children) {
+      if (child.attention === "running" || child.attention === "needs") directActive += 1;
+      descendants += countFor(child.key);
+    }
+    const own = Math.max(directActive, shellRunningSubagentCount(shells?.get(key)));
+    const total = own + descendants;
+    visiting.delete(key);
+    counts.set(key, total);
+    return total;
+  };
+  for (const item of items) countFor(item.key);
+  return counts;
+}
 
 /** The fold key of a project's section; each project folds on its own. */
 export function projectFold(projectKey: string | null): string {
   return `project:${projectKey ?? "none"}`;
+}
+
+/** The fold key tracking whether a dense project's capped chat list is expanded. */
+export function projectExpandFold(projectKey: string | null): string {
+  return `project-all:${projectKey ?? "none"}`;
+}
+
+function selectVisibleProjectChats(input: {
+  readonly chats: ReadonlyArray<MatterThreadItem>;
+  readonly limit: number;
+  readonly selectedKey: string | null | undefined;
+  readonly needsChildParents: ReadonlySet<string>;
+  readonly children: ReadonlyMap<string, ReadonlyArray<MatterThreadItem>>;
+  readonly subagentCounts: ReadonlyMap<string, number>;
+}): ReadonlyArray<MatterThreadItem> {
+  if (input.chats.length <= input.limit) return input.chats;
+  const kept = new Set<string>();
+  for (const chat of input.chats) {
+    const active =
+      chat.attention === "needs" ||
+      chat.attention === "running" ||
+      input.needsChildParents.has(chat.key) ||
+      (input.children.get(chat.key)?.length ?? 0) > 0 ||
+      (input.subagentCounts.get(chat.key) ?? 0) > 0;
+    const selected =
+      input.selectedKey != null &&
+      (chat.key === input.selectedKey ||
+        (input.children.get(chat.key) ?? []).some((child) => child.key === input.selectedKey));
+    if (active || selected) kept.add(chat.key);
+  }
+  for (const chat of input.chats) {
+    if (kept.size >= input.limit) break;
+    kept.add(chat.key);
+  }
+  return input.chats.filter((chat) => kept.has(chat.key));
 }
 
 /**
@@ -136,6 +233,8 @@ export function buildDrawerChats(input: {
   readonly folds: Readonly<Record<string, boolean>>;
   readonly grouping?: DrawerGrouping;
   readonly projectFolders?: boolean;
+  readonly projectChatLimit?: number;
+  readonly selectedKey?: string | null;
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
 }): ReadonlyArray<DrawerChatsEntry> {
@@ -146,12 +245,15 @@ export function buildDrawerChats(input: {
     { nowMs: input.nowMs, sort: "updated", projectFilter: null, filter: "all", needsChildParents },
   );
   const children = activeChildrenByRoot(input.items);
+  const subagentCounts = workingSubagentCounts(input.items, input.shells);
   const entry = (
     item: MatterThreadItem,
     pinned: boolean,
     grouped: boolean,
     nested = false,
+    lastInGroup = false,
   ): DrawerChatEntry => {
+    const workingSubagents = subagentCounts.get(item.key) ?? 0;
     const chat = chatEntryFor(item, {
       nowMs: input.nowMs,
       childNeedsYou: needsChildParents.has(item.key),
@@ -163,6 +265,7 @@ export function buildDrawerChats(input: {
       item,
       shell: input.shells?.get(item.key),
       reply: input.replies?.get(item.key) ?? null,
+      workingSubagents,
     });
     return {
       ...chat,
@@ -171,27 +274,73 @@ export function buildDrawerChats(input: {
       nested,
       preview,
       time: nested ? null : chatRowTime(item.activityAt, input.nowMs),
+      workingSubagents,
+      lastInGroup,
     };
   };
   // A chat's row, then its active subagents under it.
-  const rows = (item: MatterThreadItem, pinned: boolean, grouped: boolean) => [
-    entry(item, pinned, grouped),
-    ...(children.get(item.key) ?? []).map((child) => entry(child, false, grouped, true)),
-  ];
+  const rows = (
+    item: MatterThreadItem,
+    pinned: boolean,
+    grouped: boolean,
+    isLastChatInGroup = false,
+  ): DrawerChatEntry[] => {
+    const activeKids = children.get(item.key) ?? [];
+    return [
+      entry(item, pinned, grouped, false, isLastChatInGroup && activeKids.length === 0),
+      ...activeKids.map((child, index) =>
+        entry(child, false, grouped, true, isLastChatInGroup && index === activeKids.length - 1),
+      ),
+    ];
+  };
+  const sectionStats = (items: ReadonlyArray<MatterThreadItem>) => {
+    let activeCount = 0;
+    let unreadCount = 0;
+    for (const item of items) {
+      if (item.attention === "running") activeCount += 1;
+      if (item.unread) unreadCount += 1;
+    }
+    return { count: items.length, activeCount, unreadCount };
+  };
   if (input.grouping !== "project") {
     const entries: DrawerChatsEntry[] = [];
-    let previous: DrawerSectionKind | null = null;
-    let showing = true;
+    const groupedSections: Array<{
+      readonly id: string;
+      readonly kind: DrawerSectionKind;
+      readonly open: boolean | null;
+      readonly showing: boolean;
+      readonly items: MatterThreadItem[];
+    }> = [];
     for (const section of sections) {
       const kind = ACTIVITY_KIND[section.kind];
       if (kind === undefined) continue;
-      if (kind !== previous) {
-        const id = kind === "earlier" ? "earlier" : section.kind;
-        showing = isTimelineSectionOpen({ ...section, id }, input.folds);
-        previous = kind;
-        entries.push({ type: "section", key: id, kind, open: section.foldable ? showing : null });
+      const previous = groupedSections.at(-1);
+      if (previous !== undefined && previous.kind === kind) {
+        previous.items.push(...section.items);
+        continue;
       }
-      if (showing) entries.push(...section.items.flatMap((item) => rows(item, item.pinned, false)));
+      const id = kind === "earlier" ? "earlier" : section.kind;
+      const showing = isTimelineSectionOpen({ ...section, id }, input.folds);
+      groupedSections.push({
+        id,
+        kind,
+        open: section.foldable ? showing : null,
+        showing,
+        items: [...section.items],
+      });
+    }
+    for (const [index, section] of groupedSections.entries()) {
+      entries.push({
+        type: "section",
+        key: section.id,
+        kind: section.kind,
+        open: section.open,
+        ...sectionStats(section.items),
+        first: index === 0,
+      });
+      if (section.showing) {
+        entries.push(...section.items.flatMap((item) => rows(item, item.pinned, false)));
+      }
     }
     return entries;
   }
@@ -205,7 +354,14 @@ export function buildDrawerChats(input: {
   const pinnedEntries: ReadonlyArray<DrawerChatsEntry> =
     pinned.length > 0
       ? [
-          { type: "section", key: PINNED_FOLD, kind: "pinned", open: open(PINNED_FOLD) },
+          {
+            type: "section",
+            key: PINNED_FOLD,
+            kind: "pinned",
+            open: open(PINNED_FOLD),
+            ...sectionStats(pinned),
+            first: true,
+          },
           ...(open(PINNED_FOLD) ? pinned.flatMap((item) => rows(item, true, false)) : []),
         ]
       : [];
@@ -220,31 +376,97 @@ export function buildDrawerChats(input: {
   const shared = [...projects.values()].some(
     (chats) => chats.length > 1 && chats[0]!.projectKey !== null,
   );
+  const recentsHeader = (first: boolean): DrawerChatsEntry => ({
+    type: "section",
+    key: "recents",
+    kind: "recents",
+    open: null,
+    ...sectionStats(recents),
+    first,
+  });
   if (!shared && !input.projectFolders) {
     return [
       ...pinnedEntries,
-      ...(recents.length > 0 ? [RECENTS] : []),
+      ...(recents.length > 0 ? [recentsHeader(pinnedEntries.length === 0)] : []),
       ...recents.flatMap((item) => rows(item, false, false)),
     ];
   }
   const leadsAlone = !input.projectFolders && [...projects.values()][0]!.length < 2;
-  return [
+  const entries: DrawerChatsEntry[] = [
     ...pinnedEntries,
     // A lone chat leading Recents would otherwise sit under Pinned with no header of its own.
-    ...(leadsAlone ? [RECENTS] : []),
-    ...[...projects].flatMap(([fold, chats]): ReadonlyArray<DrawerChatsEntry> => {
-      const first = chats[0]!;
-      if (!input.projectFolders && chats.length < 2) return rows(first, false, false);
-      return [
-        {
-          type: "project",
-          key: fold,
-          projectKey: first.projectKey,
-          name: first.projectKey === null ? null : first.projectName,
-          open: open(fold),
-        },
-        ...(open(fold) ? chats.flatMap((item) => rows(item, false, true)) : []),
-      ];
-    }),
+    ...(leadsAlone ? [recentsHeader(pinnedEntries.length === 0)] : []),
   ];
+  for (const [fold, chats] of projects) {
+    const first = chats[0]!;
+    if (!input.projectFolders && chats.length < 2) {
+      entries.push(...rows(first, false, false));
+      continue;
+    }
+    let activeCount = 0;
+    let needsCount = 0;
+    let unreadCount = 0;
+    let workingSubagents = 0;
+    let hasSelected = false;
+    for (const chat of chats) {
+      const needs = chat.attention === "needs" || needsChildParents.has(chat.key);
+      if (needs) needsCount += 1;
+      else if (chat.attention === "running") activeCount += 1;
+      if (chat.unread) unreadCount += 1;
+      workingSubagents += subagentCounts.get(chat.key) ?? 0;
+      if (
+        input.selectedKey != null &&
+        (chat.key === input.selectedKey ||
+          (children.get(chat.key) ?? []).some((child) => child.key === input.selectedKey))
+      ) {
+        hasSelected = true;
+      }
+    }
+    const isOpen = open(fold);
+    entries.push({
+      type: "project",
+      key: fold,
+      projectKey: first.projectKey,
+      name: first.projectKey === null ? null : first.projectName,
+      open: isOpen,
+      count: chats.length,
+      activeCount,
+      needsCount,
+      unreadCount,
+      workingSubagents,
+      hasSelected,
+      first: entries.length === 0,
+    });
+    if (!isOpen) continue;
+    const limit = input.projectChatLimit;
+    const expandKey = projectExpandFold(first.projectKey);
+    const expanded = input.folds[expandKey] === true;
+    const visible =
+      limit !== undefined && !expanded && chats.length > limit
+        ? selectVisibleProjectChats({
+            chats,
+            limit,
+            selectedKey: input.selectedKey,
+            needsChildParents,
+            children,
+            subagentCounts,
+          })
+        : chats;
+    const hidden = chats.length - visible.length;
+    const showToggle = limit !== undefined && chats.length > limit && (hidden > 0 || expanded);
+    visible.forEach((chat, index) => {
+      const isLast = !showToggle && index === visible.length - 1;
+      entries.push(...rows(chat, false, true, isLast));
+    });
+    if (showToggle) {
+      entries.push({
+        type: "project-more",
+        key: `${fold}:more`,
+        projectKey: first.projectKey,
+        expandKey,
+        hidden,
+      });
+    }
+  }
+  return entries;
 }

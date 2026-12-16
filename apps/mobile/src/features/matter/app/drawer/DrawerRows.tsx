@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  EnvironmentProject,
-  EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/models";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
 import { Atom } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
-import { useGT, useLocale, useMessages } from "gt-react-native";
+import { part, plural, useGT, useLocale, useMessages } from "gt-react-native";
 import { memo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -21,7 +18,7 @@ import {
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
 import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
-import type { ChatRowActionSet, ChatRowState } from "../chats/chatRowActions";
+import type { ChatRowActionSet } from "../chats/chatRowActions";
 import { preloadChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
@@ -34,7 +31,7 @@ import {
   useMatterTint,
 } from "../ui/tokens";
 import type { ChatPreview, ChatRowTime } from "./chatPreview";
-import { chatPreviewText } from "./chatPreviewText";
+import { chatPreviewText, subagentCountText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
 import { useLightSquareFavicon } from "./faviconGround";
 import { projectTileSymbol, projectTileTint } from "./projectTile";
@@ -48,33 +45,58 @@ export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
  * Section headers and the wordmark sit on the content edge.
  */
 const NAV_ROW = 44;
-const CHAT_ROW = 56;
+const CHAT_ROW = 48;
+const CHAT_ROW_ONE_LINE = 44;
+const OUTLINE_ROW = 46;
+const PROJECT_HEADER = 44;
+const PROJECT_MORE_ROW = 44;
 export const SIDEBAR_GLYPH = 20;
-const CHAT_TILE = 24;
-const TILE_GAP = 10;
-const GUTTER = 12;
-const GUTTER_GAP = 6;
-const DOT = 9;
+const PROJECT_TILE = 18;
+const CHAT_TILE = 22;
+const TILE_GAP = 8;
+const GUTTER = 10;
+const GUTTER_GAP = 5;
+const DOT = 8;
 /** Subheadline's line: the gutter's height, centred on the row or on the title's first line. */
 const TITLE_LINE = 20;
 /** A pill's padding before the gutter. Its trailing padding ends the row on the content edge. */
 const PILL_PAD = 6;
-const PILL_RADIUS = 14;
+const PILL_RADIUS = 12;
 /** Trailing times, counts and chevrons carry ~1pt of side bearing; this lands their ink on the edge. */
 const TRAILING_INK = 1;
 const NAV_PILL_RADIUS = 10;
-/** Gap between a project folder and its name. */
-const FOLDER_GAP = 10;
+/** Gap between a project tile and its name. */
+const FOLDER_GAP = 8;
 /** How far a subagent's title steps in under its parent's, in a project's outline. */
-const OUTLINE_STEP = 14;
+const OUTLINE_STEP = 11;
+/** Width of the compact status lane inside a project's outline pill. */
+const OUTLINE_STATUS = 12;
+const OUTLINE_STATUS_GAP = 5;
 
 function folderWidth(scale: number): number {
-  return Math.round(SIDEBAR_GLYPH * Math.min(1.75, scale));
+  return Math.round(PROJECT_TILE * Math.min(1.5, scale));
 }
 
 const SELECTED_LIGHT = PlatformColor("systemFill");
 const SELECTED_DARK = PlatformColor("tertiarySystemFill");
 const PRESSED = PlatformColor("quaternarySystemFill");
+
+/** Accessible status inks (4.5:1+ on light and dark sidebar grounds). */
+function activeInk(dark: boolean): string {
+  return dark ? "#32D74B" : "#157A34";
+}
+function needsInk(dark: boolean): string {
+  return dark ? "#FFBE38" : "#9A5200";
+}
+function activeBadgeFill(dark: boolean): string {
+  return dark ? "rgba(50, 215, 75, 0.16)" : "rgba(21, 122, 52, 0.11)";
+}
+function activeSelectionFill(tint: string, dark: boolean, fallback: ColorValue): ColorValue {
+  if (/^#[0-9a-fA-F]{6}$/u.test(tint)) {
+    return `${tint}${dark ? "26" : "18"}`;
+  }
+  return fallback;
+}
 
 /** The selection pill's fill: a step stronger in light, so it reads on the sidebar there too. */
 function useSelectionFill() {
@@ -91,16 +113,51 @@ export function chatPillMargin(edge: number): number {
 
 /** The status gutter and the glyph column, growing with Dynamic Type up to a cap. */
 function gutterWidth(scale: number): number {
-  return Math.round(GUTTER * Math.min(1.6, scale));
+  return Math.round(GUTTER * Math.min(1.5, scale));
 }
 function tileSize(scale: number): number {
-  return Math.round(CHAT_TILE * Math.min(1.75, scale));
+  return Math.round(CHAT_TILE * Math.min(1.65, scale));
+}
+function outlineStatusWidth(scale: number): number {
+  return Math.round(OUTLINE_STATUS * Math.min(1.4, scale));
 }
 
 /** The column every row's words start on: chat titles and destination labels alike. */
 export function sidebarTextInset(edge: number, scale: number): number {
   return (
     chatPillMargin(edge) + PILL_PAD + gutterWidth(scale) + GUTTER_GAP + tileSize(scale) + TILE_GAP
+  );
+}
+
+/** Compact pill showing live working subagents (never truncated on narrow folded Duo drawers). */
+function LiveSubagentPill(props: { readonly count: number; readonly compact?: boolean }) {
+  const dark = useColorScheme() === "dark";
+  const scale = useMatterGlyphScale();
+  const ink = activeInk(dark);
+  return (
+    <View
+      accessible={false}
+      style={[
+        styles.subagentPill,
+        props.compact && styles.subagentPillCompact,
+        { backgroundColor: activeBadgeFill(dark) },
+      ]}
+    >
+      <MSymbol
+        name="person.2.fill"
+        size={(props.compact ? 9.5 : 10) * Math.min(1.35, scale)}
+        tintColor={ink}
+      />
+      <MText
+        variant="caption2"
+        weight="600"
+        tabular
+        numberOfLines={1}
+        style={{ color: ink, fontSize: props.compact ? 11 : 11.5, lineHeight: 14 }}
+      >
+        {props.count}
+      </MText>
+    </View>
   );
 }
 
@@ -163,39 +220,106 @@ export function SidebarNavRow(props: {
 }
 
 /**
- * A section's header, quiet as Mail's mailbox sections: on the content edge with the wordmark, the
- * rows indented under it, folding from the chevron that ends where their times end.
+ * A section's header (time bucket or project folder): compact, hierarchical, and carrying real
+ * counts and live activity cues so collapsed projects and dense lists stay scannable on folded Duo.
  */
 export function SidebarSectionHeader(props: {
   readonly project?: boolean;
+  readonly projectData?: EnvironmentProject;
   readonly title: string;
   readonly edge: number;
   readonly open?: boolean;
+  readonly count?: number;
+  readonly activeCount?: number;
+  readonly needsCount?: number;
+  readonly unreadCount?: number;
+  readonly workingSubagents?: number;
+  readonly selected?: boolean;
+  readonly tone?: "needs" | "active";
+  readonly first?: boolean;
   readonly onToggle?: () => void;
   readonly trailing?: ReactNode;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const dark = useColorScheme() === "dark";
   const scale = useMatterGlyphScale();
+  const stacked = useAccessibilityTextSize();
+  const tint = useMatterTint();
+  const selectedFill = useSelectionFill();
   const [pressed, setPressed] = useState(false);
-  const folderTint = useMatterTint();
   const toggles = props.onToggle !== undefined;
+  const collapsed = toggles && !props.open;
   const faded = { opacity: pressed ? 0.6 : 1 };
+  const margin = chatPillMargin(props.edge);
+  const showCollapsedSelected = Boolean(props.project && collapsed && props.selected);
+  const showNeedsDot = Boolean(props.project && (props.needsCount ?? 0) > 0 && collapsed);
+  const showActiveDot = Boolean(
+    props.project && !showNeedsDot && collapsed && (props.activeCount ?? 0) > 0,
+  );
+  const showUnreadDot = Boolean(!props.project && collapsed && (props.unreadCount ?? 0) > 0);
+  const showSubagentPill = Boolean(props.project && collapsed && (props.workingSubagents ?? 0) > 0);
+  const showCount =
+    props.count !== undefined &&
+    props.count > 0 &&
+    (props.project || collapsed || props.tone !== undefined);
+  const accessibilityLabel = [
+    props.title,
+    props.count !== undefined && props.count > 0 ? String(props.count) : null,
+    (props.needsCount ?? 0) > 0 ? gt({ context: "chat state" })`Needs you` : null,
+    (props.activeCount ?? 0) > 0
+      ? gt({ context: "number of agents working" })`${plural(
+          { count: props.activeCount ?? 0 },
+          {
+            one: part`${{ count: props.activeCount ?? 0 }} active`,
+            other: part`${{ count: props.activeCount ?? 0 }} active`,
+          },
+        )}`
+      : null,
+    (props.workingSubagents ?? 0) > 0
+      ? subagentCountText(props.workingSubagents ?? 0, messages)
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const headerToneColor =
+    props.tone === "needs" ? needsInk(dark) : props.tone === "active" ? activeInk(dark) : undefined;
   // The fold's button lies under the words, so a trailing control (the filter's chip) stays its
   // own VoiceOver element instead of being swallowed by the header's.
   return (
     <View
       style={[
         styles.header,
-        props.project ? styles.projectHeader : null,
+        props.project
+          ? [styles.projectHeader, { marginTop: props.first ? 0 : 4 }]
+          : { paddingTop: props.first ? 4 : 14, paddingBottom: 4 },
         { paddingLeft: props.edge, paddingRight: props.edge - TRAILING_INK },
       ]}
     >
+      {showCollapsedSelected ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.projectSelectedPill,
+            {
+              left: margin,
+              right: margin,
+              backgroundColor: activeSelectionFill(tint, dark, selectedFill),
+            },
+          ]}
+        >
+          <View style={[styles.activeBar, { backgroundColor: tint }]} />
+        </View>
+      ) : null}
       {toggles ? (
         <Pressable
           // A heading, so VoiceOver's rotor walks the sections; double tap still folds it.
           accessibilityRole="header"
-          accessibilityLabel={props.title}
-          accessibilityState={{ expanded: props.open ?? false }}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityState={{
+            expanded: props.open ?? false,
+            ...(showCollapsedSelected ? { selected: true } : {}),
+          }}
           // React Native names only the open state.
           accessibilityValue={props.open ? undefined : { text: gt`collapsed` }}
           onPress={props.onToggle}
@@ -214,16 +338,15 @@ export function SidebarSectionHeader(props: {
           props.project ? { flexDirection: "row", alignItems: "center", gap: FOLDER_GAP } : null,
         ]}
       >
-        {props.project ? (
-          <View style={{ width: folderWidth(scale), alignItems: "center" }}>
-            <MSymbol name="folder" size={SIDEBAR_GLYPH * scale} tintColor={folderTint} />
-          </View>
-        ) : null}
+        {props.project ? <ChatTile project={props.projectData} size={folderWidth(scale)} /> : null}
         <MText
-          variant={props.project ? "subheadline" : "footnote"}
-          numberOfLines={props.project ? 1 : undefined}
-          style={props.project ? { flexShrink: 1 } : undefined}
-          weight={props.project ? "500" : "600"}
+          variant={props.project ? "footnote" : "caption1"}
+          numberOfLines={props.project ? (stacked ? 2 : 1) : undefined}
+          style={[
+            props.project ? styles.projectTitle : styles.sectionTitle,
+            headerToneColor ? { color: headerToneColor } : undefined,
+          ]}
+          weight="600"
           color={props.project ? "label" : "secondaryLabel"}
           accessibilityRole={toggles ? undefined : "header"}
         >
@@ -231,17 +354,76 @@ export function SidebarSectionHeader(props: {
         </MText>
       </View>
       {props.trailing}
-      {toggles ? (
-        <View pointerEvents="none" accessibilityElementsHidden style={faded}>
+      <View pointerEvents="none" accessibilityElementsHidden style={[styles.headerMeta, faded]}>
+        {showNeedsDot ? (
+          <View style={[styles.headerDot, { backgroundColor: MatterColors.orange }]} />
+        ) : showActiveDot ? (
+          <View style={[styles.headerDot, { backgroundColor: MatterColors.green }]} />
+        ) : showUnreadDot ? (
+          <View style={[styles.headerDot, { backgroundColor: MatterColors.blue }]} />
+        ) : null}
+        {showSubagentPill ? <LiveSubagentPill count={props.workingSubagents ?? 0} compact /> : null}
+        {showCount ? (
+          <MText variant="caption2" color="tertiaryLabel" tabular style={styles.headerCount}>
+            {props.count}
+          </MText>
+        ) : null}
+        {toggles ? (
           <MSymbol
             name={props.open ? "chevron.down" : "chevron.right"}
-            size={11 * scale}
+            size={10 * Math.min(1.4, scale)}
             weight="semibold"
             color="tertiaryLabel"
           />
-        </View>
-      ) : null}
+        ) : null}
+      </View>
     </View>
+  );
+}
+
+/** Compact overflow row at the foot of a capped project group ("Show N more" / "Show less"). */
+export function ProjectMoreRow(props: {
+  readonly edge: number;
+  readonly hidden: number;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const scale = useMatterGlyphScale();
+  const tint = useMatterTint();
+  const margin = chatPillMargin(props.edge);
+  const guide = props.edge - margin + folderWidth(scale) / 2;
+  const pillLeft = guide + 5;
+  const textInset = pillLeft + 5 + outlineStatusWidth(scale) + OUTLINE_STATUS_GAP;
+  const label =
+    props.hidden > 0
+      ? gt`${plural(
+          { count: props.hidden },
+          {
+            one: part`Show ${{ count: props.hidden }} more`,
+            other: part`Show ${{ count: props.hidden }} more`,
+          },
+        )}`
+      : gt`Show less`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={props.onPress}
+      style={({ pressed }) => [
+        styles.projectMoreRow,
+        {
+          marginHorizontal: margin,
+          paddingLeft: textInset,
+          paddingRight: props.edge - margin - TRAILING_INK,
+          opacity: pressed ? 0.55 : 1,
+        },
+      ]}
+    >
+      <View pointerEvents="none" style={[styles.branch, styles.branchEnd, { left: guide }]} />
+      <MText variant="caption1" weight="500" style={{ color: tint }} numberOfLines={1}>
+        {label}
+      </MText>
+    </Pressable>
   );
 }
 
@@ -338,8 +520,8 @@ function ChatStatusMark(props: {
     case "failed":
       return dot(MatterColors.red);
     case "running": {
-      // UIKit's spinner has one small size (20pt); scaled to the mark's.
-      const box = size + 4;
+      // UIKit's spinner has one small size (20pt); scaled to stay crisp and unmistakable.
+      const box = Math.max(14, size + 5);
       return (
         <View style={[styles.spinner, { width: box, height: box }]}>
           <ActivityIndicator
@@ -351,14 +533,14 @@ function ChatStatusMark(props: {
       );
     }
     case "background": {
-      const ring = size + 1;
+      const ring = Math.max(10, size + 2);
       return (
         <View
           style={{
             width: ring,
             height: ring,
             borderRadius: ring / 2,
-            borderWidth: 1.5,
+            borderWidth: 1.75,
             borderColor: MatterColors.green,
           }}
         />
@@ -372,6 +554,37 @@ function ChatStatusMark(props: {
 /** Line two's words for a chat; null leaves the row one line, its mark carrying the state. */
 export function useChatPreviewText(preview: ChatPreview): string | null {
   return chatPreviewText(preview, useMessages());
+}
+
+/** Strips the trailing `· N subagents` suffix when the row already renders the live badge pill. */
+function previewForRowLine(preview: ChatPreview, hasBadge: boolean): ChatPreview {
+  if (!hasBadge) return preview;
+  switch (preview.kind) {
+    case "starting":
+      return { kind: "starting" };
+    case "queued":
+      return { kind: "queued" };
+    case "finishing":
+      return { kind: "finishing" };
+    case "responding":
+      return { kind: "responding", provider: preview.provider };
+    default:
+      return preview;
+  }
+}
+
+function previewAlreadyNamesSubagents(preview: ChatPreview): boolean {
+  switch (preview.kind) {
+    case "waiting":
+      return preview.subagents > 0;
+    case "starting":
+    case "queued":
+    case "finishing":
+    case "responding":
+      return (preview.subagents ?? 0) > 0;
+    default:
+      return false;
+  }
 }
 
 /** The trailing time: today's clock time, Yesterday, the weekday, then the short date. */
@@ -435,12 +648,18 @@ function useChatStateWords(entry: DrawerChat): string | null {
 /** What VoiceOver reads for a chat, in the sidebar and its icon rail: title, preview, time, state. */
 function useChatAccessibilityLabel(entry: DrawerChat): string {
   const gt = useGT();
+  const messages = useMessages();
   const preview = useChatPreviewText(entry.preview);
   const time = useChatRowTimeText(entry.time);
   const state = useChatStateWords(entry);
+  const subagents =
+    entry.workingSubagents > 0 && !previewAlreadyNamesSubagents(entry.preview)
+      ? subagentCountText(entry.workingSubagents, messages)
+      : null;
   return [
     entry.item.title,
     preview && firstSentence(preview),
+    subagents,
     time,
     state,
     entry.pinned ? gt`Pinned` : null,
@@ -459,38 +678,44 @@ function firstSentence(text: string): string {
   return (end === -1 ? text : text.slice(0, end)).replace(/[.!?…]+$/, "");
 }
 
+function previewInk(entry: DrawerChat, dark: boolean, tint: string): ColorValue | undefined {
+  if (entry.preview.kind === "failed" || entry.state.tone === "failed") {
+    return MatterColors.errorInk;
+  }
+  if (entry.state.tone === "needs") return needsInk(dark);
+  if (entry.state.tone === "running" || entry.state.tone === "background") {
+    return activeInk(dark);
+  }
+  if (entry.preview.kind === "plan") return tint;
+  return undefined;
+}
+
 function DrawerChatRowView(props: {
   readonly outline?: boolean;
   readonly entry: DrawerChat;
   readonly selected: boolean;
   readonly edge: number;
   readonly project: EnvironmentProject | undefined;
-  readonly shell: EnvironmentThreadShell | undefined;
-  readonly actionsFor: (thread: EnvironmentThreadShell, state: ChatRowState) => ChatRowActionSet;
-  readonly onAction: (thread: EnvironmentThreadShell, id: string) => void;
+  readonly selecting: boolean;
+  readonly actionSet: ChatRowActionSet | undefined;
+  readonly act: (id: string) => void;
   readonly onOpen: (entry: DrawerChat) => void;
 }) {
   const dark = useColorScheme() === "dark";
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
+  const tint = useMatterTint();
   const selectedFill = useSelectionFill();
   const [menuOpen, setMenuOpen] = useState(false);
   const accessibilityLabel = useChatAccessibilityLabel(props.entry);
-  const detail = useChatPreviewText(props.entry.preview);
+  const hasSubagentPill = props.entry.workingSubagents > 0;
+  const detail = useChatPreviewText(previewForRowLine(props.entry.preview, hasSubagentPill));
   const preview = props.outline && props.entry.preview.kind === "reply" ? null : detail;
-  const timedDetail = props.outline && preview !== null && !stacked;
+  const timedDetail = preview !== null && !stacked;
   const time = useChatRowTimeText(props.entry.time);
-  const { item, grouped, nested } = props.entry;
-  const actionSet = props.shell
-    ? props.actionsFor(props.shell, {
-        settled: item.settled,
-        snoozed: item.snoozed,
-        unread: item.unread,
-      })
-    : undefined;
-  const act = (id: string) => {
-    if (props.shell) props.onAction(props.shell, id);
-  };
+  const { item, grouped, nested, lastInGroup } = props.entry;
+  const gt = useGT();
+  const { actionSet, act } = props;
   // VoiceOver reaches what a long press offers through the rotor.
   const accessibilityActions = actionSet
     ? [...actionSet.leading, ...actionSet.trailing].flatMap((action) =>
@@ -503,33 +728,41 @@ function DrawerChatRowView(props: {
   const gutter = gutterWidth(scale);
   const tile = tileSize(scale);
   const tiled = !props.outline && !nested && !grouped;
-  // The header's folder starts on the content edge; the row's content starts inside its pill.
+  // The header's tile starts on the content edge; the tree guide drops dead-center under it.
   const guide = props.edge - margin + folderWidth(scale) / 2;
-  const outlineLead = guide - PILL_PAD + 33 + (nested ? OUTLINE_STEP : 0);
+  const pillLeft = guide + 5;
+  const outlineSpacer = pillLeft - PILL_PAD + 5 + (nested ? OUTLINE_STEP : 0);
+  const activeSelected = props.selected && !props.selecting;
+  const detailColor = previewInk(props.entry, dark, tint);
   const timeText = time ? (
-    <MText
-      variant={props.outline ? "caption1" : "footnote"}
-      color="secondaryLabel"
-      tabular
-      numberOfLines={1}
-      style={styles.time}
-    >
+    <MText variant="caption1" color="secondaryLabel" tabular numberOfLines={1} style={styles.time}>
       {time}
     </MText>
   ) : null;
+  const subagentPill = hasSubagentPill ? (
+    <LiveSubagentPill count={props.entry.workingSubagents} compact={props.outline} />
+  ) : null;
   const row = (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={props.selecting ? "checkbox" : "button"}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={props.selected ? { selected: true } : undefined}
+      accessibilityState={
+        props.selecting
+          ? { checked: props.selected }
+          : props.selected
+            ? { selected: true }
+            : undefined
+      }
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
-      onPressIn={() => preloadChat(item.ref)}
+      onPressIn={() => {
+        if (!props.selecting) preloadChat(item.ref);
+      }}
       onPress={() => props.onOpen(props.entry)}
       style={[
         styles.chatRow,
+        oneLine ? styles.chatRowOneLine : props.outline ? styles.outlineRow : null,
         oneLine && styles.oneLine,
-        props.outline && styles.outlineRow,
         { marginHorizontal: margin, paddingRight: props.edge - margin - TRAILING_INK },
       ]}
     >
@@ -539,25 +772,47 @@ function DrawerChatRowView(props: {
             <View
               style={[
                 styles.chatPill,
-                props.outline && { left: guide + 8, top: 3, bottom: 3, borderRadius: 10 },
+                props.outline && { left: pillLeft, top: 1.5, bottom: 1.5, borderRadius: 10 },
                 {
                   backgroundColor:
                     pressed || !props.selected
                       ? PRESSED
-                      : props.outline
-                        ? MatterColors.fill
+                      : activeSelected
+                        ? activeSelectionFill(tint, dark, selectedFill)
                         : selectedFill,
                 },
               ]}
-            />
+            >
+              {activeSelected ? (
+                <View style={[styles.activeBar, { backgroundColor: tint }]} />
+              ) : null}
+            </View>
           ) : null}
-          {props.outline ? (
+          {props.selecting ? (
+            <View style={{ width: 32, alignItems: "center" }}>
+              <MSymbol
+                name={props.selected ? "checkmark.circle.fill" : "circle"}
+                size={20}
+                color={props.selected ? "blue" : "secondaryInk"}
+              />
+            </View>
+          ) : props.outline ? (
             <>
-              <View pointerEvents="none" style={[styles.branch, { left: guide }]} />
               <View
-                style={[styles.outlineLead, { width: outlineLead, height: TITLE_LINE * scale }]}
+                pointerEvents="none"
+                style={[styles.branch, lastInGroup && styles.branchLast, { left: guide }]}
+              />
+              <View style={{ width: outlineSpacer }} />
+              <View
+                style={[
+                  styles.outlineStatus,
+                  {
+                    width: outlineStatusWidth(scale),
+                    height: TITLE_LINE * scale,
+                  },
+                ]}
               >
-                <ChatStatusMark entry={props.entry} size={Math.round(8 * Math.min(1.6, scale))} />
+                <ChatStatusMark entry={props.entry} size={Math.round(8 * Math.min(1.5, scale))} />
               </View>
             </>
           ) : (
@@ -574,33 +829,41 @@ function DrawerChatRowView(props: {
                   tiled && !stacked && styles.centred,
                 ]}
               >
-                <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.6, scale))} />
+                <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.5, scale))} />
               </View>
             </>
           )}
-          {tiled ? (
+          {tiled && !props.selecting ? (
             <View style={stacked ? styles.rowTileTop : styles.rowTile}>
               <ChatTile project={props.project} size={tile} />
             </View>
           ) : null}
           <View style={styles.body}>
             <View style={styles.titleLine}>
-              {/* Semibold only while unread, as Mail and Messages set an unread sender. */}
+              {/* Semibold for the active open chat or unread chats so both scan immediately. */}
               <MText
                 variant={props.outline ? "footnote" : "subheadline"}
-                weight={item.unread ? "600" : "400"}
+                weight={activeSelected || item.unread ? "600" : "400"}
                 numberOfLines={stacked ? 3 : 1}
-                style={[styles.label, props.outline && styles.outlineTitle]}
+                style={[
+                  styles.label,
+                  props.outline ? styles.outlineTitle : styles.recentTitle,
+                  nested && !activeSelected && { color: MatterColors.secondaryLabel },
+                ]}
               >
                 {item.title}
               </MText>
+              {!stacked && subagentPill ? subagentPill : null}
               {stacked || timedDetail ? null : timeText}
             </View>
             {preview === null ? null : (
-              <View style={timedDetail ? styles.titleLine : undefined}>
+              <View style={timedDetail ? styles.detailLine : undefined}>
                 <MText
-                  style={timedDetail ? styles.label : undefined}
-                  variant={props.outline ? "caption1" : "footnote"}
+                  style={[
+                    timedDetail ? styles.label : undefined,
+                    detailColor ? { color: detailColor } : undefined,
+                  ]}
+                  variant="caption1"
                   color="secondaryLabel"
                   numberOfLines={stacked ? 3 : 1}
                 >
@@ -609,8 +872,13 @@ function DrawerChatRowView(props: {
                 {timedDetail ? timeText : null}
               </View>
             )}
-            {/* At accessibility sizes the time takes its own line, so the title keeps the width. */}
-            {stacked ? timeText : null}
+            {/* At accessibility sizes the badge and time take their own line so titles keep width. */}
+            {stacked && (subagentPill || timeText) ? (
+              <View style={styles.stackedMeta}>
+                {subagentPill}
+                {timeText}
+              </View>
+            ) : null}
           </View>
         </>
       )}
@@ -625,7 +893,14 @@ function DrawerChatRowView(props: {
       accessibilityState={props.selected ? { selected: true } : undefined}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
-      actions={[...actionSet.menu]}
+      actions={[
+        {
+          id: "select-thread",
+          title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
+          image: "checkmark.circle",
+        },
+        ...actionSet.menu,
+      ]}
       title={item.title}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress
@@ -648,6 +923,8 @@ function looks(entry: DrawerChat) {
     entry.nested,
     entry.preview,
     entry.time,
+    entry.workingSubagents,
+    entry.lastInGroup,
     item.title,
     item.unread,
     item.settled,
@@ -686,28 +963,85 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     minHeight: CHAT_ROW,
     paddingLeft: PILL_PAD,
-    paddingVertical: 9,
+    paddingVertical: 6,
   },
+  chatRowOneLine: { minHeight: CHAT_ROW_ONE_LINE, paddingVertical: 5 },
+  outlineRow: { minHeight: OUTLINE_ROW, paddingVertical: 5 },
   oneLine: { alignItems: "center" },
   time: { flexShrink: 0 },
-  outlineTitle: { fontSize: 14.5, lineHeight: 20, letterSpacing: -0.15 },
-  outlineRow: { minHeight: NAV_ROW, paddingVertical: 6 },
+  outlineTitle: { fontSize: 14, lineHeight: 19, letterSpacing: -0.15 },
+  recentTitle: { fontSize: 14.5, lineHeight: 20, letterSpacing: -0.15 },
   branch: {
     position: "absolute",
     top: 0,
     bottom: 0,
     width: 1,
-    backgroundColor: MatterColors.fill,
+    backgroundColor: MatterColors.separator,
+    opacity: 0.45,
   },
-  outlineLead: { justifyContent: "center", alignItems: "flex-end", paddingRight: 6 },
-  projectHeader: { paddingTop: 0, paddingBottom: 0, minHeight: NAV_ROW },
-  chatPill: { ...StyleSheet.absoluteFill, borderRadius: PILL_RADIUS, borderCurve: "continuous" },
+  branchLast: { bottom: 9 },
+  branchEnd: { bottom: 14 },
+  outlineStatus: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: OUTLINE_STATUS_GAP,
+  },
+  projectHeader: { paddingTop: 0, paddingBottom: 0, minHeight: PROJECT_HEADER },
+  projectTitle: { flexShrink: 1, fontSize: 14, lineHeight: 19, letterSpacing: -0.1 },
+  sectionTitle: { fontSize: 12, lineHeight: 16, letterSpacing: 0.2 },
+  projectSelectedPill: {
+    position: "absolute",
+    top: 2,
+    bottom: 2,
+    borderRadius: 10,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  projectMoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: PROJECT_MORE_ROW,
+    paddingVertical: 4,
+  },
+  chatPill: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: PILL_RADIUS,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  activeBar: {
+    position: "absolute",
+    left: 4,
+    top: 9,
+    bottom: 9,
+    width: 2.5,
+    borderRadius: 1.5,
+  },
   gutter: { alignItems: "center", justifyContent: "center", marginRight: GUTTER_GAP },
   centred: { alignSelf: "center" },
   rowTile: { alignSelf: "center", marginRight: TILE_GAP },
   rowTileTop: { marginRight: TILE_GAP },
-  titleLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  header: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 20, paddingBottom: 6 },
+  titleLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  detailLine: { flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 1 },
+  stackedMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
+  header: { flexDirection: "row", alignItems: "center", gap: 8 },
+  headerMeta: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
+  headerDot: { width: 7, height: 7, borderRadius: 3.5 },
+  headerCount: { fontSize: 11.5, lineHeight: 14 },
+  subagentPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 5.5,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+    borderCurve: "continuous",
+    flexShrink: 0,
+  },
+  subagentPillCompact: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
   tile: {
     overflow: "hidden",
     borderCurve: "continuous",

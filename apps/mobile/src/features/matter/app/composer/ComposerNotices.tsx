@@ -1,17 +1,28 @@
+import { useAtomValue } from "@effect/atom-react";
 import { codexFeedbackNotice } from "@t3tools/client-runtime/state/threads";
 import type { UsageLimitsReport } from "@t3tools/contracts";
 import { formatDateTimeShort } from "@t3tools/shared/usageFormat";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type ColorValue } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  AccessibilityInfo,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ColorValue,
+} from "react-native";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
+import { voiceInputAtom } from "../../../voice-input/VoiceInputProvider";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint } from "../ui/tokens";
-import { COMPOSER_HIT } from "./composerLogic";
+import { COMPOSER_HIT, resolveComposerDictationNotice } from "./composerLogic";
 import { ComposerFold } from "./ComposerFold";
 import { ComposerSurface } from "./ComposerSurface";
 import type { ComposerController } from "./useComposerController";
@@ -207,10 +218,25 @@ function UsageLimitsPanel(props: {
  * error, `/clear` armed, a managed mode the server will refuse, a model that can't run, and so on.
  * Each folds in above the card.
  */
-export function ComposerNotices(props: { readonly controller: ComposerController }) {
+export function ComposerNotices(props: {
+  readonly controller: ComposerController;
+  readonly suggestionsOpen?: boolean;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const { source, thread, voice, attachments } = props.controller;
+  const { session } = useAtomValue(voiceInputAtom);
+  const dictationNotice = resolveComposerDictationNotice({
+    state: voice.controller.state,
+    isAvailable: voice.controller.isAvailable,
+    suggestionsOpen: props.suggestionsOpen === true,
+  });
+  const silenceNote = dictationNotice?.kind === "silence" ? dictationNotice.message : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- notify the session and VoiceOver when the silence note first becomes visible
+  useEffect(() => {
+    if (silenceNote === null || !session.showSilenceNote()) return;
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(silenceNote);
+  }, [silenceNote, session]);
   const advisory = source.provider?.compatibilityAdvisory;
   const shownAdvisory =
     advisory?.message && (advisory.status === "unsupported" || advisory.status === "broken")
@@ -337,17 +363,46 @@ export function ComposerNotices(props: { readonly controller: ComposerController
           />
         )}
       </Folded>
-      <Folded value={voice.error}>
-        {(error) => (
-          <NoticeRow
-            symbol="mic.slash"
-            tone="danger"
-            alert
-            message={error}
-            onDismiss={voice.controller.cancel}
-            dismissLabel={gt`Dismiss`}
-          />
-        )}
+      <Folded value={dictationNotice}>
+        {(notice) =>
+          notice.kind === "silence" ? (
+            <NoticeRow symbol="mic" tone="neutral" message={notice.message} />
+          ) : (
+            <NoticeRow
+              symbol="mic.slash"
+              tone="danger"
+              alert
+              message={notice.message}
+              {...(notice.action === "settings"
+                ? {
+                    actions: [
+                      {
+                        label: gt`Open Settings`,
+                        onPress: () => {
+                          voice.controller.cancel();
+                          void Linking.openSettings();
+                        },
+                      },
+                    ],
+                  }
+                : notice.action === "voice-settings"
+                  ? {
+                      actions: [
+                        {
+                          label: gt`Voice settings`,
+                          onPress: () => {
+                            voice.controller.cancel();
+                            voice.openSettings();
+                          },
+                        },
+                      ],
+                    }
+                  : {})}
+              onDismiss={voice.controller.cancel}
+              dismissLabel={gt`Dismiss`}
+            />
+          )
+        }
       </Folded>
       <Folded value={attachments.blockReason}>
         {(reason) => (

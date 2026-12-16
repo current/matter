@@ -17,6 +17,7 @@ import {
   openingFirstIndex,
   reactionMessageId,
   reuseChatRows,
+  sentSpacing,
   type ChatPendingMessage,
   type ChatRowOptions,
 } from "./chatTranscriptRows";
@@ -138,6 +139,39 @@ describe("buildChatRows", () => {
     expect(reactionMessageId({ ...rows[0]!, memoryUpkeep: true }, threadId)).toBeNull();
     expect(reactionMessageId({ ...rows[0]!, visibility: "inherited" }, threadId)).toBeNull();
     expect(reactionMessageId(rows[0]!, "different")).toBeNull();
+  });
+
+  it("groups consecutive outgoing bubbles across delivery and steering, but not across replies or pauses", () => {
+    const first = user("u", 0);
+    const follow = { ...user("s", 1), inputIntent: "steer" as const };
+    const pending = {
+      messageId: follow.messageId,
+      text: follow.text,
+      context: undefined,
+      attachmentCount: 0,
+      createdAtMs: DateTime.toEpochMillis(follow.updatedAt),
+      acknowledged: false,
+      queued: true,
+    };
+    for (const rows of [
+      buildChatRows(entries([first]), [pending], running),
+      buildChatRows(entries([first, follow]), [], running),
+    ]) {
+      for (const bot of [false, true]) {
+        expect(sentSpacing(rows[0], bot).paddingBottom + sentSpacing(rows[1], bot).paddingTop).toBe(
+          4,
+        );
+      }
+    }
+    const later = DateTime.add(follow.updatedAt, { minutes: 5 });
+    for (const items of [
+      [first, assistant("answer", 1), user("next", 2)],
+      [first, { ...follow, startedAt: later, updatedAt: later, completedAt: later }],
+      [first, { ...follow, createdBy: "agent" as const }],
+    ]) {
+      const rows = buildChatRows(entries(items), [], idle);
+      expect(sentSpacing(rows.at(-1)).paddingTop).toBe(14);
+    }
   });
 
   it("puts a steer's receipt only under the newest message", () => {
@@ -621,6 +655,45 @@ describe("bot chats", () => {
     ]);
     expect(built.live?.key).toBe("work:c");
     expect(built.hidden.has("work:c")).toBe(true);
+  });
+
+  it("keeps direct bot work off the timeline until the reader reveals it from a reply", () => {
+    const turn = entries([
+      user("u", 0),
+      command("c", 1),
+      cardTool("card", 2),
+      assistant("a", 3),
+      reasoning("r", 4, true),
+    ]);
+    const options = { ...bot, hideWork: true, working: true };
+    const built = buildChatTranscriptRows(turn, [], options);
+    expect(built.rows.map((row) => row.kind)).toEqual(["user", "card", "assistant"]);
+    const reply = built.rows[2];
+    expect(reply?.kind === "assistant" && reply.groups.map((group) => group.key)).toEqual([
+      "work:c",
+      "work:r",
+    ]);
+    const revealed = buildChatRows(turn, [], { ...options, folds: new Map([["work:c", true]]) });
+    expect(revealed.map((row) => row.kind)).toEqual([
+      "user",
+      "work-group",
+      "work",
+      "card",
+      "assistant",
+    ]);
+  });
+
+  it("hides direct bot work before the first reply without losing a standalone failure", () => {
+    const options = { ...bot, hideWork: true };
+    const start = entries([user("u", 0), reasoning("r", 1, true)]);
+    expect(buildChatRows(start, [], { ...options, working: true }).map((row) => row.kind)).toEqual([
+      "user",
+    ]);
+    const failed = entries([user("u", 0), { ...command("c", 1), status: "failed" }]);
+    expect(buildChatRows(failed, [], options).map((row) => row.kind)).toEqual([
+      "user",
+      "work-group",
+    ]);
   });
 
   it("leaves coding chats as they were", () => {

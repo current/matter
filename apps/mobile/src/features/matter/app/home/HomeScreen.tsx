@@ -7,6 +7,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -32,7 +33,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
-import { useQuietThreadShell } from "../../../../state/entities";
+import { appAtomRegistry } from "../../../../state/atom-registry";
+import { environmentThreadShells } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { useChatGround } from "../chat/chatColors";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
@@ -42,7 +44,11 @@ import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { useComposerRestPadding } from "../composer/ComposerCard";
 import { LiveCallLane } from "../phone/LiveCallLane";
-import { afterComposerFocusHandoff, handOffComposerFocus } from "../composer/composerFocusHandoff";
+import {
+  afterComposerFocusHandoff,
+  clearComposerFocusHandoff,
+  handOffComposerFocus,
+} from "../composer/composerFocusHandoff";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
@@ -57,6 +63,7 @@ import { withSteadyClock } from "../ui/steadyClock";
 import { MatterSpace, PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
+import { shouldHandOffHomeComposerFocus } from "./homeOpening";
 import { BOT_BAR_EDGE_FADE, BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { MenuDisc } from "./MenuDisc";
 import { ZenChatPage } from "../zen/ZenPage";
@@ -65,8 +72,6 @@ import { pageSlideLayout, usePageSlideShift } from "../navigation/PageSlideLayou
 
 /** The greeting keeps this much room from the header and the composer, or fades away. */
 const GREETING_CLEARANCE = 16;
-/** How long Home waits for a connected machine to create a chat it started before opening it. */
-const CREATE_WAIT_MS = 1000;
 /** The composer's height when Home last laid out, so Home coming back centres its greeting at once. */
 let lastComposerHeight = 0;
 /**
@@ -282,6 +287,7 @@ function HomeLayer(props: {
       return;
     }
     // Home's field holds the keyboard until the chat's has mounted to take it.
+    const threadKey = scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId));
     let started = false;
     let cancelDrawn = () => {};
     let cancelFocus = () => {};
@@ -304,23 +310,29 @@ function HomeLayer(props: {
       // thread a few frames to mount, which would hold a fade already under way and then cut it.
       fade();
     };
-    const limit = setTimeout(start, HOME_LEAVE_LIMIT_MS);
+    const limit = setTimeout(() => {
+      // Drop any pending handoff if we gave up waiting so the keyboard never pops unexpectedly later.
+      clearComposerFocusHandoff(threadKey);
+      start();
+    }, HOME_LEAVE_LIMIT_MS);
     cancelDrawn = afterChatPageDrawn(
       chatOpeningKey(environmentId, threadId),
       () => {
-        cancelFocus = afterComposerFocusHandoff(
-          scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
-          start,
-        );
+        cancelFocus = afterComposerFocusHandoff(threadKey, start);
       },
       HOME_LEAVE_LIMIT_MS,
     );
-    return cancel;
+    return () => {
+      if (!started) clearComposerFocusHandoff(threadKey);
+      cancel();
+    };
   }, [environmentId, threadId, reduced, opacity, drawerOffset]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the fade on the UI thread once the commit that put up the chat's bar has mounted
   useLayoutEffect(() => {
     if (!props.fading) return;
-    afterCommitMount(() =>
+    let active = true;
+    afterCommitMount(() => {
+      if (!active) return;
       runOnUI(() => {
         "worklet";
         requestAnimationFrame(() => {
@@ -332,8 +344,11 @@ function HomeLayer(props: {
             ),
           );
         });
-      })(),
-    );
+      })();
+    });
+    return () => {
+      active = false;
+    };
   }, [props.fading, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
@@ -356,7 +371,29 @@ function HomePage() {
   const ground = useChatGround().hex;
   const chrome = useShellChrome();
   const openChat = useOpenChat();
-  const [starting, setStarting] = useState<ComposerThreadRef | null>(null);
+  const mountedRef = useRef(true);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- track mount lifetime so a late async send never navigates after Home leaves
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    [],
+  );
+  // The outbox already owns the message. Open the chat immediately while the host creates the thread.
+  const openQueuedChat = (thread: ComposerThreadRef) => {
+    if (!mountedRef.current) return;
+    const hasThreadShell =
+      appAtomRegistry.get(environmentThreadShells.quietThreadShellAtom(thread)) !== null;
+    if (
+      shouldHandOffHomeComposerFocus({
+        keyboardVisible: KeyboardController.isVisible(),
+        hasThreadShell,
+      })
+    ) {
+      handOffComposerFocus(scopedThreadKey(thread.environmentId, thread.threadId));
+    }
+    openChat(thread);
+  };
   const environmentId = useHomeEnvironmentId();
   const keyboard = useReanimatedKeyboardAnimation();
   const composerInset = useComposerBottomInset();
@@ -476,54 +513,13 @@ function HomePage() {
               readOnly={false}
               hidden={false}
               grow={pad > 0}
-              onSent={setStarting}
+              onSent={openQueuedChat}
             />
           </Animated.View>
         </Animated.View>
       </KeyboardStickyView>
-      {starting === null ? null : (
-        <OpenWhenCreated
-          key={chatKey(starting)}
-          thread={starting}
-          onOpen={(thread) => {
-            setStarting(null);
-            if (KeyboardController.isVisible()) {
-              handOffComposerFocus(scopedThreadKey(thread.environmentId, thread.threadId));
-            }
-            openChat(thread);
-          }}
-        />
-      )}
     </View>
   );
-}
-
-/**
- * Opens a chat Home just started once its machine has created it, so the chat draws whole (its
- * bar, composer and message) instead of filling in piece by piece after Home is gone. An offline
- * machine creates it later: that chat opens at once, its message waiting in it.
- */
-function OpenWhenCreated(props: {
-  readonly thread: ComposerThreadRef;
-  readonly onOpen: (thread: ComposerThreadRef) => void;
-}) {
-  const created = useQuietThreadShell(props.thread) !== null;
-  const connected = useWorkspaceEnvironments().some(
-    (environment) =>
-      environment.environmentId === props.thread.environmentId &&
-      environment.connectionState === "connected",
-  );
-  const open = useEffectEvent(() => props.onOpen(props.thread));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits on the machine's copy of the new thread, with a timer in case it never comes
-  useEffect(() => {
-    if (created || !connected) {
-      open();
-      return;
-    }
-    const timer = setTimeout(open, CREATE_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [created, connected]);
-  return null;
 }
 
 const styles = StyleSheet.create({

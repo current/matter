@@ -16,7 +16,6 @@ import { useComposerRestPadding } from "../composer/ComposerCard";
 import { MButton } from "../ui/MButton";
 import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
-import { ComposerBackdrop } from "./ChatComposerDock";
 import { useOpenDiscussion } from "./ChatRoomDeliveryRow";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
@@ -95,7 +94,6 @@ export function ReadOnlyBotDock({
       }}
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
-      <ComposerBackdrop />
       <JumpToLatestButton
         visible={jumpVisible}
         onPress={onJumpToLatest}

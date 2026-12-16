@@ -18,7 +18,12 @@ import {
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  runOnJS,
+  useSharedValue,
+  useAnimatedStyle,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
@@ -74,6 +79,8 @@ interface ChatRowProps {
   readonly entry: ChatEntry;
   readonly project: EnvironmentProject | undefined;
   readonly selected: boolean;
+  readonly selecting?: boolean;
+  readonly onSelectThread?: (thread: EnvironmentThreadShell) => void;
   readonly margins: PageMargins;
   /** What the row sits on, so a swiped row covers its tiles. */
   readonly ground: ColorValue;
@@ -92,16 +99,6 @@ function ChatRowView(props: ChatRowProps) {
   const gt = useGT();
   const m = useMessages();
   const dark = useColorScheme() === "dark";
-  const swipeable = useRef<SwipeableMethods>(null);
-  // Kept apart from `swipeable`, which React clears before an unmount's cleanup runs.
-  const opened = useRef<SwipeableMethods | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a row that unmounts while open (filtered out, archived elsewhere) must not keep swallowing taps
-  useEffect(() => {
-    const row = opened;
-    return () => {
-      if (openRow !== null && openRow === row.current) openRow = null;
-    };
-  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const stacked = useAccessibilityTextSize();
   const dot = Math.round(DOT * Math.min(1.2, useMatterGlyphScale()));
@@ -113,7 +110,13 @@ function ChatRowView(props: ChatRowProps) {
   const time = stateTime(state);
   const trailing = label ? `${label} ${time}`.trim() : time;
   const iconSize = compact ? 22 : ICON_SLOT;
-  const leading = props.project ? (
+  const leading = props.selecting ? (
+    <MSymbol
+      name={props.selected ? "checkmark.circle.fill" : "circle"}
+      size={22}
+      color={props.selected ? "blue" : "secondaryInk"}
+    />
+  ) : props.project ? (
     <ChatTile project={props.project} size={iconSize} />
   ) : (
     <ProviderIcon provider={item.driver ?? undefined} size={iconSize} />
@@ -121,12 +124,15 @@ function ChatRowView(props: ChatRowProps) {
   const quiet = item.settled || item.snoozed;
   const needs = state.tone === "needs";
   const badge: MatterColorName | null = needs ? "orange" : item.unread ? "blue" : null;
+
   const act = (id: string) => {
     closeOpenChatRow();
-    if (props.shell) props.onAction?.(props.shell, id);
+    if (!props.shell) return;
+    if (id === "select-thread") return props.onSelectThread?.(props.shell);
+    props.onAction?.(props.shell, id);
   };
   const actionSet =
-    props.shell && props.actionsFor
+    !props.selecting && props.shell && props.actionsFor
       ? props.actionsFor(props.shell, {
           settled: item.settled,
           snoozed: item.snoozed,
@@ -162,7 +168,7 @@ function ChatRowView(props: ChatRowProps) {
 
   const row = (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={props.selecting ? "checkbox" : "button"}
       accessibilityLabel={[
         item.title,
         item.unread && !needs ? gt`Unread` : null,
@@ -172,13 +178,15 @@ function ChatRowView(props: ChatRowProps) {
       ]
         .filter(Boolean)
         .join(", ")}
-      accessibilityState={{ selected: props.selected }}
+      accessibilityState={
+        props.selecting ? { checked: props.selected } : { selected: props.selected }
+      }
       accessibilityActions={swipeActions.flatMap((action) =>
         action.menu ? [] : [{ name: action.id, label: action.label }],
       )}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       onPressIn={() => {
-        if (!(actionSet && openRow)) preloadChat(item.ref);
+        if (!props.selecting && !(actionSet && openRow)) preloadChat(item.ref);
       }}
       onPress={() => {
         // A tap elsewhere in the same list first closes the swiped row, as Mail does.
@@ -261,12 +269,78 @@ function ChatRowView(props: ChatRowProps) {
 
   if (!actionSet) return row;
   return (
+    <ChatSwipe actionSet={actionSet} ground={props.ground} act={act}>
+      <MenuView
+        actions={
+          props.onSelectThread
+            ? [
+                {
+                  id: "select-thread",
+                  title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
+                  image: "checkmark.circle",
+                },
+                ...actionSet.menu,
+              ]
+            : [...actionSet.menu]
+        }
+        title={item.title}
+        themeVariant={dark ? "dark" : "light"}
+        shouldOpenOnLongPress
+        onOpenMenu={() => setMenuOpen(true)}
+        onCloseMenu={() => setMenuOpen(false)}
+        onPressAction={({ nativeEvent }) => act(nativeEvent.event)}
+      >
+        {row}
+      </MenuView>
+    </ChatSwipe>
+  );
+}
+
+export function ChatSwipe(props: {
+  readonly actionSet: ChatRowActionSet;
+  readonly act: (id: string) => void;
+  readonly ground: ColorValue;
+  readonly children: ReactNode;
+}) {
+  const { actionSet, act } = props;
+  const dark = useColorScheme() === "dark";
+  const width = useSharedValue(0);
+  const swipeable = useRef<SwipeableMethods>(null);
+  // Kept apart from `swipeable`, which React clears before an unmount's cleanup runs.
+  const opened = useRef<SwipeableMethods | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a row that unmounts while open (filtered out, archived elsewhere) must not keep swallowing taps
+  useEffect(() => {
+    const row = opened;
+    return () => {
+      if (openRow !== null && openRow === row.current) openRow = null;
+    };
+  }, []);
+  const primary = actionSet.fullSwipe ? actionSet.trailing[0]?.id : undefined;
+  const threshold = actionSet.trailing.length * TILE_WIDTH + 44;
+  const commitSwipe = () => {
+    if (!swipeable.current || !primary) return;
+    swipeable.current.close();
+    act(primary);
+  };
+  return (
     <ReanimatedSwipeable
       ref={swipeable}
       friction={1}
       leftThreshold={TILE_WIDTH / 2}
       rightThreshold={TILE_WIDTH / 2}
-      overshootFriction={8}
+      overshootFriction={primary ? 1 : 8}
+      onSwipeableRelease={(translation, cancelled) => {
+        "worklet";
+        if (
+          cancelled ||
+          !primary ||
+          width.get() <= 0 ||
+          -translation.get() < Math.max(threshold, width.get() * 0.58)
+        )
+          return false;
+        runOnJS(commitSwipe)();
+        return true;
+      }}
       containerStyle={{ backgroundColor: props.ground }}
       renderLeftActions={
         actionSet.leading.length === 0
@@ -301,17 +375,12 @@ function ChatRowView(props: ChatRowProps) {
         if (openRow === opened.current) openRow = null;
       }}
     >
-      <MenuView
-        actions={[...actionSet.menu]}
-        title={item.title}
-        themeVariant={dark ? "dark" : "light"}
-        shouldOpenOnLongPress
-        onOpenMenu={() => setMenuOpen(true)}
-        onCloseMenu={() => setMenuOpen(false)}
-        onPressAction={({ nativeEvent }) => act(nativeEvent.event)}
+      <View
+        onLayout={(event) => width.set(event.nativeEvent.layout.width)}
+        style={{ backgroundColor: props.ground }}
       >
-        {row}
-      </MenuView>
+        {props.children}
+      </View>
     </ReanimatedSwipeable>
   );
 }

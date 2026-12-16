@@ -111,7 +111,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 
 ### iphone, ipad and duo
 
-a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. choose blue or green for your own bubbles in settings → appearance. android keeps the classic app.
+a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. tap a bot’s name at the top of a direct chat to open its settings. long-press a reply to read it aloud. choose blue or green for your own bubbles in settings → appearance. android keeps the classic app.
 
 with bots enabled, the ios sidebar shows up to four bot tiles above your projects. tap rooms to choose a conversation without moving the project list. pin bots in all bots to keep them near the top. tap recents to switch back to activity order.
 
@@ -186,7 +186,7 @@ serves ui changes on `127.0.0.1:5799`. press `cmd+r` in the installed app to loa
 T3CODE_IOS_PERSONAL_TEAM=1 vp run mobile:install ios
 ```
 
-signs with your personal team and leaves out the entitlements a free account can't use. override `T3CODE_IOS_APPLE_TEAM_ID` and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed.
+signs with your personal team and leaves out the entitlements a free account can't use. local live activities work without push notifications, but updates can pause in the background. override `T3CODE_IOS_APPLE_TEAM_ID` and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed.
 
 ## license
 

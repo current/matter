@@ -25,6 +25,7 @@ export function useVoiceInputController(input: {
   readonly disabled?: boolean;
   readonly hidden?: boolean;
   readonly recordingHandler?: VoiceInputTarget["recordingHandler"];
+  readonly open?: () => void;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
 }) {
@@ -79,41 +80,43 @@ export function useVoiceInputController(input: {
       ),
       label: captured.label,
       recordingHandler: captured.recordingHandler ?? null,
-      open: () => {
-        // The inspector's private stack can still report its thread after the pane closes.
-        const root = rootNavigationRef.getRootState();
-        if (!root) return;
-        const { routes, index } = root;
-        // Reopening a recording creates a new route key. Sidebar selection can also reuse
-        // the old key for another thread, so match the draft before popping to it.
-        const at = routes.findLastIndex((entry) => {
-          if (entry.key === route.key && (entry.params === route.params || ownsDraft()))
-            return true;
-          if (entry.name === "Issue" && route.name === "Issue") {
-            const key = selectedIssueKeyOf(route.params);
-            return key !== null && selectedIssueKeyOf(entry.params) === key;
+      open:
+        captured.open ??
+        (() => {
+          // The inspector's private stack can still report its thread after the pane closes.
+          const root = rootNavigationRef.getRootState();
+          if (!root) return;
+          const { routes, index } = root;
+          // Reopening a recording creates a new route key. Sidebar selection can also reuse
+          // the old key for another thread, so match the draft before popping to it.
+          const at = routes.findLastIndex((entry) => {
+            if (entry.key === route.key && (entry.params === route.params || ownsDraft()))
+              return true;
+            if (entry.name === "Issue" && route.name === "Issue") {
+              const key = selectedIssueKeyOf(route.params);
+              return key !== null && selectedIssueKeyOf(entry.params) === key;
+            }
+            if (entry.name !== "Thread" || route.name !== "Thread") return false;
+            const current = entry.params as ReactNavigation.RootParamList["Thread"];
+            const original = route.params as ReactNavigation.RootParamList["Thread"];
+            if (isNewTaskDraftKey(ownerKey)) return current?.draft?.draftId === ownerKey;
+            return (
+              original?.threadId !== undefined &&
+              current?.threadId === original.threadId &&
+              current.environmentId === original.environmentId
+            );
+          });
+          if (at !== -1) {
+            if (at !== index) rootNavigationRef.dispatch(StackActions.pop(index - at));
+            return;
           }
-          if (entry.name !== "Thread" || route.name !== "Thread") return false;
-          const current = entry.params as ReactNavigation.RootParamList["Thread"];
-          const original = route.params as ReactNavigation.RootParamList["Thread"];
-          if (isNewTaskDraftKey(ownerKey)) return current?.draft?.draftId === ownerKey;
-          return (
-            original?.threadId !== undefined &&
-            current?.threadId === original.threadId &&
-            current.environmentId === original.environmentId
-          );
-        });
-        if (at !== -1) {
-          if (at !== index) rootNavigationRef.dispatch(StackActions.pop(index - at));
-          return;
-        }
-        // Project picker routes create a new draft unless we reopen the one they created.
-        const params =
-          route.name === "Thread" && isNewTaskDraftKey(ownerKey)
-            ? { draft: { draftId: ownerKey } }
-            : route.params;
-        rootNavigationRef.dispatch(StackActions.push(route.name, params));
-      },
+          // Project picker routes create a new draft unless we reopen the one they created.
+          const params =
+            route.name === "Thread" && isNewTaskDraftKey(ownerKey)
+              ? { draft: { draftId: ownerKey } }
+              : route.params;
+          rootNavigationRef.dispatch(StackActions.push(route.name, params));
+        }),
     });
   }, [input.ownerKey, route.key, route.name, route.params, session]);
   const owns = global.ownerKey === input.ownerKey;

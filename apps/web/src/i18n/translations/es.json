@@ -29739,5 +29739,14 @@
   "1d30ba15bca17f4b": "¿Poner este ordenador en reposo? Se cerrarán todas las apps. Solo se conservarán los archivos guardados en Documentos.",
   "0765dd6bffe2bc11": "¿Tomar el control en este dispositivo? El otro dispositivo se ha desconectado. Tu bot seguirá en pausa hasta que le devuelvas el control.",
   "8e922725f13d1f02": "El control ha cambiado en otro dispositivo. Comprueba quién está conectado y vuelve a intentarlo.",
-  "761604450239956f": "El ordenador no se ha iniciado. Comprueba el host y vuelve a intentarlo."
+  "761604450239956f": "El ordenador no se ha iniciado. Comprueba el host y vuelve a intentarlo.",
+  "a26019d670eeab4c": "Abrir Claude Cloud",
+  "85d4834e8c67218a": "Abrir Aside",
+  "e785226470a7940a": "Ocultar Aside cuando no haya actividad",
+  "adb3311550dcb271": "Mostrar Aside",
+  "0464809bfb440a85": "Ocultar Claude Cloud cuando no haya actividad",
+  "ecf751c9bd97e8c4": "Mostrar Claude Cloud",
+  "2530e948b4f5ab40": "Mostrar Aside aunque no haya actividad",
+  "97ce52e351a15962": "Mostrar Claude Cloud aunque no haya actividad",
+  "89c400ce5d96711f": "Oculto sin actividad"
 }

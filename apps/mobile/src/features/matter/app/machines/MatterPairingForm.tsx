@@ -1,16 +1,30 @@
+import { useAuth } from "@clerk/expo";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useIsFocused } from "@react-navigation/native";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type Ref,
+} from "react";
 import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { m } from "../../../../i18n/messages";
 import { pairEnvironment } from "../../../../state/use-remote-environment-registry";
-import { autoConnectReport, devAutoConnectAttemptAtom } from "../../../connection/devAutoConnect";
+import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
+import {
+  autoConnectReport,
+  devAutoConnectAttemptAtom,
+  pairingLinksAllowed,
+} from "../../../connection/devAutoConnect";
 import {
   buildPairingUrl,
   extractPairingUrlFromQrPayload,
@@ -29,16 +43,13 @@ import {
   useMatterTintFill,
   usePageMargins,
 } from "../ui/tokens";
+import { shouldPrioritizeConnectSection } from "../onboarding/onboardingFlow";
 import { MatterConnectSection } from "./MatterConnectSection";
 
 const SCAN_HEIGHT = 236;
 const RETICLE = 148;
 
-/**
- * Pair with a machine: scan the QR code Matter shows, or type its address and pairing code (a whole
- * pairing link pasted into Address fills both). Connect lives in the bar, as in a system form.
- */
-export function MatterPairingForm(props: {
+export interface MatterPairingFormProps {
   /** A pairing link's URL; only development builds pass one (see `pairingLinksAllowed`). */
   readonly pairingUrl?: string;
   /** Adds the pairing as another route to this machine; pairing a different machine fails. */
@@ -49,11 +60,32 @@ export function MatterPairingForm(props: {
    * half, the fields on the right. `start` and `end` are the crease's edges in the page.
    */
   readonly spread?: { readonly start: number; readonly end: number } | null;
-}) {
+}
+
+/**
+ * Pair with a machine: scan the QR code Matter shows, or type its address and pairing code (a whole
+ * pairing link pasted into Address fills both). Connect lives in the bar, as in a system form.
+ */
+export function MatterPairingForm(props: MatterPairingFormProps) {
+  return hasCloudPublicConfig() ? (
+    <CloudAwareMatterPairingForm {...props} />
+  ) : (
+    <MatterPairingFormContent {...props} signedInToConnect={false} />
+  );
+}
+
+function CloudAwareMatterPairingForm(props: MatterPairingFormProps) {
+  const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  return <MatterPairingFormContent {...props} signedInToConnect={isSignedIn === true} />;
+}
+
+function MatterPairingFormContent(
+  props: MatterPairingFormProps & { readonly signedInToConnect: boolean },
+) {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const margins = usePageMargins();
-  const routePairingUrl = props.pairingUrl?.trim() ?? "";
+  const routePairingUrl = pairingLinksAllowed() ? (props.pairingUrl?.trim() ?? "") : "";
   const [initial] = useState(() => parsePairingUrl(routePairingUrl));
   const [host, setHost] = useState(initial.host);
   const [code, setCode] = useState(initial.code);
@@ -69,11 +101,33 @@ export function MatterPairingForm(props: {
   const error = submitError ?? autoConnect.error;
   const [permission, requestPermission] = useCameraPermissions();
   const focused = useIsFocused();
+  const connectFirst = shouldPrioritizeConnectSection({
+    signedInToConnect: props.signedInToConnect,
+    routeFor: props.routeFor,
+    routePairingUrl,
+  });
   const [scanned, setScanned] = useState(false);
+  // Wait for a tap when Matter Connect machines come first, and park the camera after a good scan.
+  const [cameraPaused, setCameraPaused] = useState(connectFirst);
   const [scanLocked, setScanLocked] = useState(false);
-  const cameraActive = permission?.granted === true && focused && !scanned;
+  const cameraActive = permission?.granted === true && focused && !scanned && !cameraPaused;
   const canConnect = !connecting && host.trim().length > 0;
   const { onPaired } = props;
+  const codeInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const mountedRef = useRef(true);
+  const scanUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records unmount and clears any pending scan unlock timer so an in-flight pairing cannot update or navigate after dismissal
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (scanUnlockTimerRef.current !== null) {
+        clearTimeout(scanUnlockTimerRef.current);
+        scanUnlockTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const edit = () => {
     setSubmitError(null);
@@ -86,8 +140,10 @@ export function MatterPairingForm(props: {
     setSubmitError(null);
     setSubmitting(true);
     const outcome = await pairEnvironment(buildPairingUrl(host, code), props.routeFor);
+    if (!mountedRef.current) return;
     setSubmitting(false);
     setSubmitError(outcome.error);
+    if (!navigation.isFocused()) return;
     if (outcome.ok) {
       successHaptic();
       onPaired();
@@ -122,8 +178,10 @@ export function MatterPairingForm(props: {
 
   const scanPress = async () => {
     const result = await requestPermission();
+    if (!mountedRef.current) return;
     if (result.granted) {
       setScanned(false);
+      setCameraPaused(false);
       return;
     }
     if (result.canAskAgain) return;
@@ -145,6 +203,7 @@ export function MatterPairingForm(props: {
       setHost(pairing.host);
       setCode(pairing.code);
       setScanned(true);
+      setCameraPaused(true);
       setScanLocked(false);
       edit();
       successHaptic();
@@ -156,7 +215,10 @@ export function MatterPairingForm(props: {
           ? (errorDisplayMessage(cause, m) ?? cause.message)
           : gt`Scanned QR code was not recognized.`,
       );
-      setTimeout(() => setScanLocked(false), 600);
+      scanUnlockTimerRef.current = setTimeout(() => {
+        scanUnlockTimerRef.current = null;
+        if (mountedRef.current) setScanLocked(false);
+      }, 600);
     }
   };
 
@@ -169,6 +231,7 @@ export function MatterPairingForm(props: {
     edit();
   };
 
+  const connectSection = props.routeFor ? null : <MatterConnectSection onConnected={onPaired} />;
   const scanner = (
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
       <Pressable
@@ -218,7 +281,9 @@ export function MatterPairingForm(props: {
             color={cameraActive ? undefined : "secondaryLabel"}
             style={cameraActive ? styles.liveCaption : null}
           >
-            {gt`On your Mac: Matter → Settings → Sharing & access`}
+            {scanned
+              ? gt`Tap to scan again`
+              : gt`On your Mac: Matter → Settings → Sharing & access`}
           </MText>
         </View>
       </Pressable>
@@ -231,7 +296,7 @@ export function MatterPairingForm(props: {
         footer={
           <MText
             variant="footnote"
-            color={error ? "red" : "secondaryLabel"}
+            color={error ? "errorInk" : "secondaryLabel"}
             accessibilityLiveRegion="polite"
             style={styles.footer}
           >
@@ -245,9 +310,12 @@ export function MatterPairingForm(props: {
           value={host}
           placeholder="192.168.1.100:3773"
           keyboardType="url"
+          returnKeyType="next"
           onChangeText={changeHost}
+          onSubmitEditing={() => codeInputRef.current?.focus()}
         />
         <FieldRow
+          inputRef={codeInputRef}
           label={gt({ context: "pairing code field" })`Code`}
           value={code}
           placeholder={gt`Pairing code`}
@@ -259,12 +327,13 @@ export function MatterPairingForm(props: {
           onSubmitEditing={() => void submit()}
         />
       </MSection>
-      {props.routeFor ? null : <MatterConnectSection />}
+      {connectFirst ? null : connectSection}
     </>
   );
   if (!props.spread) {
     return (
       <>
+        {connectFirst ? connectSection : null}
         {scanner}
         {fields}
       </>
@@ -274,18 +343,23 @@ export function MatterPairingForm(props: {
     <View style={styles.spread}>
       <View style={{ width: props.spread.start }}>{scanner}</View>
       <View style={[styles.spreadPage, { marginLeft: props.spread.end - props.spread.start }]}>
+        {connectFirst ? connectSection : null}
         {fields}
       </View>
     </View>
   );
 }
 
-function FieldRow(props: {
+function FieldRow({
+  inputRef,
+  ...props
+}: {
+  readonly inputRef?: Ref<ComponentRef<typeof TextInput>>;
   readonly label: string;
   readonly value: string;
   readonly placeholder: string;
   readonly keyboardType?: "url";
-  readonly returnKeyType?: "go";
+  readonly returnKeyType?: "next" | "go";
   readonly onChangeText: (value: string) => void;
   readonly onSubmitEditing?: () => void;
 }) {
@@ -295,6 +369,7 @@ function FieldRow(props: {
         {props.label}
       </MText>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={props.label}
         value={props.value}
         placeholder={props.placeholder}
@@ -302,7 +377,10 @@ function FieldRow(props: {
         keyboardType={props.keyboardType}
         returnKeyType={props.returnKeyType}
         autoCapitalize="none"
+        autoComplete="off"
         autoCorrect={false}
+        spellCheck={false}
+        lineBreakModeIOS="middle"
         clearButtonMode="while-editing"
         onChangeText={props.onChangeText}
         onSubmitEditing={props.onSubmitEditing}

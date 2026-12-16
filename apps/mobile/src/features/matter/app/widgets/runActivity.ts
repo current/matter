@@ -3,12 +3,107 @@ import {
   type MatterThreadItem,
   type MatterTimelineRowState,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import {
+  isMatterBotTopicThreadId,
+  MATTER_ROOM_THREAD_PREFIX,
+  type OrchestrationV2ProjectedTurnItem,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../../../i18n/messages";
-import { parentsWaitingOnChildren } from "../chats/chatsTimeline";
+import { chatEntryFor, parentsWaitingOnChildren } from "../chats/chatsTimeline";
+import { chatPreview, type ChatPreviewShell, type LatestReply } from "../drawer/chatPreview";
+import { chatPreviewText } from "../drawer/chatPreviewText";
 import { projectTile } from "../drawer/projectTile";
+
+const MATTER_BOT_MAIN_PREFIX = "matter-bot-";
+
+/** Non-identifying ActivityKit id prefix for foreground bot runs. */
+export const BOT_RUN_ACTIVITY_ID = "matter-bot-run";
+
+export type LiveActivityPreferenceState = "loading" | "enabled" | "disabled";
+
+export interface NavigationRouteLike {
+  readonly name: string;
+  readonly params?: unknown;
+  readonly state?: NavigationStateLike | undefined;
+}
+
+export interface NavigationStateLike {
+  readonly index?: number | undefined;
+  readonly routes: ReadonlyArray<NavigationRouteLike>;
+}
+
+/** Whether a timeline item belongs to a Matter Bot's family. */
+export function isBotRunItem(item: Pick<MatterThreadItem, "botId" | "ref">): boolean {
+  const threadId = item.ref.threadId;
+  return (
+    item.botId != null ||
+    isMatterBotTopicThreadId(threadId) ||
+    threadId.startsWith(MATTER_BOT_MAIN_PREFIX) ||
+    threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)
+  );
+}
+
+function isBotRoomDeliveryItem(item: Pick<MatterThreadItem, "ref">): boolean {
+  return item.ref.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
+}
+
+/** Reads the device's Live Activity opt-out from the preferences atom without flashing before load. */
+export function liveActivityPreferenceState(
+  result: AsyncResult.AsyncResult<{ readonly liveActivitiesEnabled?: boolean }, unknown>,
+): LiveActivityPreferenceState {
+  if (AsyncResult.isFailure(result)) return "enabled";
+  if (!AsyncResult.isSuccess(result)) return "loading";
+  return result.value.liveActivitiesEnabled === false ? "disabled" : "enabled";
+}
+
+/**
+ * The scoped chat key (`environmentId:threadId`) focused on screen: a pushed `Chat` route or the
+ * chat open in `HomeTab`'s place. Mirrors `matterLinking`'s `focusedChat`.
+ */
+export function focusedChatKeyFromState(state: NavigationStateLike | undefined): string | null {
+  if (!state || state.routes.length === 0) return null;
+  const index = state.index ?? state.routes.length - 1;
+  const route = state.routes[index];
+  if (!route) return null;
+  const params =
+    route.params !== null && typeof route.params === "object"
+      ? (route.params as {
+          readonly selected?: { readonly environmentId?: unknown; readonly threadId?: unknown };
+          readonly environmentId?: unknown;
+          readonly threadId?: unknown;
+        })
+      : undefined;
+  const chat =
+    route.name === "Chat" ? params : route.name === "HomeTab" ? params?.selected : undefined;
+  if (chat) {
+    return typeof chat.environmentId === "string" &&
+      chat.environmentId !== "" &&
+      typeof chat.threadId === "string" &&
+      chat.threadId !== ""
+      ? `${chat.environmentId}:${chat.threadId}`
+      : null;
+  }
+  return focusedChatKeyFromState(route.state);
+}
+
+/**
+ * The bot chat key eligible for a Live Activity: only the focused chat while the app is active in
+ * the foreground, or that same focused bot chat while its foreground-started Live Activity is still
+ * running (so locking the phone or switching apps keeps it alive).
+ */
+export function eligibleBotRunChatKey(input: {
+  readonly selectedChatKey: string | null;
+  readonly appActive: boolean;
+  readonly activeBotChatKey: string | null;
+}): string | null {
+  if (input.selectedChatKey === null) return null;
+  if (input.appActive) return input.selectedChatKey;
+  return input.activeBotChatKey === input.selectedChatKey ? input.selectedChatKey : null;
+}
 
 export type RunActivityPhase = "running" | "needs" | "done" | "failed";
 
@@ -46,6 +141,15 @@ export interface RunActivityChat {
     MatterTimelineRowState,
     { readonly tone: "needs" | "running" | "background" }
   >;
+  readonly bot: boolean;
+}
+
+export interface PickRunActivityOptions {
+  /**
+   * Scoped chat key (`environmentId:threadId`) eligible for a generic bot Live Activity (direct
+   * bot chats only, while running in foreground-selected chat context).
+   */
+  readonly eligibleBotChatKey?: string | null;
 }
 
 const ms = (iso: string | null) => {
@@ -56,30 +160,35 @@ const ms = (iso: string | null) => {
 /**
  * The run the Live Activity follows: the chat that needs you (newest first, as Needs you lists
  * them), else the running chat that started last. A failed run nobody opened needs you too, but
- * it is no longer a run, so it doesn't take the activity.
+ * it is no longer a run, so it doesn't take the activity. A bot chat is eligible only while running
+ * as `eligibleBotChatKey` (never room deliveries, never needs-you).
  */
 export function pickRunActivityChat(
   items: ReadonlyArray<MatterThreadItem>,
   nowMs: number,
+  options?: PickRunActivityOptions,
 ): RunActivityChat | null {
+  const eligibleBotChatKey = options?.eligibleBotChatKey ?? null;
   const needsChildParents = parentsWaitingOnChildren(items);
   let needs: RunActivityChat | null = null;
   let running: RunActivityChat | null = null;
   for (const item of items) {
-    // A bot's conversations are the bot's, never a chat's run.
-    if (item.parentKey !== null || item.settled || item.botId != null) continue;
+    if (item.parentKey !== null || item.settled) continue;
+    const bot = isBotRunItem(item);
+    if (bot && (isBotRoomDeliveryItem(item) || item.key !== eligibleBotChatKey)) continue;
     const state = timelineRowState(item, {
       childNeedsYou: needsChildParents.has(item.key),
       sort: "updated",
       nowMs,
     });
     if (state.tone === "needs") {
+      if (bot) continue;
       if (needs === null || ms(item.activityAt) > ms(needs.item.activityAt))
-        needs = { item, state };
+        needs = { item, state, bot: false };
     } else if (state.tone === "running" || state.tone === "background") {
       const start = ms(item.runningSince ?? item.activityAt);
       if (running === null || start > ms(running.item.runningSince ?? running.item.activityAt)) {
-        running = { item, state };
+        running = { item, state, bot };
       }
     }
   }
@@ -117,6 +226,8 @@ function runActivityText(resolve: MessageResolver): RunActivityContent["text"] {
 
 export function runActivityContent(input: {
   readonly chat: RunActivityChat;
+  /** Non-identifying ActivityKit id for bot runs; defaults to `BOT_RUN_ACTIVITY_ID`. */
+  readonly activityId?: string;
   /** Line two as the sidebar says it: what the chat waits on or is doing. */
   readonly preview: string | null;
   /** The AI status phase's label, when the chat's items are loaded and it is answering. */
@@ -131,6 +242,22 @@ export function runActivityContent(input: {
   const resolve = input.resolve ?? m;
   const { item, state } = input.chat;
   const text = runActivityText(resolve);
+  const startedAt = input.startedAt ?? ms(item.runningSince ?? item.activityAt);
+  if (input.chat.bot || isBotRunItem(item)) {
+    return {
+      id: input.activityId ?? BOT_RUN_ACTIVITY_ID,
+      title: "Matter",
+      project: null,
+      provider: "",
+      tile: projectTile(undefined),
+      phase: "running",
+      status: resolve(msg({ context: "AI status" })`Working`),
+      step: null,
+      startedAt,
+      url: "",
+      text,
+    };
+  }
   const needs = state.tone === "needs";
   return {
     id: item.key,
@@ -143,7 +270,7 @@ export function runActivityContent(input: {
       ? (input.preview ?? text.needsYou)
       : (input.phaseLabel ?? input.preview ?? resolve(msg({ context: "AI status" })`Working`)),
     step: input.step,
-    startedAt: input.startedAt ?? ms(item.runningSince ?? item.activityAt),
+    startedAt,
     url: input.url,
     text,
   };
@@ -164,14 +291,316 @@ export function finishedRunActivity(
 
 /**
  * What the activity shows next: the chosen run while there is one; once it ends, the same run
- * marked done or failed, which stays until the feed ends it.
+ * marked done or failed (or null when it should dismiss immediately), which stays until the feed
+ * ends it.
  */
 export function nextRunActivity(
   previous: RunActivityContent | null,
   current: RunActivityContent | null,
-  finish: (previous: RunActivityContent) => RunActivityContent,
+  finish: (previous: RunActivityContent) => RunActivityContent | null,
 ): RunActivityContent | null {
   if (current !== null) return current;
   if (previous === null) return null;
   return previous.phase === "running" || previous.phase === "needs" ? finish(previous) : previous;
+}
+
+export interface RunActivityFeedState {
+  readonly hasThreads: boolean;
+  readonly items: ReadonlyArray<MatterThreadItem>;
+  readonly shells: ReadonlyMap<string, ChatPreviewShell>;
+  readonly projects: ReadonlyMap<string, Parameters<typeof projectTile>[0]>;
+  readonly latestReplies: ReadonlyMap<string, LatestReply>;
+  readonly nowMs: number;
+}
+
+export interface RunActivityFeedDeps {
+  readonly readPreference: () => AsyncResult.AsyncResult<
+    { readonly liveActivitiesEnabled?: boolean },
+    unknown
+  >;
+  readonly readState: () => RunActivityFeedState;
+  readonly readSelectedChatKey: () => string | null;
+  readonly readInitialAppActive: () => boolean;
+  readonly watchEntries: (
+    ref: ScopedThreadRef | null,
+    key: string | null,
+    onChange: () => void,
+  ) => void;
+  readonly readEntries: () => ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
+  readonly phaseLabel: (
+    entries: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+    nowMs: number,
+  ) => string;
+  readonly chatUrl: (ref: ScopedThreadRef) => string;
+  readonly present: (content: RunActivityContent) => void;
+  readonly end: () => void;
+  readonly resolve?: MessageResolver;
+  readonly everyMs?: number;
+}
+
+export interface RunActivityFeedController {
+  readonly request: () => void;
+  readonly onPreferenceChange: () => void;
+  readonly onAppStateChange: (state: string) => void;
+  readonly dispose: () => void;
+}
+
+interface ShownActivity {
+  readonly chatKey: string;
+  readonly bot: boolean;
+  readonly content: RunActivityContent;
+}
+
+const DEFAULT_ACTIVITY_EVERY_MS = 1_000;
+
+function finishedFeedActivity(
+  previous: ShownActivity,
+  state: RunActivityFeedState,
+  selectedChatKey: string | null,
+  resolve: MessageResolver,
+): RunActivityContent | null {
+  const item = state.items.find((candidate) => candidate.key === previous.chatKey);
+  if (previous.bot) {
+    if (selectedChatKey !== previous.chatKey) return null;
+    if (!item) return finishedRunActivity(previous.content, "done", null);
+    const entry = chatEntryFor(item, {
+      nowMs: state.nowMs,
+      childNeedsYou: parentsWaitingOnChildren(state.items).has(item.key),
+      compact: true,
+      last: false,
+    });
+    if (
+      entry.state.tone === "running" ||
+      entry.state.tone === "background" ||
+      entry.state.tone === "needs"
+    ) {
+      return null;
+    }
+    const shell = state.shells.get(item.key);
+    const failed =
+      entry.state.tone === "failed" ||
+      shell?.latestRun?.status === "failed" ||
+      shell?.runtime?.status === "failed";
+    return finishedRunActivity(previous.content, failed ? "failed" : "done", null);
+  }
+  if (!item) return finishedRunActivity(previous.content, "done", null);
+  const entry = chatEntryFor(item, {
+    nowMs: state.nowMs,
+    childNeedsYou: parentsWaitingOnChildren(state.items).has(item.key),
+    compact: true,
+    last: false,
+  });
+  const preview = chatPreview({
+    state: entry.state,
+    item,
+    shell: state.shells.get(item.key),
+    reply: state.latestReplies.get(item.key) ?? null,
+  });
+  const failed = preview.kind === "failed" || preview.kind === "limited";
+  return finishedRunActivity(
+    previous.content,
+    failed ? "failed" : "done",
+    chatPreviewText(preview, resolve),
+  );
+}
+
+/**
+ * Pure lifecycle controller for the run Live Activity: gates on preferences, scopes bot runs to
+ * foreground-selected chat context with generic status only, throttles updates, and cleans up.
+ */
+export function createRunActivityFeed(deps: RunActivityFeedDeps): RunActivityFeedController {
+  const resolve = deps.resolve ?? m;
+  const everyMs = deps.everyMs ?? DEFAULT_ACTIVITY_EVERY_MS;
+  let sentActivity: string | null = null;
+  let shown: ShownActivity | null = null;
+  let botActivitySeq = 0;
+  let appActive = deps.readInitialAppActive();
+  let endTimer: ReturnType<typeof setTimeout> | null = null;
+  let staleChecked = false;
+  let throttleTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastPublishedAt = -Infinity;
+
+  const cancelThrottle = () => {
+    if (throttleTimer !== null) clearTimeout(throttleTimer);
+    throttleTimer = null;
+  };
+
+  const end = () => {
+    if (endTimer !== null) clearTimeout(endTimer);
+    endTimer = null;
+    shown = null;
+    sentActivity = null;
+    deps.end();
+  };
+
+  const request = () => {
+    if (throttleTimer !== null) return;
+    throttleTimer = setTimeout(
+      () => {
+        throttleTimer = null;
+        lastPublishedAt = Date.now();
+        publish();
+      },
+      Math.max(0, lastPublishedAt + everyMs - Date.now()),
+    );
+  };
+
+  const publish = () => {
+    const preference = liveActivityPreferenceState(deps.readPreference());
+    if (preference === "loading") {
+      deps.watchEntries(null, null, request);
+      return;
+    }
+    if (preference === "disabled") {
+      deps.watchEntries(null, null, request);
+      if (shown !== null || !staleChecked) {
+        staleChecked = true;
+        end();
+      }
+      return;
+    }
+    const state = deps.readState();
+    const selectedChatKey = deps.readSelectedChatKey();
+    const activeBotChatKey =
+      shown !== null && shown.bot && shown.content.phase === "running" ? shown.chatKey : null;
+    const chosen = pickRunActivityChat(state.items, state.nowMs, {
+      eligibleBotChatKey: eligibleBotRunChatKey({
+        selectedChatKey,
+        appActive,
+        activeBotChatKey,
+      }),
+    });
+    // Bot runs only show generic working status; never subscribe to turn items for them.
+    deps.watchEntries(
+      chosen === null || chosen.bot ? null : chosen.item.ref,
+      chosen === null || chosen.bot ? null : chosen.item.key,
+      request,
+    );
+    let current: ShownActivity | null = null;
+    if (chosen !== null) {
+      const { item } = chosen;
+      const shell = state.shells.get(item.key);
+      const startedAt = Date.parse(shell?.latestRun?.startedAt ?? "");
+      if (chosen.bot) {
+        const activityId =
+          shown !== null &&
+          shown.bot &&
+          shown.chatKey === item.key &&
+          shown.content.phase === "running"
+            ? shown.content.id
+            : `${BOT_RUN_ACTIVITY_ID}:${++botActivitySeq}`;
+        current = {
+          chatKey: item.key,
+          bot: true,
+          content: runActivityContent({
+            chat: chosen,
+            activityId,
+            preview: null,
+            phaseLabel: null,
+            step: null,
+            project: undefined,
+            startedAt: Number.isFinite(startedAt) ? startedAt : null,
+            url: "",
+            resolve,
+          }),
+        };
+      } else {
+        const preview = chatPreview({
+          state: chosen.state,
+          item,
+          shell,
+          reply: null,
+        });
+        const entries = deps.readEntries();
+        // The phase replaces only the generic "responding": starting, queued or waiting say more.
+        const phaseLabel =
+          preview.kind === "responding" && entries.length > 0
+            ? deps.phaseLabel(entries, state.nowMs)
+            : null;
+        current = {
+          chatKey: item.key,
+          bot: false,
+          content: runActivityContent({
+            chat: chosen,
+            preview: chatPreviewText(preview, resolve),
+            phaseLabel,
+            step: runPlanStep(entries),
+            project: item.projectKey === null ? undefined : state.projects.get(item.projectKey),
+            startedAt: Number.isFinite(startedAt) ? startedAt : null,
+            url: deps.chatUrl(item.ref),
+            resolve,
+          }),
+        };
+      }
+    }
+    const activePrevious =
+      shown !== null && shown.bot && selectedChatKey !== shown.chatKey ? null : shown;
+    const nextContent = nextRunActivity(
+      activePrevious?.content ?? null,
+      current?.content ?? null,
+      () =>
+        activePrevious === null
+          ? null
+          : finishedFeedActivity(activePrevious, state, selectedChatKey, resolve),
+    );
+    if (nextContent === null) {
+      if (shown !== null) {
+        staleChecked = true;
+        end();
+        return;
+      }
+      // A Live Activity can outlive the app; once the chats are in, one nobody shows goes.
+      if (!staleChecked && state.hasThreads) {
+        staleChecked = true;
+        deps.end();
+      }
+      return;
+    }
+    staleChecked = true;
+    const live = nextContent.phase === "running" || nextContent.phase === "needs";
+    if (live && endTimer !== null) {
+      clearTimeout(endTimer);
+      endTimer = null;
+    }
+    if (!live && endTimer === null) endTimer = setTimeout(end, RUN_ACTIVITY_FINISHED_MS);
+    shown =
+      current !== null
+        ? current
+        : activePrevious !== null
+          ? { ...activePrevious, content: nextContent }
+          : null;
+    const key = JSON.stringify(nextContent);
+    if (key === sentActivity) return;
+    sentActivity = key;
+    deps.present(nextContent);
+  };
+
+  return {
+    request,
+    onPreferenceChange() {
+      if (liveActivityPreferenceState(deps.readPreference()) === "disabled") {
+        cancelThrottle();
+        lastPublishedAt = Date.now();
+        publish();
+        return;
+      }
+      request();
+    },
+    onAppStateChange(state) {
+      const nextActive = state === "active";
+      if (appActive && !nextActive) {
+        cancelThrottle();
+        lastPublishedAt = Date.now();
+        publish();
+      }
+      appActive = nextActive;
+      if (nextActive) request();
+    },
+    dispose() {
+      cancelThrottle();
+      deps.watchEntries(null, null, request);
+      if (endTimer !== null) clearTimeout(endTimer);
+      endTimer = null;
+    },
+  };
 }

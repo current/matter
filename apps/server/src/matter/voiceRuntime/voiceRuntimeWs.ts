@@ -179,7 +179,7 @@ export function makeVoiceRuntimeRoute(tts: Tts, assistant: Assistant) {
                   ),
               );
             let latestContext: Parameters<typeof voiceThreadStatus>[0] | null = null;
-            const runPromise = <A>(effect: Effect.Effect<A>) =>
+            const runPromise = <A, E>(effect: Effect.Effect<A, E>) =>
               new Promise<A>((resolve, reject) =>
                 runFork(effect).addObserver((exit) =>
                   exit._tag === "Success"
@@ -197,10 +197,21 @@ export function makeVoiceRuntimeRoute(tts: Tts, assistant: Assistant) {
                 extraKeyterms: projectNames,
                 workspace,
                 threadStatus: async (query) => {
-                  const context =
-                    latestContext ??
-                    (await runPromise(assistant.runtime.workspace(start.activeThreadId ?? null)));
-                  latestContext = context;
+                  let context: Parameters<typeof voiceThreadStatus>[0];
+                  try {
+                    context = await runPromise(
+                      assistant.runtime
+                        .workspace(start.activeThreadId ?? null)
+                        .pipe(Effect.timeout("1500 millis")),
+                    );
+                    latestContext = context;
+                  } catch (error) {
+                    if (start.activeThreadId == null && latestContext !== null) {
+                      context = latestContext;
+                    } else {
+                      throw error;
+                    }
+                  }
                   return voiceThreadStatus(context, query);
                 },
                 delegationTarget: (requestedDriver) =>

@@ -795,6 +795,7 @@ export function RoomComposer({
           ) : null}
           <ComposerDictationError
             error={dictation.voice.state.error}
+            code={dictation.voice.state.errorCode}
             onDismiss={dictation.cancel}
           />
           <View style={[styles.field, dictation.active && styles.hidden]}>

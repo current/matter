@@ -3,7 +3,13 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ChatPreviewShell } from "./chatPreview";
-import { buildDrawerChats, PINNED_FOLD, projectFold } from "./drawerChats";
+import {
+  buildDrawerChats,
+  PINNED_FOLD,
+  projectExpandFold,
+  projectFold,
+  workingSubagentCounts,
+} from "./drawerChats";
 
 const NOW_MS = Date.parse("2026-06-10T12:00:00.000Z");
 const hoursAgo = (hours: number) => new Date(NOW_MS - hours * 3_600_000).toISOString();
@@ -259,5 +265,122 @@ describe("drawer previews", () => {
       { kind: "reply", text: "Added clamp next to sum." },
       { kind: "none" },
     ]);
+  });
+
+  it("reconciles live working subagent counts across shells and child threads without double counting", () => {
+    const shell = (runningSubagentCount?: number) =>
+      ({
+        latestRun: { runId: "r1", status: "running" },
+        runtime: { status: "running" },
+        hasActionableProposedPlan: false,
+        pendingBackgroundTasks: [],
+        blockedOnThreadWait: false,
+        runningSubagentCount,
+      }) as unknown as ChatPreviewShell;
+    const items = [
+      chat("parent", { attention: "running", runningSince: hoursAgo(1) }),
+      chat("child-a", { parentKey: "parent", attention: "running", runningSince: hoursAgo(1) }),
+      chat("child-done", { parentKey: "parent", attention: "idle" }),
+      chat("grandchild", { parentKey: "child-a", attention: "needs", needsKind: "approval" }),
+      chat("native-only", { attention: "running", runningSince: hoursAgo(1) }),
+    ];
+    const shells = new Map<string, ChatPreviewShell>([
+      // 1 listed child + 1 native subagent not in items = 2 direct, plus 1 grandchild under child-a = 3 total.
+      ["parent", shell(2)],
+      ["child-a", shell(1)],
+      ["native-only", shell(3)],
+    ]);
+    const counts = workingSubagentCounts(items, shells);
+    expect(counts.get("parent")).toBe(3);
+    expect(counts.get("child-a")).toBe(1);
+    expect(counts.get("grandchild")).toBe(0);
+    expect(counts.get("native-only")).toBe(3);
+
+    const entries = buildDrawerChats({
+      items,
+      nowMs: NOW_MS,
+      folds: {},
+      grouping: "project",
+      projectFolders: true,
+      shells,
+    });
+    const project = entries.find((entry) => entry.type === "project");
+    expect(project?.type === "project" ? project.workingSubagents : null).toBe(6);
+    const nativeRow = entries.find((entry) => entry.type === "chat" && entry.key === "native-only");
+    expect(nativeRow?.type === "chat" ? nativeRow.workingSubagents : null).toBe(3);
+    expect(nativeRow?.type === "chat" ? nativeRow.preview : null).toEqual({
+      kind: "responding",
+      provider: "Claude",
+      subagents: 3,
+    });
+  });
+
+  it("caps dense project groups while keeping active, needs-you and selected chats visible and reversible", () => {
+    const items = [
+      chat("c1", { activityAt: hoursAgo(1), unread: true }),
+      chat("c2", { activityAt: hoursAgo(2) }),
+      chat("c3", { activityAt: hoursAgo(3) }),
+      chat("c4", { activityAt: hoursAgo(4) }),
+      chat("c5", { activityAt: hoursAgo(5) }),
+      chat("c6", { activityAt: hoursAgo(6) }),
+      chat("other", { projectKey: "env:other", projectName: "other", activityAt: hoursAgo(7) }),
+    ];
+    const capped = buildDrawerChats({
+      items,
+      nowMs: NOW_MS,
+      folds: {},
+      grouping: "project",
+      projectFolders: true,
+      projectChatLimit: 3,
+      selectedKey: "c5",
+    });
+    expect(keys(capped)).toEqual([
+      "project:env:project",
+      "c1",
+      "c2",
+      "c5",
+      "project:env:project:more",
+      "project:env:other",
+      "other",
+    ]);
+    const projectHeader = capped[0];
+    expect(
+      projectHeader?.type === "project"
+        ? {
+            count: projectHeader.count,
+            unreadCount: projectHeader.unreadCount,
+            hasSelected: projectHeader.hasSelected,
+            first: projectHeader.first,
+          }
+        : null,
+    ).toEqual({ count: 6, unreadCount: 1, hasSelected: true, first: true });
+    const more = capped[4];
+    expect(more?.type === "project-more" ? more.hidden : null).toBe(3);
+    const lastOther = capped[6];
+    expect(lastOther?.type === "chat" ? lastOther.lastInGroup : null).toBe(true);
+
+    const expanded = buildDrawerChats({
+      items,
+      nowMs: NOW_MS,
+      folds: { [projectExpandFold("env:project")]: true },
+      grouping: "project",
+      projectFolders: true,
+      projectChatLimit: 3,
+      selectedKey: "c5",
+    });
+    expect(keys(expanded)).toEqual([
+      "project:env:project",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+      "project:env:project:more",
+      "project:env:other",
+      "other",
+    ]);
+    const showLess = expanded[7];
+    expect(showLess?.type === "project-more" ? showLess.hidden : null).toBe(0);
   });
 });

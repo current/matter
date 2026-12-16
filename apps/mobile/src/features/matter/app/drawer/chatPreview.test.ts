@@ -2,13 +2,16 @@ import type { MatterTimelineRowState } from "@t3tools/client-runtime/matter/time
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { m } from "../../../../i18n/messages";
 import {
   chatPreview,
   chatRowTime,
   errorFirstLine,
   latestReplyFrom,
+  shellRunningSubagentCount,
   type ChatPreviewShell,
 } from "./chatPreview";
+import { chatPreviewText } from "./chatPreviewText";
 
 function shell(overrides: Partial<Record<keyof ChatPreviewShell, unknown>> = {}): ChatPreviewShell {
   return {
@@ -28,7 +31,8 @@ const preview = (
   state: MatterTimelineRowState,
   thread: ChatPreviewShell | undefined = shell(),
   reply: { runId: string; text: string } | null = null,
-) => chatPreview({ state, item, shell: thread, reply });
+  workingSubagents?: number,
+) => chatPreview({ state, item, shell: thread, reply, workingSubagents });
 
 describe("chatPreview", () => {
   it("says what a chat waits on from you", () => {
@@ -57,6 +61,103 @@ describe("chatPreview", () => {
     expect(
       preview(running, shell({ runtime: { status: "running" }, blockedOnThreadWait: true })).kind,
     ).toBe("waiting");
+  });
+
+  it("keeps live working subagent counts during parent responses and mixed background work", () => {
+    const respondingWithSubagents = preview(
+      running,
+      shell({
+        runtime: { status: "running" },
+        pendingBackgroundTasks: [],
+        runningSubagentCount: 2,
+      }),
+    );
+    expect(respondingWithSubagents).toEqual({
+      kind: "responding",
+      provider: "Claude",
+      subagents: 2,
+    });
+    expect(chatPreviewText(respondingWithSubagents, m)).toBe("Claude is responding… · 2 subagents");
+
+    const startingWithSubagent = preview(
+      running,
+      shell({ runtime: { status: "starting" }, runningSubagentCount: 1 }),
+    );
+    expect(chatPreviewText(startingWithSubagent, m)).toBe("Starting… · 1 subagent");
+
+    const finishingWithSubagents = preview(
+      running,
+      shell({ latestRun: { runId: "r", status: "running", turnEnded: true } }),
+      null,
+      3,
+    );
+    expect(chatPreviewText(finishingWithSubagents, m)).toBe("Wrapping up… · 3 subagents");
+
+    const blockedDuringParentRun = preview(
+      running,
+      shell({
+        runtime: { status: "running" },
+        blockedOnThreadWait: true,
+        pendingBackgroundTasks: [],
+        runningSubagentCount: 2,
+      }),
+    );
+    expect(blockedDuringParentRun).toEqual({
+      kind: "waiting",
+      subagents: 2,
+      commands: 0,
+      other: 0,
+    });
+    expect(chatPreviewText(blockedDuringParentRun, m)).toBe("Waiting on 2 subagents");
+
+    const mixedWork = preview(
+      { tone: "background", elapsed: "1m" },
+      shell({
+        runningSubagentCount: 2,
+        pendingBackgroundTasks: [
+          { taskId: "s1", kind: "subagent" },
+          { taskId: "s2", kind: "subagent" },
+          { taskId: "c1", kind: "command", awaited: true },
+        ],
+      }),
+    );
+    expect(mixedWork).toEqual({ kind: "waiting", subagents: 2, commands: 1, other: 0 });
+    expect(chatPreviewText(mixedWork, m)).toBe("Waiting on 2 subagents and 1 command");
+
+    const mixedThreeWays = preview(
+      { tone: "background", elapsed: "1m" },
+      shell({
+        pendingBackgroundTasks: [
+          { taskId: "s1", kind: "subagent" },
+          { taskId: "c1", kind: "command", awaited: true },
+          { taskId: "m1", kind: "monitor", awaited: true },
+        ],
+      }),
+    );
+    expect(chatPreviewText(mixedThreeWays, m)).toBe(
+      "Waiting on 1 subagent, 1 command and 1 background task",
+    );
+  });
+
+  it("respects explicit runningSubagentCount=0 over stale pending tasks", () => {
+    expect(
+      shellRunningSubagentCount(
+        shell({
+          runningSubagentCount: 0,
+          pendingBackgroundTasks: [{ taskId: "s1", kind: "subagent" }],
+        }),
+      ),
+    ).toBe(0);
+    expect(
+      shellRunningSubagentCount(
+        shell({
+          pendingBackgroundTasks: [
+            { taskId: "s1", kind: "subagent" },
+            { taskId: "c1", kind: "command" },
+          ],
+        }),
+      ),
+    ).toBe(1);
   });
 
   it("keeps a failure's first line, seen or not, and a usage limit as the limit", () => {

@@ -1,3 +1,4 @@
+import { ReadAloudBar } from "../../../read-aloud/ReadAloudBar";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -44,7 +45,6 @@ import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { LiveCallLane } from "../phone/LiveCallLane";
 import { PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
-import { useChatGround } from "./chatColors";
 import { useMatterMotion } from "./chatMotion";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
@@ -256,6 +256,7 @@ export function ChatComposerDock(props: {
           ) : null}
           <LiveCallLane thread={thread} />
           <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
+            <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
             <ChatWorkPill
               environmentId={thread.environmentId}
               threadId={thread.threadId}
@@ -275,7 +276,6 @@ export function ChatComposerDock(props: {
               if (!composerHidden && pad === 0) composerHeight = event.nativeEvent.layout.height;
             }}
           >
-            {composerHidden ? null : <ComposerBackdrop />}
             <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>
               <MatterChatComposer
                 environmentId={thread.environmentId}
@@ -298,28 +298,7 @@ export function ChatComposerDock(props: {
   );
 }
 
-/**
- * The page fading out behind the floating composer, so text scrolling under it doesn't show
- * through its margins and the strip below it. Static: it never repaints while the list scrolls.
- */
-export function ComposerBackdrop() {
-  const page = useChatGround().rgb;
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.backdrop,
-        {
-          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${page}, 0) 0%, rgba(${page}, 0.92) 45%, rgb(${page}) 70%)`,
-        },
-      ]}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
-  // Starts above the card, so a line scrolling under its top edge fades instead of being cut.
-  backdrop: { position: "absolute", left: 0, right: 0, top: -24, bottom: 0 },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
   grow: { flexGrow: 1 },

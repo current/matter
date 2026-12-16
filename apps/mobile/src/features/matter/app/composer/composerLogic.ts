@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/model-traits";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { readSelectedEffortValue } from "@t3tools/client-runtime/state/thread-execution";
+import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import type { ModelSelection, ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -597,4 +598,55 @@ export function withoutContextTokens(text: string, contextIds: ReadonlySet<strin
   );
   const stripped = marked.replace(/ ?\uE000 ?/g, (match) => (match.length === 3 ? " " : ""));
   return stripped.trim().length === 0 ? "" : stripped;
+}
+
+/** Dictation mic shows only when Voice Mode isn't running here and a transcriber or raw-audio path is available. */
+export function canShowComposerMic(input: {
+  readonly voiceHere: boolean;
+  readonly isAvailable: boolean;
+}): boolean {
+  return !input.voiceHere && input.isAvailable;
+}
+
+/** Direct send while dictating is offered only during active non-raw-audio recording when sending is unblocked. */
+export function canSendDuringDictation(input: {
+  readonly phase: VoiceInputState["phase"];
+  readonly canSendAfterDictation: boolean;
+  readonly sendPending: boolean;
+  readonly rawAudio: boolean;
+}): boolean {
+  return (
+    input.phase === "recording" &&
+    input.canSendAfterDictation &&
+    !input.sendPending &&
+    !input.rawAudio
+  );
+}
+
+export type ComposerDictationNotice =
+  | { readonly kind: "silence"; readonly message: string; readonly action: null }
+  | {
+      readonly kind: "error";
+      readonly message: string;
+      readonly action: "settings" | "voice-settings" | null;
+    };
+
+/** Classifies a dictation error into either a self-clearing silence note or an actionable failure notice. */
+export function resolveComposerDictationNotice(input: {
+  readonly state: VoiceInputState;
+  readonly isAvailable: boolean;
+  readonly suggestionsOpen: boolean;
+}): ComposerDictationNotice | null {
+  if (input.state.phase !== "error" || input.state.error === null) return null;
+  if (input.state.errorCode === "no-speech") {
+    if (input.suggestionsOpen) return null;
+    return { kind: "silence", message: input.state.error, action: null };
+  }
+  const action =
+    input.state.errorAction === "settings"
+      ? "settings"
+      : !input.isAvailable
+        ? "voice-settings"
+        : null;
+  return { kind: "error", message: input.state.error, action };
 }

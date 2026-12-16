@@ -99,19 +99,19 @@ import {
   type ChatEndState,
   type ChatShellMotion,
 } from "./ChatMotionHeight";
+import { resolveChatTranscriptOpening, useChatCreationDetail } from "./chatCreation";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
-import { FADE_BELOW_BAR } from "./ChatHeaderEdge";
 import {
   PIN_NONE,
   PIN_RESTING,
   PIN_RISING,
   SEND_HEADER_GAP,
-  SENT_ROW_LEAD,
   capPinRoom,
+  pinnedSpacer,
   pinnedTurnRoom,
   sentMessageRest,
   sentRowToPin,
@@ -131,6 +131,7 @@ import {
   openingFirstIndex,
   reactionMessageId,
   reuseChatRows,
+  sentSpacing,
   type ChatPendingMessage,
   type ChatRow,
   type ChatTurnEntry,
@@ -172,9 +173,11 @@ const PIN_SETTLE_MS = 1200;
 const PIN_WAIT_MS = 400;
 const PIXEL_RATIO = PixelRatio.get();
 
+const NO_ENTRIES_ATOM = Atom.make<ReadonlyArray<ChatTurnEntry>>([]);
 const NO_SEQUENCE_ATOM = Atom.make(0);
 const BOT_ROWS = { phaseOf: chatItemPhase };
 const NO_STATUS_ATOM = Atom.make("live" as const);
+const NO_EMPTY_STATUS_ATOM = Atom.make("empty" as const);
 const NO_ERROR_ATOM = Atom.make<string | null>(null);
 const NO_HISTORY_ATOM = Atom.make(EMPTY_THREAD_HISTORY_META);
 
@@ -260,50 +263,25 @@ function sameShown(a: ReadonlyArray<ShownRow>, b: ReadonlyArray<ShownRow>): bool
   );
 }
 
-// The composer floats over the list, which keeps UIKit from finding it for the bar's scroll edge.
-// The transcript runs under the composer; the soft bottom edge blurs what passes beneath it. The
-// top is soft too: the automatic edge draws a hard band with a hairline under the bar's glass.
+// The title carries its own material. A second UIKit edge would blur the lines below it.
 const CHAT_SCROLL_EDGES = {
-  top: "soft",
+  top: "hidden",
   bottom: "soft",
   left: "hidden",
   right: "hidden",
 } as const;
-// Under a bot's title capsule the messages pass the bar crisp: the capsule and the bar's glass
-// items carry their own material, so the top takes no blur.
-const CAPSULE_BAR_SCROLL_EDGES = { ...CHAT_SCROLL_EDGES, top: "hidden" } as const;
 
-/** Whether the bar over the transcript is a bot's title capsule (`ChatTranscript`'s `capsuleBar`). */
-const ChatCapsuleBarContext = createContext(false);
-
-/** The transcript's own handle on the native list, beside the keyboard library's. */
 const ChatScrollRefContext = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
-
-function ChatScrollContexts(props: {
-  readonly scrollRef: AnimatedRef<Animated.ScrollView>;
-  readonly capsuleBar: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <ChatScrollRefContext value={props.scrollRef}>
-      <ChatCapsuleBarContext value={props.capsuleBar}>{props.children}</ChatCapsuleBarContext>
-    </ChatScrollRefContext>
-  );
-}
 
 function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   const own = use(ChatScrollRefContext);
-  const capsuleBar = use(ChatCapsuleBarContext);
   const attach = (node: Animated.ScrollView | null) => {
     if (typeof ref === "function") ref(node);
     else if (ref) ref.current = node;
     own?.(node);
   };
   return (
-    <NativeScrollViewMarker
-      style={styles.flex}
-      scrollEdgeEffects={capsuleBar ? CAPSULE_BAR_SCROLL_EDGES : CHAT_SCROLL_EDGES}
-    >
+    <NativeScrollViewMarker style={styles.flex} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
       <Animated.ScrollView ref={attach} {...props} />
     </NativeScrollViewMarker>
   );
@@ -332,7 +310,6 @@ export function ChatTranscript({
   sendPin,
   sendToTop,
   source = null,
-  capsuleBar = false,
   ...props
 }: {
   readonly thread: ScopedThreadRef;
@@ -352,8 +329,6 @@ export function ChatTranscript({
   /** "New messages scroll to top": on, a sent message rests under the bar while its reply grows. */
   readonly sendToTop: boolean;
   readonly sendPin: SendPinState;
-  /** The bar shows a bot's title capsule, so the top edge leaves the messages unblurred. */
-  readonly capsuleBar?: boolean;
   readonly onPreview: (source: FilePreviewSource) => void;
   /** Whether the reader is more than a screen from the newest message. */
   readonly onFarFromEndChange: (far: boolean) => void;
@@ -404,21 +379,34 @@ export function ChatTranscript({
     return () => setTails((current) => current.filter((tail) => tail.id !== id));
   });
 
-  // A chat from outside the thread store reads none of the thread's atoms: each would open a
-  // subscription for a thread the server doesn't have.
+  // A chat from outside the thread store (or a newly queued creation not yet delivered to the
+  // server) reads none of the thread's detail atoms: an early subscribe would hit 404, flash
+  // "deleted", and sleep in retry backoff while the host creates the thread.
+  const { failedCreation, detailRef } = useChatCreationDetail(source === null ? thread : null);
   const entries = useAtomValue(
-    source?.entries ?? environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
+    source?.entries ??
+      (detailRef === null
+        ? NO_ENTRIES_ATOM
+        : environmentThreadDetails.timelineVisibleTurnItemsAtom(detailRef)),
   );
   const threadStatus = useAtomValue(
-    source === null ? environmentThreadDetails.statusAtom(thread) : NO_STATUS_ATOM,
+    source === null
+      ? detailRef === null
+        ? NO_EMPTY_STATUS_ATOM
+        : environmentThreadDetails.statusAtom(detailRef)
+      : NO_STATUS_ATOM,
   );
   const discussionError = useAtomValue(
-    props.discussionId ? environmentThreadDetails.errorAtom(thread) : NO_ERROR_ATOM,
+    props.discussionId && detailRef !== null
+      ? environmentThreadDetails.errorAtom(detailRef)
+      : NO_ERROR_ATOM,
   );
   const status =
     source === null ? threadStatus : source.gone ? "deleted" : source.loading ? "empty" : "live";
   const history = useAtomValue(
-    source === null ? environmentThreadDetails.historyAtom(thread) : NO_HISTORY_ATOM,
+    source === null && detailRef !== null
+      ? environmentThreadDetails.historyAtom(detailRef)
+      : NO_HISTORY_ATOM,
   );
   const shell = useQuietThreadShell(thread);
   const working = source?.working ?? threadRuntimeIsActive(shell?.runtime ?? null);
@@ -431,7 +419,9 @@ export function ChatTranscript({
   );
   // The sequence moves with every event of a running turn; it matters only while one waits.
   const sequence = useAtomValue(
-    awaitsServer ? environmentThreadDetails.sequenceAtom(thread) : NO_SEQUENCE_ATOM,
+    awaitsServer && detailRef !== null
+      ? environmentThreadDetails.sequenceAtom(detailRef)
+      : NO_SEQUENCE_ATOM,
   );
   const acknowledged = selectPendingAcknowledgedMessages(allAcknowledged, {
     threadKey,
@@ -446,8 +436,7 @@ export function ChatTranscript({
   const { zen } = useMatterNavigationMode();
   const botChat = useBotChat();
   const hideWorkSetting = useHideWorkSetting().value || zen;
-  // A bot's chat folds each run to its own activity line, so the setting has nothing to hide.
-  const hideWork = botChat === null && hideWorkSetting;
+  const hideWork = botChat === null ? hideWorkSetting : botChat.direct;
   const built = buildChatTranscriptRows(entries, pending, {
     hasCard,
     folds,
@@ -537,10 +526,13 @@ export function ChatTranscript({
     setFirstKey(rows[Math.max(0, jumpIndex - 2)]!.key);
   }
   const [drawn, setDrawn] = useState(false);
-  const loading = rows.length === 0 && (status === "empty" || status === "synchronizing");
-  // The first page draws once the cached thread has loaded: its rows, or the spinner or empty
-  // state standing in for them.
-  const drawable = rows.length > 0 || status !== "empty";
+  // The first page draws once the cached thread has loaded: its rows, a failed creation, or the
+  // spinner or empty state standing in for them.
+  const { loading, drawable } = resolveChatTranscriptOpening({
+    rowCount: rows.length,
+    status,
+    failedCreation: failedCreation !== null,
+  });
   // A loading page is drawable (it shows the spinner), and the drawer starts back once it commits.
   const drewLoading = loading && (drawn || drawable);
   // Rows that load while the drawer slides back over the spinner this page drew wait for it to
@@ -548,7 +540,9 @@ export function ChatTranscript({
   const drawerOffset = use(ShellChromeContext)?.drawer?.offset ?? null;
   const [openedLoading, setOpenedLoading] = useState(false);
   if (drewLoading && !openedLoading) setOpenedLoading(true);
-  const [slideClosed, setSlideClosed] = useState(drawerOffset === null);
+  const [slideClosed, setSlideClosed] = useState(
+    () => drawerOffset === null || drawerOffset.get() <= 0.5,
+  );
   const awaitsSlide = openedLoading && !slideClosed;
   useAnimatedReaction(
     () => awaitsSlide && (drawerOffset === null || drawerOffset.get() <= 0.5),
@@ -837,12 +831,7 @@ export function ChatTranscript({
   const markerRef = useAnimatedRef<View>();
   const reserveRef = useAnimatedRef<View>();
   const contentTop = useSharedValue(0);
-  // How far below the bar a sent message's bubble starts: past the bar's soft edge (none under a
-  // bot's title capsule, which leaves the messages crisp), plus a gap.
-  const clearBelowBar = useSharedValue(0);
-  const clearance = (capsuleBar ? 0 : FADE_BELOW_BAR) + SEND_HEADER_GAP;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the pin reads the header's clearance on the UI thread
-  useEffect(() => clearBelowBar.set(clearance), [clearBelowBar, clearance]);
+
   const pinEnd = useFrameCallback(() => {
     if (!end.pinned.get() || end.dragging.get() || sendPin.phase.get() !== PIN_NONE) return;
     const list = measure(scrollRef);
@@ -890,6 +879,7 @@ export function ChatTranscript({
         event.contentInset.bottom -
         (event.contentOffset.y + event.layoutMeasurement.height);
       const phase = sendPin.phase.get();
+      const inset = Math.max(0, event.contentInset.bottom);
       if (end.dragging.get() || momentum.get()) {
         const atEnd = fromEnd <= FOLLOW_END_PT;
         end.pinned.set(atEnd);
@@ -900,9 +890,9 @@ export function ChatTranscript({
           const room = measure(reserveRef);
           if (list !== null && marker !== null && room !== null) {
             const kept = trimmedReserve(
-              room.height,
+              room.height + inset,
               sendPin.cap.get(),
-              marker.pageY - (list.pageY + list.height),
+              marker.pageY - (list.pageY + list.height - inset),
             );
             sendPin.cap.set(kept);
             if (kept !== sendPin.reserve.get()) sendPin.reserve.set(kept);
@@ -910,7 +900,7 @@ export function ChatTranscript({
         }
         // Scrolled to the end of a reply that ran past it, the chat follows its end again; with
         // room still below the reply, the end is where the message rests.
-        if (phase === PIN_RESTING && atEnd && sendPin.reserve.get() <= 0.5) {
+        if (phase === PIN_RESTING && atEnd && pinnedSpacer(sendPin.reserve.get(), inset) <= 0.5) {
           sendPin.reserve.set(0);
           sendPin.phase.set(PIN_NONE);
         }
@@ -918,7 +908,8 @@ export function ChatTranscript({
       reportFar(
         phase === PIN_NONE
           ? fromEnd > event.layoutMeasurement.height - hidden.get()
-          : phase === PIN_RESTING && pinnedReplyPastEnd(fromEnd - sendPin.reserve.get()),
+          : phase === PIN_RESTING &&
+              pinnedReplyPastEnd(fromEnd - pinnedSpacer(sendPin.reserve.get(), inset)),
       );
     },
     onEndDrag: () => {
@@ -939,6 +930,7 @@ export function ChatTranscript({
   const pinKey = pin.key;
   const pinIndex =
     pinKey === null ? -1 : shown.findIndex((item) => item.row.key === pinKey && !item.leaving);
+  const sentLead = sentSpacing(shown[pinIndex]?.row).paddingTop;
   const pinRowRef = useAnimatedRef<View>();
   // The exchange before the sent message starts at its user message; the message may stay below it.
   let turnKey: string | null = null;
@@ -1010,8 +1002,8 @@ export function ChatTranscript({
       const allAbove = head === null ? 0 : row.pageY - head.pageY;
       sendPin.rest.set(
         sentMessageRest({
-          clearTop: bar + clearBelowBar.get(),
-          lead: SENT_ROW_LEAD,
+          clearTop: bar + SEND_HEADER_GAP,
+          lead: sentLead,
           usableBottom: visibleHeight - contentInsetEndAdjustment.get(),
           messageHeight: row.height,
           turnAbove: turn === null ? allAbove : row.pageY - turn.pageY,
@@ -1032,7 +1024,7 @@ export function ChatTranscript({
       ) / PIXEL_RATIO;
     if (cap >= 0) sendPin.cap.set(room);
     // Whether the room set last frame has laid out; the row it sits under may still be growing in.
-    const laid = Math.abs(reserve.height - sendPin.reserve.get()) <= 1;
+    const laid = Math.abs(reserve.height - pinnedSpacer(sendPin.reserve.get(), inset)) <= 1;
     if (room !== sendPin.reserve.get()) sendPin.reserve.set(room);
     // Offsets within the content don't depend on the scroll state the measures read, which can
     // trail the list's own; the scroll position comes from its events.
@@ -1128,7 +1120,9 @@ export function ChatTranscript({
     (pin.phase === PIN_RISING || working || settling);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the pin's frame callback only while something below the message can move
   useEffect(() => pinFrame.setActive(pinTracking), [pinFrame, pinTracking]);
-  const reserveStyle = useAnimatedStyle(() => ({ height: sendPin.reserve.get() }));
+  const reserveStyle = useAnimatedStyle(() => ({
+    height: pinnedSpacer(sendPin.reserve.get(), end.insetBottom.get()),
+  }));
   const tickStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -sendPin.tick.get() }] }));
   const fadeStyle = useAnimatedStyle(() => ({ opacity: sendPin.fade.get() }));
 
@@ -1209,7 +1203,7 @@ export function ChatTranscript({
       <ChatTranscriptContext value={value}>
         <ChatEndContext value={end}>
           <ChatTailsContext value={registerTail}>
-            <ChatScrollContexts scrollRef={scrollRef} capsuleBar={capsuleBar}>
+            <ChatScrollRefContext value={scrollRef}>
               <View style={styles.flex} onLayout={handleLayout}>
                 <Animated.View
                   style={[styles.flex, styles.clip, reach.frame, sendToTop ? fadeStyle : null]}
@@ -1342,6 +1336,12 @@ export function ChatTranscript({
                   >
                     {loading || holdsRows ? (
                       <OpeningSpinner />
+                    ) : failedCreation !== null ? (
+                      <MEmptyState
+                        symbol="exclamationmark.triangle"
+                        title={gt`Could not start task`}
+                        description={failedCreation.reason}
+                      />
                     ) : zen && status !== "deleted" ? null : (
                       <MEmptyState
                         symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
@@ -1359,7 +1359,7 @@ export function ChatTranscript({
                 ) : null}
                 <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
               </View>
-            </ChatScrollContexts>
+            </ChatScrollRefContext>
           </ChatTailsContext>
         </ChatEndContext>
       </ChatTranscriptContext>

@@ -18,11 +18,11 @@ import {
   isUsageLimitsCommand,
 } from "@t3tools/shared/usageLimits";
 import { formatTokens } from "@t3tools/shared/usageFormat";
-import { useNavigation } from "@react-navigation/native";
+import { CommonActions, useNavigation } from "@react-navigation/native";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useRef, useState, type RefObject } from "react";
-import { Keyboard } from "react-native";
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { Keyboard, Linking } from "react-native";
 
 import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -36,7 +36,7 @@ import {
   type DraftComposerFileAttachment,
 } from "../../../../lib/composerImages";
 import { filePreviewGallery } from "../../../../lib/filePreviewGallery";
-import { buildModelOptions } from "../../../../lib/modelOptions";
+import { buildModelOptions, findSelectedModel } from "../../../../lib/modelOptions";
 import { keptQueuedEditAttachments } from "../../../../state/queued-run-edit";
 import {
   composerAttachmentUploadBlockReason,
@@ -46,6 +46,7 @@ import {
 import { useProject, useVisibleThreadShells } from "../../../../state/entities";
 import { useMentionableEnvironments } from "../../../../state/environments";
 import { useLinkedEnvironments } from "../../../../state/peerLinks";
+import { saveMobilePreferences } from "../../../../state/preferences";
 import { serverEnvironment } from "../../../../state/server";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import {
@@ -64,11 +65,17 @@ import { useComposerCommandMenu } from "../../../threads/use-composer-command-me
 import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
 import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice/voiceModeStore";
 import { composerVoiceTarget, showsVoiceBesideStop } from "../voice/voiceModeScope";
-import { useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
+import { rawAudioChoiceAtom, useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
+import { attachVoiceRecording } from "../../../voice-input/rawAudio";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
+import { hasEnvironmentVoiceCapture } from "../../../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
 import { useBotChat } from "../chat/bot/BotChatContext";
 import { usePublishBotModelMenu } from "../chat/bot/botModelMenuStore";
+import { openChatAction } from "../navigation/chatPlacement";
+import { matterNavigationRef } from "../navigation/matterLinking";
+import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { chatOpensInPageNow } from "../navigation/regularShell";
 import { tapHaptic } from "../ui/haptics";
 import { COMPOSER_SUPPORTS_CAMERA, SYSTEM_CAMERA_SOURCE } from "./composerCamera";
 import {
@@ -76,6 +83,8 @@ import {
   buildModeMenuActions,
   buildModelMenuActions,
   buildPlusMenuActions,
+  canSendDuringDictation,
+  canShowComposerMic,
   composerEffort,
   composerModelLabel,
   modeForAction,
@@ -121,6 +130,7 @@ export function useComposerController(input: {
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
+  const rootNavigation = useMatterRootNavigation();
   const { source, thread } = input;
   const draftKey = source.draftKey;
   const environmentId = source.environmentId;
@@ -306,35 +316,124 @@ export function useComposerController(input: {
     onSelectInteractionMode: source.mode.set,
   });
 
+  const rawAudioEnabled = useAtomValue(rawAudioChoiceAtom);
+  const showingAudioHint = useRef(false);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const maxAudioBytes =
+    source.serverConfig?.environment.capabilities.fileAttachments?.maxUploadBytes;
+  const acceptsAudio =
+    hasEnvironmentVoiceCapture &&
+    maxAudioBytes !== undefined &&
+    modelSelection !== null &&
+    findSelectedModel(provider ?? undefined, modelSelection.model)?.supportsAudioInput === true;
+  const composerLocked =
+    draftKey === null || queuedEdit?.saving === true || contextImports[draftKey] === true;
+  const openVoiceSettings = () => {
+    rootNavigation.navigate("Main", {
+      screen: "SettingsTab",
+      params: { screen: "Voice", initial: false },
+    });
+  };
+  const openDictationDraft = () => {
+    if (!matterNavigationRef.isReady()) return;
+    if (source.kind === "thread" && environmentId !== null && source.threadId !== null) {
+      matterNavigationRef.dispatch(
+        openChatAction(
+          { environmentId: String(environmentId), threadId: String(source.threadId) },
+          chatOpensInPageNow(),
+        ),
+      );
+      return;
+    }
+    if (source.kind === "draft") {
+      matterNavigationRef.dispatch(
+        CommonActions.navigate({
+          name: "Main",
+          params: { screen: "HomeTab", params: { selected: undefined } },
+          pop: true,
+        }),
+      );
+    }
+  };
   const voiceGlobal = useGlobalVoiceInput();
   const voiceInput = useVoiceInputController({
+    disabled: !source.canOperate || composerLocked,
     ownerKey: draftKey,
+    recordingHandler:
+      acceptsAudio && rawAudioEnabled && draftKey !== null
+        ? (uri, { signal }) =>
+            attachVoiceRecording({
+              draftKey,
+              uri,
+              signal,
+              maxBytes: maxAudioBytes,
+              existingCount: queuedEditAttachments.length,
+            })
+        : null,
     label: source.title,
     readDraftMessage: () => (draftKey === null ? null : getComposerDraftSnapshot(draftKey).text),
     selection: composerMenu.selection,
     hidden: input.hidden,
+    open: openDictationDraft,
     onChangeDraftMessage,
     onChangeSelection: composerMenu.onSelectionChange,
   });
-  const voicePresentation = resolveVoiceComposerPresentation(voiceInput.state, messages);
+  const startVoiceInput = (): boolean => {
+    if (voiceInput.state.phase === "error" && voiceInput.state.errorAction === "settings") {
+      voiceInput.cancel();
+      void Linking.openSettings();
+      return false;
+    }
+    if (showingAudioHint.current) return false;
+    if (!acceptsAudio || rawAudioEnabled !== undefined) {
+      voiceInput.start();
+      return true;
+    }
+    showingAudioHint.current = true;
+    const dismiss = () => {
+      showingAudioHint.current = false;
+    };
+    void savePreferences({ rawAudioEnabled: false });
+    Dialog.alert(
+      gt`Raw audio`,
+      gt`This model accepts audio. You can turn on raw audio in Voice settings.`,
+      [
+        { text: gt`Cancel`, style: "cancel", onPress: dismiss },
+        {
+          text: gt`Voice settings`,
+          onPress: () => {
+            dismiss();
+            openVoiceSettings();
+          },
+        },
+        {
+          text: gt`Start dictation`,
+          onPress: () => {
+            dismiss();
+            voiceInput.start();
+          },
+        },
+      ],
+      { onDismiss: dismiss },
+    );
+    return false;
+  };
+  const voicePresentation = resolveVoiceComposerPresentation(
+    voiceInput.state,
+    messages,
+    voiceInput.rawAudio,
+  );
   const dictating = voiceInput.state.phase !== "idle" && voiceInput.state.phase !== "error";
 
-  const locked =
-    draftKey === null ||
-    queuedEdit?.saving === true ||
-    voiceInput.blocksSubmission ||
-    (draftKey !== null && contextImports[draftKey] === true);
+  const locked = composerLocked || voiceInput.blocksSubmission;
   const sendBlockedReason =
     (queuedEdit?.saving === true ? gt`Saving…` : null) ??
     source.sendBlockedReason ??
     (pendingPastedTextCount > 0 ? gt`Attaching pasted text` : null) ??
     attachmentBlockReason;
-  const canSend =
-    source.canOperate &&
-    hasContent &&
-    !locked &&
-    sendBlockedReason === null &&
-    !source.model.unavailable;
+  const canSendAfterDictation =
+    source.canOperate && !composerLocked && sendBlockedReason === null && !source.model.unavailable;
+  const canSend = canSendAfterDictation && hasContent && !voiceInput.blocksSubmission;
 
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -435,6 +534,33 @@ export function useComposerController(input: {
     onSubmit: (followUp) => void handleSend(followUp),
   });
 
+  const [releasedDictationSend, setReleasedDictationSend] = useState<{
+    readonly draftKey: string;
+    readonly followUp?: ActiveTurnComposerAction;
+  } | null>(null);
+  const consumedDictationSend = useRef<object | null>(null);
+  const sendAfterDictation = useEffectEvent((followUp?: ActiveTurnComposerAction) => {
+    if (canSend) void handleSend(followUp);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends from the render where the voice session has committed the transcript to the draft and released its lock
+  useEffect(() => {
+    if (
+      !releasedDictationSend ||
+      voiceInput.blocksSubmission ||
+      consumedDictationSend.current === releasedDictationSend
+    ) {
+      return;
+    }
+    consumedDictationSend.current = releasedDictationSend;
+    if (releasedDictationSend.draftKey !== draftKey) return;
+    sendAfterDictation(releasedDictationSend.followUp);
+  }, [draftKey, releasedDictationSend, voiceInput.blocksSubmission]);
+  const handleDictationSend = (followUp?: ActiveTurnComposerAction) => {
+    if (!canSendAfterDictation || draftKey === null) return;
+    const targetDraftKey = draftKey;
+    voiceInput.queueSend(() => setReleasedDictationSend({ draftKey: targetDraftKey, followUp }));
+  };
+
   const pasteImages = (uris: ReadonlyArray<string>) => {
     if (locked) return;
     pendingNativeImagePasteRef.current += 1;
@@ -517,11 +643,13 @@ export function useComposerController(input: {
     !voiceHere &&
     voiceTarget.kind !== "none";
   const holdingSend = awaitingRun && !showStop;
+  const dictationOwnsSend = voiceInput.sendPending;
   // From the tap, and once the draft has left until the run is reported: the send is in flight.
-  const sending = dispatching || (holdingSend && !hasContent);
-  const circleKind = holdingSend
-    ? "send"
-    : resolveCircleKind({ showStop, showResume, hasContent, voiceModeAvailable });
+  const sending = dispatching || dictationOwnsSend || (holdingSend && !hasContent);
+  const circleKind =
+    holdingSend || dictationOwnsSend
+      ? "send"
+      : resolveCircleKind({ showStop, showResume, hasContent, voiceModeAvailable });
   const editable = source.canOperate && !locked;
 
   const openVoiceMode = () => {
@@ -838,12 +966,24 @@ export function useComposerController(input: {
       controller: voiceInput,
       presentation: voicePresentation,
       dictating,
-      // Shown with or without a draft, so the rest of a typed message can be dictated; where there
-      // is no speech model, a tap says so. Hidden while Voice Mode runs here: its Mute sits just
-      // above and the mic is already live.
-      showsMic: !voiceHere,
-      // The tabletop pad offers its large mic only over an empty draft, where a tap types instead.
-      padPrompt: !hasContent && !voiceHere,
+      start: startVoiceInput,
+      openSettings: openVoiceSettings,
+      rawAudio: acceptsAudio && rawAudioEnabled === true,
+      canSend: canSendDuringDictation({
+        phase: voiceInput.state.phase,
+        canSendAfterDictation,
+        sendPending: voiceInput.sendPending,
+        rawAudio: voiceInput.rawAudio,
+      }),
+      send: () => handleDictationSend(),
+      sendPending: voiceInput.sendPending,
+      sendLabel: sendBlockedReason ?? sendPresentation.label,
+      // Shown with or without a draft when dictation is available, so the rest of a typed message
+      // can be dictated. Hidden while Voice Mode runs here: its Mute sits just above and the mic
+      // is already live.
+      showsMic: canShowComposerMic({ voiceHere, isAvailable: voiceInput.isAvailable }),
+      // The tabletop pad offers its large mic only over an empty draft when dictation is available.
+      padPrompt: !hasContent && !voiceHere && voiceInput.isAvailable,
       // Another composer is dictating.
       micBusy: voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey,
       error: voiceInput.state.phase === "error" ? voiceInput.state.error : null,

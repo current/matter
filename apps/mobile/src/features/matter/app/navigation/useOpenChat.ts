@@ -1,10 +1,10 @@
 import { StackActions } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { use } from "react";
 import { useWindowDimensions } from "react-native";
 
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 
+import { chatPreloadTarget } from "../chat/chatCreation";
 import { chatOpensInPage, openChatAction } from "./chatPlacement";
 import { isRegularShell } from "./regularShell";
 import { useMatterNavigationMode } from "./matterNavigationStore";
@@ -14,12 +14,13 @@ import { ShellChromeContext } from "./shellChrome";
 /**
  * Starts loading a chat a row was touched on, ahead of the tap that opens it, as the desktop
  * sidebar loads on pointerdown. Data only: a touch that becomes a scroll opens nothing.
+ * Aside sessions use HTTP outside the thread store, and queued creations are skipped inside
+ * `startOpeningEnvironmentThread` until delivered.
  */
 export function preloadChat(chat: ChatParams) {
-  startOpeningEnvironmentThread(
-    EnvironmentId.make(chat.environmentId),
-    ThreadId.make(chat.threadId),
-  );
+  const target = chatPreloadTarget(chat);
+  if (target === null) return;
+  startOpeningEnvironmentThread(target.environmentId, target.threadId);
 }
 
 /** Opens a chat where it belongs: in the page under the drawer, beside the sidebar, or pushed. */
@@ -29,6 +30,7 @@ export function useOpenChat(): (chat: ChatParams) => void {
   const wide = isRegularShell(useWindowDimensions());
   const mode = useMatterNavigationMode();
   return (chat) => {
+    preloadChat(chat);
     if (chrome?.openChat) {
       chrome.openChat(chat);
       return;
@@ -64,6 +66,7 @@ export function useOpenLinkedChat(): (chat: ChatParams) => void {
   const chrome = use(ShellChromeContext);
   const root = useMatterRootNavigation();
   return (chat) => {
+    preloadChat(chat);
     if (chrome?.sidebar && chrome.openChat) chrome.openChat(chat);
     // Push, not navigate: navigating to the focused Chat route would only swap its params.
     else root.dispatch(StackActions.push("Chat", chat));

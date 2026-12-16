@@ -1,8 +1,8 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ChevronRightIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronRightIcon, MinusIcon } from "lucide-react";
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 import { useTimelineFolds } from "./matterTimelineFolds";
 
@@ -26,6 +26,10 @@ export function MatterCrewParent({
   nested,
   more,
   foldLabel,
+  onMinimize,
+  minimizeLabel,
+  onContextMenu,
+  onKeyDown,
   notice,
   children,
 }: {
@@ -42,6 +46,10 @@ export function MatterCrewParent({
   nested: number;
   more: number;
   foldLabel: string;
+  onMinimize?: (() => void) | undefined;
+  minimizeLabel?: string | undefined;
+  onContextMenu?: ((event: MouseEvent) => void) | undefined;
+  onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
   notice?: ReactNode;
   children: ReactNode;
 }) {
@@ -73,12 +81,14 @@ export function MatterCrewParent({
         className="mfs-row"
         data-active={active ? "" : undefined}
         data-unread={unread > 0 || waiting > 0 ? "" : undefined}
+        onContextMenu={onContextMenu}
       >
         <Link
           to={to}
           className="mfs-hit"
           aria-label={label}
           aria-current={page ? "page" : undefined}
+          onKeyDown={onKeyDown}
         />
         {icon}
         <span className="mfs-t">{title}</span>
@@ -94,6 +104,16 @@ export function MatterCrewParent({
             onClick={() => setFolds((current) => ({ ...current, [id]: !open }))}
           >
             <ChevronRightIcon aria-hidden />
+          </button>
+        ) : onMinimize ? (
+          <button
+            type="button"
+            className="mfs-fold"
+            data-matter-crew-minimize={kind}
+            aria-label={minimizeLabel}
+            onClick={onMinimize}
+          >
+            <MinusIcon aria-hidden />
           </button>
         ) : null}
       </div>

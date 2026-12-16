@@ -35,6 +35,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../../sta
 import { serverEnvironment } from "../../../../../state/server";
 import { readEnvironmentScope } from "../../../../../state/session";
 import { useSavedRemoteConnections } from "../../../../../state/use-remote-environment-registry";
+import { useAtomCommand } from "../../../../../state/use-atom-command";
 import { supportsAgentAwarenessPush } from "../../../../agent-awareness/capabilities";
 import {
   LiveActivityEnvironmentUpdateError,
@@ -62,6 +63,7 @@ import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MatterColors } from "../../ui/tokens";
+import { supportsLocalRunActivity } from "../../widgets/widgetNative";
 
 const updateLiveActivityPreference = createEnvironmentCommand(connectionAtomRuntime, {
   label: "updateLiveActivityPreference",
@@ -164,8 +166,40 @@ function liveActivityStatusFrom(
 const unknownRegistration = () => "unknown" as const;
 const notReady = () => false;
 
+function LocalActivitySettings() {
+  const gt = useGT();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  return (
+    <MGroupedScreen>
+      <MSection
+        header={gt`Agent Activity`}
+        footer={gt`This build can show Live Activities without push notifications. Updates may pause while Matter is in the background.`}
+      >
+        <MSwitchRow
+          title={gt`Live Activity Updates`}
+          disabled={!AsyncResult.isSuccess(preferences) || preferences.waiting}
+          value={
+            AsyncResult.isSuccess(preferences) && preferences.value.liveActivitiesEnabled !== false
+          }
+          onValueChange={(liveActivitiesEnabled) => void savePreferences({ liveActivitiesEnabled })}
+        />
+        <MRow
+          title={gt`Open Settings`}
+          action
+          accessory="none"
+          onPress={() => void Linking.openSettings()}
+        />
+      </MSection>
+    </MGroupedScreen>
+  );
+}
+
 export function NotificationsScreen() {
   const gt = useGT();
+  if (supportsLocalRunActivity && (!hasCloudPublicConfig() || !supportsAgentAwarenessPush())) {
+    return <LocalActivitySettings />;
+  }
   if (!hasCloudPublicConfig()) {
     return (
       <MGroupedScreen>
@@ -222,7 +256,7 @@ function ConfiguredNotificationsScreen() {
     : true;
   const canClearLiveActivitiesPreference =
     AsyncResult.isSuccess(preferencesResult) &&
-    preferencesResult.value.liveActivitiesEnabled !== false;
+    preferencesResult.value.liveActivitiesEnabled === true;
   const connections = Object.values(savedConnectionsById);
   const signedOut = isLoaded && !isSignedIn;
 

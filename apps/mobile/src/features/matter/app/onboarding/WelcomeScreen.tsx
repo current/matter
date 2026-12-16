@@ -1,18 +1,22 @@
 import { useAuth } from "@clerk/expo";
+import { useAtomValue } from "@effect/atom-react";
+import { useIsFocused } from "@react-navigation/native";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
+import { accountSheetPresentedAtom } from "../../../layout/account-presentation";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useDuoSpread } from "../navigation/useShellLayout";
 import { MButton } from "../ui/MButton";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, READABLE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
+import { evaluateWelcomeSignInAdvance } from "./onboardingFlow";
 
 const APP_ICON = require("../../../../../../../assets/nightly/nightly-web-apple-touch-180.png");
 
@@ -103,6 +107,8 @@ export function WelcomeScreen() {
     <View style={[styles.fill, styles.ground]}>
       <ScrollView
         contentInsetAdjustmentBehavior="never"
+        showsVerticalScrollIndicator={false}
+        alwaysBounceVertical={false}
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 56, paddingHorizontal: margin + 16 },
@@ -141,12 +147,34 @@ function WelcomeHalf(props: {
 function ConnectSignIn() {
   const gt = useGT();
   const navigation = useMatterNavigation();
-  const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
-  if (isSignedIn) return null;
+  const focused = useIsFocused();
+  const accountPresented = useAtomValue(accountSheetPresentedAtom);
+  const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  const wasSignedOut = useRef(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Clerk sign-in completes in the account sheet; once it closes, advance to Pair where discovered machines wait.
+  useEffect(() => {
+    const decision = evaluateWelcomeSignInAdvance({
+      isLoaded,
+      isSignedIn: isSignedIn === true,
+      wasSignedOut: wasSignedOut.current,
+      focused,
+      accountPresented,
+    });
+    wasSignedOut.current = decision.nextWasSignedOut;
+    if (decision.advanceToPair) navigation.navigate("Pair");
+  }, [accountPresented, focused, isLoaded, isSignedIn, navigation]);
+
+  if (isSignedIn) {
+    return (
+      <MButton variant="plain" title={gt`Account`} onPress={() => navigation.navigate("Account")} />
+    );
+  }
   return (
     <MButton
       variant="plain"
-      title={gt`Sign in to ${{ product: "T3 Connect" }}`}
+      title={gt`Sign in to ${{ product: "Matter Connect" }}`}
+      disabled={!isLoaded}
       onPress={() => navigation.navigate("Account")}
     />
   );

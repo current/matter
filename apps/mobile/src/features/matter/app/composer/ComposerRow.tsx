@@ -307,6 +307,8 @@ export function ComposerCompactChip(props: {
 export function ComposerMic(props: {
   readonly metrics: ComposerMetrics;
   readonly disabled: boolean;
+  readonly rawAudio?: boolean;
+  readonly openSettings?: boolean;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
@@ -316,8 +318,14 @@ export function ComposerMic(props: {
     <Animated.View entering={motion.glyphEntering} exiting={motion.glyphExiting} style={styles.mic}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt`Dictate`}
-        accessibilityHint={gt`Speak to write your message`}
+        accessibilityLabel={
+          props.openSettings
+            ? gt`Open microphone settings`
+            : props.rawAudio
+              ? gt`Raw audio`
+              : gt`Dictate`
+        }
+        accessibilityHint={props.openSettings ? undefined : gt`Speak to write your message`}
         accessibilityState={{ disabled: props.disabled }}
         disabled={props.disabled}
         onPress={props.onPress}

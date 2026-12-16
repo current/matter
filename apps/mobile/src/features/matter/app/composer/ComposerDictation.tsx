@@ -92,6 +92,10 @@ export function ComposerDictation(props: {
   readonly canConfirm: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
+  readonly canSend?: boolean;
+  readonly sendPending?: boolean;
+  readonly sendLabel?: string;
+  readonly onSend?: () => void;
 }) {
   const gt = useGT();
   const quietInk = useComposerQuietInk();
@@ -103,7 +107,14 @@ export function ComposerDictation(props: {
   const showsWaveform = recording && !metrics.accessibilitySize;
   const circle = metrics.circle;
   const dark = useColorScheme() === "dark";
-  const done = composerCircleLook({ kind: "send", disabled: !props.canConfirm, busy: false, dark });
+  const sendPending = props.sendPending === true;
+  const showsSend = props.onSend !== undefined && (props.canSend === true || sendPending);
+  const done = composerCircleLook({
+    kind: "send",
+    disabled: showsSend ? !props.canSend : !props.canConfirm,
+    busy: showsSend && sendPending,
+    dark,
+  });
   return (
     <Animated.View
       entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
@@ -156,31 +167,93 @@ export function ComposerDictation(props: {
           </>
         )}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt`Stop and insert the transcript`}
-        accessibilityState={{ disabled: !props.canConfirm }}
-        disabled={!props.canConfirm}
-        onPress={props.onConfirm}
-        style={({ pressed }) => [
-          styles.square,
-          { width: metrics.target, height: metrics.target, opacity: pressed ? 0.6 : 1 },
-        ]}
-      >
-        <View
-          style={[
-            styles.circle,
-            {
-              width: circle,
-              height: circle,
-              borderRadius: circle / 2,
-              backgroundColor: done.fill,
-            },
+      {showsSend ? (
+        <>
+          {props.canConfirm && !sendPending ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Stop and insert the transcript`}
+              onPress={props.onConfirm}
+              style={({ pressed }) => [
+                styles.square,
+                { width: metrics.target, height: metrics.target, opacity: pressed ? 0.5 : 1 },
+              ]}
+            >
+              <MSymbol
+                name="checkmark"
+                size={metrics.smallGlyph + 2}
+                weight="semibold"
+                color="label"
+              />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={props.sendLabel ?? gt`Send`}
+            accessibilityState={{ disabled: !props.canSend || sendPending, busy: sendPending }}
+            disabled={!props.canSend || sendPending}
+            onPress={props.onSend}
+            style={({ pressed }) => [
+              styles.square,
+              { width: metrics.target, height: metrics.target, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View
+              style={[
+                styles.circle,
+                {
+                  width: circle,
+                  height: circle,
+                  borderRadius: circle / 2,
+                  backgroundColor: done.fill,
+                },
+              ]}
+            >
+              {sendPending ? (
+                <ActivityIndicator size="small" color={done.ink} />
+              ) : (
+                <MSymbol
+                  name="arrow.up"
+                  size={metrics.circleGlyph}
+                  weight="bold"
+                  tintColor={done.ink}
+                />
+              )}
+            </View>
+          </Pressable>
+        </>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Stop and insert the transcript`}
+          accessibilityState={{ disabled: !props.canConfirm }}
+          disabled={!props.canConfirm}
+          onPress={props.onConfirm}
+          style={({ pressed }) => [
+            styles.square,
+            { width: metrics.target, height: metrics.target, opacity: pressed ? 0.6 : 1 },
           ]}
         >
-          <MSymbol name="checkmark" size={metrics.circleGlyph} weight="bold" tintColor={done.ink} />
-        </View>
-      </Pressable>
+          <View
+            style={[
+              styles.circle,
+              {
+                width: circle,
+                height: circle,
+                borderRadius: circle / 2,
+                backgroundColor: done.fill,
+              },
+            ]}
+          >
+            <MSymbol
+              name="checkmark"
+              size={metrics.circleGlyph}
+              weight="bold"
+              tintColor={done.ink}
+            />
+          </View>
+        </Pressable>
+      )}
     </Animated.View>
   );
 }

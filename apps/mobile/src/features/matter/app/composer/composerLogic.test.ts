@@ -12,6 +12,8 @@ import {
   SUBHEADLINE_RAMP,
   buildModelMenuActions,
   buildPlusMenuActions,
+  canSendDuringDictation,
+  canShowComposerMic,
   composerCircleLook,
   composerControlHeight,
   composerEditorInset,
@@ -23,6 +25,7 @@ import {
   composerRowChips,
   rampMetrics,
   resolveCircleKind,
+  resolveComposerDictationNotice,
   withoutContextTokens,
   type PlusMenuPermissions,
 } from "./composerLogic";
@@ -527,5 +530,89 @@ describe("composerModelLabel", () => {
       "Medium",
     );
     expect(composerEffort(opus.selection, opus, null, "")?.label).toBeNull();
+  });
+});
+
+describe("composer dictation helpers", () => {
+  it("hides the mic when Voice Mode is active or dictation is unavailable", () => {
+    expect(canShowComposerMic({ voiceHere: false, isAvailable: true })).toBe(true);
+    expect(canShowComposerMic({ voiceHere: true, isAvailable: true })).toBe(false);
+    expect(canShowComposerMic({ voiceHere: false, isAvailable: false })).toBe(false);
+  });
+
+  it("offers send-while-dictating only during non-raw-audio recording when sending is allowed", () => {
+    const base = {
+      phase: "recording" as const,
+      canSendAfterDictation: true,
+      sendPending: false,
+      rawAudio: false,
+    };
+    expect(canSendDuringDictation(base)).toBe(true);
+    expect(canSendDuringDictation({ ...base, phase: "preparing" })).toBe(false);
+    expect(canSendDuringDictation({ ...base, phase: "transcribing" })).toBe(false);
+    expect(canSendDuringDictation({ ...base, canSendAfterDictation: false })).toBe(false);
+    expect(canSendDuringDictation({ ...base, sendPending: true })).toBe(false);
+    expect(canSendDuringDictation({ ...base, rawAudio: true })).toBe(false);
+  });
+
+  it("classifies silence notes separately from actionable errors", () => {
+    expect(
+      resolveComposerDictationNotice({
+        state: { phase: "idle", error: null, errorAction: null },
+        isAvailable: true,
+        suggestionsOpen: false,
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveComposerDictationNotice({
+        state: {
+          phase: "error",
+          error: "Didn't catch that.",
+          errorAction: null,
+          errorCode: "no-speech",
+        },
+        isAvailable: true,
+        suggestionsOpen: false,
+      }),
+    ).toEqual({ kind: "silence", message: "Didn't catch that.", action: null });
+
+    expect(
+      resolveComposerDictationNotice({
+        state: {
+          phase: "error",
+          error: "Didn't catch that.",
+          errorAction: null,
+          errorCode: "no-speech",
+        },
+        isAvailable: true,
+        suggestionsOpen: true,
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveComposerDictationNotice({
+        state: {
+          phase: "error",
+          error: "Microphone denied.",
+          errorAction: "settings",
+        },
+        isAvailable: true,
+        suggestionsOpen: false,
+      }),
+    ).toEqual({ kind: "error", message: "Microphone denied.", action: "settings" });
+
+    expect(
+      resolveComposerDictationNotice({
+        state: {
+          phase: "error",
+          error: "No model installed.",
+          errorAction: null,
+          errorCode: "unavailable",
+        },
+        isAvailable: false,
+        suggestionsOpen: false,
+      }),
+    ).toEqual({ kind: "error", message: "No model installed.", action: "voice-settings" });
   });
 });

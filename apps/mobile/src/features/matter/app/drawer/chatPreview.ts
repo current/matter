@@ -32,10 +32,10 @@ export type ChatPreview =
       readonly commands: number;
       readonly other: number;
     }
-  | { readonly kind: "starting" }
-  | { readonly kind: "queued" }
-  | { readonly kind: "finishing" }
-  | { readonly kind: "responding"; readonly provider: string | null }
+  | { readonly kind: "starting"; readonly subagents?: number }
+  | { readonly kind: "queued"; readonly subagents?: number }
+  | { readonly kind: "finishing"; readonly subagents?: number }
+  | { readonly kind: "responding"; readonly provider: string | null; readonly subagents?: number }
   | { readonly kind: "none" };
 
 export type ChatPreviewShell = Pick<
@@ -45,6 +45,7 @@ export type ChatPreviewShell = Pick<
   | "hasActionableProposedPlan"
   | "pendingBackgroundTasks"
   | "blockedOnThreadWait"
+  | "runningSubagentCount"
 >;
 
 const REPLY_CHARS = 160;
@@ -60,16 +61,37 @@ export function errorFirstLine(error: string | null | undefined): string | null 
   return line.length <= ERROR_CHARS ? line : `${line.slice(0, ERROR_CHARS - 1).trimEnd()}…`;
 }
 
-function waiting(shell: ChatPreviewShell | undefined): ChatPreview {
-  let subagents = 0;
+/**
+ * Live subagents reported by a thread's shell: prefers the server's `runningSubagentCount` (which
+ * stays accurate even during active parent runs when `pendingBackgroundTasks` is empty), falling
+ * back to pending background subagent tasks when older servers omit the field.
+ */
+export function shellRunningSubagentCount(shell: ChatPreviewShell | undefined): number {
+  if (!shell) return 0;
+  if (typeof shell.runningSubagentCount === "number") {
+    return Math.max(0, shell.runningSubagentCount);
+  }
+  let count = 0;
+  for (const task of shell.pendingBackgroundTasks ?? []) {
+    if (task.kind === "subagent") count += 1;
+  }
+  return count;
+}
+
+function liveSubagents(shell: ChatPreviewShell | undefined, workingSubagents?: number): number {
+  const fromShell = shellRunningSubagentCount(shell);
+  return workingSubagents === undefined ? fromShell : Math.max(workingSubagents, fromShell);
+}
+
+function waiting(shell: ChatPreviewShell | undefined, workingSubagents?: number): ChatPreview {
   let commands = 0;
   let other = 0;
   for (const task of shell?.pendingBackgroundTasks ?? []) {
-    if (task.kind === "subagent") subagents += 1;
-    else if (task.kind === "command") commands += 1;
+    if (task.kind === "subagent") continue;
+    if (task.kind === "command") commands += 1;
     else other += 1;
   }
-  return { kind: "waiting", subagents, commands, other };
+  return { kind: "waiting", subagents: liveSubagents(shell, workingSubagents), commands, other };
 }
 
 export function chatPreview(input: {
@@ -78,6 +100,8 @@ export function chatPreview(input: {
   readonly shell: ChatPreviewShell | undefined;
   /** The latest reply this device read, kept only while it ended the chat's latest run. */
   readonly reply: LatestReply | null;
+  /** Live working subagents reconciled across shell + child threads; defaults to the shell's count. */
+  readonly workingSubagents?: number;
 }): ChatPreview {
   const { state, shell } = input;
   switch (state.tone) {
@@ -96,14 +120,18 @@ export function chatPreview(input: {
       }
       break;
     case "background":
-      return waiting(shell);
+      return waiting(shell, input.workingSubagents);
     case "running": {
       const runtime = shell?.runtime?.status;
-      if (shell?.blockedOnThreadWait === true || runtime === "waiting") return waiting(shell);
-      if (runtime === "queued") return { kind: "queued" };
-      if (runtime === "preparing" || runtime === "starting") return { kind: "starting" };
-      if (shell?.latestRun?.turnEnded === true) return { kind: "finishing" };
-      return { kind: "responding", provider: input.item.providerName };
+      if (shell?.blockedOnThreadWait === true || runtime === "waiting") {
+        return waiting(shell, input.workingSubagents);
+      }
+      const subagents = liveSubagents(shell, input.workingSubagents);
+      const live = subagents > 0 ? { subagents } : {};
+      if (runtime === "queued") return { kind: "queued", ...live };
+      if (runtime === "preparing" || runtime === "starting") return { kind: "starting", ...live };
+      if (shell?.latestRun?.turnEnded === true) return { kind: "finishing", ...live };
+      return { kind: "responding", provider: input.item.providerName, ...live };
     }
     case "failed":
     case "idle":

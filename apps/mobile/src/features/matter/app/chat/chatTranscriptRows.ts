@@ -57,8 +57,23 @@ export interface ChatWorkGroup {
   readonly failed?: number;
 }
 
+type SentSpacing = {
+  readonly joinsPrevious?: true;
+  readonly joinsNext?: true;
+};
+
+export const SENT_ROW_LEAD = 14;
+
+export function sentSpacing(row: ChatRow | undefined, bot = false) {
+  const sent = row?.kind === "user" || row?.kind === "pending" ? row : undefined;
+  return {
+    paddingTop: sent?.joinsPrevious ? 2 : SENT_ROW_LEAD,
+    paddingBottom: bot || sent?.joinsNext ? 2 : 6,
+  };
+}
+
 export type ChatRow =
-  | {
+  | (SentSpacing & {
       readonly kind: "user";
       readonly key: string;
       readonly entry: ChatTurnEntry;
@@ -68,8 +83,12 @@ export type ChatRow =
        * it was one, as Messages keeps a receipt only under the newest message.
        */
       readonly steer: SteerReceipt | "earlier" | null;
-    }
-  | { readonly kind: "pending"; readonly key: string; readonly message: ChatPendingMessage }
+    })
+  | (SentSpacing & {
+      readonly kind: "pending";
+      readonly key: string;
+      readonly message: ChatPendingMessage;
+    })
   | {
       readonly kind: "assistant";
       readonly key: string;
@@ -184,8 +203,7 @@ export function buildChatTranscriptRows(
   const rows: ChatRow[] = [];
   const delivered = new Set<string>();
   const bot = options.bot ?? null;
-  // A bot chat's activity line is already the folded form, so Hide Work Details changes nothing.
-  const hideWork = bot === null && options.hideWork === true;
+  const hideWork = options.hideWork === true;
   const hidden = new Set<string>();
   let liveGroup: ChatWorkGroup | null = null;
   let run: ChatTurnEntry[] = [];
@@ -279,28 +297,31 @@ export function buildChatTranscriptRows(
   // Work in a turn with no reply keeps its header, so nothing becomes unreachable.
   const ownedKeys = new Set([...owned.values()].flat().map((group) => group.key));
   const botTail = { ms: null as number | null };
-  const shown =
-    bot !== null
-      ? botRows(rows, liveGroup, hidden, botTail)
-      : !hideWork
-        ? rows
-        : rows.flatMap((row): ChatRow[] => {
-            if (row.kind === "work-group") {
-              if (!row.group.open && (ownedKeys.has(row.key) || row.group === liveGroup)) {
-                hidden.add(row.key);
-                return [];
-              }
-              return [row];
-            }
-            if (row.kind === "assistant") {
-              const groups = owned.get(row.key);
-              return [groups === undefined ? row : { ...row, groups }];
-            }
-            return [row];
-          });
+  const visible = !hideWork
+    ? rows
+    : rows.flatMap((row): ChatRow[] => {
+        if (row.kind === "work-group") {
+          if (
+            !row.group.open &&
+            (ownedKeys.has(row.key) ||
+              row.group === liveGroup ||
+              (bot !== null && !row.group.failed))
+          ) {
+            hidden.add(row.key);
+            return [];
+          }
+          return [row];
+        }
+        if (row.kind === "assistant") {
+          const groups = owned.get(row.key);
+          return [groups === undefined ? row : { ...row, groups }];
+        }
+        return [row];
+      });
 
+  const shown = bot === null ? visible : botRows(visible, liveGroup, hidden, botTail);
   return {
-    rows: markEarlierSteers(markFinalReplies(shown, options.working)),
+    rows: markSentRows(markFinalReplies(shown, options.working)),
     live: liveGroup,
     hidden,
     botTailMs: botTail.ms,
@@ -362,9 +383,39 @@ export function leadAtWindowStart(rows: ReadonlyArray<ChatRow>): ReadonlyArray<C
   return rows.map((each) => (each === row ? (lead ?? each) : each));
 }
 
-function markEarlierSteers(rows: ChatRow[]): ReadonlyArray<ChatRow> {
+function ownMessageTime(row: ChatRow): number | null {
+  if (row.kind === "pending") return row.message.context?.guest ? null : row.message.createdAtMs;
+  if (row.kind !== "user") return null;
+  const { item } = row;
+  return item.createdBy === "user" &&
+    !item.senderThreadId &&
+    !item.scheduledTaskId &&
+    !item.context?.guest &&
+    !row.entry.memoryUpkeep &&
+    !item.messageId.startsWith("scheduled-task-message:")
+    ? itemStartMs(item)
+    : null;
+}
+
+function markSentRows(rows: ChatRow[]): ReadonlyArray<ChatRow> {
   const newest = rows.findLastIndex((row) => row.kind === "user" || row.kind === "pending");
-  rows.forEach((row, index) => {
+  let last: number | null = null;
+  rows.forEach((original, index) => {
+    let row = original;
+    const at = ownMessageTime(row);
+    const previous = rows[index - 1];
+    if (
+      at !== null &&
+      last !== null &&
+      Math.abs(at - last) < BOT_GROUP_GAP_MS &&
+      (row.kind === "user" || row.kind === "pending") &&
+      (previous?.kind === "user" || previous?.kind === "pending")
+    ) {
+      rows[index - 1] = { ...previous, joinsNext: true };
+      row = { ...row, joinsPrevious: true };
+      rows[index] = row;
+    }
+    last = at;
     if (row.kind !== "user" || row.steer === null || index === newest) return;
     // A steer that opened its own turn reads as any other message once it isn't the newest.
     const sentNext = row.steer !== "earlier" && row.steer.kind === "sent-next";
@@ -538,9 +589,15 @@ function lowLineCount(text: string, width: number): number {
 export function lowRowHeight(row: ChatRow, columnWidth: number): number {
   switch (row.kind) {
     case "user":
-      return 20 + BODY_LINE * lowLineCount(row.item.text, columnWidth);
-    case "pending":
-      return 20 + BODY_LINE * lowLineCount(row.message.text, columnWidth);
+    case "pending": {
+      const { paddingTop, paddingBottom } = sentSpacing(row);
+      return (
+        paddingTop +
+        paddingBottom +
+        BODY_LINE *
+          lowLineCount(row.kind === "user" ? row.item.text : row.message.text, columnWidth)
+      );
+    }
     case "assistant":
       return BODY_LINE * lowLineCount(row.item.text, columnWidth);
     case "card":

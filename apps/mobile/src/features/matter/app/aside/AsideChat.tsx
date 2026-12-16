@@ -25,7 +25,6 @@ import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
 import { AiStatusRow } from "../chat/cards/AiStatusRow";
 import { useChatGround } from "../chat/chatColors";
-import { ComposerBackdrop } from "../chat/ChatComposerDock";
 import { nativeMenuItems, PageChatBarContext, pageChatBar, sf } from "../chat/chatHeader";
 import { ChatHeaderEdge } from "../chat/ChatHeaderEdge";
 import { useMatterMotion } from "../chat/chatMotion";
@@ -256,7 +255,6 @@ function AsideComposerDock(props: {
             style={styles.jump}
           />
           <View>
-            <ComposerBackdrop />
             <View style={[column, styles.centred]}>{props.children}</View>
           </View>
         </View>

@@ -29851,5 +29851,14 @@
   "1d30ba15bca17f4b": "Mettre cet ordinateur en veille ? Toutes les applications se fermeront. Seuls les fichiers enregistrés dans Documents seront conservés.",
   "0765dd6bffe2bc11": "Prendre le contrôle sur cet appareil ? L’autre appareil s’est déconnecté. Votre bot restera en pause jusqu’à ce que vous lui rendiez la main.",
   "8e922725f13d1f02": "Un autre appareil a modifié le contrôle de l’ordinateur. Vérifiez qui est connecté et réessayez.",
-  "761604450239956f": "L’ordinateur n’a pas démarré. Vérifiez l’hôte et réessayez."
+  "761604450239956f": "L’ordinateur n’a pas démarré. Vérifiez l’hôte et réessayez.",
+  "a26019d670eeab4c": "Ouvrir Claude Cloud",
+  "85d4834e8c67218a": "Ouvrir Aside",
+  "e785226470a7940a": "Masquer Aside en cas d’inactivité",
+  "adb3311550dcb271": "Afficher Aside",
+  "0464809bfb440a85": "Masquer Claude Cloud en cas d’inactivité",
+  "ecf751c9bd97e8c4": "Afficher Claude Cloud",
+  "2530e948b4f5ab40": "Afficher Aside même en cas d’inactivité",
+  "97ce52e351a15962": "Afficher Claude Cloud même en cas d’inactivité",
+  "89c400ce5d96711f": "Masqué en cas d’inactivité"
 }

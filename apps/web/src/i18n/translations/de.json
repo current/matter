@@ -29788,5 +29788,14 @@
   "1d30ba15bca17f4b": "Diesen Computer in den Ruhezustand versetzen? Alle Apps werden geschlossen. Nur Dateien im Ordner „Dokumente“ bleiben erhalten.",
   "0765dd6bffe2bc11": "Steuerung auf diesem Gerät übernehmen? Die Verbindung zum anderen Gerät wurde getrennt. Dein Bot bleibt pausiert, bis du die Steuerung wieder abgibst.",
   "8e922725f13d1f02": "Die Steuerung wurde auf einem anderen Gerät geändert. Prüfe, wer verbunden ist, und versuche es erneut.",
-  "761604450239956f": "Der Computer ist nicht gestartet. Prüfe den Host und versuche es erneut."
+  "761604450239956f": "Der Computer ist nicht gestartet. Prüfe den Host und versuche es erneut.",
+  "a26019d670eeab4c": "Claude Cloud öffnen",
+  "85d4834e8c67218a": "Aside öffnen",
+  "e785226470a7940a": "Aside bei Inaktivität ausblenden",
+  "adb3311550dcb271": "Aside anzeigen",
+  "0464809bfb440a85": "Claude Cloud bei Inaktivität ausblenden",
+  "ecf751c9bd97e8c4": "Claude Cloud anzeigen",
+  "2530e948b4f5ab40": "Aside auch bei Inaktivität anzeigen",
+  "97ce52e351a15962": "Claude Cloud auch bei Inaktivität anzeigen",
+  "89c400ce5d96711f": "Bei Inaktivität ausgeblendet"
 }

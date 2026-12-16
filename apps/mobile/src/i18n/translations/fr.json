@@ -18881,5 +18881,8 @@
   "857a3f34b5b451a6": "Je lance les tests ?",
   "a0d273f78b73a1f9": "Oui, vas-y.",
   "ff99014556b957c1": "Parlez à l’agent pendant qu’il travaille",
-  "2fdcce3d4c0d5d92": "Connectez-vous à l’ordinateur de cette conversation pour utiliser le mode vocal."
+  "2fdcce3d4c0d5d92": "Connectez-vous à l’ordinateur de cette conversation pour utiliser le mode vocal.",
+  "4f1803d4447c125d": "Cette version peut afficher les activités en direct sans notifications push. Les mises à jour peuvent s’interrompre quand Matter est en arrière-plan.",
+  "19b4c0a75cb79bac": "Touchez pour scanner à nouveau",
+  "af96352737147d90": "Impossible de démarrer la tâche"
 }

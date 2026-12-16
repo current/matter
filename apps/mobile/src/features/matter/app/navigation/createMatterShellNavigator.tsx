@@ -50,6 +50,7 @@ import { DuoActionRail } from "../drawer/SidebarRail";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { HeaderDisc } from "../home/HeaderDisc";
+import { shouldWaitForDrawerClose } from "../home/homeOpening";
 import { MenuDisc } from "../home/MenuDisc";
 import { MatterKeyCommands } from "../keyboard/MatterKeyCommands";
 import { MSymbol } from "../ui/MSymbol";
@@ -364,6 +365,14 @@ function MatterShellNavigator({
   const closeDrawer = () => drawer.closeAfterMount();
   // A chat's rows mount after its page does; a slide under way then would stall halfway.
   const closeWhenDrawn = useEffectEvent((params: object) => {
+    if (
+      !shouldWaitForDrawerClose({
+        offset: pageOffset.get(),
+        revealed: drawer.reveal?.get() === true,
+      })
+    ) {
+      return undefined;
+    }
     const chat = (params as { readonly selected?: ChatParams }).selected;
     if (chat === undefined || !inPage) {
       closeDrawer();

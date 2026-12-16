@@ -31,7 +31,11 @@ export function ComposerPad(props: {
   const { controller } = props;
   const { voice } = controller;
   const recording = voice.controller.state.phase === "recording";
-  const canTalk = controller.source.canOperate && !controller.locked && !voice.micBusy;
+  const canTalk =
+    controller.source.canOperate &&
+    !controller.locked &&
+    !voice.micBusy &&
+    voice.controller.isAvailable;
   return (
     <Pressable
       accessible={false}
@@ -40,9 +44,9 @@ export function ComposerPad(props: {
       onPress={props.onType}
       onLongPress={() => {
         if (!canTalk || !voice.padPrompt) return;
+        if (!voice.start()) return;
         holding.current = true;
         tapHaptic();
-        voice.controller.start();
       }}
       onPressOut={() => {
         if (!holding.current) return;

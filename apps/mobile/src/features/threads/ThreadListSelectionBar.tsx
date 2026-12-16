@@ -492,7 +492,7 @@ function ThreadListSelectionBar(props: {
   const secondaryButtonFace = (enabled: boolean) => (
     <View
       className={cn(
-        "min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-full px-3.5",
+        "min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-full px-2",
         enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
       )}
     >
@@ -506,6 +506,8 @@ function ThreadListSelectionBar(props: {
       <AppText
         textRole="footnote"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
         className={cn(
           "min-w-0 shrink font-t3-medium",
           enabled ? "text-secondary-foreground" : "text-foreground-muted",
@@ -597,7 +599,7 @@ function ThreadListSelectionBar(props: {
             disabled={primaryMeta.disabled}
             onPress={primaryMeta.onPress}
             className={cn(
-              "min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 rounded-full px-3.5 active:opacity-75",
+              "min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 rounded-full px-2 active:opacity-75",
               primaryMeta.disabled ? "bg-subtle-strong" : "bg-primary",
             )}
           >
@@ -613,6 +615,8 @@ function ThreadListSelectionBar(props: {
             <AppText
               textRole="footnote"
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
               className={cn(
                 "min-w-0 shrink font-t3-medium",
                 primaryMeta.disabled ? "text-foreground-muted" : "text-primary-foreground",

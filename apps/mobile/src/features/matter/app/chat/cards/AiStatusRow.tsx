@@ -43,6 +43,7 @@ import {
 import { BOT_GROUP_GAP_MS } from "../bot/botChatRows";
 import { botStatusLine } from "../bot/botChatCopy";
 import { useChatGround } from "../chatColors";
+import { useChatCreationDetail } from "../chatCreation";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
 import { ChatLiveWorkContext } from "../ChatTranscriptContext";
 import type { ChatTurnEntry } from "../chatTranscriptRows";
@@ -123,6 +124,7 @@ const requestWaitSpans = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`matter-chat-request-waits:${key}`));
 });
 
+const NO_ENTRIES_ATOM = Atom.make<ReadonlyArray<ChatTurnEntry>>([]);
 const NO_REQUESTS_ATOM = Atom.make(null);
 const NO_WAITS_ATOM = Atom.make<ReadonlyArray<ChatUserWaitSpan>>([]);
 
@@ -165,12 +167,14 @@ export function AiStatusRow(props: {
   readonly thread: ScopedThreadRef;
   readonly external?: ExternalAiStatus;
 }) {
+  const direct = useBotChat()?.direct;
   const external = props.external ?? null;
+  const { detailRef } = useChatCreationDetail(external === null ? props.thread : null);
   const shell = useQuietThreadShell(props.thread);
   // The request list the cards answer from, not the shell's flags, which lag an answer by a beat.
   const requests = useAtomValue(
-    external === null
-      ? environmentThreadDetails.pendingRequestsAtom(props.thread)
+    external === null && detailRef !== null
+      ? environmentThreadDetails.pendingRequestsAtom(detailRef)
       : NO_REQUESTS_ATOM,
   );
   const awaitingUser =
@@ -202,7 +206,7 @@ export function AiStatusRow(props: {
   }
   // The line a chat opens with is part of its first paint; one a later turn starts unfolds.
   const [atRest, setAtRest] = useState(live);
-  if (shown === null) return null;
+  if (shown === null || (direct && !shown.awaitingUser)) return null;
   return (
     // Folding away, it leaves its room to the rows above, so they don't settle as the turn ends.
     <ChatShell
@@ -216,6 +220,7 @@ export function AiStatusRow(props: {
     >
       <LiveStatus
         thread={props.thread}
+        detailRef={detailRef}
         entries={external?.entries ?? null}
         awaitingUser={shown.awaitingUser}
         waitingForAccount={external === null && shell?.source.activityRunWaitingForAccount === true}
@@ -228,6 +233,7 @@ export function AiStatusRow(props: {
 
 function LiveStatus(props: {
   readonly thread: ScopedThreadRef;
+  readonly detailRef: ScopedThreadRef | null;
   readonly waitingForAccount: boolean;
   readonly entries: Atom.Atom<ReadonlyArray<ChatTurnEntry>> | null;
   readonly awaitingUser: boolean;
@@ -245,10 +251,15 @@ function LiveStatus(props: {
   const ground = useChatGround();
   const textScale = useMatterTextScale();
   const entries = useAtomValue(
-    props.entries ?? environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread),
+    props.entries ??
+      (props.detailRef === null
+        ? NO_ENTRIES_ATOM
+        : environmentThreadDetails.timelineVisibleTurnItemsAtom(props.detailRef)),
   );
   const requestWaits = useAtomValue(
-    props.entries === null ? requestWaitSpans(threadKey(props.thread)) : NO_WAITS_ATOM,
+    props.entries === null && props.detailRef !== null
+      ? requestWaitSpans(threadKey(props.detailRef))
+      : NO_WAITS_ATOM,
   );
   const ticking =
     !props.waitingForAccount && !props.awaitingUser && !props.settling && props.startedAt !== null;

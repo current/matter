@@ -135,7 +135,7 @@ export function ComposerCard(props: {
             />
           </View>
         ) : null}
-        <ComposerNotices controller={controller} />
+        <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
         <ComposerSurface radius={metrics.radius} style={props.grow ? styles.grow : undefined}>
           {props.replyKey === null ? null : (
             <ReplyBar replyKey={props.replyKey} metrics={metrics} editorRef={props.editorRef} />
@@ -583,6 +583,10 @@ function ControlRow(props: {
             canConfirm={voice.controller.state.phase === "recording"}
             onCancel={voice.controller.cancel}
             onConfirm={() => void voice.controller.stop()}
+            canSend={voice.canSend}
+            sendPending={voice.sendPending}
+            sendLabel={voice.sendLabel}
+            onSend={voice.send}
           />
         </View>
       ) : (
@@ -646,7 +650,12 @@ function ControlRow(props: {
             <ComposerMic
               metrics={metrics}
               disabled={!controller.source.canOperate || controller.locked || voice.micBusy}
-              onPress={() => void voice.controller.start()}
+              rawAudio={voice.rawAudio}
+              openSettings={
+                voice.controller.state.phase === "error" &&
+                voice.controller.state.errorAction === "settings"
+              }
+              onPress={() => void voice.start()}
             />
           ) : null}
           {voiceBeside ? (

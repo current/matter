@@ -1,3 +1,4 @@
+import { SENT_ROW_LEAD } from "./chatTranscriptRows";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native-reanimated", () => ({
@@ -13,10 +14,10 @@ import {
   PIN_RESTING,
   PIN_RISING,
   SEND_HEADER_GAP,
-  SENT_ROW_LEAD,
   capPinRoom,
   endPin,
   makeSendPinState,
+  pinnedSpacer,
   pinnedTurnRoom,
   sentMessageRest,
   sentRowToPin,
@@ -78,9 +79,7 @@ describe("sentRowToPin", () => {
 // A phone in points, from the transcript's top edge (under the bar): the bar and status bar end at
 // 100, the list's bottom edge is the screen's, and the composer's room is 90 over it.
 const BAR = 100;
-/** `ChatHeaderEdge`'s fade below the bar (its module needs React Native). */
-const FADE_BELOW_BAR = 40;
-const CLEAR_TOP = BAR + FADE_BELOW_BAR + SEND_HEADER_GAP;
+const CLEAR_TOP = BAR + SEND_HEADER_GAP;
 const PAGE = 844;
 const COMPOSER = 90;
 const KEYBOARD = 300;
@@ -102,11 +101,11 @@ function rest(
 }
 
 describe("sentMessageRest", () => {
-  it("rests a new conversation's first message near the top, past the bar's soft edge", () => {
+  it("rests a new conversation's first message near the top, clear of the bar", () => {
     const top = rest({ all: 0 });
     expect(top).toBe(ROW_TOP);
-    // The bubble (under the row's lead) starts below the bar, its fade and a gap.
-    expect(top + SENT_ROW_LEAD).toBeGreaterThanOrEqual(BAR + FADE_BELOW_BAR + SEND_HEADER_GAP);
+    // The bubble (under the row's lead) starts below the bar with a gap.
+    expect(top + SENT_ROW_LEAD).toBeGreaterThanOrEqual(BAR + SEND_HEADER_GAP);
   });
 
   it("keeps a short chat in place: the message lands directly below everything above it", () => {
@@ -122,8 +121,8 @@ describe("sentMessageRest", () => {
   });
 
   it("rises near the top when the previous exchange leaves the reply too little room", () => {
-    // 240 fits with the keyboard down but not with it up, where the reply would get under 96pt.
-    expect(rest({ all: 4000, turn: 240 }, 50, KEYBOARD)).toBe(ROW_TOP);
+    // 310 fits with the keyboard down but not with it up, where the reply would get under 96pt.
+    expect(rest({ all: 4000, turn: 310 }, 50, KEYBOARD)).toBe(ROW_TOP);
   });
 
   it("shows a long message's first line rather than its end", () => {
@@ -166,10 +165,11 @@ describe("pinnedTurnRoom", () => {
   it("puts the chat's end on the list's bottom edge, whatever the keyboard does", () => {
     const room = pinnedTurnRoom({ pageHeight: PAGE, restTop, belowTop: 200, cap: -1 });
     expect(restTop + 200 + room).toBe(PAGE);
-    // The keyboard's inset only lengthens the scroll range: with the end on the list's bottom,
-    // closing it keeps the resting offset in range (max = content - page), so nothing drops.
-    const contentEnd = restTop + 200 + room;
-    expect(contentEnd - PAGE).toBeGreaterThanOrEqual(0);
+    for (const inset of [0, 150, 320, 275, 100, 0]) {
+      expect(restTop + 200 + pinnedSpacer(room, inset) + inset).toBe(PAGE);
+    }
+    expect(pinnedSpacer(50, 320)).toBe(0);
+    expect(pinnedSpacer(50, -10)).toBe(50);
   });
 
   it("shrinks by what the reply actually adds, and is gone once the reply fills the screen", () => {
@@ -181,7 +181,9 @@ describe("pinnedTurnRoom", () => {
 
   it("never grows back once the reader has scrolled the turn", () => {
     expect(pinnedTurnRoom({ pageHeight: PAGE, restTop, belowTop: 100, cap: 120 })).toBe(120);
-    expect(pinnedTurnRoom({ pageHeight: PAGE, restTop, belowTop: 650, cap: 120 })).toBe(56);
+    expect(pinnedTurnRoom({ pageHeight: PAGE, restTop, belowTop: 650, cap: 120 })).toBe(
+      PAGE - restTop - 650,
+    );
     expect(pinnedTurnRoom({ pageHeight: PAGE, restTop, belowTop: 900, cap: 120 })).toBe(0);
   });
 });

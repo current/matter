@@ -29703,5 +29703,14 @@
   "1d30ba15bca17f4b": "Colocar este computador em repouso? Todos os apps serão fechados. Só os arquivos salvos em Documentos serão mantidos.",
   "0765dd6bffe2bc11": "Assumir o controle neste dispositivo? O outro dispositivo se desconectou. Seu bot continuará pausado até você devolver o controle.",
   "8e922725f13d1f02": "O controle mudou em outro dispositivo. Verifique quem está conectado e tente novamente.",
-  "761604450239956f": "O computador não iniciou. Verifique o host e tente novamente."
+  "761604450239956f": "O computador não iniciou. Verifique o host e tente novamente.",
+  "a26019d670eeab4c": "Abrir Claude Cloud",
+  "85d4834e8c67218a": "Abrir Aside",
+  "e785226470a7940a": "Ocultar Aside quando não houver atividade",
+  "adb3311550dcb271": "Mostrar Aside",
+  "0464809bfb440a85": "Ocultar Claude Cloud quando não houver atividade",
+  "ecf751c9bd97e8c4": "Mostrar Claude Cloud",
+  "2530e948b4f5ab40": "Mostrar Aside mesmo sem atividade",
+  "97ce52e351a15962": "Mostrar Claude Cloud mesmo sem atividade",
+  "89c400ce5d96711f": "Oculto quando não há atividade"
 }

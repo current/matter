@@ -1,7 +1,7 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import {
   use,
   useLayoutEffect,
@@ -45,7 +45,9 @@ import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/u
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
-import { OfflineNotice } from "../chats/ChatsScreen";
+import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
+import { ChatSwipe, closeOpenChatRow } from "../chats/ChatRow";
+import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
 import { chatKey } from "../navigation/chatPlacement";
@@ -81,6 +83,7 @@ import {
 import {
   chatPillMargin,
   DrawerChatRow,
+  ProjectMoreRow,
   SidebarNavRow,
   SidebarSectionHeader,
   type DrawerChat,
@@ -97,6 +100,8 @@ const NARROW_COLUMN = 320;
 const CAPSULE_HEIGHT = 44;
 /** The destinations the Duo's vertical bar holds as its tab bar, beside Home. */
 const BAR_TABS: ReadonlySet<string> = new Set(["TasksTab", "PullRequestsTab", "SettingsTab"]);
+/** Default per-project visible cap on dense project lists (active, needs-you & selected always stay visible). */
+const PROJECT_CHAT_LIMIT = 4;
 const NO_ENTRIES: ReadonlyArray<DrawerChatsEntry> = [];
 
 /**
@@ -245,6 +250,16 @@ export function MatterDrawer() {
     () => items.filter((item) => inChatsScope(item, filter.scope)),
     [items, filter.scope],
   );
+  // The open chat is the selected row only while it is the page, not under another section.
+  const selectedKey = chrome.section === "HomeTab" ? chatKey(chrome.chat) : null;
+  const activeChatsCount = useMemo(
+    () =>
+      scoped.filter(
+        (item) =>
+          item.parentKey === null && !item.settled && !item.snoozed && item.attention === "running",
+      ).length,
+    [scoped],
+  );
   const replies = useLatestReplies();
   // The column honours each fold; folded to its rail, the keyboard walks every chat.
   const entries = useMemo(
@@ -256,11 +271,24 @@ export function MatterDrawer() {
             folds,
             grouping,
             projectFolders: crew,
+            projectChatLimit: crew && !filter.active ? PROJECT_CHAT_LIMIT : undefined,
+            selectedKey,
             shells: shellByKey,
             replies,
           })
         : NO_ENTRIES,
-    [crew, showColumn, scoped, nowMs, folds, grouping, shellByKey, replies],
+    [
+      crew,
+      filter.active,
+      showColumn,
+      scoped,
+      nowMs,
+      folds,
+      grouping,
+      selectedKey,
+      shellByKey,
+      replies,
+    ],
   );
   const unfolded = useMemo(
     () =>
@@ -297,10 +325,22 @@ export function MatterDrawer() {
     recents: gt`Recents`,
   };
   const rowActions = useChatRowActions();
+  const bulk = useChatSelection(
+    entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
+    nowMs,
+    rowActions,
+    mode !== "rail",
+  );
+  const cancelSelection = bulk.cancelSelection;
+  const selectionOffset = slidesIn && bulk.selectionMode ? chrome.drawer?.offset : undefined;
+  useAnimatedReaction(
+    () => selectionOffset != null && selectionOffset.get() <= 0,
+    (closed, before) => {
+      if (closed && !before) runOnJS(cancelSelection)();
+    },
+  );
   const { connectionState } = useWorkspaceConnectionState();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
-  // The open chat is the selected row only while it is the page, not under another section.
-  const selectedKey = chrome.section === "HomeTab" ? chatKey(chrome.chat) : null;
   // The open chat's latest reply becomes its row's preview; never while a run streams into it.
   const selectedItem = items.find((item) => item.key === selectedKey);
   const replyCapture =
@@ -328,6 +368,11 @@ export function MatterDrawer() {
     openWaiting(next);
   };
   const open = (entry: DrawerChat) => {
+    if (bulk.selectionMode) {
+      const thread = shellByKey.get(entry.key);
+      if (thread) bulk.toggleSelection(thread);
+      return;
+    }
     const chat = { environmentId: entry.item.ref.environmentId, threadId: entry.item.ref.threadId };
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
     openChat(chat);
@@ -587,8 +632,9 @@ export function MatterDrawer() {
             <LegendList
               renderScrollComponent={NativeScrollView}
               data={noChats ? [] : entries}
-              estimatedItemSize={56}
-              extraData={`${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}`}
+              estimatedItemSize={42}
+              onScrollBeginDrag={closeOpenChatRow}
+              extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}`}
               recycleItems={false}
               keyExtractor={(entry) => entry.key}
               contentContainerStyle={{ paddingBottom: listBottom }}
@@ -625,34 +671,80 @@ export function MatterDrawer() {
                     return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
                   })}
                   {crew ? (
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        paddingLeft: edge,
-                        paddingRight: Math.max(0, edge - 15),
-                        marginTop: 6,
-                        minHeight: 44,
-                      }}
-                    >
-                      <Text
-                        accessibilityRole="header"
-                        style={{
-                          flex: 1,
-                          fontWeight: "600",
-                          fontSize: 17,
-                          color: MatterColors.label,
-                        }}
+                    <>
+                      <View style={[styles.crewDivider, { marginHorizontal: edge }]} />
+                      <View
+                        style={[
+                          styles.crewSectionBar,
+                          {
+                            paddingLeft: edge,
+                            paddingRight: Math.max(0, edge - 15),
+                          },
+                        ]}
                       >
-                        {grouping === "project" ? gt`Projects` : gt`Recents`}
-                      </Text>
-                      <SidebarIconButton
-                        icon="plus"
-                        label={gt`New Chat`}
-                        tint={tint}
-                        onPress={newChat}
-                      />
-                    </View>
+                        <View style={styles.crewSectionTitleGroup}>
+                          <Text
+                            accessibilityRole="header"
+                            numberOfLines={1}
+                            style={styles.crewSectionTitle}
+                          >
+                            {grouping === "project" ? gt`Projects` : gt`Recents`}
+                          </Text>
+                          {activeChatsCount > 0 ? (
+                            <View
+                              accessible
+                              accessibilityLabel={gt({
+                                context: "number of agents working",
+                              })`${plural(
+                                { count: activeChatsCount },
+                                {
+                                  one: part`${{ count: activeChatsCount }} active`,
+                                  other: part`${{ count: activeChatsCount }} active`,
+                                },
+                              )}`}
+                              style={[
+                                styles.activeSummaryChip,
+                                {
+                                  backgroundColor: dark
+                                    ? "rgba(50, 215, 75, 0.16)"
+                                    : "rgba(21, 122, 52, 0.11)",
+                                },
+                              ]}
+                            >
+                              <View style={styles.activeSummaryDot} />
+                              <MText
+                                variant="caption2"
+                                weight="600"
+                                tabular
+                                numberOfLines={1}
+                                style={{
+                                  color: dark ? "#32D74B" : "#157A34",
+                                  fontSize: 11,
+                                  lineHeight: 14,
+                                }}
+                              >
+                                {gt({
+                                  context: "number of agents working",
+                                })`${plural(
+                                  { count: activeChatsCount },
+                                  {
+                                    one: part`${{ count: activeChatsCount }} active`,
+                                    other: part`${{ count: activeChatsCount }} active`,
+                                  },
+                                )}`}
+                              </MText>
+                            </View>
+                          ) : null}
+                        </View>
+                        {filterTrailing}
+                        <SidebarIconButton
+                          icon="plus"
+                          label={gt`New Chat`}
+                          tint={tint}
+                          onPress={newChat}
+                        />
+                      </View>
+                    </>
                   ) : null}
                   {offline && !noChats ? <OfflineNotice /> : null}
                 </>
@@ -680,6 +772,17 @@ export function MatterDrawer() {
                       title={sectionTitle[entry.kind]}
                       edge={edge}
                       open={open ?? undefined}
+                      count={entry.count}
+                      activeCount={entry.activeCount}
+                      unreadCount={entry.unreadCount}
+                      tone={
+                        entry.kind === "needs"
+                          ? "needs"
+                          : entry.kind === "active"
+                            ? "active"
+                            : undefined
+                      }
+                      first={entry.first}
                       onToggle={
                         open === null
                           ? undefined
@@ -688,7 +791,7 @@ export function MatterDrawer() {
                               setMatterTimelineFold(entry.key, !open);
                             }
                       }
-                      trailing={entry.key === firstGroup?.key ? filterTrailing : null}
+                      trailing={!crew && entry.key === firstGroup?.key ? filterTrailing : null}
                     />
                   );
                 }
@@ -696,31 +799,75 @@ export function MatterDrawer() {
                   return (
                     <SidebarSectionHeader
                       project={crew}
+                      projectData={
+                        entry.projectKey ? projectByKey.get(entry.projectKey) : undefined
+                      }
                       title={entry.name ?? gt`No Project`}
                       edge={edge}
                       open={entry.open}
+                      count={entry.count}
+                      activeCount={entry.activeCount}
+                      needsCount={entry.needsCount}
+                      unreadCount={entry.unreadCount}
+                      workingSubagents={entry.workingSubagents}
+                      selected={entry.hasSelected}
+                      first={entry.first}
                       onToggle={() => {
                         selectionHaptic();
                         setMatterTimelineFold(entry.key, !entry.open);
                       }}
-                      trailing={entry.key === firstGroup?.key ? filterTrailing : null}
+                      trailing={!crew && entry.key === firstGroup?.key ? filterTrailing : null}
                     />
                   );
                 }
-                return (
+                if (entry.type === "project-more") {
+                  return (
+                    <ProjectMoreRow
+                      edge={edge}
+                      hidden={entry.hidden}
+                      onPress={() => {
+                        selectionHaptic();
+                        setMatterTimelineFold(entry.expandKey, entry.hidden > 0);
+                      }}
+                    />
+                  );
+                }
+                const shell = shellByKey.get(entry.key);
+                const actionSet =
+                  shell && !bulk.selectionMode
+                    ? rowActions.actionsFor(shell, entry.item)
+                    : undefined;
+                const act = (id: string) => {
+                  closeOpenChatRow();
+                  if (!shell) return;
+                  if (id === "select-thread") bulk.startSelection(shell);
+                  else rowActions.run(shell, id);
+                };
+                const row = (
                   <DrawerChatRow
                     outline={crew && entry.grouped}
                     entry={entry}
-                    selected={entry.key === selectedKey}
+                    selecting={bulk.selectionMode}
+                    selected={
+                      bulk.selectionMode
+                        ? !!shell && bulk.selectedThreadKeys.has(threadSelectionKey(shell))
+                        : entry.key === selectedKey
+                    }
                     edge={edge}
                     project={
                       entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined
                     }
-                    shell={shellByKey.get(entry.key)}
-                    actionsFor={rowActions.actionsFor}
-                    onAction={rowActions.run}
+                    actionSet={actionSet}
+                    act={act}
                     onOpen={open}
                   />
+                );
+                return actionSet ? (
+                  <ChatSwipe ground={MatterColors.sidebar} actionSet={actionSet} act={act}>
+                    {row}
+                  </ChatSwipe>
+                ) : (
+                  row
                 );
               }}
             />
@@ -735,7 +882,11 @@ export function MatterDrawer() {
                 />
               </View>
             ) : null}
-            {crew ? (
+            {bulk.selectionMode ? (
+              <View style={{ paddingHorizontal: 8, marginRight: crease, paddingBottom: crewFoot }}>
+                {bulk.selectionBar}
+              </View>
+            ) : crew ? (
               <CrewFooter edge={edge} trailing={trailing} items={footer} bottom={crewFoot} />
             ) : deck > 0 ? (
               // Rows scrolling down to the crease fade out there instead of being cut.
@@ -766,7 +917,7 @@ export function MatterDrawer() {
                 ]}
               />
             ) : null}
-            {capsule ? (
+            {capsule && !bulk.selectionMode ? (
               <NewChatCapsule bottom={deckBar ?? floor} trailing={trailing} onPress={newChat} />
             ) : null}
             <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { right: crease }]}>
@@ -935,6 +1086,48 @@ const FOLD_FADE = 32;
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
+  crewDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MatterColors.separator,
+    marginTop: 6,
+    opacity: 0.65,
+  },
+  crewSectionBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 38,
+    marginTop: 2,
+  },
+  crewSectionTitleGroup: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  crewSectionTitle: {
+    fontWeight: "600",
+    fontSize: 16,
+    color: MatterColors.label,
+    flexShrink: 1,
+  },
+  activeSummaryChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 6.5,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderCurve: "continuous",
+    flexShrink: 0,
+  },
+  activeSummaryDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: MatterColors.green,
+  },
   filterChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   capsuleSlot: { position: "absolute" },
   edgeFade: { position: "absolute", left: 0, height: TABLETOP_EDGE_FADE },

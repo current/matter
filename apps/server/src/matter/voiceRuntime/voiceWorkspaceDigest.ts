@@ -30,11 +30,51 @@ export function voiceWorkspacePrompt(context: VoiceWorkspaceContext): string {
     const chat = activeChat(context);
     if (!chat)
       return "The selected chat is unavailable. Do not guess its contents or substitute other threads.";
+    const project =
+      chat.projectTitle ??
+      context.projects.find((candidate) => !candidate.archived && candidate.id === chat.projectId)
+        ?.title ??
+      null;
+    const pendingApprovals = context.pendingApprovals
+      .filter(
+        (approval) =>
+          approval.threadId === chat.threadId && approval.environmentId === chat.environmentId,
+      )
+      .slice(0, 3)
+      .map((approval) => ({
+        kind: approval.requestKind,
+        title: approval.title.slice(0, 120),
+        ...(approval.reason ? { reason: approval.reason.slice(0, 160) } : {}),
+      }));
+    const pendingQuestions = context.pendingQuestions
+      .filter(
+        (question) =>
+          question.threadId === chat.threadId && question.environmentId === chat.environmentId,
+      )
+      .slice(0, 2)
+      .flatMap((question) =>
+        question.questions.slice(0, 2).map((entry) => ({
+          question: entry.question.slice(0, 160),
+          ...(entry.options.length > 0 ? { options: entry.options.slice(0, 4) } : {}),
+        })),
+      );
     return JSON.stringify({
-      bot: chat.botName,
+      ...(chat.botName ? { bot: chat.botName } : {}),
       conversation: chat.title.slice(0, 160),
-      project: chat.projectTitle?.slice(0, 120),
+      ...(project ? { project: project.slice(0, 120) } : {}),
+      ...(chat.branch ? { branch: chat.branch.slice(0, 80) } : {}),
       status: STATUS_WORDS[chat.status],
+      ...(chat.status === "running" ? { generating: true } : {}),
+      ...(chat.activeChildCount && chat.activeChildCount > 0
+        ? {
+            activeSubagents: chat.activeChildCount,
+            ...(chat.childTitles && chat.childTitles.length > 0
+              ? { subagentTitles: chat.childTitles.slice(0, 5) }
+              : {}),
+          }
+        : {}),
+      ...(pendingApprovals.length > 0 ? { pendingApprovals } : {}),
+      ...(pendingQuestions.length > 0 ? { pendingQuestions } : {}),
       latestRequest: chat.latestUserMessage,
       latestReply: chat.latestAssistantMessage,
     });

@@ -1,3 +1,6 @@
+import { readAloudController } from "../../../read-aloud/playback";
+import { alertReadAloudError } from "../../../read-aloud/ReadAloudButton";
+import { useReadAloudSettings } from "../../../read-aloud/useReadAloudSettings";
 import { useAtomValue } from "@effect/atom-react";
 import {
   extractReplyExcerpt,
@@ -94,7 +97,7 @@ import {
 import { textExceedsHeight } from "./chatTextMetrics";
 import { useChatTranscript } from "./ChatTranscriptContext";
 import { reactionControls } from "./MessageReactions";
-import { reactionMessageId } from "./chatTranscriptRows";
+import { reactionMessageId, sentSpacing } from "./chatTranscriptRows";
 import type {
   ChatAssistantItem,
   ChatPendingMessage,
@@ -134,17 +137,17 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
   // A bot's lines and steps start past its avatar column, on its bubbles' edge.
-  const botIndent = bot === null ? null : styles.botIndent;
-  const workIndent = bot === null ? null : styles.botWorkIndent;
+  const botIndent = bot === null || bot.direct ? null : styles.botIndent;
+  const workLeft = BOT_WORK_INDENT - (bot?.direct ? BOT_GUTTER : 0);
+  const workIndent = bot === null ? null : { paddingLeft: workLeft };
   // A bot's steps nest under its activity line, their glyph on the line's words.
   const lane = useWorkLane();
-  const stepIndent = bot === null ? null : { paddingLeft: BOT_WORK_INDENT + lane.lane + lane.gap };
+  const stepIndent = bot === null ? null : { paddingLeft: workLeft + lane.lane + lane.gap };
   // A bot chat keeps Messages' rhythm: a run from one sender sits close, a new sender stands apart.
-  const userFrame = bot === null ? styles.userFrame : styles.botUserFrame;
   switch (row.kind) {
     case "user":
       return (
-        <View style={[frame, userFrame]}>
+        <View style={[frame, sentSpacing(row, bot !== null)]}>
           <View style={column}>
             {isRoomDelivery(row.item.text) ? (
               <ChatRoomDeliveryRow text={row.item.text} />
@@ -176,7 +179,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       );
     case "pending":
       return (
-        <View style={[frame, userFrame]}>
+        <View style={[frame, sentSpacing(row, bot !== null)]}>
           <View style={column}>
             <ChatUserRow
               messageId={row.message.messageId as MessageId}
@@ -231,7 +234,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                     maxTextWidth: Math.max(
                       120,
                       Math.min(
-                        columnWidth - BOT_GUTTER - BOT_BUBBLE_TRAILING,
+                        columnWidth - (bot.direct ? 0 : BOT_GUTTER) - BOT_BUBBLE_TRAILING,
                         botBubbleMax(fontScale),
                       ) -
                         2 * BOT_BUBBLE_INSET_X,
@@ -733,7 +736,25 @@ function ChatAssistantRow(props: {
         }
       : null,
   );
+  const speech = useReadAloudSettings();
   const hasText = text.trim().length > 0;
+  if (
+    hasText &&
+    !item.streaming &&
+    speech.provider !== "off" &&
+    transcript.externalEntries === null
+  ) {
+    const id = [environmentId, threadId, item.messageId].join(":");
+    menu.push({
+      id: "read-aloud",
+      title: gt`Read aloud`,
+      symbol: "speaker.wave.2",
+      onPress: async () => {
+        await readAloudController.toggle(id, read(), speech);
+        alertReadAloudError(id, gt`Could not read aloud`);
+      },
+    });
+  }
   const table = hasText && hasMarkdownTable(text);
   const tableCard =
     table &&
@@ -1262,10 +1283,8 @@ function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
 }
 
 const styles = StyleSheet.create({
-  userFrame: { paddingTop: 14, paddingBottom: 6 },
   assistantFrame: { paddingTop: 6, paddingBottom: 10 },
   assistantAfterHiddenWork: { paddingTop: 18 },
-  botUserFrame: { paddingTop: 14, paddingBottom: 2 },
   botLeadFrame: { paddingTop: 14, paddingBottom: 2 },
   botRunFrame: { paddingTop: 2, paddingBottom: 2 },
   cardFrame: { paddingVertical: 6 },
@@ -1304,7 +1323,6 @@ const styles = StyleSheet.create({
   details: { paddingVertical: 4 },
   tableCard: { borderRadius: 16, overflow: "hidden" },
   botIndent: { paddingLeft: BOT_GUTTER },
-  botWorkIndent: { paddingLeft: BOT_WORK_INDENT },
   fitSlack: { marginRight: -1 },
   botUserBubble: { paddingHorizontal: BOT_BUBBLE_INSET_X, paddingVertical: BOT_BUBBLE_INSET_Y },
   botBubble: {

@@ -53,7 +53,7 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       key="Voice"
       name="Voice"
       component={VoiceScreen}
-      options={pageOptions(gt`Voice`)}
+      options={{ ...pageOptions(gt`Voice`), headerBackTitle: gt`Back` }}
     />,
     <Stack.Screen
       key="VoiceModels"

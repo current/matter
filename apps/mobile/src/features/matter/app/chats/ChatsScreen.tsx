@@ -1,7 +1,17 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  IDLE_THREAD_SELECTION,
+  threadSelectionKey,
+  type ThreadSelectionState,
+} from "@t3tools/client-runtime/state/thread-selection";
+import { useQueuedThreadKeys } from "../../../../state/use-thread-outbox";
+import { useThreadListSelection } from "../../../threads/ThreadListSelectionBar";
+import { useThreadListSnoozePresets } from "../../../threads/useThreadList";
+import { useIsFocused } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect, type ReactElement } from "react";
+import { useLayoutEffect, useState, type ReactElement } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -175,15 +185,30 @@ function ChatsList(props: {
   const filter = useChatsFilter();
   const timeline = useChatsTimeline(filter.scope);
   const { nowMs, projectByKey, empty, shellByKey, archived } = timeline;
-  const split = props.cards ? splitNowEntries(timeline.entries) : null;
-  const entries = split ? split.rest : timeline.entries;
+
   const { connectionState } = useWorkspaceConnectionState();
   const rowActions = useChatRowActions();
+  const bulk = useChatSelection(
+    timeline.entries.flatMap((entry) =>
+      entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [],
+    ),
+    nowMs,
+    rowActions,
+    useIsFocused(),
+  );
+  const split = props.cards && !bulk.selectionMode ? splitNowEntries(timeline.entries) : null;
+  const entries = split ? split.rest : timeline.entries;
   const selectedKey = props.selected
     ? `${props.selected.environmentId}:${props.selected.threadId}`
     : null;
-  const openEntry = (chat: ChatEntry) =>
+  const openEntry = (chat: ChatEntry) => {
+    if (bulk.selectionMode) {
+      const thread = shellByKey.get(chat.key);
+      if (thread) bulk.toggleSelection(thread);
+      return;
+    }
     props.onOpen({ environmentId: chat.item.ref.environmentId, threadId: chat.item.ref.threadId });
+  };
   const offline = connectionState !== "connected" && connectionState !== "connecting";
   return (
     <>
@@ -192,7 +217,7 @@ function ChatsList(props: {
         data={entries}
         estimatedItemSize={66}
         // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
-        extraData={`${selectedKey}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}`}
+        extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}`}
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"
@@ -263,15 +288,26 @@ function ChatsList(props: {
               ground={props.ground}
               inset={props.sidebar}
               project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
-              selected={entry.key === selectedKey}
+              selecting={bulk.selectionMode}
+              selected={
+                bulk.selectionMode
+                  ? !!shell && bulk.selectedThreadKeys.has(threadSelectionKey(shell))
+                  : entry.key === selectedKey
+              }
               onOpen={openEntry}
               shell={shell}
               actionsFor={rowActions.actionsFor}
               onAction={rowActions.run}
+              onSelectThread={bulk.startSelection}
             />
           );
         }}
       />
+      {bulk.selectionMode ? (
+        <View style={{ paddingHorizontal: 12, paddingBottom: props.footer }}>
+          {bulk.selectionBar}
+        </View>
+      ) : null}
       {rowActions.customSnooze ? (
         <CustomSnoozeSheet
           onClose={rowActions.closeCustomSnooze}
@@ -332,3 +368,31 @@ const styles = StyleSheet.create({
     backgroundColor: MatterColors.groupedCell,
   },
 });
+
+export function useChatSelection(
+  visibleThreads: EnvironmentThreadShell[],
+  nowMs: number,
+  rowActions: ReturnType<typeof useChatRowActions>,
+  active: boolean,
+) {
+  const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
+  const now = new Date(nowMs).toISOString();
+  const { presetsByEnvironment } = useThreadListSnoozePresets(
+    rowActions.environments.snoozePresetsByEnvironmentId,
+    now,
+  );
+  const bulk = useThreadListSelection({
+    selection,
+    onSelectionChange: setSelection,
+    visibleThreads: visibleThreads,
+    active,
+    now,
+    listEnvironments: rowActions.environments,
+    rowPermissionsByEnvironmentId: rowActions.permissions,
+    resolvedSnoozePresets: presetsByEnvironment,
+    queuedThreadKeys: useQueuedThreadKeys(),
+    actions: rowActions.actions,
+    onBeforeEnterSelection: closeOpenChatRow,
+  });
+  return bulk;
+}

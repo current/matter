@@ -77,7 +77,7 @@ export function endPin(pin: SendPinState) {
   pin.phase.value = PIN_NONE;
 }
 
-/** Clear space between the bar's soft edge and a sent bubble's top. */
+/** Clear space between the bar and a sent bubble's top. */
 export const SEND_HEADER_GAP = 12;
 /** The reply keeps at least this much room under a message that stays below its predecessor… */
 const REPLY_ROOM_MIN = 96;
@@ -91,7 +91,7 @@ export function sentReplyRoom(usableHeight: number): number {
 
 /** Keep a short exchange together when it leaves room for a reply. Otherwise clear the header, even for tall sends. */
 export function sentMessageRest(input: {
-  /** Where the header (bar, soft edge and gap) ends: a bubble's top goes no higher. */
+  /** Where the header (bar and gap) ends: a bubble's top goes no higher. */
   readonly clearTop: number;
   /** The row's padding above its bubble. */
   readonly lead: number;
@@ -127,6 +127,12 @@ export function pinnedTurnRoom(input: {
   return input.cap < 0 ? room : Math.min(room, input.cap);
 }
 
+/** The scroll view already adds the keyboard inset to its range. Only lay out the remainder. */
+export function pinnedSpacer(room: number, inset: number): number {
+  "worklet";
+  return Math.max(0, room - Math.max(0, inset));
+}
+
 /** Trim only offscreen space. Use measurements from the same layout so repeated events cannot double-count it. */
 export function trimmedReserve(laid: number, cap: number, belowListBottom: number): number {
   "worklet";
@@ -154,6 +160,3 @@ export function sentRowToPin(
   }
   return null;
 }
-
-/** The user row's padding above its bubble (`ChatMessageRows`' `userFrame`). */
-export const SENT_ROW_LEAD = 14;

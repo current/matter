@@ -91,7 +91,6 @@ export function ChatWorkPill(props: {
 }) {
   const gt = useGT();
   const margin = useLayoutMargin();
-  const ground = useChatGround();
   const linked = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
   const sideChats = [...new Map(linked.map((chat) => [chat.id, chat])).values()];
   const hasSideChats = sideChats.length > 0;
@@ -143,11 +142,7 @@ export function ChatWorkPill(props: {
   const work = content === null ? null : <PillCapsule {...props} content={content} />;
 
   return (
-    <ComposerFold
-      open={active || hasSideChats}
-      anchor="bottom"
-      style={{ backgroundColor: ground.hex }}
-    >
+    <ComposerFold open={active || hasSideChats} anchor="bottom">
       {hasSideChats ? (
         <SideChatLane
           key={JSON.stringify([props.environmentId, props.threadId])}
@@ -226,7 +221,7 @@ function SideChatLane(props: {
               }}
               style={styles.toggle}
             >
-              <GlassControl radius={PILL_HEIGHT / 2}>
+              <PillGlass>
                 <View style={styles.sideChat}>
                   <Glyph
                     name="bubble.left.and.bubble.right"
@@ -241,7 +236,7 @@ function SideChatLane(props: {
                   </MText>
                   <Glyph name={expanded ? "chevron.up" : "chevron.down"} size={11} />
                 </View>
-              </GlassControl>
+              </PillGlass>
             </Pressable>
           ) : (
             <ThreadSideChatButtons sideChats={props.chats} renderPill={renderSideChatPill} />
@@ -279,9 +274,18 @@ function SideChatLane(props: {
   );
 }
 
+function PillGlass({ children }: { readonly children: ReactNode }) {
+  const ground = useChatGround();
+  return (
+    <View style={{ borderRadius: PILL_HEIGHT / 2, backgroundColor: ground.hex }}>
+      <GlassControl radius={PILL_HEIGHT / 2}>{children}</GlassControl>
+    </View>
+  );
+}
+
 function renderSideChatPill(title: string, indicator: ReactNode) {
   return (
-    <GlassControl radius={PILL_HEIGHT / 2}>
+    <PillGlass>
       <View style={styles.sideChat}>
         <Glyph name="bubble.left.and.bubble.right" size={15} />
         {indicator}
@@ -295,7 +299,7 @@ function renderSideChatPill(title: string, indicator: ReactNode) {
           {title}
         </MText>
       </View>
-    </GlassControl>
+    </PillGlass>
   );
 }
 
@@ -440,7 +444,7 @@ function PillCapsule(
 
   return (
     <Animated.View layout={RESIZE}>
-      <GlassControl radius={PILL_HEIGHT / 2}>
+      <PillGlass>
         <View style={styles.row}>
           {summary.segments.map(segment)}
           {canStop && props.stop.enabled ? (
@@ -465,7 +469,7 @@ function PillCapsule(
             </Animated.View>
           ) : null}
         </View>
-      </GlassControl>
+      </PillGlass>
     </Animated.View>
   );
 }
