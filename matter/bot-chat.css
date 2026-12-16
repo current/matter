@@ -296,11 +296,9 @@
 [data-matter-bot-computer-receipt] {
   padding-block-end: 26px;
 }
-html[data-matter-native]
-  [data-matter-bot-computer-receipt]
-  [data-matter-system-divider]
-  > :not([data-matter-system-divider-rule]) {
-  padding-inline-start: max(var(--mnl-text), calc(var(--mbc-gutter) + 4px));
+/* The words start after the row's 2px inset, the 24px glyph lane and this gap. */
+html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line] > :first-child {
+  column-gap: max(6px, calc(var(--mbc-gutter) + 4px - 26px));
 }
 
 .mbc-activity-text {

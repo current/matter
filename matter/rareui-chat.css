@@ -6,9 +6,37 @@
    Matter "Tighter": a 13px label and 11px timer, 200 ms slide-and-unblur swaps, and a stepped opacity
    pulse in place of the shimmer overlay, so the label never repaints per frame. */
 
+/* On the work rows' scale: a 2px inset, the glyph's 24px lane holding a 14px glyph in the work
+   glyphs' muted ink, a 6px gap, and the label in their ink and weight. */
 .matter-ais {
+  padding-inline: 2px;
   font-size: 13px;
   line-height: 20px;
+}
+/* A live thinking row is a work row: 2px above and below its 24px line. */
+[data-timeline-row-kind="thinking"] .matter-ais {
+  height: 28px;
+}
+.matter-ais-icon {
+  width: 24px;
+}
+.matter-ais-icon svg {
+  width: 14px;
+  height: 14px;
+  color: var(--color-icon-muted);
+  opacity: 0.7;
+}
+html:not(.dark) .matter-ais-icon svg {
+  filter: brightness(0.6);
+}
+html[data-matter-native] .matter-ais-icon svg {
+  color: var(--mla-ink-3);
+}
+.matter-ais-row .font-medium {
+  font-weight: 400;
+}
+.matter-ais-row .text-muted-foreground {
+  color: var(--color-secondary-label);
 }
 .matter-ais [data-slot="matter-ai-status-timer"] {
   font-size: 11px;

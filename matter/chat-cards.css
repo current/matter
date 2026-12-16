@@ -1,4 +1,4 @@
-/* Variant 1 · Tighter overrides for cards, approvals, system dividers, banners and composer chrome.
+/* Variant 1 · Tighter overrides for cards, approvals, compaction, banners and composer chrome.
    Motion animates only transform, opacity and small blur; nothing loops while idle. */
 
 :root {
@@ -68,24 +68,7 @@
   }
 }
 
-/* ── System & context compaction dividers ────────────────────────────────────────────────── */
-
-[data-matter-system-divider],
-[data-matter-compaction-divider] {
-  gap: 8px;
-  padding-block: 4px;
-  font-size: 11px;
-  line-height: 16px;
-}
-
-[data-matter-system-divider-pill] {
-  gap: 4px;
-  padding: 2px 8px;
-  font-size: 11px;
-  transition:
-    background-color 120ms var(--matter-cards-ease),
-    color 120ms var(--matter-cards-ease);
-}
+/* ── Context compaction ───────────────────────────────────────────────────────────────────── */
 
 [data-matter-compaction-text][data-matter-compaction-changed] {
   animation: matter-cards-text-crossfade 160ms var(--matter-cards-ease) backwards;
@@ -265,7 +248,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-matter-approval-action],
-  [data-matter-system-divider-pill],
   [data-matter-error-banner],
   [data-matter-status-banner],
   [data-composer-banner-stack],

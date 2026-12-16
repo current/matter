@@ -35,7 +35,7 @@ html[data-matter-native] :is([data-matter-history-load], [data-matter-history-er
   font-size: 13px;
   line-height: 20px;
   text-align: start;
-  color: var(--muted-foreground);
+  color: var(--color-secondary-label);
 }
 html[data-matter-native] [data-matter-history-rule] {
   display: none;
@@ -47,6 +47,14 @@ html[data-matter-native] [data-matter-history-glyph] {
   inset-inline-start: calc(2px + var(--mnl-lane-pad));
   width: var(--mnl-glyph);
   height: var(--mnl-glyph);
+}
+/* The work glyphs' ink (native-mac.css, chat-worklog.css). */
+html[data-matter-native] [data-matter-history-load] [data-matter-history-glyph] {
+  color: var(--mla-ink-3);
+  opacity: 0.7;
+}
+html[data-matter-native]:not(.dark) [data-matter-history-load] [data-matter-history-glyph] {
+  filter: brightness(0.6);
 }
 html[data-matter-native] [data-matter-history-load]:enabled:hover {
   background: var(--mla-hover);
