@@ -103,6 +103,7 @@ import {
   withBotContext,
 } from "../matter/bots/matterBotTurnContext.ts";
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
+import { claudeCloudTurnContext } from "../cloud/claudeCloudTurnContext.ts";
 import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
 import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -3416,6 +3417,10 @@ export const layer: Layer.Layer<
             historyRecoveryUnavailable ? "" : turnContext,
             yield* matterDesignTurnContext(
               projection.thread.id,
+              compact || slashCommand || turnInput.resume === true,
+            ),
+            yield* claudeCloudTurnContext(
+              { projectId: projection.thread.projectId, cwd: projection.thread.worktreePath },
               compact || slashCommand || turnInput.resume === true,
             ),
             yield* matterOrchestratorTurnContext(
