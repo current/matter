@@ -77,8 +77,10 @@ import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
 import { ChatFoldBody } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
+import { ChatSwipeToReply } from "./ChatSwipeToReply";
 import { ChatAssignment } from "../bots/BotChatAssignments";
 import { ChatArtifactLinks } from "../bots/BotChatArtifacts";
+import { ChatDesignTurnCards } from "../canvas/ChatDesignTurnCards";
 import { PhoneResultLink } from "../phone/PhoneResultLink";
 import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
 import { hasMarkdownTable } from "./chatMarkdown";
@@ -250,6 +252,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
             row.item.threadId === threadId ? (
               <View style={botIndent}>
                 <ChatArtifactLinks runId={row.item.runId} />
+                <ChatDesignTurnCards runId={row.item.runId} />
               </View>
             ) : null}
           </View>
@@ -369,6 +372,18 @@ function ChatUserRow(props: {
     props.messageId,
     gt,
   );
+  const startUserReply =
+    canReply && itemId !== null && bubbleText.length > 0
+      ? () =>
+          replyToMatterMessage({
+            role: "user",
+            environmentId: transcript.environmentId,
+            threadId: transcript.threadId,
+            messageId: props.messageId,
+            itemId,
+            text: bubbleText,
+          })
+      : null;
   const menu = useMessageMenu(
     reactions.items,
     () => bubbleText,
@@ -454,84 +469,94 @@ function ChatUserRow(props: {
       ) : null}
       <ChatReplyHeader text={props.text} context={props.context} maxWidth={bubbleWidth} />
       {bubbleText.length > 0 ? (
-        <ChatMessageMenu
-          items={menu}
-          preview={
-            tall
-              ? {
-                  runs: [{ kind: "text", text: bubbleText.slice(0, PREVIEW_SOURCE_CHARS) }],
-                  width: Math.min(shownWidth, bubbleWidth),
-                  fontSize: transcript.markdownStyle.fontSize,
-                  fontFamily: transcript.markdownStyle.fontFamily,
-                  bubble:
-                    fill !== null
-                      ? { light: fill, dark: fill, ink: MatterColors.white }
-                      : BUBBLE_HEX,
-                }
-              : null
-          }
-          style={{ maxWidth: bubbleWidth }}
+        <ChatSwipeToReply
+          enabled={startUserReply !== null}
+          align="trailing"
+          onReply={() => startUserReply?.()}
         >
-          <View
-            onLayout={(event) => setShownWidth(Math.ceil(event.nativeEvent.layout.width))}
-            {...chatMessageAccessibility(
-              receipt === null
-                ? gt`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText }}`
-                : gt({
-                    context: "a steer message read by VoiceOver, then its delivery receipt",
-                  })`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText.replace(/[.!?…]+$/u, "") }}. ${{ receipt: receipt.spoken }}`,
-              long
-                ? [
-                    ...menu,
-                    {
-                      id: "fold",
-                      title: folded ? gt`Show more` : gt`Show less`,
-                      onPress: () => setExpanded((open) => !open),
-                    },
-                  ]
-                : menu,
-            )}
-            style={[
-              styles.bubble,
-              { maxWidth: bubbleWidth },
-              botChat ? styles.botUserBubble : null,
-              fill !== null ? { backgroundColor: fill } : null,
-            ]}
+          <ChatMessageMenu
+            items={menu}
+            preview={
+              tall
+                ? {
+                    runs: [{ kind: "text", text: bubbleText.slice(0, PREVIEW_SOURCE_CHARS) }],
+                    width: Math.min(shownWidth, bubbleWidth),
+                    fontSize: transcript.markdownStyle.fontSize,
+                    fontFamily: transcript.markdownStyle.fontFamily,
+                    bubble:
+                      fill !== null
+                        ? { light: fill, dark: fill, ink: MatterColors.white }
+                        : BUBBLE_HEX,
+                  }
+                : null
+            }
+            style={{ maxWidth: bubbleWidth }}
           >
-            <Text
-              // Fabric re-measures scaled text only when a prop changes, and reports no new lines when
-              // only its bubble's width does, so a live text size or window change remounts it.
-              key={`${fontScale}:${bubbleWidth}`}
+            <View
+              onLayout={(event) => setShownWidth(Math.ceil(event.nativeEvent.layout.width))}
+              {...chatMessageAccessibility(
+                receipt === null
+                  ? gt`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText }}`
+                  : gt({
+                      context: "a steer message read by VoiceOver, then its delivery receipt",
+                    })`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText.replace(/[.!?…]+$/u, "") }}. ${{ receipt: receipt.spoken }}`,
+                long
+                  ? [
+                      ...menu,
+                      {
+                        id: "fold",
+                        title: folded ? gt`Show more` : gt`Show less`,
+                        onPress: () => setExpanded((open) => !open),
+                      },
+                    ]
+                  : menu,
+              )}
               style={[
-                styles.bubbleText,
-                {
-                  fontSize: transcript.markdownStyle.fontSize,
-                  lineHeight: transcript.markdownStyle.lineHeight,
-                  fontFamily: transcript.markdownStyle.fontFamily,
-                },
-                fill !== null ? { color: MatterColors.white } : null,
+                styles.bubble,
+                { maxWidth: bubbleWidth },
+                botChat ? styles.botUserBubble : null,
+                fill !== null ? { backgroundColor: fill } : null,
               ]}
-              {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
             >
-              {bubbleText}
-            </Text>
-            {long ? (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
-                onPress={() => {
-                  selectionHaptic();
-                  setExpanded((open) => !open);
-                }}
-                style={styles.foldButton}
+              <Text
+                // Fabric re-measures scaled text only when a prop changes, and reports no new lines when
+                // only its bubble's width does, so a live text size or window change remounts it.
+                key={`${fontScale}:${bubbleWidth}`}
+                style={[
+                  styles.bubbleText,
+                  {
+                    fontSize: transcript.markdownStyle.fontSize,
+                    lineHeight: transcript.markdownStyle.lineHeight,
+                    fontFamily: transcript.markdownStyle.fontFamily,
+                  },
+                  fill !== null ? { color: MatterColors.white } : null,
+                ]}
+                {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
               >
-                <MText variant="subheadline" weight="600" color={fill !== null ? "white" : "blue"}>
-                  {folded ? gt`Show more` : gt`Show less`}
-                </MText>
-              </Pressable>
-            ) : null}
-          </View>
-        </ChatMessageMenu>
+                {bubbleText}
+              </Text>
+              {long ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+                  onPress={() => {
+                    selectionHaptic();
+                    setExpanded((open) => !open);
+                  }}
+                  style={styles.foldButton}
+                >
+                  <MText
+                    variant="subheadline"
+                    weight="600"
+                    color={fill !== null ? "white" : "blue"}
+                  >
+                    {folded ? gt`Show more` : gt`Show less`}
+                  </MText>
+                </Pressable>
+              ) : null}
+            </View>
+          </ChatMessageMenu>
+        </ChatSwipeToReply>
       ) : null}
       {reactions.chips}
       {receipt !== null ? (
@@ -716,6 +741,15 @@ function ChatAssistantRow(props: {
     item.messageId,
     gt,
   );
+  const startAssistantReply = () =>
+    replyToMatterMessage({
+      role: "assistant",
+      environmentId,
+      threadId,
+      messageId: item.messageId,
+      itemId: item.id,
+      text: read(),
+    });
   const menu = useMessageMenu(
     reactions.items,
     read,
@@ -724,15 +758,7 @@ function ChatAssistantRow(props: {
       ? {
           // Listed while it streams, so the open menu keeps its shape when the reply ends.
           disabled: item.streaming,
-          onPress: () =>
-            replyToMatterMessage({
-              role: "assistant",
-              environmentId,
-              threadId,
-              messageId: item.messageId,
-              itemId: item.id,
-              text: read(),
-            }),
+          onPress: startAssistantReply,
         }
       : null,
   );
@@ -846,80 +872,86 @@ function ChatAssistantRow(props: {
       ) : null}
       {hasText ? (
         // With no bubble to lift, a reply's text lifts on the platter. It offers Reply once finished.
-        <ChatMessageMenu
-          items={menu}
-          preview={{
-            runs,
-            width: bubble === undefined ? textWidth : Math.min(shownWidth ?? textWidth, textWidth),
-            fontSize: transcript.markdownStyle.fontSize,
-            fontFamily: transcript.markdownStyle.fontFamily,
-          }}
-          style={bubble === undefined ? { width: outerWidth } : { maxWidth: outerWidth }}
+        <ChatSwipeToReply
+          enabled={transcript.canReply && !item.streaming}
+          onReply={startAssistantReply}
         >
-          <View
-            {...(bubble === undefined
-              ? {}
-              : {
-                  onLayout: (event: LayoutChangeEvent) => {
-                    const { width, height } = event.nativeEvent.layout;
-                    setShownWidth(Math.ceil(width) - 2 * BOT_BUBBLE_INSET_X);
-                    if (keptFit === undefined) setFullHeight({ key: fitKey, height });
-                    else if (fullHeight?.key === fitKey && height > fullHeight.height + 0.5) {
-                      forgetBubbleFit(fitKey);
-                      setUnfit(fitKey);
-                    }
-                  },
-                })}
-            style={[
-              bubble === undefined
-                ? { width: outerWidth }
-                : {
-                    maxWidth: outerWidth,
-                    ...(keptFit === undefined ? {} : { width: keptFit + 2 * BOT_BUBBLE_INSET_X }),
-                  },
-              bubble !== undefined
-                ? [styles.botBubble, { backgroundColor: BUBBLE_COLOR }]
-                : tableCard
-                  ? [styles.tableCard, { backgroundColor: card }]
-                  : null,
-            ]}
-            {...chatMessageAccessibility(
-              bubble === undefined ? plain : `${bubble.speaker}, ${plain}`,
-              [
-                ...menu,
-                ...(toggleSteps === null
-                  ? []
-                  : [
-                      { id: "activate", title: "", onPress: toggleSteps },
-                      {
-                        id: "steps",
-                        title: stepsOpen ? gt`Hide Steps` : gt`Show Steps`,
-                        onPress: toggleSteps,
-                      },
-                    ]),
-                ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
-              ],
-            )}
-            {...(toggleSteps === null
-              ? {}
-              : {
-                  accessibilityHint: stepsOpen
-                    ? gt`Hides the steps the agent took`
-                    : gt`Shows the steps the agent took`,
-                })}
+          <ChatMessageMenu
+            items={menu}
+            preview={{
+              runs,
+              width:
+                bubble === undefined ? textWidth : Math.min(shownWidth ?? textWidth, textWidth),
+              fontSize: transcript.markdownStyle.fontSize,
+              fontFamily: transcript.markdownStyle.fontFamily,
+            }}
+            style={bubble === undefined ? { width: outerWidth } : { maxWidth: outerWidth }}
           >
-            <MatterStreamingMessageScope streaming={item.streaming} imageWidth={textWidth}>
-              {keptFit === undefined ? (
-                markdownBody
-              ) : (
-                // A point of room past the ink, inside the bubble's padding, so the view never
-                // wraps a line the measure fit.
-                <View style={styles.fitSlack}>{markdownBody}</View>
+            <View
+              {...(bubble === undefined
+                ? {}
+                : {
+                    onLayout: (event: LayoutChangeEvent) => {
+                      const { width, height } = event.nativeEvent.layout;
+                      setShownWidth(Math.ceil(width) - 2 * BOT_BUBBLE_INSET_X);
+                      if (keptFit === undefined) setFullHeight({ key: fitKey, height });
+                      else if (fullHeight?.key === fitKey && height > fullHeight.height + 0.5) {
+                        forgetBubbleFit(fitKey);
+                        setUnfit(fitKey);
+                      }
+                    },
+                  })}
+              style={[
+                bubble === undefined
+                  ? { width: outerWidth }
+                  : {
+                      maxWidth: outerWidth,
+                      ...(keptFit === undefined ? {} : { width: keptFit + 2 * BOT_BUBBLE_INSET_X }),
+                    },
+                bubble !== undefined
+                  ? [styles.botBubble, { backgroundColor: BUBBLE_COLOR }]
+                  : tableCard
+                    ? [styles.tableCard, { backgroundColor: card }]
+                    : null,
+              ]}
+              {...chatMessageAccessibility(
+                bubble === undefined ? plain : `${bubble.speaker}, ${plain}`,
+                [
+                  ...menu,
+                  ...(toggleSteps === null
+                    ? []
+                    : [
+                        { id: "activate", title: "", onPress: toggleSteps },
+                        {
+                          id: "steps",
+                          title: stepsOpen ? gt`Hide Steps` : gt`Show Steps`,
+                          onPress: toggleSteps,
+                        },
+                      ]),
+                  ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
+                ],
               )}
-            </MatterStreamingMessageScope>
-            {tableCard && bubble === undefined ? <TableEdgeFades bleed={0} /> : null}
-          </View>
-        </ChatMessageMenu>
+              {...(toggleSteps === null
+                ? {}
+                : {
+                    accessibilityHint: stepsOpen
+                      ? gt`Hides the steps the agent took`
+                      : gt`Shows the steps the agent took`,
+                  })}
+            >
+              <MatterStreamingMessageScope streaming={item.streaming} imageWidth={textWidth}>
+                {keptFit === undefined ? (
+                  markdownBody
+                ) : (
+                  // A point of room past the ink, inside the bubble's padding, so the view never
+                  // wraps a line the measure fit.
+                  <View style={styles.fitSlack}>{markdownBody}</View>
+                )}
+              </MatterStreamingMessageScope>
+              {tableCard && bubble === undefined ? <TableEdgeFades bleed={0} /> : null}
+            </View>
+          </ChatMessageMenu>
+        </ChatSwipeToReply>
       ) : null}
       {(item.attachments?.length ?? 0) > 0 ? (
         <View style={styles.assistantAttachments}>
@@ -1004,7 +1036,7 @@ function useMessageMenu(
         {
           id: "reply",
           title: gt`Reply`,
-          symbol: "arrowshape.turn.up.left",
+          symbol: "arrowshape.turn.up.left.fill",
           onPress: reply.onPress,
           ...(reply.disabled ? { disabled: true } : {}),
         },
@@ -1167,7 +1199,7 @@ function ChatReplyHeader(props: {
         { maxWidth: props.maxWidth, opacity: pressed ? 0.55 : 1 },
       ]}
     >
-      <MSymbol name="arrowshape.turn.up.left" size={glyph} color="secondaryLabel" />
+      <MSymbol name="arrowshape.turn.up.left.fill" size={glyph} color="secondaryLabel" />
       <MText
         variant="footnote"
         color="secondaryLabel"

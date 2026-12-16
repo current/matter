@@ -1,6 +1,8 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { createContext } from "react";
 
+export type KeyboardRailItem = Extract<NativeStackHeaderItem, { type: "button" | "menu" }>;
+
 /**
  * A shell's own actions, added to the bar of each page under it (sheets and modals keep their
  * own): Matter's sidebar toggle on a stack's first page, and Search and New chat in the toolbar,
@@ -11,6 +13,14 @@ export interface ShellBarItems {
   readonly toolbar: ReadonlyArray<NativeStackHeaderItem>;
   /** A pushed page's Back sits on the Duo's tabletop deck, so its bar draws none. */
   readonly backOnDeck: boolean;
+  /**
+   * While the keyboard is up on the Duo's vertical bar, the focused screen hands its trailing
+   * controls to the shell's composer-glass rail pill so they sit level with the composer.
+   */
+  readonly setKeyboardRail?: (
+    ownerId: string,
+    items: ReadonlyArray<KeyboardRailItem> | null,
+  ) => void;
 }
 
 export const ShellBarItemsContext = createContext<ShellBarItems | null>(null);

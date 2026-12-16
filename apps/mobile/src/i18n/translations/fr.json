@@ -18884,5 +18884,35 @@
   "2fdcce3d4c0d5d92": "Connectez-vous à l’ordinateur de cette conversation pour utiliser le mode vocal.",
   "4f1803d4447c125d": "Cette version peut afficher les activités en direct sans notifications push. Les mises à jour peuvent s’interrompre quand Matter est en arrière-plan.",
   "19b4c0a75cb79bac": "Touchez pour scanner à nouveau",
-  "af96352737147d90": "Impossible de démarrer la tâche"
+  "af96352737147d90": "Impossible de démarrer la tâche",
+  "7c8c085be1ced60d": [
+    "Création de ",
+    ["created"],
+    "cadres et mise à jour de ",
+    ["updated"],
+    " cadres"
+  ],
+  "f0d40f28f84fd83d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Création de ", ["count"], " cadre"],
+        "other": ["Création de ", ["count"], " cadres"]
+      }
+    ]
+  ],
+  "3ee34bf595fa92b8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mise à jour de ", ["count"], " cadre"],
+        "other": ["Mise à jour de ", ["count"], " cadres"]
+      }
+    ]
+  ],
+  "4d0626f16298fcc6": "Version précédente restaurée",
+  "5e92ea830a2e72ff": "Ouvre ce design sur le canevas.",
+  "b0382172ec312d17": "Ouvre l’aperçu interactif du cadre."
 }

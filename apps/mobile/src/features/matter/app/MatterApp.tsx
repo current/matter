@@ -18,6 +18,7 @@ import { AccountRouteScreen } from "../../layout/account-presentation";
 import { useChatGround } from "./chat/chatColors";
 import { asideSheets } from "./aside/routes";
 import { botSheets } from "./bots/routes";
+import { canvasPages } from "./canvas/routes";
 import { CHAT_ROUTES, ChatScreen } from "./chat/ChatScreen";
 import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineScreen";
 import {
@@ -140,6 +141,7 @@ export function MatterApp() {
             {botSheets(Root, gt)}
             {asideSheets(Root, gt)}
             {phoneSheets(Root, gt)}
+            {canvasPages(Root, gt, large)}
           </>
         ) : (
           <>

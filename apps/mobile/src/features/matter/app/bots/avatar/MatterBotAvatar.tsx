@@ -32,6 +32,7 @@ import {
   avatarClock,
   avatarFrame,
   avatarLifeState,
+  avatarNextRestingBlink,
   avatarPokeFrame,
   avatarRestingBlink,
   avatarSchedulePose,
@@ -102,18 +103,47 @@ export const MatterBotAvatar = memo(function MatterBotAvatar(props: MatterBotAva
     );
   }
   const ground = props.ground ?? (dark ? DARK_GROUND : LIGHT_GROUND);
-  return (
-    <MascotAvatar
-      {...props}
-      color={botColorHex(props.avatar.color)}
-      shapePath={shippedBotAvatarShapePath(props.avatar.shape)}
-      eyeColor={botEyeInk(botColorHex(props.avatar.color), {
-        background: ground,
-        foreground: dark ? "#FFFFFF" : "#000000",
-      })}
-    />
-  );
+  const color = botColorHex(props.avatar.color);
+  const shapePath = shippedBotAvatarShapePath(props.avatar.shape);
+  const eyeColor = botEyeInk(color, {
+    background: ground,
+    foreground: dark ? "#FFFFFF" : "#000000",
+  });
+  // Static and tiny avatars never animate or poke; skip Reanimated shared values, worklets and listeners.
+  if ((props.motion ?? "lazy") === "static" || props.size <= AVATAR_STILL_MAX_SIZE) {
+    return (
+      <StaticMascotAvatar
+        size={props.size}
+        color={color}
+        shapePath={shapePath}
+        eyeColor={eyeColor}
+      />
+    );
+  }
+  return <MascotAvatar {...props} color={color} shapePath={shapePath} eyeColor={eyeColor} />;
 });
+
+function StaticMascotAvatar(props: {
+  readonly size: number;
+  readonly color: string;
+  readonly shapePath: string;
+  readonly eyeColor: string;
+}) {
+  const eyes = SHIPPED_BOT_AVATAR_EYES;
+  const eyeY = eyes.cy - eyes.height / 2;
+  const rx = eyes.width / 2;
+  return (
+    <View accessible={false} pointerEvents="none" style={{ width: props.size, height: props.size }}>
+      <Svg width={props.size} height={props.size} viewBox={SHIPPED_BOT_AVATAR_VIEWBOX}>
+        <Path d={props.shapePath} fill={props.color} />
+        <G fill={props.eyeColor}>
+          <Rect x={eyes.leftCx - rx} y={eyeY} width={eyes.width} height={eyes.height} rx={rx} />
+          <Rect x={eyes.rightCx - rx} y={eyeY} width={eyes.width} height={eyes.height} rx={rx} />
+        </G>
+      </Svg>
+    </View>
+  );
+}
 
 function MascotAvatar(
   props: MatterBotAvatarProps & {
@@ -127,9 +157,9 @@ function MascotAvatar(
   const state = avatarLifeState(props.activity);
   const onScreen = useAvatarOnScreen();
   const reducedMotion = useReducedMotion();
-  const settling = useSettling(state);
+  const settling = useSettling(state, onScreen && !reducedMotion);
   const clock = avatarClock({ mode: motion, onScreen, size, state, settling, reducedMotion });
-  const life = useLife(state, clock, size, motion, props.identity);
+  const life = useLife(state, clock, onScreen && !reducedMotion, size, motion, props.identity);
   const poke = usePoke(
     life,
     onScreen && !reducedMotion && motion !== "static" && size > AVATAR_STILL_MAX_SIZE,
@@ -238,6 +268,7 @@ function untilNextStretchMs(): number {
 function useLife(
   state: AvatarLifeState,
   clock: "still" | "parked" | "running",
+  activeSurface: boolean,
   size: number,
   mode: AvatarMotionMode,
   identity: string,
@@ -247,38 +278,88 @@ function useLife(
   const schedule = useSharedValue<AvatarSegment[]>([]);
   const poke = useSharedValue<AvatarPoke | null>(null);
   const pokeProgress = useSharedValue(1);
+  const awakeTarget = useRef(0);
   const moving = clock !== "still";
   const pool = avatarClipPool(state, size, mode);
   const poolKey = pool.join();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- eases the UI thread's motion in and out of the still picture
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- eases the UI thread's motion in and out while visible; snaps still offscreen so no display-link work runs invisibly
   useEffect(() => {
-    awake.value = withTiming(clock === "running" ? 1 : 0, {
+    const target = clock === "running" ? 1 : 0;
+    if (!activeSurface) {
+      cancelAnimation(awake);
+      cancelAnimation(pokeProgress);
+      awake.value = 0;
+      poke.value = null;
+      pokeProgress.value = 1;
+      awakeTarget.current = 0;
+      return;
+    }
+    if (awakeTarget.current === target) return;
+    awakeTarget.current = target;
+    awake.value = withTiming(target, {
       duration: AWAKE_MS,
       easing: Easing.inOut(Easing.cubic),
     });
-  }, [clock, awake]);
+  }, [clock, activeSurface, awake, poke, pokeProgress]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels one-shot UI-thread animations if the avatar unmounts mid-flight
+  useEffect(
+    () => () => {
+      cancelAnimation(awake);
+      cancelAnimation(pokeProgress);
+    },
+    [awake, pokeProgress],
+  );
   const [stretch, setStretch] = useState(0);
   const planned = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- plans the UI thread's clip timeline from the shared wall clock
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- plans the UI thread's clip timeline from the shared wall clock; parked avatars sleep between resting blinks
   useEffect(() => {
     if (!moving) return;
     const now = sharedSeconds();
     const from = planned.current ? avatarSchedulePose(schedule.value, now) : undefined;
     planned.current = true;
-    schedule.value = avatarSharedSchedule(poolKey.split(","), identity, now, from);
-    seconds.value = now;
-    seconds.value = withTiming(now + LIFE_RUN_SECONDS, {
-      duration: LIFE_RUN_SECONDS * 1000,
-      easing: Easing.linear,
-    });
+    const nextSchedule = avatarSharedSchedule(poolKey.split(","), identity, now, from);
+    schedule.value = nextSchedule;
+    let blinkTimer: ReturnType<typeof setTimeout> | null = null;
+    if (clock === "parked") {
+      const runParkedBlink = () => {
+        const current = sharedSeconds();
+        const window = avatarNextRestingBlink(nextSchedule, current);
+        if (!window) {
+          cancelAnimation(seconds);
+          seconds.value = current;
+          return;
+        }
+        if (current < window.start) {
+          cancelAnimation(seconds);
+          seconds.value = current;
+          blinkTimer = setTimeout(runParkedBlink, Math.max(1, (window.start - current) * 1000));
+          return;
+        }
+        const remaining = window.end - current;
+        seconds.value = current;
+        seconds.value = withTiming(window.end, {
+          duration: Math.max(16, remaining * 1000),
+          easing: Easing.linear,
+        });
+        blinkTimer = setTimeout(runParkedBlink, Math.max(16, remaining * 1000 + 16));
+      };
+      runParkedBlink();
+    } else {
+      seconds.value = now;
+      seconds.value = withTiming(now + LIFE_RUN_SECONDS, {
+        duration: LIFE_RUN_SECONDS * 1000,
+        easing: Easing.linear,
+      });
+    }
     // Each stretch plans the next, so the timeline never runs out.
-    const timer = setTimeout(() => setStretch((count) => count + 1), untilNextStretchMs());
+    const stretchTimer = setTimeout(() => setStretch((count) => count + 1), untilNextStretchMs());
     return () => {
-      clearTimeout(timer);
+      clearTimeout(stretchTimer);
+      if (blinkTimer !== null) clearTimeout(blinkTimer);
       cancelAnimation(seconds);
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each new stretch plans the next minute of the timeline
-  }, [moving, poolKey, identity, schedule, seconds, stretch]);
+  }, [clock, moving, poolKey, identity, schedule, seconds, stretch]);
   return { seconds, awake, schedule, poke, pokeProgress };
 }
 
@@ -312,12 +393,15 @@ function useHopOnChange(activity: MatterBotActivity, poke: () => void) {
 }
 
 /** True for a moment after a bot goes back to rest, so its pose eases home before it stills. */
-function useSettling(state: AvatarLifeState): boolean {
+function useSettling(state: AvatarLifeState, enabled: boolean): boolean {
   const [settledAt, setSettledAt] = useState<AvatarLifeState>(state);
   const [settling, setSettling] = useState(false);
   if (settledAt !== state) {
     setSettledAt(state);
-    setSettling(state === "idle");
+    setSettling(enabled && state === "idle");
+  }
+  if (!enabled && settling) {
+    setSettling(false);
   }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the settle after its fixed time
   useEffect(() => {

@@ -1930,7 +1930,7 @@ function RoomLog(props: {
           ? {
               id: "reply",
               title: gt`Reply`,
-              symbol: "arrowshape.turn.up.left",
+              symbol: "arrowshape.turn.up.left.fill",
               onPress: () => props.onReply?.(message),
             }
           : null;

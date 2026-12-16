@@ -1,0 +1,254 @@
+import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
+import type { ResponseContextRecord } from "@t3tools/contracts";
+import { BlurView } from "expo-blur";
+import { useGT } from "gt-react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
+
+import {
+  clearMatterReply,
+  jumpToMatterReplyTarget,
+  useMatterReply,
+} from "../../replies/matterReplies";
+import { useMatterTextScale } from "../../kit/useMatterTextScale";
+import { GlassSurface, useGlassEffect } from "../ui/GlassSurface";
+import { selectionHaptic } from "../ui/haptics";
+import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
+import { useSentBubbleColor } from "../ui/messageBubbleColor";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { MatterColors, MatterSpace, useLayoutMargin, useMatterTintBubble } from "../ui/tokens";
+import {
+  BOT_BUBBLE_INSET_X,
+  BOT_BUBBLE_INSET_Y,
+  BUBBLE_INSET_X,
+  BUBBLE_INSET_Y,
+  useBotChat,
+} from "./bot/BotChatContext";
+import { BUBBLE_COLOR } from "./chatColors";
+import { focusedReplyText } from "./chatFocusedReplyLogic";
+
+const BACKDROP_IN = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
+const BACKDROP_OUT = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
+const STAGE_IN = FadeInDown.duration(220).reduceMotion(ReduceMotion.System);
+const STAGE_OUT = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
+
+const CLOSE_CIRCLE = 32;
+
+/**
+ * Full-screen blurred scrim behind the isolated quoted message and composer during focused reply
+ * mode, matching iOS Messages. Tapping anywhere on the blurred backdrop cancels the reply.
+ */
+export function ChatFocusedReplyBackdrop(props: { readonly threadKey: string }) {
+  const gt = useGT();
+  const reply = useMatterReply(props.threadKey);
+  const dark = useColorScheme() === "dark";
+  if (reply === null) return null;
+  return (
+    <Animated.View entering={BACKDROP_IN} exiting={BACKDROP_OUT} style={StyleSheet.absoluteFill}>
+      <BlurView
+        tint={dark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"}
+        intensity={75}
+        style={StyleSheet.absoluteFill}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Cancel reply`}
+        onPress={() => {
+          selectionHaptic();
+          clearMatterReply(props.threadKey);
+        }}
+        style={[StyleSheet.absoluteFill, dark ? styles.scrimDark : styles.scrimLight]}
+      />
+    </Animated.View>
+  );
+}
+
+/**
+ * Isolated quoted message floating directly above the composer during focused reply mode.
+ * Lives inside the keyboard-sticky dock (above the measured overlay) so it tracks the keyboard
+ * without disturbing the underlying transcript's bottom inset.
+ */
+export function ChatFocusedReplyStage(props: {
+  readonly threadKey: string;
+  readonly style?: StyleProp<ViewStyle>;
+}) {
+  const reply = useMatterReply(props.threadKey);
+  if (reply === null) return null;
+  return <FocusedReplyBody threadKey={props.threadKey} record={reply} style={props.style} />;
+}
+
+function FocusedReplyBody(props: {
+  readonly threadKey: string;
+  readonly record: ResponseContextRecord;
+  readonly style?: StyleProp<ViewStyle>;
+}) {
+  const gt = useGT();
+  const margin = useLayoutMargin();
+  const { height: windowHeight } = useWindowDimensions();
+  const scale = useMatterTextScale();
+  const fontFamily = useInterfaceFontFamilies().regular;
+  const bot = useBotChat();
+  const tintBubble = useMatterTintBubble();
+  const sentPreference = useSentBubbleColor();
+  const glass = useGlassEffect();
+
+  const { record } = props;
+  const role = resolveReplyRole(record);
+  const isUser = role === "user";
+  const subagentTitles = record.subagents?.length
+    ? record.subagents.map((subagent) => subagent.title).join(", ")
+    : null;
+  const heading = subagentTitles
+    ? gt`Replying to ${{ titles: subagentTitles }}`
+    : isUser
+      ? gt`Replying to yourself`
+      : gt`Replying to Assistant`;
+  const bodyText = focusedReplyText(record);
+
+  const userFill = isUser ? (sentPreference ?? (bot !== null ? tintBubble : null)) : null;
+  const maxBubbleHeight = Math.max(88, Math.min(220, Math.round(windowHeight * 0.28)));
+  const fontSize = Math.round(17 * scale);
+  const lineHeight = Math.round(22 * scale);
+
+  return (
+    <Animated.View
+      entering={STAGE_IN}
+      exiting={STAGE_OUT}
+      pointerEvents="box-none"
+      style={[styles.stage, { paddingHorizontal: margin }, props.style]}
+    >
+      <View style={styles.headerRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`${{ heading }}: ${{ excerpt: bodyText }}`}
+          accessibilityHint={gt`Shows the message in the chat`}
+          onPress={() => {
+            selectionHaptic();
+            clearMatterReply(props.threadKey);
+            jumpToMatterReplyTarget(record);
+          }}
+          style={({ pressed }) => [styles.headingRow, pressed ? styles.pressed : null]}
+        >
+          <MSymbol name="arrowshape.turn.up.left.fill" size={12 * scale} color="secondaryLabel" />
+          <MText
+            variant="footnote"
+            weight="600"
+            color="secondaryLabel"
+            numberOfLines={1}
+            style={styles.headingText}
+          >
+            {heading}
+          </MText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Cancel reply`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          onPress={() => {
+            selectionHaptic();
+            clearMatterReply(props.threadKey);
+          }}
+          style={({ pressed }) => [styles.closeHit, pressed ? styles.pressed : null]}
+        >
+          <GlassSurface key={glass.key} interactive style={styles.closeCircle}>
+            <MSymbol name="xmark" size={14} weight="semibold" color="label" />
+          </GlassSurface>
+        </Pressable>
+      </View>
+
+      <View
+        style={[
+          styles.bubbleShell,
+          isUser ? styles.alignTrailing : styles.alignLeading,
+          { maxHeight: maxBubbleHeight },
+          bot !== null ? styles.botBubble : styles.bubble,
+          userFill !== null ? { backgroundColor: userFill } : null,
+        ]}
+      >
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="always"
+        >
+          <Text
+            style={[
+              styles.bubbleText,
+              { fontSize, lineHeight, fontFamily },
+              userFill !== null ? { color: MatterColors.white } : null,
+            ]}
+          >
+            {bodyText}
+          </Text>
+        </ScrollView>
+      </View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrimDark: { backgroundColor: "rgba(0, 0, 0, 0.34)" },
+  scrimLight: { backgroundColor: "rgba(255, 255, 255, 0.24)" },
+  stage: { paddingBottom: 10, gap: 8 },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 1,
+    paddingLeft: 4,
+  },
+  headingText: { flexShrink: 1 },
+  closeHit: {
+    minWidth: MatterSpace.hit,
+    minHeight: MatterSpace.hit,
+    alignItems: "flex-end",
+    justifyContent: "center",
+    marginVertical: -6,
+  },
+  closeCircle: {
+    width: CLOSE_CIRCLE,
+    height: CLOSE_CIRCLE,
+    borderRadius: CLOSE_CIRCLE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pressed: { opacity: 0.6 },
+  bubbleShell: {
+    maxWidth: "86%",
+    backgroundColor: BUBBLE_COLOR,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    shadowColor: "#000000",
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  alignTrailing: { alignSelf: "flex-end" },
+  alignLeading: { alignSelf: "flex-start" },
+  bubble: {
+    paddingHorizontal: BUBBLE_INSET_X,
+    paddingVertical: BUBBLE_INSET_Y,
+  },
+  botBubble: {
+    paddingHorizontal: BOT_BUBBLE_INSET_X,
+    paddingVertical: BOT_BUBBLE_INSET_Y,
+  },
+  bubbleText: { color: MatterColors.label },
+});

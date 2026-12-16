@@ -29,7 +29,6 @@ import { ComposerPad } from "./ComposerPad";
 import { ComposerFold } from "./ComposerFold";
 import { COMPOSER_MODE_COPY, composerEditorMetrics, composerRowChips } from "./composerLogic";
 import { ComposerNotices } from "./ComposerNotices";
-import { ComposerReplyBar } from "./ComposerReplyBar";
 import {
   ComposerCircle,
   ComposerCompactChip,
@@ -93,6 +92,7 @@ export function ComposerCard(props: {
   // The card's edges line up with the header's discs and the transcript's text, as in Sleeve.
   const margin = useLayoutMargin();
   const { controller } = props;
+  const replying = useMatterReply(props.replyKey) !== null;
   const inline = useInlineRow(controller, props.grow === true, props.prediction?.text != null);
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
@@ -138,7 +138,7 @@ export function ComposerCard(props: {
         <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
         <ComposerSurface radius={metrics.radius} style={props.grow ? styles.grow : undefined}>
           {props.replyKey === null ? null : (
-            <ReplyBar replyKey={props.replyKey} metrics={metrics} editorRef={props.editorRef} />
+            <ReplyFocusBridge replyKey={props.replyKey} editorRef={props.editorRef} />
           )}
           <Attachments controller={controller} metrics={metrics} />
           <EditorRow
@@ -149,6 +149,7 @@ export function ComposerCard(props: {
             prediction={props.prediction}
             autoFocus={props.autoFocus}
             voice={props.voice === true}
+            replying={replying}
             inline={inline}
           />
           {props.grow ? (
@@ -198,19 +199,17 @@ function useCardBottomPadding() {
   }));
 }
 
-function ReplyBar(props: {
+function ReplyFocusBridge(props: {
   readonly replyKey: string;
-  readonly metrics: ComposerMetrics;
   readonly editorRef: RefObject<ComposerEditorHandle | null>;
 }) {
-  const reply = useMatterReply(props.replyKey);
   const { replyKey, editorRef } = props;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a Reply tapped in the transcript focuses the native field so the user can type the answer
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a Reply triggered in the transcript focuses the native field so the user can type the answer
   useEffect(
     () => subscribeMatterReplyRequests(replyKey, () => editorRef.current?.focus()),
     [replyKey, editorRef],
   );
-  return <ComposerReplyBar draftKey={replyKey} reply={reply} metrics={props.metrics} />;
+  return null;
 }
 
 function Attachments(props: {
@@ -315,6 +314,7 @@ function EditorRow(props: {
   readonly prediction: ComposerPrediction | null;
   readonly autoFocus: boolean;
   readonly voice: boolean;
+  readonly replying: boolean;
   readonly inline: InlineRow;
 }) {
   const gt = useGT();
@@ -365,11 +365,13 @@ function EditorRow(props: {
         })`Message`;
   const placeholder =
     approvalPlaceholder ??
-    (props.voice
-      ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
-      : placeholderWraps
-        ? shortPlaceholder
-        : fullPlaceholder);
+    (props.replying
+      ? gt`Reply`
+      : props.voice
+        ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
+        : placeholderWraps
+          ? shortPlaceholder
+          : fullPlaceholder);
   const field = useFieldHeight(editor.height - editorClip * 2);
   const measuresPlaceholder =
     approvalPlaceholder === null && ghost === null && controller.draft.text.length === 0;

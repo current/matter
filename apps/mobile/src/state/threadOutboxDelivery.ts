@@ -701,8 +701,11 @@ const deliveryInputsAtom = Atom.make((get) => {
 // outcome is recorded, and that entry must still be collected when it does.
 const settledCreationOutcomeKeysAtom = Atom.make((get): ReadonlyArray<string> => {
   const outcomes = get(pendingThreadCreationOutcomesAtom);
+  const entries = Object.entries(outcomes);
+  if (!entries.some(([, outcome]) => outcome.kind === "delivered")) return [];
+
   const threads = get(environmentThreadShells.threadShellsAtom);
-  return Object.entries(outcomes).flatMap(([threadKey, outcome]) =>
+  return entries.flatMap(([threadKey, outcome]) =>
     outcome.kind === "delivered" &&
     threads.some(
       (thread) =>

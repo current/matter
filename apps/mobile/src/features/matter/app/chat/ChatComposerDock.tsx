@@ -45,6 +45,8 @@ import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { LiveCallLane } from "../phone/LiveCallLane";
 import { PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
+import { useMatterReply } from "../../replies/matterReplies";
+import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useMatterMotion } from "./chatMotion";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
@@ -109,6 +111,8 @@ export function ChatComposerDock(props: {
   readonly onJumpToLatest: () => void;
 }) {
   const { thread } = props;
+  const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
+  const replyActive = useMatterReply(threadKey) !== null;
   const { reduced } = useMatterMotion();
   const windowHeight = useWindowDimensions().height;
   // The card keeps to the transcript's column on a page wider than it (the Duo's inner display).
@@ -194,9 +198,10 @@ export function ChatComposerDock(props: {
         pointerEvents="box-none"
         style={[styles.dock, { left: -reach.left, right: -reach.right }, padStyle]}
       >
+        <ChatFocusedReplyStage threadKey={threadKey} style={[composerColumn, styles.centred]} />
         <View onLayout={measureOverlay} style={[styles.overlay, pad > 0 ? styles.grow : null]}>
           <JumpToLatestButton
-            visible={props.jumpVisible && (pad === 0 || keyboardShown)}
+            visible={!replyActive && props.jumpVisible && (pad === 0 || keyboardShown)}
             onPress={props.onJumpToLatest}
             style={styles.jump}
           />
@@ -255,21 +260,23 @@ export function ChatComposerDock(props: {
             </Animated.View>
           ) : null}
           <LiveCallLane thread={thread} />
-          <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
-            <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
-            <ChatWorkPill
-              environmentId={thread.environmentId}
-              threadId={thread.threadId}
-              subagents={turnSubagents?.subagents ?? []}
-              backgroundTasks={shell.pendingBackgroundTasks}
-              providers={serverConfig?.providers}
-              stop={{
-                enabled: canOperateThread,
-                pending: stopPending,
-                run: () => void stopBackgroundWork(),
-              }}
-            />
-          </View>
+          {replyActive ? null : (
+            <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
+              <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
+              <ChatWorkPill
+                environmentId={thread.environmentId}
+                threadId={thread.threadId}
+                subagents={turnSubagents?.subagents ?? []}
+                backgroundTasks={shell.pendingBackgroundTasks}
+                providers={serverConfig?.providers}
+                stop={{
+                  enabled: canOperateThread,
+                  pending: stopPending,
+                  run: () => void stopBackgroundWork(),
+                }}
+              />
+            </View>
+          )}
           <View
             style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {

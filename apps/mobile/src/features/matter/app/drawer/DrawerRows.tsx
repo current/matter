@@ -45,7 +45,7 @@ export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
  * Section headers and the wordmark sit on the content edge.
  */
 const NAV_ROW = 44;
-const CHAT_ROW = 48;
+const CHAT_ROW = 56;
 const CHAT_ROW_ONE_LINE = 44;
 const OUTLINE_ROW = 46;
 const PROJECT_HEADER = 44;
@@ -53,14 +53,14 @@ const PROJECT_MORE_ROW = 44;
 export const SIDEBAR_GLYPH = 20;
 const PROJECT_TILE = 18;
 const CHAT_TILE = 22;
-const TILE_GAP = 8;
-const GUTTER = 10;
-const GUTTER_GAP = 5;
+const TILE_GAP = 10;
+const GUTTER = 14;
+const GUTTER_GAP = 8;
 const DOT = 8;
 /** Subheadline's line: the gutter's height, centred on the row or on the title's first line. */
 const TITLE_LINE = 20;
 /** A pill's padding before the gutter. Its trailing padding ends the row on the content edge. */
-const PILL_PAD = 6;
+const PILL_PAD = 8;
 const PILL_RADIUS = 12;
 /** Trailing times, counts and chevrons carry ~1pt of side bearing; this lands their ink on the edge. */
 const TRAILING_INK = 1;
@@ -82,22 +82,9 @@ const SELECTED_DARK = PlatformColor("tertiarySystemFill");
 const PRESSED = PlatformColor("quaternarySystemFill");
 
 /** Accessible status inks (4.5:1+ on light and dark sidebar grounds). */
-function activeInk(dark: boolean): string {
-  return dark ? "#32D74B" : "#157A34";
-}
 function needsInk(dark: boolean): string {
   return dark ? "#FFBE38" : "#9A5200";
 }
-function activeBadgeFill(dark: boolean): string {
-  return dark ? "rgba(50, 215, 75, 0.16)" : "rgba(21, 122, 52, 0.11)";
-}
-function activeSelectionFill(tint: string, dark: boolean, fallback: ColorValue): ColorValue {
-  if (/^#[0-9a-fA-F]{6}$/u.test(tint)) {
-    return `${tint}${dark ? "26" : "18"}`;
-  }
-  return fallback;
-}
-
 /** The selection pill's fill: a step stronger in light, so it reads on the sidebar there too. */
 function useSelectionFill() {
   return useColorScheme() === "dark" ? SELECTED_DARK : SELECTED_LIGHT;
@@ -130,30 +117,18 @@ export function sidebarTextInset(edge: number, scale: number): number {
 }
 
 /** Compact pill showing live working subagents (never truncated on narrow folded Duo drawers). */
-function LiveSubagentPill(props: { readonly count: number; readonly compact?: boolean }) {
-  const dark = useColorScheme() === "dark";
+function LiveSubagentCount(props: { readonly count: number }) {
   const scale = useMatterGlyphScale();
-  const ink = activeInk(dark);
+  const ink = MatterColors.secondaryLabel;
   return (
-    <View
-      accessible={false}
-      style={[
-        styles.subagentPill,
-        props.compact && styles.subagentPillCompact,
-        { backgroundColor: activeBadgeFill(dark) },
-      ]}
-    >
-      <MSymbol
-        name="person.2.fill"
-        size={(props.compact ? 9.5 : 10) * Math.min(1.35, scale)}
-        tintColor={ink}
-      />
+    <View accessible={false} style={styles.subagentCount}>
+      <MSymbol name="person.2.fill" size={11 * Math.min(1.35, scale)} tintColor={ink} />
       <MText
         variant="caption2"
         weight="600"
         tabular
         numberOfLines={1}
-        style={{ color: ink, fontSize: props.compact ? 11 : 11.5, lineHeight: 14 }}
+        style={{ color: ink, fontSize: 12, lineHeight: 14 }}
       >
         {props.count}
       </MText>
@@ -245,7 +220,6 @@ export function SidebarSectionHeader(props: {
   const dark = useColorScheme() === "dark";
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const tint = useMatterTint();
   const selectedFill = useSelectionFill();
   const [pressed, setPressed] = useState(false);
   const toggles = props.onToggle !== undefined;
@@ -282,8 +256,7 @@ export function SidebarSectionHeader(props: {
   ]
     .filter(Boolean)
     .join(", ");
-  const headerToneColor =
-    props.tone === "needs" ? needsInk(dark) : props.tone === "active" ? activeInk(dark) : undefined;
+  const headerToneColor = props.tone === "needs" ? needsInk(dark) : undefined;
   // The fold's button lies under the words, so a trailing control (the filter's chip) stays its
   // own VoiceOver element instead of being swallowed by the header's.
   return (
@@ -292,7 +265,7 @@ export function SidebarSectionHeader(props: {
         styles.header,
         props.project
           ? [styles.projectHeader, { marginTop: props.first ? 0 : 4 }]
-          : { paddingTop: props.first ? 4 : 14, paddingBottom: 4 },
+          : { paddingTop: props.first ? 6 : 16, paddingBottom: 6 },
         { paddingLeft: props.edge, paddingRight: props.edge - TRAILING_INK },
       ]}
     >
@@ -304,12 +277,10 @@ export function SidebarSectionHeader(props: {
             {
               left: margin,
               right: margin,
-              backgroundColor: activeSelectionFill(tint, dark, selectedFill),
+              backgroundColor: selectedFill,
             },
           ]}
-        >
-          <View style={[styles.activeBar, { backgroundColor: tint }]} />
-        </View>
+        />
       ) : null}
       {toggles ? (
         <Pressable
@@ -362,7 +333,7 @@ export function SidebarSectionHeader(props: {
         ) : showUnreadDot ? (
           <View style={[styles.headerDot, { backgroundColor: MatterColors.blue }]} />
         ) : null}
-        {showSubagentPill ? <LiveSubagentPill count={props.workingSubagents ?? 0} compact /> : null}
+        {showSubagentPill ? <LiveSubagentCount count={props.workingSubagents ?? 0} /> : null}
         {showCount ? (
           <MText variant="caption2" color="tertiaryLabel" tabular style={styles.headerCount}>
             {props.count}
@@ -560,6 +531,8 @@ export function useChatPreviewText(preview: ChatPreview): string | null {
 function previewForRowLine(preview: ChatPreview, hasBadge: boolean): ChatPreview {
   if (!hasBadge) return preview;
   switch (preview.kind) {
+    case "waiting":
+      return preview.commands || preview.other ? { ...preview, subagents: 0 } : preview;
     case "starting":
       return { kind: "starting" };
     case "queued":
@@ -683,9 +656,6 @@ function previewInk(entry: DrawerChat, dark: boolean, tint: string): ColorValue 
     return MatterColors.errorInk;
   }
   if (entry.state.tone === "needs") return needsInk(dark);
-  if (entry.state.tone === "running" || entry.state.tone === "background") {
-    return activeInk(dark);
-  }
   if (entry.preview.kind === "plan") return tint;
   return undefined;
 }
@@ -708,7 +678,14 @@ function DrawerChatRowView(props: {
   const selectedFill = useSelectionFill();
   const [menuOpen, setMenuOpen] = useState(false);
   const accessibilityLabel = useChatAccessibilityLabel(props.entry);
-  const hasSubagentPill = props.entry.workingSubagents > 0;
+  const hasSubagentPill =
+    props.entry.workingSubagents > 0 &&
+    !(
+      props.entry.preview.kind === "waiting" &&
+      props.entry.preview.subagents === props.entry.workingSubagents &&
+      !props.entry.preview.commands &&
+      !props.entry.preview.other
+    );
   const detail = useChatPreviewText(previewForRowLine(props.entry.preview, hasSubagentPill));
   const preview = props.outline && props.entry.preview.kind === "reply" ? null : detail;
   const timedDetail = preview !== null && !stacked;
@@ -740,7 +717,7 @@ function DrawerChatRowView(props: {
     </MText>
   ) : null;
   const subagentPill = hasSubagentPill ? (
-    <LiveSubagentPill count={props.entry.workingSubagents} compact={props.outline} />
+    <LiveSubagentCount count={props.entry.workingSubagents} />
   ) : null;
   const row = (
     <Pressable
@@ -774,19 +751,10 @@ function DrawerChatRowView(props: {
                 styles.chatPill,
                 props.outline && { left: pillLeft, top: 1.5, bottom: 1.5, borderRadius: 10 },
                 {
-                  backgroundColor:
-                    pressed || !props.selected
-                      ? PRESSED
-                      : activeSelected
-                        ? activeSelectionFill(tint, dark, selectedFill)
-                        : selectedFill,
+                  backgroundColor: pressed || !props.selected ? PRESSED : selectedFill,
                 },
               ]}
-            >
-              {activeSelected ? (
-                <View style={[styles.activeBar, { backgroundColor: tint }]} />
-              ) : null}
-            </View>
+            />
           ) : null}
           {props.selecting ? (
             <View style={{ width: 32, alignItems: "center" }}>
@@ -963,7 +931,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     minHeight: CHAT_ROW,
     paddingLeft: PILL_PAD,
-    paddingVertical: 6,
+    paddingVertical: 9,
   },
   chatRowOneLine: { minHeight: CHAT_ROW_ONE_LINE, paddingVertical: 5 },
   outlineRow: { minHeight: OUTLINE_ROW, paddingVertical: 5 },
@@ -1009,14 +977,6 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     overflow: "hidden",
   },
-  activeBar: {
-    position: "absolute",
-    left: 4,
-    top: 9,
-    bottom: 9,
-    width: 2.5,
-    borderRadius: 1.5,
-  },
   gutter: { alignItems: "center", justifyContent: "center", marginRight: GUTTER_GAP },
   centred: { alignSelf: "center" },
   rowTile: { alignSelf: "center", marginRight: TILE_GAP },
@@ -1028,20 +988,7 @@ const styles = StyleSheet.create({
   headerMeta: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
   headerDot: { width: 7, height: 7, borderRadius: 3.5 },
   headerCount: { fontSize: 11.5, lineHeight: 14 },
-  subagentPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 5.5,
-    paddingVertical: 1.5,
-    borderRadius: 999,
-    borderCurve: "continuous",
-    flexShrink: 0,
-  },
-  subagentPillCompact: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
+  subagentCount: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
   tile: {
     overflow: "hidden",
     borderCurve: "continuous",

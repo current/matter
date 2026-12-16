@@ -128,17 +128,6 @@ export function createRemoteEnvironmentProjectionAtoms(input: {
   return { savedConnectionAtom, runtimeStateAtom };
 }
 
-function sameEnvironmentLabels(
-  left: ReadonlyMap<EnvironmentId, string>,
-  right: ReadonlyMap<EnvironmentId, string>,
-): boolean {
-  if (left.size !== right.size) return false;
-  for (const [environmentId, label] of left) {
-    if (!right.has(environmentId) || right.get(environmentId) !== label) return false;
-  }
-  return true;
-}
-
 export function createSavedEnvironmentLabelsAtom(
   catalogValueAtom: Atom.Atom<{
     readonly entries: ReadonlyMap<EnvironmentId, { readonly target: { readonly label: string } }>;
@@ -147,13 +136,22 @@ export function createSavedEnvironmentLabelsAtom(
   let previous: ReadonlyMap<EnvironmentId, string> = new Map();
   return Atom.make((get) => {
     const { entries } = get(catalogValueAtom);
+    if (entries.size === previous.size) {
+      let unchanged = true;
+      for (const [environmentId, entry] of entries) {
+        if (previous.get(environmentId) !== entry.target.label) {
+          unchanged = false;
+          break;
+        }
+      }
+      if (unchanged) return previous;
+    }
+
     const next = new Map<EnvironmentId, string>();
     for (const [environmentId, entry] of entries) {
       next.set(environmentId, entry.target.label);
     }
-    if (!sameEnvironmentLabels(previous, next)) {
-      previous = next;
-    }
+    previous = next;
     return previous;
   }).pipe(Atom.withLabel("mobile:saved-environment-labels"));
 }

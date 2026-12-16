@@ -115,6 +115,7 @@ export interface ChatEndState {
   readonly dragging: SharedValue<boolean>;
   readonly scrollY: SharedValue<number>;
   readonly insetBottom: SharedValue<number>;
+  readonly layoutVersion: SharedValue<number>;
   /** Bumped to drop every hold at once (a drag begins, a jump to the end). */
   readonly epoch: SharedValue<number>;
   /** Room below the end the running holds have claimed, so two never claim the same room. */
@@ -146,6 +147,7 @@ export function makeChatEndState(): ChatEndState {
     dragging: makeMutable(false),
     scrollY: makeMutable(0),
     insetBottom: makeMutable(0),
+    layoutVersion: makeMutable(0),
     epoch: makeMutable(0),
     holding: makeMutable(0),
     settled: makeMutable(false),
@@ -430,6 +432,7 @@ export function snapShell(motion: ChatShellMotion, end: ChatEndState, to: number
   const from = motion.height.value;
   if (from !== NOT_MEASURED) holdForShrink(motion, end, from, to);
   motion.height.value = to;
+  if (from !== to) end.layoutVersion.value += 1;
   releaseHold(motion, end);
 }
 
@@ -460,6 +463,7 @@ export function releaseRoom(end: ChatEndState, keep: number) {
   const motion = end.release;
   if (room <= 0 || motion.height.value > 0) return;
   end.roomGoal.value = keep;
+  end.layoutVersion.value += 1;
   motion.height.value = room;
   holdForShrink(motion, end, room, 0);
   inFrame(() => {
@@ -610,6 +614,7 @@ export function ChatShell(props: {
     }
     if (goal.get() === to) return;
     goal.set(to);
+    if (end !== null) end.layoutVersion.set(end.layoutVersion.get() + 1);
     // Settling again before the last spring started replaces it (a reply that measures again as
     // it lays out): the room that one claimed goes back.
     generation.set(generation.get() + 1);
@@ -661,6 +666,7 @@ export function ChatShell(props: {
       const done = (finished?: boolean) => {
         if (grows) end.revealing.set(Math.max(0, end.revealing.get() - 1));
         if (!finished) return;
+        end.layoutVersion.set(end.layoutVersion.get() + 1);
         releaseHold(motion, end);
         if (!isOpen && onClosed) runOnJS(onClosed)();
       };

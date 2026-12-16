@@ -14,6 +14,7 @@ import {
   voiceStateHasAction,
 } from "./VoiceControls";
 import { matterNavigationRef } from "../navigation/matterLinking";
+import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
 import { VoiceOrb } from "./VoiceOrb";
 import { useVoiceOrbStyle } from "./voiceOrbStyleStore";
 import {
@@ -38,13 +39,13 @@ export function VoiceChatStage(props: {
 }) {
   const here = useVoiceModeInChat(props.environmentId, props.threadId);
   if (!here) return null;
-  return <Stage threadId={props.threadId} />;
+  return <Stage environmentId={props.environmentId} threadId={props.threadId} />;
 }
 
 /** Chats hosting the session's stage right now; leaving the last one ends the session. */
 let hosts = 0;
 
-function Stage(props: { readonly threadId: string | null }) {
+function Stage(props: { readonly environmentId: string | null; readonly threadId: string | null }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the chat must close the mic, or it would listen with nothing on screen to end it
   useEffect(() => {
     hosts += 1;
@@ -66,7 +67,7 @@ function Stage(props: { readonly threadId: string | null }) {
       }),
     [props.threadId],
   );
-  return <StageBody />;
+  return <StageBody environmentId={props.environmentId} threadId={props.threadId} />;
 }
 
 /** Another chat, or a shell section other than Home, now fills the screen; sheets don't count. */
@@ -81,12 +82,17 @@ function chatCovered(threadId: string | null): boolean {
   return section !== undefined && section.name !== "HomeTab";
 }
 
-function StageBody() {
+function StageBody(props: {
+  readonly environmentId: string | null;
+  readonly threadId: string | null;
+}) {
   const snapshot = useVoiceMode();
   const style = useVoiceOrbStyle();
+  const bot = useVoiceBotForChat(props.environmentId, props.threadId);
   const reduced = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   const captionHeight = useLinesHeight(2, "callout");
+  const still = voiceOrbStill(snapshot);
   return (
     <Animated.View
       entering={reduced ? undefined : FadeIn.duration(260)}
@@ -95,12 +101,23 @@ function StageBody() {
     >
       <View style={styles.row}>
         <VoiceMuteButton muted={snapshot.runtime.muted} size={CONTROL} />
-        <VoiceOrb
-          style={style}
-          state={voiceOrbState(snapshot.view)}
-          size={ORB_BOX}
-          still={voiceOrbStill(snapshot)}
-        />
+        {bot && bot.bot.avatar.kind === "mascot" ? (
+          <VoiceBotAvatar
+            avatar={bot.bot.avatar}
+            identity={bot.bot.id}
+            snapshot={snapshot}
+            size={ORB_BOX}
+            still={still}
+            ground="chat"
+          />
+        ) : (
+          <VoiceOrb
+            style={style}
+            state={voiceOrbState(snapshot.view)}
+            size={ORB_BOX}
+            still={still}
+          />
+        )}
         <VoiceEndButton size={CONTROL} />
       </View>
       {/* Fixed rows, so a state's words or its action never move Mute and End under a finger. */}

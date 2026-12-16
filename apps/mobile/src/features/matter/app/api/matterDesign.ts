@@ -5,20 +5,24 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  AuthOrchestrationReadScope,
   DESIGN_CANVAS_DISABLED_CODE,
   EnvironmentId,
   MATTER_DESIGN_WS_METHODS,
   type AddonListResponse,
   type CanvasAssetData,
   type CanvasCommentChangeInput,
+  type CanvasTurnActivity,
   type CanvasWork,
   type CanvasWorkSummary,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../../../../connection/runtime";
 import { appAtomRegistry } from "../../../../state/atom-registry";
+import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
 import type { LoadedDesignAsset } from "../canvas/designFrameHtml";
 import { useMachinesJson } from "./matterHttp";
 
@@ -60,6 +64,10 @@ const commands = {
   changeComments: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "matter-design:changeComments",
     tag: M.changeComments,
+  }),
+  turnActivity: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "matter-design:turnActivity",
+    tag: M.turnActivity,
   }),
 };
 
@@ -161,6 +169,7 @@ export function useDesignLibrary(reloadKey: number) {
 // and a comment change shows everywhere at once. Each holds every page's layers, so few are kept.
 const WORKS_KEPT = 8;
 const works = new Map<string, CanvasWork>();
+const workReads = new Map<string, Promise<CanvasWork>>();
 const workListeners = new Set<() => void>();
 const workKey = (environmentId: string, workId: string) => `${environmentId}\n${workId}`;
 const publishWork = (environmentId: string, work: CanvasWork) => {
@@ -178,13 +187,33 @@ const subscribeWorks = (listener: () => void) => {
   return () => workListeners.delete(listener);
 };
 
+function fetchDesignWork(
+  environmentId: string,
+  workId: string,
+  reloadKey: string | number,
+): Promise<CanvasWork> {
+  const key = `${environmentId}\n${workId}\n${reloadKey}`;
+  const existing = workReads.get(key);
+  if (existing) return existing;
+  const read = run(commands.get, target(environmentId, { workId }))
+    .then((value) => {
+      publishWork(environmentId, value);
+      return value;
+    })
+    .finally(() => {
+      if (workReads.get(key) === read) workReads.delete(key);
+    });
+  workReads.set(key, read);
+  return read;
+}
+
 /** One work, read when the screen asks (`reloadKey`) and kept while recently used. */
-export function useDesignWork(environmentId: string, workId: string, reloadKey: number) {
+export function useDesignWork(environmentId: string, workId: string, reloadKey: string | number) {
   const work = useSyncExternalStore(subscribeWorks, () =>
     works.get(workKey(environmentId, workId)),
   );
   const [status, setStatus] = useState<{
-    readonly key: number;
+    readonly key: string | number;
     readonly error: string | null;
   } | null>(null);
   const gt = useGT();
@@ -192,11 +221,9 @@ export function useDesignWork(environmentId: string, workId: string, reloadKey: 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the work over the machine's connection
   useEffect(() => {
     let cancelled = false;
-    run(commands.get, target(environmentId, { workId }))
-      .then((value) => {
-        if (cancelled) return;
-        publishWork(environmentId, value);
-        setStatus({ key: reloadKey, error: null });
+    fetchDesignWork(environmentId, workId, reloadKey)
+      .then(() => {
+        if (!cancelled) setStatus({ key: reloadKey, error: null });
       })
       .catch((error: unknown) => {
         if (!cancelled) setStatus({ key: reloadKey, error: describe(error) });
@@ -210,6 +237,111 @@ export function useDesignWork(environmentId: string, workId: string, reloadKey: 
     loading: status?.key !== reloadKey,
     error: status?.error ?? null,
   };
+}
+
+export interface ChatDesignActivitySnapshot {
+  readonly activities: ReadonlyArray<CanvasTurnActivity>;
+  readonly linkedWorks: ReadonlyArray<CanvasWorkSummary>;
+  readonly loaded: boolean;
+}
+
+const EMPTY_CHAT_DESIGN: ChatDesignActivitySnapshot = {
+  activities: [],
+  linkedWorks: [],
+  loaded: false,
+};
+const CHAT_DESIGNS_KEPT = 24;
+const chatDesigns = new Map<string, ChatDesignActivitySnapshot>();
+const chatDesignRequests = new Map<string, string>();
+const chatDesignListeners = new Set<() => void>();
+const chatDesignKey = (environmentId: string, threadId: string) => `${environmentId}\n${threadId}`;
+const publishChatDesign = (
+  environmentId: string,
+  threadId: string,
+  snapshot: ChatDesignActivitySnapshot,
+) => {
+  const key = chatDesignKey(environmentId, threadId);
+  chatDesigns.delete(key);
+  chatDesigns.set(key, snapshot);
+  for (const [oldest] of chatDesigns) {
+    if (chatDesigns.size <= CHAT_DESIGNS_KEPT) break;
+    chatDesigns.delete(oldest);
+    chatDesignRequests.delete(oldest);
+  }
+  for (const listener of chatDesignListeners) listener();
+};
+const subscribeChatDesigns = (listener: () => void) => {
+  chatDesignListeners.add(listener);
+  return () => chatDesignListeners.delete(listener);
+};
+
+function isDesignDisabledError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === DESIGN_CANVAS_DISABLED_CODE
+  );
+}
+
+/**
+ * Turn activities and linked design works for one chat, shared by every row in its transcript.
+ * Refetches only when the session or `refreshKey` advances; silently empty when Matter Design is off.
+ */
+export function useChatDesignActivity(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  refreshKey: string | number | null,
+  enabled = true,
+): ChatDesignActivitySnapshot {
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const sessionId = useEnvironmentSessionId(environmentId);
+  const active = enabled && canRead && sessionId !== null;
+  const key = chatDesignKey(environmentId, threadId);
+  const requestToken = refreshKey === null ? null : `${sessionId ?? ""}\n${refreshKey}`;
+  const snapshot = useSyncExternalStore(
+    subscribeChatDesigns,
+    () => chatDesigns.get(key) ?? EMPTY_CHAT_DESIGN,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the chat's design turn activity and linked works over its connection
+  useEffect(() => {
+    if (!active || requestToken === null || chatDesignRequests.get(key) === requestToken) return;
+    chatDesignRequests.set(key, requestToken);
+    void (async () => {
+      let activities: ReadonlyArray<CanvasTurnActivity> = [];
+      let linkedWorks: ReadonlyArray<CanvasWorkSummary> = [];
+      try {
+        const turnResult = await run(commands.turnActivity, target(environmentId, { threadId }));
+        activities = turnResult.activities;
+      } catch (error: unknown) {
+        if (chatDesignRequests.get(key) !== requestToken) return;
+        if (isDesignDisabledError(error)) {
+          publishChatDesign(environmentId, threadId, {
+            activities: [],
+            linkedWorks: [],
+            loaded: true,
+          });
+          return;
+        }
+        // Keep any previously loaded snapshot on transient failure; allow retry on next token.
+        if (chatDesignRequests.get(key) === requestToken) chatDesignRequests.delete(key);
+        return;
+      }
+      try {
+        const listResult = await run(commands.list, target(environmentId, { threadId, limit: 12 }));
+        linkedWorks = listResult.works;
+      } catch {
+        // Turn activities still stand on their own if listing linked works fails.
+      }
+      if (chatDesignRequests.get(key) !== requestToken) return;
+      publishChatDesign(environmentId, threadId, {
+        activities,
+        linkedWorks,
+        loaded: true,
+      });
+    })();
+  }, [active, environmentId, threadId, key, requestToken]);
+  return active ? snapshot : EMPTY_CHAT_DESIGN;
 }
 
 type CommentOperation = CanvasCommentChangeInput["operation"];

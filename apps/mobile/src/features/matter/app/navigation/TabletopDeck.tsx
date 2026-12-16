@@ -1,6 +1,6 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
-import { Children, createContext, use, type ReactNode } from "react";
+import { Children, createContext, use, useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -10,7 +10,7 @@ import {
   type ColorValue,
 } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle } from "react-native-reanimated";
 
 import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { menuTint } from "../chats/chatRowActions";
@@ -72,6 +72,14 @@ export function TabletopDeck(props: {
   const margin = useLayoutMargin();
   const pad = useTabletopPad();
   const keyboard = useReanimatedKeyboardAnimation();
+  const [barHidden, setBarHidden] = useState(false);
+  useAnimatedReaction(
+    () => tabletopBarOpacity(pad, -keyboard.height.get()) < 0.5,
+    (now, before) => {
+      if (now !== before) runOnJS(setBarHidden)(now);
+    },
+    [pad],
+  );
   const fade = useAnimatedStyle(() => ({
     opacity: tabletopBarOpacity(pad, -keyboard.height.get()),
   }));
@@ -90,7 +98,9 @@ export function TabletopDeck(props: {
       ) : null}
       <View pointerEvents="none" style={[styles.ground, { top, backgroundColor: props.ground }]} />
       <Animated.View
-        pointerEvents="box-none"
+        pointerEvents={barHidden ? "none" : "box-none"}
+        accessibilityElementsHidden={barHidden}
+        importantForAccessibility={barHidden ? "no-hide-descendants" : "auto"}
         style={[styles.lane, { top: top + crease + BAR_GAP }, fade]}
       >
         <View

@@ -1,17 +1,26 @@
+import { NavigationContext } from "@react-navigation/native";
 import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenu,
   NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
-import { isValidElement, use, useEffect, useRef } from "react";
+import {
+  isValidElement,
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { StyleSheet } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import { HeaderItemsWidthContext } from "./header-items-width";
-import { ShellBarItemsContext } from "./header-shell-items";
+import { ShellBarItemsContext, type KeyboardRailItem } from "./header-shell-items";
 import {
   SearchBar,
   Stack,
@@ -153,6 +162,22 @@ function convertItems(items: NativeStackHeaderItem[], prefix: string): HeaderIte
   });
 }
 
+function useHeaderFocused(): boolean {
+  const navigation = use(NavigationContext);
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      if (!navigation) return () => {};
+      const unsubFocus = navigation.addListener("focus", onStoreChange);
+      const unsubBlur = navigation.addListener("blur", onStoreChange);
+      return () => {
+        unsubFocus();
+        unsubBlur();
+      };
+    },
+    () => navigation?.isFocused() ?? true,
+  );
+}
+
 export function V5StackHeader(props: {
   readonly options: Options;
   readonly canGoBack: boolean;
@@ -167,6 +192,8 @@ export function V5StackHeader(props: {
   const nativeMetrics = useNativeLayoutMetrics();
   const deviceType = useDeviceType();
   const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  const ownerId = useId();
+  const focused = useHeaderFocused();
   const searchRef = useRef<SearchBarCommands>(null);
   const itemProps = { tintColor: options.headerTintColor, canGoBack: props.canGoBack };
   const card = (options.presentation ?? "card") === "card";
@@ -179,11 +206,26 @@ export function V5StackHeader(props: {
     ],
     "leading",
   );
+  const rawTrailing = [
+    ...(options.unstable_headerCenterItems?.() ?? []),
+    ...(options.unstable_headerRightItems?.(itemProps) ?? []),
+  ];
+  const wantsVerticalDismiss =
+    keyboardVisible &&
+    nativeMetrics !== null &&
+    nativeMetrics.verticalBarEdge !== "none" &&
+    (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact");
+  const setKeyboardRail = shell?.setKeyboardRail;
+  const usesShellKeyboardRail = wantsVerticalDismiss && setKeyboardRail !== undefined;
+  const railTrailing = usesShellKeyboardRail
+    ? rawTrailing.filter(
+        (item): item is KeyboardRailItem => item.type === "button" || item.type === "menu",
+      )
+    : [];
   const trailing = convertItems(
-    [
-      ...(options.unstable_headerCenterItems?.() ?? []),
-      ...(options.unstable_headerRightItems?.(itemProps) ?? []),
-    ],
+    usesShellKeyboardRail
+      ? rawTrailing.filter((item) => item.type !== "button" && item.type !== "menu")
+      : rawTrailing,
     "trailing",
   );
   const toolbar = [...(options.unstable_headerToolbarItems?.() ?? []), ...(shell?.toolbar ?? [])];
@@ -254,15 +296,31 @@ export function V5StackHeader(props: {
     trailing.push(...bottom);
     bottom.length = 0;
   }
+  const keyboardRailItems: KeyboardRailItem[] | null =
+    usesShellKeyboardRail && focused
+      ? [
+          {
+            type: "button",
+            identifier: "dismiss-keyboard",
+            label: "",
+            accessibilityLabel: gt`Dismiss keyboard`,
+            icon: { type: "sfSymbol", name: "keyboard.chevron.compact.down" },
+            onPress: () => void KeyboardController.dismiss(),
+          },
+          // UIKit lays right items out from the trailing edge, so reversing keeps More at the foot.
+          ...[...railTrailing].reverse(),
+        ]
+      : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the focused screen's Duo keyboard-up rail items into the shell's composer-glass overlay
+  useLayoutEffect(() => {
+    setKeyboardRail?.(ownerId, keyboardRailItems);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases Duo keyboard-rail ownership when this screen unmounts
+  useLayoutEffect(() => () => setKeyboardRail?.(ownerId, null), [setKeyboardRail, ownerId]);
   // The vertical bar has no keyboard accessory row, so it carries its own dismiss. A regular-width
   // primary column draws a horizontal bar beside the detail column's vertical one. The first
   // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
-  if (
-    keyboardVisible &&
-    nativeMetrics &&
-    nativeMetrics.verticalBarEdge !== "none" &&
-    (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact")
-  ) {
+  if (wantsVerticalDismiss && !usesShellKeyboardRail) {
     trailing.unshift(
       {
         type: "item",

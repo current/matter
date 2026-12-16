@@ -9,6 +9,7 @@ import { environmentThreadDetails } from "../../../../../state/threads";
 import { useChatCreationDetail } from "../chatCreation";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
+import { ChatFooterDesignCards } from "../../canvas/ChatDesignTurnCards";
 import { PendingApproval } from "./ApprovalCard";
 import { ChildApprovals } from "./ChildApprovals";
 import { PendingQuestions } from "./QuestionCard";
@@ -19,7 +20,7 @@ const NO_ENTRIES_ATOM = Atom.make<ReadonlyArray<OrchestrationV2ProjectedTurnItem
  * Drawn once after the last message: requests that wait with no turn item to answer them in,
  * and approvals a child thread waits on.
  */
-export function MatterChatFooterCards(_props: {
+export function MatterChatFooterCards(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }) {
@@ -51,6 +52,11 @@ export function MatterChatFooterCards(_props: {
   return (
     <View style={{ paddingHorizontal: margin }}>
       <View style={[styles.column, { width: columnWidth }]}>
+        <ChatFooterDesignCards
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          entries={entries}
+        />
         {orphanApprovals.map((approval) => (
           <PendingApproval key={approval.requestId} requestId={approval.requestId} />
         ))}

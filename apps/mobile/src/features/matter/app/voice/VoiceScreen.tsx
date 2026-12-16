@@ -21,6 +21,7 @@ import {
   voiceStateHasAction,
 } from "./VoiceControls";
 import { opticalTop, voiceLayout, voiceOrbSize } from "./voiceLayout";
+import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
 import { VoiceOrb } from "./VoiceOrb";
 import { useVoiceOrbStyle } from "./voiceOrbStyleStore";
 import {
@@ -86,6 +87,10 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const metrics = useNativeLayoutMetrics();
   const insets = useSafeAreaInsets();
   const style = useVoiceOrbStyle();
+  const bot = useVoiceBotForChat(
+    props.snapshot.scope?.environmentId ?? null,
+    props.snapshot.scope?.threadId ?? null,
+  );
   const layout = voiceLayout(metrics, window, Platform.OS === "ios" && Platform.isPad);
   const ground = useRef<ComponentRef<typeof View>>(null);
   const [frame, onGroundLayout] = useWindowFrame(window, ground);
@@ -113,10 +118,20 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const captionHeight = CAPTION_LINES * 25 * scale;
   const stateRoom = STATE_ROOM * scale;
   const pairRoom = CONTROL + 12 + ACTION_ROOM * scale;
-  // The orb fades itself in natively, so it needs no fade here.
-  const orb = (size: number) => (
-    <VoiceOrb style={style} state={orbState} size={size} still={still} />
-  );
+  // Bot chats show the bot's own expressive face; ordinary sessions keep the native orb.
+  const orb = (size: number) =>
+    bot && bot.bot.avatar.kind === "mascot" ? (
+      <VoiceBotAvatar
+        avatar={bot.bot.avatar}
+        identity={bot.bot.id}
+        snapshot={snapshot}
+        size={size}
+        still={still}
+        ground="page"
+      />
+    ) : (
+      <VoiceOrb style={style} state={orbState} size={size} still={still} />
+    );
 
   if (posture === "tabletop" && fold) {
     // The upper half stands facing you with the orb and the words; the lower half lies on the

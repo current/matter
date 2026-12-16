@@ -18819,5 +18819,26 @@
   "2fdcce3d4c0d5d92": "Conéctate al equipo de este chat para usar el modo de voz.",
   "4f1803d4447c125d": "Esta versión puede mostrar actividades en vivo sin notificaciones push. Las actualizaciones pueden pausarse cuando Matter está en segundo plano.",
   "19b4c0a75cb79bac": "Toca para volver a escanear",
-  "af96352737147d90": "No se pudo iniciar la tarea"
+  "af96352737147d90": "No se pudo iniciar la tarea",
+  "7c8c085be1ced60d": ["Creados ", ["created"], "marcos y actualizados ", ["updated"], " marcos"],
+  "f0d40f28f84fd83d": [
+    [
+      "count",
+      "plural",
+      { "one": ["Se creó ", ["count"], " marco"], "other": ["Se crearon ", ["count"], " marcos"] }
+    ]
+  ],
+  "3ee34bf595fa92b8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se actualizó ", ["count"], " marco"],
+        "other": ["Se actualizaron ", ["count"], " marcos"]
+      }
+    ]
+  ],
+  "4d0626f16298fcc6": "Se ha restaurado la versión anterior",
+  "5e92ea830a2e72ff": "Abre este diseño en el lienzo.",
+  "b0382172ec312d17": "Abre la vista previa interactiva del marco."
 }

@@ -13,6 +13,7 @@ import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import {
   createContext,
+  useCallback,
   use,
   useEffect,
   useEffectEvent,
@@ -102,6 +103,7 @@ import {
 import { resolveChatTranscriptOpening, useChatCreationDetail } from "./chatCreation";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
+import { RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
 import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
@@ -537,7 +539,8 @@ export function ChatTranscript({
   const drewLoading = loading && (drawn || drawable);
   // Rows that load while the drawer slides back over the spinner this page drew wait for it to
   // close: mounting them would stall the slide halfway. They join, in place, once it has.
-  const drawerOffset = use(ShellChromeContext)?.drawer?.offset ?? null;
+  const chrome = use(ShellChromeContext);
+  const drawerOffset = chrome?.drawer?.offset ?? null;
   const [openedLoading, setOpenedLoading] = useState(false);
   if (drewLoading && !openedLoading) setOpenedLoading(true);
   const [slideClosed, setSlideClosed] = useState(
@@ -862,6 +865,7 @@ export function ChatTranscript({
     far.set(isFar);
     runOnJS(onFarFromEndChange)(isFar);
   };
+  const sideBar = useSideStatusBar();
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       end.dragging.set(true);
@@ -1080,44 +1084,52 @@ export function ChatTranscript({
     );
     if (sendToTopFinished(elapsed)) sendPin.phase.set(PIN_RESTING);
   }, false);
-  // The pin fits its room while anything below the message can move: the rise, the turn and a
-  // moment after it, and a moment after the keyboard, the composer or the page changes size.
-  const [settleCount, setSettleCount] = useState(0);
-  const [settledCount, setSettledCount] = useState(0);
-  const settling = settleCount !== settledCount;
-  const settle = () => setSettleCount((count) => count + 1);
-  const [wasWorking, setWasWorking] = useState(working);
-  if (wasWorking !== working) {
-    setWasWorking(working);
-    if (!working) settle();
-  }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the pin's settle window on a timer, after the UI thread's last change
-  useEffect(() => {
-    if (settleCount === settledCount) return;
-    const timer = setTimeout(() => setSettledCount(settleCount), PIN_SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [settleCount, settledCount]);
+  // A turn can wait minutes between changes. Wake for shell springs (including folds
+  // driven entirely on the UI thread) and let the display link sleep between them.
+  const [settling, setSettling] = useState(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settle = useCallback(() => {
+    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    else setSettling(true);
+    settleTimer.current = setTimeout(() => {
+      settleTimer.current = null;
+      setSettling(false);
+    }, PIN_SETTLE_MS);
+  }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- synchronize the measurement window with native viewport and turn transitions
+  useLayoutEffect(() => {
+    if (pin.phase === PIN_RESTING && onScreen && drawn) settle();
+    return () => {
+      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+    };
+  }, [pin.phase, onScreen, drawn, settle]);
   useAnimatedReaction(
     () =>
-      sendPin.phase.get() === PIN_NONE
-        ? null
-        : Math.round(end.insetBottom.get()) * 10_000 + Math.round(contentInsetEndAdjustment.get()),
+      sendPin.phase.get() === PIN_RESTING && onScreen && drawn
+        ? [
+            end.layoutVersion.get(),
+            laidWidth,
+            viewport.height,
+            working,
+            end.relayout.get(),
+            end.insetBottom.get(),
+            contentInsetEndAdjustment.get(),
+            hidden.get(),
+          ]
+        : null,
     (next, previous) => {
-      if (next !== null && previous !== null && next !== previous) runOnJS(settle)();
+      if (next !== null && previous !== null && next.some((value, i) => value !== previous[i]))
+        runOnJS(settle)();
     },
   );
-  const [settledSize, setSettledSize] = useState({ laidWidth, height: viewport.height });
-  if (settledSize.laidWidth !== laidWidth || settledSize.height !== viewport.height) {
-    setSettledSize({ laidWidth, height: viewport.height });
-    if (pin.phase !== PIN_NONE) settle();
-  }
   const pinTracking =
     sendToTop &&
     pin.phase !== PIN_NONE &&
     pinIndex >= 0 &&
     onScreen &&
     drawn &&
-    (pin.phase === PIN_RISING || working || settling);
+    (pin.phase === PIN_RISING || settling);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the pin's frame callback only while something below the message can move
   useEffect(() => pinFrame.setActive(pinTracking), [pinFrame, pinTracking]);
   const reserveStyle = useAnimatedStyle(() => ({
@@ -1158,6 +1170,7 @@ export function ChatTranscript({
   }, [grows, grownStep, end, momentum]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
+    if (pin.phase === PIN_RESTING) settle();
     const next = {
       width: Math.round(event.nativeEvent.layout.width),
       height: Math.round(event.nativeEvent.layout.height),
@@ -1356,6 +1369,9 @@ export function ChatTranscript({
                       />
                     )}
                   </View>
+                ) : null}
+                {sideBar && !chrome?.zen && source === null && botChat === null ? (
+                  <RailChatTitle thread={thread} dragging={end.dragging} momentum={momentum} />
                 ) : null}
                 <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
               </View>

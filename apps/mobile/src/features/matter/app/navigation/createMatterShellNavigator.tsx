@@ -57,6 +57,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
+import { createDuoKeyboardRailStore, DuoKeyboardRail } from "./DuoKeyboardRail";
 import { duoComposeIcon, duoSidebarIcon } from "./duoRailIcons";
 import { MatterBottomNav } from "./MatterBottomNav";
 import { chatOpensInPage } from "./chatPlacement";
@@ -457,6 +458,7 @@ function MatterShellNavigator({
     if (state.routeNames.includes("SearchTab")) chrome.openSection("SearchTab");
     else root.navigate("Search");
   };
+  const [keyboardRail] = useState(createDuoKeyboardRailStore);
   // The short landscape rail has room for Search and New Chat only, so its menu takes the badge tint.
   const barMenu = menuMotion?.kind === "drawer" ? menuMotion : null;
   // Followed only while chats wait: every render here draws every page again. Its name stays: the
@@ -502,6 +504,7 @@ function MatterShellNavigator({
               }),
             ],
         backOnDeck: false,
+        ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
       }
     : deck > 0
       ? { leading: [], toolbar: [], backOnDeck: true }
@@ -734,6 +737,9 @@ function MatterShellNavigator({
             navs={actions}
             onNewChat={() => chrome.openSection("HomeTab")}
           />
+        ) : null}
+        {verticalBar && layout.rail ? (
+          <DuoKeyboardRail side={layout.rail} store={keyboardRail} />
         ) : null}
       </ShellChromeContext>
     </NavigationContent>

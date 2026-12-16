@@ -15,6 +15,7 @@ import {
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import { createContext, createElement, use, useLayoutEffect } from "react";
 import { View } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
@@ -42,7 +43,7 @@ import { asideModelLabel } from "../aside/asideCopy";
 import { useAsideSession } from "../aside/asideStore";
 import { useBotForChat } from "../api/matterBots";
 import { botChatReadOnly } from "../bots/botTopics";
-import { RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
+import { useSideStatusBar } from "./ChatHeaderEdge";
 import { useBotChatTitle } from "../bots/BotChatTitle";
 import {
   useMatterNavigation,
@@ -488,7 +489,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
 }
 
 function chatTitleOptions(headerTitle: NativeStackNavigationOptions["headerTitle"]) {
-  if (!headerTitle) return { headerTitle: undefined };
+  if (headerTitle === undefined) return { headerTitle: undefined };
   return {
     headerTitle,
     unstable_headerSubtitle: "",
@@ -513,8 +514,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     chat,
     placement,
   );
-  const side = useSideStatusBar();
-  const chatTitle = useBotChatTitle(chat, subtitle) ?? (side ? RailChatTitle : undefined);
+  const railTitle = useSideStatusBar() ? "" : undefined;
+  const chatTitle = useBotChatTitle(chat, subtitle) ?? railTitle;
   const minimal = chrome?.zen === true;
   const root = useMatterRootNavigation();
   // In a page a subagent has no stack to pop, so its Back opens the chat it runs under there,
@@ -536,7 +537,9 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const compactPageBar = useCompactPageBar(
     1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1) + (computer ? 1 : 0),
   );
-  const compact = compactPageBar || chrome?.zen;
+  // The keyboard leaves space for only Dismiss and More below the Duo's menu disc.
+  const keyboardUp = useKeyboardState((state) => state.isVisible);
+  const compact = compactPageBar || chrome?.zen || (railTitle === "" && keyboardUp);
   const moreItems: ReadonlyArray<AppBarMenuItem> = compact
     ? [
         ...(git === null
@@ -721,9 +724,8 @@ export function useOpeningChatBar(
   const compact = useCompactPageBar(2) || minimal;
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
-  const side = useSideStatusBar();
-  const chatTitle =
-    useBotChatTitle(chat, project?.title ?? "") ?? (side ? RailChatTitle : undefined);
+  const railTitle = useSideStatusBar() ? "" : undefined;
+  const chatTitle = useBotChatTitle(chat, project?.title ?? "") ?? railTitle;
   // A bot's chat has no git menu; Computer takes its place while the bot may browse.
   const owner = useBotForChat(chat, shell);
   const asideId = asideSessionIdOfThread(chat?.threadId);

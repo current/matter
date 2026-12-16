@@ -34,7 +34,11 @@ export function RoomQuote(props: {
         pressed && styles.pressed,
       ]}
     >
-      <MSymbol name="arrowshape.turn.up.left" size={composing ? 15 : 13} color="secondaryLabel" />
+      <MSymbol
+        name="arrowshape.turn.up.left.fill"
+        size={composing ? 15 : 13}
+        color="secondaryLabel"
+      />
       <MText variant="footnote" color="secondaryInk" style={styles.excerpt} numberOfLines={lines}>
         <MText variant="footnote" weight="600" color={composing ? "label" : "secondaryInk"}>
           {source ? author : gt`Message unavailable`}

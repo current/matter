@@ -1,22 +1,42 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { act } from "react";
+import { act, createContext } from "react";
 import { createRoot } from "react-dom/client";
 import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
+import { ShellBarItemsContext, type KeyboardRailItem } from "./header-shell-items";
 
-const bridge = vi.hoisted(() => ({ ios: undefined as StackHeaderConfigProps["ios"] }));
+const bridge = vi.hoisted(() => ({
+  ios: undefined as StackHeaderConfigProps["ios"],
+  keyboardVisible: false,
+  verticalBarEdge: "none" as "none" | "left" | "right",
+}));
 
+vi.mock("@react-navigation/native", () => ({
+  NavigationContext: createContext(undefined),
+}));
 vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { dismiss: vi.fn() },
-  useKeyboardState: () => false,
+  useKeyboardState: (selector: (state: { isVisible: boolean }) => unknown) =>
+    selector({ isVisible: bridge.keyboardVisible }),
 }));
 vi.mock("../lib/useMobileNavigationTheme", () => ({
   useMobileNavigationTheme: () => ({ colors: { card: "white" } }),
 }));
 vi.mock("./native-layout-metrics", () => ({
-  useDeviceType: () => "phone",
-  useNativeLayoutMetrics: () => null,
+  useDeviceType: () => (bridge.verticalBarEdge === "none" ? "phone" : "duo-folded"),
+  useNativeLayoutMetrics: () =>
+    bridge.verticalBarEdge === "none"
+      ? null
+      : {
+          verticalBarEdge: bridge.verticalBarEdge,
+          horizontalSizeClass: "compact",
+          width: 430,
+          height: 932,
+          safeArea: { top: 0, bottom: 0, left: 0, right: 84 },
+          reservedRegions: [],
+          hasHinge: true,
+        },
 }));
 vi.mock("react-native-screens", () => ({
   Stack: {
@@ -74,3 +94,55 @@ it.each(["leadingItems", "trailingItems", "toolbarItems"] as const)(
     }
   },
 );
+
+it("hands Duo keyboard-up dismiss and trailing items to the shell keyboard rail", () => {
+  bridge.ios = undefined;
+  bridge.keyboardVisible = true;
+  bridge.verticalBarEdge = "right";
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const published = { current: null as ReadonlyArray<KeyboardRailItem> | null };
+  const setKeyboardRail = (_ownerId: string, items: ReadonlyArray<KeyboardRailItem> | null) => {
+    published.current = items;
+  };
+  const onPress = () => {};
+  const more: NativeStackHeaderItem = {
+    type: "menu",
+    identifier: "more",
+    label: "",
+    accessibilityLabel: "More",
+    icon: { type: "sfSymbol", name: "ellipsis" },
+    menu: { items: [{ type: "action", label: "Archive", onPress }] },
+  };
+  try {
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, setKeyboardRail }}
+        >
+          <V5StackHeader canGoBack={false} options={{ unstable_headerRightItems: () => [more] }} />
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect((bridge.ios as StackHeaderConfigProps["ios"])?.trailingItems).toEqual([]);
+    expect(published.current?.map((item) => item.identifier)).toEqual(["dismiss-keyboard", "more"]);
+
+    bridge.keyboardVisible = false;
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, setKeyboardRail }}
+        >
+          <V5StackHeader canGoBack={false} options={{ unstable_headerRightItems: () => [more] }} />
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect(published.current).toBeNull();
+    expect((bridge.ios as StackHeaderConfigProps["ios"])?.trailingItems).toHaveLength(1);
+  } finally {
+    bridge.keyboardVisible = false;
+    bridge.verticalBarEdge = "none";
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

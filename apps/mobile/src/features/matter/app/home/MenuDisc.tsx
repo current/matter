@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, type ComponentRef } from "react";
-import { AccessibilityInfo, findNodeHandle, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import Animated, {
   LayoutAnimationConfig,
   useAnimatedStyle,
@@ -15,6 +15,7 @@ import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
+import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
 
 /**
@@ -36,16 +37,16 @@ export function MenuDisc(props: {
   const palette = useShellPalette();
   const { drawer, shown } = props;
   const disc = useRef<ComponentRef<typeof View>>(null);
+  const screenReader = useScreenReaderEnabled();
   const revealed = useDrawerRevealed(drawer);
   const wasRevealed = useRef(revealed);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, a native system, back here
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves VoiceOver focus, a native system, back here while VoiceOver runs
   useEffect(() => {
     const closed = wasRevealed.current && !revealed;
     wasRevealed.current = revealed;
-    if (!closed || !shown) return;
-    const node = findNodeHandle(disc.current);
-    if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
-  }, [revealed, shown]);
+    if (!closed || !shown || !screenReader || disc.current === null) return;
+    AccessibilityInfo.sendAccessibilityEvent(disc.current, "focus");
+  }, [revealed, shown, screenReader]);
   const needsYou = useMatterNeedsYouCount();
   const needsYouText = useNeedsYouText(needsYou);
   const badged = needsYou > 0 && !revealed;
@@ -88,6 +89,8 @@ export function MenuDisc(props: {
         {needsYou > 0 ? (
           <Animated.View
             pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
             entering={ZoomIn.springify().damping(16).stiffness(320)}
             exiting={ZoomOut.duration(160)}
             style={styles.badge}

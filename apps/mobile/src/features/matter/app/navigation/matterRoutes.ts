@@ -12,7 +12,7 @@ import type { PullRequestParams } from "../../../pull-requests/usePullRequestDif
 import type { ArchivePagesParamList } from "../archive/routes";
 import type { AsideSheetsParamList, MatterAsideStackParamList } from "../aside/routes";
 import type { BotSheetsParamList, MatterBotsStackParamList } from "../bots/routes";
-import type { MatterCanvasStackParamList } from "../canvas/routes";
+import type { CanvasPagesParamList, MatterCanvasStackParamList } from "../canvas/routes";
 import type { PhoneSheetsParamList } from "../phone/routes";
 import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
@@ -89,7 +89,8 @@ export type MatterRootParamList = {
   Account: undefined;
 } & BotSheetsParamList &
   AsideSheetsParamList &
-  PhoneSheetsParamList;
+  PhoneSheetsParamList &
+  CanvasPagesParamList;
 
 /**
  * The new app's screens see their own navigator's routes, not the classic RootNavigator that

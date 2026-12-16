@@ -18,7 +18,8 @@ import { animateComposerValue } from "./composerMotion";
 export function ComposerFold(props: {
   readonly open: boolean;
   readonly children: ReactNode;
-  /** Where the content sits while the fold is partly open. */
+  /** UIKit can skip glass effects mounted under a fading ancestor. */
+  readonly fade?: boolean;
   readonly anchor?: "top" | "bottom";
   readonly style?: StyleProp<ViewStyle>;
 }) {
@@ -49,11 +50,12 @@ export function ComposerFold(props: {
     [open, reduced, mountedOpen],
   );
 
+  const fade = props.fade ?? true;
   const outer = useAnimatedStyle(() => {
     const full = measured.value > 0 ? measured.value : 1;
     return {
       height: height.value,
-      opacity: Math.min(1, height.value / full),
+      opacity: fade ? Math.min(1, height.value / full) : 1,
     };
   });
 

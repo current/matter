@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  AVATAR_RESTING_BLINK_SECONDS,
   avatarClipPool,
   avatarClock,
+  avatarNextRestingBlink,
   avatarSchedulePose,
   avatarSharedSchedule,
   shippedBotAvatarShapePath,
@@ -40,6 +42,24 @@ describe("avatarSharedSchedule", () => {
     const first = avatarSharedSchedule(pool, "bot-a", now);
     const second = avatarSharedSchedule(pool, "bot-a", now);
     expect(avatarSchedulePose(first, now + 3)).toEqual(avatarSchedulePose(second, now + 3));
+  });
+});
+
+describe("avatarNextRestingBlink", () => {
+  it("finds the next blink window and merges adjacent double-blinks", () => {
+    const segments = [
+      { start: 10, duration: 5, clip: "rest" },
+      { start: 15, duration: 5.5, clip: "blink" },
+    ];
+    expect(avatarNextRestingBlink(segments, 10)).toEqual({
+      start: 12.4,
+      end: 12.4 + AVATAR_RESTING_BLINK_SECONDS,
+    });
+    expect(avatarNextRestingBlink(segments, 13)).toEqual({
+      start: 17,
+      end: 17.36 + AVATAR_RESTING_BLINK_SECONDS,
+    });
+    expect(avatarNextRestingBlink(segments, 20)).toBeNull();
   });
 });
 

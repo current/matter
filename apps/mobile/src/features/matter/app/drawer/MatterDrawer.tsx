@@ -1,7 +1,7 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
-import { part, plural, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import {
   use,
   useLayoutEffect,
@@ -252,14 +252,6 @@ export function MatterDrawer() {
   );
   // The open chat is the selected row only while it is the page, not under another section.
   const selectedKey = chrome.section === "HomeTab" ? chatKey(chrome.chat) : null;
-  const activeChatsCount = useMemo(
-    () =>
-      scoped.filter(
-        (item) =>
-          item.parentKey === null && !item.settled && !item.snoozed && item.attention === "running",
-      ).length,
-    [scoped],
-  );
   const replies = useLatestReplies();
   // The column honours each fold; folded to its rail, the keyboard walks every chat.
   const entries = useMemo(
@@ -690,51 +682,6 @@ export function MatterDrawer() {
                           >
                             {grouping === "project" ? gt`Projects` : gt`Recents`}
                           </Text>
-                          {activeChatsCount > 0 ? (
-                            <View
-                              accessible
-                              accessibilityLabel={gt({
-                                context: "number of agents working",
-                              })`${plural(
-                                { count: activeChatsCount },
-                                {
-                                  one: part`${{ count: activeChatsCount }} active`,
-                                  other: part`${{ count: activeChatsCount }} active`,
-                                },
-                              )}`}
-                              style={[
-                                styles.activeSummaryChip,
-                                {
-                                  backgroundColor: dark
-                                    ? "rgba(50, 215, 75, 0.16)"
-                                    : "rgba(21, 122, 52, 0.11)",
-                                },
-                              ]}
-                            >
-                              <View style={styles.activeSummaryDot} />
-                              <MText
-                                variant="caption2"
-                                weight="600"
-                                tabular
-                                numberOfLines={1}
-                                style={{
-                                  color: dark ? "#32D74B" : "#157A34",
-                                  fontSize: 11,
-                                  lineHeight: 14,
-                                }}
-                              >
-                                {gt({
-                                  context: "number of agents working",
-                                })`${plural(
-                                  { count: activeChatsCount },
-                                  {
-                                    one: part`${{ count: activeChatsCount }} active`,
-                                    other: part`${{ count: activeChatsCount }} active`,
-                                  },
-                                )}`}
-                              </MText>
-                            </View>
-                          ) : null}
                         </View>
                         {filterTrailing}
                         <SidebarIconButton
@@ -1089,7 +1036,7 @@ const styles = StyleSheet.create({
   crewDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: MatterColors.separator,
-    marginTop: 6,
+    marginTop: 14,
     opacity: 0.65,
   },
   crewSectionBar: {
@@ -1097,7 +1044,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     minHeight: 38,
-    marginTop: 2,
+    marginTop: 5,
   },
   crewSectionTitleGroup: {
     flex: 1,
@@ -1111,22 +1058,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: MatterColors.label,
     flexShrink: 1,
-  },
-  activeSummaryChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 6.5,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderCurve: "continuous",
-    flexShrink: 0,
-  },
-  activeSummaryDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: MatterColors.green,
   },
   filterChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   capsuleSlot: { position: "absolute" },

@@ -142,7 +142,7 @@ export function ChatWorkPill(props: {
   const work = content === null ? null : <PillCapsule {...props} content={content} />;
 
   return (
-    <ComposerFold open={active || hasSideChats} anchor="bottom">
+    <ComposerFold open={active || hasSideChats} anchor="bottom" fade={false}>
       {hasSideChats ? (
         <SideChatLane
           key={JSON.stringify([props.environmentId, props.threadId])}
@@ -192,6 +192,16 @@ function SideChatLane(props: {
   const right = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, (content.get() - width.get() - offset.get()) / 16)),
   }));
+  if (!multiple && props.children === null) {
+    return (
+      <View
+        style={{ flexDirection: "row", paddingHorizontal: props.margin, paddingBottom: 4 }}
+        pointerEvents="box-none"
+      >
+        <ThreadSideChatButtons sideChats={props.chats} renderPill={renderSideChatPill} />
+      </View>
+    );
+  }
   const fade = {
     experimental_backgroundImage: `linear-gradient(to right, rgb(${ground}), rgba(${ground}, 0))`,
   };
@@ -223,11 +233,11 @@ function SideChatLane(props: {
             >
               <PillGlass>
                 <View style={styles.sideChat}>
-                  <Glyph
-                    name="bubble.left.and.bubble.right"
-                    size={15}
-                    color={attention ?? undefined}
-                  />
+                  {attention ? (
+                    <View
+                      style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: attention }}
+                    />
+                  ) : null}
                   <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
                     {label}
                   </MText>
@@ -259,7 +269,6 @@ function SideChatLane(props: {
             onClose={() => setExpanded(false)}
             renderPill={(title, indicator) => (
               <View style={styles.chatChoice}>
-                <Glyph name="bubble.left" size={15} />
                 {indicator}
                 <MText variant="subheadline" numberOfLines={2} style={styles.choiceTitle}>
                   {title}
@@ -282,7 +291,6 @@ function renderSideChatPill(title: string, indicator: ReactNode) {
   return (
     <PillGlass>
       <View style={styles.sideChat}>
-        <Glyph name="bubble.left.and.bubble.right" size={15} />
         {indicator}
         <MText
           variant="subheadline"
@@ -404,7 +412,7 @@ function PillCapsule(
           accessibilityHint={gt`Opens the browser preview`}
           onPress={() => open(kind)}
         >
-          <Glyph name="globe" color={MatterColors.green} />
+          <Glyph name="network" />
           <Count>
             {solo
               ? gt`${plural(

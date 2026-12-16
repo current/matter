@@ -130,6 +130,7 @@ function commit(runtime: VoiceRuntimeState, scope: VoiceModeScope | null = snaps
   const haptic = voiceHapticFor(previous, snapshot);
   if (haptic) playVoiceHaptic(haptic);
   if (runtime.turns !== previous.runtime.turns) scheduleTranscriptSaves();
+  if (!runtime.open || runtime.paused || runtime.error !== null) clearIdleWatch();
   syncActivity();
   for (const listener of listeners) listener();
 }
@@ -300,10 +301,16 @@ function startNative(url: string, scope: VoiceModeScope) {
   });
 }
 
+function clearIdleWatch() {
+  if (idleTimer !== null) clearInterval(idleTimer);
+  idleTimer = null;
+}
+
 function startIdleWatch() {
   if (idleTimer !== null) return;
   idleTimer = setInterval(() => {
     if (voiceRuntimeIdle(snapshot.runtime, Date.now())) {
+      clearIdleWatch();
       native?.stop();
       commit(pauseVoiceRuntime(snapshot.runtime, "idle"));
     }
@@ -313,8 +320,7 @@ function startIdleWatch() {
 function clearTimers() {
   if (answerTimer !== null) clearTimeout(answerTimer);
   answerTimer = null;
-  if (idleTimer !== null) clearInterval(idleTimer);
-  idleTimer = null;
+  clearIdleWatch();
 }
 
 const sameScope = (a: VoiceModeScope | null, b: VoiceModeScope) =>

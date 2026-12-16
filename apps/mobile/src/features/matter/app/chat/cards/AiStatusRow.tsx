@@ -1,3 +1,5 @@
+import { useAppActive } from "../../../../../lib/appState";
+import { useIsFocused } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/ai-status";
@@ -10,7 +12,14 @@ import { Atom } from "effect/reactivity";
 import { SymbolView } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useState } from "react";
-import { Pressable, StyleSheet, View, type ColorValue } from "react-native";
+import {
+  Animated as NativeAnimated,
+  Easing as NativeEasing,
+  Pressable,
+  StyleSheet,
+  View,
+  type ColorValue,
+} from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -102,7 +111,7 @@ const TIME_SLIDE = LinearTransition.springify()
 const REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const GLYPH_TINT: ColorValue = MatterColors.secondaryLabel;
-// Each phase's glyph pulses once as it arrives; nothing loops for the length of a turn.
+// Most phases pulse once. Working rotates while the focused chat is active.
 const PULSE = { effect: { type: "pulse" }, repeating: false } as const;
 
 // The thread's request waits, kept by reference while they don't change, so the row renders on a
@@ -345,6 +354,8 @@ function LiveStatus(props: {
           <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
             {phase === "input" ? (
               <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
+            ) : phase === "working" && !props.waitingForAccount && !reduced && !props.settling ? (
+              <WorkingRays size={glyph} />
             ) : (
               <SymbolView
                 name={props.waitingForAccount ? "clock" : PHASE_GLYPHS[phase]}
@@ -396,6 +407,46 @@ function LiveStatus(props: {
         )}
       </Pressable>
     </LayoutAnimationConfig>
+  );
+}
+
+function WorkingRays({ size }: { readonly size: number }) {
+  const active = useAppActive();
+  const focused = useIsFocused();
+  const [turn] = useState(() => new NativeAnimated.Value(0));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop the native rotation while the chat is offscreen.
+  useEffect(() => {
+    if (!active || !focused) return;
+    const spin = NativeAnimated.loop(
+      NativeAnimated.timing(turn, {
+        toValue: 1,
+        duration: 4200,
+        easing: NativeEasing.linear,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    );
+    spin.start();
+    return () => spin.stop();
+  }, [active, focused, turn]);
+  return (
+    <NativeAnimated.View
+      style={{
+        width: size,
+        height: size,
+        transform: [
+          { rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
+        ],
+      }}
+    >
+      <SymbolView
+        name={PHASE_GLYPHS.working}
+        size={size}
+        weight={WORK_GLYPH_WEIGHT}
+        tintColor={GLYPH_TINT as string}
+        style={{ width: size, height: size }}
+      />
+    </NativeAnimated.View>
   );
 }
 

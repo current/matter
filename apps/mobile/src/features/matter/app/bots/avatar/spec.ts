@@ -737,6 +737,7 @@ export function avatarFrame(pose: AvatarPose, awake: number): AvatarFrame {
 }
 
 const RESTING_BLINK = { close: 0.1, open: 0.22 };
+export const AVATAR_RESTING_BLINK_SECONDS = RESTING_BLINK.close + RESTING_BLINK.open;
 
 /** A resting blink: how shut the eyes are (0–1) `seconds` into it. */
 export function avatarRestingBlink(seconds: number): number {
@@ -746,6 +747,37 @@ export function avatarRestingBlink(seconds: number): number {
   return seconds < close
     ? (1 - Math.cos((Math.PI * seconds) / close)) / 2
     : (1 + Math.cos((Math.PI * (seconds - close)) / open)) / 2;
+}
+
+/**
+ * The next (or currently active) resting blink window `[start, end]` at or after `now` (seconds),
+ * merging adjacent double-blinks so a parked avatar can sleep its display link between blinks.
+ */
+export function avatarNextRestingBlink(
+  segments: readonly AvatarSegment[],
+  now: number,
+): { readonly start: number; readonly end: number } | null {
+  const windows: Array<{ start: number; end: number }> = [];
+  for (const segment of segments) {
+    if (!segment.clip) continue;
+    const offset = segment.offset ?? 0;
+    for (const blink of avatarClip(segment.clip).blinks ?? []) {
+      const t0 = segment.start - offset + blink;
+      const start = Math.max(segment.start, t0);
+      const end = t0 + AVATAR_RESTING_BLINK_SECONDS;
+      if (end > start && end > now) windows.push({ start, end });
+    }
+  }
+  if (windows.length === 0) return null;
+  windows.sort((a, b) => a.start - b.start);
+  const first = windows[0]!;
+  let end = first.end;
+  for (let index = 1; index < windows.length; index += 1) {
+    const next = windows[index]!;
+    if (next.start <= end + 0.06) end = Math.max(end, next.end);
+    else break;
+  }
+  return { start: first.start, end };
 }
 
 /** A tap or a state change plays one of these. */

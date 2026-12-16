@@ -57,6 +57,7 @@ import { useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { ChatDeckBar } from "./ChatDeckBar";
+import { ChatFocusedReplyBackdrop } from "./ChatFocusedReply";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge, useSideStatusBar } from "./ChatHeaderEdge";
@@ -288,6 +289,9 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                 />
               </BotChatAssignments>
             </BotChatArtifacts>
+            <ChatFocusedReplyBackdrop
+              threadKey={scopedThreadKey(thread.environmentId, thread.threadId)}
+            />
             {!sideStatusBar ? <ChatHeaderEdge statusOnly={capsuleBar} /> : null}
             {deck > 0 ? (
               <ChatDeckBar
