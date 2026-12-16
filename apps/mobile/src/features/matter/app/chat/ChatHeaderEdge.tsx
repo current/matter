@@ -9,6 +9,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { useChatGround } from "./chatColors";
 import { ChatEndContext } from "./ChatMotionHeight";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
@@ -16,7 +17,6 @@ import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { ChatTile } from "../drawer/DrawerRows";
 import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin } from "../ui/tokens";
-import { BlurView } from "expo-blur";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
@@ -118,16 +118,24 @@ export function RailChatTitle(props: {
 
 /** Keep contrast behind the title and clock without washing out the next line of text. */
 export function ChatHeaderEdge(props: { readonly statusOnly?: boolean }) {
+  const ground = useChatGround().rgb;
   const bar = useBarInset();
   const height = props.statusOnly ? bar - IOS_NAV_BAR_HEIGHT : bar;
   if (height <= 0) return null;
+  const heightWithFade = height + (props.statusOnly ? 4 : 10);
+  const fade = (Math.min(heightWithFade, props.statusOnly ? 10 : 32) / heightWithFade) * 100;
   return (
-    <BlurView
+    <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      tint="systemThinMaterial"
-      style={[styles.edge, { height }]}
+      style={[
+        styles.edge,
+        {
+          height: heightWithFade,
+          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${ground}, 1) 0%, rgba(${ground}, 1) ${100 - fade}%, rgba(${ground}, 0.85) ${100 - fade * 0.75}%, rgba(${ground}, 0.5) ${100 - fade * 0.5}%, rgba(${ground}, 0.15) ${100 - fade * 0.25}%, rgba(${ground}, 0) 100%)`,
+        },
+      ]}
     />
   );
 }
