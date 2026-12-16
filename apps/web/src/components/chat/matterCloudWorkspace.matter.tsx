@@ -1,4 +1,10 @@
-import { CLAUDE_CLOUD_ADDON_ID, type ProjectId } from "@t3tools/contracts";
+import {
+  CLAUDE_CLOUD_ADDON_ID,
+  type ProjectId,
+  ProviderDriverKind,
+  type ProviderInstanceId,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { CloudIcon } from "lucide-react";
@@ -23,6 +29,7 @@ import { toastManager } from "../ui/toast";
  * `EnvMode` stays `local | worktree`, so the choice is kept here, per draft, for this page.
  */
 export const MATTER_CLOUD_WORKSPACE_VALUE = "cloud";
+const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 
 let cloudDrafts: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
@@ -103,28 +110,49 @@ export function MatterCloudWorkspaceRadioItem({ offered }: { offered: boolean })
   );
 }
 
+/** What the composer had picked when Send was pressed. */
+export interface MatterCloudSendChoice {
+  readonly runtimeMode: RuntimeMode;
+  readonly driver: ProviderDriverKind | null;
+  readonly instanceId: ProviderInstanceId | null;
+}
+
 /**
- * The composer's send for a draft set to Cloud: launches the session with the prompt and opens
- * it. Returns false when the draft isn't set to Cloud, so the normal send runs.
+ * The composer's send for a draft set to Cloud: launches the session with the prompt, the
+ * composer's permission mode and, when a Claude account is picked, that account, and opens it.
+ * Returns false when the draft isn't set to Cloud, so the normal send runs.
  */
 export function useMatterCloudDraftSend(input: {
   readonly draftId: DraftId | null;
   readonly composerDraftTarget: ComposerThreadTarget;
   readonly projectId: ProjectId | null;
-}): (prompt: string) => boolean {
+}): (prompt: string, choice: MatterCloudSendChoice) => boolean {
   const gt = useGT();
   const config = useMatterApiConfig();
   const navigate = useNavigate();
   const workspace = useMatterCloudWorkspace(input.draftId);
   const setPrompt = useComposerDraftStore((store) => store.setPrompt);
-  return (prompt) => {
+  return (prompt, choice) => {
     if (!workspace.selected || input.draftId === null) return false;
     const text = prompt.trim();
     if (text === "" || config === null || input.projectId === null) return true;
     const { draftId, composerDraftTarget, projectId } = input;
     setPrompt(composerDraftTarget, "");
     const toastId = toastManager.add({ type: "loading", title: gt`Starting a cloud session…` });
-    void launchClaudeCloudSession(config, { prompt: text, projectId }).then(
+    const permission =
+      choice.runtimeMode === "full-access"
+        ? { permissionLevel: "auto" as const, fullAccess: true }
+        : { permissionLevel: choice.runtimeMode };
+    const account =
+      choice.driver === CLAUDE_DRIVER && choice.instanceId !== null
+        ? { instanceId: choice.instanceId }
+        : {};
+    void launchClaudeCloudSession(config, {
+      prompt: text,
+      projectId,
+      ...permission,
+      ...account,
+    }).then(
       async (result) => {
         toastManager.close(toastId);
         for (const warning of result.warnings) toastManager.add({ type: "info", title: warning });

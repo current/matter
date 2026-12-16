@@ -2127,7 +2127,16 @@ export function useComposerSend(input: ComposerSendInput) {
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
     args[0]?.preventDefault();
-    if (!args[3] && !args[4] && matterCloudSend(promptRef.current)) return;
+    const cloudCtx = args[3] || args[4] ? null : composerRef.current?.getSendContext();
+    if (
+      cloudCtx &&
+      matterCloudSend(promptRef.current, {
+        runtimeMode,
+        driver: cloudCtx.selectedProvider,
+        instanceId: cloudCtx.selectedModelSelection.instanceId,
+      })
+    )
+      return;
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
     if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);
