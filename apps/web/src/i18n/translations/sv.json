@@ -29775,5 +29775,11 @@
   "7800498c2a9d0972": "Bara ägaren kan svara på den här begäran.",
   "8938d69d147dbe3f": "Avböj",
   "f26a0fc98ac9d7e7": "Godkänn",
-  "2ce25cbd97c6d683": "Svara"
+  "2ce25cbd97c6d683": "Svara",
+  "5cc048b5c1a0c0f2": [
+    "Gästers meddelanden körs på din personliga ",
+    ["plan"],
+    "-plan, vars villkor inte tillåter att du delar den med andra."
+  ],
+  "9eedbd915f56610b": "Gästers meddelanden körs på den här trådens konto. Om det är en personlig plan tillåter villkoren troligen inte att du delar den med andra."
 }

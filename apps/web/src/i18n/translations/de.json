@@ -30071,5 +30071,11 @@
   "7800498c2a9d0972": "Nur der Besitzer kann diese Anfrage beantworten.",
   "8938d69d147dbe3f": "Ablehnen",
   "f26a0fc98ac9d7e7": "Genehmigen",
-  "2ce25cbd97c6d683": "Antworten"
+  "2ce25cbd97c6d683": "Antworten",
+  "5cc048b5c1a0c0f2": [
+    "Nachrichten von Gästen laufen über dein persönliches ",
+    ["plan"],
+    "-Abo, dessen Bedingungen nicht erlauben, es mit anderen zu teilen."
+  ],
+  "9eedbd915f56610b": "Nachrichten von Gästen laufen über das Konto dieses Threads. Ist es ein persönliches Abo, erlauben seine Bedingungen wahrscheinlich nicht, es mit anderen zu teilen."
 }

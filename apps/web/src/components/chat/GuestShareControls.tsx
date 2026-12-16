@@ -56,6 +56,7 @@ import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { GuestMessageAttachments } from "./GuestMessageAttachments";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
+import { MatterGuestPlanNote } from "./MatterGuestPlanNote.matter";
 import { canIssueGuestLink, guestLinkDestinations } from "./guestShareAvailability";
 import { guestShareDialog } from "./guestShareDialogState";
 import { useHandoffProject } from "./useHandoffProject";
@@ -368,6 +369,12 @@ function GuestShareDialog({
                           questions and approvals.
                         </T>
                       </span>
+                      <MatterGuestPlanNote
+                        threadRef={threadRef}
+                        environmentId={
+                          moved?.environmentId ?? target?.environmentId ?? threadRef.environmentId
+                        }
+                      />
                     </span>
                   </label>
                 </RadioGroup>

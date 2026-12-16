@@ -29988,5 +29988,11 @@
   "7800498c2a9d0972": "Só o dono pode responder a esta solicitação.",
   "8938d69d147dbe3f": "Recusar",
   "f26a0fc98ac9d7e7": "Aprovar",
-  "2ce25cbd97c6d683": "Responder"
+  "2ce25cbd97c6d683": "Responder",
+  "5cc048b5c1a0c0f2": [
+    "As mensagens dos convidados vão rodar no seu plano pessoal do ",
+    ["plan"],
+    ", cujos termos não permitem compartilhá-lo com outras pessoas."
+  ],
+  "9eedbd915f56610b": "As mensagens dos convidados rodam na conta desta thread. Se for um plano pessoal, provavelmente seus termos não permitem compartilhá-lo com outras pessoas."
 }

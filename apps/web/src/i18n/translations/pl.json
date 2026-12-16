@@ -31688,5 +31688,11 @@
   "7800498c2a9d0972": "Tylko właściciel może odpowiedzieć na tę prośbę.",
   "8938d69d147dbe3f": "Odrzuć",
   "f26a0fc98ac9d7e7": "Zatwierdź",
-  "2ce25cbd97c6d683": "Odpowiedz"
+  "2ce25cbd97c6d683": "Odpowiedz",
+  "5cc048b5c1a0c0f2": [
+    "Wiadomości gości będą korzystać z twojego osobistego planu ",
+    ["plan"],
+    ", którego warunki nie pozwalają udostępniać go innym osobom."
+  ],
+  "9eedbd915f56610b": "Wiadomości gości korzystają z konta tego wątku. Jeśli to plan osobisty, jego warunki prawdopodobnie nie pozwalają udostępniać go innym osobom."
 }

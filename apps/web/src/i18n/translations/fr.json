@@ -30134,5 +30134,11 @@
   "7800498c2a9d0972": "Seul le propriétaire peut répondre à cette demande.",
   "8938d69d147dbe3f": "Refuser",
   "f26a0fc98ac9d7e7": "Approuver",
-  "2ce25cbd97c6d683": "Répondre"
+  "2ce25cbd97c6d683": "Répondre",
+  "5cc048b5c1a0c0f2": [
+    "Les messages des invités utiliseront ton forfait personnel ",
+    ["plan"],
+    ", dont les conditions n'autorisent pas le partage avec d'autres personnes."
+  ],
+  "9eedbd915f56610b": "Les messages des invités utilisent le compte de ce fil. S'il s'agit d'un forfait personnel, ses conditions n'autorisent probablement pas le partage avec d'autres personnes."
 }
