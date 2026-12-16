@@ -79,7 +79,11 @@ function GuestApprovalCard({
     setBusy(false);
   };
   return (
-    <section className={CARD} aria-label={gt`The agent asks for approval`}>
+    <section
+      className={CARD}
+      aria-label={gt`The agent asks for approval`}
+      data-matter-guest-request=""
+    >
       <p className="font-medium">
         <T>The agent asks for approval</T>
       </p>
@@ -138,7 +142,11 @@ function GuestQuestionCard({
   const update = (questionId: string, draft: PendingUserInputDraftAnswer) =>
     setDrafts((current) => ({ ...current, [questionId]: draft }));
   return (
-    <section className={CARD} aria-label={gt`The agent asks a question`}>
+    <section
+      className={CARD}
+      aria-label={gt`The agent asks a question`}
+      data-matter-guest-request=""
+    >
       {input.questions.map((question) => (
         <div key={question.id} className="flex flex-col gap-1.5">
           <p className="font-medium">{question.header}</p>

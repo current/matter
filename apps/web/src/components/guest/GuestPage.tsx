@@ -539,7 +539,10 @@ function GuestThread({
                 />
               ) : null}
               {access === "view" ? (
-                <p className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground">
+                <p
+                  className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground"
+                  data-matter-guest-view-only=""
+                >
                   <T>You can watch this thread. The owner has not let you send messages.</T>
                 </p>
               ) : (

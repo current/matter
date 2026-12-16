@@ -342,11 +342,15 @@ function GuestShareDialog({
             ) : (
               <>
                 <RadioGroup
+                  data-matter-guest-access=""
                   aria-label={gt`What the guest can do`}
                   value={access}
                   onValueChange={(value) => setAccess(value as GuestShareAccess)}
                 >
-                  <label className="flex items-start gap-2.5 text-sm">
+                  <label
+                    className="flex items-start gap-2.5 text-sm"
+                    data-matter-guest-access-option=""
+                  >
                     <Radio className="mt-0.5" value="view" disabled={busy} />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="font-medium">
@@ -356,8 +360,12 @@ function GuestShareDialog({
                         <T>Watches the thread live. They cannot send messages or act on it.</T>
                       </span>
                     </span>
+                    <CheckIcon aria-hidden className="hidden" data-matter-guest-access-check="" />
                   </label>
-                  <label className="flex items-start gap-2.5 text-sm">
+                  <label
+                    className="flex items-start gap-2.5 text-sm"
+                    data-matter-guest-access-option=""
+                  >
                     <Radio className="mt-0.5" value="full" disabled={busy || !canGrantFull} />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="font-medium">
@@ -376,6 +384,7 @@ function GuestShareDialog({
                         }
                       />
                     </span>
+                    <CheckIcon aria-hidden className="hidden" data-matter-guest-access-check="" />
                   </label>
                 </RadioGroup>
                 {access === "full" ? (
@@ -391,7 +400,7 @@ function GuestShareDialog({
                   </Alert>
                 ) : null}
                 {machines.length > 0 || machine !== HERE ? (
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-1.5" data-matter-guest-machine="">
                     <span className="text-sm font-medium">
                       <T context="machine the shared thread runs on">Run on</T>
                     </span>

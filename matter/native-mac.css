@@ -704,6 +704,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
@@ -719,7 +720,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
 html[data-matter-native]
@@ -754,6 +756,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
@@ -768,7 +771,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
 html[data-matter-native]
@@ -797,6 +801,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
@@ -814,7 +819,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before,
 html[data-matter-native]
@@ -861,6 +867,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
@@ -879,7 +886,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):is(
     :hover,
@@ -924,6 +932,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
@@ -942,7 +951,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):active:not(
     :disabled,
@@ -1027,7 +1037,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"][data-variant="default"],
 html[data-matter-native]
@@ -1057,7 +1068,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
@@ -1082,7 +1094,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"][data-variant="default"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
@@ -1162,6 +1175,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-guest-request] [data-variant="ghost-muted"],
     [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
@@ -1180,7 +1194,8 @@ html[data-matter-native]
     [data-matter-feed-card="ask"],
     [data-matter-feed-card="failed"],
     [data-matter-bot-stage],
-    [data-mbi-actions]
+    [data-mbi-actions],
+    [data-matter-guest-request]
   )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible,
 html[data-matter-native]
