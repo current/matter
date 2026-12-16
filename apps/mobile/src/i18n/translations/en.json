@@ -18514,5 +18514,14 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Downloaded",
   "d059498d70a6a602": "Cancels the download",
-  "83a613b5ead26d45": "Downloads this model"
+  "83a613b5ead26d45": "Downloads this model",
+  "57dd935cb5234e6e": "Default",
+  "2a93f900525c6b18": "Blue",
+  "4f3edab46d634b02": "Green",
+  "07c5edb1fc89af33": "Sent Messages",
+  "1290a85deeb1dc98": "The color of the messages you send. Blue and Green use white text.",
+  "857a3f34b5b451a6": "Want me to run the tests?",
+  "a0d273f78b73a1f9": "Yes, go ahead.",
+  "ff99014556b957c1": "Talk with the agent while it works",
+  "2fdcce3d4c0d5d92": "Connect to this chat's machine to use Voice Mode."
 }

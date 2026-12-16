@@ -89,7 +89,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 - **composer** — one shelf: attach, `@` and `/` up front, a plan or goal pill, the model picker, dictation and send. project, branch, workspace and permissions sit underneath.
 - **predictions** — after each turn the empty composer offers your likely next message, for every provider. tab or → takes it.
 - **replies** — reply to any message. the reply shows above your message and jumps back to the original.
-- **new messages scroll to top** — the message you send rises to the top and the reply streams in below it without the chat moving.
+- **new messages scroll to top** — short exchanges stay together. after a long reply, your next message rises into view with room for the answer below.
 - **thread recap** — a short goal, done so far, where it stands and next for any long chat, made only when you ask and copyable for hand-offs.
 - **no surprise archiving** — a merged pull request no longer archives its thread. the open thread asks instead.
 - **streaming text and ai status** — pick how replies arrive (instant, blur reveal, soft fade, rise, smooth pace, ink, line settle, phrase) and let the working row name what the agent is doing.
@@ -111,7 +111,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 
 ### iphone, ipad and duo
 
-a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. android keeps the classic app.
+a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. choose blue or green for your own bubbles in settings → appearance. android keeps the classic app.
 
 with bots enabled, the ios sidebar shows up to four bot tiles and three rooms above your projects. pin bots in all bots to keep them near the top. tap recents to switch back to activity order.
 
@@ -134,7 +134,7 @@ a local design canvas beside your chats. agents draw frames you edit, comment on
 ### voice and the island
 
 - **matter island** — the notch shows what your agents are doing. hover to answer approvals, click to type a prompt or task, or drop files on it.
-- **voice mode** — ask about the open chat or bot on mac or iphone, with barge-in and natural voices. a double tap of right option goes hands-free; hold it to talk. threads start only when you ask.
+- **voice mode** — ask about the open chat or bot on mac or iphone, even while its text reply is coming in. a double tap of right option goes hands-free; hold it to talk. threads start only when you ask.
 - **on iphone** — a live activity, lock screen controls, siri and the action button.
 
 ### more add-ons

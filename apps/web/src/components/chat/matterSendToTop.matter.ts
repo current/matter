@@ -1,7 +1,5 @@
 import {
   SEND_TO_TOP_ANCHOR_OFFSET,
-  pinnedMessageMaxHeight,
-  pinnedMessageTop,
   sendToTopFinished,
   sendToTopProgress,
 } from "@t3tools/client-runtime/matter/send-to-top";
@@ -9,6 +7,8 @@ import type { LegendListRef } from "@legendapp/list/react";
 import { useLayoutEffect, useState } from "react";
 
 import { observeResize } from "../../lib/observeResize";
+import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { releasableEndSpace, resolveSendPlacement } from "./matterSendPlacement.matter";
 import type { TimelineViewport } from "./timelineViewport";
 
 export {
@@ -28,17 +28,46 @@ function bubbleElement(row: HTMLElement): HTMLElement {
 const FRAME_MS = 1000 / 60;
 const MAX_WAIT_MS = 400;
 
-/**
- * Lifts a sent bubble under the chat's top edge on ChatGPT's curve. When layout
- * above moves it mid-rise (a work log folding), the rise carries on from there
- * instead of scrolling back. Resolves true once it rests, false when abandoned.
- */
-export function liftSentMessage(input: {
+/** The previous exchange's start: the nearest user message above the sent one. */
+function previousUserRowId(list: LegendListRef, anchorIndex: number): string | undefined {
+  const rows = list.getState().data as ReadonlyArray<MessagesTimelineRow>;
+  for (let index = anchorIndex - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (row?.kind === "message" && row.message.role === "user") return row.id;
+  }
+  return undefined;
+}
+
+interface LiftInput {
   readonly list: LegendListRef;
   readonly anchorIndex: number;
   readonly composerInset: () => number;
   readonly isCurrent: () => boolean;
-}): Promise<boolean> {
+  readonly onRest?: ((top: number) => void) | undefined;
+  /** The scroll the message was sent at, before the list followed the new end; `null` when it was sent from far above. */
+  readonly sentFromScrollTop?: number | null | undefined;
+}
+
+const CLAIM_SCROLL_MAX_MS = 100;
+
+/**
+ * Moves a sent bubble to its rest (`resolveSendPlacement`) on ChatGPT's curve,
+ * reporting the rest first so the room kept below matches it. Layout above
+ * moving it mid-rise carries the rise on from there. Resolves true once it rests.
+ */
+export async function liftSentMessage(input: LiftInput): Promise<boolean> {
+  const scrollNode = input.list.getScrollableNode();
+  if (!scrollNode) return false;
+  // The rise scrolls the DOM itself. A list scroll request in place first ends the
+  // list's initial scroll to the end, which it retries and would pull the message down.
+  await Promise.race([
+    input.list.scrollToOffset({ offset: scrollNode.scrollTop, animated: false }),
+    new Promise((resolve) => setTimeout(resolve, CLAIM_SCROLL_MAX_MS)),
+  ]);
+  return input.isCurrent() ? riseSentMessage(input) : false;
+}
+
+function riseSentMessage(input: LiftInput): Promise<boolean> {
   const scrollNode = input.list.getScrollableNode();
   const row = input.list.getState().data[input.anchorIndex] as { readonly id?: string } | undefined;
   const rowId = row?.id;
@@ -51,12 +80,45 @@ export function liftSentMessage(input: {
   };
   const start = measure();
   if (!start) return Promise.resolve(false);
-  const restTop = pinnedMessageTop({
+  const visibleHeight = scrollNode.clientHeight - input.composerInset();
+  // Where the message landed at the scroll it was sent at: placement judges that view.
+  const contentTop = start.top + scrollNode.scrollTop;
+  const sentScrollTop =
+    input.sentFromScrollTop === null
+      ? contentTop - visibleHeight
+      : (input.sentFromScrollTop ?? scrollNode.scrollTop);
+  const landedTop = contentTop - sentScrollTop;
+  const predecessorDistance = (): number | null => {
+    const previousId = previousUserRowId(input.list, input.anchorIndex);
+    if (previousId === undefined) return null;
+    const previous = rowElement(scrollNode, previousId);
+    if (previous) {
+      return (
+        start.top - (previous.getBoundingClientRect().top - scrollNode.getBoundingClientRect().top)
+      );
+    }
+    // Scrolled far from it, the previous exchange may not be mounted; the list still knows where it is.
+    const state = input.list.getState();
+    const anchorPosition = state.positionByKey(rowId);
+    const previousPosition = state.positionByKey(previousId);
+    const anchorRow = rowElement(scrollNode, rowId);
+    if (anchorPosition === undefined || previousPosition === undefined || !anchorRow) return null;
+    const lead =
+      start.top - (anchorRow.getBoundingClientRect().top - scrollNode.getBoundingClientRect().top);
+    return anchorPosition + lead - previousPosition;
+  };
+  const restTop = resolveSendPlacement({
+    top: landedTop,
+    height: start.height,
+    scrollTop: sentScrollTop,
+    visibleHeight,
+    predecessorDistance: predecessorDistance(),
     anchorOffset: SEND_TO_TOP_ANCHOR_OFFSET,
-    messageHeight: start.height,
-    visibleHeight: scrollNode.clientHeight - input.composerInset(),
-  });
-  let from = start.top;
+  }).top;
+  input.onRest?.(restTop);
+  // The rise starts where the message landed; one sent below the fold starts at
+  // the bottom edge, so the rise never sweeps the whole history past.
+  let from = Math.min(landedTop, Math.max(restTop, visibleHeight));
   let placed = start.top;
   /** Whether the scroll fell short of the curve: the room below isn't laid out yet. */
   const place = (progress: number): boolean => {
@@ -130,53 +192,37 @@ export function pinnedReplyRunsPastEnd(
   return contentLength - scroll - scrollLength - reservedSpace > PAST_END_PX;
 }
 
-/** How much of a tall sent message stays in view once pinned, so its reply still shows below it. */
-export function useMatterPinnedMessageMaxHeight(
-  viewport: HTMLElement | null,
-  composerInset: number,
-  enabled: boolean,
-): number | undefined {
-  const [measured, setMeasured] = useState<{
-    readonly viewport: HTMLElement;
-    readonly height: number;
-  } | null>(null);
-  const target = enabled ? viewport : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks the chat viewport's height, which changes only when the window or panes resize
-  useLayoutEffect(() => {
-    if (!target) return;
-    const read = () => {
-      const height = target.clientHeight;
-      setMeasured((current) =>
-        current?.viewport === target && current.height === height
-          ? current
-          : { viewport: target, height },
-      );
-    };
-    read();
-    return observeResize(target, read);
-  }, [target]);
-  if (!target || measured?.viewport !== target) return undefined;
-  return pinnedMessageMaxHeight(measured.height - composerInset);
-}
-
 /**
  * Room reserved above the pinned bubble for rows a message leads with (a model
  * switch, a fresh session), which the server's copy can bring after the rise.
  */
 const LEAD_ROOM = 48;
 
+/** Quiet time after the reader's last scroll before unused room below goes. */
+const RELEASE_SPACE_DELAY_MS = 150;
+
 /**
- * Keeps a sent bubble pinned: reports how far the rows it leads with reach
- * above it (so LegendList reserves room for them), and while it rests at the
- * pin, holds it there through layout changes before they paint (lead rows
- * arriving, a work log above folding). The reader's input lets go.
+ * Holds a resting sent bubble through layout changes above it and reports its
+ * lead rows' reach (`lead`). The reader's input lets go; after they scroll,
+ * room below that is off screen goes (`trim`, added to the anchor offset).
  */
 export function useMatterSentMessagePin(
   viewport: HTMLElement | null,
   rowId: string | null,
   navigation: () => TimelineViewport | null,
-): { readonly lead: number; readonly room: number } {
+  measures: {
+    /** Where the bubble rests, from the chat's top edge. */
+    readonly restTop: () => number;
+    /** The room the list keeps below the turn now. */
+    readonly endSpace: () => number;
+    readonly composerInset: () => number;
+    /** The row is laid out in the list. */
+    readonly found: () => void;
+  },
+): { readonly lead: number; readonly room: number; readonly trim: number } {
   const [lead, setLead] = useState<{ readonly rowId: string; readonly px: number } | null>(null);
+  const [trim, setTrim] = useState<{ readonly rowId: string; readonly px: number } | null>(null);
+  const { restTop, endSpace, composerInset, found: onFound } = measures;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the pinned row's DOM, which LegendList lays out outside React's commit
   useLayoutEffect(() => {
     if (!viewport || rowId === null) return;
@@ -195,11 +241,15 @@ export function useMatterSentMessagePin(
     };
     const keep = (row: HTMLElement, scroller: HTMLElement) => {
       let resting = false;
+      let released = false;
+      let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+      // The end space a release was computed from, until the list applies it.
+      let releasedFrom: number | null = null;
       let height = scroller.scrollHeight;
       let ownScrollTop: number | null = null;
       const hold = () => {
         height = scroller.scrollHeight;
-        const drift = pin(row, scroller) - SEND_TO_TOP_ANCHOR_OFFSET;
+        const drift = pin(row, scroller) - restTop();
         if (!resting) {
           resting = Math.abs(drift) <= 1;
           return;
@@ -208,10 +258,28 @@ export function useMatterSentMessagePin(
         scroller.scrollTop += drift;
         ownScrollTop = scroller.scrollTop;
       };
+      const releaseSpace = () => {
+        releaseTimer = undefined;
+        const space = endSpace();
+        // The list has not applied the last release yet; the next scroll tries again.
+        if (space === releasedFrom) return;
+        const px = releasableEndSpace({
+          endSpace: space,
+          hiddenBelow: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
+          composerInset: composerInset(),
+        });
+        if (px < 1) return;
+        releasedFrom = space;
+        setTrim((current) => ({ rowId, px: (current?.rowId === rowId ? current.px : 0) + px }));
+      };
       // The browser clamps the scroll when content above folds away, so only a
       // scroll with no layout change behind it (a jump) lets go here; the
       // reader's input lets go through the viewport's navigation.
       const onScroll = () => {
+        if (released) {
+          clearTimeout(releaseTimer);
+          releaseTimer = setTimeout(releaseSpace, RELEASE_SPACE_DELAY_MS);
+        }
         if (scroller.scrollTop === ownScrollTop) return;
         ownScrollTop = null;
         if (resting && scroller.scrollHeight === height) resting = false;
@@ -222,11 +290,14 @@ export function useMatterSentMessagePin(
         hold,
       );
       const stopListening = navigation()?.subscribe((input) => {
-        if (input.source !== "pointer" || input.onScrollbar) resting = false;
+        if (input.source === "pointer" && !input.onScrollbar) return;
+        resting = false;
+        released = true;
       });
       scroller.addEventListener("scroll", onScroll, { passive: true });
       hold();
       return () => {
+        clearTimeout(releaseTimer);
         stopObserving();
         stopListening?.();
         scroller.removeEventListener("scroll", onScroll);
@@ -235,8 +306,10 @@ export function useMatterSentMessagePin(
     const find = () => {
       const row = rowElement(viewport, rowId);
       const scroller = row?.closest<HTMLElement>(".messages-timeline-scroll");
-      if (row && scroller) stop = keep(row, scroller);
-      else if (attempts > 0) {
+      if (row && scroller) {
+        stop = keep(row, scroller);
+        onFound();
+      } else if (attempts > 0) {
         attempts -= 1;
         frame = requestAnimationFrame(find);
       }
@@ -246,7 +319,11 @@ export function useMatterSentMessagePin(
       cancelAnimationFrame(frame);
       stop?.();
     };
-  }, [navigation, viewport, rowId]);
+  }, [composerInset, endSpace, navigation, onFound, restTop, viewport, rowId]);
   const px = lead?.rowId === rowId ? lead.px : 0;
-  return { lead: px, room: Math.max(LEAD_ROOM, px) };
+  return {
+    lead: px,
+    room: Math.max(LEAD_ROOM, px),
+    trim: trim?.rowId === rowId ? trim.px : 0,
+  };
 }

@@ -30,6 +30,8 @@ export interface SendPinState {
   readonly tick: SharedValue<number>;
   /** The transcript's opacity, dipped under Reduce Motion in place of the rise. */
   readonly fade: SharedValue<number>;
+  /** The most room the pin may keep once the reader has scrolled it (it only shrinks), or -1. */
+  readonly cap: SharedValue<number>;
 }
 
 export function makeSendPinState(): SendPinState {
@@ -42,6 +44,7 @@ export function makeSendPinState(): SendPinState {
     armedAt: makeMutable(-1),
     tick: makeMutable(0),
     fade: makeMutable(1),
+    cap: makeMutable(-1),
   };
 }
 
@@ -54,6 +57,81 @@ export function letGoOfRise(pin: SendPinState) {
     duration: MATTER_REDUCED_FADE_MS / 2,
     reduceMotion: ReduceMotion.Never,
   });
+}
+
+/** The reader scrolls a pinned turn: from now on its room only shrinks (`trimmedReserve`). */
+export function capPinRoom(pin: SendPinState) {
+  "worklet";
+  if (pin.phase.value === PIN_NONE) return;
+  letGoOfRise(pin);
+  if (pin.cap.value < 0) pin.cap.value = pin.reserve.value;
+}
+
+/** Jump to Latest: the chat follows its end again, with no room kept below the reply. */
+export function endPin(pin: SendPinState) {
+  "worklet";
+  if (pin.phase.value === PIN_NONE) return;
+  letGoOfRise(pin);
+  pin.reserve.value = 0;
+  pin.cap.value = -1;
+  pin.phase.value = PIN_NONE;
+}
+
+/** Clear space between the bar's soft edge and a sent bubble's top. */
+export const SEND_HEADER_GAP = 12;
+/** The reply keeps at least this much room under a message that stays below its predecessor… */
+const REPLY_ROOM_MIN = 96;
+/** …or this share of what shows between the header and the composer, whichever is more. */
+const REPLY_ROOM_SHARE = 0.25;
+
+export function sentReplyRoom(usableHeight: number): number {
+  "worklet";
+  return Math.max(REPLY_ROOM_MIN, Math.round(Math.max(0, usableHeight) * REPLY_ROOM_SHARE));
+}
+
+/** Keep a short exchange together when it leaves room for a reply. Otherwise clear the header, even for tall sends. */
+export function sentMessageRest(input: {
+  /** Where the header (bar, soft edge and gap) ends: a bubble's top goes no higher. */
+  readonly clearTop: number;
+  /** The row's padding above its bubble. */
+  readonly lead: number;
+  /** Where the composer (and the keyboard under it) starts. */
+  readonly usableBottom: number;
+  /** The sent row's height, its lead included. */
+  readonly messageHeight: number;
+  /** From the top of the previous exchange (its user message) to this row. */
+  readonly turnAbove: number;
+  /** From the transcript's first row (or its Load Earlier header) to this row. */
+  readonly allAbove: number;
+}): number {
+  "worklet";
+  const top = input.clearTop - input.lead;
+  const room = sentReplyRoom(input.usableBottom - input.clearTop);
+  const fits = (above: number) => top + above + input.messageHeight + room <= input.usableBottom;
+  if (fits(input.allAbove)) return top + Math.max(0, input.allAbove);
+  if (input.turnAbove < input.allAbove && fits(input.turnAbove)) {
+    return top + Math.max(0, input.turnAbove);
+  }
+  return top;
+}
+
+/** Reserve through the composer and keyboard so dismissing the keyboard leaves the scroll offset in range. */
+export function pinnedTurnRoom(input: {
+  readonly pageHeight: number;
+  readonly restTop: number;
+  readonly belowTop: number;
+  readonly cap: number;
+}): number {
+  "worklet";
+  const room = Math.max(0, input.pageHeight - input.restTop - input.belowTop);
+  return input.cap < 0 ? room : Math.min(room, input.cap);
+}
+
+/** Trim only offscreen space. Use measurements from the same layout so repeated events cannot double-count it. */
+export function trimmedReserve(laid: number, cap: number, belowListBottom: number): number {
+  "worklet";
+  const trimmed = belowListBottom > 0.5 ? Math.max(0, laid - belowListBottom) : laid;
+  return cap < 0 ? trimmed : Math.min(trimmed, cap);
 }
 
 /** A waiting message older than this when it shows was not just sent (an outbox restored). */

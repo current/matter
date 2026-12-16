@@ -19897,5 +19897,14 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Pobrane",
   "d059498d70a6a602": "Anuluje pobieranie",
-  "83a613b5ead26d45": "Pobierz ten model"
+  "83a613b5ead26d45": "Pobierz ten model",
+  "57dd935cb5234e6e": "Domyślny",
+  "2a93f900525c6b18": "Niebieski",
+  "4f3edab46d634b02": "Zielony",
+  "07c5edb1fc89af33": "Wysłane wiadomości",
+  "1290a85deeb1dc98": "Kolor wysyłanych wiadomości. Niebieski i Zielony używają białego tekstu.",
+  "857a3f34b5b451a6": "Uruchomić testy?",
+  "a0d273f78b73a1f9": "Tak, śmiało.",
+  "ff99014556b957c1": "Rozmawiaj z agentem podczas jego pracy",
+  "2fdcce3d4c0d5d92": "Połącz się z komputerem tego czatu, aby używać trybu głosowego."
 }

@@ -18872,5 +18872,14 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Téléchargé",
   "d059498d70a6a602": "Annule le téléchargement",
-  "83a613b5ead26d45": "Télécharge ce modèle"
+  "83a613b5ead26d45": "Télécharge ce modèle",
+  "57dd935cb5234e6e": "Par défaut",
+  "2a93f900525c6b18": "Bleu",
+  "4f3edab46d634b02": "Vert",
+  "07c5edb1fc89af33": "Messages envoyés",
+  "1290a85deeb1dc98": "La couleur des messages que vous envoyez. Bleu et Vert utilisent du texte blanc.",
+  "857a3f34b5b451a6": "Je lance les tests ?",
+  "a0d273f78b73a1f9": "Oui, vas-y.",
+  "ff99014556b957c1": "Parlez à l’agent pendant qu’il travaille",
+  "2fdcce3d4c0d5d92": "Connectez-vous à l’ordinateur de cette conversation pour utiliser le mode vocal."
 }

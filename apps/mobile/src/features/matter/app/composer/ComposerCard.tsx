@@ -36,6 +36,7 @@ import {
   ComposerMic,
   ComposerPlus,
   ComposerQuietChip,
+  ComposerVoiceBesideStop,
   COMPOSER_QUIET_INK,
   useComposerQuietInk,
 } from "./ComposerRow";
@@ -544,7 +545,9 @@ function ControlRow(props: {
     voice.controller.state.phase === "transcribing" ||
     voice.controller.state.phase === "post-processing" ||
     voice.controller.state.phase === "preparing";
-  const freeWidth = rowWidth - metrics.edgeInset * 2 - metrics.target * (rowMic ? 3 : 2);
+  const voiceBeside = controller.voiceBesideStop;
+  const rowTargets = 2 + (rowMic ? 1 : 0) + (voiceBeside ? 1 : 0);
+  const freeWidth = rowWidth - metrics.edgeInset * 2 - metrics.target * rowTargets;
   const fitted = composerRowChips({
     freeWidth,
     textScale: metrics.textScale,
@@ -644,6 +647,18 @@ function ControlRow(props: {
               metrics={metrics}
               disabled={!controller.source.canOperate || controller.locked || voice.micBusy}
               onPress={() => void voice.controller.start()}
+            />
+          ) : null}
+          {voiceBeside ? (
+            <ComposerVoiceBesideStop
+              metrics={metrics}
+              accessibilityLabel={voiceBeside.label}
+              accessibilityHint={voiceBeside.hint}
+              disabled={voiceBeside.disabled || controller.locked}
+              onPress={() => {
+                selectionHaptic();
+                voiceBeside.onPress();
+              }}
             />
           ) : null}
           <ComposerCircle

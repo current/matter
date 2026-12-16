@@ -107,6 +107,7 @@ import { chatWorkLabel } from "./chatWorkLabel";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { useSentBubbleColor } from "../ui/messageBubbleColor";
 import { MatterColors, MatterSpace, useMatterTintBubble } from "../ui/tokens";
 
 const BUBBLE_MAX_FRACTION = 0.8;
@@ -312,7 +313,6 @@ function ChatUserRow(props: {
   const transcript = useChatTranscript();
   const receipt = useSteerReceiptText(props.steer, transcript.agentName);
   const [expanded, setExpanded] = useState(false);
-  // In a bot's chat your messages take the accent, as Messages sends in blue; elsewhere they stay grey.
   const tintBubble = useMatterTintBubble();
   const presentation = resolveUserMessagePresentation({
     id: props.messageId,
@@ -348,11 +348,13 @@ function ChatUserRow(props: {
     matterReplyBubbleText(presentation.text, props.context),
   ).trim();
   const { height: windowHeight, fontScale } = useWindowDimensions();
-  const tinted = useBotChat() !== null;
-  const insetX = tinted ? BOT_BUBBLE_INSET_X : BUBBLE_INSET_X;
+  const botChat = useBotChat() !== null;
+  const preference = useSentBubbleColor();
+  const fill = (sender === null ? preference : null) ?? (botChat ? tintBubble : null);
+  const insetX = botChat ? BOT_BUBBLE_INSET_X : BUBBLE_INSET_X;
   const bubbleWidth = Math.min(
     Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION),
-    tinted ? botBubbleMax(fontScale) : Number.POSITIVE_INFINITY,
+    botChat ? botBubbleMax(fontScale) : Number.POSITIVE_INFINITY,
   );
   const long =
     bubbleText.length > BUBBLE_FOLD_CHARS || bubbleText.split("\n").length > BUBBLE_FOLD_LINES;
@@ -424,11 +426,11 @@ function ChatUserRow(props: {
       {presentation.assignmentFrom ? (
         <View
           accessibilityElementsHidden
-          style={[styles.assignment, tinted ? styles.botSender : null]}
+          style={[styles.assignment, botChat ? styles.botSender : null]}
         >
           <MSymbol name="bubble.left" size={13} weight="medium" color="secondaryLabel" />
           <MText
-            variant={tinted ? "caption1" : "footnote"}
+            variant={botChat ? "caption1" : "footnote"}
             weight="600"
             color="secondaryLabel"
             numberOfLines={1}
@@ -439,10 +441,10 @@ function ChatUserRow(props: {
       ) : sender !== null ? (
         <MText
           accessibilityElementsHidden
-          variant={tinted ? "caption1" : "footnote"}
+          variant={botChat ? "caption1" : "footnote"}
           color="secondaryLabel"
           numberOfLines={presentation.memoryUpkeep ? undefined : 1}
-          style={[styles.caption, tinted ? styles.botSender : null]}
+          style={[styles.caption, botChat ? styles.botSender : null]}
         >
           {sender}
         </MText>
@@ -458,9 +460,10 @@ function ChatUserRow(props: {
                   width: Math.min(shownWidth, bubbleWidth),
                   fontSize: transcript.markdownStyle.fontSize,
                   fontFamily: transcript.markdownStyle.fontFamily,
-                  bubble: tinted
-                    ? { light: tintBubble, dark: tintBubble, ink: MatterColors.white }
-                    : BUBBLE_HEX,
+                  bubble:
+                    fill !== null
+                      ? { light: fill, dark: fill, ink: MatterColors.white }
+                      : BUBBLE_HEX,
                 }
               : null
           }
@@ -488,7 +491,8 @@ function ChatUserRow(props: {
             style={[
               styles.bubble,
               { maxWidth: bubbleWidth },
-              tinted ? [styles.botUserBubble, { backgroundColor: tintBubble }] : null,
+              botChat ? styles.botUserBubble : null,
+              fill !== null ? { backgroundColor: fill } : null,
             ]}
           >
             <Text
@@ -502,7 +506,7 @@ function ChatUserRow(props: {
                   lineHeight: transcript.markdownStyle.lineHeight,
                   fontFamily: transcript.markdownStyle.fontFamily,
                 },
-                tinted ? { color: MatterColors.white } : null,
+                fill !== null ? { color: MatterColors.white } : null,
               ]}
               {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
             >
@@ -518,7 +522,7 @@ function ChatUserRow(props: {
                 }}
                 style={styles.foldButton}
               >
-                <MText variant="subheadline" weight="600" color={tinted ? "white" : "blue"}>
+                <MText variant="subheadline" weight="600" color={fill !== null ? "white" : "blue"}>
                   {folded ? gt`Show more` : gt`Show less`}
                 </MText>
               </Pressable>

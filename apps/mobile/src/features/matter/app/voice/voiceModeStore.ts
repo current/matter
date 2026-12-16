@@ -34,6 +34,7 @@ import {
   type VoiceActivityPhase,
 } from "./voiceActivity";
 import { voiceHapticFor, type VoiceHaptic } from "./voiceHaptics";
+import { voiceConnectionForScope, voiceScopeComplete } from "./voiceModeScope";
 import { currentVoiceOrbStyle } from "./voiceOrbStyleStore";
 import { saveVoiceTranscript, voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
 
@@ -251,13 +252,19 @@ function onRuntimeEvent(event: VoiceRuntimeEvent) {
 
 async function connect(scope: VoiceModeScope, token: number) {
   if (DEV_RUNTIME_URL) return startNative(DEV_RUNTIME_URL, scope);
-  const prepared = pickVoiceConnection(scope.environmentId);
+  const prepared = voiceConnectionForScope(scope, pickVoiceConnection);
   if (!prepared) {
     if (token === generation)
       commit(
         reduceVoiceRuntime(
           snapshot.runtime,
-          { type: "error", message: m(msg("Connect to a machine to use Voice Mode.")) },
+          {
+            type: "error",
+            message:
+              scope.threadId === null
+                ? m(msg("Connect to a machine to use Voice Mode."))
+                : m(msg("Connect to this chat's machine to use Voice Mode.")),
+          },
           Date.now(),
         ),
       );
@@ -315,7 +322,8 @@ const sameScope = (a: VoiceModeScope | null, b: VoiceModeScope) =>
 
 /** Starts Voice Mode for a chat or, with no thread, on its own; a session elsewhere ends first. */
 export function startVoiceMode(scope: VoiceModeScope) {
-  if (!native) return;
+  // A chat that can't name its machine starts nothing, rather than a session answered elsewhere.
+  if (!native || !voiceScopeComplete(scope)) return;
   if (snapshot.runtime.open && sameScope(snapshot.scope, scope)) {
     if (snapshot.runtime.paused || snapshot.runtime.error !== null) resumeVoiceMode();
     return;
@@ -406,7 +414,7 @@ function saveTurn(turn: VoiceRuntimeTurn) {
   const scope = snapshot.scope;
   const text = `${turn.text}\u0000${turn.cut ? "cut" : ""}`;
   if (!scope?.threadId || savedTurnText.get(turn.id) === text || !turn.text.trim()) return;
-  const prepared = pickVoiceConnection(scope.environmentId);
+  const prepared = voiceConnectionForScope(scope, pickVoiceConnection);
   if (!prepared) return;
   savedTurnText.set(turn.id, text);
   void saveVoiceTranscript(prepared, scope.threadId, transcriptMessage(turn)).catch(() => {

@@ -95,7 +95,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
       >
         <View style={[styles.glyph, { width: lane }]}>
           <MSymbol
-            name={failed ? "exclamationmark.triangle" : workStepGlyph(item)}
+            name={failed ? "exclamationmark.circle" : workStepGlyph(item)}
             size={glyph}
             weight={WORK_GLYPH_WEIGHT}
             color={failed ? "red" : live ? "label" : "secondaryLabel"}

@@ -34,6 +34,7 @@ import { MText } from "../../ui/MText";
 import { MCheckRow, MMenuRow, MSegmentedRow, MSliderRow, type MChoice } from "../kit/MSettingsRows";
 import { AppIconSection } from "./AppIconSection";
 import { InterfaceFontSection } from "./InterfaceFontSection";
+import { SentBubbleColorSection } from "./SentBubbleColorSection";
 import { StreamingTextSection } from "./StreamingTextSection";
 import { ThemeSwatch } from "./ThemeSwatch";
 import { useDevicePreferences } from "./useDevicePreferences";
@@ -59,6 +60,7 @@ export function AppearanceScreen() {
       <ThemeSections />
       <TextSection />
       <InterfaceFontSection />
+      <SentBubbleColorSection />
       <TerminalSection />
       <CodeSection />
       <ToolCallsSection />

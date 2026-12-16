@@ -1,3 +1,4 @@
+import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { useNavigation } from "@react-navigation/native";
 import {
   deriveMatterWhisperRows,
@@ -22,6 +23,7 @@ import { useGT, useMessages, plural, part } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import {
   Keyboard,
+  ScrollView,
   Pressable,
   StyleSheet,
   useColorScheme,
@@ -89,7 +91,9 @@ export function ChatWorkPill(props: {
 }) {
   const gt = useGT();
   const margin = useLayoutMargin();
-  const sideChats = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
+  const ground = useChatGround();
+  const linked = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
+  const sideChats = [...new Map(linked.map((chat) => [chat.id, chat])).values()];
   const hasSideChats = sideChats.length > 0;
   const serversQuery = useEnvironmentQuery(
     previewEnvironment.discoveredServers({ environmentId: props.environmentId, input: {} }),
@@ -139,11 +143,18 @@ export function ChatWorkPill(props: {
   const work = content === null ? null : <PillCapsule {...props} content={content} />;
 
   return (
-    <ComposerFold open={active || hasSideChats} anchor="bottom">
+    <ComposerFold
+      open={active || hasSideChats}
+      anchor="bottom"
+      style={{ backgroundColor: ground.hex }}
+    >
       {hasSideChats ? (
-        <SideChatLane key={props.threadId} margin={margin}>
+        <SideChatLane
+          key={JSON.stringify([props.environmentId, props.threadId])}
+          margin={margin}
+          chats={sideChats}
+        >
           {work}
-          <ThreadSideChatButtons sideChats={sideChats} renderPill={renderSideChatPill} />
         </SideChatLane>
       ) : work === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
@@ -154,7 +165,27 @@ export function ChatWorkPill(props: {
   );
 }
 
-function SideChatLane(props: { readonly margin: number; readonly children: ReactNode }) {
+function SideChatLane(props: {
+  readonly margin: number;
+  readonly children: ReactNode;
+  readonly chats: ReturnType<typeof useSideChats>;
+}) {
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const multiple = props.chats.length > 1;
+  if (!multiple && expanded) setExpanded(false);
+  const titles = new Map<string, number>();
+  if (expanded) {
+    for (const { title } of props.chats) titles.set(title, (titles.get(title) ?? 0) + 1);
+  }
+  const needs = props.chats.map(resolveThreadRequest);
+  const attention = needs.includes("approval")
+    ? MatterColors.orange
+    : needs.some((request) => request !== null)
+      ? MatterColors.blue
+      : null;
+  const label = gt`Side chats`;
+
   const ground = useChatGround().rgb;
   const width = useSharedValue(0);
   const content = useSharedValue(0);
@@ -170,22 +201,81 @@ function SideChatLane(props: { readonly margin: number; readonly children: React
     experimental_backgroundImage: `linear-gradient(to right, rgb(${ground}), rgba(${ground}, 0))`,
   };
   return (
-    <View style={{ marginHorizontal: props.margin - 6 }}>
-      <Animated.ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.pills}
-        onLayout={(event) => width.set(event.nativeEvent.layout.width)}
-        onContentSizeChange={(size) => content.set(size)}
-        onScroll={scroll}
-        scrollEventThrottle={16}
-      >
-        {props.children}
-      </Animated.ScrollView>
-      <Animated.View pointerEvents="none" style={[styles.edge, { left: 0 }, fade, left]} />
-      <Animated.View pointerEvents="none" style={[styles.edge, styles.rightEdge, fade, right]} />
-    </View>
+    <>
+      <View style={{ marginHorizontal: props.margin - 6 }}>
+        <Animated.ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.pills}
+          onLayout={(event) => width.set(event.nativeEvent.layout.width)}
+          onContentSizeChange={(size) => content.set(size)}
+          onScroll={scroll}
+          scrollEventThrottle={16}
+        >
+          {props.children}
+          {multiple ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              accessibilityLabel={label}
+              accessibilityValue={{ text: String(props.chats.length) }}
+              onPress={() => {
+                tapHaptic();
+                setExpanded(!expanded);
+              }}
+              style={styles.toggle}
+            >
+              <GlassControl radius={PILL_HEIGHT / 2}>
+                <View style={styles.sideChat}>
+                  <Glyph
+                    name="bubble.left.and.bubble.right"
+                    size={15}
+                    color={attention ?? undefined}
+                  />
+                  <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
+                    {label}
+                  </MText>
+                  <MText variant="footnote" tabular color="secondaryLabel">
+                    {props.chats.length}
+                  </MText>
+                  <Glyph name={expanded ? "chevron.up" : "chevron.down"} size={11} />
+                </View>
+              </GlassControl>
+            </Pressable>
+          ) : (
+            <ThreadSideChatButtons sideChats={props.chats} renderPill={renderSideChatPill} />
+          )}
+        </Animated.ScrollView>
+        <Animated.View pointerEvents="none" style={[styles.edge, { left: 0 }, fade, left]} />
+        <Animated.View pointerEvents="none" style={[styles.edge, styles.rightEdge, fade, right]} />
+      </View>
+      {expanded && multiple ? (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={[styles.chatList, { marginHorizontal: props.margin }]}
+        >
+          <ThreadSideChatButtons
+            sideChats={props.chats.map((chat, index) =>
+              (titles.get(chat.title) ?? 0) > 1
+                ? { ...chat, title: chat.title + " · " + (index + 1) }
+                : chat,
+            )}
+            onClose={() => setExpanded(false)}
+            renderPill={(title, indicator) => (
+              <View style={styles.chatChoice}>
+                <Glyph name="bubble.left" size={15} />
+                {indicator}
+                <MText variant="subheadline" numberOfLines={2} style={styles.choiceTitle}>
+                  {title}
+                </MText>
+                <Glyph name="chevron.right" size={11} />
+              </View>
+            )}
+          />
+        </ScrollView>
+      ) : null}
+    </>
   );
 }
 
@@ -487,6 +577,21 @@ const styles = StyleSheet.create({
   edge: { position: "absolute", top: 0, bottom: 4, width: 24 },
   rightEdge: { right: 0, transform: [{ scaleX: -1 }] },
   pills: { alignItems: "center", gap: 8, paddingHorizontal: 6, paddingBottom: 4 },
+  toggle: { paddingVertical: 4 },
+  chatList: {
+    maxHeight: 176,
+    marginBottom: 8,
+    borderRadius: 18,
+    backgroundColor: MatterColors.groupedCell,
+  },
+  chatChoice: {
+    minHeight: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+  },
+  choiceTitle: { flex: 1 },
   sideChat: {
     flexDirection: "row",
     alignItems: "center",

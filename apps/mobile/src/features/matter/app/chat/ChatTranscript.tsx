@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { ACCESSIBILITY_FONT_SCALE, BotGroupTailContext } from "./bot/BotChatContext";
 import {
-  SEND_TO_TOP_ANCHOR_OFFSET,
-  pinnedMessageTop,
   pinnedReplyPastEnd,
-  sendToTopEndRoom,
   sendToTopFinished,
   sendToTopLiftTop,
 } from "@t3tools/client-runtime/matter/send-to-top";
@@ -107,13 +104,18 @@ import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from
 import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
+import { FADE_BELOW_BAR } from "./ChatHeaderEdge";
 import {
   PIN_NONE,
   PIN_RESTING,
   PIN_RISING,
+  SEND_HEADER_GAP,
   SENT_ROW_LEAD,
-  letGoOfRise,
+  capPinRoom,
+  pinnedTurnRoom,
+  sentMessageRest,
   sentRowToPin,
+  trimmedReserve,
   type SendPinState,
 } from "./chatSendToTop";
 import {
@@ -267,19 +269,41 @@ const CHAT_SCROLL_EDGES = {
   left: "hidden",
   right: "hidden",
 } as const;
+// Under a bot's title capsule the messages pass the bar crisp: the capsule and the bar's glass
+// items carry their own material, so the top takes no blur.
+const CAPSULE_BAR_SCROLL_EDGES = { ...CHAT_SCROLL_EDGES, top: "hidden" } as const;
+
+/** Whether the bar over the transcript is a bot's title capsule (`ChatTranscript`'s `capsuleBar`). */
+const ChatCapsuleBarContext = createContext(false);
 
 /** The transcript's own handle on the native list, beside the keyboard library's. */
 const ChatScrollRefContext = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
 
+function ChatScrollContexts(props: {
+  readonly scrollRef: AnimatedRef<Animated.ScrollView>;
+  readonly capsuleBar: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ChatScrollRefContext value={props.scrollRef}>
+      <ChatCapsuleBarContext value={props.capsuleBar}>{props.children}</ChatCapsuleBarContext>
+    </ChatScrollRefContext>
+  );
+}
+
 function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated.ScrollView>) {
   const own = use(ChatScrollRefContext);
+  const capsuleBar = use(ChatCapsuleBarContext);
   const attach = (node: Animated.ScrollView | null) => {
     if (typeof ref === "function") ref(node);
     else if (ref) ref.current = node;
     own?.(node);
   };
   return (
-    <NativeScrollViewMarker style={styles.flex} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
+    <NativeScrollViewMarker
+      style={styles.flex}
+      scrollEdgeEffects={capsuleBar ? CAPSULE_BAR_SCROLL_EDGES : CHAT_SCROLL_EDGES}
+    >
       <Animated.ScrollView ref={attach} {...props} />
     </NativeScrollViewMarker>
   );
@@ -308,6 +332,7 @@ export function ChatTranscript({
   sendPin,
   sendToTop,
   source = null,
+  capsuleBar = false,
   ...props
 }: {
   readonly thread: ScopedThreadRef;
@@ -327,6 +352,8 @@ export function ChatTranscript({
   /** "New messages scroll to top": on, a sent message rests under the bar while its reply grows. */
   readonly sendToTop: boolean;
   readonly sendPin: SendPinState;
+  /** The bar shows a bot's title capsule, so the top edge leaves the messages unblurred. */
+  readonly capsuleBar?: boolean;
   readonly onPreview: (source: FilePreviewSource) => void;
   /** Whether the reader is more than a screen from the newest message. */
   readonly onFarFromEndChange: (far: boolean) => void;
@@ -808,7 +835,14 @@ export function ChatTranscript({
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const headRef = useAnimatedRef<View>();
   const markerRef = useAnimatedRef<View>();
+  const reserveRef = useAnimatedRef<View>();
   const contentTop = useSharedValue(0);
+  // How far below the bar a sent message's bubble starts: past the bar's soft edge (none under a
+  // bot's title capsule, which leaves the messages crisp), plus a gap.
+  const clearBelowBar = useSharedValue(0);
+  const clearance = (capsuleBar ? 0 : FADE_BELOW_BAR) + SEND_HEADER_GAP;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the pin reads the header's clearance on the UI thread
+  useEffect(() => clearBelowBar.set(clearance), [clearBelowBar, clearance]);
   const pinEnd = useFrameCallback(() => {
     if (!end.pinned.get() || end.dragging.get() || sendPin.phase.get() !== PIN_NONE) return;
     const list = measure(scrollRef);
@@ -842,7 +876,7 @@ export function ChatTranscript({
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       end.dragging.set(true);
-      letGoOfRise(sendPin);
+      capPinRoom(sendPin);
       // Holds sit below the end; a drag could pull them into view, so they all go now.
       end.epoch.set(end.epoch.get() + 1);
       end.holding.set(0);
@@ -859,6 +893,21 @@ export function ChatTranscript({
       if (end.dragging.get() || momentum.get()) {
         const atEnd = fromEnd <= FOLLOW_END_PT;
         end.pinned.set(atEnd);
+        // The reader scrolls a pinned turn: its room past the bottom edge goes as it scrolls out.
+        if (phase !== PIN_NONE && sendPin.cap.get() >= 0) {
+          const list = measure(scrollRef);
+          const marker = measure(markerRef);
+          const room = measure(reserveRef);
+          if (list !== null && marker !== null && room !== null) {
+            const kept = trimmedReserve(
+              room.height,
+              sendPin.cap.get(),
+              marker.pageY - (list.pageY + list.height),
+            );
+            sendPin.cap.set(kept);
+            if (kept !== sendPin.reserve.get()) sendPin.reserve.set(kept);
+          }
+        }
         // Scrolled to the end of a reply that ran past it, the chat follows its end again; with
         // room still below the reply, the end is where the message rests.
         if (phase === PIN_RESTING && atEnd && sendPin.reserve.get() <= 0.5) {
@@ -891,7 +940,18 @@ export function ChatTranscript({
   const pinIndex =
     pinKey === null ? -1 : shown.findIndex((item) => item.row.key === pinKey && !item.leaving);
   const pinRowRef = useAnimatedRef<View>();
-  const reserveRef = useAnimatedRef<View>();
+  // The exchange before the sent message starts at its user message; the message may stay below it.
+  let turnKey: string | null = null;
+  for (let index = pinIndex - 1; index >= 0; index -= 1) {
+    const { row, leaving } = shown[index]!;
+    if (leaving || (row.kind !== "user" && row.kind !== "pending")) continue;
+    turnKey = row.key;
+    break;
+  }
+  const turnRowRef = useAnimatedRef<View>();
+  const hasTurnRow = useSharedValue(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the pin measures the previous exchange on the UI thread only while its row is the one referenced
+  useLayoutEffect(() => hasTurnRow.set(turnKey !== null), [hasTurnRow, turnKey]);
   const containerRef = useAnimatedRef<View>();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the list's content view to the UI thread, which reads the rows' content offsets from it
   useLayoutEffect(() => {
@@ -905,6 +965,7 @@ export function ChatTranscript({
       sendPin.startedAt.set(-1);
       sendPin.armedAt.set(-1);
       sendPin.fade.set(1);
+      sendPin.cap.set(-1);
       if (key === null) {
         sendPin.phase.set(PIN_NONE);
         sendPin.reserve.set(0);
@@ -941,24 +1002,35 @@ export function ChatTranscript({
     const inset = end.insetBottom.get();
     // From the transcript's top edge (under the bar) to its bottom edge (over the keyboard).
     const visibleHeight = list.height - hidden.get() - inset;
-    if (phase === PIN_RISING) {
+    if (phase === PIN_RISING && sendPin.startedAt.get() < 0) {
+      // Where the message rests is settled before it moves and then held, so nothing measuring
+      // later (the message, the composer, the keyboard) moves it again.
+      const head = measure(headRef);
+      const turn = hasTurnRow.get() ? measure(turnRowRef) : null;
+      const allAbove = head === null ? 0 : row.pageY - head.pageY;
       sendPin.rest.set(
-        pinnedMessageTop({
-          anchorOffset: bar + SEND_TO_TOP_ANCHOR_OFFSET - SENT_ROW_LEAD,
+        sentMessageRest({
+          clearTop: bar + clearBelowBar.get(),
+          lead: SENT_ROW_LEAD,
+          usableBottom: visibleHeight - contentInsetEndAdjustment.get(),
           messageHeight: row.height,
-          visibleHeight: visibleHeight - bar - contentInsetEndAdjustment.get(),
+          turnAbove: turn === null ? allAbove : row.pageY - turn.pageY,
+          allAbove,
         }),
       );
     }
     const rest = sendPin.rest.get();
+    const cap = sendPin.cap.get();
     const room =
       Math.round(
-        sendToTopEndRoom({
-          visibleHeight,
+        pinnedTurnRoom({
+          pageHeight: list.height - hidden.get(),
           restTop: rest,
           belowTop: marker.pageY - row.pageY - reserve.height,
+          cap,
         }) * PIXEL_RATIO,
       ) / PIXEL_RATIO;
+    if (cap >= 0) sendPin.cap.set(room);
     // Whether the room set last frame has laid out; the row it sits under may still be growing in.
     const laid = Math.abs(reserve.height - sendPin.reserve.get()) <= 1;
     if (room !== sendPin.reserve.get()) sendPin.reserve.set(room);
@@ -1137,7 +1209,7 @@ export function ChatTranscript({
       <ChatTranscriptContext value={value}>
         <ChatEndContext value={end}>
           <ChatTailsContext value={registerTail}>
-            <ChatScrollRefContext value={scrollRef}>
+            <ChatScrollContexts scrollRef={scrollRef} capsuleBar={capsuleBar}>
               <View style={styles.flex} onLayout={handleLayout}>
                 <Animated.View
                   style={[styles.flex, styles.clip, reach.frame, sendToTop ? fadeStyle : null]}
@@ -1211,6 +1283,7 @@ export function ChatTranscript({
                             // Never detached here: React detaches every ref before attaching again
                             // each commit, and the pin's frames would read nothing between.
                             if (row.key === pinKey) pinRowRef(view);
+                            if (row.key === turnKey) turnRowRef(view);
                           }}
                         >
                           <ChatRowView row={row} />
@@ -1286,7 +1359,7 @@ export function ChatTranscript({
                 ) : null}
                 <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
               </View>
-            </ChatScrollRefContext>
+            </ChatScrollContexts>
           </ChatTailsContext>
         </ChatEndContext>
       </ChatTranscriptContext>

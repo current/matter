@@ -11,31 +11,31 @@ import { PullRequestGlyph } from "../../../../pull-requests/pullRequestGlyphs";
 import { toolEntry } from "./chatAiStatus";
 
 /**
- * The work log's glyphs: one outline symbol per kind of step, at the sidebar's weight and its
+ * The work log's glyphs: one symbol per kind of step, at the sidebar's weight and its
  * glyph-to-text ratio, so the two read as one set. The live status row uses the same symbol for
  * the same work.
  */
 export const WORK_GLYPH_WEIGHT: SymbolWeight = "medium";
 
-const THINKING: SFSymbol = "brain";
+const THINKING: SFSymbol = "ellipsis";
 
 const ACTION_GLYPHS: Record<ToolGroupAction, SFSymbol> = {
-  read: "doc.text",
-  edit: "pencil.line",
-  command: "apple.terminal",
-  "file-search": "doc.text.magnifyingglass",
+  read: "book",
+  edit: "square.and.pencil",
+  command: "apple.terminal.fill",
+  "file-search": "magnifyingglass",
   "code-search": "magnifyingglass",
-  search: "globe",
-  browser: "safari",
+  search: "safari",
+  browser: "network",
   device: "iphone",
-  "thread-create": "person.2",
+  "thread-create": "person.2.fill",
   "link-pr": PullRequestGlyph.pullRequest,
   "unlink-pr": PullRequestGlyph.pullRequest,
   "list-prs": PullRequestGlyph.pullRequest,
   "watch-pr": PullRequestGlyph.pullRequest,
   "unwatch-pr": PullRequestGlyph.pullRequest,
-  other: "wrench.and.screwdriver",
-  update: "ellipsis.circle",
+  other: "wrench",
+  update: "arrow.clockwise",
 };
 
 const TOOL_TYPES: ReadonlySet<string> = new Set([
@@ -52,8 +52,8 @@ const cache = new WeakMap<OrchestrationV2TurnItem, SFSymbol>();
 /** A step's glyph: what it did (read, edit, search…), not only its wire type. */
 export function workStepGlyph(item: OrchestrationV2TurnItem): SFSymbol {
   if (item.type === "reasoning") return THINKING;
-  if (item.type === "subagent" || item.type === "thread_created") return "person.2";
-  if (!TOOL_TYPES.has(item.type)) return "circle.dotted";
+  if (item.type === "subagent" || item.type === "thread_created") return "person.2.fill";
+  if (!TOOL_TYPES.has(item.type)) return "circle";
   const cached = cache.get(item);
   if (cached) return cached;
   const action = toolGroupAction(toolEntry(item));
@@ -61,7 +61,7 @@ export function workStepGlyph(item: OrchestrationV2TurnItem): SFSymbol {
     action === "other" &&
     item.type === "dynamic_tool" &&
     resolveT3McpToolDefinition(item.toolName, item.input)?.summaryAction === "delegate";
-  const glyph = delegated ? "person.2" : ACTION_GLYPHS[action];
+  const glyph = delegated ? "person.2.fill" : ACTION_GLYPHS[action];
   cache.set(item, glyph);
   return glyph;
 }
@@ -74,9 +74,9 @@ export const PHASE_GLYPHS: Record<Exclude<MatterAiStatusPhase, "input">, SFSymbo
   browsing: ACTION_GLYPHS.browser,
   editing: ACTION_GLYPHS.edit,
   running: ACTION_GLYPHS.command,
-  delegating: "person.2",
-  working: "gearshape",
-  writing: "text.cursor",
-  compacting: "arrow.down.right.and.arrow.up.left",
-  setup: "folder.badge.gearshape",
+  delegating: "person.2.fill",
+  working: "rays",
+  writing: "text.alignleft",
+  compacting: "arrow.down.forward.and.arrow.up.backward",
+  setup: "folder",
 };

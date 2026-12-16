@@ -85,6 +85,9 @@ function createVisitScrollState(
       readonly offset: number;
     } | null,
     anchorScrollRestoreFrame: null as number | null,
+    // Matter: the scroll a sent message landed at, before the list chased the new end.
+    // `null` when it was sent from far above: it counts as landing below the fold.
+    sentFrom: null as { readonly messageId: MessageId; readonly scrollTop: number | null } | null,
   };
 }
 type VisitScrollState = ReturnType<typeof createVisitScrollState>;
@@ -487,7 +490,11 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     };
   };
 
-  const onTimelineAnchorReady = (messageId: MessageId, anchorIndex: number) => {
+  const onTimelineAnchorReady = (
+    messageId: MessageId,
+    anchorIndex: number,
+    onRest?: (top: number) => void,
+  ) => {
     setLaidOutAnchor(messageId);
     const scroll = visitScroll();
     if (scroll.positionedAnchor === messageId) {
@@ -537,6 +544,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
                 anchorIndex,
                 composerInset: () => composerTimelineInset,
                 isCurrent: isPositioning,
+                onRest,
+                sentFromScrollTop:
+                  scroll.sentFrom?.messageId === messageId ? scroll.sentFrom.scrollTop : undefined,
               })
             : list.scrollToIndex({
                 index: anchorIndex,
@@ -676,6 +686,21 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     followStore.dispatch(visit, { type: "followEnd" });
     visitScroll().showScrollDebouncer.cancel();
     setShowScrollToBottom(false);
+    if (matterSendToTop) {
+      const list = legendListRef.current;
+      const scrollNode = list?.getScrollableNode();
+      const hiddenBelow = scrollNode
+        ? scrollNode.scrollHeight - scrollNode.scrollTop - scrollNode.clientHeight
+        : 0;
+      // Read from far above, the new turn would mount out of the list's reach and never
+      // measure; the history's end comes into view and the message rises from there.
+      if (scrollNode && hiddenBelow > scrollNode.clientHeight) {
+        visitScroll().sentFrom = { messageId, scrollTop: null };
+        void list?.scrollToEnd({ animated: false });
+      } else {
+        visitScroll().sentFrom = scrollNode ? { messageId, scrollTop: scrollNode.scrollTop } : null;
+      }
+    }
     setTimelineAnchor({ threadKey, messageId });
   };
 

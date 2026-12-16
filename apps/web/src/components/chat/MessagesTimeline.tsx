@@ -124,7 +124,6 @@ import {
   SEND_TO_TOP_ANCHOR_OFFSET,
   resolveSentMessageEndSpace,
   useMatterSentMessagePin,
-  useMatterPinnedMessageMaxHeight,
   useMatterSendToTopEnabled,
 } from "./matterSendToTop.matter";
 import { observeMatterMessageProximity } from "./matterMessageProximity.matter";
@@ -377,7 +376,12 @@ interface MessagesTimelineProps {
   skills?: ReadonlyArray<ServerProviderSkill>;
   runs: ReadonlyArray<HandoffTimelineRun>;
   anchorMessageId: MessageId | null;
-  onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
+  /** Matter: `onRest` reports where a sent message will rest (matter/send-to-top). */
+  onAnchorReady: (
+    messageId: MessageId,
+    anchorIndex: number,
+    onRest?: (top: number) => void,
+  ) => void;
   onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
   contentInsetEndAdjustment: number;
   onIsAtEndChange: (isAtEnd: boolean) => void;
@@ -943,13 +947,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
     null,
   );
-  // Matter: a tall sent message keeps only its end in view once pinned (matter/send-to-top).
   const matterSendToTop = useMatterSendToTopEnabled();
-  const pinnedMessageMaxHeight = useMatterPinnedMessageMaxHeight(
-    timelineViewportElement,
-    contentInsetEndAdjustment,
-    matterSendToTop,
-  );
   const {
     target: readyCitationRequest,
     positioning: citationPositioning,
@@ -1016,16 +1014,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
         };
   const [minimapHitStrip, setMinimapHitStrip] = useState({ left: 0, width: 0 });
   const minimapRef = useRef<ComponentRef<typeof TimelineMinimap>>(null);
-  const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
-    if (anchorMessageId !== null && info.anchorIndex !== undefined) {
-      onAnchorReady(anchorMessageId, info.anchorIndex);
-    }
-  };
-  const handleAnchorSizeChanged = (size: number) => {
-    if (anchorMessageId !== null) {
-      onAnchorSizeChanged(anchorMessageId, size);
-    }
-  };
   const sentMessageEndSpace = matterSendToTop
     ? resolveSentMessageEndSpace(
         rows,
@@ -1034,16 +1022,75 @@ const ConversationTimeline = memo(function ConversationTimeline({
         SEND_TO_TOP_ANCHOR_OFFSET,
       )
     : undefined;
+  // Matter: where the sent message rests, decided once as it lifts (matter/send-to-top).
+  const sentRowId = sentMessageEndSpace
+    ? (rows[sentMessageEndSpace.anchorIndex]?.id ?? null)
+    : null;
+  const [sentMessageRest, setSentMessageRest] = useState<{
+    readonly rowId: string;
+    readonly top: number;
+  } | null>(null);
+  const sentMessageRestKnown = sentMessageRest !== null && sentMessageRest.rowId === sentRowId;
+  const sentMessageRestTop = sentMessageRestKnown ? sentMessageRest.top : SEND_TO_TOP_ANCHOR_OFFSET;
+  const anchoredEndSpaceSizeRef = useRef(0);
+  const readyAnchorRef = useRef<MessageId | null>(null);
+  const handleAnchorReady = useStableCallback((info: { anchorIndex: number | undefined }) => {
+    if (anchorMessageId === null || info.anchorIndex === undefined) return;
+    readyAnchorRef.current = anchorMessageId;
+    const restRowId = sentRowId;
+    onAnchorReady(
+      anchorMessageId,
+      info.anchorIndex,
+      restRowId === null
+        ? undefined
+        : (top) =>
+            setSentMessageRest((current) =>
+              current?.rowId === restRowId && current.top === top
+                ? current
+                : { rowId: restRowId, top },
+            ),
+    );
+  });
+  const handleAnchorSizeChanged = useStableCallback((size: number) => {
+    anchoredEndSpaceSizeRef.current = size;
+    if (anchorMessageId !== null) {
+      onAnchorSizeChanged(anchorMessageId, size);
+    }
+  });
   const readTimelineViewport = useStableCallback(() => viewportRef.current);
+  const readSentMessageRestTop = useStableCallback(() => sentMessageRestTop);
+  const readAnchoredEndSpace = useStableCallback(() => anchoredEndSpaceSizeRef.current);
+  const readContentInsetEnd = useStableCallback(() => contentInsetEndAdjustment);
+  // LegendList reports ready only once a tail row measures off its estimate, which a
+  // row sized like the rows before it (one line, sent from far above) never does.
+  const handleSentRowFound = useStableCallback(() => {
+    requestAnimationFrame(() => {
+      if (anchorMessageId === null || readyAnchorRef.current === anchorMessageId) return;
+      if (sentMessageEndSpace) handleAnchorReady({ anchorIndex: sentMessageEndSpace.anchorIndex });
+    });
+  });
   const sentMessagePin = useMatterSentMessagePin(
     timelineViewportElement,
-    sentMessageEndSpace ? (rows[sentMessageEndSpace.anchorIndex]?.id ?? null) : null,
+    sentRowId,
     readTimelineViewport,
+    {
+      restTop: readSentMessageRestTop,
+      endSpace: readAnchoredEndSpace,
+      composerInset: readContentInsetEnd,
+      found: handleSentRowFound,
+    },
   );
   const anchoredEndSpaceConfig = matterSendToTop
     ? sentMessageEndSpace && {
         anchorIndex: sentMessageEndSpace.anchorIndex,
-        anchorOffset: sentMessageEndSpace.anchorOffset - sentMessagePin.room,
+        // Spare room above only once the rest is known and clears the header: a first
+        // message resting at the top must not leave room to scroll past it.
+        anchorOffset:
+          sentMessageRestTop -
+          (sentMessageRestKnown && sentMessageRestTop >= SEND_TO_TOP_ANCHOR_OFFSET
+            ? sentMessagePin.room
+            : sentMessagePin.lead) +
+          sentMessagePin.trim,
       }
     : resolveChatListAnchoredEndSpace(
         rows,
@@ -1054,9 +1101,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const anchoredEndSpace = anchoredEndSpaceConfig
     ? {
         ...anchoredEndSpaceConfig,
-        ...(pinnedMessageMaxHeight === undefined
-          ? {}
-          : { anchorMaxSize: pinnedMessageMaxHeight + sentMessagePin.lead }),
         onReady: handleAnchorReady,
         onSizeChanged: handleAnchorSizeChanged,
       }

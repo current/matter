@@ -59,7 +59,7 @@ import { ChatDeckBar } from "./ChatDeckBar";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge } from "./ChatHeaderEdge";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
-import { letGoOfRise, makeSendPinState, PIN_NONE } from "./chatSendToTop";
+import { endPin, makeSendPinState } from "./chatSendToTop";
 import { ChatTranscript } from "./ChatTranscript";
 import { useSendToTopSetting } from "./sendToTopStore";
 import { chatVisitTracker } from "./chatVisit";
@@ -67,7 +67,7 @@ import { chatVisitTracker } from "./chatVisit";
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
 export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
 
-const TRANSCRIPT_DOCK_GAP = 4;
+const TRANSCRIPT_DOCK_GAP = 14;
 
 /** The pushed chat (a linked or side chat, or any chat under the Tab Bar): the bar has Back. */
 export function ChatScreen() {
@@ -150,6 +150,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       ? binding.roomId
       : null;
   // The bot's own conversations speak as it: Main, its topics and its side of a room.
+  // The bar heads a bot's Main with its title capsule (`useBotChatTitle`).
+  const capsuleBar = owner !== null && owner.bot.mainThreadId === thread.threadId;
   const botChat = useBotChatPresentation(
     owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
   );
@@ -167,15 +169,9 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     const scroll = () => listRef.current?.scrollToEnd({ animated });
     runOnUI(() => {
       "worklet";
-      if (sendPin.phase.get() !== PIN_NONE) {
-        letGoOfRise(sendPin);
-        // With room still below the reply its end is the message's rest; past it, the chat
-        // follows its end again.
-        if (sendPin.reserve.get() <= 0.5) {
-          sendPin.reserve.set(0);
-          sendPin.phase.set(PIN_NONE);
-        }
-      }
+      // Jumping to the latest lets go of a pinned turn: no blank room is kept under the reply, and
+      // the chat follows its end again.
+      endPin(sendPin);
       const following = end.pinned.get();
       end.pinned.set(true);
       if (following && !always) return;
@@ -265,12 +261,13 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                   end={end}
                   sendToTop={sendToTop}
                   sendPin={sendPin}
+                  capsuleBar={capsuleBar}
                   onPreview={setPreview}
                   onFarFromEndChange={setFarFromEnd}
                 />
               </BotChatAssignments>
             </BotChatArtifacts>
-            <ChatHeaderEdge />
+            <ChatHeaderEdge statusOnly={capsuleBar} />
             {deck > 0 ? (
               <ChatDeckBar
                 chat={props.chat}

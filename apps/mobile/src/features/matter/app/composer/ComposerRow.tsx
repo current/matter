@@ -99,7 +99,7 @@ function MicGlyph(props: { readonly size: number }) {
 // Sleeve's Voice Mode glyph is Hugeicons' audio-wave-01 (MIT): seven bars, the third tallest.
 const WAVE_PATH = "M9 3v18M6 7v10m6-11v12m3-9v6m3-8v10m3-6v2M3 11v2";
 
-function WaveGlyph(props: { readonly size: number; readonly color: string }) {
+function WaveGlyph(props: { readonly size: number; readonly color: ColorValue }) {
   return (
     <Svg width={props.size} height={props.size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -327,6 +327,39 @@ export function ComposerMic(props: {
         ]}
       >
         <MicGlyph size={props.metrics.glyph} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/**
+ * Voice Mode beside Stop while a reply streams: the circle stays Stop, so talking to the chat
+ * never takes Stop, the queue or steering away. Drawn like the mic, as a quiet row glyph.
+ */
+export function ComposerVoiceBesideStop(props: {
+  readonly metrics: ComposerMetrics;
+  readonly accessibilityLabel: string;
+  readonly accessibilityHint: string;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  const motion = useComposerMotion();
+  const size = props.metrics.target;
+  return (
+    <Animated.View entering={motion.glyphEntering} exiting={motion.glyphExiting} style={styles.mic}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityHint={props.accessibilityHint}
+        accessibilityState={{ disabled: props.disabled }}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        style={({ pressed }) => [
+          styles.center,
+          { width: size, height: size, opacity: props.disabled ? 0.35 : pressed ? 0.45 : 1 },
+        ]}
+      >
+        <WaveGlyph size={props.metrics.glyph} color={MatterColors.label} />
       </Pressable>
     </Animated.View>
   );

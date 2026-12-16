@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { MATTER_MARK_PATH } from "@t3tools/shared/matterMark";
 import { requireNativeView } from "expo";
 import { useGT, useLocale } from "gt-react-native";
@@ -34,6 +35,7 @@ import {
 } from "../navigation/shellChrome";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { useLayoutMargin } from "../ui/tokens";
+import { startVoiceMode, voiceModeSupported } from "../voice/voiceModeStore";
 import { agentChats, matchesQuery, mergeNewest } from "./barChats";
 
 interface BarRow {
@@ -245,8 +247,15 @@ export function AppBar() {
     ...agentResults,
   ].slice(0, RESULTS);
 
+  // With a bot picked, Voice Mode is that bot's: it runs in the bot's main chat, on its machine.
+  // A bot whose chat isn't set up yet offers none, rather than a session with no bot behind it.
+  const botVoiceChat = bot?.chat ?? null;
   const actions: BarRow[] = [
-    { id: "voice", title: gt`Voice Mode`, symbol: "waveform" },
+    ...(bot === null
+      ? [{ id: "voice", title: gt`Voice Mode`, symbol: "waveform" }]
+      : botVoiceChat !== null
+        ? [{ id: "voice", title: gt`Voice Mode`, subtitle: bot.name, symbol: "waveform" }]
+        : []),
     ...(bots.canAddBot ? [{ id: "new-bot", title: gt`New Bot`, symbol: "plus" }] : []),
   ];
 
@@ -267,6 +276,23 @@ export function AppBar() {
     if (chat) open(chat);
   };
   const start = () => (bot ? ask(bot.entry) : show("HomeTab"));
+  const startBarVoice = () => {
+    if (bot === null) return root.navigate("MatterVoiceMode");
+    if (botVoiceChat === null) return;
+    if (!voiceModeSupported) {
+      return root.navigate("MatterVoiceMode", {
+        environmentId: botVoiceChat.environmentId,
+        threadId: botVoiceChat.threadId,
+        threadTitle: bot.name,
+      });
+    }
+    open(botVoiceChat);
+    startVoiceMode({
+      environmentId: botVoiceChat.environmentId as EnvironmentId,
+      threadId: botVoiceChat.threadId,
+      title: bot.name,
+    });
+  };
   const handle = ({ type, id }: BarEvent) => {
     switch (type) {
       case "query":
@@ -282,7 +308,7 @@ export function AppBar() {
       case "select":
         return id === "new" ? start() : show(id as MatterSection);
       case "action":
-        if (id === "voice") return root.navigate("MatterVoiceMode");
+        if (id === "voice") return startBarVoice();
         return root.navigate("NewBot");
       case "recent": {
         const chat = recents.find((item) => item.key === id);

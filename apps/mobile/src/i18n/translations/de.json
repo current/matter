@@ -18878,5 +18878,14 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Heruntergeladen",
   "d059498d70a6a602": "Bricht den Download ab",
-  "83a613b5ead26d45": "Lädt dieses Modell herunter"
+  "83a613b5ead26d45": "Lädt dieses Modell herunter",
+  "57dd935cb5234e6e": "Standard",
+  "2a93f900525c6b18": "Blau",
+  "4f3edab46d634b02": "Grün",
+  "07c5edb1fc89af33": "Gesendete Nachrichten",
+  "1290a85deeb1dc98": "Die Farbe der Nachrichten, die du sendest. Blau und Grün verwenden weißen Text.",
+  "857a3f34b5b451a6": "Soll ich die Tests ausführen?",
+  "a0d273f78b73a1f9": "Ja, mach das.",
+  "ff99014556b957c1": "Sprich mit dem Agenten, während er arbeitet",
+  "2fdcce3d4c0d5d92": "Verbinde dich mit dem Computer dieses Chats, um den Sprachmodus zu verwenden."
 }

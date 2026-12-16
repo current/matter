@@ -63,6 +63,7 @@ import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-set
 import { useComposerCommandMenu } from "../../../threads/use-composer-command-menu";
 import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
 import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice/voiceModeStore";
+import { composerVoiceTarget, showsVoiceBesideStop } from "../voice/voiceModeScope";
 import { useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
@@ -499,12 +500,22 @@ export function useComposerController(input: {
   const resume = thread?.resume ?? null;
   const showStop = !hasContent && (thread?.canStop ?? false) && queuedEdit === null;
   const showResume = !hasContent && !showStop && queuedEdit === null && resume !== null;
+  // A chat's Voice Mode is that chat's (its machine and thread); only Home's draft opens it alone.
+  const voiceTarget = composerVoiceTarget({
+    inThread: source.kind === "thread" || thread !== null,
+    environmentId: environmentId === null ? null : String(environmentId),
+    threadId: source.threadId === null ? null : String(source.threadId),
+  });
   const voiceHere = useVoiceModeInChat(
     environmentId === null ? null : String(environmentId),
     source.threadId === null ? null : String(source.threadId),
   );
   // While Voice Mode runs in this chat, its End replaces the circle's voice button.
-  const voiceModeAvailable = queuedEdit === null && !(thread?.operateDenied ?? false) && !voiceHere;
+  const voiceModeAvailable =
+    queuedEdit === null &&
+    !(thread?.operateDenied ?? false) &&
+    !voiceHere &&
+    voiceTarget.kind !== "none";
   const holdingSend = awaitingRun && !showStop;
   // From the tap, and once the draft has left until the run is reported: the send is in flight.
   const sending = dispatching || (holdingSend && !hasContent);
@@ -514,32 +525,30 @@ export function useComposerController(input: {
   const editable = source.canOperate && !locked;
 
   const openVoiceMode = () => {
+    if (voiceTarget.kind === "none") return;
     Keyboard.dismiss();
-    // In a chat, Voice Mode runs in the chat's composer; with no chat, it takes the screen.
-    if (
-      voiceModeSupported &&
-      thread !== null &&
-      source.threadId !== null &&
-      environmentId !== null
-    ) {
+    if (voiceTarget.kind === "screen") {
+      navigation.navigate(...(["MatterVoiceMode"] as never));
+      return;
+    }
+    // In a chat, Voice Mode runs in the chat's composer, beside whatever the turn is doing.
+    if (voiceModeSupported && environmentId !== null) {
       startVoiceMode({
         environmentId,
-        threadId: String(source.threadId),
+        threadId: voiceTarget.threadId,
         title: source.title,
       });
       return;
     }
     navigation.navigate(
-      ...((thread === null || source.threadId === null || environmentId === null
-        ? ["MatterVoiceMode"]
-        : [
-            "MatterVoiceMode",
-            {
-              environmentId: String(environmentId),
-              threadId: String(source.threadId),
-              threadTitle: source.title,
-            },
-          ]) as never),
+      ...([
+        "MatterVoiceMode",
+        {
+          environmentId: voiceTarget.environmentId,
+          threadId: voiceTarget.threadId,
+          threadTitle: source.title,
+        },
+      ] as never),
     );
   };
   const resumeQueue = async () => {
@@ -588,6 +597,21 @@ export function useComposerController(input: {
         };
     }
   })();
+  // While a reply streams, Voice Mode sits beside Stop instead of taking the circle's place.
+  const voiceBesideStop = showsVoiceBesideStop({
+    circleKind,
+    voiceModeAvailable,
+    voiceModeSupported,
+    target: voiceTarget,
+    dictating,
+  })
+    ? {
+        label: gt`Voice Mode`,
+        hint: gt`Talk with the agent while it works`,
+        disabled: !source.canOperate || (voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey),
+        onPress: openVoiceMode,
+      }
+    : null;
   const followUpActions =
     circleKind === "send" && sendPresentation.offersFollowUpChoice && sendPresentation.action
       ? [sendPresentation.action, sendPresentation.alternate]
@@ -835,6 +859,7 @@ export function useComposerController(input: {
               onPick: (id: string) => void handleSend(id as ActiveTurnComposerAction),
             },
     },
+    voiceBesideStop,
     plus: { actions: plusActions, onPick: pickPlus, disabled: !source.canOperate },
     chips: {
       mode:

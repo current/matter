@@ -18655,5 +18655,14 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Hämtad",
   "d059498d70a6a602": "Avbryter hämtningen",
-  "83a613b5ead26d45": "Hämtar modellen"
+  "83a613b5ead26d45": "Hämtar modellen",
+  "57dd935cb5234e6e": "Standard",
+  "2a93f900525c6b18": "Blå",
+  "4f3edab46d634b02": "Grön",
+  "07c5edb1fc89af33": "Skickade meddelanden",
+  "1290a85deeb1dc98": "Färgen på meddelanden du skickar. Blå och Grön använder vit text.",
+  "857a3f34b5b451a6": "Ska jag köra testerna?",
+  "a0d273f78b73a1f9": "Ja, kör.",
+  "ff99014556b957c1": "Prata med agenten medan den arbetar",
+  "2fdcce3d4c0d5d92": "Anslut till datorn för den här chatten för att använda röstläget."
 }

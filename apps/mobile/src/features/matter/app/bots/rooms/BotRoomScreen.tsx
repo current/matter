@@ -143,6 +143,7 @@ import { MEmptyState } from "../../ui/MEmptyState";
 import { GlassLayer } from "../../ui/GlassMaterial";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
+import { useSentBubbleColor } from "../../ui/messageBubbleColor";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../../ui/tokens";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { setBotPinned, useBotPins } from "../botPins";
@@ -2159,6 +2160,7 @@ function UserMessage({
   readonly grouped: boolean;
   readonly caption: string | null;
 }) {
+  const fill = useSentBubbleColor();
   return (
     <Animated.View
       entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
@@ -2185,12 +2187,18 @@ function UserMessage({
       >
         <View
           ref={ref}
-          style={[styles.bubble, props.matched && styles.match]}
+          style={[
+            styles.bubble,
+            fill !== null ? { backgroundColor: fill } : null,
+            props.matched && styles.match,
+          ]}
           accessible
           accessibilityLabel={props.message.text}
           {...chatMenuAccessibilityActions(props.menu)}
         >
-          <MText style={styles.bubbleText}>{props.message.text}</MText>
+          <MText style={[styles.bubbleText, fill !== null ? { color: MatterColors.white } : null]}>
+            {props.message.text}
+          </MText>
         </View>
       </ChatMessageMenu>
       {props.chips}
