@@ -31595,5 +31595,37 @@
   "4ea7039f5cef640c": "Nowe boty działają tutaj i wstrzymują się, gdy ten komputer śpi.",
   "bf26ec9a230552b6": "Nowe boty działają na komputerze, który jest zawsze włączony, więc rutyny trwają, gdy ten śpi.",
   "88951cb0bd0bdaf6": "Istniejące boty zostają tam, gdzie są. Przenieś bota w jego ustawieniach.",
-  "d057105ca5e404ee": "Wyłączone, dopóki ten komputer nie hostuje żadnych botów. Slack połączy się po dodaniu bota."
+  "d057105ca5e404ee": "Wyłączone, dopóki ten komputer nie hostuje żadnych botów. Slack połączy się po dodaniu bota.",
+  "1f4c3ba2ad6efc66": "Orkiestracja: planuje i deleguje, sam nie edytuje plików",
+  "3c4a4c801da211be": "Orkiestracja: agent planuje, deleguje do subagentów i wraca do Ciebie z decyzjami",
+  "95fdc3884387d2cf": "Wyłącz orkiestrację",
+  "d04fc2a24e9d0d1b": "Orkiestracja",
+  "f5dc013b9a10aabb": "Planuje i deleguje, sam nie edytuje plików",
+  "fd0a7c2b18ce228b": "Nierozpoczęte",
+  "a9aa3cec035efa0b": "Zaplanowane",
+  "89f3fb98b35f8a8d": "Delegowane",
+  "05cc69253c973f86": "Czeka na Twoją odpowiedź",
+  "15a77cf7f2e0dd2b": "Porzucone",
+  "dd3c3946fdb74c6e": [["title"], ", ", ["detail"], ". Pokaż wiadomość"],
+  "169967a6cd3d1f04": "Ukryj zakończone",
+  "82c284fcc8b3ffcb": [["count"], " zakończonych"],
+  "341c159143286dbb": "Twoje prośby",
+  "04dfdfd962212976": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " otwarta prośba"],
+        "few": [["count"], " otwarte prośby"],
+        "many": [["count"], " otwartych próśb"],
+        "other": [["count"], " otwartej prośby"]
+      }
+    ]
+  ],
+  "d3f909a70e8a8e87": "Planuj i deleguj do subagentów, bez samodzielnej edycji plików",
+  "b94598aa84b1dfb1": "Zakończ orkiestrację i znów edytuj pliki bezpośrednio",
+  "5e0bef5543cbcf31": "Nie udało się włączyć orkiestracji",
+  "2fe809867fc03d7f": "Nie udało się wyłączyć orkiestracji",
+  "c4f6dc10e5b42d62": "Matter na tym komputerze może być na to za stary albo jest offline.",
+  "20ffac5fe7e8c896": "Orkiestracja"
 }

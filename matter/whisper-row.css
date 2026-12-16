@@ -524,3 +524,54 @@
   cursor: default;
   opacity: 0.5;
 }
+
+/* Orchestrate: the user's asks under the running lines, a section label over the same 32px lines.
+   Folded, the count sits beside the run count. */
+[data-matter-live-asks] {
+  flex: none;
+  color: var(--mlr-muted);
+  white-space: nowrap;
+}
+
+[data-matter-asks] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-matter-asks-head] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding-inline: 8px 6px;
+}
+
+[data-matter-asks-title] {
+  color: var(--mlr-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+[data-matter-asks-fold] {
+  height: 20px;
+  margin-inline-start: auto;
+  padding-inline: 6px;
+  border-radius: 6px;
+  color: var(--mlr-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+[data-matter-asks-fold]:is(:hover, :focus-visible) {
+  background-color: var(--mlr-hover);
+  color: var(--mlr-ink);
+}
+
+[data-matter-live-line][data-kind="ask"]:is([data-state="done"], [data-state="dropped"])
+  [data-matter-live-line-title] {
+  color: var(--mlr-muted);
+}
+
+[data-matter-live-line][data-kind="ask"][data-state="waiting_on_user"] [data-matter-live-glyph] {
+  color: var(--mlr-needs);
+}

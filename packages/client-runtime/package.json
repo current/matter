@@ -403,6 +403,10 @@
       "types": "./src/matter/tasks.ts",
       "default": "./src/matter/tasks.ts"
     },
+    "./matter/orchestrator-asks": {
+      "types": "./src/matter/orchestratorAsks.ts",
+      "default": "./src/matter/orchestratorAsks.ts"
+    },
     "./t3ToolSummary": {
       "types": "./src/t3ToolSummary.ts",
       "default": "./src/t3ToolSummary.ts"

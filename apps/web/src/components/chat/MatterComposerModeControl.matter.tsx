@@ -1,16 +1,25 @@
 import type { ProviderInteractionMode } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { ChevronUpIcon, HammerIcon, ListChecksIcon, TargetIcon, XIcon } from "lucide-react";
+import {
+  ChevronUpIcon,
+  HammerIcon,
+  ListChecksIcon,
+  ListTreeIcon,
+  TargetIcon,
+  XIcon,
+} from "lucide-react";
 import { use, useState } from "react";
 
 import {
   Menu,
+  MenuCheckboxItem,
   MenuGroup,
   MenuGroupLabel,
   MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
   MenuRadioItemIndicator,
+  MenuSeparator,
   MenuTrigger,
 } from "../ui/menu";
 import { cn } from "~/lib/utils";
@@ -41,12 +50,19 @@ const MODE_COPY = {
 
 const MATTER_MODE_SHORTCUT_LABEL = "⇧Tab";
 
+/** Orchestrate sits beside the mode, not in it: a Plan or Goal thread can orchestrate too. */
+export interface MatterOrchestrateControl {
+  readonly enabled: boolean;
+  readonly onChange: (enabled: boolean) => void;
+}
+
 function MatterModeMenuItems(props: {
   readonly mode: ProviderInteractionMode;
   readonly onModeChange: (mode: ProviderInteractionMode) => void;
+  readonly orchestrate?: MatterOrchestrateControl | undefined;
 }) {
   const messages = useMessages();
-  const { mode, onModeChange } = props;
+  const { mode, onModeChange, orchestrate } = props;
   return (
     <div className="w-80" data-matter-mode-menu="">
       <MenuGroup>
@@ -79,6 +95,28 @@ function MatterModeMenuItems(props: {
           })}
         </MenuRadioGroup>
       </MenuGroup>
+      {orchestrate !== undefined ? (
+        <>
+          <MenuSeparator />
+          <MenuCheckboxItem
+            variant="switch"
+            checked={orchestrate.enabled}
+            closeOnClick
+            data-matter-orchestrate-toggle=""
+            onCheckedChange={(checked) => orchestrate.onChange(checked)}
+          >
+            <span className="flex w-full items-start gap-2">
+              <ListTreeIcon aria-hidden="true" className="mt-0.5 size-4" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <T context="composer: thread orchestrator toggle">Orchestrate</T>
+                <span className="text-muted-foreground text-xs leading-snug">
+                  <T>Plans and delegates; doesn't edit files itself</T>
+                </span>
+              </span>
+            </span>
+          </MenuCheckboxItem>
+        </>
+      ) : null}
       <div data-matter-mode-menu-hint="" className="px-2 pt-1.5 pb-1 text-muted-foreground text-xs">
         <T>
           <kbd className="font-sans">⇧Tab</kbd> cycles modes
@@ -99,6 +137,7 @@ export function MatterComposerModeControl(props: {
   readonly onClear: () => void;
   /** Read-only or offline threads show their mode but can't change it. */
   readonly disabled?: boolean;
+  readonly orchestrate?: MatterOrchestrateControl | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -173,7 +212,11 @@ export function MatterComposerModeControl(props: {
           </TooltipPopup>
         </Tooltip>
         <MenuPopup side="top" align="start" {...composerMenuProps}>
-          <MatterModeMenuItems mode={mode} onModeChange={onModeChange} />
+          <MatterModeMenuItems
+            mode={mode}
+            onModeChange={onModeChange}
+            orchestrate={props.orchestrate}
+          />
         </MenuPopup>
       </Menu>
       {active ? (
@@ -205,11 +248,79 @@ export function MatterGoalModeGlyph(props: { readonly mode: ProviderInteractionM
   );
 }
 
+/**
+ * Orchestrate as its own tinted pill beside the mode's: the thread coordinates and delegates. The
+ * × turns it off; the label opens the same mode menu.
+ */
+export function MatterOrchestratePill(props: {
+  readonly mode: ProviderInteractionMode;
+  readonly onModeChange: (mode: ProviderInteractionMode) => void;
+  readonly orchestrate: MatterOrchestrateControl;
+  readonly disabled?: boolean;
+}) {
+  const gt = useGT();
+  const composerMenuProps = useComposerMenuProps();
+  const [open, setOpen] = useComposerMenuState(use(HiddenThreadContext));
+  const { disabled = false, orchestrate } = props;
+  if (!orchestrate.enabled) return null;
+  return (
+    <span
+      data-matter-mode-control=""
+      data-mode="orchestrate"
+      className="inline-flex shrink-0 items-center rounded-(--control-radius) bg-info/10 text-info-foreground"
+    >
+      <Menu open={open} onOpenChange={setOpen}>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <MenuTrigger
+                render={
+                  <ComposerControl
+                    className="shrink-0 text-inherit hover:text-inherit"
+                    aria-label={gt`Orchestrate: plans and delegates; doesn't edit files itself`}
+                    data-matter-mode-trigger=""
+                    disabled={disabled}
+                  />
+                }
+              />
+            }
+          >
+            <ListTreeIcon aria-hidden="true" data-composer-control-icon="" className="size-4" />
+            <span data-matter-mode-label="">
+              <T context="composer: thread orchestrator toggle">Orchestrate</T>
+            </span>
+          </TooltipTrigger>
+          <TooltipPopup side="top">
+            {gt`Orchestrate: the agent plans and delegates to subagents, and brings decisions back to you`}
+          </TooltipPopup>
+        </Tooltip>
+        <MenuPopup side="top" align="start" {...composerMenuProps}>
+          <MatterModeMenuItems
+            mode={props.mode}
+            onModeChange={props.onModeChange}
+            orchestrate={orchestrate}
+          />
+        </MenuPopup>
+      </Menu>
+      <ComposerControl
+        className="shrink-0 px-1 text-inherit hover:text-inherit"
+        aria-label={gt`Turn off Orchestrate`}
+        data-matter-mode-clear=""
+        disabled={disabled}
+        onClick={() => orchestrate.onChange(false)}
+      >
+        <XIcon aria-hidden="true" className="size-3.5 text-current" />
+      </ComposerControl>
+    </span>
+  );
+}
+
 /** The mode menu in the model picker's footer, styled like its Permissions menu beside it. */
 export function MatterComposerModePickerMenu(props: {
   readonly mode: ProviderInteractionMode;
   readonly onModeChange: (mode: ProviderInteractionMode) => void;
   readonly disabled?: boolean;
+  readonly orchestrate?: MatterOrchestrateControl | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -251,7 +362,11 @@ export function MatterComposerModePickerMenu(props: {
         </TooltipPopup>
       </Tooltip>
       <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>
-        <MatterModeMenuItems mode={props.mode} onModeChange={props.onModeChange} />
+        <MatterModeMenuItems
+          mode={props.mode}
+          onModeChange={props.onModeChange}
+          orchestrate={props.orchestrate}
+        />
       </MenuPopup>
     </Menu>
   );

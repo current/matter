@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { isMatterOrchestratorThread } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -202,6 +203,7 @@ export const layerFromProjectStore: Layer.Layer<
         return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          ...(isMatterOrchestratorThread(input.thread.id) ? { orchestrator: true as const } : {}),
         });
       }),
     });

@@ -29686,5 +29686,35 @@
   "4ea7039f5cef640c": "Nya bottar körs här och pausas medan den här datorn är i viloläge.",
   "bf26ec9a230552b6": "Nya bottar körs på en dator som alltid är på, så rutiner fortsätter medan den här är i viloläge.",
   "88951cb0bd0bdaf6": "Bottar du redan har stannar där de är. Flytta en från dess inställningar.",
-  "d057105ca5e404ee": "Av så länge den här datorn inte är värd för några bottar. Slack ansluter när en läggs till."
+  "d057105ca5e404ee": "Av så länge den här datorn inte är värd för några bottar. Slack ansluter när en läggs till.",
+  "1f4c3ba2ad6efc66": "Orkestrera: planerar och delegerar, redigerar inga filer själv",
+  "3c4a4c801da211be": "Orkestrera: agenten planerar, delegerar till subagenter och kommer tillbaka till dig med beslut",
+  "95fdc3884387d2cf": "Stäng av Orkestrera",
+  "d04fc2a24e9d0d1b": "Orkestrera",
+  "f5dc013b9a10aabb": "Planerar och delegerar, redigerar inga filer själv",
+  "fd0a7c2b18ce228b": "Inte påbörjad",
+  "a9aa3cec035efa0b": "Planerad",
+  "89f3fb98b35f8a8d": "Delegerad",
+  "05cc69253c973f86": "Behöver ditt svar",
+  "15a77cf7f2e0dd2b": "Avskriven",
+  "dd3c3946fdb74c6e": [["title"], ", ", ["detail"], ". Visa meddelandet"],
+  "169967a6cd3d1f04": "Dölj klara",
+  "82c284fcc8b3ffcb": [["count"], " klara"],
+  "341c159143286dbb": "Dina önskemål",
+  "04dfdfd962212976": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppet önskemål"],
+        "other": [["count"], " öppna önskemål"]
+      }
+    ]
+  ],
+  "d3f909a70e8a8e87": "Planera och delegera till subagenter, redigera inga filer själv",
+  "b94598aa84b1dfb1": "Sluta orkestrera och redigera filer direkt igen",
+  "5e0bef5543cbcf31": "Det gick inte att slå på Orkestrera",
+  "2fe809867fc03d7f": "Det gick inte att stänga av Orkestrera",
+  "c4f6dc10e5b42d62": "Matter på den här datorn kan vara för gammal för det, eller offline.",
+  "20ffac5fe7e8c896": "Orkestrera"
 }

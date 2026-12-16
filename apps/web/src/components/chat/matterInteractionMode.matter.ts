@@ -25,7 +25,22 @@ const MODE_SLASH_COPY = {
   goal: msg("Work autonomously until the task is verified complete"),
   nativeGoal: msg("Set a goal and work autonomously until it is verified complete"),
   default: msg("Back to normal interactive coding"),
+  orchestrate: msg("Plan and delegate to subagents; doesn't edit files itself"),
+  orchestrateOff: msg("Stop orchestrating; edit files directly again"),
 } as const;
+
+/** `/orchestrate`, which turns Matter Orchestrate on, or off when it is on already. */
+export function matterOrchestrateSlashItems(resolve: MessageResolver, enabled: boolean) {
+  return [
+    {
+      id: "slash:orchestrate",
+      type: "slash-command",
+      command: "orchestrate",
+      label: "/orchestrate",
+      description: resolve(enabled ? MODE_SLASH_COPY.orchestrateOff : MODE_SLASH_COPY.orchestrate),
+    },
+  ] as const;
+}
 
 /** `/plan`, `/goal` and `/default` for the composer's slash menu. */
 export function matterInteractionModeSlashItems(resolve: MessageResolver, nativeGoals: boolean) {

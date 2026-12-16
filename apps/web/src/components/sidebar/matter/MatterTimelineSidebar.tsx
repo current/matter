@@ -84,6 +84,7 @@ import {
   HelpGlyph,
   InboxGlyph,
   MoreGlyph,
+  OrchestrateGlyph,
   PinGlyph,
   PullRequestClosedGlyph,
   PullRequestMergedGlyph,
@@ -123,6 +124,7 @@ import {
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
+import { useMatterOrchestratorThreadIds } from "../../chat/matterOrchestrator.matter";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
@@ -373,6 +375,9 @@ function TimelineRow({
   const revealKey = active ? item.key : holdsActive ? model.activeThreadKey : null;
   const jumpLabel = context.jumpLabels?.get(item.key);
   const quietSince = useMatterNoActivity(item.ref, state.tone === "running");
+  const orchestrates = useMatterOrchestratorThreadIds(item.ref.environmentId).has(
+    item.ref.threadId,
+  );
   const quietFor = quietSince === null ? null : compactAge(quietSince, model.nowMs);
   const subagentCount =
     state.tone === "running" || state.tone === "background"
@@ -436,6 +441,9 @@ function TimelineRow({
         <MatterRowTitle model={model} item={item} className="mts-t" />
         {item.interactionMode === "goal" ? (
           <TargetGlyph className="mts-goal" role="img" aria-label={gt`Goal mode`} />
+        ) : null}
+        {orchestrates ? (
+          <OrchestrateGlyph className="mts-goal" role="img" aria-label={gt`Orchestrate`} />
         ) : null}
         {item.pinned ? <PinGlyph className="mts-pin" role="img" aria-label={gt`Pinned`} /> : null}
         {density === "compact" && pr !== null && PrGlyph !== null ? (

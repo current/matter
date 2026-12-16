@@ -630,6 +630,34 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.isTrue(plan.ignoreLaunchPermissions);
   });
 
+  it("takes the file-writing tools from a Matter Orchestrate lead, in its own process", () => {
+    const policy = (orchestrator: boolean) =>
+      ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
+        ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: "/workspace",
+          ...(orchestrator ? { orchestrator: true as const } : {}),
+        }),
+      );
+    const lead = policy(true);
+    assert.deepEqual(lead.disallowedTools, ["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+    assert.isUndefined(policy(false).disallowedTools);
+    assert.notEqual(
+      ClaudeAdapter.claudeEffectiveQueryPolicyKey(lead, {}),
+      ClaudeAdapter.claudeEffectiveQueryPolicyKey(policy(false), {}),
+    );
+    const options = ClaudeAdapter.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-orchestrator",
+      resume: false,
+      cwd: "/workspace",
+      permissionMode: lead.permissionMode,
+      ...(lead.disallowedTools === undefined ? {} : { disallowedTools: lead.disallowedTools }),
+    });
+    assert.deepEqual(options.disallowedTools, ["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+  });
+
   it("passes workspace folders and every --add-dir and --plugin-dir launch directory to Claude", () => {
     const options = ClaudeAdapter.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,

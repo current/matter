@@ -29459,5 +29459,35 @@
   "4ea7039f5cef640c": "New bots run here and pause while this computer sleeps.",
   "bf26ec9a230552b6": "New bots run on a computer that stays on, so routines keep going while this one sleeps.",
   "88951cb0bd0bdaf6": "Bots you already have stay where they are. Move one from its settings.",
-  "d057105ca5e404ee": "Off while this computer hosts no bots. Slack connects when one is added."
+  "d057105ca5e404ee": "Off while this computer hosts no bots. Slack connects when one is added.",
+  "1f4c3ba2ad6efc66": "Orchestrate: plans and delegates; doesn't edit files itself",
+  "3c4a4c801da211be": "Orchestrate: the agent plans and delegates to subagents, and brings decisions back to you",
+  "95fdc3884387d2cf": "Turn off Orchestrate",
+  "d04fc2a24e9d0d1b": "Orchestrate",
+  "f5dc013b9a10aabb": "Plans and delegates; doesn't edit files itself",
+  "fd0a7c2b18ce228b": "Not started",
+  "a9aa3cec035efa0b": "Planned",
+  "89f3fb98b35f8a8d": "Delegated",
+  "05cc69253c973f86": "Needs your answer",
+  "15a77cf7f2e0dd2b": "Dropped",
+  "dd3c3946fdb74c6e": [["title"], ", ", ["detail"], ". Show the message"],
+  "169967a6cd3d1f04": "Hide finished",
+  "82c284fcc8b3ffcb": [["count"], " finished"],
+  "341c159143286dbb": "Your asks",
+  "04dfdfd962212976": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open ask"],
+        "other": [["count"], " open asks"]
+      }
+    ]
+  ],
+  "d3f909a70e8a8e87": "Plan and delegate to subagents; doesn't edit files itself",
+  "b94598aa84b1dfb1": "Stop orchestrating; edit files directly again",
+  "5e0bef5543cbcf31": "Couldn't turn on Orchestrate",
+  "2fe809867fc03d7f": "Couldn't turn off Orchestrate",
+  "c4f6dc10e5b42d62": "This machine's Matter may be too old for it, or offline.",
+  "20ffac5fe7e8c896": "Orchestrate"
 }

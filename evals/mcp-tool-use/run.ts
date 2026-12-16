@@ -51,6 +51,7 @@ import {
 } from "@t3tools/contracts";
 import {
   EnvironmentId,
+  MessageId,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   PullRequestState,
   ThreadId,
@@ -89,6 +90,8 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MatterTasksToolkit } from "../../apps/server/src/mcp/toolkits/matterTasks/tools.ts";
+import { MatterOrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/matterOrchestrator/tools.ts";
+import { matterOrchestratorTurnBlock } from "../../apps/server/src/matter/orchestrator/matterOrchestratorInstructions.ts";
 import { toolkit as MatterBotIMessageToolkit } from "../../apps/server/src/mcp/toolkits/matterBotIMessage/tools.ts";
 import { toolkit as MatterBotGmailToolkit } from "../../apps/server/src/mcp/toolkits/matterBotGmail/tools.ts";
 import { toolkit as MatterBotCalendarToolkit } from "../../apps/server/src/mcp/toolkits/matterBotCalendar/tools.ts";
@@ -435,6 +438,26 @@ export const McpToolUseCase = Schema.Struct({
     ),
     /** The Claude Cloud add-on is on: T3 lists the claude_cloud_* tools and appends its note. */
     claudeCloud: Schema.optional(Schema.Boolean),
+    /**
+     * The thread is in Matter Orchestrate mode: T3 lists the ask ledger tools and puts the
+     * `<matter_orchestrator>` block, with these asks, ahead of the prompt.
+     * `MATTER_EVAL_NO_ORCHESTRATOR_BLOCK=1` leaves the block out, to measure what it does.
+     */
+    matterOrchestrator: Schema.optional(
+      Schema.Struct({
+        messageId: Schema.String,
+        asks: Schema.optional(
+          Schema.Array(
+            Schema.Struct({
+              messageId: Schema.String,
+              text: Schema.String,
+              state: Contracts.MatterOrchestratorAskState,
+              taskId: Schema.optional(Schema.String),
+            }),
+          ),
+        ),
+      }),
+    ),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
@@ -629,6 +652,10 @@ const matterBotsSourceTools: ReadonlyArray<Tool.Any> = [
 const grokBotSourceTools: ReadonlyArray<Tool.Any> = Object.values(GrokBotToolkit.tools);
 // Claude Cloud's tools, listed only while its add-on is on (`setup.claudeCloud`).
 const claudeCloudSourceTools: ReadonlyArray<Tool.Any> = Object.values(ClaudeCloudToolkit.tools);
+// The ask ledger's tools, listed only in an Orchestrate thread (`setup.matterOrchestrator`).
+const orchestratorSourceTools: ReadonlyArray<Tool.Any> = Object.values(
+  MatterOrchestratorToolkit.tools,
+);
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
   [
@@ -637,6 +664,7 @@ const t3InputDecoders = new Map(
     ...grokBotSourceTools,
     ...matterBotsSourceTools,
     ...claudeCloudSourceTools,
+    ...orchestratorSourceTools,
   ].map((tool) => [
     tool.name,
     Schema.decodeUnknownOption(
@@ -654,6 +682,7 @@ const designTools: ReadonlyArray<ApiTool> = designSourceTools.map(toApiTool);
 const matterBotsTools = matterBotsSourceTools.map(toApiTool);
 const grokBotTools: ReadonlyArray<ApiTool> = grokBotSourceTools.map(toApiTool);
 const claudeCloudTools: ReadonlyArray<ApiTool> = claudeCloudSourceTools.map(toApiTool);
+const orchestratorTools: ReadonlyArray<ApiTool> = orchestratorSourceTools.map(toApiTool);
 // Matter's Tasks board is always on, so every session gets its note, as MatterTasksService adds it.
 setMatterTasksInstructions(true);
 /** Matter appends the add-on's primer to a session's runtime instructions while it is on. */
@@ -742,6 +771,7 @@ const visibleT3Tools = (options: {
   readonly matterBots?: boolean;
   readonly grokBot?: boolean;
   readonly claudeCloud?: boolean;
+  readonly orchestrator?: boolean;
 }) =>
   [
     ...t3Tools,
@@ -749,6 +779,7 @@ const visibleT3Tools = (options: {
     ...(options.matterBots === true ? matterBotsTools : []),
     ...(options.grokBot === true ? grokBotTools : []),
     ...(options.claudeCloud === true ? claudeCloudTools : []),
+    ...(options.orchestrator === true ? orchestratorTools : []),
   ].filter(
     (tool) =>
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
@@ -892,6 +923,7 @@ export const buildBase = (
     readonly matterBots?: boolean;
     readonly grokBot?: boolean;
     readonly claudeCloud?: boolean;
+    readonly orchestrator?: boolean;
   },
 ) => {
   const t3 = visibleT3Tools(options);
@@ -1008,6 +1040,7 @@ const buildCodexBase = (
     readonly matterBots?: boolean;
     readonly grokBot?: boolean;
     readonly claudeCloud?: boolean;
+    readonly orchestrator?: boolean;
   },
 ): Base => {
   const t3 = visibleT3Tools(options);
@@ -1473,10 +1506,30 @@ export const buildMessages = (sample: Sample) => {
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
   const scheduled = testCase.setup.precedingScheduledResponse;
-  const prompt = withInlineContext(
-    sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
-    userText,
-  );
+  const orchestrator = testCase.setup.matterOrchestrator;
+  // ProviderTurnStartService puts the Orchestrate block in the turn's inline context.
+  const turnContext = [
+    sideChatContext ?? (scheduled === undefined ? undefined : scheduledResponseContext(scheduled)),
+    orchestrator === undefined || process.env.MATTER_EVAL_NO_ORCHESTRATOR_BLOCK === "1"
+      ? undefined
+      : matterOrchestratorTurnBlock(
+          (orchestrator.asks ?? []).map((ask) => ({
+            messageId: MessageId.make(ask.messageId),
+            threadId: ThreadId.make("eval-thread"),
+            text: ask.text,
+            state: ask.state,
+            taskId: ask.taskId ?? null,
+            childThreadId: null,
+            note: null,
+            remindedAt: null,
+            createdAt: "2026-12-16T12:00:00.000Z",
+            updatedAt: "2026-12-16T12:00:00.000Z",
+          })),
+          orchestrator.messageId,
+        ),
+  ].filter((part) => part !== undefined && part !== "");
+  const prompt =
+    turnContext.length === 0 ? userText : withInlineContext(turnContext.join("\n\n"), userText);
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
   // ClaudeAdapterV2 sends a turn's app context as blocks ahead of the prompt.
   const bot = testCase.setup.matterBotTurn;
@@ -1711,6 +1764,30 @@ export const t3Default = (
       };
     case "task_cancel":
       return { taskId: input.taskId, status: "cancel_requested" };
+    case "matter_ask_update":
+      return {
+        ask: {
+          messageId: input.messageId,
+          text: "",
+          state: input.state,
+          taskId: input.taskId ?? null,
+          childThreadId: input.childThreadId ?? null,
+          note: input.note ?? null,
+          createdAt: "2026-12-16T12:00:00.000Z",
+        },
+      };
+    case "matter_ask_list":
+      return {
+        asks: (sample.testCase.setup.matterOrchestrator?.asks ?? []).map((ask) => ({
+          messageId: ask.messageId,
+          text: ask.text,
+          state: ask.state,
+          taskId: ask.taskId ?? null,
+          childThreadId: null,
+          note: null,
+          createdAt: "2026-12-16T12:00:00.000Z",
+        })),
+      };
     case "link_pull_request": {
       const alreadyLinked = sample.linked.has(pr().url);
       sample.linked.add(pr().url);
@@ -3761,6 +3838,7 @@ const main = Effect.gen(function* () {
     grokBot = false,
     matterBots = false,
     claudeCloud = false,
+    orchestrator = false,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3779,6 +3857,7 @@ const main = Effect.gen(function* () {
               grokBot,
               matterBots,
               claudeCloud,
+              orchestrator,
             }),
           ),
         )
@@ -3798,6 +3877,7 @@ const main = Effect.gen(function* () {
               grokBot,
               matterBots,
               claudeCloud,
+              orchestrator,
             });
             return role === "native-subagent"
               ? Effect.promise(() =>
@@ -3808,24 +3888,37 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.matterDesign === true}:${setup.grokBot === true}:${setup.matterBots === true}:${setup.claudeCloud === true}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.matterDesign === true}:${setup.grokBot === true}:${setup.matterBots === true}:${setup.claudeCloud === true}:${setup.matterOrchestrator !== undefined}`;
   const base = yield* buildFor("top", true, true, true);
-  const bases = new Map<string, Base>([["top:true:true:true:off:false:false:false:false", base]]);
+  const bases = new Map<string, Base>([
+    ["top:true:true:true:off:false:false:false:false:false", base],
+  ]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role, device, browser, forge, feedback, design, grokBot, matterBots, claudeCloud] =
-      key.split(":") as [
-        McpToolUseCase["setup"]["role"],
-        string,
-        string,
-        string,
-        string,
-        string,
-        string,
-        string,
-        string,
-      ];
+    const [
+      role,
+      device,
+      browser,
+      forge,
+      feedback,
+      design,
+      grokBot,
+      matterBots,
+      claudeCloud,
+      orchestrator,
+    ] = key.split(":") as [
+      McpToolUseCase["setup"]["role"],
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
     bases.set(
       key,
       yield* buildFor(
@@ -3838,6 +3931,7 @@ const main = Effect.gen(function* () {
         grokBot === "true",
         matterBots === "true",
         claudeCloud === "true",
+        orchestrator === "true",
       ),
     );
   }

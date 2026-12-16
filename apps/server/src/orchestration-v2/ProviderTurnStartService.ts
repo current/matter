@@ -101,6 +101,7 @@ import {
   withBotContext,
 } from "../matter/bots/matterBotTurnContext.ts";
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
+import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -3405,6 +3406,11 @@ export const layer: Layer.Layer<
             yield* matterDesignTurnContext(
               projection.thread.id,
               compact || slashCommand || turnInput.resume === true,
+            ),
+            yield* matterOrchestratorTurnContext(
+              projection.thread.id,
+              turnInput.message.messageId,
+              compact || slashCommand,
             ),
           ]
             .filter((part) => part !== "")

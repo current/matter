@@ -76,6 +76,8 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   workspace: Schema.optional(ProviderAdapterRuntimeWorkspace),
   /** A turn no one supervises (memory upkeep): the provider's own launch settings can't widen it. */
   unattended: Schema.optional(Schema.Literal(true)),
+  /** Matter Orchestrate: the thread's own agent coordinates and must not edit files itself. */
+  orchestrator: Schema.optional(Schema.Literal(true)),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
 

@@ -103,6 +103,10 @@ import {
   MatterDesignToolkit,
 } from "./toolkits/matterDesign/tools.ts";
 import { MatterTasksToolkit } from "./toolkits/matterTasks/tools.ts";
+import { isAskLedgerTool, MatterOrchestratorToolkit } from "./toolkits/matterOrchestrator/tools.ts";
+import * as MatterOrchestratorHandlers from "./toolkits/matterOrchestrator/handlers.ts";
+import * as MatterOrchestratorService from "../matter/orchestrator/MatterOrchestratorService.ts";
+import { isMatterOrchestratorThread } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotArtifacts from "../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as MatterBotGrants from "./toolkits/matterBots/grants.ts";
@@ -2214,6 +2218,25 @@ export const layer = layerMcpTransport(
     // Same layer as the /api/mattr/tasks routes, so both share one memoized instance and cache.
     toolkitRegistration(MatterTasksToolkit, MatterTasksHandlers.layer).pipe(
       Layer.provide(MatterTasksService.layer),
+    ),
+    // The ask ledger lists only in a thread in Orchestrate mode; same layer as its HTTP routes.
+    toolkitRegistration(MatterOrchestratorToolkit, MatterOrchestratorHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.succeed(({ method, target }) =>
+            method === "tools/list" && isAskLedgerTool(target)
+              ? Effect.serviceOption(McpInvocationContext.McpInvocationContext).pipe(
+                  Effect.map((scope) =>
+                    Option.isSome(scope) && scope.value.thread !== undefined
+                      ? isMatterOrchestratorThread(scope.value.thread.threadId)
+                      : false,
+                  ),
+                )
+              : Effect.succeed(true),
+          ),
+        ).layer,
+      ),
+      Layer.provide(MatterOrchestratorService.layer),
     ),
     // The same platform the /api/mattr/bots routes start providers on, by layer memoization.
     toolkitRegistration(MatterBotsToolkit, MatterBotsHandlers.layer).pipe(

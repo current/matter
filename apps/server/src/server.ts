@@ -99,6 +99,7 @@ import * as MatterBotTelegramHttp from "./matter/bots/telegram/matterBotTelegram
 import * as MatterBotDiscordHttp from "./matter/bots/discord/matterBotDiscordHttp.ts";
 import * as MatterBotStore from "./matter/bots/MatterBotStore.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
+import { layerMatterOrchestrator } from "./matter/orchestrator/matterOrchestratorHttp.ts";
 import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHttp.ts";
 import * as SpeechSynthesisStreams from "./speech/synthesisStreams.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
@@ -1075,6 +1076,7 @@ const layerMakeRoutes = Layer.mergeAll(
     MatterBotTelegramHttp.layer,
     MatterBotDiscordHttp.layer,
     layerMatterTasks,
+    layerMatterOrchestrator,
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,
     MatterDesign.layerTurnEnds.pipe(Layer.provideMerge(MatterDesign.layer)),

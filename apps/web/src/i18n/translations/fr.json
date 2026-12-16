@@ -30045,5 +30045,35 @@
   "4ea7039f5cef640c": "Les nouveaux bots s'exécutent ici et se mettent en pause pendant la veille de cet ordinateur.",
   "bf26ec9a230552b6": "Les nouveaux bots s'exécutent sur un ordinateur toujours allumé, pour que les routines continuent pendant la veille de celui-ci.",
   "88951cb0bd0bdaf6": "Vos bots existants restent où ils sont. Déplacez-en un depuis ses réglages.",
-  "d057105ca5e404ee": "Désactivé tant que cet ordinateur n’héberge aucun bot. Slack se connecte dès qu’un bot est ajouté."
+  "d057105ca5e404ee": "Désactivé tant que cet ordinateur n’héberge aucun bot. Slack se connecte dès qu’un bot est ajouté.",
+  "1f4c3ba2ad6efc66": "Orchestrer : planifie et délègue, ne modifie pas les fichiers lui-même",
+  "3c4a4c801da211be": "Orchestrer : l’agent planifie, délègue à des sous-agents et vous rapporte les décisions",
+  "95fdc3884387d2cf": "Désactiver Orchestrer",
+  "d04fc2a24e9d0d1b": "Orchestrer",
+  "f5dc013b9a10aabb": "Planifie et délègue, ne modifie pas les fichiers lui-même",
+  "fd0a7c2b18ce228b": "Pas commencée",
+  "a9aa3cec035efa0b": "Prévue",
+  "89f3fb98b35f8a8d": "Déléguée",
+  "05cc69253c973f86": "Attend votre réponse",
+  "15a77cf7f2e0dd2b": "Abandonnée",
+  "dd3c3946fdb74c6e": [["title"], ", ", ["detail"], ". Afficher le message"],
+  "169967a6cd3d1f04": "Masquer les terminées",
+  "82c284fcc8b3ffcb": [["count"], " terminées"],
+  "341c159143286dbb": "Vos demandes",
+  "04dfdfd962212976": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " demande ouverte"],
+        "other": [["count"], " demandes ouvertes"]
+      }
+    ]
+  ],
+  "d3f909a70e8a8e87": "Planifier et déléguer à des sous-agents, sans modifier les fichiers soi-même",
+  "b94598aa84b1dfb1": "Arrêter d’orchestrer et modifier de nouveau les fichiers directement",
+  "5e0bef5543cbcf31": "Impossible d’activer Orchestrer",
+  "2fe809867fc03d7f": "Impossible de désactiver Orchestrer",
+  "c4f6dc10e5b42d62": "Matter sur cette machine est peut-être trop ancien pour cela, ou hors ligne.",
+  "20ffac5fe7e8c896": "Orchestrer"
 }

@@ -51,7 +51,10 @@ import {
   rankPullRequestMatches,
 } from "../pullRequest/pullRequestList.logic";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
-import { matterInteractionModeSlashItems } from "./matterInteractionMode.matter";
+import {
+  matterInteractionModeSlashItems,
+  matterOrchestrateSlashItems,
+} from "./matterInteractionMode.matter";
 import { matchComposerModelItems } from "./composerModelMentions";
 import type { ModelEsque } from "./providerIconUtils";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -93,6 +96,7 @@ export function useComposerMenuItems({
   questionAttachmentTarget,
   modelMentions,
   nativeGoalProvider = false,
+  orchestrateEnabled,
 }: {
   readonly composerTrigger: ComposerTrigger | null;
   readonly environmentId: EnvironmentId;
@@ -119,6 +123,8 @@ export function useComposerMenuItems({
   };
   /** The provider owns `/goal`; Matter's `/goal` stands in for its entry. */
   readonly nativeGoalProvider?: boolean;
+  /** Matter Orchestrate's state, or undefined where it can't be set. */
+  readonly orchestrateEnabled?: boolean | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -287,6 +293,9 @@ export function useComposerMenuItems({
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
         ...matterInteractionModeSlashItems(messages, nativeGoalProvider),
+        ...(orchestrateEnabled === undefined
+          ? []
+          : matterOrchestrateSlashItems(messages, orchestrateEnabled)),
         ...(sideChatAvailable
           ? ([
               {

@@ -65,6 +65,7 @@ Matter runs the coding agents on your machine (claude code, codex, cursor, openc
 - **plan mode** — the agent plans in its provider's own plan mode. the plan arrives as an overview with its to-dos, view plan and one-click approve, with an optional 30 s auto-approve.
 - **goal mode** — hand over an outcome instead of a step. on codex, claude, opencode and antigravity it runs as the provider's own `/goal`.
 - `shift+tab`, the mode menu in the model picker, or `/plan`, `/goal` and `/default` switch modes. the active mode shows as a pill beside `+`.
+- **orchestrate** — a per-thread switch in the mode menu (or `/orchestrate`) that makes the agent plan and delegate to subagents instead of editing files itself. every message you send becomes an ask it has to account for, listed under your asks in the live row, and it comes back to you for decisions.
 
 ### every account at work
 

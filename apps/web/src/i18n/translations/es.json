@@ -29933,5 +29933,35 @@
   "4ea7039f5cef640c": "Los bots nuevos se ejecutan aquí y se pausan mientras este ordenador está en reposo.",
   "bf26ec9a230552b6": "Los bots nuevos se ejecutan en un ordenador que siempre está encendido, así las rutinas siguen mientras este está en reposo.",
   "88951cb0bd0bdaf6": "Los bots que ya tienes se quedan donde están. Mueve uno desde sus ajustes.",
-  "d057105ca5e404ee": "Desactivado mientras este equipo no aloje bots. Slack se conecta cuando se añada uno."
+  "d057105ca5e404ee": "Desactivado mientras este equipo no aloje bots. Slack se conecta cuando se añada uno.",
+  "1f4c3ba2ad6efc66": "Orquestar: planifica y delega; no edita archivos por sí mismo",
+  "3c4a4c801da211be": "Orquestar: el agente planifica, delega en subagentes y te trae las decisiones",
+  "95fdc3884387d2cf": "Desactivar Orquestar",
+  "d04fc2a24e9d0d1b": "Orquestar",
+  "f5dc013b9a10aabb": "Planifica y delega; no edita archivos por sí mismo",
+  "fd0a7c2b18ce228b": "Sin empezar",
+  "a9aa3cec035efa0b": "Planificado",
+  "89f3fb98b35f8a8d": "Delegado",
+  "05cc69253c973f86": "Necesita tu respuesta",
+  "15a77cf7f2e0dd2b": "Descartado",
+  "dd3c3946fdb74c6e": [["title"], ", ", ["detail"], ". Mostrar el mensaje"],
+  "169967a6cd3d1f04": "Ocultar terminados",
+  "82c284fcc8b3ffcb": [["count"], " terminados"],
+  "341c159143286dbb": "Tus peticiones",
+  "04dfdfd962212976": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " petición abierta"],
+        "other": [["count"], " peticiones abiertas"]
+      }
+    ]
+  ],
+  "d3f909a70e8a8e87": "Planificar y delegar en subagentes; no editar archivos directamente",
+  "b94598aa84b1dfb1": "Dejar de orquestar; volver a editar archivos directamente",
+  "5e0bef5543cbcf31": "No se pudo activar Orquestar",
+  "2fe809867fc03d7f": "No se pudo desactivar Orquestar",
+  "c4f6dc10e5b42d62": "Puede que Matter en esta máquina sea demasiado antiguo para esto o que esté sin conexión.",
+  "20ffac5fe7e8c896": "Orquestar"
 }

@@ -29982,5 +29982,35 @@
   "4ea7039f5cef640c": "Neue Bots laufen hier und pausieren, solange dieser Computer schläft.",
   "bf26ec9a230552b6": "Neue Bots laufen auf einem Computer, der immer an ist, damit Routinen weiterlaufen, während dieser schläft.",
   "88951cb0bd0bdaf6": "Vorhandene Bots bleiben, wo sie sind. Verschiebe einen in seinen Einstellungen.",
-  "d057105ca5e404ee": "Aus, solange dieser Computer keine Bots hostet. Slack verbindet sich, sobald einer hinzukommt."
+  "d057105ca5e404ee": "Aus, solange dieser Computer keine Bots hostet. Slack verbindet sich, sobald einer hinzukommt.",
+  "1f4c3ba2ad6efc66": "Orchestrieren: plant und delegiert, bearbeitet selbst keine Dateien",
+  "3c4a4c801da211be": "Orchestrieren: Der Agent plant, delegiert an Subagents und bringt Entscheidungen zu dir zurück",
+  "95fdc3884387d2cf": "Orchestrieren ausschalten",
+  "d04fc2a24e9d0d1b": "Orchestrieren",
+  "f5dc013b9a10aabb": "Plant und delegiert, bearbeitet selbst keine Dateien",
+  "fd0a7c2b18ce228b": "Nicht begonnen",
+  "a9aa3cec035efa0b": "Geplant",
+  "89f3fb98b35f8a8d": "Delegiert",
+  "05cc69253c973f86": "Braucht deine Antwort",
+  "15a77cf7f2e0dd2b": "Verworfen",
+  "dd3c3946fdb74c6e": [["title"], ", ", ["detail"], ". Nachricht anzeigen"],
+  "169967a6cd3d1f04": "Erledigte ausblenden",
+  "82c284fcc8b3ffcb": [["count"], " erledigt"],
+  "341c159143286dbb": "Deine Anliegen",
+  "04dfdfd962212976": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offenes Anliegen"],
+        "other": [["count"], " offene Anliegen"]
+      }
+    ]
+  ],
+  "d3f909a70e8a8e87": "An Subagents planen und delegieren, selbst keine Dateien bearbeiten",
+  "b94598aa84b1dfb1": "Nicht mehr orchestrieren, Dateien wieder direkt bearbeiten",
+  "5e0bef5543cbcf31": "Orchestrieren konnte nicht eingeschaltet werden",
+  "2fe809867fc03d7f": "Orchestrieren konnte nicht ausgeschaltet werden",
+  "c4f6dc10e5b42d62": "Matter auf diesem Rechner ist dafür vielleicht zu alt oder offline.",
+  "20ffac5fe7e8c896": "Orchestrieren"
 }

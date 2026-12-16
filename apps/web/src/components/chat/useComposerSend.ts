@@ -71,6 +71,7 @@ import {
   prependKeepingGoalCommand,
   resolveMatterModeSend,
 } from "@t3tools/client-runtime/matter/interaction-mode";
+import { parseMatterOrchestrateCommand } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import {
   clearPersistedComposerInteractionMode,
   setComposerInteractionMode,
@@ -880,6 +881,24 @@ export function useComposerSend(input: ComposerSendInput) {
         previewAnnotations: sendContextPreviewAnnotations,
         direct: directAnnotation,
       });
+    // `/orchestrate` is saved on the thread's server before the message goes out, so its first
+    // turn already runs as the orchestrator; a failed save keeps the text in the composer.
+    const orchestrateCommand =
+      directAnnotation === undefined && !queuedRunEdit.isEditing
+        ? parseMatterOrchestrateCommand(promptAtSend)
+        : null;
+    if (orchestrateCommand !== null && sendCtx.setOrchestrate !== undefined) {
+      if (!(await sendCtx.setOrchestrate(orchestrateCommand.enabled))) return;
+      if (orchestrateCommand.prompt === null) {
+        setComposerDraftPrompt(composerDraftTarget, "");
+        if (currentRouteThreadKeyRef.current === routeThreadKey) {
+          promptRef.current = "";
+          composerRef.current?.resetCursorState();
+        }
+        return;
+      }
+      promptAtSend = orchestrateCommand.prompt;
+    }
     const modeSend = resolveMatterModeSend({
       prompt: promptAtSend,
       bypass: directAnnotation !== undefined,

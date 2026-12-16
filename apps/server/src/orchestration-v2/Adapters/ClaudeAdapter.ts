@@ -4080,7 +4080,12 @@ export interface ClaudeRuntimeQueryPolicy {
   readonly installPermissionCallback: boolean;
   /** An unattended turn (memory upkeep): only its memory tools run, whatever settings allow. */
   readonly ignoreLaunchPermissions?: true;
+  /** Matter Orchestrate: tools taken from the lead, so it delegates edits instead. */
+  readonly disallowedTools?: ReadonlyArray<string>;
 }
+
+/** Orchestrate leads keep Bash (git, reads); only the file-writing tools go. */
+const MATTER_ORCHESTRATOR_DISALLOWED_TOOLS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 
 const CLAUDE_BYPASS_FULLY_AVAILABLE: ClaudeBypassAvailability = {
   bypassDisabled: false,
@@ -4125,6 +4130,9 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
       installPermissionCallback: true,
       // Upkeep starts in the default mode (runModesFor), but its process is confined in any mode.
       ...(runtimePolicy.unattended === true ? { ignoreLaunchPermissions: true } : {}),
+      ...(runtimePolicy.orchestrator === true
+        ? { disallowedTools: MATTER_ORCHESTRATOR_DISALLOWED_TOOLS }
+        : {}),
     };
   }
 
@@ -4135,6 +4143,9 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
     ...(permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
     installPermissionCallback,
     ...(runtimePolicy.unattended === true ? { ignoreLaunchPermissions: true } : {}),
+    ...(runtimePolicy.orchestrator === true
+      ? { disallowedTools: MATTER_ORCHESTRATOR_DISALLOWED_TOOLS }
+      : {}),
   };
 }
 
@@ -4255,6 +4266,7 @@ function claudeRuntimeQueryPolicyKey(policy: ClaudeRuntimeQueryPolicy): string {
     allowDangerouslySkipPermissions: policy.allowDangerouslySkipPermissions,
     installPermissionCallback: policy.installPermissionCallback,
     ignoreLaunchPermissions: policy.ignoreLaunchPermissions,
+    disallowedTools: policy.disallowedTools,
   });
 }
 
@@ -15472,6 +15484,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               toolSearchOff,
             ),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
+            ...(queryPolicy.disallowedTools === undefined
+              ? {}
+              : { disallowedTools: queryPolicy.disallowedTools }),
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),

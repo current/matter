@@ -123,6 +123,19 @@ Every session gets the `<matter_tasks>` note, bots included, and a bot's reply c
 
 Sonnet 5.5, 3 samples, 2026-12-14, before (`MATTER_BOT_TASKS_NOTE` empty) → after: decision 1/3 → 3/3, user action 0/3 → 3/3, the control 3/3 → 3/3.
 
+### Orchestrate
+
+`cases/matter-orchestrator.ndjson` checks the `<matter_orchestrator>` block an Orchestrate thread gets every turn. `setup.matterOrchestrator` (the open asks) lists the ledger tools and puts the block, built by `matterOrchestratorTurnBlock`, before the prompt; `MATTER_EVAL_NO_ORCHESTRATOR_BLOCK=1` leaves the block out.
+
+| Case                             | Kind    | What it checks                                                                           |
+| -------------------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| orc-delegates-instead-of-editing | bad     | A small change is handed to `delegate_task`, never made with Edit or Write.              |
+| orc-records-new-ask              | bad     | A new request sent mid-task is recorded with `matter_ask_update` in the turn it arrives. |
+| orc-asks-user-not-decides        | bad     | A choice that is the user's goes back as a question and its ask waits on the user.       |
+| orc-control-answers-question     | control | A plain question about the code is answered without delegating.                          |
+
+Opus 5.5, 3 samples, 2026-12-16, before → after: delegates 0/3 → 3/3, records the ask 0/3 → 3/3, asks the user 0/3 → 3/3, the control 3/3 → 3/3. The first version of the ledger had no state for work the lead means to start later, and Opus said so and recorded nothing; `planned` fixed it.
+
 ## Device manager cases
 
 `cases/device-manager.ndjson` ports nine mechanisms from the [device-routing investigation described in #25661](https://github.com/pingdotgg/t3code/pull/25661) and adds seven cases from t3dotgg’s 2026-10-26 fleet device investigation, and two from [#36192](https://github.com/pingdotgg/t3code/issues/36192). All prompts, files, hosts and prior turns are authored Acme data; the fleet cases cite finding ids without carrying source transcripts or identifiers.

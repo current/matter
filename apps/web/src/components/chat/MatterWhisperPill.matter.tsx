@@ -7,6 +7,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { groupMatterAsks } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import {
   matterCloudRunNudgeKey,
   matterCloudRunsForThread,
@@ -64,6 +65,8 @@ import { AgentElapsed } from "./AgentElapsed";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { useMatterChildQuestions } from "./matterChildQuestions.matter";
+import { useMatterOrchestratorThread } from "./matterOrchestrator.matter";
+import { MatterWhisperAsks } from "./MatterWhisperAsks.matter";
 import { MatterServerIcon } from "./MatterServerIcon.matter";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
@@ -984,6 +987,15 @@ function LiveFooterDrill(props: {
  * A child's approval forces it open and is answered on its line, so ChatView hides upstream's
  * approval cards while it is mounted.
  */
+/** Runs during which the lead may update its asks, so the ledger is read again every few seconds. */
+const MATTER_ASKS_LIVE_RUN: ReadonlySet<string> = new Set([
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+]);
+
 export function MatterWhisperPill(props: LineageThreadProps) {
   const gt = useGT();
   const model = useMatterLineageModel(props);
@@ -1003,8 +1015,15 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const stops = useMatterLineageStops({ ...props, rows });
   const latestRun = useQuietThreadShell(model.ref)?.latestRun ?? null;
   useMatterCloudRunNudge(model.threadKey, matterCloudRunNudgeKey(latestRun));
+  const orchestrator = useMatterOrchestratorThread(model.ref, {
+    refreshKey: matterCloudRunNudgeKey(latestRun),
+    live: latestRun !== null && MATTER_ASKS_LIVE_RUN.has(latestRun.status),
+  });
+  const askGroups = orchestrator?.enabled === true ? groupMatterAsks(orchestrator.asks) : null;
+  const openAsks = askGroups?.open.length ?? 0;
   const runningCount = rows.length + cloudRuns.length;
   const active =
+    openAsks > 0 ||
     approvals.length > 0 ||
     questions.length > 0 ||
     isMatterWhisperActive({
@@ -1089,7 +1108,17 @@ export function MatterWhisperPill(props: LineageThreadProps) {
               },
             )} running`;
   const queuedLabel = queuedCount > 0 ? gt`${{ count: queuedCount }} queued` : "";
-  const label = [activeLabel, queuedLabel].filter(Boolean).join(" · ");
+  const asksLabel =
+    openAsks > 0
+      ? gt`${plural(
+          { count: openAsks },
+          {
+            one: part`${{ count: openAsks }} open ask`,
+            other: part`${{ count: openAsks }} open asks`,
+          },
+        )}`
+      : "";
+  const label = [activeLabel, queuedLabel, asksLabel].filter(Boolean).join(" · ");
   const labelView =
     needsYouCount > 0 ? (
       <>
@@ -1221,6 +1250,12 @@ export function MatterWhisperPill(props: LineageThreadProps) {
               {labelView}
             </span>
           ) : null}
+          {openAsks > 0 &&
+          (questionLead !== undefined || lead !== null || cloudLead !== undefined) ? (
+            <span data-matter-live-asks aria-hidden>
+              {asksLabel}
+            </span>
+          ) : null}
           {timer}
           <ChevronUpIcon aria-hidden data-matter-live-chevron />
         </button>
@@ -1298,6 +1333,14 @@ export function MatterWhisperPill(props: LineageThreadProps) {
             />
           ))}
         </ul>
+      ) : null}
+      {askGroups !== null ? (
+        <MatterWhisperAsks
+          asks={askGroups}
+          rows={rows}
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+        />
       ) : null}
       <div data-matter-live-footer>
         {model.commands.length > 0 ? (

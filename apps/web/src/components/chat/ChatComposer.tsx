@@ -175,7 +175,9 @@ import { MatterDesignComposerChip } from "../matterDesign/MatterDesignComposerCh
 import {
   MatterComposerModeControl,
   MatterComposerModePickerMenu,
+  MatterOrchestratePill,
 } from "./MatterComposerModeControl.matter";
+import { useMatterOrchestrateControl } from "./matterOrchestrator.matter";
 import type { MatterPlanImplementation } from "@t3tools/client-runtime/matter/interaction-mode";
 import { deriveMatterComposerInteractionMode } from "./matterInteractionMode.matter";
 import { prewarmThreadSession } from "./matterSessionPrewarm.matter";
@@ -506,6 +508,8 @@ export interface ChatComposerHandle {
     planImplementation: MatterPlanImplementation | null;
     /** Switches the composer's mode; leaving a running native goal also clears it. */
     setInteractionMode: (mode: ProviderInteractionMode) => void;
+    /** Saves Matter Orchestrate for the thread; false when it could not. */
+    setOrchestrate?: (enabled: boolean) => Promise<boolean>;
   };
   validateProviderInput: (providerInput: string) => boolean;
   setMultipleModelSelections: (selections: ReadonlyArray<ModelSelection>) => void;
@@ -1524,6 +1528,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onClearNativeGoal: props.onClearNativeGoal,
   });
   const setMatterModeStable = useStableCallback(matterMode.setMode);
+  const matterOrchestrate = useMatterOrchestrateControl(routeThreadRef);
+  const setOrchestrateStable = useStableCallback(matterOrchestrate.save);
   const planImplementationId = matterMode.planImplementation?.planId ?? null;
   const planImplementationPrompt = matterMode.planImplementation?.prompt ?? null;
   const {
@@ -1556,6 +1562,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
     nativeGoalProvider: matterMode.nativeGoals,
+    orchestrateEnabled: matterOrchestrate.control?.enabled,
   });
 
   const composerMenuOpen = Boolean(composerTrigger);
@@ -2709,6 +2716,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return;
       }
+      if (item.command === "orchestrate") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+        });
+        if (applied) {
+          setComposerHighlightedItemId(null);
+          void matterOrchestrate.save(!matterOrchestrate.enabled);
+        }
+        return;
+      }
       if (item.command === "side" || item.command === "btw") {
         if (props.sideChatDisabledReason) return;
         const applied = applyPromptReplacement(
@@ -3457,6 +3474,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             mode={matterMode.mode}
             onModeChange={matterMode.setMode}
             disabled={!canOperateThread || environmentUnavailable !== null}
+            orchestrate={matterOrchestrate.control}
           />
         }
       />
@@ -4544,6 +4562,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         nativeGoals: matterMode.nativeGoals,
         nativeGoalStarted: matterMode.nativeGoalStarted,
         setInteractionMode: setMatterModeStable,
+        setOrchestrate: setOrchestrateStable,
         planImplementation:
           planImplementationId !== null && planImplementationPrompt !== null
             ? { planId: planImplementationId, prompt: planImplementationPrompt }
@@ -5226,6 +5245,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onModeChange={matterMode.setMode}
                     disabled={!canOperateThread || environmentUnavailable !== null}
                     onClear={() => matterMode.setMode("default")}
+                    orchestrate={matterOrchestrate.control}
+                  />
+                ) : null}
+                {!isLiteralPendingAnswer && matterOrchestrate.control !== undefined ? (
+                  <MatterOrchestratePill
+                    mode={matterMode.mode}
+                    onModeChange={matterMode.setMode}
+                    orchestrate={matterOrchestrate.control}
+                    disabled={!canOperateThread || environmentUnavailable !== null}
                   />
                 ) : null}
                 <div

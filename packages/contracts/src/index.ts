@@ -100,6 +100,7 @@ export * from "./matterBotChannels.ts";
 export * from "./matterAside.ts";
 export * from "./matterClaudeCloud.ts";
 export * from "./matterTasks.ts";
+export * from "./matterOrchestrator.ts";
 export * from "./matterDesign/index.ts";
 export * from "./matterThreadRecap.ts";
 export * from "./matterSharedMcp.ts";

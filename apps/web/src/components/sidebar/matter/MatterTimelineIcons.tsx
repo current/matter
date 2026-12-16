@@ -162,6 +162,16 @@ export const TargetGlyph = (props: IconProps) => (
   </Glyph>
 );
 
+/** Orchestrate: one lead handing work down to two. */
+export const OrchestrateGlyph = (props: IconProps) => (
+  <Glyph {...props}>
+    <circle cx="8" cy="3.75" r="1.75" />
+    <circle cx="4" cy="12.25" r="1.75" />
+    <circle cx="12" cy="12.25" r="1.75" />
+    <path d="M8 5.5v2.25M4 10.5V9.25q0-1.5 1.5-1.5h5q1.5 0 1.5 1.5v1.25" />
+  </Glyph>
+);
+
 export const CloseGlyph = (props: IconProps) => (
   <Glyph {...props}>
     <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
