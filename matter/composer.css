@@ -548,11 +548,12 @@ html[data-theme-id] [data-matter-composer] {
 }
 
 /* Send: a 28px signal-red circle with a white arrow; a quiet gray one while there is nothing
-   to send. Stop shares the red circle. */
+   to send. Stop shares the red circle. Its 10px margin leaves Dictate's glyph the same visible gap
+   to the circle as to the model's name. */
 [data-matter-composer] [data-chat-composer-footer] button[type="submit"] {
   width: 28px;
   height: 28px;
-  margin-inline-start: 4px;
+  margin-inline-start: 10px;
   background-color: var(--mc-send);
   color: #ffffff;
   box-shadow: none;
@@ -566,7 +567,6 @@ html[data-theme-id] [data-matter-composer] {
   --mc-send: color-mix(in srgb, var(--foreground) 10%, transparent);
   --mc-send-hover: color-mix(in srgb, var(--foreground) 16%, transparent);
   color: var(--foreground);
-  margin-inline-end: 4px;
 }
 
 [data-matter-composer] [data-chat-composer-footer] button[type="submit"]:enabled:hover {
@@ -597,7 +597,7 @@ html[data-theme-id] [data-matter-composer] {
 [data-matter-composer] [data-chat-composer-footer] button[aria-label="Stopping"] {
   width: 28px;
   height: 28px;
-  margin-inline-start: 4px;
+  margin-inline-start: 10px;
   background-color: var(--mc-send);
   box-shadow: none;
 }
