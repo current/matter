@@ -74,9 +74,3 @@ export function useMarkCloudChatSeen(sessionId: string, updatedAt: string | null
     return () => document.removeEventListener("visibilitychange", mark);
   }, [sessionId, updatedAt]);
 }
-
-/** Tests only. */
-export function resetCloudChatMarksForTests(): void {
-  marks = EMPTY_MATTER_CLOUD_CHAT_MARKS;
-  for (const listener of listeners) listener();
-}

@@ -198,7 +198,7 @@ export function githubRepositoryOf(value: string | null | undefined): string | n
  * The sessions that are chats of their own: not brought back into a local thread, and not a run
  * a listed chat launched, which nests under that chat as its subagent.
  */
-export function isTopLevelCloudChat(
+function isTopLevelCloudChat(
   session: Pick<MatterCloudChatSession, "state" | "updatedAt" | "tracked">,
   chatFor: MatterCloudRunChatLookup,
 ): boolean {
@@ -207,7 +207,7 @@ export function isTopLevelCloudChat(
 }
 
 /** One cloud session as a Timeline item, read the way a thread's row reads. */
-export function buildMatterCloudChatItem(
+function buildMatterCloudChatItem(
   session: MatterCloudChatSession,
   options: {
     readonly environmentId: EnvironmentId;
