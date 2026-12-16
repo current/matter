@@ -98,6 +98,7 @@ import {
 import { newBotModelAvailability, newBotModelPick } from "./matterNewBotModel";
 import { prepareBotFirstDraft, type BotFirstFile } from "./matterNewBot";
 import { setMatterNewBotOpen, useMatterNewBotOpen } from "./matterNewBotStore";
+import { useDefaultBotHost } from "./useDefaultBotHost";
 
 const isApiError = Schema.is(MatterApiError);
 
@@ -125,16 +126,15 @@ export function MatterNewBotHost() {
   const isOpen = useMatterNewBotOpen();
   const connected = useConnectedEnvironmentIds();
   const primary = usePrimaryEnvironmentId();
-  if (!enabled && !connected.some((id) => id !== primary)) return null;
+  const others = connected.filter((id) => id !== primary);
+  const fallbackHost = useDefaultBotHost(enabled && primary ? [primary, ...others] : others);
+  if (!enabled && others.length === 0) return null;
   return (
     <Dialog open={!!isOpen} onOpenChange={(next) => setMatterNewBotOpen(next)}>
       <DialogPopup className="max-w-2xl" data-matter-new-bot="">
         {isOpen ? (
           <NewBotForm
-            initialHost={
-              isOpen.hostId ??
-              (enabled ? primary : (connected.find((id) => id !== primary) ?? null))
-            }
+            initialHost={isOpen.hostId ?? fallbackHost}
             onDone={() => setMatterNewBotOpen(false)}
           />
         ) : null}

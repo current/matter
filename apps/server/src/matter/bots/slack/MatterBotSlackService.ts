@@ -655,6 +655,8 @@ export const make = Effect.gen(function* () {
 
   const plan = Effect.gen(function* () {
     if (!(yield* enabled)) return null;
+    // A computer that hosts no bots stays off Slack; another host may hold the same app's socket.
+    if ((yield* routable).length === 0) return null;
     const { botToken, appToken } = yield* readTokens;
     return botToken && appToken ? { botToken, appToken } : null;
   }).pipe(Effect.orElseSucceed(() => null));

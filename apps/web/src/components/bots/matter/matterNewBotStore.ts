@@ -9,11 +9,6 @@ export function setMatterNewBotOpen(next: boolean, hostId?: EnvironmentId) {
   for (const listener of listeners) listener();
 }
 
-/** Opens the New bot sheet from anywhere (palette, Crew). */
-export function openMatterNewBot() {
-  setMatterNewBotOpen(true);
-}
-
 export function useMatterNewBotOpen() {
   return useSyncExternalStore(
     (listener) => {

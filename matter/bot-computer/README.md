@@ -44,7 +44,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:3774:127.0.0.1:3774 USER@HOST
 node apps/server/dist/bin.mjs pair --base-dir "$HOME/.local/share/matter-bot-host"
 ```
 
-Paste the URL into **Add environment** in Matter, or open it in a browser on the forwarded computer. Enable **Settings → Add-ons → Matter Bots** on this environment. Install and sign in to a provider as the Linux user. The service’s PATH includes the selected Node directory, `~/.local/bin`, `/usr/local/bin`, `/usr/bin` and `/bin`. Choose this host when creating the bot. Existing bots stay on their original host. Closing the client or forward leaves routines running on Linux.
+Paste the URL into **Add environment** in Matter, or open it in a browser on the forwarded computer. Enable **Settings → Add-ons → Matter Bots** on this environment. Install and sign in to a provider as the Linux user. The service’s PATH includes the selected Node directory, `~/.local/bin`, `/usr/local/bin`, `/usr/bin` and `/bin`. Once it is connected, new bots default to this host on every client when it reads as a cloud machine (any virtual machine does) or as a server measured always-on; set its environment icon to Cloud for other hardware. Settings → Add-ons → Matter Bots → Run bots on changes the default per device. Existing bots stay on their original host. Closing the client or forward leaves routines running on Linux.
 
 ## Install the optional browser
 

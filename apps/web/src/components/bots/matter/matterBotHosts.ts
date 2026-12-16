@@ -31,7 +31,8 @@ import {
 } from "../../../state/session";
 import type { BotsState } from "../botsStore";
 import { useMatterBotsRevision } from "./matterBotsApi";
-import { openMatterNewBot, setMatterNewBotOpen } from "./matterNewBotStore";
+import { setMatterNewBotOpen } from "./matterNewBotStore";
+import { useDefaultBotHost } from "./useDefaultBotHost";
 
 interface HostRoster {
   readonly status: "checking" | "enabled" | "disabled" | "disconnected" | "unavailable";
@@ -250,12 +251,10 @@ export function useMatterBotRoster(state: BotsState) {
       ),
     ),
   ];
-  const first = ids.find((id) => writable.has(id) && (id !== primaryId || !denied));
-  const openNewBot = !first
-    ? null
-    : first === primaryId
-      ? openMatterNewBot
-      : () => setMatterNewBotOpen(true, first);
+  const first = useDefaultBotHost(
+    ids.filter((id) => writable.has(id) && (id !== primaryId || !denied)),
+  );
+  const openNewBot = first ? () => setMatterNewBotOpen(true, first) : null;
   const roomHosts = ids
     .filter((id) => id !== primaryId || !denied)
     .map((id) => ({

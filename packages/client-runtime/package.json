@@ -283,6 +283,10 @@
       "types": "./src/matter/botPins.ts",
       "default": "./src/matter/botPins.ts"
     },
+    "./matter/bot-host": {
+      "types": "./src/matter/botHost.ts",
+      "default": "./src/matter/botHost.ts"
+    },
     "./matter/new-bot-models": {
       "types": "./src/matter/newBotModels.ts",
       "default": "./src/matter/newBotModels.ts"

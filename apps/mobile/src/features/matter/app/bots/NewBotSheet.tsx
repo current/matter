@@ -13,6 +13,7 @@ import {
   type MatterBotTemplate,
 } from "@t3tools/client-runtime/matter/bot-templates";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
+import { usePreferredBotMachine } from "./botHost";
 import {
   AuthOrchestrationOperateScope,
   matterBotMainThreadId,
@@ -101,9 +102,8 @@ export function NewBotSheet() {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const roster = useMatterBots();
-  const [machine, setEnvironmentId] = useState<EnvironmentId | null>(
-    roster.machines[0]?.environmentId ?? null,
-  );
+  const preferred = usePreferredBotMachine(roster.machines);
+  const [machine, setEnvironmentId] = useState<EnvironmentId | null>(preferred);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native Cancel item also dismisses an empty sheet
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -112,7 +112,7 @@ export function NewBotSheet() {
       ],
     });
   }, [navigation, gt]);
-  if (machine === null && roster.machines[0]) setEnvironmentId(roster.machines[0].environmentId);
+  if (machine === null && preferred) setEnvironmentId(preferred);
   if (machine === null) {
     return (
       <MGroupedScreen>
