@@ -154,20 +154,20 @@ export function runLand(options = {}) {
       return null;
     }
   };
-  // main's history was rewritten on 2026-12-14 (same trees). A branch cut from the old main
-  // (refs/matter/old-main) left it at a commit the new main lacks, though both share upstream's
-  // commits, so only the branch's own commits are replayed, from that fork point.
+  // Replay only branch-local commits across either main history rewrite.
   const rebaseOntoMain = () => {
-    const oldFork = tryRead(["merge-base", "HEAD", "refs/matter/old-main"]);
+    const archived = "refs/remotes/origin/archive/full-history-20261216";
+    const fullHistory = "6e06978ccc05d2cab2291b392cbe275eead2f034";
+    const oldFork =
+      tryRead(["merge-base", "--is-ancestor", fullHistory, "HEAD"]) !== null
+        ? read("git", ["merge-base", "HEAD", archived], { cwd: topLevel })
+        : tryRead(["merge-base", "HEAD", "refs/matter/old-main"]);
     const legacy =
       oldFork !== null && tryRead(["merge-base", "--is-ancestor", oldFork, "main"]) === null;
     const base = legacy ? oldFork : read("git", ["merge-base", "HEAD", "main"], { cwd: topLevel });
     const args = legacy ? ["rebase", "--onto", "main", base] : ["rebase", "main"];
     carryLocalEdits(topLevel, base, "main", () => run("git", args, { cwd: topLevel }));
   };
-  // Matter's own commits on main are the repo owner's alone (GitHub lists every author and
-  // Co-authored-by trailer as a contributor); upstream's commits, which syncs bring in as merge
-  // parents, keep their own authors and are left out of the check.
   const ensureOwnCommits = () => {
     const owner = read("git", ["config", "user.email"], { cwd: mainCheckout });
     let range = "origin/main..main";
@@ -176,32 +176,9 @@ export function runLand(options = {}) {
     } catch {
       range = "main";
     }
-    // Only a sync merge's own second parent, named by its trailer, is upstream's history.
-    const upstream = read(
-      "git",
-      [
-        "log",
-        "--first-parent",
-        "--merges",
-        "--format=%P%x09%(trailers:key=Upstream-Commit,valueonly,separator=%x2C)",
-        range,
-      ],
-      { cwd: mainCheckout },
-    )
-      .split("\n")
-      .flatMap((line) => {
-        const [parents = "", trailer = ""] = line.split("\t");
-        const [, second, ...more] = parents.split(" ");
-        return second && more.length === 0 && trailer.trim() === second ? [`^${second}`] : [];
-      });
     const foreign = read(
       "git",
-      [
-        "log",
-        "--format=%h %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)",
-        range,
-        ...upstream,
-      ],
+      ["log", "--format=%h %ae %(trailers:key=Co-authored-by,valueonly,separator=%x2C)", range],
       { cwd: mainCheckout },
     )
       .split("\n")
