@@ -429,7 +429,10 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
     "refreshes the selected executable and limits form capabilities to chat",
     () =>
       Effect.gen(function* () {
-        const h = yield* makeHarness();
+        const fs = yield* FileSystem.FileSystem;
+        // The profile links ~/.gemini's MCP servers, which turn text generation off.
+        const fakeHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-home-" });
+        const h = yield* makeHarness({ environment: [{ name: "HOME", value: fakeHome }] });
         yield* h.refresh();
         const snapshot = yield* h.instance.snapshot.getSnapshot;
         expect(snapshot.status).toBe("ready");
@@ -445,9 +448,10 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         h.controls.selected = h.second;
         yield* h.refresh();
 
+        const instancePath = `${h.instancePath}:${fakeHome}/.local/bin`;
         expect(h.acquisitions).toEqual([
-          { binaryPath: "", path: h.instancePath },
-          { binaryPath: "", path: h.instancePath },
+          { binaryPath: "", path: instancePath },
+          { binaryPath: "", path: instancePath },
         ]);
         const agentLaunches = h.launches.filter((launch) => launch.agent);
         expect(agentLaunches.map((launch) => launch.command)).toEqual([
