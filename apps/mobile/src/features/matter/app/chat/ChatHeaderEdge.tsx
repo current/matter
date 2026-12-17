@@ -85,7 +85,7 @@ export function RailChatTitle(props: {
   if (!shell?.title) return null;
   return (
     <>
-      {centred ? <ChatHeaderEdge height={top + TITLE_HEIGHT} /> : null}
+      {centred ? <ChatHeaderEdge height={top + TITLE_HEIGHT + TITLE_FADE} /> : null}
       <Animated.View
         pointerEvents="box-none"
         style={[
@@ -133,6 +133,8 @@ export function RailChatTitle(props: {
 }
 
 const TITLE_HEIGHT = 44;
+/** The fade runs past the capsule, so no line reads as cut off under it. */
+const TITLE_FADE = 14;
 
 /** Keep contrast behind the title and clock without washing out the next line of text. */
 export function ChatHeaderEdge(props: {
