@@ -102,10 +102,7 @@ export function SidebarUpdateCapsule({
   const failed = machines.some(({ status }) => status === "failed");
   const settled = !hasActiveMachine && run.localVersion === null;
   const restartSeconds = restartSecondsLeft(run, now);
-  const expandedControlClassName =
-    restartSeconds === null
-      ? "@min-[5rem]/sidebar-update:block"
-      : "@min-[12rem]/sidebar-update:block";
+  const compactCountdown = restartSeconds === null ? null : m(msg`${{ seconds: restartSeconds }}s`);
 
   const actionLabel =
     view.action === "later" ? gt`Later` : view.action === "retry" ? gt`Retry` : gt`Dismiss`;
@@ -129,10 +126,7 @@ export function SidebarUpdateCapsule({
       <div
         data-matter-update-capsule-body={view.tone}
         className={cn(
-          "relative ml-auto flex h-8 w-8 shrink-0 items-center justify-end rounded-full bg-sidebar-control-surface text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none",
-          restartSeconds === null
-            ? "@min-[5rem]/sidebar-update:w-full"
-            : "@min-[12rem]/sidebar-update:w-full",
+          "relative ml-auto flex h-8 w-8 shrink-0 items-center justify-end rounded-full bg-sidebar-control-surface text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none @min-[5rem]/sidebar-update:w-full",
           view.tone === "slow" && "ring-1 ring-warning/40 ring-inset",
           view.tone === "failed" && "ring-1 ring-destructive/40 ring-inset",
         )}
@@ -150,17 +144,25 @@ export function SidebarUpdateCapsule({
         />
         <span
           data-matter-update-capsule-label
-          className={cn(
-            "pointer-events-none relative hidden min-w-0 flex-1 truncate pl-3 text-xs transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
-            expandedControlClassName,
-          )}
+          className="pointer-events-none relative hidden min-w-0 flex-1 truncate pl-3 text-xs transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none @min-[5rem]/sidebar-update:block"
         >
-          <span
-            className={cn(view.tone === "failed" && "text-destructive")}
-            data-matter-update-capsule-name
-          >
-            {view.label}
-          </span>
+          {compactCountdown !== null ? (
+            // The seconds start at zero width. If the label wraps to the clipped second line,
+            // the seconds fill the first line.
+            <span className="flex h-lh flex-wrap overflow-hidden tabular-nums">
+              <span aria-hidden="true" className="min-w-0 flex-1 overflow-hidden">
+                {compactCountdown}
+              </span>
+              <span className="min-w-max basis-full">{view.label}</span>
+            </span>
+          ) : (
+            <span
+              className={cn(view.tone === "failed" && "text-destructive")}
+              data-matter-update-capsule-name
+            >
+              {view.label}
+            </span>
+          )}
           {view.slow ? (
             <span className="text-warning tabular-nums" data-matter-update-capsule-elapsed>
               {" "}
@@ -173,8 +175,10 @@ export function SidebarUpdateCapsule({
             type="button"
             data-matter-update-capsule-action
             className={cn(
-              "relative hidden shrink-0 cursor-pointer pr-3 pl-1.5 text-xs underline decoration-muted-foreground/60 underline-offset-3 hover:decoration-current transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
-              expandedControlClassName,
+              "relative hidden shrink-0 cursor-pointer pr-3 pl-1.5 text-xs underline decoration-muted-foreground/60 underline-offset-3 hover:decoration-current transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none @min-[5rem]/sidebar-update:block",
+              // Reserve 2.25rem for the seconds and their padding.
+              restartSeconds !== null &&
+                "max-w-[calc(100%-2.25rem)] truncate @max-[6rem]/sidebar-update:pr-2 @max-[6rem]/sidebar-update:pl-1",
             )}
             onClick={runAction}
           >
@@ -185,15 +189,12 @@ export function SidebarUpdateCapsule({
           data-matter-update-capsule-icon
           className={cn(
             "pointer-events-none relative grid size-8 shrink-0 place-items-center",
-            view.action !== null &&
-              (restartSeconds === null
-                ? "@min-[5rem]/sidebar-update:hidden"
-                : "@min-[12rem]/sidebar-update:hidden"),
+            view.action !== null && "@min-[5rem]/sidebar-update:hidden",
             restartSeconds !== null &&
               "rounded-full text-xs font-medium tabular-nums ring-1 ring-current/22 ring-inset",
           )}
         >
-          {restartSeconds !== null ? m(msg`${{ seconds: restartSeconds }}s`) : icon}
+          {compactCountdown ?? icon}
         </span>
       </div>
       <PopoverPopup side="top" align="end" padding="compact" width="sm">

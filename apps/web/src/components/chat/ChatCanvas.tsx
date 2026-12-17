@@ -167,9 +167,18 @@ export function ChatCanvas({
     measure();
     const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe];
     if (findBar) observed.push(findBar);
-    if (composerOverlayElement) observed.push(composerOverlayElement);
     if (timelineElement) observed.push(timelineElement);
     const stopObserving = observeResize(observed, measure);
+    const stopObservingComposer = composerOverlayElement
+      ? observeResize([composerOverlayElement], () => {
+          store
+            .getState()
+            .setComposerHeight(
+              composerOverlayElement.getBoundingClientRect().height,
+              rightPanelOpen,
+            );
+        })
+      : null;
     const animationRoot = element.closest<HTMLElement>("[data-panel-animations]");
     const onTransitionRun = (event: TransitionEvent) => {
       if (
@@ -184,6 +193,7 @@ export function ChatCanvas({
     return () => {
       disposed = true;
       stopObserving();
+      stopObservingComposer?.();
       animationRoot?.removeEventListener("transitionrun", onTransitionRun);
     };
   }, [store, composerOverlayElement, timelineElement, detailsCardTopInset, rightPanelOpen]);
