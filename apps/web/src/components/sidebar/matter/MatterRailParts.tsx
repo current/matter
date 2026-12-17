@@ -443,7 +443,6 @@ export function MatterCrew({
   nowMs: number;
 }) {
   const gt = useGT();
-  const navigate = useNavigate();
   const digestOf = useBotDigests();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const { roomHosts, openNewBot } = crew.native;
@@ -472,10 +471,7 @@ export function MatterCrew({
     />
   );
   const waiting = crew.inboxCount > 0 || visible.some((row) => row.needsYou);
-  const hasListRows =
-    crew.inboxCount > 0 ||
-    visible.length > 0 ||
-    (!needsOnly && bots);
+  const hasListRows = crew.inboxCount > 0 || visible.length > 0 || (!needsOnly && bots);
   if (!hasListRows && (needsOnly || !openNewBot)) return null;
   return (
     <section className="mfs-crew" aria-label={gt`Bots`}>

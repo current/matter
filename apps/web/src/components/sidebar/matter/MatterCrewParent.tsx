@@ -1,7 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mcb-*` classes come from the fork stylesheets matter/sidebar.css and matterCrewSidebar.css, which load outside Tailwind. */
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { MinusIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 import { CrewStatus } from "./MatterCrewBots";
@@ -29,8 +28,6 @@ export function MatterCrewParent({
   nested,
   more,
   foldLabel,
-  onMinimize,
-  minimizeLabel,
   onContextMenu,
   onKeyDown,
   notice,
@@ -49,8 +46,6 @@ export function MatterCrewParent({
   nested: number;
   more: number;
   foldLabel: string;
-  onMinimize?: (() => void) | undefined;
-  minimizeLabel?: string | undefined;
   onContextMenu?: ((event: MouseEvent) => void) | undefined;
   onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
   notice?: ReactNode;
@@ -75,14 +70,13 @@ export function MatterCrewParent({
   const line = idle
     ? gt`Nothing running`
     : [rest, state?.word].filter((part) => !!part).join(" · ");
-  const fold = nested > 0 || onMinimize !== undefined;
   return (
     <li data-matter-crew-parent={kind}>
       <div
         className="mcb-row"
         data-active={active ? "" : undefined}
         data-unread={unread > 0 ? "" : undefined}
-        data-fold={fold ? "" : undefined}
+        data-fold={nested > 0 ? "" : undefined}
         onContextMenu={onContextMenu}
       >
         <Link
@@ -117,16 +111,6 @@ export function MatterCrewParent({
             onClick={() => setFolds((current) => ({ ...current, [id]: !open }))}
           >
             <ChevronGlyph aria-hidden />
-          </button>
-        ) : onMinimize ? (
-          <button
-            type="button"
-            className="mcb-fold"
-            data-matter-crew-minimize={kind}
-            aria-label={minimizeLabel}
-            onClick={onMinimize}
-          >
-            <MinusIcon aria-hidden />
           </button>
         ) : null}
       </div>

@@ -7,7 +7,6 @@ const MATTER_SIDEBAR_INBOX_PROJECT_STORAGE_KEY = "mattr:sidebar:inbox-project:v1
 export const MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY = "mattr:sidebar:timeline-subagents:v1";
 const MATTER_TIMELINE_SORT_STORAGE_KEY = "mattr:sidebar:timeline-sort:v1";
 const MATTER_SIDEBAR_HIDDEN_METERS_STORAGE_KEY = "mattr:sidebar:hidden-usage-meters:v1";
-export const MATTER_CREW_IDLE_SERVICES_STORAGE_KEY = "mattr:sidebar:crew-idle-services:v1";
 
 const NullableKey = Schema.NullOr(Schema.String);
 
@@ -63,16 +62,4 @@ const MatterTimelineSort = Schema.Literals(["updated", "created"]);
 /** Timeline's feed order and day buckets: by last activity or by when threads began. */
 export function useMatterTimelineSort() {
   return useLocalStorage(MATTER_TIMELINE_SORT_STORAGE_KEY, "updated", MatterTimelineSort);
-}
-
-const CrewIdleServices = Schema.Record(Schema.String, Schema.Boolean);
-const DEFAULT_CREW_IDLE_SERVICES: Readonly<Record<string, boolean>> = {};
-
-/** Per-device preference for keeping idle Claude Cloud / Aside rows expanded in Crew. */
-export function useMatterCrewIdleServices() {
-  return useLocalStorage<Readonly<Record<string, boolean>>, Readonly<Record<string, boolean>>>(
-    MATTER_CREW_IDLE_SERVICES_STORAGE_KEY,
-    DEFAULT_CREW_IDLE_SERVICES,
-    CrewIdleServices,
-  );
 }

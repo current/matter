@@ -388,6 +388,7 @@ describe("Crew", () => {
     const crew = page.getByRole("region", { name: "Bots" });
     const aside = page.getByRole("region", { name: "Aside" });
     await expect.element(aside.getByRole("link", { name: "Aside, Nothing running" })).toBeVisible();
+    await expect.element(crew.getByRole("link", { name: /Scout/ })).toBeVisible();
     expect(screen.container.querySelector(".mts-list")?.lastElementChild).toBe(aside.element());
     expect(crew.element().contains(aside.element())).toBe(false);
     // Cloud sessions are Timeline chat rows, never a Crew row or restore chip.

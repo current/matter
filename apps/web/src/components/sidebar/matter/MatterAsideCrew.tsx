@@ -22,7 +22,6 @@ import {
   useAsideReportedChildren,
   useAsideSessionsState,
 } from "../../aside/asideStore";
-import type { CrewServicePresence } from "./matterCrewServices.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CREW_NEST_LIMIT, MatterCrewParent } from "./MatterCrewParent";
 
@@ -53,7 +52,6 @@ export interface AsideCrewSummary {
   readonly running: number;
   readonly unread: number;
   readonly error: string | null;
-  readonly presence: CrewServicePresence;
 }
 
 /** Summarizes Aside activity for Crew while keeping background chat polling alive. */
@@ -85,7 +83,6 @@ function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
   const active =
     pathname === "/aside" ||
     (pathname.startsWith("/aside/") && pathname !== "/aside/new" && !nestedOpen);
-  const viewingAside = pathname === "/aside" || pathname.startsWith("/aside/");
   return {
     nested,
     more,
@@ -94,13 +91,6 @@ function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
     running,
     unread,
     error: state.error,
-    presence: {
-      waiting,
-      running,
-      unread,
-      active: viewingAside,
-      hasError: state.error !== null,
-    },
   };
 }
 
@@ -108,13 +98,11 @@ function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
 function MatterAsideCrew({
   summary,
   nowMs,
-  onMinimize,
   onContextMenu,
   onKeyDown,
 }: {
   summary: AsideCrewSummary;
   nowMs: number;
-  onMinimize?: (() => void) | undefined;
   onContextMenu?: ((event: MouseEvent) => void) | undefined;
   onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
 }) {
@@ -138,8 +126,6 @@ function MatterAsideCrew({
       nested={nested.length}
       more={more}
       foldLabel={gt`Aside chats at work`}
-      onMinimize={onMinimize}
-      minimizeLabel={gt`Hide Aside when idle`}
       onContextMenu={onContextMenu}
       onKeyDown={onKeyDown}
       notice={
