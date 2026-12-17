@@ -2,7 +2,7 @@ import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { searchableMessageSegments, searchablePlanSegments } from "@t3tools/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { useStore } from "zustand";
 
 import { useRenderedAppearance } from "~/hooks/useTheme";
@@ -208,6 +208,7 @@ export function useCloudThreadFind({
       ),
     [threadKey],
   );
+  const stepRef = useRef<(delta: 1 | -1) => void>(null);
   return {
     barProps: {
       open: isOpen,
@@ -220,8 +221,8 @@ export function useCloudThreadFind({
       focusRequestId: stored.focusRequestId,
       onRetry: () => {},
       onQueryChange: (next: string) => setThreadFindQuery(threadKey, next),
-      onNext: () => step(1),
-      onPrevious: () => step(-1),
+      stepRef,
+      onStep: step,
       onClose: close,
     },
     timelineProps: timeline,
