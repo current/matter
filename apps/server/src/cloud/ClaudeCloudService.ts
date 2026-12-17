@@ -1061,6 +1061,8 @@ export const make = Effect.gen(function* () {
           title,
           "--permission-mode",
           CLAUDE_CLOUD_CLI_PERMISSION_MODE[permissionLevel],
+          ...(input.model === undefined ? [] : ["--model", input.model]),
+          ...(input.effort === undefined ? [] : ["--effort", input.effort]),
           "--cloud",
           input.prompt,
         ],

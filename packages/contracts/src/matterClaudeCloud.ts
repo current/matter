@@ -403,6 +403,12 @@ export const ClaudeCloudEligibility = Schema.Struct({
 });
 export type ClaudeCloudEligibility = typeof ClaudeCloudEligibility.Type;
 
+const ClaudeCloudModel = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
+
+/** The levels `claude --effort` and the session's `apply_flag_settings` accept. */
+export const ClaudeCloudEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
+export type ClaudeCloudEffort = typeof ClaudeCloudEffort.Type;
+
 export const ClaudeCloudLaunchRequest = Schema.Struct({
   prompt: Prompt,
   title: Schema.optionalKey(Title),
@@ -416,6 +422,9 @@ export const ClaudeCloudLaunchRequest = Schema.Struct({
   fullAccess: Schema.optionalKey(Schema.Boolean),
   /** Launch from this chat's checkout; Matter reports back to it when the run ends. */
   threadId: Schema.optionalKey(ThreadId),
+  /** A Claude model id or alias; defaults to the account's workspace default. */
+  model: Schema.optionalKey(ClaudeCloudModel),
+  effort: Schema.optionalKey(ClaudeCloudEffort),
 });
 export type ClaudeCloudLaunchRequest = typeof ClaudeCloudLaunchRequest.Type;
 
@@ -605,6 +614,13 @@ export const ClaudeCloudArchiveRequest = Schema.Struct({
   archived: Schema.Boolean,
 });
 export type ClaudeCloudArchiveRequest = typeof ClaudeCloudArchiveRequest.Type;
+
+export const ClaudeCloudRenameRequest = Schema.Struct({
+  sessionId: SessionRef,
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  title: Title,
+});
+export type ClaudeCloudRenameRequest = typeof ClaudeCloudRenameRequest.Type;
 
 export const CLAUDE_CLOUD_THREAD_ID_PREFIX = "claude-cloud:";
 

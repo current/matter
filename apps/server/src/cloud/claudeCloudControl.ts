@@ -288,6 +288,34 @@ export function interruptEvent(input: { readonly requestId: string; readonly uui
   };
 }
 
+/** What the CLI's model picker posts to switch a cloud session's model. */
+export function setModelEvent(input: {
+  readonly model: string;
+  readonly requestId: string;
+  readonly uuid: string;
+}) {
+  return {
+    type: "control_request",
+    request_id: `set-model-${input.requestId}`,
+    request: { subtype: "set_model", model: input.model },
+    uuid: input.uuid,
+  };
+}
+
+/** Effort is a flag setting: the one key besides `ultracode` a remote session lets a client set. */
+export function applyEffortEvent(input: {
+  readonly effort: string;
+  readonly requestId: string;
+  readonly uuid: string;
+}) {
+  return {
+    type: "control_request",
+    request_id: `apply-flag-settings-${input.requestId}`,
+    request: { subtype: "apply_flag_settings", settings: { effortLevel: input.effort } },
+    uuid: input.uuid,
+  };
+}
+
 export function setPermissionModeEvent(input: {
   readonly mode: ClaudeCloudPermissionMode;
   readonly requestId: string;

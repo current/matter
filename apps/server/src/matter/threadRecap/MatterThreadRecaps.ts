@@ -1,4 +1,5 @@
 import {
+  CLAUDE_CLOUD_THREAD_ID_PREFIX,
   MatterThreadRecap,
   MatterThreadRecapErrorCode,
   type MatterThreadRecapResponse,
@@ -19,6 +20,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import * as ClaudeCloudSessionsApi from "../../cloud/ClaudeCloudSessionsApi.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as MatterPredictionRunner from "../composerPredictions/MatterPredictionRunner.ts";
@@ -73,6 +75,9 @@ const make = Effect.gen(function* () {
   const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
   const runner = yield* MatterPredictionRunner.MatterPredictionRunner;
   const scope = yield* Effect.scope;
+  // Cloud chats (`claude-cloud:<session>`) have no projection: their transcript comes from the
+  // sessions API, where the server has the Claude Cloud add-on wired in.
+  const cloudSessions = yield* Effect.serviceOption(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi);
   const filePath = path.join(serverConfig.stateDir, RECAPS_FILENAME);
   const writeLock = yield* Semaphore.make(1);
   // Read lazily, so a server that never makes a recap never touches the file.
@@ -112,7 +117,21 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const readCloudThread = Effect.fn("MatterThreadRecaps.readCloudThread")(function* (
+    sessionId: string,
+  ) {
+    if (Option.isNone(cloudSessions) || sessionId === "") return yield* fail("not_found");
+    const transcript = yield* cloudSessions.value
+      .getTranscript({ sessionId })
+      .pipe(Effect.mapError(() => fail("failed")));
+    const items = transcript.turnItems;
+    return { instanceId: transcript.session.instanceId, items, itemKey: recapItemKey(items) };
+  });
+
   const readThread = Effect.fn("MatterThreadRecaps.readThread")(function* (threadId: ThreadId) {
+    if (threadId.startsWith(CLAUDE_CLOUD_THREAD_ID_PREFIX)) {
+      return yield* readCloudThread(threadId.slice(CLAUDE_CLOUD_THREAD_ID_PREFIX.length));
+    }
     const thread = yield* projectionStore
       .findThread(threadId)
       .pipe(Effect.mapError(() => fail("failed")));
@@ -120,7 +139,7 @@ const make = Effect.gen(function* () {
     const items = yield* projectionStore
       .getTurnStartHistory(threadId)
       .pipe(Effect.mapError(() => fail("failed")));
-    return { thread, items, itemKey: recapItemKey(items) };
+    return { instanceId: thread.providerInstanceId, items, itemKey: recapItemKey(items) };
   });
 
   const get = Effect.fn("MatterThreadRecaps.get")(function* (threadId: ThreadId) {
@@ -130,14 +149,14 @@ const make = Effect.gen(function* () {
   });
 
   const make = Effect.fn("MatterThreadRecaps.make")(function* (threadId: ThreadId) {
-    const { thread, items, itemKey } = yield* readThread(threadId);
+    const { instanceId, items, itemKey } = yield* readThread(threadId);
     const cached = (yield* load).get(threadId);
     if (cached !== undefined && cached.lastItemId === itemKey) {
       return { recap: cached, current: true };
     }
     const transcript = buildRecapTranscript(recapMessages(items));
     if (transcript === null || itemKey === null) return yield* fail("nothing_to_recap");
-    const routes = yield* runner.routes({ threadInstanceId: thread.providerInstanceId });
+    const routes = yield* runner.routes({ threadInstanceId: instanceId });
     if (routes.length === 0) return yield* fail("no_account");
     for (const route of routes) {
       const raw = yield* runner

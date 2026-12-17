@@ -7,6 +7,7 @@ import {
   ClaudeCloudFollowUpRequest,
   ClaudeCloudInterruptRequest,
   ClaudeCloudLaunchRequest,
+  ClaudeCloudRenameRequest,
   ClaudeCloudRespondRequest,
   ClaudeCloudSetPermissionRequest,
   type ClaudeCloudErrorCode,
@@ -39,6 +40,7 @@ const decodeInterrupt = Schema.decodeUnknownEffect(ClaudeCloudInterruptRequest);
 const decodeRespond = Schema.decodeUnknownEffect(ClaudeCloudRespondRequest);
 const decodeSetPermission = Schema.decodeUnknownEffect(ClaudeCloudSetPermissionRequest);
 const decodeArchive = Schema.decodeUnknownEffect(ClaudeCloudArchiveRequest);
+const decodeRename = Schema.decodeUnknownEffect(ClaudeCloudRenameRequest);
 const decodeTeleport = Schema.decodeUnknownEffect(ClaudeCloudTeleportRequest);
 const decodeSettings = Schema.decodeUnknownEffect(ClaudeCloudSettingsPatch);
 const decodeProjectId = Schema.decodeUnknownOption(ProjectId);
@@ -144,6 +146,30 @@ export const layerClaudeCloudRoutes = Layer.unwrap(
         const body = yield* readJson(decodeLaunch);
         if (!body) return INVALID_REQUEST;
         return yield* cloud.launchSession({ ...body, createdBy: "user" }).pipe(
+          // `--model`/`--effort` may not carry into a new cloud session; the CLI's own model
+          // picker switches a live one with these control requests, which are no-ops if they did.
+          Effect.flatMap((result) =>
+            sessionsApi
+              .configureSession({
+                sessionId: result.session.id,
+                instanceId: result.session.instanceId,
+                ...(body.model === undefined ? {} : { model: body.model }),
+                ...(body.effort === undefined ? {} : { effort: body.effort }),
+              })
+              .pipe(
+                Effect.as(result),
+                Effect.catchTags({
+                  ClaudeCloudError: (error) =>
+                    Effect.succeed({
+                      ...result,
+                      warnings: [
+                        ...result.warnings,
+                        `The session may not use the chosen model or effort: ${error.message}`,
+                      ],
+                    }),
+                }),
+              ),
+          ),
           Effect.map((result) => json(result)),
           Effect.catchTags({ ClaudeCloudError: errorResponse }),
         );
@@ -360,7 +386,24 @@ export const layerClaudeCloudRoutes = Layer.unwrap(
       }).pipe(catchAuthErrors),
     );
 
+    const renameRoute = HttpRouter.add(
+      "POST",
+      "/api/mattr/claude-cloud/rename",
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const body = yield* readJson(decodeRename);
+        if (!body) return INVALID_REQUEST;
+        return yield* sessionsApi
+          .renameSession(body)
+          .pipe(
+            Effect.as(json({ ok: true })),
+            Effect.catchTags({ ClaudeCloudError: errorResponse }),
+          );
+      }).pipe(catchAuthErrors),
+    );
+
     return Layer.mergeAll(
+      renameRoute,
       respondRoute,
       permissionRoute,
       archiveRoute,

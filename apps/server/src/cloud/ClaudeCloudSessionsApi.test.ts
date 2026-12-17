@@ -975,7 +975,7 @@ describe("ClaudeCloudSessionsApi", () => {
     }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
   );
 
-  it.effect("writes stop, answers, mode changes and archiving to the session's owner", () =>
+  it.effect("writes stop, answers, mode, model, title and archiving to the session's owner", () =>
     Effect.gen(function* () {
       yield* enableAddon;
       const api = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
@@ -1023,6 +1023,13 @@ describe("ClaudeCloudSessionsApi", () => {
       yield* api.setArchived({ sessionId, instanceId: DEFAULT_INSTANCE, archived: true });
       // 409 means the session is already where it was asked to go.
       yield* api.setArchived({ sessionId, instanceId: DEFAULT_INSTANCE, archived: false });
+      yield* api.configureSession({
+        sessionId,
+        instanceId: DEFAULT_INSTANCE,
+        model: "claude-opus-5-5",
+        effort: "high",
+      });
+      yield* api.renameSession({ sessionId, instanceId: DEFAULT_INSTANCE, title: "Fix the build" });
       const missing = yield* Effect.flip(
         api.respondToRequest({
           sessionId,
@@ -1043,7 +1050,14 @@ describe("ClaudeCloudSessionsApi", () => {
           `${codePath}/events`,
           `${codePath}/archive`,
           `${codePath}/unarchive`,
+          `${codePath}/events`,
         ],
+      );
+      // A title lives on the legacy path, as the CLI's own rename writes it.
+      const patches = state.httpCalls.filter((call) => call.method === "PATCH");
+      assert.deepStrictEqual(
+        patches.map((call) => [call.url, call.body]),
+        [[`https://api.anthropic.com/v1/sessions/${sessionId}`, { title: "Fix the build" }]],
       );
       for (const call of posts) {
         assert.strictEqual(call.authorization, "Bearer tok-default-1");
@@ -1069,6 +1083,16 @@ describe("ClaudeCloudSessionsApi", () => {
         mode: "default",
       });
       assert.deepStrictEqual(posts[3]!.body, {});
+      // The CLI's model picker: set_model, then the effort as a flag setting.
+      const configure = (posts[5]!.body as { events: Array<{ payload: Record<string, unknown> }> })
+        .events;
+      assert.deepStrictEqual(
+        configure.map((event) => event.payload.request),
+        [
+          { subtype: "set_model", model: "claude-opus-5-5" },
+          { subtype: "apply_flag_settings", settings: { effortLevel: "high" } },
+        ],
+      );
     }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
   );
 

@@ -2,12 +2,14 @@ import {
   type ClaudeCloudAccountProblemNote,
   type ClaudeCloudArchiveRequest,
   type ClaudeCloudAutoAnswer,
+  type ClaudeCloudEffort,
   type ClaudeCloudErrorCode,
   type ClaudeCloudInterruptRequest,
   type ClaudeCloudPendingRequest,
   type ClaudeCloudPermissionMode,
   type ClaudeCloudRemoteSession,
   type ClaudeCloudRemoteSessionsResponse,
+  type ClaudeCloudRenameRequest,
   type ClaudeCloudRespondRequest,
   type ClaudeCloudSessionState,
   type ClaudeCloudSetPermissionRequest,
@@ -49,6 +51,7 @@ import {
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
 import {
+  applyEffortEvent,
   claudeCloudCodeSessionId,
   controlResponseEvent,
   findOpenToolRequest,
@@ -57,6 +60,7 @@ import {
   openToolRequests,
   permissionResult,
   requestToolName,
+  setModelEvent,
   setPermissionModeEvent,
 } from "./claudeCloudControl.ts";
 import {
@@ -542,6 +546,20 @@ export class ClaudeCloudSessionsApi extends Context.Service<
     readonly setArchived: (
       input: ClaudeCloudArchiveRequest,
     ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
+    /** Retitles a session where claude.ai and the CLI show it. */
+    readonly renameSession: (
+      input: ClaudeCloudRenameRequest,
+    ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
+    /**
+     * Switches a session's model and effort with the control requests the CLI's own model picker
+     * posts. Used right after a launch, in case `--model`/`--effort` did not reach the session.
+     */
+    readonly configureSession: (input: {
+      readonly sessionId: string;
+      readonly instanceId?: ProviderInstanceId;
+      readonly model?: string;
+      readonly effort?: ClaudeCloudEffort;
+    }) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
     /**
      * Reads a tracked session fresh and allows its open in-sandbox permission prompts when the
      * user's setting (or the session's Full access) says Matter answers them. Each prompt once,
@@ -780,8 +798,12 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     creds: CachedCredentials,
     urlPath: string,
     body: unknown,
+    method: "POST" | "PATCH" = "POST",
   ) {
-    const request = HttpClientRequest.post(`${API_BASE}${urlPath}`).pipe(
+    const url = `${API_BASE}${urlPath}`;
+    const request = (
+      method === "PATCH" ? HttpClientRequest.patch(url) : HttpClientRequest.post(url)
+    ).pipe(
       HttpClientRequest.setHeaders({
         authorization: `Bearer ${Redacted.value(creds.accessToken)}`,
         "anthropic-version": ANTHROPIC_VERSION,
@@ -828,13 +850,13 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     account: ClaudeCloudService.ClaudeCloudAccountLaunch,
     urlPath: string,
     body: unknown,
-    options?: { readonly conflictOk?: boolean },
+    options?: { readonly conflictOk?: boolean; readonly method?: "POST" | "PATCH" },
   ) {
     const creds = yield* resolveCredentials(account, false);
-    let response = yield* executePost(creds, urlPath, body);
+    let response = yield* executePost(creds, urlPath, body, options?.method);
     if (response.status === 401) {
       const reloaded = yield* resolveCredentials(account, true);
-      response = yield* executePost(reloaded, urlPath, body);
+      response = yield* executePost(reloaded, urlPath, body, options?.method);
       if (response.status === 401) {
         yield* evictToken(account.instanceId);
         return yield* fail("api_unavailable", CLAUDE_CLOUD_REFRESH_REQUIRED_DETAIL);
@@ -1387,6 +1409,51 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     if (input.archived) yield* cloud.withdrawQueuedReports(id);
   });
 
+  const renameSession = Effect.fn("ClaudeCloudSessionsApi.renameSession")(function* (
+    input: ClaudeCloudRenameRequest,
+  ) {
+    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
+    // The CLI's own title update; the `/v1/code/` paths have no rename.
+    yield* apiPost(
+      account,
+      `/v1/sessions/${encodeURIComponent(id)}`,
+      { title: input.title },
+      { method: "PATCH" },
+    );
+    yield* cloud.updateTrackedSession(id, (session) => ({ ...session, title: input.title }));
+    yield* markTranscriptStale(id);
+  });
+
+  const configureSession = Effect.fn("ClaudeCloudSessionsApi.configureSession")(function* (input: {
+    readonly sessionId: string;
+    readonly instanceId?: ProviderInstanceId;
+    readonly model?: string;
+    readonly effort?: ClaudeCloudEffort;
+  }) {
+    if (input.model === undefined && input.effort === undefined) return;
+    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
+    yield* postEvents(account, id, [
+      ...(input.model === undefined
+        ? []
+        : [
+            setModelEvent({
+              model: input.model,
+              requestId: SecureRandom.uuidV4Unsafe(),
+              uuid: SecureRandom.uuidV4Unsafe(),
+            }),
+          ]),
+      ...(input.effort === undefined
+        ? []
+        : [
+            applyEffortEvent({
+              effort: input.effort,
+              requestId: SecureRandom.uuidV4Unsafe(),
+              uuid: SecureRandom.uuidV4Unsafe(),
+            }),
+          ]),
+    ]);
+  });
+
   // Request ids posted from this process; the journal on disk covers restarts.
   const autoAnswering = new Set<string>();
   // Failed posts per request: how many, and when the next try may run.
@@ -1552,6 +1619,8 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     respondToRequest,
     setPermissionMode,
     setArchived,
+    renameSession,
+    configureSession,
     autoAnswer,
     openPrompt,
     knownInstanceId,

@@ -9,6 +9,7 @@ import type {
   ClaudeCloudLaunchRequest,
   ClaudeCloudLaunchResult,
   ClaudeCloudRemoteSessionsResponse,
+  ClaudeCloudRenameRequest,
   ClaudeCloudRespondRequest,
   ClaudeCloudSetPermissionRequest,
   ClaudeCloudSettingsPatch,
@@ -154,6 +155,14 @@ export async function setClaudeCloudArchived(
   request: ClaudeCloudArchiveRequest,
 ): Promise<void> {
   await matterApiRequest(config, `${BASE}/archive`, { method: "POST", body: request });
+}
+
+/** Retitle a session; claude.ai and the CLI show the new title too. */
+export async function renameClaudeCloudSession(
+  config: MatterApiConfig,
+  request: ClaudeCloudRenameRequest,
+): Promise<void> {
+  await matterApiRequest(config, `${BASE}/rename`, { method: "POST", body: request });
 }
 
 /** A request's value or its error text, so components need no try/finally (React Compiler). */
