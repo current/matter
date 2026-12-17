@@ -538,6 +538,7 @@ function CloudSessionBody({
           isWorking={isWorking}
           workStartedAt={workStartedAt}
           awaitingUser={session !== null && matterCloudRunNeedsUser(session, chatFor)}
+          onFindClose={() => textareaRef.current?.focus()}
         >
           {({ scrollToEnd }) => (
             <CloudComposer

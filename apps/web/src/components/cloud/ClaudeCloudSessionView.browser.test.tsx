@@ -211,6 +211,64 @@ describe("ClaudeCloudSessionView", () => {
     await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
   });
 
+  it("finds in the transcript, stepping to a match scrolled out of view", async () => {
+    const filler = Array.from({ length: 6 }, () => "The suite runs green on every shard.").join(
+      "\n\n",
+    );
+    const items = Array.from({ length: 24 }, (_, index) => [
+      userItem(
+        `user-${index}`,
+        index * 2,
+        index === 0 ? "Where does the zephyr flag live?" : `Question ${index}`,
+      ),
+      {
+        ...base(`assistant-${index}`, index * 2 + 1),
+        type: "assistant_message" as const,
+        messageId: MessageId.make(`message-assistant-${index}`),
+        text: index === 23 ? "The zephyr flag sits beside the zephyr cache." : filler,
+        streaming: false,
+      },
+    ]).flat();
+    using _server = useCloudServer({ session: session({ state: "idle" }), items });
+    await using screen = await renderView();
+    await expect
+      .element(page.getByText("The zephyr flag sits beside the zephyr cache."))
+      .toBeVisible();
+
+    await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
+    const input = page.getByRole("searchbox", { name: "Find in thread" });
+    await expect.element(input).toHaveFocus();
+    await userEvent.fill(input, "zephyr");
+    const count = () => screen.container.querySelector("[data-matter-find-count]")?.textContent;
+    // Find starts from the viewport, which shows the last reply.
+    await vi.waitFor(() => expect(count()).toBe("2/3"));
+    const active = () => [...(CSS.highlights.get("t3-thread-find-active") ?? [])] as Range[];
+    const activeIn = (messageId: string) =>
+      document
+        .querySelector(`[data-message-id="${messageId}"]`)
+        ?.contains(active()[0]?.startContainer ?? null) === true;
+    await vi.waitFor(() => expect(activeIn("message-assistant-23")).toBe(true));
+    const firstQuestion = page.getByText("Where does the zephyr flag live?");
+    await expect.element(firstQuestion).not.toBeInViewport();
+
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(count()).toBe("3/3"));
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(count()).toBe("1/3"));
+    await vi.waitFor(() => expect(activeIn("message-user-0")).toBe(true));
+    await expect.element(firstQuestion).toBeInViewport();
+
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+    await vi.waitFor(() => expect(count()).toBe("3/3"));
+    await vi.waitFor(() => expect(activeIn("message-assistant-23")).toBe(true));
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(input).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("textbox", { name: "Reply to Claude Cloud" }))
+      .toHaveFocus();
+  });
+
   it("echoes a sent message until the transcript shows it, then shows it once", async () => {
     let release: (() => void) | null = null;
     using server = useCloudServer({
