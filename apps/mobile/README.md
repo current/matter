@@ -98,6 +98,8 @@ previous directory.
 If your Xcode account only has a Personal Team, use a bundle identifier you control and opt into the
 reduced-capability local build. Personal Team builds omit the widget and share extensions, push
 entitlement, and native Sign in with Apple entitlement; builds without this opt-in are unchanged.
+Matter's Live Activity extension (`MatterVoiceActivity`) stays in and takes one more App ID; set
+`T3CODE_IOS_VOICE_ACTIVITY=0` to leave it out, which also turns Live Activities off.
 
 ```bash
 T3CODE_IOS_PERSONAL_TEAM=1 \

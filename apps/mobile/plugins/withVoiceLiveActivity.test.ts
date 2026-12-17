@@ -166,7 +166,7 @@ describe("withVoiceLiveActivity", () => {
     );
     expect(result.appEmbeds.flatMap((phase: { files: unknown[] }) => phase.files)).toEqual([]);
     expect(result.dependencies).toHaveLength(0);
-    expect(result.infoPlist).toMatch(/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);
+    expect(result.infoPlist).not.toContain("NSSupportsLiveActivities");
     expect(NodeFS.existsSync(NodePath.join(projectRoot, "ios/MatterVoiceActivity"))).toBe(false);
   });
 });

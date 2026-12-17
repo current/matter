@@ -11,6 +11,9 @@ public class T3VoiceRuntimeModule: Module {
 
     Events("onVoiceEvent", "onVoiceIntent")
 
+    /// False when the build left out the widget extension: no Live Activities, no widgets.
+    Constant("supportsLiveActivities") { LiveActivitySupport.available }
+
     OnStartObserving("onVoiceIntent") {
       VoiceIntentInbox.listen { [weak self] action in
         self?.sendEvent("onVoiceIntent", ["action": action])

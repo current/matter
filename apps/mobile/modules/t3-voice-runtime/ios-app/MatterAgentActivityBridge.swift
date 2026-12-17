@@ -1,10 +1,11 @@
 import ActivityKit
 import Foundation
 import WidgetKit
+import os
 internal import T3VoiceRuntime
 
 /// The app's side of the agent widgets and the run Live Activity. The runtime pod finds it by
-/// name, so a build without the widget extension still installs and simply shows none.
+/// name, and only in a build that embeds the widget extension.
 @objc(MatterAgentActivityBridge)
 final class MatterAgentActivityBridge: NSObject, AgentActivityPresenting {
   private var activity: Activity<MatterRunAttributes>?
@@ -80,11 +81,19 @@ final class MatterAgentActivityBridge: NSObject, AgentActivityPresenting {
       await activity.end(nil, dismissalPolicy: .immediate)
     }
     activity = nil
-    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-    activity = try? Activity.request(
-      attributes: MatterRunAttributes(chatId: chatId, startedAt: startedAt ?? .now),
-      content: ActivityContent(state: state, staleDate: staleDate),
-      pushType: nil)
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+      liveActivityLog.notice("Run activity skipped: Live Activities are off for Matter")
+      return
+    }
+    do {
+      activity = try Activity.request(
+        attributes: MatterRunAttributes(chatId: chatId, startedAt: startedAt ?? .now),
+        content: ActivityContent(state: state, staleDate: staleDate),
+        pushType: nil)
+    } catch {
+      liveActivityLog.error(
+        "Run activity request failed: \(String(describing: error), privacy: .public)")
+    }
   }
 
   func end() {

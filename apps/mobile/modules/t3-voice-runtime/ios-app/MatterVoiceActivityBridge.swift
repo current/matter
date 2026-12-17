@@ -1,21 +1,39 @@
 import ActivityKit
 import AppIntents
 import Foundation
+import os
 internal import T3VoiceRuntime
 
-/// The app's side of the voice Live Activity. The runtime pod finds it by name, so a build
-/// without the widget extension (a free Personal Team) still installs and simply shows none.
+/// Where ActivityKit's refusals go: Console.app, filtered by the app's bundle id.
+let liveActivityLog = Logger(
+  subsystem: Bundle.main.bundleIdentifier ?? "Matter", category: "live-activity")
+
+/// The app's side of the voice Live Activity. The runtime pod finds it by name, and only in a
+/// build that embeds the widget extension.
 @objc(MatterVoiceActivityBridge)
 final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
   private var activity: Activity<MatterVoiceAttributes>?
+  /// Every ActivityKit call suspends, so each operation waits for the one before it.
+  @MainActor private var tail: Task<Void, Never>?
 
   override init() {
     super.init()
     // A session never outlives the process, so any activity still up is from one that crashed.
-    Task {
-      for stale in Activity<MatterVoiceAttributes>.activities {
-        await stale.end(nil, dismissalPolicy: .immediate)
+    // Queued first, so it can't end an activity a present has just requested.
+    DispatchQueue.main.async {
+      self.enqueue {
+        for stale in Activity<MatterVoiceAttributes>.activities {
+          await stale.end(nil, dismissalPolicy: .immediate)
+        }
       }
+    }
+  }
+
+  @MainActor private func enqueue(_ operation: @escaping @MainActor () async -> Void) {
+    let previous = tail
+    tail = Task { @MainActor in
+      await previous?.value
+      await operation()
     }
   }
 
@@ -27,24 +45,37 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
       captionIsYours: content["captionIsYours"] as? Bool ?? false,
       muted: content["muted"] as? Bool ?? false)
     let startedAt = (content["startedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
-    Task { @MainActor in
-      if let activity, activity.activityState == .active {
-        await activity.update(ActivityContent(state: state, staleDate: nil))
-        return
+    DispatchQueue.main.async {
+      self.enqueue {
+        if let activity = self.activity, activity.activityState == .active {
+          await activity.update(ActivityContent(state: state, staleDate: nil))
+          return
+        }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+          liveActivityLog.notice("Voice activity skipped: Live Activities are off for Matter")
+          return
+        }
+        do {
+          self.activity = try Activity.request(
+            attributes: MatterVoiceAttributes(startedAt: startedAt ?? .now),
+            content: ActivityContent(state: state, staleDate: nil),
+            pushType: nil)
+        } catch {
+          self.activity = nil
+          liveActivityLog.error(
+            "Voice activity request failed: \(String(describing: error), privacy: .public)")
+        }
       }
-      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-      activity = try? Activity.request(
-        attributes: MatterVoiceAttributes(startedAt: startedAt ?? .now),
-        content: ActivityContent(state: state, staleDate: nil),
-        pushType: nil)
     }
   }
 
   func dismiss() {
-    Task { @MainActor in
-      guard let activity else { return }
-      self.activity = nil
-      await activity.end(nil, dismissalPolicy: .immediate)
+    DispatchQueue.main.async {
+      self.enqueue {
+        guard let activity = self.activity else { return }
+        self.activity = nil
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
     }
   }
 }

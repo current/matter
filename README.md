@@ -188,7 +188,7 @@ serves ui changes on `127.0.0.1:5799`. press `cmd+r` in the installed app to loa
 T3CODE_IOS_PERSONAL_TEAM=1 vp run mobile:install ios
 ```
 
-signs with your personal team and leaves out the entitlements a free account can't use. local live activities work without push notifications, but updates can pause in the background. override `T3CODE_IOS_APPLE_TEAM_ID` and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed.
+signs with your personal team and leaves out the entitlements a free account can't use. local live activities work without push notifications, but updates can pause in the background. the live activity extension takes one more app id; `T3CODE_IOS_VOICE_ACTIVITY=0` leaves it out. override `T3CODE_IOS_APPLE_TEAM_ID` and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed.
 
 ## license
 

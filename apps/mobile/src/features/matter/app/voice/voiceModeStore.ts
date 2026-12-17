@@ -53,6 +53,7 @@ interface VoiceRuntimeModule {
   cancelLaunch(): void;
   pttEnd(): void;
   prewarmOrb(style: string): void;
+  readonly supportsLiveActivities?: boolean;
   presentActivity(content: VoiceActivityContent & { label: string; startedAt: number }): void;
   dismissActivity(): void;
   addListener(
@@ -176,7 +177,7 @@ function sendActivity() {
 }
 
 function syncActivity() {
-  if (!native) return;
+  if (!native?.supportsLiveActivities) return;
   if (!snapshot.runtime.open) {
     if (activityTimer) clearTimeout(activityTimer);
     activityTimer = null;

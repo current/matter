@@ -153,16 +153,11 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
               ]
             : plugin,
   );
-  // Voice Mode's Live Activity extension. First in the list, its Xcode mod runs after every other
-  // (expo-widgets' embed phase included). A Personal Team skips the extension unless asked: each
-  // extension costs one of its few App IDs. The app-side sources stay in every build.
+  // The Live Activity and widget extension. First in the list, its Xcode mod runs after every other
+  // (expo-widgets' embed phase included). Every build includes it; `T3CODE_IOS_VOICE_ACTIVITY=0`
+  // leaves it out for a Personal Team short of App IDs. The app-side sources stay in every build.
   const voicePlugins = [
-    [
-      VOICE_ACTIVITY_PLUGIN,
-      {
-        extension: !options.isIosPersonalTeamBuild || options.env.T3CODE_IOS_VOICE_ACTIVITY === "1",
-      },
-    ],
+    [VOICE_ACTIVITY_PLUGIN, { extension: options.env.T3CODE_IOS_VOICE_ACTIVITY !== "0" }],
     "./plugins/withMatterAppIcon.cjs",
     ...(audioPlugins ?? []),
   ];

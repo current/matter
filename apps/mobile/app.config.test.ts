@@ -11,6 +11,7 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
     T3CODE_IOS_PERSONAL_TEAM: process.env.T3CODE_IOS_PERSONAL_TEAM,
     T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID: process.env.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID,
     T3CODE_IOS_APPLE_TEAM_ID: process.env.T3CODE_IOS_APPLE_TEAM_ID,
+    T3CODE_IOS_VOICE_ACTIVITY: process.env.T3CODE_IOS_VOICE_ACTIVITY,
   }),
 }));
 
@@ -26,6 +27,7 @@ async function loadConfig(variant: string | undefined, env: Record<string, strin
     "T3CODE_IOS_PERSONAL_TEAM",
     "T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID",
     "T3CODE_IOS_APPLE_TEAM_ID",
+    "T3CODE_IOS_VOICE_ACTIVITY",
   ]) {
     vi.stubEnv(key, env[key] ?? "");
   }
@@ -107,6 +109,21 @@ it.each([
       (plugin) => plugin === "./plugins/withoutIosPersonalTeamCapabilities.cjs",
     ),
   ).toHaveLength(1);
+  expect(config.plugins).toContainEqual([
+    "./plugins/withVoiceLiveActivity.cjs",
+    { extension: true },
+  ]);
+});
+
+it("leaves the Live Activity extension out only when asked", async () => {
+  const config = await loadConfig("preview", {
+    T3CODE_IOS_PERSONAL_TEAM: "1",
+    T3CODE_IOS_VOICE_ACTIVITY: "0",
+  });
+  expect(config.plugins).toContainEqual([
+    "./plugins/withVoiceLiveActivity.cjs",
+    { extension: false },
+  ]);
 });
 
 it("keeps the paid team and runs the Voice Activity mod after the app icon and Expo mods", async () => {

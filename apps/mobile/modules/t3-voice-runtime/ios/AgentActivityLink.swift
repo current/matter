@@ -11,9 +11,9 @@ import Foundation
 /// Finds the app's presenter by name, so this pod never needs the widget's types.
 public enum AgentActivityLink {
   private static let presenter: AgentActivityPresenting? = {
-    guard let type = NSClassFromString("MatterAgentActivityBridge") as? NSObject.Type else {
-      return nil
-    }
+    guard LiveActivitySupport.available,
+      let type = NSClassFromString("MatterAgentActivityBridge") as? NSObject.Type
+    else { return nil }
     return type.init() as? AgentActivityPresenting
   }()
 

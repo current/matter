@@ -10,7 +10,9 @@ import Foundation
 /// Finds the app's presenter by name, so this pod never needs the widget's types.
 public enum VoiceActivityLink {
   private static let presenter: VoiceActivityPresenting? = {
-    guard let type = NSClassFromString("MatterVoiceActivityBridge") as? NSObject.Type else { return nil }
+    guard LiveActivitySupport.available,
+      let type = NSClassFromString("MatterVoiceActivityBridge") as? NSObject.Type
+    else { return nil }
     return type.init() as? VoiceActivityPresenting
   }()
 

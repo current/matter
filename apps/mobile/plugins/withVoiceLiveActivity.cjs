@@ -553,12 +553,14 @@ function addVoiceActivity(project, config, { extension }) {
 /**
  * @param {import("expo/config").ExpoConfig} config
  * @param {{ extension?: boolean }} [options] `extension: false` keeps only the app-side sources
- *   (free Personal Team builds, which can't spare the extra App ID).
+ *   (a Personal Team build that can't spare the extra App ID) and claims no Live Activities.
  */
 module.exports = function withVoiceLiveActivity(config, options = {}) {
   const extension = options.extension ?? true;
+  // Without the extension ActivityKit refuses every request, so the app must not claim support.
   config = withInfoPlist(config, (modConfig) => {
-    modConfig.modResults.NSSupportsLiveActivities = true;
+    if (extension) modConfig.modResults.NSSupportsLiveActivities = true;
+    else delete modConfig.modResults.NSSupportsLiveActivities;
     return modConfig;
   });
   return withXcodeProject(config, (modConfig) => {
