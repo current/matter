@@ -2121,7 +2121,7 @@ function ScheduledTaskEditorForm({
       liveTask?.schedule.type,
     );
     const schedule = bot
-      ? routineScheduleFromDraft(draft, matter, task, messages)
+      ? routineScheduleFromDraft(draft, matter, task, messages, cannotInheritWebhook)
       : scheduleFromDraft(draft, messages, cannotInheritWebhook);
     if (schedule === null) {
       for (const error of scheduleDraftErrors(draft, messages))

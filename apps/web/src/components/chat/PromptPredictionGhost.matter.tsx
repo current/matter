@@ -15,14 +15,28 @@ import { isPredictionClamped } from "./promptPrediction.matter";
 export function PromptPredictionGhost(props: {
   readonly text: string;
   readonly onAccept: () => void;
+  readonly onFocusEditor?: () => void;
 }) {
   // A new prediction remounts, so the clamp is measured afresh for its text.
-  return <PredictionGhostText key={props.text} text={props.text} onAccept={props.onAccept} />;
+  return (
+    <PredictionGhostText
+      key={props.text}
+      text={props.text}
+      onAccept={props.onAccept}
+      onFocusEditor={props.onFocusEditor}
+    />
+  );
 }
 
-function PredictionGhostText(props: { readonly text: string; readonly onAccept: () => void }) {
+function PredictionGhostText(props: {
+  readonly text: string;
+  readonly onAccept: () => void;
+  readonly onFocusEditor?: (() => void) | undefined;
+}) {
   const gt = useGT();
   const hasFinePointer = useMediaQuery("(any-pointer: fine)");
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
+  const mousePressRef = useRef(false);
   const textRef = useRef<HTMLSpanElement>(null);
   const [clamped, setClamped] = useState(false);
 
@@ -48,8 +62,20 @@ function PredictionGhostText(props: { readonly text: string; readonly onAccept: 
         "before:absolute before:-inset-1.5 before:content-['']",
         clamped ? "float-right clear-both ml-1.5" : "ml-2",
       )}
-      onPointerDown={(event) => event.preventDefault()}
-      onClick={props.onAccept}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        // A mouse click here is usually aimed at the editor; inserting an agent-facing reply stays a deliberate Tab or tap.
+        mousePressRef.current = !isCoarsePointer && event.pointerType === "mouse";
+        if (mousePressRef.current) {
+          props.onFocusEditor?.();
+        }
+      }}
+      onClick={(event) => {
+        const focusOnly = mousePressRef.current;
+        mousePressRef.current = false;
+        if (focusOnly && event.detail > 0) return;
+        props.onAccept();
+      }}
     >
       <Kbd variant="outline">
         {hasFinePointer

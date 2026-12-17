@@ -484,6 +484,7 @@ export function routineScheduleFromDraft(
   matter: MatterTriggerDraft,
   task: ScheduledTask | null,
   m: M = mSource,
+  sendFullWebhook = false,
 ): ScheduledTaskUpsertSchedule | null {
   if (matter.kind === "event") {
     // An event never inherits a public webhook's filters or signing requirements.
@@ -494,6 +495,7 @@ export function routineScheduleFromDraft(
   return scheduleFromDraft(
     matter.kind === "schedule" ? draft : { ...draft, scheduleMode: "interval" },
     m,
+    sendFullWebhook,
   );
 }
 

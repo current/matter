@@ -1392,8 +1392,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
-  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
-  const suggestionHintMousePressRef = useRef(false);
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const hasSoftwareKeyboard = useHasSoftwareKeyboard();
   const [isComposerFocused, setIsComposerFocused] = useState(false);
@@ -5171,6 +5169,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       offeredPromptSuggestion !== null ? (
                         <PromptPredictionGhost
                           text={offeredPromptSuggestion}
+                          onFocusEditor={() => composerEditorRef.current?.focusAt(0)}
                           onAccept={() => {
                             const accepted = promptSuggestionToAccept(
                               offeredPromptSuggestion,

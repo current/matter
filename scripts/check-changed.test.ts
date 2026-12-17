@@ -583,16 +583,16 @@ function launcherFixture() {
 it("invalidates cached checks for same-size tracked binary edits", () => {
   using project = launcherFixture();
   const run = () => {
-    const result = project.run("", ["--compact"]);
+    const result = project.run();
     expect(result.status, result.stdout + result.stderr).toBe(0);
-    return result.stdout;
+    return project.calls().map(({ args }) => args[0]);
   };
 
   project.write(project.source, "a\0b");
-  expect(run()).toContain("cache: updated");
-  expect(run()).toContain("cache: hit");
+  expect(run()).toContain("exec");
+  expect(run()).toEqual([]);
   project.write(project.source, "a\0c");
-  expect(run()).toContain("cache: updated");
+  expect(run()).toContain("exec");
 });
 
 it("checks changed source paths through the Windows launcher", () => {

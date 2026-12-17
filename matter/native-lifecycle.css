@@ -163,9 +163,13 @@ html[data-matter-native] [data-matter-media-zoom] [data-slot="button"]:not([data
   font-variant-numeric: tabular-nums;
 }
 
-/* Close and previous/next: round HUD buttons of the same material. Previous/next only inside a
-   dialog: the titlebar's history buttons share the variant on nightly and dev builds. */
+/* Close and previous/next: round HUD buttons of the same material. Previous/next and media
+   actions only inside a dialog: the titlebar's history buttons share the variant on nightly
+   and dev builds. */
 html[data-matter-native] [data-slot="button"][data-variant="media-close"],
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-action"],
 html[data-matter-native]
   [data-slot="dialog-popup"]
   [data-slot="button"][data-variant="media-navigation"] {
@@ -181,6 +185,9 @@ html[data-matter-native]
   [data-slot="button"][data-variant="media-close"]:is(:hover, [data-pressed]),
 html[data-matter-native]
   [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-action"]:is(:hover, [data-pressed]),
+html[data-matter-native]
+  [data-slot="dialog-popup"]
   [data-slot="button"][data-variant="media-navigation"]:is(:hover, [data-pressed]) {
   background: color-mix(in srgb, var(--mk-hud), #fff 12%);
   color: var(--mk-hud-ink-strong);
@@ -188,11 +195,17 @@ html[data-matter-native]
 html[data-matter-native] [data-slot="button"][data-variant="media-close"]:focus-visible,
 html[data-matter-native]
   [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-action"]:focus-visible,
+html[data-matter-native]
+  [data-slot="dialog-popup"]
   [data-slot="button"][data-variant="media-navigation"]:focus-visible {
   outline: 2px solid var(--mk-accent);
   outline-offset: 2px;
 }
 html[data-matter-native] [data-slot="button"][data-variant="media-close"]:disabled,
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-slot="button"][data-variant="media-action"]:disabled,
 html[data-matter-native]
   [data-slot="dialog-popup"]
   [data-slot="button"][data-variant="media-navigation"]:disabled {
