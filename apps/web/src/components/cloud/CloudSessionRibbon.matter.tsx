@@ -95,6 +95,7 @@ export function CloudSessionRibbon({
               }
             >
               <CloudDownloadIcon aria-hidden data-matter-ribbon-icon />
+              <span>{gt`Bring back`}</span>
             </TooltipTrigger>
             <TooltipPopup side="bottom">
               <T>Bring it back: continue this session's branch in a local worktree</T>

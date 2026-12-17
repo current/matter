@@ -1,5 +1,4 @@
 import {
-  ProviderDriverKind,
   ProviderInstanceId,
   claudeCloudPermissionLevelForMode,
   claudeCloudSessionUrl,
@@ -18,6 +17,7 @@ import {
 import {
   ArchiveIcon,
   CircleAlertIcon,
+  CloudIcon,
   ExternalLinkIcon,
   MessageCircleQuestionIcon,
   ShieldIcon,
@@ -45,13 +45,18 @@ import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi
 import { isElectron } from "../../env";
 import { cn, randomUUID } from "../../lib/utils";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
+import {
+  SpeechTextField,
+  TextFieldDictationCover,
+  TextFieldSpeechControls,
+  type TextFieldSpeech,
+} from "../../speech/useTextFieldSpeech";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { ClaudeAI } from "../Icons";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { MatterProviderMark } from "../sidebar/matter/MatterRailParts";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -127,7 +132,6 @@ async function settle<A>(
   }
 }
 const NO_MESSAGES: ReadonlyArray<never> = [];
-const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 
 /** A Claude Cloud session in Matter's page card: its transcript, live, and a composer to reply. */
 export function ClaudeCloudSessionView({
@@ -175,10 +179,16 @@ export function ClaudeCloudSessionView({
                 <WorkspaceBreadcrumbText>{project.title}</WorkspaceBreadcrumbText>
               </span>
             ) : (
-              <>
-                <MatterProviderMark driver={CLAUDE_DRIVER} />
-                <WorkspaceBreadcrumbText>{gt`Claude Cloud`}</WorkspaceBreadcrumbText>
-              </>
+              // No local project: the repository names the chat's place, as in its under-tray.
+              <span
+                className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground"
+                data-matter-project-crumb
+              >
+                <CloudIcon aria-hidden className="size-3.5 shrink-0" />
+                <WorkspaceBreadcrumbText>
+                  {session?.repository?.split("/").pop() ?? gt`Claude Cloud`}
+                </WorkspaceBreadcrumbText>
+              </span>
             )}
           </WorkspaceBreadcrumbItem>
           <WorkspaceBreadcrumbSeparator>
@@ -193,7 +203,13 @@ export function ClaudeCloudSessionView({
               renaming={renaming}
               onRenamingChange={setRenaming}
             />
-            {session ? <CloudSessionMeta session={session} sending={sending} /> : null}
+            {session ? (
+              <CloudSessionMeta
+                session={session}
+                sending={sending}
+                requestKind={transcript.pendingRequest?.kind ?? null}
+              />
+            ) : null}
             <MatterCloudSourceChip session={session} />
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
@@ -271,9 +287,11 @@ function useCloudSessionLabels(session: ClaudeCloudRemoteSession | null) {
 function CloudSessionMeta({
   session,
   sending,
+  requestKind,
 }: {
   session: ClaudeCloudRemoteSession;
   sending: boolean;
+  requestKind: ClaudeCloudPendingRequest["kind"] | null;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -293,7 +311,14 @@ function CloudSessionMeta({
       data-claude-cloud-waits-on={waitsOnChat ? "agent" : undefined}
     >
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-      {waitsOnChat ? gt`Waiting on its chat` : m(CLAUDE_CLOUD_STATE_LABELS[state])}
+      {waitsOnChat
+        ? gt`Waiting on its chat`
+        : state === "needs_input"
+          ? // The Timeline row's words for what the session waits on.
+            requestKind === "permission"
+            ? gt({ context: "a thread is waiting for the user to approve an action" })`Approval`
+            : gt({ context: "a thread is waiting for the user to answer a question" })`Question`
+          : m(CLAUDE_CLOUD_STATE_LABELS[state])}
     </Badge>
   );
   if (details.length === 0) return badge;
@@ -543,6 +568,7 @@ function CloudSessionBody({
           {({ scrollToEnd }) => (
             <CloudComposer
               config={config}
+              sessionId={sessionId}
               session={session}
               notices={notices}
               drawer={drawer}
@@ -620,6 +646,7 @@ function pendingNotice(
 
 function CloudComposer({
   config,
+  sessionId,
   session,
   notices,
   drawer,
@@ -634,6 +661,7 @@ function CloudComposer({
   onStop,
 }: {
   config: MatterApiConfig;
+  sessionId: string;
   session: ClaudeCloudRemoteSession | null;
   notices: ReadonlyArray<ComposerBannerStackItem>;
   /** The card docked on the composer, as the Questions card is in a thread. */
@@ -660,6 +688,12 @@ function CloudComposer({
     ? m(CLAUDE_CLOUD_PERMISSION_MODE_LABELS[session.permissionMode])
     : null;
   const canChangeMode = session !== null && session.state !== "archived";
+  const environmentId = usePrimaryEnvironmentId();
+  // A turn that ended asking something has no card: the field says the reply is what it waits on.
+  const awaitingReply =
+    session?.state === "needs_input" &&
+    drawer === null &&
+    !notices.some((notice) => notice.id === "pending-request");
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -677,7 +711,7 @@ function CloudComposer({
     submit();
   };
 
-  return (
+  const render = (speech: TextFieldSpeech | undefined) => (
     <div className="chat-composer-lane flex shrink-0 flex-col pt-1.5 pb-4 sm:pt-2 sm:pb-5">
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
         <ComposerSurface.Shell data-matter-composer="" contextRow={source !== null}>
@@ -706,23 +740,33 @@ function CloudComposer({
               >
                 <div data-chat-composer-surface="true" className="rounded-2xl">
                   <div data-chat-composer-body="true" className="relative px-4 pt-3.5 pb-2 sm:pt-4">
-                    <textarea
-                      ref={textareaRef}
-                      value={draft}
-                      onChange={(event) => onDraftChange(event.target.value)}
-                      onKeyDown={onKeyDown}
-                      rows={1}
-                      disabled={disabled}
-                      placeholder={disabledReason ?? gt`Reply to Claude Cloud`}
-                      aria-label={gt`Reply to Claude Cloud`}
-                      className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed sm:text-sm"
-                    />
+                    <TextFieldDictationCover speech={speech} inset="flush">
+                      <textarea
+                        ref={textareaRef}
+                        value={draft}
+                        onChange={(event) => onDraftChange(event.target.value)}
+                        onKeyDown={onKeyDown}
+                        rows={1}
+                        disabled={disabled}
+                        placeholder={
+                          disabledReason ??
+                          (awaitingReply
+                            ? gt`Claude is waiting for your reply`
+                            : gt`Reply to Claude Cloud`)
+                        }
+                        aria-label={gt`Reply to Claude Cloud`}
+                        className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed sm:text-sm"
+                      />
+                    </TextFieldDictationCover>
                   </div>
                   <div
                     data-chat-composer-footer="true"
                     className="flex min-w-0 flex-nowrap items-center justify-end gap-2 px-2 pb-2"
                   >
                     <div className="flex min-w-0 items-center gap-1.5">
+                      {speech ? (
+                        <TextFieldSpeechControls speech={speech} disabled={disabled} />
+                      ) : null}
                       {modelLabel ? (
                         <span
                           className={cn(
@@ -809,6 +853,20 @@ function CloudComposer({
         </ComposerSurface.Shell>
       </div>
     </div>
+  );
+  return environmentId === null ? (
+    render(undefined)
+  ) : (
+    <SpeechTextField
+      environmentId={environmentId}
+      ownerKey={`claude-cloud:${sessionId}`}
+      text={draft}
+      textareaRef={textareaRef}
+      onTextChange={onDraftChange}
+      disabled={disabled}
+    >
+      {render}
+    </SpeechTextField>
   );
 }
 

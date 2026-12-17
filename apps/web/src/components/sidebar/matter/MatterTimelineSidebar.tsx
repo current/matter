@@ -538,7 +538,8 @@ function TimelineRow({
           {!context.projectScoped ? (
             <span className="mts-proj">{item.projectName ?? gt`No project`}</span>
           ) : null}
-          {item.branch !== null ? (
+          {/* A cloud session's branch is a generated name: it gives way to the state word. */}
+          {item.branch !== null && !(cloud && state.tone !== "idle") ? (
             <MatterTip
               label={kind === "worktree" ? gt`Worktree · ${{ branch: item.branch }}` : item.branch}
               side="top"
