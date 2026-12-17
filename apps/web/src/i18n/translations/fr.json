@@ -30141,6 +30141,8 @@
   "9eedbd915f56610b": "Les messages des invités utilisent le compte de ce fil. S'il s'agit d'un forfait personnel, ses conditions n'autorisent probablement pas le partage avec d'autres personnes.",
   "6abf73e9a6a721a9": "Cloud",
   "e5e772783bd1a01b": "New cloud chat",
+  "7cec95004a995456": "Claude Cloud n'exécute que des modèles Claude",
+  "5c7026bc665ed758": "Choisissez un modèle Claude, ou passez l'espace de travail en Local ou Worktree.",
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",

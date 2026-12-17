@@ -251,7 +251,7 @@ import {
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
-import { ComposerContextPermissions } from "./ComposerContextPermissions";
+import { MatterComposerContextPermissions as ComposerContextPermissions } from "./chat/matterCloudWorkspace.matter";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
@@ -4971,6 +4971,7 @@ export default function ChatView(props: ChatViewProps) {
                                   availableEnvironments={logicalProjectEnvironments}
                                   trailing={
                                     <ComposerContextPermissions
+                                      draftId={draftId}
                                       environmentId={environmentId}
                                       runtimeMode={runtimeMode}
                                       supportedRuntimeModes={draftSupportedRuntimeModes(

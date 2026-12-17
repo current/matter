@@ -28025,6 +28025,8 @@
   "9eedbd915f56610b": "访客的消息使用此线程的账户运行。如果这是个人套餐，其条款很可能不允许与他人共享。",
   "6abf73e9a6a721a9": "Cloud",
   "e5e772783bd1a01b": "New cloud chat",
+  "7cec95004a995456": "Claude Cloud 只能运行 Claude 模型",
+  "5c7026bc665ed758": "请选择 Claude 模型，或把工作区切换为本地或工作树。",
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",

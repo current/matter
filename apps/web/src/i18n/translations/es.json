@@ -30029,6 +30029,8 @@
   "9eedbd915f56610b": "Los mensajes de los invitados se ejecutan con la cuenta de este hilo. Si es un plan personal, es probable que sus términos no permitan compartirlo con otras personas.",
   "6abf73e9a6a721a9": "Cloud",
   "e5e772783bd1a01b": "New cloud chat",
+  "7cec95004a995456": "Claude Cloud solo ejecuta modelos de Claude",
+  "5c7026bc665ed758": "Elige un modelo de Claude o cambia el espacio de trabajo a Local o Worktree.",
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",

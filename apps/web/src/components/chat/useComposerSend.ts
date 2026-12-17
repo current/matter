@@ -2131,9 +2131,8 @@ export function useComposerSend(input: ComposerSendInput) {
     if (
       cloudCtx &&
       matterCloudSend(promptRef.current, {
-        runtimeMode,
         driver: cloudCtx.selectedProvider,
-        instanceId: cloudCtx.selectedModelSelection.instanceId,
+        modelSelection: cloudCtx.selectedModelSelection,
       })
     )
       return;

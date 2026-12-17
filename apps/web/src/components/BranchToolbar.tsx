@@ -267,7 +267,7 @@ const RunContextSelector = memo(function RunContextSelector({
   onAddToMachine,
   cloudDraftId = null,
 }: RunContextSelectorProps) {
-  const cloud = useMatterCloudWorkspace(mode === "toolbar" ? cloudDraftId : null);
+  const cloud = useMatterCloudWorkspace(mode === "machine" ? null : cloudDraftId);
   const gt = useGT();
   const m = useMessages();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -361,8 +361,10 @@ const RunContextSelector = memo(function RunContextSelector({
   );
   const icon = showEnvironmentIndicator ? environmentIcon : workspaceIcon;
   const triggerContent = cloud.selected ? (
-    <ComposerContextLabel displayMode="toolbar">
-      <MatterCloudWorkspaceLabel />
+    <ComposerContextLabel displayMode={isPanel ? "panel" : "toolbar"}>
+      <MatterCloudWorkspaceLabel
+        iconClassName={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : undefined}
+      />
     </ComposerContextLabel>
   ) : (
     <>

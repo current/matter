@@ -28877,6 +28877,8 @@
   "9eedbd915f56610b": "ゲストのメッセージはこのスレッドのアカウントで実行されます。個人用プランの場合、その規約では他の人との共有はおそらく認められていません。",
   "6abf73e9a6a721a9": "Cloud",
   "e5e772783bd1a01b": "New cloud chat",
+  "7cec95004a995456": "Claude Cloud で実行できるのは Claude のモデルだけです",
+  "5c7026bc665ed758": "Claude のモデルを選ぶか、ワークスペースをローカルまたはワークツリーに切り替えてください。",
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",

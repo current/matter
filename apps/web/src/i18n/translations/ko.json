@@ -28635,6 +28635,8 @@
   "9eedbd915f56610b": "게스트의 메시지는 이 스레드의 계정으로 실행됩니다. 개인 요금제라면 약관상 다른 사람과의 공유가 허용되지 않을 가능성이 높습니다.",
   "6abf73e9a6a721a9": "Cloud",
   "e5e772783bd1a01b": "New cloud chat",
+  "7cec95004a995456": "Claude Cloud는 Claude 모델만 실행합니다",
+  "5c7026bc665ed758": "Claude 모델을 고르거나 작업 공간을 로컬 또는 워크트리로 바꾸세요.",
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
