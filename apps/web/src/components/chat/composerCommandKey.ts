@@ -254,6 +254,13 @@ export function composerCommandKeyHandler(input: {
       sendShortcut,
       prompt: promptRef.current,
     });
+    if (
+      key === "Tab" &&
+      submissionIntent === null &&
+      (event.ctrlKey || event.metaKey || event.altKey)
+    ) {
+      return false;
+    }
     if (key === "Tab" && event.shiftKey && submissionIntent === null) {
       if (applyListEdit(event, listOutdentForTab)) return true;
       if (!input.cycleInteractionMode || isLiteralPendingAnswer || event.isComposing) return false;
