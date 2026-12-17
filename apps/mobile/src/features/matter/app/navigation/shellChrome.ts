@@ -65,6 +65,11 @@ export interface ShellChrome {
    * bar steps aside, as the bar's own items do.
    */
   readonly setSearching: (searching: boolean) => void;
+  /**
+   * The Home navigation's way back: shows the home page (its chats and bots) from any other
+   * section. Null under every other navigation.
+   */
+  readonly showHomePage: (() => void) | null;
 }
 
 export const ShellChromeContext = createContext<ShellChrome | null>(null);

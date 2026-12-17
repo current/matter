@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
   KeyboardController,
@@ -65,6 +66,8 @@ import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 import { shouldHandOffHomeComposerFocus } from "./homeOpening";
 import { BOT_BAR_EDGE_FADE, BOT_BAR_RESERVED } from "../botmode/botModeLayout";
+import { MSymbol } from "../ui/MSymbol";
+import { HeaderDisc } from "./HeaderDisc";
 import { MenuDisc } from "./MenuDisc";
 import { ZenChatPage } from "../zen/ZenPage";
 import { ZenLanding } from "./ZenLanding";
@@ -368,6 +371,7 @@ function HomeLayer(props: {
 }
 
 function HomePage() {
+  const gt = useGT();
   const ground = useChatGround().hex;
   const chrome = useShellChrome();
   const openChat = useOpenChat();
@@ -481,6 +485,10 @@ function HomePage() {
           leading={
             chrome.menuDisc ? (
               <MenuDisc drawer={chrome.menuDisc} shown={chrome.section === "HomeTab"} sidebar />
+            ) : chrome.showHomePage ? (
+              <HeaderDisc label={gt`Back`} onPress={chrome.showHomePage}>
+                <MSymbol name="chevron.left" size={19} weight="semibold" color="label" />
+              </HeaderDisc>
             ) : null
           }
         />

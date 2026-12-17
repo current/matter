@@ -5,7 +5,7 @@ import type {
 } from "@t3tools/client-runtime/state/models";
 import type { MatterTimelineRowState } from "@t3tools/client-runtime/matter/timeline-feed";
 import { MenuView } from "@react-native-menu/menu";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useLocale, useMessages } from "gt-react-native";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   PlatformColor,
@@ -30,6 +30,7 @@ import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
 import { chatPreview } from "../drawer/chatPreview";
 import { chatPreviewText } from "../drawer/chatPreviewText";
 import { useLatestReplies } from "../drawer/latestReplies";
+import { homeRowDay } from "../homenav/homeList";
 import { preloadChat } from "../navigation/useOpenChat";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -95,6 +96,13 @@ interface ChatRowProps {
   /** Line two in place of the sidebar's, such as a message match. */
   readonly detail?: ReactNode;
   readonly detailLabel?: string;
+  /**
+   * The Home navigation's row, as Messages draws one: a larger leading tile, a bold title, and
+   * the date on the right while nothing runs or waits.
+   */
+  readonly home?: boolean;
+  /** In place of the project's tile, such as a bot's face. */
+  readonly leading?: ReactNode;
 }
 function ChatRowView(props: ChatRowProps) {
   const gt = useGT();
@@ -109,15 +117,22 @@ function ChatRowView(props: ChatRowProps) {
     { tone: state.tone, needsKind: state.tone === "needs" ? state.kind : null },
     m,
   );
-  const time = stateTime(state);
+  const locale = useLocale();
+  const time =
+    props.home && state.tone === "idle"
+      ? homeRowDate(item.activityAt, locale, gt)
+      : stateTime(state);
   const trailing = label ? `${label} ${time}`.trim() : time;
-  const iconSize = compact ? 22 : ICON_SLOT;
+  const slot = props.home ? HOME_SLOT : ICON_SLOT;
+  const iconSize = props.home ? HOME_SLOT : compact ? 22 : ICON_SLOT;
   const leading = props.selecting ? (
     <MSymbol
       name={props.selected ? "checkmark.circle.fill" : "circle"}
       size={22}
       color={props.selected ? "blue" : "secondaryInk"}
     />
+  ) : props.leading ? (
+    props.leading
   ) : props.project ? (
     <ChatTile project={props.project} size={iconSize} />
   ) : (
@@ -201,7 +216,7 @@ function ChatRowView(props: ChatRowProps) {
         {
           paddingLeft: props.margins.left,
           paddingRight: props.margins.right,
-          minHeight: compact ? 44 : 66,
+          minHeight: props.home ? 76 : compact ? 44 : 66,
           backgroundColor: props.ground,
         },
       ]}
@@ -226,7 +241,7 @@ function ChatRowView(props: ChatRowProps) {
             style={[
               styles.leading,
               stacked ? styles.leadingTop : null,
-              { width: ICON_SLOT, opacity: quiet ? 0.5 : 1 },
+              { width: slot, opacity: quiet ? 0.5 : 1 },
             ]}
           >
             {leading}
@@ -235,7 +250,7 @@ function ChatRowView(props: ChatRowProps) {
             <View style={styles.line}>
               <MText
                 numberOfLines={stacked ? 3 : 1}
-                weight={item.unread || needs ? "600" : undefined}
+                weight={props.home || item.unread || needs ? "600" : undefined}
                 color={quiet ? "secondaryInk" : "label"}
                 style={[styles.title, item.orchestrator === true && styles.titleHug]}
               >
@@ -394,6 +409,21 @@ export function ChatSwipe(props: {
   );
 }
 
+/** The home row's date: the time today, then Yesterday, the weekday within a week, else a date. */
+function homeRowDate(activityAt: string, locale: string, gt: ReturnType<typeof useGT>): string {
+  const at = new Date(activityAt);
+  switch (homeRowDay(activityAt, Date.now())) {
+    case "today":
+      return at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+    case "yesterday":
+      return gt`Yesterday`;
+    case "week":
+      return at.toLocaleDateString(locale, { weekday: "long" });
+    case "older":
+      return at.toLocaleDateString(locale, { day: "numeric", month: "numeric", year: "2-digit" });
+  }
+}
+
 /** What the row draws from its entry; the list rebuilds every entry on each thread update. */
 function entryLooks(entry: ChatEntry) {
   const { item } = entry;
@@ -409,6 +439,7 @@ function entryLooks(entry: ChatEntry) {
     item.snoozed,
     item.driver,
     item.projectKey,
+    item.activityAt,
   ]);
 }
 
@@ -492,6 +523,8 @@ function SwipeTiles(props: {
 const ROW_GAP = 12;
 // One-line rows draw a smaller icon in the same slot, so every row's text starts on one edge.
 const ICON_SLOT = 30;
+// Messages' row: a 44pt face or tile.
+const HOME_SLOT = 44;
 
 /** Where a row's title starts, for rows in the same list that line up with it. */
 export function chatRowTextInset(margin: number): number {

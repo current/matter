@@ -11,6 +11,7 @@ import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentShell } from "../../../../state/shell";
 import { whenMatterInterfaceKnown } from "../matterInterfaceStore";
 import { loadLastChat, pendingLastChat } from "./lastChatStore";
+import { readHomeNavigation } from "./homeNavigation";
 import { getMatterNavigation, loadMatterNavigation } from "./matterNavigationStore";
 import type { ChatParams } from "./matterRoutes";
 import { isSplitShell } from "./shellLayout";
@@ -29,7 +30,7 @@ export function preopenLastChat(chat: ChatParams) {
 
 function restoresInPage() {
   const mode = getMatterNavigation();
-  if (mode.zen || mode.bot) return false;
+  if (mode.zen || mode.bot || readHomeNavigation()) return false;
   return (
     mode.value === "sidebar" ||
     (Platform.OS === "ios" && isSplitShell({ ...Dimensions.get("window"), isPad: Platform.isPad }))

@@ -19058,5 +19058,8 @@
   "b49abdf3a27ec668": "Acompanha a thread ao vivo. Não pode enviar mensagens nem agir nela.",
   "f34e197d74be0d3a": "O convidado usa o agente na máquina da thread com o modo de permissão da thread, como você. Compartilhe acesso total só com alguém a quem você confiaria essa máquina.",
   "db66114e7d349bd3": "Esta máquina usa uma versão mais antiga do T3 Code, então cada mensagem do convidado aguarda sua aprovação.",
-  "776cfc95597953df": "O convidado vê a thread como você, incluindo a saída dos comandos e o raciocínio do agente. Só você pode mudar com quem ela é compartilhada ou parar de compartilhar."
+  "776cfc95597953df": "O convidado vê a thread como você, incluindo a saída dos comandos e o raciocínio do agente. Só você pode mudar com quem ela é compartilhada ou parar de compartilhar.",
+  "d60d765c10a63646": "Abre o chat",
+  "7dee5965d398a242": "Início",
+  "8f38328de726d74c": "Uma página lista seus chats e bots, sem barra lateral. Um chat abre por cima dela, e Voltar retorna a ela."
 }

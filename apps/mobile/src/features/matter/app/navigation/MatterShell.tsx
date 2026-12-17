@@ -26,6 +26,7 @@ import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
 import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
 import { HomeScreen } from "../home/HomeScreen";
+import { HomeNavPage } from "../homenav/HomeNavPage";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { PullRequestScreen } from "../pullRequests/PullRequestScreen";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
@@ -39,6 +40,7 @@ import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics
 import { enablePostureCover } from "../../../../native/posture-cover";
 import { createMatterShellNavigator } from "./createMatterShellNavigator";
 import { isRegularShell } from "./regularShell";
+import { useHomeNavigation } from "./homeNavigation";
 import { useMatterNavigationMode } from "./matterNavigationStore";
 import { useShellLayout, useTabletopDeck } from "./useShellLayout";
 import type {
@@ -61,8 +63,11 @@ const SearchStack = createV5StackNavigator<SearchStackParamList>();
 /** The drawer's list as a page of its own: search, then every chat. */
 function ChatsList() {
   const margins = usePageMargins();
+  const home = useHomeNavigation();
   // Under the Glass Bar the bar holds search, and what is alive leads as cards.
   if (useMatterNavigationMode().bot) return <ChatsScreen cards />;
+  // Under the Home navigation it is the home page: the primary bot, then chats and bots.
+  if (home) return <HomeNavPage />;
   return (
     <ChatsScreen
       header={
@@ -192,6 +197,7 @@ export function MatterShell() {
   useMatterWidgetFeed();
   useLoadMatterOrchestrator();
   const mode = useMatterNavigationMode();
+  const home = useHomeNavigation();
   const needsYou = useMatterNeedsYouCount();
   const wide = isRegularShell(useWindowDimensions());
   const layout = useShellLayout();
@@ -203,6 +209,8 @@ export function MatterShell() {
   const tabs = !wide && !mode.zen && !mode.bot && mode.value === "tabs";
   // The Glass Bar lands on Chats, a section of its own; Home is its New Chat.
   const bar = mode.bot;
+  // The Home navigation lands on its home page, Chats; Home is its New Chat.
+  const chats = tabs || bar || home;
   return (
     <ShellSafeArea>
       <Shell.Navigator
@@ -210,14 +218,15 @@ export function MatterShell() {
         tabs={tabs}
         zenMode={mode.zen}
         botBar={bar ? <AppBar /> : null}
-        initialRouteName={bar ? "ChatsTab" : "HomeTab"}
+        homeNav={home}
+        initialRouteName={bar || home ? "ChatsTab" : "HomeTab"}
       >
         <Shell.Screen
           name="HomeTab"
           component={HomeScreen}
           options={{ title: gt`Home`, icon: "house", selectedIcon: "house.fill", home: true }}
         />
-        {tabs || bar ? (
+        {chats ? (
           <Shell.Screen
             name="ChatsTab"
             component={ChatsTab}

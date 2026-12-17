@@ -18943,5 +18943,8 @@
   "b49abdf3a27ec668": "Följer tråden live. Gästen kan inte skicka meddelanden eller göra något i den.",
   "f34e197d74be0d3a": "Gästen kör agenten på trådens dator med trådens behörighetsläge, precis som du. Dela full åtkomst bara med någon du litar på med den datorn.",
   "db66114e7d349bd3": "Den här datorn kör en äldre version av T3 Code, så varje meddelande som gästen skickar väntar på ditt godkännande.",
-  "776cfc95597953df": "Gästen ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Bara du kan ändra vem den delas med eller sluta dela."
+  "776cfc95597953df": "Gästen ser tråden som du gör, inklusive kommandoutdata och agentens resonemang. Bara du kan ändra vem den delas med eller sluta dela.",
+  "d60d765c10a63646": "Öppnar chatten",
+  "7dee5965d398a242": "Hem",
+  "8f38328de726d74c": "En sida listar dina chattar och bottar, utan sidofält. En chatt öppnas ovanpå den, och Tillbaka går tillbaka till den."
 }

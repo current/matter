@@ -7,6 +7,7 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { chatPreloadTarget } from "../chat/chatCreation";
 import { chatOpensInPage, openChatAction } from "./chatPlacement";
 import { isRegularShell } from "./regularShell";
+import { useHomeNavigation } from "./homeNavigation";
 import { useMatterNavigationMode } from "./matterNavigationStore";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
 import { ShellChromeContext } from "./shellChrome";
@@ -29,6 +30,7 @@ export function useOpenChat(): (chat: ChatParams) => void {
   const root = useMatterRootNavigation();
   const wide = isRegularShell(useWindowDimensions());
   const mode = useMatterNavigationMode();
+  const home = useHomeNavigation();
   return (chat) => {
     preloadChat(chat);
     if (chrome?.openChat) {
@@ -38,7 +40,7 @@ export function useOpenChat(): (chat: ChatParams) => void {
     root.dispatch(
       openChatAction(
         chat,
-        !mode.bot && chatOpensInPage({ wide, tabs: !mode.zen && mode.value === "tabs" }),
+        !mode.bot && chatOpensInPage({ wide, tabs: !mode.zen && mode.value === "tabs", home }),
       ),
     );
   };

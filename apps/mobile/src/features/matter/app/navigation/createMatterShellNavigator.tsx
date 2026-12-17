@@ -37,6 +37,7 @@ import Animated, {
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, ScreenContainer, Tabs } from "react-native-screens";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
 import { notePostureCoverKeepable } from "../../../../native/posture-cover";
@@ -113,6 +114,8 @@ const HELD_BY: Readonly<Record<string, string>> = {
   SearchTab: "HomeTab",
   UsageTab: "SettingsTab",
 };
+/** The Home navigation's home page: the chats list, which every other section goes back to. */
+const HOME_PAGE = "ChatsTab";
 /** How long a bar tab waits for an idle moment to mount before it mounts anyway. */
 const PRELOAD_TIMEOUT_MS = 3_000;
 const HOLDERS: ReadonlySet<string> = new Set(Object.values(HELD_BY));
@@ -136,6 +139,11 @@ type MatterShellNavigatorProps = DefaultNavigatorOptions<
     readonly zenMode: boolean;
     /** Bot Mode's bar, floating over every section in place of the drawer and the nav. */
     readonly botBar?: ReactNode;
+    /**
+     * The Home navigation: no sidebar, drawer or nav in any posture. Chats is the home page, every
+     * other section has Back to it, and every chat pushes over the shell.
+     */
+    readonly homeNav?: boolean;
   };
 
 /**
@@ -154,6 +162,7 @@ function MatterShellNavigator({
   tabs,
   zenMode,
   botBar = null,
+  homeNav = false,
 }: MatterShellNavigatorProps) {
   const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     TabNavigationState<ParamListBase>,
@@ -184,7 +193,7 @@ function MatterShellNavigator({
     botMode && layout.split && !(layout.collapsible && layout.hinge?.axis === "horizontal");
   const barFloats = botMode && !barPinned;
   // When the Duo stands like a book its hinge still separates the two pages.
-  const wide = layout.split && (!botMode || barPinned) && (!zen || layout.fold > 0);
+  const wide = layout.split && (!botMode || barPinned) && (!zen || layout.fold > 0) && !homeNav;
   const navShows = tabs && !wide && !botMode;
   // Wherever the Duo puts its vertical bar beside a page (folded on its left, else on the right),
   // the bar takes each page's bar items (the page reaches under it), and the shell's Search and
@@ -196,14 +205,14 @@ function MatterShellNavigator({
   // capsule, with New chat apart at its foot; the sidebar lists the rest under Search. Closed and
   // sideways the bar is too short for them (UIKit folds the last behind a "…"), so there it holds
   // Search and New chat, and the drawer every destination.
-  const barTabs = verticalBar && (wide || window.height > window.width);
+  const barTabs = verticalBar && !homeNav && (wide || window.height > window.width);
   const pageOffset = useSharedValue(0);
   // Upright on the Duo's inner display the sidebar rests as its icon rail, as a split view hides
   // its sidebar in portrait, and the full sidebar slides over the page: beside it the page kept
   // too little width for a chat's title. Folded beside the vertical bar it slides over the page
   // too, which must stay put for the bar to keep its items.
   const upright = wide && layout.collapsible && layout.hinge?.axis === "horizontal";
-  const pageDrawer = !zen && !wide && !tabs && !botMode;
+  const pageDrawer = !zen && !wide && !tabs && !botMode && !homeNav;
   const overlayDrawer = upright || (pageDrawer && verticalBar);
   // Under a left bar the page starts at the window's edge, so it slides the bar's width further.
   const drawer = useDrawerMotion(
@@ -238,7 +247,7 @@ function MatterShellNavigator({
     if (layout.split && layout.collapsible && !upright) prepareChatRelayout();
     setBookFolded(folded);
   };
-  const bookAside = bookFolded && layout.split && layout.collapsible && !upright;
+  const bookAside = bookFolded && wide && layout.collapsible && !upright;
   const reveal = drawer.reveal;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a launch shows the sidebar open and the drawer shut, so the posture cover keeps a frame for the next launch only then
   useEffect(() => {
@@ -327,7 +336,7 @@ function MatterShellNavigator({
   useLayoutEffect(() => {
     if (railGround !== null) screen.setOptions({ contentStyle: { backgroundColor: railGround } });
   }, [screen, railGround]);
-  const inPage = (!botMode || barPinned) && chatOpensInPage({ wide, tabs });
+  const inPage = (!botMode || barPinned) && chatOpensInPage({ wide, tabs, home: homeNav });
   const homeRoute = state.routes.find((route) => route.name === "HomeTab");
   const selected = homeChat(state.routes);
   const chat = inPage ? (selected ?? null) : null;
@@ -395,6 +404,25 @@ function MatterShellNavigator({
     setHomeChat(undefined);
     if (focused.name === "HomeTab") navigation.navigate("Chat", chat);
   });
+  // Under the Home navigation a chat started from New Chat (or moved over the shell from Home's
+  // place) closes back to the home page: once the chat covers the shell, the shell shows Chats.
+  const leaveNewChat = useEffectEvent(() => {
+    const now = navigation.getState();
+    if (!homeNav || now.routes[now.index]?.name !== "HomeTab") return;
+    if (root.getState()?.routes.at(-1)?.name !== "Chat") return;
+    navigation.dispatch({ ...TabActions.jumpTo(HOME_PAGE), target: now.key });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the root stack reports when a pushed page has covered the shell; only then can the section under it change unseen
+  useEffect(
+    () =>
+      (screen as unknown as NativeStackNavigationProp<ParamListBase>).addListener(
+        "transitionEnd",
+        (event) => {
+          if (event.data.closing) leaveNewChat();
+        },
+      ),
+    [screen],
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the stored navigation setting, read from a file, decides placement: under the Tab Bar a chat left in Home's place (a link read before the setting, a switch, an iPad narrowed) moves over the shell, or goes if Home isn't showing
   useEffect(() => {
     if (!inPage && selected) movePageChat(selected);
@@ -452,6 +480,7 @@ function MatterShellNavigator({
       : null,
     chat,
     setSearching,
+    showHomePage: homeNav ? () => chrome.openSection(HOME_PAGE) : null,
   };
   useRestoreLastChat(zen ? { ...chrome, openChat: null } : chrome);
   const openSearch = () => {
@@ -465,50 +494,81 @@ function MatterShellNavigator({
   // open drawer hides the page, and with it this item, from VoiceOver.
   const barRevealed = useDrawerRevealed(!barTabs && needsYou > 0 ? barMenu : null);
   const badged = !barTabs && needsYou > 0 && barMenu !== null && !barRevealed;
-  const shellBar = verticalBar
-    ? {
-        leading:
-          barMenu === null
+  // Under the Home navigation each section's first page leads with Back to the home page, as a
+  // pushed page would; the home page's own actions are its bar items, which the Duo's vertical
+  // bar takes as it takes any page's.
+  const homeBack = homeNav
+    ? withNativeGlassHeaderItem({
+        type: "button" as const,
+        label: "",
+        accessibilityLabel: gt`Back`,
+        icon: { type: "sfSymbol" as const, name: "chevron.backward" as const },
+        identifier: "home-back",
+        onPress: () => chrome.openSection(HOME_PAGE),
+      })
+    : null;
+  const homeBar = (route: (typeof state.routes)[number]) =>
+    deck > 0
+      ? { leading: [], toolbar: [], backOnDeck: true }
+      : {
+          leading: homeBack !== null && route.name !== HOME_PAGE ? [homeBack] : [],
+          toolbar: [],
+          backOnDeck: false,
+          ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
+        };
+  const shellBar = homeNav
+    ? homeBar(focused)
+    : verticalBar
+      ? {
+          leading:
+            barMenu === null
+              ? []
+              : [
+                  withNativeGlassHeaderItem({
+                    type: "button" as const,
+                    label: "",
+                    // Named for its sidebar glyph, as the pinned sidebar's toggle is.
+                    accessibilityLabel: [gt`Show Sidebar`, badged ? needsYouText : null]
+                      .filter(Boolean)
+                      .join(", "),
+                    icon: { type: "image" as const, source: duoSidebarIcon, tinted: true },
+                    // Each tint is its own native item: a reused one kept its old tint through a turn.
+                    tintColor: badged ? tint : MatterColors.label,
+                    identifier: badged ? "shell-menu-badged" : "shell-menu",
+                    onPress: () => barMenu.toggle(),
+                  }),
+                ],
+          toolbar: barTabs
             ? []
             : [
                 withNativeGlassHeaderItem({
                   type: "button" as const,
                   label: "",
-                  // Named for its sidebar glyph, as the pinned sidebar's toggle is.
-                  accessibilityLabel: [gt`Show Sidebar`, badged ? needsYouText : null]
-                    .filter(Boolean)
-                    .join(", "),
-                  icon: { type: "image" as const, source: duoSidebarIcon, tinted: true },
-                  // Each tint is its own native item: a reused one kept its old tint through a turn.
-                  tintColor: badged ? tint : MatterColors.label,
-                  identifier: badged ? "shell-menu-badged" : "shell-menu",
-                  onPress: () => barMenu.toggle(),
+                  accessibilityLabel: gt`Search`,
+                  icon: { type: "sfSymbol" as const, name: "magnifyingglass" as const },
+                  onPress: openSearch,
+                }),
+                withNativeGlassHeaderItem({
+                  type: "button" as const,
+                  label: "",
+                  accessibilityLabel: gt`New chat`,
+                  icon: { type: "image" as const, source: duoComposeIcon, tinted: true },
+                  onPress: () => chrome.openSection("HomeTab"),
                 }),
               ],
-        toolbar: barTabs
-          ? []
-          : [
-              withNativeGlassHeaderItem({
-                type: "button" as const,
-                label: "",
-                accessibilityLabel: gt`Search`,
-                icon: { type: "sfSymbol" as const, name: "magnifyingglass" as const },
-                onPress: openSearch,
-              }),
-              withNativeGlassHeaderItem({
-                type: "button" as const,
-                label: "",
-                accessibilityLabel: gt`New chat`,
-                icon: { type: "image" as const, source: duoComposeIcon, tinted: true },
-                onPress: () => chrome.openSection("HomeTab"),
-              }),
-            ],
-        backOnDeck: false,
-        ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
-      }
-    : deck > 0
-      ? { leading: [], toolbar: [], backOnDeck: true }
-      : null;
+          backOnDeck: false,
+          ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
+        }
+      : deck > 0
+        ? { leading: [], toolbar: [], backOnDeck: true }
+        : null;
+  // Each page takes its own items, so a section on its way out never shows another's Back.
+  const withPageBar = (route: (typeof state.routes)[number], content: ReactNode) =>
+    homeNav ? (
+      <ShellBarItemsContext value={homeBar(route)}>{content}</ShellBarItemsContext>
+    ) : (
+      content
+    );
 
   // A section's page: its scene, with the menu disc on its first page and the tabletop deck.
   const page = (route: (typeof state.routes)[number], index: number) => {
@@ -517,7 +577,9 @@ function MatterShellNavigator({
     if (options.home) {
       return (
         <View key={mounts.get(route.key) ?? 0} style={styles.fill}>
-          <PageHomeContext value={!unsettled.has(route.key)}>{render()}</PageHomeContext>
+          <PageHomeContext value={!unsettled.has(route.key)}>
+            {withPageBar(route, render())}
+          </PageHomeContext>
         </View>
       );
     }
@@ -533,7 +595,9 @@ function MatterShellNavigator({
         key={mounts.get(route.key) ?? 0}
         style={[styles.fill, styles.grouped, { paddingBottom: reserved }]}
       >
-        <PageHomeContext value={!unsettled.has(route.key)}>{render()}</PageHomeContext>
+        <PageHomeContext value={!unsettled.has(route.key)}>
+          {withPageBar(route, render())}
+        </PageHomeContext>
         {navShows || barFloats ? (
           <View
             pointerEvents="none"
@@ -573,6 +637,10 @@ function MatterShellNavigator({
               </HeaderDisc>
             ) : menuDisc !== null ? (
               <MenuDisc drawer={menuDisc} shown={active} sidebar />
+            ) : homeNav && route.name !== HOME_PAGE ? (
+              <HeaderDisc label={gt`Back`} onPress={() => chrome.openSection(HOME_PAGE)}>
+                <MSymbol name="chevron.left" size={19} weight="semibold" color="label" />
+              </HeaderDisc>
             ) : null
           }
         />

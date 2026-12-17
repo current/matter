@@ -18806,5 +18806,8 @@
   "b49abdf3a27ec668": "Watches the thread live. They cannot send messages or act on it.",
   "f34e197d74be0d3a": "The guest runs the agent on the thread's machine with the thread's permission mode, as you would. Share full access only with someone you trust with that machine.",
   "db66114e7d349bd3": "This machine runs an older T3 Code, so each message the guest sends waits for your approval.",
-  "776cfc95597953df": "The guest sees the thread as you do, including command output and the agent's reasoning. Only you can change who it is shared with or stop sharing."
+  "776cfc95597953df": "The guest sees the thread as you do, including command output and the agent's reasoning. Only you can change who it is shared with or stop sharing.",
+  "d60d765c10a63646": "Opens the chat",
+  "7dee5965d398a242": "Home",
+  "8f38328de726d74c": "One page lists your chats and bots, with no sidebar. A chat opens over it, and Back returns to it."
 }

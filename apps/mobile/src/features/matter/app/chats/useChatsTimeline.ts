@@ -38,6 +38,7 @@ import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
 import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import { homeBotItems, type HomeBotRef } from "../homenav/homeList";
 import { buildChatsList, inChatsScope, type ChatsScope } from "./chatsTimeline";
 
 const ALL: ChatsScope = { environmentId: null, projectKeys: null, projectRefs: null };
@@ -167,11 +168,14 @@ export function useChatsTimeline(
   {
     pageArchived = true,
     archivedOpen: openArchived = false,
+    bots,
   }: {
     /** Search reads only the chats already here, never older archived pages. */
     readonly pageArchived?: boolean;
     /** The Archived page lists Archived open, whatever the list's own fold says. */
     readonly archivedOpen?: boolean;
+    /** The Home navigation lists each bot once, as itself, among the chats. */
+    readonly bots?: ReadonlyArray<HomeBotRef>;
   } = {},
 ) {
   const threads = useLaunchingThreads(useAtomValue(steadyNavigationThreadShellsAtom));
@@ -260,11 +264,11 @@ export function useChatsTimeline(
       return shell ? [shell] : [];
     });
     return {
-      items: listed,
+      items: bots ? [...listed, ...homeBotItems(allItems, bots)] : listed,
       listedArchived: archivedShells,
       archivedTotal: archivedShells.length + unloadedCount(scopedShells),
     };
-  }, [allItems, scope, shellByKey, isListed, unloadedCount]);
+  }, [allItems, scope, shellByKey, isListed, unloadedCount, bots]);
   useOlderSettledShelfGrowth(shelf, listedArchived);
 
   const entries = useMemo(

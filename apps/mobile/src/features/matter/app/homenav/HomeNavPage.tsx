@@ -1,0 +1,401 @@
+import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
+import { useIsFocused } from "@react-navigation/native";
+import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { LegendList } from "@legendapp/list/react-native";
+import { useGT } from "gt-react-native";
+import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { startOpeningEnvironmentThread } from "../../../../state/threads";
+import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
+import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
+import { useMatterBots } from "../api/matterBots";
+import { useAsideList } from "../aside/asideStore";
+import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
+import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
+import { ChatsSectionHeader, ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
+import { useChatRowActions } from "../chats/chatRowActions";
+import { useChatsTimeline } from "../chats/useChatsTimeline";
+import { useBotModeContext } from "../botmode/useBotModeData";
+import type { BotModeBot } from "../botmode/botModeTypes";
+import type {
+  NativeStackHeaderItem,
+  NativeStackNavigationOptions,
+} from "@react-navigation/native-stack";
+import { ShellChromeContext, type MatterSection } from "../navigation/shellChrome";
+import {
+  useMatterNavigation,
+  type ChatParams,
+  type ChatsStackParamList,
+} from "../navigation/matterRoutes";
+import { useLargeTitle } from "../navigation/matterScreenOptions";
+import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
+import { useNeedsYouText } from "../ui/NeedsYouBadge";
+import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
+import type { HomeBotRef } from "./homeList";
+
+type MenuAction = Extract<
+  Extract<NativeStackHeaderItem, { type: "menu" }>["menu"]["items"][number],
+  { type: "action" }
+>;
+
+const HERO_FACE = 88;
+const ROW_FACE = 44;
+
+/**
+ * The Home navigation's root page, as Messages lays out a list of conversations: the primary
+ * bot's face over the chats and bots, filed in the sidebar's sections. Every chat pushes over it
+ * with Back; New chat, Search, the destinations and Settings sit in the bar (the Duo's vertical
+ * bar, or the iPhone's toolbar).
+ */
+export function HomeNavPage() {
+  const gt = useGT();
+  const navigation = useMatterNavigation<ChatsStackParamList>();
+  const chrome = use(ShellChromeContext);
+  const openChat = useOpenChat();
+  const openSearch = useOpenSearch();
+  const large = useLargeTitle();
+  const margins = usePageMargins();
+  const reach = useUnderBarReach();
+  const hasBots = useMatterBots().machines.length > 0;
+  const hasAside = useAsideList().machines.length > 0;
+  const needsYou = useMatterNeedsYouCount();
+  const needsYouText = useNeedsYouText(needsYou);
+
+  const crew = useBotModeContext().data.crew;
+  const primary = crew.find((bot) => bot.entry.bot.primary) ?? null;
+  const botByKey = new Map(crew.map((bot) => [rowKey(bot), bot]));
+  const botsKey = JSON.stringify(
+    crew.map((bot) => [rowKey(bot), bot.entry.bot.id, bot.entry.environmentId, bot.name]),
+  );
+  const bots = useMemo(
+    () =>
+      (JSON.parse(botsKey) as [string, string, string, string][]).map(
+        ([key, botId, environmentId, name]): HomeBotRef => ({ key, botId, environmentId, name }),
+      ),
+    [botsKey],
+  );
+  const timeline = useChatsTimeline(undefined, { bots });
+  const { entries, nowMs, projectByKey, shellByKey, archived } = timeline;
+
+  const openWaiting = (ref: ScopedThreadRef) => {
+    startOpeningEnvironmentThread(ref.environmentId, ref.threadId);
+    openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
+  };
+  const openNextNeedsYou = () => {
+    const { next } = jumpToMatterAttention(null);
+    if (next !== null) openWaiting(next);
+  };
+  const openBot = (bot: BotModeBot) => {
+    if (bot.chat) openWaiting(botRef(bot.chat));
+  };
+
+  // The bar's buttons outlive the render that set them, so they call through effect events.
+  const onNeedsYou = useEffectEvent(openNextNeedsYou);
+  const onSearch = useEffectEvent(openSearch);
+  const onSection = useEffectEvent((name: MatterSection) => chrome?.openSection(name));
+  const onPage = useEffectEvent((name: "Bots" | "Aside" | "PullRequests" | "Usage" | "Archived") =>
+    navigation.navigate(name),
+  );
+  const hasPrimary = primary !== null;
+  const hasCanvas = chrome?.sections.includes("CanvasTab") ?? false;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's items are native UIBarButtonItems, set through the navigator's options
+  useLayoutEffect(() => {
+    const action = (
+      label: string,
+      icon: string,
+      onPress: () => void,
+      description?: string,
+    ): MenuAction => ({
+      type: "action",
+      label,
+      icon: { type: "sfSymbol", name: icon as never },
+      onPress,
+      ...(description ? { description } : {}),
+    });
+    const toolbar: NativeStackHeaderItem[] = [
+      {
+        type: "button",
+        label: "",
+        accessibilityLabel: gt`New chat`,
+        icon: { type: "sfSymbol", name: "square.and.pencil" },
+        identifier: "home-new-chat",
+        onPress: () => onSection("HomeTab"),
+      },
+      {
+        type: "button",
+        label: "",
+        accessibilityLabel: gt`Search`,
+        icon: { type: "sfSymbol", name: "magnifyingglass" },
+        identifier: "home-search",
+        onPress: () => onSearch(),
+      },
+      // V5StackHeader reads `flexible`, which React Navigation's type leaves out.
+      { type: "spacing", spacing: 0, flexible: true } as NativeStackHeaderItem,
+      {
+        type: "menu",
+        label: "",
+        accessibilityLabel: [gt`More`, needsYouText].filter(Boolean).join(", "),
+        icon: { type: "sfSymbol", name: "square.grid.2x2" },
+        // Each tint is its own native item: a reused one kept its old tint through a turn.
+        identifier: needsYou > 0 ? "home-destinations-badged" : "home-destinations",
+        ...(needsYou > 0 ? { tintColor: MatterColors.orange } : {}),
+        menu: {
+          items: [
+            ...(needsYou > 0
+              ? [
+                  action(
+                    gt`Needs You`,
+                    "exclamationmark.bubble",
+                    () => onNeedsYou(),
+                    needsYouText ?? undefined,
+                  ),
+                ]
+              : []),
+            action(gt`Tasks`, "list.bullet.clipboard", () => onSection("TasksTab")),
+            ...(hasBots ? [action(gt`Bots`, "person.2", () => onPage("Bots"))] : []),
+            ...(hasAside ? [action(gt`Aside`, "globe", () => onPage("Aside"))] : []),
+            action(gt`Pull Requests`, PullRequestGlyph.pullRequest, () => onPage("PullRequests")),
+            ...(hasCanvas
+              ? [action(gt`Canvas`, "square.on.square.dashed", () => onSection("CanvasTab"))]
+              : []),
+            action(gt`Usage`, "gauge.with.dots.needle.33percent", () => onPage("Usage")),
+            action(
+              // Upstream's word: the rebrand reads "Settled" as Archived.
+              gt({ context: "page title, settled chats" })`Settled`,
+              "archivebox",
+              () => onPage("Archived"),
+            ),
+          ],
+        },
+      },
+      {
+        type: "button",
+        label: "",
+        accessibilityLabel: gt`Settings`,
+        icon: { type: "sfSymbol", name: "person.crop.circle" },
+        identifier: "home-settings",
+        onPress: () => onSection("SettingsTab"),
+      },
+    ];
+    const options: NativeStackNavigationOptions & {
+      readonly unstable_headerToolbarItems: () => NativeStackHeaderItem[];
+    } = {
+      // The primary bot's face heads the page in place of a title, as a contact heads Messages.
+      title: hasPrimary ? "" : gt`Chats`,
+      headerLargeTitle: hasPrimary ? false : large,
+      contentStyle: { backgroundColor: MatterColors.background },
+      unstable_headerToolbarItems: () => toolbar,
+    };
+    navigation.setOptions(options);
+  }, [navigation, gt, large, hasPrimary, hasBots, hasAside, hasCanvas, needsYou, needsYouText]);
+
+  const { connectionState } = useWorkspaceConnectionState();
+  const offline = connectionState !== "connected" && connectionState !== "connecting";
+  const rowActions = useChatRowActions();
+  const bulk = useChatSelection(
+    entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
+    nowMs,
+    rowActions,
+    useIsFocused(),
+  );
+  const openEntry = (entry: ChatEntry) => {
+    const bot = botByKey.get(entry.key);
+    if (bot) {
+      if (!bulk.selectionMode) openBot(bot);
+      return;
+    }
+    if (bulk.selectionMode) {
+      const thread = shellByKey.get(entry.key);
+      if (thread) bulk.toggleSelection(thread);
+      return;
+    }
+    openWaiting(botRef(entry.item.ref));
+  };
+  const ground = MatterColors.background;
+  const margin = useLayoutMargin();
+
+  return (
+    <View style={styles.fill}>
+      <LegendList
+        renderScrollComponent={NativeScrollView}
+        data={entries}
+        estimatedItemSize={76}
+        // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
+        extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}:${botsKey}`}
+        recycleItems={false}
+        keyExtractor={(entry) => entry.key}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={reach.content}
+        onScrollBeginDrag={closeOpenChatRow}
+        style={[styles.fill, reach.frame]}
+        ListHeaderComponent={
+          <>
+            {primary ? <HomeHero bot={primary} onOpen={() => openBot(primary)} /> : null}
+            {offline ? <OfflineNotice /> : null}
+          </>
+        }
+        ListEmptyComponent={
+          timeline.empty && crew.length === 0 ? (
+            <View style={styles.empty}>
+              <MEmptyState
+                symbol="bubble.left.and.bubble.right"
+                title={gt`No Chats Yet`}
+                description={gt`Chats you start in Matter on your Mac show up here.`}
+              />
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item: entry }) => {
+          if (entry.type === "section") {
+            return <ChatsSectionHeader entry={entry} margins={margins} nowMs={nowMs} />;
+          }
+          if (entry.type === "more") {
+            return (
+              <ShowMoreRow
+                hidden={entry.hidden}
+                loading={archived.loading}
+                failed={archived.failed}
+                margins={margins}
+                onPress={archived.showMore}
+              />
+            );
+          }
+          const bot = botByKey.get(entry.key);
+          if (bot) {
+            return (
+              <ChatRow
+                home
+                entry={entry}
+                margins={margins}
+                ground={ground}
+                project={undefined}
+                selected={false}
+                onOpen={openEntry}
+                leading={
+                  <MatterBotAvatar
+                    avatar={bot.entry.bot.avatar}
+                    identity={bot.entry.bot.id}
+                    size={ROW_FACE}
+                    activity={bot.activity}
+                    motion="static"
+                  />
+                }
+                detail={bot.lastLine ?? undefined}
+              />
+            );
+          }
+          const shell = shellByKey.get(entry.key);
+          return (
+            <ChatRow
+              home
+              entry={entry}
+              margins={margins}
+              ground={ground}
+              project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
+              selecting={bulk.selectionMode}
+              selected={
+                bulk.selectionMode &&
+                !!shell &&
+                bulk.selectedThreadKeys.has(threadSelectionKey(shell))
+              }
+              onOpen={openEntry}
+              shell={shell}
+              actionsFor={rowActions.actionsFor}
+              onAction={rowActions.run}
+              onSelectThread={bulk.startSelection}
+            />
+          );
+        }}
+      />
+      {bulk.selectionMode ? <View style={styles.selection}>{bulk.selectionBar}</View> : null}
+      {rowActions.customSnooze ? (
+        <CustomSnoozeSheet
+          onClose={rowActions.closeCustomSnooze}
+          onSnooze={(until) => {
+            const thread = rowActions.customSnooze;
+            rowActions.closeCustomSnooze();
+            if (thread) rowActions.snooze(thread, until);
+          }}
+        />
+      ) : null}
+      <ChatsUndoNotice bottom={32} margin={margin} />
+    </View>
+  );
+}
+
+/** The primary bot's face and name, centred over the list; a tap opens its Main. */
+function HomeHero(props: { readonly bot: BotModeBot; readonly onOpen: () => void }) {
+  const gt = useGT();
+  const { bot } = props;
+  return (
+    <View style={styles.hero}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[bot.name, gt`Primary bot`, bot.status].join(", ")}
+        accessibilityHint={gt`Opens the chat`}
+        disabled={bot.chat === null}
+        onPress={props.onOpen}
+        style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <View>
+          <MatterBotAvatar
+            avatar={bot.entry.bot.avatar}
+            identity={bot.entry.bot.id}
+            size={HERO_FACE}
+            activity={bot.activity}
+            motion="static"
+          />
+          <View style={styles.star}>
+            <MSymbol name="star.fill" size={13} weight="semibold" color="white" />
+          </View>
+        </View>
+        <MText variant="headline" numberOfLines={1}>
+          {bot.name}
+        </MText>
+      </Pressable>
+    </View>
+  );
+}
+
+function rowKey(bot: BotModeBot): string {
+  return `bot:${bot.key}`;
+}
+
+function botRef(chat: ChatParams | { readonly environmentId: string; readonly threadId: string }) {
+  return {
+    environmentId: EnvironmentId.make(chat.environmentId),
+    threadId: ThreadId.make(chat.threadId),
+  };
+}
+
+const STAR = 26;
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  empty: { paddingTop: 120 },
+  selection: { paddingHorizontal: 12 },
+  hero: { alignItems: "center", paddingTop: 8, paddingBottom: 16 },
+  heroButton: { alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  star: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: STAR,
+    height: STAR,
+    borderRadius: STAR / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: MatterColors.orange,
+    borderWidth: 2,
+    borderColor: MatterColors.background,
+  },
+});

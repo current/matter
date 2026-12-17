@@ -10,10 +10,15 @@ import type { ChatParams } from "./matterRoutes";
 /**
  * Where a chat opens. With a drawer (a phone's Sidebar navigation) or beside the iPad's sidebar it
  * is the page itself, in Home's place, so the drawer opens from it and closes back to it. Under the
- * phone's Tab Bar there is no drawer, so it pushes over the shell with Back.
+ * phone's Tab Bar there is no drawer, and under the Home navigation no sidebar at any width, so it
+ * pushes over the shell with Back.
  */
-export function chatOpensInPage(shell: { readonly wide: boolean; readonly tabs: boolean }) {
-  return shell.wide || !shell.tabs;
+export function chatOpensInPage(shell: {
+  readonly wide: boolean;
+  readonly tabs: boolean;
+  readonly home?: boolean;
+}) {
+  return !shell.home && (shell.wide || !shell.tabs);
 }
 
 /** Opens a chat from a page outside the shell (Search, a sheet, a link), where it belongs. */

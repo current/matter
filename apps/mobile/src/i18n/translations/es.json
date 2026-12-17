@@ -19099,5 +19099,8 @@
   "b49abdf3a27ec668": "Sigue el hilo en directo. No puede enviar mensajes ni actuar en él.",
   "f34e197d74be0d3a": "El invitado usa el agente en la máquina del hilo con el modo de permisos del hilo, como harías tú. Comparte el acceso completo solo con alguien a quien confiarías esa máquina.",
   "db66114e7d349bd3": "Esta máquina usa una versión anterior de T3 Code, así que cada mensaje que envíe el invitado espera tu aprobación.",
-  "776cfc95597953df": "El invitado ve el hilo como tú, incluida la salida de los comandos y el razonamiento del agente. Solo tú puedes cambiar con quién se comparte o dejar de compartirlo."
+  "776cfc95597953df": "El invitado ve el hilo como tú, incluida la salida de los comandos y el razonamiento del agente. Solo tú puedes cambiar con quién se comparte o dejar de compartirlo.",
+  "d60d765c10a63646": "Abre el chat",
+  "7dee5965d398a242": "Inicio",
+  "8f38328de726d74c": "Una página muestra tus chats y bots, sin barra lateral. Un chat se abre encima y Atrás vuelve a ella."
 }

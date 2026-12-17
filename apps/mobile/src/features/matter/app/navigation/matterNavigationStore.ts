@@ -2,8 +2,12 @@ import { useSyncExternalStore } from "react";
 
 import { writeFileAtomically } from "../../../../lib/atomic-file";
 
-/** Sidebar: Home with the push-reveal drawer and no nav. Tabs: Dockside's nav, no drawer. */
-export type MatterNavigationMode = "sidebar" | "tabs";
+/**
+ * Sidebar: Home with the push-reveal drawer and no nav. Tabs: Dockside's nav, no drawer. Home: a
+ * home page of chats and bots with no sidebar, drawer or nav, every chat pushed over it (iPhone
+ * only; the iPad keeps its sidebar). Older builds read any value they don't know as Sidebar.
+ */
+export type MatterNavigationMode = "sidebar" | "tabs" | "home";
 
 export const MATTER_NAVIGATION_STORAGE_KEY = "mattr:mobile-navigation:v1";
 // Its own file, like the other per-device Matter choices, so no upstream preferences field.
@@ -26,13 +30,22 @@ export function parseStoredMatterNavigation(raw: string | null): NavigationChoic
     if (!parsed || typeof parsed !== "object") return DEFAULT;
     const settings = parsed as Record<string, unknown>;
     return {
-      value: settings[MATTER_NAVIGATION_STORAGE_KEY] === "tabs" ? "tabs" : "sidebar",
+      value: storedMode(settings[MATTER_NAVIGATION_STORAGE_KEY]),
       zen: settings.zen === true,
       bot: settings.bot === true && settings.zen !== true,
     };
   } catch {
     return DEFAULT;
   }
+}
+
+function storedMode(value: unknown): MatterNavigationMode {
+  return value === "tabs" || value === "home" ? value : "sidebar";
+}
+
+/** Whether the Home navigation applies: chosen, without Zen or the Glass Bar, and not on an iPad. */
+export function isHomeNavigation(choice: NavigationChoice, isPad: boolean): boolean {
+  return choice.value === "home" && !choice.zen && !choice.bot && !isPad;
 }
 
 let snapshot: Snapshot = { ...DEFAULT, loaded: false };

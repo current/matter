@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isHomeNavigation,
   MATTER_NAVIGATION_STORAGE_KEY,
   parseStoredMatterNavigation,
 } from "./matterNavigationStore";
@@ -13,6 +14,12 @@ describe("parseStoredMatterNavigation", () => {
     expect(
       parseStoredMatterNavigation(JSON.stringify({ [MATTER_NAVIGATION_STORAGE_KEY]: "sidebar" })),
     ).toEqual({ value: "sidebar", zen: false, bot: false });
+  });
+
+  it("reads the Home navigation when it was chosen", () => {
+    expect(
+      parseStoredMatterNavigation(JSON.stringify({ [MATTER_NAVIGATION_STORAGE_KEY]: "home" })),
+    ).toEqual({ value: "home", zen: false, bot: false });
   });
 
   it("keeps the previous navigation while Zen is enabled and requires a real boolean", () => {
@@ -60,5 +67,20 @@ describe("parseStoredMatterNavigation", () => {
       zen: true,
       bot: false,
     });
+  });
+});
+
+describe("isHomeNavigation", () => {
+  const home = { value: "home", zen: false, bot: false } as const;
+
+  it("applies on an iPhone while chosen alone", () => {
+    expect(isHomeNavigation(home, false)).toBe(true);
+    expect(isHomeNavigation({ ...home, value: "sidebar" }, false)).toBe(false);
+  });
+
+  it("gives way to Zen and the Glass Bar, and never applies on an iPad", () => {
+    expect(isHomeNavigation({ ...home, zen: true }, false)).toBe(false);
+    expect(isHomeNavigation({ ...home, bot: true }, false)).toBe(false);
+    expect(isHomeNavigation(home, true)).toBe(false);
   });
 });

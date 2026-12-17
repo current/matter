@@ -19170,5 +19170,8 @@
   "b49abdf3a27ec668": "Suit le fil en direct. L'invité ne peut ni envoyer de messages ni agir dessus.",
   "f34e197d74be0d3a": "L'invité pilote l'agent sur la machine du fil avec le mode d'autorisation du fil, comme vous. Ne partagez l'accès complet qu'avec quelqu'un à qui vous confieriez cette machine.",
   "db66114e7d349bd3": "Cette machine utilise une ancienne version de T3 Code : chaque message de l'invité attend donc votre approbation.",
-  "776cfc95597953df": "L'invité voit le fil comme vous, y compris la sortie des commandes et le raisonnement de l'agent. Vous seul pouvez changer avec qui il est partagé ou arrêter le partage."
+  "776cfc95597953df": "L'invité voit le fil comme vous, y compris la sortie des commandes et le raisonnement de l'agent. Vous seul pouvez changer avec qui il est partagé ou arrêter le partage.",
+  "d60d765c10a63646": "Ouvre la discussion",
+  "7dee5965d398a242": "Accueil",
+  "8f38328de726d74c": "Une seule page liste vos discussions et vos bots, sans barre latérale. Une discussion s’ouvre par-dessus, et Retour y revient."
 }

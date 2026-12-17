@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { Platform, useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 
 import { MCheckRow, MSegmentedRow, type MChoice } from "../settings/kit/MSettingsRows";
 import { MSection, MSwitchRow } from "../ui/MList";
@@ -10,19 +10,20 @@ import {
   useMatterNavigationMode,
   type MatterNavigationMode,
 } from "./matterNavigationStore";
+import { HOME_NAVIGATION_SUPPORTED } from "./homeNavigation";
 
 type NavigationChoice = MatterNavigationMode | "bar";
 
 /**
- * Settings → Appearance → Navigation: the drawer, the tab bar or the Glass Bar, applied at once.
- * The iPad has no tab bar, so it chooses between the sidebar and the Glass Bar.
+ * Settings → Appearance → Navigation: the drawer, the tab bar, a home page or the Glass Bar,
+ * applied at once. The iPad keeps its sidebar, so it chooses between the sidebar and the Glass Bar.
  */
 export function NavigationSettingSection() {
   const gt = useGT();
   const { loaded, value, zen, bot } = useMatterNavigationMode();
   // A segmented control can't grow with accessibility sizes, so it becomes a checklist there.
   const large = useWindowDimensions().fontScale >= 1.6;
-  const supportsTabs = !(Platform.OS === "ios" && Platform.isPad);
+  const supportsTabs = HOME_NAVIGATION_SUPPORTED;
   const choices: MChoice<NavigationChoice>[] = [
     { value: "sidebar", label: gt({ context: "navigation style: a side drawer" })`Sidebar` },
     ...(supportsTabs
@@ -30,6 +31,12 @@ export function NavigationSettingSection() {
           {
             value: "tabs" as const,
             label: gt({ context: "navigation style: a bar of tabs" })`Tab Bar`,
+          },
+          {
+            value: "home" as const,
+            label: gt({
+              context: "navigation style: one home page of chats, each chat opening over it",
+            })`Home`,
           },
         ]
       : []),
@@ -48,7 +55,9 @@ export function NavigationSettingSection() {
       ? gt`One floating bar opens a menu of your chats, bots and the other sections, with search.`
       : selected === "tabs"
         ? gt`A bar along the bottom switches between Home, Chats and the other sections.`
-        : gt`The menu button opens your chats and the other sections.`;
+        : selected === "home"
+          ? gt`One page lists your chats and bots, with no sidebar. A chat opens over it, and Back returns to it.`
+          : gt`The menu button opens your chats and the other sections.`;
   return (
     <>
       <MSection

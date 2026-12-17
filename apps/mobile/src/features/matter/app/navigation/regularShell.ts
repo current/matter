@@ -2,6 +2,7 @@ import { Dimensions, Platform } from "react-native";
 
 import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { chatOpensInPage } from "./chatPlacement";
+import { readHomeNavigation } from "./homeNavigation";
 import { readBotMode, readMatterNavigationMode } from "./matterNavigationStore";
 import { isSplitShell, windowFold } from "./shellLayout";
 
@@ -21,6 +22,7 @@ export function isRegularShell(window: { readonly width: number; readonly height
  * React. The window alone can't tell tabletop, where the Duo's inner display keeps its drawer.
  */
 export function isSplitShellNow() {
+  if (readHomeNavigation()) return false;
   const window = Dimensions.get("window");
   return (
     isRegularShell(window) &&
@@ -34,5 +36,6 @@ export function chatOpensInPageNow() {
   return chatOpensInPage({
     wide: isRegularShell(Dimensions.get("window")),
     tabs: readMatterNavigationMode() === "tabs",
+    home: readHomeNavigation(),
   });
 }

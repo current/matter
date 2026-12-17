@@ -22,6 +22,11 @@ describe("chatOpensInPage", () => {
   it("pushes a chat under the phone's Tab Bar", () => {
     expect(chatOpensInPage({ wide: false, tabs: true })).toBe(false);
   });
+
+  it("pushes every chat under the Home navigation, even on the Duo's inner display", () => {
+    expect(chatOpensInPage({ wide: false, tabs: false, home: true })).toBe(false);
+    expect(chatOpensInPage({ wide: true, tabs: false, home: true })).toBe(false);
+  });
 });
 
 describe("openChatAction", () => {
