@@ -203,12 +203,13 @@ type FaceRing = "needs" | "working" | "error";
 
 function faceState(row: CrewRow, digest: BotDigest) {
   const offline = "disconnected" in row.bot && row.bot.disconnected === true;
-  // A paused or disconnected bot does nothing, so it has no state to ring.
-  const ring: FaceRing | null =
-    offline || row.paused
-      ? null
-      : row.needsYou
-        ? "needs"
+  // A paused bot can still wait on you (line two says so); otherwise it does nothing to ring.
+  const ring: FaceRing | null = offline
+    ? null
+    : row.needsYou
+      ? "needs"
+      : row.paused
+        ? null
         : row.bot.status === "working"
           ? "working"
           : row.bot.status === "error"

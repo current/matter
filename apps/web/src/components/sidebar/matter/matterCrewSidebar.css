@@ -92,13 +92,6 @@
   color: var(--mlf-needs-ink, var(--mts-needs));
 }
 
-/* Claude Cloud's mark is drawn in the tile's ink, so it never reads as an orange bot. */
-.mcb-tile[data-cloud] svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
-
 /* ---------- Rows ---------- */
 
 .mts .mcb-row {
@@ -239,7 +232,7 @@
 }
 
 /* The thread rows' state word at line two's trailing edge (timeline-feed.css). */
-.mts .mcb-l2 > .mlf-st {
+.mts.mlf .mcb-l2 > .mlf-st {
   margin-left: auto;
   padding-left: 10px;
   font-size: 11.5px;
@@ -439,7 +432,7 @@
 
 /* "N more" ends the bots, as Show more ends the Timeline's sections (timeline-feed.css): its chevron
    centred in the marks' 26px column, its words on the names' column. */
-.mts .mcb-more {
+.mts.mlf .mcb-more {
   gap: 10px;
 }
 
@@ -464,6 +457,11 @@
 
 .mts .mfs-crew-acts {
   margin-bottom: 1px;
+}
+
+/* At rest in the sort button's ink; `.mfs button`'s inherit would otherwise draw them in full ink. */
+.mts .mfs-crew-act {
+  color: var(--mts-muted);
 }
 
 /* The Bots header folds like the Timeline's sections: its chevron shows on hover or focus, and
@@ -513,6 +511,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .mts .mcb-row,
+  .mts .mcb-head-fold,
+  .mts .mcb-more,
+  .mts .mcb-fold,
+  .mts .mfs-crew-act,
+  .mts .mfs-crew .mfs-sub {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
   .mts .mcb-fold svg {
     transition: rotate 140ms ease;
   }
