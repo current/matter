@@ -235,7 +235,8 @@ function buildMatterCloudChatItem(
     ref,
     title: session.title,
     projectKey: options.project?.key ?? null,
-    projectName: options.project?.name ?? null,
+    // A repository with no local project still names the chat's place, as its under-tray does.
+    projectName: options.project?.name ?? session.repository?.split("/").pop() ?? null,
     attention,
     needsKind: attention === "needs" ? "input" : null,
     failed: session.state === "failed",
