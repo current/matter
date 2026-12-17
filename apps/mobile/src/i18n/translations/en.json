@@ -18808,6 +18808,8 @@
   "db66114e7d349bd3": "This machine runs an older T3 Code, so each message the guest sends waits for your approval.",
   "776cfc95597953df": "The guest sees the thread as you do, including command output and the agent's reasoning. Only you can change who it is shared with or stop sharing.",
   "d60d765c10a63646": "Opens the chat",
+  "a7959b8ea622c728": "Matter",
+  "ec171104864680d3": "Starts a new chat",
   "7dee5965d398a242": "Home",
   "8f38328de726d74c": "One page lists your chats and bots, with no sidebar. A chat opens over it, and Back returns to it."
 }

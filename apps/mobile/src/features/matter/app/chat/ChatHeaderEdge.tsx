@@ -22,6 +22,7 @@ import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { useBarInset } from "../../../../components/ui/useBarInset";
 import { IOS_NAV_BAR_HEIGHT } from "../../../../lib/layoutMetrics";
+import { useHomeNavigation } from "../navigation/homeNavigation";
 
 export function useSideStatusBar() {
   const edge = useNativeLayoutMetrics()?.verticalBarEdge;
@@ -47,6 +48,8 @@ export function RailChatTitle(props: {
   const travel = useSharedValue(0);
   const margin = useLayoutMargin();
   const top = Math.max(14, useBarInset() - IOS_NAV_BAR_HEIGHT);
+  // Home's chats centre the title, as Grok Bot's do.
+  const centred = useHomeNavigation();
   useAnimatedReaction(
     () => ({
       y: Math.max(0, end?.scrollY.get() ?? 0),
@@ -81,11 +84,19 @@ export function RailChatTitle(props: {
   });
   if (!shell?.title) return null;
   return (
-    <Animated.View style={[styles.title, { top, left: margin }, motion]}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[
+        centred ? styles.centred : styles.title,
+        centred ? { top, left: margin, right: margin } : { top, left: margin },
+        motion,
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={shell.title}
         hitSlop={4}
+        style={centred ? styles.centredTitle : undefined}
         onPress={() => {
           Keyboard.dismiss();
           navigation.navigate(
@@ -142,6 +153,8 @@ export function ChatHeaderEdge(props: { readonly statusOnly?: boolean }) {
 
 const styles = StyleSheet.create({
   title: { position: "absolute", maxWidth: "75%" },
+  centred: { position: "absolute", alignItems: "center" },
+  centredTitle: { maxWidth: "75%" },
   row: {
     minHeight: 44,
     paddingHorizontal: 12,

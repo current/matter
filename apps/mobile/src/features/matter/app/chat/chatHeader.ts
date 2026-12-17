@@ -518,7 +518,6 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const railTitle = useSideStatusBar() ? "" : undefined;
   const chatTitle = useBotChatTitle(chat, subtitle) ?? railTitle;
   const minimal = chrome?.zen === true;
-  // Over the Home navigation's page a bot's chat keeps Back and More, its Computer inside More.
   const homeNav = useHomeNavigation();
   const root = useMatterRootNavigation();
   // In a page a subagent has no stack to pop, so its Back opens the chat it runs under there,
@@ -542,7 +541,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   );
   // The keyboard leaves space for only Dismiss and More below the Duo's menu disc.
   const keyboardUp = useKeyboardState((state) => state.isVisible);
-  const compact = compactPageBar || chrome?.zen || (railTitle === "" && keyboardUp);
+  // Home's chats keep only Back and More on the bar, as Grok Bot's do; git and the PR go in More.
+  const compact = compactPageBar || chrome?.zen || homeNav || (railTitle === "" && keyboardUp);
   const moreItems: ReadonlyArray<AppBarMenuItem> = compact
     ? [
         ...(git === null
@@ -579,7 +579,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
             ]
           : []),
         // The bot menu keeps Computer too, so a compact bar loses nothing.
-        ...(computer && !compact && !homeNav
+        ...(computer && !compact
           ? [
               withNativeGlassHeaderItem({
                 type: "button" as const,

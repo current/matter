@@ -4,7 +4,13 @@ import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contract
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import {
+  MATTER_MARK_ASPECT,
+  MATTER_MARK_PATH,
+  MATTER_MARK_VIEW_BOX,
+} from "@t3tools/shared/matterMark";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
@@ -32,7 +38,6 @@ import {
   type ChatParams,
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
-import { useLargeTitle } from "../navigation/matterScreenOptions";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
@@ -62,7 +67,6 @@ export function HomeNavPage() {
   const chrome = use(ShellChromeContext);
   const openChat = useOpenChat();
   const openSearch = useOpenSearch();
-  const large = useLargeTitle();
   const margins = usePageMargins();
   const reach = useUnderBarReach();
   const hasBots = useMatterBots().machines.length > 0;
@@ -108,7 +112,6 @@ export function HomeNavPage() {
   const onPage = useEffectEvent((name: "Bots" | "Aside" | "PullRequests" | "Usage" | "Archived") =>
     navigation.navigate(name),
   );
-  const hasPrimary = primary !== null;
   const hasCanvas = chrome?.sections.includes("CanvasTab") ?? false;
   const accountSymbol = homeAccountSymbol(useAccountFirstName());
 
@@ -126,15 +129,8 @@ export function HomeNavPage() {
       onPress,
       ...(description ? { description } : {}),
     });
-    const toolbar: NativeStackHeaderItem[] = [
-      {
-        type: "button",
-        label: "",
-        accessibilityLabel: gt`New chat`,
-        icon: { type: "sfSymbol", name: "plus" },
-        identifier: "home-new-chat",
-        onPress: () => onSection("HomeTab"),
-      },
+    // Trailing items, which the vertical bar stacks from the clock down in reverse order.
+    const top: NativeStackHeaderItem[] = [
       {
         type: "button",
         label: "",
@@ -143,8 +139,18 @@ export function HomeNavPage() {
         identifier: "home-search",
         onPress: () => onSearch(),
       },
-      // V5StackHeader reads `flexible`, which React Navigation's type leaves out.
-      { type: "spacing", spacing: 0, flexible: true } as NativeStackHeaderItem,
+      { type: "spacing", spacing: 14 },
+      {
+        type: "button",
+        label: "",
+        accessibilityLabel: gt`New chat`,
+        icon: { type: "sfSymbol", name: "plus" },
+        identifier: "home-new-chat",
+        onPress: () => onSection("HomeTab"),
+      },
+    ];
+    // Toolbar items end the bar; a fixed space parts them into two discs instead of one capsule.
+    const toolbar: NativeStackHeaderItem[] = [
       {
         type: "menu",
         label: "",
@@ -182,6 +188,8 @@ export function HomeNavPage() {
           ],
         },
       },
+      // The toolbar adds its own gap, so this only parts the capsule: discs sit 60pt apart, as at the top.
+      { type: "spacing", spacing: 2 },
       {
         type: "button",
         label: "",
@@ -194,25 +202,15 @@ export function HomeNavPage() {
     const options: NativeStackNavigationOptions & {
       readonly unstable_headerToolbarItems: () => NativeStackHeaderItem[];
     } = {
-      // The primary bot's face heads the page in place of a title, as a contact heads Messages.
-      title: hasPrimary ? "" : gt`Chats`,
-      headerLargeTitle: hasPrimary ? false : large,
+      // The hero (the primary bot, else the Agent) heads the page in place of a title, as a contact heads Messages.
+      title: "",
+      headerLargeTitle: false,
       contentStyle: { backgroundColor: MatterColors.background },
+      unstable_headerRightItems: () => top,
       unstable_headerToolbarItems: () => toolbar,
     };
     navigation.setOptions(options);
-  }, [
-    navigation,
-    gt,
-    large,
-    hasPrimary,
-    hasBots,
-    hasAside,
-    hasCanvas,
-    needsYou,
-    needsYouText,
-    accountSymbol,
-  ]);
+  }, [navigation, gt, hasBots, hasAside, hasCanvas, needsYou, needsYouText, accountSymbol]);
 
   const { connectionState } = useWorkspaceConnectionState();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
@@ -255,7 +253,11 @@ export function HomeNavPage() {
         style={[styles.fill, reach.frame]}
         ListHeaderComponent={
           <>
-            {primary ? <HomeHero bot={primary} onOpen={() => openBot(primary)} /> : null}
+            {primary ? (
+              <HomeHero bot={primary} onOpen={() => openBot(primary)} />
+            ) : (
+              <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
+            )}
             {offline ? <OfflineNotice /> : null}
           </>
         }
@@ -383,6 +385,37 @@ function HomeHero(props: { readonly bot: BotModeBot; readonly onOpen: () => void
   );
 }
 
+/** With no primary bot, the Agent heads the page in its place; a tap starts a new chat. */
+function AgentHero(props: { readonly onOpen: () => void }) {
+  const gt = useGT();
+  const dark = useColorScheme() === "dark";
+  const name = gt({ context: "the app's own agent, shown where a bot's name would be" })`Matter`;
+  return (
+    <View style={styles.hero}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={name}
+        accessibilityHint={gt`Starts a new chat`}
+        onPress={props.onOpen}
+        style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <View style={[styles.agentFace, { backgroundColor: dark ? "#ffffff" : "#000000" }]}>
+          <Svg
+            width={AGENT_MARK * MATTER_MARK_ASPECT}
+            height={AGENT_MARK}
+            viewBox={MATTER_MARK_VIEW_BOX}
+          >
+            <Path fill={dark ? "#000000" : "#ffffff"} fillRule="evenodd" d={MATTER_MARK_PATH} />
+          </Svg>
+        </View>
+        <MText variant="subheadline" numberOfLines={1}>
+          {name}
+        </MText>
+      </Pressable>
+    </View>
+  );
+}
+
 function rowKey(bot: BotModeBot): string {
   return `bot:${bot.key}`;
 }
@@ -395,6 +428,7 @@ function botRef(chat: ChatParams | { readonly environmentId: string; readonly th
 }
 
 const STAR = 26;
+const AGENT_MARK = 40;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
@@ -402,6 +436,13 @@ const styles = StyleSheet.create({
   selection: { paddingHorizontal: 12 },
   hero: { alignItems: "center", paddingTop: 8, paddingBottom: 18 },
   heroButton: { alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  agentFace: {
+    width: HERO_FACE,
+    height: HERO_FACE,
+    borderRadius: HERO_FACE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   star: {
     position: "absolute",
     right: -2,
