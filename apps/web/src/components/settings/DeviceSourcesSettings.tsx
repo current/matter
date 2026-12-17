@@ -850,7 +850,7 @@ function DeviceSourceRow(props: { row: SourceRow }) {
             </span>
           ) : null}
         </div>
-        <p data-mns-device-description="" className="truncate text-xs text-muted-foreground">
+        <p data-mns-device-description="" className="break-words text-xs text-muted-foreground">
           {row.description}
         </p>
         {problems.map((environment) => (

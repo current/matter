@@ -3739,8 +3739,6 @@
   "82da957e7e4f0b27": "Não foi possível parar o workflow",
   "00dc6c25d399e444": "Não foi possível parar o agente",
   "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarefa em segundo plano",
   "d5fc26bc0e251a53": "Nada em execução em segundo plano.",
   "52dc93a40982a2a0": "Não foi possível atualizar a thread",
   "2ac326714c36ea39": "Parar",
@@ -7168,7 +7166,6 @@
   "fa8574804caba656": ["Dormindo em ", ["step"]],
   "2f83677044ff3a39": ["Na fila de ", ["pool"]],
   "9857884318f5d36c": ["Executa ", ["run"]],
-  "b587ba15d20394a8": [["count"], " execuções em andamento"],
   "6826ad7049c1da32": "Aguardando",
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
@@ -8471,7 +8468,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " e ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " e ", ["last"]],
   "645318050ff9cf71": "Raciocínio",
   "fa44b4c161a9e427": ["Raciocínio (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -19066,5 +19062,20 @@
   "a7959b8ea622c728": "Matter",
   "ec171104864680d3": "Inicia um novo chat",
   "7dee5965d398a242": "Início",
-  "8f38328de726d74c": "Uma página lista seus chats e bots, sem barra lateral. Um chat abre por cima dela, e Voltar retorna a ela."
+  "8f38328de726d74c": "Uma página lista seus chats e bots, sem barra lateral. Um chat abre por cima dela, e Voltar retorna a ela.",
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução em andamento"],
+        "other": [["count"], " execuções em andamento"]
+      }
+    ]
+  ],
+  "0a0aefcbfebac904": [["hop"], " · Falhou"],
+  "1200e62a6d540c14": [["hop"], " · Não verificado"],
+  "35191466396e93e0": ["+", ["percent"], "% agora"],
+  "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
+  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]]
 }

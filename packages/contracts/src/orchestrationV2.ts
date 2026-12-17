@@ -1031,7 +1031,7 @@ export const OrchestrationV2Run = Schema.Struct({
    * raised, never shown. Set only from a server-sent message; editing the queued message drops it.
    */
   unattended: Schema.optional(Schema.Literal(true)),
-  /** The sender asked for a separate turn; it is not an ordering barrier for a later auto send. */
+  /** The sender asked for a separate turn; it holds back later auto sends only once it has waited a while. */
   explicitQueue: Schema.optional(Schema.Literal(true)),
   steerWhenReadyRunId: Schema.optional(RunId),
   requestedAt: Schema.DateTimeUtc,
