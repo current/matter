@@ -7,7 +7,7 @@ import {
   ThreadId,
   type ScheduledTask,
 } from "@t3tools/contracts";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 
 import { editDraft } from "./scheduledTaskDraft.ts";
 import {
@@ -216,18 +216,18 @@ describe("routine edits without trigger controls", () => {
           recoveredAt: null,
         },
       },
-      mFallback,
+      mSource,
     );
     expect(status?.warning).toContain(`Missed run · ${date(occurredAt)}`);
     expect(status?.activity).toContain(`Reply completed · ${date(startedAt)}`);
     expect(status?.next).toContain(date(nextRunAt));
     expect(status?.confirmRun).toBe(true);
-    expect(routineStatus({ ...failed, nextRunAt: null }, mFallback)).toMatchObject({
+    expect(routineStatus({ ...failed, nextRunAt: null }, mSource)).toMatchObject({
       warning: "Run failed\nHost unavailable",
       next: "No further run scheduled",
       confirmRun: true,
     });
-    expect(routineStatus({ ...failed, botId: null }, mFallback)).toBeNull();
+    expect(routineStatus({ ...failed, botId: null }, mSource)).toBeNull();
   });
 
   it("a recovered check alone no longer warns, but cannot clear an uncertain turn", () => {
@@ -245,7 +245,7 @@ describe("routine edits without trigger controls", () => {
         recoveredAt,
       },
     } as const;
-    const status = routineStatus(recovered, mFallback);
+    const status = routineStatus(recovered, mSource);
     expect(status).toMatchObject({ confirmRun: false, warning: "" });
     expect(status?.activity).toContain("Gmail check failed");
     expect(status?.activity).toContain("Check recovered");
@@ -268,7 +268,7 @@ describe("routine edits without trigger controls", () => {
           },
         },
       },
-      mFallback,
+      mSource,
     );
     expect(unresolved?.warning).toContain("Reply unconfirmed");
     expect(unresolved?.confirmRun).toBe(true);
@@ -294,18 +294,18 @@ describe("routine edits without trigger controls", () => {
           nextRunAt: null,
         },
         undefined,
-        mFallback,
+        mSource,
         "en",
       );
     expect(describe(page)).toBe("Watches example.test:8443 every 15 min");
     expect(describe(gmail)).toContain(gmail.email);
     expect(describe(mail)).toBe("An email arrives");
-    expect(routineTriggerLines(page, mFallback, undefined)).toContain("JSON Path · item.price");
-    expect(routineTriggerLines(gmail, mFallback, undefined)).toContain("Gmail filter · invoices");
+    expect(routineTriggerLines(page, mSource, undefined)).toContain("JSON Path · item.price");
+    expect(routineTriggerLines(gmail, mSource, undefined)).toContain("Gmail filter · invoices");
     expect(
       routineTriggerLines(
         { ...mail, events: ["email.received", "bot.message"], projectId: ProjectId.make("other") },
-        mFallback,
+        mSource,
         "Inbox project",
       ),
     ).toEqual([

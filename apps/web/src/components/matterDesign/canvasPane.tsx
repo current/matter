@@ -2,7 +2,7 @@ import type { CanvasWork } from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { cn } from "~/lib/utils";
 import { useDebouncedValue } from "~/state/queries";
 

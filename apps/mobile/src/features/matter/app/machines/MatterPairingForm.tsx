@@ -17,7 +17,7 @@ import {
 import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { pairEnvironment } from "../../../../state/use-remote-environment-registry";
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import {

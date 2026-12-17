@@ -10,7 +10,7 @@ import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { Linking, StyleSheet, useColorScheme, View } from "react-native";
 
 import * as Dialog from "../../../../../../components/ui/Dialog";
-import { m } from "../../../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import {
   isMicrophoneDevice,

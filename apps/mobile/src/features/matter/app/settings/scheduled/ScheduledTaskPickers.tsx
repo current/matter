@@ -264,7 +264,7 @@ export function ScheduledTaskModelScreen() {
             void createProviderCatalogRefreshRunner(refreshProvidersCommand)(environmentId).then(
               (result) => {
                 setRefreshing(false);
-                const error = providerCatalogRefreshError(result);
+                const error = providerCatalogRefreshError(result, m);
                 if (error) Dialog.alert(gt`Could Not Refresh Models`, error);
               },
             );

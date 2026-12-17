@@ -2,7 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { RunId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { makeThreadShellFixture } from "../../../test-fixtures";
 import { MATTER_MARK_READ_MENU_ID } from "@t3tools/client-runtime/matter/thread-menu";
 import { withMatterMarkReadMenuAction } from "./matterMarkRead";

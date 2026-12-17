@@ -220,6 +220,7 @@ describe("composerCommandKeyHandler Escape reply dismissal", () => {
       canSteer: false,
       followUpBehavior: "queue",
       isSoftwareKeyboardOpen: false,
+      hasSoftwareKeyboard: false,
       isLiteralPendingAnswer: false,
       readPromptHistory: () => ({ entries: [], earlier: null }),
       canRecallPromptHistory: () => false,

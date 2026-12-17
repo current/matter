@@ -1,6 +1,6 @@
 import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts";
 import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import {
   designShaderLabel,
   isDesignShaderType,

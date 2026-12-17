@@ -3,6 +3,7 @@ import {
   roomRoot,
   roomNeedsDiscussionArchive,
 } from "@t3tools/client-runtime/matter/room-discussions";
+import type { ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
@@ -2417,7 +2418,7 @@ function MissedNote(props: DeliveryProps) {
 }
 
 const NO_STATUS = Atom.make("empty" as const);
-const NO_ERROR = Atom.make<string | null>(null);
+const NO_ERROR = Atom.make<ThreadSyncError | null>(null);
 
 function RoomDeliveryRow(
   props: DeliveryProps & {

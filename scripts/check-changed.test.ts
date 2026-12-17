@@ -233,12 +233,15 @@ describe("check:changed", () => {
 
   it("runs the .github/scripts node:test files with node --test, not vitest", () => {
     assert.deepStrictEqual(
-      splitTests([
-        "apps/server/src/ws.test.ts",
-        ".github/scripts/ci-changes.test.cjs",
-        ".github\\scripts\\thread-transfer-report.test.cjs",
-        "scripts/check-changed.test.ts",
-      ]),
+      splitTests(
+        [
+          "apps/server/src/ws.test.ts",
+          ".github/scripts/ci-changes.test.cjs",
+          ".github\\scripts\\thread-transfer-report.test.cjs",
+          "scripts/check-changed.test.ts",
+        ],
+        "win32",
+      ),
       {
         vitestTests: ["apps/server/src/ws.test.ts", "scripts/check-changed.test.ts"],
         nodeTests: [
@@ -251,12 +254,15 @@ describe("check:changed", () => {
 
   it("passes each test once when git and the sibling scan spell it with different separators", () => {
     assert.deepStrictEqual(
-      splitTests([
-        "scripts/check-changed.test.ts",
-        NodePath.win32.join("scripts", "check-changed.test.ts"),
-        ".github/scripts/ci-changes.test.cjs",
-        NodePath.win32.join(".github", "scripts", "ci-changes.test.cjs"),
-      ]),
+      splitTests(
+        [
+          "scripts/check-changed.test.ts",
+          NodePath.win32.join("scripts", "check-changed.test.ts"),
+          ".github/scripts/ci-changes.test.cjs",
+          NodePath.win32.join(".github", "scripts", "ci-changes.test.cjs"),
+        ],
+        "win32",
+      ),
       {
         vitestTests: ["scripts/check-changed.test.ts"],
         nodeTests: [".github/scripts/ci-changes.test.cjs"],

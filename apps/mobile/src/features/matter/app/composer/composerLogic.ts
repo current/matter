@@ -6,14 +6,15 @@ import {
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
-import { readSelectedEffortValue } from "@t3tools/client-runtime/state/thread-execution";
+import { formatSelectedEffort } from "@t3tools/client-runtime/state/thread-execution";
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import type { ModelSelection, ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
+import { type MessageResolver } from "../../../../i18n/messages";
 import type { ModelOption } from "../../../../lib/modelOptions";
 import {
   applyProviderOptionSelection,
@@ -115,7 +116,7 @@ export function composerEffort(
   if (!descriptor || !model) {
     // An offline host may have a saved level but no option catalog to build a picker from.
     return {
-      label: effortName(readSelectedEffortValue(selection, descriptors), resolve),
+      label: effortName(formatSelectedEffort(selection, descriptors), resolve),
       menu: undefined,
       pick: undefined,
     };

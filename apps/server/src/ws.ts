@@ -3640,9 +3640,7 @@ const layerWsRpc = (
               projectService
                 .getShell(id)
                 .pipe(
-                  Effect.map(
-                    Option.match({ onNone: () => null, onSome: (p) => p.workspaceRoot }),
-                  ),
+                  Effect.map(Option.match({ onNone: () => null, onSome: (p) => p.workspaceRoot })),
                 ),
             askChat: (ask) =>
               deliverCanvasCommentAsk(ask).pipe(

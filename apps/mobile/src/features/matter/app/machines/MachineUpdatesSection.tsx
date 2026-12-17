@@ -19,7 +19,7 @@ import { StyleSheet, View } from "react-native";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import * as Dialog from "../../../../components/ui/Dialog";
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { tryOpenExternalUrl } from "../../../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import {
@@ -408,7 +408,7 @@ function OutdatedServerSection(props: {
   const release = releaseCheckValue(checkResult);
   const checking = checkResult.waiting;
   const [checkErrorDismissed, setCheckErrorDismissed] = useState(false);
-  const error = checkErrorDismissed ? null : releaseCheckError(checkResult);
+  const error = checkErrorDismissed ? null : releaseCheckError(checkResult, messages);
   const busy = checking || state.status === "running";
 
   const check = () => {

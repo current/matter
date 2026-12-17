@@ -4,7 +4,7 @@ import * as Linking from "expo-linking";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { scopedProjectKey } from "../../../../lib/scopedEntities";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../../../state/preferences";

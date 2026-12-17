@@ -24,7 +24,7 @@ import {
   deriveVoiceSessionView,
   type VoiceSessionView,
 } from "../../../../../../../matter/voice-assistant/voiceSessionView";
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
 import { parseStoredLastChat } from "../navigation/lastChatStore";
 import {

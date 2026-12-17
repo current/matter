@@ -198,7 +198,7 @@ function RareUiWorkingRow({ row }: { row: Extract<TimelineRow, { kind: "working"
           createdAt ? (
             <span
               ref={tickTextContent(
-                () => formatWorkingTimerNow(createdAt, activeThreadEnvironmentId),
+                () => formatWorkingTimerNow(createdAt, activeThreadEnvironmentId, m),
                 true,
               )}
             />

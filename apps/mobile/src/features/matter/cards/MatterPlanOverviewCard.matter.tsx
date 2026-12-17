@@ -20,7 +20,7 @@ import { AppText as Text } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
 import * as Dialog from "../../../components/ui/Dialog";
 import { Sheet } from "../../../components/ui/Sheet";
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { useDeadlinePassed } from "../../../lib/clock";
 import { cn } from "../../../lib/cn";
 import { tryCopyTextWithHaptic } from "../../../lib/copyTextWithHaptic";

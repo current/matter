@@ -17,7 +17,7 @@ export function MatterAccountMarkIcon({
   ...rest
 }: Pick<
   ComponentProps<typeof ProviderInstanceIcon>,
-  "className" | "iconClassName" | "badgeClassName" | "indicatorBackground"
+  "className" | "iconClassName" | "badgeClassName" | "indicatorBackground" | "badgeText" | "size"
 > & {
   entry: ProviderInstanceEntry;
   entries: ReadonlyArray<ProviderInstanceEntry>;

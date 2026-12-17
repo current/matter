@@ -4,6 +4,7 @@ import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-v
 import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../../../../connection/catalog";
+import { threadOpens } from "../../../../state/threadOpens";
 import { environmentThreadShells, threadEnvironment } from "../../../../state/threads";
 
 // As the classic thread screen does: a scheduled wake can take effect with no newer server update,
@@ -32,6 +33,7 @@ const wakeAwareVisitShell = Atom.family((key: string) => {
  * drops a failed run from Needs you and the chat's unread mark once the chat is seen.
  */
 export const chatVisitTracker = createThreadVisitTracker({
+  threadOpens,
   threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
   sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
   visit: threadEnvironment.visit,

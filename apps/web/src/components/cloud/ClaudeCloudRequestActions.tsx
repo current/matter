@@ -76,6 +76,7 @@ export function CloudApprovalActions({
         ];
   return (
     <ComposerPendingApprovalActions
+      environmentId={CLOUD_ENVIRONMENT_ID}
       requestId={RuntimeRequestId.make(requestId)}
       isResponding={responding}
       canRespond

@@ -16,7 +16,8 @@ import type {
 } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
+import { type MessageResolver } from "../../../i18n/messages";
 import type { ComposerCommandItem } from "../../threads/ComposerCommandPopover";
 
 const MODE_SLASH_COPY = {

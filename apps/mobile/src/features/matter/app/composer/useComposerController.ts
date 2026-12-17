@@ -367,7 +367,7 @@ export function useComposerController(input: {
               uri,
               signal,
               maxBytes: maxAudioBytes,
-              existingCount: queuedEditAttachments.length,
+              readExistingCount: () => queuedEditAttachments.length,
             })
         : null,
     label: source.title,

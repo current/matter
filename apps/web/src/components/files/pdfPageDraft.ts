@@ -2,7 +2,7 @@ import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import { msg } from "gt-react";
 import { createContext } from "react";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { pdfPageText } from "./pdfLayout";
 
 export const PDF_PAGE_TEXT_LIMIT = 12_000;

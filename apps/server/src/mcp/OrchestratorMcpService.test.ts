@@ -2957,7 +2957,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           isolation === undefined ? projectId : ProjectId.make("project:destination");
         const altInstanceId = ProviderInstanceId.make("codex-alt");
         const dispatched = yield* Ref.make<ReadonlyArray<unknown>>([]);
-        const task = {
+        const task: OrchestrationV2Subagent = {
           id: taskId,
           threadId: parentThreadId,
           runId: parentRunId,
@@ -2976,6 +2976,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           result: null,
           startedAt: null,
           completedAt: null,
+          updatedAt: EPOCH,
         };
         let delegated = false;
         const layerDependencies = Layer.mergeAll(
@@ -3387,7 +3388,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const accepted = yield* Ref.make(false);
         const parentLimited = yield* Ref.make(false);
         const everyCandidateDisabled = yield* Ref.make(false);
-        const task = {
+        const task: OrchestrationV2Subagent = {
           id: taskId,
           threadId: parentThreadId,
           runId: parentRunId,
@@ -3406,6 +3407,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           result: null,
           startedAt: null,
           completedAt: null,
+          updatedAt: EPOCH,
         };
         const layerDependencies = Layer.mergeAll(
           NodeServices.layer,

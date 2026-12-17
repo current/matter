@@ -49,7 +49,7 @@ import {
 import { contextMenuSourceOf } from "../../../contextMenuSource";
 import { useCopyToClipboard } from "../../../hooks/useCopyToClipboard";
 import { useProjectPin } from "../../../hooks/useProjectGroupUpdate";
-import { useAcknowledgeThreadWoke } from "../../../hooks/useThreadActions";
+import { useMarkThreadVisited } from "../../../hooks/useThreadActions";
 import { useThreadActionMenu } from "../../../hooks/useThreadActionMenu";
 import { readThreadShell, useProjects } from "../../../state/entities";
 import { readEnvironmentScope } from "../../../state/session";
@@ -259,7 +259,7 @@ function ThreadMenu({
 }) {
   const gt = useGT();
   const projects = useProjects();
-  const markThreadRead = useAcknowledgeThreadWoke();
+  const markThreadRead = useMarkThreadVisited();
   const canShareWithGuest = useAtomValue(canShareWithGuestAtom(item.ref.environmentId));
   const shell = readThreadShell(item.ref);
   const projectCwd =

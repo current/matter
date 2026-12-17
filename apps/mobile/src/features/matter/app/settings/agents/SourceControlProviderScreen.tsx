@@ -23,7 +23,7 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
-import { m } from "../../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { tryOpenExternalUrl } from "../../../../../lib/openExternalUrl";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { serverEnvironment } from "../../../../../state/server";

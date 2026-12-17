@@ -8,7 +8,8 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
+import { type MessageResolver } from "../../../../i18n/messages";
 import { scopedProjectKey } from "../../../../lib/scopedEntities";
 import type { HomeProjectScope } from "../../../home/homeThreadList";
 

@@ -8,7 +8,7 @@ import {
   withDesignTokenStyle,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { msg, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { downloadBlob } from "../lib/downloadBlob";
 import type { CanvasExportTarget } from "~/components/matterDesign/lib/canvasExport";
 import {

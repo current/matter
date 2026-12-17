@@ -9,7 +9,7 @@ import { nextAttentionKey } from "@t3tools/client-runtime/matter/timeline-feed";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { matterNavigationRef } from "../app/navigation/matterLinking";
 import { waitingBotComputers, useBotSignInCount } from "../app/api/matterBots";
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { steadyNavigationThreadShellsAtom } from "../../../state/threads";
 import type { GitActionProgress } from "../../../state/use-vcs-action-state";

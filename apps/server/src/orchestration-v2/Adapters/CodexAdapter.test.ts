@@ -1381,9 +1381,12 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           recover ? ["final_answer"] : [],
         );
         const turnStart = controller.requests().find((request) => request.method === "turn/start");
-        // A restart continuation carries no input; the service prompts it.
+        // A recovered answer ends the run; otherwise the continuation sends its prompt.
         if (recover) assert.isUndefined(turnStart);
-        else assert.deepEqual((turnStart?.params as { readonly input?: unknown })?.input, []);
+        else
+          assert.deepEqual((turnStart?.params as { readonly input?: unknown })?.input, [
+            { type: "text", text: "Continue." },
+          ]);
         assert.equal(harness.terminals()[0]?.status, "completed");
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );

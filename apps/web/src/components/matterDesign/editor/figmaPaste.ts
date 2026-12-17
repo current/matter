@@ -14,7 +14,7 @@ import {
 import { declaredFontFamilies } from "@t3tools/shared/matterDesign/designCanvasFonts";
 import { designFontFamily } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { msg, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { randomUUID } from "~/lib/utils";
 import { runCanvasWrite, type CanvasCache } from "../canvasWorkCache";
 import { readFigmaClipboard } from "../lib/figmaClipboard";

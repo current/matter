@@ -2,7 +2,7 @@ import { RunId, ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3to
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { chatWorkLabel } from "./chatWorkLabel";
 
 const at = DateTime.makeUnsafe("2026-12-02T10:00:00.000Z");

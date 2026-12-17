@@ -1,6 +1,6 @@
 import { msg } from "gt-react";
 import { useSyncExternalStore } from "react";
-import { m } from "../i18n/messages";
+import { mSource as m } from "gt-react";
 import type {
   IslandVoiceAssistantState,
   IslandVoiceAssistantTurn,

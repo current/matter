@@ -202,6 +202,7 @@ describe("provider session config", () => {
         threadId: BOT_THREAD,
         mcpSession,
         backgroundCompaction: false,
+        lateBackgroundCompaction: false,
       });
       assert.deepStrictEqual(codex.config["mcp_servers.executor"], {
         url: `${config.endpoint}/up/executor`,
@@ -262,12 +263,13 @@ describe("provider session config", () => {
       threadId: BOT_THREAD,
       mcpSession: session(restricted),
       backgroundCompaction: false,
+      lateBackgroundCompaction: false,
     });
     assert.isUndefined(config["mcp_servers.github"]);
     assert.deepStrictEqual(config["mcp_servers.notes"], {
       command: "node",
       args: ["notes.mjs"],
-      env: { T3CODE_THREAD_ID: BOT_THREAD },
+      env: { T3CODE_MCP_SERVER: "1", T3CODE_THREAD_ID: BOT_THREAD },
       default_tools_approval_mode: "prompt",
       disabled_tools: ["clear_notes"],
       tools: {
@@ -289,6 +291,7 @@ describe("provider session config", () => {
         "t3-code",
         "t3-code-direct",
       ],
+      defaultCompactLimit: false,
     };
     const mcpSession = session([stdio("granted")]);
     const params = {
@@ -296,6 +299,7 @@ describe("provider session config", () => {
       mcpServerNames,
       mcpSession,
       backgroundCompaction: false,
+      lateBackgroundCompaction: false,
     };
     const { config } = CodexAdapter.codexThreadRuntimeParams({
       ...params,
@@ -305,7 +309,11 @@ describe("provider session config", () => {
       personal: { enabled: false },
       workspace: { enabled: false },
       "private.dotted": { enabled: false },
-      granted: { command: "node", args: ["granted.mjs"], env: { T3CODE_THREAD_ID: BOT_THREAD } },
+      granted: {
+        command: "node",
+        args: ["granted.mjs"],
+        env: { T3CODE_MCP_SERVER: "1", T3CODE_THREAD_ID: BOT_THREAD },
+      },
     });
     assert.containsAllKeys(config.mcp_servers, ["t3-code", "t3-code-direct"]);
     assert.deepStrictEqual(
@@ -322,11 +330,12 @@ describe("provider session config", () => {
       threadId: ThreadId.make("thread-1"),
       mcpSession: session([stdio("github")]),
       backgroundCompaction: false,
+      lateBackgroundCompaction: false,
     });
     assert.deepStrictEqual(config["mcp_servers.github"], {
       command: "node",
       args: ["github.mjs"],
-      env: { T3CODE_THREAD_ID: "thread-1" },
+      env: { T3CODE_MCP_SERVER: "1", T3CODE_THREAD_ID: "thread-1" },
     });
   });
 });

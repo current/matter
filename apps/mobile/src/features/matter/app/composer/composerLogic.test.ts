@@ -3,7 +3,7 @@ import { ComposerContextId, type ModelSelection } from "@t3tools/contracts";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
-import { m as english } from "../../../../i18n/messages";
+import { mSource as english } from "gt-react-native";
 import type { ModelOption } from "../../../../lib/modelOptions";
 import {
   composerEffort,

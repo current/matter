@@ -157,7 +157,7 @@ ${{ input: JSON.stringify(input, null, 2) }}`),
   return blocks.length > 0 ? blocks.join("\n\n") : null;
 }
 
-export function workEntryIconName(workEntry: TimelineWorkEntry, m: M): WorkEntryIconName {
+export function workEntryIconName(workEntry: TimelineWorkEntry, _m: M): WorkEntryIconName {
   if (workEntry.structuredPayload?.type === "notification") {
     if (workEntry.structuredPayload.outcome === "failed") return "circle-alert";
     const source = workEntry.structuredPayload.source;

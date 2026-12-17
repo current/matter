@@ -19,7 +19,7 @@ import type {
   VoiceAssistantClientAction,
   VoiceWorkspaceContext,
 } from "../../../../../matter/voice-assistant/types";
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects } from "../../state/projects";
 import { environmentPresentations } from "../../state/presentation";

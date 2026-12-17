@@ -11,7 +11,8 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { msg, part, plural } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
+import { type MessageResolver } from "../../../../i18n/messages";
 import { chatEntryFor, parentsWaitingOnChildren } from "../chats/chatsTimeline";
 import { chatPreview, type ChatPreviewShell, type LatestReply } from "../drawer/chatPreview";
 import { chatPreviewText } from "../drawer/chatPreviewText";

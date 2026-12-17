@@ -10,7 +10,7 @@ import {
   useMatterGooeyVoiceSetting,
   writeMatterGooeyVoice,
 } from "../../matterGooeyVoice";
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react";
 import { ComposerSurface, composerMainSurfaceClassName } from "./ComposerSurface";
 import {
   MatterComposerAttachButton,

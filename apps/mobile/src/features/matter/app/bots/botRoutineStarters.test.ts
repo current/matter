@@ -6,7 +6,7 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@t3tools/contracts";
-import { mFallback } from "gt-react-native";
+import { mSource } from "gt-react-native";
 import { expect, it, vi } from "vite-plus/test";
 
 import { requestBotReminders } from "../api/matterBotReminders";
@@ -88,7 +88,7 @@ it("binds a reminder to this computer and Main, and allows only cancellation whi
 });
 
 it("keeps personal briefs paused in the bot's own chat and refuses moved or unavailable destinations", () => {
-  const starters = routineStarters(bot, true, [], mFallback);
+  const starters = routineStarters(bot, true, [], mSource);
   expect(starters.some((starter) => starter.kind === "blockers")).toBe(false);
   expect(routineChat(projectBot, chat)).toBeNull();
   expect(routineChat(bot, { ...chat, id: ThreadId.make("other") })).toBeNull();
@@ -123,10 +123,10 @@ it("keeps personal briefs paused in the bot's own chat and refuses moved or unav
 
 it("limits blocker events to the bound project and respects the host's webhook policy", () => {
   const target = { ...chat, projectId: projectBot.projectId };
-  expect(routineStarters(projectBot, false, [], mFallback).some((s) => s.kind === "blockers")).toBe(
+  expect(routineStarters(projectBot, false, [], mSource).some((s) => s.kind === "blockers")).toBe(
     false,
   );
-  const starter = routineStarters(projectBot, true, [], mFallback).find(
+  const starter = routineStarters(projectBot, true, [], mSource).find(
     (s) => s.kind === "blockers",
   )!;
   const { routine, draft } = routineDraft(projectBot, target, starter);
@@ -153,7 +153,7 @@ it("only suggests granted host inboxes and keeps a renamed watch from duplicatin
       { email: "session@example.com", mode: "send", sessionOnly: true },
       { email, mode: "read", sessionOnly: false },
     ],
-    mFallback,
+    mSource,
   ).filter((s) => s.kind === "gmail");
   expect(watches).toHaveLength(1);
   const { routine, draft } = routineDraft(bot, chat, watches[0]!);

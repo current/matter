@@ -3,7 +3,7 @@
 // show one toast.
 
 import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { useCanvasEditorStore } from "../canvasStores";
 import { toastManager } from "../../ui/toast";
 

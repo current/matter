@@ -1,5 +1,4 @@
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
-import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as NodeUtil from "node:util";
 
 import { assert, it } from "@effect/vitest";

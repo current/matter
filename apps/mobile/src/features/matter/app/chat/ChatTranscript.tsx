@@ -14,6 +14,7 @@ import {
   threadErrorText,
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
+  type ThreadSyncError,
 } from "@t3tools/client-runtime/state/threads";
 import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -197,7 +198,7 @@ const NO_SEQUENCE_ATOM = Atom.make(0);
 const BOT_ROWS = { phaseOf: chatItemPhase };
 const NO_STATUS_ATOM = Atom.make("live" as const);
 const NO_EMPTY_STATUS_ATOM = Atom.make("empty" as const);
-const NO_ERROR_ATOM = Atom.make<string | null>(null);
+const NO_ERROR_ATOM = Atom.make<ThreadSyncError | null>(null);
 const NO_HISTORY_ATOM = Atom.make(EMPTY_THREAD_HISTORY_META);
 
 /**

@@ -11,7 +11,7 @@ import { requireOptionalNativeModule } from "expo";
 import { msg } from "gt-react-native";
 import { Platform } from "react-native";
 
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import {
   acquireAudioSession,
   activateAudioSession,

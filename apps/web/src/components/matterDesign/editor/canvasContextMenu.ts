@@ -1,6 +1,6 @@
 import type { ContextMenuItem } from "@t3tools/contracts";
 import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { ensureLocalApi } from "~/localApi";
 import type { CanvasSelectionItem } from "../canvasStores";
 import { designCompareFrameId } from "../compare/designCompareTarget";

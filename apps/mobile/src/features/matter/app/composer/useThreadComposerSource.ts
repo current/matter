@@ -301,7 +301,7 @@ export function useThreadComposerSource(input: {
       reported: reportedModel,
       setOptions: (options) => {
         rememberModelOptions(modelSelection.instanceId, modelSelection.model, options);
-        selectThreadModel({ ...ref, draftKey }, { ...modelSelection, options });
+        selectThreadModel({ ...ref, draftKey }, { ...modelSelection, options }, messages);
       },
       options: modelOptions,
       canChange: editable && !settingsLocked,
@@ -315,6 +315,7 @@ export function useThreadComposerSource(input: {
             { ...option, selection: withRememberedModelOptions(option.selection) },
             shell.modelSelection,
           ),
+          messages,
         ),
       openOptions: () => {
         Keyboard.dismiss();

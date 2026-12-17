@@ -22,7 +22,7 @@ import { msg } from "gt-react";
 import { commitBrowserViewportChange } from "~/browser/browserViewportActions";
 import { isPreviewAvailableFor } from "~/browser/previewRuntime";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
 import { rightPanelHostRef, useRightPanelStore } from "~/rightPanelStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";

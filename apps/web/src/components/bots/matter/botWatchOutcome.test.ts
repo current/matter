@@ -1,5 +1,5 @@
 import { EnvironmentId, MessageId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
-import { mFallback } from "gt-react";
+import { mSource } from "gt-react";
 import { expect, it } from "vite-plus/test";
 
 import { botWatchOutcome, routineReviewKey } from "./botWatchOutcome";
@@ -37,7 +37,7 @@ const format = (at: string) => at.slice(0, 10);
 it("shows rejected dispatches without linking to a nonexistent message", () => {
   const lastTurn = { ...problem, status: "dispatch_failed" } as const;
   const matterWatch = { ...check, lastTurn, lastProblem: lastTurn };
-  expect(botWatchOutcome({ ...task, matterWatch }, format, mFallback)).toMatchObject({
+  expect(botWatchOutcome({ ...task, matterWatch }, format, mSource)).toMatchObject({
     label: "Couldn’t start task",
     failed: true,
     problem: undefined,
@@ -52,7 +52,7 @@ it("keeps the failed message as the target after a newer reply and a quiet check
     status: "completed",
   } as const;
   const matterWatch = { ...check, lastTurn, lastProblem: problem };
-  const outcome = botWatchOutcome({ ...task, matterWatch }, format, mFallback);
+  const outcome = botWatchOutcome({ ...task, matterWatch }, format, mSource);
   expect(outcome).toMatchObject({ failed: true, problem, label: "Reply failed" });
   expect(outcome?.details).toContain("2026-12-10");
   expect(outcome?.details).toContain("Reply completed · 2026-12-11");
@@ -62,7 +62,7 @@ it("keeps the failed message as the target after a newer reply and a quiet check
 it("never treats a dispatch or an old host's successful check as a completed reply", () => {
   const lastTurn = { ...problem, status: "accepted" } as const;
   const matterWatch = { ...check, lastTurn };
-  expect(botWatchOutcome({ ...task, matterWatch }, format, mFallback)?.label).toContain(
+  expect(botWatchOutcome({ ...task, matterWatch }, format, mSource)?.label).toContain(
     "Awaiting reply",
   );
   const held = botWatchOutcome(
@@ -73,7 +73,7 @@ it("never treats a dispatch or an old host's successful check as a completed rep
       lastRunError: "Held in queue",
     },
     format,
-    mFallback,
+    mSource,
   );
   expect(held).toMatchObject({
     failed: true,
@@ -82,7 +82,7 @@ it("never treats a dispatch or an old host's successful check as a completed rep
   });
   expect(held?.details).toContain("Held in queue");
   expect(held?.details).toContain("Awaiting reply");
-  expect(botWatchOutcome({ ...task, matterWatch: check }, format, mFallback)).toMatchObject({
+  expect(botWatchOutcome({ ...task, matterWatch: check }, format, mSource)).toMatchObject({
     label: "Checked",
     problem: undefined,
   });
@@ -91,7 +91,7 @@ it("never treats a dispatch or an old host's successful check as a completed rep
 it("shows a failed poll separately from the earlier completed reply", () => {
   const lastTurn = { ...problem, status: "completed", startedAt: task.lastRunAt } as const;
   const matterWatch = { ...check, lastTurn, failures: 1, error: "Page unavailable" };
-  const outcome = botWatchOutcome({ ...task, matterWatch }, format, mFallback);
+  const outcome = botWatchOutcome({ ...task, matterWatch }, format, mSource);
   expect(outcome).toMatchObject({ label: "Check failed", problem: undefined, failed: true });
   expect(outcome?.details).toContain("Reply completed · 2026-12-11");
   expect(outcome?.details).toContain("Page unavailable");
@@ -102,7 +102,7 @@ it("shows a failed poll separately from the earlier completed reply", () => {
       matterIncident: { ...missed, kind: "page_check_failed" },
     },
     format,
-    mFallback,
+    mSource,
   );
   expect(page).toMatchObject({ label: "Page check failed", problem: undefined });
   expect(page?.details).toContain("Page unavailable");
@@ -115,7 +115,7 @@ it("dates a missed slot independently of dispatch and never invents a message", 
   const outcome = botWatchOutcome(
     { ...failed, matterWatch, matterIncident: missed },
     format,
-    mFallback,
+    mSource,
   );
   expect(outcome).toMatchObject({
     label: "Missed run",
@@ -125,13 +125,13 @@ it("dates a missed slot independently of dispatch and never invents a message", 
   });
   expect(outcome?.details).toContain("Reply completed · 2026-12-11");
   expect(
-    botWatchOutcome({ ...failed, lastRunAt: null, matterIncident: missed }, format, mFallback),
+    botWatchOutcome({ ...failed, lastRunAt: null, matterIncident: missed }, format, mSource),
   ).toMatchObject({
     label: "Missed run",
     problem: undefined,
     failed: true,
   });
-  expect(botWatchOutcome({ ...failed, matterWatch }, format, mFallback)).toMatchObject({
+  expect(botWatchOutcome({ ...failed, matterWatch }, format, mSource)).toMatchObject({
     issues: [{ kind: "scheduler", date: null, identity: null, error: "Host unavailable" }],
   });
 });
@@ -148,7 +148,7 @@ const host = EnvironmentId.make("one");
 it("reviews a failed check independently from a prior turn and keeps the mark only through that incident", () => {
   const matterIncident = { ...missed, kind: "gmail_check_failed" } as const;
   const matterWatch = { ...check, failures: 1, error: "Account unavailable", lastProblem: problem };
-  const outcome = botWatchOutcome({ ...task, matterWatch, matterIncident }, format, mFallback)!;
+  const outcome = botWatchOutcome({ ...task, matterWatch, matterIncident }, format, mSource)!;
   expect(outcome).toMatchObject({
     label: "Gmail check failed",
     problem,
@@ -177,7 +177,7 @@ it("reviews a failed check independently from a prior turn and keeps the mark on
       },
     },
     format,
-    mFallback,
+    mSource,
   )!;
   expect(recovered.failed).toBe(false);
   expect(recovered.label).toBe("Check recovered");
@@ -186,7 +186,7 @@ it("reviews a failed check independently from a prior turn and keeps the mark on
   const recurrence = botWatchOutcome(
     { ...task, matterWatch, matterIncident: { ...matterIncident, id: "again" } },
     format,
-    mFallback,
+    mSource,
   )!;
   expect(routineReviewKey(host, binding, recurrence.issues[0]!)).not.toEqual(key);
 });
@@ -194,7 +194,7 @@ it("reviews a failed check independently from a prior turn and keeps the mark on
 it("requires a new review when an unconfirmed turn settles as failed", () => {
   const key = (status: "stale" | "failed") => {
     const matterWatch = { ...check, lastTurn: { ...problem, status } };
-    const outcome = botWatchOutcome({ ...task, matterWatch }, format, mFallback)!;
+    const outcome = botWatchOutcome({ ...task, matterWatch }, format, mSource)!;
     return routineReviewKey(host, binding, outcome.issues[0]!);
   };
   expect(key("stale")).not.toEqual(key("failed"));

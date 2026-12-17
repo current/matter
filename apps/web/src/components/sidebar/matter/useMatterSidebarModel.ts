@@ -33,7 +33,7 @@ import { useNowMinute } from "../../../hooks/useNowMinute";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { useSidebarProjectGroups } from "../../../hooks/useSidebarProjectGroups";
 import { useThreadActions } from "../../../hooks/useThreadActions";
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react";
 import type { SidebarProjectSnapshot } from "../../../sidebarProjectGrouping";
 import { useDelegatedUnderParent, useQuietThreadShells } from "../../../state/entities";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";

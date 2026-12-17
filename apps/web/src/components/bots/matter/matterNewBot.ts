@@ -81,7 +81,7 @@ export function continueBotFirstDraft(
   }
   useSidebarPendingFileDropStore
     .getState()
-    .queuePendingFileDrop({ threadRef: target, files: files.map(({ file }) => file) });
+    .queuePendingFileDrop({ target, files: files.map(({ file }) => file) });
   setBotFirstFiles(environmentId, botId, []);
   return true;
 }

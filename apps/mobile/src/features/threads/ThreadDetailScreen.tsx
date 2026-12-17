@@ -671,7 +671,10 @@ function ThreadDetailBody(
     setStoppingQuietRunKey((current) => (current === threadKey ? null : current));
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      Dialog.alert(gt`Could not stop the turn`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+      Dialog.alert(
+        gt`Could not stop the turn`,
+        errorDisplayMessage(error, messages) ?? gt`Try again.`,
+      );
     }
   };
   const [forceStoppingKey, setForceStoppingKey] = useState<string | null>(null);
@@ -1069,10 +1072,7 @@ function ThreadDetailBody(
   })();
   const showWorkingControl = floatingStatus !== null;
   const showFloatingStatus =
-    showWorkingControl ||
-    queuedCount > 0 ||
-    devicePreviewCount > 0 ||
-    browserTabCount > 0;
+    showWorkingControl || queuedCount > 0 || devicePreviewCount > 0 || browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   // A palette message result opens the thread at that message: earlier
   // history loads until the message is in the feed, which then scrolls to it.

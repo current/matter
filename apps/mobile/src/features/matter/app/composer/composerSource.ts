@@ -89,7 +89,7 @@ export interface ComposerSource {
     readonly pickFiles: () => Promise<void>;
     /** Attaches images by file URI (paste); false when none were added. */
     readonly addImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
-    readonly pasteText: (paste: ComposerTextPaste) => Promise<void>;
+    readonly pasteText: (paste: ComposerTextPaste) => Promise<boolean>;
     readonly remove: (attachmentId: string) => void;
   };
   /** Why sending can't happen right now (setup still running, no project), or null. */

@@ -9,7 +9,7 @@ import { msg } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
 
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react";
 import { registerCommands } from "../../../shortcuts/dispatcher";
 import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";

@@ -11,7 +11,7 @@ import { ReplyIcon, XIcon } from "lucide-react";
 import { use, useState } from "react";
 
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
-import { assistantCitationNavigation } from "~/lib/assistantCitationNavigation";
+import { assistantCitationNavigation, sideChatParentId } from "~/lib/assistantCitationNavigation";
 import { cn } from "~/lib/utils";
 import { readThreadShell } from "~/state/entities";
 import { textDirection } from "~/textDirection";
@@ -58,7 +58,7 @@ function useJumpToRepliedMessage(currentThreadRef?: ScopedThreadRef | null) {
 
     if (router) {
       const source = readThreadShell(scopeThreadRef(citation.environmentId, citation.threadId));
-      void router.navigate(assistantCitationNavigation(citation, source));
+      void router.navigate(assistantCitationNavigation(citation, sideChatParentId(source)));
       return;
     }
     requestMatterMessageReveal({

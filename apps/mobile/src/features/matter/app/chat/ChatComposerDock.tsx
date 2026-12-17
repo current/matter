@@ -224,6 +224,7 @@ export function ChatComposerDock(props: {
           {activeApproval !== null && MATTER_CHAT_CARDS.approval_request === undefined ? (
             <Animated.View style={styles.request} entering={PANEL_ENTERING} exiting={PANEL_EXITING}>
               <PendingApprovalCard
+                environmentId={thread.environmentId}
                 canOperateThread={canOperateThread}
                 approval={activeApproval}
                 respondingApprovalId={requests.respondingApprovalId}

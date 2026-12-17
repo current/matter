@@ -226,16 +226,19 @@ export function runStopNowItem(input: {
 }
 
 /** A running turn the provider has been silent on; tools can legitimately run this long. */
-export function quietRunNowItem(input: {
-  readonly threadId: ThreadId;
-  readonly quietSince: string;
-  readonly stopDisabled: boolean;
-  readonly stopping: boolean;
-  readonly onStop: () => void;
-  readonly canForceStop: boolean;
-  readonly forceStopping: boolean;
-  readonly onForceStop: () => void;
-}): ThreadNowItem {
+export function quietRunNowItem(
+  input: {
+    readonly threadId: ThreadId;
+    readonly quietSince: string;
+    readonly stopDisabled: boolean;
+    readonly stopping: boolean;
+    readonly onStop: () => void;
+    readonly canForceStop: boolean;
+    readonly forceStopping: boolean;
+    readonly onForceStop: () => void;
+  },
+  resolve: MessageResolver = mSource,
+): ThreadNowItem {
   const quietSinceMs = Date.parse(input.quietSince);
   return {
     id: `quiet-run:${input.threadId}`,
@@ -244,7 +247,7 @@ export function quietRunNowItem(input: {
       <T>
         No activity for{" "}
         <Var>
-          <span ref={tickLiveDuration(quietSinceMs, m)} className="tabular-nums" />
+          <span ref={tickLiveDuration(quietSinceMs, resolve)} className="tabular-nums" />
         </Var>
       </T>
     ),

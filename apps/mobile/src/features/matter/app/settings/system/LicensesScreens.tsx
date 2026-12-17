@@ -6,7 +6,7 @@ import {
   thirdPartyLicenseEntryKey,
   type ThirdPartyLicenseEntry,
 } from "@t3tools/shared/thirdPartyLicenses";
-import { useGT, useMessages } from "gt-react-native";
+import { type M, mSource, useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -24,9 +24,9 @@ import { MGroupedScreen } from "../../ui/MScreen";
 import { MText } from "../../ui/MText";
 import { MatterColors, MatterSpace, usePageMargins, useUnderBarReach } from "../../ui/tokens";
 
-function readManifest() {
+function readManifest(resolve: M = mSource) {
   try {
-    return getMobileThirdPartyLicenses();
+    return getMobileThirdPartyLicenses(resolve);
   } catch {
     return null;
   }
@@ -45,7 +45,7 @@ export function LicensesScreen() {
   const navigation = useMatterNavigation<SettingsStackParamList>();
   const margins = usePageMargins();
   const [query, setQuery] = useState("");
-  const [manifest] = useState(readManifest);
+  const [manifest] = useState(() => readManifest(messages));
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native UISearchController, configured through the navigator's options
   useLayoutEffect(() => {
@@ -119,7 +119,7 @@ export function LicenseScreen() {
   const gt = useGT();
   const messages = useMessages();
   const route = useMatterRoute<SettingsStackParamList, "License">();
-  const [manifest] = useState(readManifest);
+  const [manifest] = useState(() => readManifest(messages));
   const entry = manifest
     ? findThirdPartyLicenseEntry(manifest.entries, route.params.entryKey)
     : undefined;

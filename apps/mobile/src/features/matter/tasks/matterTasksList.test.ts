@@ -1,7 +1,7 @@
 import { EnvironmentId, ThreadId, type MatterTask } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { makeThreadShellFixture } from "../../../test-fixtures";
 import { MatterTasksUnreachable, tasksApiError } from "./matterTasksWire";
 import {

@@ -5,7 +5,7 @@ import { msg } from "gt-react";
 
 import { browserSurfaceElementId } from "~/browser/browserSurfaceStore";
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { randomUUID } from "~/lib/utils";
 import { rightPanelHostRef, useRightPanelStore } from "~/rightPanelStore";
 import { openCanvasPane } from "../canvasPaneOpen";

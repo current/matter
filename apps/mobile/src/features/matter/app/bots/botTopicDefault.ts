@@ -1,6 +1,6 @@
 import {
   formatModelSelectionEffort,
-  readSelectedEffortValue,
+  formatSelectedEffort,
 } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -132,7 +132,7 @@ export function botTopicDefault(
   };
   const effort =
     formatModelSelectionEffort(modelSelection, provider.models) ??
-    readSelectedEffortValue(modelSelection);
+    formatSelectedEffort(modelSelection);
   return {
     threadId: shell.id,
     title: shell.title,

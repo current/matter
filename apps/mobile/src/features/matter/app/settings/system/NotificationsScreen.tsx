@@ -21,13 +21,12 @@ import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import * as Notifications from "expo-notifications";
-import { msg, useGT } from "gt-react-native";
+import { mSource as resolveMessage, msg, useGT } from "gt-react-native";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Linking } from "react-native";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { connectionAtomRuntime } from "../../../../../connection/runtime";
-import { m as resolveMessage } from "../../../../../i18n/messages";
 import { makePermissionStatusAtom } from "../../../../../lib/permissionStatusAtom";
 import { runtime } from "../../../../../lib/runtime";
 import { appAtomRegistry } from "../../../../../state/atom-registry";

@@ -13,7 +13,7 @@ import {
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 
-import { m } from "../../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { tryOpenExternalUrl } from "../../../../../lib/openExternalUrl";
 import { environmentPresentations } from "../../../../../state/presentation";
 import { useEnvironmentQuery } from "../../../../../state/query";

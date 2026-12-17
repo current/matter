@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` classes come from the fork stylesheet matter/bot-chat.css, which loads outside Tailwind. */
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { use } from "react";
 
 import { tickTextContent } from "../../../../lib/tickTextContent";
@@ -60,6 +60,7 @@ function botPresenceLine(
  */
 export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
   const gt = useGT();
+  const m = useMessages();
   const presentation = use(MatterBotChatPresentationCtx);
   const phase = use(MatterAiStatusPhaseCtx);
   const host = use(MatterBotLiveHostCtx);
@@ -106,7 +107,7 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
           <span
             className="mbc-typing-timer"
             ref={tickTextContent(
-              () => formatWorkingTimerNow(createdAt, activeThreadEnvironmentId),
+              () => formatWorkingTimerNow(createdAt, activeThreadEnvironmentId, m),
               true,
             )}
           />

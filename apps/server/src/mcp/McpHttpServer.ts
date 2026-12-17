@@ -1649,6 +1649,15 @@ const imageToolRegistration = <Tools extends Record<string, Tool.Any>, A, E, R, 
     Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),
   );
 
+/** Matter's add-on image tools, which carry no T3 tool presentation, as toolkitRegistration's don't. */
+const matterImageToolRegistration = <Tools extends Record<string, Tool.Any>, A, E, R, EX, RX>(
+  register: Effect.Effect<A, E, R>,
+  handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
+) =>
+  Layer.effectDiscard(withToolAnalytics(withToolResultCapture(withToolSpans(register)))).pipe(
+    Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),
+  );
+
 export const layerHtmlToolkit = Layer.mergeAll(
   servedToolkitRegistration(HtmlRenderToolkit, HtmlHandlers.layerRender),
   imageToolRegistration(registerHtmlPreview(), HtmlHandlers.layerPreview),
@@ -2169,7 +2178,7 @@ const registerMatterDesignImages = Effect.fn("McpHttpServer.registerMatterDesign
  */
 const layerMatterDesignToolkit = Layer.mergeAll(
   toolkitRegistration(MatterDesignToolkit, MatterDesignHandlers.layer),
-  imageToolRegistration(registerMatterDesignImages(), MatterDesignHandlers.layerImages),
+  matterImageToolRegistration(registerMatterDesignImages(), MatterDesignHandlers.layerImages),
 ).pipe(
   Layer.provide(
     McpServer.visibility(
@@ -2230,7 +2239,7 @@ export const layer = layerMcpTransport(
         ),
       ),
     ),
-    imageToolRegistration(registerBotDesktop(), MatterBotsHandlers.desktopLayer).pipe(
+    matterImageToolRegistration(registerBotDesktop(), MatterBotsHandlers.desktopLayer).pipe(
       Layer.provide(
         McpServer.visibility(
           Effect.gen(function* () {

@@ -31,7 +31,7 @@ import { ListSection } from "../../../components/ui/ListSection";
 import { Menu } from "../../../components/ui/Menu";
 import { Sheet } from "../../../components/ui/Sheet";
 import { ThemedSwitch } from "../../../components/ui/ThemedSwitch";
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { cn } from "../../../lib/cn";
 import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
 import type { EnvironmentPresentation } from "../../../state/environments";

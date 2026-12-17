@@ -17,7 +17,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useColorScheme } from "react-native";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
-import { m } from "../../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { appAtomRegistry } from "../../../../../state/atom-registry";
 import { useThreadShells } from "../../../../../state/entities";
 import { readUnloadedThreadCount } from "../../../../../state/olderSettledShelf";

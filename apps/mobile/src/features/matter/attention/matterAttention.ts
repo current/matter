@@ -8,7 +8,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import type { CommandPaletteItem } from "../../keyboard/commandPaletteItems";
 
 import {

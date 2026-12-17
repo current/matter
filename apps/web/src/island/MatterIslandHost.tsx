@@ -43,7 +43,7 @@ import { createMatterTasksActions } from "../components/tasks/matterTasksStore";
 import { useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useTheme } from "../hooks/useTheme";
-import { m } from "../i18n/messages";
+import { mSource as m } from "gt-react";
 import { cn, newMessageId, newThreadId } from "../lib/utils";
 import { MATTER_AI_STATUS_PHASES } from "../matterAiStatus";
 import { appAtomRegistry } from "../rpc/atomRegistry";

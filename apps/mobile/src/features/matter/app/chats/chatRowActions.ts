@@ -303,12 +303,15 @@ export function useChatRowActions() {
         return setCustomSnooze(thread);
     }
     if (!id.startsWith("snooze:")) return;
-    const selection = resolveThreadListSnoozeMenuSelection({
-      event: id,
-      displayedPresets: snoozePresets(thread),
-      now: new Date(),
-      presets: environments.snoozePresetsByEnvironmentId.get(thread.environmentId),
-    });
+    const selection = resolveThreadListSnoozeMenuSelection(
+      {
+        event: id,
+        displayedPresets: snoozePresets(thread),
+        now: new Date(),
+        presets: environments.snoozePresetsByEnvironmentId.get(thread.environmentId),
+      },
+      m,
+    );
     if (selection._tag === "selected") {
       void actions.snoozeThread(thread, selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {

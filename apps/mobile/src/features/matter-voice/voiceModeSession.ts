@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import {
   DEFAULT_VOICE_ASSISTANT_SETTINGS,
   type VoiceAssistantClientAction,

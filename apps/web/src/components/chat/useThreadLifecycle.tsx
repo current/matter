@@ -680,22 +680,28 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     setStoppingQuietRunKey((current) => (current === requestKey ? null : current));
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      setThreadError(activeThread.id, thrownErrorMessage(error, m) ?? m(msg("Failed to stop.")));
+      setThreadError(
+        activeThread.id,
+        thrownErrorMessage(error, messages) ?? messages(msg("Failed to stop.")),
+      );
     }
   };
   const quietRunNow =
     activeThread && quietSince !== null && runStop === null
-      ? quietRunNowItem({
-          threadId: activeThread.id,
-          quietSince,
-          stopDisabled:
-            !canOperateThread || stoppingQuietRunKey === `${environmentId}:${activeThread.id}`,
-          stopping: stoppingQuietRunKey === `${environmentId}:${activeThread.id}`,
-          onStop: () => void handleStopQuietRun(),
-          canForceStop: forceStop.canForceStop,
-          forceStopping: forceStop.stoppingThreadId === activeThread.id,
-          onForceStop: () => void forceStop.forceStopThread(activeThread.id, quietRunId),
-        })
+      ? quietRunNowItem(
+          {
+            threadId: activeThread.id,
+            quietSince,
+            stopDisabled:
+              !canOperateThread || stoppingQuietRunKey === `${environmentId}:${activeThread.id}`,
+            stopping: stoppingQuietRunKey === `${environmentId}:${activeThread.id}`,
+            onStop: () => void handleStopQuietRun(),
+            canForceStop: forceStop.canForceStop,
+            forceStopping: forceStop.stoppingThreadId === activeThread.id,
+            onForceStop: () => void forceStop.forceStopThread(activeThread.id, quietRunId),
+          },
+          messages,
+        )
       : null;
   const backgroundWorkNow = activeThread
     ? backgroundWorkNowItems(

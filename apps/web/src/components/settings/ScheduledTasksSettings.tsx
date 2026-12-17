@@ -94,6 +94,7 @@ import {
 import {
   useDestinationThreadShells,
   useProjects,
+  useQuietThreadShell,
   useQuietThreadShellSelector,
 } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -1653,6 +1654,17 @@ function useScheduledTaskThreadModelSelection(
   return family.data?.threads.find((row) => row.id === threadId)?.modelSelection ?? null;
 }
 
+/** A bot routine's editor reads the bound thread's source, handoff and model. */
+function useScheduledTaskThread(environmentId: EnvironmentId, threadId: ThreadId | null) {
+  const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
+  const shell = useQuietThreadShell(ref);
+  // The shell can omit older settled threads; their family read still carries the row.
+  const family = useEnvironmentQuery(
+    ref !== null && shell === null ? threadFamilies.familyAtom(environmentId, ref.threadId) : null,
+  );
+  return shell ?? family.data?.threads.find((row) => row.id === threadId) ?? null;
+}
+
 function ScheduledTaskDestination({
   environmentId,
   projectId,
@@ -2004,6 +2016,10 @@ function ScheduledTaskEditorForm({
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
   const boundModelSelection = useScheduledTaskThreadModelSelection(
+    environmentId,
+    draft.threadId ? (draft.threadId as ThreadId) : null,
+  );
+  const boundThread = useScheduledTaskThread(
     environmentId,
     draft.threadId ? (draft.threadId as ThreadId) : null,
   );

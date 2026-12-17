@@ -1,3 +1,4 @@
+import * as SessionStore from "../auth/SessionStore.ts";
 import { MatterBotService } from "../matter/bots/MatterBotService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -225,7 +226,11 @@ const layerIdentityAndStores = Layer.mergeAll(
   IssueTrackerBindings.layer,
   ProjectFaviconResolver.layer,
   RepositoryIdentityResolver.layer,
-).pipe(Layer.provideMerge(layerSecrets));
+).pipe(
+  // Matter's bot computer hands documents over through the signed-in session.
+  (layer) => SessionStore.layer.pipe(Layer.provideMerge(layer)),
+  Layer.provideMerge(layerSecrets),
+);
 
 const layerVcs = Layer.mergeAll(
   ServerBrowser.layer,

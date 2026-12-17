@@ -21,7 +21,7 @@ import {
   type DesignInstanceOverride,
 } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { msg, useGT, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore, type CanvasSelectionItem } from "../canvasStores";

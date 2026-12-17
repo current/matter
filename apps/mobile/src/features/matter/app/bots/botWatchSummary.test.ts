@@ -1,5 +1,5 @@
 import { MessageId, ProjectId, RunId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
-import { mFallback } from "gt-react-native";
+import { mSource } from "gt-react-native";
 import { expect, it } from "vite-plus/test";
 
 import {
@@ -43,7 +43,7 @@ it("keeps the failed message as the target after a newer reply and a quiet check
     status: "completed",
   } as const;
   const matterWatch = { ...check, lastTurn, lastProblem: problem };
-  const outcome = botWatchSummary({ ...task, matterWatch }, mFallback);
+  const outcome = botWatchSummary({ ...task, matterWatch }, mSource);
   expect(outcome).toMatchObject({ failed: false, problem });
   expect(outcome?.summary).toContain("Reply completed");
   expect(outcome?.summary).toContain("Reply failed");
@@ -52,23 +52,21 @@ it("keeps the failed message as the target after a newer reply and a quiet check
 
 it("shows a check failure even before any check has succeeded", () => {
   const matterWatch = { ...check, failures: 1, checkedAt: null, error: "Page unavailable" };
-  const summary = botWatchSummary({ ...task, matterWatch }, mFallback);
+  const summary = botWatchSummary({ ...task, matterWatch }, mSource);
   expect(summary?.summary).toBe("Check failed · Page unavailable");
 });
 
 it("never treats a dispatch or an old host's successful check as a completed reply", () => {
   const lastTurn = { ...problem, status: "accepted" } as const;
   const matterWatch = { ...check, lastTurn };
-  expect(botWatchSummary({ ...task, matterWatch }, mFallback)?.summary).toContain("Awaiting reply");
-  expect(botWatchSummary({ ...task, matterWatch: check }, mFallback)?.summary).not.toContain(
-    "Reply",
-  );
+  expect(botWatchSummary({ ...task, matterWatch }, mSource)?.summary).toContain("Awaiting reply");
+  expect(botWatchSummary({ ...task, matterWatch: check }, mSource)?.summary).not.toContain("Reply");
 });
 
 it("a quiet check leaves an unconfirmed turn open for inspection", () => {
   const lastTurn = { ...problem, status: "stale" } as const;
   const matterWatch = { ...check, lastTurn };
-  const outcome = botWatchSummary({ ...task, matterWatch }, mFallback);
+  const outcome = botWatchSummary({ ...task, matterWatch }, mSource);
   expect(outcome).toMatchObject({ failed: true, problem: lastTurn });
   expect(outcome?.summary).toContain("Reply unconfirmed");
   expect(outcome?.summary).toContain("Check succeeded");
@@ -85,7 +83,7 @@ const missed = {
 
 it("uses the missed slot even without a turn and never dates a legacy warning with the previous run", () => {
   const failed = { ...task, lastRunStatus: "failed", lastRunError: "Scheduler error" } as const;
-  const first = botWatchSummary({ ...failed, lastRunAt: null, matterIncident: missed }, mFallback);
+  const first = botWatchSummary({ ...failed, lastRunAt: null, matterIncident: missed }, mSource);
   expect(first.problems).toMatchObject([
     { kind: "missed", at: missed.occurredAt, detail: failed.lastRunError },
   ]);
@@ -93,19 +91,19 @@ it("uses the missed slot even without a turn and never dates a legacy warning wi
 
   const lastTurn = { ...problem, status: "completed", startedAt: task.lastRunAt } as const;
   const withReply = { ...failed, matterWatch: { ...check, lastTurn } };
-  const legacy = botWatchSummary(withReply, mFallback);
+  const legacy = botWatchSummary(withReply, mSource);
   expect(legacy.problems).toMatchObject([
     { kind: "scheduler", at: null, detail: failed.lastRunError },
   ]);
   expect(legacy.summary).toContain("Reply completed");
   expect(routineReviewKey("host", "bot", task, legacy.problems[0]!)).toBeNull();
-  expect(
-    botWatchSummary({ ...withReply, matterIncident: missed }, mFallback).problems,
-  ).toHaveLength(1);
+  expect(botWatchSummary({ ...withReply, matterIncident: missed }, mSource).problems).toHaveLength(
+    1,
+  );
   expect(
     botWatchSummary(
       { ...withReply, matterWatch: { ...check, lastTurn: { ...lastTurn, status: "accepted" } } },
-      mFallback,
+      mSource,
     ).summary,
   ).toContain("Scheduler error");
 });
@@ -115,7 +113,7 @@ it("keeps the failed check separate from the original failed reply and scopes re
   const watch = { ...check, lastProblem: problem, failures: 2, error: "Reader unavailable" };
   const result = botWatchSummary(
     { ...task, matterIncident: incident, matterWatch: watch },
-    mFallback,
+    mSource,
   );
   expect(result.problems).toMatchObject([
     { kind: "gmail_check_failed", at: incident.observedAt, detail: watch.error },
@@ -143,7 +141,7 @@ it("keeps the failed check separate from the original failed reply and scopes re
   const recovered = { ...incident, count: 3, recoveredAt: "2026-12-12T10:30:00Z" };
   const closed = botWatchSummary(
     { ...task, matterWatch: check, matterIncident: recovered },
-    mFallback,
+    mSource,
   );
   expect(routineReviewKey("host", "bot", task, closed.problems[0]!)).toBe(key);
   expect(closed.summary).toContain(
@@ -151,7 +149,7 @@ it("keeps the failed check separate from the original failed reply and scopes re
   );
   const again = botWatchSummary(
     { ...task, matterWatch: watch, matterIncident: { ...incident, id: "again" } },
-    mFallback,
+    mSource,
   );
   expect(routineReviewKey("host", "bot", task, again.problems[0]!)).not.toBe(key);
 });
@@ -160,7 +158,7 @@ it("requires fresh review on settlement and never offers a reserved message afte
   const outcome = (status: "stale" | "failed" | "dispatch_failed") =>
     botWatchSummary(
       { ...task, matterWatch: { ...check, lastTurn: { ...problem, status } } },
-      mFallback,
+      mSource,
     );
   expect(outcome("failed").problems[0]?.id).not.toEqual(outcome("stale").problems[0]?.id);
   expect(outcome("dispatch_failed").problem).toBeUndefined();
@@ -173,11 +171,11 @@ it("distinguishes a consumed Once from a future slot, a pause and a watch check"
     enabled: true,
     nextRunAt: null,
   } as const;
-  expect(routineNext(once, true, mFallback)).toBe("No further run scheduled");
+  expect(routineNext(once, true, mSource)).toBe("No further run scheduled");
   const future = { ...once, nextRunAt: missed.observedAt };
-  expect(routineNext(future, true, mFallback)).toContain(routineDate(future.nextRunAt));
-  expect(routineNext(future, false, mFallback)).toBe("Bot paused");
-  expect(routineNext({ ...future, enabled: false }, true, mFallback)).toBe("Paused");
+  expect(routineNext(future, true, mSource)).toContain(routineDate(future.nextRunAt));
+  expect(routineNext(future, false, mSource)).toBe("Bot paused");
+  expect(routineNext({ ...future, enabled: false }, true, mSource)).toBe("Paused");
   expect(
     routineNext(
       {
@@ -186,7 +184,7 @@ it("distinguishes a consumed Once from a future slot, a pause and a watch check"
         matterTrigger: { type: "watch", url: "https://example.org", extract: { kind: "page" } },
       },
       true,
-      mFallback,
+      mSource,
     ),
   ).toContain("Next check");
 });

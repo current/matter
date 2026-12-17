@@ -1,5 +1,5 @@
 import type { MatterBotArtifactCreateRequest } from "@t3tools/contracts";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 // Only the gallery copy is translated. Each body is editable example content.
 const starters = [
@@ -166,7 +166,7 @@ export default function StudyCards() {
   description: string;
 })[];
 
-export function matterArtifactStarters(resolve: M = mFallback) {
+export function matterArtifactStarters(resolve: M = mSource) {
   return starters.map(({ title, description, ...starter }) => ({
     ...starter,
     title: resolve(title),

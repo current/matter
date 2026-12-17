@@ -181,8 +181,7 @@ export function useCloseAppModal() {
     const returnLocation = appModalReturnLocations.at(-1);
     const href = opener?.href ?? returnLocation?.href ?? "/";
     const returnIndex =
-      opener?.index ??
-      (returnLocation?.isHistoryEntry ? returnLocation.historyIndex : Number.NaN);
+      opener?.index ?? (returnLocation?.isHistoryEntry ? returnLocation.historyIndex : Number.NaN);
     const steps = router.state.location.state.__TSR_index - returnIndex;
     // Written as a negated comparison so a missing (NaN) history index also falls back to
     // client navigation.

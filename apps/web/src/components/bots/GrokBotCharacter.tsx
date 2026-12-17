@@ -1,7 +1,7 @@
 import { msg } from "gt-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
-import { m } from "~/i18n/messages";
+import { mSource as m } from "gt-react";
 import { cn } from "~/lib/utils";
 
 export type GrokBotActivityState =

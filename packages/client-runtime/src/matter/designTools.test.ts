@@ -1,4 +1,4 @@
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -69,7 +69,7 @@ describe("Matter Design tool rows", () => {
   });
 
   it("groups the digits of a large count", () => {
-    expect(matterDesignToolSummaryLabel("design_screenshot", 1234, mFallback)).toBe(
+    expect(matterDesignToolSummaryLabel("design_screenshot", 1234, mSource)).toBe(
       "Took 1,234 screenshots",
     );
   });

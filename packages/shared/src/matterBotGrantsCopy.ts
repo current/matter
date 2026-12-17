@@ -7,7 +7,7 @@ import {
   type MatterBotGrants,
   type OrchestrationV2RunStatus,
 } from "@t3tools/contracts";
-import { mFallback, msg, type M, type Msg } from "gt-i18n";
+import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 const matterBotGrants: ReadonlyArray<{
   key: keyof MatterBotGrants;
@@ -89,7 +89,7 @@ export function visibleBotGrants(
 }
 
 /** The host reports rule support separately. It can't tell us which servers a client loaded. */
-export function botMcpProviderInfo(driver: string | undefined, resolve: M = mFallback) {
+export function botMcpProviderInfo(driver: string | undefined, resolve: M = mSource) {
   switch (driver) {
     case "pi":
     case "muse":
@@ -150,7 +150,7 @@ export function botModelChangePreview(
     hasMainChat: boolean;
     switchingRunStatus?: OrchestrationV2RunStatus | "idle" | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const { driver, connections, gmail } = input;
   const status = input.switchingRunStatus;

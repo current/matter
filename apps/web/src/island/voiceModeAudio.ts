@@ -1,5 +1,5 @@
 import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { mSource as m } from "gt-react";
 import { PcmResampler } from "../speech/pcmResampler";
 import type { VoiceSpeakRequest } from "../../../../matter/voice-assistant/types";
 

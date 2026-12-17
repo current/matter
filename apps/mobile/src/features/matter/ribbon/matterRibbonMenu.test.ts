@@ -2,7 +2,7 @@ import type { VcsStatusResult } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppBarMenu } from "../../../components/ui/AppBar.types";
-import { m } from "../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { PullRequestGlyph } from "../../pull-requests/pullRequestGlyphs";
 import {
   buildMatterRibbonItems,

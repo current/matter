@@ -3384,7 +3384,9 @@ export const layer: Layer.Layer<
             activeSideChatHandoff !== undefined && (compact || slashCommand);
           // Like history, the side chat context waits for a turn that sends a prompt.
           const sideChatContext =
-            historyRecoveryUnavailable || activeSideChatHandoff === undefined || deferSideChatContext
+            historyRecoveryUnavailable ||
+            activeSideChatHandoff === undefined ||
+            deferSideChatContext
               ? ""
               : activeSideChatHandoff.summaryText;
           // Record inline handoffs before startTurn so an immediate dropped terminal can restore them.

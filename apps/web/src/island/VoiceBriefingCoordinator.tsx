@@ -4,7 +4,7 @@ import {
   type PendingSubagentRequest,
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import { isShownUnderParent, threadErrorText } from "@t3tools/client-runtime/state/threads";
 import type {
   EnvironmentId,
   OrchestrationV2ThreadProjection,
@@ -162,7 +162,10 @@ function buildBriefingRequest(
     }
   } else if (briefingKind === "failed") {
     detail =
-      appAtomRegistry.get(environmentThreadDetails.errorAtom(ref)) ??
+      (() => {
+        const error = appAtomRegistry.get(environmentThreadDetails.errorAtom(ref));
+        return error === null ? null : threadErrorText(error);
+      })() ??
       latestAssistantMessage ??
       null;
   } else if (briefingKind === "limited") {

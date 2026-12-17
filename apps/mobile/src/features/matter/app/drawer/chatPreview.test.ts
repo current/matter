@@ -2,7 +2,7 @@ import type { MatterTimelineRowState } from "@t3tools/client-runtime/matter/time
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import {
   chatPreview,
   chatRowTime,

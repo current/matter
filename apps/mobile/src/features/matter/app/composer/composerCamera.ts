@@ -3,7 +3,7 @@ import { msg } from "gt-react-native";
 import { Linking } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import type { ComposerMediaSource } from "../../../../lib/composerImages";
 
 /** The Simulator has no camera, so the + menu leaves Take Photo out there. */
@@ -14,7 +14,7 @@ export const COMPOSER_SUPPORTS_CAMERA = Device.isDevice;
  * draws its own camera panel; the Matter app keeps the native sheet.
  */
 export const SYSTEM_CAMERA_SOURCE: ComposerMediaSource = {
-  takePhoto: async () => {
+  captureMedia: async (maxVideoBytes) => {
     // Expo's iOS camera picker crashes rather than rejects where there is no camera.
     if (!COMPOSER_SUPPORTS_CAMERA) throw new Error("No camera on this device");
     const imagePicker = await import("expo-image-picker");
@@ -35,6 +35,10 @@ export const SYSTEM_CAMERA_SOURCE: ComposerMediaSource = {
       }
       return null;
     }
-    return imagePicker.launchCameraAsync({ mediaTypes: ["images"], base64: false, quality: 1 });
+    return imagePicker.launchCameraAsync({
+      mediaTypes: maxVideoBytes > 0 ? ["images", "videos"] : ["images"],
+      base64: false,
+      quality: 1,
+    });
   },
 };

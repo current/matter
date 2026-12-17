@@ -10,7 +10,7 @@ import { File } from "expo-file-system";
 import { msg } from "gt-react-native";
 
 import { readPdfPageText } from "../../../../../modules/t3-native-controls";
-import { m } from "../../../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import {
   downloadAttachmentForPreview,
   type AttachmentPreviewFile,

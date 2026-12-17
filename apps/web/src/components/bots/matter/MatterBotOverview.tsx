@@ -4,6 +4,7 @@ import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-repl
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/models";
 import { runOutcomeText } from "@t3tools/client-runtime/state/thread-activity-announcement";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import {
   AuthOrchestrationReadScope,
   type MatterBotActivity,
@@ -183,7 +184,8 @@ export function MatterBotOverview({
                   summary?.at ? formatDateTimeTimestamp(summary.at, timestampFormat) : undefined
                 }
                 detail={
-                  chatError ?? (summary?.text && extractReplyExcerpt(summary.text.slice(0, 1000)))
+                  (chatError ? threadErrorText(chatError, messages) : null) ??
+                  (summary?.text && extractReplyExcerpt(summary.text.slice(0, 1000)))
                 }
                 action={gt`Open chat`}
                 onClick={() => onTab("chat")}
