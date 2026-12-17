@@ -11,8 +11,6 @@ import {
   type EnvironmentId,
   isThreadMoveMessage,
   type MessageId,
-  type ScheduledTaskId,
-  type ServerProviderSkill,
   ThreadId,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
