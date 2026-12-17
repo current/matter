@@ -56,8 +56,12 @@ describe("matter/rebrand", () => {
     expect(rebrandCopy("Listing T3 threads and Reading a T3 thread")).toBe(
       "Listing Matter threads and Reading a Matter thread",
     );
-    expect(rebrandCopy("Use T3 desktop, T3 server, T3 Server, T3 home, T3 process, T3 tool")).toBe(
-      "Use Matter desktop, Matter server, Matter Server, Matter home, Matter process, Matter tool",
+    expect(
+      rebrandCopy(
+        "Use T3 desktop, T3 server, T3 Server, T3 home, T3 process, T3 tool, T3 tools, T3 feedback",
+      ),
+    ).toBe(
+      "Use Matter desktop, Matter server, Matter Server, Matter home, Matter process, Matter tool, Matter tools, Matter feedback",
     );
     expect(rebrandCopy("https://poke.com/integrations/new?name=T3%20Code&url=x")).toBe(
       "https://poke.com/integrations/new?name=Matter&url=x",

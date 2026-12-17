@@ -21,7 +21,8 @@ const REPLACEMENTS: ReadonlyArray<
     (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`,
   ],
   [/\bT3(\s+)(operations\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
-  [/\bT3(\s+)(tool\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
+  [/\bT3(\s+)(tools?\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
+  [/\bT3(\s+)(feedback\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
   [/\bT3(\s+)(project file\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
   [
     /\bT3(\s+)(requests zero data retention\b)/g,
