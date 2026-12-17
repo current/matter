@@ -431,7 +431,8 @@ export function ChatTile(props: {
       : { width: size, height: size, borderRadius: size / 4 },
   ];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
-  if (project && (picked || hasFavicon)) {
+  // Favicons are too small to stay sharp at a Home row's size, so the round tile is the colour one.
+  if (project && (picked || (hasFavicon && !props.round))) {
     // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
     return (
       <View style={[tile, styles.faviconRim]}>

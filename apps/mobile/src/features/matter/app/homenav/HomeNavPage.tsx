@@ -377,7 +377,7 @@ function HomeHero(props: { readonly bot: BotModeBot; readonly onOpen: () => void
             <MSymbol name="star.fill" size={13} weight="semibold" color="white" />
           </View>
         </View>
-        <MText variant="subheadline" numberOfLines={1}>
+        <MText variant="footnote" numberOfLines={1}>
           {bot.name}
         </MText>
       </Pressable>
@@ -408,7 +408,7 @@ function AgentHero(props: { readonly onOpen: () => void }) {
             <Path fill={dark ? "#000000" : "#ffffff"} fillRule="evenodd" d={MATTER_MARK_PATH} />
           </Svg>
         </View>
-        <MText variant="subheadline" numberOfLines={1}>
+        <MText variant="footnote" numberOfLines={1}>
           {name}
         </MText>
       </Pressable>

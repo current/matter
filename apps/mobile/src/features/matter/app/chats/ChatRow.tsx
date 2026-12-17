@@ -34,6 +34,7 @@ import { homeRowDay } from "../homenav/homeList";
 import { preloadChat } from "../navigation/useOpenChat";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { useSideStatusBar } from "../chat/ChatHeaderEdge";
 import {
   MatterColors,
   useAccessibilityTextSize,
@@ -118,6 +119,7 @@ function ChatRowView(props: ChatRowProps) {
     m,
   );
   const locale = useLocale();
+  const sideBar = useSideStatusBar();
   // Home dates every row; its mark and line two say what a chat waits on or does.
   const time = props.home ? homeRowDate(item.activityAt, locale, gt) : stateTime(state);
   const trailing = label && !props.home ? `${label} ${time}`.trim() : time;
@@ -179,7 +181,7 @@ function ChatRowView(props: ChatRowProps) {
   const stateText = (
     <MText
       variant="subheadline"
-      color={props.home ? "tertiaryLabel" : STATE_COLOR[state.tone]}
+      color={props.home ? "secondaryInk" : STATE_COLOR[state.tone]}
       tabular
     >
       {trailing}
@@ -217,7 +219,7 @@ function ChatRowView(props: ChatRowProps) {
       style={[
         styles.row,
         props.home
-          ? { gap: 0, paddingRight: HOME_EDGE, minHeight: HOME_PITCH }
+          ? { gap: 0, paddingRight: sideBar ? HOME_BAR_GAP : HOME_EDGE, minHeight: HOME_PITCH }
           : {
               paddingLeft: props.margins.left,
               paddingRight: props.margins.right,
@@ -550,6 +552,8 @@ const HOME_SLOT = 44;
 const HOME_EDGE = 22;
 const HOME_GAP = 16;
 const HOME_PITCH = 80;
+/** Beside the Duo's vertical bar, whose discs already keep their own margin. */
+const HOME_BAR_GAP = 12;
 
 /** Where a home row's title starts, for the rows in its list that line up with it. */
 export const HOME_TEXT_INSET = HOME_EDGE + HOME_SLOT + HOME_GAP;

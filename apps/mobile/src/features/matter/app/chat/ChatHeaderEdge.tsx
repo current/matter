@@ -84,54 +84,65 @@ export function RailChatTitle(props: {
   });
   if (!shell?.title) return null;
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[
-        centred ? styles.centred : styles.title,
-        centred ? { top, left: margin, right: margin } : { top, left: margin },
-        motion,
-      ]}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={shell.title}
-        hitSlop={4}
-        style={centred ? styles.centredTitle : undefined}
-        onPress={() => {
-          Keyboard.dismiss();
-          navigation.navigate(
-            ...([
-              "ThreadSettingsSheet",
-              { ...thread, draftKey: scopedThreadKey(thread.environmentId, thread.threadId) },
-            ] as never),
-          );
-        }}
+    <>
+      {centred ? <ChatHeaderEdge height={top + TITLE_HEIGHT} /> : null}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          centred ? styles.centred : styles.title,
+          centred ? { top, left: margin, right: margin } : { top, left: margin },
+          motion,
+        ]}
       >
-        <GlassLayer radius={22}>
-          <View style={styles.row}>
-            <ChatTile project={project ?? undefined} size={25} />
-            <MText
-              variant="subheadline"
-              weight="600"
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.3}
-              style={{ flexShrink: 1 }}
-            >
-              {shell.title}
-            </MText>
-            <MSymbol name="chevron.right" size={10} weight="semibold" color="secondaryInk" />
-          </View>
-        </GlassLayer>
-      </Pressable>
-    </Animated.View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={shell.title}
+          hitSlop={4}
+          style={centred ? styles.centredTitle : undefined}
+          onPress={() => {
+            Keyboard.dismiss();
+            navigation.navigate(
+              ...([
+                "ThreadSettingsSheet",
+                { ...thread, draftKey: scopedThreadKey(thread.environmentId, thread.threadId) },
+              ] as never),
+            );
+          }}
+        >
+          <GlassLayer radius={22}>
+            <View style={styles.row}>
+              <ChatTile project={project ?? undefined} size={25} round={centred} />
+              <MText
+                variant="subheadline"
+                weight={centred ? undefined : "600"}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                style={{ flexShrink: 1 }}
+              >
+                {shell.title}
+              </MText>
+              {centred ? null : (
+                <MSymbol name="chevron.right" size={10} weight="semibold" color="secondaryInk" />
+              )}
+            </View>
+          </GlassLayer>
+        </Pressable>
+      </Animated.View>
+    </>
   );
 }
 
+const TITLE_HEIGHT = 44;
+
 /** Keep contrast behind the title and clock without washing out the next line of text. */
-export function ChatHeaderEdge(props: { readonly statusOnly?: boolean }) {
+export function ChatHeaderEdge(props: {
+  readonly statusOnly?: boolean;
+  /** In place of the bar's height, where the vertical bar leaves none. */
+  readonly height?: number;
+}) {
   const ground = useChatGround().rgb;
   const bar = useBarInset();
-  const height = props.statusOnly ? bar - IOS_NAV_BAR_HEIGHT : bar;
+  const height = props.height ?? (props.statusOnly ? bar - IOS_NAV_BAR_HEIGHT : bar);
   if (height <= 0) return null;
   const heightWithFade = height + (props.statusOnly ? 4 : 10);
   const fade = (Math.min(heightWithFade, props.statusOnly ? 10 : 32) / heightWithFade) * 100;
@@ -156,7 +167,7 @@ const styles = StyleSheet.create({
   centred: { position: "absolute", alignItems: "center" },
   centredTitle: { maxWidth: "75%" },
   row: {
-    minHeight: 44,
+    minHeight: TITLE_HEIGHT,
     paddingHorizontal: 12,
     paddingVertical: 9,
     flexDirection: "row",
