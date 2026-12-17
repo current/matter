@@ -115,7 +115,8 @@ export function searchChats(
 export function buildChatsList(input: {
   readonly items: ReadonlyArray<MatterThreadItem>;
   readonly nowMs: number;
-  readonly folds: Readonly<Record<string, boolean>>;
+  /** "open" opens every section, as a list without headers has no fold to close. */
+  readonly folds: Readonly<Record<string, boolean>> | "open";
   /**
    * Archived shows this many rows and counts `total` (the server's older archived chats
    * included), so a "Show more" row pages the rest in.
@@ -128,7 +129,7 @@ export function buildChatsList(input: {
     { nowMs: input.nowMs, sort: "updated", projectFilter: null, filter: "all", needsChildParents },
   );
   return sections.flatMap((section): ChatsListEntry[] => {
-    const open = isTimelineSectionOpen(section, input.folds);
+    const open = input.folds === "open" || isTimelineSectionOpen(section, input.folds);
     const archived = section.kind === "settled" ? input.archived : undefined;
     const items = archived ? section.items.slice(0, archived.limit) : section.items;
     const count = archived ? Math.max(archived.total, section.items.length) : section.items.length;

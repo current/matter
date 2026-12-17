@@ -113,6 +113,8 @@ export function ShowMoreRow(props: {
   readonly failed: boolean;
   readonly margins: PageMargins;
   readonly onPress: () => void;
+  /** Where the rows' text starts, when it isn't the chat rows' own. */
+  readonly textInset?: number;
 }) {
   const gt = useGT();
   const tint = useMatterTint();
@@ -125,7 +127,7 @@ export function ShowMoreRow(props: {
       style={({ pressed }) => [
         styles.more,
         {
-          paddingLeft: chatRowTextInset(props.margins.left),
+          paddingLeft: props.textInset ?? chatRowTextInset(props.margins.left),
           paddingRight: props.margins.right,
           opacity: pressed ? 0.6 : 1,
         },

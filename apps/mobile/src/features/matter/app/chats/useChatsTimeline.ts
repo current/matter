@@ -38,7 +38,7 @@ import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
 import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { homeBotItems, type HomeBotRef } from "../homenav/homeList";
+import { buildHomeList, homeBotItems, type HomeBotRef } from "../homenav/homeList";
 import { buildChatsList, inChatsScope, type ChatsScope } from "./chatsTimeline";
 
 const ALL: ChatsScope = { environmentId: null, projectKeys: null, projectRefs: null };
@@ -174,7 +174,10 @@ export function useChatsTimeline(
     readonly pageArchived?: boolean;
     /** The Archived page lists Archived open, whatever the list's own fold says. */
     readonly archivedOpen?: boolean;
-    /** The Home navigation lists each bot once, as itself, among the chats. */
+    /**
+     * The Home navigation's list: each bot once, as itself, among the chats, flat with no section
+     * headers, so Archived is always open and pages in from the server.
+     */
     readonly bots?: ReadonlyArray<HomeBotRef>;
   } = {},
 ) {
@@ -210,7 +213,8 @@ export function useChatsTimeline(
 
   // Older archived chats come from the server in pages, only while Archived is open.
   const settledSection = emptyTimelineSettledSection();
-  const archivedOpen = openArchived || isTimelineSectionOpen(settledSection, folds);
+  const archivedOpen =
+    openArchived || bots !== undefined || isTimelineSectionOpen(settledSection, folds);
   const listFolds = useMemo(
     () => (openArchived ? { ...folds, [settledSection.id]: true } : folds),
     [openArchived, folds, settledSection.id],
@@ -271,16 +275,15 @@ export function useChatsTimeline(
   }, [allItems, scope, shellByKey, isListed, unloadedCount, bots]);
   useOlderSettledShelfGrowth(shelf, listedArchived);
 
-  const entries = useMemo(
-    () =>
-      buildChatsList({
-        items,
-        nowMs: Date.parse(now),
-        folds: listFolds,
-        archived: { limit: archivedLimit, total: archivedTotal },
-      }),
-    [items, now, listFolds, archivedLimit, archivedTotal],
-  );
+  const home = bots !== undefined;
+  const entries = useMemo(() => {
+    const input = {
+      items,
+      nowMs: Date.parse(now),
+      archived: { limit: archivedLimit, total: archivedTotal },
+    };
+    return home ? buildHomeList(input) : buildChatsList({ ...input, folds: listFolds });
+  }, [home, items, now, listFolds, archivedLimit, archivedTotal]);
   const needsYouCount = entries.reduce(
     (count, entry) =>
       entry.type === "section" && entry.section.kind === "needs" ? count + entry.count : count,

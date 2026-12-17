@@ -15,6 +15,7 @@ import {
   useBotForChat,
   type BotNeedsYouReason,
 } from "../api/matterBots";
+import { useHomeNavigation } from "../navigation/homeNavigation";
 import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
@@ -22,6 +23,8 @@ import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import { useBotStateWords } from "./BotRow";
 
 const AVATAR = 30;
+/** Under the Home navigation, the face and name alone, as Messages heads a conversation. */
+const AVATAR_COMPACT = 26;
 /** The capsule's inset around the avatar, which sits concentric in its leading end. */
 const INSET = 8;
 
@@ -44,6 +47,7 @@ export function useBotChatTitle(
   const id = entry?.bot.id ?? null;
   const name = entry?.bot.name ?? "";
   const avatarKey = entry === null ? "" : JSON.stringify(entry.bot.avatar);
+  const compact = useHomeNavigation();
   // The avatar by value: the roster hands a new object on every refresh.
   return useMemo(() => {
     if (environmentId === null || id === null || avatarKey === "") return null;
@@ -59,9 +63,10 @@ export function useBotChatTitle(
         activity={activity}
         reason={reason}
         subtitle={subtitle}
+        compact={compact}
       />
     );
-  }, [root, environmentId, canRead, id, name, avatarKey, activity, reason, subtitle]);
+  }, [root, environmentId, canRead, id, name, avatarKey, activity, reason, subtitle, compact]);
 }
 
 function BotChatTitle(props: {
@@ -72,12 +77,15 @@ function BotChatTitle(props: {
   readonly activity: MatterBotActivity;
   readonly reason: BotNeedsYouReason | null;
   readonly subtitle: string;
+  readonly compact: boolean;
 }) {
   const gt = useGT();
   const state = useBotStateWords(props.activity, props.reason);
   const line = state ?? props.subtitle;
+  const avatar = props.compact ? AVATAR_COMPACT : AVATAR;
+  const inset = props.compact ? INSET - 2 : INSET;
   // A capsule at any text size: its ends stay round as Dynamic Type grows the second line.
-  const [height, setHeight] = useState(AVATAR + 2 * INSET);
+  const [height, setHeight] = useState(avatar + 2 * inset);
   return (
     <Pressable
       style={styles.capsule}
@@ -91,19 +99,26 @@ function BotChatTitle(props: {
       <GlassControl radius={height / 2}>
         <View
           onLayout={(event) => setHeight(Math.round(event.nativeEvent.layout.height))}
-          style={styles.row}
+          style={[
+            styles.row,
+            { minHeight: avatar + 2 * inset, paddingVertical: inset, paddingLeft: inset },
+          ]}
         >
           <MatterBotAvatar
             avatar={props.avatar}
             identity={props.id}
-            size={AVATAR}
+            size={avatar}
             activity={props.activity}
           />
           <View style={styles.text}>
-            <MText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.4}>
+            <MText
+              variant={props.compact ? "body" : "headline"}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.4}
+            >
               {props.name}
             </MText>
-            {line.length > 0 ? (
+            {line.length > 0 && !props.compact ? (
               <MText
                 variant="caption1"
                 color="secondaryLabel"
@@ -126,9 +141,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    minHeight: AVATAR + 2 * INSET,
-    paddingVertical: INSET,
-    paddingLeft: INSET,
     paddingRight: 16,
   },
   text: { flexShrink: 1, minWidth: 0 },

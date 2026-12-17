@@ -1,6 +1,8 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import { matterBotMainThreadId } from "@t3tools/contracts";
 
+import { buildChatsList, type ChatsListEntry } from "../chats/chatsTimeline";
+
 /** A bot as the home page lists it: once, as itself. */
 export interface HomeBotRef {
   /** The row's key, never a thread's. */
@@ -59,9 +61,37 @@ export function homeBotItems(
   });
 }
 
-export type HomeRowDay = "today" | "yesterday" | "week" | "older";
+/**
+ * The home page's rows, as Messages lists conversations: one flat list with no headers, in the
+ * Timeline's order (needs you, pinned, running, then newest first, then Snoozed and Archived), every
+ * row on two lines. Archived ends in a "Show more" row while it holds more than it shows.
+ */
+export function buildHomeList(input: {
+  readonly items: ReadonlyArray<MatterThreadItem>;
+  readonly nowMs: number;
+  readonly archived?: { readonly limit: number; readonly total: number };
+}): ReadonlyArray<ChatsListEntry> {
+  return buildChatsList({ ...input, folds: "open" }).flatMap((entry): ChatsListEntry[] => {
+    if (entry.type === "section") return [];
+    return [entry.type === "chat" ? { ...entry, compact: false } : entry];
+  });
+}
 
-/** How Messages dates a row: the time today, then Yesterday, the weekday, then a date. */
+/**
+ * The account disc's symbol: the first name's initial in a circle (SF Symbols draws a-z), else a
+ * person, as an account button with no picture shows.
+ */
+export function homeAccountSymbol(firstName: string | null): string {
+  const initial = firstName?.trim().normalize("NFD").charAt(0).toLowerCase() ?? "";
+  return /^[a-z]$/.test(initial) ? `${initial}.circle` : "person.crop.circle";
+}
+
+export type HomeRowDay = "today" | "yesterday" | "week" | "year" | "older";
+
+/**
+ * How Messages dates a row: the time today, then Yesterday, the weekday within a week, the month
+ * and day this year, then a full date.
+ */
 export function homeRowDay(activityAt: string, nowMs: number): HomeRowDay {
   const then = new Date(activityAt);
   const now = new Date(nowMs);
@@ -73,5 +103,6 @@ export function homeRowDay(activityAt: string, nowMs: number): HomeRowDay {
   const startOfThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime();
   const days = Math.round((startOfToday - startOfThen) / day);
   if (days <= 1) return "yesterday";
-  return days < 7 ? "week" : "older";
+  if (days < 7) return "week";
+  return then.getFullYear() === now.getFullYear() ? "year" : "older";
 }

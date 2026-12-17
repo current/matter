@@ -409,6 +409,8 @@ function projectTint(project: EnvironmentProject): ColorValue {
 export function ChatTile(props: {
   readonly project: EnvironmentProject | undefined;
   readonly size: number;
+  /** A circle, as Messages draws a contact, in place of the rounded square. */
+  readonly round?: boolean;
 }) {
   const { project, size } = props;
   const icon = project?.projectIcon ?? null;
@@ -422,7 +424,12 @@ export function ChatTile(props: {
         }),
   );
   const hasFavicon = url !== null && !isProjectFaviconFallbackUrl(url);
-  const tile = [styles.tile, { width: size, height: size, borderRadius: size / 4 }];
+  const tile = [
+    styles.tile,
+    props.round
+      ? { width: size, height: size, borderRadius: size / 2, borderCurve: "circular" as const }
+      : { width: size, height: size, borderRadius: size / 4 },
+  ];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
   if (project && (picked || hasFavicon)) {
     // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
@@ -461,8 +468,8 @@ export function ChatTile(props: {
  * you, red when its run failed unseen, a green spinner while it runs, a green ring while it waits
  * on its own background work, blue while unread. Line two, when there is one, says what it needs or does.
  */
-function ChatStatusMark(props: {
-  readonly entry: DrawerChat;
+export function ChatStatusMark(props: {
+  readonly entry: Pick<DrawerChat, "state"> & { readonly item: { readonly unread: boolean } };
   /** The dot's diameter; the spinner and ring take a step more. */
   readonly size: number;
 }) {

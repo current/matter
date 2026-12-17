@@ -51,6 +51,7 @@ import {
   type ChatParams,
 } from "../navigation/matterRoutes";
 import { openChatAction } from "../navigation/chatPlacement";
+import { useHomeNavigation } from "../navigation/homeNavigation";
 import { setZenMode, useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useCompactPageBar, useTabletopDeck } from "../navigation/useShellLayout";
@@ -517,6 +518,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const railTitle = useSideStatusBar() ? "" : undefined;
   const chatTitle = useBotChatTitle(chat, subtitle) ?? railTitle;
   const minimal = chrome?.zen === true;
+  // Over the Home navigation's page a bot's chat keeps Back and More, its Computer inside More.
+  const homeNav = useHomeNavigation();
   const root = useMatterRootNavigation();
   // In a page a subagent has no stack to pop, so its Back opens the chat it runs under there,
   // as a split view's detail column pushes and pops inside itself.
@@ -576,7 +579,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
             ]
           : []),
         // The bot menu keeps Computer too, so a compact bar loses nothing.
-        ...(computer && !compact
+        ...(computer && !compact && !homeNav
           ? [
               withNativeGlassHeaderItem({
                 type: "button" as const,

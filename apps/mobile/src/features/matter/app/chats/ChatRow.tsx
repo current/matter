@@ -1,4 +1,4 @@
-import { ChatTile } from "../drawer/DrawerRows";
+import { ChatStatusMark, ChatTile } from "../drawer/DrawerRows";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -97,8 +97,8 @@ interface ChatRowProps {
   readonly detail?: ReactNode;
   readonly detailLabel?: string;
   /**
-   * The Home navigation's row, as Messages draws one: a larger leading tile, a bold title, and
-   * the date on the right while nothing runs or waits.
+   * The Home navigation's row, as Messages draws one: the state's mark in the leading gutter, a
+   * 44pt circle, the title in regular weight with the date on its right, and one line of preview.
    */
   readonly home?: boolean;
   /** In place of the project's tile, such as a bot's face. */
@@ -118,11 +118,9 @@ function ChatRowView(props: ChatRowProps) {
     m,
   );
   const locale = useLocale();
-  const time =
-    props.home && state.tone === "idle"
-      ? homeRowDate(item.activityAt, locale, gt)
-      : stateTime(state);
-  const trailing = label ? `${label} ${time}`.trim() : time;
+  // Home dates every row; its mark and line two say what a chat waits on or does.
+  const time = props.home ? homeRowDate(item.activityAt, locale, gt) : stateTime(state);
+  const trailing = label && !props.home ? `${label} ${time}`.trim() : time;
   const slot = props.home ? HOME_SLOT : ICON_SLOT;
   const iconSize = props.home ? HOME_SLOT : compact ? 22 : ICON_SLOT;
   const leading = props.selecting ? (
@@ -133,8 +131,8 @@ function ChatRowView(props: ChatRowProps) {
     />
   ) : props.leading ? (
     props.leading
-  ) : props.project ? (
-    <ChatTile project={props.project} size={iconSize} />
+  ) : props.project || props.home ? (
+    <ChatTile project={props.project} size={iconSize} round={props.home} />
   ) : (
     <ProviderIcon provider={item.driver ?? undefined} size={iconSize} />
   );
@@ -165,20 +163,25 @@ function ChatRowView(props: ChatRowProps) {
     (props.entry.detail || null);
   const detailText = compact ? null : (props.detail ?? said);
   // The unread (blue) or waiting-on-you (orange) dot ends line two, as in the drawer.
-  const dotView = badge ? (
-    <View
-      accessibilityElementsHidden
-      style={{
-        width: dot,
-        height: dot,
-        borderRadius: dot / 2,
-        alignSelf: "center",
-        backgroundColor: MatterColors[badge],
-      }}
-    />
-  ) : null;
+  const dotView =
+    badge && !props.home ? (
+      <View
+        accessibilityElementsHidden
+        style={{
+          width: dot,
+          height: dot,
+          borderRadius: dot / 2,
+          alignSelf: "center",
+          backgroundColor: MatterColors[badge],
+        }}
+      />
+    ) : null;
   const stateText = (
-    <MText variant="subheadline" color={STATE_COLOR[state.tone]} tabular>
+    <MText
+      variant="subheadline"
+      color={props.home ? "tertiaryLabel" : STATE_COLOR[state.tone]}
+      tabular
+    >
       {trailing}
     </MText>
   );
@@ -213,12 +216,14 @@ function ChatRowView(props: ChatRowProps) {
       }}
       style={[
         styles.row,
-        {
-          paddingLeft: props.margins.left,
-          paddingRight: props.margins.right,
-          minHeight: props.home ? 76 : compact ? 44 : 66,
-          backgroundColor: props.ground,
-        },
+        props.home
+          ? { gap: 0, paddingRight: HOME_EDGE, minHeight: HOME_PITCH }
+          : {
+              paddingLeft: props.margins.left,
+              paddingRight: props.margins.right,
+              minHeight: compact ? 44 : 66,
+            },
+        { backgroundColor: props.ground },
       ]}
     >
       {({ pressed }) => (
@@ -237,6 +242,12 @@ function ChatRowView(props: ChatRowProps) {
               ]}
             />
           ) : null}
+          {props.home ? (
+            // Where Messages keeps its unread dot: the row's state, or nothing at rest.
+            <View style={[styles.gutter, stacked ? styles.leadingTop : null]}>
+              <ChatStatusMark entry={props.entry} size={dot + 1} />
+            </View>
+          ) : null}
           <View
             style={[
               styles.leading,
@@ -246,11 +257,20 @@ function ChatRowView(props: ChatRowProps) {
           >
             {leading}
           </View>
-          <View style={[styles.body, props.entry.last || props.inset ? null : styles.separator]}>
+          <View
+            style={[
+              styles.body,
+              props.home
+                ? styles.homeBody
+                : props.entry.last || props.inset
+                  ? null
+                  : styles.separator,
+            ]}
+          >
             <View style={styles.line}>
               <MText
                 numberOfLines={stacked ? 3 : 1}
-                weight={props.home || item.unread || needs ? "600" : undefined}
+                weight={!props.home && (item.unread || needs) ? "600" : undefined}
                 color={quiet ? "secondaryInk" : "label"}
                 style={[styles.title, item.orchestrator === true && styles.titleHug]}
               >
@@ -277,7 +297,7 @@ function ChatRowView(props: ChatRowProps) {
                 <MText
                   variant="subheadline"
                   color="secondaryInk"
-                  numberOfLines={2}
+                  numberOfLines={props.home ? 1 : 2}
                   style={styles.title}
                 >
                   {detailText}
@@ -419,8 +439,10 @@ function homeRowDate(activityAt: string, locale: string, gt: ReturnType<typeof u
       return gt`Yesterday`;
     case "week":
       return at.toLocaleDateString(locale, { weekday: "long" });
+    case "year":
+      return at.toLocaleDateString(locale, { day: "numeric", month: "short" });
     case "older":
-      return at.toLocaleDateString(locale, { day: "numeric", month: "numeric", year: "2-digit" });
+      return at.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
   }
 }
 
@@ -523,8 +545,14 @@ function SwipeTiles(props: {
 const ROW_GAP = 12;
 // One-line rows draw a smaller icon in the same slot, so every row's text starts on one edge.
 const ICON_SLOT = 30;
-// Messages' row: a 44pt face or tile.
+// Messages' row: a 44pt face or circle after a gutter for the unread dot, on an 80pt pitch.
 const HOME_SLOT = 44;
+const HOME_EDGE = 22;
+const HOME_GAP = 16;
+const HOME_PITCH = 80;
+
+/** Where a home row's title starts, for the rows in its list that line up with it. */
+export const HOME_TEXT_INSET = HOME_EDGE + HOME_SLOT + HOME_GAP;
 
 /** Where a row's title starts, for rows in the same list that line up with it. */
 export function chatRowTextInset(margin: number): number {
@@ -536,6 +564,8 @@ const styles = StyleSheet.create({
   insetHighlight: { left: 8, right: 8, borderRadius: 12, borderCurve: "continuous" },
   leading: { alignItems: "center", justifyContent: "center" },
   leadingTop: { justifyContent: "flex-start", paddingTop: ICON_TOP },
+  gutter: { width: HOME_EDGE, alignItems: "center", justifyContent: "center" },
+  homeBody: { marginLeft: HOME_GAP },
   body: { flex: 1, minWidth: 0, justifyContent: "center", paddingVertical: 10, gap: 2 },
   separator: {
     borderBottomWidth: StyleSheet.hairlineWidth,

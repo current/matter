@@ -15,9 +15,9 @@ import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/u
 import { useMatterBots } from "../api/matterBots";
 import { useAsideList } from "../aside/asideStore";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
-import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { ChatRow, closeOpenChatRow, HOME_TEXT_INSET, type ChatEntry } from "../chats/ChatRow";
 import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
-import { ChatsSectionHeader, ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
+import { ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useBotModeContext } from "../botmode/useBotModeData";
@@ -39,7 +39,8 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
-import type { HomeBotRef } from "./homeList";
+import { useAccountFirstName } from "./accountName";
+import { homeAccountSymbol, type HomeBotRef } from "./homeList";
 
 type MenuAction = Extract<
   Extract<NativeStackHeaderItem, { type: "menu" }>["menu"]["items"][number],
@@ -51,9 +52,9 @@ const ROW_FACE = 44;
 
 /**
  * The Home navigation's root page, as Messages lays out a list of conversations: the primary
- * bot's face over the chats and bots, filed in the sidebar's sections. Every chat pushes over it
- * with Back; New chat, Search, the destinations and Settings sit in the bar (the Duo's vertical
- * bar, or the iPhone's toolbar).
+ * bot's face over one flat list of the chats and the other bots. Every chat pushes over it with
+ * Back; New chat and Search lead the bar (the Duo's vertical bar, or the iPhone's toolbar), the
+ * destinations and the account disc end it.
  */
 export function HomeNavPage() {
   const gt = useGT();
@@ -72,8 +73,11 @@ export function HomeNavPage() {
   const crew = useBotModeContext().data.crew;
   const primary = crew.find((bot) => bot.entry.bot.primary) ?? null;
   const botByKey = new Map(crew.map((bot) => [rowKey(bot), bot]));
+  // The primary bot heads the page, so the list never repeats it.
   const botsKey = JSON.stringify(
-    crew.map((bot) => [rowKey(bot), bot.entry.bot.id, bot.entry.environmentId, bot.name]),
+    crew
+      .filter((bot) => bot !== primary)
+      .map((bot) => [rowKey(bot), bot.entry.bot.id, bot.entry.environmentId, bot.name]),
   );
   const bots = useMemo(
     () =>
@@ -106,6 +110,7 @@ export function HomeNavPage() {
   );
   const hasPrimary = primary !== null;
   const hasCanvas = chrome?.sections.includes("CanvasTab") ?? false;
+  const accountSymbol = homeAccountSymbol(useAccountFirstName());
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's items are native UIBarButtonItems, set through the navigator's options
   useLayoutEffect(() => {
@@ -126,7 +131,7 @@ export function HomeNavPage() {
         type: "button",
         label: "",
         accessibilityLabel: gt`New chat`,
-        icon: { type: "sfSymbol", name: "square.and.pencil" },
+        icon: { type: "sfSymbol", name: "plus" },
         identifier: "home-new-chat",
         onPress: () => onSection("HomeTab"),
       },
@@ -181,7 +186,7 @@ export function HomeNavPage() {
         type: "button",
         label: "",
         accessibilityLabel: gt`Settings`,
-        icon: { type: "sfSymbol", name: "person.crop.circle" },
+        icon: { type: "sfSymbol", name: accountSymbol as never },
         identifier: "home-settings",
         onPress: () => onSection("SettingsTab"),
       },
@@ -196,7 +201,18 @@ export function HomeNavPage() {
       unstable_headerToolbarItems: () => toolbar,
     };
     navigation.setOptions(options);
-  }, [navigation, gt, large, hasPrimary, hasBots, hasAside, hasCanvas, needsYou, needsYouText]);
+  }, [
+    navigation,
+    gt,
+    large,
+    hasPrimary,
+    hasBots,
+    hasAside,
+    hasCanvas,
+    needsYou,
+    needsYouText,
+    accountSymbol,
+  ]);
 
   const { connectionState } = useWorkspaceConnectionState();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
@@ -228,7 +244,7 @@ export function HomeNavPage() {
       <LegendList
         renderScrollComponent={NativeScrollView}
         data={entries}
-        estimatedItemSize={76}
+        estimatedItemSize={80}
         // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
         extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}:${botsKey}`}
         recycleItems={false}
@@ -255,9 +271,8 @@ export function HomeNavPage() {
           ) : undefined
         }
         renderItem={({ item: entry }) => {
-          if (entry.type === "section") {
-            return <ChatsSectionHeader entry={entry} margins={margins} nowMs={nowMs} />;
-          }
+          // The home list has no section headers.
+          if (entry.type === "section") return null;
           if (entry.type === "more") {
             return (
               <ShowMoreRow
@@ -265,6 +280,7 @@ export function HomeNavPage() {
                 loading={archived.loading}
                 failed={archived.failed}
                 margins={margins}
+                textInset={HOME_TEXT_INSET}
                 onPress={archived.showMore}
               />
             );
@@ -289,7 +305,8 @@ export function HomeNavPage() {
                     motion="static"
                   />
                 }
-                detail={bot.lastLine ?? undefined}
+                // At rest the bot's last reply; while it works or waits, what it is doing.
+                detail={entry.state.tone === "idle" ? (bot.lastLine ?? undefined) : undefined}
               />
             );
           }
@@ -358,7 +375,7 @@ function HomeHero(props: { readonly bot: BotModeBot; readonly onOpen: () => void
             <MSymbol name="star.fill" size={13} weight="semibold" color="white" />
           </View>
         </View>
-        <MText variant="headline" numberOfLines={1}>
+        <MText variant="subheadline" numberOfLines={1}>
           {bot.name}
         </MText>
       </Pressable>
@@ -383,7 +400,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { paddingTop: 120 },
   selection: { paddingHorizontal: 12 },
-  hero: { alignItems: "center", paddingTop: 8, paddingBottom: 16 },
+  hero: { alignItems: "center", paddingTop: 8, paddingBottom: 18 },
   heroButton: { alignItems: "center", gap: 8, paddingHorizontal: 16 },
   star: {
     position: "absolute",
