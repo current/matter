@@ -10,6 +10,7 @@ import {
   composerModelLabel,
   ACCESSIBILITY_STEP,
   SUBHEADLINE_RAMP,
+  botPillMetrics,
   buildModelMenuActions,
   buildPlusMenuActions,
   canSendDuringDictation,
@@ -512,6 +513,41 @@ describe("composerCircleLook", () => {
       ink: "#636366",
       glyph: "wave",
     });
+  });
+
+  it("uses an inverted monochrome circle with a phone glyph in the bot pill", () => {
+    expect(look({ kind: "voice", dark: true, pill: true, voiceFill: "#0A60D0" })).toEqual({
+      fill: "#FFFFFF",
+      ink: "#000000",
+      glyph: "phone",
+    });
+    expect(look({ kind: "voice", dark: false, pill: true, voiceFill: "#0A60D0" })).toEqual({
+      fill: "#000000",
+      ink: "#FFFFFF",
+      glyph: "phone",
+    });
+    expect(look({ kind: "send", dark: true, pill: true })).toEqual({
+      fill: "#FFFFFF",
+      ink: "#000000",
+      glyph: "arrow",
+    });
+    expect(look({ kind: "stop", dark: false, pill: true })).toEqual({
+      fill: "#000000",
+      ink: "#FFFFFF",
+      glyph: "stop",
+    });
+    expect(look({ kind: "voice", disabled: true, dark: true, pill: true })).toEqual({
+      fill: "#2C2C2E",
+      ink: "#636366",
+      glyph: "phone",
+    });
+  });
+});
+
+describe("botPillMetrics", () => {
+  it("builds a 56pt resting capsule with concentric 40pt discs at 44pt targets", () => {
+    expect(botPillMetrics(44)).toEqual({ pad: 6, height: 56, radius: 28, disc: 40 });
+    expect(botPillMetrics(56)).toEqual({ pad: 6, height: 68, radius: 34, disc: 52 });
   });
 });
 

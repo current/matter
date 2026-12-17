@@ -10,6 +10,7 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  isMatterBotFamilyThread,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
 } from "@t3tools/contracts";
@@ -443,7 +444,9 @@ export function useComposerController(input: {
 
   // A bot's chat is a conversation: its model and effort live in the bot's menu, and the +
   // menu keeps to attachments. A Plan or Goal mode still shows, so the reader can leave it.
-  const botChat = useBotChat() !== null && thread !== null;
+  const botPresentation = useBotChat();
+  const botChat =
+    thread !== null && (botPresentation !== null || isMatterBotFamilyThread(thread.shell));
   // A bot's chat is the bot's to run; Orchestrate is for agent chats.
   const orchestrate = botChat ? null : source.orchestrate;
 
@@ -706,7 +709,7 @@ export function useComposerController(input: {
     switch (circleKind) {
       case "stop":
         return {
-          label: gt`Stop agent`,
+          label: botChat ? gt`Stop` : gt`Stop agent`,
           hint: undefined,
           disabled: !(thread?.canOperate ?? false),
           busy: false,
@@ -725,8 +728,8 @@ export function useComposerController(input: {
         };
       case "voice":
         return {
-          label: gt`Voice Mode`,
-          hint: gt`Talk with the agent hands-free`,
+          label: botChat ? gt`Start voice` : gt`Voice Mode`,
+          hint: botChat ? gt`Talk hands-free` : gt`Talk with the agent hands-free`,
           disabled: !source.canOperate,
           busy: false,
           onPress: openVoiceMode,
@@ -741,21 +744,24 @@ export function useComposerController(input: {
         };
     }
   })();
-  // While a reply streams, Voice Mode sits beside Stop instead of taking the circle's place.
-  const voiceBesideStop = showsVoiceBesideStop({
-    circleKind,
-    voiceModeAvailable,
-    voiceModeSupported,
-    target: voiceTarget,
-    dictating,
-  })
-    ? {
-        label: gt`Voice Mode`,
-        hint: gt`Talk with the agent while it works`,
-        disabled: !source.canOperate || (voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey),
-        onPress: openVoiceMode,
-      }
-    : null;
+  // While a reply streams, Voice Mode sits beside Stop instead of taking the circle's place
+  // in agent chats; the bot pill keeps its single trailing circle.
+  const voiceBesideStop =
+    !botChat &&
+    showsVoiceBesideStop({
+      circleKind,
+      voiceModeAvailable,
+      voiceModeSupported,
+      target: voiceTarget,
+      dictating,
+    })
+      ? {
+          label: gt`Voice Mode`,
+          hint: gt`Talk with the agent while it works`,
+          disabled: !source.canOperate || (voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey),
+          onPress: openVoiceMode,
+        }
+      : null;
   const followUpActions =
     circleKind === "send" && sendPresentation.offersFollowUpChoice && sendPresentation.action
       ? [sendPresentation.action, sendPresentation.alternate]

@@ -28,6 +28,7 @@ import { MText } from "../ui/MText";
 import { MatterColors, useMatterTintBubble } from "../ui/tokens";
 import {
   COMPOSER_CHIP_TEXT_MAX_SCALE,
+  botPillMetrics,
   composerCircleLook,
   type ComposerCircleKind,
 } from "./composerLogic";
@@ -36,6 +37,13 @@ import type { ComposerMetrics } from "./useComposerMetrics";
 
 /** Sleeve's placeholder grey, a neutral one rather than the theme's blue-grey. */
 export const COMPOSER_QUIET_INK = { light: "#636363", dark: "#98989D" } as const;
+
+// Slightly lighter translucent discs for + and mic inside the bot pill's glass capsule.
+const PILL_DISC_FILL = {
+  light: "rgba(0, 0, 0, 0.075)",
+  dark: "rgba(255, 255, 255, 0.11)",
+} as const;
+const PILL_DISC_INK = { light: "#3A3A3C", dark: "#D1D1D6" } as const;
 
 /** The field's placeholder ink, also used for prediction and the context count. */
 export function useComposerQuietInk(): ColorValue {
@@ -118,14 +126,19 @@ export function ComposerPlus(props: {
   readonly metrics: ComposerMetrics;
   readonly actions: MenuAction[];
   readonly disabled: boolean;
+  readonly pill?: boolean;
   readonly onPick: (id: string) => void;
 }) {
   const gt = useGT();
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const disc = botPillMetrics(props.metrics.target).disc;
   const accessibility: AccessibilityProps = {
     accessible: true,
     accessibilityRole: "button",
     accessibilityLabel: gt`Add`,
-    accessibilityHint: gt`Attach files or change the model and mode`,
+    accessibilityHint: props.pill
+      ? gt`Attach photos or files`
+      : gt`Attach files or change the model and mode`,
     accessibilityState: { disabled: props.disabled },
   };
   const glyph = (
@@ -140,8 +153,29 @@ export function ComposerPlus(props: {
         },
       ]}
     >
-      {/* Sleeve draws its + 12pt wide, a step under the mic. */}
-      <MSymbol name="plus" size={Math.round(props.metrics.glyph * 0.8)} color="label" />
+      {props.pill ? (
+        <View
+          style={[
+            styles.center,
+            {
+              width: disc,
+              height: disc,
+              borderRadius: disc / 2,
+              backgroundColor: PILL_DISC_FILL[scheme],
+            },
+          ]}
+        >
+          <MSymbol
+            name="plus"
+            size={Math.round(disc * 0.45)}
+            weight="medium"
+            tintColor={PILL_DISC_INK[scheme]}
+          />
+        </View>
+      ) : (
+        /* Sleeve draws its + 12pt wide, a step under the mic. */
+        <MSymbol name="plus" size={Math.round(props.metrics.glyph * 0.8)} color="label" />
+      )}
     </View>
   );
   if (props.disabled) return glyph;
@@ -309,13 +343,20 @@ export function ComposerMic(props: {
   readonly disabled: boolean;
   readonly rawAudio?: boolean;
   readonly openSettings?: boolean;
+  readonly pill?: boolean;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
   const motion = useComposerMotion();
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const size = props.metrics.target;
+  const disc = botPillMetrics(size).disc;
   return (
-    <Animated.View entering={motion.glyphEntering} exiting={motion.glyphExiting} style={styles.mic}>
+    <Animated.View
+      entering={motion.glyphEntering}
+      exiting={motion.glyphExiting}
+      style={props.pill ? undefined : styles.mic}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -331,10 +372,35 @@ export function ComposerMic(props: {
         onPress={props.onPress}
         style={({ pressed }) => [
           styles.center,
-          { width: size, height: size, opacity: props.disabled ? 0.35 : pressed ? 0.45 : 1 },
+          {
+            width: size,
+            height: size,
+            opacity: props.disabled ? 0.35 : pressed ? (props.pill ? 0.6 : 0.45) : 1,
+          },
         ]}
       >
-        <MicGlyph size={props.metrics.glyph} />
+        {props.pill ? (
+          <View
+            style={[
+              styles.center,
+              {
+                width: disc,
+                height: disc,
+                borderRadius: disc / 2,
+                backgroundColor: PILL_DISC_FILL[scheme],
+              },
+            ]}
+          >
+            <MSymbol
+              name="mic.fill"
+              size={Math.round(disc * 0.45)}
+              weight="medium"
+              tintColor={PILL_DISC_INK[scheme]}
+            />
+          </View>
+        ) : (
+          <MicGlyph size={props.metrics.glyph} />
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -373,7 +439,8 @@ export function ComposerVoiceBesideStop(props: {
   );
 }
 
-const CIRCLE_SYMBOL: Record<"arrow" | "stop" | "play", SFSymbol> = {
+const CIRCLE_SYMBOL: Record<"phone" | "arrow" | "stop" | "play", SFSymbol> = {
+  phone: "phone.fill",
   arrow: "arrow.up",
   stop: "stop.fill",
   play: "play.fill",
@@ -392,6 +459,7 @@ export function ComposerCircle(props: {
   readonly accessibilityHint?: string;
   readonly disabled: boolean;
   readonly busy?: boolean;
+  readonly pill?: boolean;
   readonly onPress: () => void;
   /** Long press offers these (Queue, Steer, Restart) while a turn runs. */
   readonly menu?: {
@@ -424,10 +492,11 @@ export function ComposerCircle(props: {
       live = false;
     };
   }, [leavingStop, props.kind]);
-  const circle = metrics.circle;
+  const pill = props.pill === true;
+  const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
   const busy = props.busy === true;
   const voiceFill = useMatterTintBubble();
-  const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark, voiceFill });
+  const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark, voiceFill, pill });
   const pressed = useSharedValue(0);
   const press = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - 0.08 * pressed.get() }],
@@ -435,6 +504,14 @@ export function ComposerCircle(props: {
   const pressTo = (to: number) => {
     if (motion.reduced) return;
     pressed.set(withTiming(to, { duration: to === 1 ? 90 : 160 }));
+  };
+  const symbolSize = (glyph: "phone" | "arrow" | "stop" | "play") => {
+    if (!pill) {
+      return glyph === "stop" ? Math.round(metrics.circleGlyph * 0.72) : metrics.circleGlyph;
+    }
+    if (glyph === "stop") return Math.round(circle * 0.36);
+    if (glyph === "play") return Math.round(circle * 0.42);
+    return Math.round(circle * 0.45);
   };
   const button = (
     <Pressable
@@ -476,9 +553,7 @@ export function ComposerCircle(props: {
           ) : (
             <MSymbol
               name={CIRCLE_SYMBOL[look.glyph]}
-              size={
-                look.glyph === "stop" ? Math.round(metrics.circleGlyph * 0.72) : metrics.circleGlyph
-              }
+              size={symbolSize(look.glyph)}
               weight={look.glyph === "arrow" ? "bold" : "semibold"}
               tintColor={look.ink}
             />

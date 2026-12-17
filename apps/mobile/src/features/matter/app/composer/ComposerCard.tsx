@@ -9,7 +9,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withSpring,
-  type SharedValue,
 } from "react-native-reanimated";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../../../components/ComposerEditor";
@@ -28,7 +27,12 @@ import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
 import { ComposerPad } from "./ComposerPad";
 import { ComposerFold } from "./ComposerFold";
-import { COMPOSER_MODE_COPY, composerEditorMetrics, composerRowChips } from "./composerLogic";
+import {
+  COMPOSER_MODE_COPY,
+  botPillMetrics,
+  composerEditorMetrics,
+  composerRowChips,
+} from "./composerLogic";
 import { ComposerNotices } from "./ComposerNotices";
 import {
   ComposerCircle,
@@ -65,13 +69,18 @@ const COMPACT_CHIP_WIDTH = 102;
 let lastRowWidth = 0;
 // Plan and Goal read in the card's blue; dark mode lifts it so the words keep their contrast.
 const MODE_INK = { light: "#3F6496", dark: "#8EAEDB" } as const;
+// Horizontal breathing room around the bot pill's field: 10pt from the + disc, 8pt to the mic disc.
+const PILL_FIELD_LEFT = 8;
+const PILL_FIELD_RIGHT = 6;
+
+export type ComposerVariant = "default" | "bot-pill";
 
 export interface ComposerPrediction {
   readonly text: string | null;
   readonly accept: () => void;
 }
 
-/** Sleeve's two-row composer card, with what it needs to say folding in above it. */
+/** Sleeve's two-row composer card, or a one-line glass pill in bot chats, with notices above it. */
 export function ComposerCard(props: {
   readonly controller: ComposerController;
   readonly editorRef: RefObject<ComposerEditorHandle | null>;
@@ -87,6 +96,8 @@ export function ComposerCard(props: {
   readonly grow?: boolean;
   /** Voice Mode runs in this chat: the field is for typing beside it, as the desktop says. */
   readonly voice?: boolean;
+  /** Bot chats use the one-line glass pill; agent chats and drafts keep the two-row card. */
+  readonly variant?: ComposerVariant;
 }) {
   const metrics = useComposerMetrics();
   const bottom = useCardBottomPadding();
@@ -94,7 +105,8 @@ export function ComposerCard(props: {
   const margin = useLayoutMargin();
   const { controller } = props;
   const replying = useMatterReply(props.replyKey) !== null;
-  const inline = useInlineRow(controller, props.grow === true, props.prediction?.text != null);
+  const pill = props.variant === "bot-pill";
+  const pillMetrics = botPillMetrics(metrics.target);
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
       <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
@@ -137,31 +149,47 @@ export function ComposerCard(props: {
           </View>
         ) : null}
         <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
-        <ComposerSurface radius={metrics.radius} style={props.grow ? styles.grow : undefined}>
+        <ComposerSurface
+          radius={pill ? pillMetrics.radius : metrics.radius}
+          style={props.grow ? styles.grow : undefined}
+        >
           {props.replyKey === null ? null : (
             <ReplyFocusBridge replyKey={props.replyKey} editorRef={props.editorRef} />
           )}
           <Attachments controller={controller} metrics={metrics} />
-          <EditorRow
-            controller={controller}
-            metrics={metrics}
-            editorRef={props.editorRef}
-            hidden={props.hidden}
-            prediction={props.prediction}
-            autoFocus={props.autoFocus}
-            voice={props.voice === true}
-            replying={replying}
-            inline={inline}
-          />
-          {props.grow ? (
-            <ComposerPad controller={controller} onType={() => props.editorRef.current?.focus()} />
-          ) : null}
-          <ControlRow
-            controller={controller}
-            metrics={metrics}
-            padMic={props.grow === true}
-            inline={inline}
-          />
+          {pill ? (
+            <BotPillBody
+              controller={controller}
+              metrics={metrics}
+              editorRef={props.editorRef}
+              hidden={props.hidden}
+              prediction={props.prediction}
+              autoFocus={props.autoFocus}
+              voice={props.voice === true}
+              replying={replying}
+              grow={props.grow === true}
+            />
+          ) : (
+            <>
+              <EditorRow
+                controller={controller}
+                metrics={metrics}
+                editorRef={props.editorRef}
+                hidden={props.hidden}
+                prediction={props.prediction}
+                autoFocus={props.autoFocus}
+                voice={props.voice === true}
+                replying={replying}
+              />
+              {props.grow ? (
+                <ComposerPad
+                  controller={controller}
+                  onType={() => props.editorRef.current?.focus()}
+                />
+              ) : null}
+              <ControlRow controller={controller} metrics={metrics} padMic={props.grow === true} />
+            </>
+          )}
         </ComposerSurface>
         <Previews controller={controller} />
       </LayoutAnimationConfig>
@@ -251,60 +279,136 @@ function Attachments(props: {
   );
 }
 
-interface InlineRow {
-  /** 1 while the card is one row (the controls beside the field), 0 as two; springs between. */
-  readonly progress: SharedValue<number>;
-  /** Whether the row rests inline, so the field is only as wide as the room between its buttons. */
-  readonly on: boolean;
-  readonly onWrap: (wraps: boolean) => void;
-  /** Whether even the short placeholder outgrows the inline field (the largest text sizes). */
-  readonly onCramped: (cramped: boolean) => void;
-}
-
-/**
- * A bot's chat keeps an empty draft to one row, as Messages does: + before the field, the mic and
- * Voice Mode after it. Once the text wraps the card takes its two rows until the draft is cleared,
- * so a line that fits the wider field never flips it back. At the largest text sizes, where even
- * the short placeholder can't fit between the buttons, it keeps its two rows.
- */
-function useInlineRow(controller: ComposerController, pad: boolean, ghost: boolean): InlineRow {
-  const bot = useBotChat();
-  const reduced = useReducedMotion();
-  const [wrapped, setWrapped] = useState(false);
-  const [cramped, setCramped] = useState(false);
-  const empty = controller.draft.text.length === 0;
-  if (wrapped && empty) setWrapped(false);
-  const { chips, voice } = controller;
-  const dictating =
+function isDictationShown(controller: ComposerController): boolean {
+  const { voice } = controller;
+  return (
     voice.dictating ||
     voice.controller.state.phase === "transcribing" ||
     voice.controller.state.phase === "post-processing" ||
-    voice.controller.state.phase === "preparing";
-  const on =
-    bot !== null &&
-    controller.thread !== null &&
-    !pad &&
-    !ghost &&
-    !dictating &&
-    !wrapped &&
-    !cramped &&
-    chips.mode === null &&
-    chips.orchestrate === null &&
-    chips.model === null &&
-    chips.compact === null;
-  const progress = useSharedValue(on ? 1 : 0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- springs the card's row layout on the UI thread when it changes shape
-  useEffect(() => {
-    progress.set(reduced ? (on ? 1 : 0) : withSpring(on ? 1 : 0, COMPOSER_GROW_SPRING));
-  }, [on, reduced, progress]);
-  return {
-    progress,
-    on,
-    onWrap: (wraps) => {
-      if (wraps && on) setWrapped(true);
-    },
-    onCramped: setCramped,
-  };
+    voice.controller.state.phase === "preparing"
+  );
+}
+
+/**
+ * The bot chat's one-line glass pill: leading + disc, growing field, trailing mic disc and
+ * monochrome Voice / Send / Stop circle. Multi-line text grows the capsule upward while keeping
+ * the discs anchored at the bottom; dictation swaps the row in place.
+ */
+function BotPillBody(props: {
+  readonly controller: ComposerController;
+  readonly metrics: ComposerMetrics;
+  readonly editorRef: RefObject<ComposerEditorHandle | null>;
+  readonly hidden: boolean;
+  readonly prediction: ComposerPrediction | null;
+  readonly autoFocus: boolean;
+  readonly voice: boolean;
+  readonly replying: boolean;
+  readonly grow: boolean;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const dark = useColorScheme() === "dark";
+  const { controller, metrics } = props;
+  const { voice, circle, chips } = controller;
+  const pill = botPillMetrics(metrics.target);
+  const dictationShown = isDictationShown(controller);
+  const rowMic = voice.showsMic && !props.grow;
+  return (
+    <>
+      {chips.mode !== null ? (
+        <View style={[styles.pillModeRow, { paddingHorizontal: pill.pad + 4 }]}>
+          <ComposerQuietChip
+            metrics={metrics}
+            label={messages(COMPOSER_MODE_COPY[chips.mode.mode].label)}
+            accessibilityLabel={gt`Mode: ${{ mode: messages(COMPOSER_MODE_COPY[chips.mode.mode].label) }}`}
+            accessibilityHint={gt`Changes how the agent works on your next message`}
+            symbol={COMPOSER_MODE_COPY[chips.mode.mode].symbol}
+            ink={dark ? MODE_INK.dark : MODE_INK.light}
+            actions={chips.mode.actions}
+            disabled={!chips.mode.canChange}
+            onPick={(id) => {
+              selectionHaptic();
+              chips.mode?.onPick(id);
+            }}
+          />
+        </View>
+      ) : null}
+      <View style={[styles.pillRow, { padding: pill.pad }]}>
+        {dictationShown ? (
+          <View style={styles.fill}>
+            <ComposerDictation
+              pill
+              metrics={metrics}
+              state={voice.controller.state}
+              statusLabel={voice.presentation.statusLabel}
+              elapsedSeconds={voice.controller.elapsedSeconds}
+              audioLevels={voice.controller.audioLevels}
+              canConfirm={voice.controller.state.phase === "recording"}
+              onCancel={voice.controller.cancel}
+              onConfirm={() => void voice.controller.stop()}
+              canSend={voice.canSend}
+              sendPending={voice.sendPending}
+              sendLabel={voice.sendLabel}
+              onSend={voice.send}
+            />
+          </View>
+        ) : (
+          <>
+            <ComposerPlus
+              pill
+              metrics={metrics}
+              actions={controller.plus.actions}
+              disabled={controller.plus.disabled}
+              onPick={(id) => {
+                selectionHaptic();
+                controller.plus.onPick(id);
+              }}
+            />
+            <EditorRow
+              pill
+              controller={controller}
+              metrics={metrics}
+              editorRef={props.editorRef}
+              hidden={props.hidden}
+              prediction={props.prediction}
+              autoFocus={props.autoFocus}
+              voice={props.voice}
+              replying={props.replying}
+            />
+            <View style={styles.pillTrailing}>
+              {rowMic ? (
+                <ComposerMic
+                  pill
+                  metrics={metrics}
+                  disabled={!controller.source.canOperate || controller.locked || voice.micBusy}
+                  rawAudio={voice.rawAudio}
+                  openSettings={
+                    voice.controller.state.phase === "error" &&
+                    voice.controller.state.errorAction === "settings"
+                  }
+                  onPress={() => void voice.start()}
+                />
+              ) : null}
+              <ComposerCircle
+                pill
+                kind={circle.kind}
+                metrics={metrics}
+                accessibilityLabel={circle.label}
+                {...(circle.hint ? { accessibilityHint: circle.hint } : {})}
+                disabled={circle.disabled}
+                busy={circle.busy}
+                onPress={circle.onPress}
+                {...(circle.menu ? { menu: circle.menu } : {})}
+              />
+            </View>
+          </>
+        )}
+      </View>
+      {props.grow ? (
+        <ComposerPad controller={controller} onType={() => props.editorRef.current?.focus()} />
+      ) : null}
+    </>
+  );
 }
 
 /** Row 1: the field, and the predicted next message as ghost text while the draft is empty. */
@@ -317,23 +421,14 @@ function EditorRow(props: {
   readonly autoFocus: boolean;
   readonly voice: boolean;
   readonly replying: boolean;
-  readonly inline: InlineRow;
+  readonly pill?: boolean;
 }) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
   const quietInk = useComposerQuietInk();
-  const { voice: voiceInput } = props.controller;
-  const inlineLeft = props.metrics.edgeInset + props.metrics.target + 4;
-  const inlineRight =
-    props.metrics.edgeInset + props.metrics.target * (voiceInput.showsMic ? 2 : 1) + 4;
-  const { progress } = props.inline;
-  const { textInset } = props.metrics;
-  const inset = useAnimatedStyle(() => ({
-    paddingLeft: textInset + (inlineLeft - textInset) * progress.get(),
-    paddingRight: textInset + (inlineRight - textInset) * progress.get(),
-  }));
   const fontFamily = useInterfaceFontFamilies().regular;
   const { controller, metrics, editorRef, hidden, prediction } = props;
+  const pill = props.pill === true;
   const [contentHeight, setContentHeight] = useState<number>(metrics.text.lineHeight);
   const [ghostHeight, setGhostHeight] = useState(0);
   const ghost = prediction?.text ?? null;
@@ -352,39 +447,45 @@ function EditorRow(props: {
   // The native placeholder is one line; at the largest text sizes the full copy would truncate.
   const [placeholderWraps, setPlaceholderWraps] = useState(false);
   const approvalPlaceholder = controller.thread?.approvalPlaceholder ?? null;
-  // A bot's chat is addressed to the bot, as a messenger's field names who it reaches.
   const botChat = useBotChat();
-  const bot = controller.thread === null ? null : botChat;
-  const fullPlaceholder =
-    bot === null
-      ? gt({ context: "composer" })`Ask Matter anything`
-      : gt({ context: "composer placeholder in a bot's chat" })`Message ${{ name: bot.name }}`;
-  const shortPlaceholder =
-    bot === null
-      ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
-      : gt({
-          context: "composer placeholder in a bot's chat at the largest text sizes",
-        })`Message`;
+  const botName = pill && controller.thread !== null ? botChat?.name.trim() || null : null;
+  const shortPlaceholder = pill
+    ? gt({ context: "composer placeholder in a bot's chat at the largest text sizes" })`Ask`
+    : gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`;
+  const fullPlaceholder = pill
+    ? botName !== null
+      ? gt({ context: "composer placeholder in a bot's chat" })`Ask ${{ name: botName }}`
+      : shortPlaceholder
+    : gt({ context: "composer" })`Ask Matter anything`;
   const placeholder =
     approvalPlaceholder ??
     (props.replying
       ? gt`Reply`
       : props.voice
         ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
-        : placeholderWraps
+        : placeholderWraps || (pill && botName === null)
           ? shortPlaceholder
           : fullPlaceholder);
   const field = useFieldHeight(editor.height - editorClip * 2);
   const measuresPlaceholder =
-    approvalPlaceholder === null && ghost === null && controller.draft.text.length === 0;
+    approvalPlaceholder === null &&
+    ghost === null &&
+    controller.draft.text.length === 0 &&
+    (!pill || botName !== null);
+  const fieldPaddingLeft = pill ? PILL_FIELD_LEFT : metrics.textInset;
+  const fieldPaddingRight = pill ? PILL_FIELD_RIGHT : metrics.textInset;
   return (
-    <Animated.View
+    <View
       style={[
-        styles.editorRow,
+        pill ? styles.pillField : styles.editorRow,
         {
-          minHeight: ghost === null ? undefined : CARD_PAD + Math.max(editor.height, ghostHeight),
+          paddingLeft: fieldPaddingLeft,
+          paddingRight: fieldPaddingRight,
+          minHeight:
+            ghost === null
+              ? undefined
+              : (pill ? 0 : CARD_PAD) + Math.max(editor.height, ghostHeight),
         },
-        inset,
       ]}
     >
       <Animated.View style={[styles.editorClip, { marginVertical: editorClip }, field.style]}>
@@ -424,7 +525,6 @@ function EditorRow(props: {
           onContentSizeChange={({ height }) => {
             field.drive(editorFor(height).height - editorClip * 2);
             setContentHeight(height);
-            props.inline.onWrap(height > metrics.text.lineHeight * 1.5);
           }}
           style={[styles.editor, { height: editor.frameHeight, top: -editorClip }]}
           textStyle={{
@@ -440,13 +540,7 @@ function EditorRow(props: {
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          // Measured in the field it shows in: inline, between + and the mic.
-          style={[
-            styles.measure,
-            props.inline.on
-              ? { left: inlineLeft, right: inlineRight }
-              : { left: metrics.textInset, right: metrics.textInset },
-          ]}
+          style={[styles.measure, { left: fieldPaddingLeft, right: fieldPaddingRight }]}
         >
           <MText
             allowFontScaling={false}
@@ -457,30 +551,18 @@ function EditorRow(props: {
           </MText>
         </View>
       ) : null}
-      {measuresPlaceholder && bot !== null ? (
-        // Always measured inline, so taking two rows never makes it fit and flip back.
-        <View
-          pointerEvents="none"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={[styles.measure, { left: inlineLeft, right: inlineRight }]}
-        >
-          <MText
-            allowFontScaling={false}
-            style={metrics.text}
-            onTextLayout={(event) => props.inline.onCramped(event.nativeEvent.lines.length > 1)}
-          >
-            {shortPlaceholder}
-          </MText>
-        </View>
-      ) : null}
       {ghost === null ? null : (
         <View
           pointerEvents="box-none"
           onLayout={(event) => setGhostHeight(Math.ceil(event.nativeEvent.layout.height))}
           style={[
             styles.ghost,
-            { paddingVertical: metrics.editorInset, paddingHorizontal: metrics.textInset },
+            {
+              top: pill ? 0 : CARD_PAD,
+              paddingVertical: metrics.editorInset,
+              paddingLeft: fieldPaddingLeft,
+              paddingRight: fieldPaddingRight,
+            },
           ]}
         >
           <MText
@@ -516,7 +598,7 @@ function EditorRow(props: {
           </View>
         </View>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -529,26 +611,15 @@ function ControlRow(props: {
   readonly controller: ComposerController;
   readonly metrics: ComposerMetrics;
   readonly padMic: boolean;
-  readonly inline: InlineRow;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const dark = useColorScheme() === "dark";
   const { controller, metrics } = props;
   const [rowWidth, setRowWidth] = useState(() => lastRowWidth);
-  const { progress } = props.inline;
-  const { target } = metrics;
-  // One row, the controls ride up over the field's line; the field's own insets clear them.
-  const tuck = useAnimatedStyle(() => ({
-    marginTop: -ROW_TUCK - (target - ROW_TUCK) * progress.get(),
-  }));
   const { voice, circle, chips } = controller;
   const rowMic = voice.showsMic && !props.padMic;
-  const dictationShown =
-    voice.dictating ||
-    voice.controller.state.phase === "transcribing" ||
-    voice.controller.state.phase === "post-processing" ||
-    voice.controller.state.phase === "preparing";
+  const dictationShown = isDictationShown(controller);
   const voiceBeside = controller.voiceBesideStop;
   const rowTargets = 2 + (rowMic ? 1 : 0) + (voiceBeside ? 1 : 0);
   const freeWidth = rowWidth - metrics.edgeInset * 2 - metrics.target * rowTargets;
@@ -561,7 +632,7 @@ function ControlRow(props: {
     compactWidth: chips.compact ? COMPACT_CHIP_WIDTH : 0,
   });
   return (
-    <Animated.View
+    <View
       pointerEvents="box-none"
       onLayout={(event) => {
         lastRowWidth = event.nativeEvent.layout.width;
@@ -573,8 +644,8 @@ function ControlRow(props: {
           minHeight: metrics.target,
           paddingHorizontal: metrics.edgeInset,
           paddingBottom: ROW_FOOT,
+          marginTop: -ROW_TUCK,
         },
-        tuck,
       ]}
     >
       {dictationShown ? (
@@ -702,7 +773,7 @@ function ControlRow(props: {
           />
         </>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -784,6 +855,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(120, 120, 128, 0.16)",
   },
   controlRow: { flexDirection: "row", alignItems: "center" },
+  pillModeRow: { flexDirection: "row", alignItems: "center", paddingTop: 2, marginBottom: -8 },
+  pillRow: { flexDirection: "row", alignItems: "flex-end" },
+  pillField: { flex: 1, minWidth: 0 },
+  pillTrailing: { flexDirection: "row", alignItems: "center", gap: 4 },
   chips: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
   fill: { flex: 1, minWidth: 0 },
   readOnly: {

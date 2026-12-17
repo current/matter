@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { isMatterBotFamilyThread, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { runOnJS, runOnUI } from "react-native-reanimated";
 
@@ -141,6 +141,7 @@ function ThreadComposerBody(
         autoFocus={autoFocus}
         grow={props.grow === true}
         voice={voice}
+        variant={isMatterBotFamilyThread(thread.shell) ? "bot-pill" : "default"}
       />
     </>
   );

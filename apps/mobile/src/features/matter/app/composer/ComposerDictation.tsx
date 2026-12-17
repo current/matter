@@ -21,7 +21,7 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "../../../voice-input/voiceInputMete
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import { composerCircleLook } from "./composerLogic";
+import { botPillMetrics, composerCircleLook } from "./composerLogic";
 import { useComposerQuietInk } from "./ComposerRow";
 import type { ComposerMetrics } from "./useComposerMetrics";
 
@@ -96,6 +96,7 @@ export function ComposerDictation(props: {
   readonly sendPending?: boolean;
   readonly sendLabel?: string;
   readonly onSend?: () => void;
+  readonly pill?: boolean;
 }) {
   const gt = useGT();
   const quietInk = useComposerQuietInk();
@@ -105,7 +106,9 @@ export function ComposerDictation(props: {
   const seconds = Math.max(0, Math.floor(props.elapsedSeconds));
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const showsWaveform = recording && !metrics.accessibilitySize;
-  const circle = metrics.circle;
+  const pill = props.pill === true;
+  const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
+  const glyphSize = pill ? Math.round(circle * 0.45) : metrics.circleGlyph;
   const dark = useColorScheme() === "dark";
   const sendPending = props.sendPending === true;
   const showsSend = props.onSend !== undefined && (props.canSend === true || sendPending);
@@ -114,6 +117,7 @@ export function ComposerDictation(props: {
     disabled: showsSend ? !props.canSend : !props.canConfirm,
     busy: showsSend && sendPending,
     dark,
+    pill,
   });
   return (
     <Animated.View
@@ -212,12 +216,7 @@ export function ComposerDictation(props: {
               {sendPending ? (
                 <ActivityIndicator size="small" color={done.ink} />
               ) : (
-                <MSymbol
-                  name="arrow.up"
-                  size={metrics.circleGlyph}
-                  weight="bold"
-                  tintColor={done.ink}
-                />
+                <MSymbol name="arrow.up" size={glyphSize} weight="bold" tintColor={done.ink} />
               )}
             </View>
           </Pressable>
@@ -245,12 +244,7 @@ export function ComposerDictation(props: {
               },
             ]}
           >
-            <MSymbol
-              name="checkmark"
-              size={metrics.circleGlyph}
-              weight="bold"
-              tintColor={done.ink}
-            />
+            <MSymbol name="checkmark" size={glyphSize} weight="bold" tintColor={done.ink} />
           </View>
         </Pressable>
       )}
