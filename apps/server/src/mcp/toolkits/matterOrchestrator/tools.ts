@@ -44,7 +44,8 @@ const ListTool = Tool.make("matter_ask_list", {
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(Tool.Idempotent, true);
+  .annotate(Tool.Idempotent, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const UpdateTool = Tool.make("matter_ask_update", {
   ...shared,
@@ -63,7 +64,8 @@ const UpdateTool = Tool.make("matter_ask_update", {
 })
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
-  .annotate(Tool.Idempotent, true);
+  .annotate(Tool.Idempotent, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const OrchestrateTool = Tool.make("matter_thread_orchestrate", {
   ...shared,
