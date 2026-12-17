@@ -19,6 +19,7 @@ const thread: ProjectionStore.ProjectionLimitRecoveryCandidate = {
   id: ThreadId.make("thread:limited"),
   projectId: ProjectId.make("project:limited"),
   modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus-5-5" },
+  providerInstanceId: ProviderInstanceId.make("claudeAgent"),
   status: "failed",
   lastErrorClass: "usage_limit",
   usageLimitResetAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs + 60 * 60_000)),

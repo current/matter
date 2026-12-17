@@ -1377,7 +1377,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           projection={projection}
           guestShare={guestShare}
           shellPreparing={shell?.runtime?.status === "preparing"}
-          shellWaitingForAccount={shell?.source.activityRunWaitingForAccount ?? false}
+          waitingForAccount={
+            latestRun?.waitingForAccount ?? shell?.source.activityRunWaitingForAccount ?? false
+          }
           hasWorktree={shell?.worktreePath != null}
           syncingMessages={syncingMessages}
           latestRun={latestRun}
@@ -1474,7 +1476,7 @@ interface ThreadTimelinePaneProps {
   readonly projection: ThreadStructure | null;
   readonly guestShare: ReturnType<typeof useThreadGuestShare>;
   readonly shellPreparing: boolean;
-  readonly shellWaitingForAccount: boolean;
+  readonly waitingForAccount: boolean;
   readonly hasWorktree: boolean;
   readonly syncingMessages: boolean;
   readonly latestRun: ThreadFeedLatestRun | null;
@@ -1500,7 +1502,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     projection,
     guestShare,
     shellPreparing,
-    shellWaitingForAccount,
+    waitingForAccount,
     hasWorktree,
     syncingMessages,
     latestRun,
@@ -1651,7 +1653,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           },
     [worktreeSetupSnapshot, setupTurnStarted, environmentId, threadId],
   );
-  const waitingForAccount = latestRun?.waitingForAccount ?? shellWaitingForAccount;
   const preparingWorktree =
     worktreeSetupProps === null && (latestRun?.status === "preparing" || shellPreparing);
 

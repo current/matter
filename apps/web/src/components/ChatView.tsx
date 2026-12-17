@@ -4681,7 +4681,6 @@ export default function ChatView(props: ChatViewProps) {
                               }
                               settings={settings}
                               projectId={activeProject?.id ?? null}
-                              nowMs={Date.parse(`${nowMinute}:00Z`)}
                               timestampFormat={timestampFormat}
                               canSwitchTo={(provider) =>
                                 (activeRuntime === null || supportsProviderSwitchingViaHandoff) &&

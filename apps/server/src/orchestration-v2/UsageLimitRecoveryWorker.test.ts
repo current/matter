@@ -526,9 +526,10 @@ it.effect("wakes for account exclusion expiry and keeps expired resets excluded"
     yield* TestClock.setTime(start);
     const dispatched = yield* Queue.unbounded<string>();
     const queried = yield* Queue.unbounded<number>();
-    const first = failedThread(60_000, -30_000);
+    const first = { ...failedThread(60_000, -30_000), latestRunModel: "claude-opus-5-5" };
     const second = {
       ...failedThread(60_000, 1),
+      latestRunModel: "claude-opus-5-5",
       id: ThreadId.make("thread:second"),
       latestRunId: RunId.make("run:second"),
       modelSelection: {

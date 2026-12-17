@@ -57,6 +57,7 @@ import {
 import { useSelectedThreadRequests } from "../../../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { useThreadComposerState } from "../../../../state/use-thread-composer-state";
+import { useSelectedQuietVisibleTurnItems } from "../../../../state/use-thread-detail";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useStartSideChat } from "../../../threads/useStartSideChat";
@@ -136,6 +137,7 @@ export function useThreadComposerSource(input: {
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const composer = useThreadComposerState({ startSideChat });
+  const quietVisibleTurnItems = useSelectedQuietVisibleTurnItems();
   const requests = useSelectedThreadRequests();
   const shell = useQuietThreadShell(ref);
   const reportedModel = useThreadReportedModelSelection(ref);
@@ -202,12 +204,10 @@ export function useThreadComposerSource(input: {
     activeUserInput === null &&
     selectedThread.latestRun != null &&
     serverConfig?.environment.capabilities.freshContext === true;
-  const hasCompactableConversation = composer.selectedThreadFeed.some(
-    (entry) =>
-      entry.type === "message" &&
-      entry.message.role === "user" &&
-      ((entry.message.attachments?.length ?? 0) > 0 ||
-        entry.message.text.trim().toLowerCase() !== "/compact"),
+  const hasCompactableConversation = quietVisibleTurnItems.some(
+    ({ item }) =>
+      item.type === "user_message" &&
+      ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
   );
   const provider =
     serverConfig?.providers.find((entry) => entry.instanceId === modelSelection.instanceId) ?? null;

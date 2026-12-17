@@ -1,6 +1,6 @@
 import { isIndefiniteSnooze, snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
 import { useGT, useMessages } from "gt-react";
-import { AlarmClockIcon, CheckCircle2Icon } from "lucide-react";
+import { AlarmClockIcon, ArchiveIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -76,7 +76,7 @@ export function SettledThreadStatusLine(props: {
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
   return (
     <ThreadStatusLine
-      icon={<CheckCircle2Icon />}
+      icon={<ArchiveIcon />}
       label={
         props.settledAt
           ? gt`Settled ${{ time: formatRelativeTimeLabel(props.settledAt, nowMs, messages) }}`

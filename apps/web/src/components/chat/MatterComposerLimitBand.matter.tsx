@@ -12,6 +12,7 @@ import { useGT, useLocale } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { type ProviderInstanceEntry, shouldShowInstanceBadge } from "../../providerInstances";
 import { resolveHour12 } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -83,7 +84,6 @@ export function MatterComposerLimitBand(props: {
   readonly selection: ModelSelection | null;
   readonly settings: ServerSettings;
   readonly projectId: ProjectId | null;
-  readonly nowMs: number;
   readonly timestampFormat: TimestampFormat;
   readonly canSwitchTo: (provider: ServerProvider) => boolean;
   readonly onSwitch: (instanceId: ProviderInstanceId, model: string) => void;
@@ -91,12 +91,14 @@ export function MatterComposerLimitBand(props: {
   const gt = useGT();
   const locale = useLocale();
   const [dismissed, setDismissed] = useState(readDismissed);
+  const nowMinute = useNowMinute();
+  const nowMs = Date.parse(`${nowMinute}:00Z`);
   const band = deriveMatterLimitBand({
     providers: props.providers,
     selection: props.selection,
     settings: props.settings,
     projectId: props.projectId,
-    now: props.nowMs,
+    now: nowMs,
     canSwitchTo: props.canSwitchTo,
   });
   if (!band) return null;
@@ -118,7 +120,7 @@ export function MatterComposerLimitBand(props: {
   const account = accountName(props.entries, find(props.selection?.instanceId));
   const limit = limitName(band.window.label);
   const percent = Math.round(Math.min(100, band.window.usedPercent));
-  const resets = resetTime(band.window.resetsAt, props.nowMs, locale, props.timestampFormat);
+  const resets = resetTime(band.window.resetsAt, nowMs, locale, props.timestampFormat);
   const target = band.target;
   const targetProvider = find(target?.instanceId);
   const targetEntry = props.entries.find(

@@ -272,19 +272,24 @@ export const handoffToLinkedChat = Effect.fn("MatterDesign.handoff.linkedChat")(
     screenshotAttached: screenshot !== null,
     now: DateTime.toDateUtc(yield* DateTime.now),
   });
-  const result = yield* ThreadMessageIntake.sendToThread({
-    projectId: target.projectId,
-    commandId,
-    threadId,
-    messageId,
-    senderThreadId: caller.id,
-    text: prompt.text,
-    attachments: screenshot === null ? [] : [screenshot],
-    // A busy chat finishes its turn first; the build follows it.
-    mode: "queue",
-    createdBy: "agent",
-    creationSource: "mcp",
-  }).pipe(Effect.mapError(threadManagementFailure));
+  const attachments = screenshot === null ? [] : [screenshot];
+  // The screenshot is stored already, so there is no pending upload to claim.
+  const result = yield* ThreadMessageIntake.sendClaimedToThread(
+    {
+      projectId: target.projectId,
+      commandId,
+      threadId,
+      messageId,
+      senderThreadId: caller.id,
+      text: prompt.text,
+      attachments,
+      // A busy chat finishes its turn first; the build follows it.
+      mode: "queue",
+      createdBy: "agent",
+      creationSource: "mcp",
+    },
+    { attachments, claimedPaths: [] },
+  ).pipe(Effect.mapError(threadManagementFailure));
   return {
     threadId,
     link: McpInvocationContext.threadLinkFor(loaded.scope, threadId, target.title),
