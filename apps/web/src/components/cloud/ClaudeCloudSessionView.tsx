@@ -102,6 +102,8 @@ import { useCloudRunChats } from "./useMatterCloudRuns.matter";
 import { useCloudSessionProject } from "./useMatterCloudChats.matter";
 import { useMarkCloudChatSeen } from "./cloudChatMarks";
 import { CloudSessionRibbon } from "./CloudSessionRibbon.matter";
+import { CloudSessionTitle } from "./CloudSessionTitle.matter";
+import { CloudWhisperPill } from "./CloudWhisperPill.matter";
 import {
   cloudEchoMessage,
   cloudSessionSource,
@@ -142,6 +144,7 @@ export function ClaudeCloudSessionView({
   const session = transcript.session ?? listed ?? null;
   const instanceId = session?.instanceId ?? instanceIdParam;
   const [echoes, setEchoes] = useState<ReadonlyArray<CloudEcho>>([]);
+  const [renaming, setRenaming] = useState(false);
   // A sent message the transcript hasn't shown yet is about to start a turn.
   const sending = pendingCloudEchoes(echoes, transcript.rows).length > 0;
   const project = useCloudSessionProject(session);
@@ -182,9 +185,14 @@ export function ClaudeCloudSessionView({
             <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
           </WorkspaceBreadcrumbSeparator>
           <WorkspaceBreadcrumbItem current className="min-w-10 flex-1 gap-2">
-            <h1 className="min-w-0">
-              <WorkspaceBreadcrumbText>{session?.title || sessionId}</WorkspaceBreadcrumbText>
-            </h1>
+            <CloudSessionTitle
+              config={config}
+              sessionId={sessionId}
+              instanceId={instanceId}
+              title={session?.title || sessionId}
+              renaming={renaming}
+              onRenamingChange={setRenaming}
+            />
             {session ? <CloudSessionMeta session={session} sending={sending} /> : null}
             <MatterCloudSourceChip session={session} />
           </WorkspaceBreadcrumbItem>
@@ -196,6 +204,7 @@ export function ClaudeCloudSessionView({
             session={session}
             instanceId={instanceId}
             projectId={project?.id ?? null}
+            onRename={() => setRenaming(true)}
           />
         ) : null}
       </WorkspacePageHeader>
@@ -320,6 +329,8 @@ function CloudSessionBody({
   const [stopError, setStopError] = useState<string | null>(null);
   const [responding, setResponding] = useState(false);
   const [respondError, setRespondError] = useState<string | null>(null);
+  // A single pick auto-submits the Questions card, so a Submit click can race it: answer each prompt once.
+  const answeredRequestRef = useRef<string | null>(null);
   const [restoring, setRestoring] = useState(false);
 
   const state = session?.state ?? null;
@@ -382,6 +393,8 @@ function CloudSessionBody({
     decision: ClaudeCloudRespondDecision,
     answers?: Readonly<Record<string, string>>,
   ) => {
+    if (answeredRequestRef.current === requestId) return;
+    answeredRequestRef.current = requestId;
     setResponding(true);
     setRespondError(null);
     const result = await settle(
@@ -394,7 +407,10 @@ function CloudSessionBody({
       }),
     );
     setResponding(false);
-    if (!result.ok) setRespondError(result.error);
+    if (!result.ok) {
+      answeredRequestRef.current = null;
+      setRespondError(result.error);
+    }
     pollClaudeCloudTranscriptSoon(sessionId);
   };
 
@@ -533,6 +549,14 @@ function CloudSessionBody({
               onDraftChange={setDraft}
               textareaRef={textareaRef}
               disabledReason={archived ? gt`Unarchive to reply.` : null}
+              liveRow={
+                <CloudWhisperPill
+                  rows={transcript.rows}
+                  canStop={transcript.canInterrupt}
+                  stopping={stopping}
+                  onStop={() => void stop()}
+                />
+              }
               showStop={isWorking}
               stopping={stopping}
               onSend={(text) => {
@@ -602,6 +626,7 @@ function CloudComposer({
   onDraftChange,
   textareaRef,
   disabledReason,
+  liveRow,
   showStop,
   stopping,
   onSend,
@@ -616,6 +641,8 @@ function CloudComposer({
   onDraftChange: (draft: string) => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   disabledReason: string | null;
+  /** The Whisper Pill, on the shelf above the prompt card as in a thread. */
+  liveRow: ReactNode;
   showStop: boolean;
   stopping: boolean;
   onSend: (text: string) => void;
@@ -653,6 +680,7 @@ function CloudComposer({
     <div className="chat-composer-lane flex shrink-0 flex-col pt-1.5 pb-4 sm:pt-2 sm:pb-5">
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
         <ComposerSurface.Shell data-matter-composer="" contextRow={source !== null}>
+          {liveRow}
           <ComposerSurface.Host>
             <form
               onSubmit={submit}

@@ -1,5 +1,7 @@
 import {
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
+  NodeId,
+  ProviderDriverKind,
   ClaudeCloudTranscriptResponse,
   MessageId,
   ProjectId,
@@ -108,6 +110,7 @@ const json = (body: unknown, status = 200) =>
 
 function useCloudServer(options: {
   readonly session: ClaudeCloudRemoteSession;
+  readonly items?: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly pendingRequest?: ClaudeCloudPendingRequest | null;
   readonly onFollowUp?: (prompt: string) => Promise<Response> | Response;
 }) {
@@ -133,7 +136,9 @@ function useCloudServer(options: {
       return json({ sessions: [options.session], problems: [] });
     }
     if (url.pathname === `/api/mattr/claude-cloud/remote-sessions/${SESSION_ID}/transcript`) {
-      if (!url.searchParams.has("sinceRev")) return transcript(true, transcriptItems);
+      if (!url.searchParams.has("sinceRev")) {
+        return transcript(true, options.items ?? transcriptItems);
+      }
       const items = delta;
       delta = [];
       return transcript(false, items);
@@ -146,7 +151,7 @@ function useCloudServer(options: {
         : json({ sessionId: SESSION_ID, reply: null });
     }
     if (
-      ["respond", "permission-mode", "archive", "interrupt"].some(
+      ["respond", "permission-mode", "archive", "interrupt", "rename"].some(
         (path) => url.pathname === `/api/mattr/claude-cloud/${path}`,
       )
     ) {
@@ -379,6 +384,57 @@ describe("ClaudeCloudSessionView", () => {
         body: { sessionId: SESSION_ID },
       }),
     );
+  });
+
+  it("lists the session's running subagents on the shelf and stops them with the session", async () => {
+    using server = useCloudServer({
+      session: session({ state: "running" }),
+      items: [
+        ...transcriptItems,
+        {
+          ...base("agent-1", 4),
+          status: "running",
+          completedAt: null,
+          title: "Audit the flaky suite",
+          type: "subagent",
+          subagentId: NodeId.make(`${threadId}:subagent:agent-1`),
+          origin: "provider_native",
+          driver: ProviderDriverKind.make("claudeAgent"),
+          providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+          childThreadId: null,
+          prompt: "Find the flaky tests.",
+          result: null,
+        },
+      ],
+    });
+    await using screen = await renderView();
+
+    const pill = () => screen.container.querySelector("[data-matter-cloud-whisper]");
+    await vi.waitFor(() => expect(pill()?.textContent).toContain("Audit the flaky suite"));
+    await page.getByRole("button", { name: /^Lineage:/ }).click();
+    await page.getByRole("button", { name: "Stop all" }).click();
+    await vi.waitFor(() =>
+      expect(server.writes.at(-1)).toMatchObject({
+        path: "interrupt",
+        body: { sessionId: SESSION_ID },
+      }),
+    );
+  });
+
+  it("renames the session in place from the title", async () => {
+    using server = useCloudServer({ session: session() });
+    await using _screen = await renderView();
+
+    await page.getByRole("heading", { name: "Fix flaky tests" }).dblClick();
+    const field = page.getByRole("textbox", { name: "Thread title" });
+    await field.fill("Fix the flaky suite");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(server.writes).toMatchObject([
+        { path: "rename", body: { sessionId: SESSION_ID, title: "Fix the flaky suite" } },
+      ]),
+    );
+    await expect.element(page.getByRole("heading", { name: "Fix the flaky suite" })).toBeVisible();
   });
 
   it("lets a plain reply answer a turn that ended on a question", async () => {

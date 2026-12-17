@@ -1,4 +1,8 @@
-import { matterCloudChatActions } from "@t3tools/client-runtime/matter/cloud-chats";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  cloudChatThreadId,
+  matterCloudChatActions,
+} from "@t3tools/client-runtime/matter/cloud-chats";
 import { claudeCloudSessionUrl, type ClaudeCloudRemoteSession } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import {
@@ -9,6 +13,8 @@ import {
   LinkIcon,
   MailIcon,
   MailOpenIcon,
+  ScrollTextIcon,
+  PencilIcon,
   PinIcon,
   PinOffIcon,
   SquareIcon,
@@ -17,6 +23,8 @@ import {
 
 import type { MatterApiConfig } from "../../addons/matterApi";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { usePrimaryEnvironmentId } from "../../state/environments";
+import { openMatterThreadRecap } from "../chat/MatterThreadRecap.matter";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -42,14 +50,17 @@ export function CloudSessionRibbon({
   session,
   instanceId,
   projectId,
+  onRename,
 }: {
   config: MatterApiConfig;
   sessionId: string;
   session: ClaudeCloudRemoteSession | null;
   instanceId: string | null;
   projectId: string | null;
+  onRename: () => void;
 }) {
   const gt = useGT();
+  const environmentId = usePrimaryEnvironmentId();
   const marks = useCloudChatMarks();
   const { copyToClipboard } = useCopyToClipboard<undefined>({
     onCopy: () => toastManager.add({ type: "success", title: gt`Link copied` }),
@@ -130,6 +141,25 @@ export function CloudSessionRibbon({
               {unread ? <MailIcon aria-hidden /> : <MailOpenIcon aria-hidden />}
               <MenuItemLabel>{unread ? gt`Mark as read` : gt`Mark unread`}</MenuItemLabel>
             </MenuItem>
+            <MenuItem onClick={onRename}>
+              <PencilIcon aria-hidden />
+              <MenuItemLabel>{gt`Rename…`}</MenuItemLabel>
+            </MenuItem>
+            {environmentId !== null ? (
+              <MenuItem
+                onClick={() =>
+                  openMatterThreadRecap(
+                    scopeThreadRef(environmentId, cloudChatThreadId(sessionId)),
+                    session?.title ?? null,
+                  )
+                }
+              >
+                <ScrollTextIcon aria-hidden />
+                <MenuItemLabel>
+                  <T>Recap thread…</T>
+                </MenuItemLabel>
+              </MenuItem>
+            ) : null}
             {can?.stop ? (
               <>
                 <MenuSeparator />

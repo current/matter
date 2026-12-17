@@ -320,6 +320,7 @@ function ThreadMenu({
 }
 
 type CloudMenuId =
+  | "rename"
   | "pin"
   | "unpin"
   | "mark-read"
@@ -366,6 +367,7 @@ function CloudThreadMenu({
     item.unread
       ? { id: "mark-read", label: gt`Mark as read`, icon: "mail" }
       : { id: "mark-unread", label: gt`Mark unread`, icon: "mail-open" },
+    { id: "rename", label: gt`Rename…`, icon: "pencil" },
   );
   if (can.stop) {
     items.push({
@@ -421,6 +423,9 @@ function CloudThreadMenu({
       onClosed={onClosed}
       onSelect={(id) => {
         switch (id) {
+          case "rename":
+            model.actions.startRename(item);
+            return;
           case "pin":
           case "unpin":
             setCloudChatPinned(cloud.sessionId, id === "pin");

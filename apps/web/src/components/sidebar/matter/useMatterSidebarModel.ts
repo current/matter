@@ -43,6 +43,8 @@ import { readEnvironmentScope } from "../../../state/session";
 import { threadEnvironment } from "../../../state/threads";
 import { useOrchestrationCommand } from "../../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../../threadRoutes";
+import { useMatterApiConfig } from "../../../addons/matterApi";
+import { renameCloudSession } from "../../cloud/cloudSessionCommands";
 import { useMatterCloudChatItems } from "../../cloud/useMatterCloudChats.matter";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
 import { useMatterOrchestratorSummaries } from "../../chat/matterOrchestrator.matter";
@@ -309,6 +311,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     void handleNewThread(projectRef);
   };
 
+  const cloudConfig = useMatterApiConfig();
   const openThreadMenu = (item: MatterThreadItem, anchor: MatterMenuAnchor) =>
     setMenu({ kind: "thread", item, anchor });
   const openProjectMenu = (projectKey: string, anchor: MatterMenuAnchor) => {
@@ -317,9 +320,12 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   };
 
   const startRename = (item: MatterThreadItem) => {
-    // Claude's sessions API has no rename; a cloud chat keeps the title claude.ai gives it.
-    if (item.cloud != null) return;
-    if (!readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)) return;
+    if (
+      item.cloud != null
+        ? cloudConfig === null
+        : !readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)
+    )
+      return;
     setMenu(null);
     setRenamingKey(item.key);
   };
@@ -331,6 +337,13 @@ export function useMatterSidebarModel(): MatterSidebarModel {
       return;
     }
     if (trimmed === item.title) return;
+    if (item.cloud != null) {
+      if (cloudConfig === null) return;
+      void renameCloudSession(cloudConfig, item.cloud, trimmed, {
+        renameFailed: gt`Failed to rename thread`,
+      });
+      return;
+    }
     if (!readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)) return;
     void (async () => {
       const result = await updateThreadMetadata({

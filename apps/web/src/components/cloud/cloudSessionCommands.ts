@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import {
   interruptClaudeCloudSession,
   openClaudeCloudDialog,
+  renameClaudeCloudSession,
   setClaudeCloudArchived,
 } from "../../addons/claudeCloudApi";
 import type { MatterApiConfig } from "../../addons/matterApi";
@@ -88,6 +89,23 @@ export async function archiveCloudSession(
           description: error,
         },
   );
+  return error;
+}
+
+/** Retitles the session on claude.ai, where every client reads its title. */
+export async function renameCloudSession(
+  config: MatterApiConfig,
+  target: CloudSessionTarget,
+  title: string,
+  copy: { readonly renameFailed: string },
+): Promise<string | null> {
+  const error = await attempt(
+    renameClaudeCloudSession(config, { sessionId: target.sessionId, title, ...ownerOf(target) }),
+  );
+  refreshClaudeCloudSessions();
+  if (error !== null) {
+    toastManager.add({ type: "error", title: copy.renameFailed, description: error });
+  }
   return error;
 }
 

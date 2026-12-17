@@ -104,6 +104,7 @@ import { matterAttentionPaletteItem } from "./sidebar/matter/MatterAttentionCycl
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { openThreadFind } from "./chat/threadFindStore";
 import { openMatterThreadRecap } from "./chat/MatterThreadRecap.matter";
+import { cloudChatThreadId } from "@t3tools/client-runtime/matter/cloud-chats";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
@@ -2185,8 +2186,17 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  if (activeThread) {
-    const recapRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+  // Matter: a cloud chat's page recaps its session (`claude-cloud:<id>`) on the primary server.
+  const cloudRecapSessionId = /^\/cloud\/([^/]+)$/.exec(pathname)?.[1];
+  const recapRef = activeThread
+    ? scopeThreadRef(activeThread.environmentId, activeThread.id)
+    : cloudRecapSessionId !== undefined && primaryEnvironmentId !== null
+      ? scopeThreadRef(
+          primaryEnvironmentId,
+          cloudChatThreadId(decodeURIComponent(cloudRecapSessionId)),
+        )
+      : null;
+  if (recapRef !== null) {
     actionItems.push({
       kind: "action",
       value: "action:matter-thread-recap",

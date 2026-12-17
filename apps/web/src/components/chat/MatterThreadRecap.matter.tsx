@@ -34,14 +34,17 @@ import {
 import { Skeleton } from "../ui/skeleton";
 
 let openRef: ScopedThreadRef | null = null;
+// Chats the shell doesn't hold (cloud chats) pass their title in.
+let openTitle: string | null = null;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const listener of listeners) listener();
 };
 
 /** Opens the recap dialog for a thread; opening it is the request that makes a recap. */
-export function openMatterThreadRecap(ref: ScopedThreadRef): void {
+export function openMatterThreadRecap(ref: ScopedThreadRef, title: string | null = null): void {
   openRef = ref;
+  openTitle = title;
   emit();
 }
 
@@ -63,7 +66,7 @@ export function MatterThreadRecapHost() {
     () => null,
   );
   if (ref === null) return null;
-  return <MatterThreadRecapDialog key={scopedThreadKey(ref)} threadRef={ref} />;
+  return <MatterThreadRecapDialog key={scopedThreadKey(ref)} threadRef={ref} title={openTitle} />;
 }
 
 type RecapView = MatterRecapView;
@@ -112,10 +115,14 @@ function loadRecap(
   });
 }
 
-function MatterThreadRecapDialog(props: { readonly threadRef: ScopedThreadRef }) {
+function MatterThreadRecapDialog(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly title: string | null;
+}) {
   const gt = useGT();
   const config = useMatterApiConfig(props.threadRef.environmentId);
-  const thread = useQuietThreadShell(props.threadRef);
+  const shell = useQuietThreadShell(props.threadRef);
+  const thread = shell ?? (props.title === null ? null : { title: props.title });
   const [view, setView] = useState<RecapView>({ phase: "loading", stale: null });
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const threadId = props.threadRef.threadId;

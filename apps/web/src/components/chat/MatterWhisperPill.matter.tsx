@@ -152,7 +152,7 @@ export function useMatterThreadAutomationCounts(environmentId: EnvironmentId, th
   };
 }
 
-function WhisperRowTimer({ startedAtMs }: { readonly startedAtMs: number | null }) {
+export function WhisperRowTimer({ startedAtMs }: { readonly startedAtMs: number | null }) {
   if (startedAtMs === null) return null;
   return (
     <AgentElapsed
