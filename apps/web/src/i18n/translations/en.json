@@ -25068,6 +25068,7 @@
   "498919a0542a5d2b": "Goal",
   "d39fd068b71cf9ef": "Done so far",
   "7c7f82b77e6dd09b": "Where it stands",
+  "5eb8c8980296dbfb": "Next",
   "7fbfaf0f431908c0": "This thread no longer exists.",
   "de1b3dc5ad2e0d17": "Nothing to recap yet: the agent hasn't replied.",
   "a0aa65ea01dc5dd6": "No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.",
@@ -25406,6 +25407,7 @@
     ["count"],
     " saved resources. Their files have been preserved."
   ],
+  "8a1f9bbe21d7c3c8": "Previous",
   "50feb45961cf155f": "Rename folder",
   "a6d98c1246ed6bd6": "Rename canvas",
   "b48395e640e90bf3": ["Could not rename ", ["title"]],
@@ -26013,6 +26015,7 @@
   "e4f6d21766412210": "Restore as new version",
   "7098516868badff7": "Nothing to preview",
   "3c9a76d6b210cddb": "New artifact",
+  "8ee720af9d54a762": "Preview unavailable",
   "515d53e5072562b0": "Nothing to preview",
   "1955920c3cf908f4": "Latest artifact",
   "e8a30e3f69a28c45": "Unpin artifact",

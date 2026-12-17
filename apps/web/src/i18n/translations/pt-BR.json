@@ -13835,7 +13835,7 @@
       }
     }
   ],
-  "8ee720af9d54a762": "Pré-visualização indisponível",
+  "8ee720af9d54a762": "Prévia indisponível",
   "21143872c444ccc5": "Não foi possível carregar os artefatos",
   "8a1f9bbe21d7c3c8": "Anterior",
   "5eb8c8980296dbfb": "Próximo",
@@ -25384,6 +25384,7 @@
   "498919a0542a5d2b": "Objetivo",
   "d39fd068b71cf9ef": "Feito até agora",
   "7c7f82b77e6dd09b": "Situação atual",
+  "5eb8c8980296dbfb": "Próximo",
   "7fbfaf0f431908c0": "Esta conversa não existe mais.",
   "de1b3dc5ad2e0d17": "Ainda não há o que resumir: o agente ainda não respondeu.",
   "a0aa65ea01dc5dd6": "Nenhuma conta pode criar um resumo agora. Os resumos usam uma conta Claude ou Codex conectada que não esteja excluída.",
@@ -25720,6 +25721,7 @@
     ["count"],
     " recursos salvos. Seus arquivos foram preservados."
   ],
+  "8a1f9bbe21d7c3c8": "Anterior",
   "50feb45961cf155f": "Renomear pasta",
   "a6d98c1246ed6bd6": "Renomear tela",
   "b48395e640e90bf3": ["Não foi possível renomear ", ["title"]],
@@ -26331,6 +26333,7 @@
   "e4f6d21766412210": "Restaurar como nova versão",
   "7098516868badff7": "Nada para visualizar",
   "3c9a76d6b210cddb": "Novo artefato",
+  "8ee720af9d54a762": "Pré-visualização indisponível",
   "515d53e5072562b0": "Nada para visualizar",
   "1955920c3cf908f4": "Artefato mais recente",
   "e8a30e3f69a28c45": "Desafixar artefato",
