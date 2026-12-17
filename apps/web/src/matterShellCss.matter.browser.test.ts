@@ -192,11 +192,13 @@ describe("Matter shell stylesheet", () => {
     const outer = wrapper.querySelector<HTMLElement>("[data-matter-terminal-drawer]")!;
     const inner = outer.firstElementChild!;
 
+    // The row rises from the bottom whatever data-panel-animations says: a `div` rule under that
+    // attribute restyled every div in the window when a navigation flipped it.
     wrapper.dataset.panelAnimations = "true";
     expect(getComputedStyle(inner).justifyContent).toBe("flex-end");
     expect(getComputedStyle(outer).transitionTimingFunction).not.toBe("ease");
     wrapper.dataset.panelAnimations = "false";
-    expect(getComputedStyle(inner).justifyContent).not.toBe("flex-end");
+    expect(getComputedStyle(inner).justifyContent).toBe("flex-end");
     expect(getComputedStyle(outer).transitionTimingFunction).toBe("ease");
 
     // A :has() on the drawer makes its ancestors :has() hosts, and every thread switch then
