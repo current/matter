@@ -1,4 +1,4 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mbr-*` classes come from the fork stylesheets matter/sidebar.css and matter/bots.css, which load outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mcb-*` classes come from the fork stylesheet matterCrewSidebar.css, which loads outside Tailwind. */
 import {
   roomArchiveKind,
   roomGroups,
@@ -17,16 +17,16 @@ import {
   MatterArchivedRoomsSheet,
   useMatterArchivedRooms,
 } from "../../bots/matter/MatterBotArchivedRooms";
-import { MatterBotAvatar } from "../../bots/matter/MatterBotAvatar";
-import { matterBotIdentityFace } from "../../bots/matter/MatterBotIdentityAvatar";
 import {
   matterBotRoomsApi,
   useMatterBotRoomsRevision,
   usePolled,
 } from "../../bots/matter/matterBotRoomsApi";
 import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
+import { CrewStatus } from "./MatterCrewBots";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { MatterMenuItem } from "./MatterRailParts";
+import { RoomGlyph } from "./MatterTimelineIcons";
 
 type RoomHosts = ReturnType<typeof useMatterBotRoster>["roomHosts"];
 type RoomHost = RoomHosts[number];
@@ -57,12 +57,27 @@ function useHostRooms(host: RoomHost, intervalMs: number) {
 }
 
 /** Crew lists a room only while it has news, replies under way or held, or is open. */
-export function MatterCrewRooms({ hosts, nowMs }: { hosts: RoomHosts; nowMs: number }) {
+export function MatterCrewRooms({
+  hosts,
+  nowMs,
+  all = false,
+}: {
+  hosts: RoomHosts;
+  nowMs: number;
+  /** Every room, not only those with news. */
+  all?: boolean;
+}) {
   const labelOf = useRoomHostLabel(hosts);
   return (
     <>
       {hosts.map((host) => (
-        <HostRooms key={host.environmentId} host={host} label={labelOf(host)} nowMs={nowMs} />
+        <HostRooms
+          key={host.environmentId}
+          host={host}
+          label={labelOf(host)}
+          nowMs={nowMs}
+          all={all}
+        />
       ))}
     </>
   );
@@ -72,10 +87,12 @@ function HostRooms({
   host,
   label,
   nowMs,
+  all,
 }: {
   host: RoomHost;
   label: string | null;
   nowMs: number;
+  all: boolean;
 }) {
   const { environmentId, bots } = host;
   const selectedHost = useLocation({ select: (location) => location.search.environmentId });
@@ -88,7 +105,8 @@ function HostRooms({
         const active = selected
           ? group.rooms.find((room) => pathname === `/bots/matter/rooms/${room.id}`)?.id
           : undefined;
-        if (!active && group.unreadCount === 0 && !group.working && !group.paused) return null;
+        if (!all && !active && group.unreadCount === 0 && !group.working && !group.paused)
+          return null;
         return (
           <CrewRoomRow
             key={group.main.room.id}
@@ -232,17 +250,7 @@ export function MatterCrewArchivedRooms({ host, close }: { host: RoomHost; close
   );
 }
 
-function RoomLabel({ title, label }: { title: string; label: string | null }) {
-  return label ? (
-    <span className="min-w-0 flex-1 py-1 leading-tight">
-      <span className="block truncate">{title}</span>
-      <span className="mfs-a block truncate">{label}</span>
-    </span>
-  ) : (
-    <span className="mfs-t">{title}</span>
-  );
-}
-
+/** A room in Crew, on the bot rows' two lines: its glyph, title and status column, then its state. */
 function CrewRoomRow({
   environmentId,
   label,
@@ -260,26 +268,21 @@ function CrewRoomRow({
 }) {
   const gt = useGT();
   const room = group.main.room;
-  const faces = room.memberIds
+  const members = room.memberIds
     .flatMap((id) => bots.filter((bot) => bot.remoteBotId === id))
-    .slice(0, 2);
+    .map((bot) => bot.name);
   const age = compactAge(group.rooms[0]?.lastMessageAt ?? null, nowMs);
   const count = group.unreadCount;
-  const status = group.working ? (
-    // The state is a word, as on a working chat; the colour and the age only back it up.
-    // It comes before Paused: a cap can hold some replies while another bot still answers.
-    <>
-      <span className="mfs-st" data-tone="running">
-        <span aria-hidden className="mfs-dot bg-success" />
-        {gt({ context: "bots in a room are answering now" })`Working`}
-      </span>
-      {age ? <span className="mfs-a">{age}</span> : null}
-    </>
-  ) : group.paused ? (
-    <span className="mfs-need">{gt`Paused`}</span>
-  ) : (
-    <span className="mfs-a">{age}</span>
-  );
+  // Working comes before Paused: a cap can hold some replies while another bot still answers.
+  const [state, tone] = group.working
+    ? [gt({ context: "bots in a room are answering now" })`Working`, "running"]
+    : group.paused
+      ? [gt`Paused`, "needs"]
+      : [null, undefined];
+  const text = [count > 0 ? gt`${{ count }} new` : members.join(", "), label]
+    .filter(Boolean)
+    .join(" · ");
+  const line = [text, state].filter(Boolean).join(", ");
   return (
     <li>
       <Link
@@ -287,29 +290,33 @@ function CrewRoomRow({
         params={{ roomId: active ?? group.target.room.id }}
         search={{ environmentId }}
         aria-current={active ? "page" : undefined}
-        className="mfs-row"
+        aria-label={[room.title, line].filter(Boolean).join(", ")}
+        className="mcb-row"
+        data-unread={count > 0 ? "" : undefined}
         data-matter-room-row=""
-        style={label ? { height: "auto", minHeight: 40 } : undefined}
       >
-        <span className="mfs-av mbr-crew-faces" data-count={faces.length}>
-          {faces.map((bot) => {
-            const face = matterBotIdentityFace(bot);
-            return (
-              <MatterBotAvatar
-                key={bot.remoteBotId}
-                avatar={face.avatar}
-                identity={bot.remoteBotId}
-                size={13}
-                still
-              />
-            );
-          })}
+        <span className="mcb-tile" aria-hidden>
+          <RoomGlyph />
         </span>
-        <RoomLabel title={room.title} label={label} />
-        {count > 0 ? (
-          <span className="mfs-st" data-tone="running">{gt`${{ count }} new`}</span>
-        ) : null}
-        {status}
+        <span className="mcb-txt">
+          <span className="mcb-l1">
+            <span className="mcb-n">{room.title}</span>
+            <CrewStatus
+              working={tone === "running"}
+              needsYou={tone === "needs"}
+              unread={count > 0}
+              age={age}
+            />
+          </span>
+          <span className="mcb-l2" data-tone={count > 0 ? undefined : "muted"}>
+            <span>{text}</span>
+            {state ? (
+              <span className="mlf-st" data-tone={tone}>
+                {state}
+              </span>
+            ) : null}
+          </span>
+        </span>
       </Link>
     </li>
   );

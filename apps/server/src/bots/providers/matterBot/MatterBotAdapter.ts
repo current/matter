@@ -1,4 +1,5 @@
 import {
+  matterBotRoleKey,
   NO_BOT_PROVIDER_CAPABILITIES,
   type BotIdentity,
   type MatterBotActivity,
@@ -43,9 +44,9 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
       yield* follow.pipe(Effect.forkScoped);
       yield* followRooms.pipe(Effect.forkScoped);
       const environmentId = yield* env.getEnvironmentId;
-      const listBots = bots.list().pipe(
+      const listBots = bots.roster().pipe(
         Effect.map((entries) =>
-          entries.map((bot): BotIdentity => {
+          entries.map(({ bot, lastLine }): BotIdentity => {
             const conversationUrl = bot.mainThreadId
               ? hostedThreadLink({ environmentId, threadId: bot.mainThreadId })
               : null;
@@ -65,6 +66,9 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
               metadata: {
                 avatar: bot.avatar,
                 handle: bot.handle,
+                // Never the prompt itself: a fingerprint tells clients an unedited preset.
+                roleKey: matterBotRoleKey(bot.rolePrompt),
+                ...(lastLine ? { lastMessagePreview: lastLine } : {}),
                 activity: bot.activity,
                 ...(bot.primary ? { primary: true } : {}),
                 ...(bot.signInSite ? { signInSite: bot.signInSite } : {}),

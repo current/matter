@@ -279,28 +279,6 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
   margin-inline-start: calc(var(--mbr-face) * -0.32);
 }
 
-/* Crew row: two faces share the 18px avatar slot, offset on the diagonal. */
-.mbr-crew-faces {
-  position: relative;
-  overflow: visible;
-}
-
-.mbr-crew-faces > * {
-  position: absolute;
-}
-
-.mbr-crew-faces[data-count="2"] > :first-child {
-  top: 0;
-  left: 0;
-}
-
-.mbr-crew-faces[data-count="2"] > :last-child {
-  right: 0;
-  bottom: 0;
-  border-radius: 30%;
-  box-shadow: 0 0 0 1.5px var(--mfs-bg, var(--background));
-}
-
 .mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]) {
   color: var(--mfs-muted);
 }
@@ -312,17 +290,6 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
 .mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]):focus-visible {
   outline: 1.5px solid var(--ring);
   outline-offset: -1.5px;
-}
-
-/* A working room says so in words. The sidebar's green is under 4.5:1 on a light row, most of all
-   a selected one, so the word takes a darker green there; dark keeps the sidebar's own. */
-.mfs-row[data-matter-room-row] .mfs-st[data-tone="running"] {
-  color: #065f46;
-  font-weight: 500;
-}
-
-.dark .mfs-row[data-matter-room-row] .mfs-st[data-tone="running"] {
-  color: var(--mfs-success);
 }
 
 /* The header's Members button opens the roster: a face, name and handle per member, and whether

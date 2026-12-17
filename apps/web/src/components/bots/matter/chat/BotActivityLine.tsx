@@ -105,7 +105,9 @@ export function BotActivityLine({
         ? gt({ context: "bot run" })`Working`
         : row.label || gt({ context: "bot run" })`Worked`;
   const toggle = () => {
-    if (info?.synthetic) presentation?.toggleSteps(info.segmentKey);
+    // A line the reader revealed from a message hides its steps again, line and all.
+    if (info?.synthetic || (info?.revealed && row.expanded))
+      presentation?.toggleSteps(info.segmentKey);
     else onToggle();
   };
   return (

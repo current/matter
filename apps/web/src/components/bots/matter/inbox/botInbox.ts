@@ -96,6 +96,8 @@ export interface BotInboxModel {
   readonly bots: ReadonlyArray<NativeCrewBot>;
   /** Items not snoozed. */
   readonly count: number;
+  /** Items not snoozed, by kind. */
+  readonly kinds: Readonly<Record<BotInboxItem["kind"], number>>;
   /** Bots with an item not snoozed, by their pin key. */
   readonly needsBots: ReadonlySet<string>;
   /** Bots whose every item is snoozed, by their pin key: Crew quiets their mark too. */
@@ -211,11 +213,14 @@ export function useBotInbox(nowMs: number): BotInboxModel {
   const items = buildBotInboxItems({ hosts, bots, asking, details, nowMs });
   const awake = items.filter((item) => item.snoozedUntil === null);
   const needsBots = new Set(awake.map(inboxBotKey));
+  const kinds = { card: 0, approval: 0, question: 0, signin: 0 };
+  for (const item of awake) kinds[item.kind] += 1;
   return {
     items,
     hosts,
     bots,
     count: awake.length,
+    kinds,
     needsBots,
     snoozedBots: new Set(items.map(inboxBotKey).filter((key) => !needsBots.has(key))),
     loading: [...hosts.values()].some((host) => host.status === "loading"),

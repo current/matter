@@ -1666,8 +1666,8 @@
   "cbe632ee7db74b5b": "D’autres activités sont disponibles chez le fournisseur.",
   "9cafaac53d033b63": "Autoriser les modifications des mainteneurs",
   "30eb15110eddb5cc": ["Ouvrir sur ", ["provider"]],
-  "8a1f9bbe21d7c3c8": "Précédent",
-  "5eb8c8980296dbfb": "Suivant",
+  "8a1f9bbe21d7c3c8": "Précédente",
+  "5eb8c8980296dbfb": "Ensuite",
   "78b926809086135f": "Suppression…",
   "7d0b5223ec4c79e0": "Reconnectez-vous pour supprimer cette branche.",
   "6c9068d271f17f91": [
@@ -15283,7 +15283,6 @@
   "5e86ed2338772555": "Routines",
   "dc68db7541d8e0a7": "Paramètres du bot",
   "6fa9c69ac154bd6f": "Déplacer le bot",
-  "bbb056dfb2f5537f": "Artefacts",
   "5f906399845f916b": "E-mail",
   "01a411bfb58a27aa": "Nouveau message",
   "ffeeea22916fe563": "Nouveau salon",
@@ -15367,7 +15366,6 @@
   "498919a0542a5d2b": "Objectif",
   "d39fd068b71cf9ef": "Fait jusqu’ici",
   "7c7f82b77e6dd09b": "Où en est-on",
-  "5eb8c8980296dbfb": "Ensuite",
   "4af3be0eee2f75d2": "Résumé",
   "ebe87c5009684835": "Lecture du fil…",
   "7f20f65f130f949c": "Mise à jour avec les derniers messages…",
@@ -15924,7 +15922,6 @@
   "0d42da23b9e751a8": "Supprimer la ligne",
   "6b3e037a7a9e68b0": ["Supprimer la ligne ", ["row"], "…"],
   "eccec2246df405e4": ["Supprimer la colonne ", ["column"], "…"],
-  "8a1f9bbe21d7c3c8": "Précédente",
   "4949d202565354c0": [["start"], "–", ["end"], " sur ", ["count"]],
   "fb7207896d17b4f8": ["En-tête ", ["address"]],
   "35e4fc7491730fce": ["Cellule ", ["address"]],
@@ -19197,5 +19194,7 @@
   "1200e62a6d540c14": [["hop"], " · Non vérifié"],
   "35191466396e93e0": ["+", ["percent"], " % maintenant"],
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
-  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
+  "55272c85151eeee6": "Masquer les appels d’outils",
+  "fa1b87c20ed2ba8c": "Afficher les appels d’outils"
 }

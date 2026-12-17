@@ -1,0 +1,197 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `msr-*` classes come from the fork stylesheet matter/sidebar-rail.css, which loads outside Tailwind. */
+import { useAtomValue } from "@effect/atom-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import type { ReactNode } from "react";
+
+import { openCommandPalette } from "../../../commandPaletteBus";
+import { shortcutLabelForCommand } from "../../../keybindings";
+import { primaryServerKeybindingsAtom } from "../../../state/server";
+import { readIssueListPreferences } from "../../issue/issueListPreferences";
+import { DesignGlyph, useMatterDesignEnabled } from "../../matterDesign/matterDesignEntry";
+import { MATTER_DESIGN_PATH, isMatterDesignPage } from "../../matterDesign/matterDesignRoutes";
+import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
+import { useSidebar } from "../../ui/sidebar";
+import { useNavigateToMainApp } from "../mainAppLocation";
+import {
+  runNextAttention,
+  startMatterNewThread,
+  useMatterNeedsYouCount,
+} from "./MatterAttentionCycling.matter";
+import { CrewRailFaces } from "./MatterCrewBots";
+import { useCrewBots } from "./MatterRailParts";
+import { MatterTip } from "./MatterSidebarParts";
+import {
+  BoardGlyph,
+  ChecklistGlyph,
+  ClockGlyph,
+  ComposeGlyph,
+  GearGlyph,
+  InboxGlyph,
+  PullRequestOpenGlyph,
+  SearchGlyph,
+} from "./MatterTimelineIcons";
+
+// Marks the sidebar wrapper while the rail is mounted, for matter/sidebar-rail.css, the way the
+// status bar marks it: a `:has()` on the wrapper would restyle the whole page on every toggle.
+function markRailHost(rail: HTMLElement | null) {
+  const host = rail?.parentElement;
+  if (!host) return;
+  host.dataset.matterRailHost = "";
+  return () => {
+    delete host.dataset.matterRailHost;
+  };
+}
+
+function RailItem({
+  label,
+  shortcut,
+  spokenLabel,
+  current,
+  className,
+  onClick,
+  children,
+}: {
+  label: string;
+  shortcut?: string | null;
+  spokenLabel?: string;
+  current?: boolean;
+  className?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <MatterTip label={shortcut ? `${label}  ${shortcut}` : label} side="right">
+      <button
+        type="button"
+        className={className ? `msr-i ${className}` : "msr-i"}
+        aria-label={spokenLabel ?? label}
+        aria-current={current ? "page" : undefined}
+        onClick={onClick}
+      >
+        {children}
+      </button>
+    </MatterTip>
+  );
+}
+
+/**
+ * The closed sidebar on desktop widths: a column of the Timeline's glyphs on the window frame,
+ * centred on the open sidebar's icon column, so closing it leaves its way in rather than nothing.
+ * No thread rows: a project icon can't tell its threads apart.
+ */
+export function MatterSidebarRail() {
+  const { isMobile, open } = useSidebar();
+  // Tests keep upstream's shell, with nothing beside the page when the sidebar is closed.
+  if (isMobile || import.meta.env.MODE === "test") return null;
+  return <SidebarRail open={open} />;
+}
+
+function SidebarRail({ open }: { open: boolean }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const navigateToMainApp = useNavigateToMainApp();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const designEnabled = useMatterDesignEnabled();
+  const needsCount = useMatterNeedsYouCount();
+  const crew = useCrewBots();
+  const { setOpen } = useSidebar();
+  const onAutomations = pathname === "/settings/scheduled-tasks";
+  const onSettings = pathname.startsWith("/settings") && !onAutomations;
+
+  return (
+    <nav
+      ref={markRailHost}
+      className="msr"
+      data-matter-sidebar-rail=""
+      data-state={open ? "open" : "closed"}
+      inert={open}
+      aria-label={gt`Sidebar navigation`}
+    >
+      <RailItem
+        label={gt`New thread`}
+        shortcut={shortcutLabelForCommand(keybindings, "chat.new")}
+        onClick={startMatterNewThread}
+      >
+        <ComposeGlyph />
+      </RailItem>
+      <RailItem
+        label={gt`Search`}
+        shortcut={shortcutLabelForCommand(keybindings, "commandPalette.toggle")}
+        onClick={() => openCommandPalette()}
+      >
+        <SearchGlyph />
+      </RailItem>
+      <RailItem
+        label={gt`Needs you`}
+        shortcut={shortcutLabelForCommand(keybindings, "thread.nextAttention")}
+        spokenLabel={
+          needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
+        }
+        onClick={runNextAttention}
+      >
+        <InboxGlyph />
+        {needsCount > 0 ? (
+          <span className="msr-badge" aria-hidden>
+            {needsCount > 99 ? "99+" : needsCount}
+          </span>
+        ) : null}
+      </RailItem>
+      <span className="msr-sep" aria-hidden />
+      <RailItem
+        label={gt`Tasks`}
+        current={pathname === "/tasks"}
+        onClick={() => void navigate({ to: "/tasks" })}
+      >
+        <ChecklistGlyph />
+      </RailItem>
+      {designEnabled ? (
+        <RailItem
+          label={gt({ context: "sidebar link to Matter Design, the design canvas" })`Design`}
+          current={isMatterDesignPage(pathname)}
+          onClick={() => void navigate({ to: MATTER_DESIGN_PATH })}
+        >
+          <DesignGlyph />
+        </RailItem>
+      ) : null}
+      <RailItem
+        label={gt({ context: "sidebar link to the list of issues" })`Issues`}
+        current={pathname === "/issues"}
+        onClick={() => void navigate({ to: "/issues", search: readIssueListPreferences() })}
+      >
+        <BoardGlyph />
+      </RailItem>
+      <RailItem
+        label={gt`Pull requests`}
+        current={pathname === "/pull-requests"}
+        onClick={() =>
+          void navigate({ to: "/pull-requests", search: readPullRequestListPreferences() })
+        }
+      >
+        <PullRequestOpenGlyph />
+      </RailItem>
+      <RailItem
+        label={gt`Automations`}
+        current={onAutomations}
+        onClick={() => void navigate({ to: "/settings/scheduled-tasks" })}
+      >
+        <ClockGlyph />
+      </RailItem>
+      <CrewRailFaces
+        rows={crew.rows}
+        writable={crew.native.writable}
+        setPinned={crew.setPinned}
+        onMore={() => setOpen(true)}
+      />
+      <RailItem
+        label={gt`Settings`}
+        current={onSettings}
+        className="msr-set"
+        onClick={() => (onSettings ? void navigateToMainApp() : void navigate({ to: "/settings" }))}
+      >
+        <GearGlyph />
+      </RailItem>
+    </nav>
+  );
+}

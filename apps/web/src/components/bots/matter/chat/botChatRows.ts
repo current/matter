@@ -43,6 +43,8 @@ export interface BotRowInfo {
   readonly live?: boolean;
   /** A reply with more of its run's open steps after it: the steps' rail runs past it. */
   readonly betweenSteps?: boolean;
+  /** A line shown only because the reader revealed its turn's steps from a message: it hides them. */
+  readonly revealed?: boolean;
   readonly summary?: BotRunSummary | undefined;
 }
 
@@ -52,6 +54,21 @@ const SOURCE_ROWS = new WeakMap<ReadonlyArray<Row>, ReadonlyArray<Row>>();
 
 export function botRowInfo(row: object): BotRowInfo | undefined {
   return ROW_INFO.get(row);
+}
+
+/**
+ * The turn whose hidden steps a bot message reveals ("Show tool calls"), by its row and by its
+ * message (the hover actions see only the message). Upstream folds still collapsed are opened too.
+ */
+export interface BotStepsTarget {
+  readonly segmentKey: string;
+  readonly collapsedFoldRunIds: ReadonlyArray<RunId>;
+}
+
+const STEPS_TARGET = new WeakMap<object, BotStepsTarget>();
+
+export function botStepsTarget(rowOrMessage: object): BotStepsTarget | undefined {
+  return STEPS_TARGET.get(rowOrMessage);
 }
 
 export function botChatSourceRows<T>(rows: ReadonlyArray<T>): ReadonlyArray<T> {
@@ -76,6 +93,24 @@ function workEntryToolName(entry: WorkLogEntry): string {
 export function isMatterBotCardEntry(entry: WorkLogEntry): boolean {
   return CARD_TOOL.test(workEntryToolName(entry));
 }
+
+/** What stays in a bot chat with the steps hidden: cards, answered questions and run errors. */
+function isKeptEntry(entry: WorkLogEntry): boolean {
+  if (isMatterBotCardEntry(entry) || entry.questionAnswer !== undefined) return true;
+  const item = entry.projectedItem?.item;
+  return item?.type === "error" && item.status === "failed" && item.parentItemId === null;
+}
+
+/** Rows that say something to the reader, which can carry the turn's "Show tool calls". */
+const CARRIER_KINDS = new Set<Row["kind"]>([
+  "message",
+  "assistant-meta",
+  "sent-message",
+  "event",
+  "proposed-plan",
+  "html-render",
+  "mcp-app",
+]);
 
 const HIDDEN_KINDS = new Set<Row["kind"]>([
   "work",
@@ -253,16 +288,31 @@ const GROUP_GAP_MS = 5 * 60_000;
 export interface BotRowsCache {
   readonly cards: WeakMap<WorkRow, WorkRow>;
   readonly folds: Map<string, FoldRow>;
+  /** Rows redrawn once their turn gains or loses hidden steps, so their actions follow. */
+  readonly carriers: WeakMap<Row, { readonly key: string; readonly row: Row }>;
 }
 
 export function createBotRowsCache(): BotRowsCache {
-  return { cards: new WeakMap(), folds: new Map() };
+  return { cards: new WeakMap(), folds: new Map(), carriers: new WeakMap() };
+}
+
+/** The row to draw for `row`, a new object whenever the turn it can reveal changes. */
+function carrierRow(cache: BotRowsCache, row: Row, key: string): Row {
+  const seen = cache.carriers.get(row);
+  if (!seen) {
+    cache.carriers.set(row, { key, row });
+    return row;
+  }
+  if (seen.key === key) return seen.row;
+  const next = { ...row } as Row;
+  cache.carriers.set(row, { key, row: next });
+  return next;
 }
 
 /**
- * A bot chat's rows: each run's steps fold away behind its activity line (upstream's turn fold, or
- * one added here for a run upstream leaves itemized) unless the reader opened them, and the bot's
- * replies are grouped for avatars. Bot cards always stay.
+ * A bot chat's rows: a turn's steps hide until "Show tool calls" on one of its messages opens
+ * them (`openSteps`), and a turn with no message to carry that keeps its folded activity line so
+ * they stay reachable. Cards, answered questions and run errors always stay.
  */
 export function presentBotChatRows(
   rows: ReadonlyArray<Row>,
@@ -270,20 +320,30 @@ export function presentBotChatRows(
   summaries: ReadonlyMap<RunId, BotRunSummary>,
   cache: BotRowsCache,
 ): Row[] {
-  // Pass 1: each run segment's fold, whether it runs, and its first step row.
+  // Pass 1: each turn's folds, whether it runs, its first step row and what can reveal its steps.
   interface Segment {
     fold: FoldRow | null;
+    collapsedFolds: RunId[];
     live: boolean;
     firstStep: Row | null;
     lastStepIndex: number;
     runId: RunId | null;
+    carried: boolean;
   }
   const segments = new Map<string, Segment>();
   let key = "";
   const segmentOf = (segmentKey: string) => {
     let segment = segments.get(segmentKey);
     if (!segment) {
-      segment = { fold: null, live: false, firstStep: null, lastStepIndex: -1, runId: null };
+      segment = {
+        fold: null,
+        collapsedFolds: [],
+        live: false,
+        firstStep: null,
+        lastStepIndex: -1,
+        runId: null,
+        carried: false,
+      };
       segments.set(segmentKey, segment);
     }
     return segment;
@@ -294,14 +354,27 @@ export function presentBotChatRows(
       continue;
     }
     const segment = segmentOf(key);
-    if (row.kind === "turn-fold") segment.fold ??= row;
-    else if (row.kind === "working") segment.live = true;
+    if (row.kind === "turn-fold") {
+      segment.fold ??= row;
+      if (!row.expanded) segment.collapsedFolds.push(row.runId);
+    } else if (row.kind === "working") segment.live = true;
     else if (isStepRow(row)) {
       segment.firstStep ??= row;
       segment.lastStepIndex = index;
       segment.runId ??= rowRunId(row);
-    }
+      if (row.kind === "work" && row.groupedEntries.some(isKeptEntry)) segment.carried = true;
+    } else if (CARRIER_KINDS.has(row.kind)) segment.carried = true;
   }
+  const targets = new Map<string, BotStepsTarget>();
+  const targetOf = (segmentKey: string, segment: Segment) => {
+    if (!segment.fold && !segment.firstStep) return null;
+    let target = targets.get(segmentKey);
+    if (!target) {
+      target = { segmentKey, collapsedFoldRunIds: segment.collapsedFolds };
+      targets.set(segmentKey, target);
+    }
+    return target;
+  };
 
   const out: Row[] = [];
   key = "";
@@ -324,6 +397,18 @@ export function presentBotChatRows(
     out.push(typing);
     typing = null;
   };
+  // A row that can reveal its turn's steps knows which turn, by itself and by its message.
+  const pushCarrier = (row: Row, segment: Segment, info: BotRowInfo) => {
+    const target = targetOf(key, segment);
+    const drawn = carrierRow(cache, row, target ? key : "");
+    setInfo(drawn, info);
+    for (const holder of [drawn, "message" in drawn ? drawn.message : null]) {
+      if (!holder) continue;
+      if (target) STEPS_TARGET.set(holder, target);
+      else STEPS_TARGET.delete(holder);
+    }
+    out.push(drawn);
+  };
   // A turn can hold several runs' folds (a wake, a steer): steps follow the fold above them.
   let fold: FoldRow | null = null;
   for (const [index, row] of rows.entries()) {
@@ -335,19 +420,27 @@ export function presentBotChatRows(
     }
     const segment = segmentOf(key);
     if (row.kind === "turn-fold") fold = row;
-    const shown =
-      presentation.showAllSteps || (fold ? fold.expanded : presentation.openSteps.has(key));
+    // Steps are revealed from a message of the turn; a turn with none keeps its folded line.
+    const revealed = presentation.showAllSteps || presentation.openSteps.has(key);
+    const folded = !segment.carried && !segment.live;
+    const lined = revealed || folded;
+    // A folded turn's line opens its steps as it always has; a revealed one shows them.
+    const shown = folded && fold ? fold.expanded : revealed && (fold ? fold.expanded : true);
 
     if (row.kind === "turn-fold") {
+      if (!lined) continue;
       const summary = summaries.get(row.runId);
       setInfo(row, {
         segmentKey: key,
         summary,
         leadsGroup: leads(row.createdAt, summary?.endedAt),
+        ...(revealed && segment.carried ? { revealed } : {}),
       });
+      out.push(row);
+      continue;
     }
     // The live run gets its line too, so a run reads the same before and after it ends.
-    if (row === segment.firstStep && !segment.fold && !presentation.showAllSteps) {
+    if (row === segment.firstStep && !segment.fold && !presentation.showAllSteps && lined) {
       const createdAt = row.createdAt ?? "";
       const endedAt = segment.runId ? summaries.get(segment.runId)?.endedAt : null;
       const at = leads(createdAt, endedAt);
@@ -355,27 +448,35 @@ export function presentBotChatRows(
         syntheticFold(cache, key, segment.runId, createdAt, shown, summaries, at, segment.live),
       );
     }
-    if (isStepRow(row) && !shown) {
-      const card = row.kind === "work" ? cardsOnly(cache, row) : null;
-      if (card) {
-        setInfo(card, { segmentKey: key });
-        out.push(card);
+    if (isStepRow(row)) {
+      const card = !shown && row.kind === "work" ? keptOnly(cache, row) : null;
+      if (shown) out.push(row);
+      else if (card) {
         leads(card.createdAt);
+        pushCarrier(card, segment, { segmentKey: key });
       }
       continue;
     }
     if (row.kind === "message" && row.message.role === "assistant") {
       const betweenSteps = shown && segment.lastStepIndex > index;
-      setInfo(row, {
+      pushCarrier(row, segment, {
         segmentKey: key,
         leadsGroup: leads(row.createdAt),
         ...(betweenSteps ? { betweenSteps } : {}),
       });
-    } else if (row.kind === "working") {
+      continue;
+    }
+    if (row.kind === "working") {
       typing = row;
       continue;
-    } else if (row.kind === "sent-message") {
-      setInfo(row, { segmentKey: key, leadsGroup: botAt === null });
+    }
+    if (row.kind === "sent-message") {
+      pushCarrier(row, segment, { segmentKey: key, leadsGroup: botAt === null });
+      continue;
+    }
+    if (row.kind !== "message" && CARRIER_KINDS.has(row.kind)) {
+      pushCarrier(row, segment, { segmentKey: key });
+      continue;
     }
     out.push(row);
   }
@@ -386,11 +487,11 @@ export function presentBotChatRows(
   return out;
 }
 
-function cardsOnly(cache: BotRowsCache, row: WorkRow): WorkRow | null {
-  if (!row.groupedEntries.some(isMatterBotCardEntry)) return null;
+function keptOnly(cache: BotRowsCache, row: WorkRow): WorkRow | null {
+  if (!row.groupedEntries.some(isKeptEntry)) return null;
   const cached = cache.cards.get(row);
   if (cached) return cached;
-  const cards = row.groupedEntries.filter(isMatterBotCardEntry);
+  const cards = row.groupedEntries.filter(isKeptEntry);
   const next: WorkRow =
     cards.length === row.groupedEntries.length
       ? row

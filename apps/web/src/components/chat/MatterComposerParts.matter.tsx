@@ -345,6 +345,8 @@ export function MatterGooeyAnchor({
   readonly actions: ReadonlyArray<MatterGooeyAction>;
 }) {
   const gt = useGT();
+  // A bot chat's call circle is its Voice Mode, so Dictate pours nothing out there.
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
   const [phase, setPhase] = useState<GooeyPhase>("closed");
   const [reducedMotion, setReducedMotion] = useState(false);
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -468,6 +470,7 @@ export function MatterGooeyAnchor({
       }ms`,
     }) as CSSProperties;
 
+  if (botChat) return children;
   return (
     <span
       ref={anchorRef}

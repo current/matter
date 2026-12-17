@@ -180,6 +180,20 @@ describe("Matter shell stylesheet", () => {
     expect(headerInset()).toBe("204px");
     state("expanded", "collapsed");
     expect(headerInset()).toBe("77px");
+
+    // The closed sidebar's rail moves the card in, and titles keep their place in the window.
+    wrapper.dataset.matterRailHost = "";
+    const probe = wrapper.querySelector("header")!.appendChild(document.createElement("div"));
+    probe.style.width = "var(--workspace-titlebar-content-left)";
+    const resolvedInset = () => getComputedStyle(probe).width;
+    state("collapsed");
+    expect(insetMargin()).toBe("48px");
+    expect(resolvedInset()).toBe("165px");
+    state("expanded");
+    expect(insetMargin()).toBe("0px");
+    expect(resolvedInset()).toBe("165px");
+    state("expanded", "collapsed");
+    expect(headerInset()).toBe("77px");
   });
 
   it("styles the terminal drawer from its wrapper's mark, never through a :has() on the drawer", async () => {

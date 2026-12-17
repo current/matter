@@ -38,6 +38,7 @@ import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./time
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMessageAuthor } from "../bots/matter/chat/BotMessageRow";
+import { BotShowStepsButton } from "../bots/matter/chat/BotStepsToggle";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -325,6 +326,7 @@ function AssistantMessageMeta({
           itemId={projectedItem?.sourceItemId ?? TurnItemId.make(message.id)}
         />
       ) : null}
+      <BotShowStepsButton message={message} />
       {!copyStreaming && message.text?.trim() && (
         <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
       )}

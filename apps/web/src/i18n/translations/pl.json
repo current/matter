@@ -14955,7 +14955,7 @@
   ],
   "8ee720af9d54a762": "Podgląd niedostępny",
   "21143872c444ccc5": "Nie udało się wczytać artefaktów",
-  "8a1f9bbe21d7c3c8": "Wstecz",
+  "8a1f9bbe21d7c3c8": "Poprzednie",
   "5eb8c8980296dbfb": "Dalej",
   "c317fa79a76d4963": "Źródło",
   "552a619e54d5a384": "Brak artefaktów dla tej wersji",
@@ -27079,7 +27079,6 @@
   "498919a0542a5d2b": "Cel",
   "d39fd068b71cf9ef": "Zrobione do tej pory",
   "7c7f82b77e6dd09b": "Obecny stan",
-  "5eb8c8980296dbfb": "Dalej",
   "7fbfaf0f431908c0": "Ten wątek już nie istnieje.",
   "de1b3dc5ad2e0d17": "Nie ma jeszcze czego podsumować: agent jeszcze nie odpowiedział.",
   "a0aa65ea01dc5dd6": "Żadne konto nie może teraz utworzyć podsumowania. Podsumowania korzystają z zalogowanego konta Claude lub Codex, które nie jest wykluczone.",
@@ -27412,7 +27411,6 @@
     ["count"],
     ". Ich pliki zostały zachowane."
   ],
-  "8a1f9bbe21d7c3c8": "Poprzednie",
   "50feb45961cf155f": "Zmień nazwę katalogu",
   "a6d98c1246ed6bd6": "Zmień nazwę płótna",
   "b48395e640e90bf3": ["Nie można zmienić nazwy ", ["title"]],
@@ -28024,7 +28022,6 @@
   "e4f6d21766412210": "Przywróć jako nową wersję",
   "7098516868badff7": "Brak treści do podglądu",
   "3c9a76d6b210cddb": "Nowy artefakt",
-  "8ee720af9d54a762": "Podgląd niedostępny",
   "515d53e5072562b0": "Brak treści do wyświetlenia",
   "1955920c3cf908f4": "Najnowszy artefakt",
   "e8a30e3f69a28c45": "Odepnij artefakt",
@@ -30898,7 +30895,6 @@
   "491d3127d3709f08": [["title"], ", przebieg w chmurze, czeka na ten czat"],
   "5db54b5fdcb3701e": [["title"], ", bieg w chmurze, praca dla ", ["duration"]],
   "536f22b18be19223": [["count"], " potrzebuję cię"],
-  "847e63f4c6be5f50": [["count"], " żywo"],
   "0f01789cb31f1f27": ["Jeszcze w toku: ", ["count"]],
   "4d76c55c33a91e34": [["count"], " więcej"],
   "b33170f529f000d0": "Ten komputer",
@@ -30915,16 +30911,7 @@
   "eb3252b904bb1489": "Usuń jako główny bot",
   "1026a9a728f645cc": "Ustaw jako główny bot",
   "18cbbfcdac8c0c40": "Ustawienia bota",
-  "12f591f430253ec1": "Nowe w Crew",
   "82791c3e27e430dd": "Nowa sesja w chmurze",
-  "574b0daec29c962f": "Więcej stron Crew",
-  "97ce52e351a15962": "Pokazuj Claude Cloud także przy braku aktywności",
-  "2530e948b4f5ab40": "Pokazuj Aside także przy braku aktywności",
-  "89c400ce5d96711f": "Ukryte przy braku aktywności",
-  "ecf751c9bd97e8c4": "Pokaż Claude Cloud",
-  "adb3311550dcb271": "Pokaż Aside",
-  "801ce5d2b0999bc6": ["Czeka na ciebie: ", ["count"], " w skrzynce botów"],
-  "a26019d670eeab4c": "Otwórz Claude Cloud",
   "85d4834e8c67218a": "Otwórz Aside",
   "70130c3d39a795b0": "Oznacz jako przeczytane",
   "59cb6a1c8df0abff": ["Akcje dla ", ["project"]],
@@ -31725,5 +31712,64 @@
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
-  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree",
+  "0659fea3c0f8ba89": ["Zapytaj: ", ["name"]],
+  "cc694b0d1e54b3ba": "Brak wiadomości",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " zatwierdzenia"],
+        "many": [["count"], " zatwierdzeń"],
+        "one": [["count"], " zatwierdzenie"],
+        "other": [["count"], " zatwierdzenia"]
+      }
+    ]
+  ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " pytania"],
+        "many": [["count"], " pytań"],
+        "one": [["count"], " pytanie"],
+        "other": [["count"], " pytania"]
+      }
+    ]
+  ],
+  "aa29c71edce83e21": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " logowania"],
+        "many": [["count"], " logowań"],
+        "one": [["count"], " logowanie"],
+        "other": [["count"], " logowania"]
+      }
+    ]
+  ],
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " karty"],
+        "many": [["count"], " kart"],
+        "one": [["count"], " karta"],
+        "other": [["count"], " karty"]
+      }
+    ]
+  ],
+  "c5e6226412162d60": "Wszystkie boty",
+  "24cfcff60967b37f": [["count"], " więcej botów"],
+  "fca621ce75cd82ea": "Nic nie działa",
+  "314ebdb7ad66dcd4": "Nowy bot lub pokój",
+  "759ac07d8f8dd5a1": "Więcej stron botów",
+  "dd1fe29a9ec90b2d": "Boty, coś czeka na ciebie",
+  "5344fd4a3bfc2024": ["Zadzwoń: ", ["name"]],
+  "d7361c5e5f6360a4": "Ukryj wywołania narzędzi",
+  "3f04ef1ed738396e": "Pokaż wywołania narzędzi"
 }

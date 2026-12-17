@@ -13932,7 +13932,7 @@
   "8ee720af9d54a762": "Vorschau nicht verfügbar",
   "21143872c444ccc5": "Artefakte konnten nicht geladen werden",
   "8a1f9bbe21d7c3c8": "Zurück",
-  "5eb8c8980296dbfb": "Weiter",
+  "5eb8c8980296dbfb": "Als Nächstes",
   "c317fa79a76d4963": "Quelltext",
   "552a619e54d5a384": "Keine Artefakte für diese Version",
   "92bb23bf0e906311": ["Dieser Branch ist nicht auf dem Stand von ", ["baseBranch"], "."],
@@ -25465,7 +25465,6 @@
   "498919a0542a5d2b": "Ziel",
   "d39fd068b71cf9ef": "Bisher erledigt",
   "7c7f82b77e6dd09b": "Aktueller Stand",
-  "5eb8c8980296dbfb": "Als Nächstes",
   "7fbfaf0f431908c0": "Diesen Thread gibt es nicht mehr.",
   "de1b3dc5ad2e0d17": "Noch nichts zusammenzufassen: Der Agent hat noch nicht geantwortet.",
   "a0aa65ea01dc5dd6": "Gerade kann kein Konto eine Zusammenfassung erstellen. Zusammenfassungen nutzen ein angemeldetes Claude- oder Codex-Konto, das nicht ausgeschlossen ist.",
@@ -25805,7 +25804,6 @@
     ["count"],
     " gespeicherte Ressourcen konnten nicht gelesen werden. Ihre Dateien sind weiterhin vorhanden."
   ],
-  "8a1f9bbe21d7c3c8": "Zurück",
   "50feb45961cf155f": "Ordner umbenennen",
   "a6d98c1246ed6bd6": "Designfläche umbenennen",
   "b48395e640e90bf3": ["", ["title"], " konnte nicht umbenannt werden"],
@@ -26419,7 +26417,6 @@
   "e4f6d21766412210": "Als neue Version wiederherstellen",
   "7098516868badff7": "Keine Vorschau verfügbar",
   "3c9a76d6b210cddb": "Neues Artefakt",
-  "8ee720af9d54a762": "Vorschau nicht verfügbar",
   "515d53e5072562b0": "Keine Vorschau verfügbar",
   "1955920c3cf908f4": "Neuestes Artefakt",
   "e8a30e3f69a28c45": "Artefakt loslösen",
@@ -29286,7 +29283,6 @@
   "491d3127d3709f08": [["title"], ", Cloud-Lauf, wartet auf diesen Chat"],
   "5db54b5fdcb3701e": [["title"], ", Cloud-Lauf, arbeitet seit ", ["duration"]],
   "536f22b18be19223": [["count"], " warten auf Sie"],
-  "847e63f4c6be5f50": [["count"], " aktiv"],
   "0f01789cb31f1f27": [["count"], " weitere aktiv"],
   "4d76c55c33a91e34": [["count"], " weitere"],
   "b33170f529f000d0": "Dieser Computer",
@@ -29303,16 +29299,7 @@
   "eb3252b904bb1489": "Nicht mehr als Hauptbot",
   "1026a9a728f645cc": "Zum Hauptbot machen",
   "18cbbfcdac8c0c40": "Bot-Einstellungen",
-  "12f591f430253ec1": "Neu in Crew",
   "82791c3e27e430dd": "Neue Cloud-Sitzung",
-  "574b0daec29c962f": "Weitere Crew-Seiten",
-  "97ce52e351a15962": "Claude Cloud auch bei Inaktivität anzeigen",
-  "2530e948b4f5ab40": "Aside auch bei Inaktivität anzeigen",
-  "89c400ce5d96711f": "Bei Inaktivität ausgeblendet",
-  "ecf751c9bd97e8c4": "Claude Cloud anzeigen",
-  "adb3311550dcb271": "Aside anzeigen",
-  "801ce5d2b0999bc6": ["Braucht dich: ", ["count"], " im Bot-Posteingang"],
-  "a26019d670eeab4c": "Claude Cloud öffnen",
   "85d4834e8c67218a": "Aside öffnen",
   "70130c3d39a795b0": "Als gelesen markieren",
   "59cb6a1c8df0abff": ["Aktionen für ", ["project"]],
@@ -30106,5 +30093,56 @@
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
-  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree",
+  "0659fea3c0f8ba89": [["name"], " fragen"],
+  "cc694b0d1e54b3ba": "Noch keine Nachrichten",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Freigabe"],
+        "other": [["count"], " Freigaben"]
+      }
+    ]
+  ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Frage"],
+        "other": [["count"], " Fragen"]
+      }
+    ]
+  ],
+  "aa29c71edce83e21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Anmeldung"],
+        "other": [["count"], " Anmeldungen"]
+      }
+    ]
+  ],
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Karte"],
+        "other": [["count"], " Karten"]
+      }
+    ]
+  ],
+  "c5e6226412162d60": "Alle Bots",
+  "24cfcff60967b37f": [["count"], " weitere Bots"],
+  "fca621ce75cd82ea": "Nichts läuft",
+  "314ebdb7ad66dcd4": "Neuer Bot oder Raum",
+  "759ac07d8f8dd5a1": "Weitere Bot-Seiten",
+  "dd1fe29a9ec90b2d": "Bots, etwas braucht dich",
+  "5344fd4a3bfc2024": [["name"], " anrufen"],
+  "d7361c5e5f6360a4": "Tool-Aufrufe ausblenden",
+  "3f04ef1ed738396e": "Tool-Aufrufe anzeigen"
 }

@@ -1,10 +1,19 @@
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
+import { timelineRaisesHand } from "@t3tools/client-runtime/matter/timeline-feed";
 
 import type { MatterChildItem } from "./matterFinalSidebar.logic";
 import type { MatterThreadItem } from "./matterSidebar.logic";
 
 export type { MatterTimelineSort } from "@t3tools/client-runtime/matter/timeline-feed";
+
+/** The Timeline's Needs you rows. Bots' waits count once, through their Crew row. */
+export function needsYouRows(
+  items: ReadonlyArray<MatterThreadItem>,
+  needsChildParents: ReadonlySet<string>,
+): MatterThreadItem[] {
+  return items.filter((item) => item.botId == null && timelineRaisesHand(item, needsChildParents));
+}
 
 /** A subagent or delegated task that is still working or waiting on you. */
 export function isActiveSubagent(child: MatterThreadItem): boolean {

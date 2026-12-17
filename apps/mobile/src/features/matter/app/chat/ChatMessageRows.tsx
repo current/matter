@@ -713,6 +713,8 @@ function ChatAssistantRow(props: {
   const transcript = useChatTranscript();
   const { item, groups, bubble } = props;
   const stepsOpen = groups.some((group) => group.open);
+  // A bot's reply reads as a plain message: its tool calls come back only from its menu.
+  const botChat = useBotChat() !== null;
   const toggleSteps =
     groups.length === 0
       ? null
@@ -783,6 +785,14 @@ function ChatAssistantRow(props: {
       },
     });
   }
+  if (botChat && toggleSteps !== null) {
+    menu.push({
+      id: "tool-calls",
+      title: stepsOpen ? gt`Hide Tool Calls` : gt`Show Tool Calls`,
+      symbol: "wrench.adjustable",
+      onPress: toggleSteps,
+    });
+  }
   const table = hasText && hasMarkdownTable(text);
   const tableCard =
     table &&
@@ -832,7 +842,7 @@ function ChatAssistantRow(props: {
       markdown={text}
       tableBleed={bubble === undefined ? transcript.tableBleed : 0}
       {...(bubble === undefined ? {} : { bubbleTextWidth: textWidth })}
-      {...(toggleSteps === null ? {} : { onTextPress: toggleSteps })}
+      {...(toggleSteps === null || botChat ? {} : { onTextPress: toggleSteps })}
     />
   );
   const plain = stripReplyMarkdownToPlainText(text);
@@ -920,7 +930,7 @@ function ChatAssistantRow(props: {
                 bubble === undefined ? plain : `${bubble.speaker}, ${plain}`,
                 [
                   ...menu,
-                  ...(toggleSteps === null
+                  ...(toggleSteps === null || botChat
                     ? []
                     : [
                         { id: "activate", title: "", onPress: toggleSteps },
@@ -933,7 +943,7 @@ function ChatAssistantRow(props: {
                   ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
                 ],
               )}
-              {...(toggleSteps === null
+              {...(toggleSteps === null || botChat
                 ? {}
                 : {
                     accessibilityHint: stepsOpen

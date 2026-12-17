@@ -102,6 +102,22 @@ export const InboxGlyph = (props: IconProps) => (
   </Glyph>
 );
 
+/** A tray holding a speech bubble: what the bots wait on you for. */
+export const BotInboxGlyph = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d="M2.5 9.25V12A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V9.25h-2.9l-.9 1.6H6.3l-.9-1.6z" />
+    <path d="M5.75 2.5h4.5a1.25 1.25 0 0 1 1.25 1.25v1.5a1.25 1.25 0 0 1-1.25 1.25H8.25L6.75 7.6V6.5h-1a1.25 1.25 0 0 1-1.25-1.25v-1.5A1.25 1.25 0 0 1 5.75 2.5Z" />
+  </Glyph>
+);
+
+/** Two overlapping speech bubbles: a room where several bots talk. */
+export const RoomGlyph = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d="M3.75 6h5A1.25 1.25 0 0 1 10 7.25v2.5A1.25 1.25 0 0 1 8.75 11H6.25L4 12.75V11h-.25A1.25 1.25 0 0 1 2.5 9.75v-2.5A1.25 1.25 0 0 1 3.75 6Z" />
+    <path d="M6 6V4.25A1.25 1.25 0 0 1 7.25 3h5a1.25 1.25 0 0 1 1.25 1.25v2.5A1.25 1.25 0 0 1 12.25 8H12v1.75L10 8" />
+  </Glyph>
+);
+
 export const SortGlyph = (props: IconProps) => (
   <Glyph {...props}>
     <path d="M5 13V3M2.75 5.25 5 3l2.25 2.25M11 3v10M8.75 10.75 11 13l2.25-2.25" />

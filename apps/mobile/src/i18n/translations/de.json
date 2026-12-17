@@ -1651,7 +1651,7 @@
   "9cafaac53d033b63": "Änderungen durch Maintainer erlauben",
   "30eb15110eddb5cc": ["Auf ", ["provider"], " öffnen"],
   "8a1f9bbe21d7c3c8": "Zurück",
-  "5eb8c8980296dbfb": "Weiter",
+  "5eb8c8980296dbfb": "Als Nächstes",
   "78b926809086135f": "Wird gelöscht…",
   "7d0b5223ec4c79e0": "Verbinde dich erneut, um diesen Branch zu löschen.",
   "6c9068d271f17f91": [
@@ -15270,7 +15270,6 @@
   "5e86ed2338772555": "Routinen",
   "dc68db7541d8e0a7": "Bot-Einstellungen",
   "6fa9c69ac154bd6f": "Bot verschieben",
-  "bbb056dfb2f5537f": "Artefakte",
   "5f906399845f916b": "E-Mail",
   "01a411bfb58a27aa": "Neue Nachricht",
   "ffeeea22916fe563": "Neuer Raum",
@@ -15354,7 +15353,6 @@
   "498919a0542a5d2b": "Ziel",
   "d39fd068b71cf9ef": "Bisher erledigt",
   "7c7f82b77e6dd09b": "Aktueller Stand",
-  "5eb8c8980296dbfb": "Als Nächstes",
   "4af3be0eee2f75d2": "Zusammenfassung",
   "ebe87c5009684835": "Thread wird gelesen…",
   "7f20f65f130f949c": "Wird mit den neuesten Nachrichten aktualisiert…",
@@ -15903,7 +15901,6 @@
   "0d42da23b9e751a8": "Zeile löschen",
   "6b3e037a7a9e68b0": ["Zeile ", ["row"], " löschen…"],
   "eccec2246df405e4": ["Spalte ", ["column"], " löschen…"],
-  "8a1f9bbe21d7c3c8": "Zurück",
   "4949d202565354c0": [["start"], "–", ["end"], " von ", ["count"]],
   "fb7207896d17b4f8": ["Kopfzelle ", ["address"]],
   "35e4fc7491730fce": ["Zelle ", ["address"]],
@@ -19197,5 +19194,7 @@
   "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
-  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
+  "55272c85151eeee6": "Tool-Aufrufe ausblenden",
+  "fa1b87c20ed2ba8c": "Tool-Aufrufe anzeigen"
 }

@@ -456,7 +456,8 @@ export function ChatTranscript({
   const { zen } = useMatterNavigationMode();
   const botChat = useBotChat();
   const hideWorkSetting = useHideWorkSetting().value || zen;
-  const hideWork = botChat === null ? hideWorkSetting : botChat.direct;
+  // Every bot conversation hides its work; a reply's menu shows its tool calls.
+  const hideWork = botChat !== null || hideWorkSetting;
   const built = buildChatTranscriptRows(entries, pending, {
     hasCard,
     folds,

@@ -118,7 +118,7 @@ export function MatterCloudCrew({
       to="/cloud"
       kind="cloud"
       icon={
-        <span className="mfs-av" data-cloud="">
+        <span className="mcb-tile" data-cloud="" aria-hidden>
           <ClaudeAI aria-hidden />
         </span>
       }

@@ -26,6 +26,7 @@ import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useShortcutModifierState } from "../../shortcutModifierState";
 import { StageBackdropButtonArt, useSidebarStageBackdropVariant } from "../SidebarStageBackdrop";
+import { BotComposerPrimary } from "../bots/matter/chat/BotComposerCall";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -554,7 +555,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     return withStopButton(
       <>
         {children}
-        {submit}
+        <BotComposerPrimary
+          idle={!hasSendableContent && !showResume && !isEditingQueuedMessage && !isBusyOrHeld}
+        >
+          {submit}
+        </BotComposerPrimary>
       </>,
     );
   }

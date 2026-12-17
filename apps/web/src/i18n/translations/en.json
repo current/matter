@@ -25068,7 +25068,6 @@
   "498919a0542a5d2b": "Goal",
   "d39fd068b71cf9ef": "Done so far",
   "7c7f82b77e6dd09b": "Where it stands",
-  "5eb8c8980296dbfb": "Next",
   "7fbfaf0f431908c0": "This thread no longer exists.",
   "de1b3dc5ad2e0d17": "Nothing to recap yet: the agent hasn't replied.",
   "a0aa65ea01dc5dd6": "No account can make a recap right now. Recaps use a signed-in Claude or Codex account that isn't excluded.",
@@ -25407,7 +25406,6 @@
     ["count"],
     " saved resources. Their files have been preserved."
   ],
-  "8a1f9bbe21d7c3c8": "Previous",
   "50feb45961cf155f": "Rename folder",
   "a6d98c1246ed6bd6": "Rename canvas",
   "b48395e640e90bf3": ["Could not rename ", ["title"]],
@@ -26015,7 +26013,6 @@
   "e4f6d21766412210": "Restore as new version",
   "7098516868badff7": "Nothing to preview",
   "3c9a76d6b210cddb": "New artifact",
-  "8ee720af9d54a762": "Preview unavailable",
   "515d53e5072562b0": "Nothing to preview",
   "1955920c3cf908f4": "Latest artifact",
   "e8a30e3f69a28c45": "Unpin artifact",
@@ -28782,7 +28779,6 @@
   "491d3127d3709f08": [["title"], ", cloud run, waiting on this chat"],
   "5db54b5fdcb3701e": [["title"], ", cloud run, working for ", ["duration"]],
   "536f22b18be19223": [["count"], " need you"],
-  "847e63f4c6be5f50": [["count"], " live"],
   "0f01789cb31f1f27": [["count"], " more at work"],
   "4d76c55c33a91e34": [["count"], " more"],
   "b33170f529f000d0": "This computer",
@@ -28799,16 +28795,7 @@
   "eb3252b904bb1489": "Remove as primary bot",
   "1026a9a728f645cc": "Make primary bot",
   "18cbbfcdac8c0c40": "Bot settings",
-  "12f591f430253ec1": "New in Crew",
   "82791c3e27e430dd": "New cloud session",
-  "574b0daec29c962f": "More Crew pages",
-  "97ce52e351a15962": "Show Claude Cloud when idle",
-  "2530e948b4f5ab40": "Show Aside when idle",
-  "89c400ce5d96711f": "Hidden when idle",
-  "ecf751c9bd97e8c4": "Show Claude Cloud",
-  "adb3311550dcb271": "Show Aside",
-  "801ce5d2b0999bc6": ["Needs you: ", ["count"], " in the bot inbox"],
-  "a26019d670eeab4c": "Open Claude Cloud",
   "85d4834e8c67218a": "Open Aside",
   "70130c3d39a795b0": "Mark as read",
   "59cb6a1c8df0abff": ["Actions for ", ["project"]],
@@ -29583,5 +29570,56 @@
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
-  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree",
+  "0659fea3c0f8ba89": ["Ask ", ["name"]],
+  "cc694b0d1e54b3ba": "No messages yet",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approval"],
+        "other": [["count"], " approvals"]
+      }
+    ]
+  ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
+  "aa29c71edce83e21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sign-in"],
+        "other": [["count"], " sign-ins"]
+      }
+    ]
+  ],
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " card"],
+        "other": [["count"], " cards"]
+      }
+    ]
+  ],
+  "c5e6226412162d60": "All bots",
+  "24cfcff60967b37f": [["count"], " more bots"],
+  "fca621ce75cd82ea": "Nothing running",
+  "314ebdb7ad66dcd4": "New bot or room",
+  "759ac07d8f8dd5a1": "More bot pages",
+  "dd1fe29a9ec90b2d": "Bots, something needs you",
+  "5344fd4a3bfc2024": ["Call ", ["name"]],
+  "d7361c5e5f6360a4": "Hide tool calls",
+  "3f04ef1ed738396e": "Show tool calls"
 }

@@ -1,5 +1,7 @@
 import { useGT } from "gt-react";
-import type { PointerEvent } from "react";
+import { use, type PointerEvent } from "react";
+
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 
 import { MatterVoiceModeIcon } from "./MatterComposerParts.matter";
 import { Button } from "../ui/button";
@@ -16,6 +18,8 @@ export function ComposerVoiceModeButton(props: {
 }) {
   const gt = useGT();
   const label = gt`Start voice mode`;
+  // A bot chat's composer calls the bot from its primary circle instead.
+  if (use(MatterBotChatPresentationCtx)) return null;
 
   return (
     <Tooltip>

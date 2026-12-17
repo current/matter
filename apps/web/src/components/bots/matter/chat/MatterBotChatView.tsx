@@ -5,6 +5,7 @@ import { ComposerHandleContext } from "../../../../composerHandleContext";
 import ChatView from "../../../ChatView";
 import { BackgroundThreadContext } from "../../../chat/backgroundThread";
 import { useOpenThreadPage } from "../../../workflows/WorkflowThreadPane";
+import type { MatterBotTalk } from "../MatterBotTalk";
 import {
   MatterBotChatPresentationCtx,
   MatterBotLiveComputerCtx,
@@ -20,12 +21,15 @@ export function MatterBotChatView({
   threadRef,
   bot,
   activity,
+  talk,
   liveComputer = null,
   children,
 }: {
   threadRef: ScopedThreadRef;
   bot: MatterBotChatIdentity;
   activity: MatterBotActivity;
+  /** The page's Talk: the composer's empty primary circle calls the bot with it. */
+  talk: MatterBotTalk | null;
   /** Shown under the typing row while a run uses the bot's computer (its live thumbnail). */
   liveComputer?: ReactNode;
   /** Strips shown above the transcript (computer link, assignments). */
@@ -50,7 +54,7 @@ export function MatterBotChatView({
     >
       {children}
       <MatterBotChatPresentationCtx
-        value={{ bot, activity, openSteps, toggleSteps, showAllSteps: false }}
+        value={{ bot, activity, openSteps, toggleSteps, showAllSteps: false, talk }}
       >
         <MatterBotLiveComputerCtx value={liveComputer}>
           <BackgroundThreadContext value>

@@ -1,7 +1,9 @@
 import { render } from "../../../../test/render";
+import { defaultBotInstructions } from "@t3tools/client-runtime/matter/bot-presets";
 import {
   EnvironmentId,
   MATTER_ADDON_MANIFESTS,
+  matterBotRoleKey,
   NO_BOT_PROVIDER_CAPABILITIES,
   ProjectId,
   ProviderInstanceId,
@@ -41,7 +43,6 @@ vi.mock(import("../../../state/environments"), async (original) => ({
 }));
 
 import { toMatterThreadItem } from "./matterSidebar.logic";
-import { MATTER_CREW_IDLE_SERVICES_STORAGE_KEY } from "./matterSidebarStore";
 import { MatterTimelineSidebar } from "./MatterTimelineSidebar";
 import type { MatterSidebarModel, MatterSidebarProject } from "./useMatterSidebarModel";
 
@@ -253,14 +254,14 @@ function useServer(
 }
 
 describe("Crew", () => {
-  it("shows the Crew section with Bots once the Grok Bot add-on is on", async () => {
+  it("shows the Bots section once the Grok Bot add-on is on", async () => {
     using _server = useServer(true);
     await using _screen = await render(
       <SidebarProvider>
         <MatterTimelineSidebar model={model()} />
       </SidebarProvider>,
     );
-    const crew = page.getByRole("region", { name: "Crew" });
+    const crew = page.getByRole("region", { name: "Bots" });
     await expect.element(crew).toBeVisible();
     await expect
       .element(crew.getByRole("link", { name: /Scout/ }))
@@ -295,29 +296,85 @@ describe("Crew", () => {
     );
     await expect.element(page.getByRole("button", { name: "Needs you, 2 waiting" })).toBeVisible();
     await expect
-      .element(page.getByRole("region", { name: "Crew" }).getByRole("link", { name: /Ward/ }))
+      .element(
+        page
+          .getByRole("region", { name: "Bots" })
+          .getByRole("link", { name: "Ward, Main, Needs you" }),
+      )
       .toBeVisible();
   });
 
-  it("renders a slightly larger, framed bot tile in Crew", async () => {
+  it("gives each bot a two-line row: a bare 26px face, its name, and what it is doing", async () => {
     using _server = useServer(true);
     await using screen = await render(
       <SidebarProvider>
         <MatterTimelineSidebar model={model()} />
       </SidebarProvider>,
     );
-    const crew = page.getByRole("region", { name: "Crew" });
-    await expect.element(crew.getByRole("link", { name: /Scout/ })).toBeVisible();
-    const row = screen.container.querySelector("[data-matter-bot-row]");
-    const tile = screen.container.querySelector("[data-matter-bot-tile]");
-    expect(row).not.toBeNull();
-    expect(tile).not.toBeNull();
-    expect(getComputedStyle(row!).height).toBe("34px");
-    expect(getComputedStyle(tile!).width).toBe("24px");
-    expect(getComputedStyle(tile!).height).toBe("24px");
+    const row = page.getByRole("region", { name: "Bots" }).getByRole("link", { name: /Scout/ });
+    await expect.element(row).toHaveAccessibleName("Scout, Main, Working, Unread");
+    const element = screen.container.querySelector<HTMLElement>("[data-matter-bot-row]")!;
+    const face = element.querySelector<HTMLElement>(".mcb-face")!;
+    expect(getComputedStyle(face).width).toBe("26px");
+    // Rows say the state in words and the status column; only the rail rings a face.
+    expect(face.dataset.ring).toBeUndefined();
+    expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(46);
+    expect(element.querySelector(".mcb-l2")?.textContent).toBe("MainWorking");
+    expect(element.querySelector(".mcb-st .mts-spin")).not.toBeNull();
   });
 
-  it("minimizes idle Aside with one-click restore, menu access and persisted preference", async () => {
+  it("never shows a bot's instructions: its latest line, its preset, then No messages yet", async () => {
+    const idle = { ...bot, status: "idle" as const, unreadCount: 0 };
+    using _server = useServer(true, {
+      bots: [
+        { ...idle, remoteBotId: "a", name: "Ada", metadata: { lastMessagePreview: "Shipped." } },
+        {
+          ...idle,
+          remoteBotId: "b",
+          name: "Bea",
+          metadata: { roleKey: matterBotRoleKey(defaultBotInstructions.assistant) },
+        },
+        { ...idle, remoteBotId: "c", name: "Cal", metadata: { roleKey: "edited" } },
+      ],
+    });
+    await using _screen = await render(
+      <SidebarProvider>
+        <MatterTimelineSidebar model={model()} />
+      </SidebarProvider>,
+    );
+    const crew = page.getByRole("region", { name: "Bots" });
+    await expect.element(crew.getByRole("link", { name: "Ada, Shipped." })).toBeVisible();
+    await expect.element(crew.getByRole("link", { name: "Bea, Assistant" })).toBeVisible();
+    await expect.element(crew.getByRole("link", { name: "Cal, No messages yet" })).toBeVisible();
+  });
+
+  it("lists five bots, folds the rest behind N more, and folds under its header", async () => {
+    const bots = Array.from({ length: 7 }, (_, index) => ({
+      ...bot,
+      remoteBotId: `bot-${index}`,
+      name: `Bot ${index}`,
+      status: "idle" as const,
+      unreadCount: 0,
+    }));
+    using _server = useServer(true, { bots });
+    await using _screen = await render(
+      <SidebarProvider>
+        <MatterTimelineSidebar model={model()} />
+      </SidebarProvider>,
+    );
+    const crew = page.getByRole("region", { name: "Bots" });
+    await expect.element(crew.getByRole("button", { name: "2 more" })).toBeVisible();
+    expect(crew.getByRole("link", { name: /^Bot \d/ }).elements()).toHaveLength(5);
+    await crew.getByRole("button", { name: "2 more" }).click();
+    await expect.element(crew.getByRole("link", { name: /^Bot 6/ })).toBeVisible();
+    await crew.getByRole("button", { name: "Bots, 7" }).click();
+    await expect.element(crew.getByRole("link", { name: /^Bot 0/ })).not.toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem("mattr:sidebar:timeline-folds:v1")!)).toEqual(
+      expect.objectContaining({ "crew:bots": false }),
+    );
+  });
+
+  it("puts Aside below every thread section and leaves cloud sessions to the Timeline", async () => {
     using _server = useServer(true, {
       extraAddons: ["claude-cloud", "aside"],
       cloudSessions: [cloudSession({ state: "idle", unread: false })],
@@ -328,41 +385,22 @@ describe("Crew", () => {
         <MatterTimelineSidebar model={model()} />
       </SidebarProvider>,
     );
-    const crew = page.getByRole("region", { name: "Crew" });
-    const restoreAside = crew.getByRole("button", { name: "Show Aside" });
-    await expect.element(restoreAside).toBeVisible();
-    // Cloud sessions are Timeline chat rows now, never a Crew row or strip entry.
-    expect(screen.container.querySelector('[data-matter-crew-restore="cloud"]')).toBeNull();
+    const crew = page.getByRole("region", { name: "Bots" });
+    const aside = page.getByRole("region", { name: "Aside" });
+    await expect.element(aside.getByRole("link", { name: "Aside, Nothing running" })).toBeVisible();
+    expect(screen.container.querySelector(".mts-list")?.lastElementChild).toBe(aside.element());
+    expect(crew.element().contains(aside.element())).toBe(false);
+    // Cloud sessions are Timeline chat rows, never a Crew row or restore chip.
+    expect(screen.container.querySelector("[data-matter-crew-restore]")).toBeNull();
     expect(screen.container.querySelector('[data-matter-crew-parent="cloud"]')).toBeNull();
-    expect(screen.container.querySelector('[data-matter-crew-parent="aside"]')).toBeNull();
 
-    // The Crew header menu still opens the Claude Cloud list page.
-    await crew.getByRole("button", { name: "More Crew pages" }).click();
+    // The header's … still reaches the Claude Cloud list; Aside lives in its own row.
+    await crew.getByRole("button", { name: "More bot pages" }).click();
     await expect.element(page.getByRole("menuitem", { name: "Claude Cloud" })).toBeVisible();
-    await expect.element(page.getByRole("menuitem", { name: "Aside" })).toBeVisible();
-    await expect
-      .element(page.getByRole("menuitemcheckbox", { name: "Show Aside when idle" }))
-      .not.toBeChecked();
-    await crew.getByRole("button", { name: "More Crew pages" }).click();
-
-    // One click restores Aside and saves the device preference.
-    await restoreAside.click();
-    await expect.element(crew.getByRole("link", { name: "Aside" })).toBeVisible();
-    await expect.element(restoreAside).not.toBeInTheDocument();
-    expect(
-      JSON.parse(window.localStorage.getItem(MATTER_CREW_IDLE_SERVICES_STORAGE_KEY) ?? "{}"),
-    ).toEqual({ aside: true });
-
-    // Minimizing the idle restored row returns it to the quiet strip.
-    const minimizeAside = crew.getByRole("button", { name: "Hide Aside when idle" });
-    await minimizeAside.click({ force: true });
-    await expect.element(restoreAside).toBeVisible();
-    expect(
-      JSON.parse(window.localStorage.getItem(MATTER_CREW_IDLE_SERVICES_STORAGE_KEY) ?? "{}"),
-    ).toEqual({ aside: false });
+    await expect.element(page.getByRole("menuitem", { name: "Aside" })).not.toBeInTheDocument();
   });
 
-  it("always reveals Aside when active, and leaves a waiting cloud session to the Timeline", async () => {
+  it("nests Aside chats at work under its row, and never a cloud session", async () => {
     using _server = useServer(true, {
       extraAddons: ["claude-cloud", "aside"],
       cloudSessions: [cloudSession({ state: "needs_input", title: "Approve deploy" })],
@@ -373,9 +411,9 @@ describe("Crew", () => {
         <MatterTimelineSidebar model={model()} />
       </SidebarProvider>,
     );
-    const crew = page.getByRole("region", { name: "Crew" });
-    await expect.element(crew.getByRole("link", { name: /Aside/ })).toBeVisible();
-    await expect.element(crew.getByRole("link", { name: /Live browser search/ })).toBeVisible();
+    const aside = page.getByRole("region", { name: "Aside" });
+    await expect.element(aside.getByRole("link", { name: /Aside/ })).toBeVisible();
+    await expect.element(aside.getByRole("link", { name: /Live browser search/ })).toBeVisible();
     expect(screen.container.querySelector('[data-matter-crew-parent="cloud"]')).toBeNull();
     expect(screen.container.querySelector("[data-matter-crew-minimized]")).toBeNull();
   });

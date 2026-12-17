@@ -14996,7 +14996,6 @@
   "5e86ed2338772555": "Routines",
   "dc68db7541d8e0a7": "Bot Settings",
   "6fa9c69ac154bd6f": "Move Bot",
-  "bbb056dfb2f5537f": "Artifacts",
   "5f906399845f916b": "Email",
   "01a411bfb58a27aa": "New Message",
   "ffeeea22916fe563": "New Room",
@@ -15080,7 +15079,6 @@
   "498919a0542a5d2b": "Goal",
   "d39fd068b71cf9ef": "Done so far",
   "7c7f82b77e6dd09b": "Where it stands",
-  "5eb8c8980296dbfb": "Next",
   "4af3be0eee2f75d2": "Recap",
   "ebe87c5009684835": "Reading the thread…",
   "7f20f65f130f949c": "Updating with the newest messages…",
@@ -15625,7 +15623,6 @@
   "0d42da23b9e751a8": "Delete Row",
   "6b3e037a7a9e68b0": ["Delete Row ", ["row"], "…"],
   "eccec2246df405e4": ["Delete Column ", ["column"], "…"],
-  "8a1f9bbe21d7c3c8": "Previous",
   "4949d202565354c0": [["start"], "–", ["end"], " of ", ["count"]],
   "fb7207896d17b4f8": ["Header ", ["address"]],
   "35e4fc7491730fce": ["Cell ", ["address"]],
@@ -18833,5 +18830,7 @@
   "1200e62a6d540c14": [["hop"], " · Not checked"],
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
-  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
+  "55272c85151eeee6": "Hide Tool Calls",
+  "fa1b87c20ed2ba8c": "Show Tool Calls"
 }

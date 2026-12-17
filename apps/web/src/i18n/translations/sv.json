@@ -13737,10 +13737,10 @@
       }
     }
   ],
-  "8ee720af9d54a762": "Förhandsvisning saknas",
+  "8ee720af9d54a762": "Förhandsvisningen är inte tillgänglig",
   "21143872c444ccc5": "Det gick inte att läsa in artefakterna",
   "8a1f9bbe21d7c3c8": "Föregående",
-  "5eb8c8980296dbfb": "Nästa",
+  "5eb8c8980296dbfb": "Härnäst",
   "c317fa79a76d4963": "Källkod",
   "552a619e54d5a384": "Inga artefakter för den här versionen",
   "92bb23bf0e906311": ["Den här grenen är inaktuell jämfört med ", ["baseBranch"], "."],
@@ -25218,7 +25218,6 @@
   "498919a0542a5d2b": "Mål",
   "d39fd068b71cf9ef": "Gjort hittills",
   "7c7f82b77e6dd09b": "Läget just nu",
-  "5eb8c8980296dbfb": "Härnäst",
   "7fbfaf0f431908c0": "Den här tråden finns inte längre.",
   "de1b3dc5ad2e0d17": "Inget att sammanfatta än: agenten har inte svarat.",
   "a0aa65ea01dc5dd6": "Inget konto kan göra en sammanfattning just nu. Sammanfattningar använder ett inloggat Claude- eller Codex-konto som inte är undantaget.",
@@ -25549,7 +25548,6 @@
   "568a574829679d11": "Läser in designytan…",
   "047f7cc06fae0e8d": "Uppdatera Matter-servern på den här datorn för att använda Matter Design.",
   "7f41fb98a9af99b6": ["Kunde inte läsa ", ["count"], " sparade resurser. Deras filer finns kvar."],
-  "8a1f9bbe21d7c3c8": "Föregående",
   "50feb45961cf155f": "Byt namn på mapp",
   "a6d98c1246ed6bd6": "Byt namn på designytan",
   "b48395e640e90bf3": ["Kunde inte byta namn på ", ["title"]],
@@ -26163,7 +26161,6 @@
   "e4f6d21766412210": "Återställ som ny version",
   "7098516868badff7": "Inget att förhandsvisa",
   "3c9a76d6b210cddb": "Ny artefakt",
-  "8ee720af9d54a762": "Förhandsvisningen är inte tillgänglig",
   "515d53e5072562b0": "Inget att förhandsvisa",
   "1955920c3cf908f4": "Senaste artefakten",
   "e8a30e3f69a28c45": "Lossa artefakt",
@@ -28994,7 +28991,6 @@
   "491d3127d3709f08": [["title"], ", molnkörning, väntar på den här chatten"],
   "5db54b5fdcb3701e": [["title"], ", molnkörning, har arbetat i ", ["duration"]],
   "536f22b18be19223": [["count"], " behöver dig"],
-  "847e63f4c6be5f50": [["count"], " pågår"],
   "0f01789cb31f1f27": [["count"], " till pågår"],
   "4d76c55c33a91e34": [["count"], " till"],
   "b33170f529f000d0": "Den här datorn",
@@ -29011,16 +29007,7 @@
   "eb3252b904bb1489": "Ta bort som huvudbot",
   "1026a9a728f645cc": "Gör till huvudbot",
   "18cbbfcdac8c0c40": "Botinställningar",
-  "12f591f430253ec1": "Nytt i Crew",
   "82791c3e27e430dd": "Ny molnsession",
-  "574b0daec29c962f": "Fler Crew-sidor",
-  "97ce52e351a15962": "Visa Claude Cloud även vid inaktivitet",
-  "2530e948b4f5ab40": "Visa Aside även vid inaktivitet",
-  "89c400ce5d96711f": "Dold vid inaktivitet",
-  "ecf751c9bd97e8c4": "Visa Claude Cloud",
-  "adb3311550dcb271": "Visa Aside",
-  "801ce5d2b0999bc6": ["Behöver dig: ", ["count"], " i botarnas inkorg"],
-  "a26019d670eeab4c": "Öppna Claude Cloud",
   "85d4834e8c67218a": "Öppna Aside",
   "70130c3d39a795b0": "Markera som läst",
   "59cb6a1c8df0abff": ["Åtgärder för ", ["project"]],
@@ -29810,5 +29797,56 @@
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
-  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree",
+  "0659fea3c0f8ba89": ["Fråga ", ["name"]],
+  "cc694b0d1e54b3ba": "Inga meddelanden än",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " godkännande"],
+        "other": [["count"], " godkännanden"]
+      }
+    ]
+  ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fråga"],
+        "other": [["count"], " frågor"]
+      }
+    ]
+  ],
+  "aa29c71edce83e21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inloggning"],
+        "other": [["count"], " inloggningar"]
+      }
+    ]
+  ],
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kort"],
+        "other": [["count"], " kort"]
+      }
+    ]
+  ],
+  "c5e6226412162d60": "Alla bottar",
+  "24cfcff60967b37f": [["count"], " bottar till"],
+  "fca621ce75cd82ea": "Inget körs",
+  "314ebdb7ad66dcd4": "Ny bott eller rum",
+  "759ac07d8f8dd5a1": "Fler bottsidor",
+  "dd1fe29a9ec90b2d": "Bottar, något behöver dig",
+  "5344fd4a3bfc2024": ["Ring ", ["name"]],
+  "d7361c5e5f6360a4": "Dölj verktygsanrop",
+  "3f04ef1ed738396e": "Visa verktygsanrop"
 }

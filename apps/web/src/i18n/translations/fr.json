@@ -13875,7 +13875,7 @@
   ],
   "8ee720af9d54a762": "Aperçu indisponible",
   "21143872c444ccc5": "Impossible de charger les artefacts",
-  "8a1f9bbe21d7c3c8": "Précédent",
+  "8a1f9bbe21d7c3c8": "Précédente",
   "5eb8c8980296dbfb": "Suivant",
   "c317fa79a76d4963": "Code source",
   "552a619e54d5a384": "Aucun artefact pour cette révision",
@@ -25502,7 +25502,6 @@
   "498919a0542a5d2b": "Objectif",
   "d39fd068b71cf9ef": "Fait jusqu’ici",
   "7c7f82b77e6dd09b": "Où en est-on",
-  "5eb8c8980296dbfb": "Suivant",
   "7fbfaf0f431908c0": "Ce fil n’existe plus.",
   "de1b3dc5ad2e0d17": "Rien à résumer pour l’instant : l’agent n’a pas encore répondu.",
   "a0aa65ea01dc5dd6": "Aucun compte ne peut créer de résumé pour le moment. Les résumés utilisent un compte Claude ou Codex connecté et non exclu.",
@@ -25841,7 +25840,6 @@
     ["count"],
     " ressources enregistrées. Leurs fichiers sont conservés."
   ],
-  "8a1f9bbe21d7c3c8": "Précédente",
   "50feb45961cf155f": "Renommer le dossier",
   "a6d98c1246ed6bd6": "Renommer le canevas",
   "b48395e640e90bf3": ["Impossible de renommer ", ["title"]],
@@ -26465,7 +26463,6 @@
   "e4f6d21766412210": "Restaurer en tant que nouvelle version",
   "7098516868badff7": "Rien à prévisualiser",
   "3c9a76d6b210cddb": "Nouvel artefact",
-  "8ee720af9d54a762": "Aperçu indisponible",
   "515d53e5072562b0": "Rien à prévisualiser",
   "1955920c3cf908f4": "Dernier artefact",
   "e8a30e3f69a28c45": "Désépingler l’artefact",
@@ -29343,7 +29340,6 @@
   "491d3127d3709f08": [["title"], ", exécution cloud, en attente de ce chat"],
   "5db54b5fdcb3701e": [["title"], ", exécution cloud, travaille depuis ", ["duration"]],
   "536f22b18be19223": [["count"], " requièrent votre attention"],
-  "847e63f4c6be5f50": [["count"], " en cours"],
   "0f01789cb31f1f27": [["count"], " autres en cours"],
   "4d76c55c33a91e34": [["count"], " de plus"],
   "b33170f529f000d0": "Cet ordinateur",
@@ -29360,16 +29356,7 @@
   "eb3252b904bb1489": "Retirer comme bot principal",
   "1026a9a728f645cc": "Définir comme bot principal",
   "18cbbfcdac8c0c40": "Paramètres du bot",
-  "12f591f430253ec1": "Nouveau dans Crew",
   "82791c3e27e430dd": "Nouvelle session cloud",
-  "574b0daec29c962f": "Autres pages de Crew",
-  "97ce52e351a15962": "Afficher Claude Cloud même en cas d’inactivité",
-  "2530e948b4f5ab40": "Afficher Aside même en cas d’inactivité",
-  "89c400ce5d96711f": "Masqué en cas d’inactivité",
-  "ecf751c9bd97e8c4": "Afficher Claude Cloud",
-  "adb3311550dcb271": "Afficher Aside",
-  "801ce5d2b0999bc6": ["Vous attend : ", ["count"], " dans la boîte des bots"],
-  "a26019d670eeab4c": "Ouvrir Claude Cloud",
   "85d4834e8c67218a": "Ouvrir Aside",
   "70130c3d39a795b0": "Marquer comme lu",
   "59cb6a1c8df0abff": ["Actions pour ", ["project"]],
@@ -30169,5 +30156,56 @@
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
-  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree",
+  "0659fea3c0f8ba89": ["Demander à ", ["name"]],
+  "cc694b0d1e54b3ba": "Aucun message pour l’instant",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approbation"],
+        "other": [["count"], " approbations"]
+      }
+    ]
+  ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
+  "aa29c71edce83e21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " connexion"],
+        "other": [["count"], " connexions"]
+      }
+    ]
+  ],
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " carte"],
+        "other": [["count"], " cartes"]
+      }
+    ]
+  ],
+  "c5e6226412162d60": "Tous les bots",
+  "24cfcff60967b37f": [["count"], " autres bots"],
+  "fca621ce75cd82ea": "Rien en cours",
+  "314ebdb7ad66dcd4": "Nouveau bot ou salon",
+  "759ac07d8f8dd5a1": "Autres pages des bots",
+  "dd1fe29a9ec90b2d": "Bots, quelque chose vous attend",
+  "5344fd4a3bfc2024": ["Appeler ", ["name"]],
+  "d7361c5e5f6360a4": "Masquer les appels d’outils",
+  "3f04ef1ed738396e": "Afficher les appels d’outils"
 }

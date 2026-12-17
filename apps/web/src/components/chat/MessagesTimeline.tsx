@@ -168,6 +168,7 @@ import {
 import { useMatterBotChatRows } from "../bots/matter/chat/useBotChatRows";
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import { BotActivityLine } from "../bots/matter/chat/BotActivityLine";
+import { useBotStepsRowMenu } from "../bots/matter/chat/BotStepsToggle";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import {
   lastUserMessageRowIndex,
@@ -2279,9 +2280,11 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
   const isExpandedToolGroupHeader =
     (row.kind === "work-toggle" || row.kind === "work-live" || row.kind === "thinking") &&
     row.expanded === true;
+  const botStepsMenu = useBotStepsRowMenu(row);
 
   return (
     <div
+      {...botStepsMenu}
       className={cn(
         isWorkLogRow || isWorkLogEvent
           ? undefined

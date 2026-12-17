@@ -30,6 +30,7 @@ import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
 import { SidebarUpdateArchitectureWarning } from "../SidebarUpdatePill";
 import { useNavigateToMainApp } from "../mainAppLocation";
 import { useActiveRowReveal, type SidebarRouteReveal } from "../routeReveal";
+import { MatterAsideFoot } from "./MatterAsideCrew";
 import {
   MatterBrandMenu,
   MatterCrew,
@@ -55,7 +56,6 @@ import {
   compactAge,
   emptyTimelineSettledSection,
   isTimelineSectionOpen,
-  timelineRaisesHand,
   timelineRowState,
   shortTimelineBranchLabel,
   type MatterTimelineNeedsKind,
@@ -102,6 +102,7 @@ import {
   activeSubagentCounts,
   activeSubagentsByParent,
   compactWindowLabel,
+  needsYouRows,
   usageMeterTone,
   workspaceKind,
   type MatterTimelineSort,
@@ -133,7 +134,7 @@ const METER_LIMIT = 5;
 const NO_CLOUD_RUNS: ReadonlyMap<string, ReadonlyArray<MatterCloudRun>> = new Map();
 const NO_SUBAGENT_COUNTS: ReadonlyMap<string, number> = new Map();
 const ROW_FOCUS_STOPS =
-  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row";
+  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row, a.mcb-row, a.mcb-hit, button.mcb-more, button.mcb-head-fold";
 
 const PR_GLYPH: Record<MatterPullRequestState, typeof PullRequestOpenGlyph> = {
   open: PullRequestOpenGlyph,
@@ -999,10 +1000,7 @@ export function MatterTimelineSidebar({
     projectByKey: new Map(projects.map((project) => [project.key, project])),
     jumpLabels,
   };
-  // Bots' waits count once, through their Crew row.
-  const needsRows = items.filter(
-    (item) => item.botId == null && timelineRaisesHand(item, needsChildParents),
-  );
+  const needsRows = needsYouRows(items, needsChildParents);
   const needsCount = needsRows.length + crew.needsCount;
   const needsByProject = new Map<string, number>();
   for (const item of needsRows) {
@@ -1373,6 +1371,7 @@ export function MatterTimelineSidebar({
             ) : null}
           </div>
         ) : null}
+        <MatterAsideFoot needsOnly={filter === "needs"} nowMs={nowMs} />
       </div>
 
       <div className="mfs-notices">

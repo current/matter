@@ -4,13 +4,16 @@ import {
   isAsideUnread,
   type AsideSessionGroup,
 } from "@t3tools/client-runtime/matter/aside";
-import type { AsideChild, AsideSession } from "@t3tools/contracts";
-import { Link, useLocation } from "@tanstack/react-router";
+import type { AsideChild, AsideSession, ContextMenuItem } from "@t3tools/contracts";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { GlobeIcon } from "lucide-react";
 import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
+import { readLocalApi } from "../../../localApi";
 import { ASIDE_ACTIVITY_LABELS } from "../../aside/asideChat.logic";
 import { useAsideSeen } from "../../aside/asideSeen";
 import {
@@ -54,7 +57,7 @@ export interface AsideCrewSummary {
 }
 
 /** Summarizes Aside activity for Crew while keeping background chat polling alive. */
-export function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
+function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
   const state = useAsideCrewSessions(enabled);
   const seen = useAsideSeen();
   const pathname = useAsidePathname();
@@ -102,7 +105,7 @@ export function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
 }
 
 /** Crew → Aside: one row that opens the chat list, over the chats at work and their subagents. */
-export function MatterAsideCrew({
+function MatterAsideCrew({
   summary,
   nowMs,
   onMinimize,
@@ -123,7 +126,7 @@ export function MatterAsideCrew({
       to="/aside"
       kind="aside"
       icon={
-        <span className="mfs-av" data-aside="">
+        <span className="mcb-tile" data-aside="" aria-hidden>
           <GlobeIcon aria-hidden />
         </span>
       }
@@ -158,6 +161,44 @@ export function MatterAsideCrew({
         <AsideSessionRow key={group.session.id} group={group} nowMs={nowMs} />
       ))}
     </MatterCrewParent>
+  );
+}
+
+/** Aside as the Timeline list's last row, below every thread section; under Needs you only while a chat waits. */
+export function MatterAsideFoot({ needsOnly, nowMs }: { needsOnly: boolean; nowMs: number }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const summary = useAsideCrewSummary(useIsAddonEnabled("aside"));
+  if (summary === null || (needsOnly && summary.waiting === 0)) return null;
+  const showMenu = async (event: MouseEvent) => {
+    const api = readLocalApi();
+    if (!api) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget;
+    const items: ContextMenuItem<"open" | "new">[] = [
+      { id: "open", label: gt`Open Aside` },
+      { id: "new", label: gt`New Aside chat`, icon: "plus" },
+    ];
+    const action = await api.contextMenu.show(
+      items,
+      { x: event.clientX, y: event.clientY },
+      contextMenuSourceOf(event),
+    );
+    if (!action || !target.isConnected) return;
+    void navigate({ to: action === "open" ? "/aside" : "/aside/new" });
+  };
+  return (
+    <section className="mfs-crew mlf-aside" aria-label={gt`Aside`}>
+      <ul>
+        <MatterAsideCrew
+          summary={summary}
+          nowMs={nowMs}
+          onContextMenu={(event) => void showMenu(event)}
+          onKeyDown={openContextMenuFromKeyboard}
+        />
+      </ul>
+    </section>
   );
 }
 

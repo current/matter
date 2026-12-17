@@ -13835,7 +13835,7 @@
       }
     }
   ],
-  "8ee720af9d54a762": "Prévia indisponível",
+  "8ee720af9d54a762": "Pré-visualização indisponível",
   "21143872c444ccc5": "Não foi possível carregar os artefatos",
   "8a1f9bbe21d7c3c8": "Anterior",
   "5eb8c8980296dbfb": "Próximo",
@@ -25384,7 +25384,6 @@
   "498919a0542a5d2b": "Objetivo",
   "d39fd068b71cf9ef": "Feito até agora",
   "7c7f82b77e6dd09b": "Situação atual",
-  "5eb8c8980296dbfb": "Próximo",
   "7fbfaf0f431908c0": "Esta conversa não existe mais.",
   "de1b3dc5ad2e0d17": "Ainda não há o que resumir: o agente ainda não respondeu.",
   "a0aa65ea01dc5dd6": "Nenhuma conta pode criar um resumo agora. Os resumos usam uma conta Claude ou Codex conectada que não esteja excluída.",
@@ -25721,7 +25720,6 @@
     ["count"],
     " recursos salvos. Seus arquivos foram preservados."
   ],
-  "8a1f9bbe21d7c3c8": "Anterior",
   "50feb45961cf155f": "Renomear pasta",
   "a6d98c1246ed6bd6": "Renomear tela",
   "b48395e640e90bf3": ["Não foi possível renomear ", ["title"]],
@@ -26333,7 +26331,6 @@
   "e4f6d21766412210": "Restaurar como nova versão",
   "7098516868badff7": "Nada para visualizar",
   "3c9a76d6b210cddb": "Novo artefato",
-  "8ee720af9d54a762": "Pré-visualização indisponível",
   "515d53e5072562b0": "Nada para visualizar",
   "1955920c3cf908f4": "Artefato mais recente",
   "e8a30e3f69a28c45": "Desafixar artefato",
@@ -29191,7 +29188,6 @@
   "491d3127d3709f08": [["title"], ", execução na nuvem, aguardando este chat"],
   "5db54b5fdcb3701e": [["title"], ", cloud run, trabalhando para ", ["duration"]],
   "536f22b18be19223": [["count"], " precisa de você"],
-  "847e63f4c6be5f50": [["count"], " ao vivo"],
   "0f01789cb31f1f27": ["Mais ", ["count"], " em andamento"],
   "4d76c55c33a91e34": [["count"], " mais"],
   "b33170f529f000d0": "Este computador",
@@ -29208,16 +29204,7 @@
   "eb3252b904bb1489": "Remover como bot principal",
   "1026a9a728f645cc": "Tornar bot principal",
   "18cbbfcdac8c0c40": "Configurações do bot",
-  "12f591f430253ec1": "Novo no Crew",
   "82791c3e27e430dd": "Nova sessão em nuvem",
-  "574b0daec29c962f": "Mais páginas do Crew",
-  "97ce52e351a15962": "Mostrar Claude Cloud mesmo sem atividade",
-  "2530e948b4f5ab40": "Mostrar Aside mesmo sem atividade",
-  "89c400ce5d96711f": "Oculto quando não há atividade",
-  "ecf751c9bd97e8c4": "Mostrar Claude Cloud",
-  "adb3311550dcb271": "Mostrar Aside",
-  "801ce5d2b0999bc6": ["Precisa de você: ", ["count"], " na caixa dos bots"],
-  "a26019d670eeab4c": "Abrir Claude Cloud",
   "85d4834e8c67218a": "Abrir Aside",
   "70130c3d39a795b0": "Marcar como lido",
   "59cb6a1c8df0abff": ["Ações de ", ["project"]],
@@ -30023,5 +30010,56 @@
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
-  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree",
+  "0659fea3c0f8ba89": ["Perguntar a ", ["name"]],
+  "cc694b0d1e54b3ba": "Nenhuma mensagem ainda",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aprovação"],
+        "other": [["count"], " aprovações"]
+      }
+    ]
+  ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pergunta"],
+        "other": [["count"], " perguntas"]
+      }
+    ]
+  ],
+  "aa29c71edce83e21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " login"],
+        "other": [["count"], " logins"]
+      }
+    ]
+  ],
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cartão"],
+        "other": [["count"], " cartões"]
+      }
+    ]
+  ],
+  "c5e6226412162d60": "Todos os bots",
+  "24cfcff60967b37f": [["count"], " bots a mais"],
+  "fca621ce75cd82ea": "Nada em execução",
+  "314ebdb7ad66dcd4": "Novo bot ou sala",
+  "759ac07d8f8dd5a1": "Mais páginas de bots",
+  "dd1fe29a9ec90b2d": "Bots, algo precisa de você",
+  "5344fd4a3bfc2024": ["Ligar para ", ["name"]],
+  "d7361c5e5f6360a4": "Ocultar chamadas de ferramentas",
+  "3f04ef1ed738396e": "Mostrar chamadas de ferramentas"
 }

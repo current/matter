@@ -38,7 +38,7 @@
     --contrast-sidebar-muted-foreground,
     var(--sidebar-muted-foreground, #98a0b0)
   );
-  --mts-muted: color-mix(in srgb, var(--mts-secondary) 82%, transparent);
+  --mts-muted: var(--mts-secondary);
   /* Hover stays well below the open row, which has no white card to set it apart in dark. */
   --mts-hover: color-mix(in srgb, var(--mts-ink) 4%, transparent);
   --mts-press: color-mix(in srgb, var(--mts-ink) 12%, transparent);
@@ -57,10 +57,16 @@
   --mts-needs: #fbbf24;
 }
 
-/* Keep muted metadata opaque over translucent Blur and Liquid Glass wallpapers. */
+/* Keep muted metadata opaque over translucent Blur and Liquid Glass wallpapers. Light mode's
+   secondary ink was 3.7:1 there (the material greys the ground), so it leans on the ink: 4.5:1 or
+   more down to a #bebebe ground, still a step under the titles' 86%. */
 html[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mts,
 html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mts {
   --mts-muted: var(--mts-secondary);
+}
+
+html[data-matter-shell-material]:not([data-matter-shell-material="solid"]):not(.dark) .mts {
+  --mts-secondary: color-mix(in srgb, var(--mts-ink) 75%, transparent);
 }
 
 /* The raised card frosts instead of sitting as an opaque white slab over the material. */

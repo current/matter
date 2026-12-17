@@ -1,0 +1,193 @@
+/* The closed sidebar's icon rail (components/sidebar/matter/MatterSidebarRail.tsx): a column of
+   the Timeline's glyphs on the window frame, left of the page card. It has no surface, so the
+   shell's color, material and grain carry through as they do under the open sidebar. Its 32px
+   buttons sit 8px in, centring each glyph 24px from the window's edge, on the open sidebar's
+   icon column (the nav card's 8px inset, 3px padding and 5px row padding), and the card starts
+   one shell gap past them. The wrapper carries data-matter-rail-host while it is mounted; desktop
+   widths only, so narrow windows still hide the sidebar when it closes. */
+.msr {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  [data-slot="sidebar-wrapper"][data-matter-rail-host] {
+    --matter-rail-width: 48px;
+  }
+
+  /* The card's left edge moves between the open sidebar's width and the rail's: the sidebar gap
+     shrinks while this margin grows, both on the sidebar's curve (shell.css). */
+  [data-matter-rail-host][data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+    > main:where([data-slot="sidebar-inset"]) {
+    margin-inline-start: var(--matter-rail-width);
+  }
+
+  /* The headers' titlebar inset is measured from the card, which now starts at the rail, so it
+     shrinks by the rail's extra width to keep titles clear of the same titlebar controls. The
+     same states as shell.css's two rules, so a toggle still doesn't change it. */
+  [data-matter-rail-host][data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+    > main:where([data-slot="sidebar-inset"])
+    :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
+    --workspace-titlebar-content-left: calc(
+      204px - var(--matter-rail-width) + var(--matter-shell-gap)
+    );
+  }
+
+  @media (min-width: 48rem) {
+    [data-matter-rail-host][data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state="collapsed"])
+      > main:where([data-slot="sidebar-inset"])
+      :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
+      --workspace-titlebar-content-left: calc(
+        204px - var(--matter-rail-width) + var(--matter-shell-gap)
+      );
+    }
+  }
+
+  /* Upstream's drag-to-restore handle sits on the card's edge, past the rail's buttons. */
+  [data-matter-rail-host] > [data-slot="sidebar-restore-edge"] {
+    left: calc(var(--matter-rail-width) - 4px);
+  }
+
+  .msr {
+    --msr-ink: var(--contrast-sidebar-foreground, var(--sidebar-foreground));
+    --msr-glyph: var(--contrast-sidebar-muted-foreground, var(--sidebar-muted-foreground));
+    --msr-hover: color-mix(in srgb, var(--sidebar-foreground) 4.5%, transparent);
+    --msr-press: color-mix(in srgb, var(--sidebar-foreground) 9%, transparent);
+    --msr-active: color-mix(in srgb, var(--sidebar-foreground) 7.5%, transparent);
+    --msr-edge: color-mix(in srgb, var(--sidebar-foreground) 10%, transparent);
+    --msr-badge: var(--mk-warning-fill);
+    --msr-badge-ink: var(--mk-warning-fill-ink);
+    position: fixed;
+    top: var(--matter-frame-titlebar);
+    bottom: var(--matter-statusbar-height, 0px);
+    left: 0;
+    z-index: 5;
+    display: flex;
+    width: var(--matter-rail-width);
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 0 8px;
+    /* A short window scrolls the rail rather than clipping Settings at its foot. */
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .dark .msr {
+    --msr-hover: color-mix(in srgb, var(--msr-ink) 5%, transparent);
+    --msr-press: color-mix(in srgb, var(--msr-ink) 12%, transparent);
+    --msr-active: color-mix(in srgb, var(--msr-ink) 10%, transparent);
+    --msr-edge: color-mix(in srgb, var(--msr-ink) 9%, transparent);
+  }
+
+  /* While the sidebar is open its own rows take over; inert drops the rail from focus. */
+  .msr[data-state="open"] {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .msr-i {
+    position: relative;
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--msr-glyph);
+    outline: none;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+  }
+
+  .msr-i > svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  .msr-i:hover {
+    background: var(--msr-hover);
+    color: var(--msr-ink);
+  }
+
+  .msr-i:active {
+    background: var(--msr-press);
+  }
+
+  .msr-i[aria-current="page"] {
+    background: var(--msr-active);
+    color: var(--msr-ink);
+  }
+
+  .msr-i:focus-visible {
+    outline: 1.5px solid var(--ring);
+    outline-offset: -1.5px;
+  }
+
+  .msr-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--msr-badge);
+    color: var(--msr-badge-ink);
+    font-size: 10px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 15px;
+    text-align: center;
+  }
+
+  .msr-sep {
+    width: 16px;
+    height: 1px;
+    flex: none;
+    margin: 4px 0;
+    background: var(--msr-edge);
+  }
+
+  /* Settings sits at the foot, unless the status bar shows: its Settings stays under the rail,
+     where it sits under the open sidebar too, so it shows once in either state. */
+  .msr-set {
+    margin-top: auto;
+  }
+
+  [data-matter-statusbar-host] .msr-set {
+    display: none;
+  }
+
+  /* Beside the closed sidebar the bar's Settings is the rail's width, so it keeps its glyph on
+     the rail's column and its name for screen readers and the tooltip. */
+  [data-matter-rail-host][data-sidebar-state="collapsed"] > .msb-lead {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  [data-matter-rail-host][data-sidebar-state="collapsed"] > .msb-lead .msb-t {
+    display: none;
+  }
+}
+
+/* Out after the sidebar's slide has cleared the rail's column, in before it covers it. */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .msr {
+    transition:
+      opacity 140ms var(--matter-sidebar-ease) 120ms,
+      visibility 0s linear 120ms;
+  }
+
+  .msr[data-state="open"] {
+    transition:
+      opacity 100ms ease,
+      visibility 0s linear 100ms;
+  }
+
+  .msr-i {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+}

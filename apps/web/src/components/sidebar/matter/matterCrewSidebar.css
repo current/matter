@@ -1,125 +1,643 @@
-/* Crew refinements scoped inside apps/web:
-   - Slightly larger, framed bot tiles/avatars so bots stand out cleanly in Crew without altering
-     the rest of the Mac Timeline sidebar.
-   - Quiet minimized restore strip for idle Claude Cloud and Aside sections.
-   Selectors outrank `.mfs-row` / `.mfs-av` (0,1,0) so they hold regardless of whether
-   matter/shell.css loads before or after this module. */
+/* Crew's rows (MatterCrewBots.tsx, MatterCrewRooms.tsx, MatterCrewParent.tsx): two lines on the
+   Timeline's thread-row rhythm and language (7px 8px padding, 19px title line, an 11.5px second
+   line, its hover, press and selection fills and focus outline). Each leads with a 26px mark in
+   one column, so every name starts 44px in: a bot's face drawn bare, or a quiet 26px tile holding
+   a 15px glyph (a room, the inbox, Claude Cloud, Aside). The right edge is the thread rows' status
+   column: pin, then a spinner while it works, the amber light while it waits on you, else its age
+   and the blue unread light; line two ends in the thread rows' state word. Faces carry no ring
+   here; only the closed sidebar's rail, which has no status column, rings them. Nothing animates
+   but the stepped spinner. */
 
-.mfs-crew .mfs-row[data-matter-bot-row] {
-  height: 34px;
-  min-height: 34px;
-  gap: 9px;
-  margin-bottom: 1px;
+.mcb-face,
+.mcb-tile {
+  position: relative;
+  display: grid;
+  width: var(--mcb-size, 26px);
+  height: var(--mcb-size, 26px);
+  flex: none;
+  place-items: center;
+}
+
+/* The face and its rail ring, in a box 4px larger on every side so the mask that cuts the star
+   or dot out of them also covers the ring. */
+.mcb-art {
+  position: absolute;
+  inset: -4px;
+  display: grid;
+  place-items: center;
+}
+
+.mcb-face[data-cut="star"] > .mcb-art {
+  mask-image: radial-gradient(
+    circle 7.75px at calc(100% - 8px) calc(100% - 8px),
+    transparent 7.25px,
+    #000 7.75px
+  );
+}
+
+.mcb-face[data-cut="dot"] > .mcb-art {
+  mask-image: radial-gradient(
+    circle 5.25px at calc(100% - 4.5px) 4.5px,
+    transparent 4.75px,
+    #000 5.25px
+  );
+}
+
+/* A paused or disconnected bot's face goes grey; the avatar's own offline state does the fading,
+   so a second fade here would leave a ghost. */
+.mcb-face[data-muted] > .mcb-art {
+  filter: grayscale(1);
+}
+
+/* The primary bot's star on the face's lower corner: a light star on an ink disc, since amber in
+   this sidebar means something waits on you. */
+.mcb-star {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  width: 12px;
+  height: 12px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mts-ink, var(--sidebar-foreground)) 72%, transparent);
+  color: #fff;
+}
+
+.dark .mcb-star {
+  color: #161616;
+}
+
+.mcb-star svg {
+  width: 9px;
+  height: 9px;
+  stroke-width: 1px;
+}
+
+/* A glyph in the face's column (a room, the inbox, Claude Cloud or Aside) on a quiet tile, so it
+   reads as one family with the faces without competing with them. */
+.mcb-tile {
   border-radius: 7px;
+  background: color-mix(in srgb, var(--mts-ink, var(--sidebar-foreground)) 6.5%, transparent);
+  color: var(--mts-secondary, var(--sidebar-muted-foreground));
 }
 
-.mfs-crew .mfs-row[data-matter-bot-row][data-multiline] {
-  height: auto;
-  min-height: 44px;
-  padding-block: 4px;
+.mcb-tile svg {
+  width: 15px;
+  height: 15px;
 }
 
-.mfs-crew .mfs-av[data-matter-bot-tile] {
+.mcb-tile[data-tone="needs"] {
+  background: color-mix(in srgb, var(--mts-needs, var(--mk-warning)) 16%, transparent);
+  color: var(--mlf-needs-ink, var(--mts-needs));
+}
+
+/* Claude Cloud's mark is drawn in the tile's ink, so it never reads as an orange bot. */
+.mcb-tile[data-cloud] svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* ---------- Rows ---------- */
+
+.mts .mcb-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1px;
+  padding: 7px 8px;
+  border-radius: 8px;
+}
+
+.mts .mcb-row:hover {
+  background: var(--mts-hover);
+}
+
+.mts :is(a.mcb-row:active, .mcb-row:has(> .mcb-hit:active)) {
+  background: var(--mts-press);
+}
+
+.mts :is(.mcb-row[aria-current="page"], .mcb-row[data-active]) {
+  background: var(--mts-selected);
+  box-shadow: var(--mts-selected-shadow);
+}
+
+/* A parent row is a div over a full-size link, so its disclosure can sit inside it. */
+.mts .mcb-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+}
+
+.mts .mcb-row:has(> .mcb-hit) > :not(.mcb-hit) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.mts .mcb-txt {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.mts .mcb-l1 {
+  display: flex;
+  height: 19px;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Bold means unread and nothing else, as on thread rows; the open row is marked by its pill. */
+.mts .mcb-n {
+  min-width: 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--mts-ink) 86%, transparent);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mts :is(.mcb-row[aria-current="page"], .mcb-row[data-active]) .mcb-n {
+  color: var(--mts-ink);
+  font-weight: 500;
+}
+
+.mts .mcb-row[data-unread] .mcb-n {
+  color: var(--mts-ink);
+  font-weight: 600;
+}
+
+.mts .mcb-host {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mts-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mts .mcb-st {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding-left: 3px;
+}
+
+.mts .mcb-pin {
+  width: 11px;
+  height: 11px;
+  color: var(--mts-muted);
+}
+
+/* The thread rows' own lights and age (timeline-sidebar.css), at the feed's sizes. */
+.mts .mcb-st .mts-age {
+  font-size: 11px;
+}
+
+.mts .mcb-st .mts-spin {
+  margin-right: -2px;
+  color: var(--mlf-running-ink, var(--mk-success));
+}
+
+.mts .mcb-st :is(.mts-need, .mts-fail) {
+  margin: 0 2px 0 1px;
+}
+
+.mts .mcb-st .mts-fail {
+  pointer-events: none;
+  cursor: inherit;
+}
+
+.mts .mcb-l2 {
+  display: flex;
+  height: 16px;
+  min-width: 0;
+  align-items: center;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--mts-secondary);
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.mts .mcb-l2 > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The thread rows' state word at line two's trailing edge (timeline-feed.css). */
+.mts .mcb-l2 > .mlf-st {
+  margin-left: auto;
+  padding-left: 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.mts .mcb-l2 > .mlf-st:first-child {
+  margin-left: 0;
+  padding-left: 0;
+}
+
+.mts .mcb-l2 > .mlf-st[data-tone="running"] {
+  color: var(--mlf-running-ink, var(--mk-success));
+}
+
+.mts .mcb-l2 > .mlf-st[data-tone="quiet"] {
+  color: var(--mts-muted);
+}
+
+.mts .mcb-l2[data-tone="muted"] {
+  color: var(--mts-muted);
+}
+
+.mts .mcb-count {
+  min-width: 18px;
+  height: 16px;
+  flex: none;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--mk-warning-fill);
+  color: var(--mk-warning-fill-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* A parent row's disclosure lays over the status column on hover or focus, as a thread row's
+   actions button does, so nothing beside it moves; on touch it stays in the row. */
+.mts .mcb-row > .mcb-fold {
+  position: absolute;
+  top: 16.5px;
+  right: 4px;
+  z-index: 2;
+  display: grid;
   width: 24px;
   height: 24px;
-  margin-inline: 0;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 12%, transparent);
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 18%, transparent);
+  place-items: center;
+  border-radius: 6px;
+  color: var(--mts-secondary);
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 -50%;
 }
 
-.dark .mfs-crew .mfs-av[data-matter-bot-tile] {
-  background: color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 18%, transparent);
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 24%, transparent);
+.mts .mcb-row:is(:hover, :focus-within) > .mcb-fold {
+  opacity: 1;
+  pointer-events: auto;
 }
 
-.mfs-crew .mfs-row[data-matter-bot-row][aria-current="page"] .mfs-av[data-matter-bot-tile] {
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 28%, transparent);
+@media (hover: hover) {
+  .mts .mcb-row[data-fold]:is(:hover, :focus-within) .mcb-st {
+    visibility: hidden;
+  }
 }
 
-.dark .mfs-crew .mfs-row[data-matter-bot-row][aria-current="page"] .mfs-av[data-matter-bot-tile] {
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--mfs-bot-tone, var(--mfs-fg)) 34%, transparent);
+.mts .mcb-fold svg {
+  width: 14px;
+  height: 14px;
 }
 
-.mfs-crew .mfs-av[data-matter-bot-tile][data-muted] {
-  opacity: 0.72;
+.mts .mcb-fold:hover {
+  background: var(--mts-active);
+  color: var(--mts-ink);
 }
 
-/* Quiet single-line restore strip for idle Claude Cloud and Aside sections. */
+.mts .mcb-fold:active {
+  background: var(--mts-press);
+}
+
+.mts .mcb-fold[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+
+@media (hover: none) {
+  .mts .mcb-row > .mcb-fold {
+    position: relative;
+    top: auto;
+    right: auto;
+    flex: none;
+    margin: 0 -4px 0 -6px;
+    opacity: 0.6;
+    pointer-events: auto;
+    translate: none;
+  }
+}
+
+/* A parent's sessions, on the Timeline's subagent rows (timeline-sidebar.css .mts-sub): the trunk
+   drops from the mark's axis (21px in) and each elbow ends 6px before its row's 12px mark, which
+   sits on the names' column (44px), as a thread's subagents sit on its title's. */
+.mts .mfs-crew .mfs-tree {
+  margin: 0 0 2px 21.25px;
+}
+
+.mts .mfs-crew .mfs-tree .mfs-tree {
+  margin: 0 0 0 28.75px;
+}
+
+.mts .mfs-crew .mfs-tree > li::before {
+  width: 17.75px;
+  height: 15.75px;
+  border-color: var(--mts-trunk);
+}
+
+.mts .mfs-crew .mfs-tree > li:not(:last-child)::after {
+  background: var(--mts-trunk);
+}
+
+.mts .mfs-crew .mfs-sub {
+  height: 28px;
+  gap: 7px;
+  margin: 1px 0 2px;
+  padding: 0 8px 0 22.75px;
+  border-radius: 8px;
+  color: var(--mts-nav);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.mts .mfs-crew .mfs-sub:hover {
+  background: var(--mts-hover);
+}
+
+.mts .mfs-crew a.mfs-sub:active,
+.mts .mfs-crew .mfs-sub > .mfs-hit:active {
+  background: var(--mts-press);
+}
+
+.mts .mfs-crew .mfs-sub[data-active] {
+  background: var(--mts-selected);
+  box-shadow: var(--mts-selected-shadow);
+  color: var(--mts-ink);
+  font-weight: 500;
+}
+
+.mts .mfs-crew .mfs-sub[data-unread]:not([data-active]) {
+  color: var(--mts-ink);
+  font-weight: 500;
+}
+
+.mts .mfs-crew .mfs-sub .mfs-pm {
+  width: 12px;
+  height: 12px;
+}
+
+.mts .mfs-crew .mfs-sub .mfs-t {
+  line-height: 16px;
+}
+
+.mts .mfs-crew .mfs-sub .mfs-st {
+  font-size: 10.5px;
+}
+
+.mts .mfs-crew .mfs-sub .mfs-st[data-tone="needs"] {
+  color: var(--mlf-needs-ink, var(--mts-needs));
+}
+
+.mts .mfs-crew .mfs-sub .mfs-st[data-tone="running"] {
+  color: var(--mlf-running-ink, var(--mk-success));
+}
+
+.mts .mfs-crew .mfs-sub .mfs-st[data-tone="failed"] {
+  color: var(--mlf-failed-ink, var(--destructive));
+}
+
+.mts .mfs-crew .mfs-sub .mfs-st[data-tone="done"] {
+  color: var(--mts-muted);
+}
+
+.mts .mfs-crew .mfs-more {
+  color: var(--mts-muted);
+  font-size: 12px;
+}
+
+/* Rooms and Claude Cloud follow the bots as their own group, under a hairline on the names'
+   column; it shows only with rows on both sides. */
+.mts .mfs-crew .mcb-sep {
+  height: 1px;
+  margin: 4px 8px 4px 44px;
+  background: var(--mts-edge);
+}
+
+.mts .mfs-crew .mcb-sep:is(:first-child, :last-child) {
+  display: none;
+}
+
+/* "N more" ends the bots, as Show more ends the Timeline's sections (timeline-feed.css): its chevron
+   centred in the marks' 26px column, its words on the names' column. */
+.mts .mcb-more {
+  gap: 10px;
+}
+
+.mts .mcb-more svg {
+  margin-inline: 6px;
+}
+
+.mts .mcb-more[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+/* The section label, on the Timeline's section headers (timeline-feed.css .mlf-sec): 11.5px, a
+   quiet count, 5px above the first row. Crew leads the list, so it takes the first header's 10px
+   top; + and … sit centred on its line. */
+.mts .mfs-crew .mfs-lab {
+  height: auto;
+  align-items: center;
+  padding: 10px 8px 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.mts .mfs-crew-acts {
+  margin-bottom: 1px;
+}
+
+/* The Bots header folds like the Timeline's sections: its chevron shows on hover or focus, and
+   stays while folded, beside the amber light when something inside waits on the user. */
+.mts .mfs-crew-head .mcb-head-fold {
+  display: flex;
+  min-width: 0;
+  min-height: 24px;
+  align-items: center;
+  gap: 6px;
+  margin: -5px -8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+}
+
+.mts .mfs-crew-head .mcb-head-fold:hover {
+  color: var(--mts-ink);
+}
+
+.mts .mfs-crew-head .mcb-head-fold:active {
+  background: var(--mts-press);
+}
+
+.mts .mcb-head-fold .mts-cr {
+  margin-left: -3px;
+  opacity: 0;
+}
+
+.mts .mcb-head-fold:is(:hover, :focus-visible, [aria-expanded="false"]) .mts-cr {
+  opacity: 1;
+}
+
+.mts .mcb-head-fold[aria-expanded="true"] .mts-cr {
+  rotate: 90deg;
+}
+
+.mts .mcb-head-fold .mts-need {
+  margin: 0;
+}
+
+@media (hover: none) {
+  .mts .mcb-head-fold .mts-cr {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mts .mcb-fold svg {
+    transition: rotate 140ms ease;
+  }
+
+  .mts .mcb-head-fold .mts-cr {
+    transition:
+      opacity 120ms ease,
+      rotate 140ms ease;
+  }
+}
+
+/* ---------- The closed sidebar's rail ---------- */
+
+/* The rail has no second line, so a face says its state with a ring (amber waits on you, green
+   works, red failed) and its news with a corner dot. The ring is the face's own outline grown by
+   a 1.5px gap (FaceRing), so a round face gets a round ring and a squircle a squircle. */
+.mcb-face .mcb-ring {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: var(--mcb-size);
+  height: var(--mcb-size);
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The ring's mask keeps everything but the face and its gap. */
+.mcb-ring-keep {
+  fill: #fff;
+}
+
+.mcb-ring-drop {
+  fill: #000;
+  stroke: #000;
+}
+
+/* The rail's amber is its Needs you count's, for the ring and the dot alike, in either scheme. */
+.msr .mcb-face[data-ring="needs"] .mcb-ring {
+  color: var(--msr-badge, var(--mk-warning-fill));
+}
+
+.msr .mcb-face[data-ring="working"] .mcb-ring {
+  color: var(--mk-success);
+}
+
+.msr .mcb-face[data-ring="error"] .mcb-ring {
+  color: var(--mk-danger);
+}
+
+.mcb-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.mcb-badge[data-tone="needs"] {
+  background: var(--msr-badge, var(--mk-warning-fill));
+}
+
+.mcb-badge[data-tone="unread"] {
+  background: var(--info);
+}
+
+@media (min-width: 768px) {
+  .msr .mcb-rail-face[aria-current="page"] {
+    background: var(--msr-active);
+  }
+
+  .msr .mcb-rail-more {
+    color: var(--msr-glyph);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---------- Idle Claude Cloud's restore row ---------- */
+
+/* A quiet row like "N more": its mark centred in the marks' column, its words on the names'. */
 .mfs-crew .mfs-crew-minimized {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px 2px;
+  flex-direction: column;
 }
 
 .mfs-crew .mfs-crew-chip {
-  display: inline-flex;
-  max-width: 100%;
-  height: 22px;
+  display: flex;
+  width: 100%;
+  height: 28px;
   align-items: center;
-  gap: 5px;
-  padding: 0 7px 0 5px;
-  border-radius: 6px;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--mfs-muted);
-  font-size: 11.5px;
-  font-weight: 450;
-  line-height: 1;
+  color: var(--mts-muted, var(--mfs-muted));
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
 }
 
 .mfs-crew .mfs-crew-chip:hover,
 .mfs-crew .mfs-crew-chip:focus-visible {
-  background: var(--mfs-hover);
-  color: var(--mfs-fg);
+  background: var(--mts-hover, var(--mfs-hover));
+  color: var(--mts-ink, var(--mfs-fg));
 }
 
 .mfs-crew .mfs-crew-chip:active {
-  background: var(--mfs-active);
+  background: var(--mts-press, var(--mfs-active));
 }
 
 .mfs-crew .mfs-crew-chip-mark {
-  display: flex;
-  width: 13px;
-  height: 13px;
+  display: grid;
+  width: 12px;
+  height: 12px;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 3.5px;
+  place-items: center;
+  margin-inline: 7px;
 }
 
-.mfs-crew .mfs-crew-chip-mark[data-cloud] {
-  background: var(--mfs-claude);
-  color: #fff;
-  opacity: 0.85;
-}
-
-.mfs-crew .mfs-crew-chip-mark[data-cloud] svg {
-  width: 9px;
-  height: 9px;
+.mfs-crew .mfs-crew-chip-mark svg {
+  width: 12px;
+  height: 12px;
   fill: currentColor;
-}
-
-.mfs-crew .mfs-crew-chip-mark[data-aside] {
-  background: var(--mfs-fg);
-  color: var(--sidebar);
-  opacity: 0.72;
-}
-
-.mfs-crew .mfs-crew-chip-mark[data-aside] svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 2;
-}
-
-.mfs-crew .mfs-crew-chip:is(:hover, :focus-visible) .mfs-crew-chip-mark {
-  opacity: 1;
 }
 
 /* Keep the idle minimize button reachable on touch devices where hover does not fire. */
@@ -131,4 +649,16 @@
     opacity: 0.6;
     pointer-events: auto;
   }
+}
+
+/* ---------- Aside, the Timeline list's last row ---------- */
+
+.mts.mlf .mlf-aside {
+  padding-top: 12px;
+}
+
+.mts.mlf .mlf-aside > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

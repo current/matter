@@ -25,6 +25,9 @@
   /* Warning text in light mode: amber glyphs read on white, amber words don't (2.2:1), so words
      take a darker ink (5.2:1 even on a warning tint). Dark keeps the theme's ambers. */
   --mk-warning-ink: #9a5200;
+  /* A filled warning count (Crew's Needs you, the rail's badge): white on this amber is 5:1. */
+  --mk-warning-fill: #b45309;
+  --mk-warning-fill-ink: #fff;
 
   --mk-surface: var(--popover);
   --mk-ink: var(--popover-foreground);
@@ -69,6 +72,9 @@
 
 .dark {
   --mk-accent: #4c8dff;
+  /* Dark ink on the bright amber. */
+  --mk-warning-fill: #fbbf24;
+  --mk-warning-fill-ink: #1c1917;
   --mk-hover: color-mix(in srgb, var(--popover-foreground) 8%, transparent);
   --mk-press: color-mix(in srgb, var(--popover-foreground) 12%, transparent);
   --mk-fill: color-mix(in srgb, var(--foreground) 6%, transparent);

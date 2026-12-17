@@ -44,6 +44,7 @@ import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
 import { MatterCollapsedSidebarHeader } from "./sidebar/MatterCollapsedSidebarHeader";
+import { MatterSidebarRail } from "./sidebar/matter/MatterSidebarRail";
 import { MatterAttentionCycling } from "./sidebar/matter/MatterAttentionCycling.matter";
 import { MatterBotInboxHost } from "./bots/matter/inbox/MatterBotInboxHost";
 import { MatterStatusBar } from "./matter/statusbar/MatterStatusBar";
@@ -519,6 +520,7 @@ export function AppSidebarLayout({
         <RecentThreadSwitcher />
         <MatterAttentionCycling />
         <MatterBotInboxHost />
+        {showSidebar ? <MatterSidebarRail /> : null}
         {showSidebar ? <MatterCollapsedSidebarHeader /> : null}
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}

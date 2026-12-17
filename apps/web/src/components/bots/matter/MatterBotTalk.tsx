@@ -16,7 +16,6 @@ import {
 } from "../../../addons/matterApi";
 import {
   getVoiceAssistantState,
-  openThreadVoiceMode,
   setVoiceModeOpen,
   useVoiceAssistantSelector,
 } from "../../../island/voiceAssistantStore";
@@ -27,6 +26,7 @@ import {
 import { MatterVoiceModeIcon } from "../../chat/MatterComposerParts.matter";
 import { Button } from "../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
+import { toggleMatterBotTalk } from "./chat/BotComposerCall";
 import {
   beginBotTalkHostRead,
   botTalkRefusal,
@@ -213,19 +213,7 @@ export function MatterBotTalkButton({
             variant={talk.active ? "default" : "outline"}
             aria-disabled={blocked || undefined}
             data-matter-bot-talk={talk.active ? "active" : ""}
-            onClick={() => {
-              if (blocked) return;
-              if (talk.active) {
-                setVoiceModeOpen(false);
-                return;
-              }
-              onStart();
-              openThreadVoiceMode({
-                environmentId: talk.environmentId,
-                threadId: talk.threadId,
-                title: talk.name,
-              });
-            }}
+            onClick={() => toggleMatterBotTalk(talk, onStart)}
           />
         }
       >

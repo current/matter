@@ -590,6 +590,7 @@ export function MatterBotPage({
           threadRef={threadRef}
           bot={ready.bot}
           activity={activity}
+          talk={talk}
           liveComputer={
             computerReachable &&
             !(stageOpen && stageSegment === "computer") &&

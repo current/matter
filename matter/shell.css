@@ -5,6 +5,7 @@
 @import "./sidebar.css";
 @import "./timeline-sidebar.css";
 @import "./timeline-feed.css";
+@import "./sidebar-rail.css";
 @import "./stream-animation.css";
 @import "./composer.css";
 @import "./composer-limit-band.css";
@@ -15,6 +16,7 @@
 @import "./bots.css";
 @import "./bot-connections.css";
 @import "./bot-chat.css";
+@import "./bot-composer.css";
 @import "./bot-chat-page.css";
 @import "./bot-stage.css";
 @import "./questions-plan.css";

@@ -1654,7 +1654,7 @@
   "9cafaac53d033b63": "Permitir ediciones de los mantenedores",
   "30eb15110eddb5cc": ["Abrir en ", ["provider"]],
   "8a1f9bbe21d7c3c8": "Anterior",
-  "5eb8c8980296dbfb": "Siguiente",
+  "5eb8c8980296dbfb": "Lo siguiente",
   "78b926809086135f": "Eliminando…",
   "7d0b5223ec4c79e0": "Vuelve a conectarte para eliminar esta rama.",
   "6c9068d271f17f91": [
@@ -15233,7 +15233,6 @@
   "5e86ed2338772555": "Rutinas",
   "dc68db7541d8e0a7": "Ajustes del bot",
   "6fa9c69ac154bd6f": "Mover bot",
-  "bbb056dfb2f5537f": "Artefactos",
   "5f906399845f916b": "Correo",
   "01a411bfb58a27aa": "Nuevo mensaje",
   "ffeeea22916fe563": "Nueva sala",
@@ -15317,7 +15316,6 @@
   "498919a0542a5d2b": "Objetivo",
   "d39fd068b71cf9ef": "Hecho hasta ahora",
   "7c7f82b77e6dd09b": "Situación actual",
-  "5eb8c8980296dbfb": "Lo siguiente",
   "4af3be0eee2f75d2": "Resumen",
   "ebe87c5009684835": "Leyendo el hilo…",
   "7f20f65f130f949c": "Actualizando con los mensajes más recientes…",
@@ -15862,7 +15860,6 @@
   "0d42da23b9e751a8": "Eliminar fila",
   "6b3e037a7a9e68b0": ["Eliminar la fila ", ["row"], "…"],
   "eccec2246df405e4": ["Eliminar la columna ", ["column"], "…"],
-  "8a1f9bbe21d7c3c8": "Anterior",
   "4949d202565354c0": [["start"], "–", ["end"], " de ", ["count"]],
   "fb7207896d17b4f8": ["Encabezado ", ["address"]],
   "35e4fc7491730fce": ["Celda ", ["address"]],
@@ -19126,5 +19123,7 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "55272c85151eeee6": "Ocultar llamadas a herramientas",
+  "fa1b87c20ed2ba8c": "Mostrar llamadas a herramientas"
 }

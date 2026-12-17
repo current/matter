@@ -68,6 +68,7 @@ import { makeReminders } from "./MatterBotReminders.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
 import { UPKEEP_TOOLS } from "./claudeUpkeepGuard.ts";
+import { makeLastLineReader, newestConversation } from "./matterBotLastLine.ts";
 
 export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?: ThreadId) {
   return bots.find((bot) => bot.mainThreadId === threadId || bot.mainThreadId === rootId) ?? null;
@@ -344,7 +345,7 @@ const make = Effect.gen(function* () {
       ON CONFLICT(id) DO UPDATE SET bot_id=excluded.bot_id`.pipe(Effect.mapError(storageError));
     return bot.id;
   });
-  const withActivity = Effect.fn("MatterBotService.withActivity")(function* (bot: MatterBot) {
+  const describe = Effect.fn("MatterBotService.describe")(function* (bot: MatterBot) {
     const chats = bot.enabled ? yield* conversations(bot) : [];
     const activity = bot.enabled
       ? (activityPriority.find((state) => chats.some((chat) => chat.activity === state)) ?? "idle")
@@ -359,7 +360,7 @@ const make = Effect.gen(function* () {
           )
         : [];
     const primary = bot.archivedAt === null && (yield* primaryBotId) === bot.id;
-    return {
+    const entry = {
       ...bot,
       ...(computer ? { signInSite: computer.site } : {}),
       ...(computer?.site_at ? { signInAt: computer.site_at } : {}),
@@ -368,10 +369,30 @@ const make = Effect.gen(function* () {
       topicModelsSupported: true,
       activity: computer ? "needs-you" : activity,
     } satisfies MatterBotWithActivity;
+    // Main and its topics, never room discussions: Main leads the roots.
+    const talk = chats.flatMap(({ thread }, index) =>
+      index === 0 || thread.id.startsWith(topicPrefix) ? [thread] : [],
+    );
+    return { entry, talk };
   });
+  const withActivity = (bot: MatterBot) => describe(bot).pipe(Effect.map(({ entry }) => entry));
   const list = Effect.fn("MatterBotService.list")(function* () {
     yield* requireEnabled;
     return yield* Effect.forEach(yield* store.list(), withActivity);
+  });
+  const readLastLine = makeLastLineReader(threads);
+  /** Every bot with its conversation's newest line, for the sidebar's roster. */
+  const roster = Effect.fn("MatterBotService.roster")(function* () {
+    yield* requireEnabled;
+    return yield* Effect.forEach(yield* store.list(), (bot) =>
+      describe(bot).pipe(
+        Effect.flatMap(({ entry, talk }) =>
+          readLastLine(newestConversation(talk)).pipe(
+            Effect.map((lastLine) => ({ bot: entry, lastLine })),
+          ),
+        ),
+      ),
+    );
   });
   /** Retired bots, so a room can still name who spoke or was sent a message. */
   const retired = Effect.fn("MatterBotService.retired")(function* () {
@@ -953,6 +974,7 @@ const make = Effect.gen(function* () {
       Recall.restoreLine(sql, store, bot, item),
     get,
     list,
+    roster,
     retired,
     withActivity,
     create,

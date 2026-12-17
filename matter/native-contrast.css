@@ -67,6 +67,16 @@ html[data-matter-native]:not(.dark) .mfs-a[data-tone="quiet"] > svg {
 html[data-matter-native]:not(.dark) .mts.mlf {
   --mlf-needs-ink: var(--mk-warning-ink);
 }
+/* Blur and Liquid Glass grey a light rail (measured #cecece), where the warning ink is 3.7:1 and
+   emerald-700 3.5:1; these hold 4.8:1 and more on a selected row there. */
+html[data-matter-native][data-matter-shell-material]:not([data-matter-shell-material="solid"]):not(
+    .dark
+  )
+  .mts.mlf {
+  --mlf-needs-ink: #703c00;
+  --mlf-running-ink: #05543f;
+  --mlf-failed-ink: #8a1c1c;
+}
 html[data-matter-native]:not(.dark) .mlf-menu-needs {
   color: var(--mk-warning-ink);
 }

@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useCrewBots } from "./MatterRailParts";
 import { BellIcon } from "lucide-react";
 import { msg } from "gt-react";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { mSource as m } from "gt-react";
@@ -16,11 +16,37 @@ import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPal
 import { matterBotLink, type NativeCrewBot } from "../../bots/matter/matterBotHosts";
 import { toastManager } from "../../ui/toast";
 import { indexChildrenByParent, parentsWithNeedsChild } from "./matterFinalSidebar.logic";
-import { useMatterTimelineSort } from "./matterSidebarStore";
+import { useMatterInboxProjectFilter, useMatterTimelineSort } from "./matterSidebarStore";
+import { needsYouRows } from "./matterTimelineSidebar.logic";
 import { type MatterSidebarModel, useMatterSidebarModel } from "./useMatterSidebarModel";
 
-// Module state: the palette entry runs the mounted cycler without mounting its own model.
+// Module state: the palette entry and the closed sidebar's rail use the mounted cycler's model
+// rather than mounting their own.
 let cycleAttention: (() => void) | null = null;
+let startNewThread: (() => void) | null = null;
+let needsYouCount = 0;
+const needsYouListeners = new Set<() => void>();
+
+/** Runs Thread: Next That Needs You, as the shortcut does. */
+export function runNextAttention(): void {
+  cycleAttention?.();
+}
+
+/** Starts a thread where the Timeline's New thread row would. */
+export function startMatterNewThread(): void {
+  startNewThread?.();
+}
+
+/** The Timeline's Needs you count: threads that raise a hand plus bots that wait. */
+export function useMatterNeedsYouCount(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      needsYouListeners.add(listener);
+      return () => needsYouListeners.delete(listener);
+    },
+    () => needsYouCount,
+  );
+}
 
 type WaitingComputer = Pick<NativeCrewBot, "environmentId" | "remoteBotId">;
 
@@ -75,7 +101,8 @@ export function openNextAttentionThread(
 export function MatterAttentionCycling() {
   const model = useMatterSidebarModel();
   const [sort] = useMatterTimelineSort();
-  const { native, rows } = useCrewBots();
+  const { native, rows, needsCount: crewNeedsCount } = useCrewBots();
+  const [projectFilter] = useMatterInboxProjectFilter();
   const primaryId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
   const location = useLocation({
@@ -98,10 +125,31 @@ export function MatterAttentionCycling() {
       open: (bot) => void navigate(matterBotLink(bot, "computer")),
     }),
   );
+  const needsCount =
+    needsYouRows(model.items, parentsWithNeedsChild(indexChildrenByParent(model.children))).length +
+    crewNeedsCount;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the count to the module store the closed sidebar's rail reads
+  useEffect(() => {
+    if (needsYouCount === needsCount) return;
+    needsYouCount = needsCount;
+    for (const listener of needsYouListeners) listener();
+  }, [needsCount]);
+  const newThread = useEffectEvent(() => {
+    const scoped =
+      projectFilter !== null && model.projects.some((project) => project.key === projectFilter)
+        ? projectFilter
+        : null;
+    const active =
+      model.items.find((item) => item.key === model.activeThreadKey) ??
+      model.children.find((child) => child.key === model.activeThreadKey);
+    model.actions.newThread(scoped ?? active?.projectKey ?? null);
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the global shortcut with the keyboard dispatcher
   useEffect(() => {
     const run = () => cycle();
+    const create = () => newThread();
     cycleAttention = run;
+    startNewThread = create;
     const dispose = registerCommands(
       {
         "thread.nextAttention": (event) => {
@@ -119,6 +167,7 @@ export function MatterAttentionCycling() {
     return () => {
       dispose();
       if (cycleAttention === run) cycleAttention = null;
+      if (startNewThread === create) startNewThread = null;
     };
   }, []);
   return null;
@@ -134,7 +183,7 @@ export function matterAttentionPaletteItem(): CommandPaletteActionItem {
     icon: <BellIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "thread.nextAttention",
     run: async () => {
-      cycleAttention?.();
+      runNextAttention();
     },
   };
 }

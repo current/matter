@@ -25388,7 +25388,6 @@
   "498919a0542a5d2b": "Objetivo",
   "d39fd068b71cf9ef": "Hecho hasta ahora",
   "7c7f82b77e6dd09b": "Situación actual",
-  "5eb8c8980296dbfb": "Siguiente",
   "7fbfaf0f431908c0": "Este hilo ya no existe.",
   "de1b3dc5ad2e0d17": "Aún no hay nada que resumir: el agente no ha respondido.",
   "a0aa65ea01dc5dd6": "Ahora mismo ninguna cuenta puede crear un resumen. Los resúmenes usan una cuenta de Claude o Codex con sesión iniciada que no esté excluida.",
@@ -25723,7 +25722,6 @@
     ["count"],
     " recursos guardados. Se han conservado sus archivos."
   ],
-  "8a1f9bbe21d7c3c8": "Anterior",
   "50feb45961cf155f": "Renombrar carpeta",
   "a6d98c1246ed6bd6": "Renombrar lienzo",
   "b48395e640e90bf3": ["No se ha podido cambiar el nombre de ", ["title"]],
@@ -26337,7 +26335,6 @@
   "e4f6d21766412210": "Restaurar como nueva versión",
   "7098516868badff7": "No hay nada que previsualizar",
   "3c9a76d6b210cddb": "Nuevo artefacto",
-  "8ee720af9d54a762": "Vista previa no disponible",
   "515d53e5072562b0": "No hay nada que previsualizar",
   "1955920c3cf908f4": "Último artefacto",
   "e8a30e3f69a28c45": "Desfijar artefacto",
@@ -29223,7 +29220,6 @@
   "491d3127d3709f08": [["title"], ", ejecución en la nube, esperando a este chat"],
   "5db54b5fdcb3701e": [["title"], ", ejecución en la nube, trabajando desde hace ", ["duration"]],
   "536f22b18be19223": [["count"], " requieren tu atención"],
-  "847e63f4c6be5f50": [["count"], " en curso"],
   "0f01789cb31f1f27": [["count"], " más en curso"],
   "4d76c55c33a91e34": [["count"], " más"],
   "b33170f529f000d0": "Este ordenador",
@@ -29240,16 +29236,7 @@
   "eb3252b904bb1489": "Quitar como bot principal",
   "1026a9a728f645cc": "Hacer bot principal",
   "18cbbfcdac8c0c40": "Ajustes del bot",
-  "12f591f430253ec1": "Nuevo en Crew",
   "82791c3e27e430dd": "Nueva sesión en la nube",
-  "574b0daec29c962f": "Más páginas de Crew",
-  "97ce52e351a15962": "Mostrar Claude Cloud aunque no haya actividad",
-  "2530e948b4f5ab40": "Mostrar Aside aunque no haya actividad",
-  "89c400ce5d96711f": "Oculto sin actividad",
-  "ecf751c9bd97e8c4": "Mostrar Claude Cloud",
-  "adb3311550dcb271": "Mostrar Aside",
-  "801ce5d2b0999bc6": ["Te necesita: ", ["count"], " en la bandeja de bots"],
-  "a26019d670eeab4c": "Abrir Claude Cloud",
   "85d4834e8c67218a": "Abrir Aside",
   "70130c3d39a795b0": "Marcar como leído",
   "59cb6a1c8df0abff": ["Acciones de ", ["project"]],
@@ -30057,5 +30044,56 @@
   "3dc4517da1e5bd01": "Starting a cloud session…",
   "b193fd7d7e02ab0d": "Couldn't start the cloud session",
   "b3b87fb870e58948": "Unpin",
-  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree"
+  "3e145d6dae29ec75": "Bring it back: continue this session's branch in a local worktree",
+  "0659fea3c0f8ba89": ["Preguntar a ", ["name"]],
+  "cc694b0d1e54b3ba": "Aún no hay mensajes",
+  "554ec22894c2945f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aprobación"],
+        "other": [["count"], " aprobaciones"]
+      }
+    ]
+  ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pregunta"],
+        "other": [["count"], " preguntas"]
+      }
+    ]
+  ],
+  "aa29c71edce83e21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio de sesión"],
+        "other": [["count"], " inicios de sesión"]
+      }
+    ]
+  ],
+  "43a4a9b827236f28": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarjeta"],
+        "other": [["count"], " tarjetas"]
+      }
+    ]
+  ],
+  "c5e6226412162d60": "Todos los bots",
+  "24cfcff60967b37f": [["count"], " bots más"],
+  "fca621ce75cd82ea": "Nada en ejecución",
+  "314ebdb7ad66dcd4": "Nuevo bot o sala",
+  "759ac07d8f8dd5a1": "Más páginas de bots",
+  "dd1fe29a9ec90b2d": "Bots, algo te necesita",
+  "5344fd4a3bfc2024": ["Llamar a ", ["name"]],
+  "d7361c5e5f6360a4": "Ocultar llamadas a herramientas",
+  "3f04ef1ed738396e": "Mostrar llamadas a herramientas"
 }

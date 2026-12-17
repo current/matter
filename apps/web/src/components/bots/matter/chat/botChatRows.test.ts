@@ -5,6 +5,7 @@ import type { MessagesTimelineRow } from "../../../chat/MessagesTimeline.logic";
 import {
   botChatSourceRows,
   botRowInfo,
+  botStepsTarget,
   createBotRowsCache,
   presentBotChatRows,
   type BotRunSummary,
@@ -65,17 +66,28 @@ const present = (rows: Row[], openSteps: ReadonlySet<string> = new Set()) =>
 const ids = (rows: ReadonlyArray<Row>) => rows.map((row) => row.id);
 
 describe("presentBotChatRows", () => {
-  it("folds a run's steps behind its activity line until the reader opens them", () => {
+  it("hides a run's steps and its line under its reply until the reader shows them", () => {
     const rows = [user("u1"), fold(false), work("w1"), reply("a1")];
-    expect(ids(present(rows))).toEqual(["row:u1", "turn-fold:run-1", "row:a1"]);
+    const out = present(rows);
+    expect(ids(out)).toEqual(["row:u1", "row:a1"]);
+    expect(botStepsTarget(out[1]!)).toEqual({ segmentKey: "u1", collapsedFoldRunIds: [run] });
     const open = [user("u1"), fold(true), work("w1"), reply("a1")];
-    expect(ids(present(open))).toEqual(["row:u1", "turn-fold:run-1", "w1", "row:a1"]);
+    expect(ids(present(open))).toEqual(["row:u1", "row:a1"]);
+    const shown = present(open, new Set(["u1"]));
+    expect(ids(shown)).toEqual(["row:u1", "turn-fold:run-1", "w1", "row:a1"]);
+    expect(botRowInfo(shown[1]!)).toMatchObject({ revealed: true });
+  });
+
+  it("offers nothing to show on a reply whose turn used no tools", () => {
+    const out = present([user("u1"), reply("a1")]);
+    expect(botStepsTarget(out[1]!)).toBeUndefined();
   });
 
   it("shows each fold's steps by that fold, when a turn holds two (a steer, a wake)", () => {
     const steer = { ...fold(true), id: "turn-fold:run-1:steer:s1" } as Row;
     const rows = [user("u1"), fold(false), work("w1"), reply("a1"), steer, work("w2"), reply("a2")];
-    expect(ids(present(rows))).toEqual([
+    expect(ids(present(rows))).toEqual(["row:u1", "row:a1", "row:a2"]);
+    expect(ids(present(rows, new Set(["u1"])))).toEqual([
       "row:u1",
       "turn-fold:run-1",
       "row:a1",
@@ -85,14 +97,28 @@ describe("presentBotChatRows", () => {
     ]);
   });
 
-  it("keeps bot cards in the chat with their run folded", () => {
-    const rows = [user("u1"), work("w1"), work("card", "mcp__t3__matter_bot_card_email"), working];
-    expect(ids(present(rows))).toEqual(["row:u1", "bot-steps:u1", "card", "working"]);
+  it("keeps bot cards and run errors in the chat with the steps hidden", () => {
+    const failed = {
+      ...work("err"),
+      groupedEntries: [
+        {
+          id: "err:entry",
+          createdAt: "2026-12-13T10:00:40.000Z",
+          runId: run,
+          label: "Run failed",
+          tone: "error",
+          projectedItem: { item: { type: "error", status: "failed", parentItemId: null } },
+        },
+      ],
+    } as unknown as Row;
+    const rows = [user("u1"), work("w1"), work("card", "mcp__t3__matter_bot_card_email"), failed];
+    expect(ids(present(rows))).toEqual(["row:u1", "card", "err"]);
   });
 
-  it("draws the typing row last, and opens the live run's steps by its message", () => {
+  it("draws only the typing row while a run goes, and opens its steps by its message", () => {
     const rows = [user("u1"), working, work("w1"), reply("a1")];
-    expect(ids(present(rows))).toEqual(["row:u1", "bot-steps:u1", "row:a1", "working"]);
+    expect(ids(present(rows))).toEqual(["row:u1", "row:a1", "working"]);
+    expect(ids(present([user("u1"), working, work("w1")]))).toEqual(["row:u1", "working"]);
     expect(ids(present(rows, new Set(["u1"])))).toEqual([
       "row:u1",
       "bot-steps:u1",
@@ -102,10 +128,26 @@ describe("presentBotChatRows", () => {
     ]);
   });
 
-  it("adds an activity line for a finished run upstream left itemized", () => {
-    const out = present([user("u1"), work("w1"), reply("a1")]);
-    expect(ids(out)).toEqual(["row:u1", "bot-steps:u1", "row:a1"]);
+  it("keeps a folded line for a finished run with nothing else to show its steps", () => {
+    const out = present([user("u1"), work("w1")]);
+    expect(ids(out)).toEqual(["row:u1", "bot-steps:u1"]);
     expect(botRowInfo(out[1]!)).toMatchObject({ synthetic: true, segmentKey: "u1" });
+    expect(ids(present([user("u1"), work("w1")], new Set(["u1"])))).toEqual([
+      "row:u1",
+      "bot-steps:u1",
+      "w1",
+    ]);
+  });
+
+  it("redraws a reply once its turn gains steps to show", () => {
+    const cache = createBotRowsCache();
+    const a1 = reply("a1");
+    const options = { openSteps: new Set<string>(), showAllSteps: false };
+    const before = presentBotChatRows([user("u1"), a1], options, new Map(), cache);
+    expect(before[1]).toBe(a1);
+    const after = presentBotChatRows([user("u1"), a1, work("w1")], options, new Map(), cache);
+    expect(after[1]).not.toBe(a1);
+    expect(botStepsTarget(after[1]!)?.segmentKey).toBe("u1");
   });
 
   it("puts the face on the first of the bot's messages in a group", () => {
@@ -117,14 +159,10 @@ describe("presentBotChatRows", () => {
     ]);
     expect(out.slice(1).map((row) => botRowInfo(row)?.leadsGroup)).toEqual([true, false, true]);
     // The activity line carries the face; open steps between replies keep one group.
-    const open = present([
-      user("u1"),
-      fold(true),
-      work("w1"),
-      reply("a1"),
-      work("w2"),
-      reply("a2"),
-    ]);
+    const open = present(
+      [user("u1"), fold(true), work("w1"), reply("a1"), work("w2"), reply("a2")],
+      new Set(["u1"]),
+    );
     expect(open.map((row) => botRowInfo(row)?.leadsGroup)).toEqual([
       undefined,
       true,
@@ -156,7 +194,7 @@ describe("presentBotChatRows", () => {
         work("w1"),
         reply("a2", "2026-12-13T10:20:00.000Z"),
       ],
-      { openSteps: new Set(), showAllSteps: false },
+      { openSteps: new Set(["u1"]), showAllSteps: false },
       summaries,
       createBotRowsCache(),
     );
