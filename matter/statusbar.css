@@ -27,6 +27,7 @@
     --msb-press: color-mix(in srgb, var(--sidebar-foreground) 10%, transparent);
     --msb-track: color-mix(in srgb, var(--sidebar-foreground) 12%, transparent);
     --msb-needs: #d97706;
+    --matter-shimmer-glint: var(--msb-ink);
     position: fixed;
     bottom: 0;
     left: 0;
@@ -114,7 +115,38 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 0;
+  margin-inline: -3px;
+}
+
+.msb-slot {
+  display: inline-grid;
+  min-width: 0;
+  flex: none;
+  grid-template-columns: 1fr;
+  margin-inline: 3px;
+}
+
+.msb-slot[data-fill] {
+  flex: 0 1 auto;
+}
+
+.msb-slot-inner,
+.msb-inline-slot-inner {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.msb-slot[data-fill] .msb-i[data-fill] {
+  max-width: 100%;
+}
+
+.msb-inline-slot {
+  display: inline-grid;
+  min-width: 0;
+  flex: none;
+  grid-template-columns: 1fr;
 }
 
 .msb-end {
@@ -165,6 +197,14 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.msb-t.matter-live {
+  overflow: visible;
+}
+
+.msb-i:hover .msb-t[data-live] {
+  color: color-mix(in srgb, var(--msb-ink) 68%, transparent);
 }
 
 .msb-side .msb-i .msb-t {
@@ -246,10 +286,11 @@
 
 .msb-tr > i {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 0;
   border-radius: inherit;
   background: currentColor;
   opacity: 0.7;
+  transform-origin: left center;
 }
 
 .msb-tr[data-tone="warn"] > i {
@@ -264,9 +305,193 @@
 
 /* Popovers opened from the bar. */
 .msb-pop {
+  --matter-shimmer-glint: var(--popover-foreground, var(--foreground));
   display: flex;
   max-width: 340px;
   flex-direction: column;
+}
+
+.msb-call-row {
+  height: 30px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .msb-tr > i {
+    transition:
+      transform 240ms cubic-bezier(0.32, 0.72, 0, 1),
+      background-color 240ms ease,
+      opacity 240ms ease;
+  }
+
+  .msb-dot {
+    transition: background-color 200ms ease;
+  }
+
+  .msb-slot[data-presence="enter"] {
+    animation:
+      msb-slot-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      msb-enter-done 420ms linear;
+  }
+
+  .msb-slot[data-presence="enter"] > .msb-slot-inner,
+  .msb-inline-slot[data-presence="enter"] > .msb-inline-slot-inner {
+    overflow: clip;
+    transform-origin: left center;
+    animation:
+      msb-fade 160ms linear 40ms backwards,
+      msb-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  .msb-slot[data-presence="exit"] {
+    pointer-events: none;
+    animation: msb-slot-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .msb-slot[data-presence="exit"] > .msb-slot-inner,
+  .msb-inline-slot[data-presence="exit"] > .msb-inline-slot-inner {
+    overflow: clip;
+    transform-origin: left center;
+    animation: msb-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .msb-inline-slot[data-presence="enter"] {
+    animation:
+      msb-inline-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      msb-enter-done 420ms linear;
+  }
+
+  .msb-inline-slot[data-presence="exit"] {
+    pointer-events: none;
+    animation: msb-inline-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .msb-call-row[data-presence="enter"] {
+    overflow: clip;
+    animation:
+      msb-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      msb-enter-done 420ms linear;
+  }
+
+  .msb-call-row[data-presence="enter"] > .msb-call {
+    transform-origin: left center;
+    animation:
+      msb-fade 160ms linear 40ms backwards,
+      msb-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  .msb-call-row[data-presence="exit"] {
+    overflow: clip;
+    pointer-events: none;
+    animation: msb-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .msb-call-row[data-presence="exit"] > .msb-call {
+    transform-origin: left center;
+    animation: msb-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msb-slot[data-presence="enter"],
+  .msb-inline-slot[data-presence="enter"],
+  .msb-call-row[data-presence="enter"] {
+    animation: msb-enter-done 1ms;
+  }
+
+  .msb-slot[data-presence="exit"] {
+    animation: msb-slot-close 1ms forwards;
+  }
+
+  .msb-inline-slot[data-presence="exit"] {
+    animation: msb-inline-close 1ms forwards;
+  }
+
+  .msb-call-row[data-presence="exit"] {
+    animation: msb-row-close 1ms forwards;
+  }
+}
+
+@keyframes msb-enter-done {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes msb-slot-open {
+  from {
+    grid-template-columns: 0fr;
+    margin-inline: 0;
+  }
+  to {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes msb-slot-close {
+  from {
+    grid-template-columns: 1fr;
+  }
+  to {
+    grid-template-columns: 0fr;
+    margin-inline: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes msb-inline-open {
+  from {
+    grid-template-columns: 0fr;
+    margin-inline-start: -5px;
+  }
+  to {
+    grid-template-columns: 1fr;
+    margin-inline-start: 0;
+  }
+}
+
+@keyframes msb-inline-close {
+  from {
+    grid-template-columns: 1fr;
+    margin-inline-start: 0;
+  }
+  to {
+    grid-template-columns: 0fr;
+    margin-inline-start: -5px;
+    opacity: 0;
+  }
+}
+
+@keyframes msb-row-open {
+  from {
+    height: 0;
+  }
+}
+
+@keyframes msb-row-close {
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes msb-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes msb-pop {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+
+@keyframes msb-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
+  }
 }
 
 .msb-pop-pad {

@@ -9,11 +9,24 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CheckIcon, PlusIcon } from "lucide-react";
-import { Fragment, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 
+import {
+  endWithoutAnimation,
+  useMatterPresence,
+  type MatterPresencePhase,
+} from "../../lib/matterPresence";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useProjects, useQuietThreadShells } from "../../state/entities";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { MatterInsetPage } from "../MatterInsetPage";
 import { toastManager } from "../ui/toast";
 import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
@@ -70,6 +83,10 @@ export function TasksPage() {
   const selected = tasks.find((task) => task.id === selectedId) ?? null;
   const remaining = openTaskCount(tasks);
   const awaitingIds = awaitingTaskIds(tasks, useQuietThreadShells());
+  const inspectorPresence = useMatterPresence(
+    selected && actions && environmentId ? [selected] : [],
+    (task) => task.id,
+  );
 
   const changeView = (next: TasksView) => {
     setView(next);
@@ -88,7 +105,7 @@ export function TasksPage() {
         <WorkspaceBreadcrumbText className="mtk-crumb">
           {gt`Tasks`}
           {loaded ? (
-            <span className="mtk-crumb-count">{gt`${{ count: remaining }} to do`}</span>
+            <MatterLiveText className="mtk-crumb-count" text={gt`${{ count: remaining }} to do`} />
           ) : null}
         </WorkspaceBreadcrumbText>
       }
@@ -146,6 +163,7 @@ export function TasksPage() {
           <TaskBoardView
             tasks={tasks}
             awaitingIds={awaitingIds}
+            loaded={loaded}
             projects={projects}
             actions={actions}
             selectedId={selected?.id ?? null}
@@ -153,17 +171,25 @@ export function TasksPage() {
             onHandOff={selectAndHandOff}
           />
         )}
-        {selected && actions && environmentId ? (
-          <TaskInspector
-            key={selected.id}
-            environmentId={environmentId}
-            task={selected}
-            projects={projects}
-            actions={actions}
-            onClose={() => setSelectedId(null)}
-            startRef={startRef}
-          />
-        ) : null}
+        {actions && environmentId
+          ? inspectorPresence.entries.map((entry) => (
+              <TaskInspector
+                key={entry.key}
+                environmentId={environmentId}
+                task={entry.item}
+                projects={projects}
+                actions={actions}
+                presence={entry.phase}
+                onPresenceEnd={(phase) =>
+                  phase === "exit"
+                    ? inspectorPresence.exited(entry.key)
+                    : inspectorPresence.entered(entry.key)
+                }
+                onClose={() => setSelectedId(null)}
+                startRef={startRef}
+              />
+            ))
+          : null}
       </div>
     </MatterInsetPage>
   );
@@ -214,13 +240,17 @@ function TaskListView({
         <header className="mtk-list-head">
           <h1>{gt`Tasks`}</h1>
           <p className="mtk-sub">
-            <span>
-              {!loaded
-                ? gt`Loading…`
-                : awaiting.length > 0
-                  ? gt`${{ count: remaining }} to do · ${{ awaiting: awaiting.length }} awaiting you`
-                  : gt`${{ count: remaining }} to do`}
-            </span>
+            <MatterLiveText
+              className="mtk-sub-text"
+              text={
+                !loaded
+                  ? gt`Loading…`
+                  : awaiting.length > 0
+                    ? gt`${{ count: remaining }} to do · ${{ awaiting: awaiting.length }} awaiting you`
+                    : gt`${{ count: remaining }} to do`
+              }
+              live={!loaded}
+            />
             {completedCount > 0 ? (
               <button
                 type="button"
@@ -236,66 +266,122 @@ function TaskListView({
           </p>
           {error ? <p className="mtk-error">{gt`Tasks could not load: ${{ error }}`}</p> : null}
         </header>
-        {awaiting.length > 0 ? (
-          <section className="mtk-awaiting">
-            <h2 className="mtk-section-head">
-              {gt`Awaiting you`}
-              <span className="mtk-section-count">{awaiting.length}</span>
-            </h2>
-            <ul className="mtk-rows" aria-label={gt`Awaiting you`}>
-              {awaiting.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  projects={projects}
-                  actions={actions}
-                  selected={task.id === selectedId}
-                  onSelect={onSelect}
-                />
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {awaiting.length > 0 && rest.length > 0 ? (
-          <h2 className="mtk-section-head" data-tone="muted">
-            {gt({ context: "tasks that are not done yet" })`Open`}
-            <span className="mtk-section-count">{rest.length}</span>
-          </h2>
-        ) : null}
-        <ul className="mtk-rows" aria-label={gt`To do`}>
-          {rest.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              projects={projects}
-              actions={actions}
-              selected={task.id === selectedId}
-              onSelect={onSelect}
-            />
-          ))}
-        </ul>
-        <TaskQuickAdd
+        <TaskListSections
+          key={loaded ? "loaded" : "loading"}
+          awaiting={awaiting}
+          rest={rest}
+          completed={completed}
+          projects={projects}
           actions={actions}
-          status="todo"
-          placeholder={gt`Add a task, or press Tab to hand it to an agent`}
+          selectedId={selectedId}
+          onSelect={onSelect}
           onHandOff={onHandOff}
         />
-        {completed.length > 0 ? (
-          <ul className="mtk-rows mtk-rows-done" aria-label={gt`Completed`}>
-            {completed.map((task) => (
+      </div>
+    </div>
+  );
+}
+
+function TaskListSections({
+  awaiting,
+  rest,
+  completed,
+  projects,
+  actions,
+  selectedId,
+  onSelect,
+  onHandOff,
+}: {
+  readonly awaiting: ReadonlyArray<MatterTask>;
+  readonly rest: ReadonlyArray<MatterTask>;
+  readonly completed: ReadonlyArray<MatterTask>;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
+  readonly actions: MatterTasksActions;
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string | null) => void;
+  readonly onHandOff: (task: MatterTask) => void;
+}) {
+  const gt = useGT();
+  const awaitingPresence = useMatterPresence(awaiting, (task) => task.id);
+  const restPresence = useMatterPresence(rest, (task) => task.id);
+  const completedPresence = useMatterPresence(completed, (task) => task.id);
+  return (
+    <>
+      {awaitingPresence.entries.length > 0 ? (
+        <section className="mtk-awaiting" data-leaving={awaiting.length === 0 ? "" : undefined}>
+          <h2 className="mtk-section-head">
+            {gt`Awaiting you`}
+            <span className="mtk-section-count">{awaiting.length}</span>
+          </h2>
+          <ul className="mtk-rows" aria-label={gt`Awaiting you`}>
+            {awaitingPresence.entries.map((entry) => (
               <TaskRow
-                key={task.id}
-                task={task}
+                key={entry.key}
+                task={entry.item}
                 projects={projects}
                 actions={actions}
-                selected={task.id === selectedId}
+                selected={entry.key === selectedId}
+                presence={entry.phase}
+                onPresenceEnd={(phase) =>
+                  phase === "exit"
+                    ? awaitingPresence.exited(entry.key)
+                    : awaitingPresence.entered(entry.key)
+                }
                 onSelect={onSelect}
               />
             ))}
           </ul>
-        ) : null}
-      </div>
-    </div>
+        </section>
+      ) : null}
+      {awaiting.length > 0 && rest.length > 0 ? (
+        <h2 className="mtk-section-head" data-tone="muted">
+          {gt({ context: "tasks that are not done yet" })`Open`}
+          <span className="mtk-section-count">{rest.length}</span>
+        </h2>
+      ) : null}
+      <ul className="mtk-rows" aria-label={gt`To do`}>
+        {restPresence.entries.map((entry) => (
+          <TaskRow
+            key={entry.key}
+            task={entry.item}
+            projects={projects}
+            actions={actions}
+            selected={entry.key === selectedId}
+            presence={entry.phase}
+            onPresenceEnd={(phase) =>
+              phase === "exit" ? restPresence.exited(entry.key) : restPresence.entered(entry.key)
+            }
+            onSelect={onSelect}
+          />
+        ))}
+      </ul>
+      <TaskQuickAdd
+        actions={actions}
+        status="todo"
+        placeholder={gt`Add a task, or press Tab to hand it to an agent`}
+        onHandOff={onHandOff}
+      />
+      {completedPresence.entries.length > 0 ? (
+        <ul className="mtk-rows mtk-rows-done" aria-label={gt`Completed`}>
+          {completedPresence.entries.map((entry) => (
+            <TaskRow
+              key={entry.key}
+              task={entry.item}
+              projects={projects}
+              actions={actions}
+              selected={entry.key === selectedId}
+              presence={entry.phase}
+              onPresenceEnd={(phase) =>
+                phase === "exit"
+                  ? completedPresence.exited(entry.key)
+                  : completedPresence.entered(entry.key)
+              }
+              onSelect={onSelect}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }
 
@@ -331,9 +417,11 @@ function TaskCheck({
 function TaskMeta({
   task,
   projects,
+  leaving = false,
 }: {
   readonly task: MatterTask;
   readonly projects: ReadonlyArray<EnvironmentProject>;
+  readonly leaving?: boolean;
 }) {
   const gt = useGT();
   const priorityLabel = usePriorityLabel();
@@ -367,7 +455,9 @@ function TaskMeta({
         </span>
       ) : null}
       {project ? <span className="mtk-chip">{project.title}</span> : null}
-      {task.linkedThreadRef ? <TaskThreadChip threadRef={task.linkedThreadRef} /> : null}
+      {task.linkedThreadRef ? (
+        <TaskThreadChip threadRef={task.linkedThreadRef} leaving={leaving} />
+      ) : null}
     </span>
   );
 }
@@ -377,30 +467,55 @@ function TaskRow({
   projects,
   actions,
   selected,
+  presence,
+  onPresenceEnd,
   onSelect,
 }: {
   readonly task: MatterTask;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly actions: MatterTasksActions;
   readonly selected: boolean;
+  readonly presence: MatterPresencePhase;
+  readonly onPresenceEnd: (phase: "enter" | "exit") => void;
   readonly onSelect: (id: string | null) => void;
 }) {
+  const leaving = presence === "exit";
+  const [kept, setKept] = useState(task);
+  if (!leaving && kept !== task) setKept(task);
+  const shown = leaving ? kept : task;
   return (
     <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mtk-enter-done" : "mtk-row-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
+        }
+      }}
       className="mtk-row"
-      data-selected={selected ? "" : undefined}
-      data-done={task.status === "done" ? "" : undefined}
+      data-selected={selected && !leaving ? "" : undefined}
+      data-done={shown.status === "done" ? "" : undefined}
+      data-presence={presence === "steady" ? undefined : presence}
+      inert={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (presence === "enter" && event.animationName === "mtk-enter-done") {
+          onPresenceEnd("enter");
+        } else if (presence === "exit" && event.animationName === "mtk-row-close") {
+          onPresenceEnd("exit");
+        }
+      }}
     >
-      <TaskCheck task={task} actions={actions} />
+      <TaskCheck task={shown} actions={actions} />
       <button
         type="button"
         className="mtk-row-main"
         aria-pressed={selected}
-        onClick={() => onSelect(selected ? null : task.id)}
+        onClick={() => onSelect(selected ? null : shown.id)}
       >
-        <span className="mtk-row-title">{task.title}</span>
+        <span className="mtk-row-title">{shown.title}</span>
       </button>
-      <TaskMeta task={task} projects={projects} />
+      <TaskMeta task={shown} projects={projects} leaving={leaving} />
     </li>
   );
 }
@@ -476,6 +591,39 @@ interface DropTarget {
 function TaskBoardView({
   tasks,
   awaitingIds,
+  loaded,
+  projects,
+  actions,
+  selectedId,
+  onSelect,
+  onHandOff,
+}: {
+  readonly tasks: ReadonlyArray<MatterTask>;
+  readonly awaitingIds: ReadonlySet<string>;
+  readonly loaded: boolean;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
+  readonly actions: MatterTasksActions;
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string | null) => void;
+  readonly onHandOff: (task: MatterTask) => void;
+}) {
+  return (
+    <TaskBoardColumns
+      key={loaded ? "loaded" : "loading"}
+      tasks={tasks}
+      awaitingIds={awaitingIds}
+      projects={projects}
+      actions={actions}
+      selectedId={selectedId}
+      onSelect={onSelect}
+      onHandOff={onHandOff}
+    />
+  );
+}
+
+function TaskBoardColumns({
+  tasks,
+  awaitingIds,
   projects,
   actions,
   selectedId,
@@ -494,6 +642,7 @@ function TaskBoardView({
   const statusLabel = useTaskStatusLabel();
   const { awaiting, rest } = splitAwaitingTasks(tasks, awaitingIds);
   const columns = groupTasksByStatus(rest);
+  const awaitingPresence = useMatterPresence(awaiting, (task) => task.id);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [addingTo, setAddingTo] = useState<MatterTaskStatus | null>(null);
@@ -587,38 +736,26 @@ function TaskBoardView({
                 <h2>{statusLabel(status)}</h2>
                 <span className="mtk-count">{column.length}</span>
               </header>
-              <ul className="mtk-cards">
-                {column.map((task) => (
-                  <li key={task.id} className="mtk-card-slot">
-                    {isTarget && dropTarget?.beforeId === task.id ? (
-                      <span className="mtk-drop-line" aria-hidden />
-                    ) : null}
-                    <TaskCard
-                      task={task}
-                      projects={projects}
-                      actions={actions}
-                      selected={task.id === selectedId}
-                      dragging={task.id === dragId}
-                      onSelect={onSelect}
-                      onKeyDown={(event) => moveByKeyboard(event, task)}
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", task.id);
-                        setDragId(task.id);
-                      }}
-                      onDragEnd={() => {
-                        setDragId(null);
-                        setDropTarget(null);
-                      }}
-                    />
-                  </li>
-                ))}
-                {isTarget && dropTarget?.beforeId === null ? (
-                  <li className="mtk-card-slot" aria-hidden>
-                    <span className="mtk-drop-line" />
-                  </li>
-                ) : null}
-              </ul>
+              <TaskBoardCardList
+                tasks={column}
+                isTarget={isTarget}
+                dropBeforeId={dropTarget?.beforeId ?? null}
+                projects={projects}
+                actions={actions}
+                selectedId={selectedId}
+                dragId={dragId}
+                onSelect={onSelect}
+                onKeyDown={moveByKeyboard}
+                onDragStart={(event, task) => {
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", task.id);
+                  setDragId(task.id);
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setDropTarget(null);
+                }}
+              />
               {addingTo === status ? (
                 <TaskQuickAdd
                   actions={actions}
@@ -639,7 +776,7 @@ function TaskBoardView({
                 </button>
               )}
             </section>
-            {status === "in_progress" && awaiting.length > 0 ? (
+            {status === "in_progress" && awaitingPresence.entries.length > 0 ? (
               <section
                 className="mtk-column"
                 data-status="awaiting"
@@ -651,17 +788,26 @@ function TaskBoardView({
                   <span className="mtk-count">{awaiting.length}</span>
                 </header>
                 <ul className="mtk-cards">
-                  {awaiting.map((task) => (
-                    <li key={task.id} className="mtk-card-slot">
+                  {awaitingPresence.entries.map((entry) => (
+                    <TaskBoardCardSlot
+                      key={entry.key}
+                      phase={entry.phase}
+                      onPresenceEnd={(phase) =>
+                        phase === "exit"
+                          ? awaitingPresence.exited(entry.key)
+                          : awaitingPresence.entered(entry.key)
+                      }
+                    >
                       <TaskCard
-                        task={task}
+                        task={entry.item}
                         projects={projects}
                         actions={actions}
-                        selected={task.id === selectedId}
+                        selected={entry.key === selectedId}
                         dragging={false}
+                        leaving={entry.phase === "exit"}
                         onSelect={onSelect}
                       />
-                    </li>
+                    </TaskBoardCardSlot>
                   ))}
                 </ul>
               </section>
@@ -673,12 +819,114 @@ function TaskBoardView({
   );
 }
 
+function TaskBoardCardList({
+  tasks,
+  isTarget,
+  dropBeforeId,
+  projects,
+  actions,
+  selectedId,
+  dragId,
+  onSelect,
+  onKeyDown,
+  onDragStart,
+  onDragEnd,
+}: {
+  readonly tasks: ReadonlyArray<MatterTask>;
+  readonly isTarget: boolean;
+  readonly dropBeforeId: string | null;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
+  readonly actions: MatterTasksActions;
+  readonly selectedId: string | null;
+  readonly dragId: string | null;
+  readonly onSelect: (id: string | null) => void;
+  readonly onKeyDown: (event: KeyboardEvent<HTMLElement>, task: MatterTask) => void;
+  readonly onDragStart: (event: DragEvent<HTMLElement>, task: MatterTask) => void;
+  readonly onDragEnd: () => void;
+}) {
+  const presence = useMatterPresence(tasks, (task) => task.id);
+  return (
+    <ul className="mtk-cards">
+      {presence.entries.map((entry) => {
+        const leaving = entry.phase === "exit";
+        return (
+          <TaskBoardCardSlot
+            key={entry.key}
+            phase={entry.phase}
+            onPresenceEnd={(phase) =>
+              phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+            }
+          >
+            {isTarget && !leaving && dropBeforeId === entry.key ? (
+              <span className="mtk-drop-line" aria-hidden />
+            ) : null}
+            <TaskCard
+              task={entry.item}
+              projects={projects}
+              actions={actions}
+              selected={entry.key === selectedId}
+              dragging={entry.key === dragId}
+              leaving={leaving}
+              onSelect={onSelect}
+              onKeyDown={(event) => onKeyDown(event, entry.item)}
+              onDragStart={(event) => onDragStart(event, entry.item)}
+              onDragEnd={onDragEnd}
+            />
+          </TaskBoardCardSlot>
+        );
+      })}
+      {isTarget && dropBeforeId === null ? (
+        <li className="mtk-card-slot" aria-hidden>
+          <span className="mtk-drop-line" />
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+function TaskBoardCardSlot({
+  phase,
+  onPresenceEnd,
+  children,
+}: {
+  readonly phase: MatterPresencePhase;
+  readonly onPresenceEnd: (phase: "enter" | "exit") => void;
+  readonly children: ReactNode;
+}) {
+  const leaving = phase === "exit";
+  return (
+    <li
+      ref={(element) => {
+        if (phase === "enter" || phase === "exit") {
+          const name = phase === "enter" ? "mtk-enter-done" : "mtk-card-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
+        }
+      }}
+      className="mtk-card-slot"
+      data-presence={phase === "steady" ? undefined : phase}
+      inert={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (phase === "enter" && event.animationName === "mtk-enter-done") {
+          onPresenceEnd("enter");
+        } else if (phase === "exit" && event.animationName === "mtk-card-close") {
+          onPresenceEnd("exit");
+        }
+      }}
+    >
+      <div className="mtk-card-slot-inner">{children}</div>
+    </li>
+  );
+}
+
 function TaskCard({
   task,
   projects,
   actions,
   selected,
   dragging,
+  leaving = false,
   onSelect,
   onKeyDown,
   onDragStart,
@@ -689,29 +937,33 @@ function TaskCard({
   readonly actions: MatterTasksActions;
   readonly selected: boolean;
   readonly dragging: boolean;
+  readonly leaving?: boolean;
   readonly onSelect: (id: string | null) => void;
   readonly onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   readonly onDragStart?: (event: DragEvent<HTMLElement>) => void;
   readonly onDragEnd?: () => void;
 }) {
   const openThread = useOpenTaskThread();
-  const note = task.note.trim();
+  const [kept, setKept] = useState(task);
+  if (!leaving && kept !== task) setKept(task);
+  const shown = leaving ? kept : task;
+  const note = shown.note.trim();
   return (
     <article
       className="mtk-card"
-      data-task-id={task.id}
-      data-selected={selected ? "" : undefined}
-      data-dragging={dragging ? "" : undefined}
-      data-done={task.status === "done" ? "" : undefined}
-      draggable={onDragStart !== undefined}
+      data-task-id={leaving ? undefined : shown.id}
+      data-selected={selected && !leaving ? "" : undefined}
+      data-dragging={dragging && !leaving ? "" : undefined}
+      data-done={shown.status === "done" ? "" : undefined}
+      draggable={!leaving && onDragStart !== undefined}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDoubleClick={() => {
-        if (task.linkedThreadRef) openThread(task.linkedThreadRef);
+        if (shown.linkedThreadRef) openThread(shown.linkedThreadRef);
       }}
     >
       <div className="mtk-card-top">
-        <TaskCheck task={task} actions={actions} />
+        <TaskCheck task={shown} actions={actions} />
         <button
           type="button"
           className="mtk-card-title"
@@ -719,14 +971,14 @@ function TaskCard({
           aria-keyshortcuts={
             onKeyDown ? "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown" : undefined
           }
-          onClick={() => onSelect(selected ? null : task.id)}
+          onClick={() => onSelect(selected ? null : shown.id)}
           onKeyDown={onKeyDown}
         >
-          {task.title}
+          {shown.title}
         </button>
       </div>
       {note.length > 0 ? <p className="mtk-card-note">{note}</p> : null}
-      <TaskMeta task={task} projects={projects} />
+      <TaskMeta task={shown} projects={projects} leaving={leaving} />
     </article>
   );
 }

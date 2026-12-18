@@ -14,6 +14,7 @@ import { useEnvironmentProviders } from "../../state/environments";
 import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import { type MatterTaskThreadState, taskThreadState } from "./matterTasks.logic";
 
@@ -73,18 +74,25 @@ export function useOpenTaskThread() {
 }
 
 /** The linked thread's provider and live state; clicking it opens the thread. */
-export function TaskThreadChip({ threadRef }: { readonly threadRef: MatterTaskThreadRef }) {
+export function TaskThreadChip({
+  threadRef,
+  leaving = false,
+}: {
+  readonly threadRef: MatterTaskThreadRef;
+  readonly leaving?: boolean;
+}) {
   const gt = useGT();
   const { thread, state, provider } = useTaskThread(threadRef);
   const label = useTaskThreadStateLabel();
   const openThread = useOpenTaskThread();
   if (thread === null) return null;
+  const text = label(state, thread);
   return (
     <button
       type="button"
       className="mtk-chip mtk-thread-chip"
       data-state={state}
-      aria-label={gt`${{ state: label(state, thread) }}. Open thread: ${{ title: thread.title }}`}
+      aria-label={gt`${{ state: text }}. Open thread: ${{ title: thread.title }}`}
       onClick={(event) => {
         event.stopPropagation();
         openThread(threadRef);
@@ -100,7 +108,11 @@ export function TaskThreadChip({ threadRef }: { readonly threadRef: MatterTaskTh
         />
       ) : null}
       <span className="mtk-dot" aria-hidden />
-      <span>{label(state, thread)}</span>
+      <MatterLiveText
+        className="mtk-thread-state"
+        text={text}
+        live={state === "running" && !leaving}
+      />
     </button>
   );
 }

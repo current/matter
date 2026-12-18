@@ -43,7 +43,9 @@ import {
 } from "../../addons/claudeCloudApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
+import { measureShimmer } from "../../lib/matterShimmer";
 import { cn, randomUUID } from "../../lib/utils";
+import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import {
   SpeechTextField,
@@ -56,6 +58,7 @@ import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { ClaudeAI } from "../Icons";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -257,9 +260,12 @@ export function ClaudeCloudSessionView({
 
 function CloudLoading() {
   return (
-    <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+    <div
+      ref={observeVisibleAnimation}
+      className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+    >
       <Spinner size="sm" aria-hidden="true" />
-      <span role="status">
+      <span ref={measureShimmer} role="status" data-matter-shimmer="">
         <T>Loading session…</T>
       </span>
     </div>
@@ -304,6 +310,15 @@ function CloudSessionMeta({
   const details = [cloudSessionSource(session), model, account].filter((part): part is string =>
     Boolean(part),
   );
+  const stateLabel = waitsOnChat
+    ? gt`Waiting on its chat`
+    : state === "needs_input"
+      ? // The Timeline row's words for what the session waits on.
+        requestKind === "permission"
+        ? gt({ context: "a thread is waiting for the user to approve an action" })`Approval`
+        : gt({ context: "a thread is waiting for the user to answer a question" })`Question`
+      : m(CLAUDE_CLOUD_STATE_LABELS[state]);
+  const running = state === "running";
   const badge = (
     <Badge
       variant={waitsOnChat ? CLAUDE_CLOUD_STATE_BADGE.running : CLAUDE_CLOUD_STATE_BADGE[state]}
@@ -311,14 +326,15 @@ function CloudSessionMeta({
       data-claude-cloud-waits-on={waitsOnChat ? "agent" : undefined}
     >
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-      {waitsOnChat
-        ? gt`Waiting on its chat`
-        : state === "needs_input"
-          ? // The Timeline row's words for what the session waits on.
-            requestKind === "permission"
-            ? gt({ context: "a thread is waiting for the user to approve an action" })`Approval`
-            : gt({ context: "a thread is waiting for the user to answer a question" })`Question`
-          : m(CLAUDE_CLOUD_STATE_LABELS[state])}
+      <MatterLiveText
+        text={stateLabel}
+        live={running}
+        className={
+          running
+            ? "text-info-foreground/68 [--matter-shimmer-glint:var(--info-foreground)]"
+            : undefined
+        }
+      />
     </Badge>
   );
   if (details.length === 0) return badge;

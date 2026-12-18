@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useState, type RefObject } from "react";
 
+import { endWithoutAnimation, type MatterPresencePhase } from "../../lib/matterPresence";
 import { useEnvironmentProviders } from "../../state/environments";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -43,6 +44,7 @@ import {
   MenuSeparator,
 } from "../ui/menu";
 import { MatterSegmented } from "../matter/kit/MatterSegmented";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { Popover, PopoverPopup } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { localIsoDate, taskPrompt } from "./matterTasks.logic";
@@ -66,6 +68,8 @@ export function TaskInspector({
   actions,
   onClose,
   startRef,
+  presence = "steady",
+  onPresenceEnd,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: MatterTask;
@@ -73,10 +77,16 @@ export function TaskInspector({
   readonly actions: MatterTasksActions;
   readonly onClose: () => void;
   readonly startRef: RefObject<HTMLButtonElement | null>;
+  readonly presence?: MatterPresencePhase;
+  readonly onPresenceEnd?: (phase: "enter" | "exit") => void;
 }) {
   const gt = useGT();
+  const leaving = presence === "exit";
+  const [kept, setKept] = useState(task);
+  if (!leaving && kept !== task) setKept(task);
+  const shown = leaving ? kept : task;
   const save = (patch: MatterTaskUpdateRequest) =>
-    actions.update(task.id, patch).then(
+    actions.update(shown.id, patch).then(
       () => true,
       () => {
         toastManager.add({ type: "error", title: gt`Could not save the task` });
@@ -89,8 +99,25 @@ export function TaskInspector({
 
   return (
     <aside
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mtk-inspector-in" : "mtk-inspector-out";
+          endWithoutAnimation(element, name, () => onPresenceEnd?.(presence));
+        }
+      }}
       className="mtk-inspector"
       aria-label={gt`Task details`}
+      data-presence={presence === "steady" ? undefined : presence}
+      inert={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (presence === "enter" && event.animationName === "mtk-inspector-in") {
+          onPresenceEnd?.("enter");
+        } else if (presence === "exit" && event.animationName === "mtk-inspector-out") {
+          onPresenceEnd?.("exit");
+        }
+      }}
       onKeyDown={(event) => {
         // Menus portal out but still bubble here; their own Escape only closes the menu.
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -105,7 +132,7 @@ export function TaskInspector({
       }}
     >
       <div className="mtk-inspector-head">
-        <TaskTitleField key={task.id} task={task} onCommit={(title) => update({ title })} />
+        <TaskTitleField key={shown.id} task={shown} onCommit={(title) => update({ title })} />
         <button
           type="button"
           className="mtk-icon-button"
@@ -115,25 +142,26 @@ export function TaskInspector({
           <XIcon aria-hidden />
         </button>
       </div>
-      <TaskNoteField key={`note-${task.id}`} task={task} onCommit={(note) => update({ note })} />
-      {task.createdByThreadRef ? <TaskFiledBy threadRef={task.createdByThreadRef} /> : null}
+      <TaskNoteField key={`note-${shown.id}`} task={shown} onCommit={(note) => update({ note })} />
+      {shown.createdByThreadRef ? <TaskFiledBy threadRef={shown.createdByThreadRef} /> : null}
       <div className="mtk-inspector-tools">
-        <TaskSchedulePicker task={task} onChange={update} />
+        <TaskSchedulePicker task={shown} onChange={update} />
         <TaskProjectPicker
           projects={projects}
-          projectId={task.projectId}
+          projectId={shown.projectId}
           onChange={(projectId) => update({ projectId })}
           variant="icon"
         />
-        <TaskMoreMenu task={task} actions={actions} onClose={onClose} onChange={update} />
+        <TaskMoreMenu task={shown} actions={actions} onClose={onClose} onChange={update} />
       </div>
       <TaskAgentSection
         environmentId={environmentId}
-        task={task}
+        task={shown}
         projects={projects}
         onChange={update}
         onSave={save}
-        startRef={startRef}
+        startRef={leaving ? undefined : startRef}
+        leaving={leaving}
       />
     </aside>
   );
@@ -449,13 +477,15 @@ function TaskAgentSection({
   onChange,
   onSave,
   startRef,
+  leaving,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: MatterTask;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly onChange: (patch: MatterTaskUpdateRequest) => void;
   readonly onSave: (patch: MatterTaskUpdateRequest) => Promise<boolean>;
-  readonly startRef: RefObject<HTMLButtonElement | null>;
+  readonly startRef: RefObject<HTMLButtonElement | null> | undefined;
+  readonly leaving: boolean;
 }) {
   const gt = useGT();
   const providers = useEnvironmentProviders().get(environmentId) ?? [];
@@ -541,9 +571,11 @@ function TaskAgentSection({
       {hasLinkedThread && task.linkedThreadRef ? (
         <div className="mtk-agent-linked" data-state={linked.state}>
           <span className="mtk-dot" aria-hidden />
-          <span className="mtk-agent-linked-state">
-            {threadStateLabel(linked.state, linked.thread)}
-          </span>
+          <MatterLiveText
+            className="mtk-agent-linked-state"
+            text={threadStateLabel(linked.state, linked.thread)}
+            live={linked.state === "running" && !leaving}
+          />
           <span className="mtk-agent-linked-title">{linked.thread?.title}</span>
           <button
             type="button"

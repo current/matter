@@ -21,6 +21,7 @@
   --mtk-failed: #e11d48;
   --mtk-review: #7c3aed;
   --mtk-inspector-width: 330px;
+  --matter-shimmer-glint: var(--mtk-fg);
 
   position: relative;
   display: flex;
@@ -120,14 +121,14 @@
 .mtk-rows {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 0;
+  gap: 0;
+  margin: -1px 0;
   padding: 0;
   list-style: none;
 }
 
 .mtk-rows-done {
-  margin-top: 18px;
+  margin-top: 17px;
 }
 
 .mtk-awaiting {
@@ -135,11 +136,13 @@
 }
 
 .mtk-section-head {
+  height: 22px;
   margin: 0;
   padding: 0 15px 6px;
   color: var(--mtk-needs-ink);
   font-size: 11.5px;
   font-weight: 500;
+  line-height: 16px;
 }
 
 .mtk-section-head[data-tone="muted"] {
@@ -157,6 +160,7 @@
   height: 42px;
   align-items: center;
   gap: 10px;
+  margin-block: 1px;
   padding: 0 12px 0 15px;
   border-radius: 10px;
 }
@@ -264,6 +268,10 @@
 .mtk-thread-chip:hover {
   background: var(--mtk-selected);
   color: var(--mtk-fg);
+}
+
+.mtk-thread-chip[data-state="running"]:hover > .mtk-thread-state {
+  color: color-mix(in srgb, var(--mtk-fg) 68%, transparent);
 }
 
 .mtk-thread-chip:is([data-state="needs"], [data-state="plan"]):not(:hover) > span:last-child {
@@ -376,23 +384,199 @@
   border-radius: 14px;
   background: var(--mtk-raised);
   box-shadow: var(--mtk-shadow);
-  animation: mtk-inspector-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mtk-inspector[data-presence="enter"] {
+  animation: mtk-inspector-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.mtk-inspector[data-presence="exit"] {
+  z-index: 1;
+  pointer-events: none;
+  animation: mtk-inspector-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 @keyframes mtk-inspector-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.985);
+    translate: 0 var(--mtk-inspector-y, -4px);
+    scale: var(--mtk-inspector-scale, 0.985);
+  }
+}
+
+@keyframes mtk-inspector-out {
+  to {
+    opacity: 0;
+    translate: 0 var(--mtk-inspector-y, -4px);
+    scale: var(--mtk-inspector-scale, 0.985);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mtk-dot {
+    transition: background-color 200ms ease;
+  }
+
+  .mtk-row[data-presence="enter"] {
+    overflow: clip;
+    animation:
+      mtk-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      mtk-enter-done 420ms linear;
+  }
+
+  .mtk-row[data-presence="enter"] > * {
+    transform-origin: left center;
+    animation:
+      mtk-fade 160ms linear 40ms backwards,
+      mtk-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  .mtk-row[data-presence="exit"] {
+    overflow: clip;
+    pointer-events: none;
+    animation: mtk-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mtk-row[data-presence="exit"] > * {
+    transform-origin: left center;
+    animation: mtk-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .mtk-awaiting[data-leaving] {
+    animation: mtk-awaiting-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mtk-awaiting[data-leaving] > .mtk-section-head {
+    overflow: clip;
+    animation: mtk-head-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mtk-card-slot[data-presence="enter"] {
+    animation:
+      mtk-card-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      mtk-enter-done 420ms linear;
+  }
+
+  .mtk-card-slot[data-presence="enter"] > .mtk-card-slot-inner {
+    overflow: clip;
+    transform-origin: left center;
+    animation:
+      mtk-fade 160ms linear 40ms backwards,
+      mtk-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  .mtk-card-slot[data-presence="exit"] {
+    pointer-events: none;
+    animation: mtk-card-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mtk-card-slot[data-presence="exit"] > .mtk-card-slot-inner {
+    overflow: clip;
+    transform-origin: left center;
+    animation: mtk-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mtk-inspector {
-    animation: none;
+  .mtk-inspector[data-presence="enter"],
+  .mtk-inspector[data-presence="exit"] {
+    --mtk-inspector-y: 0px;
+    --mtk-inspector-scale: 1;
+    animation-duration: 1ms;
   }
 
-  .mtk-scroll {
+  .mtk-row[data-presence="enter"],
+  .mtk-card-slot[data-presence="enter"] {
+    animation: mtk-enter-done 1ms;
+  }
+
+  .mtk-row[data-presence="exit"] {
+    animation: mtk-row-close 1ms forwards;
+  }
+
+  .mtk-card-slot[data-presence="exit"] {
+    animation: mtk-card-close 1ms forwards;
+  }
+
+  .mtk-scroll,
+  .mtk-board {
     transition: none;
+  }
+}
+
+@keyframes mtk-enter-done {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes mtk-row-open {
+  from {
+    height: 0;
+    margin-block: 0;
+  }
+}
+
+@keyframes mtk-row-close {
+  to {
+    height: 0;
+    margin-block: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mtk-awaiting-close {
+  to {
+    margin-bottom: 0;
+  }
+}
+
+@keyframes mtk-head-close {
+  to {
+    height: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mtk-card-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-block: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+@keyframes mtk-card-close {
+  from {
+    grid-template-rows: 1fr;
+  }
+  to {
+    grid-template-rows: 0fr;
+    margin-block: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mtk-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mtk-pop {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mtk-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
   }
 }
 
@@ -513,6 +697,10 @@
 .mtk-agent-linked-state {
   flex-shrink: 0;
   font-weight: 500;
+}
+
+.mtk-agent-linked[data-state="running"] .mtk-agent-linked-state {
+  color: var(--mtk-muted);
 }
 
 .mtk-agent-linked-title {
@@ -760,15 +948,22 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
-  gap: 6px;
-  margin: 0;
+  gap: 0;
+  margin: -3px 0;
   overflow-y: auto;
   padding: 0;
   list-style: none;
 }
 
 .mtk-card-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-block: 3px;
+}
+
+.mtk-card-slot-inner {
   display: flex;
+  min-height: 0;
   flex-direction: column;
   gap: 6px;
 }

@@ -7,8 +7,9 @@ import {
 import {
   deriveLatestContextWindowSnapshot,
   latestProviderTurnTokenUsage,
+  type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
-import type { PhoneCall, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, PhoneCall, ScopedThreadRef } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { GitBranchIcon, PhoneIcon } from "lucide-react";
@@ -42,9 +43,15 @@ import {
 } from "../../../state/environments";
 import { useEnvironmentQuery } from "../../../state/query";
 import { vcsEnvironment } from "../../../state/vcs";
+import {
+  endWithoutAnimation,
+  useMatterPresence,
+  type MatterPresencePhase,
+} from "../../../lib/matterPresence";
 import { AgentElapsed } from "../../chat/AgentElapsed";
 import { usePhoneCallStatusText } from "../../chat/MatterPhoneCallRow.matter";
 import { ThreadDetailsContext } from "../../chat/ThreadDetailsUsage";
+import { MatterLiveText } from "../MatterLiveText";
 import { MatterProviderMark } from "../../sidebar/matter/MatterRailParts";
 import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
 import { GearGlyph } from "../../sidebar/matter/MatterTimelineIcons";
@@ -151,14 +158,21 @@ function PopoverItem({
   trigger,
   children,
   align = "start",
+  open,
+  onOpenChange,
 }: {
   label: string;
   trigger: ReactNode;
   children: ReactNode;
   align?: "start" | "end";
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
-    <Popover>
+    <Popover
+      {...(open !== undefined ? { open } : {})}
+      {...(onOpenChange !== undefined ? { onOpenChange } : {})}
+    >
       <MatterTip label={label} side="top">
         <PopoverTrigger render={<button type="button" className="msb-i" aria-label={label} />}>
           {trigger}
@@ -168,6 +182,79 @@ function PopoverItem({
         <div className="msb-pop">{children}</div>
       </PopoverPopup>
     </Popover>
+  );
+}
+
+function StatusBarSlot({
+  phase,
+  fill,
+  onPresenceEnd,
+  children,
+}: {
+  phase: MatterPresencePhase;
+  fill?: boolean;
+  onPresenceEnd?: (phase: "enter" | "exit") => void;
+  children: ReactNode;
+}) {
+  const leaving = phase === "exit";
+  return (
+    <span
+      ref={(element) => {
+        if (phase === "enter" || phase === "exit") {
+          const name = phase === "enter" ? "msb-enter-done" : "msb-slot-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd?.(phase));
+        }
+      }}
+      className="msb-slot"
+      data-fill={fill ? "" : undefined}
+      data-presence={phase === "steady" ? undefined : phase}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (phase === "enter" && event.animationName === "msb-enter-done") {
+          onPresenceEnd?.("enter");
+        } else if (phase === "exit" && event.animationName === "msb-slot-close") {
+          onPresenceEnd?.("exit");
+        }
+      }}
+    >
+      <span className="msb-slot-inner">{children}</span>
+    </span>
+  );
+}
+
+function StatusBarInlineSlot({
+  phase,
+  onPresenceEnd,
+  children,
+}: {
+  phase: MatterPresencePhase;
+  onPresenceEnd: (phase: "enter" | "exit") => void;
+  children: ReactNode;
+}) {
+  const leaving = phase === "exit";
+  return (
+    <span
+      ref={(element) => {
+        if (phase === "enter" || phase === "exit") {
+          const name = phase === "enter" ? "msb-enter-done" : "msb-inline-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
+        }
+      }}
+      className="msb-inline-slot"
+      data-presence={phase === "steady" ? undefined : phase}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (phase === "enter" && event.animationName === "msb-enter-done") {
+          onPresenceEnd("enter");
+        } else if (phase === "exit" && event.animationName === "msb-inline-close") {
+          onPresenceEnd("exit");
+        }
+      }}
+    >
+      <span className="msb-inline-slot-inner">{children}</span>
+    </span>
   );
 }
 
@@ -192,9 +279,9 @@ type ShownThread = NonNullable<ReturnType<typeof useShownThread>>;
 // ── Chat items ─────────────────────────────────────────────────────────────────────────────────
 
 /** The same status query the ribbon's diff chip reads, so both share one result. */
-function useBranchStatus(shown: ShownThread) {
+function useBranchStatus(shown: ShownThread | null) {
   return useEnvironmentQuery(
-    shown.gitCwd
+    shown?.gitCwd
       ? vcsEnvironment.status({
           environmentId: shown.ref.environmentId,
           input: { cwd: shown.gitCwd },
@@ -204,33 +291,42 @@ function useBranchStatus(shown: ShownThread) {
 }
 
 /** Branch and its +/−; toggles Diff. */
-function BranchItem({ shown }: { shown: ShownThread }) {
+function BranchItem({
+  shown,
+  branch,
+  leaving,
+}: {
+  shown: ShownThread;
+  branch: string;
+  leaving: boolean;
+}) {
   const gt = useGT();
-  const status = useBranchStatus(shown);
+  const [kept, setKept] = useState({ shown, branch });
+  if (!leaving && (kept.shown !== shown || kept.branch !== branch)) {
+    setKept({ shown, branch });
+  }
+  const active = leaving ? kept : { shown, branch };
   const diffOpen = useRightPanelStore(
-    (state) => selectActiveRightPanel(state.byThreadKey, shown.ref) === "diff",
+    (state) => selectActiveRightPanel(state.byThreadKey, active.shown.ref) === "diff",
   );
-  if (!status?.isRepo) return null;
-  const branch = status.refName ?? shown.thread.branch;
-  if (!branch) return null;
   return (
     <Item
-      label={diffOpen ? gt`Hide changes` : gt`View changes on ${{ branch }}`}
+      label={diffOpen ? gt`Hide changes` : gt`View changes on ${{ branch: active.branch }}`}
       current={diffOpen}
       fill
       onClick={() => {
         const panel = useRightPanelStore.getState();
-        if (diffOpen) panel.close(shown.ref);
-        else panel.open(shown.ref, "diff");
+        if (diffOpen) panel.close(active.shown.ref);
+        else panel.open(active.shown.ref, "diff");
       }}
     >
       <GitBranchIcon aria-hidden />
-      <span className="msb-t">{branch}</span>
+      <MatterLiveText className="msb-t" text={active.branch} />
     </Item>
   );
 }
 
-function useContextWindow(ref: ScopedThreadRef) {
+function useContextWindow(ref: ScopedThreadRef | null) {
   const projection = useQuietThreadProjection(ref)?.projection ?? null;
   const items = useQuietThreadVisibleTurnItems(ref);
   const providerThread = projection?.providerThreads.find(
@@ -241,7 +337,7 @@ function useContextWindow(ref: ScopedThreadRef) {
     projection,
     providerThread,
   );
-  return deriveLatestContextWindowSnapshot(items, live, providerThread);
+  return ref === null ? null : deriveLatestContextWindowSnapshot(items, live, providerThread);
 }
 
 function percentTone(percent: number): "warn" | "critical" | undefined {
@@ -249,19 +345,31 @@ function percentTone(percent: number): "warn" | "critical" | undefined {
 }
 
 /** How full the chat's context window is, opening the details card's own Context row. */
-function ContextItem({ threadRef }: { threadRef: ScopedThreadRef }) {
+function ContextItem({
+  threadKey,
+  usage,
+  leaving,
+}: {
+  threadKey: string;
+  usage: ContextWindowSnapshot;
+  leaving: boolean;
+}) {
   const gt = useGT();
-  const usage = useContextWindow(threadRef);
-  if (usage === null || usage.usedPercentage === null) return null;
-  const percent = Math.round(Math.max(0, Math.min(100, usage.usedPercentage)));
+  const [kept, setKept] = useState(usage);
+  if (!leaving && kept !== usage) setKept(usage);
+  const activeUsage = leaving ? kept : usage;
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const percent = Math.round(Math.max(0, Math.min(100, activeUsage.usedPercentage ?? 0)));
   return (
     <PopoverItem
       align="end"
       label={gt`Context window ${{ percent }}% full`}
+      open={!leaving && openKey === threadKey}
+      onOpenChange={(next) => setOpenKey(next ? threadKey : null)}
       trigger={<Meter label={gt`Context`} percent={percent} />}
     >
       <div className="msb-pop-pad">
-        <ThreadDetailsContext usage={usage} />
+        <ThreadDetailsContext usage={activeUsage} />
       </div>
     </PopoverItem>
   );
@@ -270,7 +378,7 @@ function ContextItem({ threadRef }: { threadRef: ScopedThreadRef }) {
 function MeterTrack({ percent }: { percent: number }) {
   return (
     <span className="msb-tr" data-tone={percentTone(percent)} aria-hidden>
-      <i style={{ width: `${percent}%` }} />
+      <i style={{ transform: `scaleX(${percent / 100})` }} />
     </span>
   );
 }
@@ -280,9 +388,7 @@ function Meter({ label, mark, percent }: { label: string; mark?: ReactElement; p
     <>
       {mark ?? <span className="msb-q">{label}</span>}
       <MeterTrack percent={percent} />
-      <span className="msb-t" data-tone={percentTone(percent)}>
-        {percent}%
-      </span>
+      <MatterLiveText className="msb-t" data-tone={percentTone(percent)} text={`${percent}%`} />
     </>
   );
 }
@@ -297,10 +403,11 @@ function HostItem() {
   const updateStatus = useDesktopUpdateState()?.status;
   const fullLabel = environment?.serverConfig?.environment.label ?? gt`This Mac`;
   const tone = hostDotTone(environment?.connection.phase, updateStatus);
+  const connecting = tone === "connecting";
   const status =
     tone === "error"
       ? gt`Disconnected`
-      : tone === "connecting"
+      : connecting
         ? gt`Connecting`
         : tone === "update"
           ? gt`Update available`
@@ -311,7 +418,12 @@ function HostItem() {
       onClick={() => void navigate({ to: "/settings/connections" })}
     >
       <span className="msb-dot" data-tone={tone ?? "ok"} aria-hidden />
-      <span className="msb-t">{shortHostLabel(fullLabel)}</span>
+      <MatterLiveText
+        className="msb-t"
+        text={shortHostLabel(fullLabel)}
+        live={connecting}
+        data-live={connecting ? "" : undefined}
+      />
     </Item>
   );
 }
@@ -320,6 +432,18 @@ function HostItem() {
 const byAttention = (a: PhoneCall, b: PhoneCall) =>
   Number(b.pendingQuestion !== null) - Number(a.pendingQuestion !== null) ||
   b.createdAt.localeCompare(a.createdAt);
+
+function isCallStatusLive(call: PhoneCall, reconnecting: boolean, asking: boolean): boolean {
+  if (asking) return false;
+  if (reconnecting) return true;
+  return (
+    call.status === "dialing" ||
+    call.status === "ringing" ||
+    call.status === "in-progress" ||
+    call.status === "on-hold" ||
+    (call.status === "taken-over" && call.transfer?.state === "ringing")
+  );
+}
 
 function CallElapsed({ call }: { call: PhoneCall }) {
   if (call.answeredAt === null) return null;
@@ -333,26 +457,11 @@ function CallElapsed({ call }: { call: PhoneCall }) {
   );
 }
 
-/**
- * Phone calls on the line anywhere in Matter. One call: who, and for how long; opens its thread.
- * Several: how many (and how many ask you something), opening a list of them.
- */
-function PhoneCallItem() {
+function PhoneCallAnnouncements({ calls }: { calls: ReadonlyArray<PhoneCall> }) {
   const gt = useGT();
-  const navigate = useNavigate();
-  const enabled = useIsAddonEnabled("matter-phone");
-  const environmentId = usePrimaryEnvironmentId();
-  const [open, setOpen] = useState(false);
-  const reconnecting = usePhoneCallsLoad() === "error";
-  usePhoneCallSync(useMatterApiConfig(), enabled);
-  const live = [...usePhoneCalls().values()].filter(isPhoneCallOnLine).toSorted(byAttention);
-  const call = live[0];
-  if (!enabled || !call || !environmentId) return null;
-  // Every waiting question, so a new one changes the text and is read out. Portalled to the body:
-  // native Settings hides the bar, and a question must still be heard there.
-  const announce = createPortal(
+  return createPortal(
     <span className="sr-only" role="status">
-      {live
+      {calls
         .filter((entry) => entry.pendingQuestion !== null)
         .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))
         .map(
@@ -363,76 +472,180 @@ function PhoneCallItem() {
     </span>,
     document.body,
   );
+}
+
+/**
+ * Phone calls on the line anywhere in Matter. One call: who, and for how long; opens its thread.
+ * Several: how many (and how many ask you something), opening a list of them.
+ */
+function PhoneCallItem({
+  calls,
+  environmentId,
+  reconnecting,
+  leaving,
+}: {
+  calls: ReadonlyArray<PhoneCall>;
+  environmentId: EnvironmentId;
+  reconnecting: boolean;
+  leaving: boolean;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [kept, setKept] = useState({ calls, environmentId, reconnecting });
+  if (
+    !leaving &&
+    (kept.calls !== calls ||
+      kept.environmentId !== environmentId ||
+      kept.reconnecting !== reconnecting)
+  ) {
+    setKept({ calls, environmentId, reconnecting });
+  }
+  const active = leaving ? kept : { calls, environmentId, reconnecting };
+  const call = active.calls[0];
   const openThread = (target: PhoneCall) => {
     setOpen(false);
     requestOpenPhoneCall(target.id);
     if (target.threadId)
       void navigate({
         to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(scopeThreadRef(environmentId, target.threadId)),
+        params: buildThreadRouteParams(scopeThreadRef(active.environmentId, target.threadId)),
       });
   };
-  if (live.length === 1)
-    return (
-      <>
-        <SingleCallItem call={call} onOpen={() => openThread(call)} />
-        {announce}
-      </>
-    );
+  const multi = active.calls.length > 1;
   // While reconnecting the questions may be stale; each row says "Reconnecting…" instead.
-  const asking = reconnecting ? 0 : live.filter((c) => c.pendingQuestion !== null).length;
-  const count = live.length;
-  const label = reconnecting
+  const asking = active.reconnecting
+    ? 0
+    : active.calls.filter((c) => c.pendingQuestion !== null).length;
+  const count = active.calls.length;
+  const callState = active.reconnecting
+    ? { key: "state", text: gt`Reconnecting…`, reconnecting: true }
+    : asking > 0
+      ? { key: "state", text: gt`${{ asking }} asks you`, reconnecting: false }
+      : null;
+  const statePresence = useMatterPresence(
+    multi && callState !== null ? [callState] : [],
+    (entry) => entry.key,
+  );
+  const callsPresence = useMatterPresence(multi ? active.calls : [], (entry) => entry.id);
+
+  if (!call) return null;
+  if (!multi) {
+    return (
+      <SingleCallItem
+        call={call}
+        reconnecting={active.reconnecting}
+        leaving={leaving}
+        onOpen={() => openThread(call)}
+      />
+    );
+  }
+  const label = active.reconnecting
     ? gt`${{ count }} calls live, reconnecting. Show them`
     : asking > 0
       ? gt`${{ count }} calls live, ${{ asking }} asking you something. Show them`
       : gt`${{ count }} calls live. Show them`;
   return (
-    <>
-      <Popover open={open} onOpenChange={setOpen}>
-        <MatterTip label={label} side="top">
-          <PopoverTrigger render={<button type="button" className="msb-i" aria-label={label} />}>
-            <PhoneIcon aria-hidden data-matter-statusbar-call="" />
-            <span className="msb-t">{gt`${{ count }} calls`}</span>
-            {reconnecting ? (
-              <span className="msb-t msb-q msb-call-time">{gt`Reconnecting…`}</span>
-            ) : asking > 0 ? (
-              <span className="msb-t msb-call-asks">{gt`${{ asking }} asks you`}</span>
-            ) : null}
-          </PopoverTrigger>
-        </MatterTip>
-        <PopoverPopup
-          side="top"
-          align="start"
-          sideOffset={6}
-          padding="none"
-          aria-label={gt`Live calls`}
-        >
-          <ul className="msb-pop msb-calls" aria-label={gt`Live calls`}>
-            {live.map((entry) => (
-              <li key={entry.id}>
-                <LiveCallListRow call={entry} onOpen={() => openThread(entry)} />
-              </li>
-            ))}
-          </ul>
-        </PopoverPopup>
-      </Popover>
-      {announce}
-    </>
+    <Popover open={!leaving && open} onOpenChange={setOpen}>
+      <MatterTip label={label} side="top">
+        <PopoverTrigger render={<button type="button" className="msb-i" aria-label={label} />}>
+          <PhoneIcon aria-hidden data-matter-statusbar-call="" />
+          <MatterLiveText className="msb-t" text={gt`${{ count }} calls`} />
+          {statePresence.entries.map((entry) => (
+            <StatusBarInlineSlot
+              key={entry.key}
+              phase={entry.phase}
+              onPresenceEnd={(phase) =>
+                phase === "exit"
+                  ? statePresence.exited(entry.key)
+                  : statePresence.entered(entry.key)
+              }
+            >
+              <MultiCallStateText state={entry.item} leaving={leaving || entry.phase === "exit"} />
+            </StatusBarInlineSlot>
+          ))}
+        </PopoverTrigger>
+      </MatterTip>
+      <PopoverPopup
+        side="top"
+        align="start"
+        sideOffset={6}
+        padding="none"
+        aria-label={gt`Live calls`}
+      >
+        <ul className="msb-pop msb-calls" aria-label={gt`Live calls`}>
+          {callsPresence.entries.map((entry) => (
+            <LiveCallPresenceRow
+              key={entry.key}
+              call={entry.item}
+              reconnecting={active.reconnecting}
+              phase={entry.phase}
+              onPresenceEnd={(phase) =>
+                phase === "exit"
+                  ? callsPresence.exited(entry.key)
+                  : callsPresence.entered(entry.key)
+              }
+              onOpen={() => openThread(entry.item)}
+            />
+          ))}
+        </ul>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+function MultiCallStateText({
+  state,
+  leaving,
+}: {
+  state: { readonly text: string; readonly reconnecting: boolean };
+  leaving: boolean;
+}) {
+  const [kept, setKept] = useState(state);
+  if (!leaving && (kept.text !== state.text || kept.reconnecting !== state.reconnecting)) {
+    setKept(state);
+  }
+  const shown = leaving ? kept : state;
+  const live = shown.reconnecting && !leaving;
+  return (
+    <MatterLiveText
+      className={shown.reconnecting ? "msb-t msb-q msb-call-time" : "msb-t msb-call-asks"}
+      text={shown.text}
+      live={live}
+      data-live={live ? "" : undefined}
+    />
   );
 }
 
 /** One live call: who, then where it stands unless it is simply on the call, then how long. */
-function SingleCallItem({ call, onOpen }: { call: PhoneCall; onOpen: () => void }) {
+function SingleCallItem({
+  call,
+  reconnecting,
+  leaving,
+  onOpen,
+}: {
+  call: PhoneCall;
+  reconnecting: boolean;
+  leaving: boolean;
+  onOpen: () => void;
+}) {
   const gt = useGT();
   const status = usePhoneCallStatusText(call);
-  const reconnecting = usePhoneCallsLoad() === "error";
   const asking = call.pendingQuestion !== null && !reconnecting;
   const state = asking
     ? gt`Asks you`
     : call.status === "in-progress" && !reconnecting
       ? null
       : status;
+  const stateItems =
+    state !== null
+      ? [{ key: "state", text: state, asking, live: isCallStatusLive(call, reconnecting, asking) }]
+      : [];
+  const statePresence = useMatterPresence(stateItems, (entry) => entry.key);
+  const elapsedPresence = useMatterPresence(
+    call.answeredAt !== null ? [{ key: "elapsed", call }] : [],
+    (entry) => entry.key,
+  );
   return (
     <Item
       label={gt`${{ name: call.recipientName }}, ${{ status: asking ? gt`asks you something` : status }}. Open its thread`}
@@ -440,21 +653,117 @@ function SingleCallItem({ call, onOpen }: { call: PhoneCall; onOpen: () => void 
     >
       <PhoneIcon aria-hidden data-matter-statusbar-call="" />
       <span className="msb-t">{call.recipientName}</span>
-      {state ? (
-        <span className={asking ? "msb-t msb-call-asks" : "msb-t msb-q msb-call-time"}>
-          {state}
-        </span>
-      ) : null}
-      <CallElapsed call={call} />
+      {statePresence.entries.map((entry) => (
+        <StatusBarInlineSlot
+          key={entry.key}
+          phase={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? statePresence.exited(entry.key) : statePresence.entered(entry.key)
+          }
+        >
+          <SingleCallStateText state={entry.item} leaving={leaving || entry.phase === "exit"} />
+        </StatusBarInlineSlot>
+      ))}
+      {elapsedPresence.entries.map((entry) => (
+        <StatusBarInlineSlot
+          key={entry.key}
+          phase={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit"
+              ? elapsedPresence.exited(entry.key)
+              : elapsedPresence.entered(entry.key)
+          }
+        >
+          <CallElapsed call={entry.item.call} />
+        </StatusBarInlineSlot>
+      ))}
     </Item>
   );
 }
 
-function LiveCallListRow({ call, onOpen }: { call: PhoneCall; onOpen: () => void }) {
+function SingleCallStateText({
+  state,
+  leaving,
+}: {
+  state: { readonly text: string; readonly asking: boolean; readonly live: boolean };
+  leaving: boolean;
+}) {
+  const [kept, setKept] = useState(state);
+  if (
+    !leaving &&
+    (kept.text !== state.text || kept.asking !== state.asking || kept.live !== state.live)
+  ) {
+    setKept(state);
+  }
+  const shown = leaving ? kept : state;
+  const live = shown.live && !leaving;
+  return (
+    <MatterLiveText
+      className={shown.asking ? "msb-t msb-call-asks" : "msb-t msb-q msb-call-time"}
+      text={shown.text}
+      live={live}
+      data-live={live ? "" : undefined}
+    />
+  );
+}
+
+function LiveCallPresenceRow({
+  call,
+  reconnecting,
+  phase,
+  onPresenceEnd,
+  onOpen,
+}: {
+  call: PhoneCall;
+  reconnecting: boolean;
+  phase: MatterPresencePhase;
+  onPresenceEnd: (phase: "enter" | "exit") => void;
+  onOpen: () => void;
+}) {
+  const leaving = phase === "exit";
+  const [kept, setKept] = useState(call);
+  if (!leaving && kept !== call) setKept(call);
+  const shown = leaving ? kept : call;
+  return (
+    <li
+      ref={(element) => {
+        if (phase === "enter" || phase === "exit") {
+          const name = phase === "enter" ? "msb-enter-done" : "msb-row-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
+        }
+      }}
+      className="msb-call-row"
+      data-presence={phase === "steady" ? undefined : phase}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (phase === "enter" && event.animationName === "msb-enter-done") {
+          onPresenceEnd("enter");
+        } else if (phase === "exit" && event.animationName === "msb-row-close") {
+          onPresenceEnd("exit");
+        }
+      }}
+    >
+      <LiveCallListRow call={shown} reconnecting={reconnecting} leaving={leaving} onOpen={onOpen} />
+    </li>
+  );
+}
+
+function LiveCallListRow({
+  call,
+  reconnecting,
+  leaving,
+  onOpen,
+}: {
+  call: PhoneCall;
+  reconnecting: boolean;
+  leaving: boolean;
+  onOpen: () => void;
+}) {
   const gt = useGT();
   const status = usePhoneCallStatusText(call);
-  const reconnecting = usePhoneCallsLoad() === "error";
   const asking = call.pendingQuestion !== null && !reconnecting;
+  const live = isCallStatusLive(call, reconnecting, asking) && !leaving;
   return (
     <button
       type="button"
@@ -465,81 +774,208 @@ function LiveCallListRow({ call, onOpen }: { call: PhoneCall; onOpen: () => void
     >
       <PhoneIcon aria-hidden data-matter-statusbar-call="" />
       <span className="msb-call-name">{call.recipientName}</span>
-      <span className="msb-call-status" data-tone={asking ? "warn" : undefined}>
-        {asking ? gt`Asks you` : status}
-      </span>
+      <MatterLiveText
+        className="msb-call-status"
+        data-tone={asking ? "warn" : undefined}
+        text={asking ? gt`Asks you` : status}
+        live={live}
+      />
       <CallElapsed call={call} />
     </button>
   );
 }
 
-/** Every provider's tightest limit as a compact meter; opens Usage. */
-function UsageMeters({ limit }: { limit: number }) {
+type UsageMeterEntry = ReturnType<typeof pickUsageMeters>[number];
+
+function UsageMeterSlot({
+  meter,
+  providers,
+  nowMs,
+  leaving,
+  onOpenUsage,
+}: {
+  meter: UsageMeterEntry;
+  providers: ReadonlyArray<ReturnType<typeof usageAccountsFor>[number]>;
+  nowMs: number;
+  leaving: boolean;
+  onOpenUsage: () => void;
+}) {
   const gt = useGT();
-  const navigate = useNavigate();
-  const primaryId = usePrimaryEnvironmentId();
-  const providers = useEnvironmentProviders();
-  const [hidden] = useMatterHiddenUsageMeters();
-  const meters = pickUsageMeters(
-    primaryId === null ? [] : (providers.get(primaryId) ?? []),
-    limit,
-    hidden,
+  const [kept, setKept] = useState(meter);
+  if (!leaving && kept !== meter) setKept(meter);
+  const shown = leaving ? kept : meter;
+  const label = gt`${{ provider: shown.providerName }} ${{ window: shown.windowLabel }}: ${{ percent: shown.usedPercent }}% used (${{ account: shown.accountName }})`;
+  const content = (
+    <Meter
+      label={shown.providerName}
+      percent={shown.usedPercent}
+      mark={
+        <span className="msb-mark">
+          <MatterProviderMark driver={shown.driver} />
+        </span>
+      }
+    />
   );
-  const list = primaryId === null ? [] : (providers.get(primaryId) ?? []);
-  const nowMinute = useNowMinute();
-  const nowMs = Date.parse(`${nowMinute}:00Z`);
-  const openUsage = () => void navigate({ to: "/usage" });
-  return meters.map((meter) => {
-    const label = gt`${{ provider: meter.providerName }} ${{ window: meter.windowLabel }}: ${{ percent: meter.usedPercent }}% used (${{ account: meter.accountName }})`;
-    const content = (
-      <Meter
-        label={meter.providerName}
-        percent={meter.usedPercent}
-        mark={
-          <span className="msb-mark">
-            <MatterProviderMark driver={meter.driver} />
-          </span>
-        }
-      />
-    );
-    const accounts = usageAccountsFor(list, meter);
-    return accounts.length === 0 ? (
-      <Item key={meter.key} label={label} onClick={openUsage}>
-        {content}
-      </Item>
-    ) : (
-      <MatterUsagePopover
-        key={meter.key}
-        providers={accounts}
-        nowMs={nowMs}
-        align="end"
-        onOpenUsage={openUsage}
-        trigger={
-          <button type="button" className="msb-i" aria-label={label}>
-            {content}
-          </button>
-        }
-      />
-    );
-  });
+  const accounts = usageAccountsFor(providers, shown);
+  return accounts.length === 0 ? (
+    <Item label={label} onClick={onOpenUsage}>
+      {content}
+    </Item>
+  ) : (
+    <MatterUsagePopover
+      providers={accounts}
+      nowMs={nowMs}
+      align="end"
+      onOpenUsage={onOpenUsage}
+      trigger={
+        <button type="button" className="msb-i" aria-label={label}>
+          {content}
+        </button>
+      }
+    />
+  );
 }
 
 // ── Options ────────────────────────────────────────────────────────────────────────────────────
 
+type LeftSlotItem =
+  | {
+      readonly kind: "branch";
+      readonly key: "branch";
+      readonly shown: ShownThread;
+      readonly branch: string;
+    }
+  | {
+      readonly kind: "phone";
+      readonly key: "phone";
+      readonly calls: ReadonlyArray<PhoneCall>;
+      readonly environmentId: EnvironmentId;
+      readonly reconnecting: boolean;
+    };
+
+type RightSlotItem =
+  | {
+      readonly kind: "context";
+      readonly key: "context";
+      readonly threadKey: string;
+      readonly usage: ContextWindowSnapshot;
+    }
+  | { readonly kind: "usage"; readonly key: string; readonly meter: UsageMeterEntry };
+
 /** C · Meters: everything that runs out, the chat's context beside each account's limit. */
 function StatusBarItems() {
+  const navigate = useNavigate();
   const shown = useShownThread();
+  const branchStatus = useBranchStatus(shown);
+  const branch = branchStatus?.isRepo
+    ? (branchStatus.refName ?? shown?.thread.branch ?? null)
+    : null;
+
+  const phoneEnabled = useIsAddonEnabled("matter-phone");
+  const environmentId = usePrimaryEnvironmentId();
+  const reconnecting = usePhoneCallsLoad() === "error";
+  usePhoneCallSync(useMatterApiConfig(), phoneEnabled);
+  const liveCalls = [...usePhoneCalls().values()].filter(isPhoneCallOnLine).toSorted(byAttention);
+  const hasCalls = phoneEnabled && liveCalls.length > 0 && environmentId !== null;
+
+  const contextUsage = useContextWindow(shown?.ref ?? null);
+  const providersMap = useEnvironmentProviders();
+  const [hidden] = useMatterHiddenUsageMeters();
+  const providerList = environmentId === null ? [] : (providersMap.get(environmentId) ?? []);
+  const meters = pickUsageMeters(providerList, 3, hidden);
+  const nowMinute = useNowMinute();
+  const nowMs = Date.parse(`${nowMinute}:00Z`);
+  const openUsage = () => void navigate({ to: "/usage" });
+
+  const leftItems: LeftSlotItem[] = [];
+  if (shown !== null && branch) {
+    leftItems.push({ kind: "branch", key: "branch", shown, branch });
+  }
+  if (hasCalls) {
+    leftItems.push({
+      kind: "phone",
+      key: "phone",
+      calls: liveCalls,
+      environmentId,
+      reconnecting,
+    });
+  }
+  const leftPresence = useMatterPresence(leftItems, (item) => item.key);
+
+  const rightItems: RightSlotItem[] = [];
+  if (shown !== null && contextUsage !== null && contextUsage.usedPercentage !== null) {
+    rightItems.push({
+      kind: "context",
+      key: "context",
+      threadKey: scopedThreadKey(shown.ref),
+      usage: contextUsage,
+    });
+  }
+  for (const meter of meters) {
+    rightItems.push({ kind: "usage", key: `usage:${meter.key}`, meter });
+  }
+  const rightPresence = useMatterPresence(rightItems, (item) => item.key);
+
   return (
     <>
       <Side>
-        <HostItem />
-        {shown ? <BranchItem shown={shown} /> : null}
-        <PhoneCallItem />
+        <StatusBarSlot phase="steady">
+          <HostItem />
+        </StatusBarSlot>
+        {leftPresence.entries.map((entry) => (
+          <StatusBarSlot
+            key={entry.key}
+            phase={entry.phase}
+            fill={entry.item.kind === "branch"}
+            onPresenceEnd={(phase) =>
+              phase === "exit" ? leftPresence.exited(entry.key) : leftPresence.entered(entry.key)
+            }
+          >
+            {entry.item.kind === "branch" ? (
+              <BranchItem
+                shown={entry.item.shown}
+                branch={entry.item.branch}
+                leaving={entry.phase === "exit"}
+              />
+            ) : (
+              <PhoneCallItem
+                calls={entry.item.calls}
+                environmentId={entry.item.environmentId}
+                reconnecting={entry.item.reconnecting}
+                leaving={entry.phase === "exit"}
+              />
+            )}
+          </StatusBarSlot>
+        ))}
       </Side>
       <Side end>
-        {shown ? <ContextItem key={scopedThreadKey(shown.ref)} threadRef={shown.ref} /> : null}
-        <UsageMeters limit={3} />
+        {rightPresence.entries.map((entry) => (
+          <StatusBarSlot
+            key={entry.key}
+            phase={entry.phase}
+            onPresenceEnd={(phase) =>
+              phase === "exit" ? rightPresence.exited(entry.key) : rightPresence.entered(entry.key)
+            }
+          >
+            {entry.item.kind === "context" ? (
+              <ContextItem
+                threadKey={entry.item.threadKey}
+                usage={entry.item.usage}
+                leaving={entry.phase === "exit"}
+              />
+            ) : (
+              <UsageMeterSlot
+                meter={entry.item.meter}
+                providers={providerList}
+                nowMs={nowMs}
+                leaving={entry.phase === "exit"}
+                onOpenUsage={openUsage}
+              />
+            )}
+          </StatusBarSlot>
+        ))}
       </Side>
+      {hasCalls ? <PhoneCallAnnouncements calls={liveCalls} /> : null}
     </>
   );
 }

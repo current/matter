@@ -1,11 +1,16 @@
 import { compactAge } from "@t3tools/client-runtime/matter/timeline-feed";
 import { useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { useMatterPresence, type MatterPresencePhase } from "../../lib/matterPresence";
+import { measureShimmer } from "../../lib/matterShimmer";
 import { cn } from "../../lib/utils";
+import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import { MatterInsetPage } from "../MatterInsetPage";
+import { MatterLiveText } from "./MatterLiveText";
 import { PullRequestSearchInput } from "../pullRequest/PullRequestListFilters";
 import {
   PULL_REQUEST_PAGE_ROW_CLASS,
@@ -36,10 +41,179 @@ const DOT: Readonly<Record<MatterSessionListItem["state"], string>> = {
 
 const INK: Readonly<Record<MatterSessionListItem["state"], string>> = {
   needs: "text-warning-foreground font-medium",
-  running: "text-success-foreground",
+  running: "text-success-foreground/70 [--matter-shimmer-glint:var(--success-foreground)]",
   failed: "text-destructive-foreground",
   done: "text-muted-foreground",
 };
+
+const OPEN_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+const POP_EASING = "cubic-bezier(0.3, 1.4, 0.6, 1)";
+const LEAVE_EASING = "cubic-bezier(0.4, 0, 1, 1)";
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/** Animates a session row in/out with the shared presence timings without requiring a stylesheet. */
+function animateSessionRowPresence(
+  row: HTMLDivElement,
+  phase: "enter" | "exit",
+  onDone: () => void,
+): () => void {
+  const height = row.offsetHeight;
+  if (prefersReducedMotion() || typeof row.animate !== "function" || height <= 0) {
+    onDone();
+    return () => {};
+  }
+  const style = getComputedStyle(row);
+  const button = row.firstElementChild instanceof HTMLElement ? row.firstElementChild : null;
+  const animations: Animation[] = [];
+  let cancelled = false;
+  const cleanup = () => {
+    cancelled = true;
+    for (const animation of animations) animation.cancel();
+    row.style.overflow = "";
+    row.style.pointerEvents = "";
+    if (button) button.style.transformOrigin = "";
+  };
+
+  row.style.overflow = "clip";
+  if (button) button.style.transformOrigin = "left center";
+
+  if (phase === "enter") {
+    const open = row.animate(
+      [
+        {
+          height: "0px",
+          paddingTop: "0px",
+          paddingBottom: "0px",
+          marginTop: "0px",
+          marginBottom: "0px",
+        },
+        {
+          height: `${height}px`,
+          paddingTop: style.paddingTop,
+          paddingBottom: style.paddingBottom,
+          marginTop: style.marginTop,
+          marginBottom: style.marginBottom,
+        },
+      ],
+      { duration: 280, easing: OPEN_EASING, fill: "backwards" },
+    );
+    animations.push(open);
+    let settle: Animation = open;
+    if (button) {
+      const fade = button.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 160,
+        delay: 40,
+        easing: "linear",
+        fill: "backwards",
+      });
+      const pop = button.animate(
+        [
+          { scale: "0.9", translate: "0 3px" },
+          { scale: "1", translate: "0 0" },
+        ],
+        { duration: 380, delay: 40, easing: POP_EASING, fill: "backwards" },
+      );
+      animations.push(fade, pop);
+      settle = pop;
+    }
+    settle.onfinish = () => {
+      if (cancelled) return;
+      row.style.overflow = "";
+      if (button) button.style.transformOrigin = "";
+      onDone();
+    };
+    return cleanup;
+  }
+
+  row.style.pointerEvents = "none";
+  if (button) {
+    animations.push(
+      button.animate(
+        [
+          { opacity: 1, scale: "1" },
+          { opacity: 0, scale: "0.94" },
+        ],
+        { duration: 160, easing: LEAVE_EASING, fill: "forwards" },
+      ),
+    );
+  }
+  const close = row.animate(
+    [
+      {
+        height: `${height}px`,
+        paddingTop: style.paddingTop,
+        paddingBottom: style.paddingBottom,
+        marginTop: style.marginTop,
+        marginBottom: style.marginBottom,
+        opacity: 1,
+      },
+      {
+        height: "0px",
+        paddingTop: "0px",
+        paddingBottom: "0px",
+        marginTop: "0px",
+        marginBottom: "0px",
+        opacity: 0,
+      },
+    ],
+    { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
+  );
+  animations.push(close);
+  close.onfinish = () => {
+    if (cancelled) return;
+    onDone();
+  };
+  return cleanup;
+}
+
+function animateSectionHeader(header: HTMLDivElement, phase: "enter" | "exit"): () => void {
+  const height = header.offsetHeight;
+  if (prefersReducedMotion() || typeof header.animate !== "function" || height <= 0) {
+    return () => {};
+  }
+  const style = getComputedStyle(header);
+  header.style.overflow = "clip";
+  const keyframes =
+    phase === "enter"
+      ? [
+          { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+          {
+            height: `${height}px`,
+            paddingTop: style.paddingTop,
+            paddingBottom: style.paddingBottom,
+            opacity: 1,
+          },
+        ]
+      : [
+          {
+            height: `${height}px`,
+            paddingTop: style.paddingTop,
+            paddingBottom: style.paddingBottom,
+            opacity: 1,
+          },
+          { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+        ];
+  const animation = header.animate(
+    keyframes,
+    phase === "enter"
+      ? { duration: 280, easing: OPEN_EASING, fill: "backwards" }
+      : { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
+  );
+  animation.onfinish = () => {
+    if (phase === "enter") header.style.overflow = "";
+  };
+  return () => {
+    animation.cancel();
+    header.style.overflow = "";
+  };
+}
 
 /**
  * A service's sessions as the work pages list them (Claude Cloud, Aside): what waits on the user,
@@ -89,7 +263,7 @@ export function MatterSessionListPage({
       label: gt`Recent`,
       rows: matching.filter((item) => item.state === "done" || item.state === "failed"),
     },
-  ].filter((group) => group.rows.length > 0);
+  ];
   return (
     <MatterInsetPage
       label={label}
@@ -125,7 +299,11 @@ export function MatterSessionListPage({
             </div>
           ) : null}
           {items === null && error === null ? (
-            <p className="px-3 text-sm text-muted-foreground">{gt`Loading…`}</p>
+            <p ref={observeVisibleAnimation} className="px-3 text-sm text-muted-foreground">
+              <span ref={measureShimmer} data-matter-shimmer="">
+                {gt`Loading…`}
+              </span>
+            </p>
           ) : items !== null && items.length === 0 && error === null ? (
             <Empty data-matter-content-unavailable="" className="flex-1">
               <MatterContentUnavailableGlyph kind="threads" />
@@ -140,44 +318,116 @@ export function MatterSessionListPage({
           ) : items !== null && matching.length === 0 ? (
             <p className="px-3 text-sm text-muted-foreground">{gt`No matches`}</p>
           ) : null}
-          {groups.map((group) => (
-            <section
-              key={group.key}
-              data-matter-work-group=""
-              aria-label={group.label}
-              className="space-y-0.5"
-            >
-              <div
-                data-matter-work-section=""
-                className="flex items-center gap-2 px-3 pb-1 text-xs font-medium text-muted-foreground"
-              >
-                <h2 className="shrink-0">{group.label}</h2>
-                <span className="shrink-0 tabular-nums">{group.rows.length}</span>
-              </div>
-              {group.rows.map((item) => (
-                <SessionRow key={item.key} item={item} nowMs={nowMs} />
-              ))}
-            </section>
-          ))}
+          {items !== null
+            ? groups.map((group) => (
+                <SessionGroup key={group.key} label={group.label} rows={group.rows} nowMs={nowMs} />
+              ))
+            : null}
         </WorkspacePageContainer>
       </div>
     </MatterInsetPage>
   );
 }
 
-function SessionRow({ item, nowMs }: { item: MatterSessionListItem; nowMs: number }) {
-  const gt = useGT();
-  const age = compactAge(item.updatedAt, nowMs);
-  const dot = item.state === "done" && item.unread ? "bg-info" : DOT[item.state];
+function SessionGroup({
+  label,
+  rows,
+  nowMs,
+}: {
+  label: string;
+  rows: ReadonlyArray<MatterSessionListItem>;
+  nowMs: number;
+}) {
+  const presence = useMatterPresence(rows, (item) => item.key);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const headerPhase =
+    presence.entries.length === 0
+      ? "steady"
+      : rows.length === 0
+        ? "exit"
+        : presence.entries.every((entry) => entry.phase === "enter")
+          ? "enter"
+          : "steady";
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the group header's Web Animation once per presence phase
+  useLayoutEffect(() => {
+    const element = headerRef.current;
+    if (element === null || headerPhase === "steady") return;
+    return animateSectionHeader(element, headerPhase);
+  }, [headerPhase]);
+
+  if (presence.entries.length === 0) return null;
   return (
-    <div data-matter-work-row="" className="flex items-center rounded-md hover:bg-accent/60">
+    <section data-matter-work-group="" aria-label={label} className="space-y-0.5">
+      <div
+        ref={headerRef}
+        data-matter-work-section=""
+        className="flex items-center gap-2 px-3 pb-1 text-xs font-medium text-muted-foreground"
+      >
+        <h2 className="shrink-0">{label}</h2>
+        <span className="shrink-0 tabular-nums">{rows.length}</span>
+      </div>
+      {presence.entries.map((entry) => (
+        <SessionRow
+          key={entry.key}
+          item={entry.item}
+          nowMs={nowMs}
+          phase={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        />
+      ))}
+    </section>
+  );
+}
+
+function SessionRow({
+  item,
+  nowMs,
+  phase,
+  onPresenceEnd,
+}: {
+  item: MatterSessionListItem;
+  nowMs: number;
+  phase: MatterPresencePhase;
+  onPresenceEnd: (phase: "enter" | "exit") => void;
+}) {
+  const gt = useGT();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const leaving = phase === "exit";
+  const [kept, setKept] = useState(item);
+  if (!leaving && kept !== item) setKept(item);
+  const shown = leaving ? kept : item;
+  const finish = useStableCallback(() => {
+    if (phase === "enter" || phase === "exit") onPresenceEnd(phase);
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the row's Web Animation once per presence phase
+  useLayoutEffect(() => {
+    const element = rowRef.current;
+    if (element === null || (phase !== "enter" && phase !== "exit")) return;
+    return animateSessionRowPresence(element, phase, finish);
+  }, [phase, finish]);
+
+  const age = compactAge(shown.updatedAt, nowMs);
+  const dot = shown.state === "done" && shown.unread ? "bg-info" : DOT[shown.state];
+  return (
+    <div
+      ref={rowRef}
+      data-matter-work-row=""
+      data-presence={phase === "steady" ? undefined : phase}
+      inert={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      className="flex items-center rounded-md hover:bg-accent/60"
+    >
       <button
         type="button"
-        onClick={item.open}
+        onClick={shown.open}
         aria-label={[
-          item.title,
-          item.state === "done" ? null : item.stateLabel,
-          item.unread ? gt`Unread` : null,
+          shown.title,
+          shown.state === "done" ? null : shown.stateLabel,
+          shown.unread ? gt`Unread` : null,
         ]
           .filter(Boolean)
           .join(", ")}
@@ -189,19 +439,25 @@ function SessionRow({ item, nowMs }: { item: MatterSessionListItem; nowMs: numbe
         <span className="min-w-0 flex-1">
           <span
             data-matter-work-title=""
-            className={cn("block truncate text-sm", item.unread && "font-semibold")}
+            className={cn("block truncate text-sm", shown.unread && "font-semibold")}
           >
-            {item.title}
+            {shown.title}
           </span>
-          {item.meta ? (
+          {shown.meta ? (
             <span data-matter-work-meta="" className="block truncate text-xs text-muted-foreground">
-              {item.meta}
+              {shown.meta}
             </span>
           ) : null}
         </span>
-        <span className={cn("shrink-0 text-xs tabular-nums", INK[item.state])}>
-          {item.state === "done" ? age : item.stateLabel}
-        </span>
+        {shown.state === "done" ? (
+          <span className={cn("shrink-0 text-xs tabular-nums", INK[shown.state])}>{age}</span>
+        ) : (
+          <MatterLiveText
+            className={cn("shrink-0 text-xs tabular-nums", INK[shown.state])}
+            text={shown.stateLabel}
+            live={shown.state === "running" && !leaving}
+          />
+        )}
       </button>
     </div>
   );
