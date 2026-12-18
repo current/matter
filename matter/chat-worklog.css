@@ -547,12 +547,14 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   }
 
   [data-matter-subagent-count][data-presence="enter"] {
+    min-width: 0;
     interpolate-size: allow-keywords;
     overflow: clip;
     transform-origin: left center;
     animation: matter-sub-count-in 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
   [data-matter-subagent-count][data-presence="exit"] {
+    min-width: 0;
     interpolate-size: allow-keywords;
     overflow: clip;
     transform-origin: left center;

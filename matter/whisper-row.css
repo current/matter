@@ -71,7 +71,8 @@
 /* Presence for the row itself, each line, and fold/unfold crossfade in sync with MatterSmoothHeight. */
 @media (prefers-reduced-motion: no-preference) {
   [data-matter-whisper-wrap][data-presence="enter"] {
-    animation: mlr-pill-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    /* Holds 1fr from 280 ms through 420 ms so the child pop finishes before presence clears. */
+    animation: mlr-pill-open 420ms linear backwards;
   }
 
   [data-matter-whisper-wrap][data-presence="enter"] > [data-matter-whisper-row] {
@@ -92,10 +93,10 @@
 
   [data-matter-live-item][data-presence="enter"] {
     overflow: clip;
-    animation: mlr-line-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    animation: mlr-line-open 420ms linear backwards;
   }
 
-  [data-matter-live-item][data-presence="enter"] > * {
+  [data-matter-live-item][data-presence="enter"] > [data-matter-live-clip] > * {
     transform-origin: left center;
     animation:
       mlr-fade-in 160ms linear 40ms backwards,
@@ -107,7 +108,7 @@
     animation: mlr-line-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
-  [data-matter-live-item][data-presence="exit"] > * {
+  [data-matter-live-item][data-presence="exit"] > [data-matter-live-clip] > * {
     transform-origin: left center;
     animation: mlr-line-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
@@ -171,9 +172,15 @@
 }
 
 @keyframes mlr-pill-open {
-  from {
+  0% {
     grid-template-rows: 0fr;
     margin-block-end: 0;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  66.67%,
+  100% {
+    grid-template-rows: 1fr;
+    margin-block-end: var(--mc-shelf-pad);
   }
 }
 
@@ -194,9 +201,15 @@
 }
 
 @keyframes mlr-line-open {
-  from {
+  0% {
     grid-template-rows: 0fr;
     margin-block: 0;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  66.67%,
+  100% {
+    grid-template-rows: 1fr;
+    margin-block: var(--mlr-item-margin, 0px);
   }
 }
 
@@ -419,14 +432,16 @@
 
 [data-matter-live-item] {
   display: grid;
+  min-height: 0;
   grid-template-rows: 1fr;
 }
 
-[data-matter-live-item] > * {
+/* Keeps min-height: 0 off [data-matter-live-line-main] (which needs min-height: 32px), so 0fr closes to 0px. */
+[data-matter-live-clip] {
   min-height: 0;
 }
 
-[data-matter-live-item][data-presence] > * {
+[data-matter-live-item][data-presence] > [data-matter-live-clip] {
   overflow: clip;
 }
 
@@ -527,7 +542,8 @@
 
 /* A child waiting on an approval: the line turns amber and holds the decision. */
 [data-matter-live-item][data-needs] {
-  margin-block: 1px;
+  --mlr-item-margin: 1px;
+  margin-block: var(--mlr-item-margin);
   border-radius: var(--mlr-radius);
   background-color: var(--mlr-needs-fill);
 }

@@ -90,16 +90,22 @@ function CloudOpenLines({
               else presence.entered(entry.key);
             }}
           >
-            <div data-matter-live-line-main>
-              <span data-matter-live-line-open>
-                <ClaudeAI aria-hidden data-matter-live-glyph />
-                <span data-matter-live-line-title>{entry.item.title}</span>
-                <MatterLiveText data-matter-live-line-step="" text={gt`Running`} live={!isGhost} />
-                <span data-matter-live-line-time>
-                  <WhisperRowTimer startedAtMs={entry.item.startedAtMs} />
+            <div data-matter-live-clip="">
+              <div data-matter-live-line-main>
+                <span data-matter-live-line-open>
+                  <ClaudeAI aria-hidden data-matter-live-glyph />
+                  <span data-matter-live-line-title>{entry.item.title}</span>
+                  <MatterLiveText
+                    data-matter-live-line-step=""
+                    text={gt`Running`}
+                    live={!isGhost}
+                  />
+                  <span data-matter-live-line-time>
+                    <WhisperRowTimer startedAtMs={entry.item.startedAtMs} />
+                  </span>
                 </span>
-              </span>
-              <span aria-hidden data-matter-live-line-stop-slot />
+                <span aria-hidden data-matter-live-line-stop-slot />
+              </div>
             </div>
           </li>
         );

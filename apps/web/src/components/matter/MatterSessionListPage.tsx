@@ -173,44 +173,71 @@ function animateSessionRowPresence(
   return cleanup;
 }
 
-function animateSectionHeader(header: HTMLDivElement, phase: "enter" | "exit"): () => void {
+function animateSectionHeader(
+  header: HTMLDivElement,
+  section: HTMLElement,
+  phase: "enter" | "exit",
+): () => void {
   const height = header.offsetHeight;
   if (prefersReducedMotion() || typeof header.animate !== "function" || height <= 0) {
     return () => {};
   }
   const style = getComputedStyle(header);
+  const sectionStyle = getComputedStyle(section);
   header.style.overflow = "clip";
-  const keyframes =
-    phase === "enter"
-      ? [
-          { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+  const animations: Animation[] = [];
+  if (phase === "enter") {
+    const headerOpen = header.animate(
+      [
+        { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+        {
+          height: `${height}px`,
+          paddingTop: style.paddingTop,
+          paddingBottom: style.paddingBottom,
+          opacity: 1,
+        },
+      ],
+      { duration: 280, easing: OPEN_EASING, fill: "backwards" },
+    );
+    headerOpen.onfinish = () => {
+      header.style.overflow = "";
+    };
+    animations.push(
+      headerOpen,
+      section.animate([{ marginBottom: "0px" }, { marginBottom: sectionStyle.marginBottom }], {
+        duration: 280,
+        easing: OPEN_EASING,
+        fill: "backwards",
+      }),
+    );
+  } else {
+    animations.push(
+      header.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 160,
+        easing: LEAVE_EASING,
+        fill: "forwards",
+      }),
+      header.animate(
+        [
           {
             height: `${height}px`,
             paddingTop: style.paddingTop,
             paddingBottom: style.paddingBottom,
-            opacity: 1,
           },
-        ]
-      : [
-          {
-            height: `${height}px`,
-            paddingTop: style.paddingTop,
-            paddingBottom: style.paddingBottom,
-            opacity: 1,
-          },
-          { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
-        ];
-  const animation = header.animate(
-    keyframes,
-    phase === "enter"
-      ? { duration: 280, easing: OPEN_EASING, fill: "backwards" }
-      : { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
-  );
-  animation.onfinish = () => {
-    if (phase === "enter") header.style.overflow = "";
-  };
+          { height: "0px", paddingTop: "0px", paddingBottom: "0px" },
+        ],
+        { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
+      ),
+      section.animate([{ marginBottom: sectionStyle.marginBottom }, { marginBottom: "0px" }], {
+        duration: 240,
+        delay: 60,
+        easing: OPEN_EASING,
+        fill: "forwards",
+      }),
+    );
+  }
   return () => {
-    animation.cancel();
+    for (const animation of animations) animation.cancel();
     header.style.overflow = "";
   };
 }
@@ -318,11 +345,13 @@ export function MatterSessionListPage({
           ) : items !== null && matching.length === 0 ? (
             <p className="px-3 text-sm text-muted-foreground">{gt`No matches`}</p>
           ) : null}
-          {items !== null
-            ? groups.map((group) => (
+          {items !== null ? (
+            <div className="-mb-4 flex flex-col">
+              {groups.map((group) => (
                 <SessionGroup key={group.key} label={group.label} rows={group.rows} nowMs={nowMs} />
-              ))
-            : null}
+              ))}
+            </div>
+          ) : null}
         </WorkspacePageContainer>
       </div>
     </MatterInsetPage>
@@ -339,7 +368,13 @@ function SessionGroup({
   nowMs: number;
 }) {
   const presence = useMatterPresence(rows, (item) => item.key);
+  const sectionRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
+  const [keptCount, setKeptCount] = useState(rows.length);
+  if (rows.length > 0 && rows.length !== keptCount) {
+    setKeptCount(rows.length);
+  }
+  const shownCount = rows.length > 0 ? rows.length : keptCount;
   const headerPhase =
     presence.entries.length === 0
       ? "steady"
@@ -351,21 +386,22 @@ function SessionGroup({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the group header's Web Animation once per presence phase
   useLayoutEffect(() => {
-    const element = headerRef.current;
-    if (element === null || headerPhase === "steady") return;
-    return animateSectionHeader(element, headerPhase);
+    const header = headerRef.current;
+    const section = sectionRef.current;
+    if (header === null || section === null || headerPhase === "steady") return;
+    return animateSectionHeader(header, section, headerPhase);
   }, [headerPhase]);
 
   if (presence.entries.length === 0) return null;
   return (
-    <section data-matter-work-group="" aria-label={label} className="space-y-0.5">
+    <section ref={sectionRef} data-matter-work-group="" aria-label={label} className="mb-4">
       <div
         ref={headerRef}
         data-matter-work-section=""
         className="flex items-center gap-2 px-3 pb-1 text-xs font-medium text-muted-foreground"
       >
         <h2 className="shrink-0">{label}</h2>
-        <span className="shrink-0 tabular-nums">{rows.length}</span>
+        <span className="shrink-0 tabular-nums">{shownCount}</span>
       </div>
       {presence.entries.map((entry) => (
         <SessionRow
@@ -419,7 +455,7 @@ function SessionRow({
       data-presence={phase === "steady" ? undefined : phase}
       inert={leaving || undefined}
       aria-hidden={leaving || undefined}
-      className="flex items-center rounded-md hover:bg-accent/60"
+      className="mt-0.5 flex items-center rounded-md hover:bg-accent/60"
     >
       <button
         type="button"

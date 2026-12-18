@@ -104,37 +104,39 @@ function AskLine(props: {
         }
       }}
     >
-      <div data-matter-live-line-main>
-        <Tooltip>
-          <TooltipTrigger
-            delay={300}
-            render={
-              <button
-                type="button"
-                data-matter-live-line-open
-                aria-label={gt`${{ title }}, ${{ detail }}. Show the message`}
-                onClick={() =>
-                  requestMatterMessageReveal({
-                    environmentId: props.environmentId,
-                    threadId: props.threadId,
-                    messageId: ask.messageId,
-                  })
-                }
+      <div data-matter-live-clip="">
+        <div data-matter-live-line-main>
+          <Tooltip>
+            <TooltipTrigger
+              delay={300}
+              render={
+                <button
+                  type="button"
+                  data-matter-live-line-open
+                  aria-label={gt`${{ title }}, ${{ detail }}. Show the message`}
+                  onClick={() =>
+                    requestMatterMessageReveal({
+                      environmentId: props.environmentId,
+                      threadId: props.threadId,
+                      messageId: ask.messageId,
+                    })
+                  }
+                />
+              }
+            >
+              <Glyph aria-hidden data-matter-live-glyph />
+              <span data-matter-live-line-title>{title}</span>
+              <MatterLiveText
+                data-matter-live-line-step=""
+                data-tone={ask.state === "waiting_on_user" ? "needs" : undefined}
+                text={detail}
+                live={ask.state === "delegated" && !ghost}
               />
-            }
-          >
-            <Glyph aria-hidden data-matter-live-glyph />
-            <span data-matter-live-line-title>{title}</span>
-            <MatterLiveText
-              data-matter-live-line-step=""
-              data-tone={ask.state === "waiting_on_user" ? "needs" : undefined}
-              text={detail}
-              live={ask.state === "delegated" && !ghost}
-            />
-          </TooltipTrigger>
-          <TooltipPopup side="top">{ask.note ?? matterAskFirstLine(ask.text, 400)}</TooltipPopup>
-        </Tooltip>
-        <span aria-hidden data-matter-live-line-stop-slot />
+            </TooltipTrigger>
+            <TooltipPopup side="top">{ask.note ?? matterAskFirstLine(ask.text, 400)}</TooltipPopup>
+          </Tooltip>
+          <span aria-hidden data-matter-live-line-stop-slot />
+        </div>
       </div>
     </li>
   );

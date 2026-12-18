@@ -794,78 +794,80 @@ function LiveApprovalLine(props: {
         }
       }}
     >
-      <div data-matter-live-approval-body="">
-        <div data-matter-live-approval-header>
-          <LiveAgentGlyph
-            row={props.row}
-            providers={props.providers}
-            providerEntries={props.providerEntries}
-          />
-          <div>
-            <span data-matter-live-line-title>{title}</span>{" "}
-            <span data-matter-live-line-ask>
-              {approval.pushHooks ? messages(PUSH_HOOKS_APPROVAL_QUESTION) : verb}
-            </span>
-          </div>
-        </div>
-        {approval.pushHooks ? (
-          <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
-        ) : (
-          <LiveApprovalDetail detail={detail} />
-        )}
-        {approval.responseCapability !== "live" || notes.length > 0 || error !== null ? (
-          <div data-matter-live-line-notes>
-            {approval.responseCapability !== "live" ? (
-              <p data-tone="needs">
-                <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
-              </p>
-            ) : null}
-            {notes.map((note) => (
-              <p key={note}>{note}</p>
-            ))}
-            {error !== null ? (
-              <p role="alert" data-tone="error">
-                {error}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        <div data-matter-live-approval-footer>
-          {props.row?.remoteChild ? (
-            <span data-matter-live-host>
-              <T>
-                on <Var>{props.row.remoteChild.label}</Var>
-              </T>
-            </span>
-          ) : null}
-          <div data-matter-live-line-actions>
-            <ComposerPendingApprovalActions
-              environmentId={entry.thread.environmentId}
-              requestId={approval.requestId}
-              isResponding={responding}
-              canRespond={approval.responseCapability === "live"}
-              disabled={!canRespond}
-              options={approval.options}
-              onRespondToApproval={async (requestId, decision) => {
-                if (!canRespond || responding) return;
-                setResponding(true);
-                setError(null);
-                const result = await respond({
-                  environmentId: entry.thread.environmentId,
-                  input: { threadId: entry.thread.threadId, requestId, decision },
-                });
-                if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-                  const failure = squashAtomCommandFailure(result);
-                  setError(
-                    failure instanceof Error
-                      ? failure.message
-                      : gt`Failed to submit approval decision.`,
-                  );
-                }
-                setResponding(false);
-                return result;
-              }}
+      <div data-matter-live-clip="">
+        <div data-matter-live-approval-body="">
+          <div data-matter-live-approval-header>
+            <LiveAgentGlyph
+              row={props.row}
+              providers={props.providers}
+              providerEntries={props.providerEntries}
             />
+            <div>
+              <span data-matter-live-line-title>{title}</span>{" "}
+              <span data-matter-live-line-ask>
+                {approval.pushHooks ? messages(PUSH_HOOKS_APPROVAL_QUESTION) : verb}
+              </span>
+            </div>
+          </div>
+          {approval.pushHooks ? (
+            <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
+          ) : (
+            <LiveApprovalDetail detail={detail} />
+          )}
+          {approval.responseCapability !== "live" || notes.length > 0 || error !== null ? (
+            <div data-matter-live-line-notes>
+              {approval.responseCapability !== "live" ? (
+                <p data-tone="needs">
+                  <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+                </p>
+              ) : null}
+              {notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+              {error !== null ? (
+                <p role="alert" data-tone="error">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          <div data-matter-live-approval-footer>
+            {props.row?.remoteChild ? (
+              <span data-matter-live-host>
+                <T>
+                  on <Var>{props.row.remoteChild.label}</Var>
+                </T>
+              </span>
+            ) : null}
+            <div data-matter-live-line-actions>
+              <ComposerPendingApprovalActions
+                environmentId={entry.thread.environmentId}
+                requestId={approval.requestId}
+                isResponding={responding}
+                canRespond={approval.responseCapability === "live"}
+                disabled={!canRespond}
+                options={approval.options}
+                onRespondToApproval={async (requestId, decision) => {
+                  if (!canRespond || responding) return;
+                  setResponding(true);
+                  setError(null);
+                  const result = await respond({
+                    environmentId: entry.thread.environmentId,
+                    input: { threadId: entry.thread.threadId, requestId, decision },
+                  });
+                  if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+                    const failure = squashAtomCommandFailure(result);
+                    setError(
+                      failure instanceof Error
+                        ? failure.message
+                        : gt`Failed to submit approval decision.`,
+                    );
+                  }
+                  setResponding(false);
+                  return result;
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -911,20 +913,22 @@ function LiveQuestionLine(props: {
         }
       }}
     >
-      <div data-matter-live-line-main>
-        <LiveAgentGlyph
-          row={props.row}
-          providers={props.providers}
-          providerEntries={props.providerEntries}
-        />
-        <span data-matter-live-line-title>{title}</span>
-        <span data-matter-live-line-ask>
-          {gt({ context: "a subagent asks the user something, shown before it" })`asks`}
-        </span>
-        {question ? <span data-matter-live-line-step>{question}</span> : null}
-        <span data-matter-live-line-actions data-tone="needs">
-          <T>Answer below</T>
-        </span>
+      <div data-matter-live-clip="">
+        <div data-matter-live-line-main>
+          <LiveAgentGlyph
+            row={props.row}
+            providers={props.providers}
+            providerEntries={props.providerEntries}
+          />
+          <span data-matter-live-line-title>{title}</span>
+          <span data-matter-live-line-ask>
+            {gt({ context: "a subagent asks the user something, shown before it" })`asks`}
+          </span>
+          {question ? <span data-matter-live-line-step>{question}</span> : null}
+          <span data-matter-live-line-actions data-tone="needs">
+            <T>Answer below</T>
+          </span>
+        </div>
       </div>
     </li>
   );
@@ -973,64 +977,66 @@ function LiveLine(props: {
         }
       }}
     >
-      <div data-matter-live-line-main>
-        <button
-          type="button"
-          data-matter-live-line-open
-          disabled={!navigable}
-          {...triggerProps}
-          onClick={onClick}
-        >
-          <LiveAgentGlyph
-            row={row}
-            providers={props.providers}
-            providerEntries={props.providerEntries}
-          />
-          <span data-matter-live-line-title>{row.title}</span>
-          {row.remoteChild !== null ? (
-            <span data-matter-live-line-step>
-              <T>
-                on <Var>{row.remoteChild.label}</Var>
-              </T>
-            </span>
-          ) : row.step !== null ? (
-            <MatterLiveText
-              data-matter-live-line-step=""
-              text={row.step}
-              live={!row.waitingForAccount && !isGhost}
+      <div data-matter-live-clip="">
+        <div data-matter-live-line-main>
+          <button
+            type="button"
+            data-matter-live-line-open
+            disabled={!navigable}
+            {...triggerProps}
+            onClick={onClick}
+          >
+            <LiveAgentGlyph
+              row={row}
+              providers={props.providers}
+              providerEntries={props.providerEntries}
             />
-          ) : null}
-          <span data-matter-live-line-time>
-            {row.waitingForAccount ? (
-              <T>Queued</T>
-            ) : (
-              <WhisperRowTimer startedAtMs={row.startedAtMs} />
-            )}
-          </span>
-        </button>
-        {row.stopTarget !== null ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  data-matter-live-line-stop
-                  aria-label={gt`Stop ${{ title: row.title }}`}
-                  disabled={props.stopDisabled}
-                  data-stopping={props.stopping || undefined}
-                  onClick={() => props.onStop(row)}
-                />
-              }
-            >
-              <span aria-hidden data-matter-stop-glyph />
-            </TooltipTrigger>
-            <TooltipPopup side="top">
-              <T context="verb, stops one running subagent">Stop</T>
-            </TooltipPopup>
-          </Tooltip>
-        ) : (
-          <span aria-hidden data-matter-live-line-stop-slot />
-        )}
+            <span data-matter-live-line-title>{row.title}</span>
+            {row.remoteChild !== null ? (
+              <span data-matter-live-line-step>
+                <T>
+                  on <Var>{row.remoteChild.label}</Var>
+                </T>
+              </span>
+            ) : row.step !== null ? (
+              <MatterLiveText
+                data-matter-live-line-step=""
+                text={row.step}
+                live={!row.waitingForAccount && !isGhost}
+              />
+            ) : null}
+            <span data-matter-live-line-time>
+              {row.waitingForAccount ? (
+                <T>Queued</T>
+              ) : (
+                <WhisperRowTimer startedAtMs={row.startedAtMs} />
+              )}
+            </span>
+          </button>
+          {row.stopTarget !== null ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    data-matter-live-line-stop
+                    aria-label={gt`Stop ${{ title: row.title }}`}
+                    disabled={props.stopDisabled}
+                    data-stopping={props.stopping || undefined}
+                    onClick={() => props.onStop(row)}
+                  />
+                }
+              >
+                <span aria-hidden data-matter-stop-glyph />
+              </TooltipTrigger>
+              <TooltipPopup side="top">
+                <T context="verb, stops one running subagent">Stop</T>
+              </TooltipPopup>
+            </Tooltip>
+          ) : (
+            <span aria-hidden data-matter-live-line-stop-slot />
+          )}
+        </div>
       </div>
     </li>
   );
@@ -1078,32 +1084,34 @@ function LiveCloudLine({
         }
       }}
     >
-      <div data-matter-live-line-main>
-        <Link
-          to="/cloud/$sessionId"
-          params={{ sessionId: run.id }}
-          search={{ instanceId: run.instanceId }}
-          data-matter-live-line-open
-          aria-label={
-            needsInput
-              ? gt`${{ title: run.title }}, cloud run, needs you`
-              : gt`${{ title: run.title }}, cloud run`
-          }
-          onClick={() => closeMatterLineagePopover()}
-        >
-          <CloudIcon aria-hidden data-matter-live-glyph />
-          <span data-matter-live-line-title>{run.title}</span>
-          <MatterLiveText
-            data-matter-live-line-step=""
-            data-tone={needsInput ? "needs" : undefined}
-            text={stepText}
-            live={!needsInput && run.waitsOn !== "agent" && !isGhost}
-          />
-          <span data-matter-live-line-time>
-            <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
-          </span>
-        </Link>
-        <span aria-hidden data-matter-live-line-stop-slot />
+      <div data-matter-live-clip="">
+        <div data-matter-live-line-main>
+          <Link
+            to="/cloud/$sessionId"
+            params={{ sessionId: run.id }}
+            search={{ instanceId: run.instanceId }}
+            data-matter-live-line-open
+            aria-label={
+              needsInput
+                ? gt`${{ title: run.title }}, cloud run, needs you`
+                : gt`${{ title: run.title }}, cloud run`
+            }
+            onClick={() => closeMatterLineagePopover()}
+          >
+            <CloudIcon aria-hidden data-matter-live-glyph />
+            <span data-matter-live-line-title>{run.title}</span>
+            <MatterLiveText
+              data-matter-live-line-step=""
+              data-tone={needsInput ? "needs" : undefined}
+              text={stepText}
+              live={!needsInput && run.waitsOn !== "agent" && !isGhost}
+            />
+            <span data-matter-live-line-time>
+              <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
+            </span>
+          </Link>
+          <span aria-hidden data-matter-live-line-stop-slot />
+        </div>
       </div>
     </li>
   );

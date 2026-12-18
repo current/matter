@@ -305,13 +305,27 @@ function TaskListSections({
   const awaitingPresence = useMatterPresence(awaiting, (task) => task.id);
   const restPresence = useMatterPresence(rest, (task) => task.id);
   const completedPresence = useMatterPresence(completed, (task) => task.id);
+  const [keptAwaitingCount, setKeptAwaitingCount] = useState(awaiting.length);
+  if (awaiting.length > 0 && awaiting.length !== keptAwaitingCount) {
+    setKeptAwaitingCount(awaiting.length);
+  }
+  const awaitingCount = awaiting.length > 0 ? awaiting.length : keptAwaitingCount;
+  const awaitingLeaving = awaitingPresence.entries.length > 0 && awaiting.length === 0;
+  const awaitingEntering =
+    awaitingPresence.entries.length > 0 &&
+    awaiting.length > 0 &&
+    awaitingPresence.entries.every((entry) => entry.phase === "enter");
   return (
     <>
       {awaitingPresence.entries.length > 0 ? (
-        <section className="mtk-awaiting" data-leaving={awaiting.length === 0 ? "" : undefined}>
+        <section
+          className="mtk-awaiting"
+          data-entering={awaitingEntering ? "" : undefined}
+          data-leaving={awaitingLeaving ? "" : undefined}
+        >
           <h2 className="mtk-section-head">
             {gt`Awaiting you`}
-            <span className="mtk-section-count">{awaiting.length}</span>
+            <span className="mtk-section-count">{awaitingCount}</span>
           </h2>
           <ul className="mtk-rows" aria-label={gt`Awaiting you`}>
             {awaitingPresence.entries.map((entry) => (
@@ -333,8 +347,13 @@ function TaskListSections({
           </ul>
         </section>
       ) : null}
-      {awaiting.length > 0 && rest.length > 0 ? (
-        <h2 className="mtk-section-head" data-tone="muted">
+      {awaitingPresence.entries.length > 0 && rest.length > 0 ? (
+        <h2
+          className="mtk-section-head"
+          data-tone="muted"
+          data-entering={awaitingEntering ? "" : undefined}
+          data-leaving={awaitingLeaving ? "" : undefined}
+        >
           {gt({ context: "tasks that are not done yet" })`Open`}
           <span className="mtk-section-count">{rest.length}</span>
         </h2>

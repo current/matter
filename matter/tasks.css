@@ -442,13 +442,34 @@
     animation: mtk-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
+  .mtk-awaiting[data-entering] {
+    animation: mtk-awaiting-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  .mtk-awaiting[data-entering] > .mtk-section-head,
+  .mtk-section-head[data-entering] {
+    overflow: clip;
+    animation: mtk-head-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  .mtk-awaiting[data-entering] > .mtk-rows {
+    animation: mtk-rows-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
   .mtk-awaiting[data-leaving] {
     animation: mtk-awaiting-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
-  .mtk-awaiting[data-leaving] > .mtk-section-head {
+  .mtk-awaiting[data-leaving] > .mtk-section-head,
+  .mtk-section-head[data-leaving] {
     overflow: clip;
-    animation: mtk-head-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+    animation:
+      mtk-head-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards,
+      mtk-head-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mtk-awaiting[data-leaving] > .mtk-rows {
+    animation: mtk-rows-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
   .mtk-card-slot[data-presence="enter"] {
@@ -525,9 +546,29 @@
   }
 }
 
+@keyframes mtk-awaiting-open {
+  from {
+    margin-bottom: 0;
+  }
+}
+
 @keyframes mtk-awaiting-close {
   to {
     margin-bottom: 0;
+  }
+}
+
+@keyframes mtk-head-open {
+  from {
+    height: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mtk-head-leave {
+  to {
+    opacity: 0;
   }
 }
 
@@ -535,7 +576,18 @@
   to {
     height: 0;
     padding-block: 0;
-    opacity: 0;
+  }
+}
+
+@keyframes mtk-rows-open {
+  from {
+    margin-block: 0;
+  }
+}
+
+@keyframes mtk-rows-close {
+  to {
+    margin-block: 0;
   }
 }
 

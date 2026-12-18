@@ -419,16 +419,16 @@
   grid-template-rows: 1fr;
 }
 
-.mbs-step-item + .mbs-step-item {
-  margin-top: 2px;
-}
-
 .mbs-step-clip {
   min-height: 0;
 }
 
 .mbs-step-item[data-presence] > .mbs-step-clip {
   overflow: clip;
+}
+
+.mbs-step-item > .mbs-step-clip > .mbs-step {
+  margin-bottom: 2px;
 }
 
 .mbs-step {
@@ -501,7 +501,6 @@
 @keyframes mbs-step-open {
   0% {
     grid-template-rows: 0fr;
-    margin-top: 0;
     animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
   66.67%,
@@ -513,7 +512,6 @@
 @keyframes mbs-step-close {
   to {
     grid-template-rows: 0fr;
-    margin-top: 0;
     opacity: 0;
   }
 }
