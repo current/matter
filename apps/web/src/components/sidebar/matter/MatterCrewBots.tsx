@@ -662,13 +662,14 @@ export function CrewBotRow({
               />
             </span>
             <span className="mcb-l2" data-tone={line.muted ? "muted" : undefined}>
-              <MatterLiveText text={line.text} live={running} />
+              <MatterLiveText text={line.text} live={running} hold={leaving} />
               <MatterLiveText
                 className="mlf-st"
                 data-tone={line.tone}
                 data-empty={line.state === null ? "" : undefined}
                 text={line.state ?? ""}
                 live={running}
+                hold={leaving}
               />
             </span>
           </span>
@@ -778,11 +779,15 @@ export function CrewInboxRow({
             <span className="mcb-l1">
               <span className="mcb-n">{gt`Needs you`}</span>
               <span className="mcb-st" aria-hidden>
-                <MatterLiveText className="mcb-count" text={count > 99 ? "99+" : String(count)} />
+                <MatterLiveText
+                  className="mcb-count"
+                  text={count > 99 ? "99+" : String(count)}
+                  hold={leaving}
+                />
               </span>
             </span>
             <span className="mcb-l2">
-              <MatterLiveText text={summary} />
+              <MatterLiveText text={summary} hold={leaving} />
             </span>
           </span>
         </Link>
@@ -961,7 +966,7 @@ function CrewRailFacesList({
               }}
               onClick={onMore}
             >
-              <MatterLiveText text={`+${entry.item}`} />
+              <MatterLiveText text={`+${entry.item}`} hold={entry.phase === "exit"} />
             </button>
           </MatterTip>
         );

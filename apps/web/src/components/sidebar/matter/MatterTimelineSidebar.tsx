@@ -391,11 +391,17 @@ function renderStatusMark(kind: TimelineMarkKind) {
   }
 }
 
-function TimelineStatusMark({ kind }: { kind: TimelineMarkKind | null }) {
+function TimelineStatusMark({
+  kind,
+  hold = false,
+}: {
+  kind: TimelineMarkKind | null;
+  hold?: boolean;
+}) {
   const [shown, setShown] = useState(kind);
   const [leaving, setLeaving] = useState<TimelineMarkKind | null>(null);
   const [swaps, setSwaps] = useState(0);
-  if (kind !== shown) {
+  if (kind !== shown && !hold) {
     setLeaving(shown);
     setShown(kind);
     setSwaps(swaps + 1);
@@ -468,7 +474,7 @@ function TimelineRow({
     subagentCount > 0 && quietFor === null ? (
       <MatterTip label={subagentCountLabel(subagentCount, gt)} side="top">
         <span className="mlf-sub-count" onClick={() => model.actions.openThread(item)}>
-          <MatterLiveText text={`+${subagentCount}`} />
+          <MatterLiveText text={`+${subagentCount}`} hold={leaving} />
         </span>
       </MatterTip>
     ) : null;
@@ -595,7 +601,7 @@ function TimelineRow({
         ) : (
           <span className="mlf-l1-end" data-gap={l1Tight ? "tight" : "wide"} aria-hidden>
             {l1Text}
-            <TimelineStatusMark kind={markKind} />
+            <TimelineStatusMark kind={markKind} hold={leaving} />
           </span>
         )}
         {context.showRowMenuButton ? (
@@ -643,7 +649,7 @@ function TimelineRow({
           ) : null}
           {l2State !== null ? (
             <span className="mlf-st" data-tone={l2State.tone}>
-              <MatterLiveText text={l2State.text} live={l2State.live && !leaving} />
+              <MatterLiveText text={l2State.text} live={l2State.live && !leaving} hold={leaving} />
               {subagentTail}
             </span>
           ) : pr !== null && PrGlyph !== null ? (
@@ -738,6 +744,7 @@ function TimelineSubagent({
         text={step}
         live={status.tone === "running" && !leaving}
         tone={status.tone}
+        hold={leaving}
       />
       {context.showRowMenuButton ? (
         <button

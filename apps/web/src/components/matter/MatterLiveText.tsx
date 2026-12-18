@@ -13,17 +13,20 @@ import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 export function MatterLiveText({
   text,
   live = false,
+  hold = false,
   className,
   ...rest
 }: Omit<HTMLAttributes<HTMLSpanElement>, "children"> & {
   readonly text: string;
   readonly live?: boolean;
+  /** While a row leaves: keep what is shown, since its item can briefly be an older one. */
+  readonly hold?: boolean;
 }) {
   const [shown, setShown] = useState(text);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [swaps, setSwaps] = useState(0);
   const [swapping, setSwapping] = useState(false);
-  if (text !== shown && !swapping) {
+  if (text !== shown && !swapping && !hold) {
     setLeaving(shown);
     setShown(text);
     setSwaps(swaps + 1);
