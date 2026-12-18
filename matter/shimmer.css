@@ -1,0 +1,59 @@
+/* Live text glints: a band about five letters wide sweeps left to right across text in its own
+   ink, then rests. It stands in for the old stepped opacity pulse on every live label (the chat's
+   AI status and work rows, subagent rows, the Timeline's nested subagents). The band repaints the
+   text, so it steps at 24 fps and runs only while an observer (`observeVisibleAnimation`) says the
+   text is on screen; without one, or under reduced motion, the text sits still in its own ink.
+   The band is a fixed width over a background two boxes plus 120px wide, so short and long labels
+   glint alike, and the box hugs its text, or a short word in a wide box would flash. Base ink
+   should be a secondary ink with `--matter-shimmer-glint` brighter; on full ink the band can't
+   show. `-webkit-text-fill-color` hides the glyphs instead of `color`, so `currentColor` in the
+   gradient is still the element's ink. */
+[data-matter-shimmer],
+[data-matter-pulse] {
+  width: fit-content;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-shimmer],
+  [data-matter-pulse] {
+    background-image: linear-gradient(
+      90deg,
+      currentColor 0 calc(50% - 28px),
+      var(--matter-shimmer-glint, var(--foreground)) 50%,
+      currentColor calc(50% + 28px) 100%
+    );
+    background-position: 100% 0;
+    background-repeat: no-repeat;
+    background-size: calc(200% + 120px) 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: matter-shimmer 2s linear infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+/* The sweep takes 1.4 s at 24 fps (34 steps), then the band rests off the text. */
+@keyframes matter-shimmer {
+  0% {
+    background-position: 100% 0;
+    animation-timing-function: steps(34);
+  }
+  70% {
+    background-position: 0 0;
+    animation-timing-function: step-end;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-matter-shimmer],
+  [data-matter-pulse] {
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+    animation: none;
+  }
+}

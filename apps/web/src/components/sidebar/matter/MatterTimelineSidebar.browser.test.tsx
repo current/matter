@@ -432,7 +432,7 @@ describe("MatterTimelineSidebar", () => {
       );
     expect(shown()).toEqual(["Agent asks", "Agent one", "Agent two"]);
     expect(
-      screen.container.querySelector("[data-matter-timeline-subagent] .mts-sm")?.textContent,
+      screen.container.querySelector("[data-matter-timeline-subagent] .mts-step")?.textContent,
     ).toBe("Question");
     // A waiting subagent raises its thread into Needs you.
     expect(row(screen.container, working)!.querySelector(".mlf-st")?.textContent).toBe("Subagent");
@@ -498,7 +498,7 @@ describe("MatterTimelineSidebar", () => {
       expect(cloud?.closest("ul")?.getAttribute("aria-label")).toBe(
         "Subagents of Port the composer",
       );
-      expect(cloud?.querySelector(".mts-sm")?.textContent).toBe("12m");
+      expect(cloud?.querySelector(".mts-step")?.textContent).toBe("Working in the cloud");
     }
     {
       using _server = useServer({ [MATTER_TIMELINE_SUBAGENTS_STORAGE_KEY]: false });

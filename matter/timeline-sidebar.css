@@ -564,8 +564,9 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   border-radius: inherit;
 }
 
-.mts .mts-row > :not(.mts-hit),
-.mts .mts-sub > :not(.mts-hit) {
+/* Not the screen reader summary: made relative, it would take a flex gap and push the title over. */
+.mts .mts-row > :not(.mts-hit, .sr-only),
+.mts .mts-sub > :not(.mts-hit, .sr-only) {
   position: relative;
   z-index: 1;
   pointer-events: none;
@@ -962,12 +963,102 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   font-weight: 500;
 }
 
-.mts .mts-sub-dot {
-  width: 5px;
-  height: 5px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--success);
+/* A nested subagent reads as its name, then what it is doing now in the muted ink: the step glints
+   while it runs (shimmer.css), and a new step rises into place once the last one has lifted away. */
+.mts .mts-sub:has(> .mts-step) > .mts-st {
+  max-width: 55%;
+  flex: 0 1 auto;
+}
+
+.mts .mts-step {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 0;
+  color: var(--mts-muted);
+  --matter-shimmer-glint: var(--mts-ink);
+}
+
+.mts .mts-step > * {
+  min-width: 0;
+  overflow: hidden;
+  grid-area: 1 / 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The muted ink drops under 4.5:1 on the hover and selected fills. */
+.mts .mts-sub:is(:hover, [data-active]) > .mts-step:not([data-tone="needs"], [data-tone="failed"]) {
+  color: color-mix(in srgb, var(--mts-ink) 68%, transparent);
+}
+
+.mts .mts-step[data-tone="needs"] {
+  color: var(--mts-needs);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .mts .mts-sub:is(:hover, :focus-within):has(> .mts-more) > .mts-step {
+    margin-right: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mts .mts-sub {
+    animation: mts-sub-in 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  }
+
+  /* Siblings that start together glint out of step. */
+  .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer]:not(.mts-step-in) {
+    animation-delay: -0.65s;
+  }
+
+  .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer]:not(.mts-step-in) {
+    animation-delay: -1.3s;
+  }
+
+  .mts .mts-step-in {
+    animation: mts-step-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 120ms backwards;
+  }
+
+  .mts .mts-step-in[data-matter-shimmer] {
+    animation:
+      mts-step-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 120ms backwards,
+      matter-shimmer 2s linear 340ms infinite;
+    animation-play-state: running, var(--visible-animation-state, paused);
+  }
+
+  .mts .mts-step-out {
+    animation: mts-step-out 130ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  }
+}
+
+/* A 1 ms fade still ends, so the leaving step is removed. */
+@media (prefers-reduced-motion: reduce) {
+  .mts .mts-step-out {
+    opacity: 0;
+    animation: mts-step-out 1ms forwards;
+  }
+}
+
+@keyframes mts-sub-in {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+
+@keyframes mts-step-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@keyframes mts-step-out {
+  to {
+    opacity: 0;
+    translate: 0 -4px;
+  }
 }
 
 /* Usage limits footer: top hairline separates scrolled rows; supports 3+ providers & narrow stack. */

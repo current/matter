@@ -152,7 +152,6 @@ describe("describeToolItem", () => {
       describeToolItem({
         ...base("think", runId, 4),
         type: "reasoning",
-        text: "",
         streaming: false,
       }),
     ).toBeNull();

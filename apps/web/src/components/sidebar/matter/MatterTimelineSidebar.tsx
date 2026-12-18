@@ -126,6 +126,7 @@ import {
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
+import { MatterSubagentStepText, useMatterSubagentStep } from "./MatterTimelineSubagentStep.matter";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
@@ -612,6 +613,16 @@ function TimelineSubagent({
         : status.tone === "failed"
           ? gt`Failed`
           : gt`Done`;
+  const liveStep = useMatterSubagentStep(status.tone === "running" ? item.ref : null, item.title);
+  const step =
+    status.tone === "needs"
+      ? needsLabel(item.needsKind ?? "request", gt)
+      : status.tone === "running"
+        ? (liveStep ??
+          gt({ context: "a subagent is working; its current step is unknown" })`Working`)
+        : status.tone === "failed"
+          ? gt`Failed`
+          : gt`Done`;
   return (
     <li
       ref={active ? (row) => context.revealActiveRow(row, item.key) : undefined}
@@ -632,13 +643,11 @@ function TimelineSubagent({
         {...renameTriggers(model, item)}
       />
       <span id={summaryId(item.key)} className="sr-only">
-        {item.providerName === null ? statusText : `${statusText}, ${item.providerName}`}
+        {[statusText, liveStep, item.providerName].filter((part) => part !== null).join(", ")}
       </span>
       <span className="mts-conn" aria-hidden />
-      <span className="mts-pi">
-        <MatterProviderMark driver={item.driver} />
-      </span>
       <MatterRowTitle model={model} item={item} className="mts-st" />
+      <MatterSubagentStepText text={step} live={status.tone === "running"} tone={status.tone} />
       {context.showRowMenuButton ? (
         <button
           type="button"
@@ -653,22 +662,11 @@ function TimelineSubagent({
           <MoreGlyph />
         </button>
       ) : null}
-      <span className="mts-sm" data-tone={status.tone} aria-hidden>
-        {jumpLabel !== undefined ? (
+      {jumpLabel !== undefined ? (
+        <span className="mts-sm" aria-hidden>
           <JumpHintBadge label={jumpLabel} />
-        ) : status.tone === "needs" ? (
-          needsLabel(item.needsKind ?? "request", gt)
-        ) : status.tone === "running" ? (
-          <>
-            <span className="mts-sub-dot" aria-hidden />
-            {status.age}
-          </>
-        ) : status.tone === "failed" ? (
-          gt`Failed`
-        ) : (
-          gt`Done`
-        )}
-      </span>
+        </span>
+      ) : null}
     </li>
   );
 }

@@ -181,22 +181,7 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   }
 }
 
-/* ---------- live rows: a stepped opacity pulse, not a repainting shimmer ---------- */
-
-[data-matter-pulse] {
-  animation: matter-wl-pulse 2s steps(6) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-}
-@keyframes matter-wl-pulse {
-  0%,
-  40% {
-    opacity: 1;
-  }
-  50%,
-  90% {
-    opacity: 0.58;
-  }
-}
+/* Live rows glint (`[data-matter-pulse]`): see shimmer.css. */
 
 /* ---------- subagents ---------- */
 
@@ -368,6 +353,11 @@ button[data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]):hover {
 button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   color: var(--foreground);
   opacity: 0.86;
+}
+/* A running subagent's step glints (shimmer.css); with no plain step, its full-ink name takes a
+   dimmer band, since a brighter one can't show there. */
+[data-matter-subagent-name][data-matter-pulse] {
+  --matter-shimmer-glint: var(--muted-foreground);
 }
 [data-matter-subagent-detail]::before {
   content: "·";

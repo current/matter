@@ -322,6 +322,7 @@ export function MatterAiStatus({
             <span
               key={`in:${label}`}
               data-slot="matter-ai-status-label"
+              data-matter-shimmer={active || undefined}
               className={cn(
                 "relative block overflow-hidden font-medium text-muted-foreground",
                 labelSwap.swapped && AIS.textIn,

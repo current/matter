@@ -5,6 +5,7 @@ import {
 import type { OrchestrationV2AppThreadLineage, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
+import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type {
   IslandPhase,
@@ -97,7 +98,7 @@ function isRunningStatus(status: OrchestrationV2TurnItem["status"]): boolean {
 }
 
 /** Short, provider-titled label for a tool turn item; null for non-tool items. */
-export function describeToolItem(item: OrchestrationV2TurnItem): string | null {
+export function describeToolItem(item: ThreadStructureTurnItem): string | null {
   const titled = (fallback: string) =>
     truncateText(item.title?.trim() || fallback, MAX_LABEL_LENGTH) || null;
   switch (item.type) {
@@ -118,7 +119,7 @@ export function describeToolItem(item: OrchestrationV2TurnItem): string | null {
   }
 }
 
-function toStatusRow(item: OrchestrationV2TurnItem): MatterAiStatusRow {
+function toStatusRow(item: ThreadStructureTurnItem): MatterAiStatusRow {
   switch (item.type) {
     case "assistant_message":
     case "proposed_plan":
@@ -157,7 +158,7 @@ function toStatusRow(item: OrchestrationV2TurnItem): MatterAiStatusRow {
   }
 }
 
-function summarizePlan(item: OrchestrationV2TurnItem): IslandPlanProgress | null {
+function summarizePlan(item: ThreadStructureTurnItem): IslandPlanProgress | null {
   if (item.type !== "todo_list" || item.steps.length === 0) return null;
   let completed = 0;
   let currentStep: string | null = null;
@@ -183,10 +184,10 @@ export interface IslandThreadActivity {
   readonly plan: IslandPlanProgress | null;
 }
 
-/** The parts of a thread projection the activity reads. */
+/** The parts of a thread projection the activity reads; it never reads streamed message text. */
 export interface IslandActivityProjection {
   readonly runs: ReadonlyArray<{ readonly id: string }>;
-  readonly visibleTurnItems: ReadonlyArray<{ readonly item: OrchestrationV2TurnItem }>;
+  readonly visibleTurnItems: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>;
 }
 
 const activityCache = new WeakMap<
@@ -219,7 +220,7 @@ export function deriveIslandThreadActivity(
   const runId = projection.runs.at(-1)?.id ?? null;
   const items = projection.visibleTurnItems;
   let row: MatterAiStatusRow = null;
-  let rowItem: OrchestrationV2TurnItem | null = null;
+  let rowItem: ThreadStructureTurnItem | null = null;
   let plan: IslandPlanProgress | null = null;
   let inCurrentRun = true;
   for (let index = items.length - 1; index >= 0; index -= 1) {

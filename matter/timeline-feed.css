@@ -232,11 +232,11 @@
 }
 
 /* Subagents: what each waits on, and one row for the rest once a thread runs more than a few. */
-.mts.mlf .mts-sm[data-tone="needs"] {
+.mts.mlf :is(.mts-sm, .mts-step)[data-tone="needs"] {
   color: var(--mlf-needs-ink);
 }
 
-.mts.mlf .mts-sm[data-tone="failed"] {
+.mts.mlf :is(.mts-sm, .mts-step)[data-tone="failed"] {
   color: var(--mlf-failed-ink);
 }
 

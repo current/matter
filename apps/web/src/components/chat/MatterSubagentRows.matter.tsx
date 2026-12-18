@@ -99,16 +99,22 @@ export function MatterSubagentRowContent(props: {
   const provider = useMatterSubagentProvider(props);
   const tone = matterSubagentTone(props.status);
   const meta = props.remote ? gt`on ${{ environment: props.remote.label }}` : provider.account;
+  const pathDetail =
+    props.detail !== null && props.detail.includes("/") && !props.detail.includes(" ");
+  // A path's middle truncation clips in scroll containers, which `background-clip: text` paints
+  // blank, so a path step leaves the glint on the name.
+  const glint = tone !== "running" ? null : props.detail === null || pathDetail ? "name" : "detail";
   return (
     <>
       <MatterSubagentMark driver={provider.driver} live={tone === "running"} />
       <span data-matter-subagent-text data-tone={tone}>
         <span data-matter-subagent-title>
-          {/* Live work rows pulse their label; the subagent's title does the same. */}
+          {/* Like the Timeline's nested rows, a running subagent glints on its step, or on its
+              name while it has none. */}
           <span
-            ref={tone === "running" ? observeVisibleAnimation : undefined}
+            ref={glint === "name" ? observeVisibleAnimation : undefined}
             data-matter-subagent-name
-            data-matter-pulse={tone === "running" || undefined}
+            data-matter-pulse={glint === "name" || undefined}
           >
             {props.title}
           </span>
@@ -116,8 +122,12 @@ export function MatterSubagentRowContent(props: {
         </span>
         {props.detail === null ? null : (
           <span data-matter-subagent-detail>
-            {props.detail.includes("/") && !props.detail.includes(" ") ? (
+            {pathDetail ? (
               <MiddleTruncate value={props.detail} showTitle={false} className="flex" />
+            ) : glint === "detail" ? (
+              <span ref={observeVisibleAnimation} data-matter-pulse>
+                {props.detail}
+              </span>
             ) : (
               props.detail
             )}

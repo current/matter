@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CloudGlyph } from "./MatterTimelineIcons";
+import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
 
 /**
  * A Claude Cloud run nested under the chat that started it, like a running subagent. It opens the
@@ -20,8 +21,11 @@ function useCloudRunRow(run: MatterCloudRun, nowMs: number) {
   return {
     active: pathname === `/cloud/${encodeURIComponent(run.id)}`,
     needsInput,
-    age,
-    status: needsInput ? gt`Needs you` : age,
+    step: needsInput
+      ? gt`Needs you`
+      : run.waitsOn === "agent"
+        ? gt`Waiting on this chat`
+        : gt({ context: "a Claude Cloud run is working" })`Working in the cloud`,
     label: needsInput
       ? gt`${{ title: run.title }}, cloud run, needs you`
       : run.waitsOn === "agent"
@@ -58,16 +62,11 @@ export function MatterTimelineCloudRunRow({ run, nowMs }: { run: MatterCloudRun;
         <CloudGlyph />
       </span>
       <span className="mts-st">{run.title}</span>
-      <span className="mts-sm" data-tone={row.needsInput ? "needs" : "running"} aria-hidden>
-        {row.needsInput ? (
-          row.status
-        ) : (
-          <>
-            <span className="mts-sub-dot" aria-hidden />
-            {row.age}
-          </>
-        )}
-      </span>
+      <MatterSubagentStepText
+        text={row.step}
+        live={!row.needsInput && run.waitsOn !== "agent"}
+        tone={row.needsInput ? "needs" : "running"}
+      />
     </li>
   );
 }
