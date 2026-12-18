@@ -27,6 +27,7 @@ import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { AgentElapsed } from "./AgentElapsed";
 import { findRevealRef, MarkdownFindContext } from "./markdownFindContext";
 import {
+  endBatchMotion,
   MATTER_SUBAGENT_ROWS,
   MatterSubagentRowContent,
   MatterSubagentTally,
@@ -133,11 +134,8 @@ function MatterWorkflowOpeningBlock(props: Props) {
         <CollapsiblePanel
           ref={revealRef}
           hiddenUntilFound={searching}
-          onTransitionEnd={(event) => {
-            if (event.target === event.currentTarget && event.propertyName === "height") {
-              setMotion(null);
-            }
-          }}
+          onTransitionEnd={(event) => endBatchMotion(event, () => setMotion(null))}
+          onTransitionCancel={(event) => endBatchMotion(event, () => setMotion(null))}
         >
           {description ? (
             <p data-matter-workflow-lane data-thread-find-text="true">

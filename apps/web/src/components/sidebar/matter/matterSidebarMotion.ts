@@ -74,6 +74,10 @@ export function endWithoutPresenceTransition(
   if (!hasPresenceTransition(element)) done();
 }
 
+/**
+ * Settles on transitionend and transitioncancel alike: hiding the sidebar (Settings, a narrow
+ * window) cancels a running transition and never ends it.
+ */
 export function onPresenceTransitionEnd(
   event: TransitionEvent<Element>,
   phase: MatterPresencePhase | undefined,

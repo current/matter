@@ -10,7 +10,7 @@ import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresenc
 import { environmentThreadDetails } from "../../state/threads";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { AgentElapsed } from "./AgentElapsed";
-import { MatterSubagentGroupHeader } from "./MatterSubagentRows.matter";
+import { endBatchMotion, MatterSubagentGroupHeader } from "./MatterSubagentRows.matter";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { V2LifecycleRow } from "./V2LifecycleRow";
 import { WorkLogBlock } from "./WorkLog";
@@ -120,11 +120,8 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
           />
         </CollapsibleTrigger>
         <CollapsiblePanel
-          onTransitionEnd={(event) => {
-            if (event.target === event.currentTarget && event.propertyName === "height") {
-              setMotion(null);
-            }
-          }}
+          onTransitionEnd={(event) => endBatchMotion(event, () => setMotion(null))}
+          onTransitionCancel={(event) => endBatchMotion(event, () => setMotion(null))}
         >
           <MatterSubagentBatchList members={members} />
         </CollapsiblePanel>

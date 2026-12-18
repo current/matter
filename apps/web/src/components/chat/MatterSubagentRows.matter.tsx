@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { part, plural, useGT } from "gt-react";
 import { BotIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type TransitionEvent, useState } from "react";
 
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { measureShimmer } from "../../lib/matterShimmer";
@@ -252,6 +252,21 @@ export function MatterSubagentTally(props: {
       </span>
     );
   });
+}
+
+/**
+ * Ends a batch's opening motion when its panel's height transition ends, or is cancelled with no
+ * new one taking over: hiding the chat cancels it and never ends it.
+ */
+export function endBatchMotion(event: TransitionEvent<HTMLElement>, end: () => void) {
+  if (event.target !== event.currentTarget || event.propertyName !== "height") return;
+  const running = event.currentTarget
+    .getAnimations()
+    .some(
+      (animation) =>
+        animation instanceof CSSTransition && animation.transitionProperty === "height",
+    );
+  if (!running) end();
 }
 
 export function MatterSubagentGroupHeader(props: {

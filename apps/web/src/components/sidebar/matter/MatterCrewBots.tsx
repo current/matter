@@ -333,6 +333,7 @@ function CrewFace({
             className="mcb-star mcb-pop"
             data-presence={phase === "steady" ? undefined : phase}
             onTransitionEnd={(event) => onPresenceTransitionEnd(event, phase, done)}
+            onTransitionCancel={(event) => onPresenceTransitionEnd(event, phase, done)}
             aria-hidden
           >
             <StarGlyph />
@@ -345,6 +346,7 @@ function CrewFace({
             data-tone={item}
             data-presence={phase === "steady" ? undefined : phase}
             onTransitionEnd={(event) => onPresenceTransitionEnd(event, phase, done)}
+            onTransitionCancel={(event) => onPresenceTransitionEnd(event, phase, done)}
             aria-hidden
           />
         );
@@ -465,6 +467,7 @@ function CrewIdleStatus({ age, unread }: { age: string | null; unread: boolean }
             className="mts-unread mcb-pop"
             data-presence={entry.phase === "steady" ? undefined : entry.phase}
             onTransitionEnd={(event) => onPresenceTransitionEnd(event, entry.phase, done)}
+            onTransitionCancel={(event) => onPresenceTransitionEnd(event, entry.phase, done)}
           />
         );
       })}
@@ -532,6 +535,7 @@ export function CrewStatus({
             className="mcb-pop"
             data-presence={entry.phase === "steady" ? undefined : entry.phase}
             onTransitionEnd={(event) => onPresenceTransitionEnd(event, entry.phase, done)}
+            onTransitionCancel={(event) => onPresenceTransitionEnd(event, entry.phase, done)}
           >
             <PinGlyph className="mcb-pin" />
           </span>
@@ -553,6 +557,7 @@ export function CrewStatus({
                   className="mcb-st-item"
                   data-presence={phase === "steady" ? undefined : phase}
                   onTransitionEnd={(event) => onPresenceTransitionEnd(event, phase, done)}
+                  onTransitionCancel={(event) => onPresenceTransitionEnd(event, phase, done)}
                 >
                   {item.kind === "working" ? (
                     <SpinnerGlyph className="mts-spin" />

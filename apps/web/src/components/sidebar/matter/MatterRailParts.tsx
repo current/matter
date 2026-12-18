@@ -748,6 +748,7 @@ export function MatterCrew({
                   className="mts-need mcb-pop"
                   data-presence={entry.phase === "steady" ? undefined : entry.phase}
                   onTransitionEnd={(event) => onPresenceTransitionEnd(event, entry.phase, done)}
+                  onTransitionCancel={(event) => onPresenceTransitionEnd(event, entry.phase, done)}
                   aria-hidden
                 />
               );
