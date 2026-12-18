@@ -137,13 +137,13 @@
   [data-matter-live-item]:nth-child(3n + 2)
     [data-matter-live-line-step]
     > [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+    --matter-shimmer-phase: 0.44;
   }
 
   [data-matter-live-item]:nth-child(3n)
     [data-matter-live-line-step]
     > [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+    --matter-shimmer-phase: 0.88;
   }
 }
 
