@@ -160,7 +160,7 @@ function SidebarRail({ open }: { open: boolean }) {
             }}
             aria-hidden
           >
-            <MatterLiveText text={entry.item} />
+            <MatterLiveText text={entry.item} hold={entry.phase === "exit"} />
           </span>
         ))}
       </RailItem>

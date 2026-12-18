@@ -105,7 +105,23 @@ html[data-matter-shell-material]:not([data-matter-shell-material="solid"]):not(.
   }
 
   .mts.mlf .mlf-more .mts-cr {
-    transition: rotate 140ms ease;
+    transition:
+      rotate 140ms ease,
+      opacity 160ms linear,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+
+  .mts.mlf .mlf-more[data-presence="enter"]:not([data-presence-reversed]) > .mts-cr {
+    transition-delay: 0ms, 40ms, 40ms, 40ms;
+  }
+
+  .mts.mlf .mlf-more[data-presence="exit"] > .mts-cr {
+    transition:
+      rotate 140ms ease,
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1),
+      translate 160ms cubic-bezier(0.4, 0, 1, 1);
   }
 }
 
@@ -699,11 +715,25 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
     animation: mlf-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
 
-  .mts.mlf .mlf-rows > li[data-presence="enter"] > .mlf-row-slot > .mlf-row {
+  /* Declared at rest so a pop's overshoot finishes after data-presence clears and reversals continue smoothly. */
+  .mts.mlf .mlf-rows > li > .mlf-row-slot {
     transform-origin: left center;
-    animation:
-      mlf-row-fade 160ms linear 40ms backwards,
-      mlf-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+    transition:
+      opacity 160ms linear,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+
+  .mts.mlf .mlf-rows > li[data-presence="enter"]:not([data-presence-reversed]) > .mlf-row-slot {
+    transition-delay: 40ms;
+  }
+
+  @starting-style {
+    .mts.mlf .mlf-rows > li[data-presence="enter"] > .mlf-row-slot {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 3px;
+    }
   }
 
   .mts.mlf .mlf-rows > li[data-presence="exit"] {
@@ -712,8 +742,12 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
   }
 
   .mts.mlf .mlf-rows > li[data-presence="exit"] > .mlf-row-slot {
-    transform-origin: left center;
-    animation: mlf-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1),
+      translate 160ms cubic-bezier(0.4, 0, 1, 1);
   }
 
   .mts.mlf .mfs-crew[data-presence="enter"] {
@@ -815,26 +849,5 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
   }
   to {
     grid-template-rows: 0fr;
-    opacity: 0;
-  }
-}
-
-@keyframes mlf-row-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes mlf-row-pop {
-  from {
-    scale: 0.9;
-    translate: 0 3px;
-  }
-}
-
-@keyframes mlf-row-leave {
-  to {
-    opacity: 0;
-    scale: 0.94;
   }
 }

@@ -4,7 +4,8 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import type { AnimationEvent } from "react";
 
-import { attachPresenceMotion, type MatterPresencePhase } from "../../../lib/matterPresence";
+import type { MatterPresencePhase } from "../../../lib/matterPresence";
+import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CloudGlyph } from "./MatterTimelineIcons";
 import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
@@ -48,31 +49,11 @@ export function onTimelineSubRowAnimationEnd(
   phase: MatterPresencePhase | undefined,
   onPresenceEnd?: (phase: "enter" | "exit") => void,
 ) {
-  if (phase === "exit") {
-    if (event.target === event.currentTarget && event.animationName === "mts-sub-close") {
-      onPresenceEnd?.("exit");
-    }
-    return;
-  }
-  if (phase !== "enter") return;
-  if (
-    event.animationName === "mts-sub-pop" &&
-    event.target instanceof Element &&
-    event.target.parentElement === event.currentTarget
-  ) {
+  if (event.target !== event.currentTarget) return;
+  if (phase === "exit" && event.animationName === "mts-sub-close") {
+    onPresenceEnd?.("exit");
+  } else if (phase === "enter" && event.animationName === "mts-sub-open") {
     onPresenceEnd?.("enter");
-    return;
-  }
-  if (event.target === event.currentTarget && event.animationName === "mts-sub-open") {
-    const popRunning = Array.from(event.currentTarget.children).some((child) =>
-      child
-        .getAnimations()
-        .some(
-          (animation) =>
-            animation instanceof CSSAnimation && animation.animationName === "mts-sub-pop",
-        ),
-    );
-    if (!popRunning) onPresenceEnd?.("enter");
   }
 }
 
@@ -93,12 +74,7 @@ export function MatterTimelineCloudRunRow({
   return (
     <li
       ref={(element) =>
-        attachPresenceMotion(
-          element,
-          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
-          presence === "enter" ? "mts-sub-open" : "mts-sub-close",
-          presence === "enter" || presence === "exit" ? () => onPresenceEnd?.(presence) : undefined,
-        )
+        attachSidebarRowMotion(element, presence, "mts-sub-open", "mts-sub-close", onPresenceEnd)
       }
       className="mts-sub"
       data-matter-cloud-run={run.id}
@@ -123,6 +99,7 @@ export function MatterTimelineCloudRunRow({
         text={row.step}
         live={!leaving && !row.needsInput && run.waitsOn !== "agent"}
         tone={row.needsInput ? "needs" : "running"}
+        hold={leaving}
       />
     </li>
   );

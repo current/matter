@@ -25,11 +25,7 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
-import {
-  attachPresenceMotion,
-  endWithoutAnimation,
-  useMatterPresence,
-} from "../../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../../lib/matterPresence";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
@@ -60,6 +56,11 @@ import {
   type CrewRow,
 } from "./MatterCrewBots";
 import { MatterCrewArchivedRooms, MatterCrewRooms, MatterCrewRoomsMenu } from "./MatterCrewRooms";
+import {
+  attachSidebarRowMotion,
+  endWithoutPresenceTransition,
+  onPresenceTransitionEnd,
+} from "./matterSidebarMotion";
 import { useMatterInboxProjectFilter, useMatterTimelineSubagents } from "./matterSidebarStore";
 import { ChevronDownGlyph, ChevronGlyph } from "./MatterTimelineIcons";
 import { useTimelineFolds } from "./matterTimelineFolds";
@@ -516,17 +517,15 @@ function MatterCrewList({
           <li
             key={entry.key}
             ref={(element) =>
-              attachPresenceMotion(
+              attachSidebarRowMotion(
                 element,
-                entry.phase === "enter" ? "open" : entry.phase === "exit" ? "close" : null,
-                entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close",
-                entry.phase === "enter" || entry.phase === "exit"
-                  ? () =>
-                      entry.phase === "exit"
-                        ? morePresence.exited(entry.key)
-                        : morePresence.entered(entry.key)
-                  : undefined,
-                entry.phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+                entry.phase,
+                "mcb-row-open",
+                "mcb-row-close",
+                (phase) =>
+                  phase === "exit"
+                    ? morePresence.exited(entry.key)
+                    : morePresence.entered(entry.key),
               )
             }
             className="mcb-item"
@@ -534,6 +533,11 @@ function MatterCrewList({
             inert={leaving || undefined}
             onAnimationEnd={(event) => {
               if (event.target !== event.currentTarget || entry.phase === "steady") return;
+              if (
+                event.animationName !== (entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close")
+              ) {
+                return;
+              }
               if (entry.phase === "exit") morePresence.exited(entry.key);
               else morePresence.entered(entry.key);
             }}
@@ -548,6 +552,7 @@ function MatterCrewList({
                 <ChevronDownGlyph aria-hidden />
                 <MatterLiveText
                   text={showAll ? gt`Show fewer` : gt`${{ count: entry.item }} more`}
+                  hold={leaving}
                 />
               </button>
             </div>
@@ -731,29 +736,22 @@ export function MatterCrew({
             {visible.length > 0 ? (
               <MatterLiveText className="mlf-count" text={String(visible.length)} />
             ) : null}
-            {needDotPresence.entries.map((entry) => (
-              <span
-                key={entry.key}
-                ref={(element) => {
-                  if (entry.phase === "enter" || entry.phase === "exit") {
-                    const name = entry.phase === "enter" ? "mcb-pop-in" : "mcb-pop-out";
-                    endWithoutAnimation(element, name, () =>
-                      entry.phase === "exit"
-                        ? needDotPresence.exited(entry.key)
-                        : needDotPresence.entered(entry.key),
-                    );
-                  }
-                }}
-                className="mts-need mcb-pop"
-                data-presence={entry.phase === "steady" ? undefined : entry.phase}
-                onAnimationEnd={(event) => {
-                  if (event.target !== event.currentTarget || entry.phase === "steady") return;
-                  if (entry.phase === "exit") needDotPresence.exited(entry.key);
-                  else needDotPresence.entered(entry.key);
-                }}
-                aria-hidden
-              />
-            ))}
+            {needDotPresence.entries.map((entry) => {
+              const done = () =>
+                entry.phase === "exit"
+                  ? needDotPresence.exited(entry.key)
+                  : needDotPresence.entered(entry.key);
+              return (
+                <span
+                  key={entry.key}
+                  ref={(element) => endWithoutPresenceTransition(element, entry.phase, done)}
+                  className="mts-need mcb-pop"
+                  data-presence={entry.phase === "steady" ? undefined : entry.phase}
+                  onTransitionEnd={(event) => onPresenceTransitionEnd(event, entry.phase, done)}
+                  aria-hidden
+                />
+              );
+            })}
             <ChevronGlyph className="mts-cr" />
           </button>
         </h3>

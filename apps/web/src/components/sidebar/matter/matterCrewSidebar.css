@@ -635,62 +635,129 @@
     --matter-shimmer-phase: 0.88;
   }
 
-  .mts .mcb-st-item[data-presence="enter"] {
-    animation: mcb-st-in 180ms ease-out backwards;
+  .mts .mcb-st-item {
+    transition:
+      opacity 180ms ease-out,
+      scale 180ms ease-out;
+  }
+
+  @starting-style {
+    .mts .mcb-st-item[data-presence="enter"] {
+      opacity: 0;
+      scale: 0.85;
+    }
   }
 
   .mts .mcb-st-item[data-presence="exit"] {
-    animation: mcb-st-out 150ms ease-out forwards;
+    opacity: 0;
+    scale: 0.85;
+    transition:
+      opacity 150ms ease-out,
+      scale 150ms ease-out;
   }
 
-  .mcb-pop[data-presence="enter"] {
-    animation: mcb-pop-in 200ms cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+  .mcb-badge {
+    transition: background-color 200ms ease;
+  }
+
+  .mcb-pop {
+    transition:
+      opacity 200ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      scale 200ms cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+
+  .mcb-badge.mcb-pop {
+    transition:
+      background-color 200ms ease,
+      opacity 200ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      scale 200ms cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+
+  @starting-style {
+    .mcb-pop[data-presence="enter"] {
+      opacity: 0;
+      scale: 0.6;
+    }
   }
 
   .mcb-pop[data-presence="exit"] {
-    animation: mcb-pop-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    opacity: 0;
+    scale: 0.6;
+    transition:
+      opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+      scale 150ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  .mcb-badge.mcb-pop[data-presence="exit"] {
+    transition:
+      background-color 200ms ease,
+      opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+      scale 150ms cubic-bezier(0.4, 0, 1, 1);
   }
 
   .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="enter"] {
-    animation: mcb-row-open 420ms linear backwards;
+    animation: mcb-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  /* Declared at rest so a pop's overshoot finishes after data-presence clears and reversals continue smoothly. */
+  .mts .mfs-crew :is(.mcb-item, .mcb-tree-item) > .mcb-clip {
+    transform-origin: left center;
+    transition:
+      opacity 160ms linear,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1);
   }
 
   .mts
     .mfs-crew
-    :is(.mcb-item, .mcb-tree-item)[data-presence="enter"]
-    > .mcb-clip
-    > :is(.mcb-row, .mfs-sub, .mcb-more)
-    > *,
-  .mts .mfs-crew .mcb-tree-item[data-presence="enter"] > .mcb-clip > .mfs-tree {
-    transform-origin: left center;
-    animation:
-      mcb-row-fade 160ms linear 40ms backwards,
-      mcb-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+    :is(.mcb-item, .mcb-tree-item)[data-presence="enter"]:not([data-presence-reversed])
+    > .mcb-clip {
+    transition-delay: 40ms;
   }
 
-  .mts .mfs-crew .mcb-tree-item[data-presence="enter"]::before,
-  .mts .mfs-crew .mcb-tree-item[data-presence="enter"]::after {
-    animation: mcb-row-fade 200ms linear backwards;
+  .mts .mfs-crew .mcb-tree-item::before,
+  .mts .mfs-crew .mcb-tree-item::after {
+    transition: opacity 200ms linear;
+  }
+
+  @starting-style {
+    .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="enter"] > .mcb-clip {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 3px;
+    }
+
+    .mts .mfs-crew .mcb-tree-item[data-presence="enter"]::before,
+    .mts .mfs-crew .mcb-tree-item[data-presence="enter"]::after {
+      opacity: 0;
+    }
   }
 
   .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="exit"] {
     animation: mcb-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
-  .mts
-    .mfs-crew
-    :is(.mcb-item, .mcb-tree-item)[data-presence="exit"]
-    > .mcb-clip
-    > :is(.mcb-row, .mfs-sub, .mcb-more)
-    > *,
-  .mts .mfs-crew .mcb-tree-item[data-presence="exit"] > .mcb-clip > .mfs-tree {
-    transform-origin: left center;
-    animation: mcb-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="exit"] > .mcb-clip {
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1),
+      translate 160ms cubic-bezier(0.4, 0, 1, 1);
   }
 
   .mts .mfs-crew .mcb-tree-item[data-presence="exit"]::before,
   .mts .mfs-crew .mcb-tree-item[data-presence="exit"]::after {
-    animation: mcb-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    opacity: 0;
+    transition: opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95);
+  }
+
+  .mts .mfs-crew > ul > li > .mfs-tree[data-presence="enter"] {
+    animation: mcb-tree-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  .mts .mfs-crew > ul > li > .mfs-tree[data-presence="exit"] {
+    animation: mcb-tree-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
   .mts
@@ -714,30 +781,10 @@
       color 200ms ease,
       opacity 200ms ease;
   }
-
-  .mcb-badge {
-    transition: background-color 200ms ease;
-  }
 }
 
 /* 1 ms animations still fire animationend so presence settles cleanly under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
-  .mts .mcb-st-item[data-presence="enter"] {
-    animation: mcb-st-in 1ms;
-  }
-
-  .mts .mcb-st-item[data-presence="exit"] {
-    animation: mcb-st-out 1ms forwards;
-  }
-
-  .mcb-pop[data-presence="enter"] {
-    animation: mcb-pop-in 1ms;
-  }
-
-  .mcb-pop[data-presence="exit"] {
-    animation: mcb-pop-out 1ms forwards;
-  }
-
   .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="enter"] {
     animation: mcb-row-open 1ms;
   }
@@ -745,71 +792,43 @@
   .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="exit"] {
     animation: mcb-row-close 1ms forwards;
   }
-}
 
-@keyframes mcb-st-in {
-  from {
-    opacity: 0;
-    scale: 0.85;
+  .mts .mfs-crew > ul > li > .mfs-tree[data-presence="enter"] {
+    animation: mcb-tree-open 1ms;
   }
-}
 
-@keyframes mcb-st-out {
-  to {
-    opacity: 0;
-    scale: 0.85;
-  }
-}
-
-@keyframes mcb-pop-in {
-  from {
-    opacity: 0;
-    scale: 0.6;
-  }
-}
-
-@keyframes mcb-pop-out {
-  to {
-    opacity: 0;
-    scale: 0.6;
+  .mts .mfs-crew > ul > li > .mfs-tree[data-presence="exit"] {
+    animation: mcb-tree-close 1ms forwards;
   }
 }
 
 @keyframes mcb-row-open {
-  0% {
+  from {
     grid-template-rows: 0fr;
-    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
-  66.67%,
-  100% {
+  to {
     grid-template-rows: 1fr;
   }
 }
 
 @keyframes mcb-row-close {
+  from {
+    grid-template-rows: 1fr;
+  }
   to {
     grid-template-rows: 0fr;
-    opacity: 0;
   }
 }
 
-@keyframes mcb-row-fade {
+@keyframes mcb-tree-open {
   from {
-    opacity: 0;
+    margin-bottom: 0;
   }
 }
 
-@keyframes mcb-row-pop {
-  from {
-    scale: 0.9;
-    translate: 0 3px;
-  }
-}
-
-@keyframes mcb-row-leave {
+@keyframes mcb-tree-close {
   to {
-    opacity: 0;
-    scale: 0.94;
+    margin-bottom: 0;
   }
 }
 
@@ -906,16 +925,34 @@
 }
 
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .msr :is(.mcb-rail-face, .mcb-rail-more) {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      opacity 220ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      scale 220ms cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+
+  @starting-style {
+    .msr :is(.mcb-rail-face, .mcb-rail-more)[data-presence="enter"] {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+
   .msr :is(.mcb-rail-face, .mcb-rail-more)[data-presence="enter"] {
-    animation:
-      mcb-rail-open 220ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
-      mcb-pop-in 220ms cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+    animation: mcb-rail-open 220ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
 
   .msr :is(.mcb-rail-face, .mcb-rail-more)[data-presence="exit"] {
-    animation:
-      mcb-pop-out 140ms cubic-bezier(0.4, 0, 1, 1) forwards,
-      mcb-rail-close 180ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+    opacity: 0;
+    scale: 0.6;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      opacity 140ms cubic-bezier(0.4, 0, 1, 1),
+      scale 140ms cubic-bezier(0.4, 0, 1, 1);
+    animation: mcb-rail-close 180ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
   }
 
   .msr .mcb-rail-sep[data-presence="enter"] {

@@ -13,11 +13,7 @@ import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
-import {
-  attachPresenceMotion,
-  useMatterPresence,
-  type MatterPresencePhase,
-} from "../../../lib/matterPresence";
+import { useMatterPresence, type MatterPresencePhase } from "../../../lib/matterPresence";
 import { measureShimmer } from "../../../lib/matterShimmer";
 import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
 import { readLocalApi } from "../../../localApi";
@@ -32,6 +28,7 @@ import {
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CREW_NEST_LIMIT, MatterCrewParent } from "./MatterCrewParent";
+import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { useTimelineFolds } from "./matterTimelineFolds";
 
 const DOT_COLOR: Readonly<Record<AsideSession["activity"], string>> = {
@@ -172,6 +169,7 @@ function MatterAsideCrewInner({
       unread={unread}
       nested={nested.length}
       hasTree={presence.entries.length > 0}
+      treePhases={presence.entries.map((entry) => entry.phase)}
       more={more}
       foldLabel={gt`Aside chats at work`}
       onContextMenu={onContextMenu}
@@ -272,9 +270,9 @@ function AsideSessionRow({
   const childPresence = useMatterPresence(liveChildren, (child) => child.id);
   const age = compactAge(session.updatedAt, nowMs);
   const trailing = needsYou ? (
-    <MatterLiveText className="mfs-st" data-tone="needs" text={label} />
+    <MatterLiveText className="mfs-st" data-tone="needs" text={label} hold={leaving} />
   ) : activity === "failed" ? (
-    <MatterLiveText className="mfs-st" data-tone="failed" text={label} />
+    <MatterLiveText className="mfs-st" data-tone="failed" text={label} hold={leaving} />
   ) : activity === "running" ? (
     <span className="mfs-st" data-tone="running">
       <span ref={leaving ? undefined : observeVisibleAnimation}>
@@ -295,13 +293,7 @@ function AsideSessionRow({
   return (
     <li
       ref={(element) =>
-        attachPresenceMotion(
-          element,
-          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
-          presence === "enter" ? "mcb-row-open" : "mcb-row-close",
-          presence === "enter" || presence === "exit" ? () => onPresenceEnd(presence) : undefined,
-          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
-        )
+        attachSidebarRowMotion(element, presence, "mcb-row-open", "mcb-row-close", onPresenceEnd)
       }
       className="mcb-tree-item"
       data-aside-session={session.id}
@@ -376,13 +368,7 @@ function AsideChildRow({
   return (
     <li
       ref={(element) =>
-        attachPresenceMotion(
-          element,
-          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
-          presence === "enter" ? "mcb-row-open" : "mcb-row-close",
-          presence === "enter" || presence === "exit" ? () => onPresenceEnd(presence) : undefined,
-          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
-        )
+        attachSidebarRowMotion(element, presence, "mcb-row-open", "mcb-row-close", onPresenceEnd)
       }
       className="mcb-tree-item"
       data-aside-subagent={child.id}
@@ -421,6 +407,7 @@ function AsideChildRow({
             data-tone={child.activity === "needs_input" ? "needs" : "running"}
             text={label}
             live={child.activity === "running" && !leaving && !parentLeaving}
+            hold={leaving || parentLeaving}
           />
         </Link>
       </div>

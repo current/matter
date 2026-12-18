@@ -10,11 +10,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArchiveIcon, ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
 
-import {
-  attachPresenceMotion,
-  useMatterPresence,
-  type MatterPresencePhase,
-} from "../../../lib/matterPresence";
+import { useMatterPresence, type MatterPresencePhase } from "../../../lib/matterPresence";
 import { useEnvironments } from "../../../state/environments";
 import type { useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useMatterApiConfig } from "../../../addons/matterApi";
@@ -31,6 +27,7 @@ import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { CrewStatus } from "./MatterCrewBots";
 import { compactAge } from "./matterFinalSidebar.logic";
+import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { MatterMenuItem } from "./MatterRailParts";
 import { RoomGlyph } from "./MatterTimelineIcons";
 
@@ -322,19 +319,17 @@ function CrewRoomRow({
   return (
     <li
       ref={(element) =>
-        attachPresenceMotion(
-          element,
-          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
-          presence === "enter" ? "mcb-row-open" : "mcb-row-close",
-          presence === "enter" || presence === "exit" ? () => onPresenceEnd(presence) : undefined,
-          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
-        )
+        attachSidebarRowMotion(element, presence, "mcb-row-open", "mcb-row-close", onPresenceEnd)
       }
       className="mcb-item"
       data-presence={presence === "steady" ? undefined : presence}
       inert={leaving || undefined}
       onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+        if (
+          event.target === event.currentTarget &&
+          (presence === "enter" || presence === "exit") &&
+          event.animationName === (presence === "enter" ? "mcb-row-open" : "mcb-row-close")
+        ) {
           onPresenceEnd(presence);
         }
       }}
@@ -361,16 +356,18 @@ function CrewRoomRow({
                 needsYou={tone === "needs"}
                 unread={count > 0}
                 age={age}
+                hold={leaving}
               />
             </span>
             <span className="mcb-l2" data-tone={count > 0 ? undefined : "muted"}>
-              <MatterLiveText text={text} />
+              <MatterLiveText text={text} hold={leaving} />
               <MatterLiveText
                 className="mlf-st"
                 data-tone={tone}
                 data-empty={state === null ? "" : undefined}
                 text={state ?? ""}
                 live={tone === "running" && !leaving}
+                hold={leaving}
               />
             </span>
           </span>

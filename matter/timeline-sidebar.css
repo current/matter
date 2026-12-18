@@ -1002,15 +1002,34 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
     animation: mts-sub-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
 
-  .mts .mts-sub[data-presence="enter"] > :not(.mts-conn, .mts-hit, .sr-only) {
+  .mts .mts-sub > :not(.mts-conn, .mts-hit, .sr-only, .mts-more) {
     transform-origin: left center;
-    animation:
-      mts-sub-fade 160ms linear 40ms backwards,
-      mts-sub-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+    transition:
+      opacity 160ms linear,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1);
   }
 
-  .mts .mts-sub[data-presence="enter"] > .mts-conn {
-    animation: mts-sub-fade 200ms linear backwards;
+  .mts
+    .mts-sub[data-presence="enter"]:not([data-presence-reversed])
+    > :not(.mts-conn, .mts-hit, .sr-only, .mts-more) {
+    transition-delay: 40ms;
+  }
+
+  .mts .mts-sub > .mts-conn {
+    transition: opacity 200ms linear;
+  }
+
+  @starting-style {
+    .mts .mts-sub[data-presence="enter"] > :not(.mts-conn, .mts-hit, .sr-only, .mts-more) {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 3px;
+    }
+
+    .mts .mts-sub[data-presence="enter"] > .mts-conn {
+      opacity: 0;
+    }
   }
 
   .mts .mts-sub[data-presence="exit"] {
@@ -1018,9 +1037,18 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
     animation: mts-sub-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
-  .mts .mts-sub[data-presence="exit"] > :not(.mts-hit, .sr-only) {
-    transform-origin: left center;
-    animation: mts-sub-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  .mts .mts-sub[data-presence="exit"] > :not(.mts-conn, .mts-hit, .sr-only, .mts-more) {
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1),
+      translate 160ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  .mts .mts-sub[data-presence="exit"] > .mts-conn {
+    opacity: 0;
+    transition: opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95);
   }
 
   /* Siblings that start together glint out of step. */
@@ -1057,32 +1085,11 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   to {
     height: 0;
     margin-block: 0 var(--mts-sub-tail, -1px);
-    opacity: 0;
   }
 }
 
 .mts .mts-sub:last-child {
   --mts-sub-tail: 0px;
-}
-
-@keyframes mts-sub-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes mts-sub-pop {
-  from {
-    scale: 0.9;
-    translate: 0 3px;
-  }
-}
-
-@keyframes mts-sub-leave {
-  to {
-    opacity: 0;
-    scale: 0.94;
-  }
 }
 
 /* Usage limits footer: top hairline separates scrolled rows; supports 3+ providers & narrow stack. */

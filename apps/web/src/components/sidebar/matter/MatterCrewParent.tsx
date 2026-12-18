@@ -3,9 +3,14 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
-import { attachPresenceMotion, useMatterPresence } from "../../../lib/matterPresence";
+import {
+  attachPresenceMotion,
+  useMatterPresence,
+  type MatterPresencePhase,
+} from "../../../lib/matterPresence";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { CrewStatus } from "./MatterCrewBots";
+import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { ChevronGlyph } from "./MatterTimelineIcons";
 import { useTimelineFolds } from "./matterTimelineFolds";
 
@@ -29,6 +34,7 @@ export function MatterCrewParent({
   unread,
   nested,
   hasTree,
+  treePhases,
   more,
   foldLabel,
   onContextMenu,
@@ -49,6 +55,8 @@ export function MatterCrewParent({
   nested: number;
   /** Keeps the tree mounted while children animate out. */
   hasTree?: boolean;
+  /** Presence phases of the child rows, so the tree's bottom margin animates with empty/first transitions. */
+  treePhases?: readonly MatterPresencePhase[];
   more: number;
   foldLabel: string;
   onContextMenu?: ((event: MouseEvent) => void) | undefined;
@@ -62,6 +70,17 @@ export function MatterCrewParent({
   const open = folds[id] ?? true;
   const morePresence = useMatterPresence(open && more > 0 ? [more] : [], () => "more");
   const shown = (hasTree ?? (open && nested > 0)) || morePresence.entries.length > 0;
+  const allTreePhases = [
+    ...(treePhases ?? []),
+    ...morePresence.entries.map((entry) => entry.phase),
+  ];
+  const treePresence: MatterPresencePhase =
+    allTreePhases.length > 0 && allTreePhases.every((phase) => phase === "exit")
+      ? "exit"
+      : allTreePhases.some((phase) => phase === "enter") &&
+          !allTreePhases.some((phase) => phase === "steady")
+        ? "enter"
+        : "steady";
   const needs = waiting > 0 ? gt`${{ count: waiting }} need you` : null;
   const runs = running > 0 ? gt`${{ count: running }} running` : null;
   const news = unread > 0 ? gt`${{ count: unread }} new` : null;
@@ -126,7 +145,18 @@ export function MatterCrewParent({
       </div>
       {notice}
       {shown ? (
-        <ul className="mfs-tree" aria-label={foldLabel}>
+        <ul
+          ref={(element) =>
+            attachPresenceMotion(
+              element,
+              treePresence === "enter" ? "open" : treePresence === "exit" ? "close" : null,
+              treePresence === "enter" ? "mcb-tree-open" : "mcb-tree-close",
+            )
+          }
+          className="mfs-tree"
+          data-presence={treePresence === "steady" ? undefined : treePresence}
+          aria-label={foldLabel}
+        >
           {children}
           {morePresence.entries.map((entry) => {
             const leaving = entry.phase === "exit";
@@ -134,17 +164,15 @@ export function MatterCrewParent({
               <li
                 key={entry.key}
                 ref={(element) =>
-                  attachPresenceMotion(
+                  attachSidebarRowMotion(
                     element,
-                    entry.phase === "enter" ? "open" : entry.phase === "exit" ? "close" : null,
-                    entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close",
-                    entry.phase === "enter" || entry.phase === "exit"
-                      ? () =>
-                          entry.phase === "exit"
-                            ? morePresence.exited(entry.key)
-                            : morePresence.entered(entry.key)
-                      : undefined,
-                    entry.phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+                    entry.phase,
+                    "mcb-row-open",
+                    "mcb-row-close",
+                    (phase) =>
+                      phase === "exit"
+                        ? morePresence.exited(entry.key)
+                        : morePresence.entered(entry.key),
                   )
                 }
                 className="mcb-tree-item"
@@ -171,6 +199,7 @@ export function MatterCrewParent({
                     <MatterLiveText
                       className="mfs-t mfs-more"
                       text={gt`${{ count: entry.item }} more`}
+                      hold={leaving}
                     />
                   </Link>
                 </div>

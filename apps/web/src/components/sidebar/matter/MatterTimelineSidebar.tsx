@@ -128,6 +128,7 @@ import {
   timelineSubagentRows,
 } from "./matterThreadNavigation.logic";
 import { useTimelineFolds } from "./matterTimelineFolds";
+import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
 import {
@@ -703,11 +704,12 @@ function TimelineSubagent({
   return (
     <li
       ref={(row) => {
-        const stopMotion = attachPresenceMotion(
+        const stopMotion = attachSidebarRowMotion(
           row,
-          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
-          presence === "enter" ? "mts-sub-open" : "mts-sub-close",
-          presence === "enter" || presence === "exit" ? () => onPresenceEnd?.(presence) : undefined,
+          presence,
+          "mts-sub-open",
+          "mts-sub-close",
+          onPresenceEnd,
         );
         const stopReveal = active ? context.revealActiveRow(row, item.key) : undefined;
         if (stopMotion === undefined && stopReveal === undefined) return undefined;
@@ -852,16 +854,10 @@ function TimelineSubagents({
         <li
           key="more"
           ref={(row) =>
-            attachPresenceMotion(
-              row,
-              moreEntry.phase === "enter" ? "open" : moreEntry.phase === "exit" ? "close" : null,
-              moreEntry.phase === "enter" ? "mts-sub-open" : "mts-sub-close",
-              moreEntry.phase === "enter" || moreEntry.phase === "exit"
-                ? () =>
-                    moreEntry.phase === "exit"
-                      ? morePresence.exited(moreEntry.key)
-                      : morePresence.entered(moreEntry.key)
-                : undefined,
+            attachSidebarRowMotion(row, moreEntry.phase, "mts-sub-open", "mts-sub-close", (phase) =>
+              phase === "exit"
+                ? morePresence.exited(moreEntry.key)
+                : morePresence.entered(moreEntry.key),
             )
           }
           className="mts-sub mlf-more"
@@ -887,7 +883,7 @@ function TimelineSubagents({
             onClick={() => context.toggleSubagents(parent.key)}
           />
           <span className="mts-conn" aria-hidden />
-          <MatterLiveText className="mts-st" text={shownMoreLabel} />
+          <MatterLiveText className="mts-st" text={shownMoreLabel} hold={moreLeaving} />
           <ChevronGlyph className="mts-cr" />
         </li>
       ) : null}
@@ -904,26 +900,11 @@ function onSectionRowAnimationEnd(
   entered: (key: string) => void,
   exited: (key: string) => void,
 ) {
-  if (phase === "exit") {
-    if (event.target === event.currentTarget && event.animationName === "mlf-row-close") {
-      exited(key);
-    }
-    return;
-  }
-  if (phase !== "enter") return;
-  if (event.animationName === "mlf-row-pop") {
+  if (event.target !== event.currentTarget) return;
+  if (phase === "exit" && event.animationName === "mlf-row-close") {
+    exited(key);
+  } else if (phase === "enter" && event.animationName === "mlf-row-open") {
     entered(key);
-    return;
-  }
-  if (event.target === event.currentTarget && event.animationName === "mlf-row-open") {
-    const popRunning = event.currentTarget
-      .querySelector(".mlf-row")
-      ?.getAnimations()
-      .some(
-        (animation) =>
-          animation instanceof CSSAnimation && animation.animationName === "mlf-row-pop",
-      );
-    if (!popRunning) entered(key);
   }
 }
 
@@ -990,16 +971,13 @@ function TimelineSectionList({
                   isFirstFoldRow ? onAroundFoldEnd : undefined,
                 );
               }
-              return attachPresenceMotion(
+              return attachSidebarRowMotion(
                 element,
-                entry.phase === "enter" ? "open" : entry.phase === "exit" ? "close" : null,
-                entry.phase === "enter" ? "mlf-row-open" : "mlf-row-close",
-                entry.phase === "enter" || entry.phase === "exit"
-                  ? () =>
-                      entry.phase === "exit"
-                        ? presence.exited(entry.key)
-                        : presence.entered(entry.key)
-                  : undefined,
+                entry.phase,
+                "mlf-row-open",
+                "mlf-row-close",
+                (phase) =>
+                  phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
               );
             }}
             data-presence={
