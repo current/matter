@@ -1,5 +1,5 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
-import { getQuestionAnswerText } from "@t3tools/client-runtime/work-log/user-input";
+import { getQuestionAnswerText } from "@t3tools/shared/questionAnswers";
 import { part, plural, useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import {

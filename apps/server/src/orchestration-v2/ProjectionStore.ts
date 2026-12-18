@@ -88,6 +88,7 @@ import {
   OrchestrationV2RuntimeRequestJson as OrchestrationV2RuntimeRequestJsonSchema,
   OrchestrationV2SubagentJson as OrchestrationV2SubagentJsonSchema,
   OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
+  ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   orchestrationV2RunWorkStartedAt,
   RunId,
   MessageId,
@@ -1624,6 +1625,7 @@ type ShellThreadRow = {
   readonly latest_run_quiet_tools_json: string | null;
   readonly active_run_id: string | null;
   readonly active_run_status: string | null;
+  readonly handoff_blocked: number;
   readonly activity_run_status: string | null;
   readonly active_run_waiting_for_account: number | null;
   readonly activity_run_started_at: string | null;
@@ -2405,6 +2407,12 @@ export function threadShellFromProjection(
     latestRunQuiet: latestRun != null && isQuietRunForShell(latestRun, projection),
     activeRunId: activeRun?.id ?? null,
     blockedOnThreadWait: deriveBlockedOnThreadWait({ activeRun, turnItems: projection.turnItems }),
+    // Every run, silent and held ones too, as ThreadHandoff.start checks them.
+    ...(projection.runs.some((run) =>
+      ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES.some((status) => status === run.status),
+    )
+      ? { handoffBlocked: true as const }
+      : {}),
     activityRunStatus: activityRun?.status ?? runlessWorkStatus,
     activityRunWaitingForAccount:
       activityRun?.status === "preparing" && activityRun.waitingForAccount === true,
@@ -2609,6 +2617,7 @@ type ShellThreadState = {
   readonly latestRunQuiet: boolean;
   readonly activeRunId: RunId | null;
   readonly blockedOnThreadWait: boolean;
+  readonly handoffBlocked: boolean;
   readonly activityRunStatus: ShellActivityRunStatus | null;
   readonly activityRunWaitingForAccount: boolean;
   readonly activityRunStartedAt: DateTime.Utc | null;
@@ -2703,6 +2712,7 @@ function shellFromState(input: {
     latestRunQuiet: input.state.latestRunQuiet,
     activeRunId: input.state.activeRunId,
     blockedOnThreadWait: input.state.blockedOnThreadWait,
+    ...(input.state.handoffBlocked ? { handoffBlocked: true as const } : {}),
     activityRunStatus: input.state.activityRunStatus,
     activityRunWaitingForAccount: input.state.activityRunWaitingForAccount,
     activityRunStartedAt: input.state.activityRunStartedAt,
@@ -11787,6 +11797,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               CASE WHEN active.status = 'preparing'
                 THEN json_extract(active.payload_json, '$.waitingForAccount')
               END AS active_run_waiting_for_account,
+              -- Mirrors ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES over every run, held ones too.
+              EXISTS (
+                SELECT 1 FROM orchestration_v2_projection_runs r
+                  INDEXED BY orchestration_v2_projection_runs_thread_status_idx
+                WHERE r.thread_id = t.thread_id
+                  AND r.status IN ('preparing', 'queued', 'starting', 'running', 'waiting')
+              ) AS handoff_blocked,
               activity.status AS activity_run_status,
               -- Mirrors orchestrationV2RunWorkStartedAt.
               COALESCE(
@@ -12689,6 +12706,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 : { id: RunId.make(row.active_run_id), status: "running" },
             turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
           }),
+          handoffBlocked: row.handoff_blocked === 1,
           ...shellActivity(row),
           activityRunWaitingForAccount:
             row.activity_run_status === "preparing" && row.active_run_waiting_for_account === 1,
