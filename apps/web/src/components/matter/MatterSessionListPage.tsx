@@ -81,25 +81,21 @@ function animateSessionRowPresence(
     if (button) button.style.transformOrigin = "";
   };
 
-  row.style.overflow = "clip";
   if (button) button.style.transformOrigin = "left center";
 
   if (phase === "enter") {
+    const marginBottom = Number.parseFloat(style.marginBottom) || 0;
     const open = row.animate(
       [
         {
-          height: "0px",
-          paddingTop: "0px",
-          paddingBottom: "0px",
           marginTop: "0px",
-          marginBottom: "0px",
+          marginBottom: `${marginBottom - height}px`,
+          clipPath: `inset(0 0 ${height}px 0)`,
         },
         {
-          height: `${height}px`,
-          paddingTop: style.paddingTop,
-          paddingBottom: style.paddingBottom,
           marginTop: style.marginTop,
           marginBottom: style.marginBottom,
+          clipPath: "inset(0 0 0px 0)",
         },
       ],
       { duration: 280, easing: OPEN_EASING, fill: "backwards" },
@@ -125,13 +121,13 @@ function animateSessionRowPresence(
     }
     settle.onfinish = () => {
       if (cancelled) return;
-      row.style.overflow = "";
       if (button) button.style.transformOrigin = "";
       onDone();
     };
     return cleanup;
   }
 
+  row.style.overflow = "clip";
   row.style.pointerEvents = "none";
   if (button) {
     animations.push(

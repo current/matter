@@ -702,12 +702,10 @@ function TaskBoardColumns({
   const statusLabel = useTaskStatusLabel();
   const { awaiting, rest } = splitAwaitingTasks(tasks, awaitingIds);
   const columns = groupTasksByStatus(rest);
-  const awaitingPresence = useMatterPresence(awaiting, (task) => task.id);
-  const [keptAwaitingCount, setKeptAwaitingCount] = useState(awaiting.length);
-  if (awaiting.length > 0 && awaiting.length !== keptAwaitingCount) {
-    setKeptAwaitingCount(awaiting.length);
-  }
-  const awaitingCount = awaiting.length > 0 ? awaiting.length : keptAwaitingCount;
+  const awaitingColumnPresence = useMatterPresence(
+    awaiting.length > 0 ? ["awaiting"] : [],
+    (key) => key,
+  );
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [addingTo, setAddingTo] = useState<MatterTaskStatus | null>(null);
@@ -841,46 +839,106 @@ function TaskBoardColumns({
                 </button>
               )}
             </section>
-            {status === "in_progress" && awaitingPresence.entries.length > 0 ? (
-              <section
-                className="mtk-column"
-                data-status="awaiting"
-                aria-label={gt({ context: "task board column" })`Awaiting You`}
-              >
-                <header className="mtk-column-head">
-                  <span className="mtk-column-dot" aria-hidden />
-                  <h2>{gt({ context: "task board column" })`Awaiting You`}</h2>
-                  <span className="mtk-count">{awaitingCount}</span>
-                </header>
-                <ul className="mtk-cards">
-                  {awaitingPresence.entries.map((entry) => (
-                    <TaskBoardCardSlot
-                      key={entry.key}
-                      phase={entry.phase}
-                      onPresenceEnd={(phase) =>
-                        phase === "exit"
-                          ? awaitingPresence.exited(entry.key)
-                          : awaitingPresence.entered(entry.key)
-                      }
-                    >
-                      <TaskCard
-                        task={entry.item}
-                        projects={projects}
-                        actions={actions}
-                        selected={entry.key === selectedId}
-                        dragging={false}
-                        leaving={entry.phase === "exit"}
-                        onSelect={onSelect}
-                      />
-                    </TaskBoardCardSlot>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+            {status === "in_progress"
+              ? awaitingColumnPresence.entries.map((entry) => (
+                  <TaskBoardAwaitingColumn
+                    key={entry.key}
+                    phase={entry.phase}
+                    awaiting={awaiting}
+                    projects={projects}
+                    actions={actions}
+                    selectedId={selectedId}
+                    onSelect={onSelect}
+                    onPresenceEnd={(phase) =>
+                      phase === "exit"
+                        ? awaitingColumnPresence.exited(entry.key)
+                        : awaitingColumnPresence.entered(entry.key)
+                    }
+                  />
+                ))
+              : null}
           </Fragment>
         );
       })}
     </div>
+  );
+}
+
+function TaskBoardAwaitingColumn({
+  phase,
+  awaiting,
+  projects,
+  actions,
+  selectedId,
+  onSelect,
+  onPresenceEnd,
+}: {
+  readonly phase: MatterPresencePhase;
+  readonly awaiting: ReadonlyArray<MatterTask>;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
+  readonly actions: MatterTasksActions;
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string | null) => void;
+  readonly onPresenceEnd: (phase: "enter" | "exit") => void;
+}) {
+  const gt = useGT();
+  const awaitingPresence = useMatterPresence(awaiting, (task) => task.id);
+  const [keptAwaitingCount, setKeptAwaitingCount] = useState(awaiting.length);
+  if (awaiting.length > 0 && awaiting.length !== keptAwaitingCount) {
+    setKeptAwaitingCount(awaiting.length);
+  }
+  const awaitingCount = awaiting.length > 0 ? awaiting.length : keptAwaitingCount;
+  const leaving = phase === "exit";
+  return (
+    <section
+      ref={(element) => {
+        if (phase === "enter" || phase === "exit") {
+          const name = phase === "enter" ? "mtk-column-open" : "mtk-column-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
+        }
+      }}
+      className="mtk-column"
+      data-status="awaiting"
+      data-presence={phase === "steady" ? undefined : phase}
+      inert={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      aria-label={gt({ context: "task board column" })`Awaiting You`}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget || phase === "steady") return;
+        const name = phase === "enter" ? "mtk-column-open" : "mtk-column-close";
+        if (event.animationName !== name) return;
+        onPresenceEnd(phase);
+      }}
+    >
+      <header className="mtk-column-head">
+        <span className="mtk-column-dot" aria-hidden />
+        <h2>{gt({ context: "task board column" })`Awaiting You`}</h2>
+        <span className="mtk-count">{awaitingCount}</span>
+      </header>
+      <ul className="mtk-cards">
+        {awaitingPresence.entries.map((entry) => (
+          <TaskBoardCardSlot
+            key={entry.key}
+            phase={entry.phase}
+            onPresenceEnd={(slotPhase) =>
+              slotPhase === "exit"
+                ? awaitingPresence.exited(entry.key)
+                : awaitingPresence.entered(entry.key)
+            }
+          >
+            <TaskCard
+              task={entry.item}
+              projects={projects}
+              actions={actions}
+              selected={entry.key === selectedId}
+              dragging={false}
+              leaving={entry.phase === "exit"}
+              onSelect={onSelect}
+            />
+          </TaskBoardCardSlot>
+        ))}
+      </ul>
+    </section>
   );
 }
 
