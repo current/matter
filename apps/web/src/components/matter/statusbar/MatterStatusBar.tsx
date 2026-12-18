@@ -188,11 +188,13 @@ function PopoverItem({
 function StatusBarSlot({
   phase,
   fill,
+  held,
   onPresenceEnd,
   children,
 }: {
   phase: MatterPresencePhase;
   fill?: boolean;
+  held?: boolean;
   onPresenceEnd?: (phase: "enter" | "exit") => void;
   children: ReactNode;
 }) {
@@ -208,7 +210,7 @@ function StatusBarSlot({
       className="msb-slot"
       data-fill={fill ? "" : undefined}
       data-presence={phase === "steady" ? undefined : phase}
-      inert={leaving || undefined}
+      inert={leaving || held || undefined}
       onAnimationEnd={(event) => {
         if (event.target !== event.currentTarget) return;
         if (phase === "enter" && event.animationName === "msb-enter-done") {
@@ -858,13 +860,15 @@ interface ContextSlotData {
 }
 
 function StatusBarBranchSlot({ ready, item }: { ready: boolean; item: BranchSlotData | null }) {
-  const [loaded, setLoaded] = useState(ready);
-  if (ready && !loaded) setLoaded(true);
-  if (!loaded) return null;
-  return <StatusBarBranchPresence item={item} />;
+  const [held, setHeld] = useState<{ readonly item: BranchSlotData | null } | null>(
+    ready ? { item } : null,
+  );
+  if (ready && held?.item !== item) setHeld({ item });
+  if (held === null) return null;
+  return <StatusBarBranchPresence item={ready ? item : held.item} held={!ready} />;
 }
 
-function StatusBarBranchPresence({ item }: { item: BranchSlotData | null }) {
+function StatusBarBranchPresence({ item, held }: { item: BranchSlotData | null; held: boolean }) {
   const presence = useMatterPresence(item === null ? [] : [item], () => "branch");
   return (
     <>
@@ -873,6 +877,7 @@ function StatusBarBranchPresence({ item }: { item: BranchSlotData | null }) {
           key={entry.key}
           phase={entry.phase}
           fill
+          held={held}
           onPresenceEnd={(phase) =>
             phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
           }
@@ -918,13 +923,15 @@ function StatusBarPhonePresence({ item }: { item: PhoneSlotData | null }) {
 }
 
 function StatusBarContextSlot({ ready, item }: { ready: boolean; item: ContextSlotData | null }) {
-  const [loaded, setLoaded] = useState(ready);
-  if (ready && !loaded) setLoaded(true);
-  if (!loaded) return null;
-  return <StatusBarContextPresence item={item} />;
+  const [held, setHeld] = useState<{ readonly item: ContextSlotData | null } | null>(
+    ready ? { item } : null,
+  );
+  if (ready && held?.item !== item) setHeld({ item });
+  if (held === null) return null;
+  return <StatusBarContextPresence item={ready ? item : held.item} held={!ready} />;
 }
 
-function StatusBarContextPresence({ item }: { item: ContextSlotData | null }) {
+function StatusBarContextPresence({ item, held }: { item: ContextSlotData | null; held: boolean }) {
   const presence = useMatterPresence(item === null ? [] : [item], () => "context");
   return (
     <>
@@ -932,6 +939,7 @@ function StatusBarContextPresence({ item }: { item: ContextSlotData | null }) {
         <StatusBarSlot
           key={entry.key}
           phase={entry.phase}
+          held={held}
           onPresenceEnd={(phase) =>
             phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
           }

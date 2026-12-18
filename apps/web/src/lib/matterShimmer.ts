@@ -13,8 +13,13 @@ const FPS = 60;
  */
 export function measureShimmer(element: HTMLElement | null) {
   if (element === null) return;
-  const fontSize = Number.parseFloat(getComputedStyle(element).fontSize);
+  const style = getComputedStyle(element);
+  const fontSize = Number.parseFloat(style.fontSize);
   if (!(fontSize > 0)) return;
+  element.style.setProperty(
+    "--matter-shimmer-phase",
+    style.getPropertyValue("--matter-shimmer-phase").trim() || "0",
+  );
   const stop = observeResize(element, (entries) => {
     const entry = entries.at(-1);
     const width = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;

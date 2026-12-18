@@ -1057,7 +1057,7 @@ function TimelineSection({
         open,
         phase: open ? "opening" : "closing",
         mode: "whole",
-        gen: fold.gen + 1,
+        gen: fold.gen,
       };
     } else if (section.items.length > 1 && section.items.length <= MAX_AROUND_FOLD_ROWS) {
       currentFold = {

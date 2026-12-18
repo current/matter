@@ -280,6 +280,7 @@ function AsideSessionRow({
       <span ref={leaving ? undefined : observeVisibleAnimation}>
         <span
           ref={leaving ? undefined : measureShimmer}
+          className="inline-block"
           data-matter-shimmer={!leaving || undefined}
         >
           {age}
@@ -305,7 +306,11 @@ function AsideSessionRow({
       data-presence={presence === "steady" ? undefined : presence}
       inert={leaving || undefined}
       onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+        if (
+          event.target === event.currentTarget &&
+          (presence === "enter" || presence === "exit") &&
+          event.animationName === (presence === "enter" ? "mcb-row-open" : "mcb-row-close")
+        ) {
           onPresenceEnd(presence);
         }
       }}
@@ -379,7 +384,11 @@ function AsideChildRow({
       data-presence={presence === "steady" ? undefined : presence}
       inert={leaving || undefined}
       onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+        if (
+          event.target === event.currentTarget &&
+          (presence === "enter" || presence === "exit") &&
+          event.animationName === (presence === "enter" ? "mcb-row-open" : "mcb-row-close")
+        ) {
           onPresenceEnd(presence);
         }
       }}

@@ -568,6 +568,79 @@ function MatterCrewList({
   );
 }
 
+function CrewSectionGate({
+  shown,
+  ready,
+  label,
+  children,
+}: {
+  shown: boolean;
+  ready: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  const [live, setLive] = useState(ready);
+  if (ready && !live) setLive(true);
+  if (!live) {
+    return shown ? (
+      <section className="mfs-crew" aria-label={label}>
+        <div className="mcb-sec">{children}</div>
+      </section>
+    ) : null;
+  }
+  return (
+    <CrewSectionPresence shown={shown} label={label}>
+      {children}
+    </CrewSectionPresence>
+  );
+}
+
+function CrewSectionPresence({
+  shown,
+  label,
+  children,
+}: {
+  shown: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  const presence = useMatterPresence(shown ? ["crew"] : [], (key) => key);
+  return (
+    <>
+      {presence.entries.map((entry) => (
+        <section
+          key={entry.key}
+          ref={(element) => {
+            if (entry.phase === "enter" || entry.phase === "exit") {
+              const name = entry.phase === "enter" ? "mlf-fold-open" : "mlf-fold-close";
+              const phase = entry.phase;
+              endWithoutAnimation(element, name, () =>
+                phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
+              );
+            }
+          }}
+          className="mfs-crew"
+          aria-label={label}
+          data-presence={entry.phase === "steady" ? undefined : entry.phase}
+          inert={entry.phase === "exit" || undefined}
+          onAnimationEnd={(event) => {
+            if (event.target !== event.currentTarget || entry.phase === "steady") return;
+            if (
+              event.animationName !== (entry.phase === "enter" ? "mlf-fold-open" : "mlf-fold-close")
+            ) {
+              return;
+            }
+            if (entry.phase === "exit") presence.exited(entry.key);
+            else presence.entered(entry.key);
+          }}
+        >
+          <div className="mcb-sec">{children}</div>
+        </section>
+      ))}
+    </>
+  );
+}
+
 /** Crew: the Bots section (the inbox, bots, rooms). Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
@@ -624,9 +697,9 @@ export function MatterCrew({
   const foldAnimation = currentFold.phase === "closing" ? "mlf-fold-close" : "mlf-fold-open";
   const bodyOpen = open || currentFold.phase === "closing";
 
-  if (!hasListRows && (needsOnly || !openNewBot)) return null;
+  const sectionShown = hasListRows || (!needsOnly && Boolean(openNewBot));
   return (
-    <section className="mfs-crew" aria-label={gt`Bots`}>
+    <CrewSectionGate shown={sectionShown} ready={ready} label={gt`Bots`}>
       <div className="mfs-crew-head">
         <h3 className="mfs-lab">
           <button
@@ -715,7 +788,7 @@ export function MatterCrew({
           </div>
         </div>
       ) : null}
-    </section>
+    </CrewSectionGate>
   );
 }
 

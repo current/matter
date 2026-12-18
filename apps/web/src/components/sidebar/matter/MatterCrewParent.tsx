@@ -148,6 +148,12 @@ export function MatterCrewParent({
                 inert={leaving || undefined}
                 onAnimationEnd={(event) => {
                   if (event.target !== event.currentTarget || entry.phase === "steady") return;
+                  if (
+                    event.animationName !==
+                    (entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close")
+                  ) {
+                    return;
+                  }
                   if (entry.phase === "exit") morePresence.exited(entry.key);
                   else morePresence.entered(entry.key);
                 }}

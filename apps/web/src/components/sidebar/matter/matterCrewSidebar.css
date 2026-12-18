@@ -693,6 +693,22 @@
     animation: mcb-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
+  .mts
+    .mfs-crew
+    ul:not(:has(> .mcb-item:not([data-presence="exit"]) ~ .mcb-sep))
+    > .mcb-sep:not(:first-child),
+  .mts .mfs-crew .mcb-sep:not(:last-child):not(:has(~ .mcb-item:not([data-presence="exit"]))) {
+    animation: mcb-sep-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mts
+    .mfs-crew
+    ul:not(:has(> .mcb-item:not([data-presence="enter"]) ~ .mcb-sep))
+    > .mcb-sep:not(:first-child),
+  .mts .mfs-crew .mcb-sep:not(:last-child):not(:has(~ .mcb-item:not([data-presence="enter"]))) {
+    animation: mcb-sep-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
   .msr .mcb-face .mcb-ring {
     transition:
       color 200ms ease,
@@ -794,6 +810,22 @@
   to {
     opacity: 0;
     scale: 0.94;
+  }
+}
+
+@keyframes mcb-sep-open {
+  from {
+    height: 0;
+    margin-block: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mcb-sep-close {
+  to {
+    height: 0;
+    margin-block: 0;
+    opacity: 0;
   }
 }
 
