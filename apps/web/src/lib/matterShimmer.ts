@@ -1,5 +1,4 @@
 import { observeResize } from "./observeResize";
-import { observeVisibleAnimation } from "./visibleAnimation";
 
 // shimmer.css: the band travels the text plus 11.8em at a constant 12.8em/s, stepped at 60 fps.
 const SPEED_EM_PER_S = 12.8;
@@ -33,14 +32,4 @@ export function measureShimmer(element: HTMLElement | null) {
     stop();
   });
   return stop;
-}
-
-/** `measureShimmer` and `observeVisibleAnimation` on the same element. */
-export function observeShimmer(element: HTMLElement | null) {
-  const stopMeasuring = measureShimmer(element);
-  const stopObserving = observeVisibleAnimation(element);
-  return () => {
-    stopMeasuring?.();
-    stopObserving?.();
-  };
 }

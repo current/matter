@@ -1,7 +1,7 @@
 /* Live text glints, measured 1:1 from Raycast's agent list (a 60 fps recording): a soft band, a
    little longer behind than ahead, sweeps left to right at a constant 12.8em/s in the text's
    brightest ink, then the text rests until the band comes round again (1.48 s for 7em of text).
-   `observeShimmer` (lib/matterShimmer.ts) measures the text and sets the period, so every label
+   `measureShimmer` (lib/matterShimmer.ts) measures the text and sets the period, so every label
    glints at the same speed; unmeasured text keeps the 7em period. The band repaints the text, so
    it steps at 60 fps (the reference's own rate) and runs only while `observeVisibleAnimation`
    says it is on screen; without one, or under reduced motion, the text sits still in its own ink.
