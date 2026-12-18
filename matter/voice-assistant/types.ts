@@ -68,6 +68,8 @@ export interface VoiceServerTtsPreferences {
   readonly elevenlabsVoice: string;
   readonly deepgramVoice: string;
   readonly customVoiceId?: string | undefined;
+  /** The custom voice's name, kept so every client can show it ("" when unknown). */
+  readonly customVoiceName?: string | undefined;
   readonly stability?: number | undefined;
   readonly similarityBoost?: number | undefined;
   readonly style?: number | undefined;
@@ -81,6 +83,7 @@ export const DEFAULT_VOICE_SERVER_TTS_PREFERENCES: VoiceServerTtsPreferences = {
   elevenlabsVoice: DEFAULT_ELEVENLABS_VOICE,
   deepgramVoice: "",
   customVoiceId: "",
+  customVoiceName: "",
   stability: DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability,
   similarityBoost: DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost,
   style: DEFAULT_ELEVENLABS_VOICE_SETTINGS.style,
@@ -103,6 +106,8 @@ export interface VoiceAssistantSettings {
   readonly elevenlabsVoice: string;
   /** Optional custom ElevenLabs voice ID overriding the preset voice when set. */
   readonly elevenlabsCustomVoiceId: string;
+  /** The custom voice's name when it came from the account or the Voice Library. */
+  readonly elevenlabsCustomVoiceName: string;
   /** ElevenLabs voice stability (0.0–1.0). */
   readonly elevenlabsStability: number;
   /** ElevenLabs similarity boost (0.0–1.0). */
@@ -142,6 +147,7 @@ export const DEFAULT_VOICE_ASSISTANT_SETTINGS: VoiceAssistantSettings = {
   // Sarah; the server's own fallback (`DEFAULT_ELEVENLABS_VOICE`) stays River.
   elevenlabsVoice: "EXAVITQu4vr4xnSDxMaL",
   elevenlabsCustomVoiceId: "",
+  elevenlabsCustomVoiceName: "",
   elevenlabsStability: DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability,
   elevenlabsSimilarityBoost: DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarityBoost,
   elevenlabsStyle: DEFAULT_ELEVENLABS_VOICE_SETTINGS.style,

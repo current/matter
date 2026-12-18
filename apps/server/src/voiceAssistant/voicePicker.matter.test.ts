@@ -4,19 +4,25 @@ import {
   DEFAULT_VOICE_SERVER_TTS_PREFERENCES,
   ELEVENLABS_PREMADE_VOICES,
 } from "../../../../matter/voice-assistant/types.ts";
-import { readElevenLabsVoiceDetail, voicePickerList } from "./voicePicker.ts";
+import {
+  readElevenLabsVoiceDetail,
+  readVoiceLibraryPage,
+  readVoiceLibraryQuery,
+  voiceLibraryUrl,
+  voicePickerList,
+} from "./voicePicker.ts";
 
 const RIVER = "SAz9YHcvj6GT2YYXdXww";
 const SARAH = "EXAVITQu4vr4xnSDxMaL";
 const CUSTOM = "abcdefghijklmnopqrst";
 
 describe("readElevenLabsVoiceDetail", () => {
-  it("reads the name, the one-word label and the preview clip", () => {
+  it("reads the name, the one-word label, the traits and the preview clip", () => {
     expect(
       readElevenLabsVoiceDetail({
         voice_id: RIVER,
         name: "River",
-        labels: { descriptive: "relaxed", description: "calm" },
+        labels: { descriptive: "relaxed", accent: "american", age: "middle_aged" },
         description: "A long description.",
         preview_url: "https://storage.googleapis.com/eleven-public-prod/premade/river.mp3",
       }),
@@ -24,7 +30,14 @@ describe("readElevenLabsVoiceDetail", () => {
       name: "River",
       description: "relaxed",
       previewUrl: "https://storage.googleapis.com/eleven-public-prod/premade/river.mp3",
+      traits: ["american", "middle aged"],
     });
+  });
+
+  it('splits ElevenLabs\' "Name - tagline" into the name and its line', () => {
+    expect(
+      readElevenLabsVoiceDetail({ name: "George - Warm, Captivating Storyteller" }),
+    ).toMatchObject({ name: "George", description: "Warm, Captivating Storyteller" });
   });
 
   it("drops a preview that isn't plain https, since phones play it directly", () => {
@@ -61,6 +74,8 @@ describe("voicePickerList", () => {
       description: "relaxed",
       previewUrl: "https://x.test/river.mp3",
       custom: false,
+      source: "preset",
+      traits: [],
     });
     expect(list.voices[1]?.previewUrl).toBeNull();
   });
@@ -71,8 +86,34 @@ describe("voicePickerList", () => {
       available: true,
       details,
     });
-    expect(list.voices[0]).toMatchObject({ id: CUSTOM, name: "My Clone", custom: true });
+    expect(list.voices[0]).toMatchObject({
+      id: CUSTOM,
+      name: "My Clone",
+      custom: true,
+      source: "custom",
+    });
     expect(list.selectedVoiceId).toBe(CUSTOM);
+  });
+
+  it("follows the presets with the account's other voices, and names a library voice it saved", () => {
+    const LIBRARY = "xPJ01HVyAnwIcYIyG50D";
+    const list = voicePickerList({
+      preferences: {
+        ...DEFAULT_VOICE_SERVER_TTS_PREFERENCES,
+        customVoiceId: LIBRARY,
+        customVoiceName: "Jack",
+      },
+      available: true,
+      details,
+      accountIds: [SARAH, CUSTOM],
+    });
+    expect(list.voices.map((voice) => [voice.id, voice.source, voice.custom])).toEqual([
+      [LIBRARY, "custom", true],
+      ...ELEVENLABS_PREMADE_VOICES.map((voice) => [voice.id, "preset", false]),
+      [CUSTOM, "account", true],
+    ]);
+    expect(list.voices[0]?.name).toBe("Jack");
+    expect(list.library).toBe(true);
   });
 
   it("offers no previews without an ElevenLabs key", () => {
@@ -83,5 +124,63 @@ describe("voicePickerList", () => {
     });
     expect(list.available).toBe(false);
     expect(list.voices.every((voice) => voice.previewUrl === null)).toBe(true);
+  });
+});
+
+describe("Voice Library", () => {
+  it("keeps only the query a client may send", () => {
+    expect(
+      readVoiceLibraryQuery(
+        new URLSearchParams({
+          search: "  narrator ",
+          gender: "robot",
+          accent: "British",
+          language: "english!",
+          sort: "popular",
+          page: "2",
+        }),
+      ),
+    ).toEqual({ search: "narrator", accent: "british", sort: "popular", page: 2 });
+    expect(voiceLibraryUrl({ sort: "popular", page: 2 })).toBe(
+      "https://api.elevenlabs.io/v1/shared-voices?page_size=30&page=2&sort=usage_character_count_1y",
+    );
+  });
+
+  it("reads a page, marking voices that cost more and dropping unsafe previews", () => {
+    expect(
+      readVoiceLibraryPage({
+        has_more: true,
+        voices: [
+          {
+            voice_id: "xPJ01HVyAnwIcYIyG50D",
+            public_owner_id: "owner",
+            name: "Jack - Documentary Narrator",
+            accent: "american",
+            gender: "male",
+            age: "middle_aged",
+            descriptive: "confident",
+            use_case: "narrative_story",
+            language: "en",
+            rate: 2,
+            preview_url: "http://insecure.test/a.mp3",
+          },
+          { voice_id: "bad id", name: "Nope" },
+        ],
+      }),
+    ).toEqual({
+      hasMore: true,
+      available: true,
+      voices: [
+        {
+          id: "xPJ01HVyAnwIcYIyG50D",
+          name: "Jack",
+          description: "Documentary Narrator",
+          traits: ["american", "male", "middle aged", "narrative story"],
+          language: "en",
+          previewUrl: null,
+          creditMultiplier: 2,
+        },
+      ],
+    });
   });
 });

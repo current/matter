@@ -7,11 +7,19 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import {
   Select,
+  SelectGroup,
+  SelectGroupLabel,
   SelectItem,
   SelectPopup,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+import { useMatterApiConfig } from "../addons/matterApi";
+import {
+  MatterVoiceLibraryDialog,
+  useMatterVoiceList,
+} from "../components/matter/voice/MatterVoiceLibraryDialog";
 import { Switch } from "../components/ui/switch";
 import {
   SettingResetButton,
@@ -396,9 +404,16 @@ export function VoiceAssistantSettingsSections() {
   const environmentIds = useAtomValue(environmentSummaries.environmentIdsAtom);
   const targetEnvironmentId = primaryEnvironmentId ?? environmentIds[0] ?? null;
   const prepared = Option.getOrNull(usePreparedConnection(targetEnvironmentId));
+  const matterConfig = useMatterApiConfig(targetEnvironmentId);
 
   const [deepgramAvailable, setDeepgramAvailable] = useState(false);
   const [elevenlabsAvailable, setElevenlabsAvailable] = useState(false);
+  const voiceList = useMatterVoiceList(
+    matterConfig,
+    va.elevenlabsCustomVoiceId || null,
+    String(elevenlabsAvailable),
+  );
+  const [voiceLibraryOpen, setVoiceLibraryOpen] = useState(false);
   const [deepgramKeyInput, setDeepgramKeyInput] = useState("");
   const [elevenlabsKeyInput, setElevenlabsKeyInput] = useState("");
   const [customVoiceInput, setCustomVoiceInput] = useState("");
@@ -433,11 +448,13 @@ export function VoiceAssistantSettingsSections() {
           if (
             server &&
             (server.elevenlabsVoice !== local.elevenlabsVoice ||
-              (server.customVoiceId ?? "") !== local.elevenlabsCustomVoiceId)
+              (server.customVoiceId ?? "") !== local.elevenlabsCustomVoiceId ||
+              (server.customVoiceName ?? "") !== local.elevenlabsCustomVoiceName)
           ) {
             updateVoiceAssistantSettings({
               elevenlabsVoice: server.elevenlabsVoice,
               elevenlabsCustomVoiceId: server.customVoiceId ?? "",
+              elevenlabsCustomVoiceName: server.customVoiceName ?? "",
             });
           }
         }
@@ -527,13 +544,13 @@ export function VoiceAssistantSettingsSections() {
     }
     setCredentialFeedback(null);
     setCustomVoiceInput("");
-    updateTtsSettings({ elevenlabsCustomVoiceId: voiceId });
+    updateTtsSettings({ elevenlabsCustomVoiceId: voiceId, elevenlabsCustomVoiceName: "" });
   };
 
   const handleClearCustomVoice = () => {
     setCredentialFeedback(null);
     setCustomVoiceInput("");
-    updateTtsSettings({ elevenlabsCustomVoiceId: "" });
+    updateTtsSettings({ elevenlabsCustomVoiceId: "", elevenlabsCustomVoiceName: "" });
   };
 
   const sliderStyle = (value: number, min: number, max: number): CSSProperties => {
@@ -598,6 +615,29 @@ export function VoiceAssistantSettingsSections() {
   const matchedElevenLabsVoice = ELEVENLABS_VOICE_OPTIONS.find(
     (item) => item.value === va.elevenlabsVoice,
   );
+  const accountVoices = (voiceList?.voices ?? []).filter((voice) => voice.source === "account");
+  // A voice from the account or the Voice Library speaks in place of the preset.
+  const customVoiceName = va.elevenlabsCustomVoiceId
+    ? va.elevenlabsCustomVoiceName ||
+      voiceList?.voices.find((voice) => voice.id === va.elevenlabsCustomVoiceId)?.name ||
+      gt`Custom voice (${{ voiceId: va.elevenlabsCustomVoiceId }})`
+    : null;
+  const chooseElevenLabsVoice = (value: string) => {
+    const preset = ELEVENLABS_VOICE_OPTIONS.some((option) => option.value === value);
+    const account = accountVoices.find((voice) => voice.id === value);
+    if (preset || (!account && value === va.elevenlabsVoice)) {
+      updateTtsSettings({
+        elevenlabsVoice: value,
+        elevenlabsCustomVoiceId: "",
+        elevenlabsCustomVoiceName: "",
+      });
+    } else if (account) {
+      updateTtsSettings({
+        elevenlabsCustomVoiceId: account.id,
+        elevenlabsCustomVoiceName: account.name,
+      });
+    }
+  };
 
   const testVoiceButton = (
     <Button
@@ -803,26 +843,28 @@ export function VoiceAssistantSettingsSections() {
             />
             <SettingsRow
               title={gt`ElevenLabs voice`}
-              description={gt`Pick a conversational voice or paste a custom voice ID from your library to override it.`}
+              description={gt`Pick a preset or one of your ElevenLabs voices, browse the Voice Library, or paste a voice ID.`}
               control={
                 <Select
-                  value={va.elevenlabsVoice}
+                  value={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
                   onValueChange={(value) => {
-                    if (value) {
-                      updateTtsSettings({ elevenlabsVoice: value, elevenlabsCustomVoiceId: "" });
-                    }
+                    if (value) chooseElevenLabsVoice(value);
                   }}
                 >
                   <SelectTrigger size="sm" aria-label={gt`ElevenLabs voice`}>
                     <SelectValue>
-                      {va.elevenlabsCustomVoiceId
-                        ? gt`Custom voice (${{ voiceId: va.elevenlabsCustomVoiceId }})`
+                      {customVoiceName
+                        ? customVoiceName
                         : matchedElevenLabsVoice
                           ? messages(matchedElevenLabsVoice.label)
                           : gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
+                    {customVoiceName &&
+                    !accountVoices.some((voice) => voice.id === va.elevenlabsCustomVoiceId) ? (
+                      <SelectItem value={va.elevenlabsCustomVoiceId}>{customVoiceName}</SelectItem>
+                    ) : null}
                     {matchedElevenLabsVoice ? null : (
                       <SelectItem value={va.elevenlabsVoice}>
                         {gt`Custom voice (${{ voiceId: va.elevenlabsVoice }})`}
@@ -833,11 +875,48 @@ export function VoiceAssistantSettingsSections() {
                         {messages(option.label)}
                       </SelectItem>
                     ))}
+                    {accountVoices.length > 0 ? (
+                      <>
+                        <SelectSeparator />
+                        <SelectGroup>
+                          <SelectGroupLabel>
+                            <T>Your voices</T>
+                          </SelectGroupLabel>
+                          {accountVoices.map((voice) => (
+                            <SelectItem key={voice.id} value={voice.id}>
+                              {voice.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </>
+                    ) : null}
                   </SelectPopup>
                 </Select>
               }
             >
               <div className="mt-3 flex flex-wrap items-center gap-2">
+                {voiceList?.library ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setVoiceLibraryOpen(true)}
+                  >
+                    <T>Browse Voice Library…</T>
+                  </Button>
+                ) : null}
+                <MatterVoiceLibraryDialog
+                  open={voiceLibraryOpen}
+                  onOpenChange={setVoiceLibraryOpen}
+                  config={matterConfig}
+                  selectedVoiceId={va.elevenlabsCustomVoiceId || va.elevenlabsVoice}
+                  onUse={(voice) =>
+                    updateTtsSettings({
+                      elevenlabsCustomVoiceId: voice.id,
+                      elevenlabsCustomVoiceName: voice.name,
+                    })
+                  }
+                />
                 <Input
                   size="sm"
                   className="max-w-xs flex-1"

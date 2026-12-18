@@ -1,12 +1,26 @@
-import { MATTER_VOICE_VOICES_PATH, type MatterVoiceList } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import {
+  MATTER_VOICE_VOICES_PATH,
+  type MatterVoiceList,
+  type MatterVoiceOption,
+} from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { PauseIcon, Volume2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { useIslandSettings } from "../../../island/islandSettingsStore";
+import { MatterVoiceLibraryDialog } from "../../matter/voice/MatterVoiceLibraryDialog";
 import { Button } from "../../ui/button";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
+import {
+  Select,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectPopup,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "../../ui/select";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { useMatterBotsQuery } from "./matterBotsApi";
 
@@ -25,9 +39,18 @@ export function MatterBotVoiceField({
   onChange: (voice: string | null) => void;
 }) {
   const gt = useGT();
-  const list = useMatterBotsQuery("voices", () =>
-    matterApiRequest<MatterVoiceList>(config, MATTER_VOICE_VOICES_PATH),
+  // The bot's own voice rides along, so a Voice Library pick keeps its name.
+  const list = useMatterBotsQuery(`voices|${value ?? ""}`, (signal) =>
+    matterApiRequest<MatterVoiceList>(
+      config,
+      value
+        ? `${MATTER_VOICE_VOICES_PATH}?include=${encodeURIComponent(value)}`
+        : MATTER_VOICE_VOICES_PATH,
+      { signal },
+    ),
   ).data;
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const voiceMode = useIslandSettings().voiceAssistant;
   const voices = list?.voices ?? [];
   // The list comes from the bot's host, which is also where Talk speaks: its key decides.
@@ -48,6 +71,12 @@ export function MatterBotVoiceField({
     ? gt`Voice Mode's voice (${{ name: fallback.name }})`
     : gt`Voice Mode's voice`;
   const sample = (chosen ?? fallback)?.previewUrl ?? null;
+  const presets = voices.filter((voice) => voiceSource(voice) === "preset");
+  const accountVoices = voices.filter((voice) => voiceSource(voice) === "account");
+  const extra =
+    chosen && !presets.includes(chosen) && !accountVoices.includes(chosen) ? chosen : null;
+  const chosenName =
+    chosen?.name ?? (value && picked?.id === value ? picked.name : (value ?? null));
 
   return (
     <div className="flex items-center gap-1.5" data-matter-bot-voice="">
@@ -66,29 +95,71 @@ export function MatterBotVoiceField({
         onValueChange={(next) => onChange(next === DEFAULT || next === null ? null : next)}
       >
         <SelectTrigger size="sm" aria-label={gt`Voice`} className="min-w-44">
-          <SelectValue>
-            {chosen?.name ?? (value && !unavailable ? value : defaultLabel)}
-          </SelectValue>
+          <SelectValue>{chosenName && !unavailable ? chosenName : defaultLabel}</SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>
           <SelectItem value={DEFAULT}>{defaultLabel}</SelectItem>
-          {voices
-            .filter((voice) => !voice.custom)
-            .map((voice) => (
-              <SelectItem key={voice.id} value={voice.id}>
-                {voice.description ? (
-                  <span className="flex items-baseline gap-1.5">
-                    {voice.name}
-                    <span className="text-muted-foreground text-xs">{voice.description}</span>
-                  </span>
-                ) : (
-                  voice.name
-                )}
-              </SelectItem>
-            ))}
+          {extra ? <VoiceItem voice={extra} /> : null}
+          {presets.map((voice) => (
+            <VoiceItem key={voice.id} voice={voice} />
+          ))}
+          {accountVoices.length > 0 ? (
+            <>
+              <SelectSeparator />
+              <SelectGroup>
+                <SelectGroupLabel>
+                  <T>Your voices</T>
+                </SelectGroupLabel>
+                {accountVoices.map((voice) => (
+                  <VoiceItem key={voice.id} voice={voice} />
+                ))}
+              </SelectGroup>
+            </>
+          ) : null}
         </SelectPopup>
       </Select>
+      {list?.library && !unavailable ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => setLibraryOpen(true)}
+        >
+          <T>Voice Library…</T>
+        </Button>
+      ) : null}
+      <MatterVoiceLibraryDialog
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        config={config}
+        selectedVoiceId={value}
+        onUse={(voice) => {
+          setPicked({ id: voice.id, name: voice.name });
+          onChange(voice.id);
+        }}
+      />
     </div>
+  );
+}
+
+/** Older servers mark only `custom`; newer ones say where each voice comes from. */
+function voiceSource(voice: MatterVoiceOption) {
+  return voice.source ?? (voice.custom ? "custom" : "preset");
+}
+
+function VoiceItem({ voice }: { voice: MatterVoiceOption }) {
+  return (
+    <SelectItem value={voice.id}>
+      {voice.description ? (
+        <span className="flex items-baseline gap-1.5">
+          {voice.name}
+          <span className="text-muted-foreground text-xs">{voice.description}</span>
+        </span>
+      ) : (
+        voice.name
+      )}
+    </SelectItem>
   );
 }
 

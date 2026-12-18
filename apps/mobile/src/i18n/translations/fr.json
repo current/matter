@@ -19199,5 +19199,28 @@
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
   "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
   "55272c85151eeee6": "Masquer les appels d’outils",
-  "fa1b87c20ed2ba8c": "Afficher les appels d’outils"
+  "fa1b87c20ed2ba8c": "Afficher les appels d’outils",
+  "c65ff3aff6cb1654": "Voice Library",
+  "6ffbbfc6f32ddbf8": "Vos voix",
+  "8e5159eb8f800c43": "Recherchez parmi les voix publiques d’ElevenLabs. Une voix de la bibliothèque parle sans être ajoutée à votre compte.",
+  "74238c0ea2fd41fc": "Voix",
+  "6f2e1ef15fa0a38d": "Connectez-vous à l’ordinateur utilisé par Voice Mode pour rechercher dans sa Voice Library.",
+  "3c0f2c3701b6bcfb": "Aucune clé ElevenLabs",
+  "b2e98bc981e82287": [
+    "Ajoutez une clé ElevenLabs dans les réglages Voix de Matter sur ",
+    ["machine"],
+    " pour rechercher dans la Voice Library."
+  ],
+  "1146baf81ef51fda": "Recherche impossible",
+  "3c1e6432a508fa5c": [
+    ["machine"],
+    " n’a pas pu joindre la Voice Library. Vérifiez la connexion et réessayez."
+  ],
+  "fefb368358c56125": "Essayez un autre nom, accent ou style.",
+  "618bf1a8205719de": [
+    "Voice Mode sur ",
+    ["machine"],
+    " parle avec la voix cochée. Les voix marquées de crédits coûtent plus cher à l’usage."
+  ],
+  "653174c7ad0b469b": [["rate"], "× crédits"]
 }

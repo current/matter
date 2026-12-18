@@ -18,7 +18,10 @@ export function MGroupedScreen({
   readonly keyboard?: boolean;
   /** For a form that scrolls to its first error. */
   readonly scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  /** For a list that pages in more rows as the reader nears its end. */
+  readonly onNearEnd?: () => void;
 }) {
+  const onNearEnd = props.onNearEnd;
   const reach = useUnderBarReach();
   return (
     <NativeScrollView
@@ -28,6 +31,17 @@ export function MGroupedScreen({
       keyboardShouldPersistTaps={props.keyboard ? "handled" : undefined}
       keyboardDismissMode={props.keyboard ? "interactive" : undefined}
       refreshControl={props.refreshControl}
+      scrollEventThrottle={onNearEnd ? 100 : undefined}
+      onScroll={
+        onNearEnd
+          ? (event) => {
+              const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+              if (contentSize.height - contentOffset.y - layoutMeasurement.height < 600) {
+                onNearEnd();
+              }
+            }
+          : undefined
+      }
       style={[{ flex: 1, backgroundColor: MatterColors.groupedBackground }, reach.frame]}
       contentContainerStyle={[{ paddingTop: 8, paddingBottom: 24 }, reach.content]}
     >

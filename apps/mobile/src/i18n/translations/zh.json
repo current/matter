@@ -17755,5 +17755,24 @@
   "eb1790e015a8b351": ["+", ["percent"], "% 即将重置"],
   "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"],
   "55272c85151eeee6": "隐藏工具调用",
-  "fa1b87c20ed2ba8c": "显示工具调用"
+  "fa1b87c20ed2ba8c": "显示工具调用",
+  "c65ff3aff6cb1654": "Voice Library",
+  "6ffbbfc6f32ddbf8": "你的声音",
+  "8e5159eb8f800c43": "搜索 ElevenLabs 的公开声音。库中的声音无需添加到你的账户即可使用。",
+  "74238c0ea2fd41fc": "声音",
+  "6f2e1ef15fa0a38d": "连接到 Voice Mode 使用的电脑以搜索 Voice Library。",
+  "3c0f2c3701b6bcfb": "没有 ElevenLabs 密钥",
+  "b2e98bc981e82287": [
+    "在 ",
+    ["machine"],
+    " 上 Matter 的语音设置中添加 ElevenLabs 密钥以搜索 Voice Library。"
+  ],
+  "1146baf81ef51fda": "无法搜索",
+  "3c1e6432a508fa5c": [["machine"], " 无法连接 Voice Library。请检查连接后重试。"],
+  "fefb368358c56125": "换个名称、口音或风格试试。",
+  "618bf1a8205719de": [
+    ["machine"],
+    " 上的 Voice Mode 使用勾选的声音朗读。标有额度的声音消耗更多额度。"
+  ],
+  "653174c7ad0b469b": [["rate"], "× 额度"]
 }

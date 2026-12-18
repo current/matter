@@ -879,6 +879,7 @@ export function buildServerTtsPreferences(
     elevenlabsModel: settings.elevenlabsModel,
     elevenlabsVoice: settings.elevenlabsVoice,
     customVoiceId: settings.elevenlabsCustomVoiceId,
+    customVoiceName: settings.elevenlabsCustomVoiceId ? settings.elevenlabsCustomVoiceName : "",
     stability: settings.elevenlabsStability,
     similarityBoost: settings.elevenlabsSimilarityBoost,
     style: settings.elevenlabsStyle,
@@ -919,6 +920,7 @@ export function buildRelaySpeakOptions(
     ttsProvider: "elevenlabs",
     elevenlabsVoice: voice,
     elevenlabsCustomVoiceId: "",
+    elevenlabsCustomVoiceName: "",
   });
 }
 

@@ -16,6 +16,7 @@ import { LicenseScreen, LicensesScreen, licenseTitle } from "./LicensesScreens";
 import { NotificationsScreen } from "./NotificationsScreen";
 import { StorageScreen } from "./StorageScreen";
 import { VoiceCloudProviderScreen, VoiceCloudScreen } from "./voice/VoiceCloudScreens";
+import { VoiceLibraryScreen } from "./voice/VoiceLibraryScreen";
 import { VoiceModelsScreen } from "./voice/VoiceModelsScreen";
 import { VoiceScreen } from "./voice/VoiceScreen";
 
@@ -23,6 +24,8 @@ export type SystemPagesParamList = {
   Notifications: undefined;
   Voice: undefined;
   VoiceModels: { readonly environmentId: string };
+  /** ElevenLabs' public voices, searched with that machine's key. */
+  VoiceLibrary: { readonly environmentId: string; readonly selectedVoiceId: string | null };
   /** A machine's cloud transcription providers. */
   VoiceCloud: { readonly environmentId: string };
   /** One provider's key (and model, for routed providers). `enable` makes it the method on save. */
@@ -60,6 +63,12 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       name="VoiceModels"
       component={VoiceModelsScreen}
       options={pageOptions(gt`Transcription Model`)}
+    />,
+    <Stack.Screen
+      key="VoiceLibrary"
+      name="VoiceLibrary"
+      component={VoiceLibraryScreen}
+      options={pageOptions(gt`Voice Library`)}
     />,
     <Stack.Screen
       key="VoiceCloud"

@@ -18972,5 +18972,28 @@
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
   "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
   "55272c85151eeee6": "Dölj verktygsanrop",
-  "fa1b87c20ed2ba8c": "Visa verktygsanrop"
+  "fa1b87c20ed2ba8c": "Visa verktygsanrop",
+  "c65ff3aff6cb1654": "Voice Library",
+  "6ffbbfc6f32ddbf8": "Dina röster",
+  "8e5159eb8f800c43": "Sök bland ElevenLabs offentliga röster. En röst från biblioteket talar utan att läggas till i ditt konto.",
+  "74238c0ea2fd41fc": "Röster",
+  "6f2e1ef15fa0a38d": "Anslut till datorn som Voice Mode använder för att söka i Voice Library.",
+  "3c0f2c3701b6bcfb": "Ingen ElevenLabs-nyckel",
+  "b2e98bc981e82287": [
+    "Lägg till en ElevenLabs-nyckel i Matters röstinställningar på ",
+    ["machine"],
+    " för att söka i Voice Library."
+  ],
+  "1146baf81ef51fda": "Det gick inte att söka",
+  "3c1e6432a508fa5c": [
+    ["machine"],
+    " nådde inte Voice Library. Kontrollera anslutningen och försök igen."
+  ],
+  "fefb368358c56125": "Prova ett annat namn, en annan accent eller stil.",
+  "618bf1a8205719de": [
+    "Voice Mode på ",
+    ["machine"],
+    " talar med den markerade rösten. Röster märkta med krediter kostar mer att tala med."
+  ],
+  "653174c7ad0b469b": [["rate"], "× krediter"]
 }

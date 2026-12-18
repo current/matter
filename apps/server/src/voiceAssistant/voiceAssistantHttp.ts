@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  MATTER_VOICE_LIBRARY_PATH,
   MATTER_VOICE_VOICES_PATH,
   type EnvironmentAuthInvalidError,
   type EnvironmentInternalError,
@@ -35,6 +36,7 @@ import { makeVoiceRuntimeRoute } from "../matter/voiceRuntime/voiceRuntimeWs.ts"
 import { decodeVoiceTranscriptMessage } from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
 import { encodeVoiceTurnStream, makeVoiceTurnStream } from "./voiceTurnStream.ts";
 import * as VoiceTtsService from "./VoiceTtsService.ts";
+import { readVoiceLibraryQuery } from "./voicePicker.ts";
 
 const NO_STORE_HEADERS = {
   "cache-control": "no-store",
@@ -182,6 +184,7 @@ const VoiceConfigRequestSchema = Schema.Struct({
   elevenlabsVoice: Schema.optional(Schema.String),
   deepgramVoice: Schema.optional(Schema.String),
   customVoiceId: Schema.optional(Schema.String),
+  customVoiceName: Schema.optional(Schema.String),
   stability: Schema.optional(Schema.Number),
   similarityBoost: Schema.optional(Schema.Number),
   style: Schema.optional(Schema.Number),
@@ -497,8 +500,33 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       MATTER_VOICE_VOICES_PATH,
       Effect.gen(function* () {
         yield* authenticateOperate();
-        const voices = yield* tts.listVoices;
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        // A bot's own voice, which the picker names even when the account doesn't list it.
+        const include = new URL(request.url, "http://local").searchParams.get("include");
+        const voices = yield* tts.listVoices({ include });
         return HttpServerResponse.jsonUnsafe(voices, { headers: NO_STORE_HEADERS });
+      }).pipe(catchAuthErrors),
+    );
+
+    const voiceLibraryRoute = HttpRouter.add(
+      "GET",
+      MATTER_VOICE_LIBRARY_PATH,
+      Effect.gen(function* () {
+        yield* authenticateOperate();
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const query = readVoiceLibraryQuery(new URL(request.url, "http://local").searchParams);
+        return yield* tts.searchVoiceLibrary(query).pipe(
+          Effect.map((page) => HttpServerResponse.jsonUnsafe(page, { headers: NO_STORE_HEADERS })),
+          Effect.catchTags({
+            VoiceLibraryRequestError: (error) =>
+              Effect.succeed(
+                HttpServerResponse.jsonUnsafe(
+                  { error: "library_failed", status: error.status },
+                  { status: 502, headers: NO_STORE_HEADERS },
+                ),
+              ),
+          }),
+        );
       }).pipe(catchAuthErrors),
     );
 
@@ -589,6 +617,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       credentialsStatusRoute,
       configGetRoute,
       voicesRoute,
+      voiceLibraryRoute,
       configSaveRoute,
       configPutRoute,
       makeVoiceAssistantFluxRoute(tts),

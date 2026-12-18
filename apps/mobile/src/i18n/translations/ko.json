@@ -18208,5 +18208,27 @@
   "eb1790e015a8b351": ["+", ["percent"], "% 곧 초기화됨"],
   "8e371011c030c973": [["duration"], " 후 +", ["percent"], "%"],
   "55272c85151eeee6": "도구 호출 숨기기",
-  "fa1b87c20ed2ba8c": "도구 호출 보기"
+  "fa1b87c20ed2ba8c": "도구 호출 보기",
+  "c65ff3aff6cb1654": "Voice Library",
+  "6ffbbfc6f32ddbf8": "내 음성",
+  "8e5159eb8f800c43": "ElevenLabs의 공개 음성을 검색하세요. 라이브러리 음성은 계정에 추가하지 않아도 말할 수 있습니다.",
+  "74238c0ea2fd41fc": "음성",
+  "6f2e1ef15fa0a38d": "Voice Library를 검색하려면 Voice Mode가 사용하는 컴퓨터에 연결하세요.",
+  "3c0f2c3701b6bcfb": "ElevenLabs 키 없음",
+  "b2e98bc981e82287": [
+    "Voice Library를 검색하려면 ",
+    ["machine"],
+    "의 Matter 음성 설정에서 ElevenLabs 키를 추가하세요."
+  ],
+  "1146baf81ef51fda": "검색할 수 없음",
+  "3c1e6432a508fa5c": [
+    ["machine"],
+    "에서 Voice Library에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요."
+  ],
+  "fefb368358c56125": "다른 이름, 억양 또는 스타일을 시도해 보세요.",
+  "618bf1a8205719de": [
+    ["machine"],
+    "의 Voice Mode는 체크된 음성으로 말합니다. 크레딧이 표시된 음성은 더 많이 듭니다."
+  ],
+  "653174c7ad0b469b": ["크레딧 ", ["rate"], "×"]
 }

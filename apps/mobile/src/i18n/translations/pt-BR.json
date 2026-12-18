@@ -19087,5 +19087,28 @@
   "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
   "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]],
   "55272c85151eeee6": "Ocultar chamadas de ferramentas",
-  "fa1b87c20ed2ba8c": "Mostrar chamadas de ferramentas"
+  "fa1b87c20ed2ba8c": "Mostrar chamadas de ferramentas",
+  "c65ff3aff6cb1654": "Voice Library",
+  "6ffbbfc6f32ddbf8": "Suas vozes",
+  "8e5159eb8f800c43": "Pesquise as vozes públicas do ElevenLabs. Uma voz da biblioteca fala sem ser adicionada à sua conta.",
+  "74238c0ea2fd41fc": "Vozes",
+  "6f2e1ef15fa0a38d": "Conecte-se ao computador que o Voice Mode usa para pesquisar a Voice Library.",
+  "3c0f2c3701b6bcfb": "Sem chave do ElevenLabs",
+  "b2e98bc981e82287": [
+    "Adicione uma chave do ElevenLabs nos ajustes de voz do Matter em ",
+    ["machine"],
+    " para pesquisar a Voice Library."
+  ],
+  "1146baf81ef51fda": "Não foi possível pesquisar",
+  "3c1e6432a508fa5c": [
+    ["machine"],
+    " não conseguiu acessar a Voice Library. Verifique a conexão e tente novamente."
+  ],
+  "fefb368358c56125": "Tente outro nome, sotaque ou estilo.",
+  "618bf1a8205719de": [
+    "O Voice Mode em ",
+    ["machine"],
+    " fala com a voz marcada. Vozes marcadas com créditos custam mais para falar."
+  ],
+  "653174c7ad0b469b": [["rate"], "× créditos"]
 }

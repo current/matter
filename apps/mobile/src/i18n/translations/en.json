@@ -18835,5 +18835,28 @@
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
   "55272c85151eeee6": "Hide Tool Calls",
-  "fa1b87c20ed2ba8c": "Show Tool Calls"
+  "fa1b87c20ed2ba8c": "Show Tool Calls",
+  "c65ff3aff6cb1654": "Voice Library",
+  "6ffbbfc6f32ddbf8": "Your Voices",
+  "8e5159eb8f800c43": "Search ElevenLabs' public voices. A library voice speaks without being added to your account.",
+  "74238c0ea2fd41fc": "Voices",
+  "6f2e1ef15fa0a38d": "Connect to the computer Voice Mode uses to search its Voice Library.",
+  "3c0f2c3701b6bcfb": "No ElevenLabs Key",
+  "b2e98bc981e82287": [
+    "Add an ElevenLabs key in Matter's Voice settings on ",
+    ["machine"],
+    " to search the Voice Library."
+  ],
+  "1146baf81ef51fda": "Couldn't Search",
+  "3c1e6432a508fa5c": [
+    ["machine"],
+    " couldn't reach the Voice Library. Check the connection and try again."
+  ],
+  "fefb368358c56125": "Try another name, accent or style.",
+  "618bf1a8205719de": [
+    "Voice Mode on ",
+    ["machine"],
+    " speaks in the checked voice. Voices marked with credits cost more to speak."
+  ],
+  "653174c7ad0b469b": [["rate"], "× credits"]
 }

@@ -88,6 +88,10 @@ function normalizeVoiceAssistantSettings(
       parsed.elevenlabsCustomVoiceId,
       base.elevenlabsCustomVoiceId,
     ),
+    elevenlabsCustomVoiceName:
+      typeof parsed.elevenlabsCustomVoiceName === "string"
+        ? parsed.elevenlabsCustomVoiceName.trim().slice(0, 100)
+        : base.elevenlabsCustomVoiceName,
     elevenlabsStability: clampRounded(parsed.elevenlabsStability, 0, 1, base.elevenlabsStability),
     elevenlabsSimilarityBoost: clampRounded(
       parsed.elevenlabsSimilarityBoost,

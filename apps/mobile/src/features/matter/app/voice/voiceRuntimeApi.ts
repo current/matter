@@ -2,7 +2,10 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import {
   MATTER_VOICE_CONFIG_PATH,
+  MATTER_VOICE_LIBRARY_PATH,
   MATTER_VOICE_VOICES_PATH,
+  type MatterVoiceLibraryPage,
+  type MatterVoiceLibraryQuery,
   type MatterVoiceList,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -155,14 +158,43 @@ export function readVoiceList(prepared: PreparedConnection, signal?: AbortSignal
   );
 }
 
-/** Saves the machine's Voice Mode voice; a preset replaces any custom voice set on the Mac. */
-export function saveVoice(prepared: PreparedConnection, voiceId: string, custom: boolean) {
+/**
+ * Saves the machine's Voice Mode voice; a preset replaces any custom voice set on the Mac. A voice
+ * from the account or the Voice Library keeps its name, which the machine can't look up offline.
+ */
+export function saveVoice(
+  prepared: PreparedConnection,
+  voice: { readonly id: string; readonly name: string; readonly preset: boolean },
+) {
   return request(prepared, {
     method: "POST",
     path: MATTER_VOICE_CONFIG_PATH,
     body: JSON.stringify(
-      custom ? { customVoiceId: voiceId } : { elevenlabsVoice: voiceId, customVoiceId: "" },
+      voice.preset
+        ? { elevenlabsVoice: voice.id, customVoiceId: "" }
+        : { customVoiceId: voice.id, customVoiceName: voice.name },
     ),
     read: async () => undefined,
   });
+}
+
+/** One page of ElevenLabs' public Voice Library, searched with the machine's key. */
+export function readVoiceLibrary(
+  prepared: PreparedConnection,
+  query: MatterVoiceLibraryQuery,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  return request(
+    prepared,
+    {
+      method: "GET",
+      path: `${MATTER_VOICE_LIBRARY_PATH}?${params.toString()}`,
+      read: async (response) => (await response.json()) as MatterVoiceLibraryPage,
+    },
+    signal,
+  );
 }

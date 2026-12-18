@@ -1,7 +1,12 @@
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
-import type { MatterVoiceList } from "@t3tools/contracts";
+import type {
+  MatterVoiceLibraryPage,
+  MatterVoiceLibraryQuery,
+  MatterVoiceList,
+} from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -34,8 +39,11 @@ import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   type ElevenLabsVoiceDetail,
+  readElevenLabsAccountPage,
   readElevenLabsVoiceDetail,
-  voicePickerIds,
+  readVoiceLibraryPage,
+  voiceLibraryUrl,
+  voicePickerExtraIds,
   voicePickerList,
 } from "./voicePicker.ts";
 
@@ -57,6 +65,10 @@ const DEEPGRAM_SPEAK_URL = "https://api.deepgram.com/v1/speak";
 const DEEPGRAM_LISTEN_URL = "https://api.deepgram.com/v1/listen";
 const ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech";
 const ELEVENLABS_VOICES_URL = "https://api.elevenlabs.io/v1/voices";
+const ELEVENLABS_ACCOUNT_VOICES_URL = "https://api.elevenlabs.io/v2/voices";
+/** The account's voices are read at most this often, and at most this many pages of 100. */
+const ACCOUNT_VOICES_TTL_MS = 5 * 60_000;
+const ACCOUNT_VOICES_MAX_PAGES = 5;
 // ElevenLabs answers HTTP 400 when optimize_streaming_latency is sent with a v3 or v4 model.
 export const elevenLabsStreamUrl = (voice: string, model: ElevenLabsTtsModel) =>
   `${ELEVENLABS_TTS_URL}/${encodeURIComponent(voice)}/stream?output_format=mp3_44100_64${
@@ -139,6 +151,18 @@ export class VoiceTtsSynthesisError extends Schema.TaggedError<VoiceTtsSynthesis
 
 const isVoiceTtsSynthesisError = Schema.is(VoiceTtsSynthesisError);
 
+/** ElevenLabs' Voice Library couldn't be searched (network, or an HTTP error from ElevenLabs). */
+export class VoiceLibraryRequestError extends Schema.TaggedError<VoiceLibraryRequestError>()(
+  "VoiceLibraryRequestError",
+  { status: Schema.NullOr(Schema.Number), cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return this.status === null
+      ? "Searching the ElevenLabs Voice Library failed."
+      : `Searching the ElevenLabs Voice Library failed with HTTP ${this.status}.`;
+  }
+}
+
 // oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvOpenAiKey = Config.String("OPENAI_API_KEY").pipe(
   Config.withDefault(""),
@@ -204,6 +228,7 @@ export interface VoiceServerTtsPreferencesPatch {
   readonly elevenlabsVoice?: string | undefined;
   readonly deepgramVoice?: string | undefined;
   readonly customVoiceId?: string | undefined;
+  readonly customVoiceName?: string | undefined;
   readonly stability?: number | undefined;
   readonly similarityBoost?: number | undefined;
   readonly style?: number | undefined;
@@ -218,6 +243,7 @@ const VoiceConfigJsonSchema = Schema.fromJsonString(
     elevenlabsVoice: Schema.optional(Schema.String),
     deepgramVoice: Schema.optional(Schema.String),
     customVoiceId: Schema.optional(Schema.String),
+    customVoiceName: Schema.optional(Schema.String),
     stability: Schema.optional(Schema.Number),
     similarityBoost: Schema.optional(Schema.Number),
     style: Schema.optional(Schema.Number),
@@ -262,8 +288,17 @@ export class VoiceTtsService extends Context.Service<
     ) => Effect.Effect<VoiceCredentialsStatus>;
     readonly getCredentialsStatus: Effect.Effect<VoiceCredentialsStatus>;
     readonly getTtsPreferences: Effect.Effect<VoiceServerTtsPreferences>;
-    /** Voice Mode's voice picker, with ElevenLabs' free preview clip for each voice. */
-    readonly listVoices: Effect.Effect<MatterVoiceList>;
+    /**
+     * Voice Mode's voice picker (Matter's presets and the account's voices), with ElevenLabs'
+     * free preview clip for each; `include` also describes one more voice, such as a bot's.
+     */
+    readonly listVoices: (options?: {
+      readonly include?: string | null;
+    }) => Effect.Effect<MatterVoiceList>;
+    /** One page of ElevenLabs' public Voice Library; unavailable without a key. */
+    readonly searchVoiceLibrary: (
+      query: MatterVoiceLibraryQuery,
+    ) => Effect.Effect<MatterVoiceLibraryPage, VoiceLibraryRequestError>;
     readonly saveTtsPreferences: (
       patch: VoiceServerTtsPreferencesPatch,
     ) => Effect.Effect<VoiceServerTtsPreferences>;
@@ -404,6 +439,14 @@ function sanitizeCustomElevenLabsVoiceId(
   return matchElevenLabsVoice(value) ?? matchElevenLabsVoice(fallback) ?? "";
 }
 
+/** A name a client sent for the custom voice: one plain line, kept short. */
+function sanitizeCustomVoiceName(value: string | undefined): string {
+  return (value ?? "")
+    .replace(/\p{Cc}/gu, " ")
+    .trim()
+    .slice(0, 100);
+}
+
 function normalizeTtsPreferences(
   raw: VoiceServerTtsPreferencesPatch,
   base: VoiceServerTtsPreferences = DEFAULT_VOICE_SERVER_TTS_PREFERENCES,
@@ -426,6 +469,7 @@ function normalizeTtsPreferences(
     },
     baseVoiceSettings,
   );
+  const customVoiceId = sanitizeCustomElevenLabsVoiceId(raw.customVoiceId, base.customVoiceId);
   return {
     ttsProvider: provider ?? base.ttsProvider,
     elevenlabsModel: sanitizeElevenLabsModel(raw.elevenlabsModel, base.elevenlabsModel),
@@ -434,7 +478,16 @@ function normalizeTtsPreferences(
       raw.deepgramVoice === undefined
         ? base.deepgramVoice
         : (matchDeepgramVoice(raw.deepgramVoice) ?? ""),
-    customVoiceId: sanitizeCustomElevenLabsVoiceId(raw.customVoiceId, base.customVoiceId),
+    customVoiceId,
+    // A new custom voice drops the old one's name unless the client names it (older ones don't).
+    customVoiceName:
+      raw.customVoiceName !== undefined
+        ? customVoiceId
+          ? sanitizeCustomVoiceName(raw.customVoiceName)
+          : ""
+        : customVoiceId && customVoiceId === base.customVoiceId
+          ? sanitizeCustomVoiceName(base.customVoiceName)
+          : "",
     stability: voiceSettings.stability,
     similarityBoost: voiceSettings.similarityBoost,
     style: voiceSettings.style,
@@ -627,45 +680,116 @@ const make = Effect.gen(function* () {
   const saveDeepgramApiKey: VoiceTtsService["Service"]["saveDeepgramApiKey"] = (apiKey) =>
     saveCredentials({ deepgramApiKey: apiKey });
 
-  // Voice details never change for an ID, so each is read once per process (reads are free).
+  // A voice's details barely change, so each is read once per process (reads are free).
   const voiceDetails = new Map<string, ElevenLabsVoiceDetail>();
-  const readVoiceDetail = (apiKey: string, voiceId: string) =>
+  const elevenLabsGet = (apiKey: string, url: string) =>
     httpClient
       .execute(
-        HttpClientRequest.get(`${ELEVENLABS_VOICES_URL}/${encodeURIComponent(voiceId)}`).pipe(
+        HttpClientRequest.get(url).pipe(
           HttpClientRequest.setHeader("xi-api-key", apiKey),
           HttpClientRequest.setHeader("accept", "application/json"),
         ),
       )
       .pipe(
-        Effect.flatMap((response) =>
-          response.status >= 200 && response.status < 300 ? response.json : Effect.succeed(null),
-        ),
-        Effect.map(readElevenLabsVoiceDetail),
-        Effect.tap((detail) =>
-          Effect.sync(() => {
-            if (detail) voiceDetails.set(voiceId, detail);
-          }),
-        ),
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
         Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-        Effect.timeoutOrElse({ duration: "8 seconds", orElse: () => Effect.void }),
-        Effect.ignore,
       );
+  const readVoiceDetail = (apiKey: string, voiceId: string) =>
+    elevenLabsGet(apiKey, `${ELEVENLABS_VOICES_URL}/${encodeURIComponent(voiceId)}`).pipe(
+      Effect.flatMap((response) =>
+        response.status >= 200 && response.status < 300 ? response.json : Effect.succeed(null),
+      ),
+      Effect.map(readElevenLabsVoiceDetail),
+      Effect.tap((detail) =>
+        Effect.sync(() => {
+          if (detail) voiceDetails.set(voiceId, detail);
+        }),
+      ),
+      Effect.timeoutOrElse({ duration: "8 seconds", orElse: () => Effect.void }),
+      Effect.ignore,
+    );
 
-  const listVoices: VoiceTtsService["Service"]["listVoices"] = Effect.gen(function* () {
+  // The account's own voices, paged through once per few minutes and per key.
+  let accountVoices: {
+    readonly apiKey: string;
+    readonly at: number;
+    readonly ids: ReadonlyArray<string>;
+  } | null = null;
+  const readAccountVoiceIds = Effect.fn("VoiceTtsService.readAccountVoiceIds")(function* (
+    apiKey: string,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    if (accountVoices?.apiKey === apiKey && now - accountVoices.at < ACCOUNT_VOICES_TTL_MS) {
+      return accountVoices.ids;
+    }
+    const ids: Array<string> = [];
+    let token: string | null = null;
+    for (let page = 0; page < ACCOUNT_VOICES_MAX_PAGES; page += 1) {
+      const url: string = `${ELEVENLABS_ACCOUNT_VOICES_URL}?page_size=100${
+        token ? `&next_page_token=${encodeURIComponent(token)}` : ""
+      }`;
+      const response = yield* elevenLabsGet(apiKey, url);
+      if (response.status < 200 || response.status >= 300) break;
+      const body = readElevenLabsAccountPage(yield* response.json);
+      for (const voice of body.voices) {
+        voiceDetails.set(voice.id, voice.detail);
+        if (!ids.includes(voice.id)) ids.push(voice.id);
+      }
+      token = body.nextPageToken;
+      if (token === null) break;
+    }
+    accountVoices = { apiKey, at: now, ids };
+    return ids;
+  });
+
+  const listVoices: VoiceTtsService["Service"]["listVoices"] = Effect.fn(
+    "VoiceTtsService.listVoices",
+  )(function* (options) {
     const [preferences, apiKey] = yield* Effect.all([getTtsPreferences, resolveElevenLabsKey()], {
       concurrency: "unbounded",
     });
-    if (apiKey) {
-      yield* Effect.forEach(
-        voicePickerIds(preferences).filter((id) => !voiceDetails.has(id)),
-        (id) => readVoiceDetail(apiKey, id),
-        { concurrency: "unbounded", discard: true },
-      );
+    const include = options?.include?.trim() || null;
+    if (!apiKey) {
+      return voicePickerList({ preferences, available: false, details: voiceDetails, include });
     }
-    return voicePickerList({ preferences, available: apiKey !== null, details: voiceDetails });
-  }).pipe(Effect.withSpan("VoiceTtsService.listVoices"));
+    // Without the account's list the presets still show, as before it existed.
+    const accountIds = yield* readAccountVoiceIds(apiKey).pipe(
+      Effect.timeoutOrElse({ duration: "8 seconds", orElse: () => Effect.succeed([]) }),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+    yield* Effect.forEach(
+      [...ELEVENLABS_VOICE_IDS, ...voicePickerExtraIds(preferences, accountIds, include)].filter(
+        (id) => !voiceDetails.has(id),
+      ),
+      (id) => readVoiceDetail(apiKey, id),
+      { concurrency: "unbounded", discard: true },
+    );
+    return voicePickerList({
+      preferences,
+      available: true,
+      details: voiceDetails,
+      accountIds,
+      include,
+    });
+  });
+
+  const searchVoiceLibrary: VoiceTtsService["Service"]["searchVoiceLibrary"] = Effect.fn(
+    "VoiceTtsService.searchVoiceLibrary",
+  )(function* (query) {
+    const apiKey = yield* resolveElevenLabsKey();
+    if (!apiKey) return { voices: [], hasMore: false, available: false };
+    const response = yield* elevenLabsGet(apiKey, voiceLibraryUrl(query)).pipe(
+      Effect.timeout("10 seconds"),
+      Effect.mapError((cause) => new VoiceLibraryRequestError({ status: null, cause })),
+    );
+    if (response.status < 200 || response.status >= 300) {
+      return yield* new VoiceLibraryRequestError({ status: response.status });
+    }
+    const json = yield* response.json.pipe(
+      Effect.mapError((cause) => new VoiceLibraryRequestError({ status: response.status, cause })),
+    );
+    return readVoiceLibraryPage(json);
+  });
 
   /** Preferred provider first (when the server default names one), then the auto order. */
   const autoProviderOrder = (preferences: VoiceServerTtsPreferences) => {
@@ -1069,6 +1193,7 @@ const make = Effect.gen(function* () {
     getCredentialsStatus,
     getTtsPreferences,
     listVoices,
+    searchVoiceLibrary,
     saveTtsPreferences,
     resolveDeepgramApiKey: resolveDeepgramKey,
     resolveElevenLabsApiKey: resolveElevenLabsKey,

@@ -19199,5 +19199,28 @@
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
   "55272c85151eeee6": "Tool-Aufrufe ausblenden",
-  "fa1b87c20ed2ba8c": "Tool-Aufrufe anzeigen"
+  "fa1b87c20ed2ba8c": "Tool-Aufrufe anzeigen",
+  "c65ff3aff6cb1654": "Voice Library",
+  "6ffbbfc6f32ddbf8": "Ihre Stimmen",
+  "8e5159eb8f800c43": "Durchsuchen Sie die öffentlichen Stimmen von ElevenLabs. Eine Stimme aus der Bibliothek spricht, ohne zu Ihrem Konto hinzugefügt zu werden.",
+  "74238c0ea2fd41fc": "Stimmen",
+  "6f2e1ef15fa0a38d": "Verbinden Sie sich mit dem Computer, den Voice Mode nutzt, um seine Voice Library zu durchsuchen.",
+  "3c0f2c3701b6bcfb": "Kein ElevenLabs-Schlüssel",
+  "b2e98bc981e82287": [
+    "Fügen Sie in den Spracheinstellungen von Matter auf ",
+    ["machine"],
+    " einen ElevenLabs-Schlüssel hinzu, um die Voice Library zu durchsuchen."
+  ],
+  "1146baf81ef51fda": "Suche fehlgeschlagen",
+  "3c1e6432a508fa5c": [
+    ["machine"],
+    " konnte die Voice Library nicht erreichen. Prüfen Sie die Verbindung und versuchen Sie es erneut."
+  ],
+  "fefb368358c56125": "Versuchen Sie einen anderen Namen, Akzent oder Stil.",
+  "618bf1a8205719de": [
+    "Voice Mode auf ",
+    ["machine"],
+    " spricht mit der markierten Stimme. Stimmen mit Credit-Angabe kosten beim Sprechen mehr."
+  ],
+  "653174c7ad0b469b": [["rate"], "× Credits"]
 }
