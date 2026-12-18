@@ -14,15 +14,18 @@ import {
 } from "@t3tools/contracts";
 import { part, plural, useGT } from "gt-react";
 import { BotIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
+import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
+import { measureShimmer } from "../../lib/matterShimmer";
+import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
   brandProviderInstanceEntries,
   deriveProviderInstanceEntries,
   shouldShowInstanceBadge,
 } from "../../providerInstances";
 import { serverEnvironment } from "../../state/server";
-import { observeVisibleAnimation } from "../../lib/visibleAnimation";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
@@ -89,6 +92,7 @@ export function MatterSubagentRowContent(props: {
   readonly remote: OrchestrationV2RemoteTaskChild | undefined;
   readonly title: string;
   readonly detail: string | null;
+  readonly attention?: boolean | undefined;
   readonly status: Status;
   /** A finished-task notice: what happened and when, in place of the live timer. */
   readonly event?: { readonly label: string; readonly timestamp: string } | undefined;
@@ -98,61 +102,63 @@ export function MatterSubagentRowContent(props: {
   const gt = useGT();
   const provider = useMatterSubagentProvider(props);
   const tone = matterSubagentTone(props.status);
+  const running = tone === "running" && !props.attention;
   const meta = props.remote ? gt`on ${{ environment: props.remote.label }}` : provider.account;
-  const pathDetail =
-    props.detail !== null && props.detail.includes("/") && !props.detail.includes(" ");
-  // A path's middle truncation clips in scroll containers, which `background-clip: text` paints
-  // blank, so a path step leaves the glint on the name.
-  const glint = tone !== "running" ? null : props.detail === null || pathDetail ? "name" : "detail";
+  const settledPathDetail =
+    !running && props.detail !== null && props.detail.includes("/") && !props.detail.includes(" ");
+  const glint = !running ? null : props.detail === null ? "name" : "detail";
+  const [detailArrived, setDetailArrived] = useState(false);
+  const [prevDetail, setPrevDetail] = useState(props.detail);
+  if (props.detail !== prevDetail) {
+    setDetailArrived(prevDetail === null && props.detail !== null);
+    setPrevDetail(props.detail);
+  }
+  const stateLabel = props.event
+    ? props.event.label
+    : tone === "failed"
+      ? gt({ context: "subagent status" })`Failed`
+      : tone === "stopped"
+        ? gt({ context: "subagent status" })`Stopped`
+        : tone === "idle"
+          ? gt({ context: "subagent status" })`Idle`
+          : "";
   return (
     <>
       <MatterSubagentMark driver={provider.driver} live={tone === "running"} />
       <span data-matter-subagent-text data-tone={tone}>
-        <span data-matter-subagent-title>
-          {/* Like the Timeline's nested rows, a running subagent glints on its step, or on its
-              name while it has none. */}
+        <span
+          ref={glint === "name" ? observeVisibleAnimation : undefined}
+          data-matter-subagent-title
+        >
           <span
-            ref={glint === "name" ? observeVisibleAnimation : undefined}
+            ref={glint === "name" ? measureShimmer : undefined}
             data-matter-subagent-name
-            data-matter-pulse={glint === "name" || undefined}
+            data-matter-shimmer={glint === "name" || undefined}
           >
             {props.title}
           </span>
           {meta ? <span data-matter-subagent-meta>{meta}</span> : null}
         </span>
-        {props.detail === null ? null : (
+        {settledPathDetail ? (
           <span data-matter-subagent-detail>
-            {pathDetail ? (
-              <MiddleTruncate value={props.detail} showTitle={false} className="flex" />
-            ) : glint === "detail" ? (
-              <span ref={observeVisibleAnimation} data-matter-pulse>
-                {props.detail}
-              </span>
-            ) : (
-              props.detail
-            )}
+            <MiddleTruncate value={props.detail} showTitle={false} className="flex" />
+          </span>
+        ) : (
+          <span
+            data-matter-subagent-detail
+            data-detail-enter={detailArrived || undefined}
+            hidden={props.detail === null}
+          >
+            <MatterLiveText text={props.detail ?? ""} live={glint === "detail"} />
           </span>
         )}
       </span>
       <span data-matter-subagent-state data-tone={props.event ? "event" : tone}>
+        <MatterLiveText data-matter-subagent-state-label text={stateLabel} />
         {props.event ? (
-          <>
-            <span>{props.event.label}</span>
-            <span data-matter-subagent-time>{props.event.timestamp}</span>
-          </>
-        ) : tone === "running" || tone === "done" ? (
+          <span data-matter-subagent-time>{props.event.timestamp}</span>
+        ) : tone === "idle" ? null : (
           <span data-matter-subagent-time>{props.elapsed}</span>
-        ) : (
-          <>
-            <span>
-              {tone === "failed"
-                ? gt({ context: "subagent status" })`Failed`
-                : tone === "stopped"
-                  ? gt({ context: "subagent status" })`Stopped`
-                  : gt({ context: "subagent status" })`Idle`}
-            </span>
-            {tone === "idle" ? null : <span data-matter-subagent-time>{props.elapsed}</span>}
-          </>
         )}
       </span>
       {props.openable ? (
@@ -205,17 +211,42 @@ export function MatterSubagentTally(props: {
   ].filter((part) => part !== null);
   // "2 subagents · 2 done" says the count twice; a settled batch needs no tally.
   const tally = parts.length === 1 && parts[0]?.tone === "done" ? [] : parts;
-  return tally.map((part) => (
-    <span
-      key={part.tone}
-      ref={part.tone === "running" ? observeVisibleAnimation : undefined}
-      data-matter-subagent-count
-      data-tone={part.tone}
-      data-matter-pulse={part.tone === "running" || undefined}
-    >
-      {part.text}
-    </span>
-  ));
+  // useMatterPresence snapshots items on key changes only, so keep each tone's latest text for exits.
+  const [lastText, setLastText] = useState<ReadonlyMap<string, string>>(
+    () => new Map(tally.map((item) => [item.tone, item.text])),
+  );
+  if (tally.some((item) => lastText.get(item.tone) !== item.text)) {
+    const next = new Map(lastText);
+    for (const item of tally) next.set(item.tone, item.text);
+    setLastText(next);
+  }
+  const presence = useMatterPresence(tally, (item) => item.tone);
+  return presence.entries.map(({ key, item, phase }) => {
+    const text = phase === "exit" ? (lastText.get(key) ?? item.text) : item.text;
+    return (
+      <span
+        key={key}
+        ref={(element) => {
+          if (phase === "enter" || phase === "exit") {
+            const name = phase === "enter" ? "matter-sub-count-in" : "matter-sub-count-out";
+            endWithoutAnimation(element, name, () =>
+              phase === "exit" ? presence.exited(key) : presence.entered(key),
+            );
+          }
+        }}
+        data-matter-subagent-count
+        data-tone={item.tone}
+        data-presence={phase === "steady" ? undefined : phase}
+        onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget || phase === "steady") return;
+          if (phase === "exit") presence.exited(key);
+          else presence.entered(key);
+        }}
+      >
+        <MatterLiveText text={text} live={item.tone === "running" && phase !== "exit"} />
+      </span>
+    );
+  });
 }
 
 export function MatterSubagentGroupHeader(props: {
@@ -252,7 +283,7 @@ export function MatterSubagentGroupHeader(props: {
         ))}
       </span>
       <span data-matter-subagent-heading>
-        <span data-matter-wl-verb>{props.label}</span>
+        <MatterLiveText data-matter-wl-verb text={props.label} />
         <MatterSubagentTally statuses={statuses} needYou={props.needYou} />
         <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
       </span>

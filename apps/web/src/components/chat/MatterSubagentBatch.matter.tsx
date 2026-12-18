@@ -6,6 +6,7 @@ import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { memo, use, useState } from "react";
 
+import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
 import { environmentThreadDetails } from "../../state/threads";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { AgentElapsed } from "./AgentElapsed";
@@ -59,6 +60,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
   const [expanded, setExpanded] = useState(() =>
     ctx.workGroupViewState.expandedEntries.has(groupId),
   );
+  const [motion, setMotion] = useState<"opening" | null>(null);
   const members = (row.subagents ?? [row.projectedItem]).flatMap(({ item }) =>
     item.type === "subagent" ? [item] : [],
   );
@@ -91,11 +93,17 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
     ctx.onToggleWorkEntry(row.id);
     if (open) ctx.workGroupViewState.expandedEntries.add(groupId);
     else ctx.workGroupViewState.expandedEntries.delete(groupId);
+    setMotion(open ? "opening" : null);
     setExpanded(open);
   };
   return (
     <WorkLogBlock continues={row.continuesWorkLog}>
-      <Collapsible open={expanded} onOpenChange={toggleExpanded} data-subagent-group>
+      <Collapsible
+        open={expanded}
+        onOpenChange={toggleExpanded}
+        data-subagent-group
+        data-matter-batch-motion={motion ?? undefined}
+      >
         <CollapsibleTrigger
           aria-label={label}
           aria-description={summarizeSubagentStatuses(
@@ -111,23 +119,67 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
             elapsed={<AgentElapsed agent={batchTiming(agents)} />}
           />
         </CollapsibleTrigger>
-        {/* Virtualized rows must settle before disclosure scroll anchoring resumes. */}
-        <CollapsiblePanel animate={false}>
-          {expanded ? (
-            <div>
-              {members.map((item) => (
-                <V2LifecycleRow
-                  key={item.id}
-                  environmentId={ctx.activeThreadEnvironmentId}
-                  item={item}
-                  runs={ctx.runs}
-                  onOpenThread={ctx.onOpenThread}
-                />
-              ))}
-            </div>
-          ) : null}
+        <CollapsiblePanel
+          onTransitionEnd={(event) => {
+            if (event.target === event.currentTarget && event.propertyName === "height") {
+              setMotion(null);
+            }
+          }}
+        >
+          <MatterSubagentBatchList members={members} />
         </CollapsiblePanel>
       </Collapsible>
     </WorkLogBlock>
   );
 });
+
+function MatterSubagentBatchList({
+  members,
+}: {
+  readonly members: ReadonlyArray<Extract<OrchestrationV2TurnItem, { type: "subagent" }>>;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const presence = useMatterPresence(members, (item) => item.id);
+  return (
+    <div data-matter-subagent-list>
+      {presence.entries.map(({ key, item, phase }) => {
+        const leaving = phase === "exit";
+        return (
+          <div
+            key={key}
+            ref={(element) => {
+              if (phase === "enter") {
+                endWithoutAnimation(element?.firstElementChild ?? null, "matter-sub-row-pop", () =>
+                  presence.entered(key),
+                );
+              } else if (phase === "exit") {
+                endWithoutAnimation(element, "matter-sub-row-close", () => presence.exited(key));
+              }
+            }}
+            data-matter-subagent-item
+            data-presence={phase === "steady" ? undefined : phase}
+            inert={leaving || undefined}
+            onAnimationEnd={(event) => {
+              if (phase === "enter" && event.animationName === "matter-sub-row-pop") {
+                presence.entered(key);
+              } else if (
+                phase === "exit" &&
+                event.target === event.currentTarget &&
+                event.animationName === "matter-sub-row-close"
+              ) {
+                presence.exited(key);
+              }
+            }}
+          >
+            <V2LifecycleRow
+              environmentId={ctx.activeThreadEnvironmentId}
+              item={item}
+              runs={ctx.runs}
+              onOpenThread={ctx.onOpenThread}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}

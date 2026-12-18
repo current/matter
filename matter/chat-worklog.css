@@ -307,7 +307,11 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 }
 /* Like the native work rows' verbs: muted once settled, full ink while something runs. */
 [data-matter-subagent-heading] [data-matter-wl-verb] {
+  flex: none;
   color: var(--muted-foreground);
+  transition:
+    color 160ms var(--matter-wl-ease),
+    opacity 160ms var(--matter-wl-ease);
 }
 [data-subagent-group]
   > button:has([data-matter-subagent-mark][data-live])
@@ -317,11 +321,16 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   opacity: 0.86;
 }
 [data-matter-subagent-count] {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
   color: var(--muted-foreground);
+  --matter-shimmer-glint: var(--foreground);
 }
 /* The Thought row's separator: one even space either side of the dot. */
 [data-matter-subagent-count]::before {
   content: "·";
+  flex: none;
   margin-inline: 0.3em;
 }
 [data-matter-subagent-count][data-tone="failed"] {
@@ -366,6 +375,11 @@ html:not(.dark) [data-matter-subagent-count][data-tone="attention"] {
   flex: none;
   place-items: center;
   color: var(--color-icon-muted);
+}
+[data-matter-subagent-mark] :is(svg, img) {
+  transition:
+    filter 200ms var(--matter-wl-ease),
+    opacity 200ms var(--matter-wl-ease);
 }
 [data-matter-subagent-mark]:not([data-live]) :is(svg, img) {
   filter: grayscale(1);
@@ -422,6 +436,9 @@ button[data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]):hover {
   text-overflow: ellipsis;
   font-weight: 400;
   color: var(--muted-foreground);
+  transition:
+    color 160ms var(--matter-wl-ease),
+    opacity 160ms var(--matter-wl-ease);
 }
 [data-matter-subagent-meta] {
   flex: none;
@@ -434,22 +451,34 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   color: var(--foreground);
   opacity: 0.86;
 }
-/* A running subagent's step glints (shimmer.css); with no plain step, its full-ink name takes a
-   dimmer band, since a brighter one can't show there. */
-[data-matter-subagent-name][data-matter-pulse] {
-  --matter-shimmer-glint: var(--muted-foreground);
+/* A running subagent with no step yet glints on its name in secondary ink so the bright band
+   shows, then settles to full ink as the first step rises in. */
+[data-matter-subagent-text][data-tone="running"] [data-matter-subagent-name][data-matter-shimmer] {
+  color: var(--muted-foreground);
+  opacity: 1;
+  --matter-shimmer-glint: var(--foreground);
+}
+[data-matter-subagent-detail] {
+  display: flex;
+  min-width: 48px;
+  flex: 1 1 0;
+  align-items: baseline;
+  padding-inline-end: 12px;
+  color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
+  --matter-shimmer-glint: var(--foreground);
+}
+[data-matter-subagent-detail][hidden] {
+  display: none;
 }
 [data-matter-subagent-detail]::before {
   content: "·";
+  flex: none;
   margin-inline-end: 0.3em;
 }
-[data-matter-subagent-detail] {
-  min-width: 48px;
+[data-matter-subagent-detail] > .matter-live {
+  display: grid;
+  min-width: 0;
   flex: 1 1 0;
-  overflow: hidden;
-  padding-inline-end: 12px;
-  color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
-  text-overflow: ellipsis;
 }
 
 [data-matter-subagent-state] {
@@ -461,10 +490,12 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   font-size: 11px;
   color: var(--muted-foreground);
   white-space: nowrap;
+  transition: color 160ms var(--matter-wl-ease);
 }
 [data-matter-subagent-time] {
   font-variant-numeric: tabular-nums;
   opacity: 0.7;
+  transition: opacity 160ms var(--matter-wl-ease);
 }
 [data-matter-subagent-state][data-tone="failed"] {
   color: var(--destructive);
@@ -504,28 +535,183 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   width: 14px;
 }
 
-/* A batch the user just opened fades in with staggered rows; one that remounts open while
-   scrolling stays still. */
-[data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  > :not(button)
-  > div {
-  animation: matter-wl-open 160ms var(--matter-wl-ease) backwards;
+/* Batch and workflow disclosures glide height (Base UI skips mount/remount animation when
+   already open). Open cascades rows for pointer and keyboard alike; close fades content. */
+[data-subagent-group] > [data-slot="collapsible-panel"] {
+  transition: height 240ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-[data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"] {
-  animation: matter-wl-cascade 160ms var(--matter-wl-ease) 30ms backwards;
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-subagent-detail][data-detail-enter]::before {
+    animation: matter-sub-row-fade 133.33ms linear 166.67ms backwards;
+  }
+
+  [data-matter-subagent-count][data-presence="enter"] {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    transform-origin: left center;
+    animation: matter-sub-count-in 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+  [data-matter-subagent-count][data-presence="exit"] {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    transform-origin: left center;
+    animation: matter-sub-count-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+
+  [data-subagent-group][data-matter-batch-motion="opening"] > [data-slot="collapsible-panel"] > * {
+    animation: matter-sub-batch-open 160ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+  [data-subagent-group][data-matter-batch-motion="opening"]
+    [data-matter-subagent-item]:not([data-presence]) {
+    animation: matter-sub-batch-in 160ms cubic-bezier(0.32, 0.72, 0, 1) 16ms backwards;
+  }
+  [data-subagent-group][data-matter-batch-motion="opening"]
+    [data-matter-subagent-item]:not([data-presence]):nth-child(2) {
+    animation-delay: 40ms;
+  }
+  [data-subagent-group][data-matter-batch-motion="opening"]
+    [data-matter-subagent-item]:not([data-presence]):nth-child(3) {
+    animation-delay: 64ms;
+  }
+  [data-subagent-group][data-matter-batch-motion="opening"]
+    [data-matter-subagent-item]:not([data-presence]):nth-child(n + 4) {
+    animation-delay: 80ms;
+  }
+  [data-subagent-group] > [data-slot="collapsible-panel"][data-ending-style] > * {
+    pointer-events: none;
+    animation: matter-sub-batch-close 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  [data-matter-subagent-item][data-presence="enter"],
+  [data-matter-workflow-phase][data-presence="enter"] {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    animation: matter-sub-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+  [data-matter-subagent-item][data-presence="enter"] > *,
+  [data-matter-workflow-phase][data-presence="enter"] > * {
+    transform-origin: left center;
+    animation:
+      matter-sub-row-fade 160ms linear 40ms backwards,
+      matter-sub-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+  [data-matter-subagent-item][data-presence="exit"],
+  [data-matter-workflow-phase][data-presence="exit"] {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    animation: matter-sub-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+  [data-matter-subagent-item][data-presence="exit"] > *,
+  [data-matter-workflow-phase][data-presence="exit"] > * {
+    transform-origin: left center;
+    animation: matter-sub-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+  [data-matter-subagent-item][data-presence="exit"] [data-matter-shimmer] {
+    animation: none;
+  }
+
+  /* Parallel siblings glint out of step. */
+  [data-matter-subagent-item]:nth-child(3n + 2)
+    [data-matter-subagent-detail]
+    > .matter-live
+    > [data-matter-shimmer]:not(.matter-live-in),
+  [data-matter-subagent-item]:nth-child(3n + 2) [data-matter-subagent-name][data-matter-shimmer] {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+  }
+  [data-matter-subagent-item]:nth-child(3n)
+    [data-matter-subagent-detail]
+    > .matter-live
+    > [data-matter-shimmer]:not(.matter-live-in),
+  [data-matter-subagent-item]:nth-child(3n) [data-matter-subagent-name][data-matter-shimmer] {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+  }
 }
-[data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"]:nth-child(2) {
-  animation-delay: 58ms;
+
+@media (prefers-reduced-motion: reduce) {
+  [data-subagent-group] > [data-slot="collapsible-panel"],
+  [data-matter-subagent-chevron],
+  [data-matter-subagent-heading] [data-matter-wl-verb],
+  [data-matter-subagent-mark] :is(svg, img),
+  [data-matter-subagent-name],
+  [data-matter-subagent-state],
+  [data-matter-subagent-time] {
+    transition: none;
+  }
+  [data-matter-subagent-count][data-presence="enter"] {
+    animation: matter-sub-count-in 1ms;
+  }
+  [data-matter-subagent-count][data-presence="exit"] {
+    animation: matter-sub-count-out 1ms forwards;
+  }
+  [data-matter-subagent-item][data-presence="enter"] > *,
+  [data-matter-workflow-phase][data-presence="enter"] > * {
+    animation: matter-sub-row-pop 1ms;
+  }
+  [data-matter-subagent-item][data-presence="exit"],
+  [data-matter-workflow-phase][data-presence="exit"] {
+    animation: matter-sub-row-close 1ms forwards;
+  }
 }
-[data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"]:nth-child(3) {
-  animation-delay: 86ms;
+
+@keyframes matter-sub-count-in {
+  from {
+    width: 0;
+    opacity: 0;
+    scale: 0.9;
+  }
 }
-[data-subagent-group]:has(> button[aria-expanded="true"]:focus:not(:focus-visible))
-  [data-v2-item-type="subagent"]:nth-child(n + 4) {
-  animation-delay: 114ms;
+@keyframes matter-sub-count-out {
+  to {
+    width: 0;
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+@keyframes matter-sub-batch-open {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes matter-sub-batch-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+@keyframes matter-sub-batch-close {
+  to {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+@keyframes matter-sub-row-open {
+  from {
+    height: 0;
+  }
+}
+@keyframes matter-sub-row-close {
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+@keyframes matter-sub-row-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes matter-sub-row-pop {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+@keyframes matter-sub-row-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

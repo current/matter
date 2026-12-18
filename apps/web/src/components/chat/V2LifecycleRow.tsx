@@ -718,6 +718,7 @@ function SubagentTimelineLink(props: {
       remote={remote}
       title={props.title}
       detail={attention ?? matterSubagentDetail(rawDetail, settled ? undefined : props.title)}
+      attention={attention !== null}
       status={liveStatus}
       event={props.event}
       elapsed={<AgentElapsed agent={timing} />}

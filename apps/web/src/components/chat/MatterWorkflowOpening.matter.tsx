@@ -18,7 +18,9 @@ import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
 import { use, useState } from "react";
 
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
@@ -62,10 +64,12 @@ function MatterWorkflowOpeningBlock(props: Props) {
   const [expanded, setExpanded] = useState(
     () => !ctx.workGroupViewState.expandedEntries.has(foldKey),
   );
+  const [motion, setMotion] = useState<"opening" | null>(null);
   const toggleExpanded = (open: boolean) => {
     ctx.onToggleWorkEntry(props.anchorKey);
     if (open) ctx.workGroupViewState.expandedEntries.delete(foldKey);
     else ctx.workGroupViewState.expandedEntries.add(foldKey);
+    setMotion(open ? "opening" : null);
     setExpanded(open);
   };
   const revealRef = findRevealRef(() => toggleExpanded(true));
@@ -79,25 +83,18 @@ function MatterWorkflowOpeningBlock(props: Props) {
   const description = headline.description === headline.title ? null : headline.description;
   // "Workflow" is the row's verb; a workflow with neither name nor description has no target.
   const target = opening.name ?? opening.description;
-  const memberRow = (member: RuntimeSubagent) =>
-    opening.providerInstanceId === null ? null : (
-      <MatterWorkflowMemberRow
-        key={member.id}
-        member={member}
-        environmentId={props.environmentId}
-        providerInstanceId={opening.providerInstanceId}
-        providers={providers}
-        driver={opening.driver ?? undefined}
-        onOpenThread={props.onOpenThread}
-      />
-    );
   return (
     <section
       aria-label={gt`Workflow started: ${{ title: headline.title }}`}
       className="pb-2"
       data-workflow-opening
     >
-      <Collapsible open={expanded} onOpenChange={toggleExpanded} data-subagent-group>
+      <Collapsible
+        open={expanded}
+        onOpenChange={toggleExpanded}
+        data-subagent-group
+        data-matter-batch-motion={motion ?? undefined}
+      >
         <CollapsibleTrigger>
           <span data-matter-subagent-marks>
             <span aria-hidden data-matter-subagent-mark data-live={live || undefined}>
@@ -114,13 +111,15 @@ function MatterWorkflowOpeningBlock(props: Props) {
             {members.length > 0 ? (
               <span aria-live="polite" data-matter-workflow-tally>
                 <span data-matter-subagent-count>
-                  {gt`${plural(
-                    { count: members.length },
-                    {
-                      one: part`${{ count: members.length }} agent`,
-                      other: part`${{ count: members.length }} agents`,
-                    },
-                  )}`}
+                  <MatterLiveText
+                    text={gt`${plural(
+                      { count: members.length },
+                      {
+                        one: part`${{ count: members.length }} agent`,
+                        other: part`${{ count: members.length }} agents`,
+                      },
+                    )}`}
+                  />
                 </span>
                 <MatterSubagentTally statuses={members.map((member) => member.status)} />
               </span>
@@ -131,47 +130,167 @@ function MatterWorkflowOpeningBlock(props: Props) {
             {group?.workflow.startedAt ? <AgentElapsed agent={group.workflow} /> : null}
           </span>
         </CollapsibleTrigger>
-        {/* Virtualized rows must settle before disclosure scroll anchoring resumes. */}
-        <CollapsiblePanel animate={false} ref={revealRef} hiddenUntilFound={searching}>
-          {expanded || searching ? (
-            <>
-              {description ? (
-                <p data-matter-workflow-lane data-thread-find-text="true">
-                  {description}
-                </p>
-              ) : null}
-              {members.length > 0 ? (
-                <div data-matter-workflow-steps>
-                  {phases.map((phase) => (
-                    <section
-                      key={phase.index}
-                      aria-label={gt`${{ title: phase.title }} phase`}
-                      data-matter-workflow-phase
-                    >
-                      <h4 data-matter-workflow-phase-heading>
-                        <span data-matter-workflow-phase-title data-thread-find-text="true">
-                          {phase.title}
-                        </span>
-                        <span data-matter-workflow-phase-count>
-                          {phase.settledCount}/{phase.members.length}
-                        </span>
-                      </h4>
-                      <ul role="list">{phase.members.map(memberRow)}</ul>
-                    </section>
-                  ))}
-                  {group && group.unphasedMembers.length > 0 ? (
-                    <ul role="list">{group.unphasedMembers.map(memberRow)}</ul>
-                  ) : null}
-                </div>
-              ) : null}
-              <div data-matter-workflow-lane data-matter-workflow-script>
-                <WorkflowScript script={opening.script} />
-              </div>
-            </>
+        <CollapsiblePanel
+          ref={revealRef}
+          hiddenUntilFound={searching}
+          onTransitionEnd={(event) => {
+            if (event.target === event.currentTarget && event.propertyName === "height") {
+              setMotion(null);
+            }
+          }}
+        >
+          {description ? (
+            <p data-matter-workflow-lane data-thread-find-text="true">
+              {description}
+            </p>
           ) : null}
+          {members.length > 0 ? (
+            <MatterWorkflowSteps
+              phases={phases}
+              unphasedMembers={group?.unphasedMembers ?? []}
+              environmentId={props.environmentId}
+              providerInstanceId={opening.providerInstanceId}
+              providers={providers}
+              driver={opening.driver ?? undefined}
+              onOpenThread={props.onOpenThread}
+            />
+          ) : null}
+          <div data-matter-workflow-lane data-matter-workflow-script>
+            <WorkflowScript script={opening.script} />
+          </div>
         </CollapsiblePanel>
       </Collapsible>
     </section>
+  );
+}
+
+type WorkflowPhase = NonNullable<Props["opening"]["group"]>["phases"][number];
+
+function MatterWorkflowSteps(props: {
+  readonly phases: ReadonlyArray<WorkflowPhase>;
+  readonly unphasedMembers: ReadonlyArray<RuntimeSubagent>;
+  readonly environmentId: EnvironmentId;
+  readonly providerInstanceId: ProviderInstanceId | null;
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly driver: ProviderDriverKind | undefined;
+  readonly onOpenThread: (threadId: string, intent?: SideThreadOpenIntent) => void;
+}) {
+  const gt = useGT();
+  const phasePresence = useMatterPresence(props.phases, (phase) => String(phase.index));
+  return (
+    <div data-matter-workflow-steps>
+      {phasePresence.entries.map(({ key, item: phase, phase: presencePhase }) => (
+        <section
+          key={key}
+          ref={(element) => {
+            if (presencePhase === "enter") {
+              endWithoutAnimation(element?.firstElementChild ?? null, "matter-sub-row-pop", () =>
+                phasePresence.entered(key),
+              );
+            } else if (presencePhase === "exit") {
+              endWithoutAnimation(element, "matter-sub-row-close", () => phasePresence.exited(key));
+            }
+          }}
+          aria-label={gt`${{ title: phase.title }} phase`}
+          data-matter-workflow-phase
+          data-presence={presencePhase === "steady" ? undefined : presencePhase}
+          inert={presencePhase === "exit" || undefined}
+          onAnimationEnd={(event) => {
+            if (presencePhase === "enter" && event.animationName === "matter-sub-row-pop") {
+              phasePresence.entered(key);
+            } else if (
+              presencePhase === "exit" &&
+              event.target === event.currentTarget &&
+              event.animationName === "matter-sub-row-close"
+            ) {
+              phasePresence.exited(key);
+            }
+          }}
+        >
+          <h4 data-matter-workflow-phase-heading>
+            <span data-matter-workflow-phase-title data-thread-find-text="true">
+              {phase.title}
+            </span>
+            <MatterLiveText
+              data-matter-workflow-phase-count
+              text={`${phase.settledCount}/${phase.members.length}`}
+            />
+          </h4>
+          <MatterWorkflowMemberList
+            members={phase.members}
+            environmentId={props.environmentId}
+            providerInstanceId={props.providerInstanceId}
+            providers={props.providers}
+            driver={props.driver}
+            onOpenThread={props.onOpenThread}
+          />
+        </section>
+      ))}
+      {props.unphasedMembers.length > 0 ? (
+        <MatterWorkflowMemberList
+          members={props.unphasedMembers}
+          environmentId={props.environmentId}
+          providerInstanceId={props.providerInstanceId}
+          providers={props.providers}
+          driver={props.driver}
+          onOpenThread={props.onOpenThread}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function MatterWorkflowMemberList(props: {
+  readonly members: ReadonlyArray<RuntimeSubagent>;
+  readonly environmentId: EnvironmentId;
+  readonly providerInstanceId: ProviderInstanceId | null;
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly driver: ProviderDriverKind | undefined;
+  readonly onOpenThread: (threadId: string, intent?: SideThreadOpenIntent) => void;
+}) {
+  const presence = useMatterPresence(props.members, (member) => member.id);
+  const { providerInstanceId } = props;
+  if (providerInstanceId === null) return <ul role="list" />;
+  return (
+    <ul role="list">
+      {presence.entries.map(({ key, item: member, phase }) => (
+        <li
+          key={key}
+          ref={(element) => {
+            if (phase === "enter") {
+              endWithoutAnimation(element?.firstElementChild ?? null, "matter-sub-row-pop", () =>
+                presence.entered(key),
+              );
+            } else if (phase === "exit") {
+              endWithoutAnimation(element, "matter-sub-row-close", () => presence.exited(key));
+            }
+          }}
+          data-matter-subagent-item
+          data-presence={phase === "steady" ? undefined : phase}
+          inert={phase === "exit" || undefined}
+          onAnimationEnd={(event) => {
+            if (phase === "enter" && event.animationName === "matter-sub-row-pop") {
+              presence.entered(key);
+            } else if (
+              phase === "exit" &&
+              event.target === event.currentTarget &&
+              event.animationName === "matter-sub-row-close"
+            ) {
+              presence.exited(key);
+            }
+          }}
+        >
+          <MatterWorkflowMemberRow
+            member={member}
+            environmentId={props.environmentId}
+            providerInstanceId={providerInstanceId}
+            providers={props.providers}
+            driver={props.driver}
+            onOpenThread={props.onOpenThread}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -205,52 +324,50 @@ function MatterWorkflowMemberRow(props: {
     />
   );
   return (
-    <li>
-      <Tooltip>
-        <TooltipTrigger
-          delay={200}
-          render={
-            threadId === null ? (
-              <div
-                data-v2-item-type="subagent"
-                aria-description={member.status}
-                className="group/subagent"
-              >
-                {content}
-              </div>
-            ) : (
-              <button
-                type="button"
-                data-v2-item-type="subagent"
-                aria-label={gt`Open ${{ title: member.title }}`}
-                aria-description={member.status}
-                {...trigger((intent) => props.onOpenThread(threadId, intent))}
-                className="group/subagent cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-              >
-                {content}
-              </button>
-            )
-          }
+    <Tooltip>
+      <TooltipTrigger
+        delay={200}
+        render={
+          threadId === null ? (
+            <div
+              data-v2-item-type="subagent"
+              aria-description={member.status}
+              className="group/subagent"
+            >
+              {content}
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-v2-item-type="subagent"
+              aria-label={gt`Open ${{ title: member.title }}`}
+              aria-description={member.status}
+              {...trigger((intent) => props.onOpenThread(threadId, intent))}
+              className="group/subagent cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+            >
+              {content}
+            </button>
+          )
+        }
+      />
+      <ThreadHoverCardPopup>
+        <SubagentTooltipContent
+          title={member.title}
+          model={member.model}
+          providerInstanceId={props.providerInstanceId}
+          origin="provider_native"
+          modelSelection={workflowMemberModelSelection(member, props.providerInstanceId)}
+          provider={props.providers.find(
+            (provider) => provider.instanceId === props.providerInstanceId,
+          )}
+          providers={props.providers}
+          driver={props.driver}
+          elapsed={<AgentElapsed agent={member} />}
+          status={member.status}
+          result={member.result ?? member.error}
+          progress={member.progress}
         />
-        <ThreadHoverCardPopup>
-          <SubagentTooltipContent
-            title={member.title}
-            model={member.model}
-            providerInstanceId={props.providerInstanceId}
-            origin="provider_native"
-            modelSelection={workflowMemberModelSelection(member, props.providerInstanceId)}
-            provider={props.providers.find(
-              (provider) => provider.instanceId === props.providerInstanceId,
-            )}
-            providers={props.providers}
-            driver={props.driver}
-            elapsed={<AgentElapsed agent={member} />}
-            status={member.status}
-            result={member.result ?? member.error}
-            progress={member.progress}
-          />
-        </ThreadHoverCardPopup>
-      </Tooltip>
-    </li>
+      </ThreadHoverCardPopup>
+    </Tooltip>
   );
 }
