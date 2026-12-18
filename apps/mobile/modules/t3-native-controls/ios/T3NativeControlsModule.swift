@@ -61,6 +61,10 @@ public final class T3NativeControlsModule: Module {
       Prop("posture") { (view: T3LayoutMetricsView, value: Bool) in view.drivesPosture = value }
     }
 
+    View(T3SidebarTransitionView.self) {
+      ViewName("SidebarTransition")
+    }
+
     View(T3ScrollEdgeBleedView.self) {
       ViewName("ScrollEdgeBleed")
     }
@@ -523,5 +527,31 @@ public final class T3NativeControlsModule: Module {
       presenter: presenter,
       promise: promise
     )
+  }
+}
+
+/// A single mount's previous frame, taken from the render server before UIKit presents the
+/// sidebar's new layout. The edge's animated style hides it in the first moving frame.
+private final class T3SidebarTransitionView: ExpoView {
+  private var previous: UIView?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    previous?.removeFromSuperview()
+    previous = nil
+    guard let host = window?.rootViewController?.view,
+      let frame = host.snapshotView(afterScreenUpdates: false)
+    else { return }
+    frame.isUserInteractionEnabled = false
+    frame.accessibilityElementsHidden = true
+    addSubview(frame)
+    previous = frame
+    setNeedsLayout()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard let host = window?.rootViewController?.view else { return }
+    previous?.frame = convert(host.bounds, from: host)
   }
 }

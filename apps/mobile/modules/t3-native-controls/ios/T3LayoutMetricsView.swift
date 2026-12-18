@@ -152,7 +152,10 @@ final class T3LayoutMetricsView: ExpoView {
     ]
     metrics["bottomBarInset"] = bottomBarInset
     let cover = T3PostureCover.shared
-    if drivesPosture { metrics["settling"] = cover.settling }
+    if drivesPosture {
+      metrics["settling"] = cover.settling
+      metrics["covered"] = cover.isUp
+    }
     let next = metrics as NSDictionary
     guard lastMetrics?.isEqual(next) != true else { return }
     lastMetrics = next
@@ -160,7 +163,6 @@ final class T3LayoutMetricsView: ExpoView {
     if drivesPosture {
       cover.noteActivity()
       metrics["generation"] = cover.noteMetrics()
-      metrics["covered"] = cover.isUp
       cover.emit?(metrics)
     }
     onMetricsChange(metrics)

@@ -106,10 +106,12 @@ import {
   listChatEnd,
   makeShellMotion,
   takeChatRelayout,
+  useChatReflow,
   releaseRoom,
   snapShell,
   type ChatEndState,
   type ChatShellMotion,
+  type ReflowRow,
 } from "./ChatMotionHeight";
 import { resolveChatTranscriptOpening, useChatCreationDetail } from "./chatCreation";
 import {
@@ -121,7 +123,7 @@ import {
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
-import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
+import { chatOpeningKey, chatPageComplete, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
 import {
@@ -156,7 +158,9 @@ import {
   type ChatTurnEntry,
 } from "./chatTranscriptRows";
 import { useMessageReactions } from "./useMessageReactions";
+import { usePageSlideTrailing } from "../navigation/PageSlideLayout";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
+import { useShellLayout } from "../navigation/useShellLayout";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useHideWorkSetting } from "./hideWorkStore";
 import {
@@ -300,9 +304,12 @@ function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated
     else if (ref) ref.current = node;
     own?.(node);
   };
+  // Upright on the Duo's inner display the status bar shares the bar's row, so UIKit reads a tap on
+  // any bar button there as a status bar tap too, and scrolled the transcript to its top under it.
+  const statusBand = useShellLayout().statusBand;
   return (
     <NativeScrollViewMarker style={styles.flex} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
-      <Animated.ScrollView ref={attach} {...props} />
+      <Animated.ScrollView ref={attach} scrollsToTop={!statusBand} {...props} />
     </NativeScrollViewMarker>
   );
 }
@@ -376,7 +383,10 @@ export function ChatTranscript({
   });
   // Beside the Duo's sidebar the page sets its rows' width in the render that folds or unfolds it,
   // a layout event before the transcript measures it, so they rewrap in that same commit.
-  const pageWidth = use(PageContentWidthContext)?.width ?? null;
+  const pageSlide = use(PageContentWidthContext);
+  const pageWidth = pageSlide?.width ?? null;
+  const pageSliding = pageSlide?.sliding === true;
+  const picking = pageSlide?.pickEdge != null;
   // The list stands on the page's bottom at a height no page reaches, its top clipped: a page that
   // grows or shrinks (the device folding or turning) moves only the clip, so the end stays put in
   // the frame that changes it, and rows above it take the change.
@@ -392,10 +402,12 @@ export function ChatTranscript({
   const [opened, setOpened] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const [composerRoom] = useState(() => makeShellMotion(props.openingComposerHeight));
-  const [tails, setTails] = useState<ReadonlyArray<{ id: number; motion: ChatShellMotion }>>([]);
-  const [registerTail] = useState(() => (motion: ChatShellMotion) => {
+  const [tails, setTails] = useState<
+    ReadonlyArray<{ id: number; motion: ChatShellMotion; row: ReflowRow | undefined }>
+  >([]);
+  const [registerTail] = useState(() => (motion: ChatShellMotion, row?: ReflowRow) => {
     const id = nextTailId();
-    setTails((current) => [...current, { id, motion }]);
+    setTails((current) => [...current, { id, motion, row }]);
     return () => setTails((current) => current.filter((tail) => tail.id !== id));
   });
 
@@ -492,19 +504,23 @@ export function ChatTranscript({
   }
 
   const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, PAGE_COLUMN));
-  // Rows take a new width only once every row's shell has let go of its height (freed by the
-  // sidebar's fold before its render, else a frame late), so they rewrap in one layout pass whose
-  // move the anchor takes in the same commit, rather than springing after.
+  // Sent messages ride the window edge with their clips, or the narrower clip cuts them off.
+  const trailing = usePageSlideTrailing();
   const [laidWidth, setLaidWidth] = useState(columnWidth);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists the end so the sidebar's fold can free its shells before the render that gives it a new width
   useEffect(() => listChatEnd(end), [end]);
   // Rows still opening (laid out free) or already freed take a new width at once.
   const freeRows = !opened || isRelaying(end);
-  if (laidWidth !== columnWidth && (takeChatRelayout(end) || freeRows)) setLaidWidth(columnWidth);
+  const reflow = !freeRows && pageSliding ? (pageSlide?.reflow ?? null) : null;
+  if (laidWidth !== columnWidth && (takeChatRelayout(end) || freeRows || reflow !== null)) {
+    setLaidWidth(columnWidth);
+  }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- frees the shells' native heights on the UI thread before the rows take the new width
   useLayoutEffect(() => {
     if (laidWidth === columnWidth) {
-      if (isRelaying(end)) keepRelaying(end);
+      // Holding the rows' heights again lays every shell out on the UI thread: while the sidebar's
+      // width slides, that waits for the slide to end, or it drops frames from the slide.
+      if (isRelaying(end)) keepRelaying(end, pageSliding ? "slide" : undefined);
       return;
     }
     beginChatRelayout(end);
@@ -512,7 +528,7 @@ export function ChatTranscript({
       "worklet";
       requestAnimationFrame(() => runOnJS(setLaidWidth)(next));
     })(columnWidth);
-  }, [columnWidth, laidWidth, end]);
+  }, [columnWidth, laidWidth, end, pageSliding]);
   // The chat opens on the newest rows that fill its first page, set in the render that first has
   // rows (any earlier row would mount only to leave). Once that page has drawn, the window grows a
   // few rows at a time to WINDOW_ROWS; earlier ones join as the reader asks for them.
@@ -772,9 +788,16 @@ export function ChatTranscript({
       })(),
     );
   }, [drawable, drawn, drawnKey]);
+  const completed = useRef<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the upright Duo sidebar its slide can start: this commit holds the rows, not the spinner
+  useLayoutEffect(() => {
+    if (!drawable || loading || holdsRows || completed.current === drawnKey) return;
+    completed.current = drawnKey;
+    chatPageComplete(drawnKey);
+  }, [drawable, loading, holdsRows, drawnKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timers from the first page, or from held rows joining: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
   useEffect(() => {
-    if (!drawn || holdsRows) return;
+    if (!drawn || holdsRows || picking) return;
     const settle = setTimeout(() => {
       end.settled.set(true);
       setOpened(true);
@@ -784,7 +807,7 @@ export function ChatTranscript({
       clearTimeout(settle);
       clearTimeout(grow);
     };
-  }, [drawn, holdsRows, end]);
+  }, [drawn, holdsRows, picking, end]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an opening drawer waits only on a chat that shows
   useEffect(() => () => chatPageGone(drawnKey), [drawnKey]);
   // Room past this much shuts as the turn ends; a short reply keeps the rest under it.
@@ -830,6 +853,9 @@ export function ChatTranscript({
     const { width, height } = event.nativeEvent.layout;
     const previous = listSize.current;
     listSize.current = { width, height };
+    // The slide already follows the end marker. A queued scrollToEnd on a reversal can
+    // reach UIKit before the temporary space below that marker is removed.
+    if (reflow !== null) return;
     const resized =
       previous !== null &&
       (Math.abs(previous.height - height) > 1 || Math.abs(previous.width - width) > 1);
@@ -1070,7 +1096,7 @@ export function ChatTranscript({
       }
       reportFar(
         phase === PIN_NONE
-          ? fromEnd > event.layoutMeasurement.height - hidden.get()
+          ? !end.pinned.get() && fromEnd > event.layoutMeasurement.height - hidden.get()
           : phase === PIN_RESTING &&
               pinnedReplyPastEnd(fromEnd - pinnedSpacer(sendPin.reserve.get(), inset)),
       );
@@ -1335,7 +1361,8 @@ export function ChatTranscript({
       height: Math.round(event.nativeEvent.layout.height),
     };
     setViewport((current) =>
-      Math.abs(current.width - next.width) > 1 || Math.abs(current.height - next.height) > 1
+      (pageWidth === null && Math.abs(current.width - next.width) > 1) ||
+      Math.abs(current.height - next.height) > 1
         ? next
         : current,
     );
@@ -1367,17 +1394,36 @@ export function ChatTranscript({
   // A pinned turn holds its message still, wherever the reader is.
   const anchorIndex =
     pin.phase !== PIN_NONE && pinIndex >= 0 ? pinIndex + 1 : pinned ? endIndex : 1;
+  const remaining = useChatReflow(
+    end,
+    freeRows ? null : pageSlide,
+    tails,
+    scrollRef,
+    barInset,
+    viewport.height,
+    pinned || pin.phase !== PIN_NONE ? anchorIndex - 1 : null,
+  );
   const relayoutTailStyle = useAnimatedStyle(() => ({ height: end.relayoutTail.get() }));
+  // A sent bubble can trail beyond the narrower page during the push. Let the scroll
+  // view reach the window edge while its content keeps the measured column width.
+  const extra =
+    pageSlide?.push && pageSliding && pageSlide.reflow?.open ? pageSlide.reflow.width : 0;
   const column = { width: laidWidth, alignSelf: "center" as const };
   return (
     <ChatThreadContext value={thread}>
       <ChatTranscriptContext value={value}>
         <ChatEndContext value={end}>
-          <ChatTailsContext value={registerTail}>
+          <ChatTailsContext value={{ register: registerTail, remaining }}>
             <ChatScrollRefContext value={scrollRef}>
               <View style={styles.flex} onLayout={handleLayout}>
                 <Animated.View
-                  style={[styles.flex, styles.clip, reach.frame, sendToTop ? fadeStyle : null]}
+                  style={[
+                    styles.flex,
+                    styles.clip,
+                    reach.frame,
+                    extra > 0 ? { marginRight: reach.frame.marginRight - extra } : null,
+                    sendToTop ? fadeStyle : null,
+                  ]}
                 >
                   <KeyboardChatScrollView
                     ref={listRef}
@@ -1403,10 +1449,10 @@ export function ChatTranscript({
                       styles.content,
                       reach.content,
                       { paddingTop: above + barInset },
-                      lead > 0
+                      lead > 0 || extra > 0
                         ? {
                             paddingLeft: reach.content.paddingLeft - barReach.left,
-                            paddingRight: reach.content.paddingRight - barReach.right,
+                            paddingRight: reach.content.paddingRight - barReach.right + extra,
                           }
                         : null,
                       onScreen ? null : styles.opening,
@@ -1420,6 +1466,7 @@ export function ChatTranscript({
                     {shown.map(({ row, leaving }) => (
                       <ChatShell
                         key={row.key}
+                        style={row.kind === "user" || row.kind === "pending" ? trailing : null}
                         appear={arrival.arrived.has(row.key)}
                         // Cards, and steps of a group the reader hasn't folded, leave their room
                         // for the turn's next rows as they shut or shrink; steps folding for a

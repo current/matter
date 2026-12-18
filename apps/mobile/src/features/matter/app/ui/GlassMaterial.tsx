@@ -1,6 +1,7 @@
 import { GlassView } from "expo-glass-effect";
 import type { ReactNode } from "react";
 import { StyleSheet, useColorScheme, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassSurface, useGlassEffect } from "./GlassSurface";
@@ -74,16 +75,32 @@ export function GlassLayer(props: {
   /** Clips the content to the corners; the shadow stays outside. */
   readonly clip?: boolean;
   readonly style?: StyleProp<ViewStyle>;
+  /**
+   * How far the material reaches past the layer's trailing end (negative: short of it), while the
+   * content stays where it is laid out: the composer stretching as the sidebar's edge slides.
+   */
+  readonly stretch?: SharedValue<number>;
 }) {
   const edge = useEdge();
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
+  const stretch = props.stretch;
+  // Only the material's own leaf takes the new width each frame; nothing inside it lays out.
+  const reach = useAnimatedStyle(() => ({ right: stretch ? -stretch.get() : 0 }));
   return (
-    <View style={[shape, { boxShadow: edge.shadow }, props.style]}>
-      <View key={glass.key} pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View style={[shape, stretch ? null : { boxShadow: edge.shadow }, props.style]}>
+      <Animated.View
+        key={glass.key}
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          stretch ? [shape, { boxShadow: edge.shadow }] : null,
+          reach,
+        ]}
+      >
         <GlassSurface style={[StyleSheet.absoluteFill, shape]} />
         <GlassRim radius={props.radius} />
-      </View>
+      </Animated.View>
       {props.clip ? (
         // Shrinks with a layer given less height than its content, so a list inside scrolls.
         <View style={[shape, { overflow: "hidden", flexShrink: 1 }]}>{props.children}</View>

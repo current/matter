@@ -28,6 +28,7 @@ import {
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
 import { isRegularShell } from "../navigation/regularShell";
+import { useSidebarFolded, type SidebarFoldSource } from "../navigation/sidebarFold";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -374,8 +375,10 @@ export function useChatSelection(
   nowMs: number,
   rowActions: ReturnType<typeof useChatRowActions>,
   active: boolean,
+  fold: SidebarFoldSource | null = null,
 ) {
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
+  const folded = useSidebarFolded(selection.active ? fold : null);
   const now = new Date(nowMs).toISOString();
   const { presetsByEnvironment } = useThreadListSnoozePresets(
     rowActions.environments.snoozePresetsByEnvironmentId,
@@ -385,7 +388,7 @@ export function useChatSelection(
     selection,
     onSelectionChange: setSelection,
     visibleThreads: visibleThreads,
-    active,
+    active: active && !folded,
     now,
     listEnvironments: rowActions.environments,
     rowPermissionsByEnvironmentId: rowActions.permissions,

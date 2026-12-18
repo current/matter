@@ -21,7 +21,7 @@ const DUO_BAR_TOP = 24;
 const DUO_PAGE_RADIUS = 6.5;
 /** The pinned sidebar, as Mail's and Notes' are: held as a book, and narrower upright. */
 const SIDEBAR_WIDTH = 320;
-const SIDEBAR_WIDTH_UPRIGHT = 300;
+const SIDEBAR_WIDTH_UPRIGHT = 290;
 /** How much wider it gets at the largest text sizes. */
 const SIDEBAR_TEXT_GROWTH = 40;
 /** The collapsed sidebar: its glyphs and chat tiles in a strip, as Messages' avatars are. */

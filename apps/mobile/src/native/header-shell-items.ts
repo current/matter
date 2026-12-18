@@ -24,3 +24,10 @@ export interface ShellBarItems {
 }
 
 export const ShellBarItemsContext = createContext<ShellBarItems | null>(null);
+
+/**
+ * Room a page's bar keeps empty at its trailing end, so it lays out for the narrower page while
+ * the sidebar's width slides: the page then spans the wider width, and a title laid out across it
+ * would ride under the Duo's status block, which shares the bar's row upright.
+ */
+export const BarTrailingReserveContext = createContext(0);

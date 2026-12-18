@@ -55,12 +55,13 @@ import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import {
   SidebarOverlayContext,
   useShellChrome,
+  useSidebarMode,
   type MatterSection,
 } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
 import { TABLETOP_EDGE_FADE, useTabletopBarBottom } from "../navigation/TabletopDeck";
 import { SIDEBAR_RAIL_WIDTH } from "../navigation/shellLayout";
-import { useTabletopDeck } from "../navigation/useShellLayout";
+import { useShellLayout, useTabletopDeck } from "../navigation/useShellLayout";
 import { GlassControl } from "../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { withSteadyClock } from "../ui/steadyClock";
@@ -119,25 +120,35 @@ export function MatterDrawer() {
   const railFoot = useRailFoot(insets.bottom);
   const deck = useTabletopDeck();
   const deckBar = useTabletopBarBottom();
+  // Upright on the Duo the status bar shares the header's row, and UIKit reads a tap on its buttons
+  // as a status bar tap, which scrolled the list to its top (as ChatTranscript's).
+  const statusBand = useShellLayout().statusBand;
   const palette = useShellPalette();
   const dark = useColorScheme() === "dark";
   const tint = useMatterTint();
   const glyphScale = useMatterGlyphScale();
   const title = useRef<ComponentRef<typeof Text>>(null);
-  const mode = overlay ? "overlay" : chrome.sidebarMode;
+  // Upright the column stays mounted at full width. Its parent hides it from VoiceOver when shut.
+  const sidebarMode = useSidebarMode(chrome, (mode) =>
+    mode === "shut" && !chrome.menu?.reducedMotion ? "column" : mode,
+  );
+  const mode = overlay ? "overlay" : sidebarMode;
   // A foldable pinned sidebar keeps its column and rail mounted, never showing both: unfolding, the
   // column rides the page's edge in over the rail; folding, the reverse. Under Reduce Motion the
   // page's edge moves at once, and the column cross-fades in place.
+  const folding = mode === "rail" || mode === "shut";
   const fold =
-    chrome.menu?.kind === "sidebar" && (mode === "rail" || mode === "column") ? chrome.menu : null;
+    chrome.menu?.kind === "sidebar" && (folding || mode === "column") ? chrome.menu : null;
   const foldable = fold !== null;
+  // Upright on the Duo the sidebar folds away whole: it rides the page's edge in and out, as
+  // Grok's does, with no rail under it and nothing fading.
+  const pushes = foldable && !chrome.sidebarRail;
   const foldReduced = fold?.reducedMotion ?? false;
   const flat = useSharedValue(0);
   const foldOffset = fold?.offset ?? flat;
   const foldWidth = fold?.width ?? 1;
-  const showColumn = mode !== "rail" || foldable;
-  const showRail = mode === "rail" || foldable;
-  const folding = mode === "rail";
+  const showColumn = !folding || foldable;
+  const showRail = !pushes && (mode === "rail" || foldable);
   // The column covers the rail, which never fades, so its glass stays whole. Folding, the column's
   // rows fade out while its ground still covers the rail, then the bare ground fades over the
   // rail's glyphs as the spring settles, so the two never show at once; unfolding, the reverse.
@@ -152,22 +163,24 @@ export function MatterDrawer() {
     if (!foldable) return { opacity: 1, transform: [{ translateX: 0 }] };
     if (foldReduced) return { opacity: reducedShown.get(), transform: [{ translateX: 0 }] };
     const at = foldOffset.get();
+    if (pushes) return { opacity: 1, transform: [{ translateX: at - foldWidth }] };
     return {
       opacity: Math.min(1, at / FOLD_FADE),
       transform: [{ translateX: at - foldWidth }],
     };
   });
   const rowsFade = useAnimatedStyle(() => {
-    if (!foldable || foldReduced) return { opacity: 1 };
+    if (!foldable || foldReduced || pushes) return { opacity: 1 };
     return { opacity: Math.min(1, Math.max(0, (foldOffset.get() - FOLD_FADE) / (2 * FOLD_FADE))) };
   });
   // Glass that appears under a fade never draws, and glass that leaves during one draws outside
   // it, so the column's glass comes once its rows are whole and goes only once it has folded.
   const parentWhole = use(GlassOpaqueContext);
-  const [columnWhole, setColumnWhole] = useState(!foldable || !folding);
+  const [columnWhole, setColumnWhole] = useState(!foldable || !folding || pushes);
   useAnimatedReaction(
     () =>
       !foldable ||
+      (pushes && !foldReduced) ||
       (foldReduced
         ? folding
           ? reducedShown.get() > 0
@@ -182,7 +195,7 @@ export function MatterDrawer() {
   // Touches follow whichever of the two shows, so the toggle still showing mid-fold turns it back.
   const [railTouched, setRailTouched] = useState(mode === "rail");
   useAnimatedReaction(
-    () => (foldable ? foldOffset.get() < foldWidth / 2 : mode === "rail"),
+    () => !pushes && (foldable ? foldOffset.get() < foldWidth / 2 : mode === "rail"),
     (now, before) => {
       if (now !== before) runOnJS(setRailTouched)(now);
     },
@@ -321,7 +334,8 @@ export function MatterDrawer() {
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
     nowMs,
     rowActions,
-    mode !== "rail",
+    !folding,
+    pushes ? chrome.sidebarFold : null,
   );
   const cancelSelection = bulk.cancelSelection;
   const selectionOffset = slidesIn && bulk.selectionMode ? chrome.drawer?.offset : undefined;
@@ -360,6 +374,7 @@ export function MatterDrawer() {
     openWaiting(next);
   };
   const open = (entry: DrawerChat) => {
+    if (pushes && chrome.sidebarFold?.folds.takeDrag()) return;
     if (bulk.selectionMode) {
       const thread = shellByKey.get(entry.key);
       if (thread) bulk.toggleSelection(thread);
@@ -430,12 +445,14 @@ export function MatterDrawer() {
   const barHoldsSearch = chrome.verticalBar && !chrome.barTabs;
   const barHoldsNewChat = chrome.verticalBar;
   const searching = chrome.section === "SearchTab";
-  // A pinned sidebar carries its own toggle at its top, as Files' and Reminders' do; a drawer's is
-  // the page's menu disc, or a bar item on the Duo's vertical bar.
-  const toggle =
-    mode === "column" && chrome.menu !== null
+  // A pinned sidebar carries its own toggle at its top, as Files' does; a drawer's, and the upright
+  // Duo's (as an iPad's detail keeps it in portrait), is the page's disc or a vertical bar item.
+  // Folded, it stays mounted: a tap folds the sidebar on touch-down, and the touch must still lift.
+  const toggle = pushes
+    ? null
+    : mode === "column" && chrome.menu !== null
       ? { label: gt`Hide Sidebar`, onPress: chrome.toggleSidebar }
-      : mode === "rail" && chrome.menu !== null
+      : (mode === "rail" || mode === "shut") && chrome.menu !== null
         ? { label: gt`Show Sidebar`, onPress: chrome.toggleSidebar }
         : mode === "overlay" && !chrome.verticalBar
           ? { label: gt`Hide Sidebar`, onPress: chrome.toggleSidebar }
@@ -552,14 +569,14 @@ export function MatterDrawer() {
       <Animated.View
         key="column"
         pointerEvents={railTouched ? "none" : "auto"}
-        accessibilityElementsHidden={mode === "rail"}
-        importantForAccessibility={mode === "rail" ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={folding}
+        importantForAccessibility={folding ? "no-hide-descendants" : "auto"}
         style={[
           styles.fill,
           { backgroundColor: MatterColors.sidebar },
           // Unfolded width throughout, under the page past the rail: rows laid out at the rail's
           // width would wrap mid-word as they fade, then rewrap as the sidebar comes back.
-          foldable ? { width: foldWidth + SIDEBAR_RAIL_WIDTH } : null,
+          foldable ? { width: pushes ? foldWidth : foldWidth + SIDEBAR_RAIL_WIDTH } : null,
           columnFade,
         ]}
       >
@@ -623,6 +640,7 @@ export function MatterDrawer() {
             ) : null}
             <LegendList
               renderScrollComponent={NativeScrollView}
+              scrollsToTop={!statusBand}
               data={noChats ? [] : entries}
               estimatedItemSize={42}
               onScrollBeginDrag={closeOpenChatRow}
@@ -809,7 +827,9 @@ export function MatterDrawer() {
                     onOpen={open}
                   />
                 );
-                return actionSet ? (
+                // Upright a sideways drag on the sidebar closes it, as Grok's and Claude's do, so
+                // its rows leave their swipe actions to the long-press menu.
+                return actionSet && !pushes ? (
                   <ChatSwipe ground={MatterColors.sidebar} actionSet={actionSet} act={act}>
                     {row}
                   </ChatSwipe>

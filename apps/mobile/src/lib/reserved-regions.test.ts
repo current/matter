@@ -3,6 +3,7 @@ import {
   deriveBottomControlInsets,
   deriveContentSideInsets,
   deriveSharedTopBand,
+  hasSettledPostureCover,
   type NativeLayoutMetrics,
 } from "./reserved-regions";
 import { deriveLayout, deriveWorkspacePaneLayout } from "./layout";
@@ -15,6 +16,15 @@ const innerDisplay: NativeLayoutMetrics = {
   safeArea: { top: 0, bottom: 20, left: 8, right: 72 },
   reservedRegions: [],
 };
+
+it("ignores stale covered metrics after a lift without suppressing the next fold", () => {
+  const covered = { ...innerDisplay, covered: true, settling: false, generation: 2 };
+  expect(hasSettledPostureCover(covered, 1)).toBe(true);
+  expect(hasSettledPostureCover(covered, 2)).toBe(false);
+  expect(hasSettledPostureCover(covered, 3)).toBe(false);
+  expect(hasSettledPostureCover({ ...covered, covered: false }, 1)).toBe(false);
+  expect(hasSettledPostureCover({ ...covered, settling: true }, 1)).toBe(false);
+});
 
 describe("bottom controls around reserved regions", () => {
   it("keeps the editor entirely on one side of a book fold", () => {

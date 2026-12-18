@@ -47,8 +47,17 @@ export function drawerDragOffset(raw: number, width: number): number {
 /** A tap: critically damped, 90% there in about 0.19s and settled by about 0.3s, as Sleeve's is. */
 export const DRAWER_TAP_SPRING = { duration: 400, dampingRatio: 1 } satisfies WithSpringConfig;
 
+const FRAME_MS = 1000 / 60;
+/** How long a fresh motion lets a stall hold it rather than skip ahead. */
+const YOUNG_MS = 100;
+
 /** The tap spring's rate: critically damped, 90% of the way in 0.19s. */
 const TAP_OMEGA = 20.5;
+/**
+ * The pinned sidebar's push, fitted to Grok's on the iPhone Duo (60 fps capture, within 3pt of
+ * 290): critically damped, matching Grok's ~250ms / 18.4 rad/s cadence across open and close.
+ */
+export const SIDEBAR_OMEGA = 18.4;
 
 interface TapSpring extends Animation<TapSpring> {
   toValue: number;
@@ -57,6 +66,12 @@ interface TapSpring extends Animation<TapSpring> {
   from: number;
   speed: number;
   start: number;
+  /** A fresh motion's clock starts on its first drawn frame. */
+  waiting: boolean;
+  /** When it was started: Reanimated steps it once then, before any frame draws it. */
+  startedAt: number;
+  /** A fresh motion's first moments, in which a stalled frame counts as one frame. */
+  young: boolean;
 }
 
 /**
@@ -64,8 +79,16 @@ interface TapSpring extends Animation<TapSpring> {
  * animations do: turned back on its way, the drawer eases out of its momentum and returns.
  * Reanimated's springs drop a speed that points away from their target, and stop dead.
  */
-export function withTapSpring(toValue: number, callback?: AnimationCallback): number {
+export function withTapSpring(
+  toValue: number,
+  callback?: AnimationCallback,
+  frequency?: number,
+  /** The speed it starts with when it takes over no motion: a released drag's. */
+  velocity?: number,
+): number {
   "worklet";
+  // Worklets don't capture what a default parameter reads, so the default is applied here.
+  const omega = frequency ?? TAP_OMEGA;
   const spring = defineAnimation<TapSpring, AnimationObject>(toValue, () => {
     "worklet";
     return {
@@ -76,6 +99,9 @@ export function withTapSpring(toValue: number, callback?: AnimationCallback): nu
       from: 0,
       speed: 0,
       start: 0,
+      waiting: false,
+      startedAt: 0,
+      young: false,
       callback,
       onStart: (state, value, now, previous) => {
         const prior = previous as
@@ -87,19 +113,46 @@ export function withTapSpring(toValue: number, callback?: AnimationCallback): nu
         const at = typeof value === "number" ? value : toValue;
         state.current = at;
         state.from = at - toValue;
-        state.speed = typeof speed === "number" && Number.isFinite(speed) ? speed : 0;
+        state.speed = typeof speed === "number" && Number.isFinite(speed) ? speed : (velocity ?? 0);
         state.velocity = state.speed;
         // It goes on from the frame the motion it takes over last drew, as Reanimated's springs do.
-        state.start = typeof last === "number" && last > 0 && now - last < 64 ? last : now;
+        const continues = typeof last === "number" && last > 0 && now - last < 64;
+        state.start = continues ? last : now;
         state.lastTimestamp = state.start;
+        // A fresh one starts with the frame that first draws it, as Core Animation's begin with the
+        // commit that adds them: the UI thread mounting the layout it slides would otherwise eat its
+        // first frames.
+        state.waiting = !continues;
+        state.startedAt = now;
+        // A motion turned back is as young as a fresh one: the layout it turns back lands on the
+        // UI thread in its first frames too, and a stall skipped there showed as a jump.
+        state.young = continues;
       },
       onFrame: (state, now) => {
+        if (state.waiting) {
+          // The step Reanimated takes as it starts draws nothing, so it holds; the first frame
+          // that draws it shows one frame of progress.
+          if (now === state.startedAt) return false;
+          state.waiting = false;
+          state.young = true;
+          state.start = now - FRAME_MS;
+        } else if (state.young) {
+          // The sidebar's rewrap commit can land on frame 1 or frame 2; absorb that single early
+          // commit stall once, then follow wall time through any later display jitter.
+          const gap = now - state.lastTimestamp;
+          if (gap > 1.5 * FRAME_MS) {
+            state.start += gap - FRAME_MS;
+            if (frequency === SIDEBAR_OMEGA) state.young = false;
+          } else if (now - state.start > YOUNG_MS) {
+            state.young = false;
+          }
+        }
         state.lastTimestamp = now;
         const t = Math.max(0, now - state.start) / 1000;
-        const decay = Math.exp(-TAP_OMEGA * t);
-        const lead = state.speed + TAP_OMEGA * state.from;
+        const decay = Math.exp(-omega * t);
+        const lead = state.speed + omega * state.from;
         const away = (state.from + lead * t) * decay;
-        state.velocity = (state.speed - TAP_OMEGA * lead * t) * decay;
+        state.velocity = (state.speed - omega * lead * t) * decay;
         if (Math.abs(away) < 0.1 && Math.abs(state.velocity) < 10) {
           state.current = toValue;
           state.velocity = 0;

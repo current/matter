@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { nativeHeaderScrollEdgeEffects } from "../../../../native/scrollEdgeEffects";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
-import { usePageWidth } from "./useShellLayout";
+import { usePageWidthPick } from "./useShellLayout";
 
 const GLASS_BAR = {
   headerShown: true,
@@ -24,7 +24,8 @@ const GLASS_BAR = {
  * large title would hang off the column's leading edge.
  */
 export function useLargeTitle(): boolean {
-  return usePageWidth() <= PAGE_COLUMN + 2 * useLayoutMargin();
+  const column = PAGE_COLUMN + 2 * useLayoutMargin();
+  return usePageWidthPick((width) => width <= column);
 }
 
 /**

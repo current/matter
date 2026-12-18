@@ -6,6 +6,7 @@ import {
   useReducedMotion,
   useSharedValue,
   withTiming,
+  type DerivedValue,
   type SharedValue,
 } from "react-native-reanimated";
 import { runOnUISync } from "react-native-worklets";
@@ -27,13 +28,13 @@ export interface DrawerReveal {
   readonly get: () => boolean;
   readonly subscribe: (listener: () => void) => () => void;
   /** A commit that shows the drawer has mounted: a tap's open may start moving. */
-  readonly mounted: () => void;
+  readonly mounted?: () => void;
 }
 
 export interface DrawerMotion {
   /** The phone's drawer under the page, or the pinned sidebar folding to its icon rail. */
   readonly kind: "drawer" | "sidebar";
-  readonly offset: SharedValue<number>;
+  readonly offset: DerivedValue<number>;
   readonly width: number;
   readonly reducedMotion: boolean;
   readonly open: () => void;
@@ -46,8 +47,8 @@ export interface DrawerMotion {
   readonly toggle: () => void;
   /** Counts the taps that send it, so a touch that caught it mid-way yields to one since. */
   readonly taps?: SharedValue<number>;
-  /** The drawer's, which a tap shows before it moves; without one, readers follow `offset`. */
-  readonly reveal?: DrawerReveal;
+  /** A tap reveals the drawer or unfolds the sidebar in the commit that starts the slide. */
+  readonly reveal: DrawerReveal;
 }
 
 const noReveal = () => false;
@@ -59,25 +60,16 @@ const noSubscribe = () => () => undefined;
  */
 export function useDrawerRevealed(motion: DrawerMotion | null): boolean {
   const reveal = motion?.reveal ?? null;
-  const offset = reveal === null ? (motion?.offset ?? null) : null;
-  const [moved, setMoved] = useState(false);
-  useAnimatedReaction(
-    () => offset !== null && offset.get() > 0.5,
-    (now, before) => {
-      if (now !== before) runOnJS(setMoved)(now);
-    },
-    [offset],
-  );
   const shown = useSyncExternalStore(reveal?.subscribe ?? noSubscribe, reveal?.get ?? noReveal);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a tap's slide on the UI thread once the commit that shows the drawer has mounted
   useLayoutEffect(() => {
-    if (shown) reveal?.mounted();
+    if (shown) reveal?.mounted?.();
   }, [shown, reveal]);
-  return reveal === null ? moved : shown;
+  return shown;
 }
 
 /** Opens and closes the drawer from buttons; drags drive `offset` directly. */
-export function useDrawerMotion(offset: SharedValue<number>, width: number): DrawerMotion {
+export function useDrawerMotion(offset: SharedValue<number>, width: number) {
   const reducedMotion = useReducedMotion();
   const openWidth = useRef(width);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds an open drawer at its new width (rotation, text size); the offset lives on the UI thread
@@ -141,5 +133,5 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number): Dra
     toggle: () => settle(!(heading.current?.open ?? offset.get() >= width / 2)),
     taps,
     reveal,
-  };
+  } satisfies DrawerMotion;
 }

@@ -5,7 +5,13 @@ import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-cont
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { drawerWidthFor } from "../drawer/drawerMotion";
 import { displayCornerRadius } from "../home/homeLayout";
-import { ShellChromeContext } from "./shellChrome";
+import {
+  PageContentWidthContext,
+  ShellChromeContext,
+  useSidebarMode,
+  type ShellChrome,
+  type SidebarMode,
+} from "./shellChrome";
 import {
   duoSpread,
   matterShellLayout,
@@ -67,14 +73,28 @@ export function useDuoSpread() {
   };
 }
 
-/** The page's width: the shell beside its sidebar or rail, or all of it over a drawer. */
-export function usePageWidth(): number {
+function pageWidthOf(chrome: ShellChrome | null, mode: SidebarMode, width: number): number {
+  if (!chrome || mode === "drawer" || mode === "shut") return width;
+  return width - (mode === "rail" ? SIDEBAR_RAIL_WIDTH : chrome.sidebarWidth);
+}
+
+/**
+ * What a page makes of its width: the shell beside its sidebar or rail, or all of it over a drawer.
+ * A fold re-renders the reader only when its pick changes.
+ */
+export function usePageWidthPick<T extends string | number | boolean>(
+  pick: (width: number) => T,
+): T {
   // Folding the Duo, the window (and with it the drawer) can arrive a render before the shell's
   // frame shrinks: a page that wide would drop its large title for that render.
   const width = Math.min(useSafeAreaFrame().width, useWindowDimensions().width);
   const chrome = use(ShellChromeContext);
-  if (!chrome || chrome.sidebarMode === "drawer") return width;
-  return width - (chrome.sidebarMode === "rail" ? SIDEBAR_RAIL_WIDTH : chrome.sidebarWidth);
+  return useSidebarMode(chrome, (mode) => pick(pageWidthOf(chrome, mode, width)));
+}
+
+/** The page's width: the shell beside its sidebar or rail, or all of it over a drawer. */
+export function usePageWidth(): number {
+  return usePageWidthPick((width) => width);
 }
 
 /** Narrower than this, a page's bar can't fit its title beside the status block and three buttons. */
@@ -84,18 +104,21 @@ const ROOMY_STATUS_BAND = 480;
 const BAR_TAB_COUNT = 4;
 
 /**
- * Whether the page's bar folds its buttons into More: upright on the Duo's inner display, beside
- * the full sidebar, so its title keeps its room beside the status block; and in the Duo's vertical
- * bar when its `items` don't fit above the tab bar, as when a Live Activity grows the Island.
+ * The Duo's upright status block leaves a narrow title room only for More. In its vertical bar,
+ * the buttons share the space above the tab bar with the Island and its Live Activities.
  */
-export function useCompactPageBar(items: number): boolean {
+export function usePageBarCapacity(): number {
   const layout = useShellLayout();
-  const width = usePageWidth();
+  // While the sidebar's width slides the bar lays out for the width the page's content takes in the
+  // slide's first frame (`PushRevealDrawer`): closing, its wide layout rides in with the page's edge.
+  const slide = use(PageContentWidthContext);
+  const pageNarrow = usePageWidthPick((width) => width < ROOMY_STATUS_BAND);
+  const narrow = slide?.sliding ? slide.width < ROOMY_STATUS_BAND : pageNarrow;
   const chrome = use(ShellChromeContext);
   const room = verticalBarItemRoom(
     useNativeLayoutMetrics(),
     useWindowDimensions(),
     chrome?.barTabs ? BAR_TAB_COUNT : 0,
   );
-  return (layout.statusBand && width < ROOMY_STATUS_BAND) || items > room;
+  return layout.statusBand && narrow ? 0 : room;
 }

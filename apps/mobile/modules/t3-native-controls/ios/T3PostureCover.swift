@@ -299,8 +299,10 @@ final class T3PostureCover {
       completion: { [weak self] _ in
         guard cover.alpha == 0 else { return }
         cover.removeFromSuperview()
-        if self?.view === cover { self?.view = nil }
-        self?.scheduleKeep()
+        guard let self, self.view === cover else { return }
+        self.view = nil
+        self.observer?.republish()
+        self.scheduleKeep()
       })
   }
 

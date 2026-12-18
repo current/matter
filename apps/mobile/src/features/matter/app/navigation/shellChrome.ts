@@ -4,6 +4,7 @@ import type { SharedValue } from "react-native-reanimated";
 import type { DrawerMotion } from "../drawer/useDrawerMotion";
 import type { BottomNavMetrics } from "./bottomNavLayout";
 import type { ChatParams, MatterShellParamList } from "./matterRoutes";
+import { useSidebarFolded, type SidebarFoldSource } from "./sidebarFold";
 
 export type MatterSection = keyof MatterShellParamList;
 
@@ -25,8 +26,15 @@ export interface ShellChrome {
    * carries the toggle as a bar item). A pinned sidebar or rail carries its toggle itself.
    */
   readonly menuDisc: DrawerMotion | null;
-  /** How the sidebar shows: under the page, pinned beside it, or folded to its icon rail. */
-  readonly sidebarMode: "drawer" | "column" | "rail";
+  /** Whether the sidebar lies under the page (`drawer`) or is pinned beside it (`column`). */
+  readonly sidebarMode: "drawer" | "column";
+  /**
+   * The pinned sidebar's fold, where it folds (the Duo): read through `useSidebarMode`, so a fold
+   * re-renders only its readers, never the shell or its pages.
+   */
+  readonly sidebarFold: SidebarFoldSource | null;
+  /** Whether the pinned sidebar folds to its icon rail; otherwise it folds away (`shut`). */
+  readonly sidebarRail: boolean;
   /** The sidebar's full width as a column, or the drawer's. */
   readonly sidebarWidth: number;
   /** Opens or closes the drawer, or folds the pinned sidebar to its rail and back. */
@@ -90,6 +98,18 @@ export interface PageContentWidth {
   /** The width the page has once its edge settles, from the render that starts the slide. */
   readonly width: number;
   readonly sliding: boolean;
+  /** The page pushes off the window, with no vertical bar to clip against. */
+  readonly push: boolean;
+  /** A chat mounting under Home at the width it will have when the sidebar shuts. */
+  readonly pickEdge: SharedValue<number> | null;
+  /** The upright sidebar beside a page already on screen, including the start of a drag. */
+  readonly reflow: {
+    readonly edge: SharedValue<number>;
+    readonly width: number;
+    readonly open: boolean;
+  } | null;
+  /** The narrower of its widths before and after the slide, which its bar lays out for meanwhile. */
+  readonly narrowest: number;
   /** The width left of the bar, frame by frame, which centred content stays centred in. */
   readonly visible: SharedValue<number>;
 }
@@ -113,4 +133,30 @@ export function useShellChrome(): ShellChrome {
   const chrome = use(ShellChromeContext);
   if (!chrome) throw new Error("useShellChrome needs the Matter shell above it.");
   return chrome;
+}
+
+export type SidebarMode = "drawer" | "column" | "rail" | "shut";
+
+/**
+ * How the sidebar shows: under the page, pinned beside it, folded to its icon rail, or folded away
+ * entirely (`shut`, upright on the Duo, where it pushes the page aside as it opens).
+ */
+export function sidebarModeOf(chrome: ShellChrome | null, folded: boolean): SidebarMode {
+  if (!chrome || chrome.sidebarMode === "drawer") return "drawer";
+  if (!folded || chrome.sidebarFold === null) return "column";
+  return chrome.sidebarRail ? "rail" : "shut";
+}
+
+/**
+ * The sidebar's mode, or what a reader makes of it (`pick` returns a primitive): a reader
+ * re-renders on a fold only when its pick changes.
+ */
+export function useSidebarMode<T extends string | number | boolean = SidebarMode>(
+  chrome: ShellChrome | null,
+  pick?: (mode: SidebarMode) => T,
+): T {
+  return useSidebarFolded(chrome?.sidebarFold ?? null, (folded) => {
+    const mode = sidebarModeOf(chrome, folded);
+    return (pick ? pick(mode) : mode) as T;
+  });
 }

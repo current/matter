@@ -41,7 +41,7 @@ import { useChatGround } from "../chat/chatColors";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { PageChat } from "../chat/ChatScreen";
-import { PageChatBarContext, useOpeningChatBar } from "../chat/chatHeader";
+import { PageChatBarContext, useOpeningChatBar, type CompactChatBar } from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { useComposerRestPadding } from "../composer/ComposerCard";
 import { LiveCallLane } from "../phone/LiveCallLane";
@@ -56,10 +56,10 @@ import { chatKey } from "../navigation/chatPlacement";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
-import { useShellChrome } from "../navigation/shellChrome";
+import { PageContentWidthContext, useShellChrome } from "../navigation/shellChrome";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { TabletopDeck, useTabletopPad } from "../navigation/TabletopDeck";
-import { useTabletopDeck } from "../navigation/useShellLayout";
+import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
 import { withSteadyClock } from "../ui/steadyClock";
 import { MatterSpace, PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
@@ -131,12 +131,18 @@ const HOME_BAR = {
 };
 
 /** Each chat's bar as it last drew it, newest last: a chat opened again shows its menus at once. */
-const chatBars = new Map<string, NativeStackNavigationOptions>();
+interface ChatBar {
+  readonly key: string;
+  readonly options: NativeStackNavigationOptions;
+  readonly compact: CompactChatBar | null;
+}
+const chatBars = new Map<string, ChatBar>();
 const CHAT_BARS_KEPT = 24;
 
-function rememberChatBar(key: string, options: NativeStackNavigationOptions) {
+function rememberChatBar(bar: ChatBar) {
+  const { key } = bar;
   chatBars.delete(key);
-  chatBars.set(key, options);
+  chatBars.set(key, bar);
   const oldest = chatBars.keys().next().value;
   if (chatBars.size > CHAT_BARS_KEPT && oldest !== undefined) chatBars.delete(oldest);
 }
@@ -151,10 +157,7 @@ export function HomeScreen() {
   const shown = chatKey(chrome.chat);
   // The bar changes in the commit that changes the page. A chat's own bar comes a commit after
   // it mounts; until then, the one it last drew, or one from the thread's shell.
-  const [chatBar, setChatBar] = useState<{
-    readonly key: string;
-    readonly options: NativeStackNavigationOptions;
-  } | null>(null);
+  const [chatBar, setChatBar] = useState<ChatBar | null>(null);
   if (chatBar !== null && chatBar.key !== shown) setChatBar(null);
   const [leave, setLeave] = useState<HomeLeave | null>(null);
   const [lastShown, setLastShown] = useState(shown);
@@ -168,20 +171,32 @@ export function HomeScreen() {
     useTabletopDeck() > 0 || asideSessionIdOfThread(chrome.chat?.threadId) !== null
       ? null
       : chrome.menuDisc;
-  const opening = useOpeningChatBar(chrome.chat, disc !== null);
+  const capacity = usePageBarCapacity();
+  const opening = useOpeningChatBar(chrome.chat, disc !== null, capacity);
   // The screen reaches under the Duo's vertical bar, where only its own ground shows.
   const ground = useChatGround().hex;
+  // Choose the items in the same commit as the width. Waiting for the chat's layout effect
+  // would rebuild the native bar a second time on the first moving frames.
+  const current = shown === null ? null : chatBar?.key === shown ? chatBar : chatBars.get(shown);
+  const compact = current?.compact;
   const bar =
     shown === null || opening === null || (leave !== null && !leave.fading)
       ? { ...HOME_BAR, contentStyle: { backgroundColor: ground } }
-      : chatBar?.key === shown
-        ? chatBar.options
-        : (chatBars.get(shown) ?? { ...opening, contentStyle: { backgroundColor: ground } });
-  const setPageBar = (chat: ChatParams, options: NativeStackNavigationOptions) => {
+      : !current
+        ? { ...opening, contentStyle: { backgroundColor: ground } }
+        : compact && compact.count > capacity
+          ? { ...current.options, unstable_headerRightItems: () => compact.items }
+          : current.options;
+  const setPageBar = (
+    chat: ChatParams,
+    options: NativeStackNavigationOptions,
+    compact: CompactChatBar | null = null,
+  ) => {
     const key = chatKey(chat);
     if (key === null) return;
-    rememberChatBar(key, options);
-    setChatBar({ key, options });
+    const next = { key, options, compact };
+    rememberChatBar(next);
+    setChatBar(next);
   };
   return (
     <View style={styles.fill}>
@@ -267,9 +282,15 @@ function HomeLayer(props: {
   const reduced = useReducedMotion();
   const opacity = useSharedValue(1);
   const greeting = useSharedValue(1);
-  const drawerOffset = useShellChrome().drawer?.offset ?? null;
+  const chrome = useShellChrome();
+  const drawerOffset = chrome.drawer?.offset ?? null;
   const { leaving } = props;
-  const leavingNow = leaving !== null;
+  // An upright pick mounts the chat wide under Home. Keep Home at its old width until the
+  // rows replace it, even when the fold commits before the navigation action.
+  const page = use(PageContentWidthContext);
+  const picking = page?.pickEdge != null;
+  const leavingNow = leaving !== null && !picking;
+  const picked = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the greeting on the UI thread as Home starts leaving, on the steady clock so the chat mounting under it can't make it jump
   useLayoutEffect(() => {
     if (!leavingNow) greeting.set(1);
@@ -324,15 +345,24 @@ function HomeLayer(props: {
         cancelFocus = afterComposerFocusHandoff(threadKey, start);
       },
       HOME_LEAVE_LIMIT_MS,
+      picking,
     );
     return () => {
       if (!started) clearComposerFocusHandoff(threadKey);
       cancel();
     };
-  }, [environmentId, threadId, reduced, opacity, drawerOffset]);
+  }, [environmentId, threadId, reduced, opacity, drawerOffset, picking]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the fade on the UI thread once the commit that put up the chat's bar has mounted
   useLayoutEffect(() => {
-    if (!props.fading) return;
+    if (!props.fading) {
+      picked.current = false;
+      return;
+    }
+    if (picking) {
+      picked.current = true;
+      return;
+    }
+    if (picked.current) return left();
     let active = true;
     afterCommitMount(() => {
       if (!active) return;
@@ -352,8 +382,13 @@ function HomeLayer(props: {
     return () => {
       active = false;
     };
-  }, [props.fading, opacity]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  }, [props.fading, opacity, picking]);
+  // Read the same edge as the page, so the greeting leaves on the first moving frame.
+  const edge = picking ? page.pickEdge : null;
+  const sidebarWidth = chrome.sidebarWidth;
+  const style = useAnimatedStyle(() => ({
+    opacity: edge !== null && edge.get() < sidebarWidth - 0.5 ? 0 : opacity.get(),
+  }));
   return (
     // Home goes at once when it has left: a control's own exit morph would keep its ancestors, the
     // composer's circle among them, drawn over the chat until the morph ends.
@@ -362,9 +397,11 @@ function HomeLayer(props: {
         // Home keeps its touches until it fades: "none" turns off interaction under it, which
         // resigns its field before the chat's can take the keyboard.
         pointerEvents={props.fading ? "none" : "auto"}
-        style={[StyleSheet.absoluteFill, style]}
+        style={[StyleSheet.absoluteFill, picking ? { width: page.narrowest } : null, style]}
       >
-        <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
+        <PageContentWidthContext value={picking ? null : page}>
+          <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
+        </PageContentWidthContext>
       </Animated.View>
     </LayoutAnimationConfig>
   );

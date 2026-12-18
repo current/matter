@@ -16,6 +16,7 @@ import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { tapHaptic } from "../ui/haptics";
 import { HeaderDisc } from "../home/HeaderDisc";
 import { SIDEBAR_RAIL_WIDTH } from "../navigation/shellLayout";
+import { useShellLayout } from "../navigation/useShellLayout";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
@@ -56,6 +57,8 @@ export function SidebarRail(props: {
   readonly wrap?: (nav: SidebarNav, button: ReactElement) => ReactElement;
 }) {
   const gt = useGT();
+  // A tap on the rail's toggle under the Duo's status bar reads as a status bar tap too.
+  const statusBand = useShellLayout().statusBand;
   return (
     <View style={[styles.rail, { paddingTop: props.barTop }]}>
       <View style={styles.cap}>
@@ -82,6 +85,7 @@ export function SidebarRail(props: {
       </View>
       <NativeScrollView
         style={styles.fill}
+        scrollsToTop={!statusBand}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
       >

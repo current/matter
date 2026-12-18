@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 
-import type { NativeLayoutMetrics } from "../lib/reserved-regions";
+import { hasSettledPostureCover, type NativeLayoutMetrics } from "../lib/reserved-regions";
 
 interface PostureCoverModule {
   readonly setPostureCover?: (enabled: boolean, light: string, dark: string) => Promise<void>;
@@ -24,6 +24,7 @@ const QUIET_MS = 60;
 
 let holds = 0;
 let covered: number | null = null;
+let liftedGeneration = -1;
 /** The newest metrics a commit rendered, and the newest barrier answered for them. */
 let rendered: number | null = null;
 let barrier = 0;
@@ -36,6 +37,7 @@ function schedule() {
   timer = setTimeout(() => {
     if (holds > 0 || covered !== generation) return;
     covered = null;
+    liftedGeneration = generation;
     void native?.liftPostureCover?.(generation, barrier);
   }, QUIET_MS);
 }
@@ -71,7 +73,7 @@ export function subscribePostureMetrics(listener: (metrics: NativeLayoutMetrics)
  * the page's safe area, the transcript's rows) need not wait for UIKit's metrics to keep still.
  */
 export function settledUnderPostureCover(metrics: NativeLayoutMetrics | null) {
-  return metrics?.covered === true && metrics.settling === false;
+  return hasSettledPostureCover(metrics, liftedGeneration);
 }
 
 /** The metrics a commit has rendered with: under the cover, once settled, they may lift it. */

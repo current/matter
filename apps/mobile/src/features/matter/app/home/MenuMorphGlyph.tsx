@@ -1,4 +1,4 @@
-import Animated, { useAnimatedProps, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedProps, type DerivedValue } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
 import { MENU_GLYPH_BOX, menuGlyphPath, menuGlyphProgress } from "./menuGlyph";
@@ -10,7 +10,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
  * page has moved, mid-drag included. Reduce Motion swaps the two shapes halfway instead.
  */
 export function MenuMorphGlyph(props: {
-  readonly offset: SharedValue<number>;
+  readonly offset: DerivedValue<number>;
   readonly width: number;
   readonly reducedMotion: boolean;
   readonly color: string;

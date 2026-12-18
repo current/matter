@@ -1,7 +1,15 @@
 import { useMessages, useGT } from "gt-react-native";
 import { OrchestrateChip } from "../orchestrate/OrchestrateChip";
-import { useEffect, useRef, useState, type RefObject } from "react";
-import { Platform, Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   LayoutAnimationConfig,
@@ -22,7 +30,8 @@ import { selectionHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { useLayoutMargin } from "../ui/tokens";
+import { usePageSlideStretch } from "../navigation/PageSlideLayout";
+import { PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
 import { ComposerPad } from "./ComposerPad";
@@ -107,6 +116,7 @@ export function ComposerCard(props: {
   const replying = useMatterReply(props.replyKey) !== null;
   const pill = props.variant === "bot-pill";
   const pillMetrics = botPillMetrics(metrics.target);
+  const stretch = useComposerStretch();
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
       <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
@@ -152,6 +162,7 @@ export function ComposerCard(props: {
         <ComposerSurface
           radius={pill ? pillMetrics.radius : metrics.radius}
           style={props.grow ? styles.grow : undefined}
+          stretch={stretch}
         >
           {props.replyKey === null ? null : (
             <ReplyFocusBridge replyKey={props.replyKey} editorRef={props.editorRef} />
@@ -195,6 +206,24 @@ export function ComposerCard(props: {
       </LayoutAnimationConfig>
     </Animated.View>
   );
+}
+
+/**
+ * While the sidebar's width slides, the card's material stretches to the window's end and its
+ * trailing controls stay there, while the field rides the sidebar's edge with the page, as Grok's
+ * composer does. Transforms and the material's own leaf only: the card lays out once.
+ */
+function useComposerStretch() {
+  return usePageSlideStretch(PAGE_COLUMN + 2 * useLayoutMargin());
+}
+
+function SlideTrailing(props: {
+  readonly children: ReactNode;
+  readonly style: StyleProp<ViewStyle>;
+}) {
+  const stretch = useComposerStretch();
+  const shift = useAnimatedStyle(() => ({ transform: [{ translateX: stretch.get() }] }));
+  return <Animated.View style={[props.style, shift]}>{props.children}</Animated.View>;
 }
 
 /** The card's gap to the screen's bottom edge without the keyboard, for a bottom inset. */
@@ -375,7 +404,7 @@ function BotPillBody(props: {
               voice={props.voice}
               replying={props.replying}
             />
-            <View style={styles.pillTrailing}>
+            <SlideTrailing style={styles.pillTrailing}>
               {rowMic ? (
                 <ComposerMic
                   pill
@@ -400,7 +429,7 @@ function BotPillBody(props: {
                 onPress={circle.onPress}
                 {...(circle.menu ? { menu: circle.menu } : {})}
               />
-            </View>
+            </SlideTrailing>
           </>
         )}
       </View>
@@ -737,40 +766,42 @@ function ControlRow(props: {
               />
             ) : null}
           </View>
-          {rowMic ? (
-            <ComposerMic
+          <SlideTrailing style={styles.controlTrailing}>
+            {rowMic ? (
+              <ComposerMic
+                metrics={metrics}
+                disabled={!controller.source.canOperate || controller.locked || voice.micBusy}
+                rawAudio={voice.rawAudio}
+                openSettings={
+                  voice.controller.state.phase === "error" &&
+                  voice.controller.state.errorAction === "settings"
+                }
+                onPress={() => void voice.start()}
+              />
+            ) : null}
+            {voiceBeside ? (
+              <ComposerVoiceBesideStop
+                metrics={metrics}
+                accessibilityLabel={voiceBeside.label}
+                accessibilityHint={voiceBeside.hint}
+                disabled={voiceBeside.disabled || controller.locked}
+                onPress={() => {
+                  selectionHaptic();
+                  voiceBeside.onPress();
+                }}
+              />
+            ) : null}
+            <ComposerCircle
+              kind={circle.kind}
               metrics={metrics}
-              disabled={!controller.source.canOperate || controller.locked || voice.micBusy}
-              rawAudio={voice.rawAudio}
-              openSettings={
-                voice.controller.state.phase === "error" &&
-                voice.controller.state.errorAction === "settings"
-              }
-              onPress={() => void voice.start()}
+              accessibilityLabel={circle.label}
+              {...(circle.hint ? { accessibilityHint: circle.hint } : {})}
+              disabled={circle.disabled}
+              busy={circle.busy}
+              onPress={circle.onPress}
+              {...(circle.menu ? { menu: circle.menu } : {})}
             />
-          ) : null}
-          {voiceBeside ? (
-            <ComposerVoiceBesideStop
-              metrics={metrics}
-              accessibilityLabel={voiceBeside.label}
-              accessibilityHint={voiceBeside.hint}
-              disabled={voiceBeside.disabled || controller.locked}
-              onPress={() => {
-                selectionHaptic();
-                voiceBeside.onPress();
-              }}
-            />
-          ) : null}
-          <ComposerCircle
-            kind={circle.kind}
-            metrics={metrics}
-            accessibilityLabel={circle.label}
-            {...(circle.hint ? { accessibilityHint: circle.hint } : {})}
-            disabled={circle.disabled}
-            busy={circle.busy}
-            onPress={circle.onPress}
-            {...(circle.menu ? { menu: circle.menu } : {})}
-          />
+          </SlideTrailing>
         </>
       )}
     </View>
@@ -859,6 +890,7 @@ const styles = StyleSheet.create({
   pillRow: { flexDirection: "row", alignItems: "flex-end" },
   pillField: { flex: 1, minWidth: 0 },
   pillTrailing: { flexDirection: "row", alignItems: "center", gap: 4 },
+  controlTrailing: { flexDirection: "row", alignItems: "center" },
   chips: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
   fill: { flex: 1, minWidth: 0 },
   readOnly: {

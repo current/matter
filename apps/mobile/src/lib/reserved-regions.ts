@@ -29,6 +29,18 @@ export interface NativeLayoutMetrics {
   readonly settling?: boolean;
 }
 
+/** A queued layout event can still report the cover after the shell asked it to lift. */
+export function hasSettledPostureCover(
+  metrics: NativeLayoutMetrics | null,
+  liftedGeneration: number,
+) {
+  return (
+    metrics?.covered === true &&
+    metrics.settling === false &&
+    (metrics.generation === undefined || metrics.generation > liftedGeneration)
+  );
+}
+
 function isFullHeightDivision(region: ReservedRegion, metrics: NativeLayoutMetrics) {
   return region.kind === "division" && region.height >= metrics.height / 2;
 }

@@ -12,6 +12,7 @@ const {
   drawerReleaseSpring,
   drawerSettlesOpen,
   drawerWidthFor,
+  SIDEBAR_OMEGA,
   withTapSpring,
 } = await import("./drawerMotion");
 
@@ -93,11 +94,63 @@ describe("drawerReleaseSpring", () => {
 });
 
 describe("withTapSpring", () => {
-  it("gets 90% of the way in about 0.19s from rest", () => {
+  it("gets 90% of the way in about 0.19s from the frame that first draws it", () => {
     const spring = tapSpring(306);
     spring.onStart(spring, 0, 1000, undefined);
-    spring.onFrame(spring, 1190);
+    // The UI thread mounts the layout the motion slides before it draws a frame.
+    const first = 1120;
+    spring.onFrame(spring, first);
+    expect(spring.current).toBeLessThan(306 * 0.1);
+    for (let at = first + 1000 / 60; at < first - 1000 / 60 + 190; at += 1000 / 60) {
+      spring.onFrame(spring, at);
+    }
+    spring.onFrame(spring, first - 1000 / 60 + 190);
     expect(spring.current / 306).toBeCloseTo(0.9, 1);
+  });
+
+  it("draws nothing as it starts, then one frame of progress on its first drawn frame", () => {
+    const spring = withTapSpring(290, undefined, SIDEBAR_OMEGA) as unknown as TapSpringFrames;
+    spring.onStart(spring, 0, 1000, undefined);
+    // Reanimated steps a new animation once at its start time, before any frame draws it.
+    spring.onFrame(spring, 1000);
+    expect(spring.current).toBe(0);
+    spring.onFrame(spring, 1033);
+    expect(spring.current / 290).toBeCloseTo(0.037, 2);
+  });
+
+  it("absorbs a single early sidebar mount stall (frame 1 or frame 2) and follows wall time after", () => {
+    const frame = 1000 / 60;
+    // Stall on frame 1:
+    const spring1 = withTapSpring(290, undefined, SIDEBAR_OMEGA) as unknown as TapSpringFrames;
+    spring1.onStart(spring1, 0, 1000, undefined);
+    spring1.onFrame(spring1, 1020);
+    const mounted1 = 1020 + 37;
+    for (const elapsed of [0, frame, 3 * frame, 8 * frame, 11 * frame]) {
+      spring1.onFrame(spring1, mounted1 + elapsed);
+      const phase = (SIDEBAR_OMEGA * (2 * frame + elapsed)) / 1000;
+      expect(spring1.current).toBeCloseTo(290 * (1 - (1 + phase) * Math.exp(-phase)), 5);
+    }
+    // Stall on frame 2 (after a clean frame 1), followed by a later stall that stays on wall time:
+    const spring2 = withTapSpring(290, undefined, SIDEBAR_OMEGA) as unknown as TapSpringFrames;
+    spring2.onStart(spring2, 0, 1000, undefined);
+    spring2.onFrame(spring2, 1020);
+    spring2.onFrame(spring2, 1020 + frame);
+    const mounted2 = 1020 + frame + 28;
+    for (const elapsed of [0, frame, 3 * frame, 8 * frame]) {
+      spring2.onFrame(spring2, mounted2 + elapsed);
+      const phase = (SIDEBAR_OMEGA * (3 * frame + elapsed)) / 1000;
+      expect(spring2.current).toBeCloseTo(290 * (1 - (1 + phase) * Math.exp(-phase)), 5);
+    }
+  });
+
+  it("holds through a stall in its first moments instead of jumping", () => {
+    const spring = tapSpring(306);
+    spring.onStart(spring, 0, 1000, undefined);
+    spring.onFrame(spring, 1000);
+    const before = spring.current as number;
+    // The relaid-out page lands on the UI thread and holds it for 130ms.
+    spring.onFrame(spring, 1130);
+    expect((spring.current as number) - before).toBeLessThan(40);
   });
 
   it("turned back on its way, eases out of its speed before it returns, with no jump", () => {

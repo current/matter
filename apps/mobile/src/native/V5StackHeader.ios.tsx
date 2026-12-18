@@ -14,13 +14,17 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import { HeaderItemsWidthContext } from "./header-items-width";
-import { ShellBarItemsContext, type KeyboardRailItem } from "./header-shell-items";
+import {
+  BarTrailingReserveContext,
+  ShellBarItemsContext,
+  type KeyboardRailItem,
+} from "./header-shell-items";
 import {
   SearchBar,
   Stack,
@@ -206,7 +210,26 @@ export function V5StackHeader(props: {
     ],
     "leading",
   );
-  const rawTrailing = [
+  // UIKit lays trailing items out from the far end, so the reserve comes first. It is a blank view:
+  // iOS 26 draws a fixed space as the standard gap between glass groups, whatever its width.
+  const reserve = card ? use(BarTrailingReserveContext) : 0;
+  const rawTrailing: NativeStackHeaderItem[] = [
+    ...(reserve > 0
+      ? [
+          {
+            type: "custom" as const,
+            hidesSharedBackground: true,
+            element: (
+              <View
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={{ width: reserve, height: 1 }}
+              />
+            ),
+          },
+        ]
+      : []),
     ...(options.unstable_headerCenterItems?.() ?? []),
     ...(options.unstable_headerRightItems?.(itemProps) ?? []),
   ];

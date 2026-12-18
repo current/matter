@@ -51,7 +51,7 @@ import { LatestReplyCapture } from "../drawer/latestReplies";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
-import { useTabletopDeck } from "../navigation/useShellLayout";
+import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
 import { useChatGround } from "./chatColors";
 import { useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
@@ -90,7 +90,7 @@ function PushedChat(props: { readonly chat: ChatParams }) {
 }
 
 function PushedChatHeader(props: { readonly chat: ChatParams }) {
-  useChatHeader(props.chat, "pushed");
+  useChatHeader(props.chat, "pushed", usePageBarCapacity());
   return null;
 }
 

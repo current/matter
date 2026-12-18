@@ -54,7 +54,7 @@ import { openChatAction } from "../navigation/chatPlacement";
 import { useHomeNavigation } from "../navigation/homeNavigation";
 import { setZenMode, useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { pageOptions } from "../navigation/matterScreenOptions";
-import { useCompactPageBar, useTabletopDeck } from "../navigation/useShellLayout";
+import { useTabletopDeck } from "../navigation/useShellLayout";
 import { MatterSpace } from "../ui/tokens";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { botModelMenuItems, useBotModelMenu } from "./bot/botModelMenuStore";
@@ -503,7 +503,7 @@ function chatTitleOptions(headerTitle: NativeStackNavigationOptions["headerTitle
  * drawer's menu button, if any. In the Duo's tabletop pose the bar keeps only the title: its
  * controls are on the deck below the crease (`ChatDeckBar`).
  */
-export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
+export function useChatHeader(chat: ChatParams, placement: "pushed" | "page", capacity = Infinity) {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const chrome = use(ShellChromeContext);
@@ -534,76 +534,78 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
       : placement === "page" && chrome?.zen && !tabletop
         ? { label: gt`Back to Recents`, open: () => chrome.openSection("HomeTab") }
         : null;
-  // Beside the status block a narrow page keeps its title by folding git and the pull request into
-  // More, as a compact toolbar does, and so does a vertical bar too short for them.
-  const compactPageBar = useCompactPageBar(
-    1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1) + (computer ? 1 : 0),
-  );
   // The keyboard leaves space for only Dismiss and More below the Duo's menu disc.
   const keyboardUp = useKeyboardState((state) => state.isVisible);
   // Home's chats keep only Back and More on the bar, as Grok Bot's do; git and the PR go in More.
-  const compact = compactPageBar || chrome?.zen || homeNav || (railTitle === "" && keyboardUp);
-  const moreItems: ReadonlyArray<AppBarMenuItem> = compact
-    ? [
-        ...(git === null
-          ? []
-          : [{ id: "git", title: gt`Git`, icon: GIT_SYMBOL, items: git.items }]),
-        ...(pullRequest === null
-          ? []
-          : [
-              {
-                id: "pull-request",
-                title: pullRequest.label,
-                icon: pullRequest.glyph,
-                onPress: pullRequest.open,
-              },
-            ]),
-        ...more,
-      ]
-    : more;
+  const alwaysCompact = minimal || homeNav || (railTitle === "" && keyboardUp);
+  const count = 1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1) + (computer ? 1 : 0);
+  const rightItems = (compact: boolean): NativeStackHeaderItem[] => {
+    const moreItems: ReadonlyArray<AppBarMenuItem> = compact
+      ? [
+          ...(git === null
+            ? []
+            : [{ id: "git", title: gt`Git`, icon: GIT_SYMBOL, items: git.items }]),
+          ...(pullRequest === null
+            ? []
+            : [
+                {
+                  id: "pull-request",
+                  title: pullRequest.label,
+                  icon: pullRequest.glyph,
+                  onPress: pullRequest.open,
+                },
+              ]),
+          ...more,
+        ]
+      : more;
 
-  // UIKit lays right items out from the trailing edge, so More comes first to sit last.
-  const items: NativeStackHeaderItem[] = tabletop
-    ? []
-    : [
-        ...(moreItems.length > 0
-          ? [
-              withNativeGlassHeaderItem({
-                type: "menu" as const,
-                label: "",
-                accessibilityLabel: gt`More`,
-                hidesSharedBackground: minimal,
-                icon: sf("ellipsis"),
-                menu: { items: nativeMenuItems(moreItems) },
-              }),
-            ]
-          : []),
-        // The bot menu keeps Computer too, so a compact bar loses nothing.
-        ...(computer && !compact
-          ? [
-              withNativeGlassHeaderItem({
-                type: "button" as const,
-                label: "",
-                accessibilityLabel: gt`Computer`,
-                icon: sf("display"),
-                onPress: computer,
-              }),
-            ]
-          : []),
-        ...(pullRequest !== null && !compact
-          ? [
-              withNativeGlassHeaderItem({
-                type: "button" as const,
-                label: "",
-                accessibilityLabel: pullRequest.label,
-                icon: sf(pullRequest.glyph),
-                onPress: pullRequest.open,
-              }),
-            ]
-          : []),
-        ...(git !== null && !compact ? [gitHeaderMenu(git)] : []),
-      ];
-
+    // UIKit lays right items out from the trailing edge, so More comes first to sit last.
+    return tabletop
+      ? []
+      : [
+          ...(moreItems.length > 0
+            ? [
+                withNativeGlassHeaderItem({
+                  type: "menu" as const,
+                  label: "",
+                  accessibilityLabel: gt`More`,
+                  hidesSharedBackground: minimal,
+                  icon: sf("ellipsis"),
+                  menu: { items: nativeMenuItems(moreItems) },
+                }),
+              ]
+            : []),
+          // The bot menu keeps Computer too, so a compact bar loses nothing.
+          ...(computer && !compact
+            ? [
+                withNativeGlassHeaderItem({
+                  type: "button" as const,
+                  label: "",
+                  accessibilityLabel: gt`Computer`,
+                  icon: sf("display"),
+                  onPress: computer,
+                }),
+              ]
+            : []),
+          ...(pullRequest !== null && !compact
+            ? [
+                withNativeGlassHeaderItem({
+                  type: "button" as const,
+                  label: "",
+                  accessibilityLabel: pullRequest.label,
+                  icon: sf(pullRequest.glyph),
+                  onPress: pullRequest.open,
+                }),
+              ]
+            : []),
+          ...(git !== null && !compact ? [gitHeaderMenu(git)] : []),
+        ];
+  };
+  const items = rightItems(alwaysCompact || count > capacity);
+  const compact =
+    placement === "page" && !alwaysCompact && count > 1 && !tabletop
+      ? { count, items: rightItems(true) }
+      : null;
   const setPageBar = use(PageChatBarContext);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar is native; its title and UIMenus are set through the navigator's options, or by Home for a chat in its place
   useLayoutEffect(() => {
@@ -621,7 +623,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
       ...chatTitleOptions(chatTitle),
       unstable_headerRightItems: () => items,
     } as NativeStackNavigationOptions;
-    if (placement === "page" && setPageBar !== null) setPageBar(chat, options);
+    if (placement === "page" && setPageBar !== null) setPageBar(chat, options, compact);
     else navigation.setOptions(options);
   }, [
     navigation,
@@ -630,6 +632,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     title,
     subtitle,
     items,
+    compact,
     placement,
     hasDrawer,
     tabletop,
@@ -646,8 +649,18 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
  * under the old chat's title.
  */
 export const PageChatBarContext = createContext<
-  ((chat: ChatParams, options: NativeStackNavigationOptions) => void) | null
+  | ((
+      chat: ChatParams,
+      options: NativeStackNavigationOptions,
+      compact?: CompactChatBar | null,
+    ) => void)
+  | null
 >(null);
+
+export interface CompactChatBar {
+  readonly count: number;
+  readonly items: NativeStackHeaderItem[];
+}
 
 /** A chat's bar in Home's place, but for its right items. */
 export function pageChatBar(
@@ -706,6 +719,7 @@ export function pageChatBar(
 export function useOpeningChatBar(
   chat: ChatParams | null,
   hasDrawer: boolean,
+  capacity: number,
 ): NativeStackNavigationOptions | null {
   const gt = useGT();
   const messages = useMessages();
@@ -724,7 +738,7 @@ export function useOpeningChatBar(
   );
   const chrome = use(ShellChromeContext);
   const minimal = chrome?.zen === true;
-  const compact = useCompactPageBar(2) || minimal;
+  const compact = capacity < 2 || minimal;
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
   const railTitle = useSideStatusBar() ? "" : undefined;
