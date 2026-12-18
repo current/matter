@@ -39,10 +39,11 @@ const trait = (value: unknown) => {
   return label ? label.replace(/[_-]+/g, " ").toLowerCase() : null;
 };
 
+/** "standard" is ElevenLabs' accent for a language's usual one, which tells a listener nothing. */
 const traitsOf = (fields: Record<string, unknown>) =>
   [fields.accent, fields.gender, fields.age, fields.use_case]
     .map(trait)
-    .filter((value): value is string => value !== null);
+    .filter((value): value is string => value !== null && value !== "standard");
 
 /** "Bella - Professional, Bright, Warm" → the name, and the rest as its line. */
 function splitVoiceName(raw: string | null): { name: string | null; tagline: string | null } {

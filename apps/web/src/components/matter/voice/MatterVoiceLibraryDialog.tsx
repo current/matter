@@ -491,6 +491,7 @@ function LibraryRow(props: {
   const gt = useGT();
   const { voice } = props;
   const traits = voiceTraitLine(voice.traits);
+  const detail = [traits, voice.description].filter(Boolean).join(" · ");
   const cost = voice.creditMultiplier;
   return (
     // Keyboard reaches rows through the listbox (arrows, Enter, Space), so the buttons skip Tab.
@@ -498,7 +499,7 @@ function LibraryRow(props: {
       id={props.id}
       role="option"
       aria-selected={props.active}
-      aria-label={[voice.name, traits, cost ? gt`${{ rate: cost }}× credits` : null]
+      aria-label={[voice.name, detail, cost ? gt`${{ rate: cost }}× credits` : null]
         .filter(Boolean)
         .join(", ")}
       data-active={props.active ? "" : undefined}
@@ -525,11 +526,7 @@ function LibraryRow(props: {
             </Badge>
           ) : null}
         </div>
-        {traits || voice.description ? (
-          <div className="truncate text-muted-foreground text-xs">
-            {traits ?? voice.description}
-          </div>
-        ) : null}
+        {detail ? <div className="truncate text-muted-foreground text-xs">{detail}</div> : null}
       </div>
       {props.selected ? (
         <span className="flex items-center gap-1 text-muted-foreground text-xs">
