@@ -3,7 +3,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
-import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../../lib/matterPresence";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { CrewStatus } from "./MatterCrewBots";
 import { ChevronGlyph } from "./MatterTimelineIcons";
@@ -133,16 +133,20 @@ export function MatterCrewParent({
             return (
               <li
                 key={entry.key}
-                ref={(element) => {
-                  if (entry.phase === "enter" || entry.phase === "exit") {
-                    const name = entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close";
-                    endWithoutAnimation(element, name, () =>
-                      entry.phase === "exit"
-                        ? morePresence.exited(entry.key)
-                        : morePresence.entered(entry.key),
-                    );
-                  }
-                }}
+                ref={(element) =>
+                  attachPresenceMotion(
+                    element,
+                    entry.phase === "enter" ? "open" : entry.phase === "exit" ? "close" : null,
+                    entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close",
+                    entry.phase === "enter" || entry.phase === "exit"
+                      ? () =>
+                          entry.phase === "exit"
+                            ? morePresence.exited(entry.key)
+                            : morePresence.entered(entry.key)
+                      : undefined,
+                    entry.phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+                  )
+                }
                 className="mcb-tree-item"
                 data-presence={entry.phase === "steady" ? undefined : entry.phase}
                 inert={leaving || undefined}

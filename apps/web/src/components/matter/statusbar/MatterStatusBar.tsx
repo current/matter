@@ -13,7 +13,7 @@ import type { EnvironmentId, PhoneCall, ScopedThreadRef } from "@t3tools/contrac
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { GitBranchIcon, PhoneIcon } from "lucide-react";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
@@ -44,7 +44,7 @@ import {
 import { useEnvironmentQuery } from "../../../state/query";
 import { vcsEnvironment } from "../../../state/vcs";
 import {
-  endWithoutAnimation,
+  attachPresenceMotion,
   useMatterPresence,
   type MatterPresencePhase,
 } from "../../../lib/matterPresence";
@@ -201,15 +201,19 @@ function StatusBarSlot({
   const leaving = phase === "exit";
   return (
     <span
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "msb-enter-done" : "msb-slot-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd?.(phase));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : phase === "exit" ? "close" : null,
+          phase === "enter" ? "msb-slot-open" : "msb-slot-close",
+          phase === "enter" || phase === "exit" ? () => onPresenceEnd?.(phase) : undefined,
+          { endName: phase === "enter" ? "msb-enter-done" : "msb-slot-close" },
+        )
+      }
       className="msb-slot"
       data-fill={fill ? "" : undefined}
       data-presence={phase === "steady" ? undefined : phase}
+      data-held={held ? "" : undefined}
       inert={leaving || held || undefined}
       onAnimationEnd={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -237,12 +241,15 @@ function StatusBarInlineSlot({
   const leaving = phase === "exit";
   return (
     <span
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "msb-enter-done" : "msb-inline-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : phase === "exit" ? "close" : null,
+          phase === "enter" ? "msb-inline-open" : "msb-inline-close",
+          phase === "enter" || phase === "exit" ? () => onPresenceEnd(phase) : undefined,
+          { endName: phase === "enter" ? "msb-enter-done" : "msb-inline-close" },
+        )
+      }
       className="msb-inline-slot"
       data-presence={phase === "steady" ? undefined : phase}
       inert={leaving || undefined}
@@ -731,12 +738,15 @@ function LiveCallPresenceRow({
   const shown = leaving ? kept : call;
   return (
     <li
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "msb-enter-done" : "msb-row-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : phase === "exit" ? "close" : null,
+          phase === "enter" ? "msb-row-open" : "msb-row-close",
+          phase === "enter" || phase === "exit" ? () => onPresenceEnd(phase) : undefined,
+          { endName: phase === "enter" ? "msb-enter-done" : "msb-row-close" },
+        )
+      }
       className="msb-call-row"
       data-presence={phase === "steady" ? undefined : phase}
       inert={leaving || undefined}
@@ -859,13 +869,33 @@ interface ContextSlotData {
   readonly usage: ContextWindowSnapshot;
 }
 
-function StatusBarBranchSlot({ ready, item }: { ready: boolean; item: BranchSlotData | null }) {
-  const [held, setHeld] = useState<{ readonly item: BranchSlotData | null } | null>(
-    ready ? { item } : null,
-  );
+const STATUS_BAR_HOLD_RELEASE_MS = 1500;
+
+function useHeldStatusSlot<T>(
+  ready: boolean,
+  item: T | null,
+): { readonly mounted: boolean; readonly shown: T | null } {
+  const [held, setHeld] = useState<{ readonly item: T | null } | null>(ready ? { item } : null);
   if (ready && held?.item !== item) setHeld({ item });
-  if (held === null) return null;
-  return <StatusBarBranchPresence item={ready ? item : held.item} held={!ready} />;
+  const hasHeldItem = held !== null && held.item !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- bounds the stale-slot hold with a timer so an unresolving load eventually exits
+  useEffect(() => {
+    if (ready || !hasHeldItem) return;
+    const timer = setTimeout(() => {
+      setHeld((previous) =>
+        previous === null || previous.item === null ? previous : { item: null },
+      );
+    }, STATUS_BAR_HOLD_RELEASE_MS);
+    return () => clearTimeout(timer);
+  }, [ready, hasHeldItem]);
+  if (held === null) return { mounted: false, shown: null };
+  return { mounted: true, shown: ready ? item : held.item };
+}
+
+function StatusBarBranchSlot({ ready, item }: { ready: boolean; item: BranchSlotData | null }) {
+  const slot = useHeldStatusSlot(ready, item);
+  if (!slot.mounted) return null;
+  return <StatusBarBranchPresence item={slot.shown} held={!ready} />;
 }
 
 function StatusBarBranchPresence({ item, held }: { item: BranchSlotData | null; held: boolean }) {
@@ -923,12 +953,9 @@ function StatusBarPhonePresence({ item }: { item: PhoneSlotData | null }) {
 }
 
 function StatusBarContextSlot({ ready, item }: { ready: boolean; item: ContextSlotData | null }) {
-  const [held, setHeld] = useState<{ readonly item: ContextSlotData | null } | null>(
-    ready ? { item } : null,
-  );
-  if (ready && held?.item !== item) setHeld({ item });
-  if (held === null) return null;
-  return <StatusBarContextPresence item={ready ? item : held.item} held={!ready} />;
+  const slot = useHeldStatusSlot(ready, item);
+  if (!slot.mounted) return null;
+  return <StatusBarContextPresence item={slot.shown} held={!ready} />;
 }
 
 function StatusBarContextPresence({ item, held }: { item: ContextSlotData | null; held: boolean }) {

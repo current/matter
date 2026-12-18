@@ -25,7 +25,11 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
-import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
+import {
+  attachPresenceMotion,
+  endWithoutAnimation,
+  useMatterPresence,
+} from "../../../lib/matterPresence";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
@@ -511,16 +515,20 @@ function MatterCrewList({
         return (
           <li
             key={entry.key}
-            ref={(element) => {
-              if (entry.phase === "enter" || entry.phase === "exit") {
-                const name = entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close";
-                endWithoutAnimation(element, name, () =>
-                  entry.phase === "exit"
-                    ? morePresence.exited(entry.key)
-                    : morePresence.entered(entry.key),
-                );
-              }
-            }}
+            ref={(element) =>
+              attachPresenceMotion(
+                element,
+                entry.phase === "enter" ? "open" : entry.phase === "exit" ? "close" : null,
+                entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close",
+                entry.phase === "enter" || entry.phase === "exit"
+                  ? () =>
+                      entry.phase === "exit"
+                        ? morePresence.exited(entry.key)
+                        : morePresence.entered(entry.key)
+                  : undefined,
+                entry.phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+              )
+            }
             className="mcb-item"
             data-presence={entry.phase === "steady" ? undefined : entry.phase}
             inert={leaving || undefined}
@@ -581,15 +589,8 @@ function CrewSectionGate({
 }) {
   const [live, setLive] = useState(ready);
   if (ready && !live) setLive(true);
-  if (!live) {
-    return shown ? (
-      <section className="mfs-crew" aria-label={label}>
-        <div className="mcb-sec">{children}</div>
-      </section>
-    ) : null;
-  }
   return (
-    <CrewSectionPresence shown={shown} label={label}>
+    <CrewSectionPresence shown={shown} instant={!live} label={label}>
       {children}
     </CrewSectionPresence>
   );
@@ -597,34 +598,48 @@ function CrewSectionGate({
 
 function CrewSectionPresence({
   shown,
+  instant = false,
   label,
   children,
 }: {
   shown: boolean;
+  instant?: boolean;
   label: string;
   children: ReactNode;
 }) {
-  const presence = useMatterPresence(shown ? ["crew"] : [], (key) => key);
+  // Keep instant across the commit where ready flips true so first-load arrivals settle without entering.
+  const [wasInstant, setWasInstant] = useState(instant);
+  const settle = instant || wasInstant;
+  const presence = useMatterPresence(shown ? ["crew"] : [], (key) => key, { instant: settle });
+  if (wasInstant !== instant) setWasInstant(instant);
   return (
     <>
       {presence.entries.map((entry) => (
         <section
           key={entry.key}
-          ref={(element) => {
-            if (entry.phase === "enter" || entry.phase === "exit") {
-              const name = entry.phase === "enter" ? "mlf-fold-open" : "mlf-fold-close";
-              const phase = entry.phase;
-              endWithoutAnimation(element, name, () =>
-                phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
-              );
-            }
-          }}
+          ref={(element) =>
+            attachPresenceMotion(
+              element,
+              !settle && (entry.phase === "enter" || entry.phase === "exit")
+                ? entry.phase === "enter"
+                  ? "open"
+                  : "close"
+                : null,
+              entry.phase === "enter" ? "mlf-fold-open" : "mlf-fold-close",
+              !settle && (entry.phase === "enter" || entry.phase === "exit")
+                ? () =>
+                    entry.phase === "exit"
+                      ? presence.exited(entry.key)
+                      : presence.entered(entry.key)
+                : undefined,
+            )
+          }
           className="mfs-crew"
           aria-label={label}
-          data-presence={entry.phase === "steady" ? undefined : entry.phase}
+          data-presence={entry.phase === "steady" || settle ? undefined : entry.phase}
           inert={entry.phase === "exit" || undefined}
           onAnimationEnd={(event) => {
-            if (event.target !== event.currentTarget || entry.phase === "steady") return;
+            if (settle || event.target !== event.currentTarget || entry.phase === "steady") return;
             if (
               event.animationName !== (entry.phase === "enter" ? "mlf-fold-open" : "mlf-fold-close")
             ) {
@@ -753,11 +768,14 @@ export function MatterCrew({
       </div>
       {ready && bodyOpen ? (
         <div
-          ref={(element) => {
-            if (foldPhase !== undefined) {
-              endWithoutAnimation(element, foldAnimation, () => finishFold(foldPhase));
-            }
-          }}
+          ref={(element) =>
+            attachPresenceMotion(
+              element,
+              foldPhase === "opening" ? "open" : foldPhase === "closing" ? "close" : null,
+              foldAnimation,
+              foldPhase !== undefined ? () => finishFold(foldPhase) : undefined,
+            )
+          }
           className="mlf-fold-body"
           data-fold={foldPhase}
           inert={foldPhase === "closing" || undefined}

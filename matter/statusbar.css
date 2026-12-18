@@ -138,6 +138,20 @@
   align-items: center;
 }
 
+.msb-slot > .msb-slot-inner {
+  transition: opacity 120ms linear;
+}
+
+.msb-slot[inert]:not([data-presence]) > .msb-slot-inner {
+  opacity: 0;
+  transition-delay: 250ms;
+}
+
+/* Held slots have already faded out before release; keep them hidden while closing so stale text never flashes back. */
+.msb-slot[data-held][data-presence="exit"] > .msb-slot-inner {
+  opacity: 0;
+}
+
 .msb-slot[data-fill] .msb-i[data-fill] {
   max-width: 100%;
 }
@@ -354,6 +368,14 @@
     animation: msb-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
+  .msb-slot[data-held][data-presence="exit"] {
+    animation-delay: 0ms;
+  }
+
+  .msb-slot[data-held][data-presence="exit"] > .msb-slot-inner {
+    animation: none;
+  }
+
   .msb-inline-slot[data-presence="enter"] {
     animation:
       msb-inline-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
@@ -392,6 +414,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .msb-slot > .msb-slot-inner {
+    transition-duration: 1ms;
+  }
+
   .msb-slot[data-presence="enter"],
   .msb-inline-slot[data-presence="enter"],
   .msb-call-row[data-presence="enter"] {

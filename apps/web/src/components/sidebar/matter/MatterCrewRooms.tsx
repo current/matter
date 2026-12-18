@@ -11,7 +11,7 @@ import { useGT } from "gt-react";
 import { ArchiveIcon, ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
 
 import {
-  endWithoutAnimation,
+  attachPresenceMotion,
   useMatterPresence,
   type MatterPresencePhase,
 } from "../../../lib/matterPresence";
@@ -321,12 +321,15 @@ function CrewRoomRow({
   const leaving = presence === "exit";
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
+          presence === "enter" ? "mcb-row-open" : "mcb-row-close",
+          presence === "enter" || presence === "exit" ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       className="mcb-item"
       data-presence={presence === "steady" ? undefined : presence}
       inert={leaving || undefined}

@@ -131,6 +131,7 @@ import { useTimelineFolds } from "./matterTimelineFolds";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
 import {
+  attachPresenceMotion,
   endWithoutAnimation,
   type MatterPresencePhase,
   useMatterPresence,
@@ -696,11 +697,18 @@ function TimelineSubagent({
   return (
     <li
       ref={(row) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mts-sub-open" : "mts-sub-close";
-          endWithoutAnimation(row, name, () => onPresenceEnd?.(presence));
-        }
-        return active ? context.revealActiveRow(row, item.key) : undefined;
+        const stopMotion = attachPresenceMotion(
+          row,
+          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
+          presence === "enter" ? "mts-sub-open" : "mts-sub-close",
+          presence === "enter" || presence === "exit" ? () => onPresenceEnd?.(presence) : undefined,
+        );
+        const stopReveal = active ? context.revealActiveRow(row, item.key) : undefined;
+        if (stopMotion === undefined && stopReveal === undefined) return undefined;
+        return () => {
+          stopMotion?.();
+          stopReveal?.();
+        };
       }}
       className="mts-sub"
       data-matter-timeline-subagent={item.key}
@@ -836,16 +844,19 @@ function TimelineSubagents({
       {moreEntry !== null ? (
         <li
           key="more"
-          ref={(row) => {
-            if (moreEntry.phase === "enter" || moreEntry.phase === "exit") {
-              const name = moreEntry.phase === "enter" ? "mts-sub-open" : "mts-sub-close";
-              endWithoutAnimation(row, name, () =>
-                moreEntry.phase === "exit"
-                  ? morePresence.exited(moreEntry.key)
-                  : morePresence.entered(moreEntry.key),
-              );
-            }
-          }}
+          ref={(row) =>
+            attachPresenceMotion(
+              row,
+              moreEntry.phase === "enter" ? "open" : moreEntry.phase === "exit" ? "close" : null,
+              moreEntry.phase === "enter" ? "mts-sub-open" : "mts-sub-close",
+              moreEntry.phase === "enter" || moreEntry.phase === "exit"
+                ? () =>
+                    moreEntry.phase === "exit"
+                      ? morePresence.exited(moreEntry.key)
+                      : morePresence.entered(moreEntry.key)
+                : undefined,
+            )
+          }
           className="mts-sub mlf-more"
           data-presence={moreEntry.phase === "steady" ? undefined : moreEntry.phase}
           inert={moreLeaving || undefined}
@@ -963,16 +974,25 @@ function TimelineSectionList({
           <li
             key={entry.key}
             ref={(element) => {
-              if (isFirstFoldRow && onAroundFoldEnd !== undefined) {
-                endWithoutAnimation(element, aroundFoldAnimation, onAroundFoldEnd);
-                return;
-              }
-              if (entry.phase === "enter" || entry.phase === "exit") {
-                const name = entry.phase === "enter" ? "mlf-row-open" : "mlf-row-close";
-                endWithoutAnimation(element, name, () =>
-                  entry.phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
+              if (foldRow !== undefined) {
+                return attachPresenceMotion(
+                  element,
+                  foldRow === "opening" ? "open" : "close",
+                  aroundFoldAnimation,
+                  isFirstFoldRow ? onAroundFoldEnd : undefined,
                 );
               }
+              return attachPresenceMotion(
+                element,
+                entry.phase === "enter" ? "open" : entry.phase === "exit" ? "close" : null,
+                entry.phase === "enter" ? "mlf-row-open" : "mlf-row-close",
+                entry.phase === "enter" || entry.phase === "exit"
+                  ? () =>
+                      entry.phase === "exit"
+                        ? presence.exited(entry.key)
+                        : presence.entered(entry.key)
+                  : undefined,
+              );
             }}
             data-presence={
               foldRow !== undefined || entry.phase === "steady" ? undefined : entry.phase
@@ -1123,10 +1143,13 @@ function TimelineSection({
       {bodyOpen ? (
         <div
           ref={(element) => {
-            if (wholeFold && currentFold.phase !== "steady") {
-              const phase = currentFold.phase;
-              endWithoutAnimation(element, wholeFoldAnimation, () => finishFold(phase));
-            }
+            const phase = wholeFold && currentFold.phase !== "steady" ? currentFold.phase : null;
+            return attachPresenceMotion(
+              element,
+              phase === "opening" ? "open" : phase === "closing" ? "close" : null,
+              wholeFoldAnimation,
+              phase !== null ? () => finishFold(phase) : undefined,
+            );
           }}
           className="mlf-fold-body"
           data-fold={wholeFold ? currentFold.phase : undefined}

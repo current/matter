@@ -14,7 +14,7 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import {
-  endWithoutAnimation,
+  attachPresenceMotion,
   useMatterPresence,
   type MatterPresencePhase,
 } from "../../../lib/matterPresence";
@@ -294,12 +294,15 @@ function AsideSessionRow({
   );
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
+          presence === "enter" ? "mcb-row-open" : "mcb-row-close",
+          presence === "enter" || presence === "exit" ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       className="mcb-tree-item"
       data-aside-session={session.id}
       data-state={activity}
@@ -372,12 +375,15 @@ function AsideChildRow({
   const leaving = presence === "exit";
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
+          presence === "enter" ? "mcb-row-open" : "mcb-row-close",
+          presence === "enter" || presence === "exit" ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       className="mcb-tree-item"
       data-aside-subagent={child.id}
       data-state={child.activity}

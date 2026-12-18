@@ -4,7 +4,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import type { AnimationEvent } from "react";
 
-import { endWithoutAnimation, type MatterPresencePhase } from "../../../lib/matterPresence";
+import { attachPresenceMotion, type MatterPresencePhase } from "../../../lib/matterPresence";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CloudGlyph } from "./MatterTimelineIcons";
 import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
@@ -92,12 +92,14 @@ export function MatterTimelineCloudRunRow({
   const leaving = presence === "exit";
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mts-sub-open" : "mts-sub-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd?.(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : presence === "exit" ? "close" : null,
+          presence === "enter" ? "mts-sub-open" : "mts-sub-close",
+          presence === "enter" || presence === "exit" ? () => onPresenceEnd?.(presence) : undefined,
+        )
+      }
       className="mts-sub"
       data-matter-cloud-run={run.id}
       data-state={run.state}
