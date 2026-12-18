@@ -327,7 +327,7 @@ export function MatterSessionListPage({
           ) : null}
           {items === null && error === null ? (
             <p ref={observeVisibleAnimation} className="px-3 text-sm text-muted-foreground">
-              <span ref={measureShimmer} data-matter-shimmer="">
+              <span ref={measureShimmer} className="inline-block" data-matter-shimmer="">
                 {gt`Loading…`}
               </span>
             </p>

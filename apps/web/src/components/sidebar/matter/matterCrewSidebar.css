@@ -607,11 +607,31 @@
     );
   }
 
-  .mts .mfs-crew li:nth-child(3n + 2) [data-matter-shimmer]:not(.matter-live-in) {
+  .mts
+    .mfs-crew
+    li:nth-child(3n + 2)
+    > :is(.mcb-row, .mfs-sub)
+    [data-matter-shimmer]:not(.matter-live-in),
+  .mts
+    .mfs-crew
+    li:nth-child(3n + 2)
+    > .mcb-clip
+    > :is(.mcb-row, .mfs-sub)
+    [data-matter-shimmer]:not(.matter-live-in) {
     --matter-shimmer-phase: 0.44;
   }
 
-  .mts .mfs-crew li:nth-child(3n) [data-matter-shimmer]:not(.matter-live-in) {
+  .mts
+    .mfs-crew
+    li:nth-child(3n)
+    > :is(.mcb-row, .mfs-sub)
+    [data-matter-shimmer]:not(.matter-live-in),
+  .mts
+    .mfs-crew
+    li:nth-child(3n)
+    > .mcb-clip
+    > :is(.mcb-row, .mfs-sub)
+    [data-matter-shimmer]:not(.matter-live-in) {
     --matter-shimmer-phase: 0.88;
   }
 
