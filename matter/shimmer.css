@@ -1,13 +1,14 @@
-/* Live text glints: a band about five letters wide sweeps left to right across text in its own
-   ink, then rests. It stands in for the old stepped opacity pulse on every live label (the chat's
-   AI status and work rows, subagent rows, the Timeline's nested subagents). The band repaints the
-   text, so it steps at 24 fps and runs only while an observer (`observeVisibleAnimation`) says the
-   text is on screen; without one, or under reduced motion, the text sits still in its own ink.
-   The band is a fixed width over a background two boxes plus 120px wide, so short and long labels
-   glint alike, and the box hugs its text, or a short word in a wide box would flash. Base ink
+/* Live text glints, measured 1:1 from Raycast's agent list (a 60 fps recording): a soft band, a
+   little longer behind than ahead, sweeps left to right at a constant 12.8em/s in the text's
+   brightest ink, then the text rests until the band comes round again (1.48 s for 7em of text).
+   `observeShimmer` (lib/matterShimmer.ts) measures the text and sets the period, so every label
+   glints at the same speed; unmeasured text keeps the 7em period. The band repaints the text, so
+   it steps at 60 fps (the reference's own rate) and runs only while `observeVisibleAnimation`
+   says it is on screen; without one, or under reduced motion, the text sits still in its own ink.
+   The box hugs its text, or a short word in a wide box would glint across empty space. Base ink
    should be a secondary ink with `--matter-shimmer-glint` brighter; on full ink the band can't
    show. `-webkit-text-fill-color` hides the glyphs instead of `color`, so `currentColor` in the
-   gradient is still the element's ink. */
+   base layer is still the element's ink. */
 [data-matter-shimmer],
 [data-matter-pulse] {
   width: fit-content;
@@ -17,35 +18,49 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-matter-shimmer],
   [data-matter-pulse] {
-    background-image: linear-gradient(
-      90deg,
-      currentColor 0 calc(50% - 28px),
-      var(--matter-shimmer-glint, var(--foreground)) 50%,
-      currentColor calc(50% + 28px) 100%
-    );
-    background-position: 100% 0;
+    --matter-shimmer-ink: var(--matter-shimmer-glint, var(--foreground));
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent 0,
+        color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 1.2em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 2.2em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 3.4em,
+        var(--matter-shimmer-ink) 4.6em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 5.3em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 6.1em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 6.8em,
+        transparent 7.4em
+      ),
+      linear-gradient(currentColor, currentColor);
+    background-position:
+      -7.4em 0,
+      0 0;
     background-repeat: no-repeat;
-    background-size: calc(200% + 120px) 100%;
+    background-size:
+      7.4em 100%,
+      100% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: matter-shimmer 2s linear infinite;
+    animation: matter-shimmer var(--matter-shimmer-time, 1.48s)
+      steps(var(--matter-shimmer-steps, 89)) infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
 
-/* The sweep takes 1.4 s at 24 fps (34 steps), then the band rests off the text. */
+/* The band starts with its leading edge on the text's first letter and travels the text, its own
+   length and 4.4em more: that last stretch, off the text, is the rest between glints. */
 @keyframes matter-shimmer {
-  0% {
-    background-position: 100% 0;
-    animation-timing-function: steps(34);
+  from {
+    background-position:
+      -7.4em 0,
+      0 0;
   }
-  70% {
-    background-position: 0 0;
-    animation-timing-function: step-end;
-  }
-  100% {
-    background-position: 0 0;
+  to {
+    background-position:
+      calc(100% + 11.8em) 0,
+      0 0;
   }
 }
 

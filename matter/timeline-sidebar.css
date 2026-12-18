@@ -1002,62 +1002,186 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   }
 }
 
+/* Motion, measured frame by frame from Raycast's agent list at 60 fps. A new subagent opens its
+   row (siblings below glide down) and its name and step pop in; a finished one shrinks away. A
+   step swap: the glint stops, the old step lifts 0.19em and fades in 100 ms, the row rests empty
+   for 67 ms, the new step rises 0.21em into place in 133 ms, and 33 ms later it starts to glint.
+   Keyframes hold the reference's per-frame values; stops between frames are linear. */
 @media (prefers-reduced-motion: no-preference) {
-  .mts .mts-sub {
-    animation: mts-sub-in 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  .mts .mts-sub[data-presence="enter"] {
+    overflow: clip;
+    animation: mts-sub-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  .mts .mts-sub[data-presence="enter"] > :not(.mts-conn, .mts-hit, .sr-only) {
+    transform-origin: left center;
+    animation:
+      mts-sub-fade 160ms linear 40ms backwards,
+      mts-sub-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  .mts .mts-sub[data-presence="enter"] > .mts-conn {
+    animation: mts-sub-fade 200ms linear backwards;
+  }
+
+  .mts .mts-sub[data-presence="exit"] {
+    overflow: clip;
+    animation: mts-sub-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mts .mts-sub[data-presence="exit"] > :not(.mts-hit, .sr-only) {
+    transform-origin: left center;
+    animation: mts-sub-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
   /* Siblings that start together glint out of step. */
   .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer]:not(.mts-step-in) {
-    animation-delay: -0.65s;
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
   }
 
   .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer]:not(.mts-step-in) {
-    animation-delay: -1.3s;
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
   }
 
   .mts .mts-step-in {
-    animation: mts-step-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 120ms backwards;
+    animation: mts-step-in 133.33ms linear 166.67ms backwards;
   }
 
   .mts .mts-step-in[data-matter-shimmer] {
     animation:
-      mts-step-in 220ms cubic-bezier(0.23, 1, 0.32, 1) 120ms backwards,
-      matter-shimmer 2s linear 340ms infinite;
+      mts-step-in 133.33ms linear 166.67ms backwards,
+      matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89))
+        333.33ms infinite;
     animation-play-state: running, var(--visible-animation-state, paused);
   }
 
   .mts .mts-step-out {
-    animation: mts-step-out 130ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+    animation: mts-step-out 100ms linear forwards;
   }
 }
 
-/* A 1 ms fade still ends, so the leaving step is removed. */
+/* 1 ms animations still end, so the leaving step and row are removed and the next step swaps in. */
 @media (prefers-reduced-motion: reduce) {
   .mts .mts-step-out {
     opacity: 0;
     animation: mts-step-out 1ms forwards;
   }
-}
 
-@keyframes mts-sub-in {
-  from {
-    opacity: 0;
-    translate: 0 -3px;
+  .mts .mts-sub[data-presence="exit"] {
+    animation: mts-sub-close 1ms forwards;
+  }
+
+  .mts .mts-step-in {
+    animation: mts-step-in 1ms;
+  }
+
+  .mts .mts-sub[data-presence="enter"] {
+    animation: mts-sub-open 1ms;
   }
 }
 
-@keyframes mts-step-in {
+@keyframes mts-sub-open {
+  from {
+    height: 0;
+    margin-block: 0;
+  }
+}
+
+@keyframes mts-sub-close {
+  to {
+    height: 0;
+    margin-block: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mts-sub-fade {
   from {
     opacity: 0;
-    translate: 0 4px;
+  }
+}
+
+@keyframes mts-sub-pop {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mts-sub-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
   }
 }
 
 @keyframes mts-step-out {
-  to {
+  0% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  16.667% {
+    opacity: 0.77;
+    translate: 0 -0.043em;
+  }
+  33.333% {
+    opacity: 0.53;
+    translate: 0 -0.085em;
+  }
+  50% {
+    opacity: 0.36;
+    translate: 0 -0.107em;
+  }
+  66.667% {
+    opacity: 0.15;
+    translate: 0 -0.15em;
+  }
+  83.333% {
+    opacity: 0.02;
+    translate: 0 -0.17em;
+  }
+  100% {
     opacity: 0;
-    translate: 0 -4px;
+    translate: 0 -0.19em;
+  }
+}
+
+@keyframes mts-step-in {
+  0% {
+    opacity: 0;
+    translate: 0 0.21em;
+  }
+  12.5% {
+    opacity: 0.12;
+    translate: 0 0.19em;
+  }
+  25% {
+    opacity: 0.28;
+    translate: 0 0.15em;
+  }
+  37.5% {
+    opacity: 0.45;
+    translate: 0 0.126em;
+  }
+  50% {
+    opacity: 0.58;
+    translate: 0 0.084em;
+  }
+  62.5% {
+    opacity: 0.74;
+    translate: 0 0.063em;
+  }
+  75% {
+    opacity: 0.83;
+    translate: 0 0.042em;
+  }
+  87.5% {
+    opacity: 0.92;
+    translate: 0 0.021em;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
   }
 }
 

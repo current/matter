@@ -126,6 +126,11 @@ import {
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
+import {
+  endWithoutAnimation,
+  type MatterPresencePhase,
+  useMatterPresence,
+} from "../../../lib/matterPresence";
 import { MatterSubagentStepText, useMatterSubagentStep } from "./MatterTimelineSubagentStep.matter";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
@@ -596,14 +601,19 @@ function TimelineSubagent({
   model,
   item,
   context,
+  presence,
+  onPresenceEnd,
 }: {
   model: MatterSidebarModel;
   item: MatterChildItem;
   context: TimelineRowContext;
+  presence?: MatterPresencePhase;
+  onPresenceEnd?: (phase: MatterPresencePhase) => void;
 }) {
   const gt = useGT();
   const active = item.key === model.activeThreadKey;
   const status = subagentStatus(item, model.nowMs);
+  const leaving = presence === "exit";
   const jumpLabel = context.jumpLabels?.get(item.key);
   const statusText =
     status.tone === "needs"
@@ -625,10 +635,22 @@ function TimelineSubagent({
           : gt`Done`;
   return (
     <li
-      ref={active ? (row) => context.revealActiveRow(row, item.key) : undefined}
+      ref={(row) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mts-sub-open" : "mts-sub-close";
+          endWithoutAnimation(row, name, () => onPresenceEnd?.(presence));
+        }
+        return active ? context.revealActiveRow(row, item.key) : undefined;
+      }}
       className="mts-sub"
       data-matter-timeline-subagent={item.key}
       data-active={active ? "" : undefined}
+      data-presence={presence === "steady" ? undefined : presence}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && presence !== undefined)
+          onPresenceEnd?.(presence);
+      }}
       onContextMenu={(event) => openRowContextMenu(event, model, item)}
       onKeyDown={openContextMenuFromKeyboard}
     >
@@ -647,7 +669,11 @@ function TimelineSubagent({
       </span>
       <span className="mts-conn" aria-hidden />
       <MatterRowTitle model={model} item={item} className="mts-st" />
-      <MatterSubagentStepText text={step} live={status.tone === "running"} tone={status.tone} />
+      <MatterSubagentStepText
+        text={step}
+        live={status.tone === "running" && !leaving}
+        tone={status.tone}
+      />
       {context.showRowMenuButton ? (
         <button
           type="button"
@@ -685,23 +711,31 @@ function TimelineSubagents({
   const cloudRuns = context.cloudRuns.get(parent.key) ?? [];
   const openFinished =
     context.openFinishedChild?.ancestorKey === parent.key ? context.openFinishedChild : null;
-  if (active.length === 0 && cloudRuns.length === 0 && openFinished === null) return null;
   const expanded = context.expandedSubagents.has(parent.key);
   const { rows, hiddenCount } = timelineSubagentRows(active, {
     expanded,
     activeThreadKey: model.activeThreadKey,
   });
+  const children = openFinished === null ? rows : [...rows, openFinished];
+  const presence = useMatterPresence(children, (child) => child.key);
+  if (presence.entries.length === 0 && cloudRuns.length === 0) return null;
   return (
     <ul role="list" className="mlf-subs" aria-label={gt`Subagents of ${{ title: parent.title }}`}>
       {cloudRuns.map((run) => (
         <MatterTimelineCloudRunRow key={run.id} run={run} nowMs={model.nowMs} />
       ))}
-      {rows.map((child) => (
-        <TimelineSubagent key={child.key} model={model} item={child} context={context} />
+      {presence.entries.map((entry) => (
+        <TimelineSubagent
+          key={entry.key}
+          model={model}
+          item={entry.item}
+          context={context}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        />
       ))}
-      {openFinished !== null ? (
-        <TimelineSubagent model={model} item={openFinished} context={context} />
-      ) : null}
       {hiddenCount > 0 ? (
         <li className="mts-sub mlf-more">
           <button
