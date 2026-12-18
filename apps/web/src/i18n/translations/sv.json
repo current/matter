@@ -10474,6 +10474,9 @@
   "b2ca78e944d7f42b": "Kunde inte uppdatera automatiseringen",
   "31e1de387cb2bfdf": "Kunde inte köra automatiseringen",
   "78807d2cfb173b59": "Automatiseringar",
+  "e84b44343bc21631": ["Agentkedja · ", ["needs"], " behöver dig · ", ["running"], " körs"],
+  "05c6381f887087d8": ["Agentkedja · ", ["running"], " körs"],
+  "3a0123563cd9808d": "Agentkedja",
   "3077560fdab78024": "Hantera schemalagda uppgifter",
   "381a989d1c911bf6": ["Redigera ", ["title"]],
   "c45431083208136c": ["Kör ", ["title"], " nu"],
@@ -13750,10 +13753,10 @@
       }
     }
   ],
-  "8ee720af9d54a762": "Förhandsvisning saknas",
+  "8ee720af9d54a762": "Förhandsvisningen är inte tillgänglig",
   "21143872c444ccc5": "Det gick inte att läsa in artefakterna",
   "8a1f9bbe21d7c3c8": "Föregående",
-  "5eb8c8980296dbfb": "Nästa",
+  "5eb8c8980296dbfb": "Härnäst",
   "c317fa79a76d4963": "Källkod",
   "552a619e54d5a384": "Inga artefakter för den här versionen",
   "92bb23bf0e906311": ["Den här grenen är inaktuell jämfört med ", ["baseBranch"], "."],
@@ -24861,6 +24864,7 @@
   "9d4620bfe0e1bde0": "Testa rösten",
   "f93dbee1b13cbb69": "Öppna röstläget",
   "b601c1541f09e5b4": "Använd rösten",
+  "ccc7745df83851fb": "Använd förvalet",
   "4f113bb0bc732b3d": "Rensa",
   "ece5e10bd5b5769d": "Sparar...",
   "fff9a71717eec000": "Taligenkänning använder fortfarande Deepgram Flux och Nova-3 så att dina ElevenLabs-krediter räcker till uppläsning.",
@@ -25174,7 +25178,6 @@
   "652d0e9a3759e387": "Överfört till din telefon. Assistenten har lämnat samtalet. Samtalet avslutas om du inte svarar.",
   "9d641123c59149ed": "Lägger på…",
   "9a8552cdb9ce238e": "Lägg på",
-  "b426b3a7d36f31fa": "Frågar dig",
   "631fe60a3ad238ed": "Lyssnar…",
   "623416c4536e2f21": "Assistent",
   "a56e633dfbfa5a62": "Väntar på svar…",
@@ -25230,7 +25233,6 @@
   "498919a0542a5d2b": "Mål",
   "d39fd068b71cf9ef": "Gjort hittills",
   "7c7f82b77e6dd09b": "Läget just nu",
-  "5eb8c8980296dbfb": "Härnäst",
   "7fbfaf0f431908c0": "Den här tråden finns inte längre.",
   "de1b3dc5ad2e0d17": "Inget att sammanfatta än: agenten har inte svarat.",
   "a0aa65ea01dc5dd6": "Inget konto kan göra en sammanfattning just nu. Sammanfattningar använder ett inloggat Claude- eller Codex-konto som inte är undantaget.",
@@ -25302,33 +25304,7 @@
   "6fdf56bbb86a61ce": ["Automatiseringar ", ["count"]],
   "3c6c746fd9d96b14": "I kö",
   "25da730aa6ca43c3": "Stoppa",
-  "1b7c524fccf06537": "Behöver dig",
-  "925fecff9a6e6b84": "Väntar på den här chatten",
-  "622a159ad0eabdcb": "Pågår",
   "a3db5fd6c4b955ec": "Tillbaka",
-  "f141f9037150876c": [
-    "Agentkedja · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " behöver dig ·",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " körs"
-  ],
-  "46d6c130b648f5cb": [
-    "Agentkedja · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " körs"
-  ],
-  "1e67b29b487e762f": "Härkomst",
   "e4e261b848b26782": "Stoppa alla",
   "14891ca66fdb01a9": "Inget körs just nu.",
   "0393de22f4c75ab3": "Sidochattar",
@@ -25561,7 +25537,6 @@
   "568a574829679d11": "Läser in designytan…",
   "047f7cc06fae0e8d": "Uppdatera Matter-servern på den här datorn för att använda Matter Design.",
   "7f41fb98a9af99b6": ["Kunde inte läsa ", ["count"], " sparade resurser. Deras filer finns kvar."],
-  "8a1f9bbe21d7c3c8": "Föregående",
   "50feb45961cf155f": "Byt namn på mapp",
   "a6d98c1246ed6bd6": "Byt namn på designytan",
   "b48395e640e90bf3": ["Kunde inte byta namn på ", ["title"]],
@@ -26175,7 +26150,6 @@
   "e4f6d21766412210": "Återställ som ny version",
   "7098516868badff7": "Inget att förhandsvisa",
   "3c9a76d6b210cddb": "Ny artefakt",
-  "8ee720af9d54a762": "Förhandsvisningen är inte tillgänglig",
   "515d53e5072562b0": "Inget att förhandsvisa",
   "1955920c3cf908f4": "Senaste artefakten",
   "e8a30e3f69a28c45": "Lossa artefakt",

@@ -10509,6 +10509,15 @@
   "b2ca78e944d7f42b": "No se pudo actualizar la automatización",
   "31e1de387cb2bfdf": "No se pudo ejecutar la automatización",
   "78807d2cfb173b59": "Automatizaciones",
+  "e84b44343bc21631": [
+    "Linaje · ",
+    ["needs"],
+    " requieren tu atención · ",
+    ["running"],
+    " en ejecución"
+  ],
+  "05c6381f887087d8": ["Linaje · ", ["running"], " en ejecución"],
+  "3a0123563cd9808d": "Linaje",
   "3077560fdab78024": "Gestionar tareas programadas",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "c45431083208136c": ["Ejecutar ", ["title"], " ahora"],
@@ -25028,6 +25037,7 @@
   "9d4620bfe0e1bde0": "Probar voz",
   "f93dbee1b13cbb69": "Abrir Voice Mode",
   "b601c1541f09e5b4": "Usar voz",
+  "ccc7745df83851fb": "Usar el preajuste",
   "4f113bb0bc732b3d": "Borrar",
   "ece5e10bd5b5769d": "Guardando...",
   "fff9a71717eec000": "La transcripción sigue usando Deepgram Flux y Nova-3 para reservar tus créditos de ElevenLabs para la síntesis de voz.",
@@ -25344,7 +25354,6 @@
   "652d0e9a3759e387": "Transferida a tu teléfono. El asistente ha salido. Si no contestas, la llamada terminará.",
   "9d641123c59149ed": "Colgando…",
   "9a8552cdb9ce238e": "Colgar",
-  "b426b3a7d36f31fa": "Te pregunta",
   "631fe60a3ad238ed": "Escuchando…",
   "623416c4536e2f21": "Asistente",
   "a56e633dfbfa5a62": "Esperando respuesta…",
@@ -25400,7 +25409,6 @@
   "498919a0542a5d2b": "Objetivo",
   "d39fd068b71cf9ef": "Hecho hasta ahora",
   "7c7f82b77e6dd09b": "Situación actual",
-  "5eb8c8980296dbfb": "Siguiente",
   "7fbfaf0f431908c0": "Este hilo ya no existe.",
   "de1b3dc5ad2e0d17": "Aún no hay nada que resumir: el agente no ha respondido.",
   "a0aa65ea01dc5dd6": "Ahora mismo ninguna cuenta puede crear un resumen. Los resúmenes usan una cuenta de Claude o Codex con sesión iniciada que no esté excluida.",
@@ -25472,33 +25480,7 @@
   "6fdf56bbb86a61ce": ["Automatizaciones ", ["count"]],
   "3c6c746fd9d96b14": "En cola",
   "25da730aa6ca43c3": "Detener",
-  "1b7c524fccf06537": "Requiere tu atención",
-  "925fecff9a6e6b84": "Esperando a este chat",
-  "622a159ad0eabdcb": "En ejecución",
   "a3db5fd6c4b955ec": "Atrás",
-  "f141f9037150876c": [
-    "Linaje · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " requieren tu atención ·",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " en ejecución"
-  ],
-  "46d6c130b648f5cb": [
-    "Linaje · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " en ejecución"
-  ],
-  "1e67b29b487e762f": "Linaje",
   "e4e261b848b26782": "Detener todo",
   "14891ca66fdb01a9": "No hay nada en ejecución ahora.",
   "0393de22f4c75ab3": "Chats laterales",
@@ -25735,7 +25717,6 @@
     ["count"],
     " recursos guardados. Se han conservado sus archivos."
   ],
-  "8a1f9bbe21d7c3c8": "Anterior",
   "50feb45961cf155f": "Renombrar carpeta",
   "a6d98c1246ed6bd6": "Renombrar lienzo",
   "b48395e640e90bf3": ["No se ha podido cambiar el nombre de ", ["title"]],
@@ -26349,7 +26330,6 @@
   "e4f6d21766412210": "Restaurar como nueva versión",
   "7098516868badff7": "No hay nada que previsualizar",
   "3c9a76d6b210cddb": "Nuevo artefacto",
-  "8ee720af9d54a762": "Vista previa no disponible",
   "515d53e5072562b0": "No hay nada que previsualizar",
   "1955920c3cf908f4": "Último artefacto",
   "e8a30e3f69a28c45": "Desfijar artefacto",

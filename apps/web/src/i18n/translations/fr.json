@@ -10586,6 +10586,9 @@
   "b2ca78e944d7f42b": "Impossible de mettre à jour l’automatisation",
   "31e1de387cb2bfdf": "Impossible d’exécuter l’automatisation",
   "78807d2cfb173b59": "Automatisations",
+  "e84b44343bc21631": ["Lignée · ", ["needs"], " en attente de vous · ", ["running"], " en cours"],
+  "05c6381f887087d8": ["Lignée · ", ["running"], " en cours"],
+  "3a0123563cd9808d": "Lignée",
   "3077560fdab78024": "Gérer les tâches planifiées",
   "381a989d1c911bf6": ["Modifier ", ["title"]],
   "c45431083208136c": ["Exécuter ", ["title"], " maintenant"],
@@ -13888,7 +13891,7 @@
   ],
   "8ee720af9d54a762": "Aperçu indisponible",
   "21143872c444ccc5": "Impossible de charger les artefacts",
-  "8a1f9bbe21d7c3c8": "Précédent",
+  "8a1f9bbe21d7c3c8": "Précédente",
   "5eb8c8980296dbfb": "Suivant",
   "c317fa79a76d4963": "Code source",
   "552a619e54d5a384": "Aucun artefact pour cette révision",
@@ -25138,6 +25141,7 @@
   "9d4620bfe0e1bde0": "Tester la voix",
   "f93dbee1b13cbb69": "Ouvrir Voice Mode",
   "b601c1541f09e5b4": "Utiliser la voix",
+  "ccc7745df83851fb": "Utiliser le préréglage",
   "4f113bb0bc732b3d": "Effacer",
   "ece5e10bd5b5769d": "Enregistrement...",
   "fff9a71717eec000": "La reconnaissance vocale reste sur Deepgram Flux et Nova-3 pour réserver vos crédits ElevenLabs à la synthèse.",
@@ -25458,7 +25462,6 @@
   "652d0e9a3759e387": "Transféré vers votre téléphone. L’assistant a quitté l’appel, qui prendra fin si vous ne répondez pas.",
   "9d641123c59149ed": "Fin de l’appel…",
   "9a8552cdb9ce238e": "Raccrocher",
-  "b426b3a7d36f31fa": "Vous pose une question",
   "631fe60a3ad238ed": "À l'écoute…",
   "623416c4536e2f21": "Assistant",
   "a56e633dfbfa5a62": "En attente d’une réponse…",
@@ -25514,7 +25517,6 @@
   "498919a0542a5d2b": "Objectif",
   "d39fd068b71cf9ef": "Fait jusqu’ici",
   "7c7f82b77e6dd09b": "Où en est-on",
-  "5eb8c8980296dbfb": "Suivant",
   "7fbfaf0f431908c0": "Ce fil n’existe plus.",
   "de1b3dc5ad2e0d17": "Rien à résumer pour l’instant : l’agent n’a pas encore répondu.",
   "a0aa65ea01dc5dd6": "Aucun compte ne peut créer de résumé pour le moment. Les résumés utilisent un compte Claude ou Codex connecté et non exclu.",
@@ -25586,33 +25588,7 @@
   "6fdf56bbb86a61ce": ["Automatisations ", ["count"]],
   "3c6c746fd9d96b14": "En file d’attente",
   "25da730aa6ca43c3": "Arrêter",
-  "1b7c524fccf06537": "Requiert votre attention",
-  "925fecff9a6e6b84": "En attente de ce chat",
-  "622a159ad0eabdcb": "En cours",
   "a3db5fd6c4b955ec": "Retour",
-  "f141f9037150876c": [
-    "Filiation · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " en attente de vous ·",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " en cours"
-  ],
-  "46d6c130b648f5cb": [
-    "Filiation · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " en cours"
-  ],
-  "1e67b29b487e762f": "Lignée",
   "e4e261b848b26782": "Tout arrêter",
   "14891ca66fdb01a9": "Rien ne s’exécute pour le moment.",
   "0393de22f4c75ab3": "Discussions annexes",
@@ -25853,7 +25829,6 @@
     ["count"],
     " ressources enregistrées. Leurs fichiers sont conservés."
   ],
-  "8a1f9bbe21d7c3c8": "Précédente",
   "50feb45961cf155f": "Renommer le dossier",
   "a6d98c1246ed6bd6": "Renommer le canevas",
   "b48395e640e90bf3": ["Impossible de renommer ", ["title"]],
@@ -26477,7 +26452,6 @@
   "e4f6d21766412210": "Restaurer en tant que nouvelle version",
   "7098516868badff7": "Rien à prévisualiser",
   "3c9a76d6b210cddb": "Nouvel artefact",
-  "8ee720af9d54a762": "Aperçu indisponible",
   "515d53e5072562b0": "Rien à prévisualiser",
   "1955920c3cf908f4": "Dernier artefact",
   "e8a30e3f69a28c45": "Désépingler l’artefact",

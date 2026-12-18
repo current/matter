@@ -11531,6 +11531,9 @@
   "b2ca78e944d7f42b": "Nie udało się zaktualizować automatyzacji",
   "31e1de387cb2bfdf": "Nie udało się uruchomić automatyzacji",
   "78807d2cfb173b59": "Automatyzacje",
+  "e84b44343bc21631": ["Pochodzenie · czeka na Ciebie: ", ["needs"], " · w toku: ", ["running"]],
+  "05c6381f887087d8": ["Pochodzenie · w toku: ", ["running"]],
+  "3a0123563cd9808d": "Pochodzenie",
   "3077560fdab78024": "Zarządzaj zaplanowanymi zadaniami",
   "381a989d1c911bf6": ["Edytuj ", ["title"]],
   "c45431083208136c": ["Uruchom ", ["title"], " teraz"],
@@ -14968,7 +14971,7 @@
   ],
   "8ee720af9d54a762": "Podgląd niedostępny",
   "21143872c444ccc5": "Nie udało się wczytać artefaktów",
-  "8a1f9bbe21d7c3c8": "Wstecz",
+  "8a1f9bbe21d7c3c8": "Poprzednie",
   "5eb8c8980296dbfb": "Dalej",
   "c317fa79a76d4963": "Źródło",
   "552a619e54d5a384": "Brak artefaktów dla tej wersji",
@@ -26720,6 +26723,7 @@
   "9d4620bfe0e1bde0": "Głos testowy",
   "f93dbee1b13cbb69": "Tryb Otwórz głos",
   "b601c1541f09e5b4": "Użyj głosu",
+  "ccc7745df83851fb": "Użyj ustawień",
   "4f113bb0bc732b3d": "Wyczyść",
   "ece5e10bd5b5769d": "Zapisywanie...",
   "fff9a71717eec000": "Mowa na tekst pozostaje na Deepgram Flux i Nova-3 aby zapisać swoje ElevenLabs kredyty na wyjście głosowe.",
@@ -27033,7 +27037,6 @@
   "652d0e9a3759e387": "Przeniesione na Twój telefon. Asystent się odłączył; jeśli nie odbierzesz, połączenie się zakończy.",
   "9d641123c59149ed": "Rozłączam się…",
   "9a8552cdb9ce238e": "Rozłącz się.",
-  "b426b3a7d36f31fa": "Pyta Cię",
   "631fe60a3ad238ed": "Słuchanie…",
   "623416c4536e2f21": "Asystent",
   "a56e633dfbfa5a62": "Czekam na odpowiedź…",
@@ -27091,7 +27094,6 @@
   "498919a0542a5d2b": "Cel",
   "d39fd068b71cf9ef": "Zrobione do tej pory",
   "7c7f82b77e6dd09b": "Obecny stan",
-  "5eb8c8980296dbfb": "Dalej",
   "7fbfaf0f431908c0": "Ten wątek już nie istnieje.",
   "de1b3dc5ad2e0d17": "Nie ma jeszcze czego podsumować: agent jeszcze nie odpowiedział.",
   "a0aa65ea01dc5dd6": "Żadne konto nie może teraz utworzyć podsumowania. Podsumowania korzystają z zalogowanego konta Claude lub Codex, które nie jest wykluczone.",
@@ -27163,32 +27165,7 @@
   "6fdf56bbb86a61ce": ["Automatyka ", ["count"]],
   "3c6c746fd9d96b14": "W kolejce",
   "25da730aa6ca43c3": "Zatrzymaj",
-  "1b7c524fccf06537": "Potrzebuje Ciebie",
-  "925fecff9a6e6b84": "Czeka na ten czat",
-  "622a159ad0eabdcb": "Uruchomione",
   "a3db5fd6c4b955ec": "Wstecz",
-  "f141f9037150876c": [
-    "Linie · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " wymagają · ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " uruchomienia"
-  ],
-  "46d6c130b648f5cb": [
-    "Linia · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " uruchomiona"
-  ],
-  "1e67b29b487e762f": "Pochodzenie",
   "e4e261b848b26782": "Zatrzymaj wszystkie",
   "14891ca66fdb01a9": "Nic nie działa.",
   "0393de22f4c75ab3": "Czaty boczne",
@@ -27424,7 +27401,6 @@
     ["count"],
     ". Ich pliki zostały zachowane."
   ],
-  "8a1f9bbe21d7c3c8": "Poprzednie",
   "50feb45961cf155f": "Zmień nazwę katalogu",
   "a6d98c1246ed6bd6": "Zmień nazwę płótna",
   "b48395e640e90bf3": ["Nie można zmienić nazwy ", ["title"]],
@@ -28036,7 +28012,6 @@
   "e4f6d21766412210": "Przywróć jako nową wersję",
   "7098516868badff7": "Brak treści do podglądu",
   "3c9a76d6b210cddb": "Nowy artefakt",
-  "8ee720af9d54a762": "Podgląd niedostępny",
   "515d53e5072562b0": "Brak treści do wyświetlenia",
   "1955920c3cf908f4": "Najnowszy artefakt",
   "e8a30e3f69a28c45": "Odepnij artefakt",

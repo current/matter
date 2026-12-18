@@ -10617,6 +10617,15 @@
   "b2ca78e944d7f42b": "Automatisierung konnte nicht aktualisiert werden",
   "31e1de387cb2bfdf": "Automatisierung konnte nicht ausgeführt werden",
   "78807d2cfb173b59": "Automatisierungen",
+  "e84b44343bc21631": [
+    "Agentenverlauf · ",
+    ["needs"],
+    " warten auf Sie · ",
+    ["running"],
+    " laufen"
+  ],
+  "05c6381f887087d8": ["Agentenverlauf · ", ["running"], " laufen"],
+  "3a0123563cd9808d": "Agentenverlauf",
   "3077560fdab78024": "Geplante Aufgaben verwalten",
   "381a989d1c911bf6": [["title"], " bearbeiten"],
   "c45431083208136c": [["title"], " jetzt ausführen"],
@@ -13945,7 +13954,7 @@
   "8ee720af9d54a762": "Vorschau nicht verfügbar",
   "21143872c444ccc5": "Artefakte konnten nicht geladen werden",
   "8a1f9bbe21d7c3c8": "Zurück",
-  "5eb8c8980296dbfb": "Weiter",
+  "5eb8c8980296dbfb": "Als Nächstes",
   "c317fa79a76d4963": "Quelltext",
   "552a619e54d5a384": "Keine Artefakte für diese Version",
   "92bb23bf0e906311": ["Dieser Branch ist nicht auf dem Stand von ", ["baseBranch"], "."],
@@ -25102,6 +25111,7 @@
   "9d4620bfe0e1bde0": "Stimme testen",
   "f93dbee1b13cbb69": "Sprachmodus öffnen",
   "b601c1541f09e5b4": "Stimme verwenden",
+  "ccc7745df83851fb": "Vorauswahl verwenden",
   "4f113bb0bc732b3d": "Leeren",
   "ece5e10bd5b5769d": "Wird gespeichert...",
   "fff9a71717eec000": "Die Spracherkennung läuft weiterhin über Deepgram Flux und Nova-3, damit Ihr ElevenLabs-Guthaben für die Sprachausgabe verfügbar bleibt.",
@@ -25421,7 +25431,6 @@
   "652d0e9a3759e387": "An Ihr Telefon weitergeleitet. Der Assistent hat das Gespräch verlassen. Wenn Sie nicht abnehmen, endet der Anruf.",
   "9d641123c59149ed": "Legt auf…",
   "9a8552cdb9ce238e": "Auflegen",
-  "b426b3a7d36f31fa": "Hat eine Frage an Sie",
   "631fe60a3ad238ed": "Ich höre zu…",
   "623416c4536e2f21": "Assistent",
   "a56e633dfbfa5a62": "Wartet auf Antwort…",
@@ -25477,7 +25486,6 @@
   "498919a0542a5d2b": "Ziel",
   "d39fd068b71cf9ef": "Bisher erledigt",
   "7c7f82b77e6dd09b": "Aktueller Stand",
-  "5eb8c8980296dbfb": "Als Nächstes",
   "7fbfaf0f431908c0": "Diesen Thread gibt es nicht mehr.",
   "de1b3dc5ad2e0d17": "Noch nichts zusammenzufassen: Der Agent hat noch nicht geantwortet.",
   "a0aa65ea01dc5dd6": "Gerade kann kein Konto eine Zusammenfassung erstellen. Zusammenfassungen nutzen ein angemeldetes Claude- oder Codex-Konto, das nicht ausgeschlossen ist.",
@@ -25549,33 +25557,7 @@
   "6fdf56bbb86a61ce": ["Automatisierungen ", ["count"]],
   "3c6c746fd9d96b14": "In der Warteschlange",
   "25da730aa6ca43c3": "Stoppen",
-  "1b7c524fccf06537": "Ihre Eingabe erforderlich",
-  "925fecff9a6e6b84": "Wartet auf diesen Chat",
-  "622a159ad0eabdcb": "Läuft",
   "a3db5fd6c4b955ec": "Zurück",
-  "f141f9037150876c": [
-    "Agentenverlauf · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " warten auf Sie ·",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " laufen"
-  ],
-  "46d6c130b648f5cb": [
-    "Agentenverlauf · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " laufen"
-  ],
-  "1e67b29b487e762f": "Abstammung",
   "e4e261b848b26782": "Alle stoppen",
   "14891ca66fdb01a9": "Derzeit läuft nichts.",
   "0393de22f4c75ab3": "Nebenchats",
@@ -25817,7 +25799,6 @@
     ["count"],
     " gespeicherte Ressourcen konnten nicht gelesen werden. Ihre Dateien sind weiterhin vorhanden."
   ],
-  "8a1f9bbe21d7c3c8": "Zurück",
   "50feb45961cf155f": "Ordner umbenennen",
   "a6d98c1246ed6bd6": "Designfläche umbenennen",
   "b48395e640e90bf3": ["", ["title"], " konnte nicht umbenannt werden"],
@@ -26431,7 +26412,6 @@
   "e4f6d21766412210": "Als neue Version wiederherstellen",
   "7098516868badff7": "Keine Vorschau verfügbar",
   "3c9a76d6b210cddb": "Neues Artefakt",
-  "8ee720af9d54a762": "Vorschau nicht verfügbar",
   "515d53e5072562b0": "Keine Vorschau verfügbar",
   "1955920c3cf908f4": "Neuestes Artefakt",
   "e8a30e3f69a28c45": "Artefakt loslösen",

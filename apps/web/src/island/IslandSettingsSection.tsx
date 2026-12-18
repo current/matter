@@ -944,7 +944,7 @@ export function VoiceAssistantSettingsSections() {
                     variant="outline"
                     onClick={handleClearCustomVoice}
                   >
-                    <T>Clear</T>
+                    <T>Use preset</T>
                   </Button>
                 ) : null}
               </div>

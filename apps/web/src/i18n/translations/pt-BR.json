@@ -10550,6 +10550,15 @@
   "b2ca78e944d7f42b": "Não foi possível atualizar a automação",
   "31e1de387cb2bfdf": "Não foi possível executar a automação",
   "78807d2cfb173b59": "Automações",
+  "e84b44343bc21631": [
+    "Linhagem · ",
+    ["needs"],
+    " precisam de você · ",
+    ["running"],
+    " em execução"
+  ],
+  "05c6381f887087d8": ["Linhagem · ", ["running"], " em execução"],
+  "3a0123563cd9808d": "Linhagem",
   "3077560fdab78024": "Gerenciar tarefas agendadas",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "c45431083208136c": ["Executar ", ["title"], " agora"],
@@ -13848,7 +13857,7 @@
       }
     }
   ],
-  "8ee720af9d54a762": "Prévia indisponível",
+  "8ee720af9d54a762": "Pré-visualização indisponível",
   "21143872c444ccc5": "Não foi possível carregar os artefatos",
   "8a1f9bbe21d7c3c8": "Anterior",
   "5eb8c8980296dbfb": "Próximo",
@@ -25036,6 +25045,7 @@
   "9d4620bfe0e1bde0": "Voz de teste",
   "f93dbee1b13cbb69": "Voice Mode Aberta",
   "b601c1541f09e5b4": "Usar voz",
+  "ccc7745df83851fb": "Usar predefinição",
   "4f113bb0bc732b3d": "Limpar",
   "ece5e10bd5b5769d": "Salvando...",
   "fff9a71717eec000": "O Speech-to-text fica em Deepgram Flux e Nova-3 para salvar seus créditos ElevenLabs para saída de voz.",
@@ -25340,7 +25350,6 @@
   "652d0e9a3759e387": "O assistente foi transferido para o seu telefone.",
   "9d641123c59149ed": "A carregar…",
   "9a8552cdb9ce238e": "Aguenta",
-  "b426b3a7d36f31fa": "Pergunta a você",
   "631fe60a3ad238ed": "Ouvindo…",
   "623416c4536e2f21": "Assistente",
   "a56e633dfbfa5a62": "Esperando uma resposta…",
@@ -25396,7 +25405,6 @@
   "498919a0542a5d2b": "Objetivo",
   "d39fd068b71cf9ef": "Feito até agora",
   "7c7f82b77e6dd09b": "Situação atual",
-  "5eb8c8980296dbfb": "Próximo",
   "7fbfaf0f431908c0": "Esta conversa não existe mais.",
   "de1b3dc5ad2e0d17": "Ainda não há o que resumir: o agente ainda não respondeu.",
   "a0aa65ea01dc5dd6": "Nenhuma conta pode criar um resumo agora. Os resumos usam uma conta Claude ou Codex conectada que não esteja excluída.",
@@ -25468,32 +25476,7 @@
   "6fdf56bbb86a61ce": ["Automações ", ["count"]],
   "3c6c746fd9d96b14": "Na fila",
   "25da730aa6ca43c3": "Parar",
-  "1b7c524fccf06537": "Precisam de você",
-  "925fecff9a6e6b84": "Aguardando este chat",
-  "622a159ad0eabdcb": "Em execução",
   "a3db5fd6c4b955ec": "Voltar",
-  "f141f9037150876c": [
-    "Lineage  ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " precisa de você  ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " correndo"
-  ],
-  "46d6c130b648f5cb": [
-    "Linhagem  ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " em execução"
-  ],
-  "1e67b29b487e762f": "Linhagem",
   "e4e261b848b26782": "Parar tudo",
   "14891ca66fdb01a9": "Nada correndo agora.",
   "0393de22f4c75ab3": "Chats paralelos",
@@ -25733,7 +25716,6 @@
     ["count"],
     " recursos salvos. Seus arquivos foram preservados."
   ],
-  "8a1f9bbe21d7c3c8": "Anterior",
   "50feb45961cf155f": "Renomear pasta",
   "a6d98c1246ed6bd6": "Renomear tela",
   "b48395e640e90bf3": ["Não foi possível renomear ", ["title"]],
@@ -26345,7 +26327,6 @@
   "e4f6d21766412210": "Restaurar como nova versão",
   "7098516868badff7": "Nada para visualizar",
   "3c9a76d6b210cddb": "Novo artefato",
-  "8ee720af9d54a762": "Pré-visualização indisponível",
   "515d53e5072562b0": "Nada para visualizar",
   "1955920c3cf908f4": "Artefato mais recente",
   "e8a30e3f69a28c45": "Desafixar artefato",
