@@ -12,7 +12,7 @@ import {
 } from "react";
 
 import type { MatterApiConfig } from "../../../../addons/matterApi";
-import { endWithoutAnimation, useMatterPresence } from "../../../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../../../lib/matterPresence";
 import { measureShimmer } from "../../../../lib/matterShimmer";
 import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
 import { MatterSegmented } from "../../../matter/kit/MatterSegmented";
@@ -316,14 +316,17 @@ function TrailStepList({
             className="mbs-step-item"
             data-presence={phase === "steady" ? undefined : phase}
             inert={leaving || undefined}
-            ref={(row) => {
-              if (phase === "enter" || phase === "exit") {
-                const name = phase === "enter" ? "mbs-step-open" : "mbs-step-close";
-                endWithoutAnimation(row, name, () =>
-                  phase === "enter" ? entered(key) : exited(key),
-                );
-              }
-            }}
+            ref={(row) =>
+              attachPresenceMotion(
+                row,
+                phase === "enter" ? "open" : leaving ? "close" : null,
+                phase === "enter" ? "mbs-step-open" : "mbs-step-close",
+                phase === "enter" || leaving
+                  ? () => (phase === "enter" ? entered(key) : exited(key))
+                  : undefined,
+                phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+              )
+            }
             onAnimationEnd={(event) => {
               if (event.target !== event.currentTarget) return;
               if (phase === "enter" && event.animationName === "mbs-step-open") entered(key);

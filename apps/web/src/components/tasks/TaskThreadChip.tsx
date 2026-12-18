@@ -112,6 +112,7 @@ export function TaskThreadChip({
         className="mtk-thread-state"
         text={text}
         live={state === "running" && !leaving}
+        hold={leaving}
       />
     </button>
   );

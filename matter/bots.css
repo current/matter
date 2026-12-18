@@ -661,48 +661,71 @@ a.mbr-who:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .mbr-waiting {
+    transition:
+      opacity 133.33ms linear 120ms,
+      translate 133.33ms linear 120ms;
+  }
+
   .mbr-waiting[data-presence="enter"] {
-    animation: mbr-waiting-in 133.33ms linear 120ms backwards;
+    animation: mbr-waiting-in 253.33ms linear;
+  }
+
+  @starting-style {
+    .mbr-waiting[data-presence="enter"] {
+      opacity: 0;
+      translate: 0 0.21em;
+    }
   }
 
   .mbr-waiting[data-presence="exit"] {
+    opacity: 0;
+    translate: 0 -0.19em;
+    transition:
+      opacity 100ms linear,
+      translate 100ms linear;
     animation: mbr-waiting-out 100ms linear forwards;
+  }
+
+  .mbr-dots-row > .mbr-dots {
+    transition:
+      opacity 160ms linear 80ms,
+      translate 160ms linear 80ms;
   }
 
   .mbr-dots-row[data-presence="enter"] {
     overflow: clip;
-    animation:
-      mbr-dots-open 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
-      mbr-dots-fade 160ms linear 80ms backwards;
+    animation: mbr-dots-open 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  @starting-style {
+    .mbr-dots-row[data-presence="enter"] > .mbr-dots {
+      opacity: 0;
+      translate: 0 3px;
+    }
   }
 
   .mbr-dots-row[data-presence="exit"] {
     overflow: clip;
-    animation:
-      mbr-dots-leave 140ms cubic-bezier(0.4, 0, 1, 1) forwards,
-      mbr-dots-close 200ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+    pointer-events: none;
+    animation: mbr-dots-close 200ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+  }
+
+  .mbr-dots-row[data-presence="exit"] > .mbr-dots {
+    opacity: 0;
+    transition: opacity 140ms cubic-bezier(0.4, 0, 1, 1);
   }
 }
 
 @keyframes mbr-waiting-out {
-  0% {
-    opacity: 1;
-    translate: 0 0;
-  }
-  100% {
-    opacity: 0;
-    translate: 0 -0.19em;
+  from {
+    border-spacing: 0;
   }
 }
 
 @keyframes mbr-waiting-in {
-  0% {
-    opacity: 0;
-    translate: 0 0.21em;
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0;
+  from {
+    border-spacing: 0;
   }
 }
 
@@ -717,19 +740,6 @@ a.mbr-who:hover {
   to {
     height: 0;
     margin-top: -2px;
-  }
-}
-
-@keyframes mbr-dots-fade {
-  from {
-    opacity: 0;
-    translate: 0 3px;
-  }
-}
-
-@keyframes mbr-dots-leave {
-  to {
-    opacity: 0;
   }
 }
 

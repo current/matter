@@ -21,7 +21,6 @@ import { flushSync } from "react-dom";
 
 import {
   attachPresenceMotion,
-  endWithoutAnimation,
   useMatterPresence,
   type MatterPresencePhase,
 } from "../../lib/matterPresence";
@@ -546,12 +545,15 @@ function TaskRow({
   const shown = leaving ? kept : task;
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mtk-enter-done" : "mtk-row-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mtk-row-open" : "mtk-row-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          { endName: presence === "enter" ? "mtk-enter-done" : "mtk-row-close" },
+        )
+      }
       className="mtk-row"
       data-selected={selected && !leaving ? "" : undefined}
       data-done={shown.status === "done" ? "" : undefined}
@@ -1022,12 +1024,15 @@ function TaskBoardCardSlot({
   const leaving = phase === "exit";
   return (
     <li
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "mtk-enter-done" : "mtk-card-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : leaving ? "close" : null,
+          phase === "enter" ? "mtk-card-open" : "mtk-card-close",
+          phase === "enter" || leaving ? () => onPresenceEnd(phase) : undefined,
+          { endName: phase === "enter" ? "mtk-enter-done" : "mtk-card-close" },
+        )
+      }
       className="mtk-card-slot"
       data-presence={phase === "steady" ? undefined : phase}
       inert={leaving || undefined}

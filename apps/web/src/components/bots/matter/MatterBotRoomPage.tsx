@@ -77,7 +77,11 @@ import {
 import { composerRequiresModifier } from "../../../composer-logic";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
-import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
+import {
+  attachPresenceMotion,
+  endWithoutAnimation,
+  useMatterPresence,
+} from "../../../lib/matterPresence";
 import { observeResize } from "../../../lib/observeResize";
 import { isMacPlatform } from "../../../lib/utils";
 import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
@@ -1818,16 +1822,17 @@ function RoomDelivery(props: DeliveryProps & { quote: ReactNode; onDecision: Dec
             key={key}
             className="mbr-dots-row"
             data-presence={phase === "steady" ? undefined : phase}
-            ref={(el) => {
-              if (phase === "enter" || phase === "exit") {
-                endWithoutAnimation(
-                  el,
-                  phase === "enter" ? "mbr-dots-open" : "mbr-dots-close",
-                  () =>
-                    phase === "enter" ? typingPresence.entered(key) : typingPresence.exited(key),
-                );
-              }
-            }}
+            ref={(el) =>
+              attachPresenceMotion(
+                el,
+                phase === "enter" ? "open" : phase === "exit" ? "close" : null,
+                phase === "enter" ? "mbr-dots-open" : "mbr-dots-close",
+                phase === "enter" || phase === "exit"
+                  ? () =>
+                      phase === "enter" ? typingPresence.entered(key) : typingPresence.exited(key)
+                  : undefined,
+              )
+            }
             onAnimationEnd={(event) => {
               if (event.target !== event.currentTarget) return;
               if (phase === "enter" && event.animationName === "mbr-dots-open")

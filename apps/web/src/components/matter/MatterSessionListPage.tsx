@@ -49,6 +49,56 @@ const INK: Readonly<Record<MatterSessionListItem["state"], string>> = {
 const OPEN_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 const POP_EASING = "cubic-bezier(0.3, 1.4, 0.6, 1)";
 const LEAVE_EASING = "cubic-bezier(0.4, 0, 1, 1)";
+const LEAVE_OPACITY_EASING = "cubic-bezier(0.6, 0, 0.6, 0.95)";
+
+function foldBezierX(s: number): number {
+  const u = 1 - s;
+  return 3 * 0.32 * s * u * u + s * s * s;
+}
+
+function foldBezierY(s: number): number {
+  const u = 1 - s;
+  return 3 * 0.72 * s * u * u + 3 * s * s * u + s * s * s;
+}
+
+function solveFold(fn: (s: number) => number, target: number): number {
+  if (target <= 0) return 0;
+  if (target >= 1) return 1;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (fn(mid) < target) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) * 0.5;
+}
+
+function invertEaseFold(value: number): number {
+  return foldBezierX(solveFold(foldBezierY, value));
+}
+
+interface PendingSessionMotion {
+  readonly phase: "enter" | "exit";
+  readonly openFraction: number;
+  readonly opacity: number;
+  readonly scale: string;
+  readonly translate: string;
+}
+
+const pendingSessionMotion = new WeakMap<Element, PendingSessionMotion>();
+
+function readOpenFraction(animation: Animation, phase: "enter" | "exit"): number {
+  if (animation.playState !== "running") return phase === "enter" ? 1 : 0;
+  const timing = animation.effect?.getComputedTiming();
+  if (timing === undefined) return phase === "enter" ? 1 : 0;
+  if (typeof timing.progress === "number") {
+    // KeyframeEffect applies OPEN_EASING on the effect itself, so computed progress is already eased.
+    const eased = Math.min(1, Math.max(0, timing.progress));
+    return phase === "enter" ? eased : 1 - eased;
+  }
+  return phase === "enter" ? 0 : 1;
+}
 
 function prefersReducedMotion(): boolean {
   return (
@@ -64,6 +114,8 @@ function animateSessionRowPresence(
   phase: "enter" | "exit",
   onDone: () => void,
 ): () => void {
+  const pending = pendingSessionMotion.get(row);
+  pendingSessionMotion.delete(row);
   const height = row.offsetHeight;
   if (prefersReducedMotion() || typeof row.animate !== "function" || height <= 0) {
     onDone();
@@ -72,9 +124,23 @@ function animateSessionRowPresence(
   const style = getComputedStyle(row);
   const button = row.firstElementChild instanceof HTMLElement ? row.firstElementChild : null;
   const animations: Animation[] = [];
+  let containerAnim: Animation | null = null;
   let cancelled = false;
+  let finished = false;
+  const reversed = pending !== undefined && pending.phase !== phase;
+
   const cleanup = () => {
     cancelled = true;
+    if (!finished && containerAnim !== null) {
+      const btnStyle = button ? getComputedStyle(button) : null;
+      pendingSessionMotion.set(row, {
+        phase,
+        openFraction: readOpenFraction(containerAnim, phase),
+        opacity: btnStyle ? Number(btnStyle.opacity) : 1,
+        scale: btnStyle && btnStyle.scale !== "none" ? btnStyle.scale : "1",
+        translate: btnStyle && btnStyle.translate !== "none" ? btnStyle.translate : "0px 0px",
+      });
+    }
     for (const animation of animations) animation.cancel();
     row.style.overflow = "";
     row.style.pointerEvents = "";
@@ -100,27 +166,37 @@ function animateSessionRowPresence(
       ],
       { duration: 280, easing: OPEN_EASING, fill: "backwards" },
     );
+    if (reversed) {
+      open.currentTime = invertEaseFold(pending.openFraction) * 280;
+    }
+    containerAnim = open;
     animations.push(open);
     let settle: Animation = open;
     if (button) {
-      const fade = button.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 160,
-        delay: 40,
+      const fromOpacity = reversed ? pending.opacity : 0;
+      const fadeDuration = reversed ? Math.max(16, Math.round(160 * (1 - fromOpacity))) : 160;
+      const fade = button.animate([{ opacity: fromOpacity }, { opacity: 1 }], {
+        duration: fadeDuration,
+        delay: reversed ? 0 : 40,
         easing: "linear",
         fill: "backwards",
       });
       const pop = button.animate(
         [
-          { scale: "0.9", translate: "0 3px" },
+          {
+            scale: reversed ? pending.scale : "0.9",
+            translate: reversed ? pending.translate : "0 3px",
+          },
           { scale: "1", translate: "0 0" },
         ],
-        { duration: 380, delay: 40, easing: POP_EASING, fill: "backwards" },
+        { duration: 380, delay: reversed ? 0 : 40, easing: POP_EASING, fill: "backwards" },
       );
       animations.push(fade, pop);
       settle = pop;
     }
     settle.onfinish = () => {
       if (cancelled) return;
+      finished = true;
       if (button) button.style.transformOrigin = "";
       onDone();
     };
@@ -130,11 +206,21 @@ function animateSessionRowPresence(
   row.style.overflow = "clip";
   row.style.pointerEvents = "none";
   if (button) {
+    const fromOpacity = reversed ? pending.opacity : 1;
+    const fadeDuration = reversed ? Math.max(16, Math.round(140 * fromOpacity)) : 140;
     animations.push(
+      button.animate([{ opacity: fromOpacity }, { opacity: 0 }], {
+        duration: fadeDuration,
+        easing: LEAVE_OPACITY_EASING,
+        fill: "forwards",
+      }),
       button.animate(
         [
-          { opacity: 1, scale: "1" },
-          { opacity: 0, scale: "0.94" },
+          {
+            scale: reversed ? pending.scale : "1",
+            translate: reversed ? pending.translate : "0 0",
+          },
+          { scale: "0.94", translate: "0 0" },
         ],
         { duration: 160, easing: LEAVE_EASING, fill: "forwards" },
       ),
@@ -148,7 +234,6 @@ function animateSessionRowPresence(
         paddingBottom: style.paddingBottom,
         marginTop: style.marginTop,
         marginBottom: style.marginBottom,
-        opacity: 1,
       },
       {
         height: "0px",
@@ -156,14 +241,18 @@ function animateSessionRowPresence(
         paddingBottom: "0px",
         marginTop: "0px",
         marginBottom: "0px",
-        opacity: 0,
       },
     ],
     { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
   );
+  if (reversed) {
+    close.currentTime = 60 + invertEaseFold(1 - pending.openFraction) * 240;
+  }
+  containerAnim = close;
   animations.push(close);
   close.onfinish = () => {
     if (cancelled) return;
+    finished = true;
     onDone();
   };
   return cleanup;
@@ -174,6 +263,8 @@ function animateSectionHeader(
   section: HTMLElement,
   phase: "enter" | "exit",
 ): () => void {
+  const pending = pendingSessionMotion.get(header);
+  pendingSessionMotion.delete(header);
   const height = header.offsetHeight;
   if (prefersReducedMotion() || typeof header.animate !== "function" || height <= 0) {
     return () => {};
@@ -182,57 +273,82 @@ function animateSectionHeader(
   const sectionStyle = getComputedStyle(section);
   header.style.overflow = "clip";
   const animations: Animation[] = [];
+  let containerAnim: Animation | null = null;
+  let finished = false;
+  const reversed = pending !== undefined && pending.phase !== phase;
+
   if (phase === "enter") {
     const headerOpen = header.animate(
       [
-        { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+        { height: "0px", paddingTop: "0px", paddingBottom: "0px" },
+        { height: `${height}px`, paddingTop: style.paddingTop, paddingBottom: style.paddingBottom },
+      ],
+      { duration: 280, easing: OPEN_EASING, fill: "backwards" },
+    );
+    const marginOpen = section.animate(
+      [{ marginBottom: "0px" }, { marginBottom: sectionStyle.marginBottom }],
+      { duration: 280, easing: OPEN_EASING, fill: "backwards" },
+    );
+    const fromOpacity = reversed ? pending.opacity : 0;
+    const opacityOpen = header.animate([{ opacity: fromOpacity }, { opacity: 1 }], {
+      duration: reversed ? Math.max(16, Math.round(280 * (1 - fromOpacity))) : 280,
+      easing: OPEN_EASING,
+      fill: "backwards",
+    });
+    if (reversed) {
+      const seek = invertEaseFold(pending.openFraction) * 280;
+      headerOpen.currentTime = seek;
+      marginOpen.currentTime = seek;
+    }
+    headerOpen.onfinish = () => {
+      finished = true;
+      header.style.overflow = "";
+    };
+    containerAnim = headerOpen;
+    animations.push(headerOpen, marginOpen, opacityOpen);
+  } else {
+    const fromOpacity = reversed ? pending.opacity : 1;
+    const opacityClose = header.animate([{ opacity: fromOpacity }, { opacity: 0 }], {
+      duration: reversed ? Math.max(16, Math.round(160 * fromOpacity)) : 160,
+      easing: LEAVE_EASING,
+      fill: "forwards",
+    });
+    const headerClose = header.animate(
+      [
         {
           height: `${height}px`,
           paddingTop: style.paddingTop,
           paddingBottom: style.paddingBottom,
-          opacity: 1,
         },
+        { height: "0px", paddingTop: "0px", paddingBottom: "0px" },
       ],
-      { duration: 280, easing: OPEN_EASING, fill: "backwards" },
+      { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
     );
-    headerOpen.onfinish = () => {
-      header.style.overflow = "";
+    const marginClose = section.animate(
+      [{ marginBottom: sectionStyle.marginBottom }, { marginBottom: "0px" }],
+      { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
+    );
+    if (reversed) {
+      const seek = 60 + invertEaseFold(1 - pending.openFraction) * 240;
+      headerClose.currentTime = seek;
+      marginClose.currentTime = seek;
+    }
+    headerClose.onfinish = () => {
+      finished = true;
     };
-    animations.push(
-      headerOpen,
-      section.animate([{ marginBottom: "0px" }, { marginBottom: sectionStyle.marginBottom }], {
-        duration: 280,
-        easing: OPEN_EASING,
-        fill: "backwards",
-      }),
-    );
-  } else {
-    animations.push(
-      header.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 160,
-        easing: LEAVE_EASING,
-        fill: "forwards",
-      }),
-      header.animate(
-        [
-          {
-            height: `${height}px`,
-            paddingTop: style.paddingTop,
-            paddingBottom: style.paddingBottom,
-          },
-          { height: "0px", paddingTop: "0px", paddingBottom: "0px" },
-        ],
-        { duration: 240, delay: 60, easing: OPEN_EASING, fill: "forwards" },
-      ),
-      section.animate([{ marginBottom: sectionStyle.marginBottom }, { marginBottom: "0px" }], {
-        duration: 240,
-        delay: 60,
-        easing: OPEN_EASING,
-        fill: "forwards",
-      }),
-    );
+    containerAnim = headerClose;
+    animations.push(opacityClose, headerClose, marginClose);
   }
   return () => {
+    if (!finished && containerAnim !== null) {
+      pendingSessionMotion.set(header, {
+        phase,
+        openFraction: readOpenFraction(containerAnim, phase),
+        opacity: Number(getComputedStyle(header).opacity),
+        scale: "1",
+        translate: "0px 0px",
+      });
+    }
     for (const animation of animations) animation.cancel();
     header.style.overflow = "";
   };
@@ -488,6 +604,7 @@ function SessionRow({
             className={cn("shrink-0 text-xs tabular-nums", INK[shown.state])}
             text={shown.stateLabel}
             live={shown.state === "running" && !leaving}
+            hold={leaving}
           />
         )}
       </button>

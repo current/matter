@@ -476,25 +476,38 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .mbs-step-item .mbs-step {
+    transform-origin: left center;
+    transition:
+      opacity 160ms linear 40ms,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms,
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms;
+  }
+
   .mbs-step-item[data-presence="enter"] {
     /* Holds 1fr from 280 ms through 420 ms so the row's pop finishes before presence clears. */
     animation: mbs-step-open 420ms linear backwards;
   }
 
-  .mbs-step-item[data-presence="enter"] .mbs-step {
-    transform-origin: left center;
-    animation:
-      mbs-step-fade 160ms linear 40ms backwards,
-      mbs-step-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  @starting-style {
+    .mbs-step-item[data-presence="enter"] .mbs-step {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 3px;
+    }
   }
 
   .mbs-step-item[data-presence="exit"] {
+    pointer-events: none;
     animation: mbs-step-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
   .mbs-step-item[data-presence="exit"] .mbs-step {
-    transform-origin: left center;
-    animation: mbs-step-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1);
   }
 }
 
@@ -512,27 +525,6 @@
 @keyframes mbs-step-close {
   to {
     grid-template-rows: 0fr;
-    opacity: 0;
-  }
-}
-
-@keyframes mbs-step-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes mbs-step-pop {
-  from {
-    scale: 0.9;
-    translate: 0 3px;
-  }
-}
-
-@keyframes mbs-step-leave {
-  to {
-    opacity: 0;
-    scale: 0.94;
   }
 }
 

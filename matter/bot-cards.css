@@ -208,14 +208,36 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-matter-bot-card] [data-mbc-status][data-presence="enter"] {
+  [data-matter-bot-card] [data-mbc-status] {
     transform-origin: right center;
-    animation: mbc-pill-in 240ms cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+    transition:
+      background-color 200ms var(--mq-ease),
+      color 200ms var(--mq-ease),
+      opacity 240ms cubic-bezier(0.3, 1.4, 0.6, 1),
+      scale 240ms cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+
+  [data-matter-bot-card] [data-mbc-status][data-presence="enter"] {
+    animation: mbc-pill-in 240ms linear;
+  }
+
+  @starting-style {
+    [data-matter-bot-card] [data-mbc-status][data-presence="enter"] {
+      opacity: 0;
+      scale: 0.9;
+    }
   }
 
   [data-matter-bot-card] [data-mbc-status][data-presence="exit"] {
-    transform-origin: right center;
-    animation: mbc-pill-out 140ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    pointer-events: none;
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      background-color 200ms var(--mq-ease),
+      color 200ms var(--mq-ease),
+      opacity 140ms cubic-bezier(0.4, 0, 1, 1),
+      scale 140ms cubic-bezier(0.4, 0, 1, 1);
+    animation: mbc-pill-out 140ms linear forwards;
   }
 }
 
@@ -237,15 +259,13 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 
 @keyframes mbc-pill-in {
   from {
-    opacity: 0;
-    scale: 0.9;
+    border-spacing: 0;
   }
 }
 
 @keyframes mbc-pill-out {
-  to {
-    opacity: 0;
-    scale: 0.94;
+  from {
+    border-spacing: 0;
   }
 }
 

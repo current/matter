@@ -575,6 +575,7 @@ function TaskAgentSection({
             className="mtk-agent-linked-state"
             text={threadStateLabel(linked.state, linked.thread)}
             live={linked.state === "running" && !leaving}
+            hold={leaving}
           />
           <span className="mtk-agent-linked-title">{linked.thread?.title}</span>
           <button

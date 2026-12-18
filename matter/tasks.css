@@ -389,35 +389,73 @@
   box-shadow: var(--mtk-shadow);
 }
 
-.mtk-inspector[data-presence="enter"] {
-  animation: mtk-inspector-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .mtk-inspector {
+    transition:
+      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      translate 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      scale 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
 
-.mtk-inspector[data-presence="exit"] {
-  z-index: 1;
-  pointer-events: none;
-  animation: mtk-inspector-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  .mtk-inspector[data-presence="enter"] {
+    animation: mtk-inspector-in 180ms linear;
+  }
+
+  @starting-style {
+    .mtk-inspector[data-presence="enter"] {
+      opacity: 0;
+      translate: 0 var(--mtk-inspector-y, -4px);
+      scale: var(--mtk-inspector-scale, 0.985);
+    }
+  }
+
+  .mtk-inspector[data-presence="exit"] {
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    translate: 0 var(--mtk-inspector-y, -4px);
+    scale: var(--mtk-inspector-scale, 0.985);
+    transition:
+      opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+      translate 150ms cubic-bezier(0.4, 0, 1, 1),
+      scale 150ms cubic-bezier(0.4, 0, 1, 1);
+    animation: mtk-inspector-out 150ms linear forwards;
+  }
 }
 
 @keyframes mtk-inspector-in {
   from {
-    opacity: 0;
-    translate: 0 var(--mtk-inspector-y, -4px);
-    scale: var(--mtk-inspector-scale, 0.985);
+    z-index: 2;
   }
 }
 
 @keyframes mtk-inspector-out {
-  to {
-    opacity: 0;
-    translate: 0 var(--mtk-inspector-y, -4px);
-    scale: var(--mtk-inspector-scale, 0.985);
+  from {
+    z-index: 1;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .mtk-dot {
     transition: background-color 200ms ease;
+  }
+
+  .mtk-row > *,
+  .mtk-card-slot > .mtk-card-slot-inner {
+    transform-origin: left center;
+    transition:
+      opacity 160ms linear 40ms,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms,
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms;
+  }
+
+  .mtk-row > .mtk-check {
+    transition:
+      background-color 140ms ease-out,
+      border-color 140ms ease-out,
+      opacity 160ms linear 40ms,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms,
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms;
   }
 
   .mtk-row[data-presence="enter"] {
@@ -427,11 +465,13 @@
       mtk-enter-done 420ms linear;
   }
 
-  .mtk-row[data-presence="enter"] > * {
-    transform-origin: left center;
-    animation:
-      mtk-fade 160ms linear 40ms backwards,
-      mtk-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  @starting-style {
+    .mtk-row[data-presence="enter"] > *,
+    .mtk-card-slot[data-presence="enter"] > .mtk-card-slot-inner {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 3px;
+    }
   }
 
   .mtk-row[data-presence="exit"] {
@@ -440,9 +480,13 @@
     animation: mtk-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
-  .mtk-row[data-presence="exit"] > * {
-    transform-origin: left center;
-    animation: mtk-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  .mtk-row[data-presence="exit"] > *,
+  .mtk-card-slot[data-presence="exit"] > .mtk-card-slot-inner {
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1);
   }
 
   .mtk-awaiting[data-entering] {
@@ -487,21 +531,9 @@
       mtk-enter-done 420ms linear;
   }
 
-  .mtk-card-slot[data-presence="enter"] > .mtk-card-slot-inner {
-    transform-origin: left center;
-    animation:
-      mtk-fade 160ms linear 40ms backwards,
-      mtk-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
-  }
-
   .mtk-card-slot[data-presence="exit"] {
     pointer-events: none;
     animation: mtk-card-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
-  }
-
-  .mtk-card-slot[data-presence="exit"] > .mtk-card-slot-inner {
-    transform-origin: left center;
-    animation: mtk-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
   .mtk-column[data-status="awaiting"][data-presence="enter"] {
@@ -515,11 +547,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mtk-inspector[data-presence="enter"],
+  .mtk-inspector[data-presence="enter"] {
+    animation: mtk-inspector-in 1ms;
+  }
+
   .mtk-inspector[data-presence="exit"] {
-    --mtk-inspector-y: 0px;
-    --mtk-inspector-scale: 1;
-    animation-duration: 1ms;
+    opacity: 0;
+    animation: mtk-inspector-out 1ms forwards;
   }
 
   .mtk-row[data-presence="enter"],
@@ -562,7 +596,6 @@
   to {
     height: 0;
     margin-block: 0;
-    opacity: 0;
   }
 }
 
@@ -628,7 +661,6 @@
   to {
     grid-template-rows: 0fr;
     padding-block: 0;
-    opacity: 0;
   }
 }
 
@@ -649,26 +681,6 @@
     padding-inline: 0;
     margin-inline-start: -12px;
     opacity: 0;
-  }
-}
-
-@keyframes mtk-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes mtk-pop {
-  from {
-    scale: 0.9;
-    translate: 0 3px;
-  }
-}
-
-@keyframes mtk-leave {
-  to {
-    opacity: 0;
-    scale: 0.94;
   }
 }
 

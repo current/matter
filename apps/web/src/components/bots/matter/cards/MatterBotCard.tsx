@@ -244,6 +244,7 @@ export function LiveCard({
                 data-mbc-status-text=""
                 text={item.label}
                 live={card.state === "sending" && phase !== "exit"}
+                hold={phase === "exit"}
               />
             </span>
           </span>
