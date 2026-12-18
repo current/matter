@@ -4,13 +4,17 @@ import { summarizeSubagentStatuses } from "@t3tools/client-runtime/state/subagen
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { memo, use, useState } from "react";
+import { memo, use, useRef, useState } from "react";
 
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { environmentThreadDetails } from "../../state/threads";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { AgentElapsed } from "./AgentElapsed";
-import { endBatchMotion, MatterSubagentGroupHeader } from "./MatterSubagentRows.matter";
+import {
+  batchOpensFromRest,
+  endBatchMotion,
+  MatterSubagentGroupHeader,
+} from "./MatterSubagentRows.matter";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { V2LifecycleRow } from "./V2LifecycleRow";
 import { WorkLogBlock } from "./WorkLog";
@@ -61,6 +65,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
     ctx.workGroupViewState.expandedEntries.has(groupId),
   );
   const [motion, setMotion] = useState<"opening" | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const members = (row.subagents ?? [row.projectedItem]).flatMap(({ item }) =>
     item.type === "subagent" ? [item] : [],
   );
@@ -93,7 +98,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
     ctx.onToggleWorkEntry(row.id);
     if (open) ctx.workGroupViewState.expandedEntries.add(groupId);
     else ctx.workGroupViewState.expandedEntries.delete(groupId);
-    setMotion(open ? "opening" : null);
+    if (open && batchOpensFromRest(panelRef.current)) setMotion("opening");
     setExpanded(open);
   };
   return (
@@ -120,6 +125,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
           />
         </CollapsibleTrigger>
         <CollapsiblePanel
+          ref={panelRef}
           onTransitionEnd={(event) => endBatchMotion(event, () => setMotion(null))}
           onTransitionCancel={(event) => endBatchMotion(event, () => setMotion(null))}
         >

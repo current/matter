@@ -258,8 +258,15 @@ export function MatterSubagentTally(props: {
  * Ends a batch's opening motion when its panel's height transition ends, or is cancelled with no
  * new one taking over: hiding the chat cancels it and never ends it.
  */
+/** Rows stagger in only on an open from rest: a fold turned back mid-close keeps them as they are. */
+export function batchOpensFromRest(panel: HTMLElement | null) {
+  if (panel?.isConnected === true && panel.hasAttribute("data-ending-style")) return false;
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function endBatchMotion(event: TransitionEvent<HTMLElement>, end: () => void) {
-  if (event.target !== event.currentTarget || event.propertyName !== "height") return;
+  // React hands transitioncancel over as a plain event, without propertyName.
+  if (event.target !== event.currentTarget || event.nativeEvent.propertyName !== "height") return;
   const running = event.currentTarget
     .getAnimations()
     .some(

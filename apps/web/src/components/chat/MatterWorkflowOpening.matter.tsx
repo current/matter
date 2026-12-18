@@ -15,7 +15,7 @@ import type {
 } from "@t3tools/contracts";
 import { useGT, useMessages, plural, part } from "gt-react";
 import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
-import { use, useState } from "react";
+import { use, useRef, useState } from "react";
 
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
@@ -27,6 +27,7 @@ import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { AgentElapsed } from "./AgentElapsed";
 import { findRevealRef, MarkdownFindContext } from "./markdownFindContext";
 import {
+  batchOpensFromRest,
   endBatchMotion,
   MATTER_SUBAGENT_ROWS,
   MatterSubagentRowContent,
@@ -66,11 +67,12 @@ function MatterWorkflowOpeningBlock(props: Props) {
     () => !ctx.workGroupViewState.expandedEntries.has(foldKey),
   );
   const [motion, setMotion] = useState<"opening" | null>(null);
-  const toggleExpanded = (open: boolean) => {
+  const panelRef = useRef<HTMLElement | null>(null);
+  const toggleExpanded = (open: boolean, panel: HTMLElement | null = null) => {
     ctx.onToggleWorkEntry(props.anchorKey);
     if (open) ctx.workGroupViewState.expandedEntries.delete(foldKey);
     else ctx.workGroupViewState.expandedEntries.add(foldKey);
-    setMotion(open ? "opening" : null);
+    if (open && batchOpensFromRest(panel)) setMotion("opening");
     setExpanded(open);
   };
   const revealRef = findRevealRef(() => toggleExpanded(true));
@@ -92,7 +94,7 @@ function MatterWorkflowOpeningBlock(props: Props) {
     >
       <Collapsible
         open={expanded}
-        onOpenChange={toggleExpanded}
+        onOpenChange={(open) => toggleExpanded(open, panelRef.current)}
         data-subagent-group
         data-matter-batch-motion={motion ?? undefined}
       >
@@ -132,7 +134,10 @@ function MatterWorkflowOpeningBlock(props: Props) {
           </span>
         </CollapsibleTrigger>
         <CollapsiblePanel
-          ref={revealRef}
+          ref={(element) => {
+            panelRef.current = element;
+            return revealRef(element);
+          }}
           hiddenUntilFound={searching}
           onTransitionEnd={(event) => endBatchMotion(event, () => setMotion(null))}
           onTransitionCancel={(event) => endBatchMotion(event, () => setMotion(null))}

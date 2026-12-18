@@ -85,6 +85,7 @@ export function onPresenceTransitionEnd(
 ) {
   if (done === undefined || (phase !== "enter" && phase !== "exit")) return;
   if (event.target !== event.currentTarget) return;
-  if (!PRESENCE_TRANSITION_PROPS.has(event.propertyName)) return;
+  // React hands transitioncancel over as a plain event, without propertyName.
+  if (!PRESENCE_TRANSITION_PROPS.has(event.nativeEvent.propertyName)) return;
   if (!hasPresenceTransition(event.currentTarget)) done();
 }
