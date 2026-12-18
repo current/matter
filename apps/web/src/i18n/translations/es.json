@@ -24955,7 +24955,6 @@
   "fc10322cea52c214": "Eleven v4 Turbo equilibra la latencia, el coste y una prosodia natural.",
   "37d2511bba9c75f8": "Voz de ElevenLabs",
   "1fa5e9ce7a3b99b2": ["Voz personalizada (", ["voiceId"], ")"],
-  "a74a6728f729f47c": ["ID personalizado activo: ", ["voiceId"]],
   "e5353ee431ae4b8c": "ID de voz personalizado (sustituye el preajuste)",
   "0bb48fec039a3b26": "ID de voz de ElevenLabs personalizado",
   "143197b79c9e48dd": "Estabilidad de voz",

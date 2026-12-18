@@ -23725,7 +23725,6 @@
   "fc10322cea52c214": "Eleven v4 Turbo는 지연, 비용, 자연스러운 억양 사이의 균형을 맞춥니다.",
   "37d2511bba9c75f8": "ElevenLabs 음성",
   "1fa5e9ce7a3b99b2": ["맞춤 음성(", ["voiceId"], ")"],
-  "a74a6728f729f47c": ["사용 중인 맞춤 ID: ", ["voiceId"]],
   "e5353ee431ae4b8c": "맞춤 음성 ID(프리셋 재정의)",
   "0bb48fec039a3b26": "ElevenLabs 맞춤 음성 ID",
   "143197b79c9e48dd": "음성 안정성",

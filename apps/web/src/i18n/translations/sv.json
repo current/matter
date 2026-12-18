@@ -24788,7 +24788,6 @@
   "fc10322cea52c214": "Eleven v4 Turbo balanserar latens, kostnad och naturlig betoning.",
   "37d2511bba9c75f8": "ElevenLabs-röst",
   "1fa5e9ce7a3b99b2": ["Egen röst (", ["voiceId"], ")"],
-  "a74a6728f729f47c": ["Aktivt eget ID: ", ["voiceId"]],
   "e5353ee431ae4b8c": "Eget röst-ID (åsidosätter förvalet)",
   "0bb48fec039a3b26": "Eget röst-ID för ElevenLabs",
   "143197b79c9e48dd": "Röststabilitet",

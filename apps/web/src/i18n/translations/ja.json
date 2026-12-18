@@ -23886,7 +23886,6 @@
   "fc10322cea52c214": "Eleven v4 Turbo は、遅延とコストを抑えながら自然に話します。",
   "37d2511bba9c75f8": "ElevenLabs の音声",
   "1fa5e9ce7a3b99b2": ["カスタム音声（", ["voiceId"], "）"],
-  "a74a6728f729f47c": ["使用中のカスタム ID： ", ["voiceId"]],
   "e5353ee431ae4b8c": "カスタム音声 ID（プリセットを上書き）",
   "0bb48fec039a3b26": "ElevenLabs のカスタム音声 ID",
   "143197b79c9e48dd": "音声の安定性",

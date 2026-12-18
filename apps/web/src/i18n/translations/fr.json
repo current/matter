@@ -25065,7 +25065,6 @@
   "fc10322cea52c214": "Eleven v4 Turbo équilibre la latence, le coût et le naturel de la parole.",
   "37d2511bba9c75f8": "Voix ElevenLabs",
   "1fa5e9ce7a3b99b2": ["Voix personnalisée (", ["voiceId"], ")"],
-  "a74a6728f729f47c": ["ID personnalisé actif : ", ["voiceId"]],
   "e5353ee431ae4b8c": "ID de voix personnalisé (remplace le préréglage)",
   "0bb48fec039a3b26": "ID de voix ElevenLabs personnalisé",
   "143197b79c9e48dd": "Stabilité de la voix",

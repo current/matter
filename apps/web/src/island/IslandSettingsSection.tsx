@@ -17,6 +17,7 @@ import {
 } from "../components/ui/select";
 import { useMatterApiConfig } from "../addons/matterApi";
 import {
+  libraryVoiceLabel,
   MatterVoiceLibraryDialog,
   useMatterVoiceList,
 } from "../components/matter/voice/MatterVoiceLibraryDialog";
@@ -913,7 +914,7 @@ export function VoiceAssistantSettingsSections() {
                   onUse={(voice) =>
                     updateTtsSettings({
                       elevenlabsCustomVoiceId: voice.id,
-                      elevenlabsCustomVoiceName: voice.name,
+                      elevenlabsCustomVoiceName: libraryVoiceLabel(voice),
                     })
                   }
                 />
@@ -922,11 +923,7 @@ export function VoiceAssistantSettingsSections() {
                   className="max-w-xs flex-1"
                   value={customVoiceInput}
                   onChange={(event) => setCustomVoiceInput(event.target.value)}
-                  placeholder={
-                    va.elevenlabsCustomVoiceId
-                      ? gt`Active custom ID: ${{ voiceId: va.elevenlabsCustomVoiceId }}`
-                      : gt`Custom voice ID (overrides preset)`
-                  }
+                  placeholder={gt`Custom voice ID (overrides preset)`}
                   autoComplete="off"
                   spellCheck={false}
                   aria-label={gt`Custom ElevenLabs voice ID`}
@@ -941,7 +938,12 @@ export function VoiceAssistantSettingsSections() {
                   <T>Use voice</T>
                 </Button>
                 {va.elevenlabsCustomVoiceId ? (
-                  <Button type="button" size="xs" variant="ghost" onClick={handleClearCustomVoice}>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={handleClearCustomVoice}
+                  >
                     <T>Clear</T>
                   </Button>
                 ) : null}

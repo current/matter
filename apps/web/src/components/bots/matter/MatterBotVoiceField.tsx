@@ -9,7 +9,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { useIslandSettings } from "../../../island/islandSettingsStore";
-import { MatterVoiceLibraryDialog } from "../../matter/voice/MatterVoiceLibraryDialog";
+import {
+  libraryVoiceLabel,
+  MatterVoiceLibraryDialog,
+} from "../../matter/voice/MatterVoiceLibraryDialog";
 import { Button } from "../../ui/button";
 import {
   Select,
@@ -79,7 +82,7 @@ export function MatterBotVoiceField({
     chosen?.name ?? (value && picked?.id === value ? picked.name : (value ?? null));
 
   return (
-    <div className="flex items-center gap-1.5" data-matter-bot-voice="">
+    <div className="flex flex-wrap items-center justify-end gap-1.5" data-matter-bot-voice="">
       {unavailable ? (
         <span className="text-muted-foreground text-xs" data-matter-bot-voice-note="">
           {value
@@ -135,7 +138,7 @@ export function MatterBotVoiceField({
         config={config}
         selectedVoiceId={value}
         onUse={(voice) => {
-          setPicked({ id: voice.id, name: voice.name });
+          setPicked({ id: voice.id, name: libraryVoiceLabel(voice) });
           onChange(voice.id);
         }}
       />

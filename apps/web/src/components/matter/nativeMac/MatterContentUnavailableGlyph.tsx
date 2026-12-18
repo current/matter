@@ -1,8 +1,10 @@
 import {
   InboxIcon,
+  KeyRoundIcon,
   LaptopIcon,
   Link2OffIcon,
   MessagesSquareIcon,
+  SearchIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 
@@ -14,6 +16,8 @@ const GLYPHS = {
   warning: TriangleAlertIcon,
   linkOff: Link2OffIcon,
   inbox: InboxIcon,
+  key: KeyRoundIcon,
+  search: SearchIcon,
 } as const;
 
 /**

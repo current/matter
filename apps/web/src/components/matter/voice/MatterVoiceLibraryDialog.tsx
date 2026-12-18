@@ -16,15 +16,21 @@ import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../..
 import { Badge } from "../../ui/badge";
 import { Button } from "../../ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogPopup, DialogTitle } from "../../ui/dialog";
-import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "../../ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
 import { MenuSearchInput } from "../../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
+import { MatterContentUnavailableGlyph } from "../nativeMac/MatterContentUnavailableGlyph";
 
 /** "american · male · middle aged" with its first letter raised. */
 export function voiceTraitLine(traits: ReadonlyArray<string> | undefined): string | null {
   const line = (traits ?? []).join(" · ");
   return line ? line.charAt(0).toUpperCase() + line.slice(1) : null;
+}
+
+/** The name a picked library voice is saved under, so same-named voices stay apart. */
+export function libraryVoiceLabel(voice: MatterVoiceLibraryVoice): string {
+  return voice.description ? `${voice.name} (${voice.description})` : voice.name;
 }
 
 /**
@@ -267,6 +273,7 @@ function LibraryBrowser({
   });
   const [results, setResults] = useState<LibraryResults | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [activeState, setActive] = useState<{ query: string; index: number }>({
     query: "",
     index: 0,
@@ -297,6 +304,7 @@ function LibraryBrowser({
       if (id !== request.current || abort.signal.aborted) return;
       listRef.current?.scrollTo({ top: 0 });
       setLoadingMore(false);
+      setMoreFailed(false);
       setResults({ query, ...next });
     });
     return () => abort.abort();
@@ -307,11 +315,15 @@ function LibraryBrowser({
     const id = request.current;
     const page = current.page + 1;
     setLoadingMore(true);
+    setMoreFailed(false);
     void readLibraryPage(config, search, filters, page).then((next) => {
       if (id !== request.current) return;
       setLoadingMore(false);
-      // A page past the first that fails leaves what loaded; the next scroll tries again.
-      if (next.state !== "ready") return;
+      // A page past the first that fails keeps what loaded and offers Load more at the end.
+      if (next.state !== "ready") {
+        setMoreFailed(true);
+        return;
+      }
       setResults((latest) => {
         if (latest?.query !== query) return latest;
         const known = new Set(latest.voices.map((voice) => voice.id));
@@ -329,10 +341,22 @@ function LibraryBrowser({
     const next = Math.max(0, Math.min(voices.length - 1, index));
     setActive({ query, index: next });
     document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
-    if (next >= voices.length - 3) loadMore();
+    if (next >= voices.length - 3 && !moreFailed) loadMore();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, fromList: boolean) => {
+    if (event.key === "Escape" && !fromList && searchInput) {
+      event.preventDefault();
+      event.stopPropagation();
+      setSearchInput("");
+      return;
+    }
+    // The list on screen may still answer an older search: Enter searches now rather than pick it.
+    if (event.key === "Enter" && (searchInput.trim() !== search || loadState !== "ready")) {
+      event.preventDefault();
+      setSearch(searchInput.trim());
+      return;
+    }
     if (voices.length === 0) return;
     const voice = voices[active];
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -372,16 +396,19 @@ function LibraryBrowser({
   const state =
     loadState === "unavailable" ? (
       <LibraryNote
+        glyph="key"
         title={gt`Add an ElevenLabs key first`}
         description={gt`Voice Mode searches the Voice Library with the ElevenLabs key in Settings → Voice.`}
       />
     ) : loadState === "outdated" ? (
       <LibraryNote
+        glyph="warning"
         title={gt`Update Matter on this computer`}
         description={gt`The Matter server Voice Mode uses is too old to search the Voice Library.`}
       />
     ) : loadState === "error" ? (
       <LibraryNote
+        glyph="warning"
         title={gt`Couldn't search the Voice Library`}
         description={gt`ElevenLabs didn't answer. Check the connection and try again.`}
         action={
@@ -391,11 +418,12 @@ function LibraryBrowser({
         }
       />
     ) : loadState === "loading" && voices.length === 0 ? (
-      <div className="flex min-h-64 items-center justify-center">
+      <div className="flex h-[min(28rem,55dvh)] items-center justify-center">
         <Spinner size="lg" tone="muted" aria-label={gt`Loading voices`} />
       </div>
     ) : voices.length === 0 ? (
       <LibraryNote
+        glyph="search"
         title={gt`No voices match`}
         description={gt`Try another search or fewer filters.`}
       />
@@ -403,13 +431,19 @@ function LibraryBrowser({
 
   return (
     <div className="flex min-h-0 flex-col" data-matter-voice-library-body="">
-      <div className="flex flex-col gap-2 px-6 pb-2">
+      <div className="flex flex-col gap-2 px-4 pb-2">
         <MenuSearchInput
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
           placeholder={gt`Search voices`}
+          aria-label={gt`Search voices`}
+          role="combobox"
+          aria-expanded
+          aria-autocomplete="list"
           aria-controls={listId}
-          aria-activedescendant={voices.length > 0 ? `${listId}-${active}` : undefined}
+          aria-activedescendant={
+            loadState === "ready" && voices.length > 0 ? `${listId}-${active}` : undefined
+          }
           busy={loadState === "loading" && voices.length > 0}
           autoFocus
           onKeyDown={(event) => onKeyDown(event, false)}
@@ -437,7 +471,7 @@ function LibraryBrowser({
           tabIndex={0}
           aria-label={gt`Voices`}
           aria-activedescendant={`${listId}-${active}`}
-          className="max-h-[min(28rem,55dvh)] overflow-y-auto px-3 pb-3 outline-none"
+          className="group/list h-[min(28rem,55dvh)] overflow-y-auto px-4 pb-3 outline-none"
           onKeyDown={(event) => onKeyDown(event, true)}
           onScroll={(event) => {
             const list = event.currentTarget;
@@ -453,6 +487,7 @@ function LibraryBrowser({
               selected={voice.id === selectedVoiceId}
               playing={sample.playingId === voice.id}
               onHover={() => setActive({ query, index })}
+              onPick={() => setActive({ query, index })}
               onPreview={() => sample.toggle(voice.id, voice.previewUrl)}
               onUse={() => onUse(voice)}
             />
@@ -461,6 +496,12 @@ function LibraryBrowser({
             <div className="flex justify-center py-3">
               <Spinner size="md" tone="muted" aria-label={gt`Loading more voices`} />
             </div>
+          ) : moreFailed ? (
+            <div className="flex justify-center py-3">
+              <Button size="xs" variant="outline" onClick={loadMore}>
+                <T>Load more</T>
+              </Button>
+            </div>
           ) : null}
         </div>
       )}
@@ -468,11 +509,23 @@ function LibraryBrowser({
   );
 }
 
-function LibraryNote(props: { title: string; description: string; action?: React.ReactNode }) {
+function LibraryNote(props: {
+  glyph: "key" | "search" | "warning";
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
   return (
-    <Empty size="compact" className="min-h-56" data-matter-content-unavailable="">
-      <EmptyTitle>{props.title}</EmptyTitle>
-      <EmptyDescription>{props.description}</EmptyDescription>
+    <Empty
+      size="compact"
+      className="h-[min(28rem,55dvh)] flex-none"
+      data-matter-content-unavailable={props.glyph === "warning" ? "warning" : ""}
+    >
+      <EmptyHeader>
+        <MatterContentUnavailableGlyph kind={props.glyph} />
+        <EmptyTitle>{props.title}</EmptyTitle>
+        <EmptyDescription>{props.description}</EmptyDescription>
+      </EmptyHeader>
       {props.action ? <EmptyContent>{props.action}</EmptyContent> : null}
     </Empty>
   );
@@ -485,6 +538,7 @@ function LibraryRow(props: {
   selected: boolean;
   playing: boolean;
   onHover: () => void;
+  onPick: () => void;
   onPreview: () => void;
   onUse: () => void;
 }) {
@@ -499,18 +553,28 @@ function LibraryRow(props: {
       id={props.id}
       role="option"
       aria-selected={props.active}
-      aria-label={[voice.name, detail, cost ? gt`${{ rate: cost }}× credits` : null]
+      aria-label={[
+        voice.name,
+        detail,
+        cost ? gt`${{ rate: cost }}× credits` : null,
+        props.selected ? gt`In use` : null,
+      ]
         .filter(Boolean)
         .join(", ")}
       data-active={props.active ? "" : undefined}
-      className="flex items-center gap-2.5 rounded-md px-2 py-1.5 data-active:bg-accent"
+      className="flex items-center gap-2.5 rounded-md px-2 py-1.5 data-active:bg-accent group-focus-visible/list:data-active:ring-2 group-focus-visible/list:data-active:ring-ring group-focus-visible/list:data-active:ring-inset"
       onPointerMove={props.active ? undefined : props.onHover}
+      onClick={props.onPick}
+      onDoubleClick={(event) => {
+        if (!(event.target as HTMLElement).closest("button")) props.onUse();
+      }}
     >
       <Button
         type="button"
         size="icon-sm"
         variant="ghost"
         tabIndex={-1}
+        aria-hidden="true"
         disabled={!voice.previewUrl}
         aria-label={props.playing ? gt`Stop sample` : gt`Play sample`}
         onClick={props.onPreview}
@@ -534,7 +598,14 @@ function LibraryRow(props: {
           <T>In use</T>
         </span>
       ) : (
-        <Button type="button" size="xs" variant="outline" tabIndex={-1} onClick={props.onUse}>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={props.onUse}
+        >
           <T>Use</T>
         </Button>
       )}

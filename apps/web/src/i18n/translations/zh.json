@@ -23316,7 +23316,6 @@
   "fc10322cea52c214": "Eleven v4 Turbo 在延迟、成本和自然韵律之间取得平衡。",
   "37d2511bba9c75f8": "ElevenLabs 声音",
   "1fa5e9ce7a3b99b2": ["自定义声音（", ["voiceId"], "）"],
-  "a74a6728f729f47c": ["当前自定义 ID：", ["voiceId"]],
   "e5353ee431ae4b8c": "自定义声音 ID（覆盖预设）",
   "0bb48fec039a3b26": "自定义 ElevenLabs 声音 ID",
   "143197b79c9e48dd": "声音稳定性",

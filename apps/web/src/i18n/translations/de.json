@@ -25029,7 +25029,6 @@
   "fc10322cea52c214": "Eleven v4 Turbo bietet einen Mittelweg zwischen Latenz, Kosten und natürlicher Betonung.",
   "37d2511bba9c75f8": "ElevenLabs-Stimme",
   "1fa5e9ce7a3b99b2": ["Eigene Stimme (", ["voiceId"], ")"],
-  "a74a6728f729f47c": ["Aktive eigene ID: ", ["voiceId"]],
   "e5353ee431ae4b8c": "Eigene Stimmen-ID (ersetzt die Vorauswahl)",
   "0bb48fec039a3b26": "Eigene ElevenLabs-Stimmen-ID",
   "143197b79c9e48dd": "Stimmstabilität",

@@ -26647,7 +26647,6 @@
   "fc10322cea52c214": "Jedenaście v4 Turbo bilansuje latency, koszt, i naturalne prozody.",
   "37d2511bba9c75f8": "ElevenLabs głos",
   "1fa5e9ce7a3b99b2": ["Własny głos (", ["voiceId"], ")"],
-  "a74a6728f729f47c": ["Aktywny identyfikator użytkownika: ", ["voiceId"]],
   "e5353ee431ae4b8c": "Własny identyfikator głosu (przekroczy ustawienia)",
   "0bb48fec039a3b26": "Własny identyfikator głosowy ElevenLabs",
   "143197b79c9e48dd": "Stabilność głosu",

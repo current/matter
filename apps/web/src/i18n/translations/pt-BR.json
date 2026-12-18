@@ -24963,7 +24963,6 @@
   "fc10322cea52c214": "Onze v4 Turbo equilibra latência, custo e prosódia natural.",
   "37d2511bba9c75f8": "ElevenLabs voz",
   "1fa5e9ce7a3b99b2": ["Voz personalizada (", ["voiceId"], ")"],
-  "a74a6728f729f47c": ["ID de personalizado ativo: ", ["voiceId"]],
   "e5353ee431ae4b8c": "ID de voz personalizada (substitui predefinição)",
   "0bb48fec039a3b26": "ElevenLabs ID de voz",
   "143197b79c9e48dd": "Estabilidade da voz",
