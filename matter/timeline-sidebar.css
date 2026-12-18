@@ -978,14 +978,6 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   --matter-shimmer-glint: var(--mts-ink);
 }
 
-.mts .mts-step > * {
-  min-width: 0;
-  overflow: hidden;
-  grid-area: 1 / 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* The muted ink drops under 4.5:1 on the hover and selected fills. */
 .mts .mts-sub:is(:hover, [data-active]) > .mts-step:not([data-tone="needs"], [data-tone="failed"]) {
   color: color-mix(in srgb, var(--mts-ink) 68%, transparent);
@@ -1002,11 +994,8 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   }
 }
 
-/* Motion, measured frame by frame from Raycast's agent list at 60 fps. A new subagent opens its
-   row (siblings below glide down) and its name and step pop in; a finished one shrinks away. A
-   step swap: the glint stops, the old step lifts 0.19em and fades in 100 ms, the row rests empty
-   for 67 ms, the new step rises 0.21em into place in 133 ms, and 33 ms later it starts to glint.
-   Keyframes hold the reference's per-frame values; stops between frames are linear. */
+/* A new subagent opens its row (siblings below glide down) and its name and step pop in; a
+   finished one shrinks away. Steps swap and glint through `MatterLiveText` (shimmer.css). */
 @media (prefers-reduced-motion: no-preference) {
   .mts .mts-sub[data-presence="enter"] {
     overflow: clip;
@@ -1035,44 +1024,19 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   }
 
   /* Siblings that start together glint out of step. */
-  .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer]:not(.mts-step-in) {
+  .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer]:not(.matter-live-in) {
     animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
   }
 
-  .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer]:not(.mts-step-in) {
+  .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer]:not(.matter-live-in) {
     animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
-  }
-
-  .mts .mts-step-in {
-    animation: mts-step-in 133.33ms linear 166.67ms backwards;
-  }
-
-  .mts .mts-step-in[data-matter-shimmer] {
-    animation:
-      mts-step-in 133.33ms linear 166.67ms backwards,
-      matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89))
-        333.33ms infinite;
-    animation-play-state: running, var(--visible-animation-state, paused);
-  }
-
-  .mts .mts-step-out {
-    animation: mts-step-out 100ms linear forwards;
   }
 }
 
-/* 1 ms animations still end, so the leaving step and row are removed and the next step swaps in. */
+/* 1 ms animations still end, so a leaving row is removed. */
 @media (prefers-reduced-motion: reduce) {
-  .mts .mts-step-out {
-    opacity: 0;
-    animation: mts-step-out 1ms forwards;
-  }
-
   .mts .mts-sub[data-presence="exit"] {
     animation: mts-sub-close 1ms forwards;
-  }
-
-  .mts .mts-step-in {
-    animation: mts-step-in 1ms;
   }
 
   .mts .mts-sub[data-presence="enter"] {
@@ -1112,76 +1076,6 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   to {
     opacity: 0;
     scale: 0.94;
-  }
-}
-
-@keyframes mts-step-out {
-  0% {
-    opacity: 1;
-    translate: 0 0;
-  }
-  16.667% {
-    opacity: 0.77;
-    translate: 0 -0.043em;
-  }
-  33.333% {
-    opacity: 0.53;
-    translate: 0 -0.085em;
-  }
-  50% {
-    opacity: 0.36;
-    translate: 0 -0.107em;
-  }
-  66.667% {
-    opacity: 0.15;
-    translate: 0 -0.15em;
-  }
-  83.333% {
-    opacity: 0.02;
-    translate: 0 -0.17em;
-  }
-  100% {
-    opacity: 0;
-    translate: 0 -0.19em;
-  }
-}
-
-@keyframes mts-step-in {
-  0% {
-    opacity: 0;
-    translate: 0 0.21em;
-  }
-  12.5% {
-    opacity: 0.12;
-    translate: 0 0.19em;
-  }
-  25% {
-    opacity: 0.28;
-    translate: 0 0.15em;
-  }
-  37.5% {
-    opacity: 0.45;
-    translate: 0 0.126em;
-  }
-  50% {
-    opacity: 0.58;
-    translate: 0 0.084em;
-  }
-  62.5% {
-    opacity: 0.74;
-    translate: 0 0.063em;
-  }
-  75% {
-    opacity: 0.83;
-    translate: 0 0.042em;
-  }
-  87.5% {
-    opacity: 0.92;
-    translate: 0 0.021em;
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0;
   }
 }
 

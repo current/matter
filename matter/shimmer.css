@@ -64,6 +64,124 @@
   }
 }
 
+/* `MatterLiveText`: text that changes in place, measured frame by frame from the same recording.
+   The glint stops, the old text lifts 0.19em and fades in 100 ms, the line rests empty for 67 ms,
+   the new text rises 0.21em into place in 133 ms, and 33 ms later it starts to glint. Keyframes
+   hold the reference's per-frame values; stops between frames are linear. Under reduced motion
+   the 1 ms animations still end, so the leaving text goes and the next change swaps in. */
+.matter-live {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.matter-live > * {
+  min-width: 0;
+  overflow: hidden;
+  grid-area: 1 / 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .matter-live-in {
+    animation: matter-live-in 133.33ms linear 166.67ms backwards;
+  }
+
+  .matter-live-in[data-matter-shimmer] {
+    animation:
+      matter-live-in 133.33ms linear 166.67ms backwards,
+      matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89))
+        333.33ms infinite;
+    animation-play-state: running, var(--visible-animation-state, paused);
+  }
+
+  .matter-live-out {
+    animation: matter-live-out 100ms linear forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matter-live-out {
+    opacity: 0;
+    animation: matter-live-out 1ms forwards;
+  }
+
+  .matter-live-in {
+    animation: matter-live-in 1ms;
+  }
+}
+
+@keyframes matter-live-out {
+  0% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  16.667% {
+    opacity: 0.77;
+    translate: 0 -0.043em;
+  }
+  33.333% {
+    opacity: 0.53;
+    translate: 0 -0.085em;
+  }
+  50% {
+    opacity: 0.36;
+    translate: 0 -0.107em;
+  }
+  66.667% {
+    opacity: 0.15;
+    translate: 0 -0.15em;
+  }
+  83.333% {
+    opacity: 0.02;
+    translate: 0 -0.17em;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -0.19em;
+  }
+}
+
+@keyframes matter-live-in {
+  0% {
+    opacity: 0;
+    translate: 0 0.21em;
+  }
+  12.5% {
+    opacity: 0.12;
+    translate: 0 0.19em;
+  }
+  25% {
+    opacity: 0.28;
+    translate: 0 0.15em;
+  }
+  37.5% {
+    opacity: 0.45;
+    translate: 0 0.126em;
+  }
+  50% {
+    opacity: 0.58;
+    translate: 0 0.084em;
+  }
+  62.5% {
+    opacity: 0.74;
+    translate: 0 0.063em;
+  }
+  75% {
+    opacity: 0.83;
+    translate: 0 0.042em;
+  }
+  87.5% {
+    opacity: 0.92;
+    translate: 0 0.021em;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
 @media (forced-colors: active) {
   [data-matter-shimmer],
   [data-matter-pulse] {

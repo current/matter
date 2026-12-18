@@ -2,12 +2,9 @@
 import { matterSubagentDetail } from "@t3tools/client-runtime/matter/subagent-rows";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
-import { type AnimationEvent, useState } from "react";
 
 import { deriveIslandThreadActivity } from "../../../island/islandThreadActivity";
-import { endWithoutAnimation } from "../../../lib/matterPresence";
-import { measureShimmer } from "../../../lib/matterShimmer";
-import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { MATTER_AI_STATUS_PHASES } from "../../../matterAiStatus";
 import { useQuietThreadProjection } from "../../../state/entities";
 
@@ -29,61 +26,19 @@ export function useMatterSubagentStep(ref: ScopedThreadRef | null, title: string
   );
 }
 
-/**
- * A subagent row's step: a new step rises into place once the last one has lifted away, and a
- * live step glints (shimmer.css). The first step shows without motion. Steps that change while
- * one is still rising wait for it, then the newest one swaps in, so a quick run of tool calls
- * never flashes a half-shown step.
- */
+/** A subagent row's step: swaps and glints as `MatterLiveText` does. */
 export function MatterSubagentStepText(props: {
   readonly text: string;
   readonly live: boolean;
   readonly tone: string;
 }) {
-  const [shown, setShown] = useState(props.text);
-  const [leaving, setLeaving] = useState<string | null>(null);
-  const [swaps, setSwaps] = useState(0);
-  const [swapping, setSwapping] = useState(false);
-  if (props.text !== shown && !swapping) {
-    setLeaving(shown);
-    setShown(props.text);
-    setSwaps(swaps + 1);
-    setSwapping(true);
-  }
-  const settle = (event: AnimationEvent<HTMLSpanElement>) => {
-    if (event.animationName === "mts-step-in") setSwapping(false);
-  };
   return (
-    // The observer sits on the wrapper: it drops the animations of the element it observes until
-    // that element is on screen, which would cut a step's entrance.
-    <span
-      ref={props.live ? observeVisibleAnimation : undefined}
+    <MatterLiveText
       className="mts-step"
+      text={props.text}
+      live={props.live}
       data-tone={props.tone}
       aria-hidden
-    >
-      {leaving !== null ? (
-        <span
-          key={`out:${swaps}`}
-          ref={(element) => endWithoutAnimation(element, "mts-step-out", () => setLeaving(null))}
-          className="mts-step-out"
-          onAnimationEnd={() => setLeaving(null)}
-        >
-          {leaving}
-        </span>
-      ) : null}
-      <span
-        key={`in:${swaps}`}
-        ref={(element) => {
-          if (swapping) endWithoutAnimation(element, "mts-step-in", () => setSwapping(false));
-          return props.live ? measureShimmer(element) : undefined;
-        }}
-        className={swaps > 0 ? "mts-step-in" : undefined}
-        data-matter-shimmer={props.live || undefined}
-        onAnimationEnd={settle}
-      >
-        {shown}
-      </span>
-    </span>
+    />
   );
 }
