@@ -12,7 +12,9 @@ import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
+import { measureShimmer } from "../../lib/matterShimmer";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -67,7 +69,10 @@ import {
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import {
+  WORKLOG_DISCLOSURE_CLOSE_MS,
+  notePendingApproval,
   noteWorkGroupToggle,
+  useMatterDisclosure,
   useWorkGroupCascade,
   workGroupCascadeStyle,
 } from "./matterWorklog.matter";
@@ -130,6 +135,7 @@ function WorkingTimer({ createdAt }: { createdAt: string }) {
         () => formatWorkingTimerNow(createdAt, activeThreadEnvironmentId, m),
         true,
       )}
+      data-matter-shimmer-static=""
       className="tabular-nums"
     />
   );
@@ -304,15 +310,35 @@ function ExpandedWorkGroupEntries({
     </div>
   );
 
+  const closingExpandedRef = useRef(new Map<string, number>());
+
   const updateExpandedContentHeight = () => {
     const state = listRef.current?.getState();
-    let height = 0;
+    const closing = closingExpandedRef.current;
+    const now = performance.now();
     for (const entryId of viewState.expandedEntries) {
-      if (state?.indexByKey(entryId) === undefined) continue;
-      height += Math.max(
+      closing.set(entryId, Number.POSITIVE_INFINITY);
+    }
+    let height = 0;
+    for (const [entryId, closedAt] of closing) {
+      const open = viewState.expandedEntries.has(entryId);
+      if (!open && closedAt === Number.POSITIVE_INFINITY) {
+        closing.set(entryId, now);
+      }
+      const elapsed = open ? 0 : now - closing.get(entryId)!;
+      if (state?.indexByKey(entryId) === undefined) {
+        if (!open) closing.delete(entryId);
+        continue;
+      }
+      const extra = Math.max(
         0,
         (state.sizes.get(entryId) ?? groupedWorkEntryHeight) - groupedWorkEntryHeight,
       );
+      if (!open && (extra === 0 || elapsed > WORKLOG_DISCLOSURE_CLOSE_MS + 100)) {
+        closing.delete(entryId);
+        continue;
+      }
+      height += extra;
     }
     setExpandedContentHeight(height);
   };
@@ -391,13 +417,15 @@ export function WorkDisclosure({
       aria-busy={loading}
       className="flex min-w-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
     >
-      <span>
+      <span className="inline-flex min-w-0 items-center">
         {label}
         {!expanded && count > 0 ? (
           <>
-            {" "}
-            ·{" "}
-            {gt`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`}
+            <span className="whitespace-pre">{" · "}</span>
+            <MatterLiveText
+              text={gt`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`}
+              live
+            />
           </>
         ) : null}
       </span>
@@ -421,22 +449,28 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     );
   }
   const compacting = row.compacting === true || isCompacting;
-  const shimmer = isPreparingWorktree || compacting;
   const label = isPreparingWorktree ? (
-    <T>Setting up worktree…</T>
+    <span key="setup" ref={measureShimmer} data-matter-shimmer="" className="inline-block">
+      <T>Setting up worktree…</T>
+    </span>
   ) : compacting ? (
     <CompactingLabel createdAt={row.createdAt} />
   ) : row.createdAt ? (
-    <T>
-      Working for <WorkingTimer createdAt={row.createdAt} />
-    </T>
+    <span key="working-for" ref={measureShimmer} data-matter-shimmer="" className="inline-block">
+      <T>
+        Working for <WorkingTimer createdAt={row.createdAt} />
+      </T>
+    </span>
   ) : (
-    <T>Working...</T>
+    <span key="working" ref={measureShimmer} data-matter-shimmer="" className="inline-block">
+      <T>Working...</T>
+    </span>
   );
   const agents = row.agents;
   return (
     <div className="border-b border-border/60 pb-2 pt-1">
       <div
+        ref={observeVisibleAnimation}
         className={cn(
           "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground tabular-nums",
           agents ? "min-h-6 items-center" : "h-6 items-baseline px-1",
@@ -450,13 +484,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
             onToggle={() => onToggleWorkGroup(agents.groupId, row.id)}
           />
         ) : (
-          <span
-            ref={shimmer ? observeVisibleAnimation : undefined}
-            className="relative shrink-0 overflow-hidden whitespace-nowrap"
-            data-matter-pulse={shimmer || undefined}
-          >
-            {label}
-          </span>
+          <span className="relative shrink-0 whitespace-nowrap">{label}</span>
         )}
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
@@ -508,13 +536,20 @@ function CompactingLabel({ createdAt }: { createdAt: string | null }) {
     <span className="inline-flex items-center gap-1.5">
       <Minimize2Icon aria-hidden="true" className="size-3" />
       {createdAt ? (
-        <span>
+        <span
+          key="compacting-for"
+          ref={measureShimmer}
+          data-matter-shimmer=""
+          className="inline-block"
+        >
           <T>
             Compacting for <WorkingTimer createdAt={createdAt} />
           </T>
         </span>
       ) : (
-        <T>Compacting…</T>
+        <span key="compacting" ref={measureShimmer} data-matter-shimmer="" className="inline-block">
+          <T>Compacting…</T>
+        </span>
       )}
     </span>
   );
@@ -534,6 +569,8 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
+  const isStreamingPreview =
+    providerStartingLabel === null && row.label === undefined && liveAnswerPreview !== null;
   const activity = (
     <LiveActivityRow
       label={
@@ -553,6 +590,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         )
       }
       active={live}
+      swap={!isStreamingPreview}
     />
   );
   const { groupId } = row;
@@ -579,6 +617,7 @@ function LiveActivityRow({
   toolIcon,
   failed = false,
   active = false,
+  swap = true,
 }: {
   label: ReactNode;
   iconName?: WorkEntryIconName;
@@ -587,11 +626,13 @@ function LiveActivityRow({
   toolIcon?: ToolActivityIcon | undefined;
   failed?: boolean;
   active?: boolean;
+  swap?: boolean;
 }) {
   const animated = active && !failed;
+  const useLiveText = typeof label === "string" && swap;
   return (
     <div
-      ref={animated ? observeVisibleAnimation : undefined}
+      ref={animated && !useLiveText ? observeVisibleAnimation : undefined}
       className="relative min-h-6 w-fit max-w-full min-w-0 overflow-hidden rounded-md text-sm leading-relaxed"
     >
       <LiveActivityContent
@@ -602,6 +643,7 @@ function LiveActivityRow({
         failed={failed}
         announceFailure={failed}
         active={animated}
+        swap={swap}
       />
     </div>
   );
@@ -615,6 +657,7 @@ function LiveActivityContent({
   failed = false,
   announceFailure = false,
   active = false,
+  swap = true,
 }: {
   label: ReactNode;
   iconName: WorkEntryIconName | undefined;
@@ -623,6 +666,7 @@ function LiveActivityContent({
   failed?: boolean;
   announceFailure?: boolean;
   active?: boolean;
+  swap?: boolean;
 }) {
   const gt = useGT();
   const showTrailingFailureMark =
@@ -654,9 +698,17 @@ function LiveActivityContent({
         ) : null
       }
       label={
-        <span className="block truncate" data-matter-pulse={active || undefined}>
-          {label}
-        </span>
+        typeof label === "string" && swap ? (
+          <MatterLiveText text={label} live={active} />
+        ) : (
+          <span
+            ref={active ? measureShimmer : undefined}
+            className="block truncate"
+            data-matter-shimmer={active || undefined}
+          >
+            {label}
+          </span>
+        )
       }
       trailing={
         showTrailingFailureMark ? (
@@ -687,21 +739,30 @@ export function LiveWorkEntryTimelineRow({
   const item = row.entry.projectedItem?.item;
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
-  if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
-
-  const failed = workEntryDisplayIndicatesToolFailure(row.entry);
   const thoughtLine =
-    row.thought && !row.expanded
+    !pendingApproval && row.thought && !row.expanded
       ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
       : "";
+  const thoughtDisclosure = useMatterDisclosure(thoughtLine !== "");
+  const [lastThoughtLine, setLastThoughtLine] = useState(thoughtLine);
+  if (thoughtLine !== "" && thoughtLine !== lastThoughtLine) {
+    setLastThoughtLine(thoughtLine);
+  }
+  if (pendingApproval) {
+    notePendingApproval(row.entry.id);
+    return <TimelinePendingApprovalRow approval={pendingApproval} />;
+  }
+
+  const failed = workEntryDisplayIndicatesToolFailure(row.entry);
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+  const shownThoughtLine = thoughtLine || (thoughtDisclosure.present ? lastThoughtLine : "");
 
   return (
     <button
       type="button"
       className={cn(
         "group/live-work flex w-full max-w-full cursor-pointer rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-        thoughtLine ? "flex-col items-start" : "min-h-6 items-center",
+        shownThoughtLine ? "flex-col items-start" : "min-h-6 items-center",
       )}
       aria-label={
         failed
@@ -714,31 +775,35 @@ export function LiveWorkEntryTimelineRow({
         ctx.onToggleWorkGroup(row.groupId, row.id);
       }}
     >
-      {thoughtLine ? (
-        <WorkLogRow
-          icon={
-            <span className="flex size-4 items-center justify-center text-icon-muted">
-              <ToolActivityIconView
-                icon={undefined}
-                fallbackName="brain"
-                className="block size-3.5 shrink-0 stroke-2"
-                muted
-              />
-            </span>
-          }
-          label={
-            <span className="line-clamp-4">
-              <ChatMarkdown
-                inline
-                text={escapeAsterisksOutsideMath(thoughtLine)}
-                cwd={ctx.markdownCwd}
-                parseRawHtml={false}
-                extensions={thoughtPreviewMarkdown(gt`Thought`, "text")}
-              />
-            </span>
-          }
-          wrapLabel
-        />
+      {shownThoughtLine ? (
+        <div data-matter-thought-line={thoughtDisclosure.phase ?? undefined} className="w-full">
+          <div className="min-h-0">
+            <WorkLogRow
+              icon={
+                <span className="flex size-4 items-center justify-center text-icon-muted">
+                  <ToolActivityIconView
+                    icon={undefined}
+                    fallbackName="brain"
+                    className="block size-3.5 shrink-0 stroke-2"
+                    muted
+                  />
+                </span>
+              }
+              label={
+                <span className="line-clamp-4">
+                  <ChatMarkdown
+                    inline
+                    text={escapeAsterisksOutsideMath(shownThoughtLine)}
+                    cwd={ctx.markdownCwd}
+                    parseRawHtml={false}
+                    extensions={thoughtPreviewMarkdown(gt`Thought`, "text")}
+                  />
+                </span>
+              }
+              wrapLabel
+            />
+          </div>
+        </div>
       ) : null}
       <LiveActivityRow
         label={

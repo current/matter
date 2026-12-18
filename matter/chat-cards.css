@@ -54,7 +54,7 @@
   transform: scale(0.97);
 }
 
-[data-v2-item-type="approval_request"][data-work-entry-id],
+[data-v2-item-type="approval_request"][data-work-entry-id][data-matter-decision-in],
 [data-matter-approval-responding="true"],
 [data-matter-child-approval] [role="alert"] {
   animation: matter-cards-decision-in 160ms var(--matter-cards-ease) backwards;
@@ -258,7 +258,7 @@
     transition: none;
   }
 
-  [data-v2-item-type="approval_request"][data-work-entry-id],
+  [data-v2-item-type="approval_request"][data-work-entry-id][data-matter-decision-in],
   [data-matter-approval-responding="true"],
   [data-matter-child-approval] [role="alert"],
   [data-matter-compaction-text][data-matter-compaction-changed],

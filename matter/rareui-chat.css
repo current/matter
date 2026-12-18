@@ -41,11 +41,12 @@ html[data-matter-native] .matter-ais-icon svg {
 .matter-ais [data-slot="matter-ai-status-timer"] {
   font-size: 11px;
 }
-/* The live label glints (shimmer.css); a swapped-in label slides in first. */
+/* The live label glints (shimmer.css); a swapped-in label rises in first, then glints at 333 ms. */
 .matter-ais[data-active] [data-slot="matter-ai-status-label"].matter-ais-text-in {
   animation:
-    matter-ais-text-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both,
-    matter-shimmer 2s linear 200ms infinite;
+    matter-ais-text-in 133.33ms linear 166.67ms backwards,
+    matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89)) 333.33ms
+      infinite;
   animation-play-state: running, var(--visible-animation-state, paused);
 }
 
@@ -98,19 +99,19 @@ html[data-matter-native] .matter-ais-icon svg {
   animation: matter-ais-check 600ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
 }
 
-/* Label, detail and icon swaps: RareUI's springs as one-shot curves. The leaving copy sits
-   on top of the new one so the row measures only the new label. */
+/* Label and icon swaps match shimmer.css's step swap (out 0-100 ms, empty 100-167 ms, in
+   167-300 ms). The leaving copy sits over the new one so the row measures only the new label. */
 .matter-ais-text-in {
-  animation: matter-ais-text-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: matter-ais-text-in 133.33ms linear 166.67ms backwards;
 }
 .matter-ais-text-out {
-  animation: matter-ais-text-out 120ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: matter-ais-text-out 100ms linear forwards;
 }
 .matter-ais-icon-in {
-  animation: matter-ais-icon-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: matter-ais-icon-in 133.33ms cubic-bezier(0.23, 1, 0.32, 1) 166.67ms backwards;
 }
 .matter-ais-icon-out {
-  animation: matter-ais-icon-out 120ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: matter-ais-icon-out 100ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 .matter-ais-row {
   transition: width 200ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -168,31 +169,83 @@ html[data-matter-native] .matter-ais-icon svg {
   }
 }
 @keyframes matter-ais-text-in {
-  from {
-    transform: translateY(4px);
+  0% {
     opacity: 0;
-    filter: blur(2px);
+    translate: 0 0.21em;
+  }
+  12.5% {
+    opacity: 0.12;
+    translate: 0 0.19em;
+  }
+  25% {
+    opacity: 0.28;
+    translate: 0 0.15em;
+  }
+  37.5% {
+    opacity: 0.45;
+    translate: 0 0.126em;
+  }
+  50% {
+    opacity: 0.58;
+    translate: 0 0.084em;
+  }
+  62.5% {
+    opacity: 0.74;
+    translate: 0 0.063em;
+  }
+  75% {
+    opacity: 0.83;
+    translate: 0 0.042em;
+  }
+  87.5% {
+    opacity: 0.92;
+    translate: 0 0.021em;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
   }
 }
 @keyframes matter-ais-text-out {
-  to {
-    transform: translateY(-4px);
+  0% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  16.667% {
+    opacity: 0.77;
+    translate: 0 -0.043em;
+  }
+  33.333% {
+    opacity: 0.53;
+    translate: 0 -0.085em;
+  }
+  50% {
+    opacity: 0.36;
+    translate: 0 -0.107em;
+  }
+  66.667% {
+    opacity: 0.15;
+    translate: 0 -0.15em;
+  }
+  83.333% {
+    opacity: 0.02;
+    translate: 0 -0.17em;
+  }
+  100% {
     opacity: 0;
-    filter: blur(2px);
+    translate: 0 -0.19em;
   }
 }
 @keyframes matter-ais-icon-in {
   from {
     transform: scale(0.8);
     opacity: 0;
-    filter: blur(2px);
   }
 }
 @keyframes matter-ais-icon-out {
   to {
     transform: scale(0.8);
     opacity: 0;
-    filter: blur(2px);
   }
 }
 /* The pen draws a wave, holds it, and lifts back to the start; points sit at eased arc length
@@ -353,6 +406,7 @@ html[data-matter-native] .matter-ais-icon svg {
   }
   .matter-ais-text-out,
   .matter-ais-icon-out {
-    display: none;
+    opacity: 0;
+    pointer-events: none;
   }
 }

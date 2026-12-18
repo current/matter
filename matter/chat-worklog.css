@@ -7,6 +7,7 @@
 :root {
   --matter-wl-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --matter-wl-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --matter-wl-glide: cubic-bezier(0.32, 0.72, 0, 1);
   /* A row's trailing 16px chevron and the 6px gap before it: times without one keep the slot. */
   --matter-wl-chevron-slot: 22px;
 }
@@ -115,13 +116,43 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 
 /* ---------- disclosures ---------- */
 
-/* On the row: everything after its line is the details. */
+/* Keep details margins inside their box so dropping overflow:hidden at rest never jumps. */
+[data-work-entry-id] > :not(:first-child),
+[data-native-child-work-timeline] [data-matter-wl-line] + div {
+  display: flow-root;
+}
+
+/* On the row: everything after its line is the details, gliding height on open and close. */
 [data-matter-disclosure="opening"] > :not(:first-child) {
-  animation: matter-wl-open 180ms var(--matter-wl-ease) backwards;
+  interpolate-size: allow-keywords;
+  overflow: hidden;
+  animation: matter-wl-disclosure-open 220ms var(--matter-wl-glide) backwards;
 }
 [data-matter-disclosure="closing"] > :not(:first-child) {
+  interpolate-size: allow-keywords;
+  overflow: hidden;
   pointer-events: none;
-  animation: matter-wl-close 120ms var(--matter-wl-ease-in) forwards;
+  animation: matter-wl-disclosure-close 200ms var(--matter-wl-glide) forwards;
+}
+@keyframes matter-wl-disclosure-open {
+  from {
+    height: 0;
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    height: auto;
+  }
+}
+@keyframes matter-wl-disclosure-close {
+  from {
+    height: auto;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+    transform: translateY(-2px);
+  }
 }
 @keyframes matter-wl-open {
   from {
@@ -129,7 +160,47 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
     transform: translateY(-4px);
   }
 }
-@keyframes matter-wl-close {
+
+/* Live thought line glides in and out above the live activity row. */
+[data-matter-thought-line] {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+[data-matter-thought-line] > div {
+  min-height: 0;
+}
+[data-matter-thought-line="opening"] {
+  animation: matter-wl-grid-open 220ms var(--matter-wl-glide) backwards;
+}
+[data-matter-thought-line="opening"] > div {
+  overflow: hidden;
+  animation: matter-wl-thought-in 180ms var(--matter-wl-ease) 40ms backwards;
+}
+[data-matter-thought-line="closing"] {
+  pointer-events: none;
+  animation: matter-wl-grid-close 200ms var(--matter-wl-glide) forwards;
+}
+[data-matter-thought-line="closing"] > div {
+  overflow: hidden;
+  animation: matter-wl-thought-out 140ms var(--matter-wl-ease-in) forwards;
+}
+@keyframes matter-wl-grid-open {
+  from {
+    grid-template-rows: 0fr;
+  }
+}
+@keyframes matter-wl-grid-close {
+  to {
+    grid-template-rows: 0fr;
+  }
+}
+@keyframes matter-wl-thought-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@keyframes matter-wl-thought-out {
   to {
     opacity: 0;
     transform: translateY(-2px);
@@ -181,7 +252,16 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   }
 }
 
-/* Live rows glint (`[data-matter-pulse]`): see shimmer.css. */
+/* Live rows glint (`[data-matter-shimmer]`) and swap (`MatterLiveText`): see shimmer.css.
+   Block-grid on work-log lines avoids inline-grid's overflow baseline shift. */
+[data-matter-wl-line] .matter-live {
+  display: grid;
+  --matter-shimmer-glint: var(--foreground);
+}
+/* Keeps a ticking clock inside a glinting label ("Working for 12s") in steady solid ink. */
+[data-matter-shimmer-static] {
+  -webkit-text-fill-color: currentColor;
+}
 
 /* ---------- subagents ---------- */
 
@@ -450,6 +530,8 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
 
 @media (prefers-reduced-motion: reduce) {
   [data-matter-disclosure] > *,
+  [data-matter-thought-line],
+  [data-matter-thought-line] > div,
   [data-matter-cascade],
   [data-matter-pulse],
   [data-subagent-group] *,

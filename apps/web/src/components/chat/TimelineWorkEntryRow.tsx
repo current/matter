@@ -96,7 +96,7 @@ import {
 import { rebrandTimelineServerText } from "./matterRebrandTimelineText";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { workEntryDurationMs } from "./matterWorkDuration.matter";
-import { useMatterDisclosure } from "./matterWorklog.matter";
+import { useApprovalDecisionArrival, useMatterDisclosure } from "./matterWorklog.matter";
 import { MatterToolImagesContext } from "./matterToolImages.matter";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
@@ -521,6 +521,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       : undefined;
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
+  const decisionArrived = useApprovalDecisionArrival(workEntry.id, pendingApproval !== undefined);
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
   const notice = workEntry.structuredPayload;
   // The sign-in that finishes a server an agent added for the user; other notices stay rows.
@@ -768,6 +769,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     <WorkLogRow
       data-work-entry-id={workEntry.id}
       data-matter-disclosure={disclosure.phase ?? undefined}
+      data-matter-decision-in={decisionArrived ? "" : undefined}
       data-v2-item-type={workEntry.projectedItem?.item.type}
       data-v2-item-visibility={workEntry.projectedItem?.visibility}
       onClick={

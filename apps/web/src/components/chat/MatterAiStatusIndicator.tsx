@@ -6,6 +6,8 @@ import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/a
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { cn } from "~/lib/utils";
+import { endWithoutAnimation } from "../../lib/matterPresence";
+import { measureShimmer } from "../../lib/matterShimmer";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
   MATTER_AI_STATUS_PHASES,
@@ -157,13 +159,16 @@ export function MatterThinkingTimelineRow({
 
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
+  const isStreamingPreview =
+    providerStartingLabel === null && row.label === undefined && liveAnswerPreview !== null;
   const label =
     (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
     row.label ??
     liveAnswerPreview ??
     gt`Thinking`;
+  const swapKey = isStreamingPreview ? "preview" : `label:${label}`;
   const icon: MatterAiStatusIcon = row.label !== undefined ? "analyzing" : "thinking";
-  const status = <MatterAiStatus icon={icon} label={label} active={live} />;
+  const status = <MatterAiStatus icon={icon} label={label} swapKey={swapKey} active={live} />;
 
   const { groupId } = row;
   if (groupId === undefined) return status;
@@ -228,19 +233,47 @@ function useHeldValue<T>(value: T, holdMs: number): T {
   return held;
 }
 
-/** Keeps the previous value on screen while it animates out, as AnimatePresence's popLayout does. */
-function useSwap(value: string) {
-  const [state, setState] = useState({ current: value, leaving: null as string | null, ran: 0 });
-  if (state.current !== value) {
-    setState({ current: value, leaving: state.current, ran: state.ran + 1 });
+interface QueuedSwapState<K, V> {
+  readonly key: K;
+  readonly value: V;
+  readonly leaving: V | null;
+  readonly swaps: number;
+  readonly swapping: boolean;
+}
+
+/**
+ * Swaps `value` in place when `key` changes: keeps the leaving copy while it lifts out, queues
+ * mid-swap changes until the current entrance finishes, and updates `value` in place without
+ * swapping when `key` stays unchanged (e.g. streaming preview tokens).
+ */
+function useQueuedSwap<K, V>(key: K, value: V) {
+  const [state, setState] = useState<QueuedSwapState<K, V>>({
+    key,
+    value,
+    leaving: null,
+    swaps: 0,
+    swapping: false,
+  });
+  if (!Object.is(key, state.key) && !state.swapping) {
+    setState({
+      key,
+      value,
+      leaving: state.value,
+      swaps: state.swaps + 1,
+      swapping: true,
+    });
+  } else if (Object.is(key, state.key) && !Object.is(value, state.value)) {
+    setState({ ...state, value });
   }
-  const onLeft = (event: AnimationEvent) => {
-    if (event.target === event.currentTarget) setState((s) => ({ ...s, leaving: null }));
-  };
+  const clearLeaving = () => setState((s) => (s.leaving !== null ? { ...s, leaving: null } : s));
+  const finishSwap = () => setState((s) => (s.swapping ? { ...s, swapping: false } : s));
   return {
-    leaving: state.current === value ? state.leaving : null,
-    swapped: state.ran > 0,
-    onLeft,
+    value: state.value,
+    leaving: state.leaving,
+    swaps: state.swaps,
+    swapping: state.swapping,
+    clearLeaving,
+    finishSwap,
   };
 }
 
@@ -254,28 +287,30 @@ function bindRowWidth(row: HTMLSpanElement | null) {
 }
 
 /**
- * RareUI's Inline AI Status: an animated icon per state and a pulsing label, swapping with a
- * slide-and-unblur; loops run only while `active`.
+ * RareUI's Inline AI Status: an animated icon per state and a glinting label that swaps in place
+ * on `swapKey` changes; loops run only while `active` and on screen.
  */
 export function MatterAiStatus({
   icon,
   label,
+  swapKey,
   active,
   timer,
   className,
 }: {
   readonly icon: MatterAiStatusIcon;
   readonly label: string;
+  readonly swapKey?: string;
   readonly active: boolean;
   readonly timer?: ReactNode;
   readonly className?: string;
 }) {
-  const iconSwap = useSwap(icon);
-  const labelSwap = useSwap(label);
+  const iconSwap = useQueuedSwap(icon, icon);
+  const labelSwap = useQueuedSwap(swapKey ?? label, label);
   return (
     <div
       ref={active ? observeVisibleAnimation : undefined}
-      data-matter-ai-status={icon}
+      data-matter-ai-status={iconSwap.value}
       data-active={active || undefined}
       className={cn(
         AIS.root,
@@ -289,46 +324,82 @@ export function MatterAiStatus({
       >
         {iconSwap.leaving ? (
           <span
-            key={`out:${iconSwap.leaving}`}
+            key={`out:${iconSwap.swaps}`}
+            ref={(element) => endWithoutAnimation(element, AIS.iconOut, iconSwap.clearLeaving)}
             className={cn(AIS.iconOut, "absolute inset-0 grid place-items-center")}
-            onAnimationEnd={iconSwap.onLeft}
+            onAnimationEnd={(event: AnimationEvent) => {
+              if (event.target === event.currentTarget && event.animationName === AIS.iconOut) {
+                iconSwap.clearLeaving();
+              }
+            }}
           >
-            <MatterAiStatusGlyph icon={iconSwap.leaving as MatterAiStatusIcon} active={false} />
+            <MatterAiStatusGlyph icon={iconSwap.leaving} active={false} />
           </span>
         ) : null}
         <span
-          key={`in:${icon}`}
-          className={cn("grid place-items-center", iconSwap.swapped && AIS.iconIn)}
+          key={`in:${iconSwap.swaps}`}
+          ref={(element) => {
+            if (iconSwap.swapping) endWithoutAnimation(element, AIS.iconIn, iconSwap.finishSwap);
+          }}
+          className={cn("grid place-items-center", iconSwap.swaps > 0 && AIS.iconIn)}
+          onAnimationEnd={(event: AnimationEvent) => {
+            if (event.target === event.currentTarget && event.animationName === AIS.iconIn) {
+              iconSwap.finishSwap();
+            }
+          }}
         >
-          <MatterAiStatusGlyph icon={icon} active={active} />
+          <MatterAiStatusGlyph icon={iconSwap.value} active={active} />
         </span>
       </span>
       <span ref={bindRowWidth} className={cn(AIS.row, "relative min-w-0 overflow-x-clip")}>
         <span className="flex w-max items-center gap-1.5 whitespace-nowrap">
           <span className="relative">
-            {labelSwap.leaving ? (
+            {labelSwap.leaving !== null ? (
               <span
-                key={`out:${labelSwap.leaving}`}
+                key={`out:${labelSwap.swaps}`}
+                ref={(element) => endWithoutAnimation(element, AIS.textOut, labelSwap.clearLeaving)}
                 aria-hidden
                 className={cn(
                   AIS.textOut,
                   "absolute inset-y-0 start-0 font-medium text-muted-foreground",
                 )}
-                onAnimationEnd={labelSwap.onLeft}
+                onAnimationEnd={(event: AnimationEvent) => {
+                  if (event.target === event.currentTarget && event.animationName === AIS.textOut) {
+                    labelSwap.clearLeaving();
+                  }
+                }}
               >
                 {labelSwap.leaving}
               </span>
             ) : null}
             <span
-              key={`in:${label}`}
+              key={`in:${labelSwap.swaps}`}
+              ref={(element) => {
+                if (labelSwap.swapping) {
+                  endWithoutAnimation(element, AIS.textIn, labelSwap.finishSwap);
+                }
+                if (
+                  active &&
+                  element !== null &&
+                  !element.style.getPropertyValue("--matter-shimmer-time")
+                ) {
+                  return measureShimmer(element);
+                }
+                return undefined;
+              }}
               data-slot="matter-ai-status-label"
               data-matter-shimmer={active || undefined}
               className={cn(
                 "relative block overflow-hidden font-medium text-muted-foreground",
-                labelSwap.swapped && AIS.textIn,
+                labelSwap.swaps > 0 && AIS.textIn,
               )}
+              onAnimationEnd={(event: AnimationEvent) => {
+                if (event.target === event.currentTarget && event.animationName === AIS.textIn) {
+                  labelSwap.finishSwap();
+                }
+              }}
             >
-              {label}
+              {labelSwap.value}
             </span>
           </span>
           {active && timer ? (

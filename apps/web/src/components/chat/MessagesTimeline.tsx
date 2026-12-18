@@ -147,7 +147,8 @@ import {
   type TimelineRow,
 } from "./timelineRowContext";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
-import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
+import { TimelineRowTimestamp } from "./TimelineRowParts";
+import { measureShimmer } from "../../lib/matterShimmer";
 import {
   WorkGroupSection,
   WorkDisclosure,
@@ -2439,28 +2440,10 @@ function ContextCompactionTimelineRow({
       ) : null}
     </>
   );
-  const renderRow = (highlighted: boolean) => (
-    <WorkLogRow
-      icon={
-        <Icon
-          aria-hidden
-          className={cn(
-            "block size-4 shrink-0 stroke-2",
-            row.failed ? "text-destructive" : highlighted ? "text-foreground" : "text-icon-muted",
-          )}
-        />
-      }
-      label={
-        <span className={cn(row.failed && "text-destructive", highlighted && "text-foreground")}>
-          {content}
-        </span>
-      }
-      wrapLabel
-    />
-  );
   return (
     <div
       role="separator"
+      ref={row.active ? observeVisibleAnimation : undefined}
       data-matter-compaction-divider=""
       aria-label={row.failure ? `${label}: ${row.failure}` : label}
       className="py-1"
@@ -2469,11 +2452,29 @@ function ContextCompactionTimelineRow({
         key={stateTrack.state}
         data-matter-compaction-text=""
         data-matter-compaction-changed={stateTrack.changed ? "" : undefined}
-        ref={row.active ? observeVisibleAnimation : undefined}
         className="relative w-fit max-w-full overflow-hidden"
       >
-        {renderRow(false)}
-        {row.active ? <ActivityShimmerOverlay>{renderRow(true)}</ActivityShimmerOverlay> : null}
+        <WorkLogRow
+          icon={
+            <Icon
+              aria-hidden
+              className={cn(
+                "block size-4 shrink-0 stroke-2",
+                row.failed ? "text-destructive" : "text-icon-muted",
+              )}
+            />
+          }
+          label={
+            <span
+              ref={row.active ? measureShimmer : undefined}
+              data-matter-shimmer={row.active || undefined}
+              className={cn("inline-block", row.failed && "text-destructive")}
+            >
+              {content}
+            </span>
+          }
+          wrapLabel
+        />
       </div>
     </div>
   );
