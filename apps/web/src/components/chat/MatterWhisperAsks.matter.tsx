@@ -21,7 +21,7 @@ import {
 import { useId, useState } from "react";
 
 import {
-  endWithoutAnimation,
+  attachPresenceMotion,
   type MatterPresencePhase,
   useMatterPresence,
 } from "../../lib/matterPresence";
@@ -84,12 +84,15 @@ function AskLine(props: {
   const detail = holder !== null ? `${state} · ${holder.title}` : state;
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mlr-line-open" : "mlr-line-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mlr-line-open" : "mlr-line-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-live-item=""
       data-matter-live-line={ghost ? undefined : ""}
       data-kind="ask"
@@ -131,6 +134,7 @@ function AskLine(props: {
                 data-tone={ask.state === "waiting_on_user" ? "needs" : undefined}
                 text={detail}
                 live={ask.state === "delegated" && !ghost}
+                hold={ghost}
               />
             </TooltipTrigger>
             <TooltipPopup side="top">{ask.note ?? matterAskFirstLine(ask.text, 400)}</TooltipPopup>

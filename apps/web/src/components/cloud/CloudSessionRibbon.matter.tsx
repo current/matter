@@ -23,7 +23,7 @@ import {
 
 import type { MatterApiConfig } from "../../addons/matterApi";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { openMatterThreadRecap } from "../chat/MatterThreadRecap.matter";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -56,14 +56,17 @@ function CloudBringBackChip({
   const leaving = phase === "exit";
   return (
     <div
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "mtr-chip-open" : "mtr-chip-close";
-          endWithoutAnimation(element, name, () =>
-            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
-          );
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : leaving ? "close" : null,
+          phase === "enter" ? "mtr-chip-open" : "mtr-chip-close",
+          phase === "enter" || leaving
+            ? () => (leaving ? presence.exited(entry.key) : presence.entered(entry.key))
+            : undefined,
+          phase === "enter" ? { activeSpan: 240 / 350 } : undefined,
+        )
+      }
       data-matter-ribbon-item="git"
       data-presence={phase === "steady" ? undefined : phase}
       inert={leaving || undefined}

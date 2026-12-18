@@ -4,6 +4,7 @@ import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
+  attachPresenceMotion,
   endWithoutAnimation,
   type MatterPresencePhase,
   useMatterPresence,
@@ -69,14 +70,17 @@ function CloudOpenLines({
         return (
           <li
             key={entry.key}
-            ref={(element) => {
-              if (phase === "enter" || phase === "exit") {
-                const name = phase === "enter" ? "mlr-line-open" : "mlr-line-close";
-                endWithoutAnimation(element, name, () =>
-                  phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
-                );
-              }
-            }}
+            ref={(element) =>
+              attachPresenceMotion(
+                element,
+                phase === "enter" ? "open" : leaving ? "close" : null,
+                phase === "enter" ? "mlr-line-open" : "mlr-line-close",
+                phase === "enter" || leaving
+                  ? () => (leaving ? presence.exited(entry.key) : presence.entered(entry.key))
+                  : undefined,
+                phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+              )
+            }
             data-matter-live-item=""
             data-matter-live-line={isGhost ? undefined : ""}
             data-kind="subagent"
@@ -99,6 +103,7 @@ function CloudOpenLines({
                     data-matter-live-line-step=""
                     text={gt`Running`}
                     live={!isGhost}
+                    hold={isGhost}
                   />
                   <span data-matter-live-line-time>
                     <WhisperRowTimer startedAtMs={entry.item.startedAtMs} />
@@ -202,11 +207,16 @@ export function CloudWhisperPill({
           ))}
         </span>
         <span data-matter-live-lead aria-hidden>
-          <MatterLiveText data-matter-live-line-title="" text={data.lead.title} />
-          <MatterLiveText data-matter-live-line-step="" text={gt`Running`} live={!ghost} />
+          <MatterLiveText data-matter-live-line-title="" text={data.lead.title} hold={ghost} />
+          <MatterLiveText
+            data-matter-live-line-step=""
+            text={gt`Running`}
+            live={!ghost}
+            hold={ghost}
+          />
         </span>
         {data.agents.length > 1 ? (
-          <MatterLiveText data-matter-live-count="" aria-hidden text={data.label} />
+          <MatterLiveText data-matter-live-count="" aria-hidden text={data.label} hold={ghost} />
         ) : null}
         {renderTimer(data.oldest)}
         <ChevronUpIcon aria-hidden data-matter-live-chevron />
@@ -229,7 +239,7 @@ export function CloudWhisperPill({
   const renderOpen = (data: CloudWhisperSnapshot, ghost: boolean) => {
     const headInner = (
       <>
-        <MatterLiveText data-matter-live-count="" text={data.label} />
+        <MatterLiveText data-matter-live-count="" text={data.label} hold={ghost} />
         {renderTimer(data.oldest)}
         <ChevronDownIcon aria-hidden data-matter-live-chevron />
       </>
@@ -275,14 +285,17 @@ export function CloudWhisperPill({
   return (
     <MatterSmoothHeight>
       <div
-        ref={(element) => {
-          if (phase === "enter" || phase === "exit") {
-            const name = phase === "enter" ? "mlr-pill-open" : "mlr-pill-close";
-            endWithoutAnimation(element, name, () =>
-              phase === "exit" ? pillPresence.exited(entry.key) : pillPresence.entered(entry.key),
-            );
-          }
-        }}
+        ref={(element) =>
+          attachPresenceMotion(
+            element,
+            phase === "enter" ? "open" : leaving ? "close" : null,
+            phase === "enter" ? "mlr-pill-open" : "mlr-pill-close",
+            phase === "enter" || leaving
+              ? () => (leaving ? pillPresence.exited(entry.key) : pillPresence.entered(entry.key))
+              : undefined,
+            phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+          )
+        }
         data-matter-whisper-wrap=""
         data-presence={phase === "steady" ? undefined : phase}
         data-matter-height-self={phase === "steady" ? undefined : ""}

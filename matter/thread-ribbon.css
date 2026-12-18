@@ -94,25 +94,38 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  [data-matter-ribbon-item] > [data-matter-ribbon-kind] {
+    transform-origin: center;
+    transition:
+      opacity 160ms linear 30ms,
+      scale 320ms cubic-bezier(0.3, 1.4, 0.6, 1) 30ms,
+      translate 320ms cubic-bezier(0.3, 1.4, 0.6, 1) 30ms;
+  }
+
   [data-matter-ribbon-item][data-presence="enter"] {
     /* Holds 1fr from 240 ms through 350 ms so the chip pop finishes before presence clears. */
     animation: mtr-chip-open 350ms linear backwards;
   }
 
-  [data-matter-ribbon-item][data-presence="enter"] > [data-matter-ribbon-kind] {
-    transform-origin: center;
-    animation:
-      mtr-chip-fade 160ms linear 30ms backwards,
-      mtr-chip-pop 320ms cubic-bezier(0.3, 1.4, 0.6, 1) 30ms backwards;
+  @starting-style {
+    [data-matter-ribbon-item][data-presence="enter"] > [data-matter-ribbon-kind] {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 2px;
+    }
   }
 
   [data-matter-ribbon-item][data-presence="exit"] {
+    pointer-events: none;
     animation: mtr-chip-close 200ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
   }
 
   [data-matter-ribbon-item][data-presence="exit"] > [data-matter-ribbon-kind] {
-    transform-origin: center;
-    animation: mtr-chip-leave 140ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    opacity: 0;
+    scale: 0.92;
+    transition:
+      opacity 120ms cubic-bezier(0.6, 0, 0.45, 0.95),
+      scale 140ms cubic-bezier(0.4, 0, 1, 1);
   }
 }
 
@@ -143,27 +156,6 @@
   to {
     grid-template-columns: 0fr;
     margin-inline-end: -6px;
-    opacity: 0;
-  }
-}
-
-@keyframes mtr-chip-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes mtr-chip-pop {
-  from {
-    scale: 0.9;
-    translate: 0 2px;
-  }
-}
-
-@keyframes mtr-chip-leave {
-  to {
-    opacity: 0;
-    scale: 0.92;
   }
 }
 
@@ -636,6 +628,14 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  [data-matter-lineage-row] > :not([data-matter-lineage-row-stop]) {
+    transform-origin: left center;
+    transition:
+      opacity 160ms linear 40ms,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms,
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms;
+  }
+
   [data-matter-lineage-row][data-presence="enter"] {
     min-height: 0;
     overflow: clip;
@@ -643,22 +643,35 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
     animation: mln-row-open 420ms linear backwards;
   }
 
-  [data-matter-lineage-row][data-presence="enter"] > * {
-    transform-origin: left center;
-    animation:
-      mln-row-fade 160ms linear 40ms backwards,
-      mln-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  @starting-style {
+    [data-matter-lineage-row][data-presence="enter"] > :not([data-matter-lineage-row-stop]) {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 3px;
+    }
   }
 
   [data-matter-lineage-row][data-presence="exit"] {
     min-height: 0;
     overflow: clip;
+    pointer-events: none;
     animation: mln-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
-  [data-matter-lineage-row][data-presence="exit"] > * {
-    transform-origin: left center;
-    animation: mln-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  [data-matter-lineage-row][data-presence="exit"] > :not([data-matter-lineage-row-stop]) {
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  [data-matter-lineage-row][data-presence="exit"] > [data-matter-lineage-row-stop] {
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1);
   }
 }
 
@@ -686,27 +699,6 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
 @keyframes mln-row-close {
   to {
     height: 0;
-    opacity: 0;
-  }
-}
-
-@keyframes mln-row-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes mln-row-pop {
-  from {
-    scale: 0.9;
-    translate: 0 3px;
-  }
-}
-
-@keyframes mln-row-leave {
-  to {
-    opacity: 0;
-    scale: 0.94;
   }
 }
 

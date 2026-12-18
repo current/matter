@@ -25,7 +25,7 @@ import { openClaudeCloudDialog } from "../../addons/claudeCloudApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
 import { useClientSettings } from "../../hooks/useSettings";
-import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { observeResize } from "../../lib/observeResize";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useQuietThreadShell, useServerConfigs } from "../../state/entities";
@@ -170,14 +170,17 @@ function RibbonChips(props: {
         return (
           <div
             key={entry.key}
-            ref={(element) => {
-              if (phase === "enter" || phase === "exit") {
-                const name = phase === "enter" ? "mtr-chip-open" : "mtr-chip-close";
-                endWithoutAnimation(element, name, () =>
-                  phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
-                );
-              }
-            }}
+            ref={(element) =>
+              attachPresenceMotion(
+                element,
+                phase === "enter" ? "open" : leaving ? "close" : null,
+                phase === "enter" ? "mtr-chip-open" : "mtr-chip-close",
+                phase === "enter" || leaving
+                  ? () => (leaving ? presence.exited(entry.key) : presence.entered(entry.key))
+                  : undefined,
+                phase === "enter" ? { activeSpan: 240 / 350 } : undefined,
+              )
+            }
             data-matter-ribbon-item={entry.key}
             data-presence={phase === "steady" ? undefined : phase}
             inert={leaving || undefined}

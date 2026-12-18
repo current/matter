@@ -42,6 +42,7 @@ import {
 import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import {
+  attachPresenceMotion,
   endWithoutAnimation,
   type MatterPresencePhase,
   useMatterPresence,
@@ -230,12 +231,15 @@ function LineageRow(props: {
   );
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mln-row-open" : "mln-row-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mln-row-open" : "mln-row-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-lineage-row
       data-kind={row.kind}
       data-presence={presence === "steady" ? undefined : presence}
@@ -337,12 +341,15 @@ function CloudRunLineageRow({
       : gt`Running`;
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mln-row-open" : "mln-row-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mln-row-open" : "mln-row-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-lineage-row
       data-kind="cloud"
       data-state={run.state}
@@ -374,6 +381,7 @@ function CloudRunLineageRow({
           data-tone={needsInput ? "needs" : undefined}
           text={statusText}
           live={!needsInput && run.waitsOn !== "agent" && !leaving}
+          hold={leaving}
         />
         <span data-matter-lineage-row-time>
           <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
@@ -772,12 +780,15 @@ function LiveApprovalLine(props: {
   ].filter((note): note is string => note !== undefined && note.length > 0);
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mlr-line-open" : "mlr-line-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mlr-line-open" : "mlr-line-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-live-item=""
       data-matter-live-line={isGhost ? undefined : ""}
       data-kind="approval"
@@ -893,12 +904,15 @@ function LiveQuestionLine(props: {
   const question = props.entry.userInput.questions[0]?.question.replace(/\s+/gu, " ").trim();
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mlr-line-open" : "mlr-line-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mlr-line-open" : "mlr-line-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-live-item=""
       data-matter-live-line={isGhost ? undefined : ""}
       data-needs=""
@@ -958,12 +972,15 @@ function LiveLine(props: {
   );
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mlr-line-open" : "mlr-line-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mlr-line-open" : "mlr-line-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-live-item=""
       data-matter-live-line={isGhost ? undefined : ""}
       data-kind={row.kind}
@@ -1003,6 +1020,7 @@ function LiveLine(props: {
                 data-matter-live-line-step=""
                 text={row.step}
                 live={!row.waitingForAccount && !isGhost}
+                hold={isGhost}
               />
             ) : null}
             <span data-matter-live-line-time>
@@ -1064,12 +1082,15 @@ function LiveCloudLine({
       : gt`Running`;
   return (
     <li
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mlr-line-open" : "mlr-line-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mlr-line-open" : "mlr-line-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-live-item=""
       data-matter-live-line={isGhost ? undefined : ""}
       data-kind="cloud"
@@ -1105,6 +1126,7 @@ function LiveCloudLine({
               data-tone={needsInput ? "needs" : undefined}
               text={stepText}
               live={!needsInput && run.waitsOn !== "agent" && !isGhost}
+              hold={isGhost}
             />
             <span data-matter-live-line-time>
               <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
@@ -1594,16 +1616,17 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const leaving = phase === "exit";
   const shown = leaving ? (saved ?? entry.item) : entry.item;
 
-  const renderLabelView = (data: WhisperPillSnapshot) => (
+  const renderLabelView = (data: WhisperPillSnapshot, hold: boolean) => (
     <>
       <MatterLiveText
         data-tone={data.needsYouCount > 0 ? "needs" : undefined}
         text={data.countPrimary}
+        hold={hold}
       />
       {data.countTail ? (
         <>
           {" · "}
-          <MatterLiveText text={data.countTail} />
+          <MatterLiveText text={data.countTail} hold={hold} />
         </>
       ) : null}
     </>
@@ -1667,13 +1690,14 @@ export function MatterWhisperPill(props: LineageThreadProps) {
           </span>
         ) : null}
         <span data-matter-live-lead aria-hidden>
-          <MatterLiveText data-matter-live-line-title="" text={data.leadTitle} />
+          <MatterLiveText data-matter-live-line-title="" text={data.leadTitle} hold={ghost} />
           {data.leadStep !== null ? (
             <MatterLiveText
               data-matter-live-line-step=""
               data-tone={data.leadStepTone}
               text={data.leadStep}
               live={data.leadStepLive && !ghost}
+              hold={ghost}
             />
           ) : null}
         </span>
@@ -1685,11 +1709,11 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         ) : null}
         {data.runningCount > 0 ? (
           <span data-matter-live-count aria-hidden>
-            {renderLabelView(data)}
+            {renderLabelView(data, ghost)}
           </span>
         ) : null}
         {data.openAsks > 0 && data.hasLead ? (
-          <MatterLiveText data-matter-live-asks="" aria-hidden text={data.asksLabel} />
+          <MatterLiveText data-matter-live-asks="" aria-hidden text={data.asksLabel} hold={ghost} />
         ) : null}
         {renderTimer(data.oldest)}
         <ChevronUpIcon aria-hidden data-matter-live-chevron />
@@ -1713,7 +1737,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     const serverChip = renderServerChip(data.servers);
     const headContent = (
       <>
-        <span data-matter-live-count>{renderLabelView(data)}</span>
+        <span data-matter-live-count>{renderLabelView(data, ghost)}</span>
         {renderTimer(data.oldest)}
       </>
     );
@@ -1846,14 +1870,17 @@ export function MatterWhisperPill(props: LineageThreadProps) {
 
   return (
     <div
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "mlr-pill-open" : "mlr-pill-close";
-          endWithoutAnimation(element, name, () =>
-            phase === "exit" ? pillPresence.exited(entry.key) : pillPresence.entered(entry.key),
-          );
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : leaving ? "close" : null,
+          phase === "enter" ? "mlr-pill-open" : "mlr-pill-close",
+          phase === "enter" || leaving
+            ? () => (leaving ? pillPresence.exited(entry.key) : pillPresence.entered(entry.key))
+            : undefined,
+          phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-whisper-wrap=""
       data-presence={phase === "steady" ? undefined : phase}
       data-matter-height-self={phase === "steady" ? undefined : ""}

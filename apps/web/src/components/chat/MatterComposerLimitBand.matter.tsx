@@ -13,7 +13,7 @@ import { XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { type ProviderInstanceEntry, shouldShowInstanceBadge } from "../../providerInstances";
 import { resolveHour12 } from "../../timestampFormat";
 import { MatterLiveText } from "../matter/MatterLiveText";
@@ -202,14 +202,17 @@ export function MatterComposerLimitBand(props: {
 
   return (
     <div
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "mlb-open" : "mlb-close";
-          endWithoutAnimation(element, name, () =>
-            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
-          );
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : leaving ? "close" : null,
+          phase === "enter" ? "mlb-open" : "mlb-close",
+          phase === "enter" || leaving
+            ? () => (leaving ? presence.exited(entry.key) : presence.entered(entry.key))
+            : undefined,
+          phase === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-limit-band=""
       data-blocked={shown.blocked || undefined}
       data-presence={phase === "steady" ? undefined : phase}
@@ -225,10 +228,10 @@ export function MatterComposerLimitBand(props: {
     >
       <span data-matter-limit-band-dot="" aria-hidden />
       <span data-matter-limit-band-text="">
-        <MatterLiveText data-matter-limit-band-title="" text={shown.titleText} />
+        <MatterLiveText data-matter-limit-band-title="" text={shown.titleText} hold={leaving} />
         {shown.resetText ? (
           <span data-matter-limit-band-reset="">
-            <MatterLiveText text={shown.resetText} />
+            <MatterLiveText text={shown.resetText} hold={leaving} />
           </span>
         ) : null}
       </span>
@@ -246,7 +249,7 @@ export function MatterComposerLimitBand(props: {
             acpRegistryIconUrl={shown.target.acpRegistryIconUrl}
             iconClassName="size-3.5"
           />
-          <MatterLiveText text={shown.target.switchLabel} />
+          <MatterLiveText text={shown.target.switchLabel} hold={leaving} />
         </button>
       ) : null}
       <button

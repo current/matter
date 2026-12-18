@@ -16,7 +16,7 @@ import {
 } from "../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import {
-  endWithoutAnimation,
+  attachPresenceMotion,
   type MatterPresencePhase,
   useMatterPresence,
 } from "../../lib/matterPresence";
@@ -191,12 +191,15 @@ function MatterPhoneCallRow({
 
   return (
     <div
-      ref={(element) => {
-        if (presence === "enter" || presence === "exit") {
-          const name = presence === "enter" ? "mpc-open" : "mpc-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          presence === "enter" ? "open" : leaving ? "close" : null,
+          presence === "enter" ? "mpc-open" : "mpc-close",
+          presence === "enter" || leaving ? () => onPresenceEnd(presence) : undefined,
+          presence === "enter" ? { activeSpan: 2 / 3 } : undefined,
+        )
+      }
       data-matter-phone-wrap=""
       data-presence={presence === "steady" ? undefined : presence}
       data-matter-height-self={presence === "steady" ? undefined : ""}
@@ -236,6 +239,7 @@ function MatterPhoneCallRow({
               data-tone={asking && !reconnecting ? "needs" : undefined}
               text={statusLabel}
               live={statusLive}
+              hold={leaving}
             />
             {/* A problem on a call still up (its hang-up didn't go through) shows while folded, and is read. */}
             {!expanded && (call.error ?? last) !== null ? (
@@ -243,6 +247,7 @@ function MatterPhoneCallRow({
                 data-matter-live-line-step=""
                 aria-hidden={call.error === null || undefined}
                 text={call.error ?? last!.text}
+                hold={leaving}
               />
             ) : null}
             <CallTimer call={call} />
