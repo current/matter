@@ -720,7 +720,6 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   [data-matter-thought-line] > div,
   [data-matter-cascade],
   [data-matter-pulse],
-  [data-subagent-group] *,
   [data-timeline-row-kind="turn-fold"] svg {
     animation: none !important;
   }
