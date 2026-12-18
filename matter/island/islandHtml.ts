@@ -2,6 +2,9 @@ import { ISLAND_PROVIDER_GLYPHS, ISLAND_PROVIDER_MONOGRAMS } from "./islandGlyph
 import { islandModelRuntime } from "./islandModel.ts";
 import {
   ISLAND_CONTENT_TRANSITIONS,
+  ISLAND_LIVE_TEXT,
+  ISLAND_ROW_PRESENCE,
+  ISLAND_SHIMMER,
   ISLAND_SPRINGS,
   islandMotionCssVariables,
 } from "./islandMotion.ts";
@@ -28,6 +31,9 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     .map((name) => `--island-dur-${name}: 0ms;`)
     .join(" ");
   const t = ISLAND_CONTENT_TRANSITIONS;
+  const sh = ISLAND_SHIMMER;
+  const lt = ISLAND_LIVE_TEXT;
+  const rp = ISLAND_ROW_PRESENCE;
 
   return `<!doctype html>
 <html lang="en">
@@ -125,14 +131,98 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   #hudrow { position: absolute; left: 0; right: 0; top: var(--bar-h, 32px); height: 34px; padding: 0 14px 4px;
     display: flex; align-items: center; gap: 9px; }
   #hudrow > * { flex: none; }
+  #hudrow > .hud-detail { flex: 0 1 auto; }
   .hud-title { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hud-detail { font-size: 12px; color: var(--subtle); max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-detail { font-size: 12px; color: var(--subtle); max-width: 120px; --matter-shimmer-glint: var(--fg); }
   .hud-num { min-width: 22px; text-align: right; font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; color: rgba(255,255,255,0.86); }
   .slider { position: relative; width: 68px; height: 5px; border-radius: 2.5px; background: rgba(255,255,255,0.2); overflow: hidden; }
   .slider i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: #fff; transition: width var(--island-dur-settle) var(--island-ease-settle); }
-  .summary { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; }
-  .summary b { color: var(--fg); font-weight: 600; }
-  .summary.amber b { color: var(--amber); }
+  .summary { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; --matter-shimmer-glint: var(--fg); }
+  .summary .amber { color: var(--amber); }
+
+  /* Live text glint & swap (exact port of matter/shimmer.css); glint runs only while open or in HUD. */
+  [data-matter-shimmer] { width: fit-content; max-width: 100%; }
+  .matter-live { display: inline-grid; min-width: 0; max-width: 100%; }
+  .matter-live[hidden] { display: none; }
+  .matter-live > * { min-width: 0; overflow: hidden; grid-area: 1 / 1; justify-self: start; text-overflow: ellipsis; white-space: nowrap; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mode-open [data-matter-shimmer],
+    .mode-hud [data-matter-shimmer] {
+      --matter-shimmer-ink: var(--matter-shimmer-glint, var(--fg));
+      background-image:
+        linear-gradient(
+          90deg,
+          transparent 0,
+          color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 1.2em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 2.2em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 3.4em,
+          var(--matter-shimmer-ink) 4.6em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 5.3em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 6.1em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 6.8em,
+          transparent 7.4em
+        ),
+        linear-gradient(currentColor, currentColor);
+      background-position: -7.4em 0, 0 0;
+      background-repeat: no-repeat;
+      background-size: 7.4em 100%, 100% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) steps(var(--matter-shimmer-steps, ${sh.defaultSteps})) infinite;
+    }
+    .matter-live-in { animation: matter-live-in ${lt.inMs}ms linear ${lt.inDelayMs}ms backwards; }
+    .mode-open .matter-live-in[data-matter-shimmer],
+    .mode-hud .matter-live-in[data-matter-shimmer] {
+      animation:
+        matter-live-in ${lt.inMs}ms linear ${lt.inDelayMs}ms backwards,
+        matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) steps(var(--matter-shimmer-steps, ${sh.defaultSteps})) ${lt.shimmerDelayMs}ms infinite;
+    }
+    .matter-live-out { animation: matter-live-out ${lt.outMs}ms linear forwards; }
+    .mode-open .content-out [data-matter-shimmer],
+    .mode-open .row[data-presence="exit"] [data-matter-shimmer] {
+      background-image: none;
+      -webkit-text-fill-color: currentColor;
+      animation: none;
+    }
+    .mode-open .row:nth-child(3n + 2) [data-matter-shimmer]:not(.matter-live-in) {
+      animation-delay: calc(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * -0.44);
+    }
+    .mode-open .row:nth-child(3n) [data-matter-shimmer]:not(.matter-live-in) {
+      animation-delay: calc(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * -0.88);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .matter-live-out { opacity: 0; animation: matter-live-out 1ms forwards; }
+    .matter-live-in { animation: matter-live-in 1ms; }
+  }
+  @media (forced-colors: active) {
+    [data-matter-shimmer] { background-image: none; -webkit-text-fill-color: currentColor; animation: none; }
+  }
+  @keyframes matter-shimmer {
+    from { background-position: -7.4em 0, 0 0; }
+    to { background-position: calc(100% + ${sh.extraTravelEm}em) 0, 0 0; }
+  }
+  @keyframes matter-live-out {
+    0% { opacity: 1; translate: 0 0; }
+    16.667% { opacity: 0.77; translate: 0 -0.043em; }
+    33.333% { opacity: 0.53; translate: 0 -0.085em; }
+    50% { opacity: 0.36; translate: 0 -0.107em; }
+    66.667% { opacity: 0.15; translate: 0 -0.15em; }
+    83.333% { opacity: 0.02; translate: 0 -0.17em; }
+    100% { opacity: 0; translate: 0 -0.19em; }
+  }
+  @keyframes matter-live-in {
+    0% { opacity: 0; translate: 0 0.21em; }
+    12.5% { opacity: 0.12; translate: 0 0.19em; }
+    25% { opacity: 0.28; translate: 0 0.15em; }
+    37.5% { opacity: 0.45; translate: 0 0.126em; }
+    50% { opacity: 0.58; translate: 0 0.084em; }
+    62.5% { opacity: 0.74; translate: 0 0.063em; }
+    75% { opacity: 0.83; translate: 0 0.042em; }
+    87.5% { opacity: 0.92; translate: 0 0.021em; }
+    100% { opacity: 1; translate: 0 0; }
+  }
 
   .glyph { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--fg); }
   .glyph svg { width: 16px; height: 16px; fill: currentColor; }
@@ -176,7 +266,43 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
   .rows { display: flex; flex-direction: column; gap: 2px; max-height: 384px; overflow-y: auto; scrollbar-width: none; }
   .rows.has-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
-  .row { border-radius: 16px; }
+  .row { flex: none; border-radius: 16px; }
+  .row:not(:only-child) { --row-gap: -2px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .row[data-presence="enter"] {
+      overflow: clip;
+      animation: island-row-open ${rp.openMs}ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    }
+    .row[data-presence="enter"] > * {
+      transform-origin: left center;
+      animation:
+        island-row-fade ${rp.fadeMs}ms linear ${rp.popDelayMs}ms backwards,
+        island-row-pop ${rp.popMs}ms cubic-bezier(0.3, 1.4, 0.6, 1) ${rp.popDelayMs}ms backwards;
+    }
+    .row[data-presence="exit"] {
+      overflow: clip;
+      animation: island-row-close ${rp.closeMs}ms cubic-bezier(0.32, 0.72, 0, 1) ${rp.closeDelayMs}ms forwards;
+    }
+    .row[data-presence="exit"] > * {
+      transform-origin: left center;
+      animation: island-row-leave ${rp.leaveMs}ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .row[data-presence="enter"] { animation: island-row-open 1ms; }
+    .row[data-presence="exit"] { animation: island-row-close 1ms forwards; }
+  }
+  @keyframes island-row-open {
+    from { height: 0; margin-bottom: var(--row-gap, 0px); }
+    to { height: var(--row-h); margin-bottom: 0; }
+  }
+  @keyframes island-row-close {
+    from { height: var(--row-h); margin-bottom: 0; }
+    to { height: 0; margin-bottom: var(--row-gap, 0px); opacity: 0; }
+  }
+  @keyframes island-row-fade { from { opacity: 0; } }
+  @keyframes island-row-pop { from { scale: 0.9; translate: 0 3px; } }
+  @keyframes island-row-leave { to { opacity: 0; scale: 0.94; } }
   .row.is-focused { background: var(--faint); }
   .row-main { display: flex; align-items: center; gap: 10px; padding: 7px 8px; min-height: 46px; border-radius: 16px; }
   .bot-switch { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
@@ -188,12 +314,13 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .bot-row .row-main { flex: 1; text-align: left; min-width: 0; }
   .bot-row .avatar .pi.svg svg { width: 25px; height: 25px; }
   .bot-row .pi.svg { background: transparent; }
-  .bot-row.state-working .ph { color: var(--green); }
-  .bot-row.state-error .ph { color: var(--red); }
+  .bot-row .ph .working { color: var(--green); }
+  .bot-row .ph .error { color: var(--red); }
+  .bot-row .ph .needs-you { color: var(--amber); }
   .bot-row.state-offline .avatar { opacity: .5; }
   .bot-row button:disabled { color: var(--muted); }
   .bot-row .icon-btn svg { fill: currentColor; stroke: none; }
-  .bot-row .ph { max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bot-row .ph { max-width: 46%; }
   #bot-text { flex: 1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 0; outline: 0; user-select: text; resize: none; field-sizing: content; min-height: 28px; max-height: 64px; padding: 5px 0; line-height: 18px; }
   #bot-reply:focus-within { outline: 1px solid var(--muted); outline-offset: -1px; }
   #bot-recipient { max-width: 38%; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -213,11 +340,11 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .title { font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: 11.5px; }
-  .sub .ph { flex: none; }
-  .sub .detail { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); opacity: 0.8; }
-  .state-needs-you .sub .ph { color: var(--amber); }
-  .state-failed .sub .ph, .state-limited .sub .ph { color: var(--red); }
-  .state-done .sub .ph { color: var(--green); }
+  .sub .ph { flex: none; --matter-shimmer-glint: var(--fg); }
+  .sub .detail { flex: 0 1 auto; min-width: 0; color: color-mix(in srgb, var(--muted) 80%, transparent); --matter-shimmer-glint: var(--fg); }
+  .sub .ph .needs-you { color: var(--amber); }
+  .sub .ph .failed, .sub .ph .limited { color: var(--red); }
+  .sub .ph .done { color: var(--green); }
   .side { flex: none; align-self: flex-start; padding-top: 1px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
   .time { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--subtle); }
   .prog { display: inline-flex; align-items: center; gap: 6px; }
@@ -710,6 +837,201 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     drawWave(visual, waveTime);
   }
 
+  // ---- Live text & shimmer ----
+  const SHIMMER_SPEED = ${sh.speedEmPerSec};
+  const SHIMMER_EXTRA = ${sh.extraTravelEm};
+  const SHIMMER_FPS = ${sh.fps};
+  const shimmerObservers = new WeakMap();
+
+  function stopShimmerMeasure(el) {
+    const observer = shimmerObservers.get(el);
+    if (observer) { observer.disconnect(); shimmerObservers.delete(el); }
+  }
+
+  function applyShimmerPeriod(el, width) {
+    if (!(width > 0)) return false;
+    const fontSize = Number.parseFloat(getComputedStyle(el).fontSize);
+    if (!(fontSize > 0)) return false;
+    const frames = Math.max(1, Math.round(((width / fontSize + SHIMMER_EXTRA) / SHIMMER_SPEED) * SHIMMER_FPS));
+    el.style.setProperty("--matter-shimmer-time", (frames / SHIMMER_FPS) + "s");
+    el.style.setProperty("--matter-shimmer-steps", String(frames));
+    el.dataset.shimmerMeasured = "1";
+    return true;
+  }
+
+  function measureShimmer(el) {
+    if (!el || el.dataset.shimmerMeasured === "1") return;
+    stopShimmerMeasure(el);
+    if (applyShimmerPeriod(el, el.getBoundingClientRect().width)) return;
+    if (typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      const width = (entry && entry.borderBoxSize && entry.borderBoxSize[0] && entry.borderBoxSize[0].inlineSize)
+        || (entry && entry.contentRect && entry.contentRect.width) || 0;
+      if (applyShimmerPeriod(el, width)) stopShimmerMeasure(el);
+    });
+    shimmerObservers.set(el, observer);
+    observer.observe(el);
+  }
+
+  function endWithoutAnimation(el, name, done) {
+    if (!el || typeof el.getAnimations !== "function") { done(); return; }
+    const running = el.getAnimations().some((a) => a.animationName === name);
+    if (!running) done();
+  }
+
+  function createLiveText(className, initialText, initialLive, initialTone, hideWhenEmpty) {
+    const el = document.createElement("span");
+    el.className = className ? className + " matter-live" : "matter-live";
+    let shown = initialText || "";
+    let currentTone = initialTone || "";
+    let targetText = shown;
+    let targetLive = Boolean(initialLive);
+    let targetTone = currentTone;
+    let swapping = false;
+    let destroyed = false;
+    let outEl = null;
+
+    function makeSpan(text, live, tone, cls) {
+      const span = document.createElement("span");
+      span.className = [cls, tone].filter(Boolean).join(" ");
+      span.textContent = text;
+      if (live && text) span.setAttribute("data-matter-shimmer", "");
+      return span;
+    }
+
+    let inEl = makeSpan(shown, targetLive, currentTone, "");
+    el.appendChild(inEl);
+    if (hideWhenEmpty && !shown) el.hidden = true;
+
+    function clearOut() {
+      if (!outEl) return;
+      outEl.remove();
+      outEl = null;
+    }
+
+    function applyLiveAndTone() {
+      const wantLive = targetLive && Boolean(shown);
+      const hasLive = inEl.hasAttribute("data-matter-shimmer");
+      if (targetTone !== currentTone) {
+        if (currentTone) inEl.classList.remove(currentTone);
+        if (targetTone) inEl.classList.add(targetTone);
+        currentTone = targetTone;
+      }
+      if (wantLive !== hasLive) {
+        if (wantLive) {
+          if (!swapping) inEl.classList.remove("matter-live-in");
+          inEl.setAttribute("data-matter-shimmer", "");
+          if (el.isConnected) measureShimmer(inEl);
+        } else {
+          stopShimmerMeasure(inEl);
+          inEl.removeAttribute("data-matter-shimmer");
+        }
+      }
+    }
+
+    function finishSwap() {
+      if (destroyed) return;
+      swapping = false;
+      if (targetText !== shown) { startSwap(); return; }
+      applyLiveAndTone();
+      if (hideWhenEmpty && !shown && !outEl) el.hidden = true;
+    }
+
+    function startSwap() {
+      if (destroyed || swapping || targetText === shown) return;
+      const prevShown = shown;
+      const prevTone = currentTone;
+      shown = targetText;
+      currentTone = targetTone;
+      swapping = true;
+      clearOut();
+      let leaving = null;
+      let onOutEnd = null;
+      if (prevShown) {
+        leaving = makeSpan(prevShown, false, prevTone, "matter-live-out");
+        leaving.setAttribute("aria-hidden", "true");
+        outEl = leaving;
+        el.insertBefore(leaving, inEl);
+        let outDone = false;
+        onOutEnd = (event) => {
+          if (event && event.animationName !== "matter-live-out") return;
+          if (outDone) return;
+          outDone = true;
+          leaving.removeEventListener("animationend", onOutEnd);
+          if (outEl === leaving) outEl = null;
+          leaving.remove();
+          if (!shown) finishSwap();
+        };
+        leaving.addEventListener("animationend", onOutEnd);
+      }
+      stopShimmerMeasure(inEl);
+      let nextIn = null;
+      let onInEnd = null;
+      if (shown) {
+        el.hidden = false;
+        nextIn = makeSpan(shown, targetLive, currentTone, "matter-live-in");
+        inEl.replaceWith(nextIn);
+        inEl = nextIn;
+        if (targetLive && el.isConnected) measureShimmer(inEl);
+        let inDone = false;
+        onInEnd = (event) => {
+          if (event && event.animationName !== "matter-live-in") return;
+          if (inDone) return;
+          inDone = true;
+          nextIn.removeEventListener("animationend", onInEnd);
+          if (inEl === nextIn) finishSwap();
+        };
+        nextIn.addEventListener("animationend", onInEnd);
+      } else {
+        inEl.textContent = "";
+        inEl.className = "";
+        inEl.removeAttribute("data-matter-shimmer");
+      }
+      if (leaving && onOutEnd) {
+        if (el.isConnected) endWithoutAnimation(leaving, "matter-live-out", () => onOutEnd(null));
+        else onOutEnd(null);
+      }
+      if (nextIn && onInEnd) {
+        if (el.isConnected) endWithoutAnimation(nextIn, "matter-live-in", () => onInEnd(null));
+        else onInEnd(null);
+      } else if (!prevShown && !shown) {
+        finishSwap();
+      }
+    }
+
+    return {
+      el,
+      measure() {
+        if (!destroyed && inEl.hasAttribute("data-matter-shimmer") && el.isConnected) measureShimmer(inEl);
+      },
+      update(nextText, nextLive, nextTone) {
+        if (destroyed) return;
+        targetText = nextText || "";
+        targetLive = Boolean(nextLive);
+        targetTone = nextTone || "";
+        if (targetText !== shown) {
+          if (!swapping) startSwap();
+          return;
+        }
+        if (!swapping) {
+          applyLiveAndTone();
+          if (hideWhenEmpty) el.hidden = !shown && !outEl;
+        }
+      },
+      stopLive() {
+        targetLive = false;
+        stopShimmerMeasure(inEl);
+        inEl.removeAttribute("data-matter-shimmer");
+      },
+      destroy() {
+        destroyed = true;
+        stopShimmerMeasure(inEl);
+        clearOut();
+      },
+    };
+  }
+
   // ---- Wings ----
   const NONE = { key: "", html: "" };
 
@@ -740,8 +1062,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     const thread = threadByKey(event.threadKey);
     if (!thread) return { left: NONE, right: NONE, row: NONE };
     const id = event.id;
-    const title = '<span class="hud-title">' + esc(thread.title) + "</span>";
-    let left, right, detail = "";
+    let left, right, detail = "", liveDetail = false;
     if (event.kind === "needs-you") {
       left = '<span class="alert"><i></i></span>';
       right = '<span class="hud-label amber">Needs you</span>';
@@ -759,11 +1080,18 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       left = ring(plan);
       right = '<span class="hud-num tick">' + plan.completed + "/" + plan.total + "</span>";
       detail = plan.currentStep || "";
+      liveDetail = Boolean(detail);
     }
     return {
       left: { key: "hl:" + id, html: left },
       right: { key: "hr:" + id, html: right },
-      row: { key: "row:" + id, html: projectIcon(thread) + title + (detail ? '<span class="hud-detail">' + esc(detail) + "</span>" : "") },
+      row: {
+        key: "row:" + event.threadKey,
+        iconHtml: projectIcon(thread),
+        title: thread.title,
+        detail,
+        liveDetail,
+      },
     };
   }
 
@@ -771,11 +1099,12 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     const all = M.rows(snapshot, answered);
     const needs = all.filter((row) => row.state === "needs-you").length;
     const running = all.filter((row) => row.state === "running").length;
-    let left;
-    if (dropActive) left = '<span class="summary"><b>Drop</b> to attach</span>';
-    else if (needs > 0) left = '<span class="summary amber"><b>' + needs + "</b> need" + (needs === 1 ? "s" : "") + " you</span>";
-    else if (running > 0) left = '<span class="summary"><b>' + running + "</b> running</span>";
-    else left = '<span class="summary">Matter</span>';
+    let summary;
+    if (dropActive) summary = { text: "Drop to attach", live: false, tone: "" };
+    else if (needs > 0) summary = { text: needs + " need" + (needs === 1 ? "s" : "") + " you", live: false, tone: "amber" };
+    else if (running > 0) summary = { text: running + " running", live: true, tone: "" };
+    else summary = { text: "Matter", live: false, tone: "" };
+    let left = { key: "o:summary", summary };
     const listening = c.kind === "listening";
     // The hover glance is read-only: no Voice Mode button until the island is opened.
     // A Voice Mode session keeps its wave here, so the open list never hides that it listens.
@@ -785,7 +1114,8 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     if (open && snapshot.botPanel && !dropActive && !listening && !snapshot.voiceSession) {
       const { rows, labels } = snapshot.botPanel;
       if (botsOpen) {
-        left = '<button class="summary bot-switch" data-action="threads">‹ ' + esc(labels.threads) + '</button>';
+        const html = '<button class="summary bot-switch" data-action="threads">‹ ' + esc(labels.threads) + '</button>';
+        left = { key: "o:" + html, html };
       } else {
         const waiting = rows.some((row) => row.state === "needs-you");
         const button = '<button class="btn small bot-switch" data-action="bots" title="' + esc(labels.bots) + '">' +
@@ -793,10 +1123,32 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
         right = { key: "o:" + button, html: button + right.html };
       }
     }
-    return { left: { key: "o:" + left, html: left }, right };
+    return { left, right };
+  }
+
+  let summaryLive = null;
+  function clearSummaryLive() {
+    if (!summaryLive) return;
+    summaryLive.destroy();
+    summaryLive = null;
   }
 
   function paintWing(el, slot, next) {
+    if (slot === "left" && next.summary) {
+      if (lastWing.left === next.key && summaryLive && summaryLive.el.isConnected) {
+        summaryLive.update(next.summary.text, next.summary.live, next.summary.tone);
+        return;
+      }
+      const swapping = lastWing.left !== "";
+      lastWing.left = next.key;
+      clearSummaryLive();
+      summaryLive = createLiveText("summary", next.summary.text, next.summary.live, next.summary.tone, false);
+      el.replaceChildren(summaryLive.el);
+      summaryLive.measure();
+      if (swapping) summaryLive.el.classList.add("swap-in");
+      return;
+    }
+    if (slot === "left") clearSummaryLive();
     if (lastWing[slot] === next.key) return;
     const swapping = lastWing[slot] !== "" && next.key !== "";
     lastWing[slot] = next.key;
@@ -805,14 +1157,47 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   }
 
   let lastHudRow = "";
+  let hudState = null;
+  function clearHudState() {
+    if (!hudState) return;
+    hudState.detailLive.destroy();
+    hudState = null;
+  }
+
   function paintHudRow(next) {
-    if (lastHudRow === next.key) return;
+    if (!next || !next.key) {
+      clearHudState();
+      if (lastHudRow !== "") {
+        lastHudRow = "";
+        hudRow.innerHTML = "";
+        hudRow.classList.remove("content-in");
+      }
+      return;
+    }
+    if (hudState && lastHudRow === next.key) {
+      if (hudState.iconHtml !== next.iconHtml) {
+        hudState.iconHtml = next.iconHtml;
+        hudState.iconSlot.innerHTML = next.iconHtml;
+      }
+      if (hudState.titleEl.textContent !== next.title) hudState.titleEl.textContent = next.title;
+      hudState.detailLive.update(next.detail, next.liveDetail, "");
+      return;
+    }
+    clearHudState();
     lastHudRow = next.key;
-    hudRow.innerHTML = next.html;
+    const iconSlot = document.createElement("span");
+    iconSlot.style.display = "contents";
+    iconSlot.innerHTML = next.iconHtml;
+    const titleEl = document.createElement("span");
+    titleEl.className = "hud-title";
+    titleEl.textContent = next.title;
+    const detailLive = createLiveText("hud-detail", next.detail, next.liveDetail, "", true);
+    hudRow.replaceChildren(iconSlot, titleEl, detailLive.el);
+    detailLive.measure();
     hudRow.classList.remove("content-in");
-    if (!next.html) return;
     void hudRow.offsetWidth;
     hudRow.classList.add("content-in");
+    hudState = { iconHtml: next.iconHtml, iconSlot, titleEl, detailLive };
   }
 
   // ---- Voice Mode ----
@@ -997,56 +1382,216 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   }
 
   // ---- Open panel ----
-  function rowSub(row) {
+  function rowSubData(row) {
     const t = row.thread;
-    if (row.state === "done") return phaseText("Done", null, null);
-    if (row.state === "failed") return phaseText("Failed", null, null);
-    if (row.state === "limited") return phaseText("Usage limit", null, null);
+    if (row.state === "done") return { label: "Done", phase: null, detail: "", live: false, tone: "done" };
+    if (row.state === "failed") return { label: "Failed", phase: null, detail: "", live: false, tone: "failed" };
+    if (row.state === "limited") return { label: "Usage limit", phase: null, detail: "", live: false, tone: "limited" };
     if (row.state === "needs-you") {
       const first = row.requests[0];
       // The open card already says what is asked.
-      const open = row.requests.some((r) => M.requestId(r) === focusedId);
-      const what = !first || open ? null : first.kind === "approval" ? first.title + (first.detail ? ": " + first.detail : "")
+      const isFocused = row.requests.some((r) => M.requestId(r) === focusedId);
+      const what = !first || isFocused ? "" : first.kind === "approval" ? first.title + (first.detail ? ": " + first.detail : "")
         : first.kind === "question" ? (first.questions[0] ? first.questions[0].question : "Has a question")
         : "Plan ready" + (first.stepCount > 0 ? " · " + first.stepCount + " to-dos" : "");
-      return phaseText(first && first.kind === "plan" ? "Plan ready" : "Needs you", "input", first && first.kind === "plan" ? null : what);
+      return {
+        label: first && first.kind === "plan" ? "Plan ready" : "Needs you",
+        phase: "input",
+        detail: first && first.kind === "plan" ? "" : what,
+        live: false,
+        tone: "needs-you",
+      };
     }
-    return phaseText(t.phaseLabel || "Working", t.phase || "working", t.detail);
+    return {
+      label: t.phaseLabel || "Working",
+      phase: t.phase || "working",
+      detail: t.detail || "",
+      live: true,
+      tone: "",
+    };
   }
 
-  function phaseText(label, phase, detail) {
-    return '<div class="sub">' + (phase ? phaseIcon(phase) : "") + '<span class="ph">' + esc(label) + "</span>" +
-      (detail ? '<span class="detail">' + esc(detail) + "</span>" : "") + "</div>";
-  }
-
-  function rowSide(row) {
+  function updateRowSide(entry, row) {
     const t = row.thread;
+    const sideEl = entry.sideEl;
     if (row.state === "done" || row.state === "failed" || row.state === "limited") {
-      return '<div class="side"><button class="x" data-action="dismiss" data-key="' + esc(t.key) + '" title="Clear">' + ICONS.x + "</button></div>";
+      const key = "dismiss:" + t.key;
+      if (entry.sideKey !== key) {
+        entry.sideKey = key;
+        sideEl.innerHTML = '<button class="x" data-action="dismiss" data-key="' + esc(t.key) + '" title="Clear">' + ICONS.x + "</button>";
+        entry.timeEl = null;
+        entry.progEl = null;
+      }
+      return;
     }
     const focused = row.requests.some((r) => M.requestId(r) === focusedId);
     const first = row.requests[0];
     if (!focused && first && first.kind === "approval" && first.canRespond) {
       const choices = M.inlineApprovalChoices(first);
       if (choices) {
-        const b = (option, label, primary) => '<button class="btn small' + (primary ? " primary" : "") + '" data-action="approve" data-request="' +
-          esc(first.requestId) + '" data-decision="' + option.decision + '">' + label + "</button>";
-        return '<div class="side"><div class="inline">' + b(choices.decline, "Deny", false) + b(choices.accept, "Allow", true) + "</div></div>";
+        const key = "inline:" + first.requestId + ":" + choices.decline.decision + ":" + choices.accept.decision;
+        if (entry.sideKey !== key) {
+          entry.sideKey = key;
+          const b = (option, label, primary) => '<button class="btn small' + (primary ? " primary" : "") + '" data-action="approve" data-request="' +
+            esc(first.requestId) + '" data-decision="' + option.decision + '">' + label + "</button>";
+          sideEl.innerHTML = '<div class="inline">' + b(choices.decline, "Deny", false) + b(choices.accept, "Allow", true) + "</div>";
+          entry.timeEl = null;
+          entry.progEl = null;
+        }
+        return;
       }
     }
-    const time = t.startedAt ? '<span class="time" data-since="' + t.startedAt + '">' + M.formatElapsed(Date.now() - t.startedAt) + "</span>" : "";
-    const plan = t.plan && t.plan.total > 0 && row.state === "running"
-      ? '<span class="prog">' + slider(t.plan.completed / t.plan.total) + '<span class="num">' + t.plan.completed + "/" + t.plan.total + "</span></span>" : "";
-    return '<div class="side">' + time + plan + "</div>";
+    if (entry.sideKey !== "status") {
+      entry.sideKey = "status";
+      sideEl.innerHTML = "";
+      entry.timeEl = null;
+      entry.progEl = null;
+    }
+    if (t.startedAt) {
+      const since = String(t.startedAt);
+      if (!entry.timeEl) {
+        entry.timeEl = document.createElement("span");
+        entry.timeEl.className = "time";
+        entry.timeEl.dataset.since = since;
+        entry.timeEl.textContent = M.formatElapsed(Date.now() - t.startedAt);
+        sideEl.insertBefore(entry.timeEl, entry.progEl);
+      } else if (entry.timeEl.dataset.since !== since) {
+        entry.timeEl.dataset.since = since;
+        entry.timeEl.textContent = M.formatElapsed(Date.now() - t.startedAt);
+      }
+    } else if (entry.timeEl) {
+      entry.timeEl.remove();
+      entry.timeEl = null;
+    }
+    const hasPlan = Boolean(t.plan && t.plan.total > 0 && row.state === "running");
+    if (hasPlan) {
+      const pct = Math.round(Math.max(0, Math.min(1, t.plan.completed / t.plan.total)) * 100);
+      const num = t.plan.completed + "/" + t.plan.total;
+      if (!entry.progEl) {
+        const prog = document.createElement("span");
+        prog.className = "prog";
+        prog.innerHTML = slider(t.plan.completed / t.plan.total) + '<span class="num">' + num + "</span>";
+        sideEl.appendChild(prog);
+        entry.progEl = prog;
+      } else {
+        const bar = entry.progEl.querySelector(".slider i");
+        if (bar) bar.style.width = pct + "%";
+        const numEl = entry.progEl.querySelector(".num");
+        if (numEl && numEl.textContent !== num) numEl.textContent = num;
+      }
+    } else if (entry.progEl) {
+      entry.progEl.remove();
+      entry.progEl = null;
+    }
   }
 
-  function rowHtml(row) {
+  function createThreadRow(row) {
+    const t = row.thread;
+    const sub = rowSubData(row);
+    const el = document.createElement("div");
+    el.dataset.rowKey = t.key;
+    const main = document.createElement("div");
+    main.className = "row-main";
+    main.dataset.action = "row";
+    main.dataset.key = t.key;
+    const avatarSlot = document.createElement("span");
+    avatarSlot.style.display = "contents";
+    const textEl = document.createElement("div");
+    textEl.className = "text";
+    const titleEl = document.createElement("div");
+    titleEl.className = "title";
+    const subEl = document.createElement("div");
+    subEl.className = "sub";
+    const phaseSlot = document.createElement("span");
+    phaseSlot.style.display = "contents";
+    const livePh = createLiveText("ph", sub.label, sub.live, sub.tone, false);
+    const liveDetail = createLiveText("detail", sub.detail, sub.live, "", true);
+    subEl.append(phaseSlot, livePh.el, liveDetail.el);
+    textEl.append(titleEl, subEl);
+    const sideEl = document.createElement("div");
+    sideEl.className = "side";
+    main.append(avatarSlot, textEl, sideEl);
+    el.appendChild(main);
+    const entry = {
+      key: t.key,
+      el,
+      mainEl: main,
+      avatarSlot,
+      avatarHtml: "",
+      titleEl,
+      phaseSlot,
+      phaseKey: null,
+      livePh,
+      liveDetail,
+      sideEl,
+      sideKey: "",
+      timeEl: null,
+      progEl: null,
+      cardEl: null,
+      cardKey: "",
+      phase: "steady",
+      closing: false,
+      targetHeight: 0,
+      cancelPresence: null,
+      measure() { livePh.measure(); liveDetail.measure(); },
+      stopLive() { livePh.stopLive(); liveDetail.stopLive(); },
+      destroy() {
+        if (entry.cancelPresence) { entry.cancelPresence(); entry.cancelPresence = null; }
+        livePh.destroy();
+        liveDetail.destroy();
+      },
+    };
+    updateThreadRow(entry, row, true);
+    return entry;
+  }
+
+  function updateThreadRow(entry, row, initial) {
     const focusedRequest = row.requests.find((r) => M.requestId(r) === focusedId) || null;
     const t = row.thread;
-    return '<div class="row state-' + row.state + (focusedRequest ? " is-focused" : "") + '">' +
-      '<div class="row-main" data-action="row" data-key="' + esc(t.key) + '">' + avatar(t) +
-      '<div class="text"><div class="title">' + esc(t.title) + "</div>" + rowSub(row) + "</div>" + rowSide(row) + "</div>" +
-      (focusedRequest ? requestCard(row, focusedRequest) : "") + "</div>";
+    entry.el.className = "row state-" + row.state + (focusedRequest ? " is-focused" : "");
+    const av = avatar(t);
+    if (entry.avatarHtml !== av) { entry.avatarHtml = av; entry.avatarSlot.innerHTML = av; }
+    if (entry.titleEl.textContent !== t.title) entry.titleEl.textContent = t.title;
+    const sub = rowSubData(row);
+    const nextPhase = sub.phase || "";
+    if (entry.phaseKey !== nextPhase) {
+      entry.phaseKey = nextPhase;
+      entry.phaseSlot.innerHTML = nextPhase ? phaseIcon(nextPhase) : "";
+    }
+    if (!initial) {
+      entry.livePh.update(sub.label, sub.live, sub.tone);
+      entry.liveDetail.update(sub.detail, sub.live, "");
+    }
+    updateRowSide(entry, row);
+    const prevCardKey = entry.cardKey;
+    if (!focusedRequest) {
+      if (entry.cardEl) { entry.cardEl.remove(); entry.cardEl = null; entry.cardKey = ""; }
+    } else {
+      const cardHtml = requestCard(row, focusedRequest);
+      // Typing in #custom-answer mutates question.custom in place without rebuilding the card.
+      const cardKey = cardHtml.replace(/id="custom-answer" placeholder="[^"]*" value="[^"]*"/, "") +
+        JSON.stringify({ i: question.index, a: question.answers });
+      if (entry.cardKey !== cardKey) {
+        const active = document.activeElement;
+        const customFocused = active && active.id === "custom-answer" && entry.cardEl && entry.cardEl.contains(active);
+        const selection = customFocused ? [active.selectionStart, active.selectionEnd] : null;
+        entry.cardKey = cardKey;
+        const tmp = document.createElement("div");
+        tmp.innerHTML = cardHtml;
+        const nextCard = tmp.firstElementChild;
+        if (entry.cardEl) entry.cardEl.replaceWith(nextCard);
+        else entry.el.appendChild(nextCard);
+        entry.cardEl = nextCard;
+        if (customFocused && open) {
+          const custom = nextCard && nextCard.querySelector("#custom-answer");
+          if (custom) { custom.focus(); custom.setSelectionRange(selection[0], selection[1]); }
+        }
+      }
+    }
+    if (entry.phase === "enter" && prevCardKey !== entry.cardKey && entry.el.isConnected) {
+      const h = entry.el.scrollHeight || entry.targetHeight;
+      if (h > 0) { entry.targetHeight = h; entry.el.style.setProperty("--row-h", h + "px"); }
+    }
   }
 
   // Who asks (when a subagent does) and where this request sits among all of them.
@@ -1146,27 +1691,85 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     return { key: "drop:" + dropZone + ":" + (selected ? selected.title : ""), html };
   }
 
-  function botStage() {
-    const { rows, labels } = snapshot.botPanel;
-    const html = rows.length === 0 ? '<div class="empty">' + esc(labels.empty) + '</div>'
-      : '<div class="rows">' + rows.map((row) => {
-        const key = esc(row.key);
-        const face = row.face ? {kind:"svg", color:row.face.color, markup:GLYPHS.botFaces[row.face.shape]} : null;
-        const busy = botPending ? " disabled" : "";
-        const action = row.runId
-          ? '<button class="icon-btn" data-action="stop-bot" data-key="' + key + '" data-run="' + esc(row.runId) +
-            '" title="' + esc(labels.stop) + '" aria-label="' + esc(labels.stop + " · " + row.name) + '"' + busy +
-            '><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2"/></svg></button>'
-          : row.canReply && row.key !== replyKey
-            ? '<button class="btn small" data-action="reply-bot" data-key="' + key + '"' + busy + '>' + esc(labels.reply) + '</button>'
-            : "";
-        return '<div class="row bot-row state-' + row.state + (replyKey === row.key ? " is-focused" : "") + '">' +
-          '<button class="row-main" data-action="open-bot" data-key="' + key + '" title="' + esc(row.name + " · " + row.host) + '">' +
-          '<span class="avatar">' + projectIcon({projectIcon:face, providerName:row.name}) + '</span><span class="text"><span class="title">' +
-          esc(row.name) + '</span><span class="sub"><span class="ph">' + esc(row.label) +
-          '</span><span class="detail">· ' + esc(row.host) + '</span></span></span></button>' + action + '</div>';
-      }).join("") + "</div>";
-    return { key:"bots:" + html, html };
+  function botRowMeta(row) {
+    const live = row.state === "working" || row.state === "waiting";
+    const tone = row.state === "working" ? "working" : row.state === "error" ? "error" : row.state === "needs-you" ? "needs-you" : "";
+    return { live, tone };
+  }
+
+  function createBotRow(row, labels) {
+    const meta = botRowMeta(row);
+    const el = document.createElement("div");
+    el.dataset.rowKey = row.key;
+    const main = document.createElement("button");
+    main.className = "row-main";
+    main.dataset.action = "open-bot";
+    main.dataset.key = row.key;
+    const avatarEl = document.createElement("span");
+    avatarEl.className = "avatar";
+    const textEl = document.createElement("span");
+    textEl.className = "text";
+    const titleEl = document.createElement("span");
+    titleEl.className = "title";
+    const subEl = document.createElement("span");
+    subEl.className = "sub";
+    const livePh = createLiveText("ph", row.label, meta.live, meta.tone, false);
+    const detailEl = document.createElement("span");
+    detailEl.className = "detail";
+    subEl.append(livePh.el, detailEl);
+    textEl.append(titleEl, subEl);
+    main.append(avatarEl, textEl);
+    const actionSlot = document.createElement("span");
+    actionSlot.style.display = "contents";
+    el.append(main, actionSlot);
+    const entry = {
+      key: row.key,
+      el,
+      mainEl: main,
+      avatarEl,
+      avatarHtml: "",
+      titleEl,
+      livePh,
+      detailEl,
+      actionSlot,
+      actionHtml: "",
+      phase: "steady",
+      closing: false,
+      targetHeight: 0,
+      cancelPresence: null,
+      measure() { livePh.measure(); },
+      stopLive() { livePh.stopLive(); },
+      destroy() {
+        if (entry.cancelPresence) { entry.cancelPresence(); entry.cancelPresence = null; }
+        livePh.destroy();
+      },
+    };
+    updateBotRow(entry, row, labels, true);
+    return entry;
+  }
+
+  function updateBotRow(entry, row, labels, initial) {
+    entry.el.className = "row bot-row state-" + row.state + (replyKey === row.key ? " is-focused" : "");
+    const title = row.name + " · " + row.host;
+    if (entry.mainEl.title !== title) entry.mainEl.title = title;
+    const face = row.face ? { kind: "svg", color: row.face.color, markup: GLYPHS.botFaces[row.face.shape] } : null;
+    const av = projectIcon({ projectIcon: face, providerName: row.name });
+    if (entry.avatarHtml !== av) { entry.avatarHtml = av; entry.avatarEl.innerHTML = av; }
+    if (entry.titleEl.textContent !== row.name) entry.titleEl.textContent = row.name;
+    const hostText = "· " + row.host;
+    if (entry.detailEl.textContent !== hostText) entry.detailEl.textContent = hostText;
+    const meta = botRowMeta(row);
+    if (!initial) entry.livePh.update(row.label, meta.live, meta.tone);
+    const key = esc(row.key);
+    const busy = botPending ? " disabled" : "";
+    const action = row.runId
+      ? '<button class="icon-btn" data-action="stop-bot" data-key="' + key + '" data-run="' + esc(row.runId) +
+        '" title="' + esc(labels.stop) + '" aria-label="' + esc(labels.stop + " · " + row.name) + '"' + busy +
+        '><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2"/></svg></button>'
+      : row.canReply && row.key !== replyKey
+        ? '<button class="btn small" data-action="reply-bot" data-key="' + key + '"' + busy + '>' + esc(labels.reply) + '</button>'
+        : "";
+    if (entry.actionHtml !== action) { entry.actionHtml = action; entry.actionSlot.innerHTML = action; }
   }
 
   function paintBotReply() {
@@ -1212,31 +1815,174 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     render();
   }
 
-  function listStage() {
-    focusedRequest();
-    const all = M.rows(snapshot, answered);
-    if (all.length === 0) return { key: "empty", html: '<div class="empty">No agents running. <span class="hint-inline">Type to start one.</span></div>' };
-    const html = '<div class="rows">' + all.map(rowHtml).join("") + "</div>";
-    // Elapsed times tick in place, and a custom answer is typed in place: neither rebuilds the list.
-    const key = "rows:" + html.replace(/data-since="[0-9]+">[^<]*/g, "") + JSON.stringify({ i: question.index, a: question.answers });
-    return { key, html, item: focusedId || "" };
+  // ---- Keyed row list & presence ----
+  let listState = null;
+
+  function clearListState() {
+    if (!listState) return;
+    for (const entry of listState.entries.values()) entry.destroy();
+    listState.entries.clear();
+    if (rowsObserver) rowsObserver.disconnect();
+    listState = null;
   }
 
-  function paintStage() {
-    const next = mode !== "open" ? { key: "none", html: "" } : dropActive ? dropStage() : botsOpen ? botStage() : listStage();
-    inputGuard = M.stepInputGuard(inputGuard, next.item || "", Date.now());
-    composer.classList.toggle("is-hidden", !open || dropActive || botsOpen);
-    noticeEl.hidden = chipsEl.hidden = botsOpen;
-    paintBotReply();
-    if (next.key === lastStageKey) return;
-    const wasEmpty = lastStageKey === "" || lastStageKey === "none";
-    const kind = (key) => key.split(":")[0];
-    const sameKind = kind(lastStageKey) === kind(next.key);
-    lastStageKey = next.key;
-    const active = document.activeElement;
-    const customFocused = active && active.id === "custom-answer";
-    const selection = customFocused ? [active.selectionStart, active.selectionEnd] : null;
-    const scroll = sameKind ? stage.querySelector(".view:not(.content-out) .rows")?.scrollTop || 0 : 0;
+  function hasPresenceAnimation() {
+    if (!listState) return false;
+    for (const entry of listState.entries.values()) {
+      if (entry.phase === "enter" || entry.phase === "exit") return true;
+    }
+    return false;
+  }
+
+  function beginRowEnter(state, entry) {
+    if (entry.cancelPresence) { entry.cancelPresence(); entry.cancelPresence = null; }
+    const h = entry.el.getBoundingClientRect().height || entry.targetHeight || 46;
+    entry.targetHeight = h;
+    entry.phase = "enter";
+    entry.closing = false;
+    entry.el.style.setProperty("--row-h", h + "px");
+    entry.el.dataset.presence = "enter";
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      entry.el.removeEventListener("animationend", onEnd);
+      entry.cancelPresence = null;
+      if (entry.phase !== "enter") return;
+      entry.phase = "steady";
+      delete entry.el.dataset.presence;
+      entry.el.style.removeProperty("--row-h");
+      if (listState === state) markOverflow(state.rowsEl);
+    };
+    const onEnd = (event) => {
+      if (event.animationName === "island-row-pop") { finish(); return; }
+      if (event.target === entry.el && event.animationName === "island-row-open") {
+        const popRunning = typeof entry.mainEl.getAnimations === "function"
+          && entry.mainEl.getAnimations().some((a) => a.animationName === "island-row-pop");
+        if (!popRunning) finish();
+      }
+    };
+    entry.el.addEventListener("animationend", onEnd);
+    entry.cancelPresence = () => { done = true; entry.el.removeEventListener("animationend", onEnd); };
+    endWithoutAnimation(entry.el, "island-row-open", finish);
+  }
+
+  function finishRowExit(state, entry) {
+    if (entry.cancelPresence) { entry.cancelPresence(); entry.cancelPresence = null; }
+    entry.destroy();
+    entry.el.remove();
+    state.entries.delete(entry.key);
+    if (listState === state) {
+      markOverflow(state.rowsEl);
+      syncOpenGeometry();
+    }
+  }
+
+  function beginRowExit(state, entry) {
+    if (entry.phase === "exit") return;
+    if (entry.cancelPresence) { entry.cancelPresence(); entry.cancelPresence = null; }
+    const h = entry.el.getBoundingClientRect().height || entry.targetHeight || 46;
+    entry.targetHeight = h;
+    entry.phase = "exit";
+    entry.closing = false;
+    entry.stopLive();
+    entry.el.inert = true;
+    entry.el.style.setProperty("--row-h", h + "px");
+    entry.el.dataset.presence = "exit";
+    let done = false;
+    const onStart = (event) => {
+      if (event.target !== entry.el || event.animationName !== "island-row-close") return;
+      entry.closing = true;
+      if (listState === state) syncOpenGeometry();
+    };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      entry.el.removeEventListener("animationstart", onStart);
+      entry.el.removeEventListener("animationend", onEnd);
+      entry.cancelPresence = null;
+      finishRowExit(state, entry);
+    };
+    const onEnd = (event) => {
+      if (event.target === entry.el && event.animationName === "island-row-close") finish();
+    };
+    entry.el.addEventListener("animationstart", onStart);
+    entry.el.addEventListener("animationend", onEnd);
+    entry.cancelPresence = () => {
+      done = true;
+      entry.el.removeEventListener("animationstart", onStart);
+      entry.el.removeEventListener("animationend", onEnd);
+    };
+    endWithoutAnimation(entry.el, "island-row-close", finish);
+  }
+
+  function syncRowOrder(state, items, keyOf) {
+    const { rowsEl, entries } = state;
+    // Insert brand-new rows beside their next existing sibling without moving steady siblings.
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      const entry = entries.get(keyOf(items[i]));
+      if (!entry || entry.el.isConnected) continue;
+      let anchor = null;
+      for (let j = i + 1; j < items.length; j += 1) {
+        const next = entries.get(keyOf(items[j]));
+        if (next && next.el.isConnected) { anchor = next.el; break; }
+      }
+      rowsEl.insertBefore(entry.el, anchor);
+    }
+    const desired = items.map((item) => entries.get(keyOf(item)).el);
+    const active = [...rowsEl.children].filter((child) => {
+      const entry = entries.get(child.dataset.rowKey);
+      return entry && entry.phase !== "exit";
+    });
+    const inOrder = active.length === desired.length && active.every((el, idx) => el === desired[idx]);
+    if (inOrder) return;
+    for (let i = desired.length - 1; i >= 0; i -= 1) {
+      const el = desired[i];
+      const next = desired[i + 1] || null;
+      if (el.nextElementSibling !== next) rowsEl.insertBefore(el, next);
+    }
+  }
+
+  function reconcileList(state, items, keyOf, createRow, updateRow, firstPaint) {
+    const nextKeys = new Set(items.map(keyOf));
+    const toEnter = [];
+    if (!firstPaint) {
+      for (const entry of [...state.entries.values()]) {
+        if (!nextKeys.has(entry.key)) beginRowExit(state, entry);
+      }
+    }
+    for (const item of items) {
+      const key = keyOf(item);
+      let entry = state.entries.get(key);
+      if (entry) {
+        if (entry.phase === "exit") {
+          if (entry.cancelPresence) { entry.cancelPresence(); entry.cancelPresence = null; }
+          entry.el.inert = false;
+          delete entry.el.dataset.presence;
+          entry.el.style.removeProperty("--row-h");
+          entry.phase = "steady";
+          entry.closing = false;
+          updateRow(entry, item, false);
+          toEnter.push(entry);
+        } else {
+          updateRow(entry, item, false);
+        }
+      } else {
+        entry = createRow(item);
+        state.entries.set(key, entry);
+        if (!firstPaint) toEnter.push(entry);
+      }
+    }
+    syncRowOrder(state, items, keyOf);
+    for (const item of items) {
+      const entry = state.entries.get(keyOf(item));
+      if (entry) entry.measure();
+    }
+    for (const entry of toEnter) beginRowEnter(state, entry);
+    markOverflow(state.rowsEl);
+  }
+
+  function swapStageView(wasEmpty, sameKind, buildView) {
     const old = stage.querySelector(".view:not(.content-out)");
     if (old && !sameKind && !wasEmpty && !reducedMotion.matches) {
       old.inert = true;
@@ -1246,23 +1992,91 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       old.remove();
     }
     for (const stale of stage.querySelectorAll(".content-out")) if (stale !== old) stale.remove();
-    if (!next.html) return;
+    if (!buildView) return null;
     const view = document.createElement("div");
     view.className = "view" + (sameKind && !wasEmpty ? "" : " content-in");
-    view.innerHTML = next.html;
+    buildView(view);
     stage.appendChild(view);
-    const rowsEl = view.querySelector(".rows");
-    if (rowsEl) {
-      rowsEl.scrollTop = scroll;
-      markOverflow(rowsEl);
-      // A measure taken while the panel grows can stick; re-check once the list settles.
+    return view;
+  }
+
+  function paintStage() {
+    composer.classList.toggle("is-hidden", !open || dropActive || botsOpen);
+    noticeEl.hidden = chipsEl.hidden = botsOpen;
+    paintBotReply();
+    if (mode !== "open") {
+      inputGuard = M.stepInputGuard(inputGuard, "", Date.now());
+      if (lastStageKey === "none") return;
+      const wasEmpty = lastStageKey === "" || lastStageKey === "none";
+      lastStageKey = "none";
+      clearListState();
+      swapStageView(wasEmpty, false, null);
+      return;
+    }
+    if (dropActive) {
+      inputGuard = M.stepInputGuard(inputGuard, "", Date.now());
+      const next = dropStage();
+      if (next.key === lastStageKey) return;
+      const wasEmpty = lastStageKey === "" || lastStageKey === "none";
+      const sameKind = lastStageKey.split(":")[0] === "drop";
+      lastStageKey = next.key;
+      clearListState();
+      swapStageView(wasEmpty, sameKind, (view) => { view.innerHTML = next.html; });
+      return;
+    }
+    if (botsOpen) {
+      inputGuard = M.stepInputGuard(inputGuard, "", Date.now());
+      const { rows, labels } = snapshot.botPanel;
+      if (rows.length === 0) {
+        const key = "bots-empty:" + labels.empty;
+        if (key === lastStageKey) return;
+        const wasEmpty = lastStageKey === "" || lastStageKey === "none";
+        lastStageKey = key;
+        clearListState();
+        swapStageView(wasEmpty, false, (view) => { view.innerHTML = '<div class="empty">' + esc(labels.empty) + "</div>"; });
+        return;
+      }
+      if (listState && listState.kind === "bots") {
+        reconcileList(listState, rows, (r) => r.key, (r) => createBotRow(r, labels), (e, r, init) => updateBotRow(e, r, labels, init), false);
+        return;
+      }
+      const wasEmpty = lastStageKey === "" || lastStageKey === "none";
+      lastStageKey = "bots";
+      clearListState();
+      const rowsEl = document.createElement("div");
+      rowsEl.className = "rows";
+      const view = swapStageView(wasEmpty, false, (v) => { v.appendChild(rowsEl); });
+      listState = { kind: "bots", view, rowsEl, entries: new Map() };
+      reconcileList(listState, rows, (r) => r.key, (r) => createBotRow(r, labels), (e, r, init) => updateBotRow(e, r, labels, init), true);
       if (rowsObserver) { rowsObserver.disconnect(); rowsObserver.observe(rowsEl); }
+      return;
     }
-    const custom = view.querySelector("#custom-answer");
-    if (custom && customFocused && open) {
-      custom.focus();
-      custom.setSelectionRange(selection[0], selection[1]);
+    focusedRequest();
+    const all = M.rows(snapshot, answered);
+    inputGuard = M.stepInputGuard(inputGuard, focusedId || "", Date.now());
+    if (all.length === 0) {
+      if (lastStageKey === "empty") return;
+      const wasEmpty = lastStageKey === "" || lastStageKey === "none";
+      lastStageKey = "empty";
+      clearListState();
+      swapStageView(wasEmpty, false, (view) => {
+        view.innerHTML = '<div class="empty">No agents running. <span class="hint-inline">Type to start one.</span></div>';
+      });
+      return;
     }
+    if (listState && listState.kind === "rows") {
+      reconcileList(listState, all, (r) => r.thread.key, createThreadRow, updateThreadRow, false);
+      return;
+    }
+    const wasEmpty = lastStageKey === "" || lastStageKey === "none";
+    lastStageKey = "rows";
+    clearListState();
+    const rowsEl = document.createElement("div");
+    rowsEl.className = "rows";
+    const view = swapStageView(wasEmpty, false, (v) => { v.appendChild(rowsEl); });
+    listState = { kind: "rows", view, rowsEl, entries: new Map() };
+    reconcileList(listState, all, (r) => r.thread.key, createThreadRow, updateThreadRow, true);
+    if (rowsObserver) { rowsObserver.disconnect(); rowsObserver.observe(rowsEl); }
   }
 
   const rowsObserver = typeof ResizeObserver === "function"
@@ -1353,10 +2167,44 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     return "collapse";
   }
 
+  let lastCompact = null;
+
+  function openPanelHeight() {
+    if (!listState || !listState.rowsEl.isConnected || !hasPresenceAnimation()) {
+      return Math.ceil(panel.offsetHeight);
+    }
+    let rowsSum = 0;
+    let count = 0;
+    for (const child of listState.rowsEl.children) {
+      const entry = listState.entries.get(child.dataset.rowKey);
+      if (!entry) continue;
+      if (entry.phase === "exit") {
+        if (entry.closing) continue;
+        rowsSum += entry.targetHeight;
+        count += 1;
+      } else if (entry.phase === "enter") {
+        rowsSum += entry.targetHeight;
+        count += 1;
+      } else {
+        rowsSum += child.getBoundingClientRect().height;
+        count += 1;
+      }
+    }
+    const targetRowsH = Math.min(384, rowsSum + Math.max(0, count - 1) * 2);
+    const chromeH = panel.getBoundingClientRect().height - listState.rowsEl.getBoundingClientRect().height;
+    return Math.round(chromeH + targetRowsH);
+  }
+
+  function syncOpenGeometry() {
+    if (mode !== "open" || !lastCompact) return;
+    applyGeometry(lastCompact);
+  }
+
   function applyGeometry(c) {
+    lastCompact = c;
     // The voice layout takes its final width before it is measured, so captions wrap once.
     if (mode === "voice" || mode === "voice-open") root.style.setProperty("--voice-w", M.shellGeometry(mode, c, metrics, 0).width + "px");
-    const contentH = mode === "open" ? Math.ceil(panel.offsetHeight)
+    const contentH = mode === "open" ? openPanelHeight()
       : mode === "voice" || mode === "voice-open" ? Math.ceil(voiceEl.offsetHeight) : 0;
     const g = M.shellGeometry(mode, c, metrics, contentH);
     root.style.setProperty("--bar-h", metrics.notchHeight + "px");
@@ -1470,7 +2318,10 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
         const height = entry.target.offsetHeight;
         if (heights.get(entry.target) !== height) { heights.set(entry.target, height); grew = true; }
       }
-      if (grew && (mode === "open" || mode === "voice" || mode === "voice-open")) { lastGeometryKey = ""; render(); }
+      if (grew && (mode === "open" || mode === "voice" || mode === "voice-open")) {
+        if (mode === "open" && hasPresenceAnimation()) syncOpenGeometry();
+        else { lastGeometryKey = ""; render(); }
+      }
     });
     regrow.observe(panel);
     regrow.observe(voiceEl);

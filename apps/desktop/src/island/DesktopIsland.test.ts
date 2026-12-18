@@ -72,16 +72,35 @@ describe("Matter Island document", () => {
     ).toBe("open");
   });
 
-  it("moves on spring-sampled linear() easings and never loops an animation", () => {
+  it("moves on spring-sampled linear() easings and loops only the open/HUD live-text glint", () => {
     const html = buildIslandHtml();
     expect(html).toMatch(/--island-ease-expand: linear\(0, [^)]*, 1\);/);
     expect(html).toMatch(/--island-ease-collapse: linear\(/);
     expect(html).toContain("var(--island-ease-hover)");
-    expect(html).not.toMatch(/animation:[^;]*infinite/);
+    const infiniteRules = html.match(/animation:[^;]*infinite/g) ?? [];
+    expect(infiniteRules.length).toBeGreaterThan(0);
+    for (const rule of infiniteRules) {
+      expect(rule).toMatch(
+        /matter-shimmer\s+var\(--matter-shimmer-time,\s*1\.48s\)\s+steps\(var\(--matter-shimmer-steps,\s*89\)\)/,
+      );
+    }
     expect(html).not.toMatch(/animation-iteration-count:\s*infinite/);
-    // Reduced motion zeroes every spring duration.
+    expect(html).toContain(
+      ".mode-open [data-matter-shimmer],\n    .mode-hud [data-matter-shimmer]",
+    );
+    expect(html).toContain("@keyframes matter-live-out");
+    expect(html).toContain("@keyframes matter-live-in");
+    expect(html).toContain("@keyframes island-row-open");
+    expect(html).toContain("@keyframes island-row-close");
+    // Reduced motion zeroes every spring duration and keeps 1 ms animationend handshakes.
     expect(html).toMatch(
       /prefers-reduced-motion: reduce\) \{\s*:root \{ --island-dur-expand: 0ms;/,
+    );
+    expect(html).toContain(
+      ".matter-live-out { opacity: 0; animation: matter-live-out 1ms forwards; }",
+    );
+    expect(html).toContain(
+      '.row[data-presence="exit"] { animation: island-row-close 1ms forwards; }',
     );
   });
 

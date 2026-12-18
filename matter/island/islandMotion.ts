@@ -46,6 +46,34 @@ export const ISLAND_CONTENT_TRANSITIONS = {
   press: 0.96,
 } as const;
 
+/** Live-text glint speed and fallback cycle, matching `matter/shimmer.css` and `matterShimmer.ts`. */
+export const ISLAND_SHIMMER = {
+  speedEmPerSec: 12.8,
+  extraTravelEm: 11.8,
+  fps: 60,
+  defaultTimeSec: 1.48,
+  defaultSteps: 89,
+} as const;
+
+/** Live-text swap timings in ms, matching `matter/shimmer.css`. */
+export const ISLAND_LIVE_TEXT = {
+  outMs: 100,
+  inDelayMs: 166.67,
+  inMs: 133.33,
+  shimmerDelayMs: 333.33,
+} as const;
+
+/** Row presence timings in ms, matching `mts-sub-*` in `matter/timeline-sidebar.css`. */
+export const ISLAND_ROW_PRESENCE = {
+  openMs: 280,
+  fadeMs: 160,
+  popMs: 380,
+  popDelayMs: 40,
+  leaveMs: 160,
+  closeMs: 240,
+  closeDelayMs: 60,
+} as const;
+
 export interface SampledSpringEasing {
   /** CSS `linear()` easing; values above 1 carry the overshoot. */
   readonly easing: string;
