@@ -101,7 +101,7 @@ function markStatusBarHost(footer: HTMLElement | null) {
 }
 
 /** The bar's part under the sidebar: Settings, in place of the sidebar's footer. */
-function StatusBarLead() {
+export function StatusBarLead() {
   const gt = useGT();
   const navigate = useNavigate();
   const onSettings = useLocation({

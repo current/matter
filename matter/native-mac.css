@@ -91,6 +91,7 @@ html[data-matter-native][data-theme-id]:not([data-theme-id=""]) {
       [data-slot="sidebar"],
       [data-sidebar-control],
       [data-matter-collapsed-header],
+      [data-matter-sidebar-rail],
       [data-matter-statusbar]
     ) {
     display: none !important;

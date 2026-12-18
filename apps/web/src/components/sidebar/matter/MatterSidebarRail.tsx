@@ -2,7 +2,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { openCommandPalette } from "../../../commandPaletteBus";
 import { shortcutLabelForCommand } from "../../../keybindings";
@@ -21,6 +21,7 @@ import {
   useMatterNeedsYouCount,
 } from "./MatterAttentionCycling.matter";
 import { CrewRailFaces } from "./MatterCrewBots";
+import { useMatterSidebarMorph } from "./matterSidebarMorph";
 import { useCrewBots } from "./MatterRailParts";
 import { MatterTip } from "./MatterSidebarParts";
 import {
@@ -86,10 +87,12 @@ export function MatterSidebarRail() {
   const { isMobile, open } = useSidebar();
   // Tests keep upstream's shell, with nothing beside the page when the sidebar is closed.
   if (isMobile || import.meta.env.MODE === "test") return null;
-  return <SidebarRail open={open} />;
+  return <MatterSidebarRailContent open={open} />;
 }
 
-function SidebarRail({ open }: { open: boolean }) {
+export function MatterSidebarRailContent({ open }: { open: boolean }) {
+  const railRef = useRef<HTMLElement | null>(null);
+  useMatterSidebarMorph(railRef, open);
   const gt = useGT();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -108,7 +111,10 @@ function SidebarRail({ open }: { open: boolean }) {
 
   return (
     <nav
-      ref={markRailHost}
+      ref={(node) => {
+        railRef.current = node;
+        return markRailHost(node);
+      }}
       className="msr"
       data-matter-sidebar-rail=""
       data-state={open ? "open" : "closed"}
@@ -120,14 +126,14 @@ function SidebarRail({ open }: { open: boolean }) {
         shortcut={shortcutLabelForCommand(keybindings, "chat.new")}
         onClick={startMatterNewThread}
       >
-        <ComposeGlyph />
+        <ComposeGlyph data-matter-morph-id="new-thread" />
       </RailItem>
       <RailItem
         label={gt`Search`}
         shortcut={shortcutLabelForCommand(keybindings, "commandPalette.toggle")}
         onClick={() => openCommandPalette()}
       >
-        <SearchGlyph />
+        <SearchGlyph data-matter-morph-id="search" />
       </RailItem>
       <RailItem
         label={gt`Needs you`}
@@ -137,7 +143,7 @@ function SidebarRail({ open }: { open: boolean }) {
         }
         onClick={runNextAttention}
       >
-        <InboxGlyph />
+        <InboxGlyph data-matter-morph-id="needs" />
         {badgePresence.entries.map((entry) => (
           <span
             key={entry.key}
@@ -170,7 +176,7 @@ function SidebarRail({ open }: { open: boolean }) {
         current={pathname === "/tasks"}
         onClick={() => void navigate({ to: "/tasks" })}
       >
-        <ChecklistGlyph />
+        <ChecklistGlyph data-matter-morph-id="tasks" />
       </RailItem>
       {designEnabled ? (
         <RailItem
@@ -178,7 +184,7 @@ function SidebarRail({ open }: { open: boolean }) {
           current={isMatterDesignPage(pathname)}
           onClick={() => void navigate({ to: MATTER_DESIGN_PATH })}
         >
-          <DesignGlyph />
+          <DesignGlyph data-matter-morph-id="design" />
         </RailItem>
       ) : null}
       <RailItem
@@ -186,7 +192,7 @@ function SidebarRail({ open }: { open: boolean }) {
         current={pathname === "/issues"}
         onClick={() => void navigate({ to: "/issues", search: readIssueListPreferences() })}
       >
-        <BoardGlyph />
+        <BoardGlyph data-matter-morph-id="issues" />
       </RailItem>
       <RailItem
         label={gt`Pull requests`}
@@ -195,14 +201,14 @@ function SidebarRail({ open }: { open: boolean }) {
           void navigate({ to: "/pull-requests", search: readPullRequestListPreferences() })
         }
       >
-        <PullRequestOpenGlyph />
+        <PullRequestOpenGlyph data-matter-morph-id="pull-requests" />
       </RailItem>
       <RailItem
         label={gt`Automations`}
         current={onAutomations}
         onClick={() => void navigate({ to: "/settings/scheduled-tasks" })}
       >
-        <ClockGlyph />
+        <ClockGlyph data-matter-morph-id="automations" />
       </RailItem>
       <CrewRailFaces
         rows={crew.rows}
@@ -217,7 +223,7 @@ function SidebarRail({ open }: { open: boolean }) {
         className="msr-set"
         onClick={() => (onSettings ? void navigateToMainApp() : void navigate({ to: "/settings" }))}
       >
-        <GearGlyph />
+        <GearGlyph data-matter-morph-id="settings" />
       </RailItem>
     </nav>
   );

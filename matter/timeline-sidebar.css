@@ -5,6 +5,8 @@
    Rules are scoped `.mts .mts-*` so they outrank `.mfs button { color: inherit }`. */
 
 .mts {
+  position: relative;
+  isolation: isolate;
   /* The contrast tokens carry Appearance's contrast boost; outside the app sidebar they fall back. */
   --mts-ink: var(--contrast-sidebar-foreground, var(--sidebar-foreground));
   --mts-nav: color-mix(in srgb, var(--mts-ink) 88%, transparent);
@@ -199,14 +201,27 @@ html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) 
    row has the same type; the card's 8px inset, 3px padding and 5px row padding keep icons on the
    16px rail and labels on the 38px rail, like the brand row and the list. */
 .mts .mts-nav {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
   margin: 6px 8px 8px;
   padding: 3px;
   border-radius: 13px;
+}
+
+/* Paint the raised card surface on ::before at z-index: -2 inside .mts's stacking context so
+   .msr-morph-pill (z-index: -1) glides above the card surface and below row icons and labels,
+   and expand/collapse can fade the card via composited opacity without animating box-shadow. */
+.mts .mts-nav::before {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
   background: var(--mts-card);
   box-shadow: var(--mts-card-edge);
+  pointer-events: none;
+  content: "";
 }
 
 .mts .mts-ni {

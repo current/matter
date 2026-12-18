@@ -14,8 +14,12 @@
   }
 
   /* The card's left edge moves between the open sidebar's width and the rail's: the sidebar gap
-     shrinks while this margin grows, both on the sidebar's curve (shell.css). */
-  [data-matter-rail-host][data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+     shrinks while this margin grows, both on the sidebar's curve (shell.css). Drag previews share
+     the same collapsed rail reservation so releasing a resize drag never snaps by 38px. */
+  [data-matter-rail-host]:is(
+      [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"]),
+      [data-sidebar-drag-state="collapsed"]
+    )[data-slot="sidebar-wrapper"]
     > main:where([data-slot="sidebar-inset"]) {
     margin-inline-start: var(--matter-rail-width);
   }
@@ -78,8 +82,19 @@
     --msr-edge: color-mix(in srgb, var(--msr-ink) 9%, transparent);
   }
 
-  /* While the sidebar is open its own rows take over; inert drops the rail from focus. */
+  /* While the sidebar is open its own rows take over; inert drops the rail from focus.
+     During resize drags, mirror the previewed drag state so release matches the preview. */
   .msr[data-state="open"] {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  [data-matter-rail-host][data-sidebar-drag-state="collapsed"] > .msr {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  [data-matter-rail-host][data-sidebar-drag-state="expanded"] > .msr {
     visibility: hidden;
     opacity: 0;
   }
@@ -160,32 +175,159 @@
     display: none;
   }
 
-  /* Beside the closed sidebar the bar's Settings is the rail's width, so it keeps its glyph on
-     the rail's column and its name for screen readers and the tooltip. */
-  [data-matter-rail-host][data-sidebar-state="collapsed"] > .msb-lead {
-    justify-content: center;
-    padding-inline: 0;
+  /* Anchor the status bar's Settings button on the 38px rail column (4px inset + 9px button pad
+     places the 12px gear at x=13..25px, centred on x=19px) in both expanded and collapsed states
+     so the gear never shifts while the sidebar morphs and its label fades beside it. */
+  [data-matter-rail-host] > .msb.msb-lead {
+    justify-content: flex-start;
+    padding-inline: 4px;
   }
 
-  [data-matter-rail-host][data-sidebar-state="collapsed"] > .msb-lead .msb-t {
+  [data-matter-rail-host] > .msb.msb-lead .msb-i {
+    max-width: 100%;
+    overflow: hidden;
+    padding-inline: 9px;
+  }
+
+  [data-matter-rail-host][data-matter-morph] > .msb.msb-lead .msb-t {
+    text-overflow: clip;
+  }
+
+  [data-matter-rail-host]:is(
+      [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"]),
+      [data-sidebar-drag-state="collapsed"]
+    ):not([data-matter-morph])
+    > .msb.msb-lead
+    .msb-t {
     display: none;
+  }
+
+  /* Continuous width morph (matterSidebarMorph.ts): keep the sidebar container anchored at left: 0
+     instead of sliding offscreen to -sidebarWidth, while WAAPI clips the Timeline body in lockstep
+     with the inset card's margin and glides shared icons between the sidebar and the 38px rail.
+     Resize drags ([data-sidebar-drag-state]) and post-drag settle stay instant. */
+  [data-matter-rail-host]:not([data-sidebar-drag-state])
+    [data-slot="sidebar"][data-side="left"]
+    > [data-slot="sidebar-container"] {
+    left: 0;
+    transition: none;
+  }
+
+  [data-matter-rail-host]:is([data-sidebar-drag-state], [data-matter-drag-settling])
+    > main:where([data-slot="sidebar-inset"]),
+  [data-matter-rail-host][data-matter-drag-settling]
+    [data-slot="sidebar"][data-side="left"]
+    > :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) {
+    transition: none !important;
+  }
+
+  [data-matter-rail-host][data-sidebar-state="collapsed"]:not([data-matter-morph]):not(
+      [data-sidebar-drag-state]
+    )
+    [data-slot="sidebar"][data-side="left"]
+    > [data-slot="sidebar-container"] {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* The open sidebar's own titlebar sits at left: 0, so the collapsed row never needs to linger. */
+  [data-matter-rail-host] > [data-matter-collapsed-header] {
+    transition: none;
+  }
+
+  [data-matter-rail-host][data-matter-morph="collapsing"]
+    [data-slot="sidebar"][data-side="left"]
+    > [data-slot="sidebar-container"] {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: none;
+  }
+
+  [data-matter-rail-host][data-matter-morph="collapsing"]
+    [data-slot="sidebar"][data-side="left"]
+    [data-matter-chrome-header] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  [data-matter-rail-host][data-matter-morph="expanding"]
+    [data-slot="sidebar"][data-side="left"]
+    > [data-slot="sidebar-container"] {
+    z-index: 14;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  [data-matter-rail-host][data-matter-morph] .msr {
+    z-index: 15;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* Overflow opens only during non-scrolled collapse while icons glide across the 38px column
+     into the rail. When the rail is scrolled (collapse) or expanding, keep overflow-y: auto so
+     scrollTop never resets and widen the scrollport to the open sidebar width with identical 4px
+     left inset (x=19px center) so glyphs, fading badges, and Crew rings stay unclipped horizontally
+     while remaining vertically clipped. */
+  [data-matter-rail-host][data-matter-morph="collapsing"] .msr:not([data-morph-scrolled]) {
+    overflow: visible;
+    clip-path: inset(0px -100vw 0px 0px);
+  }
+
+  [data-matter-rail-host][data-matter-morph="collapsing"] .msr[data-morph-scrolled],
+  [data-matter-rail-host][data-matter-morph="expanding"] .msr {
+    width: var(--sidebar-width, 16rem);
+    align-items: flex-start;
+    padding-left: calc((var(--matter-rail-width) - 30px) / 2);
+    overflow-x: hidden;
+    overflow-y: auto;
+    pointer-events: none;
+  }
+
+  [data-matter-rail-host][data-matter-morph="collapsing"] .msr[data-morph-scrolled] > .msr-sep,
+  [data-matter-rail-host][data-matter-morph="expanding"] .msr > .msr-sep {
+    margin-left: 7px;
+  }
+
+  [data-matter-rail-host][data-matter-morph] [data-morph-hidden] {
+    visibility: hidden !important;
+    opacity: 0 !important;
+    transition: none !important;
+  }
+
+  [data-matter-rail-host][data-matter-morph="expanding"] [data-morph-ring-only] {
+    visibility: hidden !important;
+    transition: none !important;
+  }
+
+  [data-matter-rail-host][data-matter-morph="expanding"] [data-morph-ring-only] .mcb-ring {
+    visibility: visible !important;
+  }
+
+  [data-matter-rail-host][data-matter-morph] [data-morph-dot-hidden]::after {
+    opacity: 0 !important;
+  }
+
+  [data-matter-rail-host][data-matter-morph] [data-morph-pill-hidden] {
+    background: transparent !important;
+    box-shadow: none !important;
+    transition: none !important;
+  }
+
+  /* Mounted inside .mts (isolation: isolate) at z-index: -1 so it paints above .mts-nav::before
+     (z-index: -2) and below row icons and labels (z-index: auto) on both collapse and expand. */
+  .msr-morph-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    pointer-events: none;
+    contain: strict;
   }
 }
 
-/* Out after the sidebar's slide has cleared the rail's column, in before it covers it. */
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-  .msr {
-    transition:
-      opacity 140ms var(--matter-sidebar-ease) 120ms,
-      visibility 0s linear 120ms;
-  }
-
-  .msr[data-state="open"] {
-    transition:
-      opacity 100ms ease,
-      visibility 0s linear 100ms;
-  }
-
   .msr-i {
     transition:
       background-color 120ms ease,

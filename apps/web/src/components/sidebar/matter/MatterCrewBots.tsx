@@ -284,12 +284,14 @@ function CrewFace({
   size,
   rail = false,
   hold = false,
+  morphId,
 }: {
   row: CrewRow;
   digest: BotDigest;
   size: number;
   rail?: boolean;
   hold?: boolean;
+  morphId?: string | undefined;
 }) {
   const { ring, unread, muted } = faceState(row, digest);
   const mark = !rail
@@ -311,6 +313,7 @@ function CrewFace({
   return (
     <span
       className="mcb-face"
+      data-matter-morph-id={morphId}
       data-ring={rail ? (ring ?? undefined) : undefined}
       data-cut={activeCut}
       data-muted={muted ? "" : undefined}
@@ -646,7 +649,13 @@ export function CrewBotRow({
           onContextMenu={(event) => void showMenu(event)}
           onKeyDown={openContextMenuFromKeyboard}
         >
-          <CrewFace row={row} digest={digest} size={26} hold={leaving} />
+          <CrewFace
+            row={row}
+            digest={digest}
+            size={26}
+            hold={leaving}
+            morphId={leaving ? undefined : `bot:${row.key}`}
+          />
           <span className="mcb-txt">
             <span className="mcb-l1">
               <span className="mcb-n">{row.displayName}</span>
@@ -844,7 +853,14 @@ function RailFace({
         onContextMenu={(event) => void showMenu(event)}
         onKeyDown={openContextMenuFromKeyboard}
       >
-        <CrewFace row={row} digest={digest} size={22} rail hold={leaving} />
+        <CrewFace
+          row={row}
+          digest={digest}
+          size={22}
+          rail
+          hold={leaving}
+          morphId={leaving ? undefined : `bot:${row.key}`}
+        />
       </Link>
     </MatterTip>
   );
