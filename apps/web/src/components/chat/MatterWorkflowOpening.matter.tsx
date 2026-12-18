@@ -18,7 +18,7 @@ import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
 import { use, useState } from "react";
 
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { MatterLiveText } from "../matter/MatterLiveText";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
@@ -179,53 +179,59 @@ function MatterWorkflowSteps(props: {
   const phasePresence = useMatterPresence(props.phases, (phase) => String(phase.index));
   return (
     <div data-matter-workflow-steps>
-      {phasePresence.entries.map(({ key, item: phase, phase: presencePhase }) => (
-        <section
-          key={key}
-          ref={(element) => {
-            if (presencePhase === "enter") {
-              endWithoutAnimation(element?.firstElementChild ?? null, "matter-sub-row-pop", () =>
-                phasePresence.entered(key),
-              );
-            } else if (presencePhase === "exit") {
-              endWithoutAnimation(element, "matter-sub-row-close", () => phasePresence.exited(key));
+      {phasePresence.entries.map(({ key, item: phase, phase: presencePhase }) => {
+        const leaving = presencePhase === "exit";
+        return (
+          <section
+            key={key}
+            ref={(element) =>
+              attachPresenceMotion(
+                element,
+                presencePhase === "enter" ? "open" : leaving ? "close" : null,
+                presencePhase === "enter" ? "matter-sub-row-open" : "matter-sub-row-close",
+                presencePhase === "enter" || leaving
+                  ? () => (leaving ? phasePresence.exited(key) : phasePresence.entered(key))
+                  : undefined,
+                {
+                  endName:
+                    presencePhase === "enter" ? "matter-sub-enter-done" : "matter-sub-row-close",
+                },
+              )
             }
-          }}
-          aria-label={gt`${{ title: phase.title }} phase`}
-          data-matter-workflow-phase
-          data-presence={presencePhase === "steady" ? undefined : presencePhase}
-          inert={presencePhase === "exit" || undefined}
-          onAnimationEnd={(event) => {
-            if (presencePhase === "enter" && event.animationName === "matter-sub-row-pop") {
-              phasePresence.entered(key);
-            } else if (
-              presencePhase === "exit" &&
-              event.target === event.currentTarget &&
-              event.animationName === "matter-sub-row-close"
-            ) {
-              phasePresence.exited(key);
-            }
-          }}
-        >
-          <h4 data-matter-workflow-phase-heading>
-            <span data-matter-workflow-phase-title data-thread-find-text="true">
-              {phase.title}
-            </span>
-            <MatterLiveText
-              data-matter-workflow-phase-count
-              text={`${phase.settledCount}/${phase.members.length}`}
+            aria-label={gt`${{ title: phase.title }} phase`}
+            data-matter-workflow-phase
+            data-presence={presencePhase === "steady" ? undefined : presencePhase}
+            inert={leaving || undefined}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (presencePhase === "enter" && event.animationName === "matter-sub-enter-done") {
+                phasePresence.entered(key);
+              } else if (leaving && event.animationName === "matter-sub-row-close") {
+                phasePresence.exited(key);
+              }
+            }}
+          >
+            <h4 data-matter-workflow-phase-heading>
+              <span data-matter-workflow-phase-title data-thread-find-text="true">
+                {phase.title}
+              </span>
+              <MatterLiveText
+                data-matter-workflow-phase-count
+                text={`${phase.settledCount}/${phase.members.length}`}
+                hold={leaving}
+              />
+            </h4>
+            <MatterWorkflowMemberList
+              members={phase.members}
+              environmentId={props.environmentId}
+              providerInstanceId={props.providerInstanceId}
+              providers={props.providers}
+              driver={props.driver}
+              onOpenThread={props.onOpenThread}
             />
-          </h4>
-          <MatterWorkflowMemberList
-            members={phase.members}
-            environmentId={props.environmentId}
-            providerInstanceId={props.providerInstanceId}
-            providers={props.providers}
-            driver={props.driver}
-            onOpenThread={props.onOpenThread}
-          />
-        </section>
-      ))}
+          </section>
+        );
+      })}
       {props.unphasedMembers.length > 0 ? (
         <MatterWorkflowMemberList
           members={props.unphasedMembers}
@@ -253,43 +259,46 @@ function MatterWorkflowMemberList(props: {
   if (providerInstanceId === null) return <ul role="list" />;
   return (
     <ul role="list">
-      {presence.entries.map(({ key, item: member, phase }) => (
-        <li
-          key={key}
-          ref={(element) => {
-            if (phase === "enter") {
-              endWithoutAnimation(element?.firstElementChild ?? null, "matter-sub-row-pop", () =>
-                presence.entered(key),
-              );
-            } else if (phase === "exit") {
-              endWithoutAnimation(element, "matter-sub-row-close", () => presence.exited(key));
+      {presence.entries.map(({ key, item: member, phase }) => {
+        const leaving = phase === "exit";
+        return (
+          <li
+            key={key}
+            ref={(element) =>
+              attachPresenceMotion(
+                element,
+                phase === "enter" ? "open" : leaving ? "close" : null,
+                phase === "enter" ? "matter-sub-row-open" : "matter-sub-row-close",
+                phase === "enter" || leaving
+                  ? () => (leaving ? presence.exited(key) : presence.entered(key))
+                  : undefined,
+                { endName: phase === "enter" ? "matter-sub-enter-done" : "matter-sub-row-close" },
+              )
             }
-          }}
-          data-matter-subagent-item
-          data-presence={phase === "steady" ? undefined : phase}
-          inert={phase === "exit" || undefined}
-          onAnimationEnd={(event) => {
-            if (phase === "enter" && event.animationName === "matter-sub-row-pop") {
-              presence.entered(key);
-            } else if (
-              phase === "exit" &&
-              event.target === event.currentTarget &&
-              event.animationName === "matter-sub-row-close"
-            ) {
-              presence.exited(key);
-            }
-          }}
-        >
-          <MatterWorkflowMemberRow
-            member={member}
-            environmentId={props.environmentId}
-            providerInstanceId={providerInstanceId}
-            providers={props.providers}
-            driver={props.driver}
-            onOpenThread={props.onOpenThread}
-          />
-        </li>
-      ))}
+            data-matter-subagent-item
+            data-presence={phase === "steady" ? undefined : phase}
+            inert={leaving || undefined}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (phase === "enter" && event.animationName === "matter-sub-enter-done") {
+                presence.entered(key);
+              } else if (leaving && event.animationName === "matter-sub-row-close") {
+                presence.exited(key);
+              }
+            }}
+          >
+            <MatterWorkflowMemberRow
+              member={member}
+              environmentId={props.environmentId}
+              providerInstanceId={providerInstanceId}
+              providers={props.providers}
+              driver={props.driver}
+              leaving={leaving}
+              onOpenThread={props.onOpenThread}
+            />
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -300,6 +309,7 @@ function MatterWorkflowMemberRow(props: {
   readonly providerInstanceId: ProviderInstanceId;
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly driver: ProviderDriverKind | undefined;
+  readonly leaving?: boolean;
   readonly onOpenThread: (threadId: string, intent?: SideThreadOpenIntent) => void;
 }) {
   const gt = useGT();
@@ -321,6 +331,7 @@ function MatterWorkflowMemberRow(props: {
       status={member.status}
       elapsed={member.startedAt ? <AgentElapsed agent={member} /> : null}
       openable={threadId !== null}
+      leaving={props.leaving === true}
     />
   );
   return (

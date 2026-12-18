@@ -546,18 +546,33 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
     animation: matter-sub-row-fade 133.33ms linear 166.67ms backwards;
   }
 
+  [data-matter-subagent-count] {
+    transform-origin: left center;
+    transition:
+      opacity 240ms cubic-bezier(0.32, 0.72, 0, 1),
+      scale 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
   [data-matter-subagent-count][data-presence="enter"] {
     min-width: 0;
     interpolate-size: allow-keywords;
     overflow: clip;
-    transform-origin: left center;
     animation: matter-sub-count-in 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+  @starting-style {
+    [data-matter-subagent-count][data-presence="enter"] {
+      opacity: 0;
+      scale: 0.9;
+    }
   }
   [data-matter-subagent-count][data-presence="exit"] {
     min-width: 0;
     interpolate-size: allow-keywords;
     overflow: clip;
-    transform-origin: left center;
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 200ms cubic-bezier(0.32, 0.72, 0, 1),
+      scale 200ms cubic-bezier(0.32, 0.72, 0, 1);
     animation: matter-sub-count-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
   }
 
@@ -585,29 +600,46 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
     animation: matter-sub-batch-close 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
+  [data-matter-subagent-item] > *,
+  [data-matter-workflow-phase] > * {
+    transform-origin: left center;
+    transition:
+      background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 160ms linear 40ms,
+      scale 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms,
+      translate 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms;
+  }
   [data-matter-subagent-item][data-presence="enter"],
   [data-matter-workflow-phase][data-presence="enter"] {
     interpolate-size: allow-keywords;
     overflow: clip;
-    animation: matter-sub-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
-  }
-  [data-matter-subagent-item][data-presence="enter"] > *,
-  [data-matter-workflow-phase][data-presence="enter"] > * {
-    transform-origin: left center;
     animation:
-      matter-sub-row-fade 160ms linear 40ms backwards,
-      matter-sub-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+      matter-sub-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      matter-sub-enter-done 420ms linear;
+  }
+  @starting-style {
+    [data-matter-subagent-item][data-presence="enter"] > *,
+    [data-matter-workflow-phase][data-presence="enter"] > * {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 3px;
+    }
   }
   [data-matter-subagent-item][data-presence="exit"],
   [data-matter-workflow-phase][data-presence="exit"] {
     interpolate-size: allow-keywords;
     overflow: clip;
+    pointer-events: none;
     animation: matter-sub-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
   [data-matter-subagent-item][data-presence="exit"] > *,
   [data-matter-workflow-phase][data-presence="exit"] > * {
-    transform-origin: left center;
-    animation: matter-sub-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
+      scale 160ms cubic-bezier(0.4, 0, 1, 1);
   }
   [data-matter-subagent-item][data-presence="exit"] [data-matter-shimmer] {
     animation: none;
@@ -646,9 +678,9 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   [data-matter-subagent-count][data-presence="exit"] {
     animation: matter-sub-count-out 1ms forwards;
   }
-  [data-matter-subagent-item][data-presence="enter"] > *,
-  [data-matter-workflow-phase][data-presence="enter"] > * {
-    animation: matter-sub-row-pop 1ms;
+  [data-matter-subagent-item][data-presence="enter"],
+  [data-matter-workflow-phase][data-presence="enter"] {
+    animation: matter-sub-enter-done 1ms;
   }
   [data-matter-subagent-item][data-presence="exit"],
   [data-matter-workflow-phase][data-presence="exit"] {
@@ -656,18 +688,19 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   }
 }
 
+@keyframes matter-sub-enter-done {
+  from {
+    opacity: 1;
+  }
+}
 @keyframes matter-sub-count-in {
   from {
     width: 0;
-    opacity: 0;
-    scale: 0.9;
   }
 }
 @keyframes matter-sub-count-out {
   to {
     width: 0;
-    opacity: 0;
-    scale: 0.94;
   }
 }
 @keyframes matter-sub-batch-open {
@@ -695,24 +728,11 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
 @keyframes matter-sub-row-close {
   to {
     height: 0;
-    opacity: 0;
   }
 }
 @keyframes matter-sub-row-fade {
   from {
     opacity: 0;
-  }
-}
-@keyframes matter-sub-row-pop {
-  from {
-    scale: 0.9;
-    translate: 0 3px;
-  }
-}
-@keyframes matter-sub-row-leave {
-  to {
-    opacity: 0;
-    scale: 0.94;
   }
 }
 

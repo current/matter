@@ -16,7 +16,7 @@ import { part, plural, useGT } from "gt-react";
 import { BotIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { measureShimmer } from "../../lib/matterShimmer";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
@@ -98,11 +98,13 @@ export function MatterSubagentRowContent(props: {
   readonly event?: { readonly label: string; readonly timestamp: string } | undefined;
   readonly elapsed: ReactNode;
   readonly openable: boolean;
+  readonly leaving?: boolean;
 }) {
   const gt = useGT();
   const provider = useMatterSubagentProvider(props);
   const tone = matterSubagentTone(props.status);
-  const running = tone === "running" && !props.attention;
+  const leaving = props.leaving === true;
+  const running = tone === "running" && !props.attention && !leaving;
   const meta = props.remote ? gt`on ${{ environment: props.remote.label }}` : provider.account;
   const settledPathDetail =
     !running && props.detail !== null && props.detail.includes("/") && !props.detail.includes(" ");
@@ -149,12 +151,12 @@ export function MatterSubagentRowContent(props: {
             data-detail-enter={detailArrived || undefined}
             hidden={props.detail === null}
           >
-            <MatterLiveText text={props.detail ?? ""} live={glint === "detail"} />
+            <MatterLiveText text={props.detail ?? ""} live={glint === "detail"} hold={leaving} />
           </span>
         )}
       </span>
       <span data-matter-subagent-state data-tone={props.event ? "event" : tone}>
-        <MatterLiveText data-matter-subagent-state-label text={stateLabel} />
+        <MatterLiveText data-matter-subagent-state-label text={stateLabel} hold={leaving} />
         {props.event ? (
           <span data-matter-subagent-time>{props.event.timestamp}</span>
         ) : tone === "idle" ? null : (
@@ -222,28 +224,31 @@ export function MatterSubagentTally(props: {
   }
   const presence = useMatterPresence(tally, (item) => item.tone);
   return presence.entries.map(({ key, item, phase }) => {
-    const text = phase === "exit" ? (lastText.get(key) ?? item.text) : item.text;
+    const leaving = phase === "exit";
+    const text = leaving ? (lastText.get(key) ?? item.text) : item.text;
     return (
       <span
         key={key}
-        ref={(element) => {
-          if (phase === "enter" || phase === "exit") {
-            const name = phase === "enter" ? "matter-sub-count-in" : "matter-sub-count-out";
-            endWithoutAnimation(element, name, () =>
-              phase === "exit" ? presence.exited(key) : presence.entered(key),
-            );
-          }
-        }}
+        ref={(element) =>
+          attachPresenceMotion(
+            element,
+            phase === "enter" ? "open" : leaving ? "close" : null,
+            phase === "enter" ? "matter-sub-count-in" : "matter-sub-count-out",
+            phase === "enter" || leaving
+              ? () => (leaving ? presence.exited(key) : presence.entered(key))
+              : undefined,
+          )
+        }
         data-matter-subagent-count
         data-tone={item.tone}
         data-presence={phase === "steady" ? undefined : phase}
         onAnimationEnd={(event) => {
           if (event.target !== event.currentTarget || phase === "steady") return;
-          if (phase === "exit") presence.exited(key);
+          if (leaving) presence.exited(key);
           else presence.entered(key);
         }}
       >
-        <MatterLiveText text={text} live={item.tone === "running" && phase !== "exit"} />
+        <MatterLiveText text={text} live={item.tone === "running" && !leaving} hold={leaving} />
       </span>
     );
   });

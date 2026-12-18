@@ -333,7 +333,7 @@ function BranchItem({
       }}
     >
       <GitBranchIcon aria-hidden />
-      <MatterLiveText className="msb-t" text={active.branch} />
+      <MatterLiveText className="msb-t" text={active.branch} hold={leaving} />
     </Item>
   );
 }
@@ -381,7 +381,7 @@ function ContextItem({
       label={gt`Context window ${{ percent }}% full`}
       open={!leaving && openKey === threadKey}
       onOpenChange={(next) => setOpenKey(next ? threadKey : null)}
-      trigger={<Meter label={gt`Context`} percent={percent} />}
+      trigger={<Meter label={gt`Context`} percent={percent} hold={leaving} />}
     >
       <div className="msb-pop-pad">
         <ThreadDetailsContext usage={activeUsage} />
@@ -398,12 +398,27 @@ function MeterTrack({ percent }: { percent: number }) {
   );
 }
 
-function Meter({ label, mark, percent }: { label: string; mark?: ReactElement; percent: number }) {
+function Meter({
+  label,
+  mark,
+  percent,
+  hold = false,
+}: {
+  label: string;
+  mark?: ReactElement;
+  percent: number;
+  hold?: boolean;
+}) {
   return (
     <>
       {mark ?? <span className="msb-q">{label}</span>}
       <MeterTrack percent={percent} />
-      <MatterLiveText className="msb-t" data-tone={percentTone(percent)} text={`${percent}%`} />
+      <MatterLiveText
+        className="msb-t"
+        data-tone={percentTone(percent)}
+        text={`${percent}%`}
+        hold={hold}
+      />
     </>
   );
 }
@@ -565,7 +580,7 @@ function PhoneCallItem({
       <MatterTip label={label} side="top">
         <PopoverTrigger render={<button type="button" className="msb-i" aria-label={label} />}>
           <PhoneIcon aria-hidden data-matter-statusbar-call="" />
-          <MatterLiveText className="msb-t" text={gt`${{ count }} calls`} />
+          <MatterLiveText className="msb-t" text={gt`${{ count }} calls`} hold={leaving} />
           {statePresence.entries.map((entry) => (
             <StatusBarInlineSlot
               key={entry.key}
@@ -627,6 +642,7 @@ function MultiCallStateText({
       className={shown.reconnecting ? "msb-t msb-q msb-call-time" : "msb-t msb-call-asks"}
       text={shown.text}
       live={live}
+      hold={leaving}
       data-live={live ? "" : undefined}
     />
   );
@@ -717,6 +733,7 @@ function SingleCallStateText({
       className={shown.asking ? "msb-t msb-call-asks" : "msb-t msb-q msb-call-time"}
       text={shown.text}
       live={live}
+      hold={leaving}
       data-live={live ? "" : undefined}
     />
   );
@@ -797,6 +814,7 @@ function LiveCallListRow({
         data-tone={asking ? "warn" : undefined}
         text={asking ? gt`Asks you` : status}
         live={live}
+        hold={leaving}
       />
       <CallElapsed call={call} />
     </button>
@@ -827,6 +845,7 @@ function UsageMeterSlot({
     <Meter
       label={shown.providerName}
       percent={shown.usedPercent}
+      hold={leaving}
       mark={
         <span className="msb-mark">
           <MatterProviderMark driver={shown.driver} />

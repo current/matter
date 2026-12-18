@@ -6,7 +6,7 @@ import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { memo, use, useState } from "react";
 
-import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
+import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { environmentThreadDetails } from "../../state/threads";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { AgentElapsed } from "./AgentElapsed";
@@ -147,26 +147,25 @@ function MatterSubagentBatchList({
         return (
           <div
             key={key}
-            ref={(element) => {
-              if (phase === "enter") {
-                endWithoutAnimation(element?.firstElementChild ?? null, "matter-sub-row-pop", () =>
-                  presence.entered(key),
-                );
-              } else if (phase === "exit") {
-                endWithoutAnimation(element, "matter-sub-row-close", () => presence.exited(key));
-              }
-            }}
+            ref={(element) =>
+              attachPresenceMotion(
+                element,
+                phase === "enter" ? "open" : leaving ? "close" : null,
+                phase === "enter" ? "matter-sub-row-open" : "matter-sub-row-close",
+                phase === "enter" || leaving
+                  ? () => (leaving ? presence.exited(key) : presence.entered(key))
+                  : undefined,
+                { endName: phase === "enter" ? "matter-sub-enter-done" : "matter-sub-row-close" },
+              )
+            }
             data-matter-subagent-item
             data-presence={phase === "steady" ? undefined : phase}
             inert={leaving || undefined}
             onAnimationEnd={(event) => {
-              if (phase === "enter" && event.animationName === "matter-sub-row-pop") {
+              if (event.target !== event.currentTarget) return;
+              if (phase === "enter" && event.animationName === "matter-sub-enter-done") {
                 presence.entered(key);
-              } else if (
-                phase === "exit" &&
-                event.target === event.currentTarget &&
-                event.animationName === "matter-sub-row-close"
-              ) {
+              } else if (leaving && event.animationName === "matter-sub-row-close") {
                 presence.exited(key);
               }
             }}
