@@ -3,6 +3,7 @@ import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
+import { endWithoutAnimation, type MatterPresencePhase } from "../../../lib/matterPresence";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CloudGlyph } from "./MatterTimelineIcons";
 import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
@@ -42,14 +43,38 @@ const linkProps = (run: MatterCloudRun) =>
   }) as const;
 
 /** The Timeline's active subagent row. */
-export function MatterTimelineCloudRunRow({ run, nowMs }: { run: MatterCloudRun; nowMs: number }) {
+export function MatterTimelineCloudRunRow({
+  run,
+  nowMs,
+  presence,
+  onPresenceEnd,
+}: {
+  run: MatterCloudRun;
+  nowMs: number;
+  presence?: MatterPresencePhase;
+  onPresenceEnd?: (phase: MatterPresencePhase) => void;
+}) {
   const row = useCloudRunRow(run, nowMs);
+  const leaving = presence === "exit";
   return (
     <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mts-sub-open" : "mts-sub-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd?.(presence));
+        }
+      }}
       className="mts-sub"
       data-matter-cloud-run={run.id}
       data-state={run.state}
       data-active={row.active ? "" : undefined}
+      data-presence={presence === "steady" ? undefined : presence}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && presence !== undefined) {
+          onPresenceEnd?.(presence);
+        }
+      }}
     >
       <Link
         {...linkProps(run)}
@@ -64,7 +89,7 @@ export function MatterTimelineCloudRunRow({ run, nowMs }: { run: MatterCloudRun;
       <span className="mts-st">{run.title}</span>
       <MatterSubagentStepText
         text={row.step}
-        live={!row.needsInput && run.waitsOn !== "agent"}
+        live={!leaving && !row.needsInput && run.waitsOn !== "agent"}
         tone={row.needsInput ? "needs" : "running"}
       />
     </li>

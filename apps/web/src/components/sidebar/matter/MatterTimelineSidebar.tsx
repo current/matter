@@ -8,6 +8,7 @@ import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-reac
 import {
   Fragment,
   useState,
+  type AnimationEvent as ReactAnimationEvent,
   type CSSProperties,
   type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -131,6 +132,7 @@ import {
   type MatterPresencePhase,
   useMatterPresence,
 } from "../../../lib/matterPresence";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { MatterSubagentStepText, useMatterSubagentStep } from "./MatterTimelineSubagentStep.matter";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
@@ -182,7 +184,9 @@ function moveRowFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
   const { key, target } = event;
   if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
   if (!(target instanceof HTMLElement) || !target.matches(ROW_FOCUS_STOPS)) return;
-  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(ROW_FOCUS_STOPS)];
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(ROW_FOCUS_STOPS)].filter(
+    (stop) => !stop.closest("[inert]"),
+  );
   const next =
     key === "Home"
       ? stops[0]
@@ -364,16 +368,76 @@ function TimelineProjectIcon({
   );
 }
 
+type TimelineMarkKind = "needs" | "quiet" | "running" | "background" | "failed" | "unread";
+
+function renderStatusMark(kind: TimelineMarkKind) {
+  switch (kind) {
+    case "needs":
+      return <span className="mts-need" aria-hidden />;
+    case "quiet":
+      return <StalledGlyph className="mlf-wait" />;
+    case "running":
+      return <SpinnerGlyph className="mts-spin" />;
+    case "background":
+      return <WaitingGlyph className="mlf-wait" />;
+    case "failed":
+      return <span className="mts-fail" aria-hidden />;
+    case "unread":
+      return <span className="mts-unread" aria-hidden />;
+  }
+}
+
+function TimelineStatusMark({ kind }: { kind: TimelineMarkKind | null }) {
+  const [shown, setShown] = useState(kind);
+  const [leaving, setLeaving] = useState<TimelineMarkKind | null>(null);
+  const [swaps, setSwaps] = useState(0);
+  if (kind !== shown) {
+    setLeaving(shown);
+    setShown(kind);
+    setSwaps(swaps + 1);
+  }
+  if (shown === null && leaving === null) return null;
+  return (
+    <span className="mlf-mark" data-tone={shown ?? leaving ?? undefined}>
+      {leaving !== null ? (
+        <span
+          key={`out:${swaps}`}
+          ref={(element) => endWithoutAnimation(element, "mlf-mark-out", () => setLeaving(null))}
+          className="mlf-mark-item mlf-mark-out"
+          data-tone={leaving}
+          aria-hidden
+          onAnimationEnd={(event) => {
+            if (event.animationName === "mlf-mark-out") setLeaving(null);
+          }}
+        >
+          {renderStatusMark(leaving)}
+        </span>
+      ) : null}
+      {shown !== null ? (
+        <span
+          key={`in:${swaps}`}
+          className={swaps > 0 ? "mlf-mark-item mlf-mark-in" : "mlf-mark-item"}
+          data-tone={shown}
+        >
+          {renderStatusMark(shown)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function TimelineRow({
   model,
   item,
   density,
   context,
+  leaving = false,
 }: {
   model: MatterSidebarModel;
   item: MatterThreadItem;
   density: MatterTimelineSection["density"];
   context: TimelineRowContext;
+  leaving?: boolean;
 }) {
   const gt = useGT();
   const active = item.key === model.activeThreadKey;
@@ -386,10 +450,10 @@ function TimelineRow({
   const kind = workspaceKind(item);
   const pr = item.pullRequest;
   const PrGlyph = pr === null ? null : PR_GLYPH[pr.state];
-  const revealKey = active ? item.key : holdsActive ? model.activeThreadKey : null;
-  const jumpLabel = context.jumpLabels?.get(item.key);
+  const revealKey = leaving ? null : active ? item.key : holdsActive ? model.activeThreadKey : null;
+  const jumpLabel = leaving ? undefined : context.jumpLabels?.get(item.key);
   const cloud = item.cloud != null;
-  const quietSince = useMatterNoActivity(item.ref, state.tone === "running" && !cloud);
+  const quietSince = useMatterNoActivity(item.ref, !leaving && state.tone === "running" && !cloud);
   const quietFor = quietSince === null ? null : compactAge(quietSince, model.nowMs);
   const subagentCount =
     state.tone === "running" || state.tone === "background"
@@ -400,10 +464,66 @@ function TimelineRow({
     subagentCount > 0 && quietFor === null ? (
       <MatterTip label={subagentCountLabel(subagentCount, gt)} side="top">
         <span className="mlf-sub-count" onClick={() => model.actions.openThread(item)}>
-          {`+${subagentCount}`}
+          <MatterLiveText text={`+${subagentCount}`} />
         </span>
       </MatterTip>
     ) : null;
+  const l1Tight =
+    state.tone === "running" ||
+    state.tone === "background" ||
+    (state.tone === "failed" && density === "compact");
+  const l1Text =
+    state.tone === "running" ? (
+      <span className="mlf-st" data-tone={quietFor !== null ? "quiet" : "running"}>
+        {quietFor ?? state.elapsed}
+      </span>
+    ) : state.tone === "background" ? (
+      <span className="mlf-st" data-tone="background">
+        {state.elapsed}
+      </span>
+    ) : state.tone === "failed" && density === "compact" ? (
+      <span className="mlf-st" data-tone="failed">
+        {gt`Failed`}
+      </span>
+    ) : state.age !== "" ? (
+      <span className="mts-age">{state.age}</span>
+    ) : null;
+  const markKind: TimelineMarkKind | null =
+    state.tone === "needs"
+      ? "needs"
+      : state.tone === "running"
+        ? quietFor !== null
+          ? "quiet"
+          : "running"
+        : state.tone === "background"
+          ? "background"
+          : state.tone === "failed"
+            ? "failed"
+            : item.unread
+              ? "unread"
+              : null;
+  const l2State =
+    state.tone === "needs"
+      ? { tone: "needs", text: needsLabel(state.kind, gt, state.count), live: false }
+      : state.tone === "failed"
+        ? { tone: "failed", text: gt`Failed`, live: false }
+        : state.tone === "running"
+          ? quietFor === null
+            ? {
+                tone: "running",
+                text: gt({ context: "a thread's agent is running now" })`Working`,
+                live: true,
+              }
+            : { tone: "quiet", text: noActivityLabel(gt), live: false }
+          : state.tone === "background"
+            ? {
+                tone: "background",
+                text: gt({
+                  context: "a thread's agent resumes by itself once its background work ends",
+                })`Waiting`,
+                live: true,
+              }
+            : null;
   const project =
     context.projectScoped || item.projectKey === null
       ? undefined
@@ -425,13 +545,13 @@ function TimelineRow({
         type="button"
         className="mts-hit"
         aria-label={item.title}
-        aria-describedby={summaryId(item.key)}
-        aria-current={active ? "page" : undefined}
+        aria-describedby={leaving ? undefined : summaryId(item.key)}
+        aria-current={active && !leaving ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
         onPointerDown={cloud ? undefined : (event) => warmThreadOnPress(event, item.ref)}
         {...renameTriggers(model, item)}
       />
-      <span id={summaryId(item.key)} className="sr-only">
+      <span id={leaving ? undefined : summaryId(item.key)} className="sr-only">
         {rowSummary(item, state, subagentCount, quietFor, gt)}
       </span>
       <span className="mts-l1">
@@ -468,57 +588,11 @@ function TimelineRow({
         ) : null}
         {jumpLabel !== undefined ? (
           <JumpHintBadge label={jumpLabel} />
-        ) : state.tone === "needs" ? (
-          <>
-            {state.age !== "" ? (
-              <span className="mts-age" aria-hidden>
-                {state.age}
-              </span>
-            ) : null}
-            <span className="mts-need" aria-hidden />
-          </>
-        ) : state.tone === "running" ? (
-          quietFor !== null ? (
-            <span className="mlf-st" data-tone="quiet" aria-hidden>
-              {quietFor}
-              <StalledGlyph className="mlf-wait" />
-            </span>
-          ) : (
-            <span className="mlf-st" data-tone="running" aria-hidden>
-              {state.elapsed}
-              <SpinnerGlyph className="mts-spin" />
-            </span>
-          )
-        ) : state.tone === "background" ? (
-          <span className="mlf-st" data-tone="background" aria-hidden>
-            {state.elapsed}
-            <WaitingGlyph className="mlf-wait" />
-          </span>
-        ) : state.tone === "failed" ? (
-          density === "full" ? (
-            <>
-              {state.age !== "" ? (
-                <span className="mts-age" aria-hidden>
-                  {state.age}
-                </span>
-              ) : null}
-              <span className="mts-fail" aria-hidden />
-            </>
-          ) : (
-            <span className="mlf-st" data-tone="failed" aria-hidden>
-              {gt`Failed`}
-              <span className="mts-fail" aria-hidden />
-            </span>
-          )
         ) : (
-          <>
-            {state.age !== "" ? (
-              <span className="mts-age" aria-hidden>
-                {state.age}
-              </span>
-            ) : null}
-            {item.unread ? <span className="mts-unread" aria-hidden /> : null}
-          </>
+          <span className="mlf-l1-end" data-gap={l1Tight ? "tight" : "wide"} aria-hidden>
+            {l1Text}
+            <TimelineStatusMark kind={markKind} />
+          </span>
         )}
         {context.showRowMenuButton ? (
           <button
@@ -563,26 +637,9 @@ function TimelineRow({
           ) : kind === "worktree" ? (
             <WorktreeGlyph className="mts-mi" data-matter-workspace="worktree" />
           ) : null}
-          {state.tone === "needs" ? (
-            <span className="mlf-st" data-tone="needs">
-              {needsLabel(state.kind, gt, state.count)}
-            </span>
-          ) : state.tone === "failed" ? (
-            <span className="mlf-st" data-tone="failed">
-              {gt`Failed`}
-            </span>
-          ) : state.tone === "running" ? (
-            <span className="mlf-st" data-tone={quietFor === null ? "running" : "quiet"}>
-              {quietFor === null
-                ? gt({ context: "a thread's agent is running now" })`Working`
-                : noActivityLabel(gt)}
-              {subagentTail}
-            </span>
-          ) : state.tone === "background" ? (
-            <span className="mlf-st" data-tone="background">
-              {gt({
-                context: "a thread's agent resumes by itself once its background work ends",
-              })`Waiting`}
+          {l2State !== null ? (
+            <span className="mlf-st" data-tone={l2State.tone}>
+              <MatterLiveText text={l2State.text} live={l2State.live && !leaving} />
               {subagentTail}
             </span>
           ) : pr !== null && PrGlyph !== null ? (
@@ -718,11 +775,51 @@ function TimelineSubagents({
   });
   const children = openFinished === null ? rows : [...rows, openFinished];
   const presence = useMatterPresence(children, (child) => child.key);
-  if (presence.entries.length === 0 && cloudRuns.length === 0) return null;
+  const cloudPresence = useMatterPresence(cloudRuns, (run) => run.id);
+  const moreLabel =
+    hiddenCount > 0
+      ? expanded
+        ? gt`Show fewer`
+        : gt`${{ count: hiddenCount }} more running`
+      : null;
+  const [lastMore, setLastMore] = useState<{
+    readonly label: string;
+    readonly expanded: boolean;
+    readonly count: number;
+  }>(() => ({ label: moreLabel ?? "", expanded, count: hiddenCount }));
+  if (
+    moreLabel !== null &&
+    (moreLabel !== lastMore.label ||
+      expanded !== lastMore.expanded ||
+      hiddenCount !== lastMore.count)
+  ) {
+    setLastMore({ label: moreLabel, expanded, count: hiddenCount });
+  }
+  const morePresence = useMatterPresence(hiddenCount > 0 ? ["more"] : [], (key) => key);
+  if (
+    presence.entries.length === 0 &&
+    cloudPresence.entries.length === 0 &&
+    morePresence.entries.length === 0
+  ) {
+    return null;
+  }
+  const moreEntry = morePresence.entries[0] ?? null;
+  const moreLeaving = moreEntry?.phase === "exit";
+  const shownMoreLabel = moreLabel ?? lastMore.label;
+  const shownMoreExpanded = moreLabel !== null ? expanded : lastMore.expanded;
+  const shownMoreCount = moreLabel !== null ? hiddenCount : lastMore.count;
   return (
     <ul role="list" className="mlf-subs" aria-label={gt`Subagents of ${{ title: parent.title }}`}>
-      {cloudRuns.map((run) => (
-        <MatterTimelineCloudRunRow key={run.id} run={run} nowMs={model.nowMs} />
+      {cloudPresence.entries.map((entry) => (
+        <MatterTimelineCloudRunRow
+          key={entry.key}
+          run={entry.item}
+          nowMs={model.nowMs}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? cloudPresence.exited(entry.key) : cloudPresence.entered(entry.key)
+          }
+        />
       ))}
       {presence.entries.map((entry) => (
         <TimelineSubagent
@@ -736,26 +833,169 @@ function TimelineSubagents({
           }
         />
       ))}
-      {hiddenCount > 0 ? (
-        <li className="mts-sub mlf-more">
+      {moreEntry !== null ? (
+        <li
+          key="more"
+          ref={(row) => {
+            if (moreEntry.phase === "enter" || moreEntry.phase === "exit") {
+              const name = moreEntry.phase === "enter" ? "mts-sub-open" : "mts-sub-close";
+              endWithoutAnimation(row, name, () =>
+                moreEntry.phase === "exit"
+                  ? morePresence.exited(moreEntry.key)
+                  : morePresence.entered(moreEntry.key),
+              );
+            }
+          }}
+          className="mts-sub mlf-more"
+          data-presence={moreEntry.phase === "steady" ? undefined : moreEntry.phase}
+          inert={moreLeaving || undefined}
+          onAnimationEnd={(event) => {
+            if (event.target !== event.currentTarget) return;
+            if (moreEntry.phase === "exit") morePresence.exited(moreEntry.key);
+            else if (moreEntry.phase === "enter") morePresence.entered(moreEntry.key);
+          }}
+        >
           <button
             type="button"
             className="mts-hit"
-            aria-expanded={expanded}
+            aria-expanded={shownMoreExpanded}
             aria-label={
-              expanded
+              shownMoreExpanded
                 ? gt`Show fewer subagents`
-                : gt`Show ${{ count: hiddenCount }} more running subagents`
+                : gt`Show ${{ count: shownMoreCount }} more running subagents`
             }
             onClick={() => context.toggleSubagents(parent.key)}
           />
           <span className="mts-conn" aria-hidden />
-          <span className="mts-st">
-            {expanded ? gt`Show fewer` : gt`${{ count: hiddenCount }} more running`}
-          </span>
+          <MatterLiveText className="mts-st" text={shownMoreLabel} />
           <ChevronGlyph className="mts-cr" />
         </li>
       ) : null}
+    </ul>
+  );
+}
+
+const MAX_AROUND_FOLD_ROWS = 24;
+
+function onSectionRowAnimationEnd(
+  event: ReactAnimationEvent<HTMLLIElement>,
+  phase: MatterPresencePhase,
+  key: string,
+  entered: (key: string) => void,
+  exited: (key: string) => void,
+) {
+  if (phase === "exit") {
+    if (event.target === event.currentTarget && event.animationName === "mlf-row-close") {
+      exited(key);
+    }
+    return;
+  }
+  if (phase !== "enter") return;
+  if (event.animationName === "mlf-row-pop") {
+    entered(key);
+    return;
+  }
+  if (event.target === event.currentTarget && event.animationName === "mlf-row-open") {
+    const popRunning = event.currentTarget
+      .querySelector(".mlf-row")
+      ?.getAnimations()
+      .some(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName === "mlf-row-pop",
+      );
+    if (!popRunning) entered(key);
+  }
+}
+
+function TimelineSectionList({
+  id,
+  model,
+  section,
+  rows,
+  context,
+  footer,
+  inert = false,
+  aroundFold = null,
+  keptKey = null,
+  onAroundFoldEnd,
+}: {
+  id: string;
+  model: MatterSidebarModel;
+  section: MatterTimelineSection;
+  rows: ReadonlyArray<MatterThreadItem>;
+  context: TimelineRowContext;
+  footer: ReactNode;
+  inert?: boolean;
+  aroundFold?: "opening" | "closing" | null;
+  keptKey?: string | null;
+  onAroundFoldEnd?: (() => void) | undefined;
+}) {
+  const presence = useMatterPresence(rows, (item) => item.key);
+  const pinnedDrag = useMatterPinnedDrag(
+    model,
+    section.kind === "pinned" && !inert ? rows : NO_ROWS,
+  );
+  if (presence.entries.length === 0 && footer === null) return null;
+  const firstFoldRowKey =
+    aroundFold !== null
+      ? (presence.entries.find((entry) => entry.key !== keptKey)?.key ?? null)
+      : null;
+  const aroundFoldAnimation = aroundFold === "closing" ? "mlf-fold-close" : "mlf-fold-open";
+  return (
+    <ul id={id} role="list" className="mts-rows mlf-rows" data-density={section.density}>
+      {presence.entries.map((entry) => {
+        const foldRow = aroundFold !== null && entry.key !== keptKey ? aroundFold : undefined;
+        const leaving = entry.phase === "exit" || foldRow === "closing";
+        const isFirstFoldRow = foldRow !== undefined && entry.key === firstFoldRowKey;
+        return (
+          <li
+            key={entry.key}
+            ref={(element) => {
+              if (isFirstFoldRow && onAroundFoldEnd !== undefined) {
+                endWithoutAnimation(element, aroundFoldAnimation, onAroundFoldEnd);
+                return;
+              }
+              if (entry.phase === "enter" || entry.phase === "exit") {
+                const name = entry.phase === "enter" ? "mlf-row-open" : "mlf-row-close";
+                endWithoutAnimation(element, name, () =>
+                  entry.phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
+                );
+              }
+            }}
+            data-presence={
+              foldRow !== undefined || entry.phase === "steady" ? undefined : entry.phase
+            }
+            data-fold-row={foldRow}
+            inert={leaving || undefined}
+            onAnimationEnd={(event) => {
+              if (isFirstFoldRow && event.target === event.currentTarget) {
+                if (event.animationName === aroundFoldAnimation) onAroundFoldEnd?.();
+                return;
+              }
+              onSectionRowAnimationEnd(
+                event,
+                entry.phase,
+                entry.key,
+                presence.entered,
+                presence.exited,
+              );
+            }}
+            {...(leaving ? {} : pinnedDrag(entry.item))}
+          >
+            <div className="mlf-row-slot">
+              <TimelineRow
+                model={model}
+                item={entry.item}
+                density={section.density}
+                context={context}
+                leaving={leaving || inert}
+              />
+              <TimelineSubagents model={model} parent={entry.item} context={context} />
+            </div>
+          </li>
+        );
+      })}
+      {footer}
     </ul>
   );
 }
@@ -785,8 +1025,61 @@ function TimelineSection({
   const footer = lastRow ?? null;
   const rows = timelineSectionRows(section.items, open, context.openRowKey);
   const listId = `mlf-section-${section.id}`;
-  const pinnedDrag = useMatterPinnedDrag(model, section.kind === "pinned" ? rows : NO_ROWS);
   const hiddenUnread = !open && section.items.some((item) => item.unread && !rows.includes(item));
+  const keptRow =
+    context.openRowKey !== null && section.items.some((item) => item.key === context.openRowKey);
+  const [fold, setFold] = useState<{
+    readonly open: boolean;
+    readonly phase: "steady" | "opening" | "closing";
+    readonly mode: "whole" | "around";
+    readonly gen: number;
+  }>(() => ({ open, phase: "steady", mode: "whole", gen: 0 }));
+
+  let currentFold = fold;
+  if (open !== fold.open) {
+    const hasContent = section.items.length > 0 || footer !== null;
+    if (!hasContent) {
+      currentFold = { open, phase: "steady", mode: "whole", gen: fold.gen + 1 };
+    } else if (!keptRow) {
+      currentFold = {
+        open,
+        phase: open ? "opening" : "closing",
+        mode: "whole",
+        gen: fold.gen + 1,
+      };
+    } else if (section.items.length > 1 && section.items.length <= MAX_AROUND_FOLD_ROWS) {
+      currentFold = {
+        open,
+        phase: open ? "opening" : "closing",
+        mode: "around",
+        gen: fold.gen + 1,
+      };
+    } else {
+      currentFold = { open, phase: "steady", mode: "whole", gen: fold.gen + 1 };
+    }
+    setFold(currentFold);
+  }
+
+  const finishFold = (phase: "opening" | "closing") =>
+    setFold((previous) => {
+      if (previous.phase !== phase) return previous;
+      return {
+        ...previous,
+        phase: "steady",
+        mode: "whole",
+        gen: phase === "closing" ? previous.gen + 1 : previous.gen,
+      };
+    });
+
+  const wholeFold = currentFold.mode === "whole" && currentFold.phase !== "steady";
+  const aroundFold =
+    currentFold.mode === "around" && currentFold.phase !== "steady" ? currentFold.phase : null;
+  const wholeFoldAnimation = currentFold.phase === "closing" ? "mlf-fold-close" : "mlf-fold-open";
+  const shownRows = currentFold.phase === "closing" ? section.items : rows;
+  const shownFooter =
+    open || (currentFold.phase === "closing" && currentFold.mode === "whole") ? footer : null;
+  const bodyOpen = shownRows.length > 0 || shownFooter !== null || open;
+
   return (
     <section aria-label={label} data-matter-timeline-section={section.id}>
       <h3 className="mts-sec mlf-sec" data-kind={section.kind}>
@@ -815,16 +1108,44 @@ function TimelineSection({
           </>
         )}
       </h3>
-      {rows.length > 0 || (open && footer !== null) ? (
-        <ul id={listId} role="list" className="mts-rows mlf-rows" data-density={section.density}>
-          {rows.map((item) => (
-            <li key={item.key} {...pinnedDrag(item)}>
-              <TimelineRow model={model} item={item} density={section.density} context={context} />
-              <TimelineSubagents model={model} parent={item} context={context} />
-            </li>
-          ))}
-          {open ? footer : null}
-        </ul>
+      {bodyOpen ? (
+        <div
+          ref={(element) => {
+            if (wholeFold && currentFold.phase !== "steady") {
+              const phase = currentFold.phase;
+              endWithoutAnimation(element, wholeFoldAnimation, () => finishFold(phase));
+            }
+          }}
+          className="mlf-fold-body"
+          data-fold={wholeFold ? currentFold.phase : undefined}
+          inert={(wholeFold && currentFold.phase === "closing") || undefined}
+          onAnimationEnd={(event) => {
+            if (
+              wholeFold &&
+              currentFold.phase !== "steady" &&
+              event.target === event.currentTarget &&
+              event.animationName === wholeFoldAnimation
+            ) {
+              finishFold(currentFold.phase);
+            }
+          }}
+        >
+          <div className="mlf-fold-inner">
+            <TimelineSectionList
+              key={currentFold.gen}
+              id={listId}
+              model={model}
+              section={section}
+              rows={shownRows}
+              context={context}
+              footer={shownFooter}
+              inert={wholeFold && currentFold.phase === "closing"}
+              aroundFold={aroundFold}
+              keptKey={keptRow ? context.openRowKey : null}
+              onAroundFoldEnd={aroundFold !== null ? () => finishFold(aroundFold) : undefined}
+            />
+          </div>
+        </div>
       ) : null}
     </section>
   );
@@ -1324,9 +1645,10 @@ export function MatterTimelineSidebar({
         {sections.map((section) => {
           const open = isTimelineSectionOpen(section, folds);
           const settled = section.kind === "settled";
+          const scopeKey = `${projectFilter ?? ""}:${filter}:${sort}`;
           return (
             <TimelineSection
-              key={section.id}
+              key={`${section.id}:${scopeKey}`}
               model={model}
               section={settled ? { ...section, items: settledShelf.rows } : section}
               open={open}

@@ -7,11 +7,17 @@
   /* Amber text sits on the bare shell, so it leans toward the ink to stay readable when small. */
   --mlf-needs-ink: color-mix(in srgb, var(--mts-needs) 70%, var(--mts-ink));
   --mlf-running-ink: var(--success-foreground, var(--success));
+  --mlf-running-muted: color-mix(in oklab, var(--mlf-running-ink) 68%, transparent);
   --mlf-failed-ink: var(--destructive-foreground, var(--destructive));
 }
 
 .dark .mts.mlf {
   --mlf-needs-ink: color-mix(in srgb, var(--mts-needs) 85%, var(--mts-ink));
+  --mlf-running-muted: color-mix(in oklab, var(--mlf-running-ink) 62%, transparent);
+}
+
+html[data-matter-shell-material]:not([data-matter-shell-material="solid"]):not(.dark) .mts.mlf {
+  --mlf-running-muted: color-mix(in oklab, var(--mlf-running-ink) 74%, transparent);
 }
 
 .mts.mlf .mts-pill {
@@ -96,6 +102,10 @@
     transition:
       background-color 120ms ease,
       color 120ms ease;
+  }
+
+  .mts.mlf .mlf-more .mts-cr {
+    transition: rotate 140ms ease;
   }
 }
 
@@ -189,8 +199,43 @@
   margin-right: -2px;
 }
 
-.mts.mlf .mlf-row[data-active] .mlf-st[data-tone="running"] {
+.mts.mlf .mlf-row[data-active] .mts-l1 .mlf-st[data-tone="running"],
+.mts.mlf .mlf-row[data-active] .mts-l1 .mlf-st[data-tone="background"] {
   color: var(--mts-ink);
+}
+
+.mts.mlf .mlf-l1-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.mts.mlf .mlf-l1-end[data-gap="tight"] {
+  gap: 4px;
+}
+
+.mts.mlf .mlf-l1-end:empty {
+  display: none;
+}
+
+/* Clip the rotating spinner to its own box so Chromium doesn't overlap-test rows below it. */
+.mts.mlf .mlf-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+
+.mts.mlf .mlf-mark-item {
+  display: inline-grid;
+  grid-area: 1 / 1;
+  place-items: center;
+}
+
+html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="quiet"] .mlf-wait {
+  color: var(--mlf-needs-ink);
 }
 
 /* Line 2 reads project, then branch, with the pull request held to the right edge. */
@@ -258,6 +303,7 @@
 
 .mts.mlf .mlf-more .mts-st {
   flex: 0 1 auto;
+  overflow: visible;
 }
 
 .mts.mlf .mlf-more .mts-cr {
@@ -310,9 +356,22 @@
 }
 
 /* Line 2 names the run beside the light on line 1: green while the agent works, quiet while it
-   waits on background work it resumes from. It stays green on the selected row, like its spinner. */
+   waits on background work it resumes from. Both glint from secondary strength to their bright ink. */
+.mts.mlf .mts-l2 .mlf-st > .matter-live {
+  justify-items: end;
+}
+
 .mts.mlf .mlf-row .mts-l2 .mlf-st[data-tone="running"] {
   color: var(--mlf-running-ink);
+  --matter-shimmer-glint: var(--mlf-running-ink);
+}
+
+.mts.mlf .mlf-row .mts-l2 .mlf-st[data-tone="background"] {
+  --matter-shimmer-glint: var(--mts-ink);
+}
+
+.mts.mlf .mlf-row:is(:hover, [data-active]) .mts-l2 .mlf-st[data-tone="background"] {
+  color: color-mix(in srgb, var(--mts-ink) 68%, transparent);
 }
 
 .mts.mlf .mlf-row .mlf-wait {
@@ -322,8 +381,27 @@
   color: var(--mts-secondary);
 }
 
-.mts.mlf .mlf-row[data-active] .mlf-st[data-tone="background"] {
-  color: var(--mts-ink);
+@media (prefers-reduced-motion: no-preference) {
+  .mts.mlf .mlf-row .mts-l2 .mlf-st[data-tone="running"] {
+    color: var(--mlf-running-muted);
+  }
+
+  .mts.mlf .mlf-row:is(:hover, [data-active]) .mts-l2 .mlf-st[data-tone="running"] {
+    color: color-mix(in oklab, var(--mlf-running-ink) 74%, transparent);
+  }
+
+  .mts.mlf
+    .mlf-rows
+    > li:nth-child(3n + 2)
+    .mts-l2
+    .mlf-st
+    [data-matter-shimmer]:not(.matter-live-in) {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+  }
+
+  .mts.mlf .mlf-rows > li:nth-child(3n) .mts-l2 .mlf-st [data-matter-shimmer]:not(.matter-live-in) {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+  }
 }
 
 /* "Working +3": the thread's running subagents, counted a step quieter than the state word while
@@ -563,4 +641,168 @@
   .mts-row:not([data-active])
   .mts-pi {
   opacity: 0.6;
+}
+
+/* Status indicator crossfade, section fold glide, and thread-row presence. At rest the fold and
+   row wrappers stay plain blocks with no grid or clip overhead. */
+.mts.mlf .mlf-fold-body[data-fold],
+.mts.mlf .mlf-rows > li[data-fold-row],
+.mts.mlf .mlf-rows > li[data-presence] {
+  display: grid;
+  content-visibility: visible;
+}
+
+.mts.mlf .mlf-fold-body[data-fold] > .mlf-fold-inner,
+.mts.mlf .mlf-rows > li[data-fold-row] > .mlf-row-slot,
+.mts.mlf .mlf-rows > li[data-presence] > .mlf-row-slot {
+  min-height: 0;
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mts.mlf .mlf-mark-in {
+    animation: mlf-mark-in 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .mts.mlf .mlf-mark-out {
+    animation: mlf-mark-out 130ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .mts.mlf .mlf-fold-body[data-fold="opening"],
+  .mts.mlf .mlf-rows > li[data-fold-row="opening"] {
+    grid-template-rows: 1fr;
+    animation: mlf-fold-open 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  .mts.mlf .mlf-fold-body[data-fold="closing"],
+  .mts.mlf .mlf-rows > li[data-fold-row="closing"] {
+    grid-template-rows: 1fr;
+    animation: mlf-fold-close 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+
+  .mts.mlf .mlf-rows > li[data-presence="enter"] {
+    grid-template-rows: 1fr;
+    animation: mlf-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  .mts.mlf .mlf-rows > li[data-presence="enter"] > .mlf-row-slot > .mlf-row {
+    transform-origin: left center;
+    animation:
+      mlf-row-fade 160ms linear 40ms backwards,
+      mlf-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  .mts.mlf .mlf-rows > li[data-presence="exit"] {
+    grid-template-rows: 1fr;
+    animation: mlf-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mts.mlf .mlf-rows > li[data-presence="exit"] > .mlf-row-slot {
+    transform-origin: left center;
+    animation: mlf-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mts.mlf .mlf-mark-in {
+    animation: mlf-mark-in 1ms;
+  }
+
+  .mts.mlf .mlf-mark-out {
+    opacity: 0;
+    animation: mlf-mark-out 1ms forwards;
+  }
+
+  .mts.mlf .mlf-fold-body[data-fold="opening"],
+  .mts.mlf .mlf-rows > li[data-fold-row="opening"] {
+    animation: mlf-fold-open 1ms;
+  }
+
+  .mts.mlf .mlf-fold-body[data-fold="closing"],
+  .mts.mlf .mlf-rows > li[data-fold-row="closing"] {
+    animation: mlf-fold-close 1ms forwards;
+  }
+
+  .mts.mlf .mlf-rows > li[data-presence="enter"] {
+    animation: mlf-row-open 1ms;
+  }
+
+  .mts.mlf .mlf-rows > li[data-presence="exit"] {
+    animation: mlf-row-close 1ms forwards;
+  }
+}
+
+@keyframes mlf-mark-in {
+  from {
+    opacity: 0;
+    scale: 0.72;
+  }
+}
+
+@keyframes mlf-mark-out {
+  to {
+    opacity: 0;
+    scale: 0.72;
+  }
+}
+
+@keyframes mlf-fold-open {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@keyframes mlf-fold-close {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes mlf-row-open {
+  from {
+    grid-template-rows: 0fr;
+  }
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+@keyframes mlf-row-close {
+  from {
+    grid-template-rows: 1fr;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes mlf-row-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mlf-row-pop {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mlf-row-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
+  }
 }

@@ -756,7 +756,7 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   .mts
     .mts-row:is(:hover, :focus-within)
     .mts-l1:has(> .mts-more)
-    > :is(.mts-age, .mts-need, .mts-unread, .mts-fail, .mlf-st),
+    > :is(.mts-age, .mts-need, .mts-unread, .mts-fail, .mlf-st, .mlf-l1-end),
   .mts .mts-sub:is(:hover, :focus-within):has(> .mts-more) > .mts-sm {
     visibility: hidden;
   }
