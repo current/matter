@@ -41,11 +41,11 @@ html[data-matter-native] .matter-ais-icon svg {
 .matter-ais [data-slot="matter-ai-status-timer"] {
   font-size: 11px;
 }
-/* The live label glints (shimmer.css); a swapped-in label rises in first, then glints at 333 ms. */
+/* The live label glints (shimmer.css); a swapped-in label rises in first, then glints at 329 ms. */
 .matter-ais[data-active] [data-slot="matter-ai-status-label"].matter-ais-text-in {
   animation:
     matter-ais-text-in 133.33ms linear 166.67ms backwards,
-    matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89)) 333.33ms
+    matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89)) 329.17ms
       infinite;
   animation-play-state: running, var(--visible-animation-state, paused);
 }

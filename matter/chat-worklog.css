@@ -617,14 +617,14 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
     > .matter-live
     > [data-matter-shimmer]:not(.matter-live-in),
   [data-matter-subagent-item]:nth-child(3n + 2) [data-matter-subagent-name][data-matter-shimmer] {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+    --matter-shimmer-phase: 0.44;
   }
   [data-matter-subagent-item]:nth-child(3n)
     [data-matter-subagent-detail]
     > .matter-live
     > [data-matter-shimmer]:not(.matter-live-in),
   [data-matter-subagent-item]:nth-child(3n) [data-matter-subagent-name][data-matter-shimmer] {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+    --matter-shimmer-phase: 0.88;
   }
 }
 

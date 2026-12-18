@@ -53,6 +53,8 @@ export const ISLAND_SHIMMER = {
   fps: 60,
   defaultTimeSec: 1.48,
   defaultSteps: 89,
+  frameMs: 16.667,
+  gridOffsetMs: 4.17,
 } as const;
 
 /** Live-text swap timings in ms, matching `matter/shimmer.css`. */
@@ -60,7 +62,7 @@ export const ISLAND_LIVE_TEXT = {
   outMs: 100,
   inDelayMs: 166.67,
   inMs: 133.33,
-  shimmerDelayMs: 333.33,
+  shimmerDelayMs: 329.17,
 } as const;
 
 /** Row presence timings in ms, matching `mts-sub-*` in `matter/timeline-sidebar.css`. */

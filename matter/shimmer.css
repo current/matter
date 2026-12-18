@@ -5,6 +5,9 @@
    glints at the same speed; unmeasured text keeps the 7em period. The band repaints the text, so
    it steps at 60 fps (the reference's own rate) and runs only while `observeVisibleAnimation`
    says it is on screen; without one, or under reduced motion, the text sits still in its own ink.
+   Animations start on a frame, so a step landing on one repeats or skips it: every delay sits a
+   quarter frame early (mid-frame at 120 Hz too), and `--matter-shimmer-phase` (a fraction of the
+   period, for siblings that glint out of step) rounds to whole frames first.
    The box hugs its text, or a short word in a wide box would glint across empty space. Base ink
    should be a secondary ink with `--matter-shimmer-glint` brighter; on full ink the band can't
    show. `-webkit-text-fill-color` hides the glyphs instead of `color`, so `currentColor` in the
@@ -45,6 +48,10 @@
     -webkit-text-fill-color: transparent;
     animation: matter-shimmer var(--matter-shimmer-time, 1.48s)
       steps(var(--matter-shimmer-steps, 89)) infinite;
+    animation-delay: calc(
+      round(var(--matter-shimmer-time, 1.48s) * var(--matter-shimmer-phase, 0) * -1, 16.667ms) -
+        4.17ms
+    );
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
@@ -92,7 +99,7 @@
     animation:
       matter-live-in 133.33ms linear 166.67ms backwards,
       matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89))
-        333.33ms infinite;
+        329.17ms infinite;
     animation-play-state: running, var(--visible-animation-state, paused);
   }
 

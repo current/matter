@@ -396,11 +396,11 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
     .mts-l2
     .mlf-st
     [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+    --matter-shimmer-phase: 0.44;
   }
 
   .mts.mlf .mlf-rows > li:nth-child(3n) .mts-l2 .mlf-st [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+    --matter-shimmer-phase: 0.88;
   }
 }
 

@@ -170,6 +170,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       background-clip: text;
       -webkit-text-fill-color: transparent;
       animation: matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) steps(var(--matter-shimmer-steps, ${sh.defaultSteps})) infinite;
+      animation-delay: calc(round(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0) * -1, ${sh.frameMs}ms) - ${sh.gridOffsetMs}ms);
     }
     .matter-live-in { animation: matter-live-in ${lt.inMs}ms linear ${lt.inDelayMs}ms backwards; }
     .mode-open .matter-live-in[data-matter-shimmer],
@@ -186,10 +187,10 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       animation: none;
     }
     .mode-open .row:nth-child(3n + 2) [data-matter-shimmer]:not(.matter-live-in) {
-      animation-delay: calc(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * -0.44);
+      --matter-shimmer-phase: 0.44;
     }
     .mode-open .row:nth-child(3n) [data-matter-shimmer]:not(.matter-live-in) {
-      animation-delay: calc(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * -0.88);
+      --matter-shimmer-phase: 0.88;
     }
   }
   @media (prefers-reduced-motion: reduce) {

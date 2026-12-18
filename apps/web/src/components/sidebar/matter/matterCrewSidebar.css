@@ -612,11 +612,11 @@
   }
 
   .mts .mfs-crew li:nth-child(3n + 2) [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+    --matter-shimmer-phase: 0.44;
   }
 
   .mts .mfs-crew li:nth-child(3n) [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+    --matter-shimmer-phase: 0.88;
   }
 
   .mts .mcb-st-item[data-presence="enter"] {

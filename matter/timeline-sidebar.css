@@ -1025,11 +1025,11 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 
   /* Siblings that start together glint out of step. */
   .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+    --matter-shimmer-phase: 0.44;
   }
 
   .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer]:not(.matter-live-in) {
-    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+    --matter-shimmer-phase: 0.88;
   }
 }
 
@@ -1044,19 +1044,25 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   }
 }
 
+/* Sibling margins collapse, but never through a row, which has children: a closed row keeps -1px
+   below to cancel the next row's 1px top, or the rows below jump a pixel as it mounts and goes. */
 @keyframes mts-sub-open {
   from {
     height: 0;
-    margin-block: 0;
+    margin-block: 0 var(--mts-sub-tail, -1px);
   }
 }
 
 @keyframes mts-sub-close {
   to {
     height: 0;
-    margin-block: 0;
+    margin-block: 0 var(--mts-sub-tail, -1px);
     opacity: 0;
   }
+}
+
+.mts .mts-sub:last-child {
+  --mts-sub-tail: 0px;
 }
 
 @keyframes mts-sub-fade {
