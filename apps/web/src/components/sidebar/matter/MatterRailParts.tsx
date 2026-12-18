@@ -468,6 +468,16 @@ function MatterCrewList({
   const listedPresence = useMatterPresence(listed, (row) => row.key);
   const morePresence = useMatterPresence(rest.length > 0 ? [rest.length] : [], () => "more");
   const restPresence = useMatterPresence(showAll ? rest : [], (row) => row.key);
+  const showRooms = !needsOnly && bots;
+  if (
+    inboxPresence.entries.length === 0 &&
+    listedPresence.entries.length === 0 &&
+    morePresence.entries.length === 0 &&
+    restPresence.entries.length === 0 &&
+    !showRooms
+  ) {
+    return null;
+  }
   return (
     <ul id={id}>
       {inboxPresence.entries.map((entry) => (
@@ -553,7 +563,7 @@ function MatterCrewList({
       ))}
       {/* Rooms are not bots, so they sit apart from the rows the count counts. */}
       <li className="mcb-sep" aria-hidden />
-      {!needsOnly && bots ? <MatterCrewRooms hosts={crew.native.roomHosts} nowMs={nowMs} /> : null}
+      {showRooms ? <MatterCrewRooms hosts={crew.native.roomHosts} nowMs={nowMs} /> : null}
     </ul>
   );
 }
@@ -586,7 +596,34 @@ export function MatterCrew({
   const multiHost = crewSpansComputers(visible);
   const waiting = crew.inboxCount > 0 || visible.some((row) => row.needsYou);
   const needDotPresence = useMatterPresence(!open && waiting ? ["need"] : [], (key) => key);
+  const ready = crew.loaded || visible.length > 0;
   const hasListRows = crew.inboxCount > 0 || visible.length > 0 || (!needsOnly && bots);
+  const [fold, setFold] = useState<{
+    readonly open: boolean;
+    readonly needsOnly: boolean;
+    readonly phase: "steady" | "opening" | "closing";
+  }>(() => ({ open, needsOnly, phase: "steady" }));
+
+  let currentFold = fold;
+  if (needsOnly !== fold.needsOnly) {
+    currentFold = { open, needsOnly, phase: "steady" };
+    setFold(currentFold);
+  } else if (open !== fold.open) {
+    currentFold = {
+      open,
+      needsOnly,
+      phase: ready && hasListRows ? (open ? "opening" : "closing") : "steady",
+    };
+    setFold(currentFold);
+  }
+
+  const finishFold = (phase: "opening" | "closing") =>
+    setFold((previous) => (previous.phase === phase ? { ...previous, phase: "steady" } : previous));
+
+  const foldPhase = currentFold.phase !== "steady" ? currentFold.phase : undefined;
+  const foldAnimation = currentFold.phase === "closing" ? "mlf-fold-close" : "mlf-fold-open";
+  const bodyOpen = open || currentFold.phase === "closing";
+
   if (!hasListRows && (needsOnly || !openNewBot)) return null;
   return (
     <section className="mfs-crew" aria-label={gt`Bots`}>
@@ -641,19 +678,42 @@ export function MatterCrew({
           />
         )}
       </div>
-      {open && hasListRows ? (
-        <MatterCrewList
-          id={listId}
-          crew={crew}
-          listed={listed}
-          rest={rest}
-          multiHost={multiHost}
-          showAll={showAll}
-          setShowAll={setShowAll}
-          needsOnly={needsOnly}
-          bots={bots}
-          nowMs={nowMs}
-        />
+      {ready && bodyOpen ? (
+        <div
+          ref={(element) => {
+            if (foldPhase !== undefined) {
+              endWithoutAnimation(element, foldAnimation, () => finishFold(foldPhase));
+            }
+          }}
+          className="mlf-fold-body"
+          data-fold={foldPhase}
+          inert={foldPhase === "closing" || undefined}
+          onAnimationEnd={(event) => {
+            if (
+              foldPhase !== undefined &&
+              event.target === event.currentTarget &&
+              event.animationName === foldAnimation
+            ) {
+              finishFold(foldPhase);
+            }
+          }}
+        >
+          <div className="mlf-fold-inner">
+            <MatterCrewList
+              key={needsOnly ? "needs" : "all"}
+              id={listId}
+              crew={crew}
+              listed={listed}
+              rest={rest}
+              multiHost={multiHost}
+              showAll={showAll}
+              setShowAll={setShowAll}
+              needsOnly={needsOnly}
+              bots={bots}
+              nowMs={nowMs}
+            />
+          </div>
+        </div>
       ) : null}
     </section>
   );

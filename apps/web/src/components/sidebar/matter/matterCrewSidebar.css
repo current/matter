@@ -567,11 +567,7 @@
 }
 
 .mts .mfs-crew .mcb-tree-item > .mcb-clip > .mfs-sub {
-  margin: 0 0 2px;
-}
-
-.mts .mfs-crew .mfs-tree > .mcb-tree-item:first-child > .mcb-clip > .mfs-sub {
-  margin-top: 1px;
+  margin: 1px 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {

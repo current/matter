@@ -64,7 +64,10 @@ import {
   type MatterTimelineSection,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { MatterPullRequestState, MatterThreadItem } from "./matterSidebar.logic";
-import { MatterTimelineCloudRunRow } from "./MatterCloudRunRows.matter";
+import {
+  MatterTimelineCloudRunRow,
+  onTimelineSubRowAnimationEnd,
+} from "./MatterCloudRunRows.matter";
 import { MatterTip } from "./MatterSidebarParts";
 import {
   useMatterHiddenUsageMeters,
@@ -704,10 +707,7 @@ function TimelineSubagent({
       data-active={active ? "" : undefined}
       data-presence={presence === "steady" ? undefined : presence}
       inert={leaving || undefined}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && presence !== undefined)
-          onPresenceEnd?.(presence);
-      }}
+      onAnimationEnd={(event) => onTimelineSubRowAnimationEnd(event, presence, onPresenceEnd)}
       onContextMenu={(event) => openRowContextMenu(event, model, item)}
       onKeyDown={openContextMenuFromKeyboard}
     >
@@ -849,11 +849,13 @@ function TimelineSubagents({
           className="mts-sub mlf-more"
           data-presence={moreEntry.phase === "steady" ? undefined : moreEntry.phase}
           inert={moreLeaving || undefined}
-          onAnimationEnd={(event) => {
-            if (event.target !== event.currentTarget) return;
-            if (moreEntry.phase === "exit") morePresence.exited(moreEntry.key);
-            else if (moreEntry.phase === "enter") morePresence.entered(moreEntry.key);
-          }}
+          onAnimationEnd={(event) =>
+            onTimelineSubRowAnimationEnd(event, moreEntry.phase, (phase) =>
+              phase === "exit"
+                ? morePresence.exited(moreEntry.key)
+                : morePresence.entered(moreEntry.key),
+            )
+          }
         >
           <button
             type="button"
@@ -915,6 +917,7 @@ function TimelineSectionList({
   context,
   footer,
   inert = false,
+  foldGen = 0,
   aroundFold = null,
   keptKey = null,
   onAroundFoldEnd,
@@ -926,11 +929,20 @@ function TimelineSectionList({
   context: TimelineRowContext;
   footer: ReactNode;
   inert?: boolean;
+  foldGen?: number;
   aroundFold?: "opening" | "closing" | null;
   keptKey?: string | null;
   onAroundFoldEnd?: (() => void) | undefined;
 }) {
   const presence = useMatterPresence(rows, (item) => item.key);
+  const [seenGen, setSeenGen] = useState(foldGen);
+  if (foldGen !== seenGen) {
+    setSeenGen(foldGen);
+    for (const entry of presence.entries) {
+      if (entry.phase === "enter") presence.entered(entry.key);
+      else if (entry.phase === "exit") presence.exited(entry.key);
+    }
+  }
   const pinnedDrag = useMatterPinnedDrag(
     model,
     section.kind === "pinned" && !inert ? rows : NO_ROWS,
@@ -1132,7 +1144,6 @@ function TimelineSection({
         >
           <div className="mlf-fold-inner">
             <TimelineSectionList
-              key={currentFold.gen}
               id={listId}
               model={model}
               section={section}
@@ -1140,6 +1151,7 @@ function TimelineSection({
               context={context}
               footer={shownFooter}
               inert={wholeFold && currentFold.phase === "closing"}
+              foldGen={currentFold.gen}
               aroundFold={aroundFold}
               keptKey={keptRow ? context.openRowKey : null}
               onAroundFoldEnd={aroundFold !== null ? () => finishFold(aroundFold) : undefined}

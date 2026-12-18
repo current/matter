@@ -276,13 +276,14 @@ function AsideSessionRow({
   ) : activity === "failed" ? (
     <MatterLiveText className="mfs-st" data-tone="failed" text={label} />
   ) : activity === "running" ? (
-    <span
-      ref={leaving ? undefined : observeVisibleAnimation}
-      className="mfs-st"
-      data-tone="running"
-    >
-      <span ref={leaving ? undefined : measureShimmer} data-matter-shimmer={!leaving || undefined}>
-        {age}
+    <span className="mfs-st" data-tone="running">
+      <span ref={leaving ? undefined : observeVisibleAnimation}>
+        <span
+          ref={leaving ? undefined : measureShimmer}
+          data-matter-shimmer={!leaving || undefined}
+        >
+          {age}
+        </span>
       </span>
     </span>
   ) : (

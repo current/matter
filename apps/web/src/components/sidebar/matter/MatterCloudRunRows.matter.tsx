@@ -2,6 +2,7 @@
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
+import type { AnimationEvent } from "react";
 
 import { endWithoutAnimation, type MatterPresencePhase } from "../../../lib/matterPresence";
 import { compactAge } from "./matterFinalSidebar.logic";
@@ -42,6 +43,39 @@ const linkProps = (run: MatterCloudRun) =>
     search: { instanceId: run.instanceId },
   }) as const;
 
+export function onTimelineSubRowAnimationEnd(
+  event: AnimationEvent<HTMLLIElement>,
+  phase: MatterPresencePhase | undefined,
+  onPresenceEnd?: (phase: "enter" | "exit") => void,
+) {
+  if (phase === "exit") {
+    if (event.target === event.currentTarget && event.animationName === "mts-sub-close") {
+      onPresenceEnd?.("exit");
+    }
+    return;
+  }
+  if (phase !== "enter") return;
+  if (
+    event.animationName === "mts-sub-pop" &&
+    event.target instanceof Element &&
+    event.target.parentElement === event.currentTarget
+  ) {
+    onPresenceEnd?.("enter");
+    return;
+  }
+  if (event.target === event.currentTarget && event.animationName === "mts-sub-open") {
+    const popRunning = Array.from(event.currentTarget.children).some((child) =>
+      child
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation instanceof CSSAnimation && animation.animationName === "mts-sub-pop",
+        ),
+    );
+    if (!popRunning) onPresenceEnd?.("enter");
+  }
+}
+
 /** The Timeline's active subagent row. */
 export function MatterTimelineCloudRunRow({
   run,
@@ -70,11 +104,7 @@ export function MatterTimelineCloudRunRow({
       data-active={row.active ? "" : undefined}
       data-presence={presence === "steady" ? undefined : presence}
       inert={leaving || undefined}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && presence !== undefined) {
-          onPresenceEnd?.(presence);
-        }
-      }}
+      onAnimationEnd={(event) => onTimelineSubRowAnimationEnd(event, presence, onPresenceEnd)}
     >
       <Link
         {...linkProps(run)}

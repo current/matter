@@ -271,10 +271,10 @@ function useShownThread() {
     thread ? scopeProjectRef(thread.environmentId, thread.projectId) : null,
   );
   const gitCwd = thread ? (thread.worktreePath ?? project?.workspaceRoot ?? null) : null;
-  return thread && ref ? { ref, thread, project, gitCwd } : null;
+  return { ref, shown: thread && ref ? { ref, thread, project, gitCwd } : null };
 }
 
-type ShownThread = NonNullable<ReturnType<typeof useShownThread>>;
+type ShownThread = NonNullable<ReturnType<typeof useShownThread>["shown"]>;
 
 // ── Chat items ─────────────────────────────────────────────────────────────────────────────────
 
@@ -287,7 +287,7 @@ function useBranchStatus(shown: ShownThread | null) {
           input: { cwd: shown.gitCwd },
         })
       : null,
-  ).data;
+  );
 }
 
 /** Branch and its +/−; toggles Diff. */
@@ -337,7 +337,10 @@ function useContextWindow(ref: ScopedThreadRef | null) {
     projection,
     providerThread,
   );
-  return ref === null ? null : deriveLatestContextWindowSnapshot(items, live, providerThread);
+  return {
+    loaded: ref === null || projection !== null,
+    usage: ref === null ? null : deriveLatestContextWindowSnapshot(items, live, providerThread),
+  };
 }
 
 function percentTone(percent: number): "warn" | "critical" | undefined {
@@ -838,83 +841,226 @@ function UsageMeterSlot({
 
 // ── Options ────────────────────────────────────────────────────────────────────────────────────
 
-type LeftSlotItem =
-  | {
-      readonly kind: "branch";
-      readonly key: "branch";
-      readonly shown: ShownThread;
-      readonly branch: string;
-    }
-  | {
-      readonly kind: "phone";
-      readonly key: "phone";
-      readonly calls: ReadonlyArray<PhoneCall>;
-      readonly environmentId: EnvironmentId;
-      readonly reconnecting: boolean;
-    };
+interface BranchSlotData {
+  readonly shown: ShownThread;
+  readonly branch: string;
+}
 
-type RightSlotItem =
-  | {
-      readonly kind: "context";
-      readonly key: "context";
-      readonly threadKey: string;
-      readonly usage: ContextWindowSnapshot;
-    }
-  | { readonly kind: "usage"; readonly key: string; readonly meter: UsageMeterEntry };
+interface PhoneSlotData {
+  readonly calls: ReadonlyArray<PhoneCall>;
+  readonly environmentId: EnvironmentId;
+  readonly reconnecting: boolean;
+}
+
+interface ContextSlotData {
+  readonly threadKey: string;
+  readonly usage: ContextWindowSnapshot;
+}
+
+function StatusBarBranchSlot({ ready, item }: { ready: boolean; item: BranchSlotData | null }) {
+  const [loaded, setLoaded] = useState(ready);
+  if (ready && !loaded) setLoaded(true);
+  if (!loaded) return null;
+  return <StatusBarBranchPresence item={item} />;
+}
+
+function StatusBarBranchPresence({ item }: { item: BranchSlotData | null }) {
+  const presence = useMatterPresence(item === null ? [] : [item], () => "branch");
+  return (
+    <>
+      {presence.entries.map((entry) => (
+        <StatusBarSlot
+          key={entry.key}
+          phase={entry.phase}
+          fill
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        >
+          <BranchItem
+            shown={entry.item.shown}
+            branch={entry.item.branch}
+            leaving={entry.phase === "exit"}
+          />
+        </StatusBarSlot>
+      ))}
+    </>
+  );
+}
+
+function StatusBarPhoneSlot({ ready, item }: { ready: boolean; item: PhoneSlotData | null }) {
+  if (!ready) return null;
+  return <StatusBarPhonePresence item={item} />;
+}
+
+function StatusBarPhonePresence({ item }: { item: PhoneSlotData | null }) {
+  const presence = useMatterPresence(item === null ? [] : [item], () => "phone");
+  return (
+    <>
+      {presence.entries.map((entry) => (
+        <StatusBarSlot
+          key={entry.key}
+          phase={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        >
+          <PhoneCallItem
+            calls={entry.item.calls}
+            environmentId={entry.item.environmentId}
+            reconnecting={entry.item.reconnecting}
+            leaving={entry.phase === "exit"}
+          />
+        </StatusBarSlot>
+      ))}
+    </>
+  );
+}
+
+function StatusBarContextSlot({ ready, item }: { ready: boolean; item: ContextSlotData | null }) {
+  const [loaded, setLoaded] = useState(ready);
+  if (ready && !loaded) setLoaded(true);
+  if (!loaded) return null;
+  return <StatusBarContextPresence item={item} />;
+}
+
+function StatusBarContextPresence({ item }: { item: ContextSlotData | null }) {
+  const presence = useMatterPresence(item === null ? [] : [item], () => "context");
+  return (
+    <>
+      {presence.entries.map((entry) => (
+        <StatusBarSlot
+          key={entry.key}
+          phase={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        >
+          <ContextItem
+            threadKey={entry.item.threadKey}
+            usage={entry.item.usage}
+            leaving={entry.phase === "exit"}
+          />
+        </StatusBarSlot>
+      ))}
+    </>
+  );
+}
+
+function StatusBarUsageSlots({
+  ready,
+  meters,
+  providers,
+  nowMs,
+  onOpenUsage,
+}: {
+  ready: boolean;
+  meters: ReadonlyArray<UsageMeterEntry>;
+  providers: ReadonlyArray<ReturnType<typeof usageAccountsFor>[number]>;
+  nowMs: number;
+  onOpenUsage: () => void;
+}) {
+  const [loaded, setLoaded] = useState(ready);
+  if (ready && !loaded) setLoaded(true);
+  if (!loaded) return null;
+  return (
+    <StatusBarUsagePresence
+      meters={meters}
+      providers={providers}
+      nowMs={nowMs}
+      onOpenUsage={onOpenUsage}
+    />
+  );
+}
+
+function StatusBarUsagePresence({
+  meters,
+  providers,
+  nowMs,
+  onOpenUsage,
+}: {
+  meters: ReadonlyArray<UsageMeterEntry>;
+  providers: ReadonlyArray<ReturnType<typeof usageAccountsFor>[number]>;
+  nowMs: number;
+  onOpenUsage: () => void;
+}) {
+  const presence = useMatterPresence(meters, (meter) => `usage:${meter.key}`);
+  return (
+    <>
+      {presence.entries.map((entry) => (
+        <StatusBarSlot
+          key={entry.key}
+          phase={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        >
+          <UsageMeterSlot
+            meter={entry.item}
+            providers={providers}
+            nowMs={nowMs}
+            leaving={entry.phase === "exit"}
+            onOpenUsage={onOpenUsage}
+          />
+        </StatusBarSlot>
+      ))}
+    </>
+  );
+}
 
 /** C · Meters: everything that runs out, the chat's context beside each account's limit. */
 function StatusBarItems() {
   const navigate = useNavigate();
-  const shown = useShownThread();
-  const branchStatus = useBranchStatus(shown);
+  const { ref, shown } = useShownThread();
+  const branchQuery = useBranchStatus(shown);
+  const branchStatus = branchQuery.data;
   const branch = branchStatus?.isRepo
     ? (branchStatus.refName ?? shown?.thread.branch ?? null)
     : null;
 
   const phoneEnabled = useIsAddonEnabled("matter-phone");
   const environmentId = usePrimaryEnvironmentId();
-  const reconnecting = usePhoneCallsLoad() === "error";
+  const phoneLoad = usePhoneCallsLoad();
+  const reconnecting = phoneLoad === "error";
   usePhoneCallSync(useMatterApiConfig(), phoneEnabled);
   const liveCalls = [...usePhoneCalls().values()].filter(isPhoneCallOnLine).toSorted(byAttention);
   const hasCalls = phoneEnabled && liveCalls.length > 0 && environmentId !== null;
 
-  const contextUsage = useContextWindow(shown?.ref ?? null);
+  const contextWindow = useContextWindow(shown?.ref ?? null);
+  const contextUsage = contextWindow.usage;
   const providersMap = useEnvironmentProviders();
   const [hidden] = useMatterHiddenUsageMeters();
-  const providerList = environmentId === null ? [] : (providersMap.get(environmentId) ?? []);
+  const rawProviders = environmentId === null ? undefined : providersMap.get(environmentId);
+  const providerList = rawProviders ?? [];
   const meters = pickUsageMeters(providerList, 3, hidden);
   const nowMinute = useNowMinute();
   const nowMs = Date.parse(`${nowMinute}:00Z`);
   const openUsage = () => void navigate({ to: "/usage" });
 
-  const leftItems: LeftSlotItem[] = [];
-  if (shown !== null && branch) {
-    leftItems.push({ kind: "branch", key: "branch", shown, branch });
-  }
-  if (hasCalls) {
-    leftItems.push({
-      kind: "phone",
-      key: "phone",
-      calls: liveCalls,
-      environmentId,
-      reconnecting,
-    });
-  }
-  const leftPresence = useMatterPresence(leftItems, (item) => item.key);
+  // Gate each async slot group until its first answer so initial slots settle without animating.
+  const branchReady =
+    environmentId !== null &&
+    (ref === null ||
+      (shown !== null &&
+        (shown.gitCwd === null
+          ? shown.project !== null
+          : branchQuery.data !== null || branchQuery.isSuccess || branchQuery.error !== null)));
+  const branchItem: BranchSlotData | null = shown !== null && branch ? { shown, branch } : null;
 
-  const rightItems: RightSlotItem[] = [];
-  if (shown !== null && contextUsage !== null && contextUsage.usedPercentage !== null) {
-    rightItems.push({
-      kind: "context",
-      key: "context",
-      threadKey: scopedThreadKey(shown.ref),
-      usage: contextUsage,
-    });
-  }
-  for (const meter of meters) {
-    rightItems.push({ kind: "usage", key: `usage:${meter.key}`, meter });
-  }
-  const rightPresence = useMatterPresence(rightItems, (item) => item.key);
+  const phoneReady =
+    phoneEnabled && environmentId !== null && (phoneLoad !== "loading" || liveCalls.length > 0);
+  const phoneItem: PhoneSlotData | null = hasCalls
+    ? { calls: liveCalls, environmentId, reconnecting }
+    : null;
+
+  const contextReady =
+    environmentId !== null && (ref === null || (shown !== null && contextWindow.loaded));
+  const contextItem: ContextSlotData | null =
+    shown !== null && contextUsage !== null && contextUsage.usedPercentage !== null
+      ? { threadKey: scopedThreadKey(shown.ref), usage: contextUsage }
+      : null;
+
+  const usageReady = rawProviders !== undefined;
 
   return (
     <>
@@ -922,58 +1068,18 @@ function StatusBarItems() {
         <StatusBarSlot phase="steady">
           <HostItem />
         </StatusBarSlot>
-        {leftPresence.entries.map((entry) => (
-          <StatusBarSlot
-            key={entry.key}
-            phase={entry.phase}
-            fill={entry.item.kind === "branch"}
-            onPresenceEnd={(phase) =>
-              phase === "exit" ? leftPresence.exited(entry.key) : leftPresence.entered(entry.key)
-            }
-          >
-            {entry.item.kind === "branch" ? (
-              <BranchItem
-                shown={entry.item.shown}
-                branch={entry.item.branch}
-                leaving={entry.phase === "exit"}
-              />
-            ) : (
-              <PhoneCallItem
-                calls={entry.item.calls}
-                environmentId={entry.item.environmentId}
-                reconnecting={entry.item.reconnecting}
-                leaving={entry.phase === "exit"}
-              />
-            )}
-          </StatusBarSlot>
-        ))}
+        <StatusBarBranchSlot ready={branchReady} item={branchItem} />
+        <StatusBarPhoneSlot ready={phoneReady} item={phoneItem} />
       </Side>
       <Side end>
-        {rightPresence.entries.map((entry) => (
-          <StatusBarSlot
-            key={entry.key}
-            phase={entry.phase}
-            onPresenceEnd={(phase) =>
-              phase === "exit" ? rightPresence.exited(entry.key) : rightPresence.entered(entry.key)
-            }
-          >
-            {entry.item.kind === "context" ? (
-              <ContextItem
-                threadKey={entry.item.threadKey}
-                usage={entry.item.usage}
-                leaving={entry.phase === "exit"}
-              />
-            ) : (
-              <UsageMeterSlot
-                meter={entry.item.meter}
-                providers={providerList}
-                nowMs={nowMs}
-                leaving={entry.phase === "exit"}
-                onOpenUsage={openUsage}
-              />
-            )}
-          </StatusBarSlot>
-        ))}
+        <StatusBarContextSlot ready={contextReady} item={contextItem} />
+        <StatusBarUsageSlots
+          ready={usageReady}
+          meters={meters}
+          providers={providerList}
+          nowMs={nowMs}
+          onOpenUsage={openUsage}
+        />
       </Side>
       {hasCalls ? <PhoneCallAnnouncements calls={liveCalls} /> : null}
     </>
