@@ -409,6 +409,20 @@ html[data-theme-id] [data-matter-composer] {
   color: inherit;
 }
 
+/* Upstream's Secure key, the footer's one filled button: keeps its accent fill and words. */
+[data-matter-composer]
+  [data-chat-composer-footer]
+  > button[data-slot="button"][data-variant="default"],
+[data-matter-composer]
+  [data-chat-composer-footer]
+  > button[data-slot="button"][data-variant="default"]:hover {
+  margin-inline-end: 4px;
+  padding-inline: 10px;
+  color: var(--primary-foreground);
+  background-color: var(--primary);
+  font-weight: 500;
+}
+
 [data-matter-composer] [data-matter-composer-attach] {
   width: 27px;
 }
