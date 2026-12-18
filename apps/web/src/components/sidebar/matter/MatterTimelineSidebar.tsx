@@ -975,6 +975,7 @@ function TimelineSectionList({
             key={entry.key}
             ref={(element) => {
               if (foldRow !== undefined) {
+                if (entry.phase === "enter") presence.entered(entry.key);
                 return attachPresenceMotion(
                   element,
                   foldRow === "opening" ? "open" : "close",

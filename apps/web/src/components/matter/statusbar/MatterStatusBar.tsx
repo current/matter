@@ -199,6 +199,9 @@ function StatusBarSlot({
   children: ReactNode;
 }) {
   const leaving = phase === "exit";
+  const [wasHeld, setWasHeld] = useState(held === true);
+  if (!leaving && (held === true) !== wasHeld) setWasHeld(held === true);
+  const heldNow = held === true || (leaving && wasHeld);
   return (
     <span
       ref={(element) =>
@@ -213,8 +216,8 @@ function StatusBarSlot({
       className="msb-slot"
       data-fill={fill ? "" : undefined}
       data-presence={phase === "steady" ? undefined : phase}
-      data-held={held ? "" : undefined}
-      inert={leaving || held || undefined}
+      data-held={heldNow ? "" : undefined}
+      inert={leaving || heldNow || undefined}
       onAnimationEnd={(event) => {
         if (event.target !== event.currentTarget) return;
         if (phase === "enter" && event.animationName === "msb-enter-done") {

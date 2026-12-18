@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export type MatterPresencePhase = "steady" | "enter" | "exit";
 
@@ -28,7 +28,7 @@ function sameKeys(a: readonly string[], b: readonly string[]) {
 /**
  * Rows that animate in and out. Rows there at first render are steady; added rows enter; removed
  * rows stay after the row they followed, marked `exit`, until `exited(key)`; call `entered(key)` when
- * an entrance ends. A leaving row keeps its item from the last change of keys.
+ * an entrance ends. A leaving row keeps the item it last showed.
  */
 export function useMatterPresence<T>(
   items: readonly T[],
@@ -43,7 +43,6 @@ export function useMatterPresence<T>(
     entering: new Set(),
     leaving: [],
   }));
-
   let current = state;
   if (
     !sameKeys(state.keys, keys) ||
@@ -76,6 +75,24 @@ export function useMatterPresence<T>(
     }
     setState(current);
   }
+
+  const onScreen = useRef<ReadonlyMap<string, T>>(state.items);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keys change after content can, so a row that just left is given the content it last showed, before the frame paints.
+  useLayoutEffect(() => {
+    const shown = onScreen.current;
+    onScreen.current = new Map(items.map((item) => [keyOf(item), item]));
+    const stale = (row: Leaving<T>) => {
+      const last = shown.get(row.key);
+      return last !== undefined && last !== row.item;
+    };
+    if (!current.leaving.some(stale)) return;
+    setState((previous) => ({
+      ...previous,
+      leaving: previous.leaving.map((row) =>
+        stale(row) ? { ...row, item: shown.get(row.key) ?? row.item } : row,
+      ),
+    }));
+  });
 
   const entries: MatterPresenceEntry<T>[] = [];
   const placed = new Set<string>();
@@ -171,22 +188,12 @@ interface RunningMotionSnapshot {
 
 const pendingMotionReversals = new WeakMap<Element, RunningMotionSnapshot>();
 
-function findCssAnimation(element: Element, name: string): CSSAnimation | undefined {
-  return element
-    .getAnimations()
-    .find(
-      (animation): animation is CSSAnimation =>
-        animation instanceof CSSAnimation && animation.animationName === name,
-    );
-}
-
 function captureRunningMotion(
   element: Element,
+  animation: CSSAnimation | undefined,
   direction: MatterMotionDirection,
-  animationName: string,
   activeSpan: number,
 ) {
-  const animation = findCssAnimation(element, animationName);
   if (animation === undefined || animation.playState !== "running") return;
   const timing = animation.effect?.getComputedTiming();
   if (timing === undefined) return;
@@ -228,8 +235,12 @@ export function attachPresenceMotion(
   if (direction === null) return undefined;
 
   const activeSpan = options?.activeSpan ?? 1;
+  const animations = element.getAnimations();
+  const animation = animations.find(
+    (running): running is CSSAnimation =>
+      running instanceof CSSAnimation && running.animationName === animationName,
+  );
   if (pending !== undefined && pending.direction !== direction) {
-    const animation = findCssAnimation(element, animationName);
     const timing = animation?.effect?.getComputedTiming();
     const duration = timing === undefined ? NaN : Number(timing.duration);
     if (animation !== undefined && Number.isFinite(duration) && duration > 1) {
@@ -240,8 +251,14 @@ export function attachPresenceMotion(
     }
   }
 
-  if (onEnd !== undefined) {
-    endWithoutAnimation(element, options?.endName ?? animationName, onEnd);
+  const endName = options?.endName ?? animationName;
+  if (
+    onEnd !== undefined &&
+    !animations.some(
+      (running) => running instanceof CSSAnimation && running.animationName === endName,
+    )
+  ) {
+    onEnd();
   }
-  return () => captureRunningMotion(element, direction, animationName, activeSpan);
+  return () => captureRunningMotion(element, animation, direction, activeSpan);
 }

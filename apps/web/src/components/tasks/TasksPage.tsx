@@ -20,6 +20,7 @@ import {
 import { flushSync } from "react-dom";
 
 import {
+  attachPresenceMotion,
   endWithoutAnimation,
   useMatterPresence,
   type MatterPresencePhase,
@@ -891,12 +892,14 @@ function TaskBoardAwaitingColumn({
   const leaving = phase === "exit";
   return (
     <section
-      ref={(element) => {
-        if (phase === "enter" || phase === "exit") {
-          const name = phase === "enter" ? "mtk-column-open" : "mtk-column-close";
-          endWithoutAnimation(element, name, () => onPresenceEnd(phase));
-        }
-      }}
+      ref={(element) =>
+        attachPresenceMotion(
+          element,
+          phase === "enter" ? "open" : phase === "exit" ? "close" : null,
+          phase === "enter" ? "mtk-column-open" : "mtk-column-close",
+          phase === "steady" ? undefined : () => onPresenceEnd(phase),
+        )
+      }
       className="mtk-column"
       data-status="awaiting"
       data-presence={phase === "steady" ? undefined : phase}
