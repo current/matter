@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
   NodeId,
   ProjectId,
@@ -110,6 +111,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import shellCss from "../../../../../matter/shell.css?inline";
 import indexCss from "../../index.css?inline";
 import { act, render } from "../../../test/render";
+import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { closeClaudeCloudDialog, useClaudeCloudDialog } from "../../addons/claudeCloudApi";
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
@@ -166,9 +168,15 @@ function withStyles() {
   const style = document.createElement("style");
   style.textContent = `${indexCss}\n${shellCss}`;
   document.head.append(style);
+  // Upstream hides Git actions by default; these tests lay out the ribbon with its Git chip shown.
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    threadDetailsItems: { ...DEFAULT_CLIENT_SETTINGS.threadDetailsItems, gitActions: true },
+  });
   return {
     [Symbol.dispose]: () => {
       style.remove();
+      __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
       closeMatterLineagePopover();
       closeClaudeCloudDialog();
       writeMatterThreadRibbon(false);
