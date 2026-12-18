@@ -89,7 +89,7 @@ const LIBRARY_SORT = {
   newest: "created_date",
 } as const;
 
-export const VOICE_LIBRARY_PAGE_SIZE = 30;
+const VOICE_LIBRARY_PAGE_SIZE = 30;
 
 /** The library query a client may send, with anything unexpected dropped. */
 export function readVoiceLibraryQuery(params: URLSearchParams): MatterVoiceLibraryQuery {

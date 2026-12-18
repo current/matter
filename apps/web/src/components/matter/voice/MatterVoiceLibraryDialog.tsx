@@ -23,7 +23,7 @@ import { Spinner } from "../../ui/spinner";
 import { MatterContentUnavailableGlyph } from "../nativeMac/MatterContentUnavailableGlyph";
 
 /** "american · male · middle aged" with its first letter raised. */
-export function voiceTraitLine(traits: ReadonlyArray<string> | undefined): string | null {
+function voiceTraitLine(traits: ReadonlyArray<string> | undefined): string | null {
   const line = (traits ?? []).join(" · ");
   return line ? line.charAt(0).toUpperCase() + line.slice(1) : null;
 }
@@ -62,7 +62,7 @@ export function useMatterVoiceList(
 }
 
 /** One sample at a time; `stop` ends it (closing the dialog, choosing a voice). */
-export function useVoiceSamplePlayer() {
+function useVoiceSamplePlayer() {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const stop = () => {
