@@ -430,17 +430,17 @@ function LibraryBrowser({
     ) : null;
 
   return (
-    <div className="flex min-h-0 flex-col" data-matter-voice-library-body="">
-      <div className="flex flex-col gap-2 px-4 pb-2">
+    <div className="flex min-h-0 flex-col pb-4" data-matter-voice-library-body="">
+      <div className="flex flex-col gap-2 px-5 pb-2">
         <MenuSearchInput
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
           placeholder={gt`Search voices`}
           aria-label={gt`Search voices`}
           role="combobox"
-          aria-expanded
+          aria-expanded={state == null}
           aria-autocomplete="list"
-          aria-controls={listId}
+          aria-controls={state == null ? listId : undefined}
           aria-activedescendant={
             loadState === "ready" && voices.length > 0 ? `${listId}-${active}` : undefined
           }
@@ -471,11 +471,13 @@ function LibraryBrowser({
           tabIndex={0}
           aria-label={gt`Voices`}
           aria-activedescendant={`${listId}-${active}`}
-          className="group/list h-[min(28rem,55dvh)] overflow-y-auto px-4 pb-3 outline-none"
+          className="group/list h-[min(28rem,55dvh)] overflow-y-auto px-5 outline-none"
           onKeyDown={(event) => onKeyDown(event, true)}
           onScroll={(event) => {
             const list = event.currentTarget;
-            if (list.scrollHeight - list.scrollTop - list.clientHeight < 240) loadMore();
+            if (!moreFailed && list.scrollHeight - list.scrollTop - list.clientHeight < 240) {
+              loadMore();
+            }
           }}
         >
           {voices.map((voice, index) => (
@@ -493,12 +495,19 @@ function LibraryBrowser({
             />
           ))}
           {loadingMore ? (
-            <div className="flex justify-center py-3">
+            <div role="presentation" className="flex justify-center py-3">
               <Spinner size="md" tone="muted" aria-label={gt`Loading more voices`} />
             </div>
           ) : moreFailed ? (
-            <div className="flex justify-center py-3">
-              <Button size="xs" variant="outline" onClick={loadMore}>
+            <div role="presentation" className="flex justify-center py-3">
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  listRef.current?.focus();
+                  loadMore();
+                }}
+              >
                 <T>Load more</T>
               </Button>
             </div>
@@ -562,8 +571,10 @@ function LibraryRow(props: {
         .filter(Boolean)
         .join(", ")}
       data-active={props.active ? "" : undefined}
-      className="flex items-center gap-2.5 rounded-md px-2 py-1.5 data-active:bg-accent group-focus-visible/list:data-active:ring-2 group-focus-visible/list:data-active:ring-ring group-focus-visible/list:data-active:ring-inset"
+      className="group/row flex items-center gap-2.5 rounded-md px-2 py-1.5 data-active:bg-accent group-focus-visible/list:data-active:ring-2 group-focus-visible/list:data-active:ring-ring group-focus-visible/list:data-active:ring-inset"
       onPointerMove={props.active ? undefined : props.onHover}
+      // Keep focus in the search field, as the command palette does.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={props.onPick}
       onDoubleClick={(event) => {
         if (!(event.target as HTMLElement).closest("button")) props.onUse();
@@ -598,16 +609,18 @@ function LibraryRow(props: {
           <T>In use</T>
         </span>
       ) : (
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          tabIndex={-1}
-          aria-hidden="true"
-          onClick={props.onUse}
-        >
-          <T>Use</T>
-        </Button>
+        <span className="opacity-0 group-data-active/row:opacity-100 pointer-coarse:opacity-100">
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={props.onUse}
+          >
+            <T>Use</T>
+          </Button>
+        </span>
       )}
     </div>
   );

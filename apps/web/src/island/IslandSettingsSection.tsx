@@ -920,7 +920,7 @@ export function VoiceAssistantSettingsSections() {
                 />
                 <Input
                   size="sm"
-                  className="max-w-xs flex-1"
+                  className="min-w-0 flex-1"
                   value={customVoiceInput}
                   onChange={(event) => setCustomVoiceInput(event.target.value)}
                   placeholder={gt`Custom voice ID (overrides preset)`}
