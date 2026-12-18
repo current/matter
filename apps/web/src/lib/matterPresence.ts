@@ -26,10 +26,9 @@ function sameKeys(a: readonly string[], b: readonly string[]) {
 }
 
 /**
- * A list whose rows animate in and out instead of appearing and vanishing. Rows present when the
- * list first renders are steady; rows added later enter; rows removed stay, marked `exit`, after
- * the row they followed until `exited(key)` is called (from their exit animation's end). Call
- * `entered(key)` when an entrance ends, or a row React moves would replay it.
+ * Rows that animate in and out. Rows there at first render are steady; added rows enter; removed
+ * rows stay after the row they followed, marked `exit`, until `exited(key)`; call `entered(key)` when
+ * an entrance ends. A leaving row keeps its item from the last change of keys.
  */
 export function useMatterPresence<T>(items: readonly T[], keyOf: (item: T) => string) {
   const keys = items.map(keyOf);
