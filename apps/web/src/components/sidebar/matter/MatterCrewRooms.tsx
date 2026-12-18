@@ -10,6 +10,11 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArchiveIcon, ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
 
+import {
+  endWithoutAnimation,
+  useMatterPresence,
+  type MatterPresencePhase,
+} from "../../../lib/matterPresence";
 import { useEnvironments } from "../../../state/environments";
 import type { useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useMatterApiConfig } from "../../../addons/matterApi";
@@ -23,6 +28,7 @@ import {
   usePolled,
 } from "../../bots/matter/matterBotRoomsApi";
 import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { CrewStatus } from "./MatterCrewBots";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { MatterMenuItem } from "./MatterRailParts";
@@ -51,9 +57,12 @@ function useHostRooms(host: RoomHost, intervalMs: number) {
     (list) => (list?.some((room) => room.inFlight > 0) ? 3000 : intervalMs),
     revision,
   );
-  return roomGroups(
-    (rooms.data ?? []).map((room) => ({ room, environmentId: host.environmentId })),
-  );
+  return {
+    loaded: rooms.data !== undefined,
+    groups: roomGroups(
+      (rooms.data ?? []).map((room) => ({ room, environmentId: host.environmentId })),
+    ),
+  };
 }
 
 /** Crew lists a room only while it has news, replies under way or held, or is open. */
@@ -94,31 +103,53 @@ function HostRooms({
   nowMs: number;
   all: boolean;
 }) {
+  const { groups, loaded } = useHostRooms(host, 12000);
+  if (!loaded && groups.length === 0) return null;
+  return <HostRoomsList host={host} groups={groups} label={label} nowMs={nowMs} all={all} />;
+}
+
+function HostRoomsList({
+  host,
+  groups,
+  label,
+  nowMs,
+  all,
+}: {
+  host: RoomHost;
+  groups: readonly RoomGroup[];
+  label: string | null;
+  nowMs: number;
+  all: boolean;
+}) {
   const { environmentId, bots } = host;
   const selectedHost = useLocation({ select: (location) => location.search.environmentId });
   const pathname = useLocation({ select: (location) => location.pathname });
-  const groups = useHostRooms(host, 12000);
   const selected = selectedHost === undefined ? host.primary : selectedHost === environmentId;
+  const visible = groups.flatMap((group) => {
+    const active = selected
+      ? group.rooms.find((room) => pathname === `/bots/matter/rooms/${room.id}`)?.id
+      : undefined;
+    if (!all && !active && group.unreadCount === 0 && !group.working && !group.paused) return [];
+    return [{ group, active }];
+  });
+  const presence = useMatterPresence(visible, (item) => item.group.main.room.id);
   return (
     <>
-      {groups.map((group) => {
-        const active = selected
-          ? group.rooms.find((room) => pathname === `/bots/matter/rooms/${room.id}`)?.id
-          : undefined;
-        if (!all && !active && group.unreadCount === 0 && !group.working && !group.paused)
-          return null;
-        return (
-          <CrewRoomRow
-            key={group.main.room.id}
-            group={group}
-            bots={bots}
-            environmentId={environmentId}
-            label={label}
-            nowMs={nowMs}
-            active={active}
-          />
-        );
-      })}
+      {presence.entries.map((entry) => (
+        <CrewRoomRow
+          key={entry.key}
+          group={entry.item.group}
+          bots={bots}
+          environmentId={environmentId}
+          label={label}
+          nowMs={nowMs}
+          active={entry.item.active}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        />
+      ))}
     </>
   );
 }
@@ -178,7 +209,7 @@ function HostRoomsMenu({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const groups = useHostRooms(host, 12000);
+  const { groups } = useHostRooms(host, 12000);
   const archived = useMatterArchivedRooms(host.environmentId, false).data ?? [];
   const archiveKind = roomArchiveKind(archived);
   return (
@@ -258,6 +289,8 @@ function CrewRoomRow({
   bots,
   nowMs,
   active,
+  presence,
+  onPresenceEnd,
 }: {
   environmentId: EnvironmentId;
   label: string | null;
@@ -265,6 +298,8 @@ function CrewRoomRow({
   bots: readonly BotIdentity[];
   nowMs: number;
   active: string | undefined;
+  presence: MatterPresencePhase;
+  onPresenceEnd: (phase: "enter" | "exit") => void;
 }) {
   const gt = useGT();
   const room = group.main.room;
@@ -283,41 +318,61 @@ function CrewRoomRow({
     .filter(Boolean)
     .join(" · ");
   const line = [text, state].filter(Boolean).join(", ");
+  const leaving = presence === "exit";
   return (
-    <li>
-      <Link
-        to="/bots/matter/rooms/$roomId"
-        params={{ roomId: active ?? group.target.room.id }}
-        search={{ environmentId }}
-        aria-current={active ? "page" : undefined}
-        aria-label={[room.title, line].filter(Boolean).join(", ")}
-        className="mcb-row"
-        data-unread={count > 0 ? "" : undefined}
-        data-matter-room-row=""
-      >
-        <span className="mcb-tile" aria-hidden>
-          <RoomGlyph />
-        </span>
-        <span className="mcb-txt">
-          <span className="mcb-l1">
-            <span className="mcb-n">{room.title}</span>
-            <CrewStatus
-              working={tone === "running"}
-              needsYou={tone === "needs"}
-              unread={count > 0}
-              age={age}
-            />
+    <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
+        }
+      }}
+      className="mcb-item"
+      data-presence={presence === "steady" ? undefined : presence}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+          onPresenceEnd(presence);
+        }
+      }}
+    >
+      <div className="mcb-clip">
+        <Link
+          to="/bots/matter/rooms/$roomId"
+          params={{ roomId: active ?? group.target.room.id }}
+          search={{ environmentId }}
+          aria-current={active ? "page" : undefined}
+          aria-label={[room.title, line].filter(Boolean).join(", ")}
+          className="mcb-row"
+          data-unread={count > 0 ? "" : undefined}
+          data-matter-room-row=""
+        >
+          <span className="mcb-tile" aria-hidden>
+            <RoomGlyph />
           </span>
-          <span className="mcb-l2" data-tone={count > 0 ? undefined : "muted"}>
-            <span>{text}</span>
-            {state ? (
-              <span className="mlf-st" data-tone={tone}>
-                {state}
-              </span>
-            ) : null}
+          <span className="mcb-txt">
+            <span className="mcb-l1">
+              <span className="mcb-n">{room.title}</span>
+              <CrewStatus
+                working={tone === "running"}
+                needsYou={tone === "needs"}
+                unread={count > 0}
+                age={age}
+              />
+            </span>
+            <span className="mcb-l2" data-tone={count > 0 ? undefined : "muted"}>
+              <MatterLiveText text={text} />
+              <MatterLiveText
+                className="mlf-st"
+                data-tone={tone}
+                data-empty={state === null ? "" : undefined}
+                text={state ?? ""}
+                live={tone === "running" && !leaving}
+              />
+            </span>
           </span>
-        </span>
-      </Link>
+        </Link>
+      </div>
     </li>
   );
 }

@@ -128,8 +128,10 @@
     position: absolute;
     top: 2px;
     right: 0;
+    display: inline-grid;
     min-width: 15px;
     height: 15px;
+    place-items: center;
     padding: 0 4px;
     border-radius: 999px;
     background: var(--msr-badge);
@@ -189,5 +191,37 @@
     transition:
       background-color 120ms ease,
       color 120ms ease;
+  }
+
+  .msr-badge[data-presence="enter"] {
+    animation: msr-badge-in 200ms cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+  }
+
+  .msr-badge[data-presence="exit"] {
+    animation: msr-badge-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  .msr-badge[data-presence="enter"] {
+    animation: msr-badge-in 1ms;
+  }
+
+  .msr-badge[data-presence="exit"] {
+    animation: msr-badge-out 1ms forwards;
+  }
+}
+
+@keyframes msr-badge-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes msr-badge-out {
+  to {
+    opacity: 0;
+    scale: 0.6;
   }
 }

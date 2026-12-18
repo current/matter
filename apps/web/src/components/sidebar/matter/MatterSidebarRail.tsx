@@ -6,8 +6,10 @@ import type { ReactNode } from "react";
 
 import { openCommandPalette } from "../../../commandPaletteBus";
 import { shortcutLabelForCommand } from "../../../keybindings";
+import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
 import { primaryServerKeybindingsAtom } from "../../../state/server";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { DesignGlyph, useMatterDesignEnabled } from "../../matterDesign/matterDesignEntry";
 import { MATTER_DESIGN_PATH, isMatterDesignPage } from "../../matterDesign/matterDesignRoutes";
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
@@ -95,6 +97,10 @@ function SidebarRail({ open }: { open: boolean }) {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const designEnabled = useMatterDesignEnabled();
   const needsCount = useMatterNeedsYouCount();
+  const badgePresence = useMatterPresence(
+    needsCount > 0 ? [needsCount > 99 ? "99+" : String(needsCount)] : [],
+    () => "needs",
+  );
   const crew = useCrewBots();
   const { setOpen } = useSidebar();
   const onAutomations = pathname === "/settings/scheduled-tasks";
@@ -132,11 +138,31 @@ function SidebarRail({ open }: { open: boolean }) {
         onClick={runNextAttention}
       >
         <InboxGlyph />
-        {needsCount > 0 ? (
-          <span className="msr-badge" aria-hidden>
-            {needsCount > 99 ? "99+" : needsCount}
+        {badgePresence.entries.map((entry) => (
+          <span
+            key={entry.key}
+            ref={(element) => {
+              if (entry.phase === "enter" || entry.phase === "exit") {
+                const name = entry.phase === "enter" ? "msr-badge-in" : "msr-badge-out";
+                endWithoutAnimation(element, name, () =>
+                  entry.phase === "exit"
+                    ? badgePresence.exited(entry.key)
+                    : badgePresence.entered(entry.key),
+                );
+              }
+            }}
+            className="msr-badge"
+            data-presence={entry.phase === "steady" ? undefined : entry.phase}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget || entry.phase === "steady") return;
+              if (entry.phase === "exit") badgePresence.exited(entry.key);
+              else badgePresence.entered(entry.key);
+            }}
+            aria-hidden
+          >
+            <MatterLiveText text={entry.item} />
           </span>
-        ) : null}
+        ))}
       </RailItem>
       <span className="msr-sep" aria-hidden />
       <RailItem
@@ -180,6 +206,7 @@ function SidebarRail({ open }: { open: boolean }) {
       </RailItem>
       <CrewRailFaces
         rows={crew.rows}
+        loaded={crew.loaded}
         writable={crew.native.writable}
         setPinned={crew.setPinned}
         onMore={() => setOpen(true)}

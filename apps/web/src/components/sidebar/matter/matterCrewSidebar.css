@@ -5,8 +5,7 @@
    a 15px glyph (a room, the inbox, Claude Cloud, Aside). The right edge is the thread rows' status
    column: pin, then a spinner while it works, the amber light while it waits on you, else its age
    and the blue unread light; line two ends in the thread rows' state word. Faces carry no ring
-   here; only the closed sidebar's rail, which has no status column, rings them. Nothing animates
-   but the stepped spinner. */
+   here; only the closed sidebar's rail, which has no status column, rings them. */
 
 .mcb-face,
 .mcb-tile {
@@ -187,6 +186,33 @@
   padding-left: 3px;
 }
 
+.mts .mcb-st-slot {
+  display: inline-grid;
+  min-width: 14px;
+  min-height: 14px;
+  align-items: center;
+  justify-items: end;
+}
+
+/* Preserve compositing.css's rotation clip when the spinner sits inside the crossfade slot. */
+.mts .mcb-st-slot:has(.mts-spin) {
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+
+.mts .mcb-st-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  grid-area: 1 / 1;
+}
+
+.mts .mcb-st .mcb-pop {
+  display: inline-flex;
+  align-items: center;
+}
+
 .mts .mcb-pin {
   width: 11px;
   height: 11px;
@@ -220,6 +246,7 @@
   margin-top: 1px;
   overflow: hidden;
   color: var(--mts-secondary);
+  --matter-shimmer-glint: var(--mts-ink);
   font-size: 11.5px;
   line-height: 16px;
   white-space: nowrap;
@@ -239,6 +266,16 @@
   font-weight: 500;
 }
 
+/* Keep MatterLiveText's grid stack over timeline-feed.css's `.mlf-st { display: inline-flex }`. */
+.mts.mlf .mcb-l2 > .mlf-st.matter-live {
+  display: inline-grid;
+  align-items: center;
+}
+
+.mts.mlf .mcb-l2 > .mlf-st[data-empty] {
+  padding-left: 0;
+}
+
 .mts .mcb-l2 > .mlf-st:first-child {
   margin-left: 0;
   padding-left: 0;
@@ -246,6 +283,7 @@
 
 .mts .mcb-l2 > .mlf-st[data-tone="running"] {
   color: var(--mlf-running-ink, var(--mk-success));
+  --matter-shimmer-glint: color-mix(in oklab, var(--mlf-running-ink, var(--mk-success)) 38%, #fff);
 }
 
 .mts .mcb-l2 > .mlf-st[data-tone="quiet"] {
@@ -403,6 +441,7 @@
 
 .mts .mfs-crew .mfs-sub .mfs-st[data-tone="running"] {
   color: var(--mlf-running-ink, var(--mk-success));
+  --matter-shimmer-glint: color-mix(in oklab, var(--mlf-running-ink, var(--mk-success)) 38%, #fff);
 }
 
 .mts .mfs-crew .mfs-sub .mfs-st[data-tone="failed"] {
@@ -510,6 +549,31 @@
   }
 }
 
+/* Presence wrappers keep grid layout steady so margins never collapse or snap when an entrance ends. */
+.mts .mfs-crew .mcb-item,
+.mts .mfs-crew .mcb-tree-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+.mts .mfs-crew :is(.mcb-item, .mcb-tree-item) > .mcb-clip {
+  min-width: 0;
+}
+
+.mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence] > .mcb-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mts .mfs-crew .mcb-tree-item > .mcb-clip > .mfs-sub {
+  margin: 0 0 2px;
+}
+
+.mts .mfs-crew .mfs-tree > .mcb-tree-item:first-child > .mcb-clip > .mfs-sub {
+  margin-top: 1px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .mts .mcb-row,
   .mts .mcb-head-fold,
@@ -522,7 +586,12 @@
       color 120ms ease;
   }
 
-  .mts .mcb-fold svg {
+  .mcb-face > .mcb-art {
+    transition: filter 200ms ease;
+  }
+
+  .mts .mcb-fold svg,
+  .mts .mcb-more svg {
     transition: rotate 140ms ease;
   }
 
@@ -530,6 +599,185 @@
     transition:
       opacity 120ms ease,
       rotate 140ms ease;
+  }
+
+  .dark .mts .mcb-l2 > .mlf-st[data-tone="running"],
+  .dark .mts .mfs-crew .mfs-sub .mfs-st[data-tone="running"] {
+    color: color-mix(in oklab, var(--mlf-running-ink, var(--mk-success)) 76%, transparent);
+    --matter-shimmer-glint: color-mix(
+      in oklab,
+      var(--mlf-running-ink, var(--mk-success)) 22%,
+      #fff
+    );
+  }
+
+  .mts .mfs-crew li:nth-child(3n + 2) [data-matter-shimmer]:not(.matter-live-in) {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+  }
+
+  .mts .mfs-crew li:nth-child(3n) [data-matter-shimmer]:not(.matter-live-in) {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
+  }
+
+  .mts .mcb-st-item[data-presence="enter"] {
+    animation: mcb-st-in 180ms ease-out backwards;
+  }
+
+  .mts .mcb-st-item[data-presence="exit"] {
+    animation: mcb-st-out 150ms ease-out forwards;
+  }
+
+  .mcb-pop[data-presence="enter"] {
+    animation: mcb-pop-in 200ms cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+  }
+
+  .mcb-pop[data-presence="exit"] {
+    animation: mcb-pop-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="enter"] {
+    animation: mcb-row-open 420ms linear backwards;
+  }
+
+  .mts
+    .mfs-crew
+    :is(.mcb-item, .mcb-tree-item)[data-presence="enter"]
+    > .mcb-clip
+    > :is(.mcb-row, .mfs-sub, .mcb-more)
+    > *,
+  .mts .mfs-crew .mcb-tree-item[data-presence="enter"] > .mcb-clip > .mfs-tree {
+    transform-origin: left center;
+    animation:
+      mcb-row-fade 160ms linear 40ms backwards,
+      mcb-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  .mts .mfs-crew .mcb-tree-item[data-presence="enter"]::before,
+  .mts .mfs-crew .mcb-tree-item[data-presence="enter"]::after {
+    animation: mcb-row-fade 200ms linear backwards;
+  }
+
+  .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="exit"] {
+    animation: mcb-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  .mts
+    .mfs-crew
+    :is(.mcb-item, .mcb-tree-item)[data-presence="exit"]
+    > .mcb-clip
+    > :is(.mcb-row, .mfs-sub, .mcb-more)
+    > *,
+  .mts .mfs-crew .mcb-tree-item[data-presence="exit"] > .mcb-clip > .mfs-tree {
+    transform-origin: left center;
+    animation: mcb-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .mts .mfs-crew .mcb-tree-item[data-presence="exit"]::before,
+  .mts .mfs-crew .mcb-tree-item[data-presence="exit"]::after {
+    animation: mcb-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .msr .mcb-face .mcb-ring {
+    transition:
+      color 200ms ease,
+      opacity 200ms ease;
+  }
+
+  .mcb-badge {
+    transition: background-color 200ms ease;
+  }
+}
+
+/* 1 ms animations still fire animationend so presence settles cleanly under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .mts .mcb-st-item[data-presence="enter"] {
+    animation: mcb-st-in 1ms;
+  }
+
+  .mts .mcb-st-item[data-presence="exit"] {
+    animation: mcb-st-out 1ms forwards;
+  }
+
+  .mcb-pop[data-presence="enter"] {
+    animation: mcb-pop-in 1ms;
+  }
+
+  .mcb-pop[data-presence="exit"] {
+    animation: mcb-pop-out 1ms forwards;
+  }
+
+  .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="enter"] {
+    animation: mcb-row-open 1ms;
+  }
+
+  .mts .mfs-crew :is(.mcb-item, .mcb-tree-item)[data-presence="exit"] {
+    animation: mcb-row-close 1ms forwards;
+  }
+}
+
+@keyframes mcb-st-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+@keyframes mcb-st-out {
+  to {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+@keyframes mcb-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes mcb-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes mcb-row-open {
+  0% {
+    grid-template-rows: 0fr;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  66.67%,
+  100% {
+    grid-template-rows: 1fr;
+  }
+}
+
+@keyframes mcb-row-close {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes mcb-row-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mcb-row-pop {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mcb-row-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
   }
 }
 
@@ -559,6 +807,14 @@
 }
 
 /* The rail's amber is its Needs you count's, for the ring and the dot alike, in either scheme. */
+.msr .mcb-face .mcb-ring {
+  opacity: 0;
+}
+
+.msr .mcb-face[data-ring] .mcb-ring {
+  opacity: 1;
+}
+
 .msr .mcb-face[data-ring="needs"] .mcb-ring {
   color: var(--msr-badge, var(--mk-warning-fill));
 }
@@ -598,6 +854,76 @@
     font-size: 11px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .msr :is(.mcb-rail-face, .mcb-rail-more)[data-presence="enter"] {
+    animation:
+      mcb-rail-open 220ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      mcb-pop-in 220ms cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+  }
+
+  .msr :is(.mcb-rail-face, .mcb-rail-more)[data-presence="exit"] {
+    animation:
+      mcb-pop-out 140ms cubic-bezier(0.4, 0, 1, 1) forwards,
+      mcb-rail-close 180ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+  }
+
+  .msr .mcb-rail-sep[data-presence="enter"] {
+    animation: mcb-rail-sep-in 200ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  .msr .mcb-rail-sep[data-presence="exit"] {
+    animation: mcb-rail-sep-out 160ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  .msr :is(.mcb-rail-face, .mcb-rail-more)[data-presence="enter"] {
+    animation: mcb-rail-open 1ms;
+  }
+
+  .msr :is(.mcb-rail-face, .mcb-rail-more)[data-presence="exit"] {
+    animation: mcb-rail-close 1ms forwards;
+  }
+
+  .msr .mcb-rail-sep[data-presence="enter"] {
+    animation: mcb-rail-sep-in 1ms;
+  }
+
+  .msr .mcb-rail-sep[data-presence="exit"] {
+    animation: mcb-rail-sep-out 1ms forwards;
+  }
+}
+
+@keyframes mcb-rail-open {
+  from {
+    height: 0;
+    margin-bottom: -2px;
+  }
+}
+
+@keyframes mcb-rail-close {
+  to {
+    height: 0;
+    margin-bottom: -2px;
+  }
+}
+
+@keyframes mcb-rail-sep-in {
+  from {
+    height: 0;
+    margin-block: -1px;
+    opacity: 0;
+  }
+}
+
+@keyframes mcb-rail-sep-out {
+  to {
+    height: 0;
+    margin-block: -1px;
+    opacity: 0;
   }
 }
 

@@ -25,6 +25,7 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
+import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
@@ -40,6 +41,7 @@ import {
   resolveDesktopUpdateButtonAction,
 } from "../../desktopUpdate.logic";
 import { T3Wordmark } from "../../T3Wordmark";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
 import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "../../ui/dialog";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
@@ -229,7 +231,8 @@ export function MatterBrandMenu({
         <div className="mfs-menu-host" data-matter-host-status={host.tone ?? "ok"}>
           <span className="mfs-dot" style={{ background: host.status.color }} />
           <span className="min-w-0 truncate">
-            {host.fullLabel} · {host.status.label}
+            {host.fullLabel} ·{" "}
+            <MatterLiveText text={host.status.label} live={host.tone === "connecting"} />
           </span>
         </div>
       </MatterMenuPopup>
@@ -270,6 +273,7 @@ export function useCrewBots() {
   };
   return {
     ...crewRows(bots, state.pending, primaryId, pins, inboxNeeds),
+    loaded: state.loaded,
     native,
     setPinned,
     inboxCount: inbox.count,
@@ -432,6 +436,128 @@ function CrewHeaderMenus({
   );
 }
 
+function MatterCrewList({
+  id,
+  crew,
+  listed,
+  rest,
+  multiHost,
+  showAll,
+  setShowAll,
+  needsOnly,
+  bots,
+  nowMs,
+}: {
+  id: string;
+  crew: ReturnType<typeof useCrewBots>;
+  listed: readonly CrewRow[];
+  rest: readonly CrewRow[];
+  multiHost: boolean;
+  showAll: boolean;
+  setShowAll: (showAll: boolean) => void;
+  needsOnly: boolean;
+  bots: boolean;
+  nowMs: number;
+}) {
+  const gt = useGT();
+  const digestOf = useBotDigests();
+  const inboxPresence = useMatterPresence(
+    crew.inboxCount > 0 ? [{ count: crew.inboxCount, kinds: crew.inboxKinds }] : [],
+    () => "inbox",
+  );
+  const listedPresence = useMatterPresence(listed, (row) => row.key);
+  const morePresence = useMatterPresence(rest.length > 0 ? [rest.length] : [], () => "more");
+  const restPresence = useMatterPresence(showAll ? rest : [], (row) => row.key);
+  return (
+    <ul id={id}>
+      {inboxPresence.entries.map((entry) => (
+        <CrewInboxRow
+          key={entry.key}
+          count={entry.item.count}
+          kinds={entry.item.kinds}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? inboxPresence.exited(entry.key) : inboxPresence.entered(entry.key)
+          }
+        />
+      ))}
+      {listedPresence.entries.map((entry) => (
+        <CrewBotRow
+          key={entry.key}
+          row={entry.item}
+          writable={crew.native.writable}
+          setPinned={crew.setPinned}
+          digest={digestOf(entry.item)}
+          nowMs={nowMs}
+          multiHost={multiHost}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? listedPresence.exited(entry.key) : listedPresence.entered(entry.key)
+          }
+        />
+      ))}
+      {morePresence.entries.map((entry) => {
+        const leaving = entry.phase === "exit";
+        return (
+          <li
+            key={entry.key}
+            ref={(element) => {
+              if (entry.phase === "enter" || entry.phase === "exit") {
+                const name = entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close";
+                endWithoutAnimation(element, name, () =>
+                  entry.phase === "exit"
+                    ? morePresence.exited(entry.key)
+                    : morePresence.entered(entry.key),
+                );
+              }
+            }}
+            className="mcb-item"
+            data-presence={entry.phase === "steady" ? undefined : entry.phase}
+            inert={leaving || undefined}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget || entry.phase === "steady") return;
+              if (entry.phase === "exit") morePresence.exited(entry.key);
+              else morePresence.entered(entry.key);
+            }}
+          >
+            <div className="mcb-clip">
+              <button
+                type="button"
+                className="mlf-show-more mcb-more"
+                aria-expanded={showAll}
+                onClick={() => setShowAll(!showAll)}
+              >
+                <ChevronDownGlyph aria-hidden />
+                <MatterLiveText
+                  text={showAll ? gt`Show fewer` : gt`${{ count: entry.item }} more`}
+                />
+              </button>
+            </div>
+          </li>
+        );
+      })}
+      {restPresence.entries.map((entry) => (
+        <CrewBotRow
+          key={`rest:${entry.key}`}
+          row={entry.item}
+          writable={crew.native.writable}
+          setPinned={crew.setPinned}
+          digest={digestOf(entry.item)}
+          nowMs={nowMs}
+          multiHost={multiHost}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? restPresence.exited(entry.key) : restPresence.entered(entry.key)
+          }
+        />
+      ))}
+      {/* Rooms are not bots, so they sit apart from the rows the count counts. */}
+      <li className="mcb-sep" aria-hidden />
+      {!needsOnly && bots ? <MatterCrewRooms hosts={crew.native.roomHosts} nowMs={nowMs} /> : null}
+    </ul>
+  );
+}
+
 /** Crew: the Bots section (the inbox, bots, rooms). Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
@@ -443,7 +569,6 @@ export function MatterCrew({
   nowMs: number;
 }) {
   const gt = useGT();
-  const digestOf = useBotDigests();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const { roomHosts, openNewBot } = crew.native;
   const [projectFilter] = useMatterInboxProjectFilter();
@@ -459,18 +584,8 @@ export function MatterCrew({
   const listed = visible.filter(kept);
   const rest = visible.filter((row, index) => !kept(row, index));
   const multiHost = crewSpansComputers(visible);
-  const botRow = (row: CrewRow) => (
-    <CrewBotRow
-      key={row.key}
-      row={row}
-      writable={crew.native.writable}
-      setPinned={crew.setPinned}
-      digest={digestOf(row)}
-      nowMs={nowMs}
-      multiHost={multiHost}
-    />
-  );
   const waiting = crew.inboxCount > 0 || visible.some((row) => row.needsYou);
+  const needDotPresence = useMatterPresence(!open && waiting ? ["need"] : [], (key) => key);
   const hasListRows = crew.inboxCount > 0 || visible.length > 0 || (!needsOnly && bots);
   if (!hasListRows && (needsOnly || !openNewBot)) return null;
   return (
@@ -488,8 +603,32 @@ export function MatterCrew({
             onClick={() => setFolds((current) => ({ ...current, "crew:bots": !open }))}
           >
             <span>{gt`Bots`}</span>
-            {visible.length > 0 ? <span className="mlf-count">{visible.length}</span> : null}
-            {!open && waiting ? <span className="mts-need" aria-hidden /> : null}
+            {visible.length > 0 ? (
+              <MatterLiveText className="mlf-count" text={String(visible.length)} />
+            ) : null}
+            {needDotPresence.entries.map((entry) => (
+              <span
+                key={entry.key}
+                ref={(element) => {
+                  if (entry.phase === "enter" || entry.phase === "exit") {
+                    const name = entry.phase === "enter" ? "mcb-pop-in" : "mcb-pop-out";
+                    endWithoutAnimation(element, name, () =>
+                      entry.phase === "exit"
+                        ? needDotPresence.exited(entry.key)
+                        : needDotPresence.entered(entry.key),
+                    );
+                  }
+                }}
+                className="mts-need mcb-pop"
+                data-presence={entry.phase === "steady" ? undefined : entry.phase}
+                onAnimationEnd={(event) => {
+                  if (event.target !== event.currentTarget || entry.phase === "steady") return;
+                  if (entry.phase === "exit") needDotPresence.exited(entry.key);
+                  else needDotPresence.entered(entry.key);
+                }}
+                aria-hidden
+              />
+            ))}
             <ChevronGlyph className="mts-cr" />
           </button>
         </h3>
@@ -503,29 +642,18 @@ export function MatterCrew({
         )}
       </div>
       {open && hasListRows ? (
-        <ul id={listId}>
-          {crew.inboxCount > 0 ? (
-            <CrewInboxRow count={crew.inboxCount} kinds={crew.inboxKinds} />
-          ) : null}
-          {listed.map(botRow)}
-          {rest.length > 0 ? (
-            <li>
-              <button
-                type="button"
-                className="mlf-show-more mcb-more"
-                aria-expanded={showAll}
-                onClick={() => setShowAll(!showAll)}
-              >
-                <ChevronDownGlyph aria-hidden />
-                <span>{showAll ? gt`Show fewer` : gt`${{ count: rest.length }} more`}</span>
-              </button>
-            </li>
-          ) : null}
-          {showAll ? rest.map(botRow) : null}
-          {/* Rooms are not bots, so they sit apart from the rows the count counts. */}
-          <li className="mcb-sep" aria-hidden />
-          {!needsOnly && bots ? <MatterCrewRooms hosts={roomHosts} nowMs={nowMs} /> : null}
-        </ul>
+        <MatterCrewList
+          id={listId}
+          crew={crew}
+          listed={listed}
+          rest={rest}
+          multiHost={multiHost}
+          showAll={showAll}
+          setShowAll={setShowAll}
+          needsOnly={needsOnly}
+          bots={bots}
+          nowMs={nowMs}
+        />
       ) : null}
     </section>
   );

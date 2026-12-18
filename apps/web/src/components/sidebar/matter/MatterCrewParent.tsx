@@ -3,6 +3,8 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
+import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { CrewStatus } from "./MatterCrewBots";
 import { ChevronGlyph } from "./MatterTimelineIcons";
 import { useTimelineFolds } from "./matterTimelineFolds";
@@ -26,6 +28,7 @@ export function MatterCrewParent({
   running,
   unread,
   nested,
+  hasTree,
   more,
   foldLabel,
   onContextMenu,
@@ -44,6 +47,8 @@ export function MatterCrewParent({
   running: number;
   unread: number;
   nested: number;
+  /** Keeps the tree mounted while children animate out. */
+  hasTree?: boolean;
   more: number;
   foldLabel: string;
   onContextMenu?: ((event: MouseEvent) => void) | undefined;
@@ -55,7 +60,8 @@ export function MatterCrewParent({
   const [folds, setFolds] = useTimelineFolds();
   const page = useLocation({ select: (location) => location.pathname === to });
   const open = folds[id] ?? true;
-  const shown = open && nested > 0;
+  const morePresence = useMatterPresence(open && more > 0 ? [more] : [], () => "more");
+  const shown = (hasTree ?? (open && nested > 0)) || morePresence.entries.length > 0;
   const needs = waiting > 0 ? gt`${{ count: waiting }} need you` : null;
   const runs = running > 0 ? gt`${{ count: running }} running` : null;
   const news = unread > 0 ? gt`${{ count: unread }} new` : null;
@@ -67,6 +73,7 @@ export function MatterCrewParent({
       : null;
   const rest = [needs ? runs : null, news].filter((part) => part !== null).join(" · ");
   const idle = state === null && rest === "";
+  const lead = idle ? gt`Nothing running` : rest;
   const line = idle
     ? gt`Nothing running`
     : [rest, state?.word].filter((part) => !!part).join(" · ");
@@ -93,12 +100,15 @@ export function MatterCrewParent({
             <CrewStatus working={running > 0} needsYou={waiting > 0} unread={unread > 0} />
           </span>
           <span className="mcb-l2" data-tone={idle ? "muted" : undefined}>
-            {idle ? <span>{gt`Nothing running`}</span> : rest ? <span>{rest}</span> : null}
-            {state ? (
-              <span className="mlf-st" data-tone={state.tone}>
-                {state.word}
-              </span>
-            ) : null}
+            {lead ? <MatterLiveText key="lead" text={lead} live={Boolean(needs && runs)} /> : null}
+            <MatterLiveText
+              key="state"
+              className="mlf-st"
+              data-tone={state?.tone}
+              data-empty={state === null ? "" : undefined}
+              text={state?.word ?? ""}
+              live={state?.tone === "running"}
+            />
           </span>
         </span>
         {/* Over the status column on hover or focus, as in Finder's sidebar. */}
@@ -118,13 +128,45 @@ export function MatterCrewParent({
       {shown ? (
         <ul className="mfs-tree" aria-label={foldLabel}>
           {children}
-          {more > 0 ? (
-            <li>
-              <Link to={to} className="mfs-sub" aria-label={gt`${{ count: more }} more at work`}>
-                <span className="mfs-t mfs-more">{gt`${{ count: more }} more`}</span>
-              </Link>
-            </li>
-          ) : null}
+          {morePresence.entries.map((entry) => {
+            const leaving = entry.phase === "exit";
+            return (
+              <li
+                key={entry.key}
+                ref={(element) => {
+                  if (entry.phase === "enter" || entry.phase === "exit") {
+                    const name = entry.phase === "enter" ? "mcb-row-open" : "mcb-row-close";
+                    endWithoutAnimation(element, name, () =>
+                      entry.phase === "exit"
+                        ? morePresence.exited(entry.key)
+                        : morePresence.entered(entry.key),
+                    );
+                  }
+                }}
+                className="mcb-tree-item"
+                data-presence={entry.phase === "steady" ? undefined : entry.phase}
+                inert={leaving || undefined}
+                onAnimationEnd={(event) => {
+                  if (event.target !== event.currentTarget || entry.phase === "steady") return;
+                  if (entry.phase === "exit") morePresence.exited(entry.key);
+                  else morePresence.entered(entry.key);
+                }}
+              >
+                <div className="mcb-clip">
+                  <Link
+                    to={to}
+                    className="mfs-sub"
+                    aria-label={gt`${{ count: entry.item }} more at work`}
+                  >
+                    <MatterLiveText
+                      className="mfs-t mfs-more"
+                      text={gt`${{ count: entry.item }} more`}
+                    />
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </li>

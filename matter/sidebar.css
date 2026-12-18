@@ -351,8 +351,14 @@ button.mfs-lab:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.mfs-st.matter-live {
+  display: inline-grid;
+  align-items: center;
+}
+
 .mfs-st[data-tone="running"] {
   color: var(--mfs-success);
+  --matter-shimmer-glint: color-mix(in oklab, var(--mfs-success) 38%, #fff);
 }
 
 .mfs-st[data-tone="needs"] {
@@ -464,6 +470,10 @@ button.mfs-lab:hover {
 @media (prefers-reduced-motion: no-preference) {
   .mfs-fold svg {
     transition: rotate 140ms ease;
+  }
+
+  .mfs-dot {
+    transition: background-color 200ms ease;
   }
 }
 
@@ -615,5 +625,6 @@ button.mfs-lab:hover {
   gap: 8px;
   padding: 6px 8px;
   color: var(--muted-foreground);
+  --matter-shimmer-glint: var(--popover-foreground);
   font-size: 12px;
 }

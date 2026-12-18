@@ -23,6 +23,11 @@ import { matterApiConfigFor } from "../../../addons/matterApi";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { useStableCallback } from "../../../hooks/useStableCallback";
+import {
+  endWithoutAnimation,
+  useMatterPresence,
+  type MatterPresencePhase,
+} from "../../../lib/matterPresence";
 import { readLocalApi } from "../../../localApi";
 import { useQuietThreadShells } from "../../../state/entities";
 import { usePrimaryEnvironmentId } from "../../../state/environments";
@@ -37,6 +42,7 @@ import {
   matterBotsApi,
 } from "../../bots/matter/matterBotsApi";
 import { matterBotLink, type NativeCrewBot } from "../../bots/matter/matterBotHosts";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { toastManager } from "../../ui/toast";
 import { crewRows } from "./matterBots.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
@@ -288,25 +294,60 @@ function CrewFace({
       : unread
         ? "unread"
         : null;
+  const markPresence = useMatterPresence(mark === null ? [] : [mark], (tone) =>
+    tone === "star" ? "star" : "dot",
+  );
+  const activeCut = markPresence.entries[0]?.key as "star" | "dot" | undefined;
   return (
     <span
       className="mcb-face"
       data-ring={rail ? (ring ?? undefined) : undefined}
-      data-cut={mark === null ? undefined : mark === "star" ? "star" : "dot"}
+      data-cut={activeCut}
       data-muted={muted ? "" : undefined}
       style={{ "--mcb-size": `${size}px` } as CSSProperties}
     >
       <span className="mcb-art">
         <BotAvatar bot={row.bot} size={size} activity={row.bot.status} still />
-        {rail && ring ? <FaceRing bot={row.bot} size={size} /> : null}
+        {rail ? <FaceRing bot={row.bot} size={size} /> : null}
       </span>
-      {mark === "star" ? (
-        <span className="mcb-star" aria-hidden>
-          <StarGlyph />
-        </span>
-      ) : mark !== null ? (
-        <span className="mcb-badge" data-tone={mark} aria-hidden />
-      ) : null}
+      {markPresence.entries.map((entry) => {
+        const { key, item, phase } = entry;
+        const finish = (target: EventTarget | null, current: EventTarget | null) => {
+          if (target !== current || phase === "steady") return;
+          if (phase === "exit") markPresence.exited(key);
+          else markPresence.entered(key);
+        };
+        const attach = (element: HTMLElement | null) => {
+          if (phase === "enter" || phase === "exit") {
+            const name = phase === "enter" ? "mcb-pop-in" : "mcb-pop-out";
+            endWithoutAnimation(element, name, () =>
+              phase === "exit" ? markPresence.exited(key) : markPresence.entered(key),
+            );
+          }
+        };
+        return item === "star" ? (
+          <span
+            key={key}
+            ref={attach}
+            className="mcb-star mcb-pop"
+            data-presence={phase === "steady" ? undefined : phase}
+            onAnimationEnd={(event) => finish(event.target, event.currentTarget)}
+            aria-hidden
+          >
+            <StarGlyph />
+          </span>
+        ) : (
+          <span
+            key={key}
+            ref={attach}
+            className="mcb-badge mcb-pop"
+            data-tone={item}
+            data-presence={phase === "steady" ? undefined : phase}
+            onAnimationEnd={(event) => finish(event.target, event.currentTarget)}
+            aria-hidden
+          />
+        );
+      })}
     </span>
   );
 }
@@ -400,6 +441,43 @@ function crewLineWords(line: CrewLine): string[] {
   return [line.text, line.state].filter((part): part is string => !!part);
 }
 
+type CrewStatusItem =
+  | { readonly kind: "working" }
+  | { readonly kind: "needs" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "idle"; readonly age: string | null; readonly unread: boolean };
+
+function CrewIdleStatus({ age, unread }: { age: string | null; unread: boolean }) {
+  const unreadPresence = useMatterPresence(unread ? ["unread"] : [], (key) => key);
+  return (
+    <>
+      {age ? <span className="mts-age">{age}</span> : null}
+      {unreadPresence.entries.map((entry) => (
+        <span
+          key={entry.key}
+          ref={(element) => {
+            if (entry.phase === "enter" || entry.phase === "exit") {
+              const name = entry.phase === "enter" ? "mcb-pop-in" : "mcb-pop-out";
+              endWithoutAnimation(element, name, () =>
+                entry.phase === "exit"
+                  ? unreadPresence.exited(entry.key)
+                  : unreadPresence.entered(entry.key),
+              );
+            }
+          }}
+          className="mts-unread mcb-pop"
+          data-presence={entry.phase === "steady" ? undefined : entry.phase}
+          onAnimationEnd={(event) => {
+            if (event.target !== event.currentTarget || entry.phase === "steady") return;
+            if (entry.phase === "exit") unreadPresence.exited(entry.key);
+            else unreadPresence.entered(entry.key);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /**
  * The thread rows' status column: pin, then a spinner while it works, the amber light while it
  * waits on you, the red light once it failed, else its age and the blue unread light.
@@ -419,21 +497,80 @@ export function CrewStatus({
   unread: boolean;
   age?: string | null;
 }) {
+  const pinPresence = useMatterPresence(pinned ? ["pin"] : [], (key) => key);
+  const current: CrewStatusItem | null = working
+    ? { kind: "working" }
+    : needsYou
+      ? { kind: "needs" }
+      : failed
+        ? { kind: "failed" }
+        : age || unread
+          ? { kind: "idle", age: age ?? null, unread }
+          : null;
+  const statusPresence = useMatterPresence(current ? [current] : [], (item) => item.kind);
   return (
     <span className="mcb-st" aria-hidden>
-      {pinned ? <PinGlyph className="mcb-pin" /> : null}
-      {working ? (
-        <SpinnerGlyph className="mts-spin" />
-      ) : needsYou ? (
-        <span className="mts-need" />
-      ) : failed ? (
-        <span className="mts-fail" />
-      ) : (
-        <>
-          {age ? <span className="mts-age">{age}</span> : null}
-          {unread ? <span className="mts-unread" /> : null}
-        </>
-      )}
+      {pinPresence.entries.map((entry) => (
+        <span
+          key={entry.key}
+          ref={(element) => {
+            if (entry.phase === "enter" || entry.phase === "exit") {
+              const name = entry.phase === "enter" ? "mcb-pop-in" : "mcb-pop-out";
+              endWithoutAnimation(element, name, () =>
+                entry.phase === "exit"
+                  ? pinPresence.exited(entry.key)
+                  : pinPresence.entered(entry.key),
+              );
+            }
+          }}
+          className="mcb-pop"
+          data-presence={entry.phase === "steady" ? undefined : entry.phase}
+          onAnimationEnd={(event) => {
+            if (event.target !== event.currentTarget || entry.phase === "steady") return;
+            if (entry.phase === "exit") pinPresence.exited(entry.key);
+            else pinPresence.entered(entry.key);
+          }}
+        >
+          <PinGlyph className="mcb-pin" />
+        </span>
+      ))}
+      {statusPresence.entries.length > 0 ? (
+        <span className="mcb-st-slot">
+          {statusPresence.entries.map((entry) => {
+            const { item, phase, key } = entry;
+            return (
+              <span
+                key={key}
+                ref={(element) => {
+                  if (phase === "enter" || phase === "exit") {
+                    const name = phase === "enter" ? "mcb-st-in" : "mcb-st-out";
+                    endWithoutAnimation(element, name, () =>
+                      phase === "exit" ? statusPresence.exited(key) : statusPresence.entered(key),
+                    );
+                  }
+                }}
+                className="mcb-st-item"
+                data-presence={phase === "steady" ? undefined : phase}
+                onAnimationEnd={(event) => {
+                  if (event.target !== event.currentTarget || phase === "steady") return;
+                  if (phase === "exit") statusPresence.exited(key);
+                  else statusPresence.entered(key);
+                }}
+              >
+                {item.kind === "working" ? (
+                  <SpinnerGlyph className="mts-spin" />
+                ) : item.kind === "needs" ? (
+                  <span className="mts-need" />
+                ) : item.kind === "failed" ? (
+                  <span className="mts-fail" />
+                ) : (
+                  <CrewIdleStatus age={item.age} unread={item.unread} />
+                )}
+              </span>
+            );
+          })}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -446,6 +583,8 @@ export function CrewBotRow({
   digest,
   nowMs,
   multiHost,
+  presence,
+  onPresenceEnd,
 }: {
   row: CrewRow;
   writable: ReadonlySet<string>;
@@ -454,6 +593,8 @@ export function CrewBotRow({
   nowMs: number;
   /** Whether Crew lists bots from more than one computer. */
   multiHost: boolean;
+  presence?: MatterPresencePhase;
+  onPresenceEnd?: (phase: "enter" | "exit") => void;
 }) {
   const gt = useGT();
   const lineOf = useCrewLine(multiHost);
@@ -463,51 +604,72 @@ export function CrewBotRow({
   const age = compactAge(digest.at ?? botActivityAt(row.bot), nowMs);
   // The computer is named only to tell this bot from a same-named one elsewhere.
   const host = row.sharesName ? native?.hostLabel : undefined;
+  const leaving = presence === "exit";
+  const running = line.tone === "running" && !leaving;
   return (
-    <li>
-      <Link
-        {...link}
-        className="mcb-row"
-        aria-current={active ? "page" : undefined}
-        aria-label={[
-          row.displayName,
-          host,
-          ...crewLineWords(line),
-          unread ? gt`Unread` : null,
-          row.primary ? gt`Primary bot` : null,
-          row.pinned ? gt`Pinned` : null,
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        data-matter-bot-row=""
-        data-unread={unread ? "" : undefined}
-        onContextMenu={(event) => void showMenu(event)}
-        onKeyDown={openContextMenuFromKeyboard}
-      >
-        <CrewFace row={row} digest={digest} size={26} />
-        <span className="mcb-txt">
-          <span className="mcb-l1">
-            <span className="mcb-n">{row.displayName}</span>
-            {host ? <span className="mcb-host">{host}</span> : null}
-            <CrewStatus
-              pinned={row.pinned}
-              working={line.tone === "running"}
-              needsYou={line.tone === "needs"}
-              failed={line.tone === "failed"}
-              unread={unread}
-              age={age}
-            />
+    <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd?.(presence));
+        }
+      }}
+      className="mcb-item"
+      data-presence={presence && presence !== "steady" ? presence : undefined}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+          onPresenceEnd?.(presence);
+        }
+      }}
+    >
+      <div className="mcb-clip">
+        <Link
+          {...link}
+          className="mcb-row"
+          aria-current={active ? "page" : undefined}
+          aria-label={[
+            row.displayName,
+            host,
+            ...crewLineWords(line),
+            unread ? gt`Unread` : null,
+            row.primary ? gt`Primary bot` : null,
+            row.pinned ? gt`Pinned` : null,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          data-matter-bot-row=""
+          data-unread={unread ? "" : undefined}
+          onContextMenu={(event) => void showMenu(event)}
+          onKeyDown={openContextMenuFromKeyboard}
+        >
+          <CrewFace row={row} digest={digest} size={26} />
+          <span className="mcb-txt">
+            <span className="mcb-l1">
+              <span className="mcb-n">{row.displayName}</span>
+              {host ? <span className="mcb-host">{host}</span> : null}
+              <CrewStatus
+                pinned={row.pinned}
+                working={line.tone === "running"}
+                needsYou={line.tone === "needs"}
+                failed={line.tone === "failed"}
+                unread={unread}
+                age={age}
+              />
+            </span>
+            <span className="mcb-l2" data-tone={line.muted ? "muted" : undefined}>
+              <MatterLiveText text={line.text} live={running} />
+              <MatterLiveText
+                className="mlf-st"
+                data-tone={line.tone}
+                data-empty={line.state === null ? "" : undefined}
+                text={line.state ?? ""}
+                live={running}
+              />
+            </span>
           </span>
-          <span className="mcb-l2" data-tone={line.muted ? "muted" : undefined}>
-            <span>{line.text}</span>
-            {line.state ? (
-              <span className="mlf-st" data-tone={line.tone}>
-                {line.state}
-              </span>
-            ) : null}
-          </span>
-        </span>
-      </Link>
+        </Link>
+      </div>
     </li>
   );
 }
@@ -561,35 +723,63 @@ function useInboxSummary() {
 }
 
 /** The bot inbox's row: only while something waits on the user. */
-export function CrewInboxRow({ count, kinds }: { count: number; kinds: InboxKinds }) {
+export function CrewInboxRow({
+  count,
+  kinds,
+  presence,
+  onPresenceEnd,
+}: {
+  count: number;
+  kinds: InboxKinds;
+  presence?: MatterPresencePhase;
+  onPresenceEnd?: (phase: "enter" | "exit") => void;
+}) {
   const gt = useGT();
   const summaryOf = useInboxSummary();
   const active = useLocation({ select: ({ pathname }) => pathname === "/bots/inbox" });
   const summary = summaryOf(kinds);
+  const leaving = presence === "exit";
   return (
-    <li>
-      <Link
-        to="/bots/inbox"
-        className="mcb-row"
-        aria-current={active ? "page" : undefined}
-        aria-label={[gt`Needs you`, summary].filter(Boolean).join(", ")}
-        data-matter-bot-inbox=""
-      >
-        <span className="mcb-tile" data-tone="needs" aria-hidden>
-          <BotInboxGlyph />
-        </span>
-        <span className="mcb-txt">
-          <span className="mcb-l1">
-            <span className="mcb-n">{gt`Needs you`}</span>
-            <span className="mcb-st" aria-hidden>
-              <span className="mcb-count">{count > 99 ? "99+" : count}</span>
+    <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd?.(presence));
+        }
+      }}
+      className="mcb-item"
+      data-presence={presence && presence !== "steady" ? presence : undefined}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+          onPresenceEnd?.(presence);
+        }
+      }}
+    >
+      <div className="mcb-clip">
+        <Link
+          to="/bots/inbox"
+          className="mcb-row"
+          aria-current={active ? "page" : undefined}
+          aria-label={[gt`Needs you`, summary].filter(Boolean).join(", ")}
+          data-matter-bot-inbox=""
+        >
+          <span className="mcb-tile" data-tone="needs" aria-hidden>
+            <BotInboxGlyph />
+          </span>
+          <span className="mcb-txt">
+            <span className="mcb-l1">
+              <span className="mcb-n">{gt`Needs you`}</span>
+              <span className="mcb-st" aria-hidden>
+                <MatterLiveText className="mcb-count" text={count > 99 ? "99+" : String(count)} />
+              </span>
+            </span>
+            <span className="mcb-l2">
+              <MatterLiveText text={summary} />
             </span>
           </span>
-          <span className="mcb-l2">
-            <span>{summary}</span>
-          </span>
-        </span>
-      </Link>
+        </Link>
+      </div>
     </li>
   );
 }
@@ -604,23 +794,41 @@ function RailFace({
   setPinned,
   digest,
   multiHost,
+  presence,
+  onPresenceEnd,
 }: {
   row: CrewRow;
   writable: ReadonlySet<string>;
   setPinned: (key: string, pinned: boolean) => void;
   digest: BotDigest;
   multiHost: boolean;
+  presence: MatterPresencePhase;
+  onPresenceEnd: (phase: "enter" | "exit") => void;
 }) {
   const lineOf = useCrewLine(multiHost);
   const { active, link, showMenu, shownSite } = useCrewBotNav(row, writable, setPinned);
   const words = crewLineWords(lineOf(row, digest, shownSite));
+  const leaving = presence === "exit";
   return (
     <MatterTip label={[row.displayName, ...words].join(" · ")} side="right">
       <Link
         {...link}
+        ref={(element) => {
+          if (presence === "enter" || presence === "exit") {
+            const name = presence === "enter" ? "mcb-rail-open" : "mcb-rail-close";
+            endWithoutAnimation(element, name, () => onPresenceEnd(presence));
+          }
+        }}
         className="msr-i mcb-rail-face"
+        data-presence={presence === "steady" ? undefined : presence}
+        inert={leaving || undefined}
         aria-current={active ? "page" : undefined}
         aria-label={[row.displayName, ...words].join(", ")}
+        onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget || presence === "steady") return;
+          const expected = presence === "enter" ? "mcb-rail-open" : "mcb-rail-close";
+          if (event.animationName === expected) onPresenceEnd(presence);
+        }}
         onContextMenu={(event) => void showMenu(event)}
         onKeyDown={openContextMenuFromKeyboard}
       >
@@ -632,6 +840,26 @@ function RailFace({
 
 /** The closed sidebar's bots: the first few faces in Crew's order, then a count that opens it. */
 export function CrewRailFaces({
+  rows,
+  loaded = true,
+  writable,
+  setPinned,
+  onMore,
+}: {
+  rows: readonly CrewRow[];
+  /** Wait for the first roster snapshot so initial faces settle without animating on load. */
+  loaded?: boolean;
+  writable: ReadonlySet<string>;
+  setPinned: (key: string, pinned: boolean) => void;
+  onMore: () => void;
+}) {
+  if (!loaded && rows.length === 0) return null;
+  return (
+    <CrewRailFacesList rows={rows} writable={writable} setPinned={setPinned} onMore={onMore} />
+  );
+}
+
+function CrewRailFacesList({
   rows,
   writable,
   setPinned,
@@ -645,35 +873,92 @@ export function CrewRailFaces({
   const gt = useGT();
   const digestOf = useBotDigests();
   const short = useMediaQuery("(max-height: 640px)");
-  if (rows.length === 0) return null;
   const multiHost = crewSpansComputers(rows);
   const shown = rows.slice(0, short ? RAIL_FACES_SHORT : RAIL_FACES);
   const rest = rows.length - shown.length;
+  const sepPresence = useMatterPresence(rows.length > 0 ? ["sep"] : [], (key) => key);
+  const facePresence = useMatterPresence(shown, (row) => row.key);
+  const morePresence = useMatterPresence(rest > 0 ? [rest] : [], () => "more");
+  if (
+    sepPresence.entries.length === 0 &&
+    facePresence.entries.length === 0 &&
+    morePresence.entries.length === 0
+  ) {
+    return null;
+  }
   return (
     <>
-      <span className="msr-sep" aria-hidden />
-      {shown.map((row) => (
-        <RailFace
-          key={row.key}
-          row={row}
-          writable={writable}
-          setPinned={setPinned}
-          digest={digestOf(row)}
-          multiHost={multiHost}
+      {sepPresence.entries.map((entry) => (
+        <span
+          key={entry.key}
+          ref={(element) => {
+            if (entry.phase === "enter" || entry.phase === "exit") {
+              const name = entry.phase === "enter" ? "mcb-rail-sep-in" : "mcb-rail-sep-out";
+              endWithoutAnimation(element, name, () =>
+                entry.phase === "exit"
+                  ? sepPresence.exited(entry.key)
+                  : sepPresence.entered(entry.key),
+              );
+            }
+          }}
+          className="msr-sep mcb-rail-sep"
+          data-presence={entry.phase === "steady" ? undefined : entry.phase}
+          onAnimationEnd={(event) => {
+            if (event.target !== event.currentTarget || entry.phase === "steady") return;
+            if (entry.phase === "exit") sepPresence.exited(entry.key);
+            else sepPresence.entered(entry.key);
+          }}
+          aria-hidden
         />
       ))}
-      {rest > 0 ? (
-        <MatterTip label={gt`All bots`} side="right">
-          <button
-            type="button"
-            className="msr-i mcb-rail-more"
-            aria-label={gt`${{ count: rest }} more bots`}
-            onClick={onMore}
-          >
-            {`+${rest}`}
-          </button>
-        </MatterTip>
-      ) : null}
+      {facePresence.entries.map((entry) => (
+        <RailFace
+          key={entry.key}
+          row={entry.item}
+          writable={writable}
+          setPinned={setPinned}
+          digest={digestOf(entry.item)}
+          multiHost={multiHost}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? facePresence.exited(entry.key) : facePresence.entered(entry.key)
+          }
+        />
+      ))}
+      {morePresence.entries.map((entry) => {
+        const leaving = entry.phase === "exit";
+        return (
+          <MatterTip key={entry.key} label={gt`All bots`} side="right">
+            <button
+              type="button"
+              ref={(element) => {
+                if (entry.phase === "enter" || entry.phase === "exit") {
+                  const name = entry.phase === "enter" ? "mcb-rail-open" : "mcb-rail-close";
+                  endWithoutAnimation(element, name, () =>
+                    entry.phase === "exit"
+                      ? morePresence.exited(entry.key)
+                      : morePresence.entered(entry.key),
+                  );
+                }
+              }}
+              className="msr-i mcb-rail-more"
+              data-presence={entry.phase === "steady" ? undefined : entry.phase}
+              inert={leaving || undefined}
+              aria-label={gt`${{ count: entry.item }} more bots`}
+              onAnimationEnd={(event) => {
+                if (event.target !== event.currentTarget || entry.phase === "steady") return;
+                const expected = entry.phase === "enter" ? "mcb-rail-open" : "mcb-rail-close";
+                if (event.animationName !== expected) return;
+                if (entry.phase === "exit") morePresence.exited(entry.key);
+                else morePresence.entered(entry.key);
+              }}
+              onClick={onMore}
+            >
+              <MatterLiveText text={`+${entry.item}`} />
+            </button>
+          </MatterTip>
+        );
+      })}
     </>
   );
 }

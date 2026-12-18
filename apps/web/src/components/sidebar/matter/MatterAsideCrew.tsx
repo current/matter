@@ -13,6 +13,13 @@ import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
+import {
+  endWithoutAnimation,
+  useMatterPresence,
+  type MatterPresencePhase,
+} from "../../../lib/matterPresence";
+import { measureShimmer } from "../../../lib/matterShimmer";
+import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
 import { readLocalApi } from "../../../localApi";
 import { ASIDE_ACTIVITY_LABELS } from "../../aside/asideChat.logic";
 import { useAsideSeen } from "../../aside/asideSeen";
@@ -22,8 +29,10 @@ import {
   useAsideReportedChildren,
   useAsideSessionsState,
 } from "../../aside/asideStore";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { CREW_NEST_LIMIT, MatterCrewParent } from "./MatterCrewParent";
+import { useTimelineFolds } from "./matterTimelineFolds";
 
 const DOT_COLOR: Readonly<Record<AsideSession["activity"], string>> = {
   running: "var(--mfs-success)",
@@ -45,6 +54,7 @@ export function useAsideCrewSessions(enabled: boolean) {
 }
 
 export interface AsideCrewSummary {
+  readonly loaded: boolean;
   readonly nested: ReadonlyArray<AsideSessionGroup>;
   readonly more: number;
   readonly active: boolean;
@@ -84,6 +94,7 @@ function useAsideCrewSummary(enabled: boolean): AsideCrewSummary | null {
     pathname === "/aside" ||
     (pathname.startsWith("/aside/") && pathname !== "/aside/new" && !nestedOpen);
   return {
+    loaded: state.sessions !== null,
     nested,
     more,
     active,
@@ -106,8 +117,44 @@ function MatterAsideCrew({
   onContextMenu?: ((event: MouseEvent) => void) | undefined;
   onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
 }) {
+  if (!summary.loaded && summary.nested.length === 0) {
+    return (
+      <MatterAsideCrewInner
+        key="loading"
+        summary={summary}
+        nowMs={nowMs}
+        onContextMenu={onContextMenu}
+        onKeyDown={onKeyDown}
+      />
+    );
+  }
+  return (
+    <MatterAsideCrewInner
+      key="loaded"
+      summary={summary}
+      nowMs={nowMs}
+      onContextMenu={onContextMenu}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
+function MatterAsideCrewInner({
+  summary,
+  nowMs,
+  onContextMenu,
+  onKeyDown,
+}: {
+  summary: AsideCrewSummary;
+  nowMs: number;
+  onContextMenu?: ((event: MouseEvent) => void) | undefined;
+  onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
+}) {
   const gt = useGT();
+  const [folds] = useTimelineFolds();
   const { nested, more, active, waiting, running, unread, error } = summary;
+  const open = folds["crew:aside"] ?? true;
+  const presence = useMatterPresence(open ? nested : [], (group) => group.session.id);
   return (
     <MatterCrewParent
       id="crew:aside"
@@ -124,6 +171,7 @@ function MatterAsideCrew({
       running={running}
       unread={unread}
       nested={nested.length}
+      hasTree={presence.entries.length > 0}
       more={more}
       foldLabel={gt`Aside chats at work`}
       onContextMenu={onContextMenu}
@@ -143,8 +191,16 @@ function MatterAsideCrew({
         ) : null
       }
     >
-      {nested.map((group) => (
-        <AsideSessionRow key={group.session.id} group={group} nowMs={nowMs} />
+      {presence.entries.map((entry) => (
+        <AsideSessionRow
+          key={entry.key}
+          group={entry.item}
+          nowMs={nowMs}
+          presence={entry.phase}
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        />
       ))}
     </MatterCrewParent>
   );
@@ -192,7 +248,17 @@ const useAsidePathname = () => useLocation({ select: (location) => location.path
 const isAsidePage = (pathname: string, sessionId: string) =>
   pathname === `/aside/${encodeURIComponent(sessionId)}`;
 
-function AsideSessionRow({ group, nowMs }: { group: AsideSessionGroup; nowMs: number }) {
+function AsideSessionRow({
+  group,
+  nowMs,
+  presence,
+  onPresenceEnd,
+}: {
+  group: AsideSessionGroup;
+  nowMs: number;
+  presence: MatterPresencePhase;
+  onPresenceEnd: (phase: "enter" | "exit") => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const pathname = useAsidePathname();
@@ -202,71 +268,146 @@ function AsideSessionRow({ group, nowMs }: { group: AsideSessionGroup; nowMs: nu
   const label = m(ASIDE_ACTIVITY_LABELS[activity]);
   const title = session.title || gt`Untitled Aside chat`;
   const unread = isAsideUnread({ ...session, activity }, useAsideSeen()[session.id] ?? null);
+  const leaving = presence === "exit";
+  const childPresence = useMatterPresence(liveChildren, (child) => child.id);
+  const age = compactAge(session.updatedAt, nowMs);
   const trailing = needsYou ? (
-    <span className="mfs-st" data-tone="needs">
-      {label}
-    </span>
+    <MatterLiveText className="mfs-st" data-tone="needs" text={label} />
   ) : activity === "failed" ? (
-    <span className="mfs-st" data-tone="failed">
-      {label}
+    <MatterLiveText className="mfs-st" data-tone="failed" text={label} />
+  ) : activity === "running" ? (
+    <span
+      ref={leaving ? undefined : observeVisibleAnimation}
+      className="mfs-st"
+      data-tone="running"
+    >
+      <span ref={leaving ? undefined : measureShimmer} data-matter-shimmer={!leaving || undefined}>
+        {age}
+      </span>
     </span>
   ) : (
-    <span className="mfs-st" data-tone={activity === "running" ? "running" : "done"}>
-      {compactAge(session.updatedAt, nowMs)}
+    <span className="mfs-st" data-tone="done">
+      {age}
     </span>
   );
   return (
-    <li data-aside-session={session.id} data-state={activity}>
-      <Link
-        to="/aside/$sessionId"
-        params={{ sessionId: session.id }}
-        className="mfs-sub"
-        data-active={active ? "" : undefined}
-        data-unread={unread ? "" : undefined}
-        aria-current={active ? "page" : undefined}
-        aria-label={`${title}, ${label}`}
-      >
-        <span className="mfs-pm">
-          <span aria-hidden className="mfs-dot" style={{ background: DOT_COLOR[activity] }} />
-        </span>
-        <span className="mfs-t">{title}</span>
-        {trailing}
-      </Link>
-      {liveChildren.length > 0 ? (
-        <ul className="mfs-tree" aria-label={gt`Subagents of ${{ title }}`}>
-          {liveChildren.map((child) => (
-            <AsideChildRow key={child.id} child={child} />
-          ))}
-        </ul>
-      ) : null}
+    <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
+        }
+      }}
+      className="mcb-tree-item"
+      data-aside-session={session.id}
+      data-state={activity}
+      data-presence={presence === "steady" ? undefined : presence}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+          onPresenceEnd(presence);
+        }
+      }}
+    >
+      <div className="mcb-clip">
+        <Link
+          to="/aside/$sessionId"
+          params={{ sessionId: session.id }}
+          className="mfs-sub"
+          data-active={active ? "" : undefined}
+          data-unread={unread ? "" : undefined}
+          aria-current={active ? "page" : undefined}
+          aria-label={`${title}, ${label}`}
+        >
+          <span className="mfs-pm">
+            <span aria-hidden className="mfs-dot" style={{ background: DOT_COLOR[activity] }} />
+          </span>
+          <span className="mfs-t">{title}</span>
+          {trailing}
+        </Link>
+        {childPresence.entries.length > 0 ? (
+          <ul className="mfs-tree" aria-label={gt`Subagents of ${{ title }}`}>
+            {childPresence.entries.map((entry) => (
+              <AsideChildRow
+                key={entry.key}
+                child={entry.item}
+                presence={entry.phase}
+                parentLeaving={leaving}
+                onPresenceEnd={(phase) =>
+                  phase === "exit"
+                    ? childPresence.exited(entry.key)
+                    : childPresence.entered(entry.key)
+                }
+              />
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </li>
   );
 }
 
-function AsideChildRow({ child }: { child: AsideChild }) {
+function AsideChildRow({
+  child,
+  presence,
+  parentLeaving,
+  onPresenceEnd,
+}: {
+  child: AsideChild;
+  presence: MatterPresencePhase;
+  parentLeaving: boolean;
+  onPresenceEnd: (phase: "enter" | "exit") => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const active = isAsidePage(useAsidePathname(), child.id);
   const label = m(ASIDE_ACTIVITY_LABELS[child.activity]);
   const title = child.title || gt`Subagent`;
+  const leaving = presence === "exit";
   return (
-    <li data-aside-subagent={child.id} data-state={child.activity}>
-      <Link
-        to="/aside/$sessionId"
-        params={{ sessionId: child.id }}
-        className="mfs-sub"
-        data-active={active ? "" : undefined}
-        aria-current={active ? "page" : undefined}
-        aria-label={`${title}, ${label}`}
-      >
-        <span className="mfs-pm">
-          <span aria-hidden className="mfs-dot" style={{ background: DOT_COLOR[child.activity] }} />
-        </span>
-        <span className="mfs-t">{title}</span>
-        <span className="mfs-st" data-tone={child.activity === "needs_input" ? "needs" : "running"}>
-          {label}
-        </span>
-      </Link>
+    <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mcb-row-open" : "mcb-row-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
+        }
+      }}
+      className="mcb-tree-item"
+      data-aside-subagent={child.id}
+      data-state={child.activity}
+      data-presence={presence === "steady" ? undefined : presence}
+      inert={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && (presence === "enter" || presence === "exit")) {
+          onPresenceEnd(presence);
+        }
+      }}
+    >
+      <div className="mcb-clip">
+        <Link
+          to="/aside/$sessionId"
+          params={{ sessionId: child.id }}
+          className="mfs-sub"
+          data-active={active ? "" : undefined}
+          aria-current={active ? "page" : undefined}
+          aria-label={`${title}, ${label}`}
+        >
+          <span className="mfs-pm">
+            <span
+              aria-hidden
+              className="mfs-dot"
+              style={{ background: DOT_COLOR[child.activity] }}
+            />
+          </span>
+          <span className="mfs-t">{title}</span>
+          <MatterLiveText
+            className="mfs-st"
+            data-tone={child.activity === "needs_input" ? "needs" : "running"}
+            text={label}
+            live={child.activity === "running" && !leaving && !parentLeaving}
+          />
+        </Link>
+      </div>
     </li>
   );
 }
