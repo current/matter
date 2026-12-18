@@ -2,9 +2,19 @@
 import type { MatterBotComputerStep } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PauseIcon, PlayIcon } from "lucide-react";
-import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import type { MatterApiConfig } from "../../../../addons/matterApi";
+import { endWithoutAnimation, useMatterPresence } from "../../../../lib/matterPresence";
+import { measureShimmer } from "../../../../lib/matterShimmer";
+import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
 import { MatterSegmented } from "../../../matter/kit/MatterSegmented";
 import { Button } from "../../../ui/button";
 import { Spinner } from "../../../ui/spinner";
@@ -87,6 +97,7 @@ export function MatterBotActivityTrail({
         retentionDays={current?.retentionDays ?? 7}
         failed={failed === key && !current}
         loading={!current && failed !== key}
+        live={live}
         loadFrame={(stepId, signal) => matterBotStageApi.frame(config, botId, stepId, signal)}
       />
     </div>
@@ -99,6 +110,7 @@ export type MatterBotActivityTrailViewProps = {
   retentionDays: number;
   loading: boolean;
   failed: boolean;
+  live?: boolean | undefined;
   loadFrame: FrameLoader;
 };
 
@@ -109,6 +121,7 @@ function MatterBotActivityTrailView({
   retentionDays,
   loading,
   failed,
+  live = false,
   loadFrame,
 }: MatterBotActivityTrailViewProps) {
   const gt = useGT();
@@ -253,42 +266,107 @@ function MatterBotActivityTrailView({
               {index + 1}/{shown.length}
             </span>
           </div>
-          <ol ref={list} className="mbs-steps" aria-label={gt`Steps`}>
-            {shown.map((step, position) => (
-              <li key={step.id}>
-                <button
-                  type="button"
-                  className="mbs-step"
-                  aria-current={position === index ? "step" : undefined}
-                  onClick={() => {
-                    setPlaying(false);
-                    setSelectedId(step.id);
-                  }}
-                >
-                  <TrailFrame step={step} loadFrame={loadCached} />
-                  <span className="mbs-step-text">
-                    <span className="mbs-step-label">
-                      <StepLabel step={step} botName={botName} />
-                    </span>
-                    <span className="mbs-step-meta">
-                      <StepTime at={step.at} />
-                      {step.host && step.kind !== "navigate" && <span>{step.host}</span>}
-                      {!step.ok && (
-                        <span
-                          className="mk-pill"
-                          data-dot
-                          data-matter-status="failed"
-                        >{gt`Failed`}</span>
-                      )}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <TrailStepList
+            key={filter}
+            listRef={list}
+            steps={shown}
+            selectedId={selected.id}
+            liveStepId={live ? (steps?.at(-1)?.id ?? null) : null}
+            botName={botName}
+            loadFrame={loadCached}
+            onSelect={(id) => {
+              setPlaying(false);
+              setSelectedId(id);
+            }}
+          />
         </>
       )}
     </div>
+  );
+}
+
+/** Mounted only after the first poll (and reset per filter) so initial steps start steady. */
+function TrailStepList({
+  listRef,
+  steps,
+  selectedId,
+  liveStepId,
+  botName,
+  loadFrame,
+  onSelect,
+}: {
+  listRef: RefObject<HTMLOListElement | null>;
+  steps: readonly MatterBotComputerStep[];
+  selectedId: string;
+  liveStepId: string | null;
+  botName: string;
+  loadFrame: FrameLoader;
+  onSelect: (stepId: string) => void;
+}) {
+  const gt = useGT();
+  const { entries, entered, exited } = useMatterPresence(steps, (step) => step.id);
+  return (
+    <ol ref={listRef} className="mbs-steps" aria-label={gt`Steps`}>
+      {entries.map(({ key, item: step, phase }) => {
+        const leaving = phase === "exit";
+        const isLiveStep = !leaving && liveStepId === step.id;
+        return (
+          <li
+            key={key}
+            className="mbs-step-item"
+            data-presence={phase === "steady" ? undefined : phase}
+            inert={leaving || undefined}
+            ref={(row) => {
+              if (phase === "enter" || phase === "exit") {
+                const name = phase === "enter" ? "mbs-step-open" : "mbs-step-close";
+                endWithoutAnimation(row, name, () =>
+                  phase === "enter" ? entered(key) : exited(key),
+                );
+              }
+            }}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (phase === "enter" && event.animationName === "mbs-step-open") entered(key);
+              else if (phase === "exit" && event.animationName === "mbs-step-close") exited(key);
+            }}
+          >
+            <div className="mbs-step-clip">
+              <button
+                type="button"
+                className="mbs-step"
+                aria-current={!leaving && step.id === selectedId ? "step" : undefined}
+                onClick={() => onSelect(step.id)}
+              >
+                <TrailFrame step={step} loadFrame={loadFrame} />
+                <span
+                  className="mbs-step-text"
+                  ref={isLiveStep ? observeVisibleAnimation : undefined}
+                >
+                  <span
+                    className="mbs-step-label"
+                    ref={isLiveStep ? measureShimmer : undefined}
+                    data-matter-shimmer={isLiveStep || undefined}
+                  >
+                    <StepLabel step={step} botName={botName} />
+                  </span>
+                  <span className="mbs-step-meta">
+                    <StepTime at={step.at} />
+                    {step.host && step.kind !== "navigate" && <span>{step.host}</span>}
+                    {!step.ok && (
+                      <span
+                        className="mk-pill"
+                        data-dot
+                        data-matter-status="failed"
+                      >{gt`Failed`}</span>
+                    )}
+                  </span>
+                </span>
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

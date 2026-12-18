@@ -409,6 +409,11 @@ html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line
   opacity: 0.35;
   /* Stepped, so the dots change a few times a second instead of repainting every frame. */
   animation: mbc-typing-dot 1.2s steps(4, jump-none) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+.mbc-typing-dots[data-animation-idle] > i {
+  animation-name: none;
 }
 
 .mbc-typing-dots > i:nth-child(2) {
@@ -455,6 +460,7 @@ html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line
   min-width: 0;
   color: var(--mbc-ink-2);
   font-size: 13px;
+  --matter-shimmer-glint: var(--foreground);
 }
 
 /* The header's "Needs you" ink: the theme's in dark, the darker kit ink in light. */

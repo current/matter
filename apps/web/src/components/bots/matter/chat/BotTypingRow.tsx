@@ -3,6 +3,7 @@ import { useGT, useMessages } from "gt-react";
 import { use } from "react";
 
 import { tickTextContent } from "../../../../lib/tickTextContent";
+import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
 import {
   TimelineRowActivityCtx,
@@ -10,6 +11,7 @@ import {
   type TimelineRow,
 } from "../../../chat/timelineRowContext";
 import { formatWorkingTimerNow } from "../../../chat/TimelineWorkGroupRows.logic";
+import { MatterLiveText } from "../../../matter/MatterLiveText";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import {
   MatterBotChatPresentationCtx,
@@ -94,15 +96,18 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
         {needsYou ? (
           <span className="mbc-typing-alert" aria-hidden="true" />
         ) : (
-          <span className="mbc-typing-dots" aria-hidden="true">
+          <span className="mbc-typing-dots" ref={observeVisibleAnimation} aria-hidden="true">
             <i />
             <i />
             <i />
           </span>
         )}
-        <span className="mbc-typing-text" role="status">
-          {botPresenceLine(shownPhase, bot.name, host, gt)}
-        </span>
+        <MatterLiveText
+          className="mbc-typing-text"
+          role="status"
+          text={botPresenceLine(shownPhase, bot.name, host, gt)}
+          live={!needsYou}
+        />
         {createdAt && !needsYou ? (
           <span
             className="mbc-typing-timer"

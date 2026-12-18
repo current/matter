@@ -580,6 +580,57 @@ a.mbr-who:hover {
   }
 }
 
+.mbr-state-pill {
+  transition:
+    background-color 200ms var(--mk-ease),
+    color 200ms var(--mk-ease);
+}
+
+.mbr-state-pill-track {
+  display: inline-flex;
+  height: 100%;
+  align-items: center;
+  overflow-x: clip;
+}
+
+.mbr-state-pill-track[data-animated] {
+  transition: width 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.mbr-state-pill-text {
+  flex: none;
+  width: max-content;
+  max-width: none;
+}
+
+.mbr-state-pill[data-live] .mbr-state-pill-text {
+  color: color-mix(in srgb, currentColor 65%, transparent);
+  --matter-shimmer-glint: color-mix(in srgb, var(--mk-pill) 82%, var(--foreground));
+}
+
+.dark .mbr-state-pill[data-live] .mbr-state-pill-text {
+  --matter-shimmer-glint: color-mix(in srgb, var(--mk-pill) 45%, var(--foreground));
+}
+
+.mbr-notice-live {
+  color: var(--mk-muted);
+  --matter-shimmer-glint: var(--foreground);
+}
+
+.mbr-notice-live[data-needs] {
+  color: inherit;
+}
+
+.mbr-waiting {
+  display: inline-block;
+}
+
+.mbr-dots-row {
+  display: flex;
+  height: 20px;
+  align-items: center;
+}
+
 .mbr-dots {
   display: inline-flex;
   height: 20px;
@@ -592,7 +643,13 @@ a.mbr-who:hover {
   height: 5px;
   border-radius: 50%;
   background: var(--mk-muted);
-  animation: mbr-dot 1.2s var(--mk-ease) infinite;
+  /* Stepped at ~24 steps/s (29 / 1.2s) and observed on `.mbr-dots` so off-screen rooms stay idle. */
+  animation: mbr-dot 1.2s steps(29) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+.mbr-dots[data-animation-idle] i {
+  animation-name: none;
 }
 
 .mbr-dots i:nth-child(2) {
@@ -601,6 +658,79 @@ a.mbr-who:hover {
 
 .mbr-dots i:nth-child(3) {
   animation-delay: 0.3s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mbr-waiting[data-presence="enter"] {
+    animation: mbr-waiting-in 133.33ms linear 120ms backwards;
+  }
+
+  .mbr-waiting[data-presence="exit"] {
+    animation: mbr-waiting-out 100ms linear forwards;
+  }
+
+  .mbr-dots-row[data-presence="enter"] {
+    overflow: clip;
+    animation:
+      mbr-dots-open 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
+      mbr-dots-fade 160ms linear 80ms backwards;
+  }
+
+  .mbr-dots-row[data-presence="exit"] {
+    overflow: clip;
+    animation:
+      mbr-dots-leave 140ms cubic-bezier(0.4, 0, 1, 1) forwards,
+      mbr-dots-close 200ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+  }
+}
+
+@keyframes mbr-waiting-out {
+  0% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -0.19em;
+  }
+}
+
+@keyframes mbr-waiting-in {
+  0% {
+    opacity: 0;
+    translate: 0 0.21em;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes mbr-dots-open {
+  from {
+    height: 0;
+    margin-top: -2px;
+  }
+}
+
+@keyframes mbr-dots-close {
+  to {
+    height: 0;
+    margin-top: -2px;
+  }
+}
+
+@keyframes mbr-dots-fade {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mbr-dots-leave {
+  to {
+    opacity: 0;
+  }
 }
 
 @keyframes mbr-dot {
@@ -617,8 +747,32 @@ a.mbr-who:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .mbr-state-pill,
+  .mbr-state-pill-track {
+    transition: none;
+  }
+
   .mbr-dots i {
     animation: none;
+    opacity: 0.55;
+  }
+
+  .mbr-waiting[data-presence="enter"] {
+    animation: mbr-waiting-in 1ms;
+  }
+
+  .mbr-waiting[data-presence="exit"] {
+    opacity: 0;
+    animation: mbr-waiting-out 1ms forwards;
+  }
+
+  .mbr-dots-row[data-presence="enter"] {
+    animation: mbr-dots-open 1ms;
+  }
+
+  .mbr-dots-row[data-presence="exit"] {
+    opacity: 0;
+    animation: mbr-dots-close 1ms forwards;
   }
 }
 

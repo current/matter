@@ -12,8 +12,11 @@ import { useGT } from "gt-react";
 import { use, useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../../addons/matterApi";
+import { endWithoutAnimation, useMatterPresence } from "../../../../lib/matterPresence";
+import { observeResize } from "../../../../lib/observeResize";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { TimelineRowCtx } from "../../../chat/timelineRowContext";
+import { MatterLiveText } from "../../../matter/MatterLiveText";
 import { cardStatus, KIND_GLYPH, kindLabel, type BotCardViewProps } from "./botCardParts";
 import { ChecklistCard } from "./ChecklistCard";
 import { ChoiceCard } from "./ChoiceCard";
@@ -107,6 +110,30 @@ function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
   );
 }
 
+function bindStatusTrackWidth(track: HTMLSpanElement | null) {
+  const content = track?.firstElementChild;
+  if (!track || !content) return;
+  let raf: number | null = null;
+  let measured = false;
+  const stop = observeResize(content, (entries) => {
+    const entry = entries.at(-1);
+    const width = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
+    if (!(width > 0)) return;
+    track.style.width = `${Math.ceil(width)}px`;
+    if (!measured) {
+      measured = true;
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        track.dataset.animated = "";
+      });
+    }
+  });
+  return () => {
+    stop();
+    if (raf !== null) cancelAnimationFrame(raf);
+  };
+}
+
 export function LiveCard({
   card,
   config,
@@ -154,6 +181,7 @@ export function LiveCard({
     return outcome;
   };
   const status = cardStatus(card, gt);
+  const statusPresence = useMatterPresence(status ? [status] : [], () => "status");
   // A calendar request reads as the same family as the time and event cards that follow it.
   const Glyph =
     card.kind === "connect" &&
@@ -187,17 +215,39 @@ export function LiveCard({
             </span>
           ) : null}
         </span>
-        {status ? (
+        {statusPresence.entries.map(({ key, item, phase }) => (
           <span
+            key={key}
             className="mk-pill"
             data-dot=""
             data-mbc-status=""
-            data-tone={status.tone}
+            data-tone={item.tone}
             data-matter-status={card.state}
+            data-presence={phase === "steady" ? undefined : phase}
+            ref={(el) => {
+              if (phase === "enter" || phase === "exit") {
+                endWithoutAnimation(el, phase === "enter" ? "mbc-pill-in" : "mbc-pill-out", () =>
+                  phase === "enter" ? statusPresence.entered(key) : statusPresence.exited(key),
+                );
+              }
+            }}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (phase === "enter" && event.animationName === "mbc-pill-in")
+                statusPresence.entered(key);
+              else if (phase === "exit" && event.animationName === "mbc-pill-out")
+                statusPresence.exited(key);
+            }}
           >
-            {status.label}
+            <span data-mbc-status-track="" ref={bindStatusTrackWidth}>
+              <MatterLiveText
+                data-mbc-status-text=""
+                text={item.label}
+                live={card.state === "sending" && phase !== "exit"}
+              />
+            </span>
           </span>
-        ) : null}
+        ))}
       </header>
       {error ? (
         <p data-mbc-notice="danger" role="status">

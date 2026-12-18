@@ -77,12 +77,15 @@ import {
 import { composerRequiresModifier } from "../../../composer-logic";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
+import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
 import { observeResize } from "../../../lib/observeResize";
 import { isMacPlatform } from "../../../lib/utils";
+import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
 import { registerCommands } from "../../../shortcuts/dispatcher";
 import { TextFieldSpeechControls } from "../../../speech/useTextFieldSpeech";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
+import { MatterLiveText } from "../../matter/MatterLiveText";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
 import {
@@ -199,16 +202,40 @@ function MatterBotRoomFaces({
 
 type DecisionListener = (id: string, present: boolean) => void;
 
+function bindPillTrackWidth(track: HTMLSpanElement | null) {
+  const content = track?.firstElementChild;
+  if (!track || !content) return;
+  let raf: number | null = null;
+  let measured = false;
+  const stop = observeResize(content, (entries) => {
+    const entry = entries.at(-1);
+    const width = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
+    if (!(width > 0)) return;
+    track.style.width = `${Math.ceil(width)}px`;
+    if (!measured) {
+      measured = true;
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        track.dataset.animated = "";
+      });
+    }
+  });
+  return () => {
+    stop();
+    if (raf !== null) cancelAnimationFrame(raf);
+  };
+}
+
 function useRoomState(room: MatterBotRoom | undefined, needsYou: boolean) {
   const gt = useGT();
   if (!room) return null;
-  if (room.archivedAt) return { label: gt`Archived`, tone: undefined };
-  if (room.state === "stopped") return { label: gt`Stopped`, tone: "danger" };
-  if (needsYou) return { label: gt`Needs you`, tone: "warning" };
+  if (room.archivedAt) return { label: gt`Archived`, tone: undefined, live: false };
+  if (room.state === "stopped") return { label: gt`Stopped`, tone: "danger", live: false };
+  if (needsYou) return { label: gt`Needs you`, tone: "warning", live: false };
   // A cap can hold some replies while another bot is still answering: that room is working.
-  if (room.inFlight > 0) return { label: gt`Working`, tone: "success" };
-  if (room.state === "paused") return { label: gt`Paused`, tone: "warning" };
-  return { label: gt`Idle`, tone: undefined };
+  if (room.inFlight > 0) return { label: gt`Working`, tone: "success", live: true };
+  if (room.state === "paused") return { label: gt`Paused`, tone: "warning", live: false };
+  return { label: gt`Idle`, tone: undefined, live: false };
 }
 
 export function MatterBotRoomPage(props: { roomId: string; environmentId: EnvironmentId }) {
@@ -546,8 +573,19 @@ function RoomPage({
           {/* At phone width the title and Members take the header; every state the pill names is
               also said at the composer (waiting, paused, stopped, archived). */}
           {state ? (
-            <span className="mk-pill shrink-0 max-sm:hidden!" data-dot="" data-tone={state.tone}>
-              {state.label}
+            <span
+              className="mk-pill mbr-state-pill shrink-0 max-sm:hidden!"
+              data-dot=""
+              data-tone={state.tone}
+              data-live={state.live || undefined}
+            >
+              <span className="mbr-state-pill-track" ref={bindPillTrackWidth}>
+                <MatterLiveText
+                  className="mbr-state-pill-text"
+                  text={state.label}
+                  live={state.live}
+                />
+              </span>
             </span>
           ) : null}
         </>
@@ -1695,6 +1733,12 @@ function RoomDelivery(props: DeliveryProps & { quote: ReactNode; onDecision: Dec
       ? roomDeliveryDecision(target, delivery, pending, detail)
       : null;
   const typing = !!chat && !pending && chat.activeRunId === delivery.runId;
+  const hasDecision = !!(decision && candidate);
+  const waitingPresence = useMatterPresence(!hasDecision && !typing ? ["waiting"] : [], (k) => k);
+  const typingPresence = useMatterPresence(!hasDecision && typing ? ["typing"] : [], (k) => k);
+  if (hasDecision && waitingPresence.entries.some((entry) => entry.phase === "exit")) {
+    waitingPresence.exited("waiting");
+  }
   return (
     <li className="mbr-msg" data-typing={typing ? "" : undefined}>
       <span className="mbr-av">
@@ -1733,21 +1777,72 @@ function RoomDelivery(props: DeliveryProps & { quote: ReactNode; onDecision: Dec
                 {decision === "approval" ? gt`Review approval` : gt`Answer question`}
               </Link>
             </span>
-          ) : typing ? null : (
-            <span className="mbr-to">{gt({ context: "bot state" })`Waiting`}</span>
+          ) : (
+            waitingPresence.entries.map(({ key, phase }) => (
+              <span
+                key={key}
+                className="mbr-to mbr-waiting"
+                data-presence={phase === "steady" ? undefined : phase}
+                aria-hidden={phase === "exit" || undefined}
+                ref={(el) => {
+                  if (phase === "enter" || phase === "exit") {
+                    endWithoutAnimation(
+                      el,
+                      phase === "enter" ? "mbr-waiting-in" : "mbr-waiting-out",
+                      () =>
+                        phase === "enter"
+                          ? waitingPresence.entered(key)
+                          : waitingPresence.exited(key),
+                    );
+                  }
+                }}
+                onAnimationEnd={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (phase === "enter" && event.animationName === "mbr-waiting-in")
+                    waitingPresence.entered(key);
+                  else if (phase === "exit" && event.animationName === "mbr-waiting-out")
+                    waitingPresence.exited(key);
+                }}
+              >
+                {gt({ context: "bot state" })`Waiting`}
+              </span>
+            ))
           )}
         </div>
         {quote}
-        {typing ? (
-          <>
-            <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
-            <span className="mbr-dots" aria-hidden>
+        {!hasDecision && typing ? (
+          <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
+        ) : null}
+        {typingPresence.entries.map(({ key, phase }) => (
+          <span
+            key={key}
+            className="mbr-dots-row"
+            data-presence={phase === "steady" ? undefined : phase}
+            ref={(el) => {
+              if (phase === "enter" || phase === "exit") {
+                endWithoutAnimation(
+                  el,
+                  phase === "enter" ? "mbr-dots-open" : "mbr-dots-close",
+                  () =>
+                    phase === "enter" ? typingPresence.entered(key) : typingPresence.exited(key),
+                );
+              }
+            }}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (phase === "enter" && event.animationName === "mbr-dots-open")
+                typingPresence.entered(key);
+              else if (phase === "exit" && event.animationName === "mbr-dots-close")
+                typingPresence.exited(key);
+            }}
+          >
+            <span className="mbr-dots" ref={observeVisibleAnimation} aria-hidden>
               <i />
               <i />
               <i />
             </span>
-          </>
-        ) : null}
+          </span>
+        ))}
       </div>
     </li>
   );
@@ -2353,9 +2448,18 @@ function RoomComposer({
       id: "room",
       variant: "info",
       icon: needsYou ? <CircleHelpIcon /> : <Spinner className="size-3" />,
-      title: needsYou
-        ? gt`Needs your input`
-        : gt`Waiting for ${{ names: namesOf(answering, allBots) }}`,
+      title: (
+        <MatterLiveText
+          className="mbr-notice-live"
+          data-needs={needsYou || undefined}
+          text={
+            needsYou
+              ? gt`Needs your input`
+              : gt`Waiting for ${{ names: namesOf(answering, allBots) }}`
+          }
+          live={!needsYou}
+        />
+      ),
       actions: stopAll,
     });
   }
