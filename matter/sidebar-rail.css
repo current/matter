@@ -1,17 +1,16 @@
 /* The closed sidebar's icon rail (components/sidebar/matter/MatterSidebarRail.tsx): a column of
-   the Timeline's glyphs on the window frame, left of the page card. It has no surface, so the
-   shell's color, material and grain carry through as they do under the open sidebar. Its 32px
-   buttons sit 8px in, centring each glyph 24px from the window's edge, on the open sidebar's
-   icon column (the nav card's 8px inset, 3px padding and 5px row padding), and the card starts
-   one shell gap past them. The wrapper carries data-matter-rail-host while it is mounted; desktop
-   widths only, so narrow windows still hide the sidebar when it closes. */
+   the Timeline's glyphs on the window frame, left of the page card, matching the 38pt top frame
+   bar's width (--matter-frame-titlebar). It has no surface, so the shell's color, material and
+   grain carry through as they do under the open sidebar. Its 30px buttons sit centred inside the
+   38px frame column. The wrapper carries data-matter-rail-host while it is mounted; desktop widths
+   only, so narrow windows still hide the sidebar when it closes. */
 .msr {
   display: none;
 }
 
 @media (min-width: 768px) {
   [data-slot="sidebar-wrapper"][data-matter-rail-host] {
-    --matter-rail-width: 48px;
+    --matter-rail-width: var(--matter-frame-titlebar);
   }
 
   /* The card's left edge moves between the open sidebar's width and the rail's: the sidebar gap
@@ -28,7 +27,7 @@
     > main:where([data-slot="sidebar-inset"])
     :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
     --workspace-titlebar-content-left: calc(
-      204px - var(--matter-rail-width) + var(--matter-shell-gap)
+      238px - var(--matter-rail-width) + var(--matter-shell-gap)
     );
   }
 
@@ -37,7 +36,7 @@
       > main:where([data-slot="sidebar-inset"])
       :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
       --workspace-titlebar-content-left: calc(
-        204px - var(--matter-rail-width) + var(--matter-shell-gap)
+        238px - var(--matter-rail-width) + var(--matter-shell-gap)
       );
     }
   }
@@ -88,11 +87,11 @@
   .msr-i {
     position: relative;
     display: grid;
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     flex: none;
     place-items: center;
-    border-radius: 8px;
+    border-radius: 7px;
     color: var(--msr-glyph);
     outline: none;
     cursor: pointer;
@@ -126,7 +125,7 @@
 
   .msr-badge {
     position: absolute;
-    top: 2px;
+    top: 1px;
     right: 0;
     display: inline-grid;
     min-width: 15px;

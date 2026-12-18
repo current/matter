@@ -166,18 +166,18 @@ describe("Matter shell stylesheet", () => {
 
     state("collapsed");
     expect(insetMargin()).toBe("9px");
-    expect(headerInset()).toBe("204px");
+    expect(headerInset()).toBe("238px");
     state("collapsed", "collapsed");
-    expect(headerInset()).toBe("204px");
+    expect(headerInset()).toBe("238px");
     state("collapsed", "expanded");
-    expect(headerInset()).toBe("204px");
+    expect(headerInset()).toBe("238px");
 
     // Unread while expanded, so a toggle or a resize drag leaves it alone.
     state("expanded");
     expect(insetMargin()).toBe("0px");
-    expect(headerInset()).toBe("204px");
+    expect(headerInset()).toBe("238px");
     state("expanded", "expanded");
-    expect(headerInset()).toBe("204px");
+    expect(headerInset()).toBe("238px");
     state("expanded", "collapsed");
     expect(headerInset()).toBe("77px");
 
@@ -187,11 +187,11 @@ describe("Matter shell stylesheet", () => {
     probe.style.width = "var(--workspace-titlebar-content-left)";
     const resolvedInset = () => getComputedStyle(probe).width;
     state("collapsed");
-    expect(insetMargin()).toBe("48px");
-    expect(resolvedInset()).toBe("165px");
+    expect(insetMargin()).toBe("38px");
+    expect(resolvedInset()).toBe("209px");
     state("expanded");
     expect(insetMargin()).toBe("0px");
-    expect(resolvedInset()).toBe("165px");
+    expect(resolvedInset()).toBe("209px");
     state("expanded", "collapsed");
     expect(headerInset()).toBe("77px");
   });

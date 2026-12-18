@@ -517,12 +517,12 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     margin-inline-start: var(--matter-shell-gap);
   }
 
-  /* Clear traffic lights + toggle + wordmark + history chevrons (~194pt) on the headers that read
-     it (a new COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS element needs adding). */
+  /* Clear traffic lights + toggle + Matter wordmark + history chevrons (~229pt) on the headers
+     that read it (a new COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS element needs adding). */
   [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
     > main:where([data-slot="sidebar-inset"])
     :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
-    --workspace-titlebar-content-left: 204px;
+    --workspace-titlebar-content-left: 238px;
   }
 
   /* Held while expanded too, where the headers don't read it, so a toggle doesn't change it: a
@@ -532,7 +532,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     [data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state="collapsed"])
       > main:where([data-slot="sidebar-inset"])
       :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
-      --workspace-titlebar-content-left: 204px;
+      --workspace-titlebar-content-left: 238px;
     }
   }
 
