@@ -23,6 +23,7 @@ import {
 
 import type { MatterApiConfig } from "../../addons/matterApi";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { openMatterThreadRecap } from "../chat/MatterThreadRecap.matter";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -39,6 +40,71 @@ import {
   bringBackCloudSession,
   stopCloudSession,
 } from "./cloudSessionCommands";
+
+function CloudBringBackChip({
+  visible,
+  onBringBack,
+}: {
+  readonly visible: boolean;
+  readonly onBringBack: () => void;
+}) {
+  const gt = useGT();
+  const presence = useMatterPresence(visible ? ["git"] : [], (key) => key);
+  const entry = presence.entries[0];
+  if (entry === undefined) return null;
+  const phase = entry.phase;
+  const leaving = phase === "exit";
+  return (
+    <div
+      ref={(element) => {
+        if (phase === "enter" || phase === "exit") {
+          const name = phase === "enter" ? "mtr-chip-open" : "mtr-chip-close";
+          endWithoutAnimation(element, name, () =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
+          );
+        }
+      }}
+      data-matter-ribbon-item="git"
+      data-presence={phase === "steady" ? undefined : phase}
+      inert={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget || phase === "steady") return;
+        if (phase === "exit") presence.exited(entry.key);
+        else presence.entered(entry.key);
+      }}
+    >
+      <div data-matter-ribbon-kind="git" data-matter-ribbon-slot={leaving ? undefined : "git"}>
+        {leaving ? (
+          <button type="button" data-matter-ribbon-chip="bring-back">
+            <CloudDownloadIcon aria-hidden data-matter-ribbon-icon />
+            <span>{gt`Bring back`}</span>
+          </button>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  data-matter-ribbon-chip="bring-back"
+                  data-claude-cloud-teleport=""
+                  aria-label={gt`Bring it back`}
+                  onClick={onBringBack}
+                />
+              }
+            >
+              <CloudDownloadIcon aria-hidden data-matter-ribbon-icon />
+              <span>{gt`Bring back`}</span>
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">
+              <T>Bring it back: continue this session's branch in a local worktree</T>
+            </TooltipPopup>
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * A cloud chat's topbar chips, drawn as a thread's Topbar Ribbon: Bring it back where a thread
@@ -80,30 +146,12 @@ export function CloudSessionRibbon({
       data-right-panel-open=""
       data-matter-cloud-ribbon=""
     >
-      {can?.bringBack ? (
-        <div data-matter-ribbon-slot="git">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  data-matter-ribbon-chip="bring-back"
-                  data-claude-cloud-teleport=""
-                  aria-label={gt`Bring it back`}
-                  onClick={bringBack}
-                />
-              }
-            >
-              <CloudDownloadIcon aria-hidden data-matter-ribbon-icon />
-              <span>{gt`Bring back`}</span>
-            </TooltipTrigger>
-            <TooltipPopup side="bottom">
-              <T>Bring it back: continue this session's branch in a local worktree</T>
-            </TooltipPopup>
-          </Tooltip>
-        </div>
-      ) : null}
-      <div data-matter-ribbon-slot="more">
+      <CloudBringBackChip
+        key={sessionId}
+        visible={can?.bringBack === true}
+        onBringBack={bringBack}
+      />
+      <div data-matter-ribbon-kind="more" data-matter-ribbon-slot="more">
         <Menu>
           <Tooltip>
             <TooltipTrigger

@@ -10,6 +10,16 @@
   padding: var(--mc-shelf-pad);
 }
 
+[data-matter-phone-wrap] {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-block-end: var(--mc-shelf-pad);
+}
+
+[data-matter-phone-wrap][data-presence] > [data-matter-phone-call] {
+  overflow: clip;
+}
+
 [data-matter-phone-call] {
   --mpc-ink: var(--mc-text);
   /* App tokens, not the composer's softer greys: these words carry live state and need AA. */
@@ -20,11 +30,12 @@
   --mpc-radius: max(6px, calc(var(--mc-radius-card) - 4px));
   --mlr-muted: var(--mpc-muted);
   --mlr-needs: var(--warning-foreground);
+  --matter-shimmer-glint: var(--mpc-ink);
   position: relative;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  margin-block-end: var(--mc-shelf-pad);
+  min-height: 0;
   color: var(--mpc-ink);
   font-size: 12px;
   line-height: 16px;
@@ -32,16 +43,82 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-matter-phone-call],
-  [data-matter-phone-body] {
-    transition:
-      opacity 220ms ease-out,
-      translate 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  [data-matter-phone-wrap][data-presence="enter"] {
+    animation: mpc-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
 
-    @starting-style {
-      opacity: 0;
-      translate: 0 6px;
-    }
+  [data-matter-phone-wrap][data-presence="enter"] > [data-matter-phone-call] {
+    transform-origin: left center;
+    animation:
+      mpc-fade-in 160ms linear 40ms backwards,
+      mpc-pop-in 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  [data-matter-phone-wrap][data-presence="exit"] {
+    animation: mpc-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+  }
+
+  [data-matter-phone-wrap][data-presence="exit"] > [data-matter-phone-call] {
+    transform-origin: left center;
+    animation: mpc-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  [data-matter-phone-body][data-enter] {
+    animation:
+      mpc-fade-in 200ms ease-out 40ms backwards,
+      mpc-body-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-phone-wrap][data-presence="enter"] {
+    animation: mpc-open 1ms;
+  }
+
+  [data-matter-phone-wrap][data-presence="exit"] {
+    animation: mpc-close 1ms forwards;
+  }
+}
+
+@keyframes mpc-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-block-end: 0;
+  }
+}
+
+@keyframes mpc-close {
+  to {
+    grid-template-rows: 0fr;
+    margin-block-end: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mpc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mpc-pop-in {
+  from {
+    scale: 0.94;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mpc-leave {
+  to {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mpc-body-rise {
+  from {
+    translate: 0 4px;
   }
 }
 
@@ -100,7 +177,7 @@
   margin-inline-start: auto;
 }
 
-/* A green handset with a soft pulse while the line is open; amber while it waits on you. */
+/* A green handset while the line is open; muted while dialing; amber while it waits on you. */
 [data-matter-phone-glyph] {
   position: relative;
   display: inline-flex;
@@ -124,29 +201,6 @@
 
 [data-matter-phone-call]:has([data-matter-phone-question]) [data-matter-phone-glyph] {
   color: var(--warning-foreground);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-matter-phone-glyph]::before {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background-color: currentColor;
-    opacity: 0;
-    content: "";
-    animation: matter-phone-pulse 2s ease-out infinite;
-  }
-}
-
-@keyframes matter-phone-pulse {
-  0% {
-    opacity: 0.22;
-    scale: 0.6;
-  }
-  100% {
-    opacity: 0;
-    scale: 1.5;
-  }
 }
 
 [data-matter-phone-status] {

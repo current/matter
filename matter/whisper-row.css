@@ -4,33 +4,55 @@
 
 /* The shelf stays painted while the row shows, even without an under-tray (composer.css collapses
    a trayless shelf to the bare card). */
-[data-matter-composer]:not([data-context-row]):has([data-matter-whisper-pill]) {
+[data-matter-composer]:not([data-context-row]):has([data-matter-whisper-row]) {
   background-color: var(--mc-shelf);
   border: 1px solid var(--mc-shelf-line);
   border-radius: var(--mc-radius-shelf);
   padding: var(--mc-shelf-pad);
 }
 
-[data-matter-whisper-pill] {
+[data-matter-whisper-wrap] {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-block-end: var(--mc-shelf-pad);
+}
+
+[data-matter-whisper-row] {
   --mlr-ink: var(--mc-text);
   --mlr-muted: var(--mc-tray);
   --mlr-hover: var(--mc-hover);
   --mlr-needs: var(--mc-amber);
   --mlr-needs-fill: color-mix(in srgb, var(--mc-amber) 14%, transparent);
   --mlr-radius: max(6px, calc(var(--mc-radius-card) - 4px));
+  --matter-shimmer-glint: var(--mlr-ink);
   position: relative;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  margin-block-end: var(--mc-shelf-pad);
+  min-height: 0;
   color: var(--mlr-ink);
   font-size: 12px;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
 
+[data-matter-live-active] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-matter-live-leave] {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  pointer-events: none;
+}
+
 /* Commands wear the tray's 2px outline glyph rather than the icon pack's filled tile. */
-[data-matter-whisper-pill] svg.lucide-terminal {
+[data-matter-whisper-row] svg.lucide-terminal {
   background-color: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 11 2-2-2-2M11 13h4'/%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3C/svg%3E")
     center / contain no-repeat;
@@ -38,35 +60,200 @@
     center / contain no-repeat;
 }
 
-[data-matter-whisper-pill] svg.lucide-terminal > * {
+[data-matter-whisper-row] svg.lucide-terminal > * {
   display: none;
 }
 
-/* Lines, the footer and the row itself ease in as they appear; the height glide is
-   MatterSmoothHeight's. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-matter-whisper-pill],
-  [data-matter-live-line],
-  [data-matter-live-footer] {
-    transition:
-      opacity 220ms ease-out,
-      translate 260ms cubic-bezier(0.22, 1, 0.36, 1);
+[data-matter-whisper-wrap][data-presence] > [data-matter-whisper-row] {
+  overflow: clip;
+}
 
-    @starting-style {
-      opacity: 0;
-      translate: 0 6px;
-    }
+/* Presence for the row itself, each line, and fold/unfold crossfade in sync with MatterSmoothHeight. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-whisper-wrap][data-presence="enter"] {
+    animation: mlr-pill-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  [data-matter-whisper-wrap][data-presence="enter"] > [data-matter-whisper-row] {
+    transform-origin: left center;
+    animation:
+      mlr-fade-in 160ms linear 40ms backwards,
+      mlr-pop-in 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  [data-matter-whisper-wrap][data-presence="exit"] {
+    animation: mlr-pill-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+  }
+
+  [data-matter-whisper-wrap][data-presence="exit"] > [data-matter-whisper-row] {
+    transform-origin: left center;
+    animation: mlr-pill-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  [data-matter-live-item][data-presence="enter"] {
+    overflow: clip;
+    animation: mlr-line-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  [data-matter-live-item][data-presence="enter"] > * {
+    transform-origin: left center;
+    animation:
+      mlr-fade-in 160ms linear 40ms backwards,
+      mlr-pop-in 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  [data-matter-live-item][data-presence="exit"] {
+    overflow: clip;
+    animation: mlr-line-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  [data-matter-live-item][data-presence="exit"] > * {
+    transform-origin: left center;
+    animation: mlr-line-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  [data-matter-live-enter="open"] {
+    animation: mlr-crossfade-in 220ms ease-out 40ms backwards;
+  }
+
+  [data-matter-live-enter="open"]
+    > :is([data-matter-live-lines], [data-matter-asks], [data-matter-live-footer]) {
+    animation: mlr-rise-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  [data-matter-live-enter="folded"] {
+    animation: mlr-crossfade-in 200ms ease-out 60ms backwards;
+  }
+
+  [data-matter-live-leave="folded"] {
+    animation: mlr-crossfade-out 140ms ease-out forwards;
+  }
+
+  [data-matter-live-leave="open"] {
+    animation: mlr-crossfade-out 180ms ease-out forwards;
+  }
+
+  /* Siblings that start together glint out of step. */
+  [data-matter-live-item]:nth-child(3n + 2)
+    [data-matter-live-line-step]
+    > [data-matter-shimmer]:not(.matter-live-in) {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.44);
+  }
+
+  [data-matter-live-item]:nth-child(3n)
+    [data-matter-live-line-step]
+    > [data-matter-shimmer]:not(.matter-live-in) {
+    animation-delay: calc(var(--matter-shimmer-time, 1.48s) * -0.88);
   }
 }
 
-[data-matter-whisper-pill] :where(button:not([data-matter-approval-action]), a) {
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-whisper-wrap][data-presence="enter"] {
+    animation: mlr-pill-open 1ms;
+  }
+
+  [data-matter-whisper-wrap][data-presence="exit"] {
+    animation: mlr-pill-close 1ms forwards;
+  }
+
+  [data-matter-live-item][data-presence="enter"] {
+    animation: mlr-line-open 1ms;
+  }
+
+  [data-matter-live-item][data-presence="exit"] {
+    animation: mlr-line-close 1ms forwards;
+  }
+
+  [data-matter-live-leave] {
+    opacity: 0;
+    animation: mlr-crossfade-out 1ms forwards;
+  }
+}
+
+@keyframes mlr-pill-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-block-end: 0;
+  }
+}
+
+@keyframes mlr-pill-close {
+  to {
+    grid-template-rows: 0fr;
+    margin-block-end: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mlr-pill-leave {
+  to {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mlr-line-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-block: 0;
+  }
+}
+
+@keyframes mlr-line-close {
+  to {
+    grid-template-rows: 0fr;
+    margin-block: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mlr-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mlr-pop-in {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mlr-line-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+@keyframes mlr-crossfade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mlr-crossfade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes mlr-rise-in {
+  from {
+    translate: 0 4px;
+  }
+}
+
+[data-matter-whisper-row] :where(button:not([data-matter-approval-action]), a) {
   color: inherit;
   font: inherit;
   text-align: start;
   text-decoration: none;
 }
 
-[data-matter-whisper-pill] :is(button, a):focus-visible {
+[data-matter-whisper-row] :is(button, a):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
@@ -133,11 +320,12 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
-[data-matter-live-line-title],
-[data-matter-live-line-step] {
+[data-matter-live-line-title]:not(.matter-live),
+[data-matter-live-line-step]:not(.matter-live) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -165,7 +353,7 @@
   font-weight: 500;
 }
 
-[data-matter-whisper-pill] [data-tone="needs"] {
+[data-matter-whisper-row] [data-tone="needs"] {
   color: var(--mlr-needs);
   font-weight: 500;
 }
@@ -220,13 +408,26 @@
   height: 11px;
 }
 
-/* Open: one 32px line per run. */
+/* Open: one 32px line per run. Each item is a single-track grid so presence can open/close any height. */
 [data-matter-live-lines] {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+[data-matter-live-item] {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+[data-matter-live-item] > * {
+  min-height: 0;
+}
+
+[data-matter-live-item][data-presence] > * {
+  overflow: clip;
 }
 
 [data-matter-live-line-main] {
@@ -238,7 +439,7 @@
   border-radius: var(--mlr-radius);
 }
 
-[data-matter-live-line]:not([data-needs]) [data-matter-live-line-main]:is(:hover, :focus-within) {
+[data-matter-live-item]:not([data-needs]) [data-matter-live-line-main]:is(:hover, :focus-within) {
   background-color: var(--mlr-hover);
 }
 
@@ -274,7 +475,7 @@
 }
 
 /* Every line runs, so the relationship icon's status dot would only repeat it. */
-[data-matter-live-line] span[aria-hidden="true"].rounded-full:empty {
+[data-matter-live-item] span[aria-hidden="true"].rounded-full:empty {
   display: none;
 }
 
@@ -325,13 +526,13 @@
 }
 
 /* A child waiting on an approval: the line turns amber and holds the decision. */
-[data-matter-live-line][data-needs] {
+[data-matter-live-item][data-needs] {
   margin-block: 1px;
   border-radius: var(--mlr-radius);
   background-color: var(--mlr-needs-fill);
 }
 
-[data-matter-live-line][data-needs] [data-matter-live-line-main] {
+[data-matter-live-item][data-needs] [data-matter-live-line-main] {
   flex-wrap: wrap;
   row-gap: 0;
   padding-inline-end: 4px;
@@ -352,7 +553,7 @@
 }
 
 /* Give the request the whole shelf width, including when actions have long provider labels. */
-[data-matter-live-line][data-kind="approval"] {
+[data-matter-live-approval-body] {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -567,11 +768,11 @@
   color: var(--mlr-ink);
 }
 
-[data-matter-live-line][data-kind="ask"]:is([data-state="done"], [data-state="dropped"])
+[data-matter-live-item][data-kind="ask"]:is([data-state="done"], [data-state="dropped"])
   [data-matter-live-line-title] {
   color: var(--mlr-muted);
 }
 
-[data-matter-live-line][data-kind="ask"][data-state="waiting_on_user"] [data-matter-live-glyph] {
+[data-matter-live-item][data-kind="ask"][data-state="waiting_on_user"] [data-matter-live-glyph] {
   color: var(--mlr-needs);
 }

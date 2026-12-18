@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 import { tickTextContent } from "~/lib/tickTextContent";
 import type { ProviderInstanceEntry } from "../../providerInstances";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { Button } from "../ui/button";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import {
@@ -79,14 +80,24 @@ export function ProviderSubagentBar(props: {
           <span className="shrink-0 text-muted-foreground">{props.effortLabel}</span>
         )}
       </ReadOnlyComposerLead>
-      <ReadOnlyComposerStatus
-        data-matter-status={status?.status ?? "pending"}
-        ref={tickTextContent(
-          (nowMs) => formatProviderSubagentStatus(status, nowMs, messages),
-          live,
-        )}
-        aria-hidden
-      />
+      <ReadOnlyComposerStatus data-matter-status={status?.status ?? "pending"} aria-hidden>
+        <MatterLiveText
+          text={
+            live && status.startedAt !== null
+              ? announcement
+              : formatProviderSubagentStatus(status, 0, messages)
+          }
+          live={live}
+        />
+        {live && status.startedAt !== null ? (
+          <span
+            ref={tickTextContent((nowMs) => {
+              const full = formatProviderSubagentStatus(status, nowMs, messages);
+              return full.startsWith(announcement) ? full.slice(announcement.length) : "";
+            }, true)}
+          />
+        ) : null}
+      </ReadOnlyComposerStatus>
     </ReadOnlyComposerBar>
   );
 }

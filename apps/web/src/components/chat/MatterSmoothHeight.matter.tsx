@@ -24,6 +24,10 @@ export function MatterSmoothHeight(props: { readonly children: ReactNode }) {
     const stopObserving = observeResize(inner, () => {
       const next = inner.offsetHeight;
       if (next === settled) return;
+      if (glide === null && inner.querySelector("[data-matter-height-self]") !== null) {
+        settled = next;
+        return;
+      }
       const from = glide ? outer.getBoundingClientRect().height : settled;
       settled = next;
       glide?.cancel();

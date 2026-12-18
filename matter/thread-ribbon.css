@@ -4,7 +4,7 @@
    Tailwind utilities without restyling their markup. Popups only exist while open, so the frosted
    blur costs nothing at rest. */
 [data-matter-ribbon],
-[data-matter-whisper-pill],
+[data-matter-whisper-row],
 [data-matter-frosted] {
   --mr-chip: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   --mr-chip-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
@@ -29,8 +29,8 @@
   --mw-shadow: none;
 }
 
-:is([data-matter-ribbon], [data-matter-whisper-pill], [data-matter-frosted]),
-:is([data-matter-ribbon], [data-matter-whisper-pill], [data-matter-frosted]) * {
+:is([data-matter-ribbon], [data-matter-whisper-row], [data-matter-frosted]),
+:is([data-matter-ribbon], [data-matter-whisper-row], [data-matter-frosted]) * {
   font-style: normal;
 }
 
@@ -60,18 +60,108 @@
   background-color: var(--mr-line);
 }
 
-[data-matter-ribbon-slot] {
+[data-matter-ribbon-item] {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  min-width: 0;
+}
+
+[data-matter-ribbon-item]:has(> [data-matter-ribbon-kind]:empty) {
+  display: none;
+}
+
+[data-matter-ribbon-item][data-presence] {
+  overflow: clip;
+}
+
+[data-matter-ribbon-kind] {
   display: flex;
   align-items: center;
   min-width: 0;
 }
 
-[data-matter-ribbon-slot]:empty {
+[data-matter-ribbon-kind]:empty {
   display: none;
 }
 
+[data-matter-ribbon-item][data-presence] > [data-matter-ribbon-kind] {
+  overflow: clip;
+}
+
+[data-matter-ribbon-kind] > :is([role="group"], button) {
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-ribbon-item][data-presence="enter"] {
+    animation: mtr-chip-open 240ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  [data-matter-ribbon-item][data-presence="enter"] > [data-matter-ribbon-kind] {
+    transform-origin: center;
+    animation:
+      mtr-chip-fade 160ms linear 30ms backwards,
+      mtr-chip-pop 320ms cubic-bezier(0.3, 1.4, 0.6, 1) 30ms backwards;
+  }
+
+  [data-matter-ribbon-item][data-presence="exit"] {
+    animation: mtr-chip-close 200ms cubic-bezier(0.32, 0.72, 0, 1) 40ms forwards;
+  }
+
+  [data-matter-ribbon-item][data-presence="exit"] > [data-matter-ribbon-kind] {
+    transform-origin: center;
+    animation: mtr-chip-leave 140ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-ribbon-item][data-presence="enter"] {
+    animation: mtr-chip-open 1ms;
+  }
+
+  [data-matter-ribbon-item][data-presence="exit"] {
+    animation: mtr-chip-close 1ms forwards;
+  }
+}
+
+@keyframes mtr-chip-open {
+  from {
+    grid-template-columns: 0fr;
+    margin-inline-end: -6px;
+  }
+}
+
+@keyframes mtr-chip-close {
+  to {
+    grid-template-columns: 0fr;
+    margin-inline-end: -6px;
+    opacity: 0;
+  }
+}
+
+@keyframes mtr-chip-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mtr-chip-pop {
+  from {
+    scale: 0.9;
+    translate: 0 2px;
+  }
+}
+
+@keyframes mtr-chip-leave {
+  to {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
 /* Every chip: the reused control's group (split button) or lone button becomes one 26px chip. */
-[data-matter-ribbon-slot] > :is([role="group"], button),
+[data-matter-ribbon-kind] > :is([role="group"], button),
 [data-matter-ribbon-chip] {
   display: inline-flex;
   align-items: center;
@@ -92,29 +182,29 @@
     translate 120ms ease;
 }
 
-[data-matter-ribbon-slot] > :is([role="group"], button):hover,
+[data-matter-ribbon-kind] > :is([role="group"], button):hover,
 [data-matter-ribbon-chip]:hover,
 [data-matter-ribbon-chip][data-popup-open] {
   border-color: var(--mr-line-hover);
 }
 
-[data-matter-ribbon-slot] > button:hover,
+[data-matter-ribbon-kind] > button:hover,
 [data-matter-ribbon-chip]:hover,
 [data-matter-ribbon-chip][data-popup-open] {
   background-color: var(--mr-chip-hover);
 }
 
-[data-matter-ribbon-slot="git"] > :is([role="group"], button) {
+[data-matter-ribbon-kind="git"] > :is([role="group"], button) {
   background-color: var(--mr-chip-strong);
 }
 
-[data-matter-ribbon-slot] :is(button, [role="group"])::before {
+[data-matter-ribbon-kind] :is(button, [role="group"])::before {
   display: none;
 }
 
 /* The buttons inside a split chip lose their own frame and share the chip's. */
-[data-matter-ribbon-slot] > [role="group"] > :is(button, [data-slot]):not([data-slot="separator"]),
-[data-matter-ribbon-slot] > button,
+[data-matter-ribbon-kind] > [role="group"] > :is(button, [data-slot]):not([data-slot="separator"]),
+[data-matter-ribbon-kind] > button,
 [data-matter-ribbon-chip] {
   gap: 5px;
   height: 100%;
@@ -132,46 +222,46 @@
 }
 
 /* Keyboard focus keeps a ring: inset, because a split chip clips its parts to its rounded frame. */
-[data-matter-ribbon-slot]
+[data-matter-ribbon-kind]
   > [role="group"]
   > :is(button, [data-slot]):not([data-slot="separator"]):focus-visible,
-[data-matter-ribbon-slot] > button:focus-visible,
+[data-matter-ribbon-kind] > button:focus-visible,
 [data-matter-ribbon-chip]:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--ring);
 }
 
 /* Concentric with the chip's 7px frame inside its 1px border. */
-[data-matter-ribbon-slot]
+[data-matter-ribbon-kind]
   > [role="group"]
   > :is(button, [data-slot]):not([data-slot="separator"]):focus-visible {
   border-radius: 6px;
 }
 
-[data-matter-ribbon-slot] > [role="group"] > :is(button, [data-slot]):not([data-slot="separator"]) {
+[data-matter-ribbon-kind] > [role="group"] > :is(button, [data-slot]):not([data-slot="separator"]) {
   border: 0;
   background-color: transparent;
   color: inherit;
 }
 
-[data-matter-ribbon-slot] > button,
+[data-matter-ribbon-kind] > button,
 [data-matter-ribbon-chip] {
   border-radius: 7px;
 }
 
-[data-matter-ribbon-slot]
+[data-matter-ribbon-kind]
   > [role="group"]
   > :is(button, [data-slot]):not([data-slot="separator"]):hover,
-[data-matter-ribbon-slot] > [role="group"] > [data-popup-open] {
+[data-matter-ribbon-kind] > [role="group"] > [data-popup-open] {
   background-color: var(--mr-chip-hover);
 }
 
 /* The chevron half sits tight against the label, as one chip. */
-[data-matter-ribbon-slot] > [role="group"] > :is(button, [data-slot]):last-child:not(:first-child) {
+[data-matter-ribbon-kind] > [role="group"] > :is(button, [data-slot]):last-child:not(:first-child) {
   padding-inline: 2px 6px;
 }
 
-[data-matter-ribbon-slot]
+[data-matter-ribbon-kind]
   > [role="group"]
   > :is([data-slot="separator"], span[aria-hidden="true"]) {
   display: none;
@@ -183,7 +273,7 @@
   flex-shrink: 0;
 }
 
-[data-matter-ribbon-slot] > [role="group"] > :last-child:not(:first-child) svg {
+[data-matter-ribbon-kind] > [role="group"] > :last-child:not(:first-child) svg {
   width: 12px;
   height: 12px;
   color: var(--mr-muted);
@@ -204,13 +294,13 @@
 }
 
 /* The diff chip: only the +X -Y counts. */
-[data-matter-ribbon-slot="diff"] > button > svg,
-[data-matter-ribbon-slot="diff"] > button > span > :not(:last-child) {
+[data-matter-ribbon-kind="diff"] > button > svg,
+[data-matter-ribbon-kind="diff"] > button > span > :not(:last-child) {
   display: none;
 }
 
-[data-matter-ribbon-slot="diff"] > button > span,
-[data-matter-ribbon-slot="diff"] > button > span > :last-child {
+[data-matter-ribbon-kind="diff"] > button > span,
+[data-matter-ribbon-kind="diff"] > button > span > :last-child {
   flex: none;
   gap: 4px;
   margin: 0;
@@ -221,14 +311,14 @@
 
 /* Git drops to its icon when the header gets narrow. */
 [data-matter-ribbon][data-density="minimal"]
-  [data-matter-ribbon-slot="git"]
+  [data-matter-ribbon-kind="git"]
   [role="group"]
   > button:first-child:not([aria-labelledby])
   > span {
   display: none;
 }
 /* Initialize Git (a lone button, not the group) folds the same way; its name stays for screen readers. */
-[data-matter-ribbon][data-density="minimal"] [data-matter-ribbon-slot="git"] > button > span {
+[data-matter-ribbon][data-density="minimal"] [data-matter-ribbon-kind="git"] > button > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -289,8 +379,9 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
 
 @media (prefers-reduced-motion: reduce) {
   [data-matter-frosted],
-  [data-matter-ribbon-slot] > :is([role="group"], button),
-  [data-matter-ribbon-chip] {
+  [data-matter-ribbon-kind] > :is([role="group"], button),
+  [data-matter-ribbon-chip],
+  [data-matter-lineage-row-stop] {
     transition: none;
   }
 
@@ -302,6 +393,7 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
 
 /* Lineage popover body. */
 [data-matter-lineage] {
+  --matter-shimmer-glint: var(--mr-text);
   display: flex;
   flex-direction: column;
   width: min(340px, calc(100vw - 2rem));
@@ -471,22 +563,30 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
 }
 
 [data-matter-lineage-row-stop] {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 20px;
+  width: 0;
   height: 20px;
+  margin-inline-start: -2px;
+  overflow: hidden;
   border-radius: 999px;
   background-color: var(--mw-stop);
   cursor: pointer;
-  opacity: 1;
+  opacity: 0;
+  scale: 0.82;
+  pointer-events: none;
   transition:
-    opacity 120ms ease,
+    width 160ms var(--mr-ease),
+    margin-inline-start 160ms var(--mr-ease),
+    opacity 140ms ease,
+    scale 140ms var(--mr-ease),
     background-color 120ms ease;
 }
 
 [data-matter-lineage-row-stop] [data-matter-stop-glyph] {
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 1.5px;
@@ -497,25 +597,100 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
   background-color: var(--mw-stop-hover);
 }
 
-[data-matter-lineage-row-stop]:disabled {
+[data-matter-lineage-row]:is(:hover, :focus-within) [data-matter-lineage-row-stop],
+[data-matter-lineage-row-stop][data-stopping] {
+  width: 20px;
+  margin-inline-start: 0;
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+}
+
+[data-matter-lineage-row]:is(:hover, :focus-within) [data-matter-lineage-row-stop]:disabled,
+[data-matter-lineage-row-stop][data-stopping]:disabled {
   cursor: default;
   opacity: 0.45;
 }
 
-[data-matter-lineage-row]:is(:hover, :focus-within) [data-matter-lineage-row-stop],
-[data-matter-lineage-row-stop][data-stopping] {
-  display: inline-flex;
+@media (hover: none) {
+  [data-matter-lineage-row-stop] {
+    width: 20px;
+    margin-inline-start: 0;
+    opacity: 1;
+    scale: 1;
+    pointer-events: auto;
+  }
+
+  [data-matter-lineage-row-stop]:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
 }
 
-@starting-style {
-  [data-matter-lineage-row]:is(:hover, :focus-within) [data-matter-lineage-row-stop] {
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-lineage-row][data-presence="enter"] {
+    overflow: clip;
+    animation: mln-row-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  [data-matter-lineage-row][data-presence="enter"] > * {
+    transform-origin: left center;
+    animation:
+      mln-row-fade 160ms linear 40ms backwards,
+      mln-row-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  [data-matter-lineage-row][data-presence="exit"] {
+    overflow: clip;
+    animation: mln-row-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  [data-matter-lineage-row][data-presence="exit"] > * {
+    transform-origin: left center;
+    animation: mln-row-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-lineage-row][data-presence="enter"] {
+    animation: mln-row-open 1ms;
+  }
+
+  [data-matter-lineage-row][data-presence="exit"] {
+    animation: mln-row-close 1ms forwards;
+  }
+}
+
+@keyframes mln-row-open {
+  from {
+    height: 0;
+  }
+}
+
+@keyframes mln-row-close {
+  to {
+    height: 0;
     opacity: 0;
   }
 }
 
-@media (hover: none) {
-  [data-matter-lineage-row-stop] {
-    display: inline-flex;
+@keyframes mln-row-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mln-row-pop {
+  from {
+    scale: 0.9;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mln-row-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
   }
 }
 
@@ -591,7 +766,7 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
 }
 
 /* Reused controls tint their labels differently; in the Ribbon every label reads the same. */
-[data-matter-ribbon-slot] button > span:not([aria-hidden="true"]) {
+[data-matter-ribbon-kind] button > span:not([aria-hidden="true"]) {
   color: var(--mr-text);
   font-weight: 500;
 }

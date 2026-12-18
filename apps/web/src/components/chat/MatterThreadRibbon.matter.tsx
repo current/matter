@@ -13,12 +13,19 @@ import {
   ScrollTextIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 
 import { openClaudeCloudDialog } from "../../addons/claudeCloudApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
 import { useClientSettings } from "../../hooks/useSettings";
+import { endWithoutAnimation, useMatterPresence } from "../../lib/matterPresence";
 import { observeResize } from "../../lib/observeResize";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useQuietThreadShell, useServerConfigs } from "../../state/entities";
@@ -114,6 +121,175 @@ function flagOpenGitMenu(slot: HTMLDivElement | null) {
     observer.disconnect();
     root.removeAttribute("data-matter-ribbon-git-menu");
   };
+}
+
+interface PrChipSnapshot {
+  readonly fingerprint: string;
+  readonly number: number | undefined;
+  readonly issueCount: number;
+  readonly statusColorClass: string | undefined;
+  readonly statusTooltip: string | undefined;
+  readonly StatusIcon:
+    | NonNullable<ReturnType<typeof useThreadDisplayedPullRequest>["status"]>["Icon"]
+    | undefined;
+}
+
+type RibbonChipItem =
+  | { readonly key: "diff"; readonly gitCwd: string }
+  | { readonly key: "pr"; readonly pr: PrChipSnapshot }
+  | { readonly key: "git"; readonly gitCwd: string };
+
+function RibbonChips(props: {
+  readonly chips: ReadonlyArray<RibbonChipItem>;
+  readonly activePr: PrChipSnapshot | null;
+  readonly prPopup: ReactNode;
+  readonly activeProjectName: string | undefined;
+  readonly workspaceMutationId: MatterThreadRibbonProps["workspaceMutationId"];
+  readonly activeThreadRef: {
+    readonly environmentId: MatterThreadRibbonProps["environmentId"];
+    readonly threadId: MatterThreadRibbonProps["threadId"];
+  };
+  readonly draftId: MatterThreadRibbonProps["draftId"];
+  readonly onToggleChanges: MatterThreadRibbonProps["onToggleChanges"];
+}) {
+  const gt = useGT();
+  const [savedPr, setSavedPr] = useState<PrChipSnapshot | null>(props.activePr);
+  if (props.activePr !== null && savedPr?.fingerprint !== props.activePr.fingerprint) {
+    setSavedPr(props.activePr);
+  }
+  const presence = useMatterPresence(props.chips, (chip) => chip.key);
+
+  return (
+    <>
+      {presence.entries.map((entry) => {
+        const phase = entry.phase;
+        const leaving = phase === "exit";
+        const item = entry.item;
+        const pr = item.key === "pr" ? (leaving ? (savedPr ?? item.pr) : item.pr) : null;
+        const PrStatusIcon = pr?.StatusIcon;
+        return (
+          <div
+            key={entry.key}
+            ref={(element) => {
+              if (phase === "enter" || phase === "exit") {
+                const name = phase === "enter" ? "mtr-chip-open" : "mtr-chip-close";
+                endWithoutAnimation(element, name, () =>
+                  phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key),
+                );
+              }
+            }}
+            data-matter-ribbon-item={entry.key}
+            data-presence={phase === "steady" ? undefined : phase}
+            inert={leaving || undefined}
+            aria-hidden={leaving || undefined}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget || phase === "steady") return;
+              if (phase === "exit") presence.exited(entry.key);
+              else presence.entered(entry.key);
+            }}
+          >
+            <div
+              data-matter-ribbon-kind={entry.key}
+              data-matter-ribbon-slot={leaving ? undefined : entry.key}
+              ref={item.key === "git" && !leaving ? flagOpenGitMenu : undefined}
+            >
+              {item.key === "diff" ? (
+                <GitActionsControl
+                  showActions={false}
+                  showChanges
+                  gitCwd={item.gitCwd}
+                  name={props.activeProjectName ?? ""}
+                  workspaceMutationId={props.workspaceMutationId}
+                  activeThreadRef={props.activeThreadRef}
+                  {...(props.draftId ? { draftId: props.draftId } : {})}
+                  {...(props.onToggleChanges ? { onOpenChanges: props.onToggleChanges } : {})}
+                />
+              ) : item.key === "pr" && pr !== null ? (
+                leaving ? (
+                  <button type="button" data-matter-ribbon-chip="pr">
+                    {pr.number !== undefined ? (
+                      <>
+                        <PullRequestGlyph.pullRequest aria-hidden data-matter-ribbon-icon />
+                        <span data-matter-ribbon-num>#{pr.number}</span>
+                        {PrStatusIcon ? (
+                          <PrStatusIcon
+                            aria-hidden
+                            data-matter-ribbon-status
+                            className={pr.statusColorClass}
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                      <>
+                        <CircleDotIcon aria-hidden data-matter-ribbon-icon />
+                        <span data-matter-ribbon-num>{pr.issueCount}</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <Popover>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <PopoverTrigger
+                            render={
+                              <button
+                                type="button"
+                                data-matter-ribbon-chip="pr"
+                                aria-label={
+                                  pr.number !== undefined
+                                    ? gt`Pull request #${{ number: pr.number }}`
+                                    : gt`Linked issues`
+                                }
+                              />
+                            }
+                          />
+                        }
+                      >
+                        {pr.number !== undefined ? (
+                          <>
+                            <PullRequestGlyph.pullRequest aria-hidden data-matter-ribbon-icon />
+                            <span data-matter-ribbon-num>#{pr.number}</span>
+                            {PrStatusIcon ? (
+                              <PrStatusIcon
+                                aria-hidden
+                                data-matter-ribbon-status
+                                className={pr.statusColorClass}
+                              />
+                            ) : null}
+                          </>
+                        ) : (
+                          <>
+                            <CircleDotIcon aria-hidden data-matter-ribbon-icon />
+                            <span data-matter-ribbon-num>{pr.issueCount}</span>
+                          </>
+                        )}
+                      </TooltipTrigger>
+                      <TooltipPopup side="bottom">
+                        {pr.statusTooltip ?? gt`Pull requests and issues`}
+                      </TooltipPopup>
+                    </Tooltip>
+                    {props.prPopup}
+                  </Popover>
+                )
+              ) : item.key === "git" ? (
+                <GitActionsControl
+                  showActions
+                  showChanges={false}
+                  gitCwd={item.gitCwd}
+                  name={props.activeProjectName ?? ""}
+                  workspaceMutationId={props.workspaceMutationId}
+                  activeThreadRef={props.activeThreadRef}
+                  {...(props.draftId ? { draftId: props.draftId } : {})}
+                  {...(props.onToggleChanges ? { onOpenChanges: props.onToggleChanges } : {})}
+                />
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
 }
 
 /**
@@ -281,7 +457,32 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
       </div>
     </PopoverPopup>
   );
-  const PrStatusIcon = displayedPr.status?.Icon;
+  const activePr: PrChipSnapshot | null =
+    showPr && !overflowPr
+      ? {
+          fingerprint: [
+            displayedPr.number ?? "",
+            issues.length,
+            displayedPr.status?.colorClass ?? "",
+            displayedPr.status?.tooltip ?? "",
+          ].join("\0"),
+          number: displayedPr.number,
+          issueCount: issues.length,
+          statusColorClass: displayedPr.status?.colorClass,
+          statusTooltip: displayedPr.status?.tooltip,
+          StatusIcon: displayedPr.status?.Icon,
+        }
+      : null;
+  const chips: RibbonChipItem[] = [];
+  if (showDiff && !overflowDiff && props.gitCwd) {
+    chips.push({ key: "diff", gitCwd: props.gitCwd });
+  }
+  if (activePr !== null) {
+    chips.push({ key: "pr", pr: activePr });
+  }
+  if (showGitActions && props.gitCwd) {
+    chips.push({ key: "git", gitCwd: props.gitCwd });
+  }
 
   return (
     <div
@@ -293,86 +494,19 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
       data-right-panel-open={props.rightPanelOpen || undefined}
       onContextMenu={openContextMenu}
     >
-      {showDiff && !overflowDiff && props.gitCwd ? (
-        <div data-matter-ribbon-slot="diff">
-          <GitActionsControl
-            showActions={false}
-            showChanges
-            gitCwd={props.gitCwd}
-            name={props.activeProjectName ?? ""}
-            workspaceMutationId={props.workspaceMutationId}
-            activeThreadRef={activeThreadRef}
-            {...(props.draftId ? { draftId: props.draftId } : {})}
-            {...(props.onToggleChanges ? { onOpenChanges: props.onToggleChanges } : {})}
-          />
-        </div>
-      ) : null}
+      <RibbonChips
+        key={`${props.environmentId}:${props.threadId}`}
+        chips={chips}
+        activePr={activePr}
+        prPopup={prPopup}
+        activeProjectName={props.activeProjectName}
+        workspaceMutationId={props.workspaceMutationId}
+        activeThreadRef={activeThreadRef}
+        draftId={props.draftId}
+        onToggleChanges={props.onToggleChanges}
+      />
 
-      {showPr && !overflowPr ? (
-        <div data-matter-ribbon-slot="pr">
-          <Popover>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <PopoverTrigger
-                    render={
-                      <button
-                        type="button"
-                        data-matter-ribbon-chip="pr"
-                        aria-label={
-                          displayedPr.number !== undefined
-                            ? gt`Pull request #${{ number: displayedPr.number }}`
-                            : gt`Linked issues`
-                        }
-                      />
-                    }
-                  />
-                }
-              >
-                {displayedPr.number !== undefined ? (
-                  <>
-                    <PullRequestGlyph.pullRequest aria-hidden data-matter-ribbon-icon />
-                    <span data-matter-ribbon-num>#{displayedPr.number}</span>
-                    {PrStatusIcon ? (
-                      <PrStatusIcon
-                        aria-hidden
-                        data-matter-ribbon-status
-                        className={displayedPr.status?.colorClass}
-                      />
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <CircleDotIcon aria-hidden data-matter-ribbon-icon />
-                    <span data-matter-ribbon-num>{issues.length}</span>
-                  </>
-                )}
-              </TooltipTrigger>
-              <TooltipPopup side="bottom">
-                {displayedPr.status?.tooltip ?? gt`Pull requests and issues`}
-              </TooltipPopup>
-            </Tooltip>
-            {prPopup}
-          </Popover>
-        </div>
-      ) : null}
-
-      {showGitActions && props.gitCwd ? (
-        <div data-matter-ribbon-slot="git" ref={flagOpenGitMenu}>
-          <GitActionsControl
-            showActions
-            showChanges={false}
-            gitCwd={props.gitCwd}
-            name={props.activeProjectName ?? ""}
-            workspaceMutationId={props.workspaceMutationId}
-            activeThreadRef={activeThreadRef}
-            {...(props.draftId ? { draftId: props.draftId } : {})}
-            {...(props.onToggleChanges ? { onOpenChanges: props.onToggleChanges } : {})}
-          />
-        </div>
-      ) : null}
-
-      <div data-matter-ribbon-slot="more" ref={moreSlotRef}>
+      <div data-matter-ribbon-kind="more" data-matter-ribbon-slot="more" ref={moreSlotRef}>
         <Menu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
           <Tooltip>
             <TooltipTrigger

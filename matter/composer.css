@@ -1294,16 +1294,3 @@ html[data-theme-id] [data-matter-composer] {
 [data-matter-smooth-height-content] {
   display: flow-root;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-matter-limit-band] {
-    transition:
-      opacity 220ms ease-out,
-      translate 260ms cubic-bezier(0.22, 1, 0.36, 1);
-
-    @starting-style {
-      opacity: 0;
-      translate: 0 6px;
-    }
-  }
-}

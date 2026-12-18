@@ -79,6 +79,11 @@ html[data-matter-native]
     [data-matter-status="waiting"]
   ) {
   --mk-pill: var(--mk-success);
+  --matter-shimmer-glint: var(--foreground);
+}
+
+[data-matter-readonly-bar] [data-matter-status] .matter-live {
+  vertical-align: baseline;
 }
 html[data-matter-native]
   [data-matter-readonly-bar]

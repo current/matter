@@ -55,9 +55,11 @@
 
 [data-matter-limit-band-text] {
   display: flex;
+  align-items: baseline;
   min-width: 0;
   flex: 1;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   white-space: nowrap;
 }
 
@@ -67,9 +69,11 @@
 }
 
 [data-matter-limit-band-reset] {
+  display: inline-flex;
+  align-items: baseline;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-x: clip;
+  overflow-y: visible;
   color: var(--mc-tray);
 }
 
@@ -123,4 +127,73 @@
 [data-matter-limit-band-dismiss]:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-limit-band][data-presence="enter"] {
+    overflow: clip;
+    animation: mlb-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  [data-matter-limit-band][data-presence="enter"] > * {
+    transform-origin: left center;
+    animation:
+      mlb-fade 160ms linear 40ms backwards,
+      mlb-pop 380ms cubic-bezier(0.3, 1.4, 0.6, 1) 40ms backwards;
+  }
+
+  [data-matter-limit-band][data-presence="exit"] {
+    overflow: clip;
+    animation: mlb-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
+  }
+
+  [data-matter-limit-band][data-presence="exit"] > * {
+    transform-origin: left center;
+    animation: mlb-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-limit-band][data-presence="enter"] {
+    animation: mlb-open 1ms;
+  }
+
+  [data-matter-limit-band][data-presence="exit"] {
+    animation: mlb-close 1ms forwards;
+  }
+}
+
+@keyframes mlb-open {
+  from {
+    height: 0;
+    margin-bottom: 0;
+  }
+}
+
+@keyframes mlb-close {
+  to {
+    height: 0;
+    margin-bottom: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mlb-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mlb-pop {
+  from {
+    scale: 0.94;
+    translate: 0 3px;
+  }
+}
+
+@keyframes mlb-leave {
+  to {
+    opacity: 0;
+    scale: 0.94;
+  }
 }

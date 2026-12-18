@@ -20,6 +20,12 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
+import {
+  endWithoutAnimation,
+  type MatterPresencePhase,
+  useMatterPresence,
+} from "../../lib/matterPresence";
+import { MatterLiveText } from "../matter/MatterLiveText";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type { MatterWhisperRow } from "./matterThreadRibbon.logic";
 import { requestMatterMessageReveal } from "./matterMessageReply.matter";
@@ -64,15 +70,40 @@ function AskLine(props: {
   readonly holder: MatterWhisperRow | null;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly presence: MatterPresencePhase;
+  readonly onPresenceEnd: (phase: MatterPresencePhase) => void;
+  readonly leavingSnapshot?: boolean;
 }) {
   const gt = useGT();
-  const { ask, holder } = props;
+  const { ask, holder, presence, onPresenceEnd } = props;
+  const leaving = presence === "exit";
+  const ghost = leaving || props.leavingSnapshot === true;
   const state = useAskStateLabel(ask.state);
   const Glyph = ASK_GLYPH[ask.state];
   const title = matterAskFirstLine(ask.text);
   const detail = holder !== null ? `${state} · ${holder.title}` : state;
   return (
-    <li data-matter-live-line data-kind="ask" data-state={ask.state}>
+    <li
+      ref={(element) => {
+        if (presence === "enter" || presence === "exit") {
+          const name = presence === "enter" ? "mlr-line-open" : "mlr-line-close";
+          endWithoutAnimation(element, name, () => onPresenceEnd(presence));
+        }
+      }}
+      data-matter-live-item=""
+      data-matter-live-line={ghost ? undefined : ""}
+      data-kind="ask"
+      data-state={ask.state}
+      data-presence={presence === "steady" ? undefined : presence}
+      data-matter-height-self={presence === "steady" ? undefined : ""}
+      inert={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && presence !== "steady") {
+          onPresenceEnd(presence);
+        }
+      }}
+    >
       <div data-matter-live-line-main>
         <Tooltip>
           <TooltipTrigger
@@ -94,12 +125,12 @@ function AskLine(props: {
           >
             <Glyph aria-hidden data-matter-live-glyph />
             <span data-matter-live-line-title>{title}</span>
-            <span
-              data-matter-live-line-step
+            <MatterLiveText
+              data-matter-live-line-step=""
               data-tone={ask.state === "waiting_on_user" ? "needs" : undefined}
-            >
-              {detail}
-            </span>
+              text={detail}
+              live={ask.state === "delegated" && !ghost}
+            />
           </TooltipTrigger>
           <TooltipPopup side="top">{ask.note ?? matterAskFirstLine(ask.text, 400)}</TooltipPopup>
         </Tooltip>
@@ -118,13 +149,15 @@ export function MatterWhisperAsks(props: {
   readonly rows: ReadonlyArray<MatterWhisperRow>;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly leavingSnapshot?: boolean;
 }) {
   const gt = useGT();
   const headingId = useId();
   const [showClosed, setShowClosed] = useState(false);
   const { open, closed } = props.asks;
-  if (open.length === 0 && closed.length === 0) return null;
   const visible = showClosed ? [...open, ...closed] : open;
+  const presence = useMatterPresence(visible, (ask) => ask.messageId);
+  if (open.length === 0 && closed.length === 0 && presence.entries.length === 0) return null;
   return (
     <section data-matter-asks aria-labelledby={headingId}>
       <div data-matter-asks-head>
@@ -142,15 +175,20 @@ export function MatterWhisperAsks(props: {
           </button>
         ) : null}
       </div>
-      {visible.length > 0 ? (
+      {presence.entries.length > 0 ? (
         <ul data-matter-live-lines aria-labelledby={headingId}>
-          {visible.map((ask) => (
+          {presence.entries.map((entry) => (
             <AskLine
-              key={ask.messageId}
-              ask={ask}
-              holder={ask.state === "delegated" ? holderOf(ask, props.rows) : null}
+              key={entry.key}
+              ask={entry.item}
+              holder={entry.item.state === "delegated" ? holderOf(entry.item, props.rows) : null}
               environmentId={props.environmentId}
               threadId={props.threadId}
+              presence={entry.phase}
+              onPresenceEnd={(phase) =>
+                phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+              }
+              leavingSnapshot={props.leavingSnapshot === true}
             />
           ))}
         </ul>
