@@ -16,13 +16,13 @@ import { useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { voiceModeSupported } from "./voiceModeStore";
 import { readVoiceList, saveVoice } from "./voiceRuntimeApi";
 
-/** "American · male · middle aged", or the voice's own line, with its first letter raised. */
+/** "American · male · middle aged · Deep British Narrator", with its first letter raised. */
 export function voiceDetailLine(
   voice: { readonly traits?: ReadonlyArray<string>; readonly description: string | null },
   extra: ReadonlyArray<string> = [],
 ): string | null {
-  const parts = [...(voice.traits ?? []), ...extra];
-  const line = parts.length > 0 ? parts.join(" · ") : voice.description;
+  const parts = [...(voice.traits ?? []), voice.description, ...extra].filter(Boolean);
+  const line = parts.join(" · ");
   return line ? line.charAt(0).toUpperCase() + line.slice(1) : null;
 }
 
