@@ -16,8 +16,8 @@
   margin-block-end: var(--mc-shelf-pad);
 }
 
-[data-matter-phone-wrap][data-presence] > [data-matter-phone-call] {
-  overflow: clip;
+[data-matter-phone-wrap][data-presence] {
+  overflow-y: clip;
 }
 
 [data-matter-phone-call] {
@@ -146,6 +146,7 @@
 
 [data-matter-phone-head] {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   min-width: 0;

@@ -282,6 +282,20 @@ function TaskListView({
   );
 }
 
+/** Latches a section's entrance so an interrupted leave never replays an open from zero. */
+function useFreshSectionEnter(shown: boolean, allEntering: boolean): boolean {
+  const [latch, setLatch] = useState({ shown, fresh: false });
+  let fresh = latch.fresh;
+  if (latch.shown !== shown) {
+    fresh = shown;
+    setLatch({ shown, fresh });
+  } else if (latch.fresh && !allEntering) {
+    fresh = false;
+    setLatch({ shown, fresh });
+  }
+  return fresh && allEntering;
+}
+
 function TaskListSections({
   awaiting,
   rest,
@@ -309,15 +323,42 @@ function TaskListSections({
   if (awaiting.length > 0 && awaiting.length !== keptAwaitingCount) {
     setKeptAwaitingCount(awaiting.length);
   }
+  const [keptRestCount, setKeptRestCount] = useState(rest.length);
+  if (rest.length > 0 && rest.length !== keptRestCount) {
+    setKeptRestCount(rest.length);
+  }
   const awaitingCount = awaiting.length > 0 ? awaiting.length : keptAwaitingCount;
-  const awaitingLeaving = awaitingPresence.entries.length > 0 && awaiting.length === 0;
-  const awaitingEntering =
-    awaitingPresence.entries.length > 0 &&
+  const openCount = rest.length > 0 ? rest.length : keptRestCount;
+  const awaitingShown = awaitingPresence.entries.length > 0;
+  const restShown = restPresence.entries.length > 0;
+  const awaitingLeaving = awaitingShown && awaiting.length === 0;
+  const restLeaving = restShown && rest.length === 0;
+  const allAwaitingEntering =
+    awaitingShown &&
     awaiting.length > 0 &&
     awaitingPresence.entries.every((entry) => entry.phase === "enter");
+  const allRestEntering =
+    restShown && rest.length > 0 && restPresence.entries.every((entry) => entry.phase === "enter");
+  const awaitingEntering = useFreshSectionEnter(awaitingShown, allAwaitingEntering);
+  const [openVisible, setOpenVisible] = useState(awaiting.length > 0 && rest.length > 0);
+  const canShowOpen = awaitingShown && restShown;
+  const wantOpen = awaiting.length > 0 && rest.length > 0;
+  let showOpen = openVisible;
+  if (!canShowOpen && openVisible) {
+    showOpen = false;
+    setOpenVisible(false);
+  } else if (wantOpen && !openVisible) {
+    showOpen = true;
+    setOpenVisible(true);
+  }
+  const openLeaving = awaitingLeaving || restLeaving;
+  const openEntering = useFreshSectionEnter(
+    showOpen,
+    !openLeaving && (awaitingEntering || allRestEntering),
+  );
   return (
     <>
-      {awaitingPresence.entries.length > 0 ? (
+      {awaitingShown ? (
         <section
           className="mtk-awaiting"
           data-entering={awaitingEntering ? "" : undefined}
@@ -347,15 +388,15 @@ function TaskListSections({
           </ul>
         </section>
       ) : null}
-      {awaitingPresence.entries.length > 0 && rest.length > 0 ? (
+      {showOpen ? (
         <h2
           className="mtk-section-head"
           data-tone="muted"
-          data-entering={awaitingEntering ? "" : undefined}
-          data-leaving={awaitingLeaving ? "" : undefined}
+          data-entering={openEntering ? "" : undefined}
+          data-leaving={openLeaving ? "" : undefined}
         >
           {gt({ context: "tasks that are not done yet" })`Open`}
-          <span className="mtk-section-count">{rest.length}</span>
+          <span className="mtk-section-count">{openCount}</span>
         </h2>
       ) : null}
       <ul className="mtk-rows" aria-label={gt`To do`}>
@@ -662,6 +703,11 @@ function TaskBoardColumns({
   const { awaiting, rest } = splitAwaitingTasks(tasks, awaitingIds);
   const columns = groupTasksByStatus(rest);
   const awaitingPresence = useMatterPresence(awaiting, (task) => task.id);
+  const [keptAwaitingCount, setKeptAwaitingCount] = useState(awaiting.length);
+  if (awaiting.length > 0 && awaiting.length !== keptAwaitingCount) {
+    setKeptAwaitingCount(awaiting.length);
+  }
+  const awaitingCount = awaiting.length > 0 ? awaiting.length : keptAwaitingCount;
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [addingTo, setAddingTo] = useState<MatterTaskStatus | null>(null);
@@ -804,7 +850,7 @@ function TaskBoardColumns({
                 <header className="mtk-column-head">
                   <span className="mtk-column-dot" aria-hidden />
                   <h2>{gt({ context: "task board column" })`Awaiting You`}</h2>
-                  <span className="mtk-count">{awaiting.length}</span>
+                  <span className="mtk-count">{awaitingCount}</span>
                 </header>
                 <ul className="mtk-cards">
                   {awaitingPresence.entries.map((entry) => (

@@ -472,6 +472,10 @@
     animation: mtk-rows-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
+  .mtk-card-slot[data-presence] {
+    overflow-y: clip;
+  }
+
   .mtk-card-slot[data-presence="enter"] {
     animation:
       mtk-card-open 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards,
@@ -479,7 +483,6 @@
   }
 
   .mtk-card-slot[data-presence="enter"] > .mtk-card-slot-inner {
-    overflow: clip;
     transform-origin: left center;
     animation:
       mtk-fade 160ms linear 40ms backwards,
@@ -492,7 +495,6 @@
   }
 
   .mtk-card-slot[data-presence="exit"] > .mtk-card-slot-inner {
-    overflow: clip;
     transform-origin: left center;
     animation: mtk-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }

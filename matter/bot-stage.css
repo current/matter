@@ -423,8 +423,8 @@
   min-height: 0;
 }
 
-.mbs-step-item[data-presence] > .mbs-step-clip {
-  overflow: clip;
+.mbs-step-item[data-presence] {
+  overflow-y: clip;
 }
 
 .mbs-step-item > .mbs-step-clip > .mbs-step {

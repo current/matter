@@ -64,8 +64,8 @@
   display: none;
 }
 
-[data-matter-whisper-wrap][data-presence] > [data-matter-whisper-row] {
-  overflow: clip;
+[data-matter-whisper-wrap][data-presence] {
+  overflow-y: clip;
 }
 
 /* Presence for the row itself, each line, and fold/unfold crossfade in sync with MatterSmoothHeight. */
@@ -92,7 +92,6 @@
   }
 
   [data-matter-live-item][data-presence="enter"] {
-    overflow: clip;
     animation: mlr-line-open 420ms linear backwards;
   }
 
@@ -104,7 +103,6 @@
   }
 
   [data-matter-live-item][data-presence="exit"] {
-    overflow: clip;
     animation: mlr-line-close 240ms cubic-bezier(0.32, 0.72, 0, 1) 60ms forwards;
   }
 
@@ -441,8 +439,8 @@
   min-height: 0;
 }
 
-[data-matter-live-item][data-presence] > [data-matter-live-clip] {
-  overflow: clip;
+[data-matter-live-item][data-presence] {
+  overflow-y: clip;
 }
 
 [data-matter-live-line-main] {

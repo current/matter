@@ -48,13 +48,9 @@ export function MatterSmoothHeight(props: { readonly children: ReactNode }) {
       for (const element of current) {
         if (!selfHeights.has(element)) selfHeights.set(element, outerHeightOf(element));
       }
-      // Drop elements that settled and cleared the attribute so a later child resize isn't double-counted.
-      for (const [element, previous] of selfHeights) {
-        if (!current.has(element) && element.isConnected) {
-          const height = outerHeightOf(element);
-          settled += height - previous;
-          selfHeights.delete(element);
-        }
+      // Drop elements that settled and cleared the attribute without absorbing same-commit resizes into settled.
+      for (const element of selfHeights.keys()) {
+        if (!current.has(element) && element.isConnected) selfHeights.delete(element);
       }
     };
     syncSelf();
