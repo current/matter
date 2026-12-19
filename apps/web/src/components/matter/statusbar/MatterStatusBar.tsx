@@ -447,7 +447,7 @@ function HostItem() {
       label={`${fullLabel} · ${status}`}
       onClick={() => void navigate({ to: "/settings/connections" })}
     >
-      <span className="msb-dot" data-tone={tone ?? "ok"} aria-hidden />
+      {tone !== null && <span className="msb-dot" data-tone={tone} aria-hidden />}
       <MatterLiveText
         className="msb-t"
         text={shortHostLabel(fullLabel)}

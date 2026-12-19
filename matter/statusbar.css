@@ -267,7 +267,6 @@
   height: 6px;
   flex: none;
   border-radius: 999px;
-  background: var(--success);
 }
 
 .msb-dot[data-tone="error"] {
