@@ -167,7 +167,7 @@ export function MatterComposerTriggerButtons({
   ));
 }
 
-/** The bar's three left glyphs share one outline weight, whatever the icon pack. */
+/** The bar's three left glyphs share one outline weight. */
 function MatterPlusIcon() {
   return (
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">

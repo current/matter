@@ -156,7 +156,6 @@
   "apps/web/src/components/settings/MatterAiStatusSetting.matter.browser.test.tsx",
   "apps/web/src/components/settings/MatterComposerAppearanceSettings.matter.browser.test.tsx",
   "apps/web/src/components/settings/MatterDelegationSettings.matter.browser.test.tsx",
-  "apps/web/src/components/settings/MatterIconPackSetting.browser.test.tsx",
   "apps/web/src/components/settings/MatterShellAppearanceSettings.matter.browser.test.tsx",
   "apps/web/src/components/settings/MatterStreamAnimationSetting.matter.browser.test.tsx",
   "apps/web/src/components/settings/MatterUiFontSetting.browser.test.tsx",

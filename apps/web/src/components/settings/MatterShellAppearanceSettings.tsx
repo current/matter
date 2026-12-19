@@ -36,7 +36,6 @@ import {
   SHELL_COLOR_LABELS,
 } from "./MatterAppearanceControls";
 import { MatterComposerAppearanceSettings } from "./MatterComposerAppearanceSettings";
-import { MatterIconPackSetting } from "./MatterIconPackSetting";
 import { MatterStreamAnimationSetting } from "./MatterStreamAnimationSetting";
 import { MatterUiFontSetting } from "./MatterUiFontSetting";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
@@ -292,7 +291,6 @@ export function MatterShellAppearanceSettings() {
 
       <MatterSidebarSettings />
       <MatterUiFontSetting />
-      <MatterIconPackSetting />
       <MatterAiStatusSetting />
       <MatterStreamAnimationSetting />
       <MatterChatMinimapSetting />

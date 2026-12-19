@@ -3,8 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
 
 /**
- * Timeline's 1.5px outline glyphs, hand-drawn on a 16px grid. They are plain SVG rather than
- * lucide imports, so the icon-pack plugin leaves them as outlines like the Doop frames.
+ * Timeline's 1.5px outline glyphs, hand-drawn on a 16px grid to match the Doop frames.
  */
 function Glyph({ children, ...props }: ComponentProps<"svg"> & { children: ReactNode }) {
   return (

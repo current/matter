@@ -42,7 +42,6 @@ vi.mock("../sidebar/matter/MatterSidebarSettings", () => ({
   MatterSidebarSettings: () => null,
 }));
 vi.mock("./MatterUiFontSetting", () => ({ MatterUiFontSetting: () => null }));
-vi.mock("./MatterIconPackSetting", () => ({ MatterIconPackSetting: () => null }));
 vi.mock("./MatterComposerAppearanceSettings", () => ({
   MatterComposerAppearanceSettings: () => null,
 }));

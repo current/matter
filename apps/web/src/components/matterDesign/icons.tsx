@@ -1,5 +1,4 @@
-// Canvas glyphs under the names the ported editor uses. All are lucide, so Matter's icon-pack
-// plugin redraws them in the pack picked in Settings → Appearance.
+// The editor's original names refer to the same Hugeicons as the rest of Matter.
 export {
   BotIcon as AgentBotIcon,
   XIcon as Cancel01Icon,

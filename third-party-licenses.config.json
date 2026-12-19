@@ -320,8 +320,8 @@
       ]
     },
     {
-      "name": "Phosphor Icons (Matter icon pack)",
-      "bundles": ["desktop", "web"],
+      "name": "Phosphor Icons (Matter Design)",
+      "bundles": ["server"],
       "license": "MIT",
       "sourceUrl": "https://github.com/phosphor-icons/core",
       "generatedNotices": [
@@ -332,82 +332,8 @@
       ]
     },
     {
-      "name": "Heroicons (Matter icon pack)",
-      "bundles": ["desktop", "web"],
-      "license": "MIT",
-      "sourceUrl": "https://github.com/tailwindlabs/heroicons",
-      "generatedNotices": [
-        {
-          "licenseId": "MIT",
-          "copyrights": ["Copyright (c) Tailwind Labs, Inc."]
-        }
-      ]
-    },
-    {
-      "name": "Remix Icon (Matter icon pack)",
-      "bundles": ["desktop", "web"],
-      "license": "Remix Icon License 1.0",
-      "sourceUrl": "https://github.com/Remix-Design/RemixIcon",
-      "noticeFile": "matter/icons/LICENSE.remixicon"
-    },
-    {
-      "name": "Solar Icon Set (Matter icon pack)",
-      "bundles": ["desktop", "web"],
-      "license": "CC-BY-4.0",
-      "sourceUrl": "https://www.figma.com/community/file/1166831539721848736",
-      "noticeFile": "matter/icons/LICENSE.solar"
-    },
-    {
-      "name": "MingCute Icon (Matter icon pack)",
-      "bundles": ["desktop", "web"],
-      "license": "Apache-2.0",
-      "sourceUrl": "https://github.com/Richard9394/MingCute",
-      "generatedNotices": [
-        {
-          "licenseId": "Apache-2.0",
-          "copyrights": ["Copyright (c) MingCute Design"]
-        }
-      ]
-    },
-    {
-      "name": "Fluent UI System Icons (Matter icon pack)",
-      "bundles": ["desktop", "web"],
-      "license": "MIT",
-      "sourceUrl": "https://github.com/microsoft/fluentui-system-icons",
-      "generatedNotices": [
-        {
-          "licenseId": "MIT",
-          "copyrights": ["Copyright (c) 2020 Microsoft Corporation"]
-        }
-      ]
-    },
-    {
-      "name": "Ionicons (Matter icon pack)",
-      "bundles": ["desktop", "web"],
-      "license": "MIT",
-      "sourceUrl": "https://github.com/ionic-team/ionicons",
-      "generatedNotices": [
-        {
-          "licenseId": "MIT",
-          "copyrights": ["Copyright (c) 2015-present Ionic (http://ionic.io/)"]
-        }
-      ]
-    },
-    {
-      "name": "Material Symbols (Matter icon pack)",
-      "bundles": ["desktop", "web"],
-      "license": "Apache-2.0",
-      "sourceUrl": "https://github.com/google/material-design-icons",
-      "generatedNotices": [
-        {
-          "licenseId": "Apache-2.0",
-          "copyrights": ["Copyright Google LLC"]
-        }
-      ]
-    },
-    {
-      "name": "Tabler Icons (Matter icon pack)",
-      "bundles": ["desktop", "web"],
+      "name": "Tabler Icons",
+      "bundles": ["desktop", "server", "web"],
       "license": "MIT",
       "sourceUrl": "https://github.com/tabler/tabler-icons",
       "generatedNotices": [
@@ -418,7 +344,7 @@
       ]
     },
     {
-      "name": "Hugeicons (Matter icon pack)",
+      "name": "Hugeicons",
       "bundles": ["desktop", "mobile", "web"],
       "license": "MIT",
       "sourceUrl": "https://github.com/hugeicons/hugeicons-react",

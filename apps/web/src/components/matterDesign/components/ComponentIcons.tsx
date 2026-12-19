@@ -1,7 +1,7 @@
 import { ComponentIcon } from "lucide-react";
 import type { SVGProps } from "react";
 
-/** A main component: four diamonds, redrawn by the icon pack like every lucide glyph. */
+/** A main component: four diamonds. */
 export const MainComponentIcon = ComponentIcon;
 
 /** An instance: one hollow diamond, the main's glyph reduced to a copy of it. */

@@ -443,8 +443,7 @@ html[data-matter-ribbon-git-menu] [data-slot="menu-positioner"] > [data-slot="me
   background-color: color-mix(in srgb, var(--mw-stop) 14%, transparent);
 }
 
-/* Stop glyphs are DOM, not icons, so the icon pack can never swap them for an outline. Same
-   signal-red circle and solid white square as the composer's Stop (composer.css). */
+/* Same signal-red circle and solid white square as the composer's Stop (composer.css). */
 [data-matter-lineage-stop-all] [data-matter-stop-glyph] {
   display: inline-flex;
   flex: none;

@@ -188,7 +188,7 @@ export function FontPicker({
         }
         className={cn(
           "ms-auto flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors hover:text-foreground",
-          // Icon packs draw the star solid either way, so an unstarred one stays faint.
+          // The star uses the same glyph in both states, so an unstarred one stays faint.
           on
             ? "text-foreground"
             : "text-muted-foreground/45 opacity-0 group-hover/font:opacity-100 group-data-highlighted/font:opacity-100",
