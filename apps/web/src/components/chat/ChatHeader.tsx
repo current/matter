@@ -28,7 +28,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
-import { Badge } from "../ui/badge";
+import { RemoteThreadHostBadge } from "./ThreadHostBadge.matter";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
@@ -460,22 +460,11 @@ export const ChatHeader = memo(function ChatHeader({
               <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
             </SharedTooltipTrigger>
           )}
-          {renamingTitle === null && activeThreadLinkOrigin ? (
-            <SharedTooltipTrigger
-              render={<Badge variant="info" size="sm" data-matter-thread-origin="" />}
-              label={
-                <>
-                  <T>
-                    Started by an agent on <Var>{activeThreadLinkOrigin}</Var> through a linked
-                    environment.
-                  </T>
-                </>
-              }
-            >
-              <T>
-                From <Var>{activeThreadLinkOrigin}</Var>
-              </T>
-            </SharedTooltipTrigger>
+          {renamingTitle === null ? (
+            <RemoteThreadHostBadge
+              environmentId={activeThreadEnvironmentId}
+              origin={activeThreadLinkOrigin}
+            />
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>

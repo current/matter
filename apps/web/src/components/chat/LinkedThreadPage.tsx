@@ -12,6 +12,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { ThreadHostBadge } from "./ThreadHostBadge.matter";
 import { LinkedThread } from "./LinkedThreadPane";
 
 /**
@@ -59,10 +60,11 @@ export function LinkedThreadPage(props: {
         renderHeader={(title) => (
           <WorkspacePageHeader electron={isElectron} className="relative bg-background">
             <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
-              <WorkspaceBreadcrumbItem current>
+              <WorkspaceBreadcrumbItem current className="gap-2">
                 <h1 className="truncate" dir={textDirection(title)}>
                   {title}
                 </h1>
+                <ThreadHostBadge label={surface.label} linked />
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
           </WorkspacePageHeader>

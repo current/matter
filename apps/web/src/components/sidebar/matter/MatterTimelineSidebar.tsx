@@ -1,11 +1,11 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
 import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, plural, part } from "gt-react";
-import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
+import { CheckIcon, CloudIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
 import {
   Fragment,
   useState,
@@ -21,7 +21,11 @@ import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { observeResize } from "../../../lib/observeResize";
 import { readLocalApi } from "../../../localApi";
-import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";
+import {
+  useEnvironment,
+  useEnvironmentProviders,
+  usePrimaryEnvironmentId,
+} from "../../../state/environments";
 import { providerLogoColor } from "../../chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
@@ -704,6 +708,7 @@ function TimelineRow({
 }
 
 function TimelineSubagent({
+  parentEnvironmentId,
   model,
   item,
   context,
@@ -711,6 +716,7 @@ function TimelineSubagent({
   onPresenceEnd,
 }: {
   model: MatterSidebarModel;
+  parentEnvironmentId: EnvironmentId;
   item: MatterChildItem;
   context: TimelineRowContext;
   presence?: MatterPresencePhase;
@@ -742,6 +748,11 @@ function TimelineSubagent({
         : status.tone === "failed"
           ? gt`Failed`
           : gt`Done`;
+  const remote = item.ref.environmentId !== parentEnvironmentId;
+  const host = useEnvironment(remote ? item.ref.environmentId : null);
+  const runningOn = remote
+    ? gt`Running on ${{ label: host?.label ?? item.ref.environmentId }}`
+    : null;
   const shortTitle = shortenSubagentTitle(item.title);
   return (
     <li
@@ -770,8 +781,8 @@ function TimelineSubagent({
       onKeyDown={openContextMenuFromKeyboard}
     >
       <SharedTooltipTrigger
-        label={item.title}
-        disabled={shortTitle === item.title}
+        label={runningOn ? `${item.title} · ${runningOn}` : item.title}
+        disabled={!remote && shortTitle === item.title}
         side="right"
         render={
           <button
@@ -787,9 +798,17 @@ function TimelineSubagent({
         }
       />
       <span id={summaryId(item.key)} className="sr-only">
-        {[statusText, liveStep, item.providerName].filter((part) => part !== null).join(", ")}
+        {[statusText, liveStep, item.providerName, runningOn]
+          .filter((part) => part !== null)
+          .join(", ")}
       </span>
       <SubagentConnectorGlyph className="mts-conn" />
+      {remote && (
+        <CloudIcon
+          aria-hidden
+          className={`pointer-events-none size-3 shrink-0 ${active ? "text-(--mts-secondary)" : "text-(--mts-muted)"}`}
+        />
+      )}
       <MatterRowTitle model={model} item={item} displayTitle={shortTitle} className="mts-st" />
       <MatterSubagentStepText
         text={step}
@@ -889,6 +908,7 @@ function TimelineSubagents({
       ))}
       {presence.entries.map((entry) => (
         <TimelineSubagent
+          parentEnvironmentId={parent.ref.environmentId}
           key={entry.key}
           model={model}
           item={entry.item}

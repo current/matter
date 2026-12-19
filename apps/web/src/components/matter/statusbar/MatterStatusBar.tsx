@@ -9,10 +9,10 @@ import {
   latestProviderTurnTokenUsage,
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
-import type { EnvironmentId, PhoneCall, ScopedThreadRef } from "@t3tools/contracts";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { EnvironmentId, type PhoneCall, type ScopedThreadRef } from "@t3tools/contracts";
+import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { GitBranchIcon, PhoneIcon } from "lucide-react";
+import { CloudIcon, GitBranchIcon, PhoneIcon } from "lucide-react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -25,6 +25,7 @@ import {
   usePhoneCallsLoad,
 } from "../../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { useComposerDraftStore } from "../../../composerDraftStore";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useNowMinute } from "../../../hooks/useNowMinute";
@@ -38,9 +39,10 @@ import {
 } from "../../../state/entities";
 import {
   useEnvironmentProviders,
-  usePrimaryEnvironment,
+  useEnvironment,
   usePrimaryEnvironmentId,
 } from "../../../state/environments";
+import { useLinkedEnvironments } from "../../../state/peerLinks";
 import { useEnvironmentQuery } from "../../../state/query";
 import { vcsEnvironment } from "../../../state/vcs";
 import {
@@ -278,12 +280,17 @@ function Side({ end, children }: { end?: boolean; children: ReactNode }) {
 function useShownThread() {
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
   const ref = !modalOpen && shownTarget?.kind === "server" ? shownTarget.threadRef : null;
+  const hostEnvironmentId = useComposerDraftStore((store) =>
+    !modalOpen && shownTarget?.kind === "draft"
+      ? store.getDraftSession(shownTarget.draftId)?.environmentId
+      : ref?.environmentId,
+  );
   const thread = useQuietThreadShell(ref);
   const project = useProject(
     thread ? scopeProjectRef(thread.environmentId, thread.projectId) : null,
   );
   const gitCwd = thread ? (thread.worktreePath ?? project?.workspaceRoot ?? null) : null;
-  return { ref, shown: thread && ref ? { ref, thread, project, gitCwd } : null };
+  return { ref, hostEnvironmentId, shown: thread && ref ? { ref, thread, project, gitCwd } : null };
 }
 
 type ShownThread = NonNullable<ReturnType<typeof useShownThread>["shown"]>;
@@ -426,13 +433,51 @@ function Meter({
 // ── Global items ───────────────────────────────────────────────────────────────────────────────
 
 /** This Mac (or the remote host) with its connection state; opens Connections. */
-function HostItem() {
+function LinkedHostItem({ via, target }: { via: EnvironmentId; target: EnvironmentId }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const environment = usePrimaryEnvironment();
+  const environment = useEnvironment(target);
+  const names = useLinkedEnvironments(via, target);
+  const label = environment?.label ?? names.get(target) ?? gt`a linked environment`;
+  return (
+    <Item
+      label={gt`Running on ${{ label }} (via linked environment)`}
+      onClick={() => void navigate({ to: "/settings/connections" })}
+    >
+      <CloudIcon aria-hidden />
+      <span className="msb-t">{label}</span>
+    </Item>
+  );
+}
+
+function HostItem({ environmentId }: { environmentId: EnvironmentId | undefined }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const primary = usePrimaryEnvironmentId();
+  const { viaEnvironmentId, linkedEnvironmentId } = useParams({ strict: false });
+  const target = environmentId ?? primary;
+  const remote = target !== null && target !== primary;
+  const environment = useEnvironment(target);
   const updateStatus = useDesktopUpdateState()?.status;
-  const fullLabel = environment?.serverConfig?.environment.label ?? gt`This Mac`;
-  const tone = hostDotTone(environment?.connection.phase, updateStatus);
+  if (viaEnvironmentId && linkedEnvironmentId) {
+    return (
+      <LinkedHostItem
+        via={EnvironmentId.make(viaEnvironmentId)}
+        target={EnvironmentId.make(linkedEnvironmentId)}
+      />
+    );
+  }
+  const fullLabel = remote
+    ? (environment?.label ?? target)
+    : (environment?.serverConfig?.environment.label ?? gt`This Mac`);
+  const phase = environment?.connection.phase;
+  const tone = !remote
+    ? hostDotTone(phase, updateStatus)
+    : phase === "connected"
+      ? null
+      : phase === "connecting" || phase === "reconnecting"
+        ? "connecting"
+        : "error";
   const connecting = tone === "connecting";
   const status =
     tone === "error"
@@ -447,10 +492,11 @@ function HostItem() {
       label={`${fullLabel} · ${status}`}
       onClick={() => void navigate({ to: "/settings/connections" })}
     >
+      {remote && <CloudIcon aria-hidden />}
       {tone !== null && <span className="msb-dot" data-tone={tone} aria-hidden />}
       <MatterLiveText
         className="msb-t"
-        text={shortHostLabel(fullLabel)}
+        text={remote ? fullLabel : shortHostLabel(fullLabel)}
         live={connecting}
         data-live={connecting ? "" : undefined}
       />
@@ -1068,7 +1114,7 @@ function StatusBarUsagePresence({
 /** C · Meters: everything that runs out, the chat's context beside each account's limit. */
 function StatusBarItems() {
   const navigate = useNavigate();
-  const { ref, shown } = useShownThread();
+  const { ref, hostEnvironmentId, shown } = useShownThread();
   const branchQuery = useBranchStatus(shown);
   const branchStatus = branchQuery.data;
   const branch = branchStatus?.isRepo
@@ -1123,7 +1169,7 @@ function StatusBarItems() {
     <>
       <Side>
         <StatusBarSlot phase="steady">
-          <HostItem />
+          <HostItem environmentId={hostEnvironmentId} />
         </StatusBarSlot>
         <StatusBarBranchSlot ready={branchReady} item={branchItem} />
         <StatusBarPhoneSlot ready={phoneReady} item={phoneItem} />

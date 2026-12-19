@@ -65,6 +65,7 @@ import {
   resolvePanelSubagentStopTarget,
   toSubagentElapsedInput,
 } from "./threadSubagentsPanel.logic";
+import { RemoteThreadHostBadge } from "./ThreadHostBadge.matter";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function SubagentPaneHeader(props: {
@@ -410,6 +411,7 @@ export default function SideThreadPane(props: {
           }
           trailing={
             <>
+              <RemoteThreadHostBadge environmentId={threadRef.environmentId} />
               {subagentStatus !== null ? (
                 <span className="flex shrink-0 items-center gap-1 text-2xs tabular-nums text-muted-foreground">
                   <span

@@ -146,6 +146,7 @@ it("a new draft does not load its reserved thread before the server lists it", a
   // The shell snapshot has arrived once the sidebar lists the project, so the connection is up.
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
 
+  expect(document.querySelector("[data-matter-thread-host]")).toBeNull();
   const threadRequests = fetchSpy.mock.calls
     .map(([input]) => String(input instanceof Request ? input.url : input))
     .filter((url) => url.includes(`/api/orchestration/threads/${threadId}/`));
@@ -1281,6 +1282,7 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+  expect(document.querySelector("[data-matter-thread-host]")).toBeNull();
 });
 
 it("a sent message keeps its prompt in the saved draft until its file finishes uploading", async () => {

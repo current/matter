@@ -4,6 +4,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import SideThreadPane, { SubagentPaneHeader } from "./SideThreadPane";
+import { ThreadHostBadge } from "./ThreadHostBadge.matter";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
@@ -304,13 +305,7 @@ export function LinkedThreadPane(props: {
             onBackToSubagents={props.onBackToSubagents}
             onOpenInMainView={props.onOpenInMainView}
             onClose={props.onClose}
-            trailing={
-              <span className="shrink-0 text-2xs text-muted-foreground">
-                <T>
-                  on <Var>{props.surface.label}</Var>
-                </T>
-              </span>
-            }
+            trailing={<ThreadHostBadge label={props.surface.label} linked />}
           />
         )
       : undefined;

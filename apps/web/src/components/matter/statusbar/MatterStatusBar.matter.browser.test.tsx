@@ -1,5 +1,8 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
+  EnvironmentId,
+  ThreadId,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
@@ -16,6 +19,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { setLocalStorageItem, writeLocalStorageValue } from "~/hooks/useLocalStorage";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
@@ -24,6 +28,7 @@ import shellCss from "../../../../../../matter/shell.css?inline";
 import {
   CODEX_PROVIDER,
   ENVIRONMENT_ID,
+  PROJECT_ID,
   answerRpc,
   installFakeEnvironment,
   threadWithHistory,
@@ -43,6 +48,29 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
+
+const machine = vi.hoisted(() => ({ remote: false }));
+vi.mock(import("../../../state/environments"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    usePrimaryEnvironmentId() {
+      const primary = actual.usePrimaryEnvironmentId();
+      return machine.remote ? EnvironmentId.make("mac") : primary;
+    },
+    useEnvironment(id) {
+      const environment = actual.useEnvironment(id);
+      return environment && machine.remote && id === ENVIRONMENT_ID
+        ? { ...environment, label: "Matter Cloud 2" }
+        : environment;
+    },
+  };
+});
+vi.mock(import("../../../state/peerLinks"), async (original) => ({
+  ...(await original()),
+  useLinkedEnvironments: (via) =>
+    via === ENVIRONMENT_ID ? new Map([[EnvironmentId.make("cloud"), "Matter Cloud 1"]]) : new Map(),
+}));
 
 const CLAUDE = ProviderInstanceId.make("claudeAgent");
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
@@ -111,7 +139,11 @@ const vcsSnapshot = {
   },
 };
 
-async function openApp(enabled: boolean, dark: boolean): Promise<AsyncDisposable> {
+async function openApp(
+  enabled: boolean,
+  dark: boolean,
+  route: "thread" | "draft" | "linked" = "thread",
+): Promise<AsyncDisposable> {
   const style = document.createElement("style");
   style.textContent = `${stylesheet}\n${shellCss}`;
   document.head.append(style);
@@ -172,9 +204,21 @@ async function openApp(enabled: boolean, dark: boolean): Promise<AsyncDisposable
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
+  const draftId = DraftId.make("draft-host");
+  if (route === "draft") {
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+        threadId: ThreadId.make("thread-draft-host"),
+      });
+  }
+  const path =
+    route === "draft"
+      ? `/draft/${draftId}`
+      : route === "linked"
+        ? `/linked/${ENVIRONMENT_ID}/cloud/${thread.id}`
+        : `/${ENVIRONMENT_ID}/${thread.id}`;
+  const router = getRouter(createMemoryHistory({ initialEntries: [path] }));
   await router.load();
   const app = await render(<AppRoot router={router} />, { router: false });
   return {
@@ -203,6 +247,8 @@ it("sits under the card and shows the chat's branch, context and each account's 
   await expect.element(inBar().getByText("78%")).toBeVisible();
   await expect.element(inBar().getByText("22%")).toBeVisible();
   await expect.element(inBar().getByText("41%")).toBeVisible();
+  await expect.element(inBar().getByText("Render scenarios")).toBeVisible();
+  expect(document.querySelector("[data-matter-thread-host]")).toBeNull();
   await expect.element(page.getByRole("button", { name: "Settings" }).first()).toBeVisible();
   // The sidebar's own meters and Settings row step aside while the bar shows them.
   expect(document.querySelector<HTMLElement>(".mlf-use-row")?.offsetParent ?? null).toBeNull();
@@ -247,4 +293,33 @@ it("turned off live, gives the card and the sidebar's footer their room back", a
   expect(
     document.querySelector<HTMLElement>(".mts-foot .mts-set")?.offsetParent ?? null,
   ).not.toBeNull();
+});
+
+it.each(["thread", "draft"] as const)(
+  "identifies the direct remote host in both the header and status bar for a %s",
+  async (route) => {
+    machine.remote = true;
+    try {
+      await using _app = await openApp(true, false, route);
+      await expect
+        .element(inBar().getByRole("button", { name: "Matter Cloud 2 · Connected" }))
+        .toBeVisible();
+      await expect
+        .element(page.getByLabelText("Running on Matter Cloud 2", { exact: true }))
+        .toHaveTextContent("Matter Cloud 2");
+    } finally {
+      machine.remote = false;
+    }
+  },
+);
+
+it("identifies the linked target instead of the intermediate machine", async () => {
+  await using _app = await openApp(true, false, "linked");
+  const label = "Running on Matter Cloud 1 (via linked environment)";
+  await expect.element(inBar().getByRole("button", { name: label })).toBeVisible();
+  await expect
+    .element(
+      page.getByRole("navigation", { name: "Thread breadcrumb" }).getByText("Matter Cloud 1"),
+    )
+    .toBeVisible();
 });

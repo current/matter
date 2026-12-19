@@ -13,7 +13,7 @@
 
 /* Upstream's blue info badge was the one framework-blue element left in the title row. It is a
    label, not a link, so it reads as a neutral kit pill beside the title. */
-html[data-matter-native] [data-chat-header] [data-matter-thread-origin] {
+html[data-matter-native] [data-matter-thread-origin] {
   height: 20px;
   padding: 0 8px;
   border: 0;
