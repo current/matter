@@ -21,6 +21,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { usePageSlideDock } from "../navigation/PageSlideLayout";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useQuietThreadShell } from "../../../../state/entities";
@@ -123,6 +124,7 @@ export function ChatComposerDock(props: {
   } as const;
   // Beside the bar the card starts or ends on it, as the transcript does.
   const reach = useBarReach();
+  const dockFrame = usePageSlideDock(reach.left, reach.right);
   const composerBottomInset = useComposerBottomInset();
   const restPadding = useComposerRestPadding();
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
@@ -201,10 +203,7 @@ export function ChatComposerDock(props: {
         opened: composerHidden ? composerBottomInset : composerKeyboardOffset(restPadding),
       }}
     >
-      <Animated.View
-        pointerEvents="box-none"
-        style={[styles.dock, { left: -reach.left, right: -reach.right }, padStyle]}
-      >
+      <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame, padStyle]}>
         <ChatFocusedReplyStage threadKey={threadKey} style={[composerColumn, styles.centred]} />
         <View onLayout={measureOverlay} style={[styles.overlay, pad > 0 ? styles.grow : null]}>
           <JumpToLatestButton

@@ -1,3 +1,4 @@
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { useGT } from "gt-react-native";
 import { cn } from "../../lib/cn";
 import { MOBILE_MOTION, MOBILE_SHAPE } from "../../lib/designTokens";
@@ -85,7 +86,6 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
     <GlassSurface
       key={props.glassReady === false ? "entering" : "settled"}
       chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
-      tintColor={Platform.OS === "ios" ? null : undefined}
       className={Platform.OS === "ios" ? "bg-transparent p-2" : "p-3"}
       style={{ borderRadius }}
     >
@@ -163,7 +163,7 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
       ) : null}
     </GlassSurface>
   );
-  return Platform.OS === "ios" ? (
+  return Platform.OS === "ios" && !NATIVE_LIQUID_GLASS_SUPPORTED ? (
     <View
       style={{
         borderRadius,

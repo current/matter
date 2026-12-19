@@ -1,12 +1,14 @@
 import { BlurView } from "expo-blur";
 import { GlassView, type GlassViewProps } from "expo-glass-effect";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
-import { useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
+import { glassAppearance } from "./glassAppearance";
+import { useGlassStyle } from "./glassStyleStore";
 
 /**
  * Whether every view above the glass is fully opaque. UIKit skips a glass effect installed under a
@@ -14,17 +16,6 @@ import { holdPostureCover, settledUnderPostureCover } from "../../../../native/p
  * materializes once the container is whole.
  */
 export const GlassOpaqueContext = createContext(true);
-
-const MATERIALIZED: GlassViewProps["glassEffectStyle"] = {
-  style: "regular",
-  animate: true,
-  animationDuration: 0.25,
-};
-const DEMATERIALIZED: GlassViewProps["glassEffectStyle"] = {
-  style: "none",
-  animate: true,
-  animationDuration: 0.25,
-};
 
 // UIKit also skips glass installed while the device folds or unfolds, so glass that mounts while
 // the window changes size waits until it has kept its size a moment.
@@ -78,37 +69,68 @@ export function useGlassEffect() {
   const [waiting, setWaiting] = useState(!sizeSettled);
   if (waiting && sizeSettled) setWaiting(false);
   return {
-    style: opaque && !waiting ? MATERIALIZED : DEMATERIALIZED,
+    ready: opaque && !waiting,
     key: waiting ? "mid-fold" : "settled",
   };
 }
 
-/**
- * Liquid Glass for chrome that floats over content (never for content itself). UIKit's glass
- * already answers Reduce Transparency and Increase Contrast; before iOS 26 it is the chrome blur.
- * The view holding it takes `useGlassEffect().key`.
- */
-export function GlassSurface(props: {
-  readonly children?: ReactNode;
-  readonly style?: StyleProp<ViewStyle>;
-  /** Tappable chrome: the glass reacts to touch. */
-  readonly interactive?: boolean;
-}) {
+type GlassSurfaceProps = Omit<GlassViewProps, "glassEffectStyle" | "tintColor"> & {
+  readonly radius: number;
+  /** A merging control keeps its position while UIKit removes its material. */
+  readonly materialized?: boolean;
+};
+
+/** UIKit draws beyond its bounds. Only clip the fallback blur or a separate content layer. */
+export function GlassSurface({
+  radius,
+  materialized = true,
+  isInteractive = true,
+  colorScheme,
+  style,
+  children,
+  ...props
+}: GlassSurfaceProps) {
   const glass = useGlassEffect();
+  const preference = useGlassStyle().value;
+  const system = useColorScheme();
+  const dark = (colorScheme && colorScheme !== "auto" ? colorScheme : system) === "dark";
+  const appearance = glassAppearance({
+    radius,
+    preference,
+    dark,
+    native: NATIVE_LIQUID_GLASS_SUPPORTED,
+    materialized: materialized && glass.ready,
+  });
+  const surface = [appearance.surface, style];
+  const rim = appearance.rim ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, appearance.rim]} />
+  ) : null;
   if (NATIVE_LIQUID_GLASS_SUPPORTED) {
     return (
       <GlassView
-        glassEffectStyle={glass.style}
-        isInteractive={props.interactive}
-        style={[{ overflow: "hidden" }, props.style]}
+        {...props}
+        glassEffectStyle={appearance.glassEffectStyle}
+        colorScheme={colorScheme}
+        isInteractive={isInteractive}
+        style={surface}
       >
-        {props.children}
+        {rim}
+        {children}
       </GlassView>
     );
   }
   return (
-    <BlurView tint="systemChromeMaterial" style={[{ overflow: "hidden" }, props.style]}>
-      {props.children}
-    </BlurView>
+    <View {...props} style={surface}>
+      <BlurView
+        tint="systemChromeMaterial"
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { borderRadius: radius, borderCurve: "continuous", overflow: "hidden" },
+        ]}
+      />
+      {rim}
+      {children}
+    </View>
   );
 }

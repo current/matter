@@ -16,6 +16,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { usePageSlideDock } from "../navigation/PageSlideLayout";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import {
   FilePreviewModal,
@@ -232,6 +233,7 @@ function AsideComposerDock(props: {
 }) {
   const composerBottomInset = useComposerBottomInset();
   const reach = useBarReach();
+  const dockFrame = usePageSlideDock(reach.left, reach.right);
   const column = { width: "100%", maxWidth: PAGE_COLUMN + 2 * useLayoutMargin() } as const;
   const measure = (event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout;
@@ -244,10 +246,7 @@ function AsideComposerDock(props: {
       style={StyleSheet.absoluteFill}
       offset={{ closed: 0, opened: composerBottomInset }}
     >
-      <Animated.View
-        pointerEvents="box-none"
-        style={[styles.dock, { left: -reach.left, right: -reach.right }]}
-      >
+      <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame]}>
         <View onLayout={measure} style={styles.overlay}>
           <JumpToLatestButton
             visible={props.jumpVisible}

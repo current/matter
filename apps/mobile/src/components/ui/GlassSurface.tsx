@@ -1,7 +1,9 @@
-import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
+import { GlassSurface as MatterGlass } from "../../features/matter/app/ui/GlassSurface";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import type { ReactNode, Ref } from "react";
 import {
   Platform,
+  StyleSheet,
   View,
   type ColorValue,
   type ViewInstance,
@@ -15,19 +17,13 @@ import { cn } from "../../lib/cn";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { GlassBackdrop } from "./GlassBackdrop";
 
-// Explicit mappings keep the native glassEffectStyle enum out of style-array conversion.
-const ThemedGlassView = withUniwind(GlassView, {
+export const ThemedGlassView = withUniwind(MatterGlass, {
   style: { fromClassName: "className" },
-  tintColor: { fromClassName: "tintColorClassName", styleProperty: "accentColor" },
 });
 
 interface GlassSurfaceProps extends ViewProps {
   readonly ref?: Ref<ViewInstance>;
   readonly children: ReactNode;
-  readonly glassEffectStyle?: "clear" | "regular" | "none";
-  // null leaves UIKit's material untinted instead of applying the theme tint.
-  readonly tintColor?: ColorValue | null;
-  readonly tintColorClassName?: string;
   readonly chrome?: "default" | "none";
   readonly fallbackColor?: ColorValue;
   readonly fallbackClassName?: string;
@@ -36,10 +32,7 @@ interface GlassSurfaceProps extends ViewProps {
 export function GlassSurface({
   ref,
   children,
-  glassEffectStyle = "regular",
   chrome = "default",
-  tintColor,
-  tintColorClassName,
   fallbackColor,
   fallbackClassName,
   className,
@@ -48,7 +41,22 @@ export function GlassSurface({
 }: GlassSurfaceProps) {
   const { themeAppearance } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
-  const supportsGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable();
+  if (NATIVE_LIQUID_GLASS_SUPPORTED) {
+    const radius = StyleSheet.flatten(style)?.borderRadius;
+    return (
+      <ThemedGlassView
+        {...props}
+        ref={ref}
+        radius={typeof radius === "number" ? radius : MOBILE_SHAPE.glass}
+        className={className}
+        colorScheme={isDarkMode ? "dark" : "light"}
+        style={style}
+      >
+        {children}
+      </ThemedGlassView>
+    );
+  }
+
   const hasShadow = chrome !== "none" && Platform.OS !== "android";
   const surfaceStyle: ViewStyle = {
     borderRadius: MOBILE_SHAPE.glass,
@@ -59,30 +67,6 @@ export function GlassSurface({
     shadowOffset: { width: 0, height: hasShadow ? 14 : 0 },
     elevation: hasShadow ? 12 : 0,
   };
-
-  if (supportsGlass) {
-    return (
-      <ThemedGlassView
-        {...props}
-        ref={ref}
-        className={cn(
-          chrome === "none"
-            ? "border-0 border-transparent bg-transparent"
-            : "border border-border bg-glass-surface",
-          className,
-        )}
-        glassEffectStyle={glassEffectStyle}
-        tintColor={tintColor == null ? undefined : String(tintColor)}
-        tintColorClassName={
-          tintColorClassName ?? (tintColor === undefined ? "accent-glass-tint" : undefined)
-        }
-        colorScheme={isDarkMode ? "dark" : "light"}
-        style={[surfaceStyle, style]}
-      >
-        {children}
-      </ThemedGlassView>
-    );
-  }
 
   return (
     <View

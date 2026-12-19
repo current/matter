@@ -5,6 +5,16 @@ const KEYBOARD_GAP = 8;
 // nav's glass don't touch.
 const TABS_CLEARANCE = 6;
 
+/** The dock spans the visible page plus the margin it borrows from the Duo's vertical bar. */
+export function composerDockFrame(visible: number | undefined, left: number, right: number) {
+  "worklet";
+  return {
+    left: -left,
+    right: -right,
+    width: visible === undefined ? undefined : Math.max(0, visible + left + right),
+  };
+}
+
 /** How far the composer rises off the bottom edge to rest above the Tab Bar's nav. */
 export function homeComposerTabsLift(navReserved: number, restPadding: number): number {
   if (navReserved <= 0) return 0;

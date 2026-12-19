@@ -14,7 +14,7 @@ import type { ComposerTriggerKind } from "@t3tools/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { type M, msg, useMessages } from "gt-react-native";
 import { memo } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -92,24 +92,6 @@ interface ComposerCommandPopoverProps {
   readonly isLoading: boolean;
   readonly error?: string | null;
   readonly onSelect: (item: ComposerCommandItem) => void;
-}
-
-function PopoverSurface(props: { readonly children: React.ReactNode; readonly style?: ViewStyle }) {
-  const baseStyle: ViewStyle = {
-    borderRadius: 16,
-    overflow: "hidden",
-    ...props.style,
-  };
-
-  return (
-    <GlassSurface
-      glassEffectStyle="clear"
-      tintColorClassName="accent-glass-surface"
-      style={baseStyle}
-    >
-      {props.children}
-    </GlassSurface>
-  );
 }
 
 const SKILL_SOURCE_SYMBOL_BY_KIND: Record<ProviderSkillSourceKind, AppSymbolName> = {
@@ -251,37 +233,39 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   const label = groupLabel(props.triggerKind, props.items, m);
 
   return (
-    <PopoverSurface>
-      {label ? (
-        <View className="px-3.5 pt-2.5 pb-1">
-          <Text className="text-3xs font-t3-bold tracking-[0.8px] uppercase text-foreground-muted">
-            {label}
-          </Text>
-        </View>
-      ) : null}
-      {props.items.length > 0 ? (
-        <ScrollView
-          className="max-h-[180px]"
-          keyboardShouldPersistTaps="always"
-          showsVerticalScrollIndicator={false}
-        >
-          {props.items.map((item, index) => (
-            <CommandRow
-              key={item.id}
-              item={item}
-              onPress={() => props.onSelect(item)}
-              isLast={index === props.items.length - 1}
-              isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
-            />
-          ))}
-        </ScrollView>
-      ) : (
-        <View className="px-3.5 py-2.5">
-          <Text className="text-xs text-foreground-tertiary">
-            {props.error ?? emptyText(props.triggerKind, props.isLoading, m)}
-          </Text>
-        </View>
-      )}
-    </PopoverSurface>
+    <GlassSurface style={{ borderRadius: 16 }}>
+      <View style={{ borderRadius: 16, overflow: "hidden" }}>
+        {label ? (
+          <View className="px-3.5 pt-2.5 pb-1">
+            <Text className="text-3xs font-t3-bold tracking-[0.8px] uppercase text-foreground-muted">
+              {label}
+            </Text>
+          </View>
+        ) : null}
+        {props.items.length > 0 ? (
+          <ScrollView
+            className="max-h-[180px]"
+            keyboardShouldPersistTaps="always"
+            showsVerticalScrollIndicator={false}
+          >
+            {props.items.map((item, index) => (
+              <CommandRow
+                key={item.id}
+                item={item}
+                onPress={() => props.onSelect(item)}
+                isLast={index === props.items.length - 1}
+                isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
+              />
+            ))}
+          </ScrollView>
+        ) : (
+          <View className="px-3.5 py-2.5">
+            <Text className="text-xs text-foreground-tertiary">
+              {props.error ?? emptyText(props.triggerKind, props.isLoading, m)}
+            </Text>
+          </View>
+        )}
+      </View>
+    </GlassSurface>
   );
 });

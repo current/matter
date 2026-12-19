@@ -78,7 +78,11 @@ import { HeaderDisc } from "./HeaderDisc";
 import { MenuDisc } from "./MenuDisc";
 import { ZenChatPage } from "../zen/ZenPage";
 import { ZenLanding } from "./ZenLanding";
-import { pageSlideLayout, usePageSlideShift } from "../navigation/PageSlideLayout";
+import {
+  pageSlideLayout,
+  usePageSlideDock,
+  usePageSlideShift,
+} from "../navigation/PageSlideLayout";
 
 /** The greeting keeps this much room from the header and the composer, or fades away. */
 const GREETING_CLEARANCE = 16;
@@ -529,14 +533,11 @@ function HomePage() {
   // Home's place.
   const column = useChatColumn() + 2 * useLayoutMargin();
   const reach = useBarReach();
+  const dockFrame = usePageSlideDock(reach.left, reach.right);
   const greetingShift = usePageSlideShift(0);
-  const composerShift = usePageSlideShift(column);
   // On the nav with the keyboard down, then on the keyboard as the nav sinks under it.
   const tabsStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: composerShift.get() },
-      { translateY: -tabsLift * (1 - keyboard.progress.get()) },
-    ],
+    transform: [{ translateY: -tabsLift * (1 - keyboard.progress.get()) }],
   }));
   // The greeting stays centred in the room the keyboard leaves, and fades if it no longer fits.
   const greetingStyle = useAnimatedStyle(() => {
@@ -597,10 +598,7 @@ function HomePage() {
         style={StyleSheet.absoluteFill}
         offset={{ closed: 0, opened: composerKeyboardOffset(restPadding) }}
       >
-        <Animated.View
-          pointerEvents="box-none"
-          style={[styles.composerDock, { left: -reach.left, right: -reach.right }, tabsStyle]}
-        >
+        <Animated.View pointerEvents="box-none" style={[styles.composerDock, dockFrame, tabsStyle]}>
           {/* Outside the composer's measured height, which a chat's dock opens with. */}
           <View pointerEvents="box-none" style={[styles.composer, { maxWidth: column }]}>
             <LiveCallLane thread={null} />

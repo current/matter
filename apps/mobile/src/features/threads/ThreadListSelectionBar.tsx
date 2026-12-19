@@ -1,3 +1,4 @@
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import type { MenuAction } from "@react-native-menu/menu";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
@@ -542,7 +543,6 @@ function ThreadListSelectionBar(props: {
   const surface = (
     <GlassSurface
       chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
-      tintColor={Platform.OS === "ios" ? null : undefined}
       className={Platform.OS === "ios" ? "bg-transparent" : undefined}
       style={{ borderRadius }}
     >
@@ -697,7 +697,7 @@ function ThreadListSelectionBar(props: {
           }}
         />
       ) : null}
-      {Platform.OS === "ios" ? (
+      {Platform.OS === "ios" && !NATIVE_LIQUID_GLASS_SUPPORTED ? (
         <View
           style={{
             borderRadius,

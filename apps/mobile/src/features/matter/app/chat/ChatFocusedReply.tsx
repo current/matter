@@ -31,7 +31,8 @@ import {
   useMatterReply,
 } from "../../replies/matterReplies";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
-import { GlassOpaqueContext, GlassSurface, useGlassEffect } from "../ui/GlassSurface";
+import { GlassControl } from "../ui/GlassMaterial";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { selectionHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useSentBubbleColor } from "../ui/messageBubbleColor";
@@ -118,7 +119,6 @@ function FocusedReplyBody(props: {
   const bot = useBotChat();
   const tintBubble = useMatterTintBubble();
   const sentPreference = useSentBubbleColor();
-  const glass = useGlassEffect();
   const reduced = useReducedMotion();
   const parentOpaque = use(GlassOpaqueContext);
   const [entered, setEntered] = useState(false);
@@ -190,9 +190,9 @@ function FocusedReplyBody(props: {
             }}
             style={({ pressed }) => [styles.closeHit, pressed ? styles.pressed : null]}
           >
-            <GlassSurface key={glass.key} interactive style={styles.closeCircle}>
+            <GlassControl radius={CLOSE_CIRCLE / 2} style={styles.closeCircle}>
               <MSymbol name="xmark" size={14} weight="semibold" color="label" />
-            </GlassSurface>
+            </GlassControl>
           </Pressable>
         </View>
 
@@ -254,7 +254,6 @@ const styles = StyleSheet.create({
   closeCircle: {
     width: CLOSE_CIRCLE,
     height: CLOSE_CIRCLE,
-    borderRadius: CLOSE_CIRCLE / 2,
     alignItems: "center",
     justifyContent: "center",
   },

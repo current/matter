@@ -73,10 +73,12 @@ export function ComposerFold(props: {
 
   const fade = props.fade ?? true;
   const outer = useAnimatedStyle(() => {
-    const full = measured.get() > 0 ? measured.get() : 1;
+    const full = Math.max(1, measured.get());
+    const current = height.get();
     return {
-      height: height.get(),
-      opacity: fade ? Math.min(1, height.get() / full) : 1,
+      height: current,
+      overflow: current >= full ? "visible" : "hidden",
+      opacity: fade ? Math.min(1, current / full) : 1,
     };
   });
 
@@ -89,7 +91,7 @@ export function ComposerFold(props: {
   };
   return (
     <Animated.View
-      style={[outer, { overflow: "hidden" }]}
+      style={outer}
       accessibilityElementsHidden={!props.open}
       importantForAccessibility={props.open ? "auto" : "no-hide-descendants"}
       pointerEvents={props.open ? "box-none" : "none"}

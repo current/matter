@@ -2,7 +2,7 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import { formatWorkingDurationLabel } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { SubagentPillSegment } from "@t3tools/client-runtime/state/thread-subagents";
-import { GlassContainer, GlassView } from "expo-glass-effect";
+import { GlassContainer } from "expo-glass-effect";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "react-native";
@@ -22,6 +22,7 @@ import { withUniwind } from "uniwind";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { ThemedGlassView } from "../../components/ui/GlassSurface";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { BrowserPreviewButton } from "../browser/browser-preview-button";
@@ -47,14 +48,10 @@ const CONTROL_SEPARATION = (CONTROL_ROW_GAP + SCROLL_BUTTON_WIDTH) / 2;
 const LABEL_ENTERING = FadeIn.duration(160).delay(80).reduceMotion(ReduceMotion.System);
 const LABEL_EXITING = FadeOut.duration(100).reduceMotion(ReduceMotion.System);
 
-// Expo reapplies glass after layout or reattachment, restoring material UIKit can lose behind visible labels.
-const UniwindGlassView = withUniwind(GlassView, {
-  style: { fromClassName: "className" },
-});
 const UniwindGlassContainer = withUniwind(GlassContainer, {
   style: { fromClassName: "className" },
 });
-const AnimatedGlassView = Animated.createAnimatedComponent(UniwindGlassView);
+const AnimatedGlassView = Animated.createAnimatedComponent(ThemedGlassView);
 
 // Segment widths feed back into labelWidth; ignore sub-point changes to avoid rounding-driven ellipsis loops.
 function settleWidth(next: number) {
@@ -335,7 +332,7 @@ export function FloatingWorkingControl(props: {
           {/* No overflow-hidden on interactive GlassView: clipsToBounds clips UIKit's interactive glass highlight inside the expanding rim. */}
           <AnimatedGlassView
             colorScheme={props.colorScheme}
-            glassEffectStyle="regular"
+            radius={22}
             isInteractive={capsuleInteractive}
             pointerEvents={capsuleInteractive ? "box-none" : "none"}
             className="h-11 items-center justify-center rounded-full"
@@ -346,7 +343,8 @@ export function FloatingWorkingControl(props: {
 
           <AnimatedGlassView
             colorScheme={props.colorScheme}
-            glassEffectStyle={{ style: props.showScrollToEnd ? "regular" : "none", animate: true }}
+            radius={22}
+            materialized={props.showScrollToEnd}
             isInteractive
             pointerEvents={props.showScrollToEnd ? "auto" : "none"}
             accessibilityElementsHidden={!props.showScrollToEnd}
@@ -385,14 +383,14 @@ export function FloatingWorkingControl(props: {
           </Animated.View>
         </View>
       ) : NATIVE_LIQUID_GLASS_SUPPORTED ? (
-        <UniwindGlassView
+        <ThemedGlassView
           colorScheme={props.colorScheme}
-          glassEffectStyle="regular"
+          radius={22}
           isInteractive
           className="h-11 w-11 items-center justify-center rounded-full"
         >
           <ScrollToEndButton onPress={props.onScrollToEnd} />
-        </UniwindGlassView>
+        </ThemedGlassView>
       ) : (
         <ControlPill
           accessibilityLabel={gt`Scroll to end`}

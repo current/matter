@@ -524,7 +524,7 @@ export function RoomComposer({
     <>
       {props.pending.length ? (
         <View onLayout={measures("pending")}>
-          <GlassLayer radius={RADIUS} clip style={styles.mentions}>
+          <GlassLayer radius={RADIUS} clip>
             {props.pending.map((item, index) => (
               <Pressable
                 key={item.nonce}
@@ -559,7 +559,7 @@ export function RoomComposer({
       ) : null}
       {unsent.length > 0 ? (
         <FloatingGlassPanel fade={!scrolls} onLayout={measures("unsent")}>
-          <GlassLayer radius={RADIUS} clip style={styles.mentions}>
+          <GlassLayer radius={RADIUS} clip>
             <View accessible accessibilityRole="alert" style={styles.heldNote}>
               <View style={styles.lead}>
                 <MSymbol
@@ -601,7 +601,7 @@ export function RoomComposer({
       ) : null}
       {options.length > 0 ? (
         <FloatingGlassPanel fade={!scrolls} style={styles.yields}>
-          <GlassLayer radius={RADIUS} clip style={[styles.mentions, styles.shrinks]}>
+          <GlassLayer radius={RADIUS} clip style={styles.shrinks}>
             <ScrollView
               accessibilityRole="menu"
               accessibilityLabel={gt`Mention`}
@@ -647,7 +647,7 @@ export function RoomComposer({
       ) : null}
       {outdated ? (
         <FloatingGlassPanel fade={!scrolls} onLayout={measures("outdated")}>
-          <GlassLayer radius={RADIUS} clip style={styles.mentions}>
+          <GlassLayer radius={RADIUS} clip>
             <View accessible accessibilityRole="alert" style={styles.heldNote}>
               <View style={styles.lead}>
                 <MSymbol
@@ -670,7 +670,7 @@ export function RoomComposer({
       ) : null}
       {held ? (
         <FloatingGlassPanel fade={!scrolls} style={styles.shrinks}>
-          <GlassLayer radius={RADIUS} clip style={[styles.mentions, styles.shrinks]}>
+          <GlassLayer radius={RADIUS} clip style={styles.shrinks}>
             {/* The note and three fixes and a half show; more typos, or less room, scroll them,
               down to the note and its first fix. */}
             <ScrollView
@@ -969,8 +969,7 @@ export function RoomComposer({
 
 const styles = StyleSheet.create({
   stackFrame: { flexGrow: 0 },
-  stack: { gap: 8, paddingBottom: 8, justifyContent: "flex-end", overflow: "hidden" },
-  mentions: { overflow: "hidden" },
+  stack: { gap: 8, paddingBottom: 8, justifyContent: "flex-end" },
   // With too little room over the keyboard the mention list gives way before the notes do.
   yields: { flexShrink: 3 },
   shrinks: { flexShrink: 1 },

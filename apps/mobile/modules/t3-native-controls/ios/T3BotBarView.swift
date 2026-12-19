@@ -354,7 +354,7 @@ private extension View {
   /// The composer card's material (`GlassMaterial.tsx`): regular Liquid Glass, or the chrome
   /// material before iOS 26, optionally lit by Matter's Sleeve rim along its top and foot.
   @ViewBuilder
-  func botBarGlass(interactive: Bool, radius: CGFloat, customRim: Bool = true) -> some View {
+  func botBarGlass(interactive: Bool, radius: CGFloat, customRim: Bool) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     if #available(iOS 26.0, *) {
       if customRim {
@@ -951,7 +951,7 @@ struct BotBarRoot: View {
       // The menu's surface: a light veil over the glass, so rows stay legible on any page while
       // the blurred page still shows through, as the reference's panel does.
       (dark ? Color.white.opacity(0.07) : Color.white.opacity(0.26))
-        .opacity(model.open ? 1 : 0)
+        .opacity(model.customGlassRim && model.open ? 1 : 0)
       if model.panelLive {
         menu(metrics)
           .frame(width: metrics.panelWidth, height: metrics.panelHeight, alignment: .top)
@@ -1124,7 +1124,7 @@ struct BotBarRoot: View {
       // Shut, the disc is the same glass as the avatar and the capsule; the field's veil fades in
       // with the morph's own spring over glass that keeps one configuration.
       (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.3))
-        .opacity(model.open ? 1 : 0)
+        .opacity(model.customGlassRim && model.open ? 1 : 0)
     )
     .contentShape(Rectangle())
     .clipShape(RoundedRectangle(cornerRadius: BotBarMetrics.radius, style: .continuous))

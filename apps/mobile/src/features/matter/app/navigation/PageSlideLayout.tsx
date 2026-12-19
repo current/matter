@@ -2,6 +2,7 @@ import { use, type ReactElement } from "react";
 import { StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue } from "react-native-reanimated";
 
+import { composerDockFrame } from "../home/homeLayout";
 import { PageContentWidthContext } from "./shellChrome";
 
 /**
@@ -69,20 +70,14 @@ export function usePageSlideTrailing() {
 }
 
 /**
- * How far past its laid-out trailing end an element as wide as the page, at most `maxWidth` (the
- * composer's card), reaches while the sidebar's width slides: its leading edge rides the sidebar's
- * with the content and its trailing end stays on the window's, so it stretches as Grok's does. 0 at
- * rest, and for an element the page's column centres.
+ * Only the dock lays out at the live pane width. A drag can start before the sidebar changes
+ * target, or reverse without settling. The glass, field and controls need the same frame on
+ * every tick, independent of the width the transcript has already taken.
  */
-export function usePageSlideStretch(maxWidth: number) {
+export function usePageSlideDock(left = 0, right = 0) {
   const slide = use(PageContentWidthContext);
-  const sliding = slide?.sliding === true;
-  const width = slide?.width ?? 0;
   const visible = slide?.visible;
-  return useDerivedValue(() => {
-    if (!sliding || visible === undefined || maxWidth < width) return 0;
-    return Math.min(visible.get(), maxWidth) - width;
-  });
+  return useAnimatedStyle(() => composerDockFrame(visible?.get(), left, right));
 }
 
 const styles = StyleSheet.create({

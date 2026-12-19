@@ -73,41 +73,39 @@ export function PullRequestCompletionSuggestions({
   if (completions.kind === null) return null;
   const copy = COPY[completions.kind];
   return (
-    <GlassSurface
-      glassEffectStyle="clear"
-      tintColorClassName="accent-glass-surface"
-      style={{ borderRadius: 16, overflow: "hidden" }}
-    >
-      {completions.candidates.length > 0 ? (
-        <ScrollView
-          className="max-h-[180px]"
-          keyboardShouldPersistTaps="always"
-          showsVerticalScrollIndicator={false}
-          accessibilityLabel={m(copy.label)}
-        >
-          {completions.candidates.map((completion, index) => (
-            <Pressable
-              key={completion.token}
-              accessibilityRole="button"
-              accessibilityLabel={gt`Insert ${{ token: completion.token }}`}
-              onPress={() => completions.select(completion)}
-              className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
-              style={{
-                borderBottomWidth:
-                  index === completions.candidates.length - 1 ? 0 : StyleSheet.hairlineWidth,
-              }}
-            >
-              <CompletionRow completion={completion} />
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : (
-        <View className="px-3.5 py-2.5">
-          <Text className="text-xs text-foreground-tertiary">
-            {m(copy[completions.isLoading ? "pending" : completions.failed ? "failed" : "none"])}
-          </Text>
-        </View>
-      )}
+    <GlassSurface style={{ borderRadius: 16 }}>
+      <View style={{ borderRadius: 16, overflow: "hidden" }}>
+        {completions.candidates.length > 0 ? (
+          <ScrollView
+            className="max-h-[180px]"
+            keyboardShouldPersistTaps="always"
+            showsVerticalScrollIndicator={false}
+            accessibilityLabel={m(copy.label)}
+          >
+            {completions.candidates.map((completion, index) => (
+              <Pressable
+                key={completion.token}
+                accessibilityRole="button"
+                accessibilityLabel={gt`Insert ${{ token: completion.token }}`}
+                onPress={() => completions.select(completion)}
+                className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
+                style={{
+                  borderBottomWidth:
+                    index === completions.candidates.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                }}
+              >
+                <CompletionRow completion={completion} />
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View className="px-3.5 py-2.5">
+            <Text className="text-xs text-foreground-tertiary">
+              {m(copy[completions.isLoading ? "pending" : completions.failed ? "failed" : "none"])}
+            </Text>
+          </View>
+        )}
+      </View>
     </GlassSurface>
   );
 }

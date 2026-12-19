@@ -1,5 +1,6 @@
 import { BlurView } from "expo-blur";
-import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
+import { ThemedGlassView } from "../../components/ui/GlassSurface";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { useNavigation } from "@react-navigation/native";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
@@ -12,7 +13,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGT } from "gt-react-native";
-import { withUniwind } from "uniwind";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
@@ -337,8 +337,6 @@ function useBrowserBarLayout(inPane: boolean) {
 
 type Ink = "light" | "dark";
 
-const StyledGlassView = withUniwind(GlassView, { style: { fromClassName: "className" } });
-
 function RoundButton(props: {
   readonly icon: AppSymbolName;
   readonly label: string;
@@ -364,16 +362,16 @@ function Glass(props: {
   readonly className: string;
   readonly children: ReactNode;
 }) {
-  if (Platform.OS === "ios" && isGlassEffectAPIAvailable()) {
+  if (NATIVE_LIQUID_GLASS_SUPPORTED) {
     return (
-      <StyledGlassView
-        glassEffectStyle="regular"
+      <ThemedGlassView
+        radius={999}
         colorScheme={props.ink === "light" ? "dark" : "light"}
         isInteractive
         className={props.className}
       >
         {props.children}
-      </StyledGlassView>
+      </ThemedGlassView>
     );
   }
   return (

@@ -1,16 +1,10 @@
-import { GlassView } from "expo-glass-effect";
 import { Pressable, View } from "react-native";
-import { withUniwind } from "uniwind";
+import { ThemedGlassView } from "./GlassSurface";
 
 import { cn } from "../../lib/cn";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
-
-const ChipGlass = withUniwind(GlassView, {
-  style: { fromClassName: "className" },
-  tintColor: { fromClassName: "tintColorClassName", styleProperty: "accentColor" },
-});
 
 export function Chip(props: {
   readonly label: string;
@@ -29,7 +23,12 @@ export function Chip(props: {
     "flex-row items-center gap-1.5 rounded-2xl px-3",
     small ? "py-1" : "min-h-8 py-1.5",
   );
-  const iconColor = props.selected ? "accent-primary-foreground" : "accent-icon-muted";
+  const glass = props.glass && NATIVE_LIQUID_GLASS_SUPPORTED;
+  const iconColor = props.selected
+    ? glass
+      ? "accent-primary"
+      : "accent-primary-foreground"
+    : "accent-icon-muted";
   const content = (
     <>
       {props.icon ? (
@@ -42,7 +41,11 @@ export function Chip(props: {
           "shrink",
           !small && "max-w-[180px]",
           !small && "font-t3-medium",
-          props.selected ? "text-primary-foreground" : "text-foreground-muted",
+          props.selected
+            ? glass
+              ? "text-primary"
+              : "text-primary-foreground"
+            : "text-foreground-muted",
         )}
       >
         {props.label}
@@ -52,26 +55,20 @@ export function Chip(props: {
       ) : null}
     </>
   );
-  const body =
-    props.glass && NATIVE_LIQUID_GLASS_SUPPORTED ? (
-      <ChipGlass
-        isInteractive
-        colorScheme={props.colorScheme}
-        tintColorClassName={props.selected ? "accent-primary" : undefined}
-        className={layout}
-      >
-        {content}
-      </ChipGlass>
-    ) : (
-      <View
-        className={cn(
-          layout,
-          props.selected ? "bg-primary" : small ? "bg-grouped-card" : "bg-subtle",
-        )}
-      >
-        {content}
-      </View>
-    );
+  const body = glass ? (
+    <ThemedGlassView isInteractive colorScheme={props.colorScheme} radius={16} className={layout}>
+      {content}
+    </ThemedGlassView>
+  ) : (
+    <View
+      className={cn(
+        layout,
+        props.selected ? "bg-primary" : small ? "bg-grouped-card" : "bg-subtle",
+      )}
+    >
+      {content}
+    </View>
+  );
   return props.onPress ? (
     <Pressable
       accessibilityRole="button"

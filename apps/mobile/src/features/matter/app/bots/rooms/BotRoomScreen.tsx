@@ -143,6 +143,7 @@ import { describeBotError } from "../botErrors";
 import { RoomGoalSheet, type PendingRoomGoal } from "./RoomGoalSheet";
 import { RoomDiscussions } from "./RoomDiscussions";
 import { discardRoomFiles } from "./RoomFiles";
+import { usePageSlideDock } from "../../navigation/PageSlideLayout";
 import { RoomComposer, type DiscussionDraft, type RoomReplyHandle } from "./RoomComposer";
 import {
   liveRoomThread,
@@ -918,6 +919,21 @@ const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
   KeyboardChatScrollViewProps["ScrollViewComponent"]
 >;
 
+function RoomDock(props: { readonly bottom: number; readonly children: ReactElement }) {
+  const frame = usePageSlideDock();
+  return (
+    <KeyboardStickyView
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+      offset={{ closed: 0, opened: props.bottom - 8 }}
+    >
+      <Animated.View pointerEvents="box-none" style={[styles.dock, frame]}>
+        {props.children}
+      </Animated.View>
+    </KeyboardStickyView>
+  );
+}
+
 function RoomPage(props: {
   readonly sessionId: string | null;
   readonly scope: string;
@@ -1548,11 +1564,7 @@ function RoomPage(props: {
       </KeyboardChatScrollView>
       {/* The log scrolls under the bar; the page colour behind the title keeps it readable. */}
       <ChatHeaderEdge />
-      <KeyboardStickyView
-        pointerEvents="box-none"
-        style={styles.dock}
-        offset={{ closed: 0, opened: insets.bottom - 8 }}
-      >
+      <RoomDock bottom={insets.bottom}>
         <View
           pointerEvents="box-none"
           style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
@@ -1643,7 +1655,7 @@ function RoomPage(props: {
             />
           </View>
         </View>
-      </KeyboardStickyView>
+      </RoomDock>
       {goalSheet ? (
         <RoomGoalSheet
           visible={goalSheet.visible}

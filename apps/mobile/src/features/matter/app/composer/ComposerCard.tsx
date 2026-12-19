@@ -1,15 +1,7 @@
 import { useMessages, useGT } from "gt-react-native";
 import { OrchestrateChip } from "../orchestrate/OrchestrateChip";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  useColorScheme,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Platform, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import Animated, {
   LayoutAnimationConfig,
   useAnimatedStyle,
@@ -29,8 +21,7 @@ import { selectionHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { usePageSlideStretch } from "../navigation/PageSlideLayout";
-import { useChatColumn, useLayoutMargin } from "../ui/tokens";
+import { useLayoutMargin } from "../ui/tokens";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
 import { ComposerPad } from "./ComposerPad";
@@ -115,7 +106,6 @@ export function ComposerCard(props: {
   const replying = useMatterReply(props.replyKey) !== null;
   const pill = props.variant === "bot-pill";
   const pillMetrics = botPillMetrics(metrics.target);
-  const stretch = useComposerStretch();
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
       <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
@@ -137,31 +127,30 @@ export function ComposerCard(props: {
         props.hidden ? styles.hidden : null,
       ]}
     >
-      {/* Opening a chat shows the card as it is; only later changes animate. */}
+      {/* A restored menu needs its entering callback to materialize the glass. */}
+      {suggestionsOpen ? (
+        <View
+          style={[styles.suggestions, { left: margin, right: margin }]}
+          pointerEvents="box-none"
+        >
+          <ComposerSuggestions
+            items={menu.items}
+            triggerKind={menu.trigger?.kind ?? null}
+            isLoading={menu.isLoading}
+            error={menu.error}
+            rowHeight={metrics.control}
+            onSelect={(item) => {
+              selectionHaptic();
+              menu.onSelect(item);
+            }}
+          />
+        </View>
+      ) : null}
       <LayoutAnimationConfig skipEntering>
-        {suggestionsOpen ? (
-          <View
-            style={[styles.suggestions, { left: margin, right: margin }]}
-            pointerEvents="box-none"
-          >
-            <ComposerSuggestions
-              items={menu.items}
-              triggerKind={menu.trigger?.kind ?? null}
-              isLoading={menu.isLoading}
-              error={menu.error}
-              rowHeight={metrics.control}
-              onSelect={(item) => {
-                selectionHaptic();
-                menu.onSelect(item);
-              }}
-            />
-          </View>
-        ) : null}
         <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
         <ComposerSurface
           radius={pill ? pillMetrics.radius : metrics.radius}
           style={props.grow ? styles.grow : undefined}
-          stretch={stretch}
         >
           {props.replyKey === null ? null : (
             <ReplyFocusBridge replyKey={props.replyKey} editorRef={props.editorRef} />
@@ -205,24 +194,6 @@ export function ComposerCard(props: {
       </LayoutAnimationConfig>
     </Animated.View>
   );
-}
-
-/**
- * While the sidebar's width slides, the card's material stretches to the window's end and its
- * trailing controls stay there, while the field rides the sidebar's edge with the page, as Grok's
- * composer does. Transforms and the material's own leaf only: the card lays out once.
- */
-function useComposerStretch() {
-  return usePageSlideStretch(useChatColumn() + 2 * useLayoutMargin());
-}
-
-function SlideTrailing(props: {
-  readonly children: ReactNode;
-  readonly style: StyleProp<ViewStyle>;
-}) {
-  const stretch = useComposerStretch();
-  const shift = useAnimatedStyle(() => ({ transform: [{ translateX: stretch.get() }] }));
-  return <Animated.View style={[props.style, shift]}>{props.children}</Animated.View>;
 }
 
 /** The card's gap to the screen's bottom edge without the keyboard, for a bottom inset. */
@@ -393,7 +364,7 @@ function BotPillBody(props: {
               voice={props.voice}
               replying={props.replying}
             />
-            <SlideTrailing style={styles.pillTrailing}>
+            <View style={styles.pillTrailing}>
               {rowMic ? (
                 <ComposerMic
                   pill
@@ -418,7 +389,7 @@ function BotPillBody(props: {
                 onPress={circle.onPress}
                 {...(circle.menu ? { menu: circle.menu } : {})}
               />
-            </SlideTrailing>
+            </View>
           </>
         )}
       </View>
@@ -755,7 +726,7 @@ function ControlRow(props: {
               />
             ) : null}
           </View>
-          <SlideTrailing style={styles.controlTrailing}>
+          <View style={styles.controlTrailing}>
             {rowMic ? (
               <ComposerMic
                 metrics={metrics}
@@ -790,7 +761,7 @@ function ControlRow(props: {
               onPress={circle.onPress}
               {...(circle.menu ? { menu: circle.menu } : {})}
             />
-          </SlideTrailing>
+          </View>
         </>
       )}
     </View>
