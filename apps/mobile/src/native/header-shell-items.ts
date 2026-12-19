@@ -33,3 +33,9 @@ export const ShellBarItemsContext = createContext<ShellBarItems | null>(null);
  * would ride under the Duo's status block, which shares the bar's row upright.
  */
 export const BarTrailingReserveContext = createContext(0);
+
+/**
+ * Leading width covered by an anchored sidebar (Duo landscape) while the stack's native bar stays
+ * pinned at the window's leading edge, so inline titles keep clear of the open sidebar.
+ */
+export const BarAnchoredLeadingContext = createContext(0);

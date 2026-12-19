@@ -129,7 +129,9 @@ describe("matterShellLayout on the iPhone Duo", () => {
     // The bar shares the top band with the status block.
     expect(upright.barTop).toBe(24);
     expect(upright.statusBand).toBe(true);
+    expect(upright.suppressScrollToTop).toBe(true);
     expect(matterShellLayout(book).statusBand).toBe(false);
+    expect(matterShellLayout(book).suppressScrollToTop).toBe(true);
     const large = matterShellLayout({ ...book, window: { ...book.window, fontScale: 1.8 } });
     expect(large.sidebarWidth).toBe(350);
   });
@@ -174,6 +176,7 @@ describe("matterShellLayout on the iPhone Duo", () => {
     expect(pad.split).toBe(true);
     expect(pad.sidebarWidth).toBe(320);
     expect(pad.collapsible).toBe(false);
+    expect(pad.suppressScrollToTop).toBe(false);
     expect(pad.barTop).toBe(24);
   });
 });

@@ -72,6 +72,11 @@ export interface ShellLayout {
    * upright. A narrow page's bar then has room for its title or its buttons, not both.
    */
   readonly statusBand: boolean;
+  /**
+   * The top strip holds floating Duo controls (such as the sidebar toggle or floating chat title)
+   * where UIKit still triggers status-bar scroll-to-top, so scroll views disable `scrollsToTop`.
+   */
+  readonly suppressScrollToTop: boolean;
   /** That bar's width beside the shell; 0 without one. */
   readonly railWidth: number;
   /** The sliding page's corner radius, matched to the display's. */
@@ -264,10 +269,12 @@ export function matterShellLayout(input: ShellLayoutInput): ShellLayout {
         : sidebarColumn(window);
   const usable = frame.width - insets.left - insets.right;
   const drawer = input.drawerWidth(usable, window.fontScale);
+  const collapsible = split && !book && duo;
+  const statusBand = duo && wide && rail === null && window.height > window.width;
   return {
     split,
     sidebarWidth,
-    collapsible: split && !book && duo,
+    collapsible,
     fold: split && book ? (hinge.end - hinge.start) / 2 : 0,
     drawerTravel:
       rail !== null && window.width > window.height
@@ -275,7 +282,8 @@ export function matterShellLayout(input: ShellLayoutInput): ShellLayout {
         : drawer,
     barTop: duo ? DUO_BAR_TOP : insets.top,
     rail,
-    statusBand: duo && wide && rail === null && window.height > window.width,
+    statusBand,
+    suppressScrollToTop: statusBand || collapsible || (duo && rail !== null),
     railWidth: rail === null ? 0 : Math.max(0, window.width - frame.width),
     pageRadius: duo ? DUO_PAGE_RADIUS : input.cornerRadius(insets.top, input.isPad),
     hinge,

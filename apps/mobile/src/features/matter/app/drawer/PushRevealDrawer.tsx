@@ -47,7 +47,10 @@ import {
 } from "../navigation/sidebarFold";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS } from "../chat/chatOpening";
-import { BarTrailingReserveContext } from "../../../../native/header-shell-items";
+import {
+  BarAnchoredLeadingContext,
+  BarTrailingReserveContext,
+} from "../../../../native/header-shell-items";
 import { useShellPalette } from "../navigation/shellPalette";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { withSteadyClock } from "../ui/steadyClock";
@@ -582,9 +585,14 @@ export function PushRevealDrawer(props: {
     "worklet";
     return dragging.get() || edge.get() > 0.5;
   };
-  const stripStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: stripLive() ? edge.get() : shellWidth + under }],
-  }));
+  const stripStyle = useAnimatedStyle(() => {
+    const live = stripLive();
+    const x = live ? edge.get() : shellWidth + under;
+    return {
+      width: live ? Math.max(0, shellWidth - x) : 0,
+      transform: [{ translateX: x }],
+    };
+  });
   // While the edge slides, where the toggle was as it began: a second tap there turns it back.
   const toggleLeft = split?.toggle.left ?? 0;
   const toggleSpotStyle = useAnimatedStyle(() => {
@@ -846,7 +854,9 @@ export function PushRevealDrawer(props: {
                 <BarTrailingReserveContext
                   value={pageContent?.sliding && props.rail === null ? target - narrowest : 0}
                 >
-                  {props.children}
+                  <BarAnchoredLeadingContext value={anchored ? target : 0}>
+                    {props.children}
+                  </BarAnchoredLeadingContext>
                 </BarTrailingReserveContext>
               </PageContentWidthContext>
             </NativeColumnSlidingContext>
@@ -917,17 +927,13 @@ export function PushRevealDrawer(props: {
         </GestureDetector>
       ) : null}
       {dragsOn && splitMotion ? (
-        // On the flat Duo, the page the sidebar pushed aside takes its touches as the drawer's strip does:
-        // a drag closes it following the finger, and a tap closes it.
-        // The toggle stays out of it, so it shows its own press as it closes the sidebar.
-        // On pushed stack screens, keep the native header bar above the strip so `< Back` stays tappable.
+        // The pushed-aside strip closes the sidebar on drag or tap while leaving the toggle,
+        // portrait `< Back` bar, and right-rail landscape `< Back` unobstructed on the first tap.
         <GestureDetector gesture={slider.strip}>
           <Animated.View
             style={[
-              styles.strip,
+              styles.splitStrip,
               {
-                left: 0,
-                right: 0,
                 top: split?.hasBack ? split.toggle.top + MatterSpace.hit + 8 : 0,
               },
               stripStyle,
@@ -1008,6 +1014,7 @@ const styles = StyleSheet.create({
   continuous: { borderCurve: "continuous" },
   rim: { borderWidth: StyleSheet.hairlineWidth },
   strip: { position: "absolute", top: 0, bottom: 0, right: 0 },
+  splitStrip: { position: "absolute", top: 0, bottom: 0, left: 0 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: "black" },
   overlay: { borderRightWidth: StyleSheet.hairlineWidth },
   railCover: { position: "absolute", top: 0, bottom: 0 },

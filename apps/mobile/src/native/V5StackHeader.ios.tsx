@@ -21,6 +21,7 @@ import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import { HeaderItemsWidthContext } from "./header-items-width";
 import {
+  BarAnchoredLeadingContext,
   BarTrailingReserveContext,
   ShellBarItemsContext,
   type KeyboardRailItem,
@@ -215,6 +216,7 @@ export function V5StackHeader(props: {
   // UIKit lays trailing items out from the far end, so the reserve comes first. It is a blank view:
   // iOS 26 draws a fixed space as the standard gap between glass groups, whatever its width.
   const reserve = card ? use(BarTrailingReserveContext) : 0;
+  const anchoredLeading = card ? use(BarAnchoredLeadingContext) : 0;
   const rawTrailing: NativeStackHeaderItem[] = [
     ...(reserve > 0
       ? [
@@ -371,9 +373,24 @@ export function V5StackHeader(props: {
       ? options.headerTitle({ children: title ?? "", tintColor: options.headerTintColor })
       : undefined;
   const subtitle = options.unstable_headerSubtitle ?? options.headerSubtitle;
-  const titleLeadingReserve =
-    !props.canGoBack && !options.headerLargeTitle ? (shell?.titleLeadingReserve ?? 0) : 0;
   const searchOptions = options.headerSearchBarOptions;
+  const hasVerticalBar = nativeMetrics !== null && nativeMetrics.verticalBarEdge !== "none";
+  const hasSearchBar = Boolean(mailSearch || searchOptions);
+  const shellTitleReserve = shell?.titleLeadingReserve ?? 0;
+  const titleLeadingReserve =
+    !options.headerLargeTitle && (!props.canGoBack || hasVerticalBar)
+      ? hasVerticalBar && anchoredLeading > 0 && !hasSearchBar
+        ? anchoredLeading
+        : !props.canGoBack
+          ? shellTitleReserve
+          : 0
+      : 0;
+  const useReservedTitle =
+    !isValidElement(titleElement) &&
+    !options.headerLargeTitle &&
+    typeof title === "string" &&
+    title.length > 0 &&
+    (titleLeadingReserve > 0 || (hasVerticalBar && shellTitleReserve > 0));
   const autofocusRef = searchOptions?.ref ?? searchRef;
   // iOS ignores the native autoFocus prop, and SearchBar's imperative handle changes every
   // commit, so a ref callback would refocus on each render; focus once after the header mounts.
@@ -403,38 +420,34 @@ export function V5StackHeader(props: {
     );
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
-  const reservedTitleElement =
-    !isValidElement(titleElement) &&
-    titleLeadingReserve > 0 &&
-    typeof title === "string" &&
-    title.length > 0 ? (
-      <View style={{ paddingLeft: titleLeadingReserve, justifyContent: "center" }}>
+  const reservedTitleElement = useReservedTitle ? (
+    <View style={{ paddingLeft: titleLeadingReserve, justifyContent: "center" }}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={{
+          fontSize: titleStyle?.fontSize ?? 17,
+          fontWeight: titleStyle?.fontWeight ?? "600",
+          fontFamily: titleStyle?.fontFamily,
+          color: titleStyle?.color ?? theme.colors.text ?? LABEL_COLOR,
+        }}
+      >
+        {title}
+      </Text>
+      {subtitle ? (
         <Text
-          accessibilityRole="header"
           numberOfLines={1}
           style={{
-            fontSize: titleStyle?.fontSize ?? 17,
-            fontWeight: titleStyle?.fontWeight ?? "600",
-            fontFamily: titleStyle?.fontFamily,
-            color: titleStyle?.color ?? theme.colors.text ?? LABEL_COLOR,
+            fontSize: options.headerSubtitleStyle?.fontSize ?? 12,
+            fontFamily: options.headerSubtitleStyle?.fontFamily,
+            color: options.headerSubtitleStyle?.color ?? SECONDARY_LABEL_COLOR,
           }}
         >
-          {title}
+          {subtitle}
         </Text>
-        {subtitle ? (
-          <Text
-            numberOfLines={1}
-            style={{
-              fontSize: options.headerSubtitleStyle?.fontSize ?? 12,
-              fontFamily: options.headerSubtitleStyle?.fontFamily,
-              color: options.headerSubtitleStyle?.color ?? SECONDARY_LABEL_COLOR,
-            }}
-          >
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-    ) : null;
+      ) : null}
+    </View>
+  ) : null;
   const appearance = {
     // Clear colors remove UIKit material; let translucent bars supply their own blur background.
     backgroundColor: options.headerTransparent

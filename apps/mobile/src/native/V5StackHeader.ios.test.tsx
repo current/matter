@@ -3,7 +3,11 @@ import { act, createContext } from "react";
 import { createRoot } from "react-dom/client";
 import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
-import { ShellBarItemsContext, type KeyboardRailItem } from "./header-shell-items";
+import {
+  BarAnchoredLeadingContext,
+  ShellBarItemsContext,
+  type KeyboardRailItem,
+} from "./header-shell-items";
 
 const bridge = vi.hoisted(() => ({
   ios: undefined as StackHeaderConfigProps["ios"],
@@ -44,6 +48,7 @@ vi.mock("./native-layout-metrics", () => ({
         },
 }));
 vi.mock("react-native-screens", () => ({
+  SearchBar: () => null,
   Stack: {
     HeaderConfig: ({ ios }: StackHeaderConfigProps) => {
       bridge.ios = ios;
@@ -206,7 +211,57 @@ it("reserves leading title space on inline root headers when the shell supplies 
       ),
     );
     expect((bridge.ios as StackHeaderConfigProps["ios"])?.titleItem).toBeUndefined();
+
+    // Duo landscape (vertical rail) with open sidebar: pushed screens keep a centered titleItem
+    // clear of the 310pt sidebar, while searchable root screens stay balanced before Search.
+    bridge.verticalBarEdge = "right";
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <BarAnchoredLeadingContext value={310}>
+            <V5StackHeader
+              canGoBack={true}
+              options={{ title: "Machines", headerLargeTitle: false }}
+            />
+          </BarAnchoredLeadingContext>
+        </ShellBarItemsContext>,
+      ),
+    );
+    const pushedLandscape = (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem;
+    expect(pushedLandscape?.id).toBe("title-reserved");
+    expect(
+      (pushedLandscape?.render() as { props?: { style?: { paddingLeft?: number } } })?.props?.style
+        ?.paddingLeft,
+    ).toBe(310);
+
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <BarAnchoredLeadingContext value={310}>
+            <V5StackHeader
+              canGoBack={false}
+              options={{
+                title: "Settings",
+                headerLargeTitle: false,
+                headerSearchBarOptions: { placement: "integrated" },
+              }}
+            />
+          </BarAnchoredLeadingContext>
+        </ShellBarItemsContext>,
+      ),
+    );
+    const settingsLandscape = (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem;
+    expect(settingsLandscape?.id).toBe("title-reserved");
+    expect(
+      (settingsLandscape?.render() as { props?: { style?: { paddingLeft?: number } } })?.props
+        ?.style?.paddingLeft,
+    ).toBe(56);
   } finally {
+    bridge.verticalBarEdge = "none";
     act(() => root.unmount());
     vi.unstubAllGlobals();
   }

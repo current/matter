@@ -310,12 +310,12 @@ function ChatScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated
     else if (ref) ref.current = node;
     own?.(node);
   };
-  // Upright on the Duo's inner display the status bar shares the bar's row, so UIKit reads a tap on
-  // any bar button there as a status bar tap too, and scrolled the transcript to its top under it.
-  const statusBand = useShellLayout().statusBand;
+  // On the Duo (both upright and landscape), floating bar controls sit in UIKit's top status-tap
+  // band, so tapping the sidebar toggle would otherwise scroll the transcript to its top first.
+  const suppressScrollToTop = useShellLayout().suppressScrollToTop;
   return (
     <NativeScrollViewMarker style={styles.flex} scrollEdgeEffects={CHAT_SCROLL_EDGES}>
-      <Animated.ScrollView ref={attach} scrollsToTop={!statusBand} {...props} />
+      <Animated.ScrollView ref={attach} scrollsToTop={!suppressScrollToTop} {...props} />
     </NativeScrollViewMarker>
   );
 }

@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { nativeHeaderScrollEdgeEffects } from "../../../../native/scrollEdgeEffects";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
-import { usePageWidthPick } from "./useShellLayout";
+import { usePageWidthPick, useShellLayout } from "./useShellLayout";
 
 const GLASS_BAR = {
   headerShown: true,
@@ -25,7 +25,12 @@ const GLASS_BAR = {
  */
 export function useLargeTitle(): boolean {
   const column = PAGE_COLUMN + 2 * useLayoutMargin();
-  return usePageWidthPick((width) => width <= column);
+  const layout = useShellLayout();
+  const narrow = usePageWidthPick((width) => width <= column);
+  // In Duo landscape the sidebar slides over an anchored full-width navigation bar; flipping to a
+  // large title + stacked search bar hides the title and search icon behind the open sidebar.
+  if (layout.split && layout.collapsible && layout.rail !== null) return false;
+  return narrow;
 }
 
 /**

@@ -2,6 +2,7 @@ import type { ComponentRef, ReactElement, ReactNode, Ref } from "react";
 import type { RefreshControlProps, ScrollView } from "react-native";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { useShellLayout } from "../navigation/useShellLayout";
 
 import { MatterColors, useUnderBarReach } from "./tokens";
 
@@ -23,9 +24,11 @@ export function MGroupedScreen({
 }) {
   const onNearEnd = props.onNearEnd;
   const reach = useUnderBarReach();
+  const suppressScrollToTop = useShellLayout().suppressScrollToTop;
   return (
     <NativeScrollView
       ref={scrollRef}
+      scrollsToTop={!suppressScrollToTop}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={props.keyboard}
       keyboardShouldPersistTaps={props.keyboard ? "handled" : undefined}

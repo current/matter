@@ -99,9 +99,9 @@ export function MatterDrawer() {
   const railFoot = useRailFoot(insets.bottom);
   const deck = useTabletopDeck();
   const deckBar = useTabletopBarBottom();
-  // Upright on the Duo the status bar shares the header's row, and UIKit reads a tap on its buttons
-  // as a status bar tap, which scrolled the list to its top (as ChatTranscript's).
-  const statusBand = useShellLayout().statusBand;
+  // On the Duo (upright and landscape), top header buttons sit in UIKit's status-tap band, which
+  // would otherwise scroll the list to its top when tapped (as ChatTranscript's).
+  const suppressScrollToTop = useShellLayout().suppressScrollToTop;
   const palette = useShellPalette();
   const dark = useColorScheme() === "dark";
   const tint = useMatterTint();
@@ -491,7 +491,7 @@ export function MatterDrawer() {
         ) : null}
         <LegendList
           renderScrollComponent={NativeScrollView}
-          scrollsToTop={!statusBand}
+          scrollsToTop={!suppressScrollToTop}
           data={noChats ? [] : entries}
           estimatedItemSize={pushes ? 74 : 42}
           onScrollBeginDrag={closeOpenChatRow}
