@@ -199,9 +199,14 @@ describe("Antigravity Auto", () => {
       });
       const supervised = { runtimeMode: "approval-required" as const, cwd: null };
       const remember = request("Run mcp_t3-code_matter_bot_remember?");
+      const scratchpadAdd = request("Run mcp_t3-code_matter_bot_scratchpad_add?");
       expect(antigravityPermissionDisposition(supervised, remember)).toBe("ask");
+      expect(antigravityPermissionDisposition(supervised, scratchpadAdd)).toBe("ask");
       expect(
         antigravityPermissionDisposition({ ...supervised, sessionProfile: "bot" }, remember),
+      ).toBe("allow");
+      expect(
+        antigravityPermissionDisposition({ ...supervised, sessionProfile: "bot" }, scratchpadAdd),
       ).toBe("allow");
       expect(
         antigravityPermissionDisposition(

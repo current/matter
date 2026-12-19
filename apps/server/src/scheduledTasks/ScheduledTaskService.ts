@@ -2451,8 +2451,12 @@ export const layer = Layer.effect(
         ...(botId
           ? {
               botId,
+              // Watch reads are external content, so they stay beside Main chat.
               inChat:
-                input.inChat ?? (existingTask?.botId === botId && existingTask.inChat === true),
+                matter.trigger?.type === "watch" || matter.trigger?.type === "gmail"
+                  ? false
+                  : (input.inChat ??
+                    (existingTask?.botId === botId && existingTask.inChat === true)),
             }
           : {}),
         ...(matter.trigger ? { matterTrigger: matter.trigger } : {}),

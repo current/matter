@@ -2,6 +2,9 @@ export const botMemoryTools: readonly string[] = [
   "matter_bot_remember",
   "matter_bot_memory_search",
   "matter_bot_memory_read",
+  "matter_bot_scratchpad_list",
+  "matter_bot_scratchpad_add",
+  "matter_bot_scratchpad_update",
 ];
 export const memoryLimit = (path: string) =>
   path === "ARCHIVE.md" ? 32_000 : path === "USER.md" ? 4_000 : 16_000;

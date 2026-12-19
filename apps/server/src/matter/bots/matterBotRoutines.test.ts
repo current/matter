@@ -25,6 +25,13 @@ it("keeps watch and event sessions beside Main until the owner opts in", () => {
     freshContext: true,
   });
   expect(routineTurnFields({ ...watch, inChat: true }).freshContext).toBe(false);
+  expect(
+    routineTurnFields({
+      ...watch,
+      inChat: true,
+      matterTrigger: { type: "watch", url: "https://example.com", extract: { kind: "page" } },
+    }).freshContext,
+  ).toBe(true);
   expect(routineTurnFields({ ...watch, schedule: { type: "webhook" } })).toMatchObject({
     trigger: "webhook",
     freshContext: true,

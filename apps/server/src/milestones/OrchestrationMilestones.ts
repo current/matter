@@ -137,8 +137,14 @@ const make = Effect.gen(function* () {
       switch (event.type) {
         case "run.updated": {
           const run = event.payload;
-          // A queued run cancelled before it started did no work worth telling of.
-          if (run.startedAt === null || run.completedAt === null || !isNew(run.completedAt)) return;
+          // A queued run cancelled before it started, or a silent bot turn, did no work worth telling of.
+          if (
+            run.startedAt === null ||
+            run.completedAt === null ||
+            run.marksUnread === false ||
+            !isNew(run.completedAt)
+          )
+            return;
           if (
             run.status !== "completed" &&
             run.status !== "failed" &&

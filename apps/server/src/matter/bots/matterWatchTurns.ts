@@ -14,14 +14,17 @@ import { runHistoryReach } from "./matterBotRoutines.ts";
 import { routineTarget } from "./MatterBotDatabase.ts";
 
 export const routineTurnFields = (
-  task: Pick<ScheduledTask, "inChat" | "title"> & {
+  task: Pick<ScheduledTask, "inChat" | "title" | "matterTrigger"> & {
     schedule: Pick<ScheduledTask["schedule"], "type">;
   },
 ) => ({
   hiddenPrompt: true,
   trigger: task.schedule.type === "webhook" ? ("webhook" as const) : ("routine" as const),
   routineLabel: task.title,
-  freshContext: runHistoryReach({ trigger: "routine", routine: task }) === "recent",
+  freshContext:
+    task.matterTrigger?.type === "watch" ||
+    task.matterTrigger?.type === "gmail" ||
+    runHistoryReach({ trigger: "routine", routine: task }) === "recent",
 });
 
 type Pending = {

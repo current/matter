@@ -636,6 +636,9 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       });
       assert.isTrue(bot.strictMcpConfig);
       assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_remember");
+      assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_scratchpad_add");
+      assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_scratchpad_update");
+      assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_scratchpad_list");
       assert.deepStrictEqual(bot.settingSources, []);
       assert.equal(bot.env?.ENABLE_CLAUDEAI_MCP_SERVERS, "false");
       assert.equal(bot.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
