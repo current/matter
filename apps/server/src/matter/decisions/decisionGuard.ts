@@ -36,12 +36,16 @@ export const currentSource = Effect.fn("DecisionInbox.currentSource")(function* 
  WHERE t.thread_id=${thread} AND r.run_id=${run} AND t.deleted_at IS NULL AND t.archived_at IS NULL
  AND json_extract(t.payload_json,'$.settledOverride') IS NOT 'settled'
  AND json_extract(t.payload_json,'$.lineage.parentThreadId') IS NULL
- AND r.status IN ('completed','waiting') AND json_extract(r.payload_json,'$.unattended') IS NOT 1
+ AND r.status='completed' AND json_extract(r.payload_json,'$.unattended') IS NOT 1
  AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_runs x WHERE x.thread_id=t.thread_id AND (x.ordinal>r.ordinal OR (x.run_id<>r.run_id AND x.status IN ('queued','preparing','starting','running','waiting'))))
  AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_messages m WHERE m.thread_id=t.thread_id AND m.role='user' AND (m.created_at>COALESCE(r.completed_at,i.updated_at) OR (m.message_id=json_extract(r.payload_json,'$.userMessageId') AND (json_extract(m.payload_json,'$.scheduledTaskId') IS NOT NULL OR json_extract(m.payload_json,'$.idleCompaction') IS NOT NULL OR json_extract(m.payload_json,'$.workflowScript')=1))))
  AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_runtime_requests WHERE thread_id=t.thread_id AND status='pending')
  AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_plans WHERE thread_id=t.thread_id AND kind='proposed_plan' AND status='active')
- AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_turn_items WHERE thread_id=t.thread_id AND status IN ('pending','running','waiting') AND type IN ('secret_request','link_request'))
+ AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_turn_items b
+ JOIN orchestration_v2_projection_threads child ON child.thread_id=b.thread_id
+ WHERE b.status IN ('pending','running','waiting') AND b.type IN ('secret_request','link_request')
+ AND child.deleted_at IS NULL AND child.archived_at IS NULL
+ AND (b.thread_id=t.thread_id OR json_extract(child.payload_json,'$.lineage.rootThreadId')=t.thread_id OR json_extract(child.payload_json,'$.lineage.parentThreadId')=t.thread_id))
  AND i.type='assistant_message' AND i.parent_item_id IS NULL AND json_extract(i.payload_json,'$.delivery') IS NULL
  AND COALESCE(json_extract(i.payload_json,'$.phase'),'final_answer')='final_answer'
  AND i.status='completed' AND json_extract(i.payload_json,'$.streaming')=0

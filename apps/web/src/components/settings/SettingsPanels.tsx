@@ -76,6 +76,7 @@ import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { scopedIdleCompaction } from "./scopedSettings";
+import { MatterDecisionInboxSetting } from "./MatterDelegationSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { MatterLiveStatusNarrationSetting } from "./MatterLiveStatusNarrationSetting";
@@ -2190,6 +2191,12 @@ export function ThreadsSettingsPanel() {
       </SettingsSection>
 
       <ProjectDefaultsSettings category="general" />
+
+      {!isProjectScope ? (
+        <SettingsSection id="needs-you" title={gt`Needs you`}>
+          <MatterDecisionInboxSetting disabled={!hasServerTargets} />
+        </SettingsSection>
+      ) : null}
 
       {!isProjectScope ? (
         <SettingsSection id="snooze" title={gt`Snooze`}>

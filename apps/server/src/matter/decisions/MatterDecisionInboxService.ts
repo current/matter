@@ -78,7 +78,8 @@ function withState(item: MatterDecision, state: State | undefined, now: number):
       pendingDispatch: { id: state.pending_id, sendAt: iso(state.due) },
       allowedActions: state.claimed || state.due <= now ? [] : ["undo", "send_now"],
     };
-  if (state.dismissed) return { ...item, dismissed: true, allowedActions: ["restore", "open"] };
+  if (state.dismissed && item.allowedActions.includes("dismiss"))
+    return { ...item, dismissed: true, allowedActions: ["restore", "open"] };
   if (state.until_ms && state.until_ms > now)
     return { ...item, snoozedUntil: iso(state.until_ms), allowedActions: ["unsnooze", "open"] };
   return state.failed ? { ...item, failedDraft: state.draft } : item;
@@ -104,6 +105,16 @@ export const makeDecisionInbox = Effect.gen(function* () {
     Effect.map((s) => s.decisionInboxProseExtractionEnabled),
     Effect.orElseSucceed(() => false),
   );
+  const settingsChanges = yield* settings.subscribeChanges;
+  let proseEnabled = yield* enabled;
+  yield* settingsChanges.pipe(
+    Stream.runForEach((next) => {
+      if (next.decisionInboxProseExtractionEnabled === proseEnabled) return Effect.void;
+      proseEnabled = next.decisionInboxProseExtractionEnabled;
+      return notify;
+    }),
+    Effect.forkScoped,
+  );
   const read = Effect.gen(function* () {
     const start = revision;
     const items = yield* structuredDecisions(sql, find);
@@ -120,9 +131,11 @@ export const makeDecisionInbox = Effect.gen(function* () {
     const states =
       yield* sql<State>`SELECT * FROM matter_decision_state WHERE pending_id IS NOT NULL OR dismissed=1 OR until_ms IS NOT NULL OR failed=1`;
     const byId = new Map(states.map((s) => [s.id + s.revision, s]));
-    const cached = yield* sql<{
-      result: string;
-    }>`SELECT result FROM matter_decision_extractions WHERE version=${version} AND result IS NOT NULL`;
+    const cached = (yield* enabled)
+      ? yield* sql<{
+          result: string;
+        }>`SELECT result FROM matter_decision_extractions WHERE version=${version} AND result IS NOT NULL`
+      : [];
     for (const row of cached) {
       const item = decode(row.result);
       if (item.source.kind !== "prose_decision" || blocked.has(item.rootThreadId)) continue;
@@ -169,6 +182,11 @@ export const makeDecisionInbox = Effect.gen(function* () {
       yield* sql`UPDATE matter_decision_state SET failed=1,pending_id=NULL,due=NULL,claimed=0 WHERE pending_id=${pending}`;
     yield* notify;
   });
+  const pruneSnoozes = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    yield* sql`DELETE FROM matter_decision_state WHERE until_ms<=${now} AND pending_id IS NULL`;
+  });
+  yield* pruneSnoozes;
   const schedule = Effect.fn("DecisionInbox.schedule")(function* (
     at: number,
     pending: string | null,
@@ -179,7 +197,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
         yield* Effect.sleep(remaining);
         remaining = at - (yield* Clock.currentTimeMillis);
       }
-      yield* pending ? send(pending) : notify;
+      yield* pending ? send(pending) : pruneSnoozes.pipe(Effect.andThen(notify));
     }).pipe(Effect.forkIn(scope));
   });
   yield* sql`UPDATE matter_decision_state SET claimed=0 WHERE claimed=1`;
@@ -304,7 +322,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
         Effect.gen(function* () {
           const id = event.threadId;
           const run =
-            event.type === "run.updated" && ["completed", "waiting"].includes(event.payload.status)
+            event.type === "run.updated" && event.payload.status === "completed"
               ? event.payload.id
               : event.type === "turn-item.updated" &&
                   event.payload.type === "assistant_message" &&

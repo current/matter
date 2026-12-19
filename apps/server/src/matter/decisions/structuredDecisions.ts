@@ -37,12 +37,14 @@ export function card(
     options: [],
     selectionMode: "freeform",
     freeformAllowed: false,
-    urgency: "blocking",
+    urgency: source.kind === "merge_settle" ? "optional" : "blocking",
     snoozedUntil: null,
     dismissed: false,
     pendingDispatch: null,
     failedDraft: null,
-    allowedActions: ["open", "snooze", "dismiss"],
+    allowedActions: ["merge_settle", "failed_run", "orchestrate_wait"].includes(source.kind)
+      ? ["open", "snooze", "dismiss"]
+      : ["open", "snooze"],
   };
 }
 type Row = {
@@ -170,7 +172,7 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
           })),
           allowedActions: ["answer", "open", "snooze"],
         });
-      } else result.push({ ...base, allowedActions: ["open", "snooze"] });
+      } else result.push(base);
     } else {
       const title = {
         secret_request: "Private input needed",

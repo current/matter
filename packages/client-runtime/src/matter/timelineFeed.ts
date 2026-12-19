@@ -829,7 +829,14 @@ export function withInboxDecisions<T extends MatterThreadItem>(
   return items.map((item) => {
     const rows = decisions.get(item.key);
     if (!rows?.length || item.botId) return item;
-    const active = rows.filter((d) => !d.snoozedUntil && !d.dismissed && !d.pendingDispatch);
+    const active = rows.filter(
+      (d) =>
+        d.urgency === "blocking" &&
+        d.source.kind !== "merge_settle" &&
+        !d.snoozedUntil &&
+        !d.dismissed &&
+        !d.pendingDispatch,
+    );
     const waiting = rows.some((d) =>
       ["user_input", "approval", "link_request", "secret_request", "proposed_plan"].includes(
         d.source.kind,
@@ -845,7 +852,13 @@ export function withInboxDecisions<T extends MatterThreadItem>(
         ? { attention: "idle" as const, needsKind: null }
         : {}),
       ...(!active.length &&
-      rows.some((d) => d.source.kind === "failed_run" || d.source.kind === "prose_decision")
+      rows.some(
+        (d) =>
+          d.source.kind === "failed_run" ||
+          (!item.failed &&
+            item.attention === "review" &&
+            (d.source.kind === "prose_decision" || d.source.kind === "merge_settle")),
+      )
         ? { unread: false }
         : {}),
     };

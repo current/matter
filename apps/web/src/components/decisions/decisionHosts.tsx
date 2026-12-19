@@ -60,7 +60,7 @@ export function useDecisionHosts() {
             resolveMergeSettlePrompt({
               thread,
               threadKey: scopedThreadKey(scopeThreadRef(host.environmentId, thread.id)),
-              dismissals,
+              dismissals: item.dismissed ? [] : dismissals,
               nowMs,
               autoSettleOnMerge: resolveAutoSettleOnMerge(config, thread.projectId),
             }) === Number(item.sourceAnchor)

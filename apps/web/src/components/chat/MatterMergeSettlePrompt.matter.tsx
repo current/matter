@@ -42,8 +42,14 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-function dismissMergeSettlePrompt(threadKey: string, prNumber: number): void {
-  dismissalsCache = addMergeSettleDismissal(getSnapshot(), threadKey, prNumber);
+export function dismissMergeSettlePrompt(
+  threadKey: string,
+  prNumber: number,
+  dismissed = true,
+): void {
+  dismissalsCache = dismissed
+    ? addMergeSettleDismissal(getSnapshot(), threadKey, prNumber)
+    : getSnapshot().filter(([key, number]) => key !== threadKey || number !== prNumber);
   try {
     localStorage.setItem(MATTER_MERGE_SETTLE_PROMPT_STORAGE_KEY, JSON.stringify(dismissalsCache));
   } catch {

@@ -3,6 +3,9 @@ import { useGT } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Radio, RadioGroup } from "../ui/radio-group";
+import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { Textarea } from "../ui/textarea";
 
 export type DecisionInput = Pick<
@@ -17,6 +20,7 @@ export function MatterDecisionRow({
   onOpen,
   onAct,
   onAnswer,
+  onArchive,
 }: {
   item: MatterDecision;
   thread: string;
@@ -24,17 +28,18 @@ export function MatterDecisionRow({
   onSelect: () => void;
   onOpen: () => void;
   onAct: (input: DecisionInput) => Promise<boolean>;
+  onArchive: () => Promise<boolean>;
   onAnswer: (text: string) => Promise<boolean>;
 }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
   const [custom, setCustom] = useState(!!item.failedDraft);
   const [draft, setDraft] = useState(item.failedDraft ?? "");
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
+  const merge = item.source.kind === "merge_settle";
   const native = item.source.kind === "user_input";
   const canReply = item.allowedActions.includes(native ? "answer" : "reply");
   const picker = item.options.length > 4 || item.selectionMode === "multi";
@@ -42,16 +47,20 @@ export function MatterDecisionRow({
     .filter((o) => picked.includes(o.id))
     .map((o) => o.replyText)
     .join("\n");
-  const submit = async (input: DecisionInput) => {
+  const submit = async (input: DecisionInput | { action: "archive" }) => {
     if (sending) return;
     setError(false);
     setSending(true);
     try {
-      const ok = await (input.action === "reply" && native
-        ? onAnswer(
-            input.text ?? item.options.find((o) => o.id === input.optionIds?.[0])?.replyText ?? "",
-          )
-        : onAct(input));
+      const ok = await (input.action === "archive"
+        ? onArchive()
+        : input.action === "reply" && native
+          ? onAnswer(
+              input.text ??
+                item.options.find((o) => o.id === input.optionIds?.[0])?.replyText ??
+                "",
+            )
+          : onAct(input));
       setError(!ok);
     } catch {
       setError(true);
@@ -62,7 +71,7 @@ export function MatterDecisionRow({
     item.allowedActions.includes(action) ? (
       <Button
         size="compact"
-        variant="ghost"
+        variant="ghost-muted"
         disabled={sending}
         data-decision-action={action}
         onClick={() =>
@@ -89,6 +98,37 @@ export function MatterDecisionRow({
         {utility("send_now", gt`Send now`)}
       </div>
     );
+  const inlineActions = canReply || (merge && item.allowedActions.includes("dismiss"));
+  const open = (
+    <Button
+      variant={inlineActions ? "ghost-muted" : "outline"}
+      size="compact"
+      data-decision-open=""
+      onClick={onOpen}
+    >
+      {gt`Open thread`}
+      <ArrowUpRightIcon />
+    </Button>
+  );
+  const multi = item.selectionMode === "multi";
+  const choices =
+    picking &&
+    item.options.map((o) => (
+      <label key={o.id} className="flex items-center gap-2 rounded-md p-1 hover:bg-muted">
+        {multi ? (
+          <Checkbox
+            variant="contrast"
+            checked={picked.includes(o.id)}
+            onCheckedChange={(checked) =>
+              setPicked(checked ? [...picked, o.id] : picked.filter((id) => id !== o.id))
+            }
+          />
+        ) : (
+          <Radio value={o.id} />
+        )}
+        <span className="wrap-anywhere">{o.label}</span>
+      </label>
+    ));
   const heading =
     item.source.kind === "merge_settle"
       ? gt`Pull request #${{ number: item.sourceAnchor }} merged`
@@ -113,21 +153,32 @@ export function MatterDecisionRow({
       onPointerDown={onSelect}
       className="min-w-0 rounded-xl border border-border/70 bg-background px-4 py-3 text-sm transition-colors data-[selected=true]:border-foreground/30 motion-reduce:transition-none"
     >
-      <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
-        <span className="truncate">{thread}</span>
-        <Button variant="ghost" size="compact" data-decision-open="" onClick={onOpen}>
-          {gt`Open thread`}
-          <ArrowUpRightIcon />
-        </Button>
+      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+        <span
+          className={
+            item.urgency === "blocking"
+              ? "size-1.5 shrink-0 rounded-full bg-warning"
+              : "size-1.5 shrink-0 rounded-full border border-muted-foreground/60"
+          }
+          role="img"
+          aria-label={item.urgency === "blocking" ? gt`Blocking` : gt`Optional`}
+        />
+        <span className="mr-auto truncate">{thread}</span>
+        {item.snoozedUntil ? (
+          <span className="shrink-0">{gt`Snoozed until ${{ time: new Date(item.snoozedUntil).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }}`}</span>
+        ) : item.dismissed ? (
+          <span>{gt`Dismissed`}</span>
+        ) : null}
+        {inlineActions ? open : null}
       </div>
       <button
         type="button"
         aria-expanded={expanded}
         disabled={!item.sourceExcerpt}
-        className="flex w-full items-center gap-1.5 text-left font-medium"
+        className="flex w-full items-center gap-1.5 text-left font-medium text-foreground"
         onClick={() => setExpanded(!expanded)}
       >
-        <span className="truncate">{heading}</span>
+        <span className="wrap-anywhere">{heading}</span>
         {item.sourceExcerpt ? (
           expanded ? (
             <ChevronDownIcon className="size-3.5" />
@@ -164,106 +215,126 @@ export function MatterDecisionRow({
             maxLength={8000}
             onChange={(e) => setDraft(e.target.value)}
           />
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setCustom(false)}>{gt`Cancel`}</Button>
-            <Button
-              size="sm"
-              disabled={!draft.trim() || sending}
-              onClick={() => void submit({ action: "reply", text: draft })}
-            >{gt`Send`}</Button>
-          </div>
         </div>
       ) : null}
       {canReply && picking && !custom ? (
         <div className="mt-3 flex flex-col gap-1.5">
-          {item.options.map((o) => (
-            <label key={o.id} className="flex items-start gap-2 rounded-md p-1 hover:bg-muted">
-              <input
-                type={item.selectionMode === "multi" ? "checkbox" : "radio"}
-                name={item.id}
-                checked={picked.includes(o.id)}
-                onChange={(e) =>
-                  setPicked(
-                    !e.target.checked
-                      ? picked.filter((id) => id !== o.id)
-                      : item.selectionMode === "multi"
-                        ? [...picked, o.id]
-                        : [o.id],
-                  )
-                }
-              />
-              <span className="wrap-anywhere">{o.label}</span>
-            </label>
-          ))}
+          {multi ? (
+            choices
+          ) : (
+            <RadioGroup
+              aria-label={heading}
+              value={picked[0] ?? null}
+              onValueChange={(value) => setPicked([String(value)])}
+            >
+              {choices}
+            </RadioGroup>
+          )}
           {exact ? (
-            <div className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{exact}</div>
+            <div className="mt-1 border-t border-border/70 pt-2">
+              <div className="mb-1 text-xs font-medium text-muted-foreground">{gt`Will send:`}</div>
+              <div className="whitespace-pre-wrap wrap-anywhere">{exact}</div>
+            </div>
           ) : null}
         </div>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {canReply && !custom ? (
+        {!inlineActions ? open : null}
+        {merge && item.allowedActions.includes("dismiss") ? (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={sending}
+              onClick={() => void submit({ action: "archive" })}
+            >{gt`Settle`}</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={sending}
+              onClick={() => void submit({ action: "dismiss" })}
+            >{gt`Keep open`}</Button>
+          </>
+        ) : null}
+        {canReply && !custom && !picking ? (
           <>
             {picker ? (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-expanded={picking}
-                  onClick={() => setPicking(!picking)}
-                >
-                  {picking ? gt`Cancel` : gt`Choose…`}
-                </Button>
-                {picking ? (
-                  <Button
-                    size="sm"
-                    disabled={!picked.length || sending}
-                    onClick={() => void submit({ action: "reply", optionIds: picked })}
-                  >{gt`Send`}</Button>
-                ) : null}
-              </>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={picking}
+                onClick={() => setPicking(true)}
+              >{gt`Choose…`}</Button>
             ) : (
               item.options.map((o, i) => (
-                <Button
-                  key={o.id}
-                  variant="outline"
-                  size="sm"
-                  data-decision-pick={!native ? i + 1 : undefined}
-                  disabled={sending}
-                  onMouseEnter={() => setPreview(o.replyText)}
-                  onFocus={() => setPreview(o.replyText)}
-                  onBlur={() => setPreview(null)}
-                  onMouseLeave={() => setPreview(null)}
-                  onClick={() => void submit({ action: "reply", optionIds: [o.id] })}
-                >
-                  <span className="max-w-56 truncate">{o.label}</span>
-                  {o.recommended ? gt`Recommended` : null}
-                </Button>
+                <Tooltip key={o.id}>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-decision-pick={!native ? i + 1 : undefined}
+                        disabled={sending}
+                        onClick={() => void submit({ action: "reply", optionIds: [o.id] })}
+                      />
+                    }
+                  >
+                    <span className="max-w-48 truncate">{o.label}</span>
+                    {o.recommended ? (
+                      <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary dark:bg-primary/20 dark:text-foreground">{gt`Recommended`}</span>
+                    ) : null}
+                  </TooltipTrigger>
+                  <TooltipPopup role="tooltip">
+                    <span className="whitespace-pre-wrap wrap-anywhere">{o.replyText}</span>
+                  </TooltipPopup>
+                </Tooltip>
               ))
             )}
             {item.freeformAllowed ? (
               <Button
-                size="sm"
-                variant="ghost"
+                size="compact"
+                variant="ghost-muted"
                 onClick={() => setCustom(true)}
               >{gt`Custom reply…`}</Button>
             ) : null}
           </>
         ) : null}
-        <div className="ml-auto flex flex-wrap items-center">
+        <div
+          className={
+            canReply && (custom || picking)
+              ? "flex flex-wrap items-center"
+              : "ml-auto flex flex-wrap items-center"
+          }
+        >
           {utility("snooze", gt`Snooze 1h`)}
           {utility("unsnooze", gt`Unsnooze`)}
-          {utility("dismiss", gt`Dismiss`)}
+          {!merge ? utility("dismiss", gt`Dismiss`) : null}
           {utility("restore", gt`Restore`)}
         </div>
+        {canReply && (custom || picking) ? (
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="ghost-muted"
+              size="sm"
+              onClick={() => {
+                setCustom(false);
+                setPicking(false);
+              }}
+            >{gt`Cancel`}</Button>
+            <Button
+              size="sm"
+              disabled={sending || (custom ? !draft.trim() : !picked.length)}
+              onClick={() =>
+                void submit(
+                  custom
+                    ? { action: "reply", text: draft }
+                    : { action: "reply", optionIds: picked },
+                )
+              }
+            >{gt`Send`}</Button>
+          </div>
+        ) : null}
       </div>
-      {preview && !custom ? (
-        <div
-          role="tooltip"
-          className="mt-2 text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground"
-        >
-          {preview}
-        </div>
-      ) : null}
     </article>
   );
 }

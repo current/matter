@@ -51,7 +51,7 @@ vi.mock(import("./settingsLayout"), async (original) => ({
   )) as never,
 }));
 
-import { MatterDelegationSettings } from "./MatterDelegationSettings";
+import { MatterDecisionInboxSetting, MatterDelegationSettings } from "./MatterDelegationSettings";
 
 function entry(id: string, displayName: string, enabled = true): ProviderInstanceEntry {
   return {
@@ -70,7 +70,12 @@ const ENTRIES = [
 
 async function setup() {
   state.settings = DEFAULT_UNIFIED_SETTINGS;
-  const content = () => <MatterDelegationSettings entries={ENTRIES} disabled={false} />;
+  const content = () => (
+    <>
+      <MatterDelegationSettings entries={ENTRIES} disabled={false} />
+      <MatterDecisionInboxSetting disabled={false} />
+    </>
+  );
   const screen = await render(content(), { router: false });
   state.updateSettings.mockReset().mockImplementation((patch) => {
     state.settings = { ...state.settings, ...patch } as typeof DEFAULT_UNIFIED_SETTINGS;
@@ -80,6 +85,18 @@ async function setup() {
 }
 
 describe("MatterDelegationSettings", () => {
+  it("opts into prose extraction and resets to off", async () => {
+    await using _screen = await setup();
+    const toggle = page.getByRole("switch", { name: "Decision inbox" });
+    await expect.element(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect.element(toggle).toBeChecked();
+    await page.getByRole("button", { name: "Reset decision inbox to default" }).click();
+    expect(state.updateSettings).toHaveBeenLastCalledWith({
+      decisionInboxProseExtractionEnabled: false,
+    });
+    await expect.element(toggle).not.toBeChecked();
+  });
   it("is on by default and lists enabled instances in the delegation pool", async () => {
     await using _screen = await setup();
     await expect

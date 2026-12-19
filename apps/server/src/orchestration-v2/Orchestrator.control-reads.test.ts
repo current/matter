@@ -2,6 +2,7 @@ import { makeDecisionInbox } from "../matter/decisions/MatterDecisionInboxServic
 import { MatterPredictionRunner } from "../matter/composerPredictions/MatterPredictionRunner.ts";
 import { MatterOrchestratorService } from "../matter/orchestrator/MatterOrchestratorService.ts";
 import { layerTest as settingsLayer } from "../serverSettings.ts";
+import { card } from "../matter/decisions/structuredDecisions.ts";
 import { decisionGuard, currentSource } from "../matter/decisions/decisionGuard.ts";
 import * as NodeSqlite from "node:sqlite";
 
@@ -4675,6 +4676,29 @@ it.effect(
         extracted?.options.map((o) => o.replyText),
         ["Yes", "No"],
       );
+      yield* sql`UPDATE orchestration_v2_projection_runs SET status='waiting' WHERE run_id=${runId}`;
+      assert.isNull(yield* currentSource(sql, threadId, runId));
+      assert.deepEqual((yield* inbox.read).decisions, []);
+      yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE run_id=${runId}`;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const parent = yield* projections.findThread(threadId);
+      assert.isNotNull(parent);
+      for (const kind of ["secret_request", "link_request", "proposed_plan"] as const) {
+        assert.deepEqual(
+          card(parent!, { kind }, "item", "revision", "now", "review").allowedActions,
+          ["open", "snooze"],
+        );
+      }
+      const child = ThreadId.make("thread:decision-child");
+      yield* createSpokenThread(child, "decision-child");
+      yield* giveRun(child, "decision-child", "running");
+      yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json=json_set(payload_json,'$.lineage.parentThreadId',${threadId},'$.lineage.rootThreadId',${threadId}) WHERE thread_id=${child}`;
+      for (const kind of ["secret_request", "link_request"]) {
+        yield* sql`INSERT INTO orchestration_v2_projection_turn_items(turn_item_id,thread_id,run_id,ordinal,type,status,updated_at,payload_json)
+          VALUES ('private',${child},'run:decision-child',1,${kind},'waiting','2','{}')`;
+        assert.isNull(yield* currentSource(sql, threadId, runId));
+        yield* sql`DELETE FROM orchestration_v2_projection_turn_items WHERE turn_item_id='private'`;
+      }
       const first = yield* currentSource(sql, threadId, runId);
       assert.isNotNull(first);
       const send = spokenSend(threadId, "decision-reply");
@@ -4693,7 +4717,12 @@ it.effect(
       );
       const current = yield* currentSource(sql, threadId, runId);
       assert.isNotNull(current);
-      yield* dispatch(current!.revision);
+      const accepted = yield* dispatch(current!.revision);
+      assert.isTrue(
+        accepted.storedEvents.some(
+          ({ event }) => event.type === "run.created" && event.payload.status !== "queued",
+        ),
+      );
       assert.isTrue((yield* dispatch(current!.revision)).replayed);
       assert.isNull(yield* currentSource(sql, threadId, runId));
     }).pipe(Effect.provide(layerTest)),

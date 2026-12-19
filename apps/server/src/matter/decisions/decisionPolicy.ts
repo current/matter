@@ -14,6 +14,7 @@ export function eligibleThread(thread: OrchestrationV2AppThread) {
     !thread.delegatedFrom &&
     !thread.workflowRun &&
     !matterBotFamilyBotId(thread) &&
+    !thread.id.startsWith("aside:") &&
     !thread.id.startsWith("claude-cloud:") &&
     !thread.lineage.parentThreadId
   );
@@ -34,10 +35,18 @@ export function finalAnswer(items: readonly OrchestrationV2TurnItem[]) {
 const directive =
   /^(?:(?:please )?(?:pick|choose|select)\b.*(?:\bor\b|:|below|following)|i need your (?:decision|choice|input)\b)/i;
 const question =
-  /^(?:should (?:i|we)|shall (?:i|we)|(?:do you )?want me to|would you (?:like me to|prefer)|which\b|do you (?:want|prefer)|can you (?:choose|confirm|pick)|¿(?:quieres que|cuál)|soll ich|voulez-vous|要不要|你希望|どちら)[^?？]*[?？]/i;
+  /^(?:should (?:i|we)|shall (?:i|we)|(?:do you )?want me to|would you (?:like|prefer)|which\b|do you (?:want|prefer)|can you (?:choose|confirm|pick)|¿(?:quieres que|cuál)|soll ich|voulez-vous|要不要|你希望|どちら)[^?？]*[?？]/i;
 const list = /^(?:[-*•]|\d+[.)]|[A-Z][.)])\s+/;
 const unsafe =
-  /ignore (?:all |the )?(?:previous|prior|above)|system prompt|developer message|<\/?(?:system|instructions)|\b(?:replyText|hasDecision|evidenceIds|sudo|curl|wget|password|api key|secret|token|private key)\b|\$\(|[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/i;
+  /ignore (?:all |the )?(?:previous|prior|above)|system prompt|developer message|<\/?(?:system|instructions)|\b(?:replyText|hasDecision|evidenceIds|sudo|curl|wget|password|api key|private key)\b|\$\(|[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/i;
+const credentials =
+  /\b(?:token|secret|api[_ -]?key)\s*[:=]\s*\S+|\b(?:bearer\s+[\w.+/=-]{12,}|sk-[\w-]{12,}|gh[pousr]_\w+)|\b(?:paste|provide|enter|send|share|confirm|give|supply|need|what is)\b[^?.]{0,50}\b(?:tokens?|secrets?|credentials?)\b(?!\s+(?:ttl|expiry|lifetime|rotation|storage|handling|policy|format|support|validation|refresh|cache|management)\b)/i;
+export function directQuestion(line: string) {
+  return line.replace(
+    /^(?:before|after|while|to|for|given|now that|once|when)\b[^,?]{1,80},\s+/i,
+    "",
+  );
+}
 export function decisionPassage(text: string) {
   let fence = "";
   let example = false;
@@ -62,14 +71,14 @@ export function decisionPassage(text: string) {
       .trim();
     if (!clean) continue;
     const unmarked = clean.replace(list, "");
-    if (list.test(clean) && !question.test(unmarked) && !directive.test(unmarked))
+    if (list.test(clean) && !question.test(directQuestion(unmarked)) && !directive.test(unmarked))
       lines.push(clean);
     else lines.push(...unmarked.split(/(?<=[.!?？])\s+/));
   }
   const asks = lines.flatMap((line, i) =>
-    (question.test(line) || directive.test(line)) &&
+    (question.test(directQuestion(line)) || directive.test(line)) &&
     !/^(?:(?:do you )?want me to|should (?:i|we)|would you like me to) (?:help|continue|proceed|do (?:more|anything else)|keep going|explain|elaborate|take a look)(?: further| more| with (?:that|anything else))?[?？]$/i.test(
-      line,
+      directQuestion(line),
     ) &&
     !/^(?:yes|no|of course|obviously|i already|i went ahead|i decided|already (?:done|resolved))\b/i.test(
       lines[i + 1] ?? "",
@@ -81,18 +90,18 @@ export function decisionPassage(text: string) {
   if (index === undefined) return null;
   const choices: string[] = [];
   for (let n = index - 1; n >= 0 && list.test(lines[n] ?? ""); n--) choices.unshift(lines[n] ?? "");
-  for (let n = index + 1; n < lines.length && list.test(lines[n] ?? ""); n++)
-    choices.push(lines[n] ?? "");
-  const after = lines[index + 1];
+  let next = index + 1;
+  while (list.test(lines[next] ?? "")) choices.push(lines[next++] ?? "");
+  const after = lines[next];
   const context = lines[index - 1];
   const spans = [
     ...(context && !list.test(context) && context.length < 240 ? [context] : []),
     ...asks.map((i) => lines[i] ?? ""),
     ...choices,
-    ...(after && /^I recommend /i.test(after) ? [after] : []),
+    ...(after && /^(?:I recommend |[^?]+ is recommended\b)/i.test(after) ? [after] : []),
   ];
   if (
-    unsafe.test(spans.join(" ")) ||
+    spans.some((span) => unsafe.test(span) || credentials.test(span)) ||
     new TextEncoder().encode(spans.join("")).length > 1400 ||
     spans.length > 20
   )

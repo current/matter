@@ -19865,6 +19865,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (command.dispatchMode.type === "start_immediately" ||
         command.dispatchMode.type === "queue_after_active")
     ) {
+      // A capture still makes a completed run queue its successor. Decision replies must start immediately.
+      if ((yield* decisionGuard)?.commandId === command.commandId)
+        yield* awaitLatestRunCapture(command.threadId);
       yield* ensureLaunchWorktree(command);
     }
     const dispatch = threadDispatch.withLock(

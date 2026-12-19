@@ -375,6 +375,14 @@ const SETTINGS_SEARCH_ITEMS = [
     environmentOnly: true,
   },
   {
+    id: "matter-decision-inbox",
+    title: msg("Decision inbox"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("Needs you"), msg("Prose extraction"), msg("Questions")],
+    environmentOnly: true,
+  },
+  {
     id: "matter-multi-provider-delegation",
     title: msg("Multi-provider delegation"),
     to: "/settings/threads",

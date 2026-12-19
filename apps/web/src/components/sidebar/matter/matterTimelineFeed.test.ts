@@ -1,4 +1,11 @@
-import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  type MatterDecision,
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
@@ -7,6 +14,8 @@ import {
   buildTimelineSections,
   isTimelineSectionOpen,
   timelineRaisesHand,
+  withInboxDecisions,
+  matterAttentionQueue,
   timelineRowState,
   shortTimelineBranchLabel,
   visibleTimelineSubagents,
@@ -60,6 +69,29 @@ const shape = (sections: ReturnType<typeof buildTimelineSections>) =>
   sections.map((section) => [section.id, section.items.map((entry) => entry.title)]);
 
 describe("buildTimelineSections", () => {
+  it("counts only blocking decisions for the sidebar and next waiting thread", () => {
+    const chat = { ...item("decisions"), attention: "review" as const, unread: true };
+    const prose = { source: { kind: "prose_decision" }, urgency: "optional" } as MatterDecision;
+    const merge = { source: { kind: "merge_settle" }, urgency: "blocking" } as MatterDecision;
+    const blocking = { ...prose, urgency: "blocking" as const };
+    for (const extra of [
+      [],
+      [blocking],
+      [{ ...blocking, dismissed: true }],
+      [{ ...blocking, snoozedUntil: NOW_ISO }],
+    ]) {
+      const rows = withInboxDecisions([chat], new Map([[chat.key, [prose, merge, ...extra]]]));
+      const raises = extra[0] === blocking;
+      expect(rows[0]?.decisions).toBe(Number(raises));
+      expect(timelineRaisesHand(rows[0]!, new Set())).toBe(raises);
+      expect(matterAttentionQueue(rows, { needsChildParents: new Set(), sort: "updated" })).toEqual(
+        raises ? [chat.key] : [],
+      );
+      expect(buildTimelineSections(rows, options).some((section) => section.id === "needs")).toBe(
+        raises,
+      );
+    }
+  });
   it("leads with what waits on you, then pinned, then what is working", () => {
     const sections = buildTimelineSections(
       [

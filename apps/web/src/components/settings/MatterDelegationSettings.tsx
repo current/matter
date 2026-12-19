@@ -27,7 +27,6 @@ export function MatterDelegationSettings({
   const { scope } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const proseMixed = useScopedSettingsMixed(["decisionInboxProseExtractionEnabled"]);
   const mixed = useScopedSettingsMixed(["mattrMultiProviderDelegation"]);
   const paceMixed = useScopedSettingsMixed(["mattrDelegationBalanceByPace"]);
   const capMixed = useScopedSettingsMixed(["mattrDelegationMaxPerAccount"]);
@@ -41,24 +40,6 @@ export function MatterDelegationSettings({
   const capLabel = (value: number) => (value === 0 ? gt`No limit` : String(value));
   return (
     <>
-      <SettingsRow
-        serverScoped
-        settingKeys={["decisionInboxProseExtractionEnabled"]}
-        mixed={proseMixed}
-        description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
-        control={
-          <Switch
-            disabled={disabled}
-            aria-label={gt`Decision inbox`}
-            mixed={proseMixed}
-            checked={!proseMixed && settings.decisionInboxProseExtractionEnabled}
-            onCheckedChange={(next) =>
-              updateSettings({ decisionInboxProseExtractionEnabled: next })
-            }
-          />
-        }
-        title={gt`Decision inbox`}
-      />
       <SettingsRow
         serverScoped
         settingKeys={[
@@ -169,5 +150,41 @@ export function MatterDelegationSettings({
         ) : null}
       </SettingsRow>
     </>
+  );
+}
+
+export function MatterDecisionInboxSetting({ disabled }: { disabled: boolean }) {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const proseMixed = useScopedSettingsMixed(["decisionInboxProseExtractionEnabled"]);
+  const defaultValue = DEFAULT_SERVER_SETTINGS.decisionInboxProseExtractionEnabled;
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["decisionInboxProseExtractionEnabled"]}
+      mixed={proseMixed}
+      description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
+      control={
+        <Switch
+          disabled={disabled}
+          aria-label={gt`Decision inbox`}
+          mixed={proseMixed}
+          checked={!proseMixed && settings.decisionInboxProseExtractionEnabled}
+          onCheckedChange={(next) => updateSettings({ decisionInboxProseExtractionEnabled: next })}
+        />
+      }
+      {...searchableSetting("matter-decision-inbox")}
+      resetAction={
+        !disabled &&
+        (proseMixed || settings.decisionInboxProseExtractionEnabled !== defaultValue) ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset decision inbox to default`}
+            onClick={() => updateSettings({ decisionInboxProseExtractionEnabled: defaultValue })}
+          />
+        ) : null
+      }
+    />
   );
 }

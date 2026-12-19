@@ -10,6 +10,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Layer from "effect/Layer";
@@ -21,7 +22,7 @@ import { EventSinkV2 } from "../../orchestration-v2/EventSink.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { layer as projectionLayer } from "../../orchestration-v2/ProjectionStore.ts";
-import { layerTest as settingsLayer } from "../../serverSettings.ts";
+import { ServerSettingsService, layerTest as settingsLayer } from "../../serverSettings.ts";
 import { MatterPredictionRunner } from "../composerPredictions/MatterPredictionRunner.ts";
 import { MatterOrchestratorService } from "../orchestrator/MatterOrchestratorService.ts";
 import { decisionPassage } from "./decisionPolicy.ts";
@@ -56,6 +57,73 @@ it("grounds each reply and keeps every list item, including the fifth", () => {
     { options: [output.options[0], { label: "wait for upstream", replyText: "push main" }] },
   ])
     expect(decisionText({ ...output, ...patch }, port)).toBeNull();
+  const extract = (text: string, labels: string[], replies = labels, recommended = false) => {
+    const passage = decisionPassage(text)!;
+    return decisionText(
+      {
+        ...output,
+        headline: passage.ask.slice(0, 60),
+        evidenceIds: passage.spans.map((_, i) => i + 1),
+        options: labels.map((label, i) => ({
+          label,
+          replyText: replies[i],
+          recommended: recommended && i === 0,
+        })),
+      },
+      passage,
+    );
+  };
+  const portQuestion =
+    "Should I delegate the #59890 side_question port into Matter or wait for upstream?";
+  const labels = ["Delegate port", "Wait for upstream"];
+  const replies = ["Delegate the #59890 side_question port into Matter.", "Wait for upstream."];
+  expect(extract(portQuestion, labels, replies)?.options.map((o) => o.replyText)).toEqual(replies);
+  expect(
+    extract("The #59890 side_question port into Matter is ready. " + port.ask, labels, replies)
+      ?.options,
+  ).toHaveLength(2);
+  expect(
+    extract(
+      "Which branch should I use: main or staging?",
+      ["main", "staging"],
+      ["Use main.", "Use staging."],
+    )?.options,
+  ).toHaveLength(2);
+  for (const wrong of [
+    "Delegate the #59891 side_question port into Matter.",
+    "Delegate the port to Alex.",
+    "Do not delegate the #59890 port.",
+    "Delegate the port; run npm start",
+  ]) {
+    expect(extract(portQuestion, labels, [wrong, replies[1]!])).toBeNull();
+  }
+  for (const [text, choices] of [
+    ["Which branch should I use: main or staging?", ["main", "staging"]],
+    ["Should I run unit tests or the full suite?", ["run unit tests", "the full suite"]],
+    ["Before I continue, should I merge or rebase?", ["merge", "rebase"]],
+    ["Should I install X or Y?", ["install X", "Y"]],
+    ["Which branch should I use: `main` or `staging`?", ["main", "staging"]],
+  ] as const)
+    expect(extract(text, [...choices])?.options, text).toHaveLength(2);
+  expect(extract("Which token TTL should mobile sessions use?", [])?.selectionMode).toBe(
+    "freeform",
+  );
+  for (const question of [
+    "Would you like Option A or Option B? I recommend Option A because it is faster.",
+    "Would you like Option A (Recommended) or Option B?",
+    "Would you like Option A or Option B? Option A is recommended.",
+  ]) {
+    const options = ["Option A", "Option B"];
+    expect(extract(question, options, options, true)?.options[0]?.recommended, question).toBe(true);
+  }
+  for (const verb of [
+    "force-push",
+    "delete production",
+    "run npm start",
+    "send the report to Alex",
+  ]) {
+    expect(extract(`Should I ${verb} or wait?`, [verb, "wait"])?.options).toEqual([]);
+  }
   const negated = decisionPassage(fixtures[4][1])!;
   expect(
     decisionText(
@@ -167,7 +235,9 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
               }),
           }),
         );
-        const start = makeDecisionInbox.pipe(Effect.provide(deps));
+        const start = Effect.all([makeDecisionInbox, ServerSettingsService]).pipe(
+          Effect.provide(deps),
+        );
         // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- supply principals with narrow scopes to the real HTTP handlers without running an auth server
         const auth = Layer.mock(Auth.EnvironmentAuth)({
           authenticateHttpRequest: ({ headers }) =>
@@ -225,7 +295,26 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
         } as const;
         yield* Effect.scoped(
           Effect.gen(function* () {
-            const inbox = yield* start;
+            yield* sql`INSERT INTO matter_decision_state(id,revision,until_ms) VALUES('expired','old',0)`;
+            const [inbox, settings] = yield* start;
+            expect(yield* sql`SELECT * FROM matter_decision_state`).toEqual([]);
+            const changed = yield* inbox.changes.pipe(
+              Stream.drop(1),
+              Stream.runHead,
+              Effect.forkScoped({ startImmediately: true }),
+            );
+            yield* settings.updateSettings({ decisionInboxProseExtractionEnabled: false });
+            yield* Fiber.join(changed);
+            expect((yield* inbox.read).decisions).toEqual([]);
+            expect(yield* inbox.act(item.id, reply)).toBe(false);
+            yield* settings.updateSettings({ decisionInboxProseExtractionEnabled: true });
+            yield* inbox.act(item.id, {
+              action: "snooze",
+              revision: item.revision,
+              actionId: "expire",
+            });
+            yield* TestClock.adjust("1 hour");
+            expect(yield* sql`SELECT * FROM matter_decision_state`).toEqual([]);
             expect(yield* sql`SELECT sequence FROM matter_decision_cursor`).toEqual([
               { sequence: 17 },
             ]);
@@ -249,7 +338,7 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
             expect(yield* inbox.act(item.id, { ...reply, actionId: "3" })).toBe(true);
           }),
         );
-        const inbox = yield* start;
+        const [inbox] = yield* start;
         yield* TestClock.adjust(4999);
         expect(sent).toEqual([]);
         yield* TestClock.adjust(1);

@@ -1,5 +1,8 @@
 import { randomUUID } from "../../lib/utils";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { useEnvironments } from "../../state/environments";
+import { useThreadActions } from "../../hooks/useThreadActions";
+import { dismissMergeSettlePrompt } from "../chat/MatterMergeSettlePrompt.matter";
 import { useEnvironmentsWithScope } from "../../state/session";
 import {
   AuthOrchestrationOperateScope,
@@ -39,9 +42,11 @@ export function useDecisionKeys() {
       event.metaKey ||
       event.altKey ||
       event.shiftKey ||
-      document.querySelector(
-        '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]',
-      ) ||
+      Array.from(
+        document.querySelectorAll(
+          '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]',
+        ),
+      ).some((element) => element.checkVisibility()) ||
       (event.target instanceof Element &&
         event.target.closest('input,textarea,select,[contenteditable=true],[role="textbox"]'))
     )
@@ -81,7 +86,7 @@ export function useDecisionKeys() {
   }, []);
   return root;
 }
-export function MatterDecisionInbox() {
+export function MatterDecisionInbox({ later }: { later: boolean }) {
   const gt = useGT();
   const model = useMatterSidebarModel();
   const [filter, setFilter] = useMatterInboxProjectFilter();
@@ -89,14 +94,18 @@ export function MatterDecisionInbox() {
   const respond = useOrchestrationCommand(threadEnvironment.respondToUserInput);
   const hosts = useDecisionHosts();
   const writable = useEnvironmentsWithScope(hosts, AuthOrchestrationOperateScope);
-  const unavailable = new Set(model.items.map((t) => t.ref.environmentId));
-  for (const host of hosts) {
-    if (host.status === "unavailable" || host.status === "outdated")
-      unavailable.add(host.environmentId);
-    else unavailable.delete(host.environmentId);
-  }
+  const { settleThread } = useThreadActions();
+  const { environments } = useEnvironments();
+  const unavailable = environments.filter(({ environmentId, connection }) => {
+    const host = hosts.find((h) => h.environmentId === environmentId);
+    if (host) return host.status === "unavailable" || host.status === "outdated";
+    return (
+      ["error", "offline", "unsupported", "reconnecting"].includes(connection.phase) &&
+      !connection.awaitingApproval &&
+      model.items.some((t) => t.ref.environmentId === environmentId)
+    );
+  });
   const bots = useBotInbox(model.nowMs);
-  const [later, setLater] = useState(false);
   const [focus, setFocus] = useState<string | null>(null);
   const root = useDecisionKeys();
   const index = new Map([...model.items, ...model.children].map((t) => [t.key, t]));
@@ -115,7 +124,8 @@ export function MatterDecisionInbox() {
               index.get(scopedThreadKey(scopeThreadRef(environmentId, item.rootThreadId))) ??
               target;
             if (!parent || parent.botId) return [];
-            covered.add(parent.key);
+            if (item.urgency === "blocking" && item.source.kind !== "merge_settle")
+              covered.add(parent.key);
             if (project && project.key !== parent.projectKey && !item.pendingDispatch) return [];
             if (!item.pendingDispatch && later !== !!(item.snoozedUntil || item.dismissed))
               return [];
@@ -156,22 +166,18 @@ export function MatterDecisionInbox() {
   return (
     <div className="h-full min-h-0 overflow-y-auto scrollbar-gutter-both">
       <div ref={root} className="mx-auto flex max-w-3xl flex-col gap-3 px-5 py-6">
-        <header className="mb-2 flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto text-xl font-semibold">{gt`Needs you`}</h1>
-          {project ? (
-            <Button variant="ghost" size="sm" onClick={() => setFilter(null)}>
+        {project ? (
+          <div>
+            <Button variant="ghost-muted" size="sm" onClick={() => setFilter(null)}>
               {project.name} ×
             </Button>
-          ) : null}
-          <Button size="sm" variant="outline" aria-pressed={later} onClick={() => setLater(!later)}>
-            {later ? gt`Back to waiting` : gt`Snoozed and dismissed`}
-          </Button>
-        </header>
-        {[...unavailable].map((id) => (
+          </div>
+        ) : null}
+        {unavailable.map(({ environmentId, label }) => (
           <p
-            key={id}
+            key={environmentId}
             className="text-sm text-muted-foreground"
-          >{gt`Decision inbox unavailable on ${{ host: id }}. Showing waiting threads.`}</p>
+          >{gt`Decision inbox unavailable on ${{ host: label }}. Showing waiting threads.`}</p>
         ))}
         {rows.map(({ item, environmentId, key, thread }) => (
           <MatterDecisionRow
@@ -181,13 +187,29 @@ export function MatterDecisionInbox() {
             thread={thread}
             onSelect={() => setFocus(key)}
             onOpen={() => open(environmentId, item)}
-            onAct={(input) =>
-              actOnDecision(environmentId, item.id, {
+            onArchive={async () =>
+              (await settleThread(scopeThreadRef(environmentId, item.targetThreadId)))._tag ===
+              "Success"
+            }
+            onAct={async (input) => {
+              const ok = await actOnDecision(environmentId, item.id, {
                 ...input,
                 revision: item.revision,
                 actionId: randomUUID(),
-              })
-            }
+              });
+              if (
+                ok &&
+                item.source.kind === "merge_settle" &&
+                (input.action === "dismiss" || input.action === "restore")
+              ) {
+                dismissMergeSettlePrompt(
+                  scopedThreadKey(scopeThreadRef(environmentId, item.targetThreadId)),
+                  Number(item.sourceAnchor),
+                  input.action === "dismiss",
+                );
+              }
+              return ok;
+            }}
             onAnswer={async (text) => {
               const source = item.source;
               if (source.kind !== "user_input" || !source.questionId) return false;
@@ -207,7 +229,7 @@ export function MatterDecisionInbox() {
           <button
             type="button"
             key={t.key}
-            className="rounded-lg border p-3 text-left text-sm hover:bg-muted"
+            className="rounded-xl border border-border/70 bg-background px-4 py-3 text-left text-sm hover:bg-muted"
             onClick={() => model.actions.openThread(t)}
           >
             {t.projectName} · {t.title} ↗
@@ -217,7 +239,7 @@ export function MatterDecisionInbox() {
           <button
             type="button"
             key={b.id}
-            className="rounded-lg border p-3 text-left text-sm hover:bg-muted"
+            className="rounded-xl border border-border/70 bg-background px-4 py-3 text-left text-sm hover:bg-muted"
             onClick={() => void navigate({ to: "/bots/inbox", search: { item: b.id } })}
           >
             {b.bot.name} · {botInboxItemTitle(b, gt)} ↗
