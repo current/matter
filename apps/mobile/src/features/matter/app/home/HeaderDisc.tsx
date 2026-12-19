@@ -13,6 +13,7 @@ import { MatterSpace } from "../ui/tokens";
  */
 export function HeaderDisc({
   ref,
+  touchHandledByParent = false,
   ...props
 }: {
   readonly label: string;
@@ -20,14 +21,39 @@ export function HeaderDisc({
   readonly onPress: () => void;
   readonly children: ReactNode;
   readonly ref?: Ref<ComponentRef<typeof View>>;
+  /** When a parent UI-thread Gesture.Tap owns touch taps, avoid firing a duplicate JS Pressable. */
+  readonly touchHandledByParent?: boolean;
 }) {
-  const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
+  const press = usePressScale({
+    disabled: NATIVE_LIQUID_GLASS_SUPPORTED || touchHandledByParent,
+  });
+  const accessibilityState =
+    props.expanded === undefined ? undefined : { expanded: props.expanded };
+  if (touchHandledByParent) {
+    return (
+      <View
+        ref={ref}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={props.label}
+        accessibilityState={accessibilityState}
+        accessibilityShowsLargeContentViewer
+        accessibilityLargeContentTitle={props.label}
+        onAccessibilityTap={props.onPress}
+        style={styles.target}
+      >
+        <GlassControl radius={MatterSpace.hit / 2} style={styles.disc}>
+          {props.children}
+        </GlassControl>
+      </View>
+    );
+  }
   return (
     <Pressable
       ref={ref}
       accessibilityRole="button"
       accessibilityLabel={props.label}
-      accessibilityState={props.expanded === undefined ? undefined : { expanded: props.expanded }}
+      accessibilityState={accessibilityState}
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={props.label}
       onPress={props.onPress}

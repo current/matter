@@ -42,7 +42,7 @@ import { useChatGround } from "../chat/chatColors";
 import { PageContentWidthContext } from "../navigation/shellChrome";
 import {
   useSidebarFolded,
-  useSidebarFoldStart,
+  useSidebarFoldMeta,
   type SidebarFoldSource,
 } from "../navigation/sidebarFold";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
@@ -53,6 +53,7 @@ import {
 } from "../../../../native/header-shell-items";
 import { useShellPalette } from "../navigation/shellPalette";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
+import { tapHaptic } from "../ui/haptics";
 import { withSteadyClock } from "../ui/steadyClock";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
 import {
@@ -86,11 +87,21 @@ export function prepareSidebarTransition(): void {
 function SidebarPreviousFrame({
   edge,
   from,
+  stageToken,
+  token,
 }: {
   readonly edge: SharedValue<number>;
   readonly from: number;
+  readonly stageToken: SharedValue<number>;
+  readonly token: number;
 }) {
-  const style = useAnimatedStyle(() => ({ opacity: edge.get() === from ? 1 : 0 }));
+  const style = useAnimatedStyle(() => ({
+    opacity:
+      (token === 0 ? stageToken.get() > 0 : stageToken.get() === token) &&
+      Math.abs(edge.get() - from) < 0.01
+        ? 1
+        : 0,
+  }));
   return SidebarTransition ? (
     <Animated.View
       pointerEvents="none"
@@ -175,7 +186,7 @@ export function PushRevealDrawer(props: {
    */
   readonly overlay: ReactNode | null;
   /** Opens or shuts the flat Duo sidebar: the same function every render, as the drags are made once. */
-  readonly requestFold: (open: boolean, start: "tap" | "gesture") => void;
+  readonly requestFold: (open: boolean, start: "tap" | "gesture", uiToken?: number) => void;
   readonly noteSidebarDrag: (dragged: boolean) => void;
 }) {
   const { offset, width, reducedMotion, close } = props.motion;
@@ -331,11 +342,15 @@ export function PushRevealDrawer(props: {
   const splitMotion = split?.motion ?? null;
   const dragsOn = splitMotion !== null && splitting;
   // A shut that a chat taking Home's place asked for waits for that chat's rows before it slides.
-  const foldStart = useSidebarFoldStart(split?.folds ?? null);
+  const foldMeta = useSidebarFoldMeta(split?.folds ?? null);
+  const foldStart = foldMeta.start;
+  const foldUiToken = foldMeta.uiToken;
+  const foldJsVersion = foldMeta.jsVersion;
   const waitOn = typeof foldStart === "object" ? foldStart.chat : null;
   const waits = moving && waitOn !== null && folded;
+  const hasSidebarTransition = SidebarTransition !== null;
   const stage =
-    SidebarTransition !== null &&
+    hasSidebarTransition &&
     moving &&
     dragsOn &&
     (foldStart === "tap" || waits) &&
@@ -346,11 +361,17 @@ export function PushRevealDrawer(props: {
   const splitDrags = useDerivedValue(() => splitDragFrom);
   const [slider] = useState(() => {
     const dragging = makeMutable(false);
-    // Where the edge's motion heads, and where it last settled: the first of a slide's starts wins.
+    // Where the edge's motion heads, and where it last settled: UI-thread tokens prevent stale
+    // JS commits from ever clobbering a newer tap or mid-flight reversal.
     const heading = makeMutable(Number.NaN);
     const settledAt = makeMutable(Number.NaN);
+    const uiToken = makeMutable(0);
+    const startedToken = makeMutable(0);
+    const stageToken = makeMutable(0);
+    const lastJsVersion = makeMutable(0);
     // A slide that waits for the chat taking Home's place to draw its rows.
     const pending = makeMutable(Number.NaN);
+    const pendingToken = makeMutable(0);
     const requested = makeMutable(false);
     const start = makeMutable(0);
     const settle = (at: number) =>
@@ -365,6 +386,8 @@ export function PushRevealDrawer(props: {
       heading.set(to);
       settledAt.set(Number.NaN);
       pending.set(Number.NaN);
+      pendingToken.set(0);
+      stageToken.set(0);
       // A fold turned back on its way keeps its momentum.
       edge.set(
         withSteadyClock(
@@ -382,18 +405,110 @@ export function PushRevealDrawer(props: {
         ),
       );
     };
-    const startSlide = (to: number, wait: boolean, stage = false) => {
+    const toggleTo = (nextOpen: boolean) => {
       "worklet";
       if (dragging.get()) return;
+      const width = openAt.get();
+      if (width <= 0) return;
+      const currentHeading = heading.get();
+      const to = nextOpen ? width : 0;
+      const token = uiToken.get() + 1;
+      uiToken.set(token);
+      pending.set(Number.NaN);
+      pendingToken.set(0);
+      if (reduced.get()) {
+        stageToken.set(0);
+        heading.set(to);
+        settledAt.set(to);
+        cancelAnimation(edge);
+        edge.set(to);
+        runOnJS(requestFold)(nextOpen, "tap", token);
+        return;
+      }
+      const atRest =
+        !Number.isNaN(currentHeading) &&
+        settledAt.get() === currentHeading &&
+        Math.abs(edge.get() - currentHeading) < 0.5;
+      if (atRest && hasSidebarTransition) {
+        // Clean tap from rest: stage behind the pre-tap snapshot so transcript relayout never
+        // flashes vertically, then begin sliding on the commit's first refresh (with a short
+        // UI-thread watchdog so a busy JS thread can never stall it).
+        heading.set(to);
+        stageToken.set(token);
+        runOnJS(requestFold)(nextOpen, "tap", token);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  if (uiToken.get() === token && settledAt.get() === currentHeading) {
+                    slideTo(to, 0);
+                  }
+                });
+              });
+            });
+          });
+        });
+        return;
+      }
+      // Mid-flight or rapid reversal: start sliding immediately on the UI thread with zero delay,
+      // continuous spring velocity, and no snapshot overlay.
+      slideTo(to, 0);
+      runOnJS(requestFold)(nextOpen, "gesture", token);
+    };
+    const startSlide = (
+      to: number,
+      wait: boolean,
+      stage = false,
+      commitUiToken = 0,
+      commitJsVersion = 0,
+    ) => {
+      "worklet";
+      if (dragging.get()) return;
+      if (commitUiToken > 0) {
+        // Ignore any stale React commit superseded by a newer UI-thread tap or drag.
+        if (uiToken.get() !== commitUiToken) return;
+        if (heading.get() === to && settledAt.get() === to) {
+          runOnJS(settle)(to);
+          return;
+        }
+        if (startedToken.get() === commitUiToken) return;
+        startedToken.set(commitUiToken);
+        if (stageToken.get() !== commitUiToken) {
+          if (heading.get() !== to) slideTo(to, 0);
+          return;
+        }
+        const from = settledAt.get();
+        if (!stage || Number.isNaN(from)) {
+          slideTo(to, 0);
+          return;
+        }
+        requestAnimationFrame(() => {
+          if (uiToken.get() === commitUiToken && settledAt.get() === from) {
+            slideTo(to, 0);
+          }
+        });
+        return;
+      }
+      if (commitJsVersion > 0 && commitJsVersion <= lastJsVersion.get()) {
+        if (heading.get() === to && settledAt.get() === to) runOnJS(settle)(to);
+        return;
+      }
+      if (commitJsVersion > 0) lastJsVersion.set(commitJsVersion);
       if (heading.get() === to) {
         pending.set(Number.NaN);
-        // A released drag already heads there, or this commit's other start began it. A spring
-        // that settled before the commit landed settles it now.
+        pendingToken.set(0);
         if (settledAt.get() === to) runOnJS(settle)(to);
         return;
       }
+      const token = uiToken.get() + 1;
+      uiToken.set(token);
+      startedToken.set(token);
       if (wait) {
+        heading.set(to);
+        stageToken.set(stage ? token : 0);
         pending.set(to);
+        pendingToken.set(token);
         return;
       }
       const from = settledAt.get();
@@ -401,13 +516,10 @@ export function PushRevealDrawer(props: {
         slideTo(to, 0);
         return;
       }
-      // UIKit delivers a late display link during the rewrap, then one as it commits the
-      // new layers. Start on the next refresh, unless a gesture or posture took over.
       heading.set(to);
+      stageToken.set(token);
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (heading.get() === to && settledAt.get() === from) slideTo(to, 0);
-        });
+        if (uiToken.get() === token && settledAt.get() === from) slideTo(to, 0);
       });
     };
     /** The chat the slide waited for has drawn its rows, and UIKit has mounted them. */
@@ -415,20 +527,45 @@ export function PushRevealDrawer(props: {
       "worklet";
       // Let UIKit finish the row and bar mounts before the first spring tick.
       requestAnimationFrame(() => {
-        if (pending.get() !== to) return;
+        if (pending.get() !== to || pendingToken.get() !== uiToken.get()) return;
         pending.set(Number.NaN);
-        startSlide(to, false);
+        pendingToken.set(0);
+        slideTo(to, 0);
       });
     };
-    const placeAt = (to: number, settled: boolean, posture: boolean) => {
+    const placeAt = (
+      to: number,
+      settled: boolean,
+      posture: boolean,
+      commitUiToken = 0,
+      commitJsVersion = 0,
+    ) => {
       "worklet";
       // A turn or a fold of the device takes the edge from a drag under way.
-      if (posture) dragging.set(false);
+      if (posture) {
+        dragging.set(false);
+        uiToken.set(uiToken.get() + 1);
+        stageToken.set(0);
+      } else if (commitUiToken > 0 && uiToken.get() !== commitUiToken) {
+        // Ignore stale commits superseded by a newer UI-thread tap or drag.
+        return;
+      } else if (
+        commitUiToken === 0 &&
+        uiToken.get() > 0 &&
+        (commitJsVersion === 0 || commitJsVersion <= lastJsVersion.get())
+      ) {
+        return;
+      }
+      if (commitUiToken === 0 && commitJsVersion > 0) {
+        lastJsVersion.set(commitJsVersion);
+      }
       if (settled) runOnJS(settle)(to);
       if (dragging.get() || (heading.get() === to && !settled && !posture)) return;
       heading.set(to);
       settledAt.set(to);
       pending.set(Number.NaN);
+      pendingToken.set(0);
+      stageToken.set(0);
       cancelAnimation(edge);
       edge.set(to);
     };
@@ -437,15 +574,19 @@ export function PushRevealDrawer(props: {
       "worklet";
       const open = drawerSettlesOpen(edge.get(), velocity, openAt.get());
       const to = open ? openAt.get() : 0;
+      const changed = open !== requested.get();
+      const token = changed ? uiToken.get() + 1 : uiToken.get();
+      if (changed) uiToken.set(token);
       dragging.set(false);
       if (reduced.get()) {
+        stageToken.set(0);
         heading.set(to);
         settledAt.set(to);
         edge.set(withTiming(to, DRAWER_REDUCED_TIMING));
       } else {
         slideTo(to, velocity);
       }
-      if (open !== requested.get()) runOnJS(requestFold)(open, "gesture");
+      if (changed) runOnJS(requestFold)(open, "gesture", token);
     };
     // On the flat Duo the page's edge follows a drag 1:1. The fold is asked for as it starts, so the page
     // rewraps while the finger moves, and asked back if the release settles the other way. Every
@@ -469,15 +610,19 @@ export function PushRevealDrawer(props: {
         })
         .onStart((event) => {
           if (on === "sidebar") runOnJS(noteSidebarDrag)(true);
+          const token = uiToken.get() + 1;
+          uiToken.set(token);
           dragging.set(true);
           cancelAnimation(edge);
           heading.set(Number.NaN);
           settledAt.set(Number.NaN);
           pending.set(Number.NaN);
+          pendingToken.set(0);
+          stageToken.set(0);
           start.set(edge.get() - event.translationX);
           const open = event.translationX > 0;
           requested.set(open);
-          runOnJS(requestFold)(open, "gesture");
+          runOnJS(requestFold)(open, "gesture", token);
           runOnJS(dismissKeyboard)();
         })
         .onUpdate((event) => {
@@ -492,20 +637,31 @@ export function PushRevealDrawer(props: {
           // it is nearer.
           if (dragging.get()) releaseDrag(0);
         });
-    // The second tap of a double tap on the toggle turns the slide back on the UI thread, as the
-    // tap lifts: a JS press waited out the commit the first tap's fold set off.
-    const turnBack = Gesture.Tap()
-      .maxDuration(400)
+    // Single authoritative UI-thread tap handler on the toggle: handles both first taps and rapid
+    // mid-flight reversals without competing with a JS Pressable or a teleporting overlay.
+    const toggleTap = Gesture.Tap()
+      .maxDuration(500)
+      .maxDeltaX(24)
+      .maxDeltaY(24)
+      .shouldCancelWhenOutside(false)
       .onEnd(() => {
-        const to = heading.get();
-        if (dragging.get() || Number.isNaN(to) || settledAt.get() === to) return;
-        const open = to === 0;
-        slideTo(open ? openAt.get() : 0, 0);
-        runOnJS(requestFold)(open, "gesture");
+        if (dragging.get()) return;
+        const width = openAt.get();
+        if (width <= 0) return;
+        const currentHeading = heading.get();
+        const currentlyOpen = Number.isNaN(currentHeading)
+          ? edge.get() >= width / 2
+          : currentHeading > 0.5;
+        runOnJS(tapHaptic)();
+        toggleTo(!currentlyOpen);
       });
-    const tapClose = Gesture.Tap().onEnd(() => {
-      runOnJS(requestFold)(false, "tap");
-    });
+    const tapClose = Gesture.Tap()
+      .maxDuration(500)
+      .onEnd(() => {
+        if (dragging.get()) return;
+        if (heading.get() === 0 && settledAt.get() === 0) return;
+        toggleTo(false);
+      });
     return {
       startSlide,
       release,
@@ -513,7 +669,8 @@ export function PushRevealDrawer(props: {
       dragging,
       heading,
       settledAt,
-      turnBack,
+      stageToken,
+      toggleTap,
       pan,
       strip: Gesture.Exclusive(pan("strip"), tapClose),
     };
@@ -538,10 +695,10 @@ export function PushRevealDrawer(props: {
     // the fallback, which a busy JS thread holds back past that mount.
     runOnUI(() => {
       "worklet";
-      if (slide) startSlide(target, waits, stage);
-      else placeAt(target, settled, posture);
+      if (slide) startSlide(target, waits, stage, foldUiToken, foldJsVersion);
+      else placeAt(target, settled, posture, foldUiToken, foldJsVersion);
     })();
-  }, [slider, target, moving, reducedMotion, known, waits, stage]);
+  }, [slider, target, moving, reducedMotion, known, waits, stage, foldUiToken, foldJsVersion]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a slide that waits for the chat taking Home's place starts on the UI thread once UIKit has mounted its rows
   useEffect(() => {
     if (!waits || waitOn === null) return;
@@ -571,7 +728,7 @@ export function PushRevealDrawer(props: {
   const slideTarget = target;
   const startSlideOnMount = () => {
     "worklet";
-    slider.startSlide(slideTarget, waits, stage);
+    slider.startSlide(slideTarget, waits, stage, foldUiToken, foldJsVersion);
     return {
       initialValues: { opacity: 0 },
       animations: { opacity: withTiming(0, { duration: 0 }) },
@@ -580,7 +737,7 @@ export function PushRevealDrawer(props: {
   // On the flat Duo the strip of page the sidebar pushed aside closes it: placed wherever the edge stands
   // aside or a drag holds it, so the detector a drag starts on stays for the whole drag (a fold
   // asked for as it starts would otherwise unmount it under the finger), and off the page at rest.
-  const { dragging, heading, settledAt } = slider;
+  const { dragging, stageToken } = slider;
   const stripLive = () => {
     "worklet";
     return dragging.get() || edge.get() > 0.5;
@@ -591,15 +748,6 @@ export function PushRevealDrawer(props: {
     return {
       width: live ? Math.max(0, shellWidth - x) : 0,
       transform: [{ translateX: x }],
-    };
-  });
-  // While the edge slides, where the toggle was as it began: a second tap there turns it back.
-  const toggleLeft = split?.toggle.left ?? 0;
-  const toggleSpotStyle = useAnimatedStyle(() => {
-    const to = heading.get();
-    const sliding = !dragging.get() && !Number.isNaN(to) && settledAt.get() !== to;
-    return {
-      transform: [{ translateX: sliding ? toggleLeft : -2 * MatterSpace.hit }],
     };
   });
 
@@ -948,24 +1096,29 @@ export function PushRevealDrawer(props: {
         </GestureDetector>
       ) : null}
       {splitMotion && split && !(folded && split.hideToggle) ? (
-        <View style={[styles.toggleSpot, { left: split.toggle.left, top: split.toggle.top }]}>
-          <MenuDisc drawer={splitMotion} shown sidebar />
-        </View>
-      ) : null}
-      {dragsOn && split && !(folded && split.hideToggle) ? (
-        // A second tap where the toggle was as the slide began turns the fold back, as the toggle
-        // would, rather than landing on what slid under it (the sidebar's Search).
-        <GestureDetector gesture={slider.turnBack}>
-          <Animated.View
-            hitSlop={8}
-            style={[styles.toggleSpot, { top: split.toggle.top }, toggleSpotStyle]}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        </GestureDetector>
+        dragsOn ? (
+          <GestureDetector gesture={slider.toggleTap}>
+            <View
+              hitSlop={8}
+              style={[styles.toggleSpot, { left: split.toggle.left, top: split.toggle.top }]}
+            >
+              <MenuDisc drawer={splitMotion} shown sidebar touchHandledByParent />
+            </View>
+          </GestureDetector>
+        ) : (
+          <View style={[styles.toggleSpot, { left: split.toggle.left, top: split.toggle.top }]}>
+            <MenuDisc drawer={splitMotion} shown sidebar />
+          </View>
+        )
       ) : null}
       {stage && held.from !== null ? (
-        <SidebarPreviousFrame key={`previous-${held.slide}`} edge={edge} from={held.from} />
+        <SidebarPreviousFrame
+          key={`previous-${held.slide}`}
+          edge={edge}
+          from={held.from}
+          stageToken={stageToken}
+          token={foldUiToken}
+        />
       ) : null}
       {splitting && moving && !reducedMotion ? (
         <Animated.View

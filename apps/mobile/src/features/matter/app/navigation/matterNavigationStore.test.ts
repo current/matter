@@ -73,14 +73,19 @@ describe("parseStoredMatterNavigation", () => {
 describe("isHomeNavigation", () => {
   const home = { value: "home", zen: false, bot: false } as const;
 
-  it("applies on an iPhone while chosen alone", () => {
+  it("applies on an iPhone while chosen alone, or on the folded Duo cover screen under Sidebar", () => {
     expect(isHomeNavigation(home, false)).toBe(true);
     expect(isHomeNavigation({ ...home, value: "sidebar" }, false)).toBe(false);
+    expect(isHomeNavigation({ ...home, value: "sidebar" }, false, true)).toBe(true);
+    expect(isHomeNavigation({ ...home, value: "tabs" }, false, true)).toBe(false);
   });
 
   it("gives way to Zen and the Glass Bar, and never applies on an iPad", () => {
     expect(isHomeNavigation({ ...home, zen: true }, false)).toBe(false);
     expect(isHomeNavigation({ ...home, bot: true }, false)).toBe(false);
+    expect(isHomeNavigation({ ...home, value: "sidebar", zen: true }, false, true)).toBe(false);
+    expect(isHomeNavigation({ ...home, value: "sidebar", bot: true }, false, true)).toBe(false);
     expect(isHomeNavigation(home, true)).toBe(false);
+    expect(isHomeNavigation({ ...home, value: "sidebar" }, true, true)).toBe(false);
   });
 });

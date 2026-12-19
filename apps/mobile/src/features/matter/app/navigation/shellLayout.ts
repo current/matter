@@ -110,6 +110,23 @@ export function isSplitShell(input: Box & { readonly isPad: boolean }): boolean 
   return Math.min(input.width, input.height) >= DUO_INNER_SIDE;
 }
 
+/**
+ * Whether the window is the iPhone Duo's folded outer cover display (or a narrow vertical-bar
+ * pane): compact width on a hinged device, where a half-open sidebar drawer wouldn't fit.
+ */
+export function isDuoCoverScreen(input: {
+  readonly window: Box;
+  readonly isPad: boolean;
+  readonly metrics: NativeLayoutMetrics | null;
+}): boolean {
+  if (input.isPad || isSplitShell({ ...input.window, isPad: input.isPad })) return false;
+  return (
+    input.metrics?.hasHinge === true ||
+    input.metrics?.verticalBarEdge === "left" ||
+    input.metrics?.verticalBarEdge === "right"
+  );
+}
+
 function railOf(input: ShellLayoutInput): "left" | "right" | null {
   const edge = input.metrics?.verticalBarEdge;
   if (edge === "left" || edge === "right") return edge;

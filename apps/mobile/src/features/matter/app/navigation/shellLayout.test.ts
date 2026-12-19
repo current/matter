@@ -4,6 +4,7 @@ import type { NativeLayoutMetrics, ReservedRegion } from "../../../../lib/reserv
 import { displayCornerRadius } from "../home/homeLayout";
 import {
   duoSpread,
+  isDuoCoverScreen,
   isSplitShell,
   matterShellLayout,
   tabletopBarOpacity,
@@ -189,6 +190,36 @@ describe("isSplitShell", () => {
     expect(isSplitShell({ width: 678, height: 466, isPad: false })).toBe(false);
     expect(isSplitShell({ width: 669, height: 951, isPad: false })).toBe(true);
     expect(isSplitShell({ width: 475, height: 669, isPad: false })).toBe(false);
+  });
+});
+
+describe("isDuoCoverScreen", () => {
+  it("matches only the Duo's compact folded display and never unfolded poses, phones, or iPads", () => {
+    expect(isDuoCoverScreen(closedPortrait)).toBe(true);
+    expect(isDuoCoverScreen(closedLandscapeLeft)).toBe(true);
+    expect(isDuoCoverScreen(closedLandscapeRight)).toBe(true);
+    expect(isDuoCoverScreen(splitViewLeft)).toBe(true);
+    expect(isDuoCoverScreen(book)).toBe(false);
+    expect(isDuoCoverScreen(halfOpenBook)).toBe(false);
+    expect(isDuoCoverScreen(portrait)).toBe(false);
+    expect(isDuoCoverScreen(tabletop)).toBe(false);
+    expect(
+      isDuoCoverScreen({
+        window: { width: 440, height: 956 },
+        isPad: false,
+        metrics: {
+          width: 440,
+          height: 956,
+          hasHinge: false,
+          horizontalSizeClass: "compact",
+          verticalBarEdge: "none",
+          safeArea: { top: 59, right: 0, bottom: 34, left: 0 },
+          reservedRegions: [],
+        },
+      }),
+    ).toBe(false);
+    expect(isDuoCoverScreen({ ...closedPortrait, isPad: true })).toBe(false);
+    expect(isDuoCoverScreen({ ...closedPortrait, metrics: null })).toBe(false);
   });
 });
 

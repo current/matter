@@ -78,6 +78,8 @@ export function MenuDisc(props: {
   readonly shown: boolean;
   /** Split and tabletop know this is the sidebar even before the native hinge metrics arrive. */
   readonly sidebar?: boolean;
+  /** When a parent UI-thread tap gesture drives rapid toggles, keep only VoiceOver activation. */
+  readonly touchHandledByParent?: boolean;
 }) {
   const gt = useGT();
   const palette = useShellPalette();
@@ -110,6 +112,7 @@ export function MenuDisc(props: {
     <View>
       <HeaderDisc
         ref={disc}
+        touchHandledByParent={props.touchHandledByParent}
         label={
           sidebar
             ? [revealed ? gt`Hide Sidebar` : gt`Show Sidebar`, badged ? needsYouText : null]

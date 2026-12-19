@@ -43,9 +43,21 @@ function storedMode(value: unknown): MatterNavigationMode {
   return value === "tabs" || value === "home" ? value : "sidebar";
 }
 
-/** Whether the Home navigation applies: chosen, without Zen or the Glass Bar, and not on an iPad. */
-export function isHomeNavigation(choice: NavigationChoice, isPad: boolean): boolean {
-  return choice.value === "home" && !choice.zen && !choice.bot && !isPad;
+/**
+ * Whether the Home navigation applies: chosen explicitly, or automatically on the folded Duo
+ * cover screen under Sidebar navigation, without Zen or the Glass Bar, and never on an iPad.
+ */
+export function isHomeNavigation(
+  choice: NavigationChoice,
+  isPad: boolean,
+  duoCover = false,
+): boolean {
+  return (
+    !choice.zen &&
+    !choice.bot &&
+    !isPad &&
+    (choice.value === "home" || (choice.value === "sidebar" && duoCover))
+  );
 }
 
 let snapshot: Snapshot = { ...DEFAULT, loaded: false };

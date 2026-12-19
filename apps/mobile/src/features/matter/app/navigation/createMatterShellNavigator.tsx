@@ -301,12 +301,18 @@ function MatterShellNavigator({
   useLayoutEffect(() => {
     currentFold.current = { foldPosture, foldReduced };
   }, [foldPosture, foldReduced]);
-  const [requestFold] = useState(() => (open: boolean, start: "tap" | "gesture") => {
+  const lastFoldToken = useRef(0);
+  const [requestFold] = useState(() => (open: boolean, start: "tap" | "gesture", uiToken = 0) => {
+    if (uiToken > 0) {
+      if (uiToken < lastFoldToken.current) return;
+      lastFoldToken.current = uiToken;
+    }
     const current = currentFold.current;
     if (open !== folds.get(current.foldPosture)) return;
     if (start === "tap" && !current.foldReduced) prepareSidebarTransition();
+    if (open && KeyboardController.isVisible()) void KeyboardController.dismiss();
     if (current.foldReduced) prepareChatRelayout();
-    folds.set(current.foldPosture, !open, start);
+    folds.set(current.foldPosture, !open, start, uiToken);
   });
   const bookFoldable = wide && layout.collapsible;
   const reveal = drawer.reveal;
@@ -479,8 +485,13 @@ function MatterShellNavigator({
     // Every open, even of the chat already showing, is a new params object.
     if (homeParams) return closeWhenDrawn(homeParams);
   }, [homeParams]);
+  const hasHomePage = state.routes.some((route) => route.name === HOME_PAGE);
   const movePageChat = useEffectEvent((chat: ChatParams) => {
     setHomeChat(undefined);
+    const now = navigation.getState();
+    if (homeNav && now.routes.some((route) => route.name === HOME_PAGE)) {
+      navigation.dispatch({ ...TabActions.jumpTo(HOME_PAGE), target: now.key });
+    }
     if (focused.name === "HomeTab") navigation.navigate("Chat", chat);
   });
   // Under the Home navigation a chat started from New Chat (or moved over the shell from Home's
@@ -502,10 +513,51 @@ function MatterShellNavigator({
       ),
     [screen],
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the stored navigation setting, read from a file, decides placement: under the Tab Bar a chat left in Home's place (a link read before the setting, a switch, an iPad narrowed) moves over the shell, or goes if Home isn't showing
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the stored navigation setting, read from a file, decides placement: under the Tab Bar or folded cover Home navigation, a chat left in Home's place moves over the shell
   useEffect(() => {
-    if (!inPage && selected) movePageChat(selected);
-  }, [inPage, selected]);
+    if (!inPage && selected && (!homeNav || hasHomePage)) movePageChat(selected);
+  }, [inPage, selected, homeNav, hasHomePage]);
+  const enterHomeNav = useEffectEvent(() => {
+    if (!homeNav || selected !== undefined) return;
+    const now = navigation.getState();
+    if (now.routes[now.index]?.name !== "HomeTab") return;
+    if (!now.routes.some((route) => route.name === HOME_PAGE)) return;
+    navigation.dispatch({ ...TabActions.jumpTo(HOME_PAGE), target: now.key });
+  });
+  const wasHomeNav = useRef(homeNav);
+  const pendingHomeNav = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- folding onto the Duo cover screen moves an idle Home screen onto the full-screen HomeNavPage once ChatsTab joins the navigator
+  useEffect(() => {
+    if (!wasHomeNav.current && homeNav) pendingHomeNav.current = true;
+    if (!homeNav) pendingHomeNav.current = false;
+    wasHomeNav.current = homeNav;
+    if (pendingHomeNav.current && homeNav && hasHomePage) {
+      pendingHomeNav.current = false;
+      enterHomeNav();
+    }
+  }, [homeNav, hasHomePage]);
+  const adoptPushedChat = useEffectEvent(() => {
+    if (!inPage || selected !== undefined) return;
+    const rootState = root.getState();
+    if (!rootState || rootState.routes.length !== 2) return;
+    const top = rootState.routes[1];
+    if (top?.name !== "Chat") return;
+    const params = top.params as ChatParams | undefined;
+    if (!params?.environmentId || !params.threadId) return;
+    navigation.dispatch({
+      ...TabActions.jumpTo("HomeTab", {
+        selected: { environmentId: params.environmentId, threadId: params.threadId },
+      }),
+      target: state.key,
+    });
+    root.dispatch(StackActions.pop());
+  });
+  const wasInPage = useRef(inPage);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- unfolding from the Duo cover screen brings its pushed chat back beside the sidebar
+  useEffect(() => {
+    if (!wasInPage.current && inPage) adoptPushedChat();
+    wasInPage.current = inPage;
+  }, [inPage]);
   // Folding the Duo collapses the split as UIKit collapses a split view: a chat in Home's place
   // stays in view, and Home without one keeps the list, in the drawer, open where the sidebar was.
   const collapseToDrawer = useEffectEvent(() => {
@@ -663,9 +715,16 @@ function MatterShellNavigator({
           ...(pushes ? { titleLeadingReserve: MatterSpace.hit + 12 } : {}),
           ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
         }
-      : deck > 0
-        ? { leading: [], toolbar: [], backOnDeck: true }
-        : null;
+      : pushes
+        ? {
+            leading: [],
+            toolbar: [],
+            backOnDeck: false,
+            titleLeadingReserve: MatterSpace.hit + 12,
+          }
+        : deck > 0
+          ? { leading: [], toolbar: [], backOnDeck: true }
+          : null;
   // Each page takes its own items, so a section on its way out never shows another's Back.
   const withPageBar = (route: (typeof state.routes)[number], content: ReactNode) =>
     homeNav ? (

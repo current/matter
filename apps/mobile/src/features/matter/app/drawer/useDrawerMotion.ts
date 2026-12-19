@@ -105,10 +105,14 @@ export function useDrawerMotion(offset: SharedValue<number>, width: number) {
     };
     if (open) void KeyboardController.dismiss();
     if (open && !reveal.get()) {
+      const myTap = tapCount.current;
       reveal.open(() =>
         runOnUISync(() => {
           "worklet";
-          requestAnimationFrame(() => offset.set(tapSettle(target, reducedMotion, done)));
+          requestAnimationFrame(() => {
+            if (taps.get() !== myTap) return;
+            offset.set(tapSettle(target, reducedMotion, done));
+          });
         }),
       );
       return;
