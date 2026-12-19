@@ -1,10 +1,11 @@
+import { liveAvatarState, matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MatterBot, MatterBotActivity } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import { ActivityIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useNowAfter } from "../../../../hooks/useDeadline";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
 import { Button } from "../../../ui/button";
@@ -78,6 +79,7 @@ export function BotChatHeaderLead({
   bot,
   name,
   activity,
+  run = null,
   status,
   topicTitle,
   meta,
@@ -86,6 +88,7 @@ export function BotChatHeaderLead({
   bot: Pick<MatterBot, "id" | "avatar"> | null;
   name: string;
   activity: MatterBotActivity;
+  run?: EnvironmentThreadShell["latestRun"];
   status: BotStatusLine | null;
   /** The open chat's title, shown where the switcher has no room for it. */
   topicTitle: string | null;
@@ -93,6 +96,22 @@ export function BotChatHeaderLead({
   meta: string;
   switcher: ReactNode;
 }) {
+  const nowMs = useNowAfter(run?.completedAt ? Date.parse(run.completedAt) + 8000 : null);
+  const state =
+    (activity === "idle" || activity === "failed") && run?.completedAt
+      ? liveAvatarState(
+          {
+            settledAtMs: Date.parse(run.completedAt),
+            outcome:
+              run.status === "completed"
+                ? "success"
+                : run.status === "failed"
+                  ? "error"
+                  : "cancelled",
+          },
+          nowMs,
+        )
+      : matterBotAvatarState(activity);
   const showInlineStatus = status !== null && !status.quiet;
   const tooltipText = [status?.quiet ? status.text : null, meta || null]
     .filter(Boolean)
@@ -110,7 +129,7 @@ export function BotChatHeaderLead({
           }
         >
           {bot ? (
-            <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={22} />
+            <MatterBotAvatar avatar={bot.avatar} identity={bot.id} state={state} size={22} />
           ) : null}
           {status ? (
             <span className="block truncate font-medium" data-matter-bot-name="">
@@ -124,7 +143,7 @@ export function BotChatHeaderLead({
               className="flex min-w-0 items-center gap-1.5 truncate"
               data-matter-bot-status=""
               data-tone={status.tone}
-              data-matter-bot-state={matterBotAvatarState(activity)}
+              data-matter-bot-state={state}
               aria-live="polite"
             >
               <span data-matter-bot-status-dot="" aria-hidden="true" />
@@ -139,7 +158,7 @@ export function BotChatHeaderLead({
             <span
               className="sr-only"
               data-matter-bot-status=""
-              data-matter-bot-state={matterBotAvatarState(activity)}
+              data-matter-bot-state={state}
               aria-live="polite"
             >
               {status.text}

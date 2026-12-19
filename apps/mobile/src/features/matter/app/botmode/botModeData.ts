@@ -44,7 +44,7 @@ const GROUNDS = {
 
 export function botModeFace(avatar: MatterBotAvatar, ground: "light" | "dark"): BotModeFace | null {
   if (avatar.kind !== "mascot") return null;
-  const color = botColorHex(avatar.color);
+  const color = botColorHex(avatar.color, ground === "dark");
   return {
     path: shippedBotAvatarShapePath(avatar.shape),
     color,

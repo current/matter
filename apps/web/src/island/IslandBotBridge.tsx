@@ -68,7 +68,7 @@ function botFace(bot: BotIdentity) {
   if (bot.providerId !== "matter") return null;
   const { avatar } = matterBotIdentityFace(bot);
   return avatar.kind === "mascot"
-    ? { shape: avatar.shape, color: matterBotAvatarColorHex(avatar.color) }
+    ? { shape: avatar.shape, color: matterBotAvatarColorHex(avatar.color, true) }
     : null;
 }
 

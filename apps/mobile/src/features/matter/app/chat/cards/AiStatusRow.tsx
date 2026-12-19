@@ -1,3 +1,4 @@
+import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import { useAppActive } from "../../../../../lib/appState";
 import { useIsFocused } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
@@ -332,8 +333,8 @@ function LiveStatus(props: {
               avatar={bot.avatar}
               identity={bot.id}
               size={BOT_AVATAR_SIZE}
-              activity="idle"
-              motion="static"
+              activity="working"
+              state={matterBotAvatarState(phase === "input" ? "needs-you" : "working", phase)}
               ground={ground.hex}
             />
           </View>

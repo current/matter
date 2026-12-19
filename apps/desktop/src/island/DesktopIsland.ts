@@ -1,9 +1,8 @@
 // oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- Electron IPC and modifier handlers (hide fallback, hold delay, drag watch, double-tap timing) run outside Effect fibers.
 import {
   MATTER_BOT_AVATAR_SHAPE_KEYS,
-  MATTER_BOT_AVATAR_VIEWBOX,
-  matterBotAvatarEyeRects,
-  matterBotAvatarShapePath,
+  avatarTree,
+  type SvgNode,
 } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MatterGlobalVoicePresentation } from "@t3tools/contracts";
 import { globalVoiceSessionView } from "../../../../matter/voice-assistant/voiceSessionView.ts";
@@ -190,20 +189,19 @@ export function isNearDropCatch(
   );
 }
 
-// Embed the eight still faces once. Streaming snapshots need only the shape index and colour.
-function botFaces() {
-  const eyes = matterBotAvatarEyeRects()
-    .map(
-      ({ x, y, width, height, rx }) =>
-        `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="#000"/>`,
-    )
-    .join("");
-  return MATTER_BOT_AVATAR_SHAPE_KEYS.map(
-    (_, shape) =>
-      `<svg viewBox="${MATTER_BOT_AVATAR_VIEWBOX}"><path fill="currentColor" d="${matterBotAvatarShapePath(shape)}"/>${eyes}</svg>`,
-  );
+function svgMarkup(node: SvgNode): string {
+  const attributes = Object.entries(node.attrs)
+    .map(([key, value]) => `${key}="${value}"`)
+    .join(" ");
+  return `<${node.tag} ${attributes}>${node.children.map(svgMarkup).join("")}</${node.tag}>`;
 }
-
+function botFaces() {
+  return MATTER_BOT_AVATAR_SHAPE_KEYS.map((_, shape) => {
+    const tree = avatarTree(shape, "currentColor", 96, `island-${shape}`);
+    tree.attrs.viewBox = "14 14 68 68";
+    return svgMarkup(tree);
+  });
+}
 /** What the island renderer may ask the main window to do; main-only actions never pass. */
 const ISLAND_RENDERER_ACTION_TYPES: ReadonlySet<string> = new Set<IslandAction["type"]>([
   "global-voice-control",

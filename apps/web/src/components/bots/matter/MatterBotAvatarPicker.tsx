@@ -1,5 +1,7 @@
+import { useRenderedAppearance } from "../../../hooks/useTheme";
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbp-*` classes come from the fork stylesheet matter/bots.css, which loads outside Tailwind. */
 import {
+  avatarPalette,
   MATTER_BOT_AVATAR_COLORS,
   MATTER_BOT_AVATAR_SHAPE_KEYS,
   matterBotAvatarShapeKey,
@@ -16,10 +18,30 @@ import { MatterBotAvatar } from "./MatterBotAvatar";
 type Mascot = Extract<MatterBotAvatarValue, { kind: "mascot" }>;
 
 const SHAPE_LABELS: Record<MatterBotAvatarShapeKey, string | Msg> = {
+  bean: msg({ context: "bot avatar shape" })`Bean`,
+  egg: msg({ context: "bot avatar shape" })`Egg`,
+  capsule: msg({ context: "bot avatar shape" })`Capsule`,
+  cylinder: msg({ context: "bot avatar shape" })`Cylinder`,
+  gem: msg({ context: "bot avatar shape" })`Gem`,
+  crystal: msg({ context: "bot avatar shape" })`Crystal`,
+  shield: msg({ context: "bot avatar shape" })`Shield`,
+  dome: msg({ context: "bot avatar shape" })`Dome`,
+  arch: msg({ context: "bot avatar shape" })`Arch`,
+  leaf: msg({ context: "bot avatar shape" })`Leaf`,
+  square: msg({ context: "bot avatar shape" })`Square`,
+  sparkle: msg({ context: "bot avatar shape" })`Sparkle`,
+  clover: msg({ context: "bot avatar shape" })`Clover`,
+  flower: msg({ context: "bot avatar shape" })`Flower`,
+  heart: msg({ context: "bot avatar shape" })`Heart`,
+  house: msg({ context: "bot avatar shape" })`House`,
+  star: msg({ context: "bot avatar shape" })`Star`,
+  pumpkin: msg({ context: "bot avatar shape" })`Pumpkin`,
+  turkey: msg({ context: "bot avatar shape" })`Turkey`,
+  snowflake: msg({ context: "bot avatar shape" })`Snowflake`,
   hex: msg({ context: "bot avatar shape" })`Hexagon`,
   wedge: msg({ context: "bot avatar shape" })`Wedge`,
   squircle: msg({ context: "bot avatar shape" })`Rounded square`,
-  tablet: msg({ context: "bot avatar shape" })`Capsule`,
+  tablet: msg({ context: "bot avatar shape" })`Tablet`,
   pebble: msg({ context: "bot avatar shape" })`Pebble`,
   blob: msg({ context: "bot avatar shape" })`Round`,
   teardrop: msg({ context: "bot avatar shape" })`Teardrop`,
@@ -27,6 +49,7 @@ const SHAPE_LABELS: Record<MatterBotAvatarShapeKey, string | Msg> = {
 };
 
 const COLOR_LABELS: Record<MatterBotAvatarColor, string | Msg> = {
+  black: msg({ context: "bot avatar color" })`Black`,
   white: msg({ context: "bot avatar color" })`White`,
   violet: msg({ context: "bot avatar color" })`Violet`,
   green: msg({ context: "bot avatar color" })`Emerald`,
@@ -40,15 +63,6 @@ const COLOR_LABELS: Record<MatterBotAvatarColor, string | Msg> = {
   gray: msg({ context: "bot avatar color" })`Silver`,
 };
 
-export function randomMatterBotAvatar(): Mascot {
-  const colors = MATTER_BOT_AVATAR_COLORS.filter((color) => color.id !== "white");
-  return {
-    kind: "mascot",
-    shape: Math.floor(Math.random() * MATTER_BOT_AVATAR_SHAPE_KEYS.length),
-    color: colors[Math.floor(Math.random() * colors.length)]!.id,
-  };
-}
-
 /** Shape and colour, with the face itself as a live preview: it hops on every pick. */
 export function MatterBotAvatarPicker({
   value,
@@ -60,6 +74,7 @@ export function MatterBotAvatarPicker({
   onChange: (value: Mascot) => void;
 }) {
   const gt = useGT();
+  const dark = useRenderedAppearance() === "dark";
   const m = useMessages();
   return (
     <div className="flex items-center gap-4" data-matter-bot-avatar-picker="">
@@ -103,10 +118,10 @@ export function MatterBotAvatarPicker({
             <ColorSwatch
               key={color.id}
               label={m(COLOR_LABELS[color.id])}
-              color={color.hex}
-              selected={value.color === color.id}
+              color={avatarPalette(color.id, dark).ink}
+              selected={(value.color === "white" ? "black" : value.color) === color.id}
               className="size-5"
-              style={{ background: color.hex }}
+              style={{ background: avatarPalette(color.id, dark).gradient }}
               onSelect={() => onChange({ ...value, color: color.id })}
             />
           ))}

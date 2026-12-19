@@ -1,3 +1,4 @@
+import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { botTemplateExtras } from "@t3tools/client-runtime/matter/bot-templates";
 import {
@@ -75,7 +76,7 @@ import {
 import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
-import { MatterBotAvatarPicker, randomMatterBotAvatar } from "./MatterBotAvatarPicker";
+import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotDefinitionImport } from "./MatterBotDefinitionImport.tsx";
 import { MatterBotTemplateImport } from "./MatterBotTemplateReview";
 import { BotFirstAttachments, MatterBotStarters } from "./MatterBotFirstMessage";
@@ -174,7 +175,8 @@ function NewBotForm({
   const starter = starters[role] ?? "";
   const [files, setFiles] = useState<BotFirstFile[]>([]);
   const [delegate, setDelegate] = useState(false);
-  const [avatar, setAvatar] = useState(randomMatterBotAvatar);
+  const [identity] = useState(() => randomUUID());
+  const [avatar, setAvatar] = useState(() => defaultMatterBotAvatar(identity));
   // The draft a template replaced, so Remove template puts it back.
   const [applied, setApplied] = useState<{
     template: MatterBotTemplate;
@@ -198,7 +200,7 @@ function NewBotForm({
   const form = useRef<HTMLFormElement>(null);
   const sessionId = useEnvironmentSessionId(hostId);
   const model = manual && manual.sessionId === sessionId ? manual.selection : null;
-  const [identity] = useState(() => randomUUID());
+
   const config = useMatterApiConfig(hostId);
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const canOperate = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);

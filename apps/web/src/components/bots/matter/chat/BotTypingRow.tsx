@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` classes come from the fork stylesheet matter/bot-chat.css, which loads outside Tailwind. */
+import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import { useGT, useMessages } from "gt-react";
 import { use } from "react";
 
@@ -82,7 +83,7 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
         <MatterBotAvatar
           avatar={bot.avatar}
           identity={bot.id}
-          activity={needsYou ? "needs-you" : "working"}
+          state={matterBotAvatarState(needsYou ? "needs-you" : "working", shownPhase)}
           size={22}
         />
       </span>

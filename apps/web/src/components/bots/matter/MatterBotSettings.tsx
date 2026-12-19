@@ -1,3 +1,4 @@
+import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
@@ -202,11 +203,7 @@ export function MatterBotSettings({
             <SettingsRow title={gt`Avatar`}>
               <div className="pt-3">
                 <MatterBotAvatarPicker
-                  value={
-                    bot.avatar.kind === "mascot"
-                      ? bot.avatar
-                      : { kind: "mascot", shape: 0, color: "violet" }
-                  }
+                  value={bot.avatar.kind === "mascot" ? bot.avatar : defaultMatterBotAvatar(bot.id)}
                   identity={bot.id}
                   onChange={(avatar) => void patch({ avatar })}
                 />

@@ -89,7 +89,7 @@ export const VoiceBotAvatar = memo(function VoiceBotAvatar(props: {
   const clockActive = !still && faceState !== "muted" && faceState !== "error";
   const seed = shippedHash(props.identity);
 
-  const color = botColorHex(props.avatar.color);
+  const color = botColorHex(props.avatar.color, dark);
   const shapePath = shippedBotAvatarShapePath(props.avatar.shape);
   const backgroundHex = props.ground === "chat" ? chatGround.hex : dark ? "#000000" : "#FFFFFF";
   const eyeColor = botEyeInk(color, {

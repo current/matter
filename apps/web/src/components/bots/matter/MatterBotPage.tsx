@@ -408,7 +408,8 @@ export function MatterBotPage({
     <BotChatHeaderLead
       bot={bot}
       name={name}
-      activity={activity}
+      activity={paused || unavailable ? "offline" : activity}
+      run={chats.shell?.latestRun ?? null}
       status={bot ? status : null}
       topicTitle={chats.selected ? chats.shell?.title || chats.selected.title : null}
       meta={meta}

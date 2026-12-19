@@ -1,3 +1,4 @@
+import { avatarPalette } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MenuAction } from "@react-native-menu/menu";
 import { botRoleGroups, botRoles, type BotRole } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -191,7 +192,28 @@ export function BotAvatarSection(props: {
 }) {
   const gt = useGT();
   const tint = useMatterTint();
+  const dark = useColorScheme() === "dark";
   const shapeNames: Record<(typeof SHIPPED_BOT_AVATAR_SHAPE_KEYS)[number], string> = {
+    bean: gt({ context: "bot avatar shape" })`Bean`,
+    egg: gt({ context: "bot avatar shape" })`Egg`,
+    capsule: gt({ context: "bot avatar shape" })`Capsule`,
+    cylinder: gt({ context: "bot avatar shape" })`Cylinder`,
+    gem: gt({ context: "bot avatar shape" })`Gem`,
+    crystal: gt({ context: "bot avatar shape" })`Crystal`,
+    shield: gt({ context: "bot avatar shape" })`Shield`,
+    dome: gt({ context: "bot avatar shape" })`Dome`,
+    arch: gt({ context: "bot avatar shape" })`Arch`,
+    leaf: gt({ context: "bot avatar shape" })`Leaf`,
+    square: gt({ context: "bot avatar shape" })`Square`,
+    sparkle: gt({ context: "bot avatar shape" })`Sparkle`,
+    clover: gt({ context: "bot avatar shape" })`Clover`,
+    flower: gt({ context: "bot avatar shape" })`Flower`,
+    heart: gt({ context: "bot avatar shape" })`Heart`,
+    house: gt({ context: "bot avatar shape" })`House`,
+    star: gt({ context: "bot avatar shape" })`Star`,
+    pumpkin: gt({ context: "bot avatar shape" })`Pumpkin`,
+    turkey: gt({ context: "bot avatar shape" })`Turkey`,
+    snowflake: gt({ context: "bot avatar shape" })`Snowflake`,
     hex: gt({ context: "bot face shape" })`Hexagon`,
     wedge: gt({ context: "bot face shape" })`Wedge`,
     squircle: gt({ context: "bot face shape" })`Rounded Square`,
@@ -202,6 +224,7 @@ export function BotAvatarSection(props: {
     cloud: gt({ context: "bot face shape" })`Cloud`,
   };
   const colorNames: Record<BotColorId, string> = {
+    black: gt({ context: "bot avatar color" })`Black`,
     white: gt({ context: "bot face color" })`White`,
     violet: gt({ context: "bot face color" })`Violet`,
     green: gt({ context: "bot face color" })`Green`,
@@ -261,7 +284,8 @@ export function BotAvatarSection(props: {
         </View>
         <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={gt`Color`}>
           {BOT_COLOR_LIST.map((color) => {
-            const selected = color.id === props.avatar.color;
+            const selected =
+              color.id === (props.avatar.color === "white" ? "black" : props.avatar.color);
             return (
               <Pressable
                 key={color.id}
@@ -271,7 +295,15 @@ export function BotAvatarSection(props: {
                 onPress={() => pick({ ...props.avatar, color: color.id })}
                 style={[styles.swatchRing, selected ? { borderColor: tint } : null]}
               >
-                <View style={[styles.swatch, { backgroundColor: botColorHex(color.id) }]} />
+                <View
+                  style={[
+                    styles.swatch,
+                    {
+                      backgroundColor: botColorHex(color.id, dark),
+                      experimental_backgroundImage: avatarPalette(color.id, dark).gradient,
+                    },
+                  ]}
+                />
               </Pressable>
             );
           })}

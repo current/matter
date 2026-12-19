@@ -1,3 +1,4 @@
+import { celebrateBot } from "./matterBotAvatarDriver";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { MatterBotArtifact, MatterBotArtifactDetail } from "@t3tools/contracts";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
@@ -301,6 +302,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         );
         status.setData({ share: created.share, canFollowLatest });
         setUrl(created.url);
+        celebrateBot(botId);
       }
       setIncludeEdits(false);
     } catch (cause) {

@@ -1,0 +1,99 @@
+[data-matter-bot-avatar] {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  line-height: 0;
+  vertical-align: middle;
+}
+[data-matter-bot-avatar] > span {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+}
+[data-matter-bot-avatar] svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-matter-bot-avatar] i {
+  position: absolute;
+  right: 0;
+  top: 20%;
+  font-weight: bold;
+  color: currentColor;
+}
+[data-matter-bot-avatar] i:nth-of-type(2) {
+  right: 12%;
+  top: 8%;
+  animation-delay: -800ms;
+}
+[data-matter-bot-avatar] i:nth-of-type(3) {
+  right: 0;
+  top: -4%;
+  animation-delay: -1600ms;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-bot-avatar]:not([data-paused]) {
+    animation: bot-enter 420ms;
+  }
+  [data-matter-bot-avatar][data-state="failed"]:not([data-paused]) {
+    animation: bot-error 2400ms;
+  }
+  [data-matter-bot-avatar][data-state="sleeping"]:not([data-paused]) > span {
+    animation: bot-sleep 2400ms steps(20) infinite;
+  }
+  [data-matter-bot-avatar]:not([data-paused]) i {
+    animation-name: bot-z;
+    animation-duration: 2400ms;
+    animation-timing-function: steps(24);
+    animation-iteration-count: infinite;
+  }
+}
+@keyframes bot-enter {
+  from {
+    transform: rotate(-7deg);
+  }
+  65% {
+    transform: rotate(2deg);
+  }
+  to {
+    transform: rotate(0);
+  }
+}
+@keyframes bot-error {
+  10% {
+    transform: rotate(-9deg);
+  }
+  20% {
+    transform: rotate(7deg);
+    opacity: 0.5;
+  }
+  30% {
+    transform: rotate(-5deg);
+  }
+  40% {
+    transform: rotate(3deg);
+  }
+  50%,
+  100% {
+    transform: rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes bot-sleep {
+  50% {
+    transform: scale(1.04);
+  }
+}
+@keyframes bot-z {
+  from {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-1em);
+    opacity: 0;
+  }
+}

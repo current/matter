@@ -1,3 +1,4 @@
+import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
@@ -87,13 +88,6 @@ function prepareFirstDraft(
   return true;
 }
 
-/** A face to start from, different for each new sheet. */
-function startingAvatar(): MascotAvatar {
-  const colors = ["violet", "green", "orange", "cyan", "blue", "yellow", "magenta"] as const;
-  const seed = Math.floor(Math.random() * 1_000_000);
-  return { kind: "mascot", shape: seed % 8, color: colors[seed % colors.length]! };
-}
-
 /**
  * A new bot, as Contacts adds a contact: name and role first, then its face, then where it runs.
  * Add creates it on its machine and opens its chat.
@@ -148,7 +142,7 @@ function NewBotForm({
   const [delegate, setDelegate] = useState(false);
   const [draft, setDraft] = useState<BotDraft>(() => ({
     name: "",
-    avatar: startingAvatar(),
+    avatar: defaultMatterBotAvatar(identity),
     providerInstanceId: null,
     model: null,
     projectId: null,

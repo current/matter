@@ -25,9 +25,10 @@ export const MATTER_BOT_UPKEEP_PROMPT =
 export const MatterBotAvatar = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("mascot"),
-    shape: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 7 })),
+    shape: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 27 })),
     color: Schema.Literals([
       "white",
+      "black",
       "violet",
       "green",
       "orange",

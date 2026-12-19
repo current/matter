@@ -1,3 +1,4 @@
+import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
 import {
   MatterBotActivity,
   MatterBotAvatar as MatterBotAvatarSchema,
@@ -16,7 +17,7 @@ export function matterBotIdentityFace(bot: BotIdentity) {
   const avatar = bot.metadata["avatar"];
   const activity = bot.metadata["activity"];
   return {
-    avatar: isAvatar(avatar) ? avatar : ({ kind: "mascot", shape: 0, color: "violet" } as const),
+    avatar: isAvatar(avatar) ? avatar : defaultMatterBotAvatar(bot.remoteBotId),
     activity: isActivity(activity) ? activity : "idle",
   };
 }
@@ -30,7 +31,7 @@ export function MatterBotIdentityAvatar({ bot, size, still, className }: BotAvat
       activity={face.activity}
       identity={bot.remoteBotId}
       size={size}
-      still={still}
+      still={still && face.activity === "idle"}
       className={className}
     />
   );

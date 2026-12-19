@@ -1,3 +1,4 @@
+import { computeGroupSlots } from "@t3tools/client-runtime/matter/bot-avatar";
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
 import {
   roomNeedsDiscussionArchive,
@@ -194,12 +195,21 @@ function MatterBotRoomFaces({
   still?: boolean;
 }) {
   return (
-    <span className="mbr-faces" style={{ ["--mbr-face" as string]: `${size}px` }}>
-      {bots.slice(0, 3).map((bot) => (
-        <span key={bot.id} className="mbr-face">
-          <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={size} still={still} />
-        </span>
-      ))}
+    <span style={{ display: "inline-block", position: "relative", width: size, height: size }}>
+      {computeGroupSlots(bots.length, size).map(({ x, y, size: side }, index) => {
+        const bot = bots[index];
+        return bot ? (
+          <span key={bot.id} style={{ position: "absolute", left: x, top: y }}>
+            <MatterBotAvatar
+              avatar={bot.avatar}
+              identity={bot.id}
+              size={side}
+              still={still}
+              isEmphasized={index === 0 && !still && bots.length > 1}
+            />
+          </span>
+        ) : null;
+      })}
     </span>
   );
 }

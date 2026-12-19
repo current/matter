@@ -1,214 +1,226 @@
 import {
-  MATTER_BOT_AVATAR_CENTER,
-  MATTER_BOT_AVATAR_EYES,
-  MATTER_BOT_AVATAR_HOP_MS,
-  MATTER_BOT_AVATAR_LOOK_RADIUS,
-  MATTER_BOT_AVATAR_STEP_MS,
-  MATTER_BOT_AVATAR_STILL_MAX_SIZE,
-  matterBotAvatarBodyOrigin,
-  matterBotAvatarFrame,
-  matterBotAvatarRuns,
-  matterBotAvatarSharedTimeMs,
-  type MatterBotAvatarFrame,
+  createBotMark,
+  makeAppearance,
+  matterBotAvatarShapeKey,
+  shapeToBody,
+  pointerToGaze,
   type MatterBotAvatarState,
-  type MatterBotAvatarTraits,
+  type Poke,
+  type Gaze,
 } from "@t3tools/client-runtime/matter/bot-avatar";
 
-import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
+export function celebrateBot(identity: string) {
+  window.dispatchEvent(new CustomEvent("mattr:bot-published", { detail: identity }));
+}
 
-export interface AvatarEntry {
-  readonly svg: SVGSVGElement;
-  readonly body: SVGGElement;
-  readonly eyes: SVGGElement;
+interface Face {
+  shape: number;
+  ink: string;
   state: MatterBotAvatarState;
-  traits: MatterBotAvatarTraits;
   size: number;
   still: boolean;
-  onScreen: boolean;
-  wokeAtMs: number;
-  hopStartMs: number | null;
-  look: { x: number; y: number } | undefined;
-  drawn: "still" | "moving" | null;
+  isEmphasized: boolean;
+  spinSignal: number;
+  celebrateSignal: number;
+  poke: Poke;
 }
 
-const entries = new Set<AvatarEntry>();
-let frame: number | null = null;
-let lastStepMs = 0;
-let pointer: { x: number; y: number } | null = null;
-let pointerDirty = false;
-let pointerListening = false;
-
-function hopProgress(entry: AvatarEntry, now: number): number | undefined {
-  if (entry.hopStartMs === null) return undefined;
-  const progress = (now - entry.hopStartMs) / MATTER_BOT_AVATAR_HOP_MS;
-  if (progress >= 1) {
-    entry.hopStartMs = null;
-    return undefined;
+export function registerAvatar(
+  host: HTMLElement,
+  canvas: HTMLElement,
+  id: string,
+  identity: string,
+  gazeStyle: "spring" | "smooth",
+  initial: Face,
+) {
+  const media = matchMedia("(prefers-reduced-motion: reduce)");
+  let face = initial;
+  let visible = false;
+  let state = face.state;
+  const mark = createBotMark({
+    id,
+    seed: identity,
+    gazeStyle,
+    state,
+    size: face.size,
+    body: shapeToBody(matterBotAvatarShapeKey(face.shape)),
+    appearance: makeAppearance(face.ink),
+    isPlaying: false,
+    isStatic: face.still || media.matches,
+    isEmphasized: face.isEmphasized,
+    isVisible: false,
+    maxFrameRate: 30,
+  });
+  const detach = mark.attach({ host, canvas });
+  const events = new AbortController();
+  const { signal } = events;
+  let blink = 0,
+    settle = 0,
+    transition = 0,
+    reset = 0,
+    center = 0,
+    typingUntil = 0,
+    lastPerk = -Infinity;
+  const active = () => visible && !document.hidden && !media.matches && !face.still;
+  function scheduleBlink() {
+    clearTimeout(blink);
+    if (active() && state === "idle")
+      blink = window.setTimeout(
+        () => {
+          mark.blink();
+          scheduleBlink();
+        },
+        2800 + Math.random() * 3700,
+      );
   }
-  return progress;
-}
-
-function runs(entry: AvatarEntry, now: number): boolean {
-  return (
-    !entry.still &&
-    matterBotAvatarRuns({
-      state: entry.state,
-      size: entry.size,
-      onScreen: entry.onScreen,
-      reducedMotion: false,
-      nowMs: now,
-      wokeAtMs: entry.wokeAtMs,
-      hopping: entry.hopStartMs !== null,
-    })
-  );
-}
-
-function apply(entry: AvatarEntry, value: MatterBotAvatarFrame) {
-  const origin = matterBotAvatarBodyOrigin(value);
-  entry.body.setAttribute(
-    "transform",
-    `translate(${origin.x + value.bodyX} ${origin.y + value.bodyY}) rotate(${value.bodyRotate}) scale(${value.bodyScaleX} ${value.bodyScaleY}) translate(${-origin.x} ${-origin.y})`,
-  );
-  const cx = MATTER_BOT_AVATAR_CENTER;
-  const cy = MATTER_BOT_AVATAR_EYES.cy;
-  entry.eyes.setAttribute(
-    "transform",
-    `translate(${cx + value.eyeX} ${cy + value.eyeY}) scale(${value.eyeScaleX} ${value.eyeScaleY}) translate(${-cx} ${-cy})`,
-  );
-}
-
-/** Draws the face without motion, once per change. */
-function drawStill(entry: AvatarEntry) {
-  entry.drawn = "still";
-  apply(
-    entry,
-    matterBotAvatarFrame({ state: entry.state, traits: entry.traits, timeMs: 0, still: true }),
-  );
-}
-
-function lookAt(entry: AvatarEntry, now: number) {
-  if (!pointer || (entry.state !== "idle" && entry.state !== "waiting")) {
-    entry.look = undefined;
-    return;
+  function sync() {
+    host.dataset.state = state;
+    host.toggleAttribute("data-paused", !active());
+    mark.setVisible(visible && !document.hidden);
+    mark.update({ isStatic: face.still || media.matches, state, isPlaying: active() });
+    clearTimeout(settle);
+    if (state === "idle" || state === "sleeping")
+      settle = window.setTimeout(() => mark.setPlaying(false), media.matches ? 1 : 1400);
+    scheduleBlink();
   }
-  const rect = entry.svg.getBoundingClientRect();
-  const dx = pointer.x - (rect.left + rect.width / 2);
-  const dy = pointer.y - (rect.top + rect.height / 2);
-  if (Math.hypot(dx, dy) > MATTER_BOT_AVATAR_LOOK_RADIUS) {
-    entry.look = undefined;
-    return;
+  function change(next: MatterBotAvatarState) {
+    clearTimeout(transition);
+    clearTimeout(reset);
+    state = next;
+    sync();
+    const delay =
+      next === "blocked"
+        ? 120000
+        : next === "waking"
+          ? 1600
+          : next === "finished" || next === "failed"
+            ? 8000
+            : 0;
+    if (delay)
+      transition = window.setTimeout(() => change(next === "blocked" ? "drowsy" : "idle"), delay);
   }
-  entry.wokeAtMs = now;
-  const reach = Math.max(rect.width * 2.5, 80);
-  entry.look = { x: dx / reach, y: dy / reach };
-}
-
-function step(time: number) {
-  frame = null;
-  const now = matterBotAvatarSharedTimeMs();
-  const due = time - lastStepMs >= MATTER_BOT_AVATAR_STEP_MS - 1;
-  const checkPointer = pointerDirty && due;
-  if (checkPointer) pointerDirty = false;
-  let moving = false;
-  for (const entry of entries) {
-    if (checkPointer && entry.onScreen && !entry.still) lookAt(entry, now);
-    if (!runs(entry, now)) {
-      if (entry.drawn !== "still") drawStill(entry);
-      continue;
-    }
-    moving = true;
-    if (!due) continue;
-    entry.drawn = "moving";
-    apply(
-      entry,
-      matterBotAvatarFrame({
-        state: entry.state,
-        traits: entry.traits,
-        timeMs: now,
-        hop: hopProgress(entry, now),
-        look: entry.look,
-      }),
+  function express(expression: "happy" | "surprised", duration = 600) {
+    mark.setExpression(expression);
+    clearTimeout(reset);
+    reset = window.setTimeout(
+      () => mark.setExpression(face.isEmphasized ? "surprised" : "neutral"),
+      duration,
     );
   }
-  if (due) lastStepMs = time;
-  if (moving || pointerDirty) frame = requestAnimationFrame(step);
-}
-
-function wakeAvatars() {
-  if (frame === null && typeof requestAnimationFrame !== "undefined")
-    frame = requestAnimationFrame(step);
-}
-
-function onPointerMove(event: PointerEvent) {
-  if (event.pointerType !== "mouse") return;
-  pointer = { x: event.clientX, y: event.clientY };
-  pointerDirty = true;
-  wakeAvatars();
-}
-
-function onPointerLeave() {
-  pointer = null;
-  pointerDirty = true;
-  wakeAvatars();
-}
-
-function syncPointerListener() {
-  const wanted = [...entries].some(
-    (entry) => entry.onScreen && !entry.still && entry.size > MATTER_BOT_AVATAR_STILL_MAX_SIZE,
-  );
-  if (wanted === pointerListening) return;
-  pointerListening = wanted;
-  if (wanted) {
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    document.documentElement.addEventListener("pointerleave", onPointerLeave);
-  } else {
-    window.removeEventListener("pointermove", onPointerMove);
-    document.documentElement.removeEventListener("pointerleave", onPointerLeave);
-    pointer = null;
+  function celebrate() {
+    if (!active()) return;
+    mark.poke("spin", { turns: 2 });
+    mark.poke("bounce");
+    express("happy", 2200);
   }
-}
-
-/**
- * Registers an avatar with the one page-wide loop. `observeVisibleAnimation` marks it running
- * only while it is on screen, the page is visible and motion is allowed.
- */
-export function registerAvatar(entry: AvatarEntry): () => void {
-  entries.add(entry);
-  drawStill(entry);
-  const stopObserving = observeVisibleAnimation(entry.svg);
-  const sync = () => {
-    const onScreen = entry.svg.style.getPropertyValue("--visible-animation-state") === "running";
-    if (onScreen === entry.onScreen) return;
-    entry.onScreen = onScreen;
-    if (onScreen) entry.wokeAtMs = matterBotAvatarSharedTimeMs();
-    syncPointerListener();
-    wakeAvatars();
+  function gaze(point: Gaze, ms: number) {
+    mark.gaze(point);
+    clearTimeout(center);
+    center = window.setTimeout(() => mark.gaze(null), ms);
+  }
+  const observer = new IntersectionObserver((entries) => {
+    visible = entries.at(-1)?.isIntersecting ?? false;
+    sync();
+  });
+  observer.observe(host);
+  media.addEventListener("change", sync, { signal });
+  document.addEventListener("visibilitychange", sync, { signal });
+  host.addEventListener(
+    "click",
+    () => {
+      if (active()) mark.poke(face.poke);
+    },
+    { signal },
+  );
+  host.addEventListener("dblclick", celebrate, { signal });
+  host.addEventListener(
+    "pointerenter",
+    () => {
+      if (active() && state === "idle") express("surprised");
+    },
+    { signal },
+  );
+  if (!initial.still) {
+    window.addEventListener(
+      "mattr:bot-published",
+      (event) => {
+        if (event instanceof CustomEvent && event.detail === identity) celebrate();
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        if (!active() || state === "sleeping" || performance.now() < typingUntil) return;
+        gaze(
+          pointerToGaze(host.getBoundingClientRect(), { x: event.clientX, y: event.clientY }),
+          2500,
+        );
+      },
+      { signal, passive: true },
+    );
+    const composer = (e: Event) =>
+      active() &&
+      host.closest("[data-matter-bot-header]") &&
+      e.target instanceof Element &&
+      e.target.closest("[data-chat-composer-form]");
+    document.addEventListener(
+      "input",
+      (e) => {
+        if (!composer(e) || !(e.target instanceof Element)) return;
+        const field = e.target.getBoundingClientRect();
+        const [x] = pointerToGaze(host.getBoundingClientRect(), {
+          x: field.left + field.width * 0.3,
+          y: field.top,
+        });
+        typingUntil = performance.now() + 1200;
+        gaze([x, -0.2], 1200);
+      },
+      { signal, capture: true },
+    );
+    document.addEventListener(
+      "pointerover",
+      (e) => {
+        if (composer(e) && state === "idle" && performance.now() - lastPerk >= 1500) {
+          lastPerk = performance.now();
+          express("surprised");
+        }
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "submit",
+      (e) => {
+        if (composer(e)) {
+          mark.poke("nod");
+          express("happy");
+        }
+      },
+      { signal, capture: true },
+    );
+  }
+  change(state);
+  return {
+    update(next: Face) {
+      const prev = face;
+      face = next;
+      mark.update({
+        size: face.size,
+        isEmphasized: face.isEmphasized,
+        ...(prev.ink !== face.ink ? { appearance: makeAppearance(face.ink) } : {}),
+        body: shapeToBody(matterBotAvatarShapeKey(face.shape)),
+      });
+      if (prev.state !== next.state)
+        change(next.state === "idle" && prev.state === "sleeping" ? "waking" : next.state);
+      else if (prev.shape !== next.shape || prev.still !== next.still) sync();
+      if (active() && next.spinSignal !== prev.spinSignal) mark.poke("spin");
+      if (next.celebrateSignal !== prev.celebrateSignal) celebrate();
+    },
+    dispose() {
+      events.abort();
+      observer.disconnect();
+      detach();
+      [blink, settle, transition, reset, center].forEach((n) => clearTimeout(n));
+    },
   };
-  const styleObserver = new MutationObserver(sync);
-  styleObserver.observe(entry.svg, { attributes: true, attributeFilter: ["style"] });
-  sync();
-  return () => {
-    styleObserver.disconnect();
-    stopObserving?.();
-    entries.delete(entry);
-    syncPointerListener();
-  };
-}
-
-/** A new state or look: hop (unless this is the first draw) and wake the loop. */
-export function updateAvatar(
-  entry: AvatarEntry,
-  next: Pick<AvatarEntry, "state" | "traits" | "size" | "still">,
-  hop: boolean,
-) {
-  entry.state = next.state;
-  entry.traits = next.traits;
-  entry.size = next.size;
-  entry.still = next.still;
-  const now = matterBotAvatarSharedTimeMs();
-  entry.wokeAtMs = now;
-  if (hop) entry.hopStartMs = now;
-  drawStill(entry);
-  syncPointerListener();
-  wakeAvatars();
 }
