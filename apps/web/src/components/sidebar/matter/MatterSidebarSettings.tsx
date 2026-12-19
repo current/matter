@@ -1,17 +1,23 @@
 import { useGT } from "gt-react";
 
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";
+import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingResetButton, SettingsRow } from "../../settings/settingsLayout";
 import { Switch } from "../../ui/switch";
 import { Checkbox } from "../../ui/checkbox";
 import { MatterProviderMark } from "./MatterRailParts";
 import { pickUsageMeters } from "./matterFinalSidebar.logic";
-import { useMatterHiddenUsageMeters, useMatterTimelineSubagents } from "./matterSidebarStore";
+import {
+  useMatterHiddenUsageMeters,
+  useMatterSubagentStepAlign,
+  useMatterTimelineSubagents,
+} from "./matterSidebarStore";
 
 /** Settings → Appearance rows for the Timeline sidebar; saved on this device. */
 export function MatterSidebarSettings() {
   const gt = useGT();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
+  const [align, setAlign] = useMatterSubagentStepAlign();
   return (
     <>
       <SettingsRow
@@ -35,6 +41,32 @@ export function MatterSidebarSettings() {
           />
         }
       />
+      {showSubagents ? (
+        <SettingsRow
+          id="matter-subagent-step-align"
+          title={gt`Subagent status alignment`}
+          devicePreference
+          resetAction={
+            align === "inline" ? null : (
+              <SettingResetButton
+                ariaLabel={gt`Reset subagent status alignment to default`}
+                onClick={() => setAlign("inline")}
+              />
+            )
+          }
+          control={
+            <MatterSegmented
+              label={gt`Subagent status alignment`}
+              value={align}
+              options={[
+                { value: "inline", label: gt({ context: "next to the subagent name" })`Inline` },
+                { value: "right", label: gt({ context: "right-aligned subagent status" })`Right` },
+              ]}
+              onChange={setAlign}
+            />
+          }
+        />
+      ) : null}
       <MatterUsageMetersSetting />
     </>
   );

@@ -635,3 +635,22 @@ button.mfs-lab:hover {
   color: var(--muted-foreground);
   font-size: 12px;
 }
+
+.mts[data-matter-subagent-step-align="right"] .mts-sub:has(> .mts-step) > .mts-st {
+  max-width: none;
+  flex: 1 1 0;
+}
+
+.mts[data-matter-subagent-step-align="right"] .mts-step {
+  max-width: 45%;
+  flex: 0 1 auto;
+  justify-items: end;
+  margin-left: auto;
+  text-align: right;
+}
+
+.mts[data-matter-subagent-step-align="right"] .mts-step.matter-live > * {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: end;
+}

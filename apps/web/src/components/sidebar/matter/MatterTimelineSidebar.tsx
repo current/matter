@@ -72,6 +72,7 @@ import { MatterTip } from "./MatterSidebarParts";
 import {
   useMatterHiddenUsageMeters,
   useMatterInboxProjectFilter,
+  useMatterSubagentStepAlign,
   useMatterTimelineSort,
   useMatterTimelineSubagents,
 } from "./matterSidebarStore";
@@ -1280,6 +1281,7 @@ export function MatterTimelineSidebar({
   const [storedProjectFilter, setProjectFilter] = useMatterInboxProjectFilter();
   const [sort, setSort] = useMatterTimelineSort();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
+  const [subagentStepAlign] = useMatterSubagentStepAlign();
   const [folds, setFolds] = useTimelineFolds();
   const [filter, setFilter] = useState<MatterListFilter>("all");
   const [expandedSubagents, setExpandedSubagents] = useState<ReadonlySet<string>>(new Set());
@@ -1410,7 +1412,11 @@ export function MatterTimelineSidebar({
   const onSettings = pathname.startsWith("/settings");
 
   return (
-    <div className="mfs mts mlf" data-matter-sidebar="timeline">
+    <div
+      className="mfs mts mlf"
+      data-matter-sidebar="timeline"
+      data-matter-subagent-step-align={subagentStepAlign}
+    >
       <div className="mts-brand">
         <MatterBrandMenu
           onNavigate={closeMobile}
