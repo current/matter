@@ -115,6 +115,8 @@ html[data-matter-composer-material="minimal"] [data-matter-composer][data-contex
 /* Minimal: one flat card with a hairline, no shadow. */
 html[data-matter-composer-material="minimal"] [data-matter-composer] {
   --mc-card-shadow: 0 0 0 0 transparent;
+  --mc-shelf: var(--mc-card);
+  --mc-shelf-line: var(--mc-card-line);
 }
 
 html[data-matter-composer-material="minimal"] [data-matter-composer] [data-slot="composer-host"],
@@ -141,7 +143,7 @@ html:is(
     [data-matter-composer-material="glass"],
     [data-matter-composer-material="tinted"]
   )
-  [data-matter-composer][data-context-row] {
+  [data-matter-composer]:is([data-context-row], :has([data-matter-whisper-row])) {
   --mca-card-paint: color-mix(in srgb, var(--mc-card) var(--mca-card-lift, 100%), transparent);
   background-color: var(--mca-shelf-paint);
 }
@@ -164,61 +166,48 @@ html:is(
 }
 
 /* Backdrop blur rides a pseudo-element, as upstream's composer glass does, so the composer never
-   becomes a containing block for fixed descendants. Shelves blur once on the shell; trayless
+   becomes a containing block for fixed descendants. Shelves blur once on the shell; bare
    composers blur directly on the card (or main surface when a banner is
    attached so side gutters next to the inset banner stay clean). */
-html[data-matter-composer-blur="on"] [data-matter-composer][data-context-row] {
-  background-color: transparent;
-  border-color: transparent;
-}
+html[data-matter-composer-blur="on"] [data-matter-composer] {
+  &:is([data-context-row], :has([data-matter-whisper-row])) {
+    background-color: transparent;
+    border-color: transparent;
 
-html[data-matter-composer-blur="on"]
-  [data-matter-composer]:not([data-context-row]):not(
-    :has([data-composer-banner-surface="attached"])
-  )
-  [data-slot="composer-host"],
-html[data-matter-composer-blur="on"]
-  [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface] {
-  background-color: transparent;
-}
+    /* Cover the border too and redraw the line once. */
+    &::before {
+      display: block;
+      inset: -1px;
+      background-color: var(--mca-shelf-paint);
+      box-shadow: inset 0 0 0 1px var(--mc-shelf-line);
+    }
+  }
 
-html[data-matter-composer-blur="on"] [data-matter-composer][data-context-row]::before,
-html[data-matter-composer-blur="on"]
-  [data-matter-composer]:not([data-context-row]):not(
-    :has([data-composer-banner-surface="attached"])
-  )
-  [data-slot="composer-host"]::before,
-html[data-matter-composer-blur="on"]
-  [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface]::before {
-  content: "";
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(var(--mca-blur)) saturate(var(--mca-saturate, 1.05));
-  backdrop-filter: blur(var(--mca-blur)) saturate(var(--mca-saturate, 1.05));
-}
+  &:not([data-context-row], :has([data-matter-whisper-row])) {
+    &:not(:has([data-composer-banner-surface="attached"])) [data-slot="composer-host"],
+    &:has([data-composer-banner-surface="attached"]) [data-chat-composer-main-surface] {
+      background-color: transparent;
 
-/* Covers the border too (a negative z-index paints above it), so it redraws the line once. */
-html[data-matter-composer-blur="on"] [data-matter-composer][data-context-row]::before {
-  inset: -1px;
-  background-color: var(--mca-shelf-paint);
-  box-shadow: inset 0 0 0 1px var(--mc-shelf-line);
-}
+      &::before {
+        display: block;
+        inset: 0;
+        background-color: var(--mca-card-paint);
+      }
+    }
+  }
 
-html[data-matter-composer-blur="on"]
-  [data-matter-composer]:not([data-context-row]):not(
-    :has([data-composer-banner-surface="attached"])
-  )
-  [data-slot="composer-host"]::before,
-html[data-matter-composer-blur="on"]
-  [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface]::before {
-  background-color: var(--mca-card-paint);
+  &::before,
+  & [data-slot="composer-host"]::before,
+  & [data-chat-composer-main-surface]::before {
+    content: "";
+    display: none;
+    position: absolute;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(var(--mca-blur)) saturate(var(--mca-saturate, 1.05));
+    backdrop-filter: blur(var(--mca-blur)) saturate(var(--mca-saturate, 1.05));
+  }
 }
 
 /* Glass: clearer, more saturated, with a specular top hairline and a soft depth rim. */
@@ -233,28 +222,23 @@ html.dark[data-matter-composer-material="glass"] [data-matter-composer] {
   --mca-depth: 0 12px 32px -14px rgb(0 0 0 / 62%);
 }
 
-html[data-matter-composer-material="glass"] [data-matter-composer][data-context-row] {
-  box-shadow: var(--mca-specular), var(--mca-depth);
-}
+html[data-matter-composer-material="glass"] [data-matter-composer] {
+  &:is([data-context-row], :has([data-matter-whisper-row])) {
+    box-shadow: var(--mca-specular), var(--mca-depth);
+  }
 
-html[data-matter-composer-material="glass"]
-  [data-matter-composer]:not(:has([data-composer-banner-surface="attached"]))
-  [data-slot="composer-host"],
-html[data-matter-composer-material="glass"]
-  [data-matter-composer]:has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface] {
-  box-shadow: var(--mca-specular);
-}
+  &[data-context-row] {
+    --mca-prompt-shadow: var(--mca-specular);
+  }
 
-html[data-matter-composer-material="glass"]
-  [data-matter-composer]:not([data-context-row]):not(
-    :has([data-composer-banner-surface="attached"])
-  )
-  [data-slot="composer-host"],
-html[data-matter-composer-material="glass"]
-  [data-matter-composer]:not([data-context-row]):has([data-composer-banner-surface="attached"])
-  [data-chat-composer-main-surface] {
-  box-shadow: var(--mca-specular), var(--mca-depth);
+  &:not([data-context-row], :has([data-matter-whisper-row])) {
+    --mca-prompt-shadow: var(--mca-specular), var(--mca-depth);
+  }
+
+  &:not(:has([data-composer-banner-surface="attached"])) [data-slot="composer-host"],
+  &:has([data-composer-banner-surface="attached"]) [data-chat-composer-main-surface] {
+    box-shadow: var(--mca-prompt-shadow, none);
+  }
 }
 
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {

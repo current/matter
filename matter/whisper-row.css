@@ -2,17 +2,33 @@
    the prompt card, with no surface of their own. Reads the composer's tokens (composer.css), so
    light, dark, custom themes and Settings → Appearance → Composer follow without extra rules. */
 
-/* The shelf stays painted while the row shows, even without an under-tray (composer.css collapses
-   a trayless shelf to the bare card). */
+/* Without a project strip the prompt closes the shelf. Keep the inset on the live rows
+   and reduce the prompt outline to the divider, including when a banner owns the card. */
 [data-matter-composer]:not([data-context-row]):has([data-matter-whisper-row]) {
-  background-color: var(--mc-shelf);
-  border: 1px solid var(--mc-shelf-line);
-  border-radius: var(--mc-radius-shelf);
-  padding: var(--mc-shelf-pad);
+  padding: var(--mc-shelf-pad) 0 0;
+  --mc-card-shadow: 0 0 0 0 transparent;
+
+  & [data-matter-whisper-wrap] {
+    margin-inline: var(--mc-shelf-pad);
+  }
+
+  &
+    :is(
+      [data-slot="composer-host"],
+      [data-chat-composer-main-surface],
+      [data-chat-composer-surface]
+    ) {
+    border-radius: 0 0 calc(var(--mc-radius-shelf) - 1px) calc(var(--mc-radius-shelf) - 1px);
+  }
+
+  & :is([data-slot="composer-host"], [data-chat-composer-main-surface])::after {
+    border-width: 1px 0 0;
+  }
 }
 
 [data-matter-whisper-wrap] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   margin-block-end: var(--mc-shelf-pad);
 }
@@ -365,10 +381,9 @@
   font-size: 11.5px;
 }
 
-/* Open, the head keeps the count and chevron where the folded row had them, so the control that
-   opened the row is the one that folds it. */
-[data-matter-live-head] [data-matter-live-count] {
-  margin-inline-start: auto;
+[data-matter-live-head] [data-matter-live-timer]::before {
+  content: "·";
+  margin-inline-end: 8px;
 }
 
 [data-matter-live-chevron] {
@@ -420,6 +435,7 @@
 [data-matter-live-item] {
   display: grid;
   min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
 }
 

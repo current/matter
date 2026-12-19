@@ -85,7 +85,7 @@ html[data-theme-id] [data-matter-composer] {
   padding-bottom: 0;
 }
 
-[data-matter-composer]:not([data-context-row]) {
+[data-matter-composer]:not([data-context-row], :has([data-matter-whisper-row])) {
   background-color: transparent;
   border: 0;
   border-radius: var(--mc-radius-card);
