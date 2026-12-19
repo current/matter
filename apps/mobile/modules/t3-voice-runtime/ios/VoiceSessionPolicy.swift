@@ -1,5 +1,15 @@
 import Foundation
 
+#if os(iOS)
+import AVFoundation
+typealias VoiceRouteChangeReason = AVAudioSession.RouteChangeReason
+#else
+// AVAudioSession is unavailable to the macOS fixture runner.
+enum VoiceRouteChangeReason {
+  case newDeviceAvailable, oldDeviceUnavailable, categoryChange, override, routeConfigurationChange
+}
+#endif
+
 /// Hardware and route policy sent to the server during the latest `start` handshake.
 struct VoicePolicySnapshot: Equatable, Sendable {
   let processingActive: Bool
@@ -8,6 +18,16 @@ struct VoicePolicySnapshot: Equatable, Sendable {
 
 /// Pure route and echo-protection policy shared across startup and route changes.
 enum VoiceRoutePolicy {
+  static func shouldRecover(
+    reason: VoiceRouteChangeReason, routeChanged: Bool, isRunning: Bool
+  ) -> Bool {
+    // Starting voice processing itself posts category, override and configuration changes.
+    switch reason {
+    case .newDeviceAvailable, .oldDeviceUnavailable: return routeChanged || !isRunning
+    default: return false
+    }
+  }
+
   /// Headphones and Bluetooth headsets acoustically isolate playback from the mic.
   static func isHeadphoneRoute(_ routeClass: String) -> Bool {
     routeClass == "headphones" || routeClass == "bluetooth"

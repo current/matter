@@ -66,6 +66,28 @@ private func readV2FrameTag(_ frame: Data) -> UInt16 {
   frame.subdata(in: 4..<frame.count).withUnsafeBytes { UInt16(littleEndian: $0.loadUnaligned(as: UInt16.self)) }
 }
 
+private func testRouteRecovery() {
+  for reason: VoiceRouteChangeReason in [.categoryChange, .override, .routeConfigurationChange] {
+    check(
+      !VoiceRoutePolicy.shouldRecover(reason: reason, routeChanged: true, isRunning: true),
+      "\(reason) must not restart voice processing")
+    check(
+      !VoiceRoutePolicy.shouldRecover(reason: reason, routeChanged: true, isRunning: false),
+      "\(reason) leaves stopped engines to the engine notification")
+  }
+  for reason: VoiceRouteChangeReason in [.oldDeviceUnavailable, .newDeviceAvailable] {
+    check(
+      VoiceRoutePolicy.shouldRecover(reason: reason, routeChanged: true, isRunning: true),
+      "\(reason) recovers a changed port")
+    check(
+      !VoiceRoutePolicy.shouldRecover(reason: reason, routeChanged: false, isRunning: true),
+      "\(reason) coalesces duplicate notifications")
+    check(
+      VoiceRoutePolicy.shouldRecover(reason: reason, routeChanged: false, isRunning: false),
+      "\(reason) recovers a stopped engine")
+  }
+}
+
 private func testRoutePolicyAlignmentWithSliceA() {
   // P1 #2: `live` requires both `processingActive` and `bargeIn` even on headphones/Bluetooth.
   check(
@@ -439,6 +461,7 @@ private func testNonFatalErrorRestoresDuckedGain() {
 @main
 struct VoiceSessionPolicyTestRunner {
   static func main() {
+    testRouteRecovery()
     testRoutePolicyAlignmentWithSliceA()
     testDisconnectDuringUnfinishedPlaybackRecovery()
     testReconnectStatusSettlementBypass()

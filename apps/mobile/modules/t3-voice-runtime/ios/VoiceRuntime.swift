@@ -82,6 +82,8 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     var pendingPttEnds = PendingPttReleaseQueue()
     var activeBargeCandidate: BargeCandidateState?
     var bargeWatchdogTimer: DispatchSourceTimer?
+    var engineRoute: [String] = []
+    var isRecoveringRoute = false
     var routeRecoveryGen = 0
     var routeRebuildCount = 0
     var highestServerTurnId: UInt32 = 0
@@ -364,6 +366,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       if lastAttempt {
         captureError("started without voice processing after the route gave no format", epoch: current.epoch)
       }
+      current.engineRoute = currentRoutePorts()
       refreshRoutePolicy(current, host: host)
       validateRouteHealth(
         current, host: host, epoch: current.epoch, renderTicksBefore: renderTicksBefore,
@@ -458,6 +461,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         let ticksBefore = current.playback.renderTicks.load(ordering: .relaxed)
         do {
           try host.fallBackToTap(requestedAt: Clock.epochMs())
+          current.engineRoute = self.currentRoutePorts()
           self.refreshRoutePolicy(current, host: host, allowRenegotiate: true)
           self.emitRoute(current)
           self.validateRouteHealth(
@@ -601,14 +605,22 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     }
   }
 
+  private func currentRoutePorts() -> [String] {
+    let route = AVAudioSession.sharedInstance().currentRoute
+    return route.inputs.map(\.uid) + route.outputs.map(\.uid)
+  }
+
   private func handleRouteChange(reason: AVAudioSession.RouteChangeReason) {
-    guard let current = session, !current.closed, let host = current.host else { return }
-    let epoch = current.epoch
-    switch reason {
-    case .oldDeviceUnavailable, .newDeviceAvailable, .categoryChange, .override, .routeConfigurationChange:
-      recoverAudioRoute(current, epoch: epoch, reason: "route-change-\(reason.rawValue)")
-    default:
-      refreshRoutePolicy(current, host: host, allowRenegotiate: true)
+    guard let current = session, current.audioPrepared, !current.closed, !current.isRecoveringRoute,
+      let host = current.host
+    else { return }
+    let running = host.isRunning
+    if VoiceRoutePolicy.shouldRecover(
+      reason: reason, routeChanged: current.engineRoute != currentRoutePorts(), isRunning: running)
+    {
+      recoverAudioRoute(current, epoch: current.epoch, reason: "route-change-\(reason.rawValue)")
+    } else if running {
+      refreshRoutePolicy(current, host: host, allowRenegotiate: false)
       emitRoute(current)
     }
   }
@@ -632,7 +644,9 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
   }
 
   private func engineConfigurationChanged(epoch: Int) {
-    guard let current = session, current.epoch == epoch, !current.closed, let host = current.host else { return }
+    guard let current = session, current.epoch == epoch, current.audioPrepared, !current.closed,
+      !current.isRecoveringRoute, let host = current.host
+    else { return }
     NSLog(
       "matter-voice: audio configuration changed (engine %@, hardware %.0f Hz)",
       host.isRunning ? "running" : "stopped", AVAudioSession.sharedInstance().sampleRate)
@@ -644,17 +658,17 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     recoverAudioRoute(current, epoch: epoch, reason: "engine-config-change")
   }
 
-  /// Pauses playback cleanly (preserving mute and `playedSamples` offset), reconfigures audio
-  /// session & engine, re-evaluates hardware AEC / echo policy, resumes rendering,
-  /// and validates both fresh input frame and playback clock.
   private func recoverAudioRoute(_ current: Session, epoch: Int, reason: String) {
-    guard session === current, current.epoch == epoch, !current.closed, let host = current.host else { return }
+    guard session === current, current.epoch == epoch, !current.closed, !current.isRecoveringRoute,
+      let host = current.host
+    else { return }
+    current.isRecoveringRoute = true
+    current.routeRecoveryGen += 1
     NSLog("matter-voice: recovering audio route (%@)", reason)
     current.captureVerified = false
     current.playback.paused.store(true, ordering: .relaxed)
     clearBargeWatchdog(current, restoreGain: true)
     current.sink.muted.store(muted, ordering: .relaxed)
-    try? configureAudioSession()
     restartHost(current, host, epoch: epoch, attempt: 0)
   }
 
@@ -663,6 +677,8 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     let renderTicksBefore = current.playback.renderTicks.load(ordering: .relaxed)
     do {
       try host.restart(requestedAt: Clock.epochMs(), wantsVoiceProcessing: true)
+      current.engineRoute = currentRoutePorts()
+      current.isRecoveringRoute = false
       current.sink.muted.store(muted, ordering: .relaxed)
       refreshRoutePolicy(current, host: host, allowRenegotiate: true)
       current.playback.paused.store(false, ordering: .relaxed)
@@ -679,6 +695,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
           attempt: Self.hostRetryDelaysMs.count
         ) { [weak self] in
           guard let self, self.session === current, current.epoch == epoch else { return }
+          current.isRecoveringRoute = false
           current.sink.muted.store(self.muted, ordering: .relaxed)
           self.refreshRoutePolicy(current, host: host, allowRenegotiate: true)
           current.playback.paused.store(false, ordering: .relaxed)

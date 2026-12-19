@@ -26,6 +26,9 @@ import * as Layer from "effect/Layer";
 import type * as NetAddress from "effect/net/NetAddress";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
+import * as Socket from "effect/socket/Socket";
+import * as TestClock from "effect/testing/TestClock";
 import {
   FetchHttpClient,
   HttpRouter,
@@ -1843,6 +1846,77 @@ describe("voiceAssistantFluxWs", () => {
       await readOnly.dispose();
     }
   });
+
+  it.effect("holds Flux finals through silence and merges only resumed speech", () =>
+    Effect.gen(function* () {
+      const frames = yield* Queue.unbounded<string>();
+      const received: VoiceAssistantFluxWs.DeepgramFluxEvent[] = [];
+      const upstream = Socket.make({
+        reader: Effect.succeed({
+          pull: Queue.take(frames).pipe(Effect.map((frame) => [frame] as const)),
+          upgrade: () => Effect.void,
+        }),
+        writer: Effect.succeed({ write: () => Effect.void, writeAll: () => Effect.void }),
+      });
+      const client = Socket.make({
+        reader: Effect.succeed({ pull: Effect.never, upgrade: () => Effect.void }),
+        writer: Effect.succeed({
+          write: (frame) =>
+            Effect.sync(() => {
+              const parsed = VoiceAssistantFluxWs.parseDeepgramFluxEvent(String(frame));
+              if (parsed) received.push(parsed);
+            }),
+          writeAll: () => Effect.void,
+        }),
+      });
+      yield* VoiceAssistantFluxWs.runVoiceAssistantFluxProxy(client, upstream, {
+        endpointPreset: "balanced",
+      }).pipe(Effect.forkChild);
+      const send = (event: VoiceAssistantFluxWs.DeepgramFluxTurnEventKind, transcript: string) =>
+        Queue.offer(frames, JSON.stringify({ type: "TurnInfo", event, transcript }));
+      const question = "Hey. Can you hear me?";
+      yield* send("Update", "");
+      yield* send("Update", "Hey");
+      yield* send("StartOfTurn", "Hey. Can");
+      yield* send("Update", question);
+      yield* send("EagerEndOfTurn", question);
+      yield* send("EndOfTurn", question);
+      yield* TestClock.adjust(80);
+      yield* send("Update", "");
+      yield* send("Update", "");
+      yield* TestClock.adjust(219);
+      assert.strictEqual(received.length, 5);
+      yield* TestClock.adjust(1);
+      assert.deepStrictEqual(received.slice(5), [
+        { type: "TurnInfo", event: "EndOfTurn", transcript: question },
+      ]);
+
+      received.length = 0;
+      yield* send("EndOfTurn", question);
+      yield* TestClock.adjust(80);
+      yield* send("Update", "actually wait");
+      yield* send("Update", "  ");
+      yield* TestClock.adjust(300);
+      const merged = question + " actually wait";
+      assert.deepStrictEqual(received, [{ type: "TurnInfo", event: "Update", transcript: merged }]);
+      yield* send("EndOfTurn", "actually wait");
+      yield* TestClock.adjust(300);
+      assert.deepStrictEqual(received.slice(1), [
+        { type: "TurnInfo", event: "EndOfTurn", transcript: merged },
+      ]);
+
+      received.length = 0;
+      yield* send("EndOfTurn", "I was wondering");
+      yield* TestClock.adjust(80);
+      yield* send("Update", "");
+      yield* TestClock.adjust(1619);
+      assert.deepStrictEqual(received, []);
+      yield* TestClock.adjust(1);
+      assert.deepStrictEqual(received, [
+        { type: "TurnInfo", event: "EndOfTurn", transcript: "I was wondering" },
+      ]);
+    }),
+  );
 
   it.live("proxies binary PCM to upstream Flux WS and forwards TurnInfo events back", () =>
     Effect.gen(function* () {

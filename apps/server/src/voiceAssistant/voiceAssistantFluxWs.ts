@@ -167,7 +167,7 @@ const upstreamWebSocketConstructor = Layer.effect(
   }),
 ).pipe(Layer.provide(NodeSocket.layerWebSocketConstructor));
 
-const runVoiceAssistantFluxProxy = Effect.fn("voiceAssistant.runFluxProxy")(function* (
+export const runVoiceAssistantFluxProxy = Effect.fn("voiceAssistant.runFluxProxy")(function* (
   client: Socket.Socket,
   upstream: Socket.Socket,
   options?: {
@@ -226,14 +226,21 @@ const runVoiceAssistantFluxProxy = Effect.fn("voiceAssistant.runFluxProxy")(func
             const text = typeof frame === "string" ? frame : decoder.decode(frame);
             let event = parseDeepgramFluxEvent(text);
             if (preset && event?.type === "TurnInfo") {
+              const transcript = event.transcript.trim();
               if (held) {
+                // Flux keeps sending silent Updates between turns, even during the revision window.
+                const resumed =
+                  event.event === "StartOfTurn" ||
+                  event.event === "TurnResumed" ||
+                  (event.event === "Update" && transcript.length > 0);
+                if (!resumed) continue;
                 yield* Fiber.interrupt(held);
                 held = undefined;
                 prefix = pending;
               }
-              if (prefix)
-                event = { ...event, transcript: (prefix + " " + event.transcript).trim() };
-              if (event.event === "EndOfTurn" && event.transcript) {
+              if (prefix && event.event === "Update" && !transcript) continue;
+              if (prefix && transcript) event = { ...event, transcript: prefix + " " + transcript };
+              if (event.event === "EndOfTurn" && transcript) {
                 pending = event.transcript;
                 const final = encodeDeepgramFluxEvent(event);
                 const delay = voiceTranscriptLooksUnfinished(pending)
