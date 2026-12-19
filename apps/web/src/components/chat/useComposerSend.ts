@@ -89,6 +89,7 @@ import { newMessageId, newThreadId } from "~/lib/utils";
 import { planAdvanceToNextThread } from "../../advanceToNextThread";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { readPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
+import { beginMatterLaunchingThread } from "../../lib/matterLaunchingThreads.matter";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import {
   beginBackgroundDraftSubmissionByRef,
@@ -1645,24 +1646,41 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
       );
     }
-    const sentDraftThreadRef = isLocalDraftThread
-      ? scopeThreadRef(environmentId, threadIdForSend)
-      : null;
-    // Keep new-thread flows from reusing this draft while attachments and worktree setup settle.
-    if (sentDraftThreadRef) markPromotedDraftThreadByRef(sentDraftThreadRef);
-    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: turnAttachmentsPromise });
-    // The prompt ref and cursor belong to the thread on screen, which may no longer be this one.
-    if (currentRouteThreadKeyRef.current === routeThreadKey) {
-      promptRef.current = "";
-      composerRef.current?.resetCursorState();
-    }
-
     const title = deriveComposerSendTitle(sendSnapshot, m);
     const threadCreateModelSelection = createModelSelection(
       ctxSelectedModelSelection.instanceId,
       ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,
       ctxSelectedModelSelection.options,
     );
+    const sentDraftThreadRef = isLocalDraftThread
+      ? scopeThreadRef(environmentId, threadIdForSend)
+      : null;
+    // Keep new-thread flows from reusing this draft while attachments and worktree setup settle.
+    if (sentDraftThreadRef) {
+      markPromotedDraftThreadByRef(sentDraftThreadRef);
+      if (draftId !== null) {
+        beginMatterLaunchingThread({
+          ref: sentDraftThreadRef,
+          draftId,
+          projectId: activeProject.id,
+          title,
+          createdAt: messageCreatedAt,
+          modelSelection: threadCreateModelSelection,
+          runtimeMode,
+          interactionMode: sendInteractionMode,
+          workspaceMode: prepareWorktree ? "worktree" : "local",
+          branch: activeThreadBranch,
+          worktreePath: activeThread.worktreePath,
+          message: optimisticMessage,
+        });
+      }
+    }
+    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: turnAttachmentsPromise });
+    // The prompt ref and cursor belong to the thread on screen, which may no longer be this one.
+    if (currentRouteThreadKeyRef.current === routeThreadKey) {
+      promptRef.current = "";
+      composerRef.current?.resetCursorState();
+    }
 
     let failure: AtomCommandResult<unknown, unknown> | null = null;
 

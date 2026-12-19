@@ -6,12 +6,14 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   ORCHESTRATION_V2_WS_METHODS,
+  RunId,
   ThreadId,
   WS_METHODS,
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -25,6 +27,8 @@ import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { resetMatterLaunchingThreadsForTests } from "~/lib/matterLaunchingThreads.matter";
+import { MATTER_SIDEBAR_LAYOUT_STORAGE_KEY } from "./sidebar/matter/matterSidebarStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
@@ -37,6 +41,7 @@ import {
   installFakeEnvironment,
   rejectPendingCommand,
   threadWithHistory,
+  upsertFakeThreadShell,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
@@ -1266,4 +1271,134 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   );
   // The focused surface (a terminal, when one has focus) must not also receive the F2.
   expect(focusedKeys).toEqual([]);
+});
+
+it("keeps a newly sent worktree chat clickable across navigation and replaces its pending row once", async () => {
+  await page.viewport(1400, 900);
+  localStorage.setItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY, JSON.stringify("timeline"));
+  using _cleanup = {
+    [Symbol.dispose]() {
+      localStorage.removeItem(MATTER_SIDEBAR_LAYOUT_STORAGE_KEY);
+      resetMatterLaunchingThreadsForTests();
+    },
+  };
+  const today = DateTime.makeUnsafe("2026-03-17T10:00:00.000Z");
+  const other = {
+    ...threadWithHistory("existing-other", 1),
+    shell: {
+      pinnedAt: today,
+      pinOrderKey: "t",
+    },
+  };
+  const newThreadId = ThreadId.make("thread-worktree-launching");
+  const newThreadRef = scopeThreadRef(ENVIRONMENT_ID, newThreadId);
+  const newThreadKey = scopedThreadKey(newThreadRef);
+  const draftId = DraftId.make("draft-worktree-launching");
+
+  using _environment = installFakeEnvironment([other]);
+  using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
+    Effect.succeed({ commands: [] }),
+  );
+  using launch = holdRpc<OrchestrationV2ThreadLaunchInput>(
+    ORCHESTRATION_V2_WS_METHODS.launchThread,
+    Effect.fail(new LaunchRefused()),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: newThreadId,
+      envMode: "worktree",
+      workspaceExplicit: true,
+    });
+
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-matter-sidebar="timeline"]')).not.toBeNull(),
+  );
+  await expect
+    .element(page.getByRole("button", { name: "Thread existing-other", exact: true }))
+    .toBeVisible();
+
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await insertText("Build the worktree feature");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
+
+  // Immediately visible in Active with "Setting up worktree" even while launchThread is pending.
+  const activeSection = () => document.querySelector('[data-matter-timeline-section="working"]');
+  const newRows = () => document.querySelectorAll(`[data-matter-timeline-row="${newThreadKey}"]`);
+  await vi.waitFor(() => expect(newRows()).toHaveLength(1));
+  expect(activeSection()?.textContent).toContain("Build the worktree feature");
+  expect(newRows()[0]?.textContent).toContain("Setting up worktree");
+
+  // Switching to another chat must NOT make the newly sent worktree chat disappear.
+  await page.getByRole("button", { name: "Thread existing-other", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${other.id}`),
+  );
+  expect(newRows()).toHaveLength(1);
+  expect(activeSection()?.textContent).toContain("Build the worktree feature");
+  expect(newRows()[0]?.textContent).toContain("Setting up worktree");
+
+  // Clicking the pending worktree chat opens it cleanly with its message and worktree setup state.
+  await page.getByRole("button", { name: "Build the worktree feature", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${newThreadId}`),
+  );
+  await expect.element(page.getByText("Build the worktree feature").first()).toBeVisible();
+  expect(newRows()).toHaveLength(1);
+
+  // Server shell lands with status="preparing" while git worktree add + setup script run:
+  // still exactly 1 row (zero duplicates) showing "Setting up worktree".
+  const runId = RunId.make("run-worktree-preparing");
+  await upsertFakeThreadShell({
+    ...threadWithHistory("thread-worktree-launching", 1),
+    id: newThreadId,
+    title: "Build the worktree feature",
+    shell: {
+      latestRunId: runId,
+      activeRunId: runId,
+      activityRunStatus: "preparing",
+      activityRunStartedAt: today,
+      createdAt: today,
+      updatedAt: today,
+      latestUserMessageAt: today,
+      status: "preparing",
+      worktreePath: null,
+    },
+  });
+  await vi.waitFor(() => expect(newRows()).toHaveLength(1));
+  expect(newRows()[0]?.textContent).toContain("Setting up worktree");
+
+  // Worktree setup finishes and agent starts running: still exactly 1 row, now showing "Working".
+  await upsertFakeThreadShell({
+    ...threadWithHistory("thread-worktree-launching", 1),
+    id: newThreadId,
+    title: "Build the worktree feature",
+    shell: {
+      latestRunId: runId,
+      activeRunId: runId,
+      activityRunStatus: "running",
+      activityRunStartedAt: today,
+      createdAt: today,
+      updatedAt: today,
+      latestUserMessageAt: today,
+      status: "running",
+      branch: "t3/worktree-feature",
+      worktreePath: "/worktrees/render/worktree-feature",
+    },
+  });
+  await vi.waitFor(() => expect(newRows()[0]?.textContent).toContain("Working"));
+  expect(newRows()).toHaveLength(1);
+
+  launch.release();
 });

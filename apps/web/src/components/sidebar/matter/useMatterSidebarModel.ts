@@ -16,6 +16,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
+import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
@@ -37,7 +38,16 @@ import { useSidebarProjectGroups } from "../../../hooks/useSidebarProjectGroups"
 import { useThreadActions } from "../../../hooks/useThreadActions";
 import { mSource as m } from "gt-react";
 import type { SidebarProjectSnapshot } from "../../../sidebarProjectGrouping";
-import { useDelegatedUnderParent, useQuietThreadShells } from "../../../state/entities";
+import {
+  useDelegatedUnderParent,
+  useHiddenThreadKeys,
+  useQuietThreadShells,
+} from "../../../state/entities";
+import { usePromotingDraftThreadKeys } from "../../../composerDraftStore";
+import {
+  mergeMatterLaunchingThreads,
+  useMatterLaunchingThreads,
+} from "../../../lib/matterLaunchingThreads.matter";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";
 import { primaryServerKeybindingsAtom } from "../../../state/server";
 import { readEnvironmentScope } from "../../../state/session";
@@ -114,7 +124,26 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const gt = useGT();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const threads = useQuietThreadShells();
+  const quietThreads = useQuietThreadShells();
+  const launchingThreads = useMatterLaunchingThreads();
+  const hiddenThreadKeys = useHiddenThreadKeys();
+  const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
+  const { threads: mergedThreads, syntheticKeys } = mergeMatterLaunchingThreads(
+    quietThreads,
+    launchingThreads,
+    hiddenThreadKeys,
+  );
+  const threads =
+    promotingDraftThreadKeys.length === 0
+      ? mergedThreads
+      : mergedThreads.map((thread) =>
+          promotingDraftThreadKeys.includes(
+            scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+          )
+            ? asLaunchingThread(thread)
+            : thread,
+        );
+  const launchingByKey = new Map(launchingThreads.map((entry) => [entry.key, entry] as const));
   const delegatedUnderParent = useDelegatedUnderParent();
   const projectGroups = useSidebarProjectGroups();
   const providersByEnvironment = useEnvironmentProviders();
@@ -186,15 +215,22 @@ export function useMatterSidebarModel(): MatterSidebarModel {
       driverByInstance.set(`${environmentId}:${provider.instanceId}`, provider.driver);
     }
   }
-  const toItem = (thread: (typeof threads)[number]) =>
-    toMatterThreadItem(
+  const toItem = (thread: (typeof threads)[number]) => {
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const launch = launchingByKey.get(key);
+    return toMatterThreadItem(
       thread,
       projectByMemberKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null,
       nowIso,
       driverByInstance.get(
         `${thread.environmentId}:${thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId}`,
       ) ?? null,
+      {
+        ...(launch !== undefined ? { preparingWorktree: launch.workspaceMode === "worktree" } : {}),
+        ...(syntheticKeys.has(key) ? { launching: true } : {}),
+      },
     );
+  };
   const listedItems = filterVisibleThreadListThreads(threads, { delegatedUnderParent }).map(toItem);
   const listedChildren = attachListedAncestors(
     threads
@@ -320,8 +356,10 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   };
 
   const cloudConfig = useMatterApiConfig();
-  const openThreadMenu = (item: MatterThreadItem, anchor: MatterMenuAnchor) =>
+  const openThreadMenu = (item: MatterThreadItem, anchor: MatterMenuAnchor) => {
+    if (item.launching === true) return;
     setMenu({ kind: "thread", item, anchor });
+  };
   const openProjectMenu = (projectKey: string, anchor: MatterMenuAnchor) => {
     const project = projects.find((candidate) => candidate.key === projectKey);
     if (project !== undefined) setMenu({ kind: "project", project, anchor });
@@ -329,9 +367,10 @@ export function useMatterSidebarModel(): MatterSidebarModel {
 
   const startRename = (item: MatterThreadItem) => {
     if (
-      item.cloud != null
+      item.launching === true ||
+      (item.cloud != null
         ? cloudConfig === null
-        : !readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope)
+        : !readEnvironmentScope(item.ref.environmentId, AuthOrchestrationOperateScope))
     )
       return;
     setMenu(null);
@@ -388,6 +427,11 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     })();
   };
 
+  const activeDraftLaunch =
+    routeTarget?.kind === "draft"
+      ? (launchingThreads.find((entry) => entry.draftId === routeTarget.draftId) ?? null)
+      : null;
+
   return {
     items,
     children,
@@ -403,7 +447,9 @@ export function useMatterSidebarModel(): MatterSidebarModel {
           : null
         : routeTarget?.kind === "server" && !crewPage
           ? scopedThreadKey(routeTarget.threadRef)
-          : null,
+          : activeDraftLaunch !== null && !crewPage
+            ? activeDraftLaunch.key
+            : null,
     nowMs,
     keybindings,
     menu,

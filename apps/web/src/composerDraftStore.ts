@@ -16,6 +16,12 @@ import {
 import { base64Bytes } from "./lib/base64";
 import { elementContextToPreviewAnnotation } from "./lib/elementContext";
 import {
+  clearMatterLaunchingThread,
+  clearMatterLaunchingThreadByDraftId,
+  clearMatterLaunchingThreadsForEnvironment,
+  markMatterLaunchingThreadFinalized,
+} from "./lib/matterLaunchingThreads.matter";
+import {
   ResponseContextRecord,
   ElementContextDetails,
   DEFAULT_MODEL,
@@ -3385,6 +3391,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 state.logicalProjectDraftThreadKeyByLogicalProjectKey,
             };
             for (const threadKey of matchingThreadKeys) {
+              clearMatterLaunchingThreadByDraftId(threadKey);
               nextState = removeDraftThreadReferences(nextState, threadKey);
             }
             return nextState;
@@ -3404,6 +3411,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             ) {
               return state;
             }
+            clearMatterLaunchingThreadByDraftId(threadKey);
             return removeDraftThreadReferences(state, threadKey);
           });
         },
@@ -3438,11 +3446,13 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (threadKey.length === 0) {
             return;
           }
+          let finalizedRef: ScopedThreadRef | null = null;
           set((state) => {
             const existing = state.draftThreadsByThreadKey[threadKey];
             if (!existing?.promotedTo) {
               return state;
             }
+            finalizedRef = existing.promotedTo;
             movePendingKeys(threadKey, composerTargetKey(existing.promotedTo));
             return {
               ...removeDraftThreadReferences(state, threadKey, existing.promotedTo),
@@ -3452,12 +3462,14 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               },
             };
           });
+          if (finalizedRef !== null) markMatterLaunchingThreadFinalized(finalizedRef);
         },
         clearDraftThread: (threadRef) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
           if (threadKey.length === 0) {
             return;
           }
+          clearMatterLaunchingThreadByDraftId(threadKey);
           clearPendingKeysWhere((key) => key === threadKey || key === composerTargetKey(threadRef));
           clearComposerDraftHistory(threadKey);
           clearComposerDraftHistory(composerTargetKey(threadRef));
@@ -4988,6 +5000,7 @@ export function clearBackgroundDraftSubmissionByRef(threadRef: ScopedThreadRef):
 }
 
 export function clearComposerDraftsEnvironment(environmentId: EnvironmentId): void {
+  clearMatterLaunchingThreadsForEnvironment(environmentId);
   const removedThreadKeys = new Set<string>();
   useComposerDraftStore.setState((state) => {
     for (const [threadKey, draftThread] of Object.entries(state.draftThreadsByThreadKey)) {
@@ -5180,6 +5193,8 @@ export function restoreFailedDraftThread(
   draftThread: DraftThreadState,
   threadId: ThreadId,
 ): void {
+  clearMatterLaunchingThreadByDraftId(draftId);
+  clearMatterLaunchingThread(scopeThreadRef(draftThread.environmentId, draftThread.threadId));
   useComposerDraftStore.setState((state) => ({
     draftThreadsByThreadKey: {
       ...state.draftThreadsByThreadKey,
@@ -5208,6 +5223,7 @@ export function finalizePromotedDraftThreadByRef(threadRef: ScopedThreadRef): vo
       draftStore.finalizePromotedDraftThread(target);
     }
   }
+  markMatterLaunchingThreadFinalized(threadRef);
   clearBackgroundDraftSubmissionByRef(threadRef);
 }
 

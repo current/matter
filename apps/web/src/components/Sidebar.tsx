@@ -159,6 +159,7 @@ import {
   useDelegatedUnderParent,
   useProjects,
   useServerConfigs,
+  useHiddenThreadKeys,
   useQuietThreadShells,
   readEnvironmentThreadGroupsEnabled,
 } from "../state/entities";
@@ -279,6 +280,10 @@ import {
   useComposerDraftStore,
   usePromotingDraftThreadKeys,
 } from "../composerDraftStore";
+import {
+  mergeMatterLaunchingThreads,
+  useMatterLaunchingThreads,
+} from "../lib/matterLaunchingThreads.matter";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
@@ -1229,7 +1234,10 @@ function ClassicSidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
-  const threads = useQuietThreadShells(isSearchingThreads);
+  const quietThreads = useQuietThreadShells(isSearchingThreads);
+  const launchingThreads = useMatterLaunchingThreads();
+  const hiddenThreadKeys = useHiddenThreadKeys();
+  const { threads } = mergeMatterLaunchingThreads(quietThreads, launchingThreads, hiddenThreadKeys);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0

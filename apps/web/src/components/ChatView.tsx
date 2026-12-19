@@ -87,6 +87,10 @@ import {
 } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
+import {
+  matterLaunchingThreadShell,
+  useMatterLaunchingThread,
+} from "../lib/matterLaunchingThreads.matter";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
@@ -701,10 +705,11 @@ export default function ChatView(props: ChatViewProps) {
         ? store.getDraftSession(draftId)
         : null,
   );
+  const launchingThread = useMatterLaunchingThread(routeThreadRef);
   const serverThreadShell = useQuietThreadShell(routeThreadRef);
   const routeThreadDetailRef = resolveThreadDetailRef(routeThreadRef, {
     shellExists: serverThreadShell !== null,
-    waitForShell: draftThread !== null,
+    waitForShell: draftThread !== null || launchingThread !== null,
   });
   const serverThreadProjection = useQuietThreadProjection(routeThreadDetailRef);
   const serverProjection = serverThreadProjection?.projection ?? null;
@@ -918,7 +923,13 @@ export default function ChatView(props: ChatViewProps) {
     optimisticBlobPreviews.handOff(optimisticState);
     setHeldOptimisticUserMessages(optimisticState);
   }
-  const optimisticUserMessages = optimisticState.messages;
+  const optimisticUserMessages =
+    launchingThread !== null &&
+    serverThread === null &&
+    !serverAcknowledgedUserMessageIds.has(launchingThread.message.id) &&
+    !optimisticState.messages.some((message) => message.id === launchingThread.message.id)
+      ? [...optimisticState.messages, launchingThread.message]
+      : optimisticState.messages;
   const setOptimisticUserMessages = (action: SetStateAction<ChatMessage[]>) =>
     setHeldOptimisticUserMessages((state) =>
       applyOptimisticUserMessagesAction(state, threadId, action),
@@ -1096,12 +1107,16 @@ export default function ChatView(props: ChatViewProps) {
         ),
       )
     : null;
+  const launchingThreadShell =
+    serverThread === null && draftThread === null && launchingThread !== null
+      ? matterLaunchingThreadShell(launchingThread)
+      : undefined;
   const activeThread =
     serverThread && serverThreadModelSelection
       ? serverThreadModelSelection === serverThread.modelSelection
         ? serverThread
         : { ...serverThread, modelSelection: serverThreadModelSelection }
-      : localDraftThread;
+      : (localDraftThread ?? launchingThreadShell);
   const serverLatestRun =
     serverProjection === null ? null : deriveLatestThreadRun(serverProjection);
   const activityProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
@@ -1856,10 +1871,10 @@ export default function ChatView(props: ChatViewProps) {
   const {
     beginLocalDispatch,
     resetLocalDispatch,
-    localDispatchStartedAt,
-    isPreparingWorktree: isLocallyPreparingWorktree,
-    isSendBusy,
-    localDispatchProviderInstanceId,
+    localDispatchStartedAt: rawLocalDispatchStartedAt,
+    isPreparingWorktree: rawLocallyPreparingWorktree,
+    isSendBusy: rawSendBusy,
+    localDispatchProviderInstanceId: rawLocalDispatchProviderInstanceId,
     backgroundSubmissionPending,
   } = useLocalDispatchState({
     environmentId,
@@ -1873,6 +1888,14 @@ export default function ChatView(props: ChatViewProps) {
     activePendingUserInput: activePendingUserInput?.requestId ?? null,
     threadError,
   });
+  const activeLaunchingDraft = !isServerThread ? launchingThread : null;
+  const localDispatchStartedAt =
+    rawLocalDispatchStartedAt ?? activeLaunchingDraft?.createdAt ?? null;
+  const isLocallyPreparingWorktree =
+    rawLocallyPreparingWorktree || activeLaunchingDraft?.workspaceMode === "worktree";
+  const isSendBusy = rawSendBusy || activeLaunchingDraft !== null;
+  const localDispatchProviderInstanceId =
+    rawLocalDispatchProviderInstanceId ?? activeLaunchingDraft?.modelSelection.instanceId ?? null;
   const optimisticCompactionMessage = optimisticUserMessages.at(-1);
   const latestServerUserItem = serverVisibleTurnItems.findLast(
     (row) => row.item.type === "user_message",

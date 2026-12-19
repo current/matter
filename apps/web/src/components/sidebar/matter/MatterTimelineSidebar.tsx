@@ -291,7 +291,16 @@ function rowSummary(
       break;
     case "running":
       if (quietFor === null) {
-        parts.push(gt`Working for ${{ duration: state.elapsed }}`);
+        if (item.preparing === true) {
+          parts.push(
+            item.preparingWorktree === true
+              ? gt({ context: "AI status" })`Setting up worktree`
+              : gt`Setting up`,
+          );
+          if (state.elapsed !== "") parts.push(state.elapsed);
+        } else {
+          parts.push(gt`Working for ${{ duration: state.elapsed }}`);
+        }
       } else {
         parts.push(noActivityLabel(gt), quietFor);
       }
@@ -470,7 +479,12 @@ function TimelineRow({
   const revealKey = leaving ? null : active ? item.key : holdsActive ? model.activeThreadKey : null;
   const jumpLabel = leaving ? undefined : context.jumpLabels?.get(item.key);
   const cloud = item.cloud != null;
-  const quietSince = useMatterNoActivity(item.ref, !leaving && state.tone === "running" && !cloud);
+  const launching = item.launching === true;
+  const preparing = item.preparing === true;
+  const quietSince = useMatterNoActivity(
+    item.ref,
+    !leaving && state.tone === "running" && !cloud && !preparing,
+  );
   const quietFor = quietSince === null ? null : compactAge(quietSince, model.nowMs);
   const subagentCount =
     state.tone === "running" || state.tone === "background"
@@ -520,11 +534,15 @@ function TimelineRow({
               ? "unread"
               : null;
   const liveStep = useMatterLiveActivity(
-    !leaving && density === "full" && state.tone === "running" && quietFor === null
+    !leaving && density === "full" && state.tone === "running" && quietFor === null && !preparing
       ? item.ref
       : null,
     item.title,
   );
+  const preparingLabel =
+    item.preparingWorktree === true
+      ? gt({ context: "AI status" })`Setting up worktree`
+      : gt`Setting up`;
   const l2State =
     state.tone === "needs"
       ? { tone: "needs", text: needsLabel(state.kind, gt, state.count), live: false }
@@ -534,7 +552,11 @@ function TimelineRow({
           ? quietFor === null
             ? {
                 tone: "running",
-                text: liveStep ?? gt({ context: "a thread's agent is running now" })`Working`,
+                text:
+                  liveStep ??
+                  (preparing
+                    ? preparingLabel
+                    : gt({ context: "a thread's agent is running now" })`Working`),
                 live: true,
               }
             : { tone: "quiet", text: noActivityLabel(gt), live: false }
@@ -561,8 +583,8 @@ function TimelineRow({
       data-active={active || holdsActive ? "" : undefined}
       data-unread={item.unread ? "" : undefined}
       data-pinned={item.pinned ? "" : undefined}
-      onContextMenu={(event) => openRowContextMenu(event, model, item)}
-      onKeyDown={openContextMenuFromKeyboard}
+      onContextMenu={launching ? undefined : (event) => openRowContextMenu(event, model, item)}
+      onKeyDown={launching ? undefined : openContextMenuFromKeyboard}
     >
       <button
         type="button"
@@ -571,7 +593,9 @@ function TimelineRow({
         aria-describedby={leaving ? undefined : summaryId(item.key)}
         aria-current={active && !leaving ? "page" : undefined}
         onClick={() => model.actions.openThread(item)}
-        onPointerDown={cloud ? undefined : (event) => warmThreadOnPress(event, item.ref)}
+        onPointerDown={
+          cloud || launching ? undefined : (event) => warmThreadOnPress(event, item.ref)
+        }
         {...renameTriggers(model, item)}
       />
       <span id={leaving ? undefined : summaryId(item.key)} className="sr-only">
@@ -619,7 +643,7 @@ function TimelineRow({
             <TimelineStatusMark kind={markKind} hold={leaving} />
           </span>
         )}
-        {context.showRowMenuButton ? (
+        {context.showRowMenuButton && !launching ? (
           <button
             type="button"
             className="mts-more"

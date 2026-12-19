@@ -75,7 +75,7 @@ export function activeSubagentCounts(
 /** Where the thread's files live: none when detached from a project, its own worktree, or the project's checkout. */
 export function workspaceKind(item: MatterThreadItem): "none" | "worktree" | "local" {
   if (item.projectName === null) return "none";
-  return item.worktreePath !== null ? "worktree" : "local";
+  return item.worktreePath !== null || item.preparingWorktree === true ? "worktree" : "local";
 }
 
 export type MatterUsageMeterTone = "normal" | "warn" | "critical";

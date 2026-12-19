@@ -3,6 +3,7 @@ import {
   DEFAULT_RUNTIME_MODE,
   type EnvironmentId,
   type ModelSelection,
+  type OrchestrationV2ThreadShell,
   type ProjectId,
   type ProviderInteractionMode,
   type RuntimeMode,
@@ -90,6 +91,7 @@ export interface PendingThreadCreationInput {
   readonly modelSelection: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
   readonly interactionMode?: ProviderInteractionMode;
+  readonly creationSource?: OrchestrationV2ThreadShell["creationSource"];
   readonly creation: {
     readonly projectId: ProjectId;
     readonly branch: string | null;
@@ -121,7 +123,7 @@ export function pendingThreadCreationShell(
     lineage: { rootThreadId: input.threadId, parentThreadId: null, relationshipToParent: null },
     forkedFrom: null,
     createdBy: "user",
-    creationSource: "mobile",
+    creationSource: input.creationSource ?? "mobile",
     activeProviderThreadId: null,
     latestRunId: null,
     activeRunId: null,

@@ -19,6 +19,7 @@ import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { useComposerDraftStore } from "../composerDraftStore";
+import { useMatterLaunchingThread } from "../lib/matterLaunchingThreads.matter";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -112,10 +113,12 @@ export function ThreadRouteView({
   const draftThread = useComposerDraftStore((store) =>
     serverThreadRef ? store.getDraftThreadByRef(serverThreadRef) : null,
   );
+  const launchingThread = useMatterLaunchingThread(serverThreadRef);
   // Reached from the sidebar before finalize, the thread still has its draft.
   const serverThreadDraftId = useComposerDraftStore((store) =>
     serverThreadRef ? store.getDraftIdByRef(serverThreadRef) : null,
   );
+  const handoffDraftId = serverThreadDraftId ?? launchingThread?.draftId ?? null;
   // The ChatView that carried a draft keeps its key through the redirect to its thread, and only
   // until the route leaves that thread, so later visits reuse the shared unkeyed ChatView.
   const [handoffKey, setHandoffKey] = useState<{ threadKey: string; key: string } | null>(null);
@@ -126,8 +129,8 @@ export function ThreadRouteView({
         : { threadKey: scopedThreadKey(draftRedirect), key: draftId }
       : serverThreadRef && handoffKey?.threadKey === scopedThreadKey(serverThreadRef)
         ? handoffKey
-        : serverThreadRef && serverThreadDraftId
-          ? { threadKey: scopedThreadKey(serverThreadRef), key: serverThreadDraftId }
+        : serverThreadRef && handoffDraftId
+          ? { threadKey: scopedThreadKey(serverThreadRef), key: handoffDraftId }
           : null;
   if (nextHandoffKey !== handoffKey) {
     setHandoffKey(nextHandoffKey);
@@ -136,7 +139,10 @@ export function ThreadRouteView({
   // decides whether it exists. Read only then: once listed, ChatView keeps
   // this stream open and its updates need not re-render the route.
   const unlistedThreadRef =
-    target.kind === "server" && serverThreadShell === null && draftThread === null
+    target.kind === "server" &&
+    serverThreadShell === null &&
+    draftThread === null &&
+    launchingThread === null
       ? target.threadRef
       : null;
   const unlistedThreadDetail = useEnvironmentThread(
@@ -171,7 +177,7 @@ export function ThreadRouteView({
     serverThreadExists: serverThreadShell !== null,
     serverThreadDeleted: serverThreadShell?.deletedAt != null,
     unlistedThreadDetail,
-    draftThreadExists: draftThread !== null,
+    draftThreadExists: draftThread !== null || launchingThread !== null,
     environmentUnreachable,
   });
   const loadFailure = useThreadLoadFailure(

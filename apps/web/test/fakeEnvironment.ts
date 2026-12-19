@@ -740,6 +740,24 @@ export async function rejectPendingCommand(message: string): Promise<void> {
   );
 }
 
+/** Adds or replaces a thread fixture and pushes its shell update, as the server would. */
+export async function upsertFakeThreadShell(thread: FakeThread): Promise<void> {
+  const exists = threads.some((candidate) => candidate.id === thread.id);
+  threads = exists
+    ? threads.map((candidate) => (candidate.id === thread.id ? thread : candidate))
+    : [...threads, thread];
+  if (shellSubscriber === null) return;
+  sequence += 1;
+  await Effect.runPromise(
+    Queue.offer(shellSubscriber, {
+      kind: "thread.updated",
+      sequence,
+      location: "active",
+      thread: shellOf(thread),
+    }),
+  );
+}
+
 /** Changes a thread's saved interaction mode and pushes the shell update, as the server would. */
 export async function setFakeThreadInteractionMode(
   threadId: string,

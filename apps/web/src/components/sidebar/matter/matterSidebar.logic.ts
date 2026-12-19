@@ -32,10 +32,18 @@ export function toMatterThreadItem(
   project: MatterProjectRef | null,
   nowIso: string,
   driver: ProviderDriverKind | null = null,
+  options?: {
+    readonly preparingWorktree?: boolean;
+    readonly launching?: boolean;
+  },
 ): MatterThreadItem {
   return buildMatterThreadItem(thread, project, nowIso, {
     status: resolveThreadListRowStatus(thread),
     unread: hasUnseenCompletion(thread),
     driver,
+    ...(options?.preparingWorktree === undefined
+      ? {}
+      : { preparingWorktree: options.preparingWorktree }),
+    ...(options?.launching === true ? { launching: true } : {}),
   });
 }

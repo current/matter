@@ -69,6 +69,12 @@ export interface MatterThreadItem {
   readonly branch: string | null;
   /** Set when the thread runs in its own worktree rather than the project's checkout. */
   readonly worktreePath: string | null;
+  /** True while the thread's workspace or run is still preparing (e.g. creating a worktree). */
+  readonly preparing?: boolean;
+  /** True while creating or setting up a new worktree before the agent starts. */
+  readonly preparingWorktree?: boolean;
+  /** True while this row is a local placeholder before the server's thread shell arrives. */
+  readonly launching?: boolean;
   /** Goal threads carry a small target glyph. */
   readonly interactionMode?: ProviderInteractionMode;
   /** The Matter Bot whose conversation this is; its Crew row lists it, never the Timeline. */
@@ -154,6 +160,8 @@ export function buildMatterThreadItem(
     readonly status: MatterRowStatusInput;
     readonly unread: boolean;
     readonly driver?: ProviderDriverKind | null;
+    readonly preparingWorktree?: boolean;
+    readonly launching?: boolean;
   },
 ): MatterThreadItem {
   const ref = scopeThreadRef(thread.environmentId, thread.id);
@@ -231,6 +239,15 @@ export function buildMatterThreadItem(
     createdAt: thread.createdAt,
     branch: thread.branch ?? null,
     worktreePath: thread.worktreePath ?? null,
+    ...(status === "preparing" ? { preparing: true } : {}),
+    ...(options.preparingWorktree !== undefined
+      ? options.preparingWorktree
+        ? { preparingWorktree: true }
+        : {}
+      : status === "preparing" && thread.latestRun?.waitingForAccount !== true
+        ? { preparingWorktree: true }
+        : {}),
+    ...(options.launching === true ? { launching: true } : {}),
     interactionMode: thread.interactionMode,
     botId: matterBotFamilyBotId(thread),
   };
