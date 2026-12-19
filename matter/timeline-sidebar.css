@@ -907,45 +907,33 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 }
 
 /*
- * The strokes are translucent, so no two segments may overlap or the overlap
- * reads as a brighter band. Each subagent draws its own elbow; one with a later
- * sibling also draws the full-height trunk and clips the elbow's left stroke.
- * Margins leave 1.5px below the parent (no overlap with its active ring) and 2px
- * between siblings, so connectors reach up by the exact gap to stay seamless.
+ * Integer-aligned single-path SVG connector (1px trunk at x=14..15, 6px curved elbow). Each row
+ * spans the 2px sibling margin above it (first child clips the top 1px so it meets the parent row
+ * without overlapping its active pill); CSS switches T-branch vs L-elbow on :last-child.
  */
-.mts .mts-sub .mts-conn {
+.mts .mts-sub > .mts-conn {
   position: absolute;
   top: -2px;
-  left: 14.25px;
-  width: 11px;
-  height: 16px;
-  border-bottom: 1.5px solid var(--mts-trunk);
-  border-left: 1.5px solid var(--mts-trunk);
-  border-bottom-left-radius: 6px;
-}
-
-.mts .mts-sub:has(+ .mts-sub) .mts-conn {
-  clip-path: inset(0 0 0 1.5px);
-}
-
-.mts .mts-sub:has(+ .mts-sub)::after {
-  position: absolute;
-  top: -2px;
-  bottom: 0;
-  left: 14.25px;
-  width: 1.5px;
-  background: var(--mts-trunk);
-  content: "";
+  left: 14px;
+  width: 12px;
+  height: 30px;
+  color: var(--mts-trunk);
   pointer-events: none;
 }
 
-.mts .mts-sub:first-child .mts-conn,
-.mts .mts-sub:first-child::after {
-  top: -1.5px;
+@media (resolution: 2dppx) {
+  .mts .mts-sub > .mts-conn {
+    left: 14.5px;
+  }
 }
 
-.mts .mts-sub:first-child .mts-conn {
-  height: 15.5px;
+.mts .mts-sub:first-child > .mts-conn {
+  clip-path: inset(1px 0 0 0);
+}
+
+.mts .mts-sub:last-child > .mts-conn [data-conn="branch"],
+.mts .mts-sub:not(:last-child) > .mts-conn [data-conn="elbow"] {
+  display: none;
 }
 
 .mts .mts-sub .mts-pi,
@@ -981,7 +969,7 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 /* A nested subagent reads as its name, then what it is doing now in the muted ink: the step glints
    while it runs (shimmer.css), and a new step rises into place once the last one has lifted away. */
 .mts .mts-sub:has(> .mts-step) > .mts-st {
-  max-width: 55%;
+  max-width: 58%;
   flex: 0 1 auto;
 }
 

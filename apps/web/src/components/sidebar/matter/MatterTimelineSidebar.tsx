@@ -99,6 +99,7 @@ import {
   SortGlyph,
   SpinnerGlyph,
   StalledGlyph,
+  SubagentConnectorGlyph,
   TargetGlyph,
   WaitingGlyph,
   WorktreeGlyph,
@@ -141,6 +142,8 @@ import {
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { useMatterLiveActivity } from "../../../hooks/useMatterLiveActivity";
 import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
+import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
+import { shortenSubagentTitle } from "./matterSubagentShortTitle";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
@@ -714,6 +717,7 @@ function TimelineSubagent({
         : status.tone === "failed"
           ? gt`Failed`
           : gt`Done`;
+  const shortTitle = shortenSubagentTitle(item.title);
   return (
     <li
       ref={(row) => {
@@ -740,21 +744,28 @@ function TimelineSubagent({
       onContextMenu={(event) => openRowContextMenu(event, model, item)}
       onKeyDown={openContextMenuFromKeyboard}
     >
-      <button
-        type="button"
-        className="mts-hit"
-        aria-label={item.title}
-        aria-describedby={summaryId(item.key)}
-        aria-current={active ? "page" : undefined}
-        onClick={() => model.actions.openThread(item)}
-        onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
-        {...renameTriggers(model, item)}
+      <SharedTooltipTrigger
+        label={item.title}
+        disabled={shortTitle === item.title}
+        side="right"
+        render={
+          <button
+            type="button"
+            className="mts-hit"
+            aria-label={item.title}
+            aria-describedby={summaryId(item.key)}
+            aria-current={active ? "page" : undefined}
+            onClick={() => model.actions.openThread(item)}
+            onPointerDown={(event) => warmThreadOnPress(event, item.ref)}
+            {...renameTriggers(model, item)}
+          />
+        }
       />
       <span id={summaryId(item.key)} className="sr-only">
         {[statusText, liveStep, item.providerName].filter((part) => part !== null).join(", ")}
       </span>
-      <span className="mts-conn" aria-hidden />
-      <MatterRowTitle model={model} item={item} className="mts-st" />
+      <SubagentConnectorGlyph className="mts-conn" />
+      <MatterRowTitle model={model} item={item} displayTitle={shortTitle} className="mts-st" />
       <MatterSubagentStepText
         text={step}
         live={status.tone === "running" && !leaving}
@@ -895,7 +906,7 @@ function TimelineSubagents({
             }
             onClick={() => context.toggleSubagents(parent.key)}
           />
-          <span className="mts-conn" aria-hidden />
+          <SubagentConnectorGlyph className="mts-conn" />
           <MatterLiveText className="mts-st" text={shownMoreLabel} hold={moreLeaving} />
           <ChevronGlyph className="mts-cr" />
         </li>

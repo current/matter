@@ -511,6 +511,57 @@ describe("MatterTimelineSidebar", () => {
     await expectChevronAligned("90deg");
   });
 
+  it("shortens verbose nested subagent titles and aligns tree connectors on one seamless axis", async () => {
+    using _server = useServer();
+    const children = [
+      subagent("Fix all 4 Duo audit findings (340163fee0)"),
+      subagent("Raycast-grade shimmer and live status"),
+      subagent("Independent live audit of Settings"),
+    ];
+    await using screen = await renderTimeline(model({ children, activeThreadKey: working.key }));
+    const firstButton = page.getByRole("button", {
+      name: "Fix all 4 Duo audit findings (340163fee0)",
+    });
+    await expect.element(firstButton).toBeVisible();
+    await firstButton.hover();
+    await expect
+      .element(page.getByText("Fix all 4 Duo audit findings (340163fee0)", { exact: true }))
+      .toBeVisible();
+
+    const subRows = [
+      ...screen.container.querySelectorAll<HTMLElement>("[data-matter-timeline-subagent]"),
+    ];
+    expect(subRows.map((sub) => sub.querySelector(".mts-st")?.textContent)).toEqual([
+      "Duo audit findings",
+      "Raycast shimmer",
+      "Settings audit",
+    ]);
+
+    const parentBottom = row(screen.container, working)!.getBoundingClientRect().bottom;
+    const connectors = subRows.map((sub) => {
+      const svg = sub.querySelector<SVGSVGElement>("svg.mts-conn")!;
+      const rect = svg.getBoundingClientRect();
+      return {
+        left: rect.left,
+        top: rect.top,
+        bottom: rect.bottom,
+        branchShown:
+          getComputedStyle(svg.querySelector('[data-conn="branch"]')!).display !== "none",
+        elbowShown: getComputedStyle(svg.querySelector('[data-conn="elbow"]')!).display !== "none",
+      };
+    });
+    // Every connector shares the exact same vertical trunk x-axis and meets seamlessly end-to-end.
+    expect(new Set(connectors.map((conn) => conn.left)).size).toBe(1);
+    expect(connectors[0]!.top + 1).toBeCloseTo(parentBottom, 1);
+    expect(connectors[1]!.top).toBeCloseTo(connectors[0]!.bottom, 1);
+    expect(connectors[2]!.top).toBeCloseTo(connectors[1]!.bottom, 1);
+    expect(connectors.map((conn) => [conn.branchShown, conn.elbowShown])).toEqual([
+      [true, false],
+      [true, false],
+      [false, true],
+    ]);
+  });
+
   it("gives an open finished subagent its own row, unless subagents are off", async () => {
     const done = subagent("Agent done", {});
     {

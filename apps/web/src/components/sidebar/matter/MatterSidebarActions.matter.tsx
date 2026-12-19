@@ -642,17 +642,20 @@ export function MatterRowTitle({
   item,
   className,
   labelled = true,
+  displayTitle,
 }: {
   model: MatterSidebarModel;
   item: MatterThreadItem;
   className: string;
   /** False when the title is the row's accessible name rather than a copy of its label. */
   labelled?: boolean;
+  /** Condensed sidebar label while keeping the full `item.title` for rename and accessibility. */
+  displayTitle?: string;
 }) {
   if (model.renamingKey === item.key) return <RenameInput model={model} item={item} />;
   return (
     <span className={className} aria-hidden={labelled ? true : undefined}>
-      {item.title}
+      {displayTitle ?? item.title}
     </span>
   );
 }

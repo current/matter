@@ -7,7 +7,9 @@ import type { AnimationEvent } from "react";
 import type { MatterPresencePhase } from "../../../lib/matterPresence";
 import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { compactAge } from "./matterFinalSidebar.logic";
-import { CloudGlyph } from "./MatterTimelineIcons";
+import { CloudGlyph, SubagentConnectorGlyph } from "./MatterTimelineIcons";
+import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
+import { shortenSubagentTitle } from "./matterSubagentShortTitle";
 import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
 
 /**
@@ -71,6 +73,7 @@ export function MatterTimelineCloudRunRow({
 }) {
   const row = useCloudRunRow(run, nowMs);
   const leaving = presence === "exit";
+  const shortTitle = shortenSubagentTitle(run.title);
   return (
     <li
       ref={(element) =>
@@ -84,17 +87,24 @@ export function MatterTimelineCloudRunRow({
       inert={leaving || undefined}
       onAnimationEnd={(event) => onTimelineSubRowAnimationEnd(event, presence, onPresenceEnd)}
     >
-      <Link
-        {...linkProps(run)}
-        className="mts-hit"
-        aria-current={row.active ? "page" : undefined}
-        aria-label={row.label}
+      <SharedTooltipTrigger
+        label={run.title}
+        disabled={shortTitle === run.title}
+        side="right"
+        render={
+          <Link
+            {...linkProps(run)}
+            className="mts-hit"
+            aria-current={row.active ? "page" : undefined}
+            aria-label={row.label}
+          />
+        }
       />
-      <span className="mts-conn" aria-hidden />
+      <SubagentConnectorGlyph className="mts-conn" />
       <span className="mts-pi">
         <CloudGlyph />
       </span>
-      <span className="mts-st">{run.title}</span>
+      <span className="mts-st">{shortTitle}</span>
       <MatterSubagentStepText
         text={row.step}
         live={!leaving && !row.needsInput && run.waitsOn !== "agent"}
