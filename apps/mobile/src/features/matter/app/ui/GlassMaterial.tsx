@@ -41,7 +41,7 @@ export function GlassLayer(props: {
         style={StyleSheet.absoluteFill}
       >
         <GlassSurface radius={props.radius} style={StyleSheet.absoluteFill} />
-        {light && props.lightTint && glass.ready ? (
+        {light && (props.lightTint ?? 0) > 0 && glass.ready ? (
           <View
             style={[
               StyleSheet.absoluteFill,

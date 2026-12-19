@@ -371,7 +371,6 @@ export function ChatTranscript({
   const reach = useUnderBarReach();
   // Beside the bar the column starts or ends on it, a margin wider.
   const barReach = useBarReach();
-  const lead = barReach.left + barReach.right;
   const pendingReveal = useRef<string | null>(null);
   // The page's size until the transcript lays out: the window less the sides the shell keeps clear
   // (the Duo's vertical bar), so the first page lays its rows out at the width they keep.
@@ -383,10 +382,16 @@ export function ChatTranscript({
       height: Math.round(window.height),
     };
   });
-  // Keep the scroll view and both message directions on one reading column. Only the
-  // surrounding page moves, so Yoga never remeasures markdown during a sidebar gesture.
+  // The viewport fills the pane for hit testing and the scroll indicator. Only its
+  // content keeps a fixed measure as the sidebar moves.
   const pageSlide = use(PageContentWidthContext);
-  const readingWidth = pageSlide?.openPaneWidth;
+  const readingWidth =
+    pageSlide?.openPaneWidth == null
+      ? null
+      : pageSlide.contentEdge
+        ? pageSlide.openPaneWidth
+        : pageSlide.shellWidth;
+  const lead = readingWidth === null ? barReach.left + barReach.right : 0;
   const pageWidth = readingWidth ?? pageSlide?.width ?? null;
   const picking = pageSlide?.pickEdge != null;
   // The list stands on the page's bottom at a height no page reaches, its top clipped: a page that
@@ -1464,7 +1469,7 @@ export function ChatTranscript({
                   style={[
                     styles.flex,
                     styles.clip,
-                    readingWidth == null ? reach.frame : { width: readingWidth },
+                    readingWidth === null ? reach.frame : { minWidth: readingWidth },
                     sendToTop ? fadeStyle : null,
                   ]}
                 >
@@ -1490,9 +1495,11 @@ export function ChatTranscript({
                     maintainVisibleContentPosition={{ minIndexForVisible: anchorIndex }}
                     contentContainerStyle={[
                       styles.content,
-                      readingWidth == null ? reach.content : null,
+                      readingWidth === null
+                        ? reach.content
+                        : { width: readingWidth, alignSelf: "flex-start" },
                       { paddingTop: above + topClearance },
-                      readingWidth == null && lead > 0
+                      lead > 0
                         ? {
                             paddingLeft: reach.content.paddingLeft - barReach.left,
                             paddingRight: reach.content.paddingRight - barReach.right,
