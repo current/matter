@@ -40,26 +40,25 @@ button[class*="will-change-[scale]"]:not(:hover, :focus-visible, :active) {
   0%,
   50%,
   100% {
-    opacity: 0.62;
+    opacity: 0.38;
     transform: translateY(0);
   }
   25% {
     opacity: 1;
-    transform: translateY(-2.5px);
+    transform: translateY(-2px);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-matter-thinking-dots]:not([data-animation-idle]) > circle {
-    animation: matter-thinking-dot 1.28s steps(8) infinite both;
+    animation: matter-thinking-dot 1.2s steps(24) infinite both;
   }
 
-  /* Lucide emits the center, right, then left circle. Stagger by position. */
-  [data-matter-thinking-dots] > circle[cx="12"] {
-    animation-delay: 120ms;
+  [data-matter-thinking-dots] > circle:nth-of-type(2) {
+    animation-delay: 140ms;
   }
 
-  [data-matter-thinking-dots] > circle[cx="19"] {
-    animation-delay: 240ms;
+  [data-matter-thinking-dots] > circle:nth-of-type(3) {
+    animation-delay: 280ms;
   }
 }

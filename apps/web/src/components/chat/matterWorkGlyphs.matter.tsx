@@ -13,12 +13,25 @@ import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 
 export function ThinkingDots({ className }: { className: string }) {
   return (
-    <EllipsisIcon
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       ref={observeVisibleAnimation}
       className={className}
       data-matter-thinking-dots=""
       aria-hidden
-    />
+    >
+      {/* Hugeicons draws one path with its own stroke, independent of the row's stroke-2. */}
+      <circle cx="6.004" cy="12.5" r="1" fill="currentColor" strokeWidth="1.5" />
+      <circle cx="12.004" cy="12.5" r="1" fill="currentColor" strokeWidth="1.5" />
+      <circle cx="18.004" cy="12.5" r="1" fill="currentColor" strokeWidth="1.5" />
+    </svg>
   );
 }
 
