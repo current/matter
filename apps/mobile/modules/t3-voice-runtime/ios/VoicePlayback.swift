@@ -2,7 +2,7 @@ import Synchronization
 
 /// Control thread → render thread.
 struct PlaybackCommand {
-  enum Kind: UInt8 { case start, end, flush }
+  enum Kind: UInt8 { case start, end, flush, reset }
   var kind: Kind
   var turn: UInt32
   /// start: where the turn's audio begins; end: where it ends; flush: drop everything before.
@@ -95,6 +95,15 @@ final class PlaybackCore: @unchecked Sendable {
     _ = commands.push(command)
   }
 
+  /// Clears orphaned playback state on disconnect/reconnect so an unfinished generation whose
+  /// server-side end marker will never arrive cannot hold `playingTurn >= 0` in rebuffering.
+  func resetOrphanedPlayback() {
+    playingTurn.store(-1, ordering: .relaxed)
+    lastPlaybackEndedAtMs.store(0, ordering: .relaxed)
+    targetGain.store(1)
+    send(PlaybackCommand(kind: .reset, turn: 0, index: writePosition))
+  }
+
   var playedMs: Double { Double(playedFrames.load(ordering: .relaxed)) * PlaybackCore.msPerFrame }
 
   // MARK: Render thread (no allocation, no locks)
@@ -170,6 +179,23 @@ final class PlaybackCore: @unchecked Sendable {
         }
         let flushedPlayed = command.turn == turn ? played : 0
         posted = post(.flushed, command.turn, startMs + Double(written) * PlaybackCore.msPerFrame, played: flushedPlayed) || posted
+      case .reset:
+        let r = ring.readIndex.load(ordering: .relaxed)
+        if command.index > r { ring.readIndex.store(command.index, ordering: .releasing) }
+        active = false
+        started = false
+        ended = false
+        rebuffering = false
+        stalledAt = -1
+        played = 0
+        cutShort = true
+        playingTurn.store(-1, ordering: .relaxed)
+        lastPlaybackEndedAtMs.store(0, ordering: .relaxed)
+        playedFrames.store(0, ordering: .relaxed)
+        targetGain.store(1)
+        gain = 1
+        rampTarget = 1
+        rampStep = 0
       }
     }
 

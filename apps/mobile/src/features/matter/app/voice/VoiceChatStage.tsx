@@ -145,7 +145,10 @@ function StageBody(props: {
           <VoiceCaption view={snapshot.view} lines={2} variant="callout" ground="chat" />
         )}
       </View>
-      <VoiceWorkTray items={snapshot.runtime.workItems} />
+      <VoiceWorkTray
+        items={snapshot.runtime.workItems}
+        cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+      />
     </Animated.View>
   );
 }

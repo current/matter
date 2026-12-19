@@ -39,6 +39,7 @@ export type MatterVoiceModeRouteParams = {
   readonly environmentId?: string;
   readonly threadId?: string;
   readonly threadTitle?: string;
+  readonly expectedBotId?: string;
 };
 
 const BACKGROUND = "#05060A";

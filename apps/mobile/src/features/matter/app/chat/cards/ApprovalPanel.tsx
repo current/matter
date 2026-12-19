@@ -48,10 +48,13 @@ export function ApprovalPanel(props: {
   /** The decision the server took; the buttons stay down until the request goes. */
   readonly sent?: ProviderApprovalDecision | null;
   readonly error?: string | null;
+  /** Visually highlights this card when navigated directly from Voice Mode. */
+  readonly highlighted?: boolean;
   readonly onRespond: (decision: ProviderApprovalDecision) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const tint = useMatterTintFill();
   const [explained, setExplained] = useState(false);
   const { approval } = props;
   const options = approvalOptions(approval.options, m);
@@ -69,7 +72,7 @@ export function ApprovalPanel(props: {
   const detail = !approval.pushHooks && approval.detail ? approvalTextParts(approval.detail) : null;
 
   return (
-    <CardSurface>
+    <CardSurface style={props.highlighted ? { borderWidth: 2, borderColor: tint } : undefined}>
       <CardHeader
         symbol="hand.raised.fill"
         tint={MatterColors.orange}

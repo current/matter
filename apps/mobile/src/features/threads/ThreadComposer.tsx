@@ -14,6 +14,7 @@ import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/at
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import {
   AuthOrchestrationOperateScope,
+  matterBotFamilyBotId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type EnvironmentId,
@@ -1361,10 +1362,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     disabled={isSubmissionLocked || operateDenied}
                     onPress={() => {
                       Keyboard.dismiss();
+                      const expectedBotId = matterBotFamilyBotId(props.selectedThread);
                       navigation.navigate("MatterVoiceMode", {
                         environmentId: String(props.environmentId),
                         threadId: String(props.selectedThread.id),
                         threadTitle: props.selectedThread.title || gt`Untitled thread`,
+                        ...(expectedBotId ? { expectedBotId } : {}),
                       });
                     }}
                   />

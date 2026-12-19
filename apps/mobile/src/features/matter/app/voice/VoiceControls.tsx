@@ -1,4 +1,8 @@
-import type { VoiceRuntimeWorkItem } from "@t3tools/client-runtime/matter/voice-runtime";
+import {
+  effectiveVoiceWorkStatus,
+  selectVisibleVoiceWorkItems,
+  type VoiceRuntimeWorkItem,
+} from "@t3tools/client-runtime/matter/voice-runtime";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
@@ -240,29 +244,38 @@ export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }
 
 /**
  * Compact tray of active/recent background jobs with independent per-job cancellation (`taskId`)
- * and chat-open for approval/question cards. Shown only while work items exist.
+ * and chat-open for approval/question cards. Exposes all up to 4 concurrent jobs cleanly.
  */
-export function VoiceWorkTray(props: { readonly items: ReadonlyArray<VoiceRuntimeWorkItem> }) {
+export function VoiceWorkTray(props: {
+  readonly items: ReadonlyArray<VoiceRuntimeWorkItem>;
+  readonly cancellingTaskIds?: ReadonlyArray<string>;
+}) {
   const gt = useGT();
   if (props.items.length === 0) return null;
-  const visible = props.items.slice(-3);
+  const cancellingTaskIds = props.cancellingTaskIds ?? [];
+  const visible = selectVisibleVoiceWorkItems(props.items, 4);
   return (
     <View style={styles.workTray}>
       {visible.map((item) => {
-        const canCancel = item.status === "queued" || item.status === "running";
-        const needsInput = item.status === "needsInput";
+        const status = effectiveVoiceWorkStatus(item, cancellingTaskIds);
+        const canCancel = status === "queued" || status === "running";
+        const needsInput =
+          status === "needsInput" &&
+          item.runId.trim().length > 0 &&
+          typeof item.requestId === "string" &&
+          item.requestId.trim().length > 0;
         const statusLabel =
-          item.status === "queued"
+          status === "queued"
             ? gt`Queued`
-            : item.status === "running"
+            : status === "running"
               ? gt`Running`
-              : item.status === "needsInput"
+              : status === "needsInput"
                 ? gt`Needs input`
-                : item.status === "cancelling"
+                : status === "cancelling"
                   ? gt`Stopping…`
-                  : item.status === "cancelled"
+                  : status === "cancelled"
                     ? gt`Cancelled`
-                    : item.status === "completed"
+                    : status === "completed"
                       ? gt`Done`
                       : gt`Failed`;
         return (
@@ -283,7 +296,12 @@ export function VoiceWorkTray(props: { readonly items: ReadonlyArray<VoiceRuntim
                 accessibilityLabel={gt`Open chat`}
                 onPress={() => {
                   tapHaptic();
-                  openVoiceApprovalChat(item);
+                  openVoiceApprovalChat({
+                    environmentId: item.environmentId,
+                    threadId: item.threadId,
+                    runId: item.runId,
+                    requestId: item.requestId,
+                  });
                 }}
                 style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
               >

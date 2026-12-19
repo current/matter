@@ -2,8 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   activeVoiceWorkItems,
+  canSendVoiceCommand,
   closeVoiceRuntime,
+  effectiveVoiceWorkStatus,
   isHeadphoneVoiceRoute,
+  isVoiceRuntimeTerminated,
   markVoiceWorkCancelling,
   muteVoiceRuntime,
   openVoiceRuntime,
@@ -121,7 +124,7 @@ describe("voice runtime session", () => {
     });
   });
 
-  it("enters explicit takeTurns mode when hardware AEC fails on speakerphone, not headphones", () => {
+  it("aligns live mode with Slice A (requires processingActive && bargeIn) and adopts authoritative ready.mode", () => {
     expect(isHeadphoneVoiceRoute("headphones")).toBe(true);
     expect(isHeadphoneVoiceRoute("bluetooth")).toBe(true);
     expect(isHeadphoneVoiceRoute("speaker")).toBe(false);
@@ -134,6 +137,7 @@ describe("voice runtime session", () => {
         bargeIn: true,
       }),
     ).toBe("takeTurns");
+    // Even on headphones/bluetooth, processingActive=false enters takeTurns to match Slice A server.
     expect(
       resolveEffectiveVoiceMode({
         requestedMode: "live",
@@ -141,7 +145,15 @@ describe("voice runtime session", () => {
         processingActive: false,
         bargeIn: true,
       }),
-    ).toBe("live");
+    ).toBe("takeTurns");
+    expect(
+      resolveEffectiveVoiceMode({
+        requestedMode: "live",
+        routeKind: "bluetooth",
+        processingActive: false,
+        bargeIn: true,
+      }),
+    ).toBe("takeTurns");
     expect(
       resolveEffectiveVoiceMode({
         requestedMode: "live",
@@ -150,14 +162,23 @@ describe("voice runtime session", () => {
         bargeIn: true,
       }),
     ).toBe("live");
+    expect(
+      resolveEffectiveVoiceMode({
+        requestedMode: "live",
+        routeKind: "headphones",
+        processingActive: true,
+        bargeIn: false,
+      }),
+    ).toBe("takeTurns");
 
+    // Server authoritative ready.voice.mode is adopted directly and settles status to listening.
     const state = run([
       {
         type: "ready",
         version: 2,
-        mode: "live",
+        mode: "takeTurns",
         processingActive: false,
-        routeClass: "speaker",
+        routeClass: "headphones",
         captureReady: true,
         recognitionReady: true,
         playbackReady: true,
@@ -167,6 +188,7 @@ describe("voice runtime session", () => {
     expect(state.protocolVersion).toBe(2);
     expect(state.processingActive).toBe(false);
     expect(state.effectiveMode).toBe("takeTurns");
+    expect(state.status).toBe("listening");
 
     const switchedToAirPods = run(
       [
@@ -176,12 +198,14 @@ describe("voice runtime session", () => {
           kind: "bluetooth",
           processingActive: true,
           effectiveMode: "live",
+          captureReady: true,
         },
       ],
       state,
     );
     expect(switchedToAirPods.effectiveMode).toBe("live");
     expect(switchedToAirPods.processingActive).toBe(true);
+    expect(switchedToAirPods.captureReady).toBe(true);
   });
 
   it("a line the server speaks on its own starts a turn of its own", () => {
@@ -301,7 +325,50 @@ describe("voice runtime session", () => {
       reconnecting,
     );
     expect(expired.reconnecting).toBe(false);
+    expect(isVoiceRuntimeTerminated(expired)).toBe(true);
     expect(voiceRuntimeSessionInput(expired).phase).toBe("error");
+  });
+
+  it("decouples transport reconnect from playback/status events and settles listening on ready", () => {
+    const speaking = run([{ type: "status", status: "speaking", mode: "handsfree" }]);
+    const reconnecting = run(
+      [{ type: "reconnecting", attempt: 1, deadlineAt: 31_000, reason: "network" }],
+      speaking,
+    );
+    expect(reconnecting).toMatchObject({ reconnecting: true, status: "connecting" });
+
+    // Late playback drain / speaking / turn events during reconnect must NOT clear reconnecting.
+    const afterPlaybackEvents = run(
+      [
+        { type: "status", status: "listening", mode: "handsfree" },
+        { type: "status", status: "speaking", mode: "handsfree" },
+        { type: "turn", turnId: 2, state: "done" },
+      ],
+      reconnecting,
+    );
+    expect(afterPlaybackEvents.reconnecting).toBe(true);
+    expect(afterPlaybackEvents.status).toBe("connecting");
+    expect(afterPlaybackEvents.reconnectDeadlineAt).toBe(31_000);
+
+    // Receiving `ready` settles straight to listening even without a separate status event.
+    const afterReady = run(
+      [
+        {
+          type: "ready",
+          version: 2,
+          mode: "live",
+          processingActive: true,
+          routeClass: "headphones",
+          captureReady: true,
+          recognitionReady: true,
+          playbackReady: true,
+          muted: false,
+        },
+      ],
+      afterPlaybackEvents,
+    );
+    expect(afterReady.reconnecting).toBe(false);
+    expect(afterReady.status).toBe("listening");
   });
 
   it("pauses cleanly on interruption even while thinking or speaking, and recovers on Resume", () => {
@@ -430,20 +497,50 @@ describe("voice runtime session", () => {
       text: "Approve running deploy script?",
     });
 
-    // Stale lower revision cannot overwrite newer status.
+    // Stale lower revision and conflicting equal revision cannot overwrite newer/terminal status.
     const afterStaleRev = run(
-      [{ type: "work", work: { ...jobB, revision: 1, status: "running" } }],
+      [
+        { type: "work", work: { ...jobB, revision: 1, status: "running" } },
+        { type: "work", work: { ...jobB, revision: 2, status: "running" } },
+      ],
       state,
     );
     expect(afterStaleRev).toBe(state);
-
-    // Targeted cancel affects only task-a, leaving task-b's completed result intact.
-    const cancelling = markVoiceWorkCancelling(state, "task-a");
-    expect(cancelling.workItems.find((item) => item.taskId === "task-a")?.status).toBe(
-      "cancelling",
+    expect(afterStaleRev.workItems.find((item) => item.taskId === "task-b")?.status).toBe(
+      "completed",
     );
+
+    // Targeted cancel tracks local pending cancellation separately from authoritative workItems.
+    const cancelling = markVoiceWorkCancelling(state, "task-a");
+    expect(cancelling.cancellingTaskIds).toEqual(["task-a"]);
+    expect(cancelling.workItems.find((item) => item.taskId === "task-a")?.status).toBe(
+      "needsInput",
+    );
+    expect(
+      effectiveVoiceWorkStatus(
+        cancelling.workItems.find((item) => item.taskId === "task-a")!,
+        cancelling.cancellingTaskIds,
+      ),
+    ).toBe("cancelling");
     expect(cancelling.workItems.find((item) => item.taskId === "task-b")?.status).toBe("completed");
     expect(cancelling.pendingApproval).toBeNull();
+
+    // Non-fatal cancellation error reverts local pending cancellation and restores approval.
+    const afterCancelErr = run(
+      [{ type: "error", fatal: false, message: "I couldn't confirm cancellation. Check chat." }],
+      cancelling,
+    );
+    expect(afterCancelErr.cancellingTaskIds).toEqual([]);
+    expect(afterCancelErr.pendingApproval?.requestId).toBe("req-42");
+    expect(isVoiceRuntimeTerminated(afterCancelErr)).toBe(false);
+
+    // Offline/reconnecting cancel is refused so unsent cancels never display cancelling.
+    const offlineState = run(
+      [{ type: "reconnecting", attempt: 1, deadlineAt: 31_000 }],
+      afterCancelErr,
+    );
+    expect(canSendVoiceCommand(offlineState)).toBe(false);
+    expect(markVoiceWorkCancelling(offlineState, "task-a")).toBe(offlineState);
 
     // Server confirms cancellation with higher revision.
     const cancelled = run(
@@ -456,7 +553,25 @@ describe("voice runtime session", () => {
       cancelling,
     );
     expect(cancelled.workItems.find((item) => item.taskId === "task-a")?.status).toBe("cancelled");
+    expect(cancelled.cancellingTaskIds).toEqual([]);
     expect(activeVoiceWorkItems(cancelled)).toEqual([]);
+  });
+
+  it("distinguishes fatal terminal errors from transient recoverable errors", () => {
+    const listening = run([{ type: "status", status: "listening", mode: "handsfree" }]);
+
+    const transient = run(
+      [{ type: "error", fatal: false, message: "Temporary cancel failure." }],
+      listening,
+    );
+    expect(transient.status).toBe("listening");
+    expect(isVoiceRuntimeTerminated(transient)).toBe(false);
+    expect(voiceRuntimeIdle(transient, transient.lastActivityAt + VOICE_IDLE_END_MS)).toBe(true);
+
+    const fatal = run([{ type: "error", fatal: true, message: "Session expired." }], listening);
+    expect(fatal.status).toBe("idle");
+    expect(isVoiceRuntimeTerminated(fatal)).toBe(true);
+    expect(voiceRuntimeIdle(fatal, fatal.lastActivityAt + VOICE_IDLE_END_MS)).toBe(false);
   });
 
   it("a socket that closes by itself leaves an error to retry from", () => {

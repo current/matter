@@ -110,6 +110,8 @@ export interface VoiceRuntimeState {
   /** The spoken launch line while a thread launch can still be cancelled. */
   readonly launchLine: string | null;
   readonly workItems: ReadonlyArray<VoiceRuntimeWorkItem>;
+  /** Local pending cancel requests tracked separately from authoritative server workItems. */
+  readonly cancellingTaskIds: ReadonlyArray<string>;
   readonly pendingApproval: VoiceRuntimeApproval | null;
   readonly activeTurnId: number | null;
   readonly activeGenerationId: number | null;
@@ -187,7 +189,7 @@ export type VoiceRuntimeEvent = (
       readonly type: "latency";
       readonly turn: { readonly endToAudibleMs: number | null; readonly model: string | null };
     }
-  | { readonly type: "error"; readonly message: string }
+  | { readonly type: "error"; readonly message: string; readonly fatal?: boolean }
   | { readonly type: "system"; readonly kind: "interrupted" | "resumable" | "ended" }
   | {
       readonly type: "route";
@@ -195,6 +197,7 @@ export type VoiceRuntimeEvent = (
       readonly kind: string;
       readonly processingActive?: boolean;
       readonly effectiveMode?: VoiceEffectiveMode;
+      readonly captureReady?: boolean;
     }
   | { readonly type: "vad"; readonly speech: boolean }
 ) & {
@@ -227,19 +230,45 @@ export function isHeadphoneVoiceRoute(kind: string): boolean {
   return kind === "headphones" || kind === "bluetooth";
 }
 
+/** Aligns with Slice A server: `live` requires both `processingActive` and `bargeIn`. */
 export function resolveEffectiveVoiceMode(input: {
   readonly requestedMode: VoiceEffectiveMode;
   readonly routeKind: string;
   readonly processingActive: boolean;
   readonly bargeIn: boolean;
 }): VoiceEffectiveMode {
-  if (input.requestedMode === "takeTurns" || !input.bargeIn) return "takeTurns";
-  if (!input.processingActive && !isHeadphoneVoiceRoute(input.routeKind)) return "takeTurns";
+  if (input.requestedMode === "takeTurns" || !input.bargeIn || !input.processingActive) {
+    return "takeTurns";
+  }
   return "live";
 }
 
 export function isVoiceWorkTerminal(status: VoiceWorkStatus): boolean {
   return status === "completed" || status === "failed" || status === "cancelled";
+}
+
+export function effectiveVoiceWorkStatus(
+  item: VoiceRuntimeWorkItem,
+  cancellingTaskIds: ReadonlyArray<string>,
+): VoiceWorkStatus {
+  if (!isVoiceWorkTerminal(item.status) && cancellingTaskIds.includes(item.taskId)) {
+    return "cancelling";
+  }
+  return item.status;
+}
+
+export function canSendVoiceCommand(state: VoiceRuntimeState): boolean {
+  return (
+    state.open &&
+    !state.paused &&
+    !state.reconnecting &&
+    state.status !== "idle" &&
+    state.status !== "connecting"
+  );
+}
+
+export function isVoiceRuntimeTerminated(state: VoiceRuntimeState): boolean {
+  return !state.open || (!state.paused && (state.status === "idle" || state.micBlocked));
 }
 
 export function activeVoiceWorkItems(
@@ -248,11 +277,36 @@ export function activeVoiceWorkItems(
   return state.workItems.filter((item) => !isVoiceWorkTerminal(item.status));
 }
 
+/**
+ * Selects up to `maxVisible` (default 4, matching Slice A's 4 concurrent jobs) work items,
+ * keeping every active job visible and filling remaining slots with recent terminal items.
+ */
+export function selectVisibleVoiceWorkItems(
+  items: ReadonlyArray<VoiceRuntimeWorkItem>,
+  maxVisible = 4,
+): ReadonlyArray<VoiceRuntimeWorkItem> {
+  if (items.length <= maxVisible) return items;
+  const active = items.filter((item) => !isVoiceWorkTerminal(item.status));
+  if (active.length >= maxVisible) return active.slice(-maxVisible);
+  const terminal = items.filter((item) => isVoiceWorkTerminal(item.status));
+  const kept = new Set<string>([
+    ...active.map((item) => item.taskId),
+    ...terminal.slice(-(maxVisible - active.length)).map((item) => item.taskId),
+  ]);
+  return items.filter((item) => kept.has(item.taskId));
+}
+
 function derivePendingApproval(
   workItems: ReadonlyArray<VoiceRuntimeWorkItem>,
+  cancellingTaskIds: ReadonlyArray<string> = [],
 ): VoiceRuntimeApproval | null {
   const waiting = workItems.find(
-    (item) => item.status === "needsInput" && typeof item.requestId === "string" && item.requestId,
+    (item) =>
+      item.status === "needsInput" &&
+      !cancellingTaskIds.includes(item.taskId) &&
+      typeof item.requestId === "string" &&
+      item.requestId.trim().length > 0 &&
+      item.runId.trim().length > 0,
   );
   if (!waiting?.requestId) return null;
   return {
@@ -272,15 +326,8 @@ function upsertWorkItem(
   const index = items.findIndex((item) => item.taskId === incoming.taskId);
   if (index >= 0) {
     const existing = items[index]!;
-    if (incoming.revision < existing.revision) return null;
-    if (
-      incoming.revision === existing.revision &&
-      incoming.status === existing.status &&
-      incoming.summary === existing.summary &&
-      incoming.requestId === existing.requestId
-    ) {
-      return null;
-    }
+    // Server increments revision on every transition; reject stale or conflicting equal revisions.
+    if (incoming.revision <= existing.revision) return null;
     const next = items.slice();
     next[index] = incoming;
     return next;
@@ -328,6 +375,7 @@ export const VOICE_RUNTIME_CLOSED: VoiceRuntimeState = {
   pendingLaunchId: null,
   launchLine: null,
   workItems: [],
+  cancellingTaskIds: [],
   pendingApproval: null,
   activeTurnId: null,
   activeGenerationId: null,
@@ -374,6 +422,8 @@ export function openVoiceRuntime(
     pendingLaunch: false,
     pendingLaunchId: null,
     launchLine: null,
+    cancellingTaskIds: [],
+    pendingApproval: derivePendingApproval(state.workItems),
     lastActivityAt: nowMs,
   };
 }
@@ -402,6 +452,8 @@ export function pauseVoiceRuntime(
     pendingLaunch: false,
     pendingLaunchId: null,
     launchLine: null,
+    cancellingTaskIds: [],
+    pendingApproval: derivePendingApproval(state.workItems),
   };
 }
 
@@ -420,22 +472,25 @@ export function stopVoiceSpeechState(state: VoiceRuntimeState): VoiceRuntimeStat
   };
 }
 
-/** Marks a single job cancelling locally until the server confirms with a higher revision. */
+/**
+ * Tracks a local pending cancel request separately from authoritative server `workItems`.
+ * Refuses when offline/reconnecting/paused so unsent cancels never falsely display `cancelling`.
+ */
 export function markVoiceWorkCancelling(
   state: VoiceRuntimeState,
   taskId: string,
 ): VoiceRuntimeState {
-  if (!state.open) return state;
-  const index = state.workItems.findIndex((item) => item.taskId === taskId);
-  if (index < 0) return state;
-  const existing = state.workItems[index]!;
-  if (isVoiceWorkTerminal(existing.status) || existing.status === "cancelling") return state;
-  const workItems = state.workItems.slice();
-  workItems[index] = { ...existing, status: "cancelling" };
+  if (!canSendVoiceCommand(state) || !taskId) return state;
+  const existing = state.workItems.find((item) => item.taskId === taskId);
+  if (!existing || isVoiceWorkTerminal(existing.status) || existing.status === "cancelling") {
+    return state;
+  }
+  if (state.cancellingTaskIds.includes(taskId)) return state;
+  const cancellingTaskIds = [...state.cancellingTaskIds, taskId];
   return {
     ...state,
-    workItems,
-    pendingApproval: derivePendingApproval(workItems),
+    cancellingTaskIds,
+    pendingApproval: derivePendingApproval(state.workItems, cancellingTaskIds),
   };
 }
 
@@ -466,20 +521,12 @@ export function reduceVoiceRuntime(
   if (event.epoch !== undefined && event.epoch !== state.epoch) return state;
   switch (event.type) {
     case "ready": {
-      const routeKind =
-        event.routeClass && ROUTE_KINDS.has(event.routeClass)
-          ? (event.routeClass as VoiceRouteKind)
-          : (state.route?.kind ?? "speaker");
-      const effectiveMode = resolveEffectiveVoiceMode({
-        requestedMode: event.mode,
-        routeKind,
-        processingActive: event.processingActive,
-        bargeIn: event.mode !== "takeTurns",
-      });
+      // Adopt server's authoritative `ready.voice.mode` and settle listening status directly.
       return {
         ...state,
+        status: "listening",
         protocolVersion: event.version,
-        effectiveMode,
+        effectiveMode: event.mode,
         processingActive: event.processingActive,
         captureReady: event.captureReady,
         recognitionReady: event.recognitionReady,
@@ -487,6 +534,8 @@ export function reduceVoiceRuntime(
         reconnecting: false,
         reconnectAttempt: 0,
         reconnectDeadlineAt: null,
+        cancellingTaskIds: [],
+        pendingApproval: derivePendingApproval(state.workItems),
         error: null,
         micBlocked: false,
         idleWarning: false,
@@ -501,6 +550,8 @@ export function reduceVoiceRuntime(
         reconnecting: true,
         reconnectAttempt: event.attempt,
         reconnectDeadlineAt: event.deadlineAt,
+        cancellingTaskIds: [],
+        pendingApproval: derivePendingApproval(state.workItems),
         error: null,
         liveTranscript: "",
         answering: false,
@@ -508,6 +559,7 @@ export function reduceVoiceRuntime(
     case "reconnected":
       return {
         ...state,
+        status: state.status === "connecting" ? "listening" : state.status,
         reconnecting: false,
         reconnectAttempt: 0,
         reconnectDeadlineAt: null,
@@ -523,14 +575,19 @@ export function reduceVoiceRuntime(
     case "work": {
       const workItems = upsertWorkItem(state.workItems, event.work);
       if (workItems === null) return state;
+      const cancellingTaskIds =
+        isVoiceWorkTerminal(event.work.status) || event.work.status === "cancelling"
+          ? state.cancellingTaskIds.filter((id) => id !== event.work.taskId)
+          : state.cancellingTaskIds;
       return {
         ...state,
         workItems,
-        pendingApproval: derivePendingApproval(workItems),
+        cancellingTaskIds,
+        pendingApproval: derivePendingApproval(workItems, cancellingTaskIds),
       };
     }
     case "turn": {
-      const status =
+      const nextStatus =
         event.state === "done" || event.state === "cancelled"
           ? state.status === "speaking" || state.status === "thinking"
             ? "listening"
@@ -538,7 +595,7 @@ export function reduceVoiceRuntime(
           : event.state;
       return {
         ...state,
-        status,
+        status: state.reconnecting ? state.status : nextStatus,
         activeTurnId: event.turnId,
         activeGenerationId: event.generationId ?? event.turnId,
         ...(event.outcome ? { lastTurnOutcome: event.outcome } : {}),
@@ -559,6 +616,8 @@ export function reduceVoiceRuntime(
           reconnecting: false,
           reconnectAttempt: 0,
           reconnectDeadlineAt: null,
+          cancellingTaskIds: [],
+          pendingApproval: derivePendingApproval(state.workItems),
           idleWarning: false,
           liveTranscript: "",
           answering: false,
@@ -573,13 +632,12 @@ export function reduceVoiceRuntime(
               : null),
         };
       }
+      // Playback/assistant status events must never abort an active transport reconnect.
+      if (state.reconnecting && event.status !== "connecting") return state;
       return {
         ...state,
         status: event.status,
         ...(event.mode ? { mode: event.mode } : {}),
-        ...(event.status !== "connecting"
-          ? { reconnecting: false, reconnectAttempt: 0, reconnectDeadlineAt: null }
-          : {}),
         // A live status means the session runs on, so a passing error from the server goes.
         error: null,
         ...(event.status === "speaking"
@@ -689,12 +747,27 @@ export function reduceVoiceRuntime(
         },
       };
     case "error":
+      if (event.fatal === true) {
+        return {
+          ...state,
+          status: "idle",
+          error: event.message,
+          reconnecting: false,
+          reconnectAttempt: 0,
+          reconnectDeadlineAt: null,
+          cancellingTaskIds: [],
+          pendingApproval: derivePendingApproval(state.workItems),
+          liveTranscript: "",
+          answering: false,
+        };
+      }
+      // Recoverable/transient server error: keep the session and any reconnect active, and
+      // revert local pending cancellations whose confirmation failed.
       return {
         ...state,
         error: event.message,
-        reconnecting: false,
-        reconnectAttempt: 0,
-        reconnectDeadlineAt: null,
+        cancellingTaskIds: [],
+        pendingApproval: derivePendingApproval(state.workItems),
         liveTranscript: "",
         answering: false,
       };
@@ -720,6 +793,7 @@ export function reduceVoiceRuntime(
         ...state,
         processingActive,
         effectiveMode,
+        ...(event.captureReady !== undefined ? { captureReady: event.captureReady } : {}),
         route: {
           output: event.output,
           kind,

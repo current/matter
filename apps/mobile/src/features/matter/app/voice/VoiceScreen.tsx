@@ -1,5 +1,5 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { matterBotFamilyBotId, type EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -23,6 +23,7 @@ import {
 } from "./VoiceControls";
 import { opticalTop, voiceLayout, voiceOrbSize } from "./voiceLayout";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
+import { sameVoiceScope } from "./voiceModeScope";
 import { VoiceOrb } from "./VoiceOrb";
 import { useVoiceOrbStyle } from "./voiceOrbStyleStore";
 import {
@@ -37,6 +38,7 @@ export type MatterVoiceModeRouteParams = {
   readonly environmentId?: string;
   readonly threadId?: string;
   readonly threadTitle?: string;
+  readonly expectedBotId?: string;
 };
 
 let pendingEnd: ReturnType<typeof setTimeout> | null = null;
@@ -51,27 +53,35 @@ export function VoiceScreen(props: StaticScreenProps<MatterVoiceModeRouteParams 
   // Set once this screen has rendered its session open, so the close below is the session's own.
   const seenOpen = useRef(false);
   const params = props.route.params;
+  const resolvedBot = useVoiceBotForChat(params?.environmentId ?? null, params?.threadId ?? null);
+  const expectedBotId =
+    params?.expectedBotId ??
+    resolvedBot?.bot.id ??
+    (params?.threadId
+      ? matterBotFamilyBotId({ id: params.threadId, lineage: { rootThreadId: params.threadId } })
+      : null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening this screen starts the native audio session; leaving it ends that session
   useEffect(() => {
     if (pendingEnd !== null) clearTimeout(pendingEnd);
     pendingEnd = null;
-    startVoiceMode({
+    const scope = {
       environmentId: (params?.environmentId ?? null) as EnvironmentId | null,
       threadId: params?.threadId ?? null,
       title: params?.threadTitle ?? null,
-    });
+      expectedBotId,
+    };
+    startVoiceMode(scope);
     return () => {
       // Ends a tick later, so an effect that runs again at once (a dev remount, new params) keeps
       // the session instead of closing it, which would pop this screen. Only this screen's own
       // session ends with it; one that moved into a chat keeps going.
-      const threadId = params?.threadId ?? null;
       pendingEnd = setTimeout(() => {
         pendingEnd = null;
-        if (getVoiceModeSnapshot().scope?.threadId === threadId) endVoiceMode();
+        if (sameVoiceScope(getVoiceModeSnapshot().scope, scope)) endVoiceMode();
       }, 0);
     };
-  }, [params?.environmentId, params?.threadId, params?.threadTitle]);
+  }, [params?.environmentId, params?.threadId, params?.threadTitle, expectedBotId]);
 
   // End closes the screen.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the session closing (End, or ended elsewhere) pops this route
@@ -247,7 +257,10 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         </View>
         {snapshot.runtime.workItems.length > 0 ? (
           <View style={styles.caption}>
-            <VoiceWorkTray items={snapshot.runtime.workItems} />
+            <VoiceWorkTray
+              items={snapshot.runtime.workItems}
+              cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+            />
           </View>
         ) : null}
         <View style={{ height: PAIR_GAP }} />

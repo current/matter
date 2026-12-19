@@ -7,6 +7,23 @@
 export interface VoiceScopeInput {
   readonly environmentId: string | null;
   readonly threadId: string | null;
+  readonly expectedBotId?: string | null;
+}
+
+export function normalizeExpectedBotId(botId: string | null | undefined): string | null {
+  if (typeof botId !== "string") return null;
+  const trimmed = botId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/** True only when environment, thread, and bot identity all match (switching bots re-scopes). */
+export function sameVoiceScope(a: VoiceScopeInput | null, b: VoiceScopeInput | null): boolean {
+  if (a === null || b === null) return false;
+  return (
+    a.environmentId === b.environmentId &&
+    a.threadId === b.threadId &&
+    normalizeExpectedBotId(a.expectedBotId) === normalizeExpectedBotId(b.expectedBotId)
+  );
 }
 
 /** A scope that names a thread must also name its machine; anything else is no scope at all. */

@@ -21,9 +21,20 @@ export function chatOpensInPage(shell: {
   return !shell.home && (shell.wide || !shell.tabs);
 }
 
+function normalizeChatParams(chat: ChatParams): ChatParams {
+  const runId = typeof chat.runId === "string" ? chat.runId.trim() : "";
+  const requestId = typeof chat.requestId === "string" ? chat.requestId.trim() : "";
+  return {
+    environmentId: chat.environmentId,
+    threadId: chat.threadId,
+    ...(runId ? { runId } : {}),
+    ...(requestId ? { requestId } : {}),
+  };
+}
+
 /** Opens a chat from a page outside the shell (Search, a sheet, a link), where it belongs. */
 export function openChatAction(chat: ChatParams, inPage: boolean): NavigationAction {
-  const params = { environmentId: chat.environmentId, threadId: chat.threadId };
+  const params = normalizeChatParams(chat);
   // `pop`: from a page pushed over the shell (Search on a phone), back to the shell rather than a
   // second one pushed over it.
   return inPage
@@ -52,7 +63,7 @@ export function withLinkedChatPlacement(state: LinkState, inPage: boolean): Link
           routes: [
             {
               name: "HomeTab",
-              params: { selected: { environmentId: chat.environmentId, threadId: chat.threadId } },
+              params: { selected: normalizeChatParams(chat) },
             },
           ],
         },

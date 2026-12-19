@@ -77,6 +77,7 @@ import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
 import { useQuietThreadShell } from "../../../../state/entities";
+import { useSelectedThreadPendingRequests } from "../../../../state/use-thread-detail";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
 import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
@@ -90,6 +91,12 @@ import {
   pendingThreadMessageJump,
   subscribeThreadMessageJump,
 } from "../../../threads/threadMessageJump";
+import {
+  finishThreadRequestFocus,
+  pendingThreadRequestFocus,
+  subscribeThreadRequestFocus,
+  type PendingThreadRequestFocus,
+} from "../../../threads/threadRequestFocus";
 import { MATTER_CHAT_CARDS, MatterChatFooterCards } from "./cards";
 import { AiStatusRow } from "./cards/AiStatusRow";
 import { chatItemPhase } from "./cards/chatAiStatus";
@@ -343,6 +350,8 @@ export function ChatTranscript({
   ...props
 }: {
   readonly thread: ScopedThreadRef;
+  /** Pending approval/question `(runId, requestId)` to scroll to and highlight on open. */
+  readonly focusRequest?: PendingThreadRequestFocus | null;
   /** Rows from outside the thread store; the thread's own when absent. */
   readonly source?: ChatTranscriptSource | null;
   readonly workspaceRoot: string | null;
@@ -558,9 +567,48 @@ export function ChatTranscript({
           (row) =>
             (row.kind === "user" || row.kind === "assistant") && row.item.messageId === jumpTo,
         );
-  // A reply's target above the window joins it first.
-  if (jumpIndex >= 0 && jumpIndex < firstIndex) {
-    setFirstKey(rows[Math.max(0, jumpIndex - 2)]!.key);
+  const storeRequestFocus = useSyncExternalStore(subscribeThreadRequestFocus, () =>
+    pendingThreadRequestFocus(threadKey),
+  );
+  const activeRequestFocus = storeRequestFocus ?? props.focusRequest ?? null;
+  const focusRequestIndex =
+    activeRequestFocus === null
+      ? -1
+      : rows.findIndex(
+          (row) =>
+            row.kind === "card" &&
+            (row.entry.item.type === "approval_request" ||
+              row.entry.item.type === "user_input_request") &&
+            row.entry.item.requestId === activeRequestFocus.requestId &&
+            (row.entry.item.runId === null || row.entry.item.runId === activeRequestFocus.runId),
+        );
+  const pendingRequests = useSelectedThreadPendingRequests();
+  const focusIsPendingFooter =
+    activeRequestFocus !== null &&
+    focusRequestIndex < 0 &&
+    ((pendingRequests?.approvals.some(
+      (approval) => approval.requestId === activeRequestFocus.requestId,
+    ) ??
+      false) ||
+      (pendingRequests?.userInputs.some(
+        (input) => input.requestId === activeRequestFocus.requestId,
+      ) ??
+        false));
+  const [dismissedHighlightKey, setDismissedHighlightKey] = useState<string | null>(null);
+  const handledRequestFocusRef = useRef<string | null>(null);
+  const focusRequestKey =
+    activeRequestFocus === null
+      ? null
+      : `${activeRequestFocus.runId}:${activeRequestFocus.requestId}`;
+  const highlightedRequestId =
+    activeRequestFocus !== null && focusRequestKey !== dismissedHighlightKey
+      ? activeRequestFocus.requestId
+      : null;
+  // A reply's target or focused approval/question above the window joins it first.
+  const targetRevealIndex =
+    jumpIndex >= 0 ? jumpIndex : focusRequestIndex >= 0 ? focusRequestIndex : -1;
+  if (targetRevealIndex >= 0 && targetRevealIndex < firstIndex) {
+    setFirstKey(rows[Math.max(0, targetRevealIndex - 2)]!.key);
   }
   const [drawn, setDrawn] = useState(false);
   // The first page draws once the cached thread has loaded: its rows, a failed creation, or the
@@ -708,6 +756,7 @@ export function ChatTranscript({
       return true;
     },
     onSelectText: setSelecting,
+    highlightedRequestId,
     externalEntries: source?.entries ?? null,
   };
   const liveGroup = built.live;
@@ -770,6 +819,50 @@ export function ChatTranscript({
   useEffect(() => {
     if (jumpTo !== null && opened) landJump(jumpIndex, history.loading, history.hasMoreHistory);
   }, [jumpTo, jumpIndex, history.loading, history.hasMoreHistory, opened]);
+
+  const landRequestFocus = useEffectEvent(
+    (target: PendingThreadRequestFocus, rowIndex: number, inFooter: boolean) => {
+      const focusKey = `${target.runId}:${target.requestId}`;
+      if (handledRequestFocusRef.current === focusKey) return;
+      if (rowIndex >= 0) {
+        const view = rowViews.get(rows[rowIndex]!.key);
+        const content = listRef.current?.getInnerViewRef();
+        if (view === undefined || content === undefined || content === null) return;
+        handledRequestFocusRef.current = focusKey;
+        finishThreadRequestFocus(threadKey, target.requestId);
+        view.measureLayout(content, (_x, y, _width, height) => {
+          const visible = viewport.height - topClearance - COMPOSER_COLLAPSED_CHROME;
+          const lead = height < visible * 0.6 ? visible * 0.25 : JUMP_CLEARANCE;
+          runOnUI(() => {
+            "worklet";
+            end.pinned.set(false);
+          })();
+          listRef.current?.scrollTo({
+            y: Math.max(0, y - above - topClearance - lead),
+            animated: true,
+          });
+        });
+        return;
+      }
+      if (inFooter) {
+        handledRequestFocusRef.current = focusKey;
+        finishThreadRequestFocus(threadKey, target.requestId);
+        listRef.current?.scrollToEnd({ animated: true });
+      }
+    },
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls to the exact pending approval/question opened from Voice Mode
+  useEffect(() => {
+    if (activeRequestFocus !== null && opened) {
+      landRequestFocus(activeRequestFocus, focusRequestIndex, focusIsPendingFooter);
+    }
+  }, [activeRequestFocus, focusRequestIndex, focusIsPendingFooter, opened]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the temporary highlight ring after focusing an approval/question card
+  useEffect(() => {
+    if (focusRequestKey === null || dismissedHighlightKey === focusRequestKey) return;
+    const timer = setTimeout(() => setDismissedHighlightKey(focusRequestKey), 3_500);
+    return () => clearTimeout(timer);
+  }, [focusRequestKey, dismissedHighlightKey]);
 
   // A new scroll view shows its top, so the chat opens on a page one screen tall whose rows stand
   // at its end (the earlier ones overflow above, out of view). Once that page is on screen it grows

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   composerVoiceTarget,
+  normalizeExpectedBotId,
+  sameVoiceScope,
   showsVoiceBesideStop,
   voiceConnectionForScope,
   voiceScopeComplete,
@@ -67,5 +69,21 @@ describe("voice mode scope", () => {
     expect(showsVoiceBesideStop({ ...base, voiceModeSupported: false })).toBe(false);
     expect(showsVoiceBesideStop({ ...base, dictating: true })).toBe(false);
     expect(showsVoiceBesideStop({ ...base, target: { kind: "screen" } })).toBe(false);
+  });
+
+  it("includes expectedBotId in scope equality so switching bots or bot vs coding chat re-scopes", () => {
+    expect(normalizeExpectedBotId("  atlas  ")).toBe("atlas");
+    expect(normalizeExpectedBotId("   ")).toBeNull();
+    expect(normalizeExpectedBotId(undefined)).toBeNull();
+
+    const coding = { environmentId: "env-1", threadId: "thread-1" };
+    const botA = { environmentId: "env-1", threadId: "thread-1", expectedBotId: "bot-a" };
+    const botB = { environmentId: "env-1", threadId: "thread-1", expectedBotId: "bot-b" };
+
+    expect(sameVoiceScope(coding, { ...coding, expectedBotId: null })).toBe(true);
+    expect(sameVoiceScope(botA, { ...botA, expectedBotId: " bot-a " })).toBe(true);
+    expect(sameVoiceScope(botA, botB)).toBe(false);
+    expect(sameVoiceScope(botA, coding)).toBe(false);
+    expect(sameVoiceScope(null, coding)).toBe(false);
   });
 });

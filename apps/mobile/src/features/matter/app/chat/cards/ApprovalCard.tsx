@@ -7,6 +7,7 @@ import {
 } from "../../../../../state/use-thread-detail";
 import { ChatSwap } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
+import { useChatTranscript } from "../ChatTranscriptContext";
 import { APPROVAL_TITLES, approvalOutcome } from "./approvalOptions";
 import { ApprovalPanel } from "./ApprovalPanel";
 import type { MatterChatCardProps } from "./index";
@@ -42,13 +43,21 @@ function ApprovalTurnItem(props: { readonly item: ApprovalItem }) {
 /** Answers one of the chat's waiting approvals; the footer uses it for ones with no turn item. */
 export function PendingApproval(props: { readonly requestId: RuntimeRequestId }) {
   const thread = useChatThread();
+  const transcript = useChatTranscript();
   const access = useOperateAccess(thread.environmentId);
   const approval = useSelectedThreadPendingRequests()?.approvals.find(
     (entry) => entry.requestId === props.requestId,
   );
   const responder = useApprovalResponder(thread, props.requestId);
   if (!approval) return null;
-  return <ApprovalPanel approval={approval} access={access} {...responder} />;
+  return (
+    <ApprovalPanel
+      approval={approval}
+      access={access}
+      highlighted={transcript.highlightedRequestId === props.requestId}
+      {...responder}
+    />
+  );
 }
 
 function SettledApproval(props: { readonly item: ApprovalItem }) {

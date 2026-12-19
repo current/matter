@@ -41,6 +41,7 @@ import {
   ThreadInspectorNavigationContext,
   type ThreadInspectorTarget,
 } from "../../../threads/thread-inspector-navigation";
+import { normalizeThreadRequestFocus } from "../../../threads/threadRequestFocus";
 import {
   useMatterRoute,
   type ChatParams,
@@ -237,6 +238,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const [farFromEnd, setFarFromEnd] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const openLinked = useOpenLinkedChat();
+  const focusRequest = normalizeThreadRequestFocus(props.chat);
   const ground = useChatGround().hex;
   // Side chats and other threads a chat links to open as chats of their own.
   const openLinkedThread = (target: ThreadInspectorTarget) => {
@@ -272,6 +274,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
               <BotChatAssignments thread={thread} owner={owner} shell={shell}>
                 <ChatTranscript
                   thread={thread}
+                  focusRequest={focusRequest}
                   reactionBotId={
                     owner && shell?.id === thread.threadId && isBotConversation(owner, shell)
                       ? owner.bot.id

@@ -183,7 +183,13 @@ export function PendingQuestions() {
   const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
 
   return (
-    <CardSurface>
+    <CardSurface
+      style={
+        transcript.highlightedRequestId === requestId
+          ? { borderWidth: 2, borderColor: tint }
+          : undefined
+      }
+    >
       <CardHeader
         symbol="questionmark"
         tint={tint}

@@ -11,6 +11,7 @@ import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-run
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   isMatterBotFamilyThread,
+  matterBotFamilyBotId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
 } from "@t3tools/contracts";
@@ -679,12 +680,21 @@ export function useComposerController(input: {
       navigation.navigate(...(["MatterVoiceMode"] as never));
       return;
     }
+    const expectedBotId =
+      botPresentation?.id ??
+      (thread !== null
+        ? matterBotFamilyBotId(thread.shell)
+        : matterBotFamilyBotId({
+            id: voiceTarget.threadId,
+            lineage: { rootThreadId: voiceTarget.threadId },
+          }));
     // In a chat, Voice Mode runs in the chat's composer, beside whatever the turn is doing.
     if (voiceModeSupported && environmentId !== null) {
       startVoiceMode({
         environmentId,
         threadId: voiceTarget.threadId,
         title: source.title,
+        expectedBotId,
       });
       return;
     }
@@ -695,6 +705,7 @@ export function useComposerController(input: {
           environmentId: voiceTarget.environmentId,
           threadId: voiceTarget.threadId,
           threadTitle: source.title,
+          ...(expectedBotId ? { expectedBotId } : {}),
         },
       ] as never),
     );

@@ -282,11 +282,13 @@ export function AppBar() {
   const startBarVoice = () => {
     if (bot === null) return root.navigate("MatterVoiceMode");
     if (botVoiceChat === null) return;
+    const expectedBotId = bot.entry.bot.id;
     if (!voiceModeSupported) {
       return root.navigate("MatterVoiceMode", {
         environmentId: botVoiceChat.environmentId,
         threadId: botVoiceChat.threadId,
         threadTitle: bot.name,
+        expectedBotId,
       });
     }
     open(botVoiceChat);
@@ -294,6 +296,7 @@ export function AppBar() {
       environmentId: botVoiceChat.environmentId as EnvironmentId,
       threadId: botVoiceChat.threadId,
       title: bot.name,
+      expectedBotId,
     });
   };
   const handle = ({ type, id }: BarEvent) => {

@@ -49,6 +49,8 @@ export interface ChatTranscriptValue {
   readonly takeReveal: (groupKey: string) => boolean;
   /** Opens a message on a sheet where its text can be selected. */
   readonly onSelectText: (selection: ChatTextSelection) => void;
+  /** Pending approval/question request highlighted when opened from Voice Mode. */
+  readonly highlightedRequestId?: string | null;
   /** Rows a chat outside the thread store reads (Aside's); null for a thread's own. */
   readonly externalEntries: Atom.Atom<ReadonlyArray<ChatTurnEntry>> | null;
 }

@@ -100,6 +100,21 @@ describe("withLinkedChatPlacement", () => {
     const broken = { routes: [{ name: "Main" }, { name: "Chat", params: {} }] };
     expect(withLinkedChatPlacement(broken, true)).toBe(broken);
   });
+
+  it("preserves runId and requestId on linked approval chats", () => {
+    const approvalChat = { ...chat, runId: "run-42", requestId: "req-99" };
+    const linkedApproval = {
+      routes: [{ name: "Main" }, { name: "Chat", params: approvalChat }],
+    };
+    expect(withLinkedChatPlacement(linkedApproval, true)).toEqual({
+      routes: [
+        {
+          name: "Main",
+          state: { routes: [{ name: "HomeTab", params: { selected: approvalChat } }] },
+        },
+      ],
+    });
+  });
 });
 
 describe("chatKey", () => {

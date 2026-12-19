@@ -61,6 +61,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     var socket: URLSessionWebSocketTask?
     var socketOpen = false
     var audioPrepared = false
+    var captureVerified = false
     var startSent = false
     var readyReceived = false
     var closed = false
@@ -72,11 +73,13 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     var effectiveMode: String
     var processingActive = false
     var routeClass = "speaker"
+    var serverProcessingActive: Bool?
+    var serverEffectiveMode: String?
     var reconnecting = false
     var reconnectAttempt = 0
     var reconnectDeadlineMs = 0.0
     var reconnectTimer: DispatchSourceTimer?
-    var pendingPttEnd: (throughMicSeq: UInt32, at: Double)?
+    var pendingPttEnds = PendingPttReleaseQueue()
     var activeBargeCandidate: BargeCandidateState?
     var bargeWatchdogTimer: DispatchSourceTimer?
     var routeRecoveryGen = 0
@@ -102,7 +105,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     var levelTimer: DispatchSourceTimer?
     let eventsWake = WakeSignal()
     let eventsStop = Atomic<Bool>(false)
-    var status = "connecting"
+    var statusTracker = VoiceStatusTracker()
 
     init(options: StartOptions, requestedAt: Double) {
       self.options = options
@@ -141,7 +144,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
           guard let current = self?.session else { return }
           self?.emitEpoch(
             current.epoch,
-            ["type": "error", "message": "The audio system restarted. Start Voice Mode again."])
+            ["type": "error", "message": "The audio system restarted. Start Voice Mode again.", "fatal": true])
           self?.stopLocked(reason: "error", sendEndCall: false)
         }
       })
@@ -201,7 +204,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         } else {
           current.unackedMic.discardAll(resetNextSeqTo: current.unackedMic.ackedSeq)
         }
-        current.pendingPttEnd = nil
+        current.pendingPttEnds.clear()
         self.clearBargeWatchdog(current, restoreGain: true)
       }
       if current.socketOpen && current.startSent && current.protocolVersion >= 2 {
@@ -258,8 +261,8 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         }
         self.sendServer(current, msg)
       } else {
-        // Queue release until `ready` flushes mic frames up to `seq` (F3 delayed-start PTT).
-        current.pendingPttEnd = (throughMicSeq: seq, at: at)
+        // Queue ordered release boundary until `ready` flushes mic frames up to `seq` (F3 delayed-start PTT).
+        current.pendingPttEnds.enqueue(throughMicSeq: seq, at: at)
       }
     }
   }
@@ -382,9 +385,11 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     }
   }
 
-  /// Evaluates true hardware AEC state + route class and switches speakerphone with broken AEC
-  /// into explicit `takeTurns` mode (gating capture during playback + echo tail).
-  private func refreshRoutePolicy(_ current: Session, host: VoiceAudioHost) {
+  /// Evaluates true hardware AEC state + route class and applies the Slice A echo policy
+  /// immediately (`live` requires `processingActive && bargeIn`, otherwise `takeTurns`).
+  /// When a mid-session route change alters hardware processing or effective mode relative to
+  /// the server's negotiated policy, triggers a clean v2 session resume/renegotiation.
+  private func refreshRoutePolicy(_ current: Session, host: VoiceAudioHost, allowRenegotiate: Bool = false) {
     current.routeClass = currentRouteClass()
     current.processingActive = current.options.inject != nil ? true : host.isVoiceProcessingActive
     let resolved = VoiceRoutePolicy.resolveEffectiveMode(
@@ -399,10 +404,20 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     if isTakeTurns {
       clearBargeWatchdog(current, restoreGain: true)
     }
+    if allowRenegotiate,
+      VoiceRoutePolicy.requiresRenegotiation(
+        serverProcessingActive: current.serverProcessingActive,
+        serverEffectiveMode: current.serverEffectiveMode,
+        localProcessingActive: current.processingActive,
+        localEffectiveMode: current.effectiveMode)
+    {
+      renegotiateSession(current, reason: "route-policy-changed")
+    }
   }
 
   /// Validates BOTH fresh input frame arrival AND playback render clock advancement after start
-  /// or route recovery. Falls back to tap if a sink node stays silent, or rebuilds if wedged.
+  /// or route recovery. Falls back to tap if a sink node stays silent, rebuilds if wedged, and
+  /// surfaces a recoverable error when rebuild retries are exhausted.
   private func validateRouteHealth(
     _ current: Session, host: VoiceAudioHost, epoch: Int, renderTicksBefore: Int, micFramesBefore: Int
   ) {
@@ -416,12 +431,27 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       let micRequired = current.options.inject == nil && host.mic != nil
       let inputFrameArrived = !micRequired || (host.mic?.frameCount.load(ordering: .relaxed) ?? 0) > micFramesBefore
 
-      if !inputFrameArrived && !host.usingTap && host.mic != nil {
+      let decision = VoiceRouteValidator.evaluate(
+        inputFrameArrived: inputFrameArrived,
+        playbackClockAlive: playbackClockAlive,
+        usingTap: host.usingTap,
+        hasMic: host.mic != nil,
+        rebuildCount: current.routeRebuildCount,
+        maxRebuilds: Self.maxRouteRebuilds)
+
+      switch decision {
+      case .healthy:
+        current.routeRebuildCount = 0
+        if !current.captureVerified {
+          current.captureVerified = true
+          self.emitRoute(current)
+        }
+      case .fallbackToTap:
         NSLog("matter-voice: sink node heard nothing in 1 s, reading the mic through a tap")
         let ticksBefore = current.playback.renderTicks.load(ordering: .relaxed)
         do {
           try host.fallBackToTap(requestedAt: Clock.epochMs())
-          self.refreshRoutePolicy(current, host: host)
+          self.refreshRoutePolicy(current, host: host, allowRenegotiate: true)
           self.emitRoute(current)
           self.validateRouteHealth(
             current, host: host, epoch: epoch, renderTicksBefore: ticksBefore,
@@ -429,21 +459,19 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         } catch {
           self.recoverAudioRoute(current, epoch: epoch, reason: "tap-fallback-failed")
         }
-        return
-      }
-
-      if (!playbackClockAlive || !inputFrameArrived) && current.routeRebuildCount < Self.maxRouteRebuilds {
-        current.routeRebuildCount += 1
+      case .rebuild(let attempt):
+        current.routeRebuildCount = attempt
         NSLog(
           "matter-voice: route validation failed (input=%@, clock=%@); recovering (%d/%d)",
           inputFrameArrived ? "ok" : "stalled", playbackClockAlive ? "ok" : "stalled",
-          current.routeRebuildCount, Self.maxRouteRebuilds)
+          attempt, Self.maxRouteRebuilds)
         self.recoverAudioRoute(current, epoch: epoch, reason: "validation-stalled")
-        return
-      }
-
-      if playbackClockAlive && inputFrameArrived {
-        current.routeRebuildCount = 0
+      case .exhausted(let message):
+        NSLog(
+          "matter-voice: route validation exhausted (%d/%d, input=%@, clock=%@)",
+          current.routeRebuildCount, Self.maxRouteRebuilds,
+          inputFrameArrived ? "ok" : "stalled", playbackClockAlive ? "ok" : "stalled")
+        self.fail(current, message)
       }
     }
   }
@@ -482,8 +510,9 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     current.reconnectTimer?.cancel()
     current.reconnectTimer = nil
     clearBargeWatchdog(current, restoreGain: true)
+    current.playback.resetOrphanedPlayback()
     current.unackedMic.discardAll()
-    current.pendingPttEnd = nil
+    current.pendingPttEnds.clear()
     if sendEndCall, current.socketOpen, let socket = current.socket {
       let type = current.protocolVersion >= 2 ? "end-call" : "stop"
       socket.send(.string(json(["type": type]))) { _ in }
@@ -498,14 +527,14 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     VoiceLevelBus.shared.reset()
     // Other apps' audio (a podcast Voice Mode paused) comes back, and the mic indicator clears.
     try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-    if reason == "request" {
+    if VoiceTeardownPolicy.shouldDismissLiveActivity(reason: reason) {
       VoiceActivityLink.dismiss()
     }
     emitEpoch(current.epoch, ["type": "status", "status": "idle", "mode": NSNull(), "reason": reason])
   }
 
   private func fail(_ current: Session, _ message: String) {
-    emitEpoch(current.epoch, ["type": "error", "message": message])
+    emitEpoch(current.epoch, ["type": "error", "message": message, "fatal": true])
     if session === current { stopLocked(reason: "error", sendEndCall: false) }
   }
 
@@ -524,9 +553,10 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     try audio.setActive(true)
   }
 
-  private func setStatus(_ current: Session, _ status: String) {
-    guard session === current, !current.closed, current.status != status else { return }
-    current.status = status
+  private func setStatus(_ current: Session, _ status: String, force: Bool = false) {
+    guard session === current, !current.closed, current.statusTracker.transition(to: status, force: force) else {
+      return
+    }
     emitEpoch(current.epoch, ["type": "status", "status": status, "mode": current.options.mode])
   }
 
@@ -548,6 +578,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         "kind": kind,
         "processingActive": current.processingActive,
         "effectiveMode": current.effectiveMode,
+        "captureReady": current.captureVerified,
       ])
   }
 
@@ -570,7 +601,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     case .oldDeviceUnavailable, .newDeviceAvailable, .categoryChange, .override, .routeConfigurationChange:
       recoverAudioRoute(current, epoch: epoch, reason: "route-change-\(reason.rawValue)")
     default:
-      refreshRoutePolicy(current, host: host)
+      refreshRoutePolicy(current, host: host, allowRenegotiate: true)
       emitRoute(current)
     }
   }
@@ -599,7 +630,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       "matter-voice: audio configuration changed (engine %@, hardware %.0f Hz)",
       host.isRunning ? "running" : "stopped", AVAudioSession.sharedInstance().sampleRate)
     guard !host.isRunning else {
-      refreshRoutePolicy(current, host: host)
+      refreshRoutePolicy(current, host: host, allowRenegotiate: true)
       emitRoute(current)
       return
     }
@@ -607,11 +638,12 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
   }
 
   /// Pauses playback cleanly (preserving mute and `playedSamples` offset), reconfigures audio
-  /// session & engine, re-evaluates hardware AEC / speakerphone `takeTurns`, resumes rendering,
+  /// session & engine, re-evaluates hardware AEC / echo policy, resumes rendering,
   /// and validates both fresh input frame and playback clock.
   private func recoverAudioRoute(_ current: Session, epoch: Int, reason: String) {
     guard session === current, current.epoch == epoch, !current.closed, let host = current.host else { return }
     NSLog("matter-voice: recovering audio route (%@)", reason)
+    current.captureVerified = false
     current.playback.paused.store(true, ordering: .relaxed)
     clearBargeWatchdog(current, restoreGain: true)
     current.sink.muted.store(muted, ordering: .relaxed)
@@ -625,7 +657,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     do {
       try host.restart(requestedAt: Clock.epochMs(), wantsVoiceProcessing: true)
       current.sink.muted.store(muted, ordering: .relaxed)
-      refreshRoutePolicy(current, host: host)
+      refreshRoutePolicy(current, host: host, allowRenegotiate: true)
       current.playback.paused.store(false, ordering: .relaxed)
       emitRoute(current)
       validateRouteHealth(
@@ -633,7 +665,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         micFramesBefore: host.mic?.frameCount.load(ordering: .relaxed) ?? 0)
     } catch {
       guard attempt < Self.hostRetryDelaysMs.count else {
-        // Last resort: rebuild engine without voice processing (speakerphone enters takeTurns).
+        // Last resort: rebuild engine without voice processing (Slice A policy enters takeTurns).
         host.teardown()
         startHost(
           current, host, requestedAt: Clock.epochMs(), failure: "Voice Mode lost the audio route",
@@ -641,6 +673,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         ) { [weak self] in
           guard let self, self.session === current, current.epoch == epoch else { return }
           current.sink.muted.store(self.muted, ordering: .relaxed)
+          self.refreshRoutePolicy(current, host: host, allowRenegotiate: true)
           current.playback.paused.store(false, ordering: .relaxed)
           self.emitRoute(current)
         }
@@ -692,6 +725,8 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     if let host = current.host {
       refreshRoutePolicy(current, host: host)
     }
+    current.serverProcessingActive = current.processingActive
+    current.serverEffectiveMode = current.effectiveMode
     var voice: [String: Any] = [
       "version": 2,
       "mode": current.effectiveMode,
@@ -700,7 +735,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       "routeClass": current.routeClass.isEmpty ? "speaker" : current.routeClass,
       "processingActive": current.processingActive,
       "inputFormat": "pcm16_16000",
-      "captureReady": current.audioPrepared,
+      "captureReady": current.captureVerified,
       "language": "en",
     ]
     if let botId = current.options.expectedBotId, !botId.isEmpty {
@@ -723,17 +758,73 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     pingLoop(current, socket)
   }
 
+  /// Flushes/clears any orphaned playback generation on disconnect or reconnect before resuming
+  /// capture, so `playingTurn >= 0` never stays stuck in rebuffering after the server closes TTS.
+  private func clearOrphanedPlayback(_ current: Session) {
+    clearBargeWatchdog(current, restoreGain: true)
+    for turn in current.awaitingEnd {
+      markFinished(current, turn)
+    }
+    if let turn = current.currentTurn {
+      markFinished(current, turn)
+    }
+    current.currentTurn = nil
+    current.awaitingEnd.removeAll()
+    current.flushRequested.removeAll()
+    current.endIndexByTurn.removeAll()
+    current.overflowReported = false
+    current.playback.resetOrphanedPlayback()
+  }
+
+  /// Detaches the current v2 socket cleanly without `end-call` so the server updates its echo /
+  /// processing policy on resume while preserving the active 30 s lease.
+  private func renegotiateSession(_ current: Session, reason: String) {
+    guard session === current, !current.closed, !current.reconnecting, !current.fatalErrorReceived,
+      current.protocolVersion >= 2, current.resumeState != nil
+    else { return }
+    let now = Clock.epochMs()
+    current.reconnecting = true
+    current.reconnectAttempt = 1
+    current.reconnectDeadlineMs = now + Self.reconnectLeaseMs
+    armReconnectDeadlineTimer(current)
+    clearOrphanedPlayback(current)
+
+    current.socket?.cancel(with: .goingAway, reason: nil)
+    current.urlSession?.finishTasksAndInvalidate()
+    current.socket = nil
+    current.urlSession = nil
+    current.socketOpen = false
+    current.startSent = false
+    current.readyReceived = false
+    current.serverProcessingActive = nil
+    current.serverEffectiveMode = nil
+    current.statusTracker.markConnecting()
+    current.pendingPttEnds.clear()
+    if muted {
+      current.unackedMic.discardAll(resetNextSeqTo: current.unackedMic.ackedSeq)
+    }
+    emitEpoch(
+      current.epoch,
+      [
+        "type": "reconnecting",
+        "attempt": current.reconnectAttempt,
+        "deadlineAt": current.reconnectDeadlineMs,
+        "reason": reason,
+      ])
+  }
+
   private func handleSocketDisconnect(_ current: Session, _ socket: URLSessionWebSocketTask, error: Error?) {
     guard session === current, current.socket === socket, !current.closed else { return }
+    clearOrphanedPlayback(current)
     let canReconnect = current.protocolVersion >= 2 && current.resumeState != nil && !current.fatalErrorReceived
     guard canReconnect else {
       if let error {
         if current.socketOpen {
-          emitEpoch(current.epoch, ["type": "error", "message": "Voice Mode lost its connection."])
+          emitEpoch(current.epoch, ["type": "error", "message": "Voice Mode lost its connection.", "fatal": true])
         } else {
           emitEpoch(
             current.epoch,
-            ["type": "error", "message": "Voice Mode couldn't connect: \(error.localizedDescription)"])
+            ["type": "error", "message": "Voice Mode couldn't connect: \(error.localizedDescription)", "fatal": true])
         }
         stopLocked(reason: "error", sendEndCall: false)
       } else {
@@ -764,9 +855,11 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     current.socketOpen = false
     current.startSent = false
     current.readyReceived = false
+    current.serverProcessingActive = nil
+    current.serverEffectiveMode = nil
+    current.statusTracker.markConnecting()
     // Never replay expired commands across reconnects.
-    current.pendingPttEnd = nil
-    clearBargeWatchdog(current, restoreGain: true)
+    current.pendingPttEnds.clear()
     if muted {
       current.unackedMic.discardAll(resetNextSeqTo: current.unackedMic.ackedSeq)
     }
@@ -995,8 +1088,18 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       emitLatency(current, message)
     case "error":
       let fatal = message["fatal"] as? Bool == true
-      if fatal { current.fatalErrorReceived = true }
-      emitEpoch(current.epoch, ["type": "error", "message": message["message"] as? String ?? "Voice Mode stopped."])
+      if fatal {
+        current.fatalErrorReceived = true
+      } else {
+        clearBargeWatchdog(current, restoreGain: true)
+      }
+      emitEpoch(
+        current.epoch,
+        [
+          "type": "error",
+          "message": message["message"] as? String ?? "Voice Mode stopped.",
+          "fatal": fatal,
+        ])
       if fatal { stopLocked(reason: "error", sendEndCall: false) }
     default:
       return
@@ -1011,11 +1114,18 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     current.reconnectTimer?.cancel()
     current.reconnectTimer = nil
 
+    // Reconcile orphaned playback before resuming capture so no dead generation gates the mic.
+    if wasReconnecting || current.currentTurn != nil || !current.awaitingEnd.isEmpty
+      || current.playback.playingTurn.load(ordering: .relaxed) >= 0
+    {
+      clearOrphanedPlayback(current)
+    }
+
     let at = (message["at"] as? NSNumber)?.doubleValue ?? Clock.epochMs()
     if current.connectMs == nil { current.connectMs = at - current.requestedAt }
 
     var negotiatedMode = current.effectiveMode
-    var captureReady = current.audioPrepared
+    var captureReady = current.captureVerified
     var recognitionReady = true
     var playbackReady = true
     var serverMuted = muted
@@ -1049,14 +1159,12 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       recognitionReady = (voice["recognitionReady"] as? Bool) ?? true
       playbackReady = (voice["playbackReady"] as? Bool) ?? true
       serverMuted = (voice["muted"] as? Bool) ?? false
+      // Adopt the server's authoritative `ready.voice.mode` so client and server never disagree.
       if let mode = voice["mode"] as? String, mode == "takeTurns" || mode == "live" {
-        negotiatedMode = VoiceRoutePolicy.resolveEffectiveMode(
-          requestedMode: mode,
-          routeClass: current.routeClass,
-          processingActive: current.processingActive,
-          bargeIn: current.options.bargeIn && mode != "takeTurns")
+        negotiatedMode = mode
       }
       current.effectiveMode = negotiatedMode
+      current.serverEffectiveMode = negotiatedMode
       let isTakeTurns = negotiatedMode == "takeTurns"
       current.sink.takeTurns.store(isTakeTurns, ordering: .relaxed)
       current.sink.bargeInEnabled.store(current.options.bargeIn && !isTakeTurns, ordering: .relaxed)
@@ -1065,15 +1173,26 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       if muted != serverMuted {
         sendServer(current, ["type": "mute", "muted": muted])
       }
+      let serverSeq = UInt32(max(0, vMicSeq))
       if muted {
-        current.unackedMic.discardAll(resetNextSeqTo: UInt32(max(0, vMicSeq)))
+        current.unackedMic.discardAll(resetNextSeqTo: serverSeq)
+        current.pendingPttEnds.clear()
       } else if let socket = current.socket {
-        let replay = current.unackedMic.prepareReplay(serverMicSeq: UInt32(max(0, vMicSeq)))
+        let replay = current.unackedMic.prepareReplay(serverMicSeq: serverSeq)
         if replay.droppedMs > 0 {
           emitEpoch(current.epoch, ["type": "audio-gap", "droppedMs": replay.droppedMs])
         }
-        for item in replay.frames {
-          socket.send(.data(item.data)) { _ in }
+        let actions = current.pendingPttEnds.planReplay(
+          frames: replay.frames,
+          serverMicSeq: serverSeq,
+          shiftedBy: replay.shiftedBy)
+        for action in actions {
+          switch action {
+          case .audio(_, let data):
+            socket.send(.data(data)) { _ in }
+          case .pttEnd(let throughMicSeq, let pttAt):
+            sendServer(current, ["type": "ptt-end", "at": pttAt, "throughMicSeq": Int(throughMicSeq)])
+          }
         }
       }
     } else {
@@ -1081,22 +1200,14 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       current.protocolVersion = 1
       if muted {
         current.unackedMic.discardAll()
+        current.pendingPttEnds.clear()
       } else if let socket = current.socket {
         for pcm in current.unackedMic.drainRawPcm() {
           socket.send(.data(pcm)) { _ in }
         }
-      }
-    }
-
-    // Flush queued PTT release if it happened while connecting (and not muted).
-    if let pendingPtt = current.pendingPttEnd {
-      current.pendingPttEnd = nil
-      if !muted {
-        var msg: [String: Any] = ["type": "ptt-end", "at": pendingPtt.at]
-        if current.protocolVersion >= 2 {
-          msg["throughMicSeq"] = Int(current.unackedMic.nextSeq)
+        for release in current.pendingPttEnds.drainRawReleases() {
+          sendServer(current, ["type": "ptt-end", "at": release.at])
         }
-        sendServer(current, msg)
       }
     }
 
@@ -1124,7 +1235,27 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         "connectMs": current.connectMs ?? NSNull(),
         "model": message["model"] ?? NSNull(),
       ])
-    setStatus(current, "listening")
+    // Explicitly settle listening status on `ready` (bypassing deduplication after reconnect).
+    setStatus(current, "listening", force: true)
+
+    // If a route change shifted local policy while `start` was in flight, renegotiate immediately.
+    let localDesired = VoiceRoutePolicy.resolveEffectiveMode(
+      requestedMode: current.options.voiceMode,
+      routeClass: current.routeClass,
+      processingActive: current.processingActive,
+      bargeIn: current.options.bargeIn)
+    if VoiceRoutePolicy.requiresRenegotiation(
+      serverProcessingActive: current.serverProcessingActive,
+      serverEffectiveMode: current.serverEffectiveMode,
+      localProcessingActive: current.processingActive,
+      localEffectiveMode: localDesired)
+    {
+      current.effectiveMode = localDesired
+      let takeTurns = localDesired == "takeTurns"
+      current.sink.takeTurns.store(takeTurns, ordering: .relaxed)
+      current.sink.bargeInEnabled.store(current.options.bargeIn && !takeTurns, ordering: .relaxed)
+      renegotiateSession(current, reason: "route-policy-changed")
+    }
   }
 
   private func handleWork(_ current: Session, _ message: [String: Any]) {
@@ -1267,7 +1398,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         trace("reply-audio-started", String(format: "at=%.0f output_latency=%.0f", event.at, VoiceAudioHost.outputLatencyMs))
         current.audibleAt[event.turn] = event.at + VoiceAudioHost.outputLatencyMs
         sendPlayback(current, event.turn, "started", at: event.at, playedFrames: event.playedFrames)
-        setStatus(current, "speaking")
+        if !current.reconnecting { setStatus(current, "speaking") }
       case .stalled:
         sendPlayback(current, event.turn, "stalled", at: event.at, playedFrames: event.playedFrames)
       case .drained, .flushed:
@@ -1280,7 +1411,9 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         sendPlayback(
           current, event.turn, event.kind == .drained ? "drained" : "flushed",
           at: event.at, playedFrames: event.playedFrames)
-        if event.kind == .drained || current.awaitingEnd.isEmpty { setStatus(current, "listening") }
+        if !current.reconnecting && (event.kind == .drained || current.awaitingEnd.isEmpty) {
+          setStatus(current, "listening")
+        }
       }
     }
   }
@@ -1337,6 +1470,10 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     queue.async {
       guard let current = self.session, current.epoch == epoch, !current.closed else { return }
       current.micReadyMs = firstFrameAt - requestedAt
+      if !current.captureVerified {
+        current.captureVerified = true
+        self.emitRoute(current)
+      }
       self.emitEpoch(
         current.epoch,
         [

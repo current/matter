@@ -18,7 +18,12 @@ import type { PhoneSheetsParamList } from "../phone/routes";
 import type { MatterTasksStackParamList } from "../tasks/routes";
 import type { MatterSettingsStackParamList } from "../settings/MatterSettingsTab";
 
-export type ChatParams = { readonly environmentId: string; readonly threadId: string };
+export type ChatParams = {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly runId?: string;
+  readonly requestId?: string;
+};
 export type PairMachineParams = {
   readonly pairingUrl?: string;
   readonly autoConnect?: string;
