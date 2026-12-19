@@ -11324,6 +11324,7 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "62c756d18cdfaa1a": "Pairing failed",
   "62cd7665da14c1d4": ["Check succeeded · ", ["date"]],
+  "66f281c6bd9dc464": "Check the bot chat for a reply or a pending request.",
   "62d0b7045746d0a3": "Time and status",
   "62d0df8d35434fb6": "Days to run",
   "62d95a59cfbd7766": [
@@ -16937,6 +16938,7 @@
     " has work on a machine that isn't answering. Type instead."
   ],
   "92f204c3e9c7296a": "Listening for reply...",
+  "2721e17cfcedb058": "Finish dictation before starting Voice Mode.",
   "92fb7ae87f357ba8": "Manage tunnels",
   "93195db6f63012c0": "Unavailable",
   "931f5dd977eb31b5": [
@@ -17889,6 +17891,7 @@
   "9bd6e73a2b1ac6a1": "Transcription hardware and model unloading",
   "9bd8eafb793dbef3": "123456789012345678\nchris",
   "9bd928789bd14869": "Tool approval",
+  "937c02fb1a0aba16": "End Voice Mode before dictating.",
   "9bddeafae1d1ba1a": "Remove layout grid",
   "9bdfe3b2dfeb36f3": "Reconnecting to the environment. Try again once it is connected.",
   "9be2f7b6831b596e": "Tokens by type",
@@ -19492,6 +19495,18 @@
     ]
   ],
   "a828c1aab4c856c6": "The phrase you say to fix a mistake, like “scratch that”.",
+  "087065dbdc62b67b": ["Primary Bot · ", ["name"], " · ", ["machine"]],
+  "51a15fd45ca3cc8b": "General Assistant",
+  "eedccc8596a6ff51": "Right Option",
+  "8dfd2a470fb7679c": "Record shortcut",
+  "f070a8eaa70bbd58": "Global Voice Mode (Mac)",
+  "90fa21e9774ee466": "Double-tap Right Option for hands-free voice anywhere. Hold for 220 ms to talk. A custom shortcut toggles hands-free voice. Dictation stays separate (⌘⇧D).",
+  "6e1786dda2923998": "Matter Island uses Option",
+  "a3771bb358c401ea": "Move Option to Voice",
+  "6dee8b9c94927632": "Talk to",
+  "cb3d3f3f4c823c48": "Voice temporarily shows the Island even with notifications off. Your previous settings return when you finish.",
+  "8bb4fa2fa057a4f7": "Allow Matter to use the microphone in System Settings.",
+  "3d5a5aa2b4771c21": "Open System Settings",
   "a829f6bba2efc148": "Spread evenly",
   "a8337d8fbfc32bbb": "Choose up to 128 MB in total.",
   "a836a4f621b15434": "Apple Speech (unavailable)",
@@ -29761,6 +29776,13 @@
   ],
   "fff4e0dabbb7668d": "New thread in group",
   "fff9a71717eec000": "Speech-to-text stays on Deepgram Flux and Nova-3 to save your ElevenLabs credits for voice output.",
+  "4b6e7911bab62085": "Select the current primary bot or switch to General Assistant in Voice settings.",
+  "f40d47e63a567482": "Connect or update the destination machine and try again.",
+  "2f205496e727ed24": "Name one project and machine.",
+  "8d788e95e49bb713": "No active threads.",
+  "ebe29fe38a209f0a": "I couldn't find that thread.",
+  "8109f7a83b699eec": "I couldn't verify delivery.",
+  "b2802b3d8a548994": "Could not register the shortcut. Check for conflicts and try again.",
   "fffa67d9ee13e2cd": "Dictate",
   "fffe0c4762768026": "Reset all"
 }

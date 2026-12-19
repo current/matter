@@ -40,6 +40,7 @@ export function MatterVoiceOrbPanelBridge(props: { readonly mainWindowFocused: b
   const runException = useRunVoiceExceptionAction(view);
 
   const runAction = useStableCallback((action: VoiceOrbPanelAction) => {
+    if (state.origin === "global") return;
     switch (action) {
       case "toggle-mute":
         toggleVoiceAssistantMute();
@@ -75,7 +76,7 @@ export function MatterVoiceOrbPanelBridge(props: { readonly mainWindowFocused: b
   const show =
     bridge !== undefined &&
     shouldShowVoiceOrbPanel({
-      sessionOpen: state.sessionOpen,
+      sessionOpen: state.origin !== "global" && state.sessionOpen,
       mainWindowFocused: props.mainWindowFocused,
       voiceOverlay: settings.voiceOverlay,
       islandEnabled: settings.enabled,

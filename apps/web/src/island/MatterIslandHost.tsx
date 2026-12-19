@@ -1,3 +1,18 @@
+import type { MatterGlobalVoiceHostEvent } from "@t3tools/contracts";
+import { globalVoiceBroker } from "./globalVoiceBroker";
+import {
+  configureGlobalVoice,
+  globalSettingsError,
+  setGlobalMicrophone,
+  useIslandSettings,
+} from "./islandSettingsStore";
+import {
+  hasActiveVoiceInputMatching,
+  useRetainedVoiceInputSession,
+  useVoiceInputSessionSnapshot,
+} from "../speech/voiceInputSession";
+import { probeNativeVoiceRuntime } from "./voiceNativeRuntime";
+import { toastManager } from "../components/ui/toast";
 import { useAtomValue } from "@effect/atom-react";
 import { parseMatterPlanOverview } from "@t3tools/client-runtime/matter/plan-parser";
 import {
@@ -98,11 +113,11 @@ import {
   orderIslandThreads,
   type IslandShellState,
 } from "./islandThreadActivity";
-import { useIslandSettings } from "./islandSettingsStore";
 import {
   getVoiceAssistantState,
   cancelVoiceLaunch,
   registerHostBridge,
+  setGlobalVoiceSession,
   retryVoiceSession,
   setVoiceModeOpen,
   toIslandVoiceAssistantState,
@@ -744,14 +759,53 @@ function isEditableElementFocused(): boolean {
 }
 
 export function MatterIslandHost() {
+  const gt = useGT();
   const islandBridge = window.desktopBridge?.island;
   const settings = useIslandSettings();
   const assistantState = useVoiceAssistantState();
   const hasVoiceModeHost = useHasVoiceModeHost();
-  const floatingVoiceMode = assistantState.sessionOpen && !hasVoiceModeHost;
+  const floatingVoiceMode =
+    assistantState.origin !== "global" && assistantState.sessionOpen && !hasVoiceModeHost;
+  const speechDestination = useVoiceTranscriptionDestination();
+  const { session: dictation } = useRetainedVoiceInputSession(speechDestination);
+  const { state: input } = useVoiceInputSessionSnapshot(dictation);
+  const dictating = input.phase === "recording" || input.phase === "preparing";
+  const voiceBusy = assistantState.sessionOpen || assistantState.handsFreeActive;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- report microphone ownership to the native global hotkey handler
+  useEffect(() => {
+    if (!islandBridge) return;
+    if (dictating && (voiceBusy || assistantState.origin === "global")) {
+      dictation?.cancel();
+      toastManager.add({ type: "info", title: gt`End Voice Mode before dictating.` });
+    }
+    setGlobalMicrophone(dictating || voiceBusy);
+  }, [islandBridge, dictating, dictation, voiceBusy, assistantState.origin, gt]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Electron sends global events only to the registered main renderer
+  useEffect(() => {
+    if (!islandBridge) return;
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+    void probeNativeVoiceRuntime().then((native) => {
+      if (disposed || !native) return;
+      const broker = globalVoiceBroker(
+        (result) => void native.command(result).catch(() => undefined),
+        setGlobalVoiceSession,
+        globalSettingsError,
+      );
+      const off = native.onEvent((event) => broker.handle(event as MatterGlobalVoiceHostEvent));
+      unsubscribe = () => {
+        off();
+        broker.end();
+      };
+      void configureGlobalVoice();
+    });
+    return () => {
+      disposed = true;
+      unsubscribe?.();
+    };
+  }, [islandBridge]);
   const [pageCard, setPageCard] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
-  const gt = useGT();
   const voiceSessionView = useVoiceSessionView();
   const voiceSessionLabel = useVoiceSessionLabel(voiceSessionView);
   const navigate = useNavigate();
@@ -839,7 +893,6 @@ export function MatterIslandHost() {
     environmentIds[0] ??
     null;
   const primaryPrepared = Option.getOrNull(usePreparedConnection(activeHostEnvironmentId));
-  const speechDestination = useVoiceTranscriptionDestination();
 
   const routeThreadKeyRef = useRef(routeThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exposes the routed thread to focus listeners
@@ -1496,6 +1549,7 @@ export function MatterIslandHost() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers live host callbacks into the VoiceAssistantStore
   useEffect(() => {
     return registerHostBridge({
+      dictationActive: () => hasActiveVoiceInputMatching(() => true),
       canTranscribe,
       getWorkspaceContext: buildWorkspaceContext,
       getRoutedThread,

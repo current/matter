@@ -140,10 +140,23 @@ export const matterBotsApi = {
       Schema.decodeUnknownSync(ScopedThreadRef),
     ),
   /** `voice` marks spoken words (Talk), which the bot's host refuses while a request waits. */
-  message: (config: MatterApiConfig, id: string, text: string, source?: "voice") =>
+  message: (
+    config: MatterApiConfig,
+    id: string,
+    text: string,
+    source?: "voice",
+    guard?: { expectedBotId: string; expectedThreadId: ThreadId; clientNonce: string },
+    signal?: AbortSignal,
+  ) =>
     matterApiRequest<MatterBotMessageResult>(config, path(id, "/message"), {
       method: "POST",
-      body: { text, clientNonce: randomUUID(), ...(source ? { source } : {}) },
+      body: {
+        text,
+        clientNonce: guard?.clientNonce ?? randomUUID(),
+        ...(source ? { source } : {}),
+        ...guard,
+      },
+      ...(signal ? { signal } : {}),
     }),
   /**
    * What the bot's host would refuse spoken words for now: it alone sees linked machines. With

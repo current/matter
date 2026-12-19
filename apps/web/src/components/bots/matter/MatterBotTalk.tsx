@@ -1,3 +1,4 @@
+import { botTalkTurn } from "./globalBotTalk";
 import {
   MATTER_VOICE_VOICES_PATH,
   type EnvironmentId,
@@ -33,10 +34,8 @@ import {
   botTalkSawResolved,
   followBotTalkHostWait,
   matterBotTalkVoice,
-  readBotTalkBaseline,
   readBotTalkWaiting,
   readBotTalkWaitingIds,
-  waitForBotTalkReply,
   watchBotTalkWaiting,
 } from "./matterBotTalkReply";
 import {
@@ -81,12 +80,12 @@ export function useMatterBotTalk(
     ) => {
       if (!config || !bot || !environmentId || !threadId) throw new Error(gt`Talk isn't ready.`);
       const ref = { environmentId, threadId };
-      const baseline = readBotTalkBaseline(ref);
+      const turn = botTalkTurn(ref, options.signal);
       // The send reads the host too: what it says of linked machines counts like a poll's answer.
       const hostSaid = beginBotTalkHostRead(ref);
       let sent: MatterBotMessageResult;
       try {
-        sent = await matterBotsApi.message(config, bot.id, text, "voice");
+        sent = await turn.send(config, bot.id, text);
       } catch (error) {
         // The bot's host knows of a request before this client does, and of its subagents'.
         const refusal = matterBotVoiceRefusal(error);
@@ -103,12 +102,7 @@ export function useMatterBotTalk(
       // The host took the words, so nothing waits on a linked machine.
       hostSaid(null);
       return {
-        outcome: waitForBotTalkReply(
-          ref,
-          { ...baseline, messageId: sent.messageId ?? null },
-          options.signal,
-          options.onProgress,
-        ),
+        outcome: turn.wait(sent, options.onProgress),
       };
     },
   );

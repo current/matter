@@ -1,3 +1,4 @@
+import { isMacPlatform } from "../lib/utils";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -37,6 +38,7 @@ import {
   updateIslandSettings,
   updateVoiceAssistantSettings,
   useIslandSettings,
+  useGlobalSettings,
 } from "./islandSettingsStore";
 import { buildVoiceApiConfig } from "./voiceApiConfig";
 import {
@@ -294,6 +296,7 @@ export function IslandSettingsSection() {
   const messages = useMessages();
   const islandBridge = window.desktopBridge?.island;
   const settings = useIslandSettings();
+  const globalVoice = useGlobalSettings();
   const [previewListening, setPreviewListening] = useState(false);
   if (!islandBridge) return null;
   const activeShortcut =
@@ -330,7 +333,15 @@ export function IslandSettingsSection() {
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
                   {SHORTCUT_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
+                    <SelectItem
+                      key={option.value}
+                      value={option.value}
+                      disabled={
+                        isMacPlatform(navigator.platform) &&
+                        option.value === "option" &&
+                        globalVoice.settings.shortcut === "right-option"
+                      }
+                    >
                       <span className="flex flex-col">
                         <span>{messages(option.label)}</span>
                         <span className="text-xs text-muted-foreground">

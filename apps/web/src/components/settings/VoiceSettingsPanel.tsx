@@ -1,3 +1,13 @@
+import type { MatterGlobalVoiceTarget } from "@t3tools/contracts";
+import {
+  configureGlobalVoice,
+  useGlobalSettings,
+  useIslandSettings,
+} from "../../island/islandSettingsStore";
+import { probeNativeVoiceRuntime } from "../../island/voiceNativeRuntime";
+import { voiceHosts } from "../../island/globalVoiceTargets";
+import { primaryVoiceBot } from "../bots/matter/globalBotTalk";
+import { useConnectedEnvironmentIds } from "../../state/environments";
 import { ReadAloudSettingsSection } from "./ReadAloudSettingsSection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -64,7 +74,7 @@ import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } fr
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { supportsAppleSpeechLocale, useAppleSpeechLocales } from "../../speech/appleSpeech";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import {
   listAudioInputs,
@@ -2064,8 +2074,204 @@ export function VoiceSettingsPanel() {
           ) : null}
         </AdvancedSettings>
       </SettingsSection>
+      {window.desktopBridge?.island && isMacPlatform(navigator.platform) ? (
+        <GlobalVoiceSettings />
+      ) : null}
       <ReadAloudSettingsSection />
       <VoiceAssistantSettingsSections />
     </SettingsPageContainer>
+  );
+}
+
+type PrimaryTarget = Extract<MatterGlobalVoiceTarget, { kind: "primary_bot" }>;
+function GlobalVoiceSettings() {
+  const gt = useGT();
+  const island = useIslandSettings();
+  const {
+    settings: { shortcut, target },
+    pending,
+    error,
+  } = useGlobalSettings();
+  const ids = useConnectedEnvironmentIds();
+  const [bots, setBots] = useState<PrimaryTarget[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const conflict = island.enabled && island.shortcut === "option";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh eligible primary bots when machines connect or disconnect
+  useEffect(() => {
+    const abort = new AbortController();
+    const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]);
+    void Promise.all(
+      voiceHosts()
+        .filter((host) => ids.includes(host.id))
+        .map((host) => primaryVoiceBot(host, signal).catch(() => null)),
+    ).then((rows) => {
+      if (!abort.signal.aborted) setBots(rows.filter((bot) => bot !== null));
+    });
+    return () => abort.abort();
+  }, [ids]);
+  const botLabel = (bot: PrimaryTarget) =>
+    gt`Primary Bot · ${{ name: bot.botName }} · ${{ machine: bot.hostLabel }}`;
+  const general = gt`General Assistant`;
+  const right = gt`Right Option`;
+  const record = gt`Record shortcut`;
+  const active =
+    target.kind === "primary_bot"
+      ? bots.find(
+          (b) =>
+            b.environmentId === target.environmentId && b.expectedBotId === target.expectedBotId,
+        )
+      : null;
+  const checkMic = async () => {
+    const native = await probeNativeVoiceRuntime();
+    setDenied(
+      (await native?.command({ type: "global-request-permission" }).catch(() => false)) !== true,
+    );
+  };
+  return (
+    <SettingsSection id="global-voice-mode" title={gt`Global Voice Mode (Mac)`}>
+      <SettingsRow
+        devicePreference
+        title={gt`Global shortcut`}
+        description={gt`Double-tap Right Option for hands-free voice anywhere. Hold for 220 ms to talk. A custom shortcut toggles hands-free voice. Dictation stays separate (⌘⇧D).`}
+        status={error ? <span role="alert">{error}</span> : null}
+        control={
+          recording ? (
+            <Button
+              size="sm"
+              autoFocus
+              variant="outline"
+              onBlur={() => setRecording(false)}
+              onKeyDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.key === "Escape" || event.key === "Tab") {
+                  setRecording(false);
+                  return;
+                }
+                if (event.repeat || ["Meta", "Alt", "Control", "Shift"].includes(event.key)) return;
+                const key = event.code.replace(/^(Key|Digit)/, "");
+                const accelerator = [
+                  event.metaKey && "Command",
+                  event.ctrlKey && "Control",
+                  event.altKey && "Alt",
+                  event.shiftKey && "Shift",
+                  key,
+                ]
+                  .filter(Boolean)
+                  .join("+");
+                setRecording(false);
+                void configureGlobalVoice({ shortcut: { kind: "custom", accelerator } });
+                void checkMic();
+              }}
+            >{gt`Press shortcut`}</Button>
+          ) : (
+            <Select
+              disabled={pending}
+              value={typeof shortcut === "string" ? shortcut : "custom"}
+              onValueChange={(value) => {
+                if (value === "record") setRecording(true);
+                else if (value === "off" || value === "right-option") {
+                  void configureGlobalVoice({ shortcut: value });
+                  if (value !== "off") void checkMic();
+                }
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Global shortcut`}>
+                <SelectValue>
+                  {typeof shortcut === "object"
+                    ? shortcut.accelerator
+                    : shortcut === "off"
+                      ? gt`Off`
+                      : right}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem value="right-option" disabled={conflict}>
+                  {right}
+                </SelectItem>
+                <SelectItem value="record">{record}</SelectItem>
+                <SelectItem value="off">{gt`Off`}</SelectItem>
+              </SelectPopup>
+            </Select>
+          )
+        }
+      />
+      {conflict ? (
+        <SettingsRow
+          title={gt`Matter Island uses Option`}
+          control={
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                void configureGlobalVoice({ shortcut: "right-option" }, true);
+                void checkMic();
+              }}
+            >{gt`Move Option to Voice`}</Button>
+          }
+        />
+      ) : null}
+      <SettingsRow
+        devicePreference
+        title={gt`Talk to`}
+        description={
+          target.kind === "primary_bot" && !active
+            ? gt`Select the current primary bot or switch to General Assistant in Voice settings.`
+            : null
+        }
+        control={
+          <Select
+            disabled={pending}
+            value={active?.environmentId ?? (target.kind === "general" ? "general" : "unavailable")}
+            onValueChange={(id) => {
+              const next =
+                id === "general"
+                  ? { kind: "general" as const }
+                  : bots.find((b) => b.environmentId === id);
+              if (next) void configureGlobalVoice({ target: next });
+            }}
+          >
+            <SelectTrigger size="sm" aria-label={gt`Talk to`}>
+              <SelectValue>
+                {target.kind === "general" ? general : botLabel(active ?? target)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              <SelectItem value="general">{general}</SelectItem>
+              {bots.map((bot) => (
+                <SelectItem key={bot.environmentId} value={bot.environmentId}>
+                  {botLabel(bot)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        }
+      />
+      <SettingsRow
+        title={gt`Matter Island`}
+        description={gt`Voice temporarily shows the Island even with notifications off. Your previous settings return when you finish.`}
+      />
+      <SettingsRow
+        title={gt`Microphone`}
+        description={denied ? gt`Allow Matter to use the microphone in System Settings.` : null}
+        control={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              denied
+                ? void probeNativeVoiceRuntime().then((native) =>
+                    native?.command({ type: "open-mic-settings" }),
+                  )
+                : void checkMic()
+            }
+          >
+            {denied ? gt`Open System Settings` : gt`Check access`}
+          </Button>
+        }
+      />
+    </SettingsSection>
   );
 }

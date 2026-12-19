@@ -11535,6 +11535,7 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "62c756d18cdfaa1a": "Échec de l’appairage",
   "62cd7665da14c1d4": ["Vérification réussie · ", ["date"]],
+  "66f281c6bd9dc464": "Consultez la discussion du bot pour voir sa réponse ou une demande en attente.",
   "62d0b7045746d0a3": "Heure et statut",
   "62d0df8d35434fb6": "Jours d’exécution",
   "62d95a59cfbd7766": [
@@ -17272,6 +17273,7 @@
     " s’exécute sur une machine qui ne répond pas. Saisissez le message au clavier."
   ],
   "92f204c3e9c7296a": "À l’écoute de la réponse...",
+  "2721e17cfcedb058": "Terminez la dictée avant de lancer le mode vocal.",
   "92fb7ae87f357ba8": "Gérer les tunnels",
   "93195db6f63012c0": "Indisponible",
   "931f5dd977eb31b5": [
@@ -18233,6 +18235,7 @@
   "9bd6e73a2b1ac6a1": "Matériel de transcription et déchargement du modèle",
   "9bd8eafb793dbef3": "123456789012345678\nchris",
   "9bd928789bd14869": "Approbation d’outil",
+  "937c02fb1a0aba16": "Quittez le mode vocal avant de dicter.",
   "9bddeafae1d1ba1a": "Supprimer la grille de mise en page",
   "9bdfe3b2dfeb36f3": "Reconnexion à l’environnement. Réessayez une fois la connexion établie.",
   "9be2f7b6831b596e": "Tokens par type",
@@ -19860,6 +19863,18 @@
     ]
   ],
   "a828c1aab4c856c6": "La phrase que vous dites pour corriger une erreur, comme « annule ça ».",
+  "087065dbdc62b67b": ["Bot principal · ", ["name"], " · ", ["machine"]],
+  "51a15fd45ca3cc8b": "Assistant général",
+  "eedccc8596a6ff51": "Option droite",
+  "8dfd2a470fb7679c": "Enregistrer un raccourci",
+  "f070a8eaa70bbd58": "Mode vocal global (Mac)",
+  "90fa21e9774ee466": "Appuyez deux fois sur Option droite pour parler en mains libres partout. Maintenez la touche 220 ms pour parler. Un raccourci personnalisé active ou désactive le mode mains libres. La dictée reste distincte (⌘⇧D).",
+  "6e1786dda2923998": "Matter Island utilise Option",
+  "a3771bb358c401ea": "Attribuer Option à la voix",
+  "6dee8b9c94927632": "Parler à",
+  "cb3d3f3f4c823c48": "Même sans notifications, l’île s’affiche temporairement en mode vocal. Vos réglages sont rétablis à la fin.",
+  "8bb4fa2fa057a4f7": "Autorisez Matter à utiliser le microphone dans Réglages Système.",
+  "3d5a5aa2b4771c21": "Ouvrir Réglages Système",
   "a829f6bba2efc148": "Répartir uniformément",
   "a8337d8fbfc32bbb": "Sélectionnez jusqu’à 128 Mo au total.",
   "a836a4f621b15434": "Apple Speech (indisponible)",
@@ -30351,6 +30366,13 @@
   ],
   "fff4e0dabbb7668d": "Nouveau fil dans le groupe",
   "fff9a71717eec000": "La reconnaissance vocale reste sur Deepgram Flux et Nova-3 pour réserver vos crédits ElevenLabs à la synthèse.",
+  "4b6e7911bab62085": "Dans les réglages vocaux, sélectionnez le bot principal actuel ou passez à l’assistant général.",
+  "f40d47e63a567482": "Connectez ou mettez à jour la machine de destination et réessayez.",
+  "2f205496e727ed24": "Indiquez un projet et une machine.",
+  "8d788e95e49bb713": "Aucun fil actif.",
+  "ebe29fe38a209f0a": "Je n’ai pas trouvé ce fil.",
+  "8109f7a83b699eec": "Je n’ai pas pu vérifier la livraison.",
+  "b2802b3d8a548994": "Impossible d’enregistrer le raccourci. Vérifiez les conflits et réessayez.",
   "fffa67d9ee13e2cd": "Dicter",
   "fffe0c4762768026": "Tout réinitialiser"
 }

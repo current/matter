@@ -1,0 +1,159 @@
+import {
+  EnvironmentId,
+  MATTER_GLOBAL_VOICE_FIXTURES as fixture,
+  matterBotMainThreadId,
+} from "@t3tools/contracts";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { DEFAULT_ISLAND_SETTINGS } from "../../../../matter/island/types";
+import { globalVoiceBroker, routeGlobalVoice } from "./globalVoiceBroker";
+import { readGlobalSettings } from "./islandSettingsStore";
+import { electVoiceModeHost } from "./voiceModeHost";
+import {
+  getVoiceAssistantState,
+  setGlobalVoiceSession,
+  openThreadVoiceMode,
+  setVoiceAssistantScopedThread,
+  resetVoiceAssistantStoreForTests,
+} from "./voiceAssistantStore";
+import type { VoiceHost } from "./globalVoiceTargets";
+
+const host: VoiceHost = {
+  id: EnvironmentId.make("mac"),
+  hostLabel: "Mac",
+  machine: "Mac",
+  projects: [],
+  config: { baseUrl: "https://mac.example", headers: {} },
+  current: () => true,
+};
+const request = {
+  ...fixture.request,
+  actionId: "f6a34c3f-aeb1-49d4-b8b5-2074d745fadb",
+};
+const target = {
+  kind: "primary_bot",
+  expectedBotId: "robot",
+  botName: "Bot",
+  environmentId: "mac",
+  hostLabel: "Mac",
+} as const;
+
+beforeEach(() => {
+  vi.setSystemTime(request.deadlineMs - 5000);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+  resetVoiceAssistantStoreForTests();
+});
+
+it("keeps global sessions out of composers, routed scope and open-session overlays", () => {
+  const broker = globalVoiceBroker(vi.fn(), setGlobalVoiceSession, vi.fn());
+  broker.handle({ ...fixture.start, type: "starting" });
+  const scope = { threadId: "unrelated", environmentId: "other", title: "Unrelated" };
+  openThreadVoiceMode(scope);
+  setVoiceAssistantScopedThread(scope);
+  broker.handle({ type: "global-ended", sessionId: "old" });
+  const state = getVoiceAssistantState();
+  expect(state).toMatchObject({
+    origin: "global",
+    sessionOpen: false,
+    scopedThread: null,
+    originThread: null,
+  });
+  expect(
+    electVoiceModeHost([{ id: Symbol(), threadKey: "other:unrelated" }], null, state.origin),
+  ).toBeNull();
+  broker.end();
+  expect(getVoiceAssistantState().origin).toBeNull();
+});
+it("migrates a conflicting Option hold to Off and preserves a pinned bot", () => {
+  const island = { ...DEFAULT_ISLAND_SETTINGS, enabled: true, shortcut: "option" as const };
+  expect(readGlobalSettings(null, island).shortcut).toBe("off");
+  expect(readGlobalSettings({ ...fixture.settings, target }, island)).toMatchObject({
+    shortcut: "off",
+    target,
+  });
+});
+it("skips unprepared hosts and distrusts a replaced connection", async () => {
+  let current = true;
+  const fetch = vi.fn(async () => {
+    current = false;
+    return Response.json({
+      ...fixture.result,
+      candidates: [fixture.request.destination],
+      deadlineMs: request.deadlineMs,
+      actionId: request.actionId,
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const { sessionId, actionId, deadlineMs, turnId, operation, type } = request;
+  const result = await routeGlobalVoice(
+    {
+      type,
+      sessionId,
+      actionId,
+      deadlineMs,
+      turnId,
+      operation,
+      target: { kind: "general" },
+      phase: "resolve",
+      query: "Matter lead",
+    },
+    new AbortController().signal,
+    [
+      {
+        ...host,
+        id: EnvironmentId.make("other"),
+        current: () => false,
+        config: { baseUrl: "https://other.example", headers: {} },
+      },
+      { ...host, current: () => current },
+    ],
+  );
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    "https://mac.example/api/mattr/voice-assistant/thread-action",
+    expect.objectContaining({ method: "POST" }),
+  );
+  expect(result.outcome).toBe("unavailable");
+});
+it("pins a primary turn to Main and detaches without cancelling the accepted message", async () => {
+  const threadId = matterBotMainThreadId("robot");
+  const session = new AbortController();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ bots: [{ id: "robot", primary: true, name: "Bot", enabled: true }] }),
+    )
+    .mockImplementationOnce(async () => {
+      session.abort();
+      return Response.json({ threadId, messageId: "own", delivery: "started" });
+    });
+  vi.stubGlobal("fetch", fetch);
+  const result = await routeGlobalVoice(
+    { ...request, operation: "primary_bot_turn", target },
+    session.signal,
+    [host],
+  );
+  expect(JSON.parse(fetch.mock.calls[1]![1].body)).toMatchObject({
+    source: "voice",
+    expectedBotId: "robot",
+    expectedThreadId: threadId,
+    clientNonce: request.actionId,
+  });
+  expect(result.receipt).toMatchObject({ threadId, messageId: "own", delivery: "waiting" });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+it("never sends to a replacement primary", async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({ bots: [{ id: "new", primary: true, name: "New", enabled: true }] }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const result = await routeGlobalVoice(
+    { ...request, operation: "primary_bot_turn", target },
+    new AbortController().signal,
+    [host],
+  );
+  expect(result.outcome).toBe("unavailable");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

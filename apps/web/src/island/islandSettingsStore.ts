@@ -1,3 +1,11 @@
+import {
+  DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS,
+  MatterGlobalVoiceSettings,
+  type MatterGlobalVoiceConfigurationResult,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { msg, getMessages } from "gt-react";
+import { nativeVoiceRuntime, probeNativeVoiceRuntime } from "./voiceNativeRuntime";
 import { useSyncExternalStore } from "react";
 import {
   DEFAULT_ISLAND_SETTINGS,
@@ -224,4 +232,83 @@ export function useIslandSettings(): IslandSettings {
     getIslandSettings,
     () => DEFAULT_ISLAND_SETTINGS,
   );
+}
+
+const GLOBAL_KEY = "matter:global-voice:v1";
+const isGlobalSettings = Schema.is(MatterGlobalVoiceSettings);
+export function readGlobalSettings(raw: unknown, island: IslandSettings) {
+  const fallback = DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS;
+  const settings = isGlobalSettings(raw) ? raw : fallback;
+  return island.enabled && island.shortcut === "option" && settings.shortcut === "right-option"
+    ? { ...settings, shortcut: "off" as const }
+    : settings;
+}
+function initialGlobalSettings() {
+  try {
+    return readGlobalSettings(
+      JSON.parse(window.localStorage.getItem(GLOBAL_KEY) ?? "null"),
+      currentSettings,
+    );
+  } catch {
+    return readGlobalSettings(null, currentSettings);
+  }
+}
+let globalState: { settings: MatterGlobalVoiceSettings; error: string | null; pending: boolean } = {
+  settings: initialGlobalSettings(),
+  error: null,
+  pending: false,
+};
+function publishGlobal(patch: Partial<typeof globalState>) {
+  globalState = { ...globalState, ...patch };
+  for (const listener of listeners) listener();
+}
+export function globalSettingsError(error: string) {
+  publishGlobal({ error });
+}
+export function useGlobalSettings() {
+  return useSyncExternalStore(
+    subscribeIslandSettings,
+    () => globalState,
+    () => globalState,
+  );
+}
+let micBusy = false;
+export function setGlobalMicrophone(busy: boolean) {
+  micBusy = busy;
+  void nativeVoiceRuntime()
+    ?.command({ type: "global-microphone", busy })
+    .catch(() => undefined);
+}
+
+export async function configureGlobalVoice(
+  patch: Partial<MatterGlobalVoiceSettings> = {},
+  releaseOption = false,
+) {
+  if (globalState.pending) return;
+  publishGlobal({ pending: true, error: null });
+  const settings = { ...globalState.settings, ...patch };
+  const previous = currentSettings.shortcut;
+  const m = await getMessages();
+  const failed = m(msg("Could not register the shortcut. Check for conflicts and try again."));
+  try {
+    const native = await probeNativeVoiceRuntime();
+    if (!native) throw new Error(failed);
+    if (releaseOption) {
+      await window.desktopBridge?.island?.updateSettings({ ...currentSettings, shortcut: "off" });
+    }
+    const result = (await native.command({
+      type: "global-configure",
+      settings,
+      microphoneBusy: micBusy,
+    })) as MatterGlobalVoiceConfigurationResult;
+    if (!result.ok) throw new Error(result.error || failed);
+    if (releaseOption) updateIslandSettings({ shortcut: "off" });
+    publishGlobal({ settings, pending: false });
+    try {
+      window.localStorage.setItem(GLOBAL_KEY, JSON.stringify(settings));
+    } catch {}
+  } catch (error) {
+    if (releaseOption) updateIslandSettings({ shortcut: previous });
+    publishGlobal({ pending: false, error: error instanceof Error ? error.message : failed });
+  }
 }

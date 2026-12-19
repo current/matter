@@ -33,7 +33,9 @@ export function voiceModeThreadKey(environmentId: string, threadId: string) {
 export function electVoiceModeHost(
   candidates: ReadonlyArray<VoiceModeHost>,
   scopedThreadKey: string | null,
+  origin?: "global" | "thread" | null,
 ): symbol | null {
+  if (origin === "global") return null;
   if (scopedThreadKey === null) return candidates[0]?.id ?? null;
   return candidates.find((host) => host.threadKey === scopedThreadKey)?.id ?? null;
 }
@@ -46,7 +48,9 @@ function useScopedThreadKey() {
 
 /** Registers an on-screen composer that can host Voice Mode; true while it does. */
 export function useIsVoiceModeHost(threadKey: string | null, enabled: boolean): boolean {
-  const sessionOpen = useVoiceAssistantSelector((state) => state.sessionOpen);
+  const sessionOpen = useVoiceAssistantSelector(
+    (state) => state.origin !== "global" && state.sessionOpen,
+  );
   const [id] = useState(() => Symbol("voice-mode-host"));
   const registered = useSyncExternalStore(subscribe, getHosts, getHosts);
   const scopedThreadKey = useScopedThreadKey();
@@ -64,5 +68,11 @@ export function useIsVoiceModeHost(threadKey: string | null, enabled: boolean): 
 /** True while a composer on screen hosts Voice Mode. */
 export function useHasVoiceModeHost(): boolean {
   const registered = useSyncExternalStore(subscribe, getHosts, getHosts);
-  return electVoiceModeHost(registered, useScopedThreadKey()) !== null;
+  return (
+    electVoiceModeHost(
+      registered,
+      useScopedThreadKey(),
+      useVoiceAssistantSelector((s) => s.origin),
+    ) !== null
+  );
 }

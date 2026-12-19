@@ -11407,6 +11407,7 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "62c756d18cdfaa1a": "Parkopplingen misslyckades",
   "62cd7665da14c1d4": ["Kontrollen lyckades · ", ["date"]],
+  "66f281c6bd9dc464": "Se efter om botten har svarat eller om en begäran väntar i chatten.",
   "62d0b7045746d0a3": "Tid och status",
   "62d0df8d35434fb6": "Dagar att köra",
   "62d95a59cfbd7766": [
@@ -17071,6 +17072,7 @@
     " arbetar på en dator som inte svarar. Skriv meddelandet i stället."
   ],
   "92f204c3e9c7296a": "Lyssnar efter svar...",
+  "2721e17cfcedb058": "Avsluta dikteringen innan du startar röstläget.",
   "92fb7ae87f357ba8": "Hantera tunnlar",
   "93195db6f63012c0": "Inte tillgänglig",
   "931f5dd977eb31b5": [
@@ -18015,6 +18017,7 @@
   "9bd6e73a2b1ac6a1": "Maskinvara för transkribering och urladdning av modeller",
   "9bd8eafb793dbef3": "123456789012345678\nchris",
   "9bd928789bd14869": "Verktygsgodkännande",
+  "937c02fb1a0aba16": "Avsluta röstläget innan du dikterar.",
   "9bddeafae1d1ba1a": "Ta bort layoutrutnätet",
   "9bdfe3b2dfeb36f3": "Återansluter till miljön. Försök igen när den är ansluten.",
   "9be2f7b6831b596e": "Token per typ",
@@ -19640,6 +19643,18 @@
     ]
   ],
   "a828c1aab4c856c6": "Frasen du säger för att rätta ett misstag, till exempel ”stryk det”.",
+  "087065dbdc62b67b": ["Primär bot · ", ["name"], " · ", ["machine"]],
+  "51a15fd45ca3cc8b": "Allmän assistent",
+  "eedccc8596a6ff51": "Höger alternativtangent",
+  "8dfd2a470fb7679c": "Spela in kortkommando",
+  "f070a8eaa70bbd58": "Globalt röstläge (Mac)",
+  "90fa21e9774ee466": "Tryck två gånger på höger alternativtangent för att prata handsfree i valfri app. Håll ned i 220 ms för att prata. Ett eget kortkommando slår på och av handsfree. Diktering är separat (⌘⇧D).",
+  "6e1786dda2923998": "Matter Island använder alternativtangenten",
+  "a3771bb358c401ea": "Använd alternativtangenten för röst",
+  "6dee8b9c94927632": "Prata med",
+  "cb3d3f3f4c823c48": "Röstläget visar ön tillfälligt även när notiser är avstängda. Dina tidigare inställningar återställs när du är klar.",
+  "8bb4fa2fa057a4f7": "Ge Matter åtkomst till mikrofonen i Systeminställningar.",
+  "3d5a5aa2b4771c21": "Öppna Systeminställningar",
   "a829f6bba2efc148": "Fördela jämnt",
   "a8337d8fbfc32bbb": "Välj högst 128 MB totalt.",
   "a836a4f621b15434": "Apple Speech (inte tillgängligt)",
@@ -29992,6 +30007,13 @@
   ],
   "fff4e0dabbb7668d": "Ny tråd i gruppen",
   "fff9a71717eec000": "Taligenkänning använder fortfarande Deepgram Flux och Nova-3 så att dina ElevenLabs-krediter räcker till uppläsning.",
+  "4b6e7911bab62085": "Välj den nuvarande primära boten eller byt till den allmänna assistenten i röstinställningarna.",
+  "f40d47e63a567482": "Anslut eller uppdatera måldatorn och försök igen.",
+  "2f205496e727ed24": "Ange ett projekt och en dator.",
+  "8d788e95e49bb713": "Inga aktiva trådar.",
+  "ebe29fe38a209f0a": "Jag hittade inte tråden.",
+  "8109f7a83b699eec": "Jag kunde inte bekräfta leveransen.",
+  "b2802b3d8a548994": "Kortkommandot kunde inte registreras. Kontrollera konflikter och försök igen.",
   "fffa67d9ee13e2cd": "Diktera",
   "fffe0c4762768026": "Återställ alla"
 }

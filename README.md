@@ -138,7 +138,7 @@ a local design canvas beside your chats. agents draw frames you edit, comment on
 ### voice and the island
 
 - **matter island** — the notch shows what your agents are doing. hover to answer approvals, click to type a prompt or task, or drop files on it.
-- **voice mode** — ask about the open chat or bot on mac or iphone, even while its text reply is coming in. a double tap of right option goes hands-free; hold it to talk. threads start only when you ask.
+- **voice mode** — ask about the open chat or bot on mac or iphone, even while its text reply is coming in. on mac, double-tap right option anywhere for hands-free voice or hold to talk. name a thread and machine to send a message. choose general assistant or a machine’s primary bot in settings → voice. dictation stays on ⌘⇧d. threads start only when you ask.
 - **on iphone** — a live activity, lock screen controls, siri and the action button.
 
 ### more add-ons

@@ -11512,6 +11512,7 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "62c756d18cdfaa1a": "Falló el emparejamiento",
   "62cd7665da14c1d4": ["Comprobación correcta · ", ["date"]],
+  "66f281c6bd9dc464": "Consulta el chat del bot por si hay una respuesta o solicitud pendiente.",
   "62d0b7045746d0a3": "Hora y estado",
   "62d0df8d35434fb6": "Días de ejecución",
   "62d95a59cfbd7766": [
@@ -17228,6 +17229,7 @@
     " tiene trabajo en un equipo que no responde. Usa el teclado."
   ],
   "92f204c3e9c7296a": "Escuchando la respuesta...",
+  "2721e17cfcedb058": "Termina de dictar antes de iniciar el modo de voz.",
   "92fb7ae87f357ba8": "Gestionar túneles",
   "93195db6f63012c0": "No disponible",
   "931f5dd977eb31b5": [
@@ -18185,6 +18187,7 @@
   "9bd6e73a2b1ac6a1": "Hardware de transcripción y descarga del modelo",
   "9bd8eafb793dbef3": "123456789012345678\nchris",
   "9bd928789bd14869": "Aprobación de herramienta",
+  "937c02fb1a0aba16": "Termina el modo de voz antes de dictar.",
   "9bddeafae1d1ba1a": "Quitar cuadrícula de diseño",
   "9bdfe3b2dfeb36f3": "Reconectando con el entorno. Vuelve a intentarlo cuando esté conectado.",
   "9be2f7b6831b596e": "Tokens por tipo",
@@ -19805,6 +19808,18 @@
     ]
   ],
   "a828c1aab4c856c6": "La frase que dices para corregir un error, como «borra eso».",
+  "087065dbdc62b67b": ["Bot principal · ", ["name"], " · ", ["machine"]],
+  "51a15fd45ca3cc8b": "Asistente general",
+  "eedccc8596a6ff51": "Opción derecha",
+  "8dfd2a470fb7679c": "Grabar atajo",
+  "f070a8eaa70bbd58": "Modo de voz global (Mac)",
+  "90fa21e9774ee466": "Pulsa dos veces Opción derecha para hablar en manos libres desde cualquier app. Mantenla pulsada 220 ms para hablar. Un atajo personalizado activa o desactiva el manos libres. El dictado sigue aparte (⌘⇧D).",
+  "6e1786dda2923998": "Matter Island usa Opción",
+  "a3771bb358c401ea": "Asignar Opción a Voz",
+  "6dee8b9c94927632": "Hablar con",
+  "cb3d3f3f4c823c48": "La isla aparece temporalmente aunque las notificaciones estén desactivadas. Al terminar, se restauran tus ajustes.",
+  "8bb4fa2fa057a4f7": "Permite que Matter use el micrófono en Ajustes del Sistema.",
+  "3d5a5aa2b4771c21": "Abrir Ajustes del Sistema",
   "a829f6bba2efc148": "Distribuir de manera uniforme",
   "a8337d8fbfc32bbb": "Elige hasta 128 MB en total.",
   "a836a4f621b15434": "Apple Speech (no disponible)",
@@ -30245,6 +30260,13 @@
   ],
   "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
   "fff9a71717eec000": "La transcripción sigue usando Deepgram Flux y Nova-3 para reservar tus créditos de ElevenLabs para la síntesis de voz.",
+  "4b6e7911bab62085": "Selecciona el bot principal actual o cambia al asistente general en los ajustes de voz.",
+  "f40d47e63a567482": "Conecta o actualiza el equipo de destino e inténtalo de nuevo.",
+  "2f205496e727ed24": "Indica un proyecto y un equipo.",
+  "8d788e95e49bb713": "No hay hilos activos.",
+  "ebe29fe38a209f0a": "No encontré ese hilo.",
+  "8109f7a83b699eec": "No pude verificar la entrega.",
+  "b2802b3d8a548994": "No se pudo registrar el atajo. Comprueba si hay conflictos e inténtalo de nuevo.",
   "fffa67d9ee13e2cd": "Dictar",
   "fffe0c4762768026": "Restablecer todo"
 }

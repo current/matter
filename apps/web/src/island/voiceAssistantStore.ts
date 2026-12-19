@@ -1,4 +1,4 @@
-import { msg } from "gt-react";
+import { msg, getMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
 import { mSource as m } from "gt-react";
 import type {
@@ -60,6 +60,7 @@ export interface VoiceAssistantThreadScope {
 }
 
 export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
+  readonly origin: "global" | "thread" | null;
   readonly sessionOpen: boolean;
   readonly inputLevel: number;
   /** Active thread when Voice Mode is launched from inside a thread; null means all workspace. */
@@ -99,6 +100,7 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
 }
 
 export interface VoiceAssistantHostBridge {
+  readonly dictationActive?: () => boolean;
   readonly getWorkspaceContext: () => VoiceWorkspaceContext;
   /** The thread the main window is showing, if any; Voice Mode opens there. */
   readonly getRoutedThread?: () => VoiceAssistantThreadScope | null;
@@ -323,6 +325,7 @@ function createInitialState(): VoiceAssistantStoreState {
     activeBriefingLabel: null,
     pendingBriefingCount: 0,
     error: null,
+    origin: null,
     sessionOpen: false,
     scopedThread: null,
     originThread: null,
@@ -700,6 +703,8 @@ function setRelayNotice(
 }
 
 function emit(patch: Partial<VoiceAssistantStoreState>): void {
+  if (patch.sessionOpen !== undefined && patch.origin === undefined)
+    patch = { ...patch, origin: patch.sessionOpen ? "thread" : null };
   if (patch.speaking === false && state.speaking) spokenAloudEndedAt = Date.now();
   state = { ...state, ...patch };
   if (patch.sessionOpen !== undefined || patch.recentTurns || patch.liveTranscript) armIdleEnd();
@@ -1615,8 +1620,21 @@ function patchNativeLatency(patch: Partial<NativeVoiceLatency>): void {
   emit({ nativeLatency: { ...base, ...patch } });
 }
 
+export function setGlobalVoiceSession(id: string | null) {
+  if (id)
+    emit({
+      origin: "global",
+      sessionOpen: false,
+      scopedThread: null,
+      originThread: null,
+      liveTranscript: "",
+    });
+  else if (state.origin === "global") emit({ origin: null });
+}
+
 /** Maps the native runtime's events onto the store, so the bar and the island draw them unchanged. */
 function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
+  if (state.origin === "global") return;
   switch (event.type) {
     case "status":
       if (event.status === "idle") {
@@ -1845,6 +1863,18 @@ function routedThreadScope(): VoiceAssistantThreadScope | null {
   return hostBridge?.getRoutedThread?.() ?? null;
 }
 
+function microphoneTaken() {
+  if (state.origin === "global") return true;
+  if (!hostBridge?.dictationActive?.()) return false;
+  void getMessages().then((resolve) =>
+    toastManager.add({
+      type: "info",
+      title: resolve(msg("Finish dictation before starting Voice Mode.")),
+    }),
+  );
+  return true;
+}
+
 /**
  * Opens Voice Mode in the chat on screen (scoped to the routed thread, else all workspace) and
  * starts listening; closing ends the hands-free session too.
@@ -1853,6 +1883,7 @@ export function setVoiceModeOpen(
   open: boolean,
   options?: { readonly autoStartHandsFree?: boolean },
 ): void {
+  if (open && microphoneTaken()) return;
   if (open) {
     if (state.sessionOpen) return;
     const scope = routedThreadScope();
@@ -1880,6 +1911,7 @@ export function openThreadVoiceMode(
   scope: VoiceAssistantThreadScope,
   options?: { readonly autoStartHandsFree?: boolean },
 ): void {
+  if (microphoneTaken()) return;
   const wasOpen = state.sessionOpen;
   const switchingScope =
     state.scopedThread?.environmentId !== scope.environmentId ||
@@ -1927,6 +1959,7 @@ export function openThreadVoiceMode(
 
 /** Switches the active Voice Mode session between a thread scope and All workspace (`null`). */
 export function setVoiceAssistantScopedThread(scope: VoiceAssistantThreadScope | null): void {
+  if (state.origin === "global") return;
   if (
     state.scopedThread?.environmentId === scope?.environmentId &&
     state.scopedThread?.threadId === scope?.threadId &&
@@ -2125,6 +2158,7 @@ async function startVadCapture(): Promise<void> {
 }
 
 async function startHandsFree(): Promise<void> {
+  if (microphoneTaken()) return;
   if (state.handsFreeActive && vadCapture?.isActive()) return;
   const native = sessionNative();
   if (native) {

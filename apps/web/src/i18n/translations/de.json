@@ -11492,6 +11492,7 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "62c756d18cdfaa1a": "Kopplung fehlgeschlagen",
   "62cd7665da14c1d4": ["Prüfung erfolgreich · ", ["date"]],
+  "66f281c6bd9dc464": "Sieh im Bot-Chat nach einer Antwort oder offenen Anfrage.",
   "62d0b7045746d0a3": "Zeit und Status",
   "62d0df8d35434fb6": "Ausführungstage",
   "62d95a59cfbd7766": [
@@ -17208,6 +17209,7 @@
     " arbeitet auf einem Rechner, der nicht antwortet. Tippen Sie Ihre Nachricht stattdessen."
   ],
   "92f204c3e9c7296a": "Warte auf Antwort...",
+  "2721e17cfcedb058": "Beende das Diktieren, bevor du den Sprachmodus startest.",
   "92fb7ae87f357ba8": "Tunnel verwalten",
   "93195db6f63012c0": "Nicht verfügbar",
   "931f5dd977eb31b5": [
@@ -18160,6 +18162,7 @@
   "9bd6e73a2b1ac6a1": "Transkriptions-Hardware und Entladen des Modells",
   "9bd8eafb793dbef3": "123456789012345678\nchris",
   "9bd928789bd14869": "Werkzeugfreigabe",
+  "937c02fb1a0aba16": "Beende vor dem Diktieren den Sprachmodus.",
   "9bddeafae1d1ba1a": "Layoutraster entfernen",
   "9bdfe3b2dfeb36f3": "Verbindung zur Umgebung wird wiederhergestellt. Versuche es erneut, sobald sie verbunden ist.",
   "9be2f7b6831b596e": "Tokens nach Typ",
@@ -19789,6 +19792,18 @@
     ]
   ],
   "a828c1aab4c856c6": "Die Phrase, die du sagst, um einen Fehler zu korrigieren, etwa „streich das“.",
+  "087065dbdc62b67b": ["Primärer Bot · ", ["name"], " · ", ["machine"]],
+  "51a15fd45ca3cc8b": "Allgemeiner Assistent",
+  "eedccc8596a6ff51": "Rechte Wahltaste",
+  "8dfd2a470fb7679c": "Kurzbefehl aufnehmen",
+  "f070a8eaa70bbd58": "Globaler Sprachmodus (Mac)",
+  "90fa21e9774ee466": "Drücke zweimal die rechte Wahltaste, um überall freihändig zu sprechen. Halte sie zum Sprechen 220 ms gedrückt. Ein eigener Kurzbefehl schaltet den Freisprechmodus um. Diktieren bleibt separat (⌘⇧D).",
+  "6e1786dda2923998": "Matter Island verwendet die Wahltaste",
+  "a3771bb358c401ea": "Wahltaste für Sprache verwenden",
+  "6dee8b9c94927632": "Sprechen mit",
+  "cb3d3f3f4c823c48": "Im Sprachmodus erscheint die Island vorübergehend auch bei deaktivierten Mitteilungen. Danach gelten wieder deine bisherigen Einstellungen.",
+  "8bb4fa2fa057a4f7": "Erlaube Matter in den Systemeinstellungen den Mikrofonzugriff.",
+  "3d5a5aa2b4771c21": "Systemeinstellungen öffnen",
   "a829f6bba2efc148": "Gleichmäßig verteilen",
   "a8337d8fbfc32bbb": "Wähle insgesamt höchstens 128 MB aus.",
   "a836a4f621b15434": "Apple Speech (nicht verfügbar)",
@@ -30294,6 +30309,13 @@
   ],
   "fff4e0dabbb7668d": "Neuer Thread in Gruppe",
   "fff9a71717eec000": "Die Spracherkennung läuft weiterhin über Deepgram Flux und Nova-3, damit Ihr ElevenLabs-Guthaben für die Sprachausgabe verfügbar bleibt.",
+  "4b6e7911bab62085": "Wähle in den Spracheinstellungen den aktuellen primären Bot oder wechsle zum allgemeinen Assistenten.",
+  "f40d47e63a567482": "Verbinde oder aktualisiere den Zielrechner und versuche es erneut.",
+  "2f205496e727ed24": "Nenne ein Projekt und einen Rechner.",
+  "8d788e95e49bb713": "Keine aktiven Threads.",
+  "ebe29fe38a209f0a": "Ich konnte diesen Thread nicht finden.",
+  "8109f7a83b699eec": "Ich konnte die Zustellung nicht bestätigen.",
+  "b2802b3d8a548994": "Der Kurzbefehl konnte nicht registriert werden. Prüfe mögliche Konflikte und versuche es erneut.",
   "fffa67d9ee13e2cd": "Diktieren",
   "fffe0c4762768026": "Alle zurücksetzen"
 }
