@@ -154,7 +154,7 @@ function QuickChat({ bot }: { readonly bot: NativeCrewBot }) {
     <>
       <DialogHeader>
         <div className="flex items-start gap-2.5">
-          <BotAvatar bot={bot} size={24} activity={bot.status} still />
+          <BotAvatar bot={bot} size={24} activity={bot.status} />
           <div className="flex min-w-0 flex-col gap-1">
             <DialogTitle>{gt`Message ${{ name: bot.name }}`}</DialogTitle>
             <DialogDescription>

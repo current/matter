@@ -50,7 +50,7 @@ export function MatterBotAvatar({
     state === "sleeping" ? "gray" : mascot.color,
     useRenderedAppearance() === "dark",
   );
-  const face = {
+  const initial = useEffectEvent(() => ({
     shape: mascot.shape,
     ink,
     state,
@@ -60,8 +60,7 @@ export function MatterBotAvatar({
     spinSignal,
     celebrateSignal,
     poke,
-  };
-  const initial = useEffectEvent(() => face);
+  }));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Mount the imperative SVG renderer once per identity.
   useLayoutEffect(() => {
     const node = host.current,
@@ -69,10 +68,25 @@ export function MatterBotAvatar({
     if (!node || !layer) return;
     const entry = registerAvatar(node, layer, id, identity, gazeStyle, initial());
     driver.current = entry;
-    return () => entry.dispose();
+    return () => {
+      driver.current = null;
+      entry.dispose();
+    };
   }, [identity, id, gazeStyle]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Preserve the simulation across body and state transitions.
-  useLayoutEffect(() => driver.current?.update(face), [face]);
+  useLayoutEffect(() => {
+    driver.current?.update({
+      shape: mascot.shape,
+      ink,
+      state,
+      size,
+      still,
+      isEmphasized,
+      spinSignal,
+      celebrateSignal,
+      poke,
+    });
+  }, [mascot.shape, ink, state, size, still, isEmphasized, spinSignal, celebrateSignal, poke]);
   return (
     <span
       ref={host}

@@ -398,7 +398,7 @@ function InboxRow({
         onKeyDown={onRowKey}
       >
         <span data-mbi-avatar="" aria-hidden>
-          <BotAvatar bot={item.bot} size={28} activity={item.bot.status} still />
+          <BotAvatar bot={item.bot} size={28} activity={item.bot.status} />
         </span>
         <span data-mbi-text="">
           <span data-mbi-line="">

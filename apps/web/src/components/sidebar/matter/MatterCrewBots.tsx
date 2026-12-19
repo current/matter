@@ -320,7 +320,7 @@ function CrewFace({
       style={{ "--mcb-size": `${size}px` } as CSSProperties}
     >
       <span className="mcb-art">
-        <BotAvatar bot={row.bot} size={size} activity={row.bot.status} still />
+        <BotAvatar bot={row.bot} size={size} activity={row.bot.status} />
         {rail ? <FaceRing bot={row.bot} size={size} /> : null}
       </span>
       {markPresence.entries.map((entry) => {
