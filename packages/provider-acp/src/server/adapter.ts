@@ -296,6 +296,8 @@ const ACP_PROMPT_ACTIVITY_UPDATES: ReadonlySet<string> = new Set([
 export interface AcpAdapterRuntimeInput extends AcpSessionRuntime.AcpSessionActivationOptions {
   readonly cwd: string;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
+  readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
+  readonly botSystemPrompt?: string;
   readonly extraRoots?: ReadonlyArray<string>;
   readonly mcpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly hasDeviceTools?: boolean;
@@ -1253,6 +1255,8 @@ function negotiatedCapabilities(
 
 interface AcpMcpContext {
   readonly botScoped?: boolean;
+  readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
+  readonly botSystemPrompt?: string;
   readonly servers: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly acpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly httpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
@@ -1397,9 +1401,12 @@ export function acpMcpContext(
       ],
     })),
   ];
+  const sessionProfile = session.sessionProfile ?? (session.botScoped ? "bot" : undefined);
   // codex-acp 1.2.0 and pi-acp drop injected HTTP servers, so HTTP is opt-in per flavor.
   return {
-    ...(session.botScoped ? { botScoped: true } : {}),
+    ...(session.botScoped || sessionProfile === "bot" ? { botScoped: true } : {}),
+    ...(sessionProfile === undefined ? {} : { sessionProfile }),
+    ...(session.botSystemPrompt === undefined ? {} : { botSystemPrompt: session.botSystemPrompt }),
     servers: [
       {
         name: "t3-code",
@@ -1445,6 +1452,7 @@ export function acpMcpContext(
 function acpMcpActivation(context: AcpMcpContext) {
   return {
     ...(context.botScoped ? { botScoped: true } : {}),
+    ...(context.sessionProfile === undefined ? {} : { sessionProfile: context.sessionProfile }),
     mcpServers: context.servers,
     acpMcpServers: context.acpServers,
     httpMcpServers: context.httpServers,
@@ -4249,9 +4257,16 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             hasDeviceTools: hasT3Mcp && mcpContext.hasDeviceTools,
             workspaceText: buildWorkspaceInstructions(input.runtimePolicy),
           };
+          const sessionProfile =
+            input.runtimePolicy.sessionProfile ??
+            mcpContext.sessionProfile ??
+            (mcpContext.botScoped ? "bot" : undefined);
+          const botSystemPrompt = input.runtimePolicy.botSystemPrompt ?? mcpContext.botSystemPrompt;
           return {
             cwd: input.runtimePolicy.cwd ?? process.cwd(),
             runtimePolicy: input.runtimePolicy,
+            ...(sessionProfile === undefined ? {} : { sessionProfile }),
+            ...(botSystemPrompt === undefined ? {} : { botSystemPrompt }),
             ...(input.runtimePolicy.workspace === undefined
               ? {}
               : { extraRoots: input.runtimePolicy.workspace.extraRoots }),
@@ -12669,19 +12684,28 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             deliveredContext,
             isNativeSlashCommand,
           );
-          const text = t3AcpPromptWithInstructions({
-            prompt: messageText,
-            state: instructionState,
-            ...(previousInstructionState === undefined || compactionMarker !== undefined
-              ? {}
-              : { previousState: previousInstructionState }),
-            ...(systemPromptState === undefined ? {} : { systemPromptState }),
-          });
+          const isBotSession =
+            (turnInput.runtimePolicy.sessionProfile ?? mcpSession?.sessionProfile) === "bot" ||
+            mcpSession?.botScoped === true;
+          const botSystemPrompt =
+            turnInput.runtimePolicy.botSystemPrompt ?? mcpSession?.botSystemPrompt;
+          const text = isBotSession
+            ? messageText
+            : t3AcpPromptWithInstructions({
+                prompt: messageText,
+                state: instructionState,
+                ...(previousInstructionState === undefined || compactionMarker !== undefined
+                  ? {}
+                  : { previousState: previousInstructionState }),
+                ...(systemPromptState === undefined ? {} : { systemPromptState }),
+              });
           const lastRuntimeInstructions = (yield* Ref.get(promptRuntimeInstructions)).get(
             sessionId,
           );
           let runtimeInstructions: string;
-          if (carriesSystemInstructions) {
+          if (isBotSession) {
+            runtimeInstructions = carriesSystemInstructions ? "" : (botSystemPrompt ?? "");
+          } else if (carriesSystemInstructions) {
             const feedback =
               instructionState.hasT3Mcp && turnInput.agentFeedback !== undefined
                 ? AGENT_FEEDBACK_INSTRUCTIONS[turnInput.agentFeedback]

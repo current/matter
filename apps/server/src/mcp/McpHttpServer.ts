@@ -1900,6 +1900,7 @@ const layerToolExposure = Layer.effect(
         const desktop =
           Option.isSome(bots) && (yield* MatterBotsHandlers.canUseDesktop(bots.value, bot));
         return server.tools
+          .filter(({ tool }) => MatterBotGrants.botSessionAllowsTool(scope, tool.name))
           .filter(({ tool }) => MatterBotGrants.discussionAllows(scope, bot, tool.name))
           .filter(({ tool }) =>
             tool.name === DesktopTool.name ? desktop : bot !== null || !isBotOnlyTool(tool.name),
@@ -2090,7 +2091,12 @@ const layerDeferredListing = McpServer.visibility(
       if (mode === undefined || providerSessionId === undefined) {
         return target !== McpToolExposure.TOOL_SEARCH && target !== McpToolExposure.TOOL_CALL;
       }
-      return exposure.isListed(providerSessionId, target, mode);
+      return exposure.isListed(
+        providerSessionId,
+        target,
+        mode,
+        Option.getOrUndefined(scope)?.thread?.sessionProfile,
+      );
     });
   }),
   { global: true },

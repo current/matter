@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { botIdForThread } from "../matter/bots/connections/botConnectionPolicy.ts";
 import { isMatterOrchestratorThread } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
@@ -179,11 +180,14 @@ export const layerFromProjectStore: Layer.Layer<
               }),
             ),
           ));
+        const isBotThread =
+          botIdForThread(input.thread.id, input.thread.lineage.rootThreadId) !== null;
         const policy = {
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
+          ...(isBotThread ? { sessionProfile: "bot" as const } : {}),
         };
         if (input.includeWorkspace === false)
           return ProviderAdapter.ProviderAdapterRuntimePolicy.make(policy);

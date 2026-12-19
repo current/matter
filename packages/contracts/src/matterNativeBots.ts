@@ -71,13 +71,18 @@ export const MatterBotActivity = Schema.Literals([
   "offline",
 ]);
 export type MatterBotActivity = typeof MatterBotActivity.Type;
+export const MatterBotReplyMode = Schema.Literals(["chat", "messages"]);
+export type MatterBotReplyMode = typeof MatterBotReplyMode.Type;
 const editable = {
   handle: Schema.String.check(
     Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     Schema.isMaxLength(64),
   ),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  /** Short one-line public summary distinct from private `rolePrompt` instructions. */
+  description: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(280))),
   rolePrompt: TrimmedNonEmptyString.check(Schema.isMaxLength(8000)),
+  replyMode: Schema.optionalKey(MatterBotReplyMode),
   avatar: MatterBotAvatar,
   providerInstanceId: ProviderInstanceId,
   model: TrimmedNonEmptyString,
@@ -322,7 +327,9 @@ export type MatterCreatedWithDefault = typeof MatterCreatedWithDefault.Type;
 export const MatterBotUpdateRequest = Schema.Struct({
   handle: Schema.optionalKey(editable.handle),
   name: Schema.optionalKey(editable.name),
+  description: editable.description,
   rolePrompt: Schema.optionalKey(editable.rolePrompt),
+  replyMode: editable.replyMode,
   avatar: Schema.optionalKey(editable.avatar),
   providerInstanceId: Schema.optionalKey(editable.providerInstanceId),
   model: Schema.optionalKey(editable.model),

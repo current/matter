@@ -1,4 +1,5 @@
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
+import type { ProviderSessionProfile } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 
@@ -15,6 +16,19 @@ const DIRECT_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 const PROXY_DIRECT_TOOLS: ReadonlySet<string> = new Set([...DIRECT_TOOLS, TOOL_CALL]);
+
+/** Core bot tools listed directly for deferring clients (e.g. Antigravity) on `"bot"` sessions. */
+const BOT_DIRECT_TOOLS: ReadonlySet<string> = new Set([
+  "matter_bot_ask",
+  "matter_bot_show",
+  "matter_bot_memory_search",
+  "matter_bot_memory_read",
+  "matter_bot_gmail_accounts",
+  "matter_bot_calendar_list",
+  TOOL_SEARCH,
+]);
+
+const BOT_PROXY_DIRECT_TOOLS: ReadonlySet<string> = new Set([...BOT_DIRECT_TOOLS, TOOL_CALL]);
 
 /** agy loads listed MCP tools on demand, so a turn can run without one, unless this marks it. */
 export const ANTIGRAVITY_ALWAYS_LOAD = { "antigravity/alwaysLoad": true } as const;
@@ -51,6 +65,7 @@ export class McpToolExposure extends Context.Service<
       providerSessionId: string,
       tool: string,
       mode?: McpToolExposureMode,
+      sessionProfile?: ProviderSessionProfile,
     ) => boolean;
   }
 >()("t3/mcp/McpToolExposure") {}
@@ -153,9 +168,12 @@ export const make = (
       }
       return found.map(({ name, description }) => ({ name, description }));
     }),
-    isListed: (providerSessionId, tool, mode = "deferred") =>
-      mode === "deferred-proxy"
-        ? PROXY_DIRECT_TOOLS.has(tool)
-        : DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true,
+    isListed: (providerSessionId, tool, mode = "deferred", sessionProfile) => {
+      const direct = sessionProfile === "bot" ? BOT_DIRECT_TOOLS : DIRECT_TOOLS;
+      const proxy = sessionProfile === "bot" ? BOT_PROXY_DIRECT_TOOLS : PROXY_DIRECT_TOOLS;
+      return mode === "deferred-proxy"
+        ? proxy.has(tool)
+        : direct.has(tool) || loaded.get(providerSessionId)?.has(tool) === true;
+    },
   });
 };

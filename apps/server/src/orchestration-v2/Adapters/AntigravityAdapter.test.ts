@@ -3366,6 +3366,57 @@ describe("AntigravityAdapter session system prompt", () => {
         });
       }).pipe(Effect.provide(layerSession)),
   );
+
+  it.effect(
+    "appends only the clean bot system prompt on bot sessions with zero coding blocks",
+    () =>
+      Effect.gen(function* () {
+        const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+        const instanceId = ProviderInstanceId.make("antigravity");
+        const threadId = ThreadId.make("thread-antigravity-bot");
+        const botPrompt = "You run on Matter.\n\nRex (@rex)\nHelp with scheduling.";
+        yield* mcpSessions.set({
+          environmentId: EnvironmentId.make("env-antigravity-bot"),
+          threadId,
+          providerSessionId: "mcp-session-antigravity-bot",
+          providerInstanceId: instanceId,
+          endpoint: "http://127.0.0.1:43127/mcp",
+          authorizationHeader: "Bearer test-token",
+          browserToolsAvailable: false,
+          botScoped: true,
+          sessionProfile: "bot",
+          botSystemPrompt: botPrompt,
+        });
+        const base = agyInit("1.5.26");
+        const initializeResult = agyInit("1.5.26", {
+          agentCapabilities: {
+            ...base.agentCapabilities,
+            mcpCapabilities: { http: true },
+            _meta: { antigravity: { systemPrompt: { append: true } } },
+          },
+        });
+        const agy = yield* openAgyHarness({
+          instanceId,
+          threadId,
+          agentVersion: "1.5.26",
+          runtime: { initializeResult },
+          runtimePolicy: { sessionProfile: "bot", botSystemPrompt: botPrompt },
+        });
+        yield* agy.thread.turn("What is on my schedule?");
+        const attached = agy
+          .controller()
+          .attachedInput() as Partial<AntigravityAdapterRuntimeInput>;
+        const appendInput = attached.sessionSystemPromptAppend;
+        const append =
+          (typeof appendInput === "function" ? appendInput(initializeResult) : appendInput) ?? "";
+        assert.equal(append, botPrompt);
+        assert.deepEqual(attached.eagerMcpServers, ["t3-code"]);
+        assert.isTrue(attached.botScoped);
+        assert.deepEqual(agy.controller().prompts()[0]?.prompt, [
+          { type: "text", text: "What is on my schedule?" },
+        ]);
+      }).pipe(Effect.provide(layerSession)),
+  );
 });
 
 describe("AntigravityAdapter update_steps checklist", () => {

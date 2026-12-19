@@ -1,6 +1,6 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts";
 
-import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
+import type { ProviderAdapterRuntimePolicy, ProviderSessionProfile } from "./ProviderAdapter.ts";
 
 /** None while agent feedback is off, so users who never opt in pay no context for it. */
 export const AGENT_FEEDBACK_INSTRUCTIONS = {
@@ -31,6 +31,7 @@ function addonRuntimeInstructions(): Array<string> {
 /** Omit model and effort when the harness manages them dynamically. */
 export function buildRuntimeInstructions(runtime: {
   readonly harness: string;
+  readonly sessionProfile?: ProviderSessionProfile | undefined;
   readonly agentFeedback?: AgentFeedbackMode;
   readonly model?: string | undefined;
   readonly modelName?: string | undefined;
@@ -38,8 +39,14 @@ export function buildRuntimeInstructions(runtime: {
   /** False when the session's system prompt already carries the linking instructions. */
   readonly pullRequestLinking?: boolean;
   /** Adds the folder list of a multi-folder thread. */
-  readonly runtimePolicy?: Pick<ProviderAdapterRuntimePolicy, "cwd" | "workspace"> | undefined;
+  readonly runtimePolicy?:
+    | Pick<ProviderAdapterRuntimePolicy, "cwd" | "workspace" | "sessionProfile">
+    | undefined;
 }): string {
+  // Matter Bot sessions receive their own Rakazo-ordered system prompt and never coding-IDE blocks.
+  if ((runtime.sessionProfile ?? runtime.runtimePolicy?.sessionProfile) === "bot") {
+    return "";
+  }
   const harness = toSingleLine(runtime.harness);
   const model = toSingleLine(runtime.model ?? "");
   const modelName = toSingleLine(runtime.modelName ?? "");

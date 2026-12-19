@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   buildRuntimeInstructions,
   PULL_REQUEST_LINKING_INSTRUCTIONS,
+  setAddonRuntimeInstructions,
 } from "./runtimeInstructions.ts";
 
 describe("buildRuntimeInstructions", () => {
@@ -85,5 +86,50 @@ describe("buildRuntimeInstructions", () => {
     assert.isAbove(shown, 0);
     assert.include(block, `\n- Not listed: ${128 - shown} more\n</workspace_folders>`);
     assert.isBelow(new TextEncoder().encode(block).length, 4000);
+  });
+
+  it("omits all coding-IDE and add-on blocks for bot sessions while keeping coding sessions unchanged", () => {
+    const addons = [
+      ["test-tasks", "<matter_tasks>Offer Tasks board</matter_tasks>"],
+      ["test-cloud", "<claude_cloud>Offload to cloud VM</claude_cloud>"],
+      ["test-delegation", "<matter_delegation>Spread children across pool</matter_delegation>"],
+      ["test-design", "<matter_design>Draw frames on canvas</matter_design>"],
+    ] as const;
+    for (const [id, text] of addons) setAddonRuntimeInstructions(id, () => text);
+    try {
+      const workspace = {
+        folders: [{ name: "api", path: "/work/api", isGitRepository: true }],
+        extraRoots: [],
+      };
+      const coding = buildRuntimeInstructions({
+        harness: "Claude Code",
+        sessionProfile: "coding",
+        agentFeedback: "auto",
+        runtimePolicy: { cwd: "/work/app", workspace },
+      });
+      assert.include(coding, "<runtime_info>");
+      assert.include(coding, "<pull_request_linking>");
+      assert.include(coding, "<workspace_folders>");
+      assert.include(coding, "<matter_tasks>");
+      assert.include(coding, "<claude_cloud>");
+      assert.include(coding, "<matter_delegation>");
+      assert.include(coding, "<matter_design>");
+
+      const botDirect = buildRuntimeInstructions({
+        harness: "Claude Code",
+        sessionProfile: "bot",
+        agentFeedback: "auto",
+        runtimePolicy: { cwd: "/work/app", workspace },
+      });
+      const botFromPolicy = buildRuntimeInstructions({
+        harness: "Codex",
+        agentFeedback: "auto",
+        runtimePolicy: { cwd: "/work/app", workspace, sessionProfile: "bot" },
+      });
+      assert.equal(botDirect, "");
+      assert.equal(botFromPolicy, "");
+    } finally {
+      for (const [id] of addons) setAddonRuntimeInstructions(id, null);
+    }
   });
 });

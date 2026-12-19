@@ -591,25 +591,57 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.isUndefined(options.extraArgs?.["dangerously-skip-permissions"]);
   });
 
-  it("isolates bot MCP on fresh and resumed Claude queries without changing coding threads", () => {
+  it("isolates bot MCP, settings, memory, and system prompt on fresh and resumed Claude queries without changing coding threads", () => {
     const input = {
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,
       nativeThreadId: "bot-mail",
       resume: false,
       cwd: "/workspace",
-      settings: { ...AUTO_COMPACT_CLAUDE_SETTINGS, launchArgs: "--mcp-config personal.json" },
+      settings: {
+        ...AUTO_COMPACT_CLAUDE_SETTINGS,
+        launchArgs: "--mcp-config personal.json --setting-sources user,project",
+      },
       mcpServers: { "t3-code": { type: "http" as const, url: "https://matter.invalid" } },
+      browserToolsAvailable: true,
+      deviceToolsAvailable: true,
     };
+    const customBotPrompt = "You run on Matter.\n\nRex (@rex)\nHelp with scheduling.";
     for (const resume of [false, true]) {
-      const bot = ClaudeAdapter.makeClaudeQueryOptions({ ...input, resume, botScoped: true });
+      const bot = ClaudeAdapter.makeClaudeQueryOptions({
+        ...input,
+        resume,
+        botScoped: true,
+        sessionProfile: "bot",
+        botSystemPrompt: customBotPrompt,
+      });
       assert.isTrue(bot.strictMcpConfig);
+      assert.deepStrictEqual(bot.settingSources, []);
       assert.equal(bot.env?.ENABLE_CLAUDEAI_MCP_SERVERS, "false");
+      assert.equal(bot.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
+      assert.equal(bot.env?.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1");
+      assert.equal(bot.env?.ENABLE_TOOL_SEARCH, "false");
+      const flagSettings = typeof bot.settings === "object" ? bot.settings : undefined;
+      assert.equal(flagSettings?.env?.ENABLE_CLAUDEAI_MCP_SERVERS, "false");
+      assert.equal(flagSettings?.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
+      assert.equal(flagSettings?.env?.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1");
+      assert.equal(flagSettings?.env?.ENABLE_TOOL_SEARCH, "false");
       assert.isUndefined(bot.extraArgs?.["mcp-config"]);
+      assert.isUndefined(bot.extraArgs?.["setting-sources"]);
+      assert.isUndefined(bot.hooks?.SubagentStart);
+      assert.equal(bot.systemPrompt, customBotPrompt);
       assert.deepStrictEqual(bot.mcpServers, input.mcpServers);
     }
     const chat = ClaudeAdapter.makeClaudeQueryOptions(input);
     assert.isUndefined(chat.strictMcpConfig);
+    assert.isUndefined(chat.settingSources);
     assert.equal(chat.extraArgs?.["mcp-config"], "personal.json");
+    assert.isObject(chat.systemPrompt);
+    assert.include(
+      typeof chat.systemPrompt === "object" && "append" in chat.systemPrompt
+        ? (chat.systemPrompt.append ?? "")
+        : "",
+      "<pull_request_linking>",
+    );
   });
 
   it("keeps an unattended turn supervised whatever the launch arguments say", () => {

@@ -148,7 +148,11 @@ import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { codexAudioExtensions, isCodexAudio } from "../../provider/CodexAudio.ts";
-import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
+import {
+  buildCodexAdditionalContext,
+  CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
+} from "../../provider/CodexDeveloperInstructions.ts";
+import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
 import {
   describeMcpElicitation,
   persistableCodexMcpTool,
@@ -966,6 +970,33 @@ function codexTurnTrigger(
   return undefined;
 }
 
+function splitCodexBotSystemPrompt(
+  prompt: string,
+): Record<string, CodexSchema.V2TurnStartParams__AdditionalContextEntry> {
+  const trimmed = prompt.trim();
+  if (trimmed.length === 0) return {};
+  const limit = CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES;
+  const parts: Array<string> = [];
+  let remaining = trimmed;
+  while (Buffer.byteLength(remaining, "utf8") > limit) {
+    const buf = Buffer.from(remaining, "utf8");
+    let end = limit;
+    while (end > 0 && (buf[end]! & 0xc0) === 0x80) end--;
+    const head = buf.subarray(0, end).toString("utf8");
+    const newline = head.lastIndexOf("\n");
+    const splitAt = newline > 0 ? newline : head.length;
+    parts.push(remaining.slice(0, splitAt));
+    remaining = remaining.slice(newline > 0 ? splitAt + 1 : splitAt);
+  }
+  if (remaining.length > 0) parts.push(remaining);
+  return Object.fromEntries(
+    parts.map((value, index) => [
+      index === 0 ? "bot_system" : `bot_system_${String(index).padStart(2, "0")}`,
+      { kind: "application" as const, value },
+    ]),
+  );
+}
+
 export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnStartParams")(
   function* (input: {
     readonly nativeThreadId: string;
@@ -974,6 +1005,8 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     readonly modelSelection: ModelSelection;
     readonly models?: ReadonlyArray<ServerProviderModel>;
     readonly hasT3Mcp?: boolean;
+    readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
+    readonly botSystemPrompt?: string;
     readonly agentFeedback?: AgentFeedbackMode;
     readonly browserToolsAvailable?: boolean;
     readonly deviceToolsAvailable?: boolean;
@@ -1011,8 +1044,14 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
         { kind: "untrusted" as const, value: entry.text },
       ]),
     );
-    const t3Context =
-      input.hasT3Mcp === true
+    const isBot = (input.sessionProfile ?? input.runtimePolicy.sessionProfile) === "bot";
+    const botSystemPrompt =
+      input.botSystemPrompt ??
+      input.runtimePolicy.botSystemPrompt ??
+      MATTER_BOT_PLATFORM_INSTRUCTION;
+    const t3Context = isBot
+      ? splitCodexBotSystemPrompt(botSystemPrompt)
+      : input.hasT3Mcp === true
         ? buildCodexAdditionalContext(
             {
               model: input.modelSelection.model,
@@ -1028,7 +1067,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
           )
         : undefined;
     // Its own entry, so the folder list reaches the model without T3 Code's MCP tools too.
-    const workspaceInstructions = buildWorkspaceInstructions(input.runtimePolicy);
+    const workspaceInstructions = isBot ? "" : buildWorkspaceInstructions(input.runtimePolicy);
     const workspaceContext =
       workspaceInstructions === ""
         ? undefined
@@ -1875,7 +1914,7 @@ export function codexThreadRuntimeParams(input: {
             omit_tools_from: ["code_mode", "deferred"],
           },
         };
-  const botScoped = mcpSession?.botScoped === true;
+  const botScoped = mcpSession?.sessionProfile === "bot" || mcpSession?.botScoped === true;
   // Codex applies its override map in no defined order. Mixing mcp_servers with
   // mcp_servers.<name> can drop a granted server or both Matter tool registrations, so a
   // Matter Bot gets one whole map that switches off every server it was not granted.
@@ -9120,6 +9159,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));
             }
+            const resolvedSessionProfile: ProviderAdapter.ProviderSessionProfile =
+              turnInput.runtimePolicy.sessionProfile ??
+              mcpSession?.sessionProfile ??
+              (mcpSession?.botScoped === true ? "bot" : "coding");
+            const resolvedBotSystemPrompt =
+              turnInput.runtimePolicy.botSystemPrompt ?? mcpSession?.botSystemPrompt;
             const turnStartParams = yield* buildCodexTurnStartParams({
               cyberAccess: codexCyberAccess(models, turnInput.modelSelection.model),
               models,
@@ -9128,6 +9173,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               runtimePolicy: turnInput.runtimePolicy,
               modelSelection: turnInput.modelSelection,
               hasT3Mcp: mcpSession !== undefined,
+              sessionProfile: resolvedSessionProfile,
+              ...(resolvedBotSystemPrompt === undefined
+                ? {}
+                : { botSystemPrompt: resolvedBotSystemPrompt }),
               agentFeedback: turnInput.agentFeedback ?? "off",
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,

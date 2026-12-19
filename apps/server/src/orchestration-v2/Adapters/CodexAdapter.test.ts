@@ -1214,6 +1214,77 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect(
+    "injects only clean bot system instructions on bot turns and keeps coding blocks on coding turns",
+    () =>
+      Effect.gen(function* () {
+        const botPrompt = "You run on Matter.\n\nRex (@rex)\nHelp with scheduling.";
+        const botParams = yield* CodexAdapter.buildCodexTurnStartParams({
+          nativeThreadId: "thread-bot-codex",
+          codexInput: [{ type: "text", text: "What is on my schedule?" }],
+          runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+            runtimeMode: "auto",
+            interactionMode: "default",
+            cwd: "/workspace",
+            sessionProfile: "bot",
+            botSystemPrompt: botPrompt,
+            workspace: {
+              folders: [{ name: "api", path: "/workspace/api", isGitRepository: true }],
+              extraRoots: [],
+            },
+          }),
+          modelSelection: CODEX_TEST_MODEL_SELECTION,
+          hasT3Mcp: true,
+          browserToolsAvailable: true,
+          deviceToolsAvailable: true,
+          appContext: [{ key: "matter_bot_tail", text: "<current_time>now</current_time>" }],
+        });
+        assert.deepEqual(Object.keys(botParams.additionalContext ?? {}).toSorted(), [
+          "bot_system",
+          "matter_bot_tail",
+        ]);
+        assert.deepEqual(botParams.additionalContext?.bot_system, {
+          kind: "application",
+          value: botPrompt,
+        });
+        assert.deepEqual(botParams.additionalContext?.matter_bot_tail, {
+          kind: "untrusted",
+          value: "<current_time>now</current_time>",
+        });
+        const combinedBot = Object.values(botParams.additionalContext ?? {})
+          .map((entry) => entry.value)
+          .join("\n");
+        for (const forbidden of [
+          "<pull_request_linking>",
+          "<matter_tasks>",
+          "<claude_cloud>",
+          "<matter_delegation>",
+          "<matter_design>",
+          "<workspace_folders>",
+          "## T3 Code orchestration",
+        ]) {
+          assert.notInclude(combinedBot, forbidden);
+        }
+
+        const codingParams = yield* CodexAdapter.buildCodexTurnStartParams({
+          nativeThreadId: "thread-coding-codex",
+          codexInput: [{ type: "text", text: "Fix the test" }],
+          runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+            runtimeMode: "auto",
+            interactionMode: "default",
+            cwd: "/workspace",
+          }),
+          modelSelection: CODEX_TEST_MODEL_SELECTION,
+          hasT3Mcp: true,
+        });
+        assert.include(
+          codingParams.additionalContext?.t3_code_runtime?.value ?? "",
+          "<pull_request_linking>",
+        );
+        assert.isUndefined(codingParams.additionalContext?.bot_system);
+      }),
+  );
+
   it.effect.each([
     { runtimeMode: "full-access" as const, turnIdKind: "present" as const, botScoped: false },
     { runtimeMode: "full-access" as const, turnIdKind: "present" as const, botScoped: true },

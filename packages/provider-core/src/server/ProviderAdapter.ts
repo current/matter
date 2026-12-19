@@ -63,6 +63,9 @@ export const ProviderAdapterRuntimeWorkspace = Schema.Struct({
 });
 export type ProviderAdapterRuntimeWorkspace = typeof ProviderAdapterRuntimeWorkspace.Type;
 
+export const ProviderSessionProfile = Schema.Literals(["coding", "bot"]);
+export type ProviderSessionProfile = typeof ProviderSessionProfile.Type;
+
 export const ProviderAdapterRuntimePolicy = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
@@ -79,6 +82,10 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   unattended: Schema.optional(Schema.Literal(true)),
   /** Matter Orchestrate: the thread's own agent coordinates and must not edit files itself. */
   orchestrator: Schema.optional(Schema.Literal(true)),
+  /** Distinguishes coding IDE sessions from Matter Bot sessions. Absent defaults to `"coding"`. */
+  sessionProfile: Schema.optional(ProviderSessionProfile),
+  /** Stable cache-prefix system prompt for `"bot"` sessions. */
+  botSystemPrompt: Schema.optional(Schema.String),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
 

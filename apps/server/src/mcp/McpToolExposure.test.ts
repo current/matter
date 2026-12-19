@@ -1,9 +1,12 @@
+import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { Tool } from "effect/ai";
 
+import type { McpCapability, McpInvocationScope } from "./McpInvocationContext.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
+import { botSessionAllowsTool } from "./toolkits/matterBots/grants.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 
 it("lists every delegation tool before a search, so a child can always be stopped", () => {
@@ -19,6 +22,91 @@ it("lists every delegation tool before a search, so a child can always be stoppe
     expect(exposure.isListed("session", tool)).toBe(true);
   }
   expect(exposure.isListed("session", "schedule_task")).toBe(false);
+});
+
+it("lists bot core tools instead of coding delegation tools for bot sessions", () => {
+  const exposure = McpToolExposure.make(Effect.succeed([]), () => Effect.void);
+
+  for (const tool of [
+    "matter_bot_ask",
+    "matter_bot_show",
+    "matter_bot_memory_search",
+    "matter_bot_memory_read",
+    "matter_bot_gmail_accounts",
+    "matter_bot_calendar_list",
+    McpToolExposure.TOOL_SEARCH,
+    McpToolExposure.TOOL_CALL,
+  ]) {
+    expect(exposure.isListed("session", tool, "deferred-proxy", "bot")).toBe(true);
+  }
+  for (const codingTool of ["orchestrator_capabilities", "delegate_task", "task_status"]) {
+    expect(exposure.isListed("session", codingTool, "deferred-proxy", "bot")).toBe(false);
+  }
+});
+
+it("hides coding-only MCP toolkits from companion bot sessions while respecting granted capabilities", () => {
+  const makeScope = (
+    sessionProfile: "coding" | "bot",
+    capabilities: ReadonlyArray<McpCapability>,
+  ): McpInvocationScope => ({
+    environmentId: EnvironmentId.make("env-test"),
+    capabilities: new Set(capabilities),
+    issuedAt: 0,
+    requestNamespace: "req",
+    thread: {
+      threadId: ThreadId.make("matter-bot-test"),
+      providerSessionId: "sess",
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      sessionProfile,
+    },
+    client: undefined,
+  });
+
+  const companionBot = makeScope("bot", []);
+  for (const hidden of [
+    "link_pull_request",
+    "watch_pull_request",
+    "ci_logs",
+    "t3_worktree_list",
+    "link_issue",
+    "delegate_task",
+    "orchestrator_capabilities",
+    "t3_thread_launch",
+    "matter_task_create",
+    "claude_cloud_launch",
+    "design_guide",
+    "t3_theme_set",
+    "preview_open",
+    "device_list",
+  ]) {
+    expect(botSessionAllowsTool(companionBot, hidden)).toBe(false);
+  }
+  for (const allowed of [
+    "matter_bot_ask",
+    "matter_bot_show",
+    "matter_bot_memory_search",
+    "matter_bot_gmail_accounts",
+    "matter_bot_calendar_list",
+    "matter_room_post",
+    "schedule_task",
+    "tool_search",
+    "tool_call",
+  ]) {
+    expect(botSessionAllowsTool(companionBot, allowed)).toBe(true);
+  }
+
+  const projectBot = makeScope("bot", ["worktree", "pull-requests", "issues", "orchestration"]);
+  expect(botSessionAllowsTool(projectBot, "link_pull_request")).toBe(true);
+  expect(botSessionAllowsTool(projectBot, "t3_worktree_list")).toBe(true);
+  expect(botSessionAllowsTool(projectBot, "delegate_task")).toBe(true);
+  expect(botSessionAllowsTool(projectBot, "design_guide")).toBe(false);
+  expect(botSessionAllowsTool(projectBot, "claude_cloud_launch")).toBe(false);
+  expect(botSessionAllowsTool(projectBot, "matter_task_create")).toBe(false);
+
+  const coding = makeScope("coding", []);
+  expect(botSessionAllowsTool(coding, "link_pull_request")).toBe(true);
+  expect(botSessionAllowsTool(coding, "design_guide")).toBe(true);
+  expect(botSessionAllowsTool(coding, "matter_task_create")).toBe(true);
 });
 
 it("asks Antigravity to load tool_search up front", () => {

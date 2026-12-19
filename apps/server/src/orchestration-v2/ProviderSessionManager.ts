@@ -4,6 +4,7 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
   isOrchestrationV2WorkActive,
+  MATTER_ROOM_THREAD_PREFIX,
   ModelSelection,
   type OrchestrationV2AppThread,
   OrchestrationV2DomainEvent,
@@ -66,6 +67,9 @@ import {
   type McpProviderSessionTools,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as AddonConfigService from "../bots/AddonConfigService.ts";
+import { buildBotSystemPrompt } from "../matter/bots/botSystemPrompt.ts";
+import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import { botIdForThread } from "../matter/bots/connections/botConnectionPolicy.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
@@ -587,6 +591,8 @@ export const layerWithOptions = (
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
       const botConnections = yield* Effect.serviceOption(MatterBotConnections.MatterBotConnections);
+      const botStore = yield* Effect.serviceOption(MatterBotStore.MatterBotStore);
+      const addons = yield* Effect.serviceOption(AddonConfigService.AddonConfigService);
       const withEnvironmentReferences = Effect.fn(
         "ProviderSessionManagerV2.withEnvironmentReferences",
       )(function* (threadId: ThreadId, tools: McpProviderSessionTools) {
@@ -666,6 +672,36 @@ export const layerWithOptions = (
           const botScoped =
             read._tag === "Failure" ||
             botIdForThread(threadId, read.success.lineage.rootThreadId) !== null;
+          const sessionProfile: ProviderAdapter.ProviderSessionProfile = botScoped
+            ? "bot"
+            : "coding";
+          const bot =
+            botScoped &&
+            read._tag === "Success" &&
+            Option.isSome(botStore) &&
+            (Option.isNone(addons) ||
+              (yield* addons.value
+                .isEnabled("matter-bots")
+                .pipe(Effect.orElseSucceed(() => false))))
+              ? yield* botStore.value.list(true).pipe(
+                  Effect.map(
+                    (bots) =>
+                      bots.find(
+                        (candidate) =>
+                          candidate.mainThreadId === threadId ||
+                          candidate.mainThreadId === read.success.lineage.rootThreadId,
+                      ) ?? null,
+                  ),
+                  Effect.orElseSucceed(() => null),
+                )
+              : null;
+          const botSystemPrompt =
+            bot === null
+              ? undefined
+              : buildBotSystemPrompt({
+                  bot,
+                  trigger: threadId.startsWith(MATTER_ROOM_THREAD_PREFIX) ? "discussion" : "user",
+                });
           if (Option.isNone(serverSettings))
             return {
               mcpProject: undefined,
@@ -674,6 +710,9 @@ export const layerWithOptions = (
               tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
               gatewayEnabled: false,
               botScoped,
+              sessionProfile,
+              bot,
+              botSystemPrompt,
               subagent,
             };
           let settingsRead: ServerSettingsValue | undefined;
@@ -717,6 +756,9 @@ export const layerWithOptions = (
               gatewayEnabled: settings.mcpGatewayEnabled,
               subagent,
               botScoped,
+              sessionProfile,
+              bot,
+              botSystemPrompt,
             };
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
@@ -775,6 +817,9 @@ export const layerWithOptions = (
                   tools: agentTools([], [...lastKnown, ...threadOff], serversOff),
                   gatewayEnabled: false,
                   botScoped,
+                  sessionProfile,
+                  bot,
+                  botSystemPrompt,
                   subagent,
                 };
               }),
@@ -933,6 +978,8 @@ export const layerWithOptions = (
       interface PreparedMcpCredential {
         readonly mcpCredentialId: string | undefined;
         readonly issued: boolean;
+        readonly sessionProfile: ProviderAdapter.ProviderSessionProfile;
+        readonly botSystemPrompt?: string | undefined;
       }
       /** ACP and OpenCode consume credentials during openSession; reserve them against revocation until publication. */
       const mcpCredentialReservations = new Map<string, number>();
@@ -1035,16 +1082,29 @@ export const layerWithOptions = (
               tools,
               gatewayEnabled,
               botScoped,
+              sessionProfile,
+              bot,
+              botSystemPrompt,
               subagent,
             } = yield* agentAccessSettings(threadId, driver);
-            const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
-              "orchestration",
-              "worktree",
-              "pull-requests",
-              "issues",
-            ]);
-            if (browserToolsAvailable) capabilities.add("preview");
-            if (deviceToolsAvailable) capabilities.add("device");
+            const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>(
+              sessionProfile === "bot"
+                ? [
+                    ...(bot?.grants.delegate === true ? (["orchestration"] as const) : []),
+                    ...(bot !== null && bot.projectId !== null
+                      ? (["worktree", "pull-requests", "issues"] as const)
+                      : []),
+                  ]
+                : ["orchestration", "worktree", "pull-requests", "issues"],
+            );
+            const effectiveBrowserTools =
+              browserToolsAvailable &&
+              (sessionProfile !== "bot" || bot === null || bot.grants.browser);
+            const effectiveDeviceTools =
+              deviceToolsAvailable &&
+              (sessionProfile !== "bot" || (bot !== null && bot.projectId !== null));
+            if (effectiveBrowserTools) capabilities.add("preview");
+            if (effectiveDeviceTools) capabilities.add("device");
             const backgroundWait = yield* registry.get(providerInstanceId).pipe(
               Effect.flatMap((adapter) => adapter.getCapabilities()),
               Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
@@ -1072,8 +1132,13 @@ export const layerWithOptions = (
                 resolved !== undefined &&
                 resolved.thread.threadId === threadId &&
                 resolved.thread.providerInstanceId === providerInstanceId &&
-                resolved.capabilities.has("preview") === browserToolsAvailable &&
-                resolved.capabilities.has("device") === deviceToolsAvailable &&
+                (resolved.thread.sessionProfile ?? "coding") === sessionProfile &&
+                resolved.capabilities.has("orchestration") === capabilities.has("orchestration") &&
+                resolved.capabilities.has("worktree") === capabilities.has("worktree") &&
+                resolved.capabilities.has("pull-requests") === capabilities.has("pull-requests") &&
+                resolved.capabilities.has("issues") === capabilities.has("issues") &&
+                resolved.capabilities.has("preview") === effectiveBrowserTools &&
+                resolved.capabilities.has("device") === effectiveDeviceTools &&
                 // A failed capability read cannot tell that the live credential is wrong.
                 (Option.isNone(backgroundWait) ||
                   resolved.capabilities.has("background-wait") === backgroundWait.value) &&
@@ -1090,6 +1155,8 @@ export const layerWithOptions = (
                     mcpProject,
                     ...gatewaySignInRequiredFor(threadId),
                     botScoped,
+                    sessionProfile,
+                    ...(botSystemPrompt === undefined ? {} : { botSystemPrompt }),
                     tools: yield* routeThroughGateway(
                       threadId,
                       providerInstanceId,
@@ -1106,7 +1173,12 @@ export const layerWithOptions = (
                     ),
                   ),
                 );
-                return { mcpCredentialId: existing.providerSessionId, issued: false };
+                return {
+                  mcpCredentialId: existing.providerSessionId,
+                  issued: false,
+                  sessionProfile,
+                  botSystemPrompt,
+                };
               }
               dropMcpCredentialReservation(threadId, existing.providerSessionId);
             }
@@ -1123,9 +1195,10 @@ export const layerWithOptions = (
             const credential = yield* mcpSessionRegistry.issue({
               threadId,
               providerInstanceId,
-              browserToolsAvailable,
+              browserToolsAvailable: effectiveBrowserTools,
               capabilities,
               subagent,
+              sessionProfile,
             });
             yield* mcpSessions.set({
               ...credential.config,
@@ -1133,6 +1206,8 @@ export const layerWithOptions = (
               mcpProject,
               ...gatewaySignInRequiredFor(threadId),
               botScoped,
+              sessionProfile,
+              ...(botSystemPrompt === undefined ? {} : { botSystemPrompt }),
               tools: yield* routeThroughGateway(
                 threadId,
                 providerInstanceId,
@@ -1149,7 +1224,12 @@ export const layerWithOptions = (
                 ),
             });
             reserveMcpCredential(threadId, credential.config.providerSessionId);
-            return { mcpCredentialId: credential.config.providerSessionId, issued: true };
+            return {
+              mcpCredentialId: credential.config.providerSessionId,
+              issued: true,
+              sessionProfile,
+              botSystemPrompt,
+            };
           }),
         );
       const clearMcpSession = (threadId: ThreadId, mcpCredentialId?: string) =>
@@ -4175,6 +4255,17 @@ export const layerWithOptions = (
                   Effect.forkIn(sessionScope),
                 );
               }
+              const sessionRuntimePolicy =
+                prepared.sessionProfile === "bot"
+                  ? {
+                      ...input.runtimePolicy,
+                      sessionProfile: "bot" as const,
+                      ...(prepared.botSystemPrompt !== undefined &&
+                      input.runtimePolicy.botSystemPrompt === undefined
+                        ? { botSystemPrompt: prepared.botSystemPrompt }
+                        : {}),
+                    }
+                  : input.runtimePolicy;
               const runtime = yield* installationGate
                 .execute(
                   input.modelSelection.instanceId,
@@ -4182,7 +4273,7 @@ export const layerWithOptions = (
                     threadId: input.threadId,
                     providerSessionId: input.providerSessionId,
                     modelSelection: input.modelSelection,
-                    runtimePolicy: input.runtimePolicy,
+                    runtimePolicy: sessionRuntimePolicy,
                     promptSuggestions: promptSuggestionsEnabled,
                     backgroundCompaction: backgroundCompactionEnabled,
                     ...(input.resumeFromSession === undefined

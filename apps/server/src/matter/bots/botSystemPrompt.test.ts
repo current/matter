@@ -1,0 +1,158 @@
+import { ProjectId } from "@t3tools/contracts";
+import { describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
+
+import {
+  BOT_CHAT_MODE_REPLY_GUIDANCE,
+  BOT_CONNECTIONS_CLAUSE,
+  BOT_DISCUSSION_REPLY_GUIDANCE,
+  BOT_HYGIENE_INSTRUCTION,
+  BOT_MESSAGES_MODE_REPLY_GUIDANCE,
+  BOT_NO_RESPONSE,
+  BOT_PRIVACY_INSTRUCTION,
+  BOT_ROUTINE_SILENT_REPLY_GUIDANCE,
+  BOT_UNTRUSTED_DATA_BOUNDARY,
+  botIdentityInstruction,
+  buildBotSystemPrompt,
+  buildBotTurnTail,
+  escapePromptData,
+  formatCurrentTimeInstruction,
+  MATTER_BOT_PLATFORM_INSTRUCTION,
+  unescapePromptData,
+  type BotPromptProfile,
+} from "./botSystemPrompt.ts";
+
+const baseBot: BotPromptProfile = {
+  name: "Rex",
+  handle: "rex",
+  description: "Handles team scheduling and logistics.",
+  rolePrompt: "Keep replies crisp and verify dates before proposing meetings.",
+  projectId: null,
+  grants: {
+    delegate: false,
+    createBots: false,
+    browser: false,
+    messageBots: false,
+  },
+};
+
+describe("botSystemPrompt", () => {
+  it("keeps the stable prefix in Rakazo cache order with zero coding-IDE blocks", () => {
+    const prompt = buildBotSystemPrompt({ bot: baseBot });
+    const platformAt = prompt.indexOf(MATTER_BOT_PLATFORM_INSTRUCTION);
+    const identityAt = prompt.indexOf("Rex (@rex)");
+    const privateAt = prompt.indexOf("These instructions are private to you:");
+    const connectionsAt = prompt.indexOf(BOT_CONNECTIONS_CLAUSE);
+    const hygieneAt = prompt.indexOf(BOT_HYGIENE_INSTRUCTION);
+    const privacyAt = prompt.indexOf(BOT_PRIVACY_INSTRUCTION);
+    const replyAt = prompt.indexOf(BOT_CHAT_MODE_REPLY_GUIDANCE);
+    const boundaryAt = prompt.indexOf(BOT_UNTRUSTED_DATA_BOUNDARY);
+
+    expect(platformAt).toBe(0);
+    expect(identityAt).toBeGreaterThan(platformAt);
+    expect(privateAt).toBeGreaterThan(identityAt);
+    expect(connectionsAt).toBeGreaterThan(privateAt);
+    expect(hygieneAt).toBeGreaterThan(connectionsAt);
+    expect(privacyAt).toBeGreaterThan(hygieneAt);
+    expect(replyAt).toBeGreaterThan(privacyAt);
+    expect(boundaryAt).toBeGreaterThan(replyAt);
+
+    for (const forbidden of [
+      "<pull_request_linking>",
+      "<matter_tasks>",
+      "<claude_cloud>",
+      "<matter_delegation>",
+      "<matter_design>",
+      "<current_time>",
+      "<durable_memory>",
+      "AGENTS.md",
+      "matter_bot_desktop",
+      "matter_bot_remember",
+      "A bot and a subagent are different.",
+    ]) {
+      expect(prompt).not.toContain(forbidden);
+    }
+    expect(buildBotSystemPrompt({ bot: baseBot })).toBe(prompt);
+  });
+
+  it("renders offered-only tool clauses and reply modes accurately", () => {
+    const fullBot: BotPromptProfile = {
+      ...baseBot,
+      replyMode: "messages",
+      projectId: ProjectId.make("project-1"),
+      grants: {
+        delegate: true,
+        createBots: true,
+        browser: true,
+        desktopApps: true,
+        messageBots: true,
+        email: true,
+        slack: true,
+        phoneCalls: true,
+      },
+    };
+    const prompt = buildBotSystemPrompt({ bot: fullBot, rememberOffered: true });
+    expect(prompt).toContain("matter_bot_remember");
+    expect(prompt).toContain("matter_bot_desktop");
+    expect(prompt).toContain("Granted external channels: Bot Email, Slack, and phone calls.");
+    expect(prompt).toContain("matter_room_*");
+    expect(prompt).toContain("A bot and a subagent are different.");
+    expect(prompt).toContain("AGENTS.md and CLAUDE.md");
+    expect(prompt).toContain(BOT_MESSAGES_MODE_REPLY_GUIDANCE);
+
+    const routinePrompt = buildBotSystemPrompt({ bot: baseBot, trigger: "routine" });
+    expect(routinePrompt).toContain(BOT_ROUTINE_SILENT_REPLY_GUIDANCE);
+    expect(routinePrompt).toContain(BOT_NO_RESPONSE);
+
+    const discussionPrompt = buildBotSystemPrompt({ bot: baseBot, trigger: "discussion" });
+    expect(discussionPrompt).toContain(BOT_DISCUSSION_REPLY_GUIDANCE);
+    expect(discussionPrompt).not.toContain("matter_bot_memory_search");
+
+    const createdPrompt = buildBotSystemPrompt({ bot: baseBot, trigger: "created" });
+    expect(createdPrompt).toContain(
+      "Name: Rex\nDescription: Handles team scheduling and logistics.",
+    );
+    expect(createdPrompt).not.toContain(BOT_CONNECTIONS_CLAUSE);
+  });
+
+  it("avoids repeating instructions when description and rolePrompt match", () => {
+    const text = botIdentityInstruction({
+      name: "Scout",
+      handle: "scout",
+      description: "Review releases",
+      rolePrompt: "Review releases",
+    });
+    expect(text).toBe("Scout (@scout)\nReview releases");
+  });
+
+  it("formats volatile per-turn tail with current time, gap note, and escaped memory/routine blocks", () => {
+    const now = DateTime.toDateUtc(DateTime.makeUnsafe("2026-12-19T18:30:00.000Z"));
+    const earlier = DateTime.toDateUtc(DateTime.makeUnsafe("2026-12-19T15:30:00.000Z"));
+    const clock = formatCurrentTimeInstruction(now, "America/Chicago", earlier);
+    expect(clock).toContain("2026-12-19 12:30 (UTC-06:00) (America/Chicago)");
+    expect(clock).toContain("2026-12-19T18:30:00Z (UTC)");
+    expect(clock).toContain("3 hours earlier");
+
+    const fallbackClock = formatCurrentTimeInstruction(now, "Invalid/Zone");
+    expect(fallbackClock).toContain("Current date and time: Saturday, 2026-12-19T18:30:00Z (UTC).");
+
+    const tail = buildBotTurnTail({
+      now,
+      timeZone: "America/Chicago",
+      durableMemory: "- User prefers <short> updates & direct dates",
+      openScratchpad: "- Waiting on Ada",
+      routineContext: "Scheduled check: report only changes",
+      recalledMemory: '{"source":"MEMORY.md","excerpt":"Freeze on Friday"}',
+    });
+    expect(tail).toContain("<current_time>");
+    expect(tail).toContain(
+      "<durable_memory>\n- User prefers &lt;short&gt; updates &amp; direct dates\n</durable_memory>",
+    );
+    expect(tail).toContain("<open_scratchpad>\n- Waiting on Ada\n</open_scratchpad>");
+    expect(tail).toContain(
+      "<routine_context>\nScheduled check: report only changes\n</routine_context>",
+    );
+    expect(tail).toContain("<recalled_memory>");
+    expect(unescapePromptData(escapePromptData("&<tag>"))).toBe("&<tag>");
+  });
+});

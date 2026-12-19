@@ -20,6 +20,7 @@ import * as EffectAcpErrors from "effect-acp/errors";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { buildT3AcpInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
 import type { AntigravityAuth } from "../../provider/AntigravityAuth.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import {
@@ -197,6 +198,16 @@ export function makeAntigravityAcpAdapterFlavor(
             ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
             clientFileReads: true,
             sessionSystemPromptAppend: (initializeResult) => {
+              const isBot =
+                input.sessionProfile === "bot" ||
+                input.runtimePolicy.sessionProfile === "bot" ||
+                input.botScoped === true;
+              if (isBot) {
+                const botPrompt = input.botSystemPrompt ?? input.runtimePolicy.botSystemPrompt;
+                return botPrompt !== undefined && botPrompt.trim().length > 0
+                  ? botPrompt
+                  : MATTER_BOT_PLATFORM_INSTRUCTION;
+              }
               const httpMcpConnected =
                 hasT3Mcp &&
                 (input.httpMcpServers?.length ?? 0) > 0 &&

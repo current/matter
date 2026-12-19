@@ -18,11 +18,7 @@ import * as Addons from "../../bots/AddonConfigService.ts";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import { buildCodexTurnStartParams } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
-import {
-  MATTER_BOT_CONNECTIONS_NOTE,
-  MATTER_BOT_TASKS_NOTE,
-  makeTurnContext,
-} from "./matterBotTurnContext.ts";
+import { MATTER_BOT_CONNECTIONS_NOTE, makeTurnContext } from "./matterBotTurnContext.ts";
 import * as Config from "../../config.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as Database from "./MatterBotDatabase.ts";
@@ -158,7 +154,7 @@ it.effect("keeps discussion history and personal memory separate while sharing t
     const role = [
       {
         key: `matter_bot_${bot.id}`,
-        text: `<matter_bot>\nScout (@scout)\nReview releases\n${MATTER_BOT_TASKS_NOTE}\n${MATTER_BOT_CONNECTIONS_NOTE}\n</matter_bot>`,
+        text: `<matter_bot>\nScout (@scout)\nReview releases\n${MATTER_BOT_CONNECTIONS_NOTE}\n</matter_bot>`,
       },
     ];
     expect(yield* context(chat(discussion), run, undefined, incoming)).toEqual(role);

@@ -8,6 +8,7 @@ import {
 import { claudeGmailConnectors } from "../../matter/bots/gmail/claudeGmailConnectors.ts";
 import { claudeMcpStartupEnvironment, claudeToolSearchOff } from "../../matter/claudeMcpStartup.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
+import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
 import * as Layer from "effect/Layer";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
@@ -2758,6 +2759,8 @@ export function makeClaudeQueryOptions(input: {
    */
   readonly ignoreLaunchPermissions?: boolean;
   readonly botScoped?: boolean;
+  readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
+  readonly botSystemPrompt?: string;
   /** An admin's managed-mcp.json is on this host (see `CLAUDE_MANAGED_MCP_PATH`). */
   readonly managedMcp?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2785,9 +2788,11 @@ export function makeClaudeQueryOptions(input: {
   } = input.settings === undefined
     ? {}
     : parseCliArgs(input.settings.launchArgs, claudeLaunchArgParseOptions).flags;
-  if (input.botScoped) {
+  const isBot = input.sessionProfile === "bot" || input.botScoped === true;
+  if (isBot) {
     delete extraArgs["mcp-config"];
     delete extraArgs["strict-mcp-config"];
+    delete extraArgs["setting-sources"];
   }
   // Claude Code overwrites its CLI append text with the SDK's initialize
   // appendSystemPrompt, so launch-argument text has to travel in that value.
@@ -2840,9 +2845,17 @@ export function makeClaudeQueryOptions(input: {
           [`ANTHROPIC_DEFAULT_${compiledSelection.pinnedAlias.toUpperCase()}_MODEL`]:
             compiledSelection.pinnedAlias,
         };
+  const botIsolationEnv = isBot
+    ? {
+        ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+        CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+        CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
+        ENABLE_TOOL_SEARCH: "false",
+      }
+    : undefined;
   // A settings file path cannot take extra keys, so it goes through unchanged.
   const effectiveQuerySettings =
-    (!input.botScoped &&
+    (!isBot &&
       input.toolSearchOverride === undefined &&
       aliasOverrideEnv === undefined &&
       autoCompactWindow === undefined) ||
@@ -2853,7 +2866,6 @@ export function makeClaudeQueryOptions(input: {
           env: {
             ...compactQuerySettings?.env,
             ...aliasOverrideEnv,
-            ...(input.botScoped ? { ENABLE_CLAUDEAI_MCP_SERVERS: "false" } : {}),
             // Claude Code ranks this env var above the autoCompactWindow setting.
             ...(autoCompactWindow === undefined
               ? {}
@@ -2861,16 +2873,19 @@ export function makeClaudeQueryOptions(input: {
             ...(input.toolSearchOverride === undefined
               ? {}
               : { ENABLE_TOOL_SEARCH: input.toolSearchOverride }),
+            ...botIsolationEnv,
           },
         } as ClaudeSdkSettings);
   const browserInstructions =
-    input.mcpServers !== undefined && input.browserToolsAvailable === true;
-  const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
+    !isBot && input.mcpServers !== undefined && input.browserToolsAvailable === true;
+  const deviceInstructions =
+    !isBot && input.mcpServers !== undefined && input.deviceToolsAvailable === true;
   const environment =
     input.claudeInChrome === true && browserInstructions && input.environment !== undefined
       ? { ...input.environment, CLAUDE_CODE_ENABLE_CFC: "1" }
       : input.environment;
-  const agentFeedback = input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
+  const agentFeedback =
+    isBot || input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
   const options: ClaudeAgentSdkQueryOptions = {
     model: compiledSelection.apiModelId,
     // T3 names threads; a supplied title skips Claude's redundant naming request.
@@ -2919,35 +2934,44 @@ export function makeClaudeQueryOptions(input: {
     ...(input.settings?.binaryPath
       ? { pathToClaudeCodeExecutable: input.settings.binaryPath }
       : {}),
-    ...(input.botScoped
-      ? { strictMcpConfig: true, env: { ...environment, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } }
+    ...(isBot
+      ? {
+          strictMcpConfig: true,
+          settingSources: [],
+          env: { ...environment, ...botIsolationEnv },
+        }
       : environment === undefined
         ? {}
         : { env: environment }),
     ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
-    systemPrompt: {
-      type: "preset" as const,
-      preset: "claude_code" as const,
-      append: [
-        buildRuntimeInstructions({
-          harness: "Claude Code",
-          agentFeedback,
-          runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
-        }) +
-          (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
-            ? ""
-            : t3CodeOrchestrationInstructions({
-                widgetRouting: input.homeWidgetsAvailable === true,
-              }) +
-              CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
-              CLAUDE_SEND_TO_USER_INSTRUCTIONS +
-              (browserInstructions ? `\n${CLAUDE_BROWSER_INSTRUCTIONS}\n` : "") +
-              (deviceInstructions
-                ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
-                : "")),
-        ...launchAppendSystemPrompt,
-      ].join("\n\n"),
-    },
+    systemPrompt: isBot
+      ? input.botSystemPrompt !== undefined && input.botSystemPrompt.trim().length > 0
+        ? input.botSystemPrompt
+        : MATTER_BOT_PLATFORM_INSTRUCTION
+      : {
+          type: "preset" as const,
+          preset: "claude_code" as const,
+          append: [
+            buildRuntimeInstructions({
+              harness: "Claude Code",
+              sessionProfile: input.sessionProfile,
+              agentFeedback,
+              runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
+            }) +
+              (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
+                ? ""
+                : t3CodeOrchestrationInstructions({
+                    widgetRouting: input.homeWidgetsAvailable === true,
+                  }) +
+                  CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
+                  CLAUDE_SEND_TO_USER_INSTRUCTIONS +
+                  (browserInstructions ? `\n${CLAUDE_BROWSER_INSTRUCTIONS}\n` : "") +
+                  (deviceInstructions
+                    ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
+                    : "")),
+            ...launchAppendSystemPrompt,
+          ].join("\n\n"),
+        },
     ...(deviceInstructions || browserInstructions || input.onStop !== undefined
       ? {
           hooks: {
@@ -2973,7 +2997,7 @@ export function makeClaudeQueryOptions(input: {
           },
         }
       : {}),
-    ...(pluginDirectories.length === 0
+    ...(isBot || pluginDirectories.length === 0
       ? {}
       : { plugins: pluginDirectories.map((path) => ({ type: "local" as const, path })) }),
     ...(Object.keys(extraArgs).length === 0 ? {} : { extraArgs }),
@@ -4362,6 +4386,10 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterRuntimePolicy["workspace"],
+  botProfile?: {
+    readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
+    readonly botSystemPrompt?: string;
+  },
 ): string {
   return JSON.stringify({
     workspace,
@@ -4374,6 +4402,9 @@ export function claudeEffectiveQueryPolicyKey(
     mcpServers: mcpOverrides.mcpServers,
     // Skill switches load at process start, so a change reopens the query.
     sdkSettings: mcpOverrides.sdkSettings,
+    ...(botProfile?.sessionProfile === "bot"
+      ? { sessionProfile: "bot", botSystemPrompt: botProfile.botSystemPrompt }
+      : {}),
   });
 }
 
@@ -15405,14 +15436,32 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ? {}
               : { allowedTools: queryPolicy.allowedTools }),
           });
+          const resolvedSessionProfile: ProviderAdapter.ProviderSessionProfile =
+            turnInput.runtimePolicy.sessionProfile ??
+            mcpSession?.sessionProfile ??
+            (mcpSession?.botScoped === true ? "bot" : "coding");
+          const resolvedBotSystemPrompt =
+            turnInput.runtimePolicy.botSystemPrompt ?? mcpSession?.botSystemPrompt;
+          const botPolicyKey =
+            resolvedSessionProfile === "bot"
+              ? {
+                  sessionProfile: resolvedSessionProfile,
+                  ...(resolvedBotSystemPrompt === undefined
+                    ? {}
+                    : { botSystemPrompt: resolvedBotSystemPrompt }),
+                }
+              : undefined;
           const openedQueryPolicyKey = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
+            botPolicyKey,
           );
           const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
+            undefined,
+            botPolicyKey,
           );
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
@@ -15678,7 +15727,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),
-            botScoped: mcpSession?.botScoped === true,
+            botScoped: mcpSession?.botScoped === true || resolvedSessionProfile === "bot",
+            sessionProfile: resolvedSessionProfile,
+            ...(resolvedBotSystemPrompt === undefined
+              ? {}
+              : { botSystemPrompt: resolvedBotSystemPrompt }),
             ...(mcpOverrides.mcpServers === undefined
               ? {}
               : { mcpServers: mcpOverrides.mcpServers }),

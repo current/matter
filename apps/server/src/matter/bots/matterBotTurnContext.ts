@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
+import { BOT_CONNECTIONS_CLAUSE, formatCurrentTimeInstruction } from "./botSystemPrompt.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botIdForThread } from "./connections/botConnectionPolicy.ts";
 import { searchRecall } from "./matterBotRecall.ts";
@@ -31,23 +32,14 @@ const clip = (text: string, bytes: number, tail = false) => {
   return buf.subarray(start, end).toString();
 };
 
-// The <matter_tasks> note reaches every session. A bot's reply can be posted to other people.
-export const MATTER_BOT_TASKS_NOTE =
-  "Never end a reply by offering to add something to the Tasks board: your replies can reach other people. File a task only when the user asks you to track something.";
-
-export const MATTER_BOT_CONNECTIONS_NOTE =
-  "Use only Matter Bot tools (matter_bot_gmail_*, matter_bot_email_*, matter_bot_calendar_*) and MCP tools granted to this bot for connected accounts. Check matter_bot_gmail_accounts for Gmail. Never check or use built-in provider connectors, including ChatGPT Apps or Claude integrations. A server enabled in Matter may still be unavailable to this bot. If access is missing, say what you cannot access and ask the user to check the account or connection grant in this bot's Settings. If already granted, report the unavailable tool without switching accounts or providers.";
+export const MATTER_BOT_CONNECTIONS_NOTE = BOT_CONNECTIONS_CLAUSE;
 
 /** The role, then notes a long role must not crowd out. */
 export const roleSections = (bot: {
   readonly name: string;
   readonly handle: string;
   readonly rolePrompt: string;
-}) => [
-  clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000),
-  MATTER_BOT_TASKS_NOTE,
-  MATTER_BOT_CONNECTIONS_NOTE,
-];
+}) => [clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 2200), MATTER_BOT_CONNECTIONS_NOTE];
 
 export function guidanceEntries(key: string, sections: readonly string[]) {
   const wrap = (text: string) => `<matter_bot>\n${text}\n</matter_bot>`;
@@ -166,8 +158,9 @@ export const makeTurnContext = Effect.gen(function* () {
       return yield* new Store.MatterBotError({ reason: "thread" });
     if (!sql && bot.usageCap !== null)
       return yield* new Store.MatterBotError({ reason: "storage" });
+    const now = yield* DateTime.now;
     if (sql) {
-      const day = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
+      const day = DateTime.formatIso(now).slice(0, 10);
       const rows =
         yield* sql`INSERT INTO matter_bot_turns(bot_id,day,run_id) SELECT ${bot.id},${day},${runId} WHERE ${bot.usageCap} IS NULL OR EXISTS (SELECT 1 FROM matter_bot_turns WHERE run_id=${runId}) OR (SELECT COUNT(*) FROM matter_bot_turns WHERE bot_id=${bot.id} AND day=${day}) < ${bot.usageCap} ON CONFLICT(run_id) DO UPDATE SET run_id=excluded.run_id RETURNING run_id`.pipe(
           Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })),
@@ -225,12 +218,14 @@ export const makeTurnContext = Effect.gen(function* () {
             Effect.orElseSucceed(() => []),
           )
         : [];
+    const currentTime = `<current_time>\n${formatCurrentTimeInstruction(DateTime.toDateUtc(now))}\n</current_time>`;
     const entries = guidanceEntries(key, [
       ...roleSections(bot),
-      clip(identity, 1800),
+      clip(identity, 1400),
       clip(memory, hits.length ? 2900 : 4400),
       files,
       ...(journal ? [journal + "\n" + clip(recent, 1750, true)] : []),
+      currentTime,
     ]);
     if (hits.length) entries.push({ key: `${key}_recall`, text: quotedRecall(hits) });
     return entries;

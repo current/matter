@@ -7,6 +7,8 @@ import type {
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
 
+import type { ProviderSessionProfile } from "./ProviderAdapter.ts";
+
 /**
  * Sent by MCP clients that cannot defer tools themselves. `"deferred"` lists a core set plus
  * `tool_search` (for clients that reload on `notifications/tools/list_changed`); `"deferred-proxy"`
@@ -71,6 +73,10 @@ export interface McpProviderSessionConfig {
   readonly hasPendingWake?: Effect.Effect<boolean>;
   /** The host's per-bot grants also restrict servers inherited from the provider's own config. */
   readonly botScoped?: boolean;
+  /** Distinguishes coding IDE sessions from Matter Bot sessions. Absent defaults to `"coding"`. */
+  readonly sessionProfile?: ProviderSessionProfile;
+  /** Stable cache-prefix system prompt for `"bot"` sessions when resolved on the host. */
+  readonly botSystemPrompt?: string;
   /** The user's servers and skill switches; absent means none. */
   readonly tools?: McpProviderSessionTools;
   readonly mcpProject?:

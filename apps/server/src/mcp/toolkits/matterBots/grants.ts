@@ -111,6 +111,60 @@ export const discussionAllows = (
   return bot.grants[permission] === true;
 };
 
+const BOT_ORCHESTRATION_TOOLS = new Set([
+  "orchestrator_capabilities",
+  "delegate_task",
+  "task_status",
+  "task_cancel",
+  "create_threads",
+]);
+
+const BOT_ISSUE_TOOLS = new Set(["link_issue", "unlink_issue", "list_thread_issues"]);
+
+/**
+ * Restricts `"bot"` sessions to bot-appropriate Matter MCP toolkits, hiding coding-IDE
+ * PR/worktree/design/cloud/tasks/theme/delegation noise unless explicitly granted by capability.
+ */
+export function botSessionAllowsTool(
+  scope: Invocation.McpInvocationScope | undefined,
+  target: string,
+): boolean {
+  if (scope?.thread?.sessionProfile !== "bot") return true;
+  if (
+    target.startsWith("claude_cloud_") ||
+    target.startsWith("design_") ||
+    target.startsWith("t3_theme_") ||
+    target.startsWith("matter_task_") ||
+    target.startsWith("t3_workflow") ||
+    target.startsWith("t3_project_") ||
+    target.startsWith("t3_environment_") ||
+    target.startsWith("t3_preview_") ||
+    target.startsWith("grok_bot_")
+  ) {
+    return false;
+  }
+  if (target.startsWith("t3_worktree_")) return scope.capabilities.has("worktree");
+  if (
+    target.startsWith("pull_request_") ||
+    target === "ci_logs" ||
+    target === "ci_rerun" ||
+    target.endsWith("_pull_request") ||
+    target.endsWith("_pull_requests")
+  ) {
+    return scope.capabilities.has("pull-requests");
+  }
+  if (target.startsWith("issue_") || BOT_ISSUE_TOOLS.has(target)) {
+    return scope.capabilities.has("issues");
+  }
+  if (BOT_ORCHESTRATION_TOOLS.has(target) || target.startsWith("t3_thread_")) {
+    return scope.capabilities.has("orchestration");
+  }
+  if (target.startsWith("preview_")) return scope.capabilities.has("preview");
+  if (target.startsWith("device_")) return scope.capabilities.has("device");
+  if (target === "t3_background_wait") return scope.capabilities.has("background-wait");
+  return true;
+}
+
 // Check on invocation too, including a tool discovered before its grant was revoked.
 export const check = Effect.gen(function* () {
   const bots = yield* Service.MatterBotService;
@@ -133,19 +187,20 @@ export const check = Effect.gen(function* () {
     );
     if (!scope?.thread) return true;
     const { thread } = scope;
+    let args = Predicate.hasProperty(payload, "arguments") ? payload.arguments : undefined;
+    // A hidden nested target must not get tool_call's schema hint on rejection.
+    let name = target;
+    if (
+      target === "tool_call" &&
+      Predicate.hasProperty(args, "name") &&
+      typeof args.name === "string"
+    ) {
+      name = args.name.trim();
+      args = Predicate.hasProperty(args, "arguments") ? args.arguments : undefined;
+    }
+    if (!botSessionAllowsTool(scope, name)) return false;
     const discussion = thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
     if (discussion) {
-      let args = Predicate.hasProperty(payload, "arguments") ? payload.arguments : undefined;
-      // A hidden nested target must not get tool_call's schema hint on rejection.
-      let name = target;
-      if (
-        target === "tool_call" &&
-        Predicate.hasProperty(args, "name") &&
-        typeof args.name === "string"
-      ) {
-        name = args.name.trim();
-        args = Predicate.hasProperty(args, "arguments") ? args.arguments : undefined;
-      }
       if (
         threadTargets.has(name) &&
         ((Predicate.hasProperty(args, "threadId") && args.threadId !== thread.threadId) ||

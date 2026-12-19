@@ -17,6 +17,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
+import type { ProviderSessionProfile } from "@t3tools/provider-core/server/ProviderAdapter";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
@@ -36,6 +37,8 @@ export interface McpThreadCaller {
   readonly providerInstanceId: ProviderInstanceId;
   /** A delegated child task; its parent owns the work it hands back. */
   readonly subagent?: boolean;
+  /** Distinguishes coding IDE sessions from Matter Bot sessions. Absent defaults to `"coding"`. */
+  readonly sessionProfile?: ProviderSessionProfile;
 }
 
 export interface McpClientCaller {
