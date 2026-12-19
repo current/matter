@@ -4029,6 +4029,10 @@ describe("live subagents after their parent turn settles", () => {
     expect(rows.find((row) => row.id === "done")).toMatchObject({
       subagents: [{ item: { id: "done" } }, { item: { id: "live" } }],
     });
+    // The batch sits right below the settled turn fold, so the fold does not repeat its active count.
+    expect(rows.find((row) => row.id === `turn-fold:${runId}`)).toMatchObject({
+      agents: undefined,
+    });
   });
 });
 

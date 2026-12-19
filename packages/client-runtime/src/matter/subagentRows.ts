@@ -83,3 +83,47 @@ export function matterSubagentCounts(
   for (const status of statuses) counts[matterSubagentTone(status)] += 1;
   return counts;
 }
+
+export interface MatterSubagentBatchNames {
+  readonly names: string;
+  readonly overflow: number;
+}
+
+const MAX_BATCH_NAME_LENGTH = 30;
+
+function trimBatchName(title: string, shorten: boolean): string {
+  const collapsed = title.trim().replace(/\s+/g, " ");
+  if (!shorten || collapsed.length <= MAX_BATCH_NAME_LENGTH) return collapsed;
+  const slice = collapsed.slice(0, MAX_BATCH_NAME_LENGTH);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut =
+    lastSpace >= Math.floor(MAX_BATCH_NAME_LENGTH * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[,:;.\-–—]+$/, "")}…`;
+}
+
+/**
+ * Compact inline preview of a subagent batch's member titles ("Teardown Rakazo repo, Audit API",
+ * with `overflow` for remaining members past `maxVisible`). Skips empty or generic fallback titles
+ * so anonymous batches stay clean ("2 subagents") rather than repeating "Subagent".
+ */
+export function matterSubagentBatchNames(
+  titles: ReadonlyArray<string>,
+  options?: { readonly fallbackTitle?: string; readonly maxVisible?: number },
+): MatterSubagentBatchNames | null {
+  const maxVisible = options?.maxVisible ?? 2;
+  const fallback = options?.fallbackTitle?.trim().toLowerCase();
+  const meaningful: string[] = [];
+  for (const raw of titles) {
+    const trimmed = raw.trim().replace(/\s+/g, " ");
+    if (!trimmed) continue;
+    if (fallback && trimmed.toLowerCase() === fallback) continue;
+    meaningful.push(trimmed);
+  }
+  if (meaningful.length === 0) return null;
+  const shown = meaningful.slice(0, maxVisible);
+  const shorten = shown.length > 1;
+  return {
+    names: shown.map((title) => trimBatchName(title, shorten)).join(", "),
+    overflow: Math.max(0, titles.length - shown.length),
+  };
+}

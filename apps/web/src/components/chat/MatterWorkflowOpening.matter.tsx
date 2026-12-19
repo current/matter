@@ -334,6 +334,7 @@ function MatterWorkflowMemberRow(props: {
           : member.progress
       }
       status={member.status}
+      mode="workflow-member"
       elapsed={member.startedAt ? <AgentElapsed agent={member} /> : null}
       openable={threadId !== null}
       leaving={props.leaving === true}

@@ -264,7 +264,8 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 
 /* ---------- subagents ---------- */
 
-/* A parallel batch reads as one work row: provider mark, "3 subagents" and its counts. Opened,
+/* A parallel batch reads as one calm work row: provider mark, "2 subagents · Name 1, Name 2 >"
+   and a chronological right column ("Started 12:02 PM", "1/2 done", or final duration). Opened,
    each subagent hangs off a hairline under the mark, like the sidebar's nested rows. */
 [data-subagent-group] > button:has(> [data-matter-subagent-marks]) {
   display: flex;
@@ -279,6 +280,10 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   line-height: 20px;
   text-align: start;
   color: var(--color-secondary-label);
+  transition: background-color 120ms var(--matter-wl-ease);
+}
+[data-subagent-group] > button:has(> [data-matter-subagent-marks]):hover {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 [data-subagent-group] > button:focus-visible {
   outline: none;
@@ -318,6 +323,23 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   [data-matter-wl-verb] {
   color: var(--foreground);
   opacity: 0.86;
+}
+[data-matter-subagent-preview] {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: baseline;
+  color: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
+}
+[data-matter-subagent-preview]::before {
+  content: "·";
+  flex: none;
+  margin-inline: 0.3em;
+}
+[data-matter-subagent-preview-text] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 [data-matter-subagent-count] {
   display: inline-flex;
@@ -449,12 +471,6 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   color: var(--foreground);
   opacity: 0.86;
 }
-/* A running subagent with no step yet glints on its name in secondary ink so the bright band
-   shows, then settles to full ink as the first step rises in. */
-[data-matter-subagent-text][data-tone="running"] [data-matter-subagent-name][data-matter-shimmer] {
-  color: var(--matter-live-base);
-  opacity: 1;
-}
 [data-matter-subagent-detail] {
   display: flex;
   min-width: 48px;
@@ -463,8 +479,11 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   padding-inline-end: 12px;
   color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
 }
-[data-matter-subagent-detail] [data-matter-shimmer] {
-  color: var(--matter-live-base);
+[data-matter-subagent-detail][data-attention] {
+  color: var(--warning);
+}
+html:not(.dark) [data-matter-subagent-detail][data-attention] {
+  color: var(--mk-warning-ink);
 }
 
 [data-matter-subagent-detail][hidden] {
@@ -499,6 +518,12 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
 }
 [data-matter-subagent-state][data-tone="failed"] {
   color: var(--destructive);
+}
+[data-matter-subagent-state][data-tone="attention"] {
+  color: var(--warning);
+}
+html:not(.dark) [data-matter-subagent-state][data-tone="attention"] {
+  color: var(--mk-warning-ink);
 }
 [data-matter-subagent-state][data-tone="running"] [data-matter-subagent-time] {
   opacity: 1;
@@ -546,6 +571,23 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
     animation: matter-sub-row-fade 133.33ms linear 166.67ms backwards;
   }
 
+  [data-matter-subagent-preview] {
+    display: flex;
+    min-width: 0;
+    flex: 0 1 auto;
+    align-items: baseline;
+    color: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
+  }
+  [data-matter-subagent-preview]::before {
+    content: "·";
+    flex: none;
+    margin-inline: 0.3em;
+  }
+  [data-matter-subagent-preview-text] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   [data-matter-subagent-count] {
     transform-origin: left center;
     transition:
@@ -654,25 +696,6 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
     transition:
       opacity 140ms cubic-bezier(0.6, 0, 0.6, 0.95),
       scale 160ms cubic-bezier(0.4, 0, 1, 1);
-  }
-  [data-matter-subagent-item][data-presence="exit"] [data-matter-shimmer] {
-    animation: none;
-  }
-
-  /* Parallel siblings glint out of step. */
-  [data-matter-subagent-item]:nth-child(3n + 2)
-    [data-matter-subagent-detail]
-    > .matter-live
-    > [data-matter-shimmer],
-  [data-matter-subagent-item]:nth-child(3n + 2) [data-matter-subagent-name][data-matter-shimmer] {
-    --matter-shimmer-phase: 0.44;
-  }
-  [data-matter-subagent-item]:nth-child(3n)
-    [data-matter-subagent-detail]
-    > .matter-live
-    > [data-matter-shimmer],
-  [data-matter-subagent-item]:nth-child(3n) [data-matter-subagent-name][data-matter-shimmer] {
-    --matter-shimmer-phase: 0.88;
   }
 }
 

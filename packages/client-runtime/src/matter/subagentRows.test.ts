@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { matterSubagentCounts, matterSubagentDetail } from "./subagentRows.ts";
+import {
+  matterSubagentBatchNames,
+  matterSubagentCounts,
+  matterSubagentDetail,
+} from "./subagentRows.ts";
 
 describe("matterSubagentDetail", () => {
   it("drops tables and emphasis markers from a result", () => {
@@ -60,5 +64,44 @@ describe("matterSubagentCounts", () => {
     expect(
       matterSubagentCounts(["running", "pending", "completed", "failed", "interrupted", "idle"]),
     ).toEqual({ running: 2, done: 1, failed: 1, stopped: 1, idle: 1 });
+  });
+});
+
+describe("matterSubagentBatchNames", () => {
+  it("joins two titles cleanly with zero overflow", () => {
+    expect(
+      matterSubagentBatchNames(["Teardown Rakazo repo", "Audit API"], {
+        fallbackTitle: "Subagent",
+      }),
+    ).toEqual({ names: "Teardown Rakazo repo, Audit API", overflow: 0 });
+  });
+
+  it("caps visible titles at two and reports remaining overflow", () => {
+    expect(
+      matterSubagentBatchNames(
+        ["Inspect web chat", "Review CSS", "Check dark mode", "Verify i18n"],
+        {
+          fallbackTitle: "Subagent",
+        },
+      ),
+    ).toEqual({ names: "Inspect web chat, Review CSS", overflow: 2 });
+  });
+
+  it("trims long individual titles on word boundaries when showing multiple", () => {
+    expect(
+      matterSubagentBatchNames(
+        ["Refactor the entire authentication middleware layer cleanly", "Audit API"],
+        { fallbackTitle: "Subagent" },
+      ),
+    ).toEqual({ names: "Refactor the entire…, Audit API", overflow: 0 });
+  });
+
+  it("skips generic fallback titles and returns null when none are distinct", () => {
+    expect(
+      matterSubagentBatchNames(["Subagent", "Subagent"], { fallbackTitle: "Subagent" }),
+    ).toBeNull();
+    expect(
+      matterSubagentBatchNames(["Audit API", "Subagent"], { fallbackTitle: "Subagent" }),
+    ).toEqual({ names: "Audit API", overflow: 1 });
   });
 });

@@ -89,6 +89,7 @@ export function V2LifecycleRow(props: {
   readonly item: OrchestrationV2TurnItem;
   readonly environmentId: EnvironmentId;
   readonly resourceSummary?: boolean | undefined;
+  readonly inBatch?: boolean | undefined;
   readonly runs: ReadonlyArray<HandoffTimelineRun>;
   readonly onRetryWorkspacePreparation?: (() => void) | undefined;
   readonly onOpenThread: (
@@ -209,6 +210,7 @@ export function V2LifecycleRow(props: {
       <SubagentTurnItemLink
         parentRef={scopeThreadRef(props.environmentId, item.threadId)}
         item={item}
+        inBatch={props.inBatch}
         onOpenThread={props.onOpenThread}
       />
     );
@@ -458,11 +460,13 @@ export function SubagentNotificationLink(props: {
 export function SubagentTurnItemLink({
   parentRef,
   item,
+  inBatch,
   onOpenThread,
   background,
 }: {
   parentRef: ScopedThreadRef;
   item: Extract<OrchestrationV2TurnItem, { type: "subagent" }>;
+  inBatch?: boolean | undefined;
   onOpenThread: Parameters<typeof SubagentTimelineLink>[0]["onOpenThread"];
   background?: {
     childThreadId: ThreadId | null | undefined;
@@ -487,6 +491,7 @@ export function SubagentTurnItemLink({
       completedAt={item.completedAt}
       threadId={background?.childThreadId ?? item.childThreadId}
       remote={item.remoteChild}
+      inBatch={inBatch}
       onOpenThread={onOpenThread}
       background={background ? { ...background, prompt: item.prompt } : undefined}
     />
@@ -517,6 +522,7 @@ function SubagentTimelineLink(props: {
   readonly threadId: ThreadId | null;
   /** The thread in a linked environment that runs this task, when it runs there. */
   readonly remote?: OrchestrationV2RemoteTaskChild | undefined;
+  readonly inBatch?: boolean | undefined;
   readonly onOpenThread: (
     threadId: ThreadId,
     environmentId?: EnvironmentId,
@@ -549,7 +555,9 @@ function SubagentTimelineLink(props: {
   const panel = threadId !== null || remoteOpener?.mode === "linked";
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
-  const requests = use(TimelineRowCtx)?.subagentRequests;
+  const timelineCtx = use(TimelineRowCtx);
+  const requests = timelineCtx?.subagentRequests;
+  const timestampFormat = timelineCtx?.timestampFormat ?? "locale";
   const request = !props.event && threadId ? requests?.get(threadId) : undefined;
   const attention = request === "approval" ? gt`Needs approval` : request ? gt`Needs input` : null;
   const statusLabel = props.event?.label ?? attention ?? m(subagentStatusVisual(liveStatus).label);
@@ -710,6 +718,9 @@ function SubagentTimelineLink(props: {
       </span>
     ),
   };
+  const startedTimestamp = timing.startedAt
+    ? formatShortTimestamp(timing.startedAt, timestampFormat)
+    : null;
   const matterContent = MATTER_SUBAGENT_ROWS ? (
     <MatterSubagentRowContent
       childThreadId={threadId}
@@ -722,6 +733,8 @@ function SubagentTimelineLink(props: {
       attention={attention !== null}
       status={liveStatus}
       event={props.event}
+      startedTimestamp={startedTimestamp}
+      mode={props.inBatch ? "batch-member" : "timeline"}
       elapsed={<AgentElapsed agent={timing} />}
       openable={open !== null}
     />

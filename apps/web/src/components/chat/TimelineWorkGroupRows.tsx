@@ -424,7 +424,6 @@ export function WorkDisclosure({
             <span className="whitespace-pre">{" · "}</span>
             <MatterLiveText
               text={gt`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`}
-              live
             />
           </>
         ) : null}

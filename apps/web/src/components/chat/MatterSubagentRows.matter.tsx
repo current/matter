@@ -4,6 +4,7 @@ import { liveProgressPhrase } from "@t3tools/client-runtime/matter/live-activity
 import {
   matterSubagentCounts,
   matterSubagentTone,
+  type MatterSubagentBatchNames,
 } from "@t3tools/client-runtime/matter/subagent-rows";
 import {
   ASIDE_ADDON_ID,
@@ -21,8 +22,6 @@ import { type ReactNode, type TransitionEvent, useState } from "react";
 
 import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
-import { measureShimmer } from "../../lib/matterShimmer";
-import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
   brandProviderInstanceEntries,
   deriveProviderInstanceEntries,
@@ -36,6 +35,8 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 export { MATTER_SUBAGENT_ROWS } from "./matterSubagentRowsMode.matter";
 
 type Status = OrchestrationV2TurnItem["status"];
+
+export type MatterSubagentRowMode = "timeline" | "batch-member" | "workflow-member";
 
 /** The provider a subagent runs on, and its account name when several accounts share a driver. */
 function useMatterSubagentProvider(input: {
@@ -99,62 +100,84 @@ export function MatterSubagentRowContent(props: {
   readonly detail: string | null;
   readonly attention?: boolean | undefined;
   readonly status: Status;
-  /** A finished-task notice: what happened and when, in place of the live timer. */
+  /** A finished-task notice: what happened and when, in place of the duration. */
   readonly event?: { readonly label: string; readonly timestamp: string } | undefined;
+  /** Calm creation timestamp shown for standalone running rows in the timeline. */
+  readonly startedTimestamp?: string | null | undefined;
+  readonly mode?: MatterSubagentRowMode | undefined;
   readonly elapsed: ReactNode;
   readonly openable: boolean;
   readonly leaving?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const mode: MatterSubagentRowMode = props.mode ?? "timeline";
   const provider = useMatterSubagentProvider(props);
   const tone = matterSubagentTone(props.status);
   const leaving = props.leaving === true;
   const running = tone === "running" && !props.attention && !leaving;
+  const showLiveStep = mode !== "timeline" && running && !props.event;
   const meta = props.remote ? gt`on ${{ environment: props.remote.label }}` : provider.account;
   const step = useMatterLiveActivity(
-    running && !props.event && props.childThreadId
+    showLiveStep && props.childThreadId
       ? scopeThreadRef(props.environmentId, ThreadId.make(props.childThreadId))
       : null,
     props.title,
   );
-  const detail =
-    running && !props.event
+  // Standalone running rows stay calm in chat scrollback (composer tray owns live streaming steps);
+  // explicitly expanded batch members and workflows still show calm non-shimmering step text.
+  const detail = props.attention
+    ? props.detail
+    : showLiveStep
       ? (step ?? liveProgressPhrase(props.detail, props.title, m))
-      : props.detail;
+      : running && !props.event
+        ? null
+        : props.detail;
   const settledPathDetail =
-    !running && detail !== null && detail.includes("/") && !detail.includes(" ");
-  const glint = !running ? null : detail === null ? "name" : "detail";
+    !running &&
+    !props.attention &&
+    detail !== null &&
+    detail.includes("/") &&
+    !detail.includes(" ");
   const [detailArrived, setDetailArrived] = useState(false);
   const [prevDetail, setPrevDetail] = useState(detail);
   if (detail !== prevDetail) {
     setDetailArrived(prevDetail === null && detail !== null);
     setPrevDetail(detail);
   }
+  const timelineRunning = mode === "timeline" && tone === "running" && !props.event;
+  const batchMemberRunning = mode === "batch-member" && tone === "running" && !props.event;
   const stateLabel = props.event
     ? props.event.label
-    : tone === "failed"
-      ? gt({ context: "subagent status" })`Failed`
-      : tone === "stopped"
-        ? gt({ context: "subagent status" })`Stopped`
-        : tone === "idle"
-          ? gt({ context: "subagent status" })`Idle`
-          : "";
+    : timelineRunning
+      ? props.status === "pending"
+        ? gt({ context: "subagent status" })`Queued`
+        : gt({ context: "subagent status" })`Started`
+      : batchMemberRunning
+        ? props.status === "pending"
+          ? gt({ context: "subagent status" })`Queued`
+          : gt({ context: "subagent status" })`Running`
+        : tone === "failed"
+          ? gt({ context: "subagent status" })`Failed`
+          : tone === "stopped"
+            ? gt({ context: "subagent status" })`Stopped`
+            : tone === "idle"
+              ? gt({ context: "subagent status" })`Idle`
+              : "";
+  const stateTone =
+    tone === "failed"
+      ? "failed"
+      : props.attention
+        ? "attention"
+        : props.event || timelineRunning
+          ? "event"
+          : tone;
   return (
     <>
       <MatterSubagentMark driver={provider.driver} live={tone === "running"} />
       <span data-matter-subagent-text data-tone={tone}>
-        <span
-          ref={glint === "name" ? observeVisibleAnimation : undefined}
-          data-matter-subagent-title
-        >
-          <span
-            ref={glint === "name" ? measureShimmer : undefined}
-            data-matter-subagent-name
-            data-matter-shimmer={glint === "name" || undefined}
-          >
-            {props.title}
-          </span>
+        <span data-matter-subagent-title>
+          <span data-matter-subagent-name>{props.title}</span>
           {meta ? <span data-matter-subagent-meta>{meta}</span> : null}
         </span>
         {settledPathDetail ? (
@@ -164,18 +187,23 @@ export function MatterSubagentRowContent(props: {
         ) : (
           <span
             data-matter-subagent-detail
+            data-attention={props.attention || undefined}
             data-detail-enter={detailArrived || undefined}
             hidden={detail === null}
           >
-            <MatterLiveText text={detail ?? ""} live={glint === "detail"} hold={leaving} />
+            <MatterLiveText text={detail ?? ""} hold={leaving} />
           </span>
         )}
       </span>
-      <span data-matter-subagent-state data-tone={props.event ? "event" : tone}>
+      <span data-matter-subagent-state data-tone={stateTone}>
         <MatterLiveText data-matter-subagent-state-label text={stateLabel} hold={leaving} />
         {props.event ? (
           <span data-matter-subagent-time>{props.event.timestamp}</span>
-        ) : tone === "idle" ? null : (
+        ) : timelineRunning ? (
+          props.startedTimestamp ? (
+            <span data-matter-subagent-time>{props.startedTimestamp}</span>
+          ) : null
+        ) : batchMemberRunning || tone === "idle" ? null : (
           <span data-matter-subagent-time>{props.elapsed}</span>
         )}
       </span>
@@ -199,7 +227,7 @@ function HeaderMark(props: {
   return <MatterSubagentMark driver={provider.driver} live={props.live} />;
 }
 
-/** A batch's counts after its label: "· 2 running · 1 done", none once every agent is done. */
+/** A workflow's calm status tally: "· 2 running · 1 done", none once every agent is done. */
 export function MatterSubagentTally(props: {
   readonly statuses: ReadonlyArray<Status>;
   /** Children waiting on an approval or an answer. */
@@ -264,7 +292,7 @@ export function MatterSubagentTally(props: {
           else presence.entered(key);
         }}
       >
-        <MatterLiveText text={text} live={item.tone === "running" && !leaving} hold={leaving} />
+        <MatterLiveText text={text} hold={leaving} />
       </span>
     );
   });
@@ -299,11 +327,18 @@ export function MatterSubagentGroupHeader(props: {
     readonly status: Status;
   }>;
   readonly label: string;
+  readonly namesPreview?: MatterSubagentBatchNames | null | undefined;
+  readonly expanded?: boolean | undefined;
   readonly needYou?: number | undefined;
+  readonly startedTimestamp?: string | null | undefined;
   readonly elapsed: ReactNode;
 }) {
+  const gt = useGT();
   const statuses = props.agents.map(({ status }) => status);
-  const live = statuses.some((status) => matterSubagentTone(status) === "running");
+  const counts = matterSubagentCounts(statuses);
+  const live = counts.running > 0;
+  const needYou = props.needYou ?? 0;
+  const allQueued = live && props.agents.every(({ status }) => status === "pending");
   // One mark per provider: three identical glyphs say less than one.
   const marks = props.agents.filter(
     (agent, index) =>
@@ -311,6 +346,51 @@ export function MatterSubagentGroupHeader(props: {
         (other) => other.item.providerInstanceId === agent.item.providerInstanceId,
       ) === index,
   );
+  const previewText =
+    !props.expanded && props.namesPreview
+      ? props.namesPreview.overflow > 0
+        ? gt({
+            context: "subagent batch preview with remaining count",
+          })`${{ names: props.namesPreview.names }}, +${{ count: props.namesPreview.overflow }}`
+        : props.namesPreview.names
+      : null;
+
+  let trailingTone: "attention" | "failed" | "event" | "done" | "stopped" = "done";
+  let trailingLabel = "";
+  let trailingTime: ReactNode = null;
+  if (needYou > 0) {
+    trailingTone = "attention";
+    trailingLabel = gt`${plural(
+      { count: needYou },
+      {
+        one: part`${{ count: needYou }} needs you`,
+        other: part`${{ count: needYou }} need you`,
+      },
+    )}`;
+  } else if (counts.failed > 0) {
+    trailingTone = "failed";
+    trailingLabel = gt`${{ count: counts.failed }} failed`;
+    if (!live) trailingTime = props.elapsed;
+  } else if (live && counts.done > 0) {
+    trailingTone = "event";
+    trailingLabel = gt({
+      context: "subagent batch partial completion",
+    })`${{ done: counts.done }}/${{ total: props.agents.length }} done`;
+  } else if (live) {
+    trailingTone = "event";
+    trailingLabel = allQueued
+      ? gt({ context: "subagent status" })`Queued`
+      : gt({ context: "subagent status" })`Started`;
+    trailingTime = props.startedTimestamp ?? null;
+  } else if (counts.stopped > 0 && counts.done === 0) {
+    trailingTone = "stopped";
+    trailingLabel = gt({ context: "subagent status" })`Stopped`;
+    trailingTime = props.elapsed;
+  } else {
+    trailingTone = "done";
+    trailingTime = props.elapsed;
+  }
+
   return (
     <>
       <span data-matter-subagent-marks>
@@ -327,10 +407,19 @@ export function MatterSubagentGroupHeader(props: {
       </span>
       <span data-matter-subagent-heading>
         <MatterLiveText data-matter-wl-verb text={props.label} />
-        <MatterSubagentTally statuses={statuses} needYou={props.needYou} />
+        {previewText ? (
+          <span data-matter-subagent-preview>
+            <span data-matter-subagent-preview-text>{previewText}</span>
+          </span>
+        ) : null}
         <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
       </span>
-      <span data-matter-wl-duration>{props.elapsed}</span>
+      <span data-matter-subagent-state data-tone={trailingTone}>
+        {trailingLabel ? (
+          <MatterLiveText data-matter-subagent-state-label text={trailingLabel} />
+        ) : null}
+        {trailingTime ? <span data-matter-subagent-time>{trailingTime}</span> : null}
+      </span>
     </>
   );
 }

@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { summarizeSubagentStatuses } from "@t3tools/client-runtime/state/subagent-display";
+import { matterSubagentBatchNames } from "@t3tools/client-runtime/matter/subagent-rows";
+import {
+  formatSubagentDisplayTitle,
+  summarizeSubagentStatuses,
+} from "@t3tools/client-runtime/state/subagent-display";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react";
@@ -8,6 +12,7 @@ import { memo, use, useRef, useState } from "react";
 
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { environmentThreadDetails } from "../../state/threads";
+import { formatShortTimestamp } from "../../timestampFormat";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { AgentElapsed } from "./AgentElapsed";
 import {
@@ -51,7 +56,7 @@ function batchTiming(
   };
 }
 
-/** A parallel batch as one work row ("3 subagents · 2 running") that opens to its children. */
+/** A parallel batch as one calm work row ("2 subagents · Name 1, Name 2 >  Started 12:02 PM") that opens to its children. */
 export const MatterSubagentBatch = memo(function MatterSubagentBatch({
   row,
 }: {
@@ -60,6 +65,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const m = useMessages();
+  const fallbackTitle = gt`Subagent`;
   const groupId = `subagent-group:${row.id}`;
   const [expanded, setExpanded] = useState(() =>
     ctx.workGroupViewState.expandedEntries.has(groupId),
@@ -79,6 +85,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
     const live = liveAgents?.find((agent) => agent.id === item.subagentId);
     return {
       item,
+      title: formatSubagentDisplayTitle(live?.title ?? item.title ?? fallbackTitle),
       status: live?.status ?? item.status,
       startedAt: live?.startedAt ?? item.startedAt,
       completedAt: live?.completedAt ?? item.completedAt,
@@ -94,6 +101,15 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
       other: part`${{ count: members.length }} subagents`,
     },
   )}`;
+  const namesPreview = matterSubagentBatchNames(
+    agents.map(({ title }) => title),
+    { fallbackTitle },
+  );
+  const timing = batchTiming(agents);
+  const startedIso = timing.startedAt ?? row.createdAt;
+  const startedTimestamp = startedIso
+    ? formatShortTimestamp(startedIso, ctx.timestampFormat)
+    : null;
   const toggleExpanded = (open: boolean) => {
     ctx.onToggleWorkEntry(row.id);
     if (open) ctx.workGroupViewState.expandedEntries.add(groupId);
@@ -120,8 +136,11 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
             environmentId={ctx.activeThreadEnvironmentId}
             agents={agents}
             label={label}
+            namesPreview={namesPreview}
+            expanded={expanded}
             needYou={needYou}
-            elapsed={<AgentElapsed agent={batchTiming(agents)} />}
+            startedTimestamp={startedTimestamp}
+            elapsed={timing.status === "completed" ? <AgentElapsed agent={timing} /> : null}
           />
         </CollapsibleTrigger>
         <CollapsiblePanel
@@ -176,6 +195,7 @@ function MatterSubagentBatchList({
             <V2LifecycleRow
               environmentId={ctx.activeThreadEnvironmentId}
               item={item}
+              inBatch
               runs={ctx.runs}
               onOpenThread={ctx.onOpenThread}
             />

@@ -1015,7 +1015,7 @@ function liveSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): Readon
   const flush = () => {
     if (batch.length === 0) return;
     if (
-      batch.length <= INLINE_AGENT_LIMIT &&
+      (MATTER_SUBAGENT_ROWS || batch.length <= INLINE_AGENT_LIMIT) &&
       batch.some((entry) => isLiveSubagentTurnItem(entry.projectedItem.item))
     ) {
       for (const entry of batch) visible.add(entry.id);
@@ -2113,6 +2113,7 @@ export function deriveMessagesTimelineRows(
     const running: string[] = [];
     const settled: string[] = [];
     const items: Array<OrchestrationV2ProjectedTurnItem["item"]> = [];
+    const hiddenItems: Array<OrchestrationV2ProjectedTurnItem["item"]> = [];
     for (const entry of group.entries) {
       if (entry.kind !== "event" || entry.projectedItem.item.type !== "subagent") continue;
       const item = entry.projectedItem.item;
@@ -2130,14 +2131,25 @@ export function deriveMessagesTimelineRows(
       }
       if (!collapsedEntryIds.has(entry.id) && !collapsedSupersededEntryIds.has(entry.id)) {
         (isLive ? running : settled).push(entry.id);
+      } else {
+        hiddenItems.push(item);
       }
     }
     if (agentIds.length === 0) continue;
     const groupId = `collapsed-work:${runId}`;
     const collapsed = active && input.expandedWorkGroupIds?.has(groupId);
-    const agents = { running: countLiveSubagentTurnItems(items) };
-    if (active) workingAgents = { ...agents, groupId, expanded: !collapsed };
-    else agentsByRun.set(runId, agents);
+    if (active) {
+      workingAgents = {
+        running: countLiveSubagentTurnItems(items),
+        groupId,
+        expanded: !collapsed,
+      };
+    } else {
+      // Only report active agents that the settled turn fold actually hides; visible subagent
+      // rows right below the fold already represent themselves.
+      const hiddenRunning = countLiveSubagentTurnItems(hiddenItems);
+      if (hiddenRunning > 0) agentsByRun.set(runId, { running: hiddenRunning });
+    }
     // Matter folds a whole batch into one row, so none hides behind "Show more".
     const count = MATTER_SUBAGENT_ROWS ? 0 : running.length + settled.length - INLINE_AGENT_LIMIT;
     const listId = `agents:${runId}`;
