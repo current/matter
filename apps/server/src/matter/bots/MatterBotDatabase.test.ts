@@ -24,6 +24,7 @@ import * as Folders from "../../project/ManagedProjectFolders.ts";
 import * as Tasks from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as Scheduler from "../../scheduling/Scheduler.ts";
 import * as Secrets from "../../secrets/SecretRequests.ts";
+import { latestReplies } from "./inbox/matterBotInboxHttp.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Bots from "./MatterBotService.ts";
 
@@ -180,5 +181,37 @@ it.effect(
         expect(yield* binding).toEqual([]);
         expect((yield* service.upsert(input)).task.botId).toBeUndefined();
       }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect(
+  "limits inbox excerpts to the newest 50 bot replies without scanning unrelated runs",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.void.pipe(Effect.provide(Database.layer));
+      yield* sql`WITH RECURSIVE nums(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM nums WHERE i<2000)
+      INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
+      SELECT 'r'||i, CASE WHEN i>52 THEN 'other' WHEN i=51 THEN 'matter-topic-a' ELSE 'matter-bot-scout' END,
+        i,'codex','completed','now',printf('%04d',i),'{}' FROM nums`;
+      yield* sql`INSERT INTO matter_bot_finished_runs
+      SELECT 'scout',run_id,ordinal=52 FROM orchestration_v2_projection_runs WHERE ordinal<=53`;
+      yield* sql`INSERT INTO orchestration_v2_projection_turn_items(turn_item_id,thread_id,run_id,ordinal,type,status,updated_at,payload_json)
+      VALUES ('a','matter-topic-a','r51',1,'assistant_message','completed','now','{"text":"first"}'),
+      ('b','matter-topic-a','r51',2,'assistant_message','completed','now',json_object('text',${"x".repeat(250)})),
+      ('c','matter-bot-scout','r1',1,'assistant_message','completed','now','invalid')`;
+      const query = latestReplies(sql);
+      const plan = (yield* sql<{ detail: string }>`EXPLAIN QUERY PLAN ${query}`).map(
+        (row) => row.detail,
+      );
+      expect(plan.some((step) => step.startsWith("SEARCH r ") && step.includes("run_id=?"))).toBe(
+        true,
+      );
+      const rows = yield* query;
+      expect(rows.map((row) => row.run_id)).toEqual(
+        Array.from({ length: 50 }, (_, i) => "r" + (51 - i)),
+      );
+      expect(rows[0]?.excerpt).toBe("x".repeat(240));
+      expect(rows[1]?.excerpt).toBeNull();
     }).pipe(Effect.provide(Sqlite.layerMemory)),
 );

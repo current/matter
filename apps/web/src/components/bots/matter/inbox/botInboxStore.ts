@@ -21,8 +21,7 @@ export interface HostInbox {
   readonly environmentId: EnvironmentId;
   readonly config: MatterApiConfig;
   readonly status: "loading" | "ready" | "error";
-  /** Why the last read failed: no answer, or a host too old to have the inbox. */
-  readonly failure: "unreachable" | "outdated" | null;
+  readonly failure: "unreachable" | "outdated" | "disabled" | null;
   /** The last inbox read; after a failed read it is what the host said before, not now. */
   readonly inbox: MatterBotInbox | null;
 }
@@ -31,6 +30,7 @@ interface Entry {
   host: HostInbox;
   retainers: number;
   controller: AbortController | null;
+  reconnect: ReturnType<typeof setTimeout> | null;
   reading: Promise<void> | null;
   again: boolean;
 }
@@ -87,9 +87,19 @@ function read(entry: Entry): Promise<void> {
           ...(signal ? { signal } : {}),
         });
         if (response.status === 404) {
-          void response.body?.cancel().catch(() => {});
+          const body: unknown = await response.json().catch(() => null);
           if (signal?.aborted) return;
-          update(entry, { status: "error", failure: "outdated" });
+          const disabled =
+            typeof body === "object" &&
+            body !== null &&
+            "error" in body &&
+            body.error === "disabled";
+          update(
+            entry,
+            disabled
+              ? { status: "error", failure: "disabled", inbox: null }
+              : { status: "error", failure: "outdated" },
+          );
           continue;
         }
         if (!response.ok) throw new Error(`inbox_${response.status}`);
@@ -139,18 +149,40 @@ async function follow(entry: Entry, signal: AbortSignal) {
   }
 }
 
-async function sync(entry: Entry, signal: AbortSignal) {
-  let failures = 0;
-  while (!signal.aborted) {
-    try {
-      await follow(entry, signal);
-      failures = 0;
-    } catch {
-      failures += 1;
+async function sync(entry: Entry, signal: AbortSignal, failures = 0) {
+  let next = 0;
+  try {
+    await follow(entry, signal);
+  } catch {
+    next = failures + 1;
+  }
+  if (signal.aborted) return;
+  void read(entry);
+  entry.reconnect = setTimeout(
+    () => {
+      entry.reconnect = null;
+      void sync(entry, signal, next);
+    },
+    Math.min(30_000, 1_000 * 2 ** next),
+  );
+}
+
+function stop(entry: Entry) {
+  entry.controller?.abort();
+  if (entry.reconnect !== null) clearTimeout(entry.reconnect);
+  entry.reconnect = null;
+}
+
+export function retryBotInbox() {
+  for (const entry of entries.values()) {
+    if (entry.reconnect !== null && entry.controller) {
+      clearTimeout(entry.reconnect);
+      entry.reconnect = null;
+      void sync(entry, entry.controller.signal);
     }
-    if (signal.aborted) return;
+    if (entry.host.status === "error" && entry.host.failure !== "disabled")
+      update(entry, { status: "loading", failure: null });
     void read(entry);
-    await new Promise((resolve) => setTimeout(resolve, Math.min(30_000, 1_000 * 2 ** failures)));
   }
 }
 
@@ -158,7 +190,7 @@ async function sync(entry: Entry, signal: AbortSignal) {
 export function retainBotInbox(environmentId: EnvironmentId, config: MatterApiConfig) {
   let entry = entries.get(environmentId);
   if (entry && entry.host.config !== config) {
-    entry.controller?.abort();
+    stop(entry);
     entries.delete(environmentId);
     entry = undefined;
   }
@@ -167,9 +199,14 @@ export function retainBotInbox(environmentId: EnvironmentId, config: MatterApiCo
       host: { environmentId, config, status: "loading", failure: null, inbox: null },
       retainers: 0,
       controller: null,
+      reconnect: null,
       reading: null,
       again: false,
     };
+    if (entries.size === 0) {
+      window.addEventListener("focus", retryBotInbox);
+      window.addEventListener("online", retryBotInbox);
+    }
     entries.set(environmentId, entry);
     publish();
   }
@@ -182,23 +219,26 @@ export function retainBotInbox(environmentId: EnvironmentId, config: MatterApiCo
   return () => {
     held.retainers = Math.max(0, held.retainers - 1);
     if (held.retainers > 0) return;
-    held.controller?.abort();
+    stop(held);
     held.controller = null;
     if (entries.get(environmentId) === held) {
       entries.delete(environmentId);
+      if (entries.size === 0) {
+        window.removeEventListener("focus", retryBotInbox);
+        window.removeEventListener("online", retryBotInbox);
+      }
       publish();
     }
   };
 }
 
+export const getBotInboxHosts = () => snapshot;
+
 export function useBotInboxHosts(): ReadonlyMap<EnvironmentId, HostInbox> {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => snapshot,
-  );
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }, getBotInboxHosts);
 }
 
 async function post(environmentId: EnvironmentId, path: string, body: unknown) {

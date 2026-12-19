@@ -43,6 +43,29 @@ const readNotify = readJson(
   Schema.decodeUnknownEffect(MatterBotNotifyRequest, { onExcessProperty: "error" }),
 );
 
+// Keep SQLite on the small finished-run table and bound JSON reads to the final page.
+export const latestReplies = (sql: SqlClient.SqlClient) => sql<{
+  bot_id: string;
+  run_id: string;
+  thread_id: string;
+  completed_at: string | null;
+  excerpt: string | null;
+}>`
+    WITH recent AS MATERIALIZED (
+      SELECT f.bot_id, r.run_id, r.thread_id, r.completed_at
+      FROM matter_bot_finished_runs f
+      CROSS JOIN orchestration_v2_projection_runs r ON r.run_id = f.run_id
+      WHERE f.upkeep = 0 AND r.status = 'completed' AND r.completed_at IS NOT NULL
+        AND (r.thread_id = 'matter-bot-' || f.bot_id OR r.thread_id LIKE 'matter-topic-%')
+      ORDER BY r.completed_at DESC LIMIT ${REPLIES}
+    )
+    SELECT recent.*,
+      (SELECT substr(json_extract(t.payload_json, '$.text'), 1, ${EXCERPT})
+        FROM orchestration_v2_projection_turn_items t
+        WHERE t.run_id = recent.run_id AND t.type = 'assistant_message'
+        ORDER BY t.ordinal DESC LIMIT 1) AS excerpt
+    FROM recent ORDER BY completed_at DESC`;
+
 /** Fork tables: one notification level per bot, and inbox items the user put off. */
 const createInboxTables = (sql: SqlClient.SqlClient) =>
   Effect.all([
@@ -79,24 +102,7 @@ export const layer = Layer.unwrap(
         SELECT item_key, until FROM matter_bot_inbox_snoozes`;
       const levels = yield* sql<{ bot_id: string; level: MatterBotNotifyLevel }>`
         SELECT bot_id, level FROM matter_bot_notify`;
-      // The router records each finished run, upkeep marked; Main and topics are the bot's replies.
-      const replies = yield* sql<{
-        bot_id: string;
-        run_id: string;
-        thread_id: string;
-        completed_at: string | null;
-        excerpt: string | null;
-      }>`
-        SELECT f.bot_id, r.run_id, r.thread_id, r.completed_at,
-          (SELECT substr(json_extract(t.payload_json, '$.text'), 1, ${EXCERPT})
-            FROM orchestration_v2_projection_turn_items t
-            WHERE t.run_id = r.run_id AND t.type = 'assistant_message'
-            ORDER BY t.ordinal DESC LIMIT 1) AS excerpt
-        FROM matter_bot_finished_runs f
-        JOIN orchestration_v2_projection_runs r ON r.run_id = f.run_id
-        WHERE f.upkeep = 0 AND r.status = 'completed' AND r.completed_at IS NOT NULL
-          AND (r.thread_id = 'matter-bot-' || f.bot_id OR r.thread_id LIKE 'matter-topic-%')
-        ORDER BY r.completed_at DESC LIMIT ${REPLIES}`;
+      const replies = yield* latestReplies(sql);
       const ids = new Set(active.map((bot) => bot.id));
       return {
         cards: waiting,
@@ -166,6 +172,7 @@ export const layer = Layer.unwrap(
           AuthOrchestrationReadScope,
           read.pipe(
             Effect.map((inbox) => json(inbox)),
+            Effect.tapError((error) => Effect.logError("Failed to read Matter Bot Inbox", error)),
             Effect.orElseSucceed(() => STORAGE),
           ),
         ),

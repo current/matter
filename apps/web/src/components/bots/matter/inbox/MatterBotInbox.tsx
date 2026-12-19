@@ -23,7 +23,7 @@ import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../../../threadRoutes";
 import { MatterContentUnavailableGlyph } from "../../../matter/nativeMac/MatterContentUnavailableGlyph";
-import { Alert, AlertDescription } from "../../../ui/alert";
+import { Alert, AlertAction, AlertDescription } from "../../../ui/alert";
 import { Button } from "../../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../ui/empty";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../../ui/menu";
@@ -34,7 +34,7 @@ import { LiveCard } from "../cards/MatterBotCard";
 import { matterBotLink, useMatterBotRoster } from "../matterBotHosts";
 import { useBotsState } from "../../botsStore";
 import { type BotInboxItem, type BotInboxModel, useBotInbox } from "./botInbox";
-import { snoozeBotInboxItem } from "./botInboxStore";
+import { retryBotInbox, snoozeBotInboxItem } from "./botInboxStore";
 import { compactAge } from "@t3tools/client-runtime/matter/timeline-feed";
 
 type Gt = ReturnType<typeof useGT>;
@@ -124,7 +124,7 @@ const menuOpen = () =>
 /** One line per computer whose inbox couldn't be read: its items aren't shown. */
 function hostProblems(inbox: BotInboxModel, gt: Gt): string[] {
   return [...inbox.hosts.values()].flatMap((host) => {
-    if (host.status !== "error") return [];
+    if (host.status !== "error" || host.failure === "disabled") return [];
     const name = inbox.bots.find((bot) => bot.environmentId === host.environmentId)?.hostLabel;
     if (host.failure === "outdated")
       return [
@@ -233,6 +233,7 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const retry = <Button size="sm" variant="outline" onClick={retryBotInbox}>{gt`Retry`}</Button>;
   if (inbox.items.length === 0)
     return (
       <Empty className="flex-1" data-matter-content-unavailable="">
@@ -241,7 +242,8 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
           <EmptyTitle>
             {inbox.loading
               ? gt`Checking your bots…`
-              : problems.length > 0 && problems.length === inbox.hosts.size
+              : problems.length > 0 &&
+                  ![...inbox.hosts.values()].some((host) => host.status === "ready")
                 ? gt`Couldn't check your bots`
                 : gt`Nothing needs you`}
           </EmptyTitle>
@@ -253,6 +255,7 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
             </EmptyDescription>
           )}
         </EmptyHeader>
+        {!inbox.loading && problems.length > 0 ? retry : null}
       </Empty>
     );
 
@@ -282,6 +285,7 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
           <Alert variant="warning" size="compact">
             <TriangleAlertIcon />
             <AlertDescription>{problems.join(" ")}</AlertDescription>
+            <AlertAction>{retry}</AlertAction>
           </Alert>
         ) : null}
         <div ref={listRef} className="contents">
