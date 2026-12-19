@@ -29,19 +29,25 @@ export function useMatterApiConfig(
  */
 const proofBound = new WeakMap<MatterApiConfig, PreparedConnection>();
 
+// A reused origin must never rebind an existing config to another machine's proof signer.
+const configs = new WeakMap<PreparedConnection, MatterApiConfig>();
+
 export function matterApiConfigFor(prepared: PreparedConnection): MatterApiConfig {
+  const known = configs.get(prepared);
+  if (known) return known;
   const rawBase = prepared.httpBaseUrl?.trim();
   const baseUrl =
     rawBase && rawBase.length > 0 ? rawBase.replace(/\/+$/, "") : window.location.origin;
   const authorization = prepared.httpAuthorization;
   // A proof-bound token gets no header here: the server refuses it as a Bearer, and a caller
   // that skipped `matterApiFetch` must not send it as one.
-  const config = internConfig(
+  const config: MatterApiConfig = {
     baseUrl,
-    authorization?._tag === "Bearer" ? authorization.token : null,
-  );
+    headers:
+      authorization?._tag === "Bearer" ? { authorization: `Bearer ${authorization.token}` } : {},
+  };
   if (authorization?._tag === "Dpop") proofBound.set(config, prepared);
-  else proofBound.delete(config);
+  configs.set(prepared, config);
   return config;
 }
 
@@ -53,18 +59,6 @@ export function matterFetchCredentials(
   headers: Readonly<Record<string, string>>,
 ): RequestCredentials {
   return headers.authorization === undefined ? "include" : "omit";
-}
-
-const interned = new Map<string, MatterApiConfig>();
-
-/** The same object while the connection is unchanged, so effects can depend on it. */
-function internConfig(baseUrl: string, bearer: string | null): MatterApiConfig {
-  const authorization = bearer === null ? undefined : `Bearer ${bearer}`;
-  const known = interned.get(baseUrl);
-  if (known !== undefined && known.headers.authorization === authorization) return known;
-  const config = { baseUrl, headers: authorization === undefined ? {} : { authorization } };
-  interned.set(baseUrl, config);
-  return config;
 }
 
 export class MatterApiError extends Schema.TaggedError<MatterApiError>()("MatterApiError", {

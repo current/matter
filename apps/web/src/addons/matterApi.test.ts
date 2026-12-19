@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const { fetchWithProof } = vi.hoisted(() => ({ fetchWithProof: vi.fn() }));
 vi.mock("./matterProofFetch", () => ({ fetchWithProof }));
 
+import { EnvironmentId } from "@t3tools/contracts";
+import { matterBotsApi } from "../components/bots/matter/matterBotsApi";
 import { matterApiConfigFor, matterApiFetch, matterApiRequest } from "./matterApi";
 
 const prepared = (
@@ -74,6 +76,30 @@ describe("Matter API requests", () => {
     expect(fetchWithProof).toHaveBeenLastCalledWith(connection, "/api/mattr/phone/events", {
       headers: { accept: "text/event-stream" },
     });
+  });
+
+  it("keeps a remote primary bot change on its own connection when an origin is reused", async () => {
+    const remote = {
+      ...prepared({ _tag: "Dpop", accessToken: "remote", expiresAtEpochMs: 0 }),
+      environmentId: EnvironmentId.make("remote"),
+    };
+    const config = matterApiConfigFor(remote);
+    matterApiConfigFor({ ...remote, environmentId: EnvironmentId.make("other") });
+    const botId = "80420f26-54b8-48e7-a604-d7f6944033b9";
+    for (const primaryBotId of [botId, null]) {
+      fetchWithProof.mockResolvedValueOnce(Response.json({ primaryBotId }));
+      await expect(matterBotsApi.setPrimary(config, primaryBotId)).resolves.toBe(primaryBotId);
+      expect(fetchWithProof).toHaveBeenLastCalledWith(
+        remote,
+        "/api/mattr/native-bots/host/primary",
+        {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ botId: primaryBotId }),
+        },
+      );
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("report a refused request with the server's reason, on either path", async () => {
