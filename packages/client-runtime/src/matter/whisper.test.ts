@@ -1,4 +1,9 @@
-import { NodeId, ThreadId, type OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  NodeId,
+  ThreadId,
+  type OrchestrationV2PendingBackgroundTask,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -91,6 +96,24 @@ describe("deriveMatterWhisperSegments", () => {
     expect(summary.commands.map((row) => row.title)).toEqual(["vp run dev"]);
   });
 
+  it("keeps only the rich remote agent row when a task matches by id or remote thread", () => {
+    const remoteChild = {
+      environmentId: EnvironmentId.make("cloud"),
+      threadId: ThreadId.make("remote"),
+      label: "Matter Cloud 1",
+    };
+    const agent = subagent("delegate", { childThreadId: null, remoteChild });
+    const rows = deriveMatterWhisperRows({
+      subagents: [agent],
+      backgroundTasks: [
+        { kind: "subagent", taskId: agent.id },
+        { kind: "subagent", taskId: "alias", remoteChild },
+      ],
+      fallbackTitle: "Subagent",
+    });
+    expect(rows).toMatchObject([{ key: "subagent:delegate", remoteChild }]);
+  });
+
   it("gives each running agent its live step, unless the step only restates its title", () => {
     const rows = deriveMatterWhisperRows({
       subagents: [
@@ -132,6 +155,9 @@ describe("matterCommandTitle", () => {
     );
     expect(matterCommandTitle("cd apps/web && vp test run src/a.test.ts | tail -5")).toBe(
       "vp test run src/a.test.ts",
+    );
+    expect(matterCommandTitle("cd /foo && \\\n  xcodebuild -scheme App")).toBe(
+      "xcodebuild -scheme App",
     );
     expect(matterCommandTitle("npx vite --port 5173")).toBe("vite --port 5173");
     expect(matterCommandTitle("vp run dev\n--port 5173")).toBe("vp run dev");

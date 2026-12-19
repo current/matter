@@ -64,6 +64,10 @@ export function canStopMatterSubagent(agent: MatterWhisperSubagent): boolean {
   );
 }
 
+function remoteChildKey(child: OrchestrationV2RemoteTaskChild): string {
+  return `${child.environmentId}:${child.threadId}`;
+}
+
 /**
  * Everything still working under a thread: its running subagents and the background commands it
  * waits on. Newest first, so the row that just started sits at the top of the list.
@@ -74,14 +78,22 @@ export function deriveMatterWhisperRows(input: {
     readonly activityRunWaitingForAccount?: boolean | undefined;
   }>;
   readonly subagents: ReadonlyArray<MatterWhisperSubagent>;
-  readonly backgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly backgroundTasks: ReadonlyArray<
+    OrchestrationV2PendingBackgroundTask & {
+      readonly remoteChild?: OrchestrationV2RemoteTaskChild | null;
+    }
+  >;
   readonly fallbackTitle: string;
 }): ReadonlyArray<MatterWhisperRow> {
   const rows: MatterWhisperRow[] = [];
+  const subagentIds = new Set<string>();
+  const remoteChildKeys = new Set<string>();
   const childThreadIds = new Set<string>();
   const nativeIds = new Set<string>();
   for (const agent of input.subagents) {
     if (!ACTIVE_STATUSES.has(agent.status)) continue;
+    subagentIds.add(agent.id);
+    if (agent.remoteChild) remoteChildKeys.add(remoteChildKey(agent.remoteChild));
     if (agent.childThreadId !== null) childThreadIds.add(agent.childThreadId);
     if (agent.nativeTaskRef?.nativeId) nativeIds.add(agent.nativeTaskRef.nativeId);
     const title = formatSubagentDisplayTitle(agent.title?.trim() || input.fallbackTitle);
@@ -102,6 +114,8 @@ export function deriveMatterWhisperRows(input: {
     });
   }
   for (const task of input.backgroundTasks) {
+    if (subagentIds.has(task.taskId)) continue;
+    if (task.remoteChild && remoteChildKeys.has(remoteChildKey(task.remoteChild))) continue;
     const childThreadId = task.kind === "subagent" ? (task.childThreadId ?? null) : null;
     if (childThreadId !== null && childThreadIds.has(childThreadId)) continue;
     const taskNativeId = task.nativeItemId ?? task.taskId;
@@ -150,7 +164,12 @@ const LAUNCHERS = new Set(["env", "nohup", "time", "exec"]);
  * (`node_modules/.bin/vp` → `vp`), a leading `cd`, redirections, pipes or chained commands.
  */
 export function matterCommandTitle(command: string): string {
-  const firstLine = command.trim().split("\n")[0]?.trim() ?? "";
+  const firstLine =
+    command
+      .replace(/\\\r?\n\s*/g, " ")
+      .trim()
+      .split("\n")[0]
+      ?.trim() ?? "";
   const commands = firstLine.split(/\s*(?:&&|\|\||;|\|)\s*/);
   const firstCommand =
     commands.find((part) => !/^(?:cd|export|source|\.)\s/.test(part)) ?? commands[0] ?? firstLine;
