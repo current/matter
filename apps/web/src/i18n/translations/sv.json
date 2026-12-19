@@ -6714,6 +6714,7 @@
     ". Väntande trådar visas."
   ],
   "db5a3e37f6ef5ec7": "Dölj valfria",
+  "ce928caa2f1e462e": "Valfria beslut har rensats",
   "c6174cdeaffb2b18": "Inga uppskjutna eller avvisade beslut",
   "3b59c75b4debc8c1": "Tillägg",
   "3b5b767e7f5cb670": "Varaktighet",
@@ -13363,7 +13364,8 @@
   "cd29356f012b932b": "Det gick inte att skicka. Granska svaret och försök igen.",
   "d136d8d125063445": "Ge en annan instruktion…",
   "ad1ce69480c7da03": "Redan hanterat eller otillgängligt. Uppdatera och försök igen.",
-  "f66b3b43e15a2a0c": "Äldre frågor",
+  "b76ae9da13502b1b": "Äldre granskningar",
+  "cf2996a69cdbb072": "Äldre beslut",
   "96ff72b2c705eb58": "Skickas:",
   "72dea87608e4858d": ["Uppdatera till ", ["version"]],
   "72e1f5a0f1737513": "Skrev text",
@@ -18883,6 +18885,7 @@
   "a2aa9ead8070e476": "Det gick inte att ta bort mappen",
   "a2aaca7ff8310186": "Öppna chatt",
   "a2abf7c762846f68": "Bild",
+  "8cd913a5fa0f8930": "Utökad behörighet",
   "a2af3e48f485ad78": "Lägg till anslutning",
   "a2b7518999f6d0f1": "Matter kan inte använda mikrofonen. Tillåt åtkomst i Systeminställningar.",
   "a2b885a5c5d81ab5": [
@@ -23883,6 +23886,7 @@
   "cc7aa34dc5cd67b7": "Osparat utkast",
   "cc84de5aae856d4e": "Ingen gräns",
   "3b1622711feb88f5": "Hitta frågor i nya färdiga svar. Korta utdrag skickas till ett tillgängligt Claude- eller Codex-konto som kan skilja sig från trådens konto. Upp till 30 anrop per värd och dag.",
+  "e4477c4ab020f628": "Återställ frågeidentifiering till standard",
   "0e125ccdb7f14d58": "Återställ beslutsinkorgen till standardinställningen",
   "6195f2a42a951c82": "Hitta frågor i färdiga svar",
   "cc8b5716a766fe74": "Filen läses fortfarande in. Försök igen om en stund.",

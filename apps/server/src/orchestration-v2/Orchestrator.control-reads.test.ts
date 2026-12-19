@@ -4630,7 +4630,23 @@ it.effect(
       yield* sql`CREATE TABLE matter_orchestrator_threads(thread_id TEXT,enabled INTEGER)`;
       yield* sql`CREATE TABLE matter_orchestrator_asks(thread_id TEXT,message_id TEXT,state TEXT,updated_at TEXT,note TEXT)`;
       const calls: string[] = [];
+      const queued = yield* Deferred.make<void>();
       const inbox = yield* makeDecisionInbox.pipe(
+        Effect.provideService(EventSink.EventSinkV2, {
+          ...sink,
+          stream: (input) =>
+            sink
+              .stream(input)
+              .pipe(
+                Stream.flatMap((row) =>
+                  Stream.make(row).pipe(
+                    Stream.concat(
+                      Stream.drain(Stream.fromEffect(Deferred.succeed(queued, undefined))),
+                    ),
+                  ),
+                ),
+              ),
+        }),
         Effect.provide(
           Layer.mergeAll(
             settingsLayer({
@@ -4664,13 +4680,8 @@ it.effect(
         Stream.runCollect,
         Effect.forkScoped({ startImmediately: true }),
       );
-      const queued = yield* inbox.changes.pipe(
-        Stream.drop(1),
-        Stream.runHead,
-        Effect.forkScoped({ startImmediately: true }),
-      );
       yield* answer("Should I wait?");
-      yield* Fiber.join(queued);
+      yield* Deferred.await(queued);
       yield* TestClock.adjust(350);
       yield* Fiber.join(published);
       assert.deepEqual(calls, ['[[1,"Should I wait?"]]']);

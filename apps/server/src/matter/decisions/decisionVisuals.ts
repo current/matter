@@ -25,6 +25,7 @@ function relativePath(value: string, root: string | null) {
 function turnVisuals(items: readonly OrchestrationV2TurnItemJson[], root: string | null) {
   const media: NonNullable<MatterDecision["media"]>[number][] = [];
   const files = new Map<string, { path: string; additions: number; deletions: number }>();
+  let previewPath: string | undefined;
   const previewLines: string[] = [];
   const add = (image: (typeof media)[number]) => {
     if (media.length < 3 && !media.some((other) => JSON.stringify(other) === JSON.stringify(image)))
@@ -61,6 +62,7 @@ function turnVisuals(items: readonly OrchestrationV2TurnItemJson[], root: string
         lines.length &&
         !item.changes?.some((change) => !relativePath(change.path, root))
       ) {
+        previewPath = path;
         previewLines.push(
           ...lines
             .slice(0, 6)
@@ -92,7 +94,7 @@ function turnVisuals(items: readonly OrchestrationV2TurnItemJson[], root: string
         totalFiles: all.length,
         totalAdditions: all.reduce((sum, f) => sum + f.additions, 0),
         totalDeletions: all.reduce((sum, f) => sum + f.deletions, 0),
-        ...(previewLines.length ? { previewLines } : {}),
+        ...(previewPath ? { previewLines, previewPath } : {}),
       }
     : undefined;
   return { media, diffSummary };

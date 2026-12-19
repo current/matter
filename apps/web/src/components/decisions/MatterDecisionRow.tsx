@@ -74,7 +74,7 @@ export function MatterDecisionRow({
   const utility = (action: MatterDecisionAction["action"], label: string) =>
     item.allowedActions.includes(action) ? (
       <Button
-        size="compact"
+        size="sm"
         variant="ghost-muted"
         disabled={sending}
         data-decision-action={action}
@@ -106,7 +106,7 @@ export function MatterDecisionRow({
   const open = (
     <Button
       variant={inlineActions ? "ghost-muted" : "outline"}
-      size="compact"
+      size="sm"
       data-decision-open=""
       onClick={onOpen}
     >
@@ -158,7 +158,7 @@ export function MatterDecisionRow({
       data-selected={selected}
       onFocus={onSelect}
       onPointerDown={onSelect}
-      className="min-w-0 rounded-xl border border-border/70 bg-background px-4 py-3 text-sm text-foreground data-[selected=true]:border-foreground/30"
+      className="min-w-0 rounded-xl border border-border/70 bg-card px-4 py-3 text-sm text-foreground data-[selected=true]:border-foreground/30"
     >
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span
@@ -170,13 +170,12 @@ export function MatterDecisionRow({
           role="img"
           aria-label={item.urgency === "blocking" ? gt`Blocking` : gt`Optional`}
         />
-        <DecisionMeta item={item} thread={thread} />
+        <DecisionMeta item={item} thread={thread} open={open} />
         {item.snoozedUntil ? (
-          <span className="shrink-0">{gt`Snoozed until ${{ time: new Date(item.snoozedUntil).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }}`}</span>
+          <span className="basis-full">{gt`Snoozed until ${{ time: new Date(item.snoozedUntil).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }}`}</span>
         ) : item.dismissed ? (
-          <span>{gt`Dismissed`}</span>
+          <span className="basis-full">{gt`Dismissed`}</span>
         ) : null}
-        {inlineActions ? open : null}
       </div>
       <button
         type="button"
@@ -185,7 +184,7 @@ export function MatterDecisionRow({
         className="flex w-full items-center gap-1.5 text-left font-medium text-foreground"
         onClick={() => setExpanded(!expanded)}
       >
-        <span className="truncate">{heading}</span>
+        <span className="wrap-anywhere">{heading}</span>
         {item.sourceExcerpt ? (
           expanded ? (
             <ChevronDownIcon className="size-3.5" />
@@ -194,6 +193,9 @@ export function MatterDecisionRow({
           )
         ) : null}
       </button>
+      {item.contextLine && item.contextLine !== heading ? (
+        <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{item.contextLine}</p>
+      ) : null}
       <DecisionVisuals item={item} environmentId={environmentId} />
       {expanded ? (
         <div className="my-3 max-h-64 overflow-auto border-l-2 border-border pl-3 whitespace-pre-wrap wrap-anywhere">
@@ -254,7 +256,7 @@ export function MatterDecisionRow({
             planId={item.planPreview.planId}
           />
         ) : null}
-        {!inlineActions ? open : null}
+
         {merge && item.allowedActions.includes("dismiss") ? (
           <>
             <Button
@@ -287,7 +289,7 @@ export function MatterDecisionRow({
                     render={
                       <Button
                         variant="outline"
-                        size="multiline"
+                        size="sm-multiline"
                         className="max-w-full"
                         data-decision-pick={!native ? i + 1 : undefined}
                         disabled={sending}
@@ -326,8 +328,8 @@ export function MatterDecisionRow({
         <div
           className={
             canReply && (custom || picking)
-              ? "-ms-2 flex flex-wrap items-center"
-              : "ml-auto flex flex-wrap items-center"
+              ? "-ms-2 flex items-center"
+              : "ms-auto flex items-center"
           }
         >
           {utility("snooze", gt`Snooze 1h`)}

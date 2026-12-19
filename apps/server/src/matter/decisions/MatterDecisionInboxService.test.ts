@@ -389,6 +389,7 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
                 totalAdditions: 1,
                 totalDeletions: 1,
                 files: [{ path: "src/app.ts", additions: 1, deletions: 1 }],
+                previewPath: "src/app.ts",
                 previewLines: ["-const n = 1;", "+const n = 2;"],
               },
             },

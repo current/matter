@@ -1,3 +1,4 @@
+import { SHORT_PROVIDER_NAME } from "../../matterProviderNames";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-band";
 import { compactAge, type MatterListFilter } from "@t3tools/client-runtime/matter/timeline-feed";
@@ -91,18 +92,6 @@ export function subagentStatus(child: MatterThreadItem, nowMs: number): MatterRo
   if (child.failed) return { tone: "failed", age: null };
   return { tone: "done", age: null };
 }
-
-const SHORT_PROVIDER_NAME: Partial<Record<string, string>> = {
-  claudeAgent: "Claude",
-  codex: "Codex",
-  antigravity: "Antigravity",
-  grok: "Grok",
-  cursor: "Cursor",
-  opencode: "OpenCode",
-  pi: "Pi",
-  muse: "Muse",
-  kiro: "Kiro",
-};
 
 /** "5h", "week", "month", or the provider's own label for anything else. */
 export function shortWindowLabel(window: ServerProviderUsageWindow): string {

@@ -1,6 +1,7 @@
 import { useDecisionInboxEnabled } from "../components/decisions/decisionHosts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "../components/ui/empty";
 import { Button } from "../components/ui/button";
 import { useGT } from "gt-react";
 import { MatterInsetPage } from "../components/MatterInsetPage";
@@ -39,8 +40,11 @@ function DisabledInbox() {
   const ids = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
-      <p className="text-muted-foreground">{gt`Decision inbox is off`}</p>
+    <Empty className="h-full">
+      <EmptyHeader>
+        <EmptyTitle>{gt`Decision inbox is off`}</EmptyTitle>
+        <EmptyDescription>{gt`Open questions and reviews in Needs you instead of filtering waiting threads.`}</EmptyDescription>
+      </EmptyHeader>
       {ids.map((id) => (
         <EnableInbox
           key={id}
@@ -50,7 +54,7 @@ function DisabledInbox() {
           }
         />
       ))}
-    </div>
+    </Empty>
   );
 }
 

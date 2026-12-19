@@ -6754,6 +6754,7 @@
     ". Exibindo conversas pendentes."
   ],
   "db5a3e37f6ef5ec7": "Dispensar opcionais",
+  "ce928caa2f1e462e": "Decisões opcionais dispensadas",
   "c6174cdeaffb2b18": "Nenhuma decisão adiada ou dispensada",
   "3b59c75b4debc8c1": "Complementos",
   "3b5b767e7f5cb670": "Duração",
@@ -13442,7 +13443,8 @@
   "cd29356f012b932b": "Não foi possível enviar. Revise a resposta e tente novamente.",
   "d136d8d125063445": "Dar outra orientação…",
   "ad1ce69480c7da03": "Já resolvido ou indisponível. Atualize e tente novamente.",
-  "f66b3b43e15a2a0c": "Perguntas anteriores",
+  "b76ae9da13502b1b": "Revisões anteriores",
+  "cf2996a69cdbb072": "Decisões anteriores",
   "96ff72b2c705eb58": "Será enviado:",
   "72dea87608e4858d": ["Atualizar para ", ["version"]],
   "72e1f5a0f1737513": "Digitou texto",
@@ -19015,6 +19017,7 @@
   "a2aa9ead8070e476": "Falha ao remover a pasta",
   "a2aaca7ff8310186": "Abrir chat",
   "a2abf7c762846f68": "Imagem",
+  "8cd913a5fa0f8930": "Acesso elevado",
   "a2af3e48f485ad78": "Adicionar conexão",
   "a2b7518999f6d0f1": "Matter não pode usar o microfone. Permitir em Configurações do Sistema.",
   "a2b885a5c5d81ab5": [
@@ -24045,6 +24048,7 @@
   "cc7aa34dc5cd67b7": "Rascunho não salvo",
   "cc84de5aae856d4e": "Sem limite",
   "3b1622711feb88f5": "Encontra perguntas em novas respostas concluídas. Envia pequenos trechos a uma conta elegível do Claude ou Codex, que pode diferir da conta da conversa. Até 30 chamadas por host por dia.",
+  "e4477c4ab020f628": "Restaurar a detecção de perguntas para o padrão",
   "0e125ccdb7f14d58": "Restaurar o padrão da caixa de decisões",
   "6195f2a42a951c82": "Encontrar perguntas em respostas concluídas",
   "cc8b5716a766fe74": "O arquivo ainda está carregando. Tente novamente em instantes.",

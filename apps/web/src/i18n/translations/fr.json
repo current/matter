@@ -6788,6 +6788,7 @@
     ". Les discussions en attente sont affichées."
   ],
   "db5a3e37f6ef5ec7": "Masquer les éléments facultatifs",
+  "ce928caa2f1e462e": "Décisions facultatives écartées",
   "c6174cdeaffb2b18": "Aucune décision reportée ou ignorée",
   "3b59c75b4debc8c1": "Modules complémentaires",
   "3b5b767e7f5cb670": "Durée",
@@ -13515,7 +13516,8 @@
   "cd29356f012b932b": "Échec de l’envoi. Vérifiez votre réponse et réessayez.",
   "d136d8d125063445": "Donner une autre consigne…",
   "ad1ce69480c7da03": "Déjà traité ou indisponible. Actualisez et réessayez.",
-  "f66b3b43e15a2a0c": "Questions plus anciennes",
+  "b76ae9da13502b1b": "Revues plus anciennes",
+  "cf2996a69cdbb072": "Décisions plus anciennes",
   "96ff72b2c705eb58": "Message à envoyer :",
   "72dea87608e4858d": ["Mettre à jour vers ", ["version"]],
   "72e1f5a0f1737513": "A saisi du texte",
@@ -19097,6 +19099,7 @@
   "a2aa9ead8070e476": "Échec du retrait du dossier",
   "a2aaca7ff8310186": "Ouvrir la discussion",
   "a2abf7c762846f68": "Image",
+  "8cd913a5fa0f8930": "Accès privilégié",
   "a2af3e48f485ad78": "Ajouter une connexion",
   "a2b7518999f6d0f1": "Matter ne peut pas utiliser le microphone. Autorisez-le dans Réglages Système.",
   "a2b885a5c5d81ab5": [
@@ -24160,6 +24163,7 @@
   "cc7aa34dc5cd67b7": "Brouillon non enregistré",
   "cc84de5aae856d4e": "Sans limite",
   "3b1622711feb88f5": "Repère les questions dans les nouvelles réponses terminées. Envoie de courts extraits à un compte Claude ou Codex admissible, parfois différent de celui de la discussion. Jusqu’à 30 appels par hôte et par jour.",
+  "e4477c4ab020f628": "Réinitialiser la détection des questions",
   "0e125ccdb7f14d58": "Rétablir le réglage par défaut de la boîte de décisions",
   "6195f2a42a951c82": "Rechercher les questions dans les réponses terminées",
   "cc8b5716a766fe74": "Le fichier est encore en cours de chargement. Réessaie dans un instant.",

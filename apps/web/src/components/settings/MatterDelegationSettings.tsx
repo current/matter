@@ -188,26 +188,32 @@ export function MatterDecisionInboxSetting({ disabled }: { disabled: boolean }) 
         }
       />
       {enabled ? (
-        <div className="ms-4 border-s border-border/60 ps-4">
-          <SettingsRow
-            serverScoped
-            settingKeys={["decisionInboxProseExtractionEnabled"]}
-            mixed={proseMixed}
-            title={gt`Find questions in completed replies`}
-            description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
-            control={
-              <Switch
-                disabled={disabled}
-                aria-label={gt`Find questions in completed replies`}
-                mixed={proseMixed}
-                checked={!proseMixed && settings.decisionInboxProseExtractionEnabled}
-                onCheckedChange={(next) =>
-                  updateSettings({ decisionInboxProseExtractionEnabled: next })
-                }
+        <SettingsRow
+          serverScoped
+          settingKeys={["decisionInboxProseExtractionEnabled"]}
+          mixed={proseMixed}
+          title={gt`Find questions in completed replies`}
+          description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
+          control={
+            <Switch
+              disabled={disabled}
+              aria-label={gt`Find questions in completed replies`}
+              mixed={proseMixed}
+              checked={!proseMixed && settings.decisionInboxProseExtractionEnabled}
+              onCheckedChange={(next) =>
+                updateSettings({ decisionInboxProseExtractionEnabled: next })
+              }
+            />
+          }
+          resetAction={
+            !disabled && (proseMixed || settings.decisionInboxProseExtractionEnabled) ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset question extraction to default`}
+                onClick={() => updateSettings({ decisionInboxProseExtractionEnabled: false })}
               />
-            }
-          />
-        </div>
+            ) : null
+          }
+        />
       ) : null}
     </>
   );

@@ -237,7 +237,7 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
   const meta = {
     projectName: "Matter",
     branch: "feat/side-questions",
-    providerDriver: "codex",
+    providerDriver: "claudeAgent",
     waitingSinceMs: 1,
   };
   const view: MatterDecision = {
@@ -251,6 +251,7 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
       files: [{ path: "src/Sidebar.tsx", additions: 48, deletions: 12 }],
       totalAdditions: 48,
       totalDeletions: 12,
+      previewPath: "src/Sidebar.tsx",
       previewLines: ["-const gap = 4", "+const gap = 8"],
     },
   };
@@ -264,7 +265,7 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
     options: [],
     sourceExcerpt: "",
     allowedActions: ["open", "snooze"],
-    approvalPreview: { commandOrTool: "vp test run sidebar" },
+    approvalPreview: { risk: "elevated", commandOrTool: "vp test run sidebar" },
   };
   const plan: MatterDecision = {
     ...item,
@@ -278,7 +279,7 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
     planPreview: {
       planId: PlanId.make("plan"),
       steps: ["Update the sidebar", "Check keyboard navigation"],
-      totalSteps: 2,
+      totalSteps: 4,
     },
   };
   const old: MatterDecision = {
@@ -317,7 +318,7 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
             ? {
                 ...d,
                 dismissed: dismiss,
-                allowedActions: dismiss ? ["open", "restore"] : d.allowedActions,
+                allowedActions: dismiss ? ["open", "restore"] : item.allowedActions,
               }
             : d,
         );
@@ -345,10 +346,12 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
   expect(paths.slice(0, 2)).toEqual(["/api/mattr/decisions/events", "/api/mattr/decisions"]);
   expect(screen.container.querySelector("code")?.textContent).toBe("vp test run sidebar");
   const click = (name: string | RegExp) => page.getByRole("button", { name }).click();
+  await expect.element(page.getByText("Elevated access")).toBeVisible();
+  await expect.element(page.getByText("+2 more")).toBeVisible();
   await expect.element(page.getByText(old.headline)).not.toBeInTheDocument();
-  await click(/Older questions/);
+  await click(/Older decisions/);
   await expect.element(page.getByText(old.headline)).toBeVisible();
-  await click(/Older questions/);
+  await click(/Older decisions/);
   for (const dark of [true, false]) {
     document.documentElement.classList.toggle("dark", dark);
     for (const row of screen.container.querySelectorAll("article"))
@@ -371,9 +374,18 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
   await expect.element(page.getByText("src/Sidebar.tsx")).toBeVisible();
   await card.getByRole("button", { name: "Diff" }).click();
   await expect.element(page.getByText("+const gap = 8")).toBeVisible();
+  const image = card.getByRole("img", { name: "screen.png" }).element();
+  await act(() => {
+    image.dispatchEvent(new Event("error"));
+  });
+  await expect.element(page.getByRole("img", { name: "Image unavailable" })).toBeVisible();
   await click("Clear optional");
   await expect.element(page.getByText(view.headline)).not.toBeInTheDocument();
   expect(decisions.filter((d) => d.dismissed).map((d) => d.id)).toEqual(["port", "old"]);
+  await click("Undo");
+  await expect.element(page.getByText(view.headline)).toBeVisible();
+  expect(decisions.some((d) => d.dismissed)).toBe(false);
+  await click("Clear optional");
   await click("Snoozed and dismissed");
   await page.getByRole("button", { name: "Restore" }).first().click();
   await expect.element(page.getByRole("button", { name: "Restore" })).toHaveLength(1);
@@ -390,6 +402,7 @@ it("keeps the disabled route offline, connects only while enabled, filters revie
 it("steers with the exact custom text without selecting a suggested answer", async () => {
   const { List, onAct } = setup();
   await using screen = await render(<List rows={[item]} />);
+  await expect.element(screen.getByText(item.contextLine)).toBeVisible();
   await screen.getByRole("button", { name: "Steer instead…" }).click();
   await screen.getByRole("textbox").fill("Port only the keyboard shortcut.");
   await screen.getByRole("button", { name: "Send", exact: true }).click();

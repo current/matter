@@ -7072,6 +7072,7 @@
     ". Wyświetlono oczekujące wątki."
   ],
   "db5a3e37f6ef5ec7": "Ukryj opcjonalne",
+  "ce928caa2f1e462e": "Ukryto opcjonalne decyzje",
   "c6174cdeaffb2b18": "Brak odłożonych lub odrzuconych decyzji",
   "3b59c75b4debc8c1": "Dodatki",
   "3b5b767e7f5cb670": "Czas trwania",
@@ -14188,7 +14189,8 @@
   "cd29356f012b932b": "Nie udało się wysłać. Sprawdź odpowiedź i spróbuj ponownie.",
   "d136d8d125063445": "Podaj inne wytyczne…",
   "ad1ce69480c7da03": "Już obsłużono lub niedostępne. Odśwież i spróbuj ponownie.",
-  "f66b3b43e15a2a0c": "Starsze pytania",
+  "b76ae9da13502b1b": "Starsze przeglądy",
+  "cf2996a69cdbb072": "Starsze decyzje",
   "96ff72b2c705eb58": "Treść do wysłania:",
   "72dea87608e4858d": ["Zaktualizuj do ", ["version"]],
   "72e1f5a0f1737513": "Wpisano tekst",
@@ -20007,6 +20009,7 @@
   "a2aa9ead8070e476": "Nie udało się usunąć folderu",
   "a2aaca7ff8310186": "Otwórz czat",
   "a2abf7c762846f68": "Obraz",
+  "8cd913a5fa0f8930": "Podwyższone uprawnienia",
   "a2af3e48f485ad78": "Dodaj połączenie",
   "a2b7518999f6d0f1": "Nie można używać mikrofonu. Proszę włączyć ustawienia systemowe.",
   "a2b885a5c5d81ab5": [
@@ -25439,6 +25442,7 @@
   "cc7aa34dc5cd67b7": "Niezapisana wersja robocza",
   "cc84de5aae856d4e": "Bez limitu",
   "3b1622711feb88f5": "Wyszukuje pytania w nowych zakończonych odpowiedziach. Wysyła krótkie fragmenty na dostępne konto Claude lub Codex, które może być inne niż konto wątku. Do 30 wywołań dziennie na hosta.",
+  "e4477c4ab020f628": "Przywróć domyślne ustawienie wykrywania pytań",
   "0e125ccdb7f14d58": "Przywróć domyślne ustawienie skrzynki decyzji",
   "6195f2a42a951c82": "Znajdź pytania w zakończonych odpowiedziach",
   "cc8b5716a766fe74": "Plik nadal się wczytuje. Spróbuj ponownie za chwilę.",

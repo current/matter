@@ -342,12 +342,14 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
               )}
             >
               <span
-                className="me-auto truncate text-sm font-medium text-white/90"
+                className="me-auto flex min-w-0 gap-1 text-sm font-medium text-white/90"
                 aria-live="polite"
                 aria-atomic="true"
               >
-                {item.name}
-                {imageCount > 1 ? ` (${index + 1}/${imageCount})` : ""}
+                <span className="truncate">{item.name}</span>
+                {imageCount > 1 ? (
+                  <span className="shrink-0">{`(${index + 1}/${imageCount})`}</span>
+                ) : null}
               </span>
               {accessibilityDetails && item.source ? (
                 <SharedTooltipTrigger

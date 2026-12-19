@@ -167,12 +167,19 @@ export const makeDecisionInbox = Effect.gen(function* () {
       decisions: items.map((item) => withState(item, byId.get(item.id + item.revision), now)),
     };
   }).pipe(readOnly);
-  let flight: { revision: number; result: typeof load } | undefined;
+  const enriched = Effect.gen(function* () {
+    const snapshot = yield* load;
+    const decisions = yield* Effect.forEach(snapshot.decisions, (item) =>
+      enrichDecision(sql, item),
+    );
+    return { ...snapshot, decisions };
+  }).pipe(readOnly);
+  let flight: { revision: number; result: typeof enriched } | undefined;
   const read = Effect.gen(function* () {
     if (flight?.revision === revision) return yield* flight.result;
     const start = revision;
     const result = yield* Effect.cached(
-      enriched.pipe(readOnly,
+      enriched.pipe(
         Effect.ensuring(
           Effect.sync(() => {
             if (flight?.revision === start) flight = undefined;
@@ -182,13 +189,6 @@ export const makeDecisionInbox = Effect.gen(function* () {
     );
     flight = { revision: start, result };
     return yield* result;
-  });
-  const enriched = Effect.gen(function* () {
-    const snapshot = yield* load;
-    const decisions = yield* Effect.forEach(snapshot.decisions, (item) =>
-      enrichDecision(sql, item),
-    );
-    return { ...snapshot, decisions };
   });
   const send = Effect.fn("DecisionInbox.send")(function* (pending: string) {
     const now = yield* Clock.currentTimeMillis;

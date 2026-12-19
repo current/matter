@@ -42,7 +42,7 @@ vi.mock(import("./settingsLayout"), async (original) => ({
     resetAction: ReactNode;
     children: ReactNode;
   }) => (
-    <div>
+    <div data-slot="settings-row">
       <h3>{title}</h3>
       {control}
       {resetAction}
@@ -95,6 +95,11 @@ describe("MatterDelegationSettings", () => {
     await expect.element(prose).not.toBeChecked();
     await prose.click();
     await expect.element(prose).toBeChecked();
+    expect(prose.element().closest('[data-slot="settings-row"]')?.previousElementSibling).toBe(
+      toggle.element().closest('[data-slot="settings-row"]'),
+    );
+    await page.getByRole("button", { name: "Reset question extraction to default" }).click();
+    await expect.element(prose).not.toBeChecked();
     await expect.element(toggle).toBeChecked();
     await page.getByRole("button", { name: "Reset decision inbox to default" }).click();
     expect(state.updateSettings).toHaveBeenLastCalledWith({

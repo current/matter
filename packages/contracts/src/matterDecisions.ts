@@ -102,6 +102,7 @@ export const MatterDecision = Schema.Struct({
       totalFiles: Schema.optionalKey(NonNegativeInt),
       totalAdditions: NonNegativeInt,
       totalDeletions: NonNegativeInt,
+      previewPath: Schema.optionalKey(Schema.String),
       previewLines: Schema.optionalKey(Schema.Array(Schema.String)),
     }),
   ),

@@ -255,10 +255,17 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
       writable.has(row.environmentId) &&
       row.item.allowedActions.includes("dismiss"),
   );
-  const clear = async () => {
+  const [cleared, setCleared] = useState<typeof decisions>([]);
+  const clear = async (action: "dismiss" | "restore") => {
+    const batch = action === "dismiss" ? clearable : cleared;
     setClearing(true);
-    const results = await Promise.allSettled(
-      clearable.map((row) => act(row, { action: "dismiss" })),
+    const results = await Promise.allSettled(batch.map((row) => act(row, { action })));
+    setCleared(
+      batch.filter((_, i) => {
+        const result = results[i];
+        const success = result?.status === "fulfilled" && result.value;
+        return action === "dismiss" ? success : !success;
+      }),
     );
     setFailed(results.some((r) => r.status === "rejected" || !r.value));
     setClearing(false);
@@ -309,10 +316,24 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
                   variant="ghost-muted"
                   size="compact"
                   disabled={clearing}
-                  onClick={() => void clear()}
+                  onClick={() => void clear("dismiss")}
                 >{gt`Clear optional`}</Button>
               </div>
             ) : null}
+          </div>
+        ) : null}
+        {!later && cleared.length ? (
+          <div
+            role="status"
+            className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-sm"
+          >
+            {gt`Optional decisions cleared`}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={clearing}
+              onClick={() => void clear("restore")}
+            >{gt`Undo`}</Button>
           </div>
         ) : null}
         {failed ? (
@@ -406,7 +427,7 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
               aria-expanded={showOlder}
               onClick={() => setShowOlder(!showOlder)}
             >
-              {gt`Older questions`} ({staleCount})
+              {current === "reviews" ? gt`Older reviews` : gt`Older decisions`} ({staleCount})
             </Button>
           </div>
         ) : null}

@@ -6752,6 +6752,7 @@
     " nicht verfügbar. Wartende Chats werden angezeigt."
   ],
   "db5a3e37f6ef5ec7": "Optionale ausblenden",
+  "ce928caa2f1e462e": "Optionale Entscheidungen ausgeblendet",
   "c6174cdeaffb2b18": "Keine zurückgestellten oder ausgeblendeten Entscheidungen",
   "3b59c75b4debc8c1": "Add-ons",
   "3b5b767e7f5cb670": "Dauer",
@@ -13470,7 +13471,8 @@
   "cd29356f012b932b": "Senden fehlgeschlagen. Prüfe die Antwort und versuche es erneut.",
   "d136d8d125063445": "Andere Anweisung geben…",
   "ad1ce69480c7da03": "Bereits erledigt oder nicht verfügbar. Aktualisiere die Ansicht und versuche es erneut.",
-  "f66b3b43e15a2a0c": "Ältere Fragen",
+  "b76ae9da13502b1b": "Ältere Reviews",
+  "cf2996a69cdbb072": "Ältere Entscheidungen",
   "96ff72b2c705eb58": "Wird gesendet:",
   "72dea87608e4858d": ["Auf ", ["version"], " aktualisieren"],
   "72e1f5a0f1737513": "Text eingegeben",
@@ -19019,6 +19021,7 @@
   "a2aa9ead8070e476": "Ordner konnte nicht entfernt werden",
   "a2aaca7ff8310186": "Chat öffnen",
   "a2abf7c762846f68": "Bild",
+  "8cd913a5fa0f8930": "Erweiterte Rechte",
   "a2af3e48f485ad78": "Verbindung hinzufügen",
   "a2b7518999f6d0f1": "Matter kann das Mikrofon nicht verwenden. Erlauben Sie den Zugriff in den Systemeinstellungen.",
   "a2b885a5c5d81ab5": [
@@ -24133,6 +24136,7 @@
   "cc7aa34dc5cd67b7": "Ungespeicherter Entwurf",
   "cc84de5aae856d4e": "Kein Limit",
   "3b1622711feb88f5": "Fragen in neuen abgeschlossenen Antworten für „Braucht dich“ finden. Kurze Auszüge gehen an ein geeignetes Claude- oder Codex-Konto, das vom Chatkonto abweichen kann. Bis zu 30 Aufrufe pro Host und Tag.",
+  "e4477c4ab020f628": "Fragenerkennung auf Standard zurücksetzen",
   "0e125ccdb7f14d58": "Entscheidungseingang auf Standard zurücksetzen",
   "6195f2a42a951c82": "Fragen in abgeschlossenen Antworten finden",
   "cc8b5716a766fe74": "Die Datei wird noch geladen. Versuche es gleich noch einmal.",
