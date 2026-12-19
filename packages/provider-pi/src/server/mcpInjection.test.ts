@@ -33,6 +33,20 @@ const mcpSession = {
 };
 
 describe("pi T3 MCP injection", () => {
+  it("keeps the Matter bridge and skips native MCP configuration only for bots", () => {
+    for (const botScoped of [true, false]) {
+      const launch = buildPiRpcLaunch({
+        launchArgs: [],
+        environment: {},
+        mcpSession: { ...mcpSession, botScoped },
+        extensionPath: "/tmp/extension.ts",
+      });
+      assert.equal(launch.args.includes("--no-mcp"), botScoped);
+      assert.include(launch.args, "--extension");
+      assert.equal(launch.env[T3_MCP_URL_ENV], mcpSession.endpoint);
+    }
+  });
+
   it("always adds the permission bridge and configures MCP when available", () => {
     const resolvedArgs = resolvePiLaunchArgs(
       "--extension=/home/user/.pi/agent/extensions/demo.ts --session-dir=/tmp/pi-sessions --provider=anthropic --model=claude-sonnet --tools='' --name=-review --extension-flag=kept",

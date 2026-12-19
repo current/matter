@@ -35,12 +35,19 @@ const clip = (text: string, bytes: number, tail = false) => {
 export const MATTER_BOT_TASKS_NOTE =
   "Never end a reply by offering to add something to the Tasks board: your replies can reach other people. File a task only when the user asks you to track something.";
 
+export const MATTER_BOT_CONNECTIONS_NOTE =
+  "Use only Matter Bot tools (matter_bot_gmail_*, matter_bot_email_*, matter_bot_calendar_*) and MCP tools granted to this bot for connected accounts. Check matter_bot_gmail_accounts for Gmail. Never check or use built-in provider connectors, including ChatGPT Apps or Claude integrations. A server enabled in Matter may still be unavailable to this bot. If access is missing, say what you cannot access and ask the user to check the account or connection grant in this bot's Settings. If already granted, report the unavailable tool without switching accounts or providers.";
+
 /** The role, then notes a long role must not crowd out. */
 export const roleSections = (bot: {
   readonly name: string;
   readonly handle: string;
   readonly rolePrompt: string;
-}) => [clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000), MATTER_BOT_TASKS_NOTE];
+}) => [
+  clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000),
+  MATTER_BOT_TASKS_NOTE,
+  MATTER_BOT_CONNECTIONS_NOTE,
+];
 
 export function guidanceEntries(key: string, sections: readonly string[]) {
   const wrap = (text: string) => `<matter_bot>\n${text}\n</matter_bot>`;

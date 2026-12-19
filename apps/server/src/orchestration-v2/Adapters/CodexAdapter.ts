@@ -1923,6 +1923,7 @@ export function codexThreadRuntimeParams(input: {
                 ]),
             ),
           }),
+      ...(botScoped ? { "features.apps": false } : {}),
       ...mcpServerConfig,
       // A partial entry for a server Codex has no definition of fails the thread, so only the
       // names its config defines are switched off. A bot's map already switches them off.
@@ -7328,7 +7329,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             // answered here: a turn's runtime mode alone does not say the thread is in Full access.
             if (
               ownRequest === undefined &&
-              context.input.runtimePolicy.runtimeMode === "full-access"
+              context.input.runtimePolicy.runtimeMode === "full-access" &&
+              // A bot's Ask rules still need an answer in full access.
+              (yield* mcpSessions.read(context.input.threadId))?.botScoped !== true
             ) {
               return acceptance;
             }
@@ -9000,7 +9003,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   threadId,
                   mcpServerNames,
                   Object.hasOwn(params.config, "features.async_compaction"),
-                  Object.hasOwn(params.config, `mcp_servers.${CODEX_T3_MCP_SERVER}`),
+                  Object.hasOwn(params.config, `mcp_servers.${CODEX_T3_MCP_SERVER}`) ||
+                    (typeof params.config.mcp_servers === "object" &&
+                      params.config.mcp_servers !== null &&
+                      Object.hasOwn(params.config.mcp_servers, CODEX_T3_MCP_SERVER)),
                 );
               }),
             ),

@@ -23,6 +23,7 @@ import {
   antigravityLoginResponse,
   parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
+  antigravityBotProfile,
 } from "./antigravityAuthSupport.ts";
 
 const authorizationUrl =
@@ -367,6 +368,24 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         ).toBe(systemBundles[0]);
         expect((yield* prepareSpawn([]))?.SSL_CERT_FILE).toBeUndefined();
       }),
+  );
+
+  it.effect("keeps the Antigravity sign-in but no profile connectors in a bot process", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const profile = yield* prepareAntigravityProfile({
+        profileDirectory: path.join(directory, "profile"),
+        userHome: path.join(directory, "home"),
+        runtimeExecutablePath: process.execPath,
+      });
+      const bot = yield* antigravityBotProfile(profile);
+      expect(yield* fs.exists(path.join(bot.geminiHome, "config"))).toBe(false);
+      expect(yield* fs.realPath(path.join(bot.geminiHome, "antigravity-acp"))).toBe(
+        yield* fs.realPath(profile.acpDirectory),
+      );
+    }),
   );
 
   it.effect("runs the browser helper with installed Node in standalone builds", () =>

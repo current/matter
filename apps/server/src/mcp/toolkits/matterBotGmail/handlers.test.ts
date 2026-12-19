@@ -83,9 +83,15 @@ it.effect(
       });
       expect(yield* visible.pipe(ordinary)).toBe(false);
       expect(yield* search.pipe(ordinary)).toMatchObject({ code: "capability_denied" });
-      expect(yield* visible).toBe(true);
-      expect(yield* search).toEqual(page);
-      expect(calls).toEqual(["owner"]);
+      for (const instance of ["codex-max", "claudeAgent", "antigravity"]) {
+        const asProvider = Effect.provideService(Invocation.McpInvocationContext, {
+          ...scope,
+          thread: { ...thread, providerInstanceId: ProviderInstanceId.make(instance) },
+        });
+        expect(yield* visible.pipe(asProvider)).toBe(true);
+        expect(yield* search.pipe(asProvider)).toEqual(page);
+      }
+      expect(calls).toEqual(["owner", "owner", "owner"]);
     }).pipe(Effect.provide(layer)),
 );
 

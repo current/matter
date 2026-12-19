@@ -592,6 +592,32 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   return profile;
 });
 
+// agy loads global MCP and plugins from GEMINI_HOME even when ACP supplies an explicit list.
+// Keep the signed-in ACP state, but give each bot process a clean configuration directory.
+export const antigravityBotProfile = Effect.fn("antigravityBotProfile")(function* (
+  profile: AntigravityProfile,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const geminiHome = yield* fs
+    .makeTempDirectoryScoped({ directory: profile.geminiHome, prefix: "bot-" })
+    .pipe(
+      Effect.mapError(() =>
+        authSupportError("Could not isolate the bot's Antigravity configuration."),
+      ),
+    );
+  yield* Effect.tryPromise({
+    try: () =>
+      NodeFSP.symlink(
+        profile.acpDirectory,
+        path.join(geminiHome, "antigravity-acp"),
+        profile.platform === "win32" ? "junction" : "dir",
+      ),
+    catch: () => authSupportError("Could not link the bot's Antigravity sign-in."),
+  });
+  return { ...profile, geminiHome };
+});
+
 export function buildAntigravityAcpSpawnInput(input: {
   readonly installation: { readonly executablePath: string };
   readonly profile: AntigravityProfile;

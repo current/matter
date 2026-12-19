@@ -12,7 +12,8 @@ describe("acpMcpContext", () => {
         environmentId: EnvironmentId.make("environment"),
         threadId: ThreadId.make("thread"),
         providerSessionId: "session",
-        providerInstanceId: ProviderInstanceId.make("fx"),
+        providerInstanceId: ProviderInstanceId.make("antigravity"),
+        botScoped: true,
         endpoint,
         authorizationHeader: "Bearer session",
         browserToolsAvailable: false,
@@ -20,6 +21,7 @@ describe("acpMcpContext", () => {
           servers: [
             {
               name: McpServerName.make("notes"),
+              toolModes: { search: "allow" },
               transport: {
                 type: "http",
                 url: `${endpoint}/up/notes`,
@@ -36,6 +38,10 @@ describe("acpMcpContext", () => {
       undefined,
       undefined,
     );
+    expect(context.botScoped).toBe(true);
+    for (const servers of [context.servers, context.httpServers, context.acpServers]) {
+      expect(servers.map((server) => server.name)).toEqual(["t3-code", "notes"]);
+    }
     const bridged = context.servers.find((server) => server.name === "notes");
     expect(bridged).toMatchObject({
       command: "/usr/bin/t3",

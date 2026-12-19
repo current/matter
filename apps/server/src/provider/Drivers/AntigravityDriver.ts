@@ -75,6 +75,7 @@ import {
   buildAntigravityAcpSpawnInput,
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
+  antigravityBotProfile,
   resolveAntigravityInstanceDirectories,
   type AntigravityAuthConfig,
 } from "../antigravityAuthSupport.ts";
@@ -637,6 +638,7 @@ export const AntigravityDriver: ProviderDriver<
       cwd: string,
       baseEnv: NodeJS.ProcessEnv,
       profileMcpLogFile?: string,
+      botScoped = false,
     ): Effect.fn.Return<
       {
         readonly executable: AntigravityInstallation.AntigravityExecutable;
@@ -687,11 +689,13 @@ export const AntigravityDriver: ProviderDriver<
       );
       // Read after the profile is prepared: on Windows that copies the user's current mcp_config.json.
       const { readAntigravityProfileMcpNames } = yield* loadAcpSupport;
-      const profileMcpNames = yield* readAntigravityProfileMcpNames(profileDirectory).pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.provideService(Path.Path, path),
-        Effect.orElseSucceed((): ReadonlyArray<string> => []),
-      );
+      const profileMcpNames = botScoped
+        ? []
+        : yield* readAntigravityProfileMcpNames(profileDirectory).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+            Effect.orElseSucceed((): ReadonlyArray<string> => []),
+          );
       const logFile =
         profileMcpLogFile === undefined || profileMcpNames.length === 0
           ? undefined
@@ -706,7 +710,12 @@ export const AntigravityDriver: ProviderDriver<
         profileMcpNames,
         spawn: buildAntigravityAcpSpawnInput({
           installation: executable,
-          profile,
+          profile: botScoped
+            ? yield* antigravityBotProfile(profile).pipe(
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+                Effect.provideService(Path.Path, path),
+              )
+            : profile,
           cwd,
           baseEnv,
           auth,
@@ -785,6 +794,7 @@ export const AntigravityDriver: ProviderDriver<
           ? processEnvironment
           : { ...processEnvironment, ...threadEnvironment },
         profileMcpLogFile,
+        runtimeInput.botScoped,
       );
       const { makeAntigravityAcpRuntime } = yield* loadAcpSupport;
       const runtime = yield* makeAntigravityAcpRuntime({

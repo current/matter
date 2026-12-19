@@ -188,7 +188,7 @@ describe("provider session config", () => {
         ["executor"],
       );
       assert.notInclude(routed.fingerprint, "private");
-      const mcpSession = { ...config, tools: routed };
+      const mcpSession = { ...config, tools: routed, botScoped: true };
       const claude = ClaudeAdapter.claudeMcpQueryOverrides({
         mcpSession,
         readOnlySandbox: false,
@@ -204,12 +204,14 @@ describe("provider session config", () => {
         backgroundCompaction: false,
         lateBackgroundCompaction: false,
       });
-      assert.deepStrictEqual(codex.config["mcp_servers.executor"], {
-        url: `${config.endpoint}/up/executor`,
-        http_headers: { Authorization: config.authorizationHeader },
-        default_tools_approval_mode: "prompt",
-        disabled_tools: ["execute"],
-        tools: { search: { approval_mode: "approve" }, call: { approval_mode: "prompt" } },
+      assert.deepInclude(codex.config.mcp_servers, {
+        executor: {
+          url: `${config.endpoint}/up/executor`,
+          http_headers: { Authorization: config.authorizationHeader },
+          default_tools_approval_mode: "prompt",
+          disabled_tools: ["execute"],
+          tools: { search: { approval_mode: "approve" }, call: { approval_mode: "prompt" } },
+        },
       });
       const unlisted = yield* route(agentTools([{ ...executor, toolModes: {} }], []));
       assert.notStrictEqual(unlisted.fingerprint, routed.fingerprint);
@@ -305,6 +307,7 @@ describe("provider session config", () => {
       ...params,
       mcpSession: { ...mcpSession, botScoped: true },
     });
+    assert.strictEqual(config["features.apps"], false);
     assert.deepInclude(config.mcp_servers, {
       personal: { enabled: false },
       workspace: { enabled: false },
@@ -321,6 +324,7 @@ describe("provider session config", () => {
       [],
     );
     const chat = CodexAdapter.codexThreadRuntimeParams(params);
+    assert.isUndefined(chat.config["features.apps"]);
     assert.isUndefined(chat.config.mcp_servers);
     assert.strictEqual(chat.config["mcp_servers.personal.env.T3CODE_THREAD_ID"], BOT_THREAD);
   });
@@ -753,6 +757,20 @@ describe("sessions on older rules", () => {
   const first = ProviderSessionId.make("provider-session-1");
   const second = ProviderSessionId.make("provider-session-2");
   const helper = ThreadId.make("thread-helper");
+
+  it("retains each bot's pending grants when a second bot joins a shared Codex session", () => {
+    const stamps = makeBotSessionStamps();
+    stamps.reading(BOT, BOT_THREAD, [], ["executor"]);
+    stamps.opened(BOT_THREAD, first, true);
+    stamps.reading("other", helper, [], ["executor"]);
+    stamps.opened(helper, first, false);
+    stamps.changed(BOT, "executor", { ...notes, server: "executor" });
+    assert.deepStrictEqual(stamps.older(), [{ id: first, botId: BOT, servers: ["executor"] }]);
+    stamps.changed("other", "executor", { ...notes, server: "executor" });
+    stamps.changed(BOT, "executor", null);
+    assert.isTrue(stamps.isOlder(first));
+    assert.deepStrictEqual(stamps.older(BOT), []);
+  });
   const withMode = (
     connection: MatterBotConnection,
     tool: string,

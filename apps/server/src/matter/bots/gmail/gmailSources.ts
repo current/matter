@@ -15,14 +15,11 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { McpClientOAuth } from "../../../mcp/McpClientOAuth.ts";
 import { parseCredentialDestination } from "../../../mcp/mcpUpstreamDestination.ts";
-import { ProjectionStoreV2 } from "../../../orchestration-v2/ProjectionStore.ts";
-import { ProviderSessionManagerV2 } from "../../../orchestration-v2/ProviderSessionManager.ts";
 import { ServerSettingsService } from "../../../serverSettings.ts";
-import { MatterBotStore } from "../MatterBotStore.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
-import { botIdForThread, toolModeFor } from "../connections/botConnectionPolicy.ts";
+import { toolModeFor } from "../connections/botConnectionPolicy.ts";
 import { withConnectorSession } from "../connections/probeMcpTools.ts";
-import type { GmailClient, GmailMcpClient } from "./gmailConnector.ts";
+import type { GmailClient } from "./gmailConnector.ts";
 import { MatterBotGmailError } from "./gmailTypes.ts";
 
 type UseClient = <A>(
@@ -44,36 +41,9 @@ const gmailServer = (name: string, config: McpServerConfig) =>
   (config.transport.type === "http" &&
     config.transport.url.startsWith("https://gmailmcp.googleapis.com/"));
 
-// ClaudeAdapter reports {type:"object"} for every tool. Supply only known fields
-// on Claude's Gmail server. Never infer a send schema or replace a real schema.
-function claudeGmailTool(tool: GmailMcpClient["tools"][number]) {
-  const schema = tool.inputSchema;
-  if (
-    !schema ||
-    typeof schema !== "object" ||
-    !("type" in schema) ||
-    schema.type !== "object" ||
-    Object.keys(schema).length !== 1
-  )
-    return tool;
-  const text = { type: "string" };
-  const properties =
-    tool.name === "gmail_search_messages"
-      ? { q: text, maxResults: { type: "number" }, pageToken: text }
-      : tool.name === "gmail_read_thread"
-        ? { threadId: text }
-        : tool.name === "gmail_create_draft"
-          ? { to: text, subject: text, body: text, threadId: text }
-          : undefined;
-  return properties ? { ...tool, inputSchema: { type: "object", properties } } : tool;
-}
-
 export const make = Effect.gen(function* () {
   const settings = yield* ServerSettingsService;
-  const bots = yield* MatterBotStore;
   const connections = yield* MatterBotConnections;
-  const projections = yield* ProjectionStoreV2;
-  const sessions = yield* ProviderSessionManagerV2;
   const signIn = yield* Effect.serviceOption(McpClientOAuth);
 
   const configured = (name: string, config: McpServerConfig): GmailSource => {
@@ -137,104 +107,11 @@ export const make = Effect.gen(function* () {
     };
   };
 
-  // A provider app belongs to this bot's own current thread. Never borrow a person's
-  // other chats, revive a stopped agent, or switch the source when a login disappears.
-  const provider = Effect.fn("Gmail.providerConnector")(function* (bot: MatterBot) {
-    if (!bot.enabled || !bot.mainThreadId || botIdForThread(bot.mainThreadId, undefined) !== bot.id)
-      return;
-    const { thread, providerThreads } = yield* projections.getThreadRecords(bot.mainThreadId, [
-      "providerThreads",
-    ]);
-    const active = providerThreads.find((t) => t.id === thread.activeProviderThreadId);
-    if (
-      !active?.providerSessionId ||
-      active.appThreadId !== bot.mainThreadId ||
-      active.providerInstanceId !== bot.providerInstanceId ||
-      thread.providerInstanceId !== bot.providerInstanceId ||
-      (bot.projectId !== null && thread.projectId !== bot.projectId)
-    )
-      return;
-    const codex = active.driver === "codex";
-    if (!codex && active.driver !== "claudeAgent") return;
-    const session = Option.getOrUndefined(yield* sessions.get(active.providerSessionId));
-    const apps = session?.mcpApps;
-    if (!apps) return;
-    const server = codex ? "codex_apps" : "claude.ai Gmail";
-    const source = hashToolInput({ botId: bot.id, server, instance: active.providerInstanceId });
-    return {
-      source,
-      connector: (codex ? "Codex" : "Claude Code") + " · " + bot.name,
-      botId: bot.id,
-      open: Effect.fn("Gmail.agentConnector")(function* (target?: MatterBot) {
-        if (target && target.id !== bot.id) return yield* denied();
-        const run = Effect.runPromiseWith(yield* Effect.context<never>());
-        const caller =
-          (signal: AbortSignal, name: string, id?: string): GmailMcpClient["call"] =>
-          (tool, args) => {
-            signal.throwIfAborted();
-            return run(
-              apps.callTool({
-                providerThread: active,
-                server: name,
-                tool,
-                arguments: args,
-                ...(id === undefined ? {} : { expectedClaudeGmailConnectorId: id }),
-              }),
-              { signal },
-            );
-          };
-        if (!codex && apps.listClaudeGmailConnectors) {
-          const connectors = yield* apps
-            .listClaudeGmailConnectors({ providerThread: active })
-            .pipe(Effect.mapError(unavailable));
-          const use: UseClient = (signal, operation) =>
-            operation({
-              claude: connectors.map(({ id, server, tools }) => {
-                const call = caller(signal, server, id);
-                if (tools.includes("gmail_get_profile")) {
-                  return {
-                    id,
-                    legacy: {
-                      tools: tools.map((name) =>
-                        claudeGmailTool({ name, inputSchema: { type: "object" } }),
-                      ),
-                      call,
-                    },
-                  };
-                }
-                return {
-                  id,
-                  draft: tools.includes("create_draft"),
-                  send: tools.includes("send_message"),
-                  call,
-                };
-              }),
-            });
-          return use;
-        }
-        const tools = yield* apps
-          .listTools({ providerThread: active, server })
-          .pipe(Effect.mapError(unavailable));
-        const use: UseClient = (signal, operation) =>
-          operation({
-            tools: codex ? tools : tools.map(claudeGmailTool),
-            call: caller(signal, server),
-          });
-        return use;
-      }),
-    } satisfies GmailSource;
-  });
-
-  const list = Effect.fn("Gmail.sources")(function* (target?: MatterBot) {
+  const list = Effect.fn("Gmail.sources")(function* (_target?: MatterBot) {
     const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
     const sources: GmailSource[] = [];
     for (const [name, config] of Object.entries(current.mcpServers)) {
       if (config.enabled && gmailServer(name, config)) sources.push(configured(name, config));
-    }
-    const candidates = target ? [target] : yield* bots.list().pipe(Effect.mapError(unavailable));
-    for (const bot of candidates) {
-      const source = yield* provider(bot).pipe(Effect.orElseSucceed(() => undefined));
-      if (source) sources.push(source);
     }
     return sources;
   });

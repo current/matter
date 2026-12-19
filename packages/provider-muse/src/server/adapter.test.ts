@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import { MspError } from "@muse-code/sdk";
 import {
   EnvironmentId,
@@ -113,6 +113,51 @@ const awaitNext = <T extends ProviderAdapter.ProviderAdapterEvent["type"]>(
 ) => harness.awaitEventOf(type, (event) => !seen.has(event) && predicate(event));
 
 describe("MuseAdapter", () => {
+  it.effect(
+    "passes bot-granted HTTP and stdio servers alongside Matter on Muse start and resume",
+    () =>
+      Effect.gen(function* () {
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        for (const nativeId of [undefined, "saved-bot-session"]) {
+          yield* sessions.set({
+            environmentId: EnvironmentId.make("test-environment"),
+            threadId: THREAD_ID,
+            providerSessionId: "bot",
+            providerInstanceId: INSTANCE_ID,
+            endpoint: "http://127.0.0.1:43210/mcp",
+            authorizationHeader: "Bearer bot",
+            browserToolsAvailable: false,
+            botScoped: true,
+            tools: {
+              servers: [
+                {
+                  name: "executor",
+                  transport: { type: "http", url: "https://executor.invalid", headers: [] },
+                },
+                {
+                  name: "notes",
+                  transport: { type: "stdio", command: "notes", args: [], env: [] },
+                },
+              ],
+              disabledSkills: [],
+              fingerprint: "bot",
+            },
+          });
+          const fake = yield* makeMuse();
+          fake.host.initializeResult.grantedCapabilities.push("sessionMcp");
+          yield* openMuse(fake, { initialNativeThreadId: nativeId });
+          const call = yield* fake.takeCall(nativeId ? "session/resume" : "session/start");
+          expect(call.params.config).toMatchObject({
+            mcpServers: {
+              "t3-code": { headers: { Authorization: "Bearer bot" } },
+              executor: { transport: "streamableHttp", url: "https://executor.invalid" },
+              notes: { transport: "stdio", command: "notes" },
+            },
+          });
+        }
+      }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
+  );
+
   it.effect("connects the thread's MCP credential on native start and resume", () =>
     Effect.gen(function* () {
       const sessions = yield* McpProviderSessions.McpProviderSessions;

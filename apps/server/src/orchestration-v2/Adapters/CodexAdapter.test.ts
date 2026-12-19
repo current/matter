@@ -1215,11 +1215,12 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
   );
 
   it.effect.each([
-    { runtimeMode: "full-access" as const, turnIdKind: "present" as const },
-    { runtimeMode: "auto-accept-edits" as const, turnIdKind: "null" as const },
+    { runtimeMode: "full-access" as const, turnIdKind: "present" as const, botScoped: false },
+    { runtimeMode: "full-access" as const, turnIdKind: "present" as const, botScoped: true },
+    { runtimeMode: "auto-accept-edits" as const, turnIdKind: "null" as const, botScoped: false },
   ])(
-    "handles MCP access approvals in $runtimeMode with a $turnIdKind turn id",
-    ({ runtimeMode, turnIdKind }) =>
+    "handles MCP access approvals in $runtimeMode with a $turnIdKind turn id (bot=$botScoped)",
+    ({ runtimeMode, turnIdKind, botScoped }) =>
       Effect.gen(function* () {
         let reply: unknown;
         const { harness, thread } = yield* openCodexHarness({
@@ -1243,10 +1244,22 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
               }),
           },
         });
+        if (botScoped) {
+          yield* (yield* McpProviderSessions.McpProviderSessions).set({
+            environmentId: EnvironmentId.make("environment-codex-mcp"),
+            threadId: harness.defaultThreadId,
+            providerSessionId: "bot-approval",
+            providerInstanceId: ProviderInstanceId.make("codex-max"),
+            endpoint: "http://127.0.0.1:43123/mcp",
+            authorizationHeader: "Bearer test",
+            browserToolsAvailable: false,
+            botScoped,
+          });
+        }
         const turn = yield* thread.startTurn("Read the dashboard in Chrome.", {
           runtimePolicy: { runtimeMode },
         });
-        if (runtimeMode === "full-access") {
+        if (runtimeMode === "full-access" && !botScoped) {
           const terminal = yield* turn.awaitTerminal();
           assert.equal(terminal.status, "completed");
           assert.isEmpty(harness.requests());

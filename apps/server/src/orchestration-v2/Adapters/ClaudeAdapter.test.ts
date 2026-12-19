@@ -591,6 +591,27 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.isUndefined(options.extraArgs?.["dangerously-skip-permissions"]);
   });
 
+  it("isolates bot MCP on fresh and resumed Claude queries without changing coding threads", () => {
+    const input = {
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "bot-mail",
+      resume: false,
+      cwd: "/workspace",
+      settings: { ...AUTO_COMPACT_CLAUDE_SETTINGS, launchArgs: "--mcp-config personal.json" },
+      mcpServers: { "t3-code": { type: "http" as const, url: "https://matter.invalid" } },
+    };
+    for (const resume of [false, true]) {
+      const bot = ClaudeAdapter.makeClaudeQueryOptions({ ...input, resume, botScoped: true });
+      assert.isTrue(bot.strictMcpConfig);
+      assert.equal(bot.env?.ENABLE_CLAUDEAI_MCP_SERVERS, "false");
+      assert.isUndefined(bot.extraArgs?.["mcp-config"]);
+      assert.deepStrictEqual(bot.mcpServers, input.mcpServers);
+    }
+    const chat = ClaudeAdapter.makeClaudeQueryOptions(input);
+    assert.isUndefined(chat.strictMcpConfig);
+    assert.equal(chat.extraArgs?.["mcp-config"], "personal.json");
+  });
+
   it("keeps an unattended turn supervised whatever the launch arguments say", () => {
     const queryPolicy = ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
       ProviderAdapter.ProviderAdapterRuntimePolicy.make({

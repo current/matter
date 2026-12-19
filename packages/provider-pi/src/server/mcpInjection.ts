@@ -287,6 +287,8 @@ export function buildPiRpcLaunch(input: {
     ...launchArgs,
     ...(input.shortLived === true && !launchArgs.includes("--offline") ? ["--offline"] : []),
     // Restrictions must follow launch args so user flags cannot re-enable unattended tools/extensions.
+    // The Matter extension connects directly over HTTP. Pi's own mcp.json is outside bot grants.
+    ...(input.mcpSession?.botScoped && !launchArgs.includes("--no-mcp") ? ["--no-mcp"] : []),
     ...(input.disableExtensions === true ? ["--no-extensions"] : []),
     ...(input.disableTools === true ? ["--no-tools"] : []),
   ];

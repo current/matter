@@ -38,7 +38,7 @@ interface Stamp {
  */
 export function makeBotSessionStamps() {
   const read = new Map<ThreadId, Stamp>();
-  const sessions = new Map<ProviderSessionId, Stamp>();
+  const sessions = new Map<ProviderSessionId, Map<string, Stamp>>();
   const isOlder = (stamp: Stamp) => stamp.pending.size > 0;
   return {
     /** The connections just read for a thread, which its next session opens with. */
@@ -63,11 +63,14 @@ export function makeBotSessionStamps() {
     opened: (threadId: ThreadId, id: ProviderSessionId, fresh: boolean) => {
       const stamp = read.get(threadId);
       read.delete(threadId);
-      const current = fresh ? undefined : sessions.get(id);
-      if (stamp === undefined) {
-        if (fresh) sessions.delete(id);
-      } else if (current?.botId !== stamp.botId) {
-        sessions.set(id, stamp);
+      if (fresh) sessions.delete(id);
+      if (stamp === undefined) return;
+      // A shared app-server can host several bots alongside ordinary threads.
+      const byBot = sessions.get(id) ?? new Map<string, Stamp>();
+      const current = byBot.get(stamp.botId);
+      if (current === undefined) {
+        byBot.set(stamp.botId, stamp);
+        sessions.set(id, byBot);
       } else {
         // A joining thread can use additional servers, but cannot refresh an older rule.
         for (const [server, access] of stamp.access) {
@@ -81,7 +84,10 @@ export function makeBotSessionStamps() {
     /** One connection as a change left it; null once it is removed. */
     changed: (botId: string, server: string, connection: MatterBotConnection | null) => {
       // A change can land between a thread reading its rules and the provider opening.
-      for (const stamp of [...read.values(), ...sessions.values()]) {
+      for (const stamp of [
+        ...read.values(),
+        ...Array.from(sessions.values()).flatMap((group) => [...group.values()]),
+      ]) {
         if (stamp.botId !== botId || !stamp.access.has(server)) continue;
         if (stamp.access.get(server) === accessKey(connection, stamp.perTool))
           stamp.pending.delete(server);
@@ -89,12 +95,12 @@ export function makeBotSessionStamps() {
       }
     },
     isOlder: (id: ProviderSessionId) => {
-      const stamp = sessions.get(id);
-      return stamp !== undefined && isOlder(stamp);
+      return Array.from(sessions.get(id)?.values() ?? []).some(isOlder);
     },
     /** Sessions whose access the bot's rules have since changed; every bot's when none is named. */
     older: (botId?: string) =>
       [...sessions]
+        .flatMap(([id, group]) => Array.from(group.values(), (stamp) => [id, stamp] as const))
         .filter(([, stamp]) => (botId === undefined || stamp.botId === botId) && isOlder(stamp))
         .map(([id, stamp]) => ({ id, botId: stamp.botId, servers: [...stamp.pending] })),
     forget: (id: ProviderSessionId) => {

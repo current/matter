@@ -2757,6 +2757,7 @@ export function makeClaudeQueryOptions(input: {
    * apply, and the process is confined to the memory tools whatever Claude's settings allow.
    */
   readonly ignoreLaunchPermissions?: boolean;
+  readonly botScoped?: boolean;
   /** An admin's managed-mcp.json is on this host (see `CLAUDE_MANAGED_MCP_PATH`). */
   readonly managedMcp?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2784,6 +2785,10 @@ export function makeClaudeQueryOptions(input: {
   } = input.settings === undefined
     ? {}
     : parseCliArgs(input.settings.launchArgs, claudeLaunchArgParseOptions).flags;
+  if (input.botScoped) {
+    delete extraArgs["mcp-config"];
+    delete extraArgs["strict-mcp-config"];
+  }
   // Claude Code overwrites its CLI append text with the SDK's initialize
   // appendSystemPrompt, so launch-argument text has to travel in that value.
   // The CLI puts file text before inline text and trims one trailing newline.
@@ -2837,7 +2842,8 @@ export function makeClaudeQueryOptions(input: {
         };
   // A settings file path cannot take extra keys, so it goes through unchanged.
   const effectiveQuerySettings =
-    (input.toolSearchOverride === undefined &&
+    (!input.botScoped &&
+      input.toolSearchOverride === undefined &&
       aliasOverrideEnv === undefined &&
       autoCompactWindow === undefined) ||
     typeof compactQuerySettings === "string"
@@ -2847,6 +2853,7 @@ export function makeClaudeQueryOptions(input: {
           env: {
             ...compactQuerySettings?.env,
             ...aliasOverrideEnv,
+            ...(input.botScoped ? { ENABLE_CLAUDEAI_MCP_SERVERS: "false" } : {}),
             // Claude Code ranks this env var above the autoCompactWindow setting.
             ...(autoCompactWindow === undefined
               ? {}
@@ -2912,7 +2919,11 @@ export function makeClaudeQueryOptions(input: {
     ...(input.settings?.binaryPath
       ? { pathToClaudeCodeExecutable: input.settings.binaryPath }
       : {}),
-    ...(environment === undefined ? {} : { env: environment }),
+    ...(input.botScoped
+      ? { strictMcpConfig: true, env: { ...environment, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } }
+      : environment === undefined
+        ? {}
+        : { env: environment }),
     ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
     systemPrompt: {
       type: "preset" as const,
@@ -15667,6 +15678,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),
+            botScoped: mcpSession?.botScoped === true,
             ...(mcpOverrides.mcpServers === undefined
               ? {}
               : { mcpServers: mcpOverrides.mcpServers }),
