@@ -52,6 +52,10 @@ function dismissMergeSettlePrompt(threadKey: string, prNumber: number): void {
   for (const listener of listeners) listener();
 }
 
+export function useMergeDismissals() {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
 /** Asks whether to settle a thread whose PR just merged, when the server won't do it itself. */
 export function MatterMergeSettlePrompt(props: {
   environmentId: EnvironmentId;
@@ -65,7 +69,7 @@ export function MatterMergeSettlePrompt(props: {
   const autoSettleOnMerge = useEnvironmentSettings(props.environmentId, (settings) =>
     resolveAutoSettleOnMerge(settings, projectId),
   );
-  const dismissals = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const dismissals = useMergeDismissals();
   const nowMinute = useNowMinute();
   const { settleThread } = useThreadActions();
   if (thread === null) return null;

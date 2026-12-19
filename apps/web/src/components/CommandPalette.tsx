@@ -2145,7 +2145,16 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  actionItems.push(matterAttentionPaletteItem());
+  actionItems.push(matterAttentionPaletteItem(), {
+    kind: "action",
+    value: "action:decision-inbox",
+    title: gt`Decision inbox`,
+    searchTerms: ["needs you", "decisions", "waiting"],
+    icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/needs-you" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

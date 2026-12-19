@@ -1,3 +1,4 @@
+import { DecisionHosts } from "../../decisions/decisionHosts";
 import {
   matterAttentionChats,
   nextAttentionKey,
@@ -28,7 +29,7 @@ let needsYouCount = 0;
 const needsYouListeners = new Set<() => void>();
 
 /** Runs Thread: Next That Needs You, as the shortcut does. */
-export function runNextAttention(): void {
+function runNextAttention(): void {
   cycleAttention?.();
 }
 
@@ -170,7 +171,7 @@ export function MatterAttentionCycling() {
       if (startNewThread === create) startNewThread = null;
     };
   }, []);
-  return null;
+  return <DecisionHosts />;
 }
 
 /** The palette's entry for the same jump; it shows the shortcut and says when nothing waits. */

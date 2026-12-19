@@ -742,7 +742,9 @@ describe("MatterTimelineSidebar", () => {
     );
     expect(current.actions.openThreadMenu).toHaveBeenCalledWith(lastWeek, { x: 80, y: 120 });
 
-    await page.getByRole("button", { name: "Needs you, 1 waiting" }).click();
+    await page.getByRole("button", { name: "View options" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show waiting threads" }).click();
+    await userEvent.keyboard("{Escape}");
     await expect
       .element(page.getByRole("button", { name: "Clear Needs you filter" }))
       .toBeVisible();

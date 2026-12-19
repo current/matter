@@ -15,11 +15,7 @@ import { MATTER_DESIGN_PATH, isMatterDesignPage } from "../../matterDesign/matte
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
 import { useSidebar } from "../../ui/sidebar";
 import { useNavigateToMainApp } from "../mainAppLocation";
-import {
-  runNextAttention,
-  startMatterNewThread,
-  useMatterNeedsYouCount,
-} from "./MatterAttentionCycling.matter";
+import { startMatterNewThread, useMatterNeedsYouCount } from "./MatterAttentionCycling.matter";
 import { CrewRailFaces } from "./MatterCrewBots";
 import { useMatterSidebarMorph } from "./matterSidebarMorph";
 import { useCrewBots } from "./MatterRailParts";
@@ -137,11 +133,11 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
       </RailItem>
       <RailItem
         label={gt`Needs you`}
-        shortcut={shortcutLabelForCommand(keybindings, "thread.nextAttention")}
         spokenLabel={
           needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
         }
-        onClick={runNextAttention}
+        current={pathname === "/needs-you"}
+        onClick={() => void navigate({ to: "/needs-you" })}
       >
         <InboxGlyph data-matter-morph-id="needs" />
         {badgePresence.entries.map((entry) => (

@@ -5,7 +5,8 @@ import {
   type MatterCloudRun,
 } from "@t3tools/client-runtime/matter/cloud-runs";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { matterBotChat } from "@t3tools/client-runtime/matter/timeline-feed";
+import { useDecisionIndex } from "../../decisions/decisionHosts";
+import { matterBotChat, withInboxDecisions } from "@t3tools/client-runtime/matter/timeline-feed";
 import { cloudChatThreadId } from "@t3tools/client-runtime/matter/cloud-chats";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -231,25 +232,32 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   );
   // A chat whose cloud run waits on the user (its agent left it) needs you, as for a subagent.
   // An Orchestrate lead's pending decision needs you too, even while it keeps working.
-  const items = [
-    ...withOrchestratorAsks(
+  const index = useDecisionIndex();
+  const items = withInboxDecisions(
+    [
+      ...withOrchestratorAsks(
+        withCloudRunsNeedingUser(
+          withDescendantWork(listedItems, workingSince),
+          cloudRunList,
+          cloudThreadKey,
+        ),
+        orchestratorSummaries,
+      ),
+      // Cloud sessions that are chats of their own; ones a chat launched nest under it instead.
+      ...cloudChatItems,
+    ],
+    index,
+  );
+  const children = withInboxDecisions(
+    withOrchestratorAsks(
       withCloudRunsNeedingUser(
-        withDescendantWork(listedItems, workingSince),
+        withDescendantWork(childItems, workingSince),
         cloudRunList,
         cloudThreadKey,
       ),
       orchestratorSummaries,
     ),
-    // Cloud sessions that are chats of their own; ones a chat launched nest under it instead.
-    ...cloudChatItems,
-  ];
-  const children = withOrchestratorAsks(
-    withCloudRunsNeedingUser(
-      withDescendantWork(childItems, workingSince),
-      cloudRunList,
-      cloudThreadKey,
-    ),
-    orchestratorSummaries,
+    index,
   );
 
   const closeMobile = () => {

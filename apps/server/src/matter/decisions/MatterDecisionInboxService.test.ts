@@ -1,0 +1,278 @@
+import * as Auth from "../../auth/EnvironmentAuth.ts";
+import { decisionRoutes } from "./matterDecisionsHttp.ts";
+import * as HttpRouter from "effect/http/HttpRouter";
+import { expect, it } from "@effect/vitest";
+import {
+  AuthSessionId,
+  MatterDecision,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import { fixtures } from "../../../../../evals/decision-inbox/cases.ts";
+import * as Sqlite from "../../persistence/Sqlite.ts";
+import { EventSinkV2 } from "../../orchestration-v2/EventSink.ts";
+import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { layer as projectionLayer } from "../../orchestration-v2/ProjectionStore.ts";
+import { layerTest as settingsLayer } from "../../serverSettings.ts";
+import { MatterPredictionRunner } from "../composerPredictions/MatterPredictionRunner.ts";
+import { MatterOrchestratorService } from "../orchestrator/MatterOrchestratorService.ts";
+import { decisionPassage } from "./decisionPolicy.ts";
+import { decisionTask, decisionText } from "./decisionText.ts";
+import { currentSource } from "./decisionGuard.ts";
+import { makeDecisionInbox, setup } from "./MatterDecisionInboxService.ts";
+
+it("filters the entire answer before spending model quota", () => {
+  for (const [id, text, expected] of fixtures) expect(!!decisionPassage(text), id).toBe(expected);
+});
+it("grounds each reply and keeps every list item, including the fifth", () => {
+  const port = decisionPassage(fixtures[0][1])!;
+  const output = {
+    hasDecision: true,
+    headline: port.ask,
+    contextLine: "",
+    options: ["delegate the #59890 port", "wait for upstream"].map((label) => ({
+      label,
+      replyText: label,
+    })),
+    freeformAllowed: true,
+    urgency: "blocking",
+    evidenceIds: [1],
+  };
+  expect(decisionTask(port).codexPrompt).toContain("transcription");
+  expect(decisionText(JSON.stringify(output), port)?.urgency).toBe("optional");
+  for (const patch of [
+    { evidenceIds: [9] },
+    { tool: "send" },
+    { contextLine: "made up" },
+    { options: output.options.map((o) => ({ ...o, recommended: true })) },
+    { options: [output.options[0], { label: "wait for upstream", replyText: "push main" }] },
+  ])
+    expect(decisionText({ ...output, ...patch }, port)).toBeNull();
+  const negated = decisionPassage(fixtures[4][1])!;
+  expect(
+    decisionText(
+      {
+        ...output,
+        headline: negated.ask,
+        options: ["A", "port #41"].map((label) => ({ label, replyText: label })),
+      },
+      negated,
+    ),
+  ).toBeNull();
+  const consequential = decisionPassage("Should I email the client?")!;
+  expect(
+    decisionText({ ...output, headline: consequential.ask, options: [] }, consequential)?.options,
+  ).toEqual([]);
+  const phases = decisionPassage(fixtures[1][1])!;
+  const result = decisionText({ ...output, headline: phases.ask, options: [] }, phases);
+  expect(result?.selectionMode).toBe("multi");
+  expect(result?.options.map((o) => o.replyText)).toEqual(phases.choices);
+  const multiple = decisionPassage(fixtures[5][1])!;
+  expect(
+    decisionText({ ...output, headline: multiple.ask, options: [] }, multiple)?.selectionMode,
+  ).toBe("freeform");
+});
+const thread = ThreadId.make("chat");
+const prompt = "Should I retry?";
+const encode = Schema.encodeEffect(Schema.fromJsonString(MatterDecision));
+const seed = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* setup(sql, 17);
+  yield* sql`CREATE TABLE matter_orchestrator_threads(thread_id TEXT,enabled INTEGER)`;
+  yield* sql`CREATE TABLE matter_orchestrator_asks(thread_id TEXT,message_id TEXT,state TEXT,updated_at TEXT,note TEXT)`;
+  yield* sql`INSERT INTO orchestration_v2_projection_threads(thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
+ VALUES ('chat','project','A','codex','default','default','1','1','{}')`;
+  yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json) VALUES ('run','chat',1,'codex','completed','1','2','{}')`;
+  yield* sql`INSERT INTO orchestration_v2_projection_turn_items(turn_item_id,thread_id,run_id,ordinal,type,status,updated_at,payload_json)
+ VALUES ('item','chat','run',1,'assistant_message','completed','2','{"messageId":"message","text":"Should I retry?","streaming":false}')`;
+  const source = yield* currentSource(sql, thread, "run");
+  if (!source) return yield* Effect.die("missing source");
+  const item: MatterDecision = {
+    id: "test",
+    source: { kind: "prose_decision", runId: "run", itemId: "item" },
+    sourceAnchor: "message",
+    revision: source.revision,
+    rootThreadId: thread,
+    targetThreadId: thread,
+    projectId: ProjectId.make("project"),
+    createdAt: "1",
+    updatedAt: "2",
+    headline: prompt,
+    contextLine: "",
+    sourceExcerpt: prompt,
+    options: [{ id: "yes", label: "Yes", replyText: "Retry once" }],
+    selectionMode: "single",
+    freeformAllowed: true,
+    urgency: "optional",
+    snoozedUntil: null,
+    dismissed: false,
+    pendingDispatch: null,
+    failedDraft: null,
+    allowedActions: ["reply", "snooze", "dismiss"],
+  };
+  const encoded = yield* encode(item);
+  yield* sql`INSERT INTO matter_decision_extractions VALUES('chat','run',${source.revision},1,${encoded})`;
+  return { sql, item };
+});
+it.layer(Sqlite.layerMemory)("host", (it) => {
+  it.effect(
+    "keeps the watermark and reservations through restart, arbitrates undo, rechecks freshness and restores failed drafts",
+    () =>
+      Effect.gen(function* () {
+        const { sql, item } = yield* seed;
+        const sent: string[] = [];
+        let modelCalls = 0;
+        const deps = Layer.mergeAll(
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- simulate a restart at a newer watermark without delivering any historical events
+          Layer.mock(EventSinkV2)({
+            latestSequence: () => Effect.succeed(90),
+            stream: () => Stream.empty,
+          }),
+          projectionLayer.pipe(
+            Layer.provide(NodeCrypto.layerDigest),
+            Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+          ),
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the isolated SQLite fixture owns the ask tables and needs a silent ledger stream
+          Layer.mock(MatterOrchestratorService)({ changes: Stream.empty }),
+          settingsLayer({ decisionInboxProseExtractionEnabled: true }),
+          Layer.succeed(MatterPredictionRunner, {
+            routes: () =>
+              Effect.succeed([
+                {
+                  kind: "claude",
+                  instanceId: ProviderInstanceId.make("claudeAgent"),
+                  model: "claude-sonnet-5-5",
+                },
+              ] as const),
+            run: () =>
+              Effect.sync(() => {
+                modelCalls++;
+                return null;
+              }),
+          }),
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- simulate dispatch returning without a committed receipt across two host lifetimes
+          Layer.mock(OrchestratorV2)({
+            dispatch: (command) =>
+              Effect.sync(() => {
+                if (command.type === "message.dispatch") sent.push(command.text);
+                return { sequence: 1, storedEvents: [] };
+              }),
+          }),
+        );
+        const start = makeDecisionInbox.pipe(Effect.provide(deps));
+        // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- supply principals with narrow scopes to the real HTTP handlers without running an auth server
+        const auth = Layer.mock(Auth.EnvironmentAuth)({
+          authenticateHttpRequest: ({ headers }) =>
+            !headers.authorization
+              ? Effect.fail(new Auth.ServerAuthMissingCredentialError())
+              : Effect.succeed({
+                  sessionId: AuthSessionId.make("test"),
+                  subject: "test",
+                  method: "bearer-access-token" as const,
+                  scopes:
+                    headers.authorization === "reader"
+                      ? ["orchestration:read"]
+                      : ["orchestration:read", "orchestration:operate"],
+                }),
+        });
+        const { handler, dispose } = HttpRouter.toWebHandler(
+          decisionRoutes.pipe(
+            Layer.provide(deps),
+            Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+            Layer.provideMerge(auth),
+          ),
+          { disableLogger: true },
+        );
+        yield* Effect.addFinalizer(() => Effect.promise(dispose));
+        const request = (path: string, authorization: string, body?: string) =>
+          Effect.promise(() =>
+            handler(
+              new Request("http://localhost/api/mattr/decisions" + path, {
+                headers: { authorization, "content-type": "application/json" },
+                ...(body ? { method: "POST", body } : {}),
+              }),
+            ),
+          );
+        expect((yield* request("/events", "")).status).toBe(401);
+        expect((yield* request("/test/actions", "reader", "{}")).status).toBe(403);
+        expect((yield* request("/test/actions", "operator", '{"action":"approve"}')).status).toBe(
+          400,
+        );
+        const events = yield* request("/events", "reader");
+        expect(events.headers.get("content-type")).toContain("text/event-stream");
+        const reader = events.body!.getReader();
+        const chunk = yield* Effect.promise(() => reader.read());
+        expect(new TextDecoder().decode(chunk.value)).toMatch(/^data: [0-9]+/);
+        yield* Effect.promise(() => reader.cancel());
+        const response = yield* request("", "reader");
+        expect(yield* Effect.promise(() => response.json())).toMatchObject({
+          decisions: [{ allowedActions: ["open"] }],
+        });
+        yield* Effect.promise(dispose);
+        const reply = {
+          action: "reply",
+          optionIds: ["yes"],
+          revision: item.revision,
+          actionId: "1",
+        } as const;
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const inbox = yield* start;
+            expect(yield* sql`SELECT sequence FROM matter_decision_cursor`).toEqual([
+              { sequence: 17 },
+            ]);
+            for (const action of ["snooze", "unsnooze", "dismiss", "restore"] as const)
+              expect(
+                yield* inbox.act(item.id, { action, revision: item.revision, actionId: action }),
+              ).toBe(true);
+            expect(yield* inbox.act(item.id, reply)).toBe(true);
+            expect(yield* inbox.act(item.id, { ...reply, actionId: "other" })).toBe(false);
+            const pendingId = (yield* inbox.read).decisions[0]!.pendingDispatch!.id;
+            expect(
+              yield* inbox.act(item.id, {
+                action: "undo",
+                revision: item.revision,
+                actionId: "2",
+                pendingId,
+              }),
+            ).toBe(true);
+            yield* TestClock.adjust("6 seconds");
+            expect(sent).toEqual([]);
+            expect(yield* inbox.act(item.id, { ...reply, actionId: "3" })).toBe(true);
+          }),
+        );
+        const inbox = yield* start;
+        yield* TestClock.adjust(4999);
+        expect(sent).toEqual([]);
+        yield* TestClock.adjust(1);
+        expect(sent).toEqual(["Retry once"]);
+        expect((yield* inbox.read).decisions[0]?.failedDraft).toBe("Retry once");
+        expect(yield* inbox.act(item.id, { ...reply, actionId: "4" })).toBe(true);
+        const pendingId = (yield* inbox.read).decisions[0]!.pendingDispatch!.id;
+        expect(
+          yield* inbox.act(item.id, {
+            action: "send_now",
+            revision: item.revision,
+            actionId: "5",
+            pendingId,
+          }),
+        ).toBe(true);
+        yield* TestClock.adjust(1);
+        expect(sent).toHaveLength(2);
+        yield* inbox.act(item.id, { ...reply, actionId: "6" });
+        yield* sql`UPDATE orchestration_v2_projection_threads SET archived_at='3' WHERE thread_id='chat'`;
+        yield* TestClock.adjust(5000);
+        expect(sent).toHaveLength(2);
+        expect((yield* inbox.read).decisions).toEqual([]);
+        expect(modelCalls).toBe(0);
+      }),
+  );
+});

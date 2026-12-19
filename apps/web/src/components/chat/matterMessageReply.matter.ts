@@ -153,7 +153,9 @@ export function useMatterMessageReveal(input: {
       return;
     }
     const rowIndex = currentRows.findIndex(
-      (row) => row.kind === "message" && row.message.id === request.messageId,
+      (row) =>
+        (row.kind === "message" && row.message.id === request.messageId) ||
+        (row.kind === "event" && String(row.projectedItem.item.id) === request.messageId),
     );
     if (rowIndex === -1) {
       // A chat opened for the reveal has no rows until its thread loads; wait for them.

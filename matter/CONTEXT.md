@@ -38,6 +38,10 @@ Upstream's `AGENTS.md` and `docs/internals/` still apply to the code itself.
 
 The iMessage channel binds a bot to an explicitly enrolled Mac and allowed handles. The host pulls new text over its environment link. Only the Mac reads Messages or sends Apple events. An uncertain send stays recorded so a replay cannot send it twice.
 
+## Decision inbox
+
+Needs you on web and desktop combines host decisions with native attention. The host starts at the current event watermark. Prose extraction is opt-in per host, uses one eligible prediction route, and never backfills earlier chats. Only prose replies have a durable five-second Undo window. The normal orchestration transaction rechecks the source before starting a turn. Structured requests, secure input and bot actions remain with their native owners.
+
 ## Branding
 
 - Copy: `matter/rebrand.ts` rewrites "T3 Code" → "Matter", "T3 Connect" → "Matter Connect", standalone app-level "T3" phrases ("T3 thread(s)", "T3 server", "T3 desktop", "T3 home", "T3 process", "T3 tool", "T3%20Code", etc., keeping external third-party names like "T3 Code for GitHub" and "T3 Chat" intact), and thread lifecycle terminology (upstream's thread "Archive" → "Hide"/"Hidden", upstream's "Settle" → "Archive"/"Archived", leaving ZIP and project archives intact) at build time in the web bundle (`apps/web/src`, `packages/*/src`) and in the desktop app's `msg` copy (`msg("…")`, `` msg`…` ``, `` msg({ context })`…` ``) and i18n catalogs, plus runtime server error strings via `packages/client-runtime/src/errors/translatable.ts`. Terminology reaches GT messages only: `msg("…")`, the literal text of `` gt`…` ``/`` msg`…` ``/`` part`…` `` and their `({ context })` forms, string branches of `plural`/`select`, and `<T>` text, never code in `${…}`; a `context` naming a project skips Archive→Hide. Templates are found with the oxc parser `vite-plus` ships, not regexes. Don't hand-edit upstream strings; extend the plugin instead. Tests skip it (`VITEST`), so tests keep asserting upstream English.

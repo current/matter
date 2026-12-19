@@ -3,6 +3,7 @@ import {
   isMatterBotTopicThreadId,
   matterBotFamilyBotId,
   matterBotMainThreadId,
+  type MatterDecision,
   type ProviderDriverKind,
   type ProviderInteractionMode,
   type ScopedThreadRef,
@@ -817,4 +818,36 @@ export function shortTimelineBranchLabel(branch: string, projectName: string | n
     return withoutWorktree.slice(slug.length + 1) || trimmed;
   }
   return withoutWorktree || trimmed;
+}
+
+/** Overlay per-source state before counting, so a second question never adds another conversation. */
+export function withInboxDecisions<T extends MatterThreadItem>(
+  items: readonly T[],
+  decisions: ReadonlyMap<string, readonly MatterDecision[]>,
+): readonly T[] {
+  if (!decisions.size) return items;
+  return items.map((item) => {
+    const rows = decisions.get(item.key);
+    if (!rows?.length || item.botId) return item;
+    const active = rows.filter((d) => !d.snoozedUntil && !d.dismissed && !d.pendingDispatch);
+    const waiting = rows.some((d) =>
+      ["user_input", "approval", "link_request", "secret_request", "proposed_plan"].includes(
+        d.source.kind,
+      ),
+    );
+    const quiet = waiting && !active.length;
+    return {
+      ...item,
+      decisions:
+        active.length +
+        (rows.some((d) => d.source.kind === "orchestrate_wait") ? 0 : (item.decisions ?? 0)),
+      ...(quiet && item.attention === "needs"
+        ? { attention: "idle" as const, needsKind: null }
+        : {}),
+      ...(!active.length &&
+      rows.some((d) => d.source.kind === "failed_run" || d.source.kind === "prose_decision")
+        ? { unread: false }
+        : {}),
+    };
+  });
 }

@@ -16,6 +16,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -66,6 +67,7 @@ export class MatterOrchestratorService extends Context.Service<
     readonly get: (
       threadId: string,
     ) => Effect.Effect<MatterOrchestratorThreadState, MatterOrchestratorError>;
+    readonly changes?: Stream.Stream<void>;
     readonly setEnabled: (
       threadId: string,
       enabled: boolean,
@@ -127,6 +129,7 @@ const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const changes = yield* PubSub.sliding<void>(1);
   const events = yield* EventSink.EventSinkV2;
   const threads = yield* Threads.ThreadManagementService;
 
@@ -173,6 +176,7 @@ const make = Effect.gen(function* () {
             THEN excluded.since ELSE matter_orchestrator_threads.since END,
           enabled = excluded.enabled, updated_at = excluded.updated_at`;
       setMatterOrchestratorThread(threadId, enabled);
+      yield* PubSub.publish(changes, undefined);
     },
     (effect, threadId) => effect.pipe(Effect.mapError(storeFailed), Effect.andThen(get(threadId))),
   );
@@ -229,6 +233,7 @@ const make = Effect.gen(function* () {
     yield* sql`UPDATE matter_orchestrator_asks SET state=${next.state}, task_id=${next.task_id},
         child_thread_id=${next.child_thread_id}, note=${next.note}, updated_at=${next.updated_at}
       WHERE message_id=${messageId}`.pipe(Effect.mapError(storeFailed));
+    yield* PubSub.publish(changes, undefined);
     return toAsk(next);
   });
 
@@ -361,7 +366,14 @@ const make = Effect.gen(function* () {
   yield* follow.pipe(Effect.retry(Schedule.spaced("5 seconds")), Effect.forkScoped);
   yield* reminders.pipe(Effect.forkScoped);
 
-  return { get, setEnabled, enabledThreadIds, threadSummaries, updateAsk };
+  return {
+    changes: Stream.fromPubSub(changes),
+    get,
+    setEnabled,
+    enabledThreadIds,
+    threadSummaries,
+    updateAsk,
+  };
 });
 
 export const layer = Layer.effect(MatterOrchestratorService, make);

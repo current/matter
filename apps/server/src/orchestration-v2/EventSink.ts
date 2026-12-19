@@ -1,3 +1,4 @@
+import { currentSource, type DecisionGuard } from "../matter/decisions/decisionGuard.ts";
 import {
   CommandId,
   type OrchestrationV2Run,
@@ -266,6 +267,7 @@ export interface EventSinkV2Shape {
       readonly threadId: ThreadId;
       readonly clearedRemoteTaskIds: ReadonlyArray<NodeId>;
     };
+    readonly decisionGuard?: DecisionGuard;
     readonly matterBotModelChange?: {
       readonly review: BotModelReview;
       readonly expected: ProjectionStore.ProjectionThreadProviderContext;
@@ -1193,6 +1195,18 @@ const layerBase: Layer.Layer<
             }
           }
 
+          if (input.decisionGuard) {
+            const guard = input.decisionGuard;
+            const source = yield* currentSource(sql, input.threadId, guard.runId);
+            if (
+              source?.revision !== guard.revision ||
+              !input.events.some(
+                (event) => event.type === "run.created" && event.payload.status !== "queued",
+              )
+            ) {
+              return yield* new EventSinkRequestPending({ kind: "unverified" });
+            }
+          }
           const change = input.matterBotModelChange;
           if (input.refuseWhileRequestPendingIn !== undefined || change !== undefined) {
             const guard = input.refuseWhileRequestPendingIn ?? {

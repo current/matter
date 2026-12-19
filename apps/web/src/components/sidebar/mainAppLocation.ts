@@ -21,6 +21,7 @@ export function isAppModalPage(pathname: string) {
     pathname === "/usage" ||
     pathname === "/usage/" ||
     pathname === "/tasks" ||
+    pathname === "/needs-you" ||
     isCrewPage(pathname) ||
     isMatterDesignPage(pathname)
   );

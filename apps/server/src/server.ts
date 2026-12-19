@@ -1,3 +1,4 @@
+import { layerMatterDecisions } from "./matter/decisions/matterDecisionsHttp.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -1084,6 +1085,7 @@ const layerMakeRoutes = Layer.mergeAll(
     MatterBotDiscordHttp.layer,
     layerMatterTasks,
     layerMatterOrchestrator,
+    layerMatterDecisions.pipe(Layer.provide(ProjectionStoreV2.layer)),
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     layerMatterLiveStatus.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,

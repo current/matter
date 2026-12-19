@@ -1,3 +1,8 @@
+import { makeDecisionInbox } from "../matter/decisions/MatterDecisionInboxService.ts";
+import { MatterPredictionRunner } from "../matter/composerPredictions/MatterPredictionRunner.ts";
+import { MatterOrchestratorService } from "../matter/orchestrator/MatterOrchestratorService.ts";
+import { layerTest as settingsLayer } from "../serverSettings.ts";
+import { decisionGuard, currentSource } from "../matter/decisions/decisionGuard.ts";
 import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";
@@ -2817,7 +2822,7 @@ const raiseRequest = (threadId: ThreadId, name: string, kind: "command" | "user_
 const giveRun = (
   threadId: ThreadId,
   name: string,
-  status: "running" | "failed" | "queued",
+  status: "running" | "failed" | "queued" | "completed",
   ordinal = 1,
 ) =>
   Effect.gen(function* () {
@@ -2841,7 +2846,7 @@ const giveRun = (
         status,
         requestedAt: now,
         startedAt: status === "queued" ? null : now,
-        completedAt: status === "failed" ? now : null,
+        completedAt: status === "failed" || status === "completed" ? now : null,
         ...(status === "queued" ? { queueHeld: true } : {}),
         checkpointId: null,
         contextHandoffId: null,
@@ -4575,4 +4580,121 @@ it.effect(
       assert.deepEqual(warnings, []);
     }).pipe(Effect.provide(layer));
   },
+);
+
+it.effect(
+  "rejects an outdated decision inside the message transaction and accepts the current revision once",
+  () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("thread:decision");
+      yield* createSpokenThread(threadId, "decision");
+      yield* giveRun(threadId, "decision", "completed");
+      const sql = yield* SqlClient.SqlClient;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const sink = yield* EventSink.EventSinkV2;
+      const now = yield* DateTime.now;
+      const runId = RunId.make("run:decision");
+      const answer = (text: string) =>
+        sink.write({
+          events: [
+            {
+              type: "turn-item.updated",
+              id: EventId.make(text),
+              threadId,
+              occurredAt: now,
+              payload: {
+                type: "assistant_message",
+                id: TurnItemId.make("answer"),
+                threadId,
+                runId,
+                ordinal: 1,
+                messageId: MessageId.make("answer"),
+                text,
+                streaming: false,
+                phase: "final_answer",
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                status: "completed",
+                title: null,
+                startedAt: now,
+                completedAt: now,
+                updatedAt: now,
+              },
+            },
+          ],
+        });
+      yield* sql`CREATE TABLE matter_orchestrator_threads(thread_id TEXT,enabled INTEGER)`;
+      yield* sql`CREATE TABLE matter_orchestrator_asks(thread_id TEXT,message_id TEXT,state TEXT,updated_at TEXT,note TEXT)`;
+      const calls: string[] = [];
+      const inbox = yield* makeDecisionInbox.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            settingsLayer({ decisionInboxProseExtractionEnabled: true }),
+            // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- this host has no ledger changes during the two revisions
+            Layer.mock(MatterOrchestratorService)({ changes: Stream.empty }),
+            Layer.succeed(MatterPredictionRunner, {
+              routes: () => Effect.succeed([{ kind: "codex", instanceId, model: "mini" }] as const),
+              run: ({ task }) =>
+                Effect.sync(() => {
+                  calls.push(task.prompt);
+                  return JSON.stringify({
+                    hasDecision: true,
+                    evidenceIds: [1],
+                    headline: "Should I wait?",
+                    contextLine: "",
+                    options: [],
+                    freeformAllowed: true,
+                    urgency: "optional",
+                  });
+                }),
+            }),
+          ),
+        ),
+      );
+      const published = yield* inbox.changes.pipe(
+        Stream.drop(1),
+        Stream.take(2),
+        Stream.runCollect,
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      const queued = yield* inbox.changes.pipe(
+        Stream.drop(1),
+        Stream.runHead,
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      yield* answer("Should I wait?");
+      yield* Fiber.join(queued);
+      yield* TestClock.adjust(350);
+      yield* Fiber.join(published);
+      assert.deepEqual(calls, ['[[1,"Should I wait?"]]']);
+      const extracted = (yield* inbox.read).decisions[0];
+      assert.deepEqual(
+        extracted?.options.map((o) => o.replyText),
+        ["Yes", "No"],
+      );
+      const first = yield* currentSource(sql, threadId, runId);
+      assert.isNotNull(first);
+      const send = spokenSend(threadId, "decision-reply");
+      const dispatch = (revision: string) =>
+        orchestrator
+          .dispatch(send)
+          .pipe(
+            Effect.provideService(decisionGuard, { commandId: send.commandId, runId, revision }),
+          );
+      yield* answer("Should I port it?");
+      assert.deepEqual((yield* inbox.read).decisions, []);
+      yield* Effect.flip(dispatch(first!.revision));
+      assert.lengthOf(
+        yield* sql`SELECT 1 FROM orchestration_command_receipts WHERE command_id=${send.commandId}`,
+        0,
+      );
+      const current = yield* currentSource(sql, threadId, runId);
+      assert.isNotNull(current);
+      yield* dispatch(current!.revision);
+      assert.isTrue((yield* dispatch(current!.revision)).replayed);
+      assert.isNull(yield* currentSource(sql, threadId, runId));
+    }).pipe(Effect.provide(layerTest)),
 );

@@ -312,6 +312,10 @@
       "types": "./src/matter/botWatch.ts",
       "default": "./src/matter/botWatch.ts"
     },
+    "./matter/decision-inbox": {
+      "types": "./src/matter/decisionInbox.ts",
+      "default": "./src/matter/decisionInbox.ts"
+    },
     "./matter/timeline-feed": {
       "types": "./src/matter/timelineFeed.ts",
       "default": "./src/matter/timelineFeed.ts"

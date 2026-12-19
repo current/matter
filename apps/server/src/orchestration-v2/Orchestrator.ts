@@ -1,3 +1,4 @@
+import { decisionGuard } from "../matter/decisions/decisionGuard.ts";
 import type { PendingRequest } from "../matter/requestWaiting.ts";
 import { AccountFallback } from "./CommandPolicy.ts";
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
@@ -19653,6 +19654,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         storedEvents: [],
       } satisfies OrchestratorV2DispatchResult;
     }
+    const decision = command.type === "message.dispatch" ? yield* decisionGuard : null;
     const acceptedAt = plan.events.at(-1)?.occurredAt ?? (yield* DateTime.now);
     const committed = yield* eventSink
       .commitCommand({
@@ -19660,6 +19662,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: commandThreadId(command),
         commandType: command.type,
         acceptedAt,
+        ...(decision?.commandId === command.commandId ? { decisionGuard: decision } : {}),
         ...(review && reviewed ? { matterBotModelChange: { review, expected: reviewed } } : {}),
         events:
           cancelledTask === undefined

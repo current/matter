@@ -1443,24 +1443,16 @@ export function MatterTimelineSidebar({
             <SearchGlyph data-matter-morph-id="search" />
           </button>
         </MatterTip>
-        <MatterTip
-          label={
-            filter === "needs"
-              ? gt`Show all threads`
-              : needsCount > 0
-                ? gt`Show only what needs you`
-                : gt`Nothing needs you`
-          }
-        >
+        <MatterTip label={gt`Needs you`}>
           <button
             type="button"
             className="mts-ib"
             aria-label={
               needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
             }
-            aria-pressed={filter === "needs"}
+            aria-pressed={pathname === "/needs-you"}
             data-has-needs={needsCount > 0 ? "" : undefined}
-            onClick={() => setFilter((current) => (current === "needs" ? "all" : "needs"))}
+            onClick={() => go(() => void navigate({ to: "/needs-you" }))}
           >
             <InboxGlyph data-matter-morph-id="needs" />
           </button>
@@ -1660,6 +1652,18 @@ export function MatterTimelineSidebar({
               <MenuPrimitive.GroupLabel className="mk-menu-label">
                 {gt({ context: "heading over what the thread list includes" })`Show`}
               </MenuPrimitive.GroupLabel>
+              <MenuPrimitive.CheckboxItem
+                className="mk-menu-item"
+                checked={filter === "needs"}
+                onCheckedChange={(checked: boolean) => setFilter(checked ? "needs" : "all")}
+              >
+                <span className="inline-flex size-3.5 items-center justify-center">
+                  <MenuPrimitive.CheckboxItemIndicator>
+                    <CheckIcon aria-hidden className="mk-menu-check" />
+                  </MenuPrimitive.CheckboxItemIndicator>
+                </span>
+                <span className="mk-menu-text">{gt`Show waiting threads`}</span>
+              </MenuPrimitive.CheckboxItem>
               <MenuPrimitive.CheckboxItem
                 className="mk-menu-item"
                 checked={showSubagents}
