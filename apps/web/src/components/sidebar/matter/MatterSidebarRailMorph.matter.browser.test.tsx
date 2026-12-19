@@ -26,6 +26,8 @@ import { resetAddonStoreForTests } from "../../../addons/addonStore";
 import { AppAtomRegistryProvider } from "../../../rpc/atomRegistry";
 import type { SidebarProjectSnapshot } from "../../../sidebarProjectGrouping";
 import { makeThreadFixture } from "../../../test-fixtures";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../../workspaceTitlebar";
+import { WorkspacePageHeader } from "../../WorkspacePageHeader";
 import { resetBotsStoreForTests } from "../../bots/botsStore";
 import { resetClaudeCloudStoreForTests } from "../../cloud/claudeCloudStore";
 import { StatusBarLead } from "../../matter/statusbar/MatterStatusBar";
@@ -50,6 +52,7 @@ vi.mock(
   },
 );
 
+import { SidebarChromeHeader } from "../SidebarChrome";
 import { MatterAttentionCycling } from "./MatterAttentionCycling.matter";
 import { MatterSidebarRailContent } from "./MatterSidebarRail";
 import { MatterTimelineSidebar } from "./MatterTimelineSidebar";
@@ -218,10 +221,12 @@ function createSidebarModel(): MatterSidebarModel {
 function MorphHarness({
   defaultOpen = true,
   withStatusBar = false,
+  withTitlebar = false,
   onReady,
 }: {
   defaultOpen?: boolean;
   withStatusBar?: boolean;
+  withTitlebar?: boolean;
   onReady: (api: { setOpen: (next: boolean) => void }) => void;
 }) {
   const [model] = useState(createSidebarModel);
@@ -233,7 +238,12 @@ function MorphHarness({
         className="h-dvh! min-h-0!"
         style={{ "--sidebar-width": "256px" } as CSSProperties}
       >
-        <MorphHarnessInner model={model} withStatusBar={withStatusBar} onReady={onReady} />
+        <MorphHarnessInner
+          withTitlebar={withTitlebar}
+          model={model}
+          withStatusBar={withStatusBar}
+          onReady={onReady}
+        />
       </SidebarProvider>
     </AppAtomRegistryProvider>
   );
@@ -242,10 +252,12 @@ function MorphHarness({
 function MorphHarnessInner({
   model,
   withStatusBar,
+  withTitlebar,
   onReady,
 }: {
   model: MatterSidebarModel;
   withStatusBar: boolean;
+  withTitlebar: boolean;
   onReady: (api: { setOpen: (next: boolean) => void }) => void;
 }) {
   const { open, setOpen } = useSidebar();
@@ -257,11 +269,44 @@ function MorphHarnessInner({
           className="relative flex min-h-0 flex-1 flex-col"
           data-matter-sidebar-layout="timeline"
         >
-          <div className="h-[38px] shrink-0" data-matter-chrome-header="" />
+          {withTitlebar ? (
+            <SidebarChromeHeader isElectron />
+          ) : (
+            <div className="h-[38px] shrink-0" data-matter-chrome-header="" />
+          )}
           <MatterTimelineSidebar model={model} />
         </div>
       </Sidebar>
+      {withTitlebar ? (
+        <div
+          className="fixed top-0 left-0 z-40 w-(--sidebar-width)"
+          data-matter-collapsed-header=""
+          data-state={open ? "open" : "closed"}
+          inert={open}
+        >
+          <SidebarChromeHeader isElectron />
+        </div>
+      ) : null}
       <SidebarInset>
+        {withTitlebar ? (
+          <>
+            <header
+              data-chat-header
+              className={`flex px-5 ${COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS}`}
+            >
+              <span>Matter / Polish sidebar morph</span>
+            </header>
+            <WorkspacePageHeader electron>
+              <span>Tasks</span>
+            </WorkspacePageHeader>
+            <div
+              data-right-panel-tabbar
+              className={`flex pl-2 ${COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS}`}
+            >
+              <span>Preview</span>
+            </div>
+          </>
+        ) : null}
         <div className="p-4">Main content</div>
       </SidebarInset>
       <MatterAttentionCycling />
@@ -337,6 +382,86 @@ async function flushMicrotasks() {
 }
 
 describe("MatterSidebarRail shared-element FLIP morph", () => {
+  it("keeps titlebar content clear of stationary history buttons across toggles and reversals", async () => {
+    await page.viewport(1200, 800);
+    using _env = stubCrewServer([]);
+    let control: { setOpen: (next: boolean) => void } | null = null;
+    await using screen = await render(
+      <MorphHarness
+        withTitlebar
+        onReady={(api) => {
+          control = api;
+        }}
+      />,
+      { router: "/tasks" },
+    );
+    const wrapper = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')!;
+    wrapper.style.setProperty("--workspace-controls-left", "89px");
+    wrapper.style.setProperty("--panel-animation-duration", "260ms");
+    const titles = Array.from(
+      wrapper.querySelectorAll(
+        "main :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) > span",
+      ),
+    );
+    const buttons = Array.from(wrapper.querySelectorAll("[data-matter-history-controls] > button"));
+    const historyRects = () =>
+      buttons
+        .filter((button) =>
+          button.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        )
+        .map((button) => button.getBoundingClientRect());
+    const history = historyRects();
+    expect(history).toHaveLength(2);
+    expect(titles).toHaveLength(3);
+
+    const positions = () => titles.map((title) => title.getBoundingClientRect().left);
+    const expanded = positions();
+    const toggle = async (open: boolean) => {
+      await act(async () => {
+        control!.setOpen(open);
+      });
+    };
+    await toggle(false);
+    finishAllAnimations(wrapper);
+    await flushMicrotasks();
+    const collapsed = positions();
+
+    const glide = async (open: boolean, until = 260) => {
+      const start = positions();
+      let previous = start;
+      const target = open ? expanded : collapsed;
+      await toggle(open);
+      for (const ms of [0, 16, 33, 50, 85, 120, 180, 230, 260]) {
+        if (ms > until) break;
+        seekAllAnimations(wrapper, ms);
+        const visible = historyRects();
+        expect(visible.map((rect) => rect.left)).toEqual(history.map((rect) => rect.left));
+        const current = positions();
+        current.forEach((left, i) => {
+          expect(left).toBeGreaterThan(visible[1]!.right);
+          expect(left).toBeGreaterThanOrEqual(Math.min(start[i]!, target[i]!) - 2);
+          expect(left).toBeLessThanOrEqual(Math.max(start[i]!, target[i]!) + 2);
+          if (ms === 0) expect(left).toBeCloseTo(start[i]!, 1);
+          // Each of the three lengths is independently rounded to layout pixels.
+          const direction = Math.sign(target[i]! - start[i]!);
+          expect((left - previous[i]!) * direction).toBeGreaterThanOrEqual(-0.05);
+        });
+        previous = current;
+      }
+      await flushMicrotasks();
+      if (until === 260) expect(positions()).toEqual(target);
+    };
+
+    await glide(true);
+    await glide(false, 50);
+    await glide(true);
+    wrapper.dataset.panelAnimations = "true";
+    await glide(false);
+    await glide(true, 120);
+    await glide(false);
+    expect(titles.flatMap((title) => title.parentElement!.getAnimations())).toHaveLength(0);
+  });
+
   it("glides shared icons from open-sidebar coordinates to rail coordinates on collapse and reverses on expand with zero duplicate visible glyphs", async () => {
     await page.viewport(1200, 800);
     using _env = stubCrewServer([]);

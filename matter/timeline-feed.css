@@ -28,16 +28,6 @@ html[data-matter-shell-material]:not([data-matter-shell-material="solid"]):not(.
   scroll-padding-block: 16px;
 }
 
-/* sidebar.css hides the titlebar wordmark; back and forward then start where it did. */
-@media (min-width: 768px) {
-  [data-slot="sidebar-inner"]
-    [data-matter-sidebar-layout="timeline"]
-    .drag-region
-    div:has(> button > svg.lucide-arrow-left) {
-    margin-inline-start: var(--workspace-titlebar-content-left);
-  }
-}
-
 .mts.mlf .mts-so[data-popup-open] {
   background: var(--mts-hover);
   color: var(--mts-ink);

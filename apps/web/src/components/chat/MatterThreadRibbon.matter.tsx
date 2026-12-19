@@ -374,9 +374,10 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
       const contentRight = headerRect.right - paddingRight;
       const controlsInset = controlsVisible ? Math.max(0, contentRight - controlsRect.left + 8) : 0;
       root.style.setProperty("--matter-ribbon-controls-inset", `${controlsInset}px`);
-      const availableWidth = Math.max(
-        0,
-        header.clientWidth - paddingLeft - paddingRight - controlsInset,
+      // Width and padding animate together. Rounding only the width (clientWidth) can
+      // briefly drop a chip at a density breakpoint, then bring it straight back.
+      const availableWidth = Math.round(
+        headerRect.width - paddingLeft - paddingRight - controlsInset,
       );
       setDensity(resolveMatterRibbonDensity(availableWidth));
     };

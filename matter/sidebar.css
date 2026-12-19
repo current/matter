@@ -96,15 +96,14 @@ html[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mfs 
   flex: none;
 }
 
-/* The brand row replaces the titlebar wordmark, so the titlebar keeps only its controls. */
-/* The header is the host's first child; web and the PWA render it without .drag-region. Electron
-   uses hash history, so its home link's href ends in "#/" rather than being "/". */
-[data-matter-sidebar-layout] > :first-child :is(a[href="/"], a[href$="#/"]) {
+/* Timeline has its own brand menu. In Electron keep the hidden wordmark's width so both
+   copies of the titlebar put the history buttons in exactly the same place. */
+[data-matter-sidebar-layout] > :first-child:not(.drag-region) :is(a[href="/"], a[href$="#/"]) {
   display: none !important;
 }
 
-[data-matter-sidebar-layout] > :first-child :is(a[href="/"], a[href$="#/"]) + div {
-  margin-inline-start: var(--workspace-titlebar-content-left);
+[data-matter-sidebar-layout] > .drag-region :is(a[href="/"], a[href$="#/"]) {
+  visibility: hidden;
 }
 
 .mfs-wn {

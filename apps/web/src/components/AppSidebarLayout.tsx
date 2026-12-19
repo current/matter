@@ -476,6 +476,7 @@ export function AppSidebarLayout({
   const sidebarProviderStyle = {
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
+    "--matter-brand-width": `${brandWidth}px`,
     ...windowControlsInsetStyle,
   } as CSSProperties;
 

@@ -13,38 +13,6 @@
     --matter-rail-width: var(--matter-frame-titlebar);
   }
 
-  /* The card's left edge moves between the open sidebar's width and the rail's: the sidebar gap
-     shrinks while this margin grows, both on the sidebar's curve (shell.css). Drag previews share
-     the same collapsed rail reservation so releasing a resize drag never snaps by 38px. */
-  [data-matter-rail-host]:is(
-      [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"]),
-      [data-sidebar-drag-state="collapsed"]
-    )[data-slot="sidebar-wrapper"]
-    > main:where([data-slot="sidebar-inset"]) {
-    margin-inline-start: var(--matter-rail-width);
-  }
-
-  /* The headers' titlebar inset is measured from the card, which now starts at the rail, so it
-     shrinks by the rail's extra width to keep titles clear of the same titlebar controls. The
-     same states as shell.css's two rules, so a toggle still doesn't change it. */
-  [data-matter-rail-host][data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
-    > main:where([data-slot="sidebar-inset"])
-    :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
-    --workspace-titlebar-content-left: calc(
-      238px - var(--matter-rail-width) + var(--matter-shell-gap)
-    );
-  }
-
-  @media (min-width: 48rem) {
-    [data-matter-rail-host][data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state="collapsed"])
-      > main:where([data-slot="sidebar-inset"])
-      :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
-      --workspace-titlebar-content-left: calc(
-        238px - var(--matter-rail-width) + var(--matter-shell-gap)
-      );
-    }
-  }
-
   /* Upstream's drag-to-restore handle sits on the card's edge, past the rail's buttons. */
   [data-matter-rail-host] > [data-slot="sidebar-restore-edge"] {
     left: calc(var(--matter-rail-width) - 4px);
@@ -216,6 +184,9 @@
   [data-matter-rail-host]:is([data-sidebar-drag-state], [data-matter-drag-settling])
     > main:where([data-slot="sidebar-inset"]),
   [data-matter-rail-host][data-matter-drag-settling]
+    > main:where([data-slot="sidebar-inset"])
+    :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]),
+  [data-matter-rail-host][data-matter-drag-settling]
     [data-slot="sidebar"][data-side="left"]
     > :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) {
     transition: none !important;
@@ -234,6 +205,15 @@
   /* The open sidebar's own titlebar sits at left: 0, so the collapsed row never needs to linger. */
   [data-matter-rail-host] > [data-matter-collapsed-header] {
     transition: none;
+  }
+
+  [data-matter-rail-host][data-sidebar-drag-state="collapsed"] > [data-matter-collapsed-header] {
+    display: block;
+    width: fit-content;
+  }
+
+  [data-matter-rail-host][data-sidebar-drag-state="expanded"] > [data-matter-collapsed-header] {
+    display: none;
   }
 
   [data-matter-rail-host][data-matter-morph="collapsing"]

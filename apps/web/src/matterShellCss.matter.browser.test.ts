@@ -154,10 +154,9 @@ describe("Matter shell stylesheet", () => {
       for (const transition of inset.getAnimations()) transition.finish();
       return getComputedStyle(inset).marginInlineStart;
     };
-    const headerInset = () =>
-      getComputedStyle(wrapper.querySelector("header")!)
-        .getPropertyValue("--workspace-titlebar-content-left")
-        .trim();
+    const probe = wrapper.querySelector("header")!.appendChild(document.createElement("div"));
+    probe.style.width = "var(--workspace-titlebar-content-left)";
+    const headerInset = () => getComputedStyle(probe).width;
     const state = (sidebar: "expanded" | "collapsed", drag?: "expanded" | "collapsed") => {
       wrapper.dataset.sidebarState = sidebar;
       if (drag) wrapper.dataset.sidebarDragState = drag;
@@ -179,21 +178,23 @@ describe("Matter shell stylesheet", () => {
     state("expanded", "expanded");
     expect(headerInset()).toBe("238px");
     state("expanded", "collapsed");
-    expect(headerInset()).toBe("77px");
+    expect(headerInset()).toBe("238px");
 
     // The closed sidebar's rail moves the card in, and titles keep their place in the window.
     wrapper.dataset.matterRailHost = "";
-    const probe = wrapper.querySelector("header")!.appendChild(document.createElement("div"));
-    probe.style.width = "var(--workspace-titlebar-content-left)";
-    const resolvedInset = () => getComputedStyle(probe).width;
     state("collapsed");
     expect(insetMargin()).toBe("38px");
-    expect(resolvedInset()).toBe("209px");
+    expect(headerInset()).toBe("209px");
     state("expanded");
     expect(insetMargin()).toBe("0px");
-    expect(resolvedInset()).toBe("209px");
+    expect(headerInset()).toBe("209px");
     state("expanded", "collapsed");
-    expect(headerInset()).toBe("77px");
+    expect(insetMargin()).toBe("38px");
+    expect(headerInset()).toBe("209px");
+    state("collapsed", "expanded");
+    expect(insetMargin()).toBe("0px");
+    wrapper.style.setProperty("--matter-brand-width", "270px");
+    expect(headerInset()).toBe("241px");
   });
 
   it("styles the terminal drawer from its wrapper's mark, never through a :has() on the drawer", async () => {

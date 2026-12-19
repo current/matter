@@ -265,6 +265,13 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
      use a fixed toolbar gray and lift the card toward the card tone. */
   [data-slot="sidebar-wrapper"] {
     --matter-shell-gap: 8px;
+    --matter-closed-margin: var(--matter-rail-width, var(--matter-shell-gap));
+    /* The brand probe includes the traffic lights, toggle and history buttons. Reserve
+       only the part of the titlebar beyond the closed card's left edge. */
+    --matter-titlebar-inset: calc(
+      max(238px, var(--matter-brand-width, 0px)) + var(--matter-shell-gap) -
+        var(--matter-closed-margin)
+    );
     --matter-shell-radius: 10px;
     /* The frame is one base color (the theme's, or the Arc-style Shell color fitted to the theme
        by matter/shellTint.ts) painted at one opacity (--matter-shell-opacity, from the Shell
@@ -484,7 +491,12 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   }
 
   /* Align the header title cleanly with the rounded inset card edge when the sidebar is open. */
-  [data-sidebar-state="expanded"] [data-slot="sidebar-inset"] [data-chat-header] {
+  :is(
+      [data-sidebar-state="expanded"]:not([data-sidebar-drag-state="collapsed"]),
+      [data-sidebar-drag-state="expanded"]
+    )
+    [data-slot="sidebar-inset"]
+    [data-chat-header] {
     padding-inline-start: 10px;
   }
 
@@ -512,27 +524,28 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
 
   /* `main:where()`, not a bare [data-slot]: Blink invalidates by the subject's attribute name, so
      that would restyle every [data-slot] element on each sidebar toggle. */
-  [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
+  [data-slot="sidebar-wrapper"]:is(
+      [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"]),
+      [data-sidebar-drag-state="collapsed"]
+    )
     > main:where([data-slot="sidebar-inset"]) {
-    margin-inline-start: var(--matter-shell-gap);
+    margin-inline-start: var(--matter-closed-margin);
   }
 
-  /* Clear traffic lights + toggle + Matter wordmark + history chevrons (~229pt) on the headers
-     that read it (a new COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS element needs adding). */
   [data-sidebar-state="collapsed"][data-slot="sidebar-wrapper"]
     > main:where([data-slot="sidebar-inset"])
     :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
-    --workspace-titlebar-content-left: 238px;
+    --workspace-titlebar-content-left: var(--matter-titlebar-inset);
   }
 
   /* Held while expanded too, where the headers don't read it, so a toggle doesn't change it: a
      changed custom property restyles each header's subtree. 48rem because their max-md read is
      rem-based (a larger browser font size moves it past 768px). */
   @media (min-width: 48rem) {
-    [data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state="collapsed"])
+    [data-slot="sidebar-wrapper"]
       > main:where([data-slot="sidebar-inset"])
       :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
-      --workspace-titlebar-content-left: 238px;
+      --workspace-titlebar-content-left: var(--matter-titlebar-inset);
     }
   }
 
@@ -549,22 +562,11 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   /* The titlebar row reads as three groups, in visible gaps: traffic lights, 18pt (the inset in
      apps/desktop/src/preload.ts), toggle + wordmark 12pt apart, 16pt, then the history chevrons as
      a pair of 24px non-overlapping hit targets. */
-  :is([data-matter-collapsed-header], [data-slot="sidebar-inner"])
-    .drag-region
-    div:has(> button > svg.lucide-arrow-left) {
+  [data-matter-history-controls] {
     margin-inline-start: 2.5px;
   }
 
-  [data-slot="sidebar-inner"]
-    [data-matter-sidebar-layout]
-    .drag-region
-    div:has(> button > svg.lucide-arrow-left) {
-    margin-inline-start: var(--workspace-titlebar-content-left);
-  }
-
-  :is([data-matter-collapsed-header], [data-slot="sidebar-inner"])
-    .drag-region
-    button:has(> svg:is(.lucide-arrow-left, .lucide-arrow-right)) {
+  [data-matter-history-controls] > button {
     width: 24px;
     --control-icon-color: var(--contrast-muted-foreground);
     background-color: transparent;
@@ -576,10 +578,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   }
 
   /* SF's chevron.right sits 1.5pt right of centre in its frame. */
-  :is([data-matter-collapsed-header], [data-slot="sidebar-inner"])
-    .drag-region
-    button
-    > svg.lucide-arrow-right {
+  [data-matter-history-controls] > button:last-child > svg {
     translate: -1.5px 0;
   }
 }
@@ -607,6 +606,14 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
 
   [data-slot="sidebar-wrapper"] > [data-slot="sidebar-inset"] {
     transition: margin-inline-start var(--matter-sidebar-duration) var(--matter-sidebar-ease);
+  }
+
+  /* Header padding offsets the moving card. Matching both transitions also lets the browser
+     shorten all three by the same amount when a toggle reverses mid-slide. */
+  [data-slot="sidebar-wrapper"]:not([data-sidebar-drag-state], [data-matter-drag-settling])
+    > main:where([data-slot="sidebar-inset"])
+    :is([data-chat-header], [data-workspace-page-header], [data-right-panel-tabbar]) {
+    transition: padding-inline-start var(--matter-sidebar-duration) var(--matter-sidebar-ease);
   }
 
   /* While the sidebar slides in, the closed row stays on top until the open row is in place,
