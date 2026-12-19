@@ -115,7 +115,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 
 ### iphone, ipad and duo
 
-a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. tap a bot’s name at the top of a direct chat to open its settings. long-press a reply to read it aloud. choose blue or green for your own bubbles in settings → appearance. android keeps the classic app.
+a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. tap a bot’s name at the top of a direct chat to open its settings. long-press a reply to read it aloud. choose blue or green for your own bubbles in settings → appearance. on duo, sidebar button style there switches between a fixed icon and a menu that turns into an arrow as the sidebar opens. android keeps the classic app.
 
 with bots enabled, the ios sidebar shows up to four bot tiles above your projects. tap rooms to choose a conversation without moving the project list. pin bots in all bots to keep them near the top. tap recents to switch back to activity order.
 

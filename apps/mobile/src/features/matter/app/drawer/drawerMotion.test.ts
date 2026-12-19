@@ -61,6 +61,14 @@ describe("drawerSettlesOpen", () => {
     expect(drawerSettlesOpen(280, -900, 293)).toBe(false);
   });
 
+  it("projects gentle releases across halfway in either direction without a flick cutoff", () => {
+    expect(drawerSettlesOpen(100, 100, 300)).toBe(false);
+    expect(drawerSettlesOpen(100, 101, 300)).toBe(true);
+    expect(drawerSettlesOpen(200, -100, 300)).toBe(true);
+    expect(drawerSettlesOpen(200, -101, 300)).toBe(false);
+    expect(drawerSettlesOpen(150, 0, 300)).toBe(false);
+  });
+
   it("settles on the nearer side after a slow release", () => {
     expect(drawerSettlesOpen(160, 100, 293)).toBe(true);
     expect(drawerSettlesOpen(120, -100, 293)).toBe(false);
@@ -119,6 +127,19 @@ describe("withTapSpring", () => {
     spring.onStart(spring, 0, 1000, undefined);
     spring.onFrame(spring, 1000 + 1000 / 120);
     expect(spring.current / 290).toBeCloseTo(0.0106, 3);
+  });
+
+  it("absorbs an early stall at the observed cadence and keeps the same sidebar curve", () => {
+    for (const hz of [60, 120]) {
+      const frame = 1000 / hz;
+      const spring = withTapSpring(310, undefined, SIDEBAR_OMEGA) as unknown as TapSpringFrames;
+      spring.onStart(spring, 0, 1000, undefined);
+      for (let i = 1; i <= hz / 2; i++) {
+        spring.onFrame(spring, 1000 + frame * (i + (i > 1 ? 3 : 0)));
+        const phase = (18.4 * i) / hz;
+        expect(spring.current).toBeCloseTo(310 * (1 - (1 + phase) * Math.exp(-phase)), 5);
+      }
+    }
   });
 
   it("absorbs a single early sidebar mount stall (frame 1 or frame 2) and follows wall time after", () => {

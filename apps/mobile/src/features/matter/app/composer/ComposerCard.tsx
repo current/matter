@@ -10,7 +10,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   LayoutAnimationConfig,
   useAnimatedStyle,
@@ -109,7 +108,7 @@ export function ComposerCard(props: {
   readonly variant?: ComposerVariant;
 }) {
   const metrics = useComposerMetrics();
-  const bottom = useCardBottomPadding();
+  const bottom = { paddingBottom: useComposerRestPadding() };
   // The card's edges line up with the header's discs and the transcript's text, as in Sleeve.
   const margin = useLayoutMargin();
   const { controller } = props;
@@ -242,19 +241,9 @@ export function useComposerRestPadding(): number {
   return useDuoBottomBarInset() ?? composerRestPadding(inset);
 }
 
-/**
- * The card's gap to the screen's bottom edge. The dock moves with the keyboard and lands it the
- * bottom inset over the keyboard, so the padding grows by that inset with the keyboard's progress
- * and the card ends a few points above the keys.
- */
-function useCardBottomPadding() {
-  const inset = useComposerBottomInset();
-  const keyboard = useReanimatedKeyboardAnimation();
-  const closed = useComposerRestPadding();
-  const opened = inset + KEYBOARD_GAP;
-  return useAnimatedStyle(() => ({
-    paddingBottom: closed + (opened - closed) * keyboard.progress.value,
-  }));
+/** KeyboardStickyView translates the whole dock, keeping the measured card and its lanes together. */
+export function composerKeyboardOffset(restPadding: number) {
+  return restPadding - KEYBOARD_GAP;
 }
 
 function ReplyFocusBridge(props: {

@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { requireNativeView, requireOptionalNativeModule } from "expo";
-import { use } from "react";
+import { createContext, use } from "react";
 import {
   Keyboard,
   Platform,
@@ -21,6 +21,8 @@ import Animated, {
 import { useChatGround } from "./chatColors";
 import {
   chatHeaderEdgeFallbackGradient,
+  railTitleTop,
+  TITLE_HEIGHT,
   resolveChatHeaderEdgeHeight,
 } from "./chatHeaderEdgeMetrics";
 import { ChatEndContext } from "./ChatMotionHeight";
@@ -34,7 +36,7 @@ import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics
 import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { useBarInset } from "../../../../components/ui/useBarInset";
-import { IOS_NAV_BAR_HEIGHT } from "../../../../lib/layoutMetrics";
+import { PIN_RISING, type SendPinState } from "./chatSendToTop";
 import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
 import { usePageSlideShift } from "../navigation/PageSlideLayout";
 import { useHomeNavigation } from "../navigation/homeNavigation";
@@ -63,12 +65,17 @@ export function useSideStatusBar() {
   return edge === "left" || edge === "right";
 }
 
+// The split shell draws and measures the bot capsule outside the chat stack.
+export const BotTitleHeightContext = createContext<number | null>(null);
+
 export function RailChatTitle(props: {
+  sendPin: SendPinState;
+  onHeight: (height: number) => void;
   thread: ScopedThreadRef;
   dragging: SharedValue<boolean>;
   momentum: SharedValue<boolean>;
 }) {
-  const { thread, dragging, momentum } = props;
+  const { thread, dragging, momentum, sendPin } = props;
   const shell = useQuietThreadShell(thread);
   const project = useProject(
     shell?.projectId == null
@@ -81,7 +88,7 @@ export function RailChatTitle(props: {
   const hidden = useSharedValue(false);
   const travel = useSharedValue(0);
   const margin = useLayoutMargin();
-  const top = Math.max(14, useBarInset() - IOS_NAV_BAR_HEIGHT);
+  const top = railTitleTop(useBarInset());
   const split = use(ShellChromeContext)?.sidebarFold != null;
   const slide = use(PageContentWidthContext);
   const shift = usePageSlideShift(0);
@@ -92,10 +99,11 @@ export function RailChatTitle(props: {
       pinned: end?.pinned.get() ?? true,
       dragging: dragging.get(),
       momentum: momentum.get(),
+      rising: sendPin.phase.get() === PIN_RISING,
     }),
     (next, previous) => {
-      if (reader) hidden.set(false);
-      if (reader || !previous || (next.pinned && previous.pinned)) {
+      if (reader || next.rising) hidden.set(false);
+      if (reader || next.rising || !previous || (next.pinned && previous.pinned)) {
         travel.set(0);
         return;
       }
@@ -127,6 +135,7 @@ export function RailChatTitle(props: {
       <ChatHeaderEdge height={top + TITLE_HEIGHT} />
       <Animated.View
         pointerEvents="box-none"
+        onLayout={(event) => props.onHeight(Math.ceil(event.nativeEvent.layout.height))}
         style={[
           centred ? styles.centred : styles.title,
           centred ? { top, left: margin, right: margin } : { top, left: margin },
@@ -176,8 +185,6 @@ export function RailChatTitle(props: {
     </>
   );
 }
-
-const TITLE_HEIGHT = 44;
 
 /**
  * Progressive top edge blur behind the chat's floating bar and title pills, matching iOS 26/27's

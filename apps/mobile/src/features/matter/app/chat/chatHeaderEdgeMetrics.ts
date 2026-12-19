@@ -1,3 +1,25 @@
+import { IOS_NAV_BAR_HEIGHT } from "../../../../lib/layoutMetrics";
+
+export const TITLE_HEIGHT = 44;
+
+export function railTitleTop(barInset: number) {
+  return Math.max(14, barInset - IOS_NAV_BAR_HEIGHT);
+}
+
+/** The vertical status bar can report no top inset even with a floating title over the list. */
+export function chatTopClearance(
+  barInset: number,
+  title:
+    | { readonly kind: "rail"; readonly height: number }
+    | { readonly kind: "bot"; readonly top: number; readonly height: number | null }
+    | null,
+) {
+  if (!title) return barInset;
+  const top = title.kind === "rail" ? railTitleTop(barInset) : title.top;
+  // Two default text lines (22 + 16) plus the bot capsule's 8pt insets before first layout.
+  return Math.max(barInset, top + Math.max(TITLE_HEIGHT, title.height ?? 54));
+}
+
 /** Progressive feathering reach below the bar/pill bottom, matching Grok Bot (~36-39pt). */
 export const TOP_EDGE_BLUR_TAIL = 36;
 

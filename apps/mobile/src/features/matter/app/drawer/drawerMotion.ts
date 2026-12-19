@@ -13,8 +13,8 @@ import {
 const OPEN_FRACTION = 0.8;
 const MIN_WIDTH = 260;
 const MAX_WIDTH = 360;
-/** Points per second past which a release follows the flick instead of the halfway mark. */
-const FLICK_VELOCITY = 500;
+/** UIScrollView.DecelerationRate.normal, per millisecond. */
+const DECELERATION = 0.998;
 
 /** At accessibility text sizes the chats need the room; the page keeps a strip with its close disc. */
 const ACCESSIBILITY_SCALE = 1.6;
@@ -28,11 +28,11 @@ export function drawerWidthFor(windowWidth: number, fontScale = 1): number {
   return Math.round(Math.max(regular, roomy));
 }
 
-/** Where a released drag settles: a flick wins, otherwise whichever side is nearer. */
+/** Project the remaining travel of a decelerating drag before choosing the nearer edge. */
 export function drawerSettlesOpen(offset: number, velocityX: number, width: number): boolean {
   "worklet";
-  if (Math.abs(velocityX) > FLICK_VELOCITY) return velocityX > 0;
-  return offset > width / 2;
+  const projected = offset + ((velocityX / 1000) * DECELERATION) / (1 - DECELERATION);
+  return projected > width / 2;
 }
 
 /** Follows the finger 1:1 inside the travel; past full open it gives like a rubber band. */
@@ -47,7 +47,8 @@ export function drawerDragOffset(raw: number, width: number): number {
 /** A tap: critically damped, 90% there in about 0.19s and settled by about 0.3s, as Sleeve's is. */
 export const DRAWER_TAP_SPRING = { duration: 400, dampingRatio: 1 } satisfies WithSpringConfig;
 
-const FRAME_MS = 1000 / 60;
+const MAX_FRAME_MS = 1000 / 60;
+const MIN_FRAME_MS = 1000 / 120;
 /** How long a fresh motion lets a stall hold it rather than skip ahead. */
 const YOUNG_MS = 100;
 
@@ -72,6 +73,7 @@ interface TapSpring extends Animation<TapSpring> {
   startedAt: number;
   /** A fresh motion's first moments, in which a stalled frame counts as one frame. */
   young: boolean;
+  frameMs: number;
 }
 
 /**
@@ -102,10 +104,11 @@ export function withTapSpring(
       waiting: false,
       startedAt: 0,
       young: false,
+      frameMs: MAX_FRAME_MS,
       callback,
       onStart: (state, value, now, previous) => {
         const prior = previous as
-          | { velocity?: unknown; lastTimestamp?: unknown }
+          | { velocity?: unknown; lastTimestamp?: unknown; frameMs?: number }
           | null
           | undefined;
         const speed = prior?.velocity;
@@ -127,24 +130,30 @@ export function withTapSpring(
         // A motion turned back is as young as a fresh one: the layout it turns back lands on the
         // UI thread in its first frames too, and a stall skipped there showed as a jump.
         state.young = continues;
+        state.frameMs = continues ? (prior?.frameMs ?? MAX_FRAME_MS) : MAX_FRAME_MS;
       },
       onFrame: (state, now) => {
         if (state.waiting) {
           // The step Reanimated takes as it starts draws nothing, so it holds; the first frame
           // that draws it shows one frame of progress.
-          if (now === state.startedAt) return false;
+          const gap = now - state.startedAt;
+          if (gap <= 0) return false;
           state.waiting = false;
           state.young = true;
-          state.start = now - Math.min(FRAME_MS, now - state.startedAt);
+          state.start = now - Math.min(MAX_FRAME_MS, gap);
+          // A tap can land partway through a frame. Only infer cadence from a full interval.
+          if (gap >= MIN_FRAME_MS - 0.5) state.frameMs = Math.max(MIN_FRAME_MS, now - state.start);
         } else if (state.young) {
           // The sidebar's rewrap commit can land on frame 1 or frame 2; absorb that single early
           // commit stall once, then follow wall time through any later display jitter.
           const gap = now - state.lastTimestamp;
-          if (gap > 1.5 * FRAME_MS) {
-            state.start += gap - FRAME_MS;
+          if (gap > 1.5 * state.frameMs) {
+            state.start += gap - state.frameMs;
             if (frequency === SIDEBAR_OMEGA) state.young = false;
-          } else if (now - state.start > YOUNG_MS) {
-            state.young = false;
+          } else {
+            if (gap >= MIN_FRAME_MS - 0.5)
+              state.frameMs = Math.max(MIN_FRAME_MS, Math.min(MAX_FRAME_MS, gap));
+            if (now - state.start > YOUNG_MS) state.young = false;
           }
         }
         state.lastTimestamp = now;

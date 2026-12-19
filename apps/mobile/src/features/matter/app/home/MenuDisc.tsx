@@ -12,9 +12,13 @@ import Animated, {
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
 
+import { isDuoDevice } from "../../../../lib/device-type";
+import { useDeviceType } from "../../../../native/native-layout-metrics";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 
 import { useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
+import { useSidebarButtonStyle } from "../navigation/sidebarButtonStyleStore";
+import { tapHaptic } from "../ui/haptics";
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
 import { MSymbol } from "../ui/MSymbol";
@@ -72,15 +76,15 @@ const BADGE_REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(
 export function MenuDisc(props: {
   readonly drawer: DrawerMotion;
   readonly shown: boolean;
-  /**
-   * On the iPhone Duo's tabletop deck the drawer is the sidebar every other posture pins or slides
-   * over, so the disc takes the sidebar toggle's glyph and name rather than the phone's menu.
-   */
+  /** Split and tabletop know this is the sidebar even before the native hinge metrics arrive. */
   readonly sidebar?: boolean;
 }) {
   const gt = useGT();
   const palette = useShellPalette();
   const { drawer, shown } = props;
+  const sidebarStyle = useSidebarButtonStyle().value;
+  const duo = isDuoDevice(useDeviceType());
+  const sidebar = props.sidebar || drawer.kind === "sidebar" || duo;
   const disc = useRef<ComponentRef<typeof View>>(null);
   const screenReader = useScreenReaderEnabled();
   const revealed = useDrawerRevealed(drawer);
@@ -107,7 +111,7 @@ export function MenuDisc(props: {
       <HeaderDisc
         ref={disc}
         label={
-          drawer.kind === "sidebar" || props.sidebar
+          sidebar
             ? [revealed ? gt`Hide Sidebar` : gt`Show Sidebar`, badged ? needsYouText : null]
                 .filter(Boolean)
                 .join(", ")
@@ -116,9 +120,12 @@ export function MenuDisc(props: {
               : [gt`Menu`, badged ? needsYouText : null].filter(Boolean).join(", ")
         }
         expanded={revealed}
-        onPress={drawer.toggle}
+        onPress={() => {
+          tapHaptic();
+          drawer.toggle();
+        }}
       >
-        {props.sidebar ? (
+        {sidebar && sidebarStyle === "sidebar" ? (
           <MSymbol name="sidebar.left" size={19} weight="medium" tintColor={palette.ink} />
         ) : (
           <MenuMorphGlyph

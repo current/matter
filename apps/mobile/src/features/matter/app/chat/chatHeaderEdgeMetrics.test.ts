@@ -2,11 +2,24 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   chatHeaderEdgeFallbackGradient,
+  chatTopClearance,
   resolveChatHeaderEdgeHeight,
   TOP_EDGE_BLUR_TAIL,
 } from "./chatHeaderEdgeMetrics";
 
 describe("chatHeaderEdgeMetrics", () => {
+  it("clears floating rail and bot titles even when the vertical bar reports no top inset", () => {
+    expect(chatTopClearance(0, { kind: "rail", height: 44 })).toBe(58);
+    expect(chatTopClearance(14, { kind: "bot", top: 24, height: null })).toBe(78);
+    expect(chatTopClearance(68, { kind: "bot", top: 24, height: 70 })).toBe(94);
+    expect(chatTopClearance(68, { kind: "rail", height: 52 })).toBe(76);
+  });
+
+  it("keeps the full portrait navigation inset when it covers the title", () => {
+    expect(chatTopClearance(103, null)).toBe(103);
+    expect(chatTopClearance(103, { kind: "bot", top: 24, height: 54 })).toBe(103);
+  });
+
   it("hides the edge when bar height is zero or negative", () => {
     expect(resolveChatHeaderEdgeHeight(0)).toBe(0);
     expect(resolveChatHeaderEdgeHeight(-12)).toBe(0);

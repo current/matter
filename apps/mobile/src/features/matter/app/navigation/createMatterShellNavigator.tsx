@@ -18,6 +18,7 @@ import {
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import {
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -27,8 +28,8 @@ import {
 } from "react";
 import { StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
 import Animated, {
-  FadeIn,
-  FadeOut,
+  useAnimatedStyle,
+  withTiming,
   runOnJS,
   useAnimatedReaction,
   useSharedValue,
@@ -57,7 +58,11 @@ import { useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
 import { createDuoKeyboardRailStore, DuoKeyboardRail } from "./DuoKeyboardRail";
-import { duoComposeIcon, duoSidebarIcon } from "./duoRailIcons";
+import { useSidebarButtonStyle } from "./sidebarButtonStyleStore";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
+import { MATTER_REDUCED_TIMING } from "../ui/motion";
+import { tapHaptic } from "../ui/haptics";
+import { duoComposeIcon } from "./duoRailIcons";
 import { MatterBottomNav } from "./MatterBottomNav";
 import { chatOpensInPage } from "./chatPlacement";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
@@ -73,6 +78,52 @@ import { useShellPalette } from "./shellPalette";
 import { BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { useRestoreLastChat } from "./useRestoreLastChat";
 import { useShellLayout, useTabletopDeck } from "./useShellLayout";
+
+function FadingMenuDisc({
+  drawer,
+  visible,
+  top,
+  left,
+}: {
+  readonly drawer: DrawerMotion;
+  readonly visible: boolean;
+  readonly top: number;
+  readonly left: number;
+}) {
+  const parentOpaque = use(GlassOpaqueContext);
+  const [phase, setPhase] = useState<"hidden" | "fading" | "shown">("hidden");
+  const opacity = useSharedValue(0);
+  const reduced = drawer.reducedMotion;
+  if ((visible && phase === "hidden") || (!visible && phase === "shown")) setPhase("fading");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- UIKit can install glass only after the UI-thread fade, and must drop it before the exit.
+  useLayoutEffect(() => {
+    opacity.set(
+      withTiming(
+        visible ? 1 : 0,
+        {
+          ...MATTER_REDUCED_TIMING,
+          duration: reduced ? MATTER_REDUCED_TIMING.duration : visible ? 150 : 120,
+        },
+        (finished) => {
+          if (finished) runOnJS(setPhase)(visible ? "shown" : "hidden");
+        },
+      ),
+    );
+  }, [visible, reduced, opacity]);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  if (phase === "hidden") return null;
+  return (
+    <Animated.View
+      pointerEvents={visible ? "auto" : "none"}
+      accessibilityElementsHidden={!visible}
+      style={[styles.menu, { top, left }, fade]}
+    >
+      <GlassOpaqueContext value={parentOpaque && phase === "shown"}>
+        <MenuDisc drawer={drawer} shown={visible} />
+      </GlassOpaqueContext>
+    </Animated.View>
+  );
+}
 
 export interface MatterShellOptions {
   readonly title: string;
@@ -512,10 +563,13 @@ function MatterShellNavigator({
   };
   const [keyboardRail] = useState(createDuoKeyboardRailStore);
   // The short landscape rail has room for Search and New Chat only, so its menu takes the badge tint.
+  const sidebarStyle = useSidebarButtonStyle().value;
   const barMenu = menuMotion?.kind === "drawer" ? menuMotion : null;
   // Followed only while chats wait: every render here draws every page again. Its name stays: the
   // open drawer hides the page, and with it this item, from VoiceOver.
-  const barRevealed = useDrawerRevealed(!barTabs && needsYou > 0 ? barMenu : null);
+  const barRevealed = useDrawerRevealed(
+    sidebarStyle === "sidebar" && !barTabs && needsYou > 0 ? barMenu : null,
+  );
   const badged = !barTabs && needsYou > 0 && barMenu !== null && !barRevealed;
   // Under the Home navigation each section's first page leads with Back to the home page, as a
   // pushed page would; the home page's own actions are its bar items, which the Duo's vertical
@@ -547,19 +601,29 @@ function MatterShellNavigator({
             barMenu === null
               ? []
               : [
-                  withNativeGlassHeaderItem({
-                    type: "button" as const,
-                    label: "",
-                    // Named for its sidebar glyph, as the pinned sidebar's toggle is.
-                    accessibilityLabel: [gt`Show Sidebar`, badged ? needsYouText : null]
-                      .filter(Boolean)
-                      .join(", "),
-                    icon: { type: "image" as const, source: duoSidebarIcon, tinted: true },
-                    // Each tint is its own native item: a reused one kept its old tint through a turn.
-                    tintColor: badged ? tint : MatterColors.label,
-                    identifier: badged ? "shell-menu-badged" : "shell-menu",
-                    onPress: () => barMenu.toggle(),
-                  }),
+                  sidebarStyle === "morph"
+                    ? {
+                        type: "custom" as const,
+                        identifier: "shell-menu-morph",
+                        hidesSharedBackground: true,
+                        element: <MenuDisc drawer={barMenu} shown sidebar />,
+                      }
+                    : withNativeGlassHeaderItem({
+                        type: "button" as const,
+                        label: "",
+                        // Named for its sidebar glyph, as the pinned sidebar's toggle is.
+                        accessibilityLabel: [gt`Show Sidebar`, badged ? needsYouText : null]
+                          .filter(Boolean)
+                          .join(", "),
+                        icon: { type: "sfSymbol" as const, name: "sidebar.left" as const },
+                        // Each tint is its own native item: a reused one kept its old tint through a turn.
+                        tintColor: badged ? tint : MatterColors.label,
+                        identifier: badged ? "shell-menu-badged" : "shell-menu",
+                        onPress: () => {
+                          tapHaptic();
+                          barMenu.toggle();
+                        },
+                      }),
                 ],
           toolbar: barTabs
             ? []
@@ -569,14 +633,20 @@ function MatterShellNavigator({
                   label: "",
                   accessibilityLabel: gt`Search`,
                   icon: { type: "sfSymbol" as const, name: "magnifyingglass" as const },
-                  onPress: openSearch,
+                  onPress: () => {
+                    tapHaptic();
+                    openSearch();
+                  },
                 }),
                 withNativeGlassHeaderItem({
                   type: "button" as const,
                   label: "",
                   accessibilityLabel: gt`New chat`,
                   icon: { type: "image" as const, source: duoComposeIcon, tinted: true },
-                  onPress: () => chrome.openSection("HomeTab"),
+                  onPress: () => {
+                    tapHaptic();
+                    chrome.openSection("HomeTab");
+                  },
                 }),
               ],
           backOnDeck: false,
@@ -635,14 +705,13 @@ function MatterShellNavigator({
             ]}
           />
         ) : null}
-        {menu ? (
-          <Animated.View
-            entering={drawer.reducedMotion ? undefined : FadeIn.duration(150)}
-            exiting={drawer.reducedMotion ? undefined : FadeOut.duration(120)}
-            style={[styles.menu, { top: layout.barTop, left: insets.left + margin }]}
-          >
-            <MenuDisc drawer={menuDisc ?? drawer} shown />
-          </Animated.View>
+        {menuDisc ? (
+          <FadingMenuDisc
+            drawer={menuDisc}
+            visible={menu}
+            top={layout.barTop}
+            left={insets.left + margin}
+          />
         ) : null}
         <TabletopDeck
           ground={MatterColors.groupedBackground}

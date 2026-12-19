@@ -39,7 +39,7 @@ import { ThreadGuestShareBar } from "../../../threads/ThreadGuestShareBar";
 import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
-import { useComposerRestPadding } from "../composer/ComposerCard";
+import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
@@ -196,7 +196,10 @@ export function ChatComposerDock(props: {
     <KeyboardStickyView
       pointerEvents="box-none"
       style={StyleSheet.absoluteFill}
-      offset={{ closed: 0, opened: composerBottomInset }}
+      offset={{
+        closed: 0,
+        opened: composerHidden ? composerBottomInset : composerKeyboardOffset(restPadding),
+      }}
     >
       <Animated.View
         pointerEvents="box-none"

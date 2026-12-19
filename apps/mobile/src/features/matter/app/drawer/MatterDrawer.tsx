@@ -13,7 +13,7 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import { runOnJS, useAnimatedReaction } from "react-native-reanimated";
+import Animated, { runOnJS, useAnimatedReaction } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { isDuoDevice } from "../../../../lib/device-type";
@@ -43,7 +43,9 @@ import { useShellPalette } from "../navigation/shellPalette";
 import { TABLETOP_EDGE_FADE, useTabletopBarBottom } from "../navigation/TabletopDeck";
 import { useShellLayout, useTabletopDeck } from "../navigation/useShellLayout";
 import { GlassControl } from "../ui/GlassMaterial";
-import { selectionHaptic } from "../ui/haptics";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
+import { usePressScale } from "../ui/motion";
+import { selectionHaptic, tapHaptic } from "../ui/haptics";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -313,8 +315,15 @@ export function MatterDrawer() {
   const columnNavs = (rows ?? navs).filter(
     (nav) => pushes || grouping === "project" || nav.key !== "needs-you",
   );
-  const newChat = () => chrome.openSection("HomeTab");
-  const search = useOpenSearch();
+  const newChat = () => {
+    tapHaptic();
+    chrome.openSection("HomeTab");
+  };
+  const openSearch = useOpenSearch();
+  const search = () => {
+    tapHaptic();
+    openSearch();
+  };
   // The Duo's vertical bar beside the page holds New chat in every pose that has one, and Search
   // too unless its tab bar takes the room; elsewhere the sidebar does.
   const barHoldsSearch = chrome.verticalBar && !chrome.barTabs;
@@ -828,6 +837,7 @@ function NewChatCapsule(props: {
 }) {
   const gt = useGT();
   const glyph = 17 * Math.min(1.4, useMatterGlyphScale());
+  const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
   return (
     <View
       pointerEvents="box-none"
@@ -837,14 +847,17 @@ function NewChatCapsule(props: {
         accessibilityRole="button"
         accessibilityLabel={gt`New chat`}
         onPress={props.onPress}
-        style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
       >
-        <GlassControl radius={CAPSULE_HEIGHT / 2} style={styles.capsule}>
-          <MSymbol name="square.and.pencil" size={glyph} weight="medium" color="label" />
-          <MText variant="subheadline" weight="600" numberOfLines={1}>
-            {gt`New Chat`}
-          </MText>
-        </GlassControl>
+        <Animated.View style={press.style}>
+          <GlassControl radius={CAPSULE_HEIGHT / 2} style={styles.capsule}>
+            <MSymbol name="square.and.pencil" size={glyph} weight="medium" color="label" />
+            <MText variant="subheadline" weight="600" numberOfLines={1}>
+              {gt`New Chat`}
+            </MText>
+          </GlassControl>
+        </Animated.View>
       </Pressable>
     </View>
   );

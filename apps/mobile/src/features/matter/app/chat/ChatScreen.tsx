@@ -53,7 +53,7 @@ import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
 import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
 import { useChatGround } from "./chatColors";
-import { useComposerRestPadding } from "../composer/ComposerCard";
+import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { ChatDeckBar } from "./ChatDeckBar";
@@ -178,7 +178,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
     !reserved,
   );
-  const capsuleBar = owner !== null && owner.bot.mainThreadId === thread.threadId;
+  const capsuleBar = botChat !== null;
   const showsRailTitle = sideStatusBar && !zen && botChat === null;
   const project = useProject(
     shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
@@ -232,7 +232,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP, deckRoom),
     (room) => contentInsetEndAdjustment.set(room),
   );
-  const keyboardOffset = deck > 0 ? deck - COMPOSER_COLLAPSED_CHROME : composerBottomInset;
+  const keyboardOffset =
+    deck > 0 ? deck - COMPOSER_COLLAPSED_CHROME : composerKeyboardOffset(restPadding);
   const [farFromEnd, setFarFromEnd] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const openLinked = useOpenLinkedChat();

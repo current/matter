@@ -122,7 +122,9 @@ import {
 } from "./chatHistoryPrefetch";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
-import { RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
+import { chatTopClearance, TITLE_HEIGHT } from "./chatHeaderEdgeMetrics";
+import { MATTER_REDUCED_TIMING } from "../ui/motion";
+import { BotTitleHeightContext, RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
 import { chatOpeningKey, chatPageComplete, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
@@ -369,7 +371,6 @@ export function ChatTranscript({
   // Beside the bar the column starts or ends on it, a margin wider.
   const barReach = useBarReach();
   const lead = barReach.left + barReach.right;
-  const barInset = useBarInset();
   const pendingReveal = useRef<string | null>(null);
   // The page's size until the transcript lays out: the window less the sides the shell keeps clear
   // (the Duo's vertical bar), so the first page lays its rows out at the width they keep.
@@ -394,7 +395,7 @@ export function ChatTranscript({
   const above = listHeight - viewport.height;
   const hidden = useSharedValue(above);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the scroll handler reads the clipped part on the UI thread
-  useEffect(() => hidden.set(above), [hidden, above]);
+  useLayoutEffect(() => hidden.set(above), [hidden, above]);
   const width = pageWidth ?? viewport.width;
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [selecting, setSelecting] = useState<ChatTextSelection | null>(null);
@@ -572,9 +573,20 @@ export function ChatTranscript({
   });
   // A loading page is drawable (it shows the spinner), and the drawer starts back once it commits.
   const drewLoading = loading && (drawn || drawable);
-  // Rows that load while the drawer slides back over the spinner this page drew wait for it to
-  // close: mounting them would stall the slide halfway. They join, in place, once it has.
   const chrome = use(ShellChromeContext);
+  const sideBar = useSideStatusBar();
+  const showsRailTitle = sideBar && !chrome?.zen && source === null && botChat === null;
+  const [railHeight, setRailHeight] = useState(TITLE_HEIGHT);
+  const botHeight = use(BotTitleHeightContext);
+  const topClearance = chatTopClearance(
+    useBarInset(),
+    showsRailTitle
+      ? { kind: "rail", height: railHeight }
+      : botChat !== null && chrome?.sidebarFold
+        ? { kind: "bot", top: chrome.barTop, height: botHeight }
+        : null,
+  );
+  // Rows loading while the drawer closes wait for the slide to finish before mounting.
   const drawerOffset = chrome?.drawer?.offset ?? null;
   const [openedLoading, setOpenedLoading] = useState(false);
   if (drewLoading && !openedLoading) setOpenedLoading(true);
@@ -676,14 +688,14 @@ export function ChatTranscript({
       const content = listRef.current?.getInnerViewRef();
       if (content === undefined || content === null) return;
       row.measureLayout(content, (_x, y) => {
-        if (onlyIfAbove && y >= end.scrollY.get() + above + barInset) return;
+        if (onlyIfAbove && y >= end.scrollY.get() + above + topClearance) return;
         // At the end the list holds its last row still, which would push this one's start away.
         runOnUI(() => {
           "worklet";
           end.pinned.set(false);
         })();
         listRef.current?.scrollTo({
-          y: Math.max(0, y - above - barInset - JUMP_CLEARANCE),
+          y: Math.max(0, y - above - topClearance - JUMP_CLEARANCE),
           animated: true,
         });
       });
@@ -731,14 +743,17 @@ export function ChatTranscript({
       if (view === undefined || content === undefined || content === null) return;
       finishThreadMessageJump(threadKey);
       view.measureLayout(content, (_x, y, _width, height) => {
-        const visible = viewport.height - barInset - COMPOSER_COLLAPSED_CHROME;
+        const visible = viewport.height - topClearance - COMPOSER_COLLAPSED_CHROME;
         // A target taller than the screen lands by its top, clear of the header.
         const lead = height < visible * 0.6 ? visible * 0.25 : JUMP_CLEARANCE;
         runOnUI(() => {
           "worklet";
           end.pinned.set(false);
         })();
-        listRef.current?.scrollTo({ y: Math.max(0, y - above - barInset - lead), animated: true });
+        listRef.current?.scrollTo({
+          y: Math.max(0, y - above - topClearance - lead),
+          animated: true,
+        });
       });
       return;
     }
@@ -880,7 +895,7 @@ export function ChatTranscript({
   const headRef = useAnimatedRef<View>();
   const markerRef = useAnimatedRef<View>();
   const reserveRef = useAnimatedRef<View>();
-  const contentTop = useSharedValue(0);
+  const contentTop = useSharedValue(above + topClearance);
 
   const pinEnd = useFrameCallback(() => {
     if (!end.pinned.get() || end.dragging.get() || sendPin.phase.get() !== PIN_NONE) return;
@@ -893,7 +908,7 @@ export function ChatTranscript({
     if (offset >= 0 && Math.abs(gap) > 0.5) scrollTo(scrollRef, 0, offset + gap, false);
   }, false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the pin reads where the rows start on the UI thread
-  useEffect(() => contentTop.set(above + barInset), [contentTop, above, barInset]);
+  useLayoutEffect(() => contentTop.set(above + topClearance), [contentTop, above, topClearance]);
   const [pinning, setPinning] = useState(false);
   useAnimatedReaction(
     () => end.relayoutTail.get() > 0,
@@ -912,7 +927,6 @@ export function ChatTranscript({
     far.set(isFar);
     runOnJS(onFarFromEndChange)(isFar);
   };
-  const sideBar = useSideStatusBar();
   const navigation = useMatterNavigation();
   const focused = useIsFocused();
   const active = useAppActive();
@@ -1120,7 +1134,7 @@ export function ChatTranscript({
   const pinKey = pin.key;
   const pinIndex =
     pinKey === null ? -1 : shown.findIndex((item) => item.row.key === pinKey && !item.leaving);
-  const sentLead = sentSpacing(shown[pinIndex]?.row).paddingTop;
+  const sentLead = sentSpacing(shown[pinIndex]?.row, botChat !== null).paddingTop;
   const pinRowRef = useAnimatedRef<View>();
   // The exchange before the sent message starts at its user message; the message may stay below it.
   let turnKey: string | null = null;
@@ -1200,8 +1214,13 @@ export function ChatTranscript({
         }),
       );
     }
-    const rest = sendPin.rest.get();
     const cap = sendPin.cap.get();
+    // A late capsule measurement or a turn of the device can raise the minimum after launch.
+    // Once the reader has dragged the pinned turn, leave its position to them.
+    const minimum = bar + SEND_HEADER_GAP - sentLead;
+    const lifted = cap < 0 && sendPin.rest.get() < minimum;
+    if (lifted) sendPin.rest.set(minimum);
+    const rest = sendPin.rest.get();
     const room =
       Math.round(
         pinnedTurnRoom({
@@ -1220,6 +1239,7 @@ export function ChatTranscript({
     const rowContentTop = row.pageY - container.pageY;
     const scrollY = end.scrollY.get();
     if (phase === PIN_RESTING) {
+      if (lifted) placeMessage(rowContentTop, rest);
       // The room is blank: only the reply running past the bottom edge leaves anything to jump to.
       const endBelow =
         marker.pageY - reserve.height - container.pageY - (scrollY + list.height - inset);
@@ -1301,6 +1321,7 @@ export function ChatTranscript({
             end.insetBottom.get(),
             contentInsetEndAdjustment.get(),
             hidden.get(),
+            contentTop.get(),
           ]
         : null,
     (next, previous) => {
@@ -1400,7 +1421,7 @@ export function ChatTranscript({
     freeRows ? null : pageSlide,
     tails,
     scrollRef,
-    barInset,
+    topClearance,
     viewport.height,
     pinned || pin.phase !== PIN_NONE ? anchorIndex - 1 : null,
     followBottom ? { head: headRef, marker: markerRef } : null,
@@ -1432,7 +1453,7 @@ export function ChatTranscript({
                     style={[styles.list, { height: listHeight }]}
                     applyWorkaroundForContentInsetHitTestBug
                     contentInsetAdjustmentBehavior="never"
-                    scrollIndicatorInsets={{ top: above + barInset, bottom: 0 }}
+                    scrollIndicatorInsets={{ top: above + topClearance, bottom: 0 }}
                     offset={props.keyboardOffset}
                     // A pinned turn's message stays put as the keyboard comes and goes; its room
                     // takes up the change.
@@ -1449,7 +1470,7 @@ export function ChatTranscript({
                     contentContainerStyle={[
                       styles.content,
                       reach.content,
-                      { paddingTop: above + barInset },
+                      { paddingTop: above + topClearance },
                       lead > 0 || extra > 0
                         ? {
                             paddingLeft: reach.content.paddingLeft - barReach.left,
@@ -1459,7 +1480,7 @@ export function ChatTranscript({
                       onScreen ? null : styles.opening,
                     ]}
                     onScroll={onScroll}
-                    scrollEventThrottle={16}
+                    scrollEventThrottle={8}
                   >
                     <View ref={headRef} collapsable={false}>
                       {historyHeader}
@@ -1550,7 +1571,10 @@ export function ChatTranscript({
                     pointerEvents="none"
                     style={[
                       styles.empty,
-                      { top: barInset, bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset },
+                      {
+                        top: topClearance,
+                        bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset,
+                      },
                     ]}
                   >
                     {loading || holdsRows ? (
@@ -1576,8 +1600,14 @@ export function ChatTranscript({
                     )}
                   </View>
                 ) : null}
-                {sideBar && !chrome?.zen && source === null && botChat === null ? (
-                  <RailChatTitle thread={thread} dragging={end.dragging} momentum={momentum} />
+                {showsRailTitle ? (
+                  <RailChatTitle
+                    sendPin={sendPin}
+                    onHeight={setRailHeight}
+                    thread={thread}
+                    dragging={end.dragging}
+                    momentum={momentum}
+                  />
                 ) : null}
                 <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
               </View>
@@ -1598,7 +1628,7 @@ function OpeningSpinner() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the spinner's delayed fade runs on the UI thread
   useEffect(() => {
     opacity.set(
-      withDelay(MATTER_SPINNER_DELAY_MS, withTiming(1, { duration: MATTER_REDUCED_FADE_MS })),
+      withDelay(MATTER_SPINNER_DELAY_MS, withTiming(1, MATTER_REDUCED_TIMING), ReduceMotion.Never),
     );
   }, [opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));

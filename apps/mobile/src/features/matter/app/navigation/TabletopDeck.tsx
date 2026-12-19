@@ -15,6 +15,7 @@ import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle } from "react-
 import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { menuTint } from "../chats/chatRowActions";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { GlassControl } from "../ui/GlassMaterial";
 import { tapHaptic } from "../ui/haptics";
 import { usePressScale } from "../ui/motion";
@@ -74,16 +75,22 @@ export function TabletopDeck(props: {
   const margin = useLayoutMargin();
   const pad = useTabletopPad();
   const keyboard = useReanimatedKeyboardAnimation();
-  const [barHidden, setBarHidden] = useState(false);
+  const parentOpaque = use(GlassOpaqueContext);
+  const [barState, setBarState] = useState<"opaque" | "fading" | "hidden">("opaque");
+  const barHidden = barState === "hidden";
   useAnimatedReaction(
-    () => tabletopBarOpacity(pad, -keyboard.height.get()) < 0.5,
+    () => {
+      const opacity = tabletopBarOpacity(pad, -keyboard.height.get());
+      return opacity === 1 ? "opaque" : opacity < 0.5 ? "hidden" : "fading";
+    },
     (now, before) => {
-      if (now !== before) runOnJS(setBarHidden)(now);
+      if (now !== before) runOnJS(setBarState)(now);
     },
     [pad],
   );
   const fade = useAnimatedStyle(() => ({
-    opacity: tabletopBarOpacity(pad, -keyboard.height.get()),
+    // Wait for the glass to dematerialize before fading its parent.
+    opacity: barState === "opaque" ? 1 : tabletopBarOpacity(pad, -keyboard.height.get()),
   }));
   if (deck === 0) return null;
   const top = window.height - deck;
@@ -105,17 +112,19 @@ export function TabletopDeck(props: {
         importantForAccessibility={barHidden ? "no-hide-descendants" : "auto"}
         style={[styles.lane, { top: top + crease + BAR_GAP }, fade]}
       >
-        <View
-          accessibilityRole="toolbar"
-          pointerEvents="box-none"
-          style={[styles.bar, { maxWidth: props.column, paddingHorizontal: margin }]}
-        >
-          <View style={styles.side}>{props.leading}</View>
-          <View pointerEvents="box-none" style={styles.center}>
-            {props.center}
+        <GlassOpaqueContext value={parentOpaque && barState === "opaque"}>
+          <View
+            accessibilityRole="toolbar"
+            pointerEvents="box-none"
+            style={[styles.bar, { maxWidth: props.column, paddingHorizontal: margin }]}
+          >
+            <View style={styles.side}>{props.leading}</View>
+            <View pointerEvents="box-none" style={styles.center}>
+              {props.center}
+            </View>
+            <View style={[styles.side, styles.trailing]}>{props.trailing}</View>
           </View>
-          <View style={[styles.side, styles.trailing]}>{props.trailing}</View>
-        </View>
+        </GlassOpaqueContext>
       </Animated.View>
     </>
   );

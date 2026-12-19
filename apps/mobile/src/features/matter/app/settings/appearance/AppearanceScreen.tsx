@@ -2,6 +2,8 @@ import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useWindowDimensions, View } from "react-native";
 
+import { isDuoDevice } from "../../../../../lib/device-type";
+import { useDeviceType } from "../../../../../native/native-layout-metrics";
 import { AppText } from "../../../../../components/ui/AppText";
 import {
   BASE_FONT_SIZE_STEP,
@@ -26,6 +28,10 @@ import {
   CodeAppearancePreview,
   TerminalAppearancePreview,
 } from "../../../../settings/appearance/components/AppearancePreviews";
+import {
+  setSidebarButtonStyle,
+  useSidebarButtonStyle,
+} from "../../navigation/sidebarButtonStyleStore";
 import { NavigationSettingSection } from "../../navigation/NavigationSettingSection";
 import { useInterfaceFontFamilies } from "../../ui/interfaceFontStore";
 import { MSection, MSwitchRow } from "../../ui/MList";
@@ -57,6 +63,7 @@ export function AppearanceScreen() {
       <ColorSchemeSection />
       <AppIconSection />
       <NavigationSettingSection />
+      <SidebarButtonSection />
       <ThemeSections />
       <TextSection />
       <InterfaceFontSection />
@@ -66,6 +73,26 @@ export function AppearanceScreen() {
       <ToolCallsSection />
       <StreamingTextSection />
     </MGroupedScreen>
+  );
+}
+
+function SidebarButtonSection() {
+  const gt = useGT();
+  const { loaded, value } = useSidebarButtonStyle();
+  if (!isDuoDevice(useDeviceType())) return null;
+  return (
+    <MSection>
+      <MMenuRow
+        title={gt`Sidebar Button Style`}
+        selected={value}
+        disabled={!loaded}
+        onSelect={setSidebarButtonStyle}
+        choices={[
+          { value: "sidebar", label: gt`Sidebar Icon`, icon: "sidebar.left" },
+          { value: "morph", label: gt`Animated Menu`, icon: "line.3.horizontal" },
+        ]}
+      />
+    </MSection>
   );
 }
 

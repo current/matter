@@ -1,7 +1,9 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
+import { usePressScale } from "../ui/motion";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MatterSpace } from "../ui/tokens";
 
@@ -19,6 +21,7 @@ export function HeaderDisc({
   readonly children: ReactNode;
   readonly ref?: Ref<ComponentRef<typeof View>>;
 }) {
+  const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
   return (
     <Pressable
       ref={ref}
@@ -28,22 +31,21 @@ export function HeaderDisc({
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={props.label}
       onPress={props.onPress}
-      // Liquid Glass answers the touch itself; the blur before it only dims.
-      style={({ pressed }) => [
-        styles.target,
-        pressed && !NATIVE_LIQUID_GLASS_SUPPORTED ? styles.pressed : null,
-      ]}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      style={styles.target}
     >
-      <GlassControl radius={MatterSpace.hit / 2} style={styles.disc}>
-        {props.children}
-      </GlassControl>
+      <Animated.View style={press.style}>
+        <GlassControl radius={MatterSpace.hit / 2} style={styles.disc}>
+          {props.children}
+        </GlassControl>
+      </Animated.View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   target: { width: MatterSpace.hit, height: MatterSpace.hit },
-  pressed: { opacity: 0.7 },
   disc: {
     width: MatterSpace.hit,
     height: MatterSpace.hit,

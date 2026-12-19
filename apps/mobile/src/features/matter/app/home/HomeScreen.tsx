@@ -32,18 +32,20 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useComposerBottomInset } from "../../../../components/ComposerSurface";
+import { MATTER_REDUCED_TIMING } from "../ui/motion";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentThreadShells } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { BotTitleHeightContext } from "../chat/ChatHeaderEdge";
 import { useChatGround } from "../chat/chatColors";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { PageChat } from "../chat/ChatScreen";
 import { PageChatBarContext, useOpeningChatBar, type CompactChatBar } from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
-import { useComposerRestPadding } from "../composer/ComposerCard";
+import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { LiveCallLane } from "../phone/LiveCallLane";
 import {
   afterComposerFocusHandoff,
@@ -203,6 +205,7 @@ export function HomeScreen() {
   const windowWidth = useWindowDimensions().width;
   // Upright the clock, Island and More occupy the trailing end even on the narrow page.
   const reserve = layout.statusBand ? 204 : 0;
+  const [titleHeight, setTitleHeight] = useState<number | null>(null);
   const titleWidth = Math.min(320, windowWidth - chrome.sidebarWidth - reserve - 2 * margin);
   const titleStyle = useAnimatedStyle(() => {
     if (!reserve) return { transform: [{ translateX: (edge?.get() ?? 0) / 2 }] };
@@ -224,23 +227,25 @@ export function HomeScreen() {
   return (
     <View style={styles.fill}>
       <WindowTopInset value={chrome.barTop}>
-        <PageChatBarContext value={setPageBar}>
-          <HomeLeaveContext
-            value={{
-              leave,
-              fade: () => setLeave((current) => current && { ...current, fading: true }),
-              left: () => setLeave(null),
-            }}
-          >
-            <HomeStack.Navigator screenLayout={pageSlideLayout}>
-              <HomeStack.Screen
-                name="Home"
-                component={HomeContent}
-                options={title ? { ...bar, headerTitle: "", title: "" } : bar}
-              />
-            </HomeStack.Navigator>
-          </HomeLeaveContext>
-        </PageChatBarContext>
+        <BotTitleHeightContext value={titleHeight}>
+          <PageChatBarContext value={setPageBar}>
+            <HomeLeaveContext
+              value={{
+                leave,
+                fade: () => setLeave((current) => current && { ...current, fading: true }),
+                left: () => setLeave(null),
+              }}
+            >
+              <HomeStack.Navigator screenLayout={pageSlideLayout}>
+                <HomeStack.Screen
+                  name="Home"
+                  component={HomeContent}
+                  options={title ? { ...bar, headerTitle: "", title: "" } : bar}
+                />
+              </HomeStack.Navigator>
+            </HomeLeaveContext>
+          </PageChatBarContext>
+        </BotTitleHeightContext>
       </WindowTopInset>
       {title ? (
         <Animated.View
@@ -256,7 +261,12 @@ export function HomeScreen() {
             titleStyle,
           ]}
         >
-          <View style={{ maxWidth: titleWidth }}>{title({ children: bar.title ?? "" })}</View>
+          <View
+            onLayout={(event) => setTitleHeight(Math.ceil(event.nativeEvent.layout.height))}
+            style={{ maxWidth: titleWidth }}
+          >
+            {title({ children: bar.title ?? "" })}
+          </View>
         </Animated.View>
       ) : null}
       {disc ? (
@@ -324,6 +334,7 @@ function HomeLayer(props: {
   readonly children: ReactNode;
 }) {
   const reduced = useReducedMotion();
+  const parentOpaque = use(GlassOpaqueContext);
   const opacity = useSharedValue(1);
   const greeting = useSharedValue(1);
   const chrome = useShellChrome();
@@ -370,7 +381,7 @@ function HomeLayer(props: {
       cancel();
       // Under the open drawer the page swaps as its slide starts, as a drawer's page does: a fade
       // would show both pages over the sliding strip.
-      if (reduced || (drawerOffset !== null && drawerOffset.get() > 0.5)) {
+      if (!reduced && drawerOffset !== null && drawerOffset.get() > 0.5) {
         opacity.set(0);
         return left();
       }
@@ -406,7 +417,7 @@ function HomeLayer(props: {
       picked.current = true;
       return;
     }
-    if (picked.current) return left();
+    if (picked.current && !reduced) return left();
     let active = true;
     afterCommitMount(() => {
       if (!active) return;
@@ -415,9 +426,15 @@ function HomeLayer(props: {
         requestAnimationFrame(() => {
           opacity.set(
             withSteadyClock(
-              withTiming(0, { duration: HOME_FADE_MS, easing: HOME_FADE_EASING }, (finished) => {
-                if (finished) runOnJS(left)();
-              }),
+              withTiming(
+                0,
+                reduced
+                  ? MATTER_REDUCED_TIMING
+                  : { duration: HOME_FADE_MS, easing: HOME_FADE_EASING },
+                (finished) => {
+                  if (finished) runOnJS(left)();
+                },
+              ),
             ),
           );
         });
@@ -426,12 +443,12 @@ function HomeLayer(props: {
     return () => {
       active = false;
     };
-  }, [props.fading, opacity, picking]);
+  }, [props.fading, opacity, picking, reduced]);
   // Read the same edge as the page, so the greeting leaves on the first moving frame.
   const edge = picking ? page.pickEdge : null;
   const sidebarWidth = chrome.sidebarWidth;
   const style = useAnimatedStyle(() => ({
-    opacity: edge !== null && edge.get() < sidebarWidth - 0.5 ? 0 : opacity.get(),
+    opacity: !reduced && edge !== null && edge.get() < sidebarWidth - 0.5 ? 0 : opacity.get(),
   }));
   return (
     // Home goes at once when it has left: a control's own exit morph would keep its ancestors, the
@@ -444,7 +461,9 @@ function HomeLayer(props: {
         style={[StyleSheet.absoluteFill, picking ? { width: page.narrowest } : null, style]}
       >
         <PageContentWidthContext value={picking ? null : page}>
-          <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
+          <GlassOpaqueContext value={parentOpaque && !props.fading}>
+            <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
+          </GlassOpaqueContext>
         </PageContentWidthContext>
       </Animated.View>
     </LayoutAnimationConfig>
@@ -481,7 +500,6 @@ function HomePage() {
   };
   const environmentId = useHomeEnvironmentId();
   const keyboard = useReanimatedKeyboardAnimation();
-  const composerInset = useComposerBottomInset();
   const restPadding = useComposerRestPadding();
   // The composer rests above whatever floats at the foot: the Tab Bar's nav or the Glass Bar.
   const tabsLift = chrome.tabs
@@ -577,7 +595,7 @@ function HomePage() {
       <KeyboardStickyView
         pointerEvents="box-none"
         style={StyleSheet.absoluteFill}
-        offset={{ closed: 0, opened: composerInset }}
+        offset={{ closed: 0, opened: composerKeyboardOffset(restPadding) }}
       >
         <Animated.View
           pointerEvents="box-none"

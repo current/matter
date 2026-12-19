@@ -11,6 +11,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useDuoBottomBarInset } from "../../../../native/native-layout-metrics";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
+import { MATTER_PILL_SPRING, usePressScale } from "../ui/motion";
 import { tapHaptic } from "../ui/haptics";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
@@ -40,6 +42,7 @@ export function DuoActionRail(props: {
   const gt = useGT();
   const inset = useDuoBottomBarInset() ?? CAPSULE / 2;
   const title = gt`New chat`;
+  const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
   return (
     <View
       pointerEvents="box-none"
@@ -51,15 +54,22 @@ export function DuoActionRail(props: {
         accessibilityLabel={title}
         accessibilityShowsLargeContentViewer
         accessibilityLargeContentTitle={title}
-        onPress={props.onNewChat}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        onPress={() => {
+          tapHaptic();
+          props.onNewChat();
+        }}
       >
-        <GlassControl radius={CAPSULE / 2} style={styles.compose}>
-          <DuoRailGlyph
-            name="square.and.pencil"
-            size={SIDEBAR_GLYPH}
-            tintColor={MatterColors.label}
-          />
-        </GlassControl>
+        <Animated.View style={press.style}>
+          <GlassControl radius={CAPSULE / 2} style={styles.compose}>
+            <DuoRailGlyph
+              name="square.and.pencil"
+              size={SIDEBAR_GLYPH}
+              tintColor={MatterColors.label}
+            />
+          </GlassControl>
+        </Animated.View>
       </Pressable>
     </View>
   );
@@ -72,9 +82,7 @@ function RailIndicator({ index }: { readonly index: number }) {
     () => index,
     (next) => {
       if (position.get() !== next)
-        position.set(
-          reducedMotion ? next : withSpring(next, { duration: 300, dampingRatio: 0.78 }),
-        );
+        position.set(reducedMotion ? next : withSpring(next, MATTER_PILL_SPRING));
     },
   );
   const slide = useAnimatedStyle(() => ({
@@ -114,10 +122,13 @@ function RailTabs(props: { readonly navs: ReadonlyArray<SidebarNav> }) {
 
 function RailNavButton({ nav }: { readonly nav: SidebarNav }) {
   const tint = useMatterTint();
+  const press = usePressScale({ scale: 0.94 });
   const badgeText = useNeedsYouText(nav.badge ?? 0);
   const label = [nav.title, badgeText].filter(Boolean).join(", ");
   return (
     <Pressable
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={nav.selected ? { selected: true } : undefined}
@@ -129,12 +140,14 @@ function RailNavButton({ nav }: { readonly nav: SidebarNav }) {
       }}
       style={({ pressed }) => [styles.button, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      <DuoRailGlyph
-        name={nav.icon}
-        section={nav.key}
-        size={SIDEBAR_GLYPH}
-        tintColor={nav.selected ? tint : MatterColors.label}
-      />
+      <Animated.View style={press.style}>
+        <DuoRailGlyph
+          name={nav.icon}
+          section={nav.key}
+          size={SIDEBAR_GLYPH}
+          tintColor={nav.selected ? tint : MatterColors.label}
+        />
+      </Animated.View>
     </Pressable>
   );
 }

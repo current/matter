@@ -4,6 +4,8 @@ import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Children, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
 
+import Animated from "react-native-reanimated";
+import { usePressScale } from "../ui/motion";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { machineStatus } from "../machines/machineStatus";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -96,6 +98,7 @@ export function SidebarIconButton({
   readonly expanded?: boolean;
   readonly ref?: Ref<ComponentRef<typeof View>>;
 }) {
+  const press = usePressScale({ scale: 0.94 });
   return (
     <Pressable
       ref={ref}
@@ -105,9 +108,13 @@ export function SidebarIconButton({
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={props.label}
       onPress={props.onPress}
-      style={({ pressed }) => [styles.button, { opacity: pressed ? 0.35 : 1 }]}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      style={styles.button}
     >
-      <DuoRailGlyph name={props.icon} size={19} tintColor={props.tint ?? MatterColors.label} />
+      <Animated.View style={press.style}>
+        <DuoRailGlyph name={props.icon} size={19} tintColor={props.tint ?? MatterColors.label} />
+      </Animated.View>
     </Pressable>
   );
 }
