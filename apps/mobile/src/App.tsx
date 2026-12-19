@@ -41,6 +41,7 @@ import {
   installAgentNotificationNavigation,
   setAgentNotificationPathname,
 } from "./features/agent-awareness/notificationNavigation";
+import { installMobileCompletionSounds } from "./features/matter/notifications/installMobileCompletionSounds";
 import {
   installAppShortcuts,
   republishAppShortcuts,
@@ -254,6 +255,7 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
+  installMobileCompletionSounds(),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),

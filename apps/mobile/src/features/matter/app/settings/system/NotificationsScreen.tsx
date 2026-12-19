@@ -63,6 +63,7 @@ import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MatterColors } from "../../ui/tokens";
 import { supportsLocalRunActivity } from "../../widgets/widgetNative";
+import { MatterCompletionSoundsSection } from "./MatterCompletionSoundsSection";
 
 const updateLiveActivityPreference = createEnvironmentCommand(connectionAtomRuntime, {
   label: "updateLiveActivityPreference",
@@ -190,6 +191,7 @@ function LocalActivitySettings() {
           onPress={() => void Linking.openSettings()}
         />
       </MSection>
+      <MatterCompletionSoundsSection />
     </MGroupedScreen>
   );
 }
@@ -207,6 +209,7 @@ export function NotificationsScreen() {
           title={gt`Notifications Unavailable`}
           description={gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
         />
+        <MatterCompletionSoundsSection />
       </MGroupedScreen>
     );
   }
@@ -538,6 +541,7 @@ function ConfiguredNotificationsScreen() {
           />
         </MSection>
       ) : null}
+      <MatterCompletionSoundsSection />
     </MGroupedScreen>
   );
 }

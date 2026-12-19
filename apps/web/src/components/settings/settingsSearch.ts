@@ -1023,6 +1023,18 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
+    id: "agent-completion-sound",
+    title: msg("Agent completion sound"),
+    to: "/settings/general",
+    searchTerms: [msg("notification sound ding arp chime completion task finished audio")],
+  },
+  {
+    id: "subagent-completion-sound",
+    title: msg("Subagent completion sound"),
+    to: "/settings/general",
+    searchTerms: [msg("notification sound ding arp chime subagent delegate task finished audio")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",

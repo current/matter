@@ -2,7 +2,13 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
+import {
+  playCymaticsWebAudio,
+  supportsCymaticsWebAudio,
+  type MatterCompletionSoundId,
+} from "../../../matter/notification-sounds/cymaticsSounds";
 import { withMatterBotBadge } from "./components/bots/matter/inbox/matterBotBadge";
+import { readMatterNotificationSounds } from "./matterNotificationSounds";
 import completionUrl from "./assets/notification-completion.mp3";
 import inputUrl from "./assets/notification-input.mp3";
 
@@ -117,24 +123,87 @@ export function unlockNotificationAudio() {
   }
 }
 
+export type NotificationSoundKind = "completion" | "subagent-completion" | "input";
+
+async function playBufferedNotificationSound(
+  context: AudioContext,
+  url: string,
+  slot: string,
+  shouldPlay: () => boolean,
+) {
+  const decoded = await loadNotificationBuffer(context, url);
+  if (!shouldPlay() || context.state !== "running") return;
+  // Coalesce same-sound bursts after decode to avoid clipping; input and completion alerts keep separate slots.
+  if (context.currentTime < (playingUntil.get(slot) ?? 0)) return;
+  const source = context.createBufferSource();
+  source.buffer = decoded;
+  source.connect(context.destination);
+  source.start();
+  playingUntil.set(slot, context.currentTime + decoded.duration);
+}
+
 export async function playNotificationSound(
-  kind: "completion" | "input",
+  kind: NotificationSoundKind,
   shouldPlay: () => boolean,
 ) {
   if (!audioContext || audioContext.state !== "running") return;
   const context = audioContext;
-  const url = kind === "completion" ? completionUrl : inputUrl;
-  try {
-    const decoded = await loadNotificationBuffer(context, url);
+  if (kind === "input") {
+    try {
+      await playBufferedNotificationSound(context, inputUrl, inputUrl, shouldPlay);
+    } catch {
+      // A failed load is retried on the next alert.
+    }
+    return;
+  }
+
+  const configured = readMatterNotificationSounds();
+  const sound =
+    kind === "subagent-completion" ? configured.subagentComplete : configured.agentComplete;
+  if (sound === "off") return;
+
+  if ((sound === "ding" || sound === "arp") && supportsCymaticsWebAudio(context)) {
     if (!shouldPlay() || context.state !== "running") return;
-    // Coalesce same-sound bursts after decode to avoid clipping; input and completion alerts keep separate slots.
-    if (context.currentTime < (playingUntil.get(url) ?? 0)) return;
+    const slot = `cymatics:${kind}`;
+    if (context.currentTime < (playingUntil.get(slot) ?? 0)) return;
+    const plan = playCymaticsWebAudio(context, sound);
+    playingUntil.set(slot, context.currentTime + plan.durationSec);
+    return;
+  }
+
+  try {
+    await playBufferedNotificationSound(context, completionUrl, completionUrl, shouldPlay);
+  } catch {
+    // A failed load is retried on the next alert.
+  }
+}
+
+/** Unlocks audio and previews a completion sound from Settings immediately. */
+export async function previewNotificationSound(sound: MatterCompletionSoundId) {
+  if (sound === "off" || typeof AudioContext === "undefined") return;
+  unlockNotificationAudio();
+  const context = audioContext;
+  if (!context) return;
+  if (context.state !== "running") {
+    try {
+      await context.resume();
+    } catch {
+      return;
+    }
+  }
+  if (context.state !== "running") return;
+  if ((sound === "ding" || sound === "arp") && supportsCymaticsWebAudio(context)) {
+    playCymaticsWebAudio(context, sound);
+    return;
+  }
+  try {
+    const decoded = await loadNotificationBuffer(context, completionUrl);
+    if (context.state !== "running") return;
     const source = context.createBufferSource();
     source.buffer = decoded;
     source.connect(context.destination);
     source.start();
-    playingUntil.set(url, context.currentTime + decoded.duration);
   } catch {
-    // A failed load is retried on the next alert.
+    // Preview failure is non-fatal.
   }
 }

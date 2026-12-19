@@ -36,6 +36,8 @@
     "../../matter/island/types.ts",
     "../../matter/island/siriWaveShaders.ts",
     "../../matter/voice-assistant/audioCuesSynth.ts",
+    "../../matter/notification-sounds/cymaticsSounds.ts",
+    "../../matter/notification-sounds/subagentCompletionTracker.ts",
     "../../matter/voice-assistant/types.ts",
     "../../matter/voice-assistant/runtimeProtocol.ts",
     "../../matter/voice-assistant/voiceSessionView.ts",

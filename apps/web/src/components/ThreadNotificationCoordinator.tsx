@@ -10,6 +10,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import {
   isMatterBotFamilyThread,
+  isProviderNativeSubagentThread,
   type EnvironmentId,
   type OrchestrationV2ThreadShell,
   type ThreadId,
@@ -60,6 +61,11 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import {
+  createSubagentCompletionTracker,
+  type SubagentDelegatedThreadObservation,
+  type SubagentNativeParentObservation,
+} from "../../../../matter/notification-sounds/subagentCompletionTracker";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -75,6 +81,7 @@ interface WatchedEnvironment {
   previous: Map<ThreadId, NotificationState>;
   reconnecting: boolean;
   readonly gate: ReturnType<typeof createThreadNotificationGate<ThreadId>>;
+  readonly subagentTracker: ReturnType<typeof createSubagentCompletionTracker>;
 }
 
 /**
@@ -315,7 +322,11 @@ export function startThreadNotifications(
       environmentThreadShells.pendingSubagentRequestsAtom(environmentId),
     );
     const delegatedUnderParent = registry.get(environmentThreadShells.delegatedUnderParentAtom);
+    const hiddenThreadKeys = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
     const changed: Array<[NotificationState | undefined, NotificationState]> = [];
+    const delegatedObservations: SubagentDelegatedThreadObservation[] = [];
+    const delegatedShellIds = new Set<string>();
+    const now = Date.now();
     for (const rawThread of threads) {
       if (
         isShownUnderParent(
@@ -324,6 +335,36 @@ export function startThreadNotifications(
           delegatedUnderParent,
         )
       ) {
+        if (
+          !isMatterBotFamilyThread(rawThread) &&
+          rawThread.lineage.sideChat !== true &&
+          rawThread.lineage.workflowStep !== true &&
+          !isProviderNativeSubagentThread(rawThread)
+        ) {
+          delegatedShellIds.add(rawThread.id);
+          const thread = presentThreadShell(environmentId, rawThread, null);
+          const status = resolveThreadListStatus(thread);
+          const completed =
+            status === "ready" &&
+            thread.latestRun?.status === "completed" &&
+            !monitorHoldsWakeCompletion(rawThread);
+          const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
+          const completedAt =
+            completed && Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
+          const silenced =
+            thread.archivedAt !== null ||
+            rawThread.latestRunStopRequested === true ||
+            rawThread.latestRunQuiet === true ||
+            !inProjectScope(environmentId, thread) ||
+            hiddenThreadKeys.has(threadKey({ environmentId, threadId: thread.id })) ||
+            isSnoozedForNotification(thread, completedAt, now);
+          delegatedObservations.push({
+            id: rawThread.id,
+            completed,
+            completedAt,
+            silenced,
+          });
+        }
         continue;
       }
       const prior = previous.get(rawThread.id);
@@ -376,7 +417,6 @@ export function startThreadNotifications(
     entry.reconnecting = false;
     entry.previous = next;
     entry.gate.retain(new Set(next.keys()));
-    const now = Date.now();
     for (const [prior, state] of changed) {
       entry.gate.observe(state.thread.id, prior, state, {
         archived: state.thread.archivedAt !== null,
@@ -387,6 +427,35 @@ export function startThreadNotifications(
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }
+
+    const nativeParents: SubagentNativeParentObservation[] = [];
+    for (const rawThread of threads) {
+      if (isMatterBotFamilyThread(rawThread)) continue;
+      const tasks = rawThread.pendingBackgroundTasks ?? [];
+      const activeNativeTaskKeys: string[] = [];
+      for (const task of tasks) {
+        if (task.kind !== "subagent") continue;
+        if (task.childThreadId != null && delegatedShellIds.has(task.childThreadId)) continue;
+        activeNativeTaskKeys.push(task.taskId);
+      }
+      const key = threadKey({ environmentId, threadId: rawThread.id });
+      const silenced =
+        rawThread.archivedAt !== null ||
+        rawThread.latestRunStopRequested === true ||
+        rawThread.status === "failed" ||
+        (scopedProjectKeys !== null &&
+          !scopedProjectKeys.has(`${environmentId}:${rawThread.projectId}`)) ||
+        hiddenThreadKeys.has(key);
+      nativeParents.push({
+        parentId: rawThread.id,
+        activeNativeTaskKeys,
+        silenced,
+      });
+    }
+    entry.subagentTracker.observe({
+      delegated: delegatedObservations,
+      nativeParents,
+    });
   };
 
   const watchEnvironment = (environmentId: EnvironmentId): WatchedEnvironment => {
@@ -404,6 +473,13 @@ export function startThreadNotifications(
             present(environmentId, state, kind, m);
           }
         });
+      }),
+      subagentTracker: createSubagentCompletionTracker(() => {
+        if (hasNotificationSound(getClientSettings().notificationMode)) {
+          void playNotificationSound("subagent-completion", () =>
+            hasNotificationSound(getClientSettings().notificationMode),
+          );
+        }
       }),
     };
     let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
@@ -426,6 +502,7 @@ export function startThreadNotifications(
         threads = null;
         entry.reconnecting = true;
         entry.gate.pause();
+        entry.subagentTracker.pause();
       },
       { immediate: true },
     );
@@ -445,6 +522,7 @@ export function startThreadNotifications(
       unsubscribeRequests();
       unsubscribeDelegated();
       entry.gate.clear();
+      entry.subagentTracker.clear();
     };
     return entry;
   };
