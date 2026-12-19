@@ -94,6 +94,7 @@ public final class T3NativeControlsModule: Module {
         view.model.mark = value.map(BotBarSVG.path)
       }
       Prop("pinned") { (view: T3BotBarView, value: Bool) in view.model.pinned = value }
+      Prop("customGlassRim") { (view: T3BotBarView, value: Bool) in view.model.customGlassRim = value }
       Prop("closeToken") { (view: T3BotBarView, value: Int) in view.closeToken = value }
       Prop("appearance") { (view: T3BotBarView, value: String) in view.appearance = value }
     }

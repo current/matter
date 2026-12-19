@@ -8,6 +8,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
+import { useGlassStyle } from "./glassStyleStore";
 import { GlassSurface, useGlassEffect } from "./GlassSurface";
 
 // Sleeve's glass card, measured on its reference at 2x: the glass alone gives its #F9F9F9 face,
@@ -88,6 +89,8 @@ export function GlassLayer(props: {
   const edge = useEdge();
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
+  const glassStyle = useGlassStyle().value;
+  const customRim = !NATIVE_LIQUID_GLASS_SUPPORTED || glassStyle === "custom";
   const stretch = props.stretch;
   const width = useSharedValue(0);
   const reach = useAnimatedStyle(() => {
@@ -103,19 +106,19 @@ export function GlassLayer(props: {
   return (
     <View
       onLayout={stretch ? (event) => width.set(event.nativeEvent.layout.width) : undefined}
-      style={[shape, stretch ? null : { boxShadow: edge.shadow }, props.style]}
+      style={[shape, !stretch && customRim ? { boxShadow: edge.shadow } : null, props.style]}
     >
       <Animated.View
         key={glass.key}
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
-          stretch ? [shape, { boxShadow: edge.shadow }] : null,
+          stretch ? [shape, customRim ? { boxShadow: edge.shadow } : null] : null,
           reach,
         ]}
       >
         <GlassSurface style={[StyleSheet.absoluteFill, shape]} />
-        <GlassRim radius={props.radius} />
+        {customRim ? <GlassRim radius={props.radius} /> : null}
       </Animated.View>
       {props.clip ? (
         // Shrinks with a layer given less height than its content, so a list inside scrolls.
@@ -145,11 +148,13 @@ export function GlassControl(props: {
   const edge = useEdge();
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
+  const glassStyle = useGlassStyle().value;
+  const customRim = !NATIVE_LIQUID_GLASS_SUPPORTED || glassStyle === "custom";
   return (
-    <View key={glass.key} style={[shape, { boxShadow: edge.shadow }]}>
+    <View key={glass.key} style={[shape, customRim ? { boxShadow: edge.shadow } : null]}>
       {NATIVE_LIQUID_GLASS_SUPPORTED ? (
         <GlassView glassEffectStyle={glass.style} isInteractive style={[shape, props.style]}>
-          <GlassRim radius={props.radius} />
+          {customRim ? <GlassRim radius={props.radius} /> : null}
           {props.children}
         </GlassView>
       ) : (

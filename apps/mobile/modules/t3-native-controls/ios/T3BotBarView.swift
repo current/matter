@@ -200,6 +200,8 @@ final class BotBarModel: ObservableObject {
   @Published var column: CGFloat = 440
   /// The column's centre, when it isn't the view's (the Duo's left page as a book); 0 centres it.
   @Published var columnCenter: CGFloat = 0
+  /// Whether to draw Matter's custom Sleeve rim over iOS 26 Liquid Glass.
+  @Published var customGlassRim = true
   /// The Agent's mark, drawn on the avatar disc when no bot is chosen (SVG path, even-odd).
   @Published var mark: Path?
   var emit: (_ type: String, _ id: String) -> Void = { _, _ in }
@@ -350,13 +352,17 @@ private extension View {
   }
 
   /// The composer card's material (`GlassMaterial.tsx`): regular Liquid Glass, or the chrome
-  /// material before iOS 26, lit by a hairline rim and soft bands along its top and foot.
+  /// material before iOS 26, optionally lit by Matter's Sleeve rim along its top and foot.
   @ViewBuilder
-  func botBarGlass(interactive: Bool, radius: CGFloat) -> some View {
+  func botBarGlass(interactive: Bool, radius: CGFloat, customRim: Bool = true) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     if #available(iOS 26.0, *) {
-      overlay(BotBarRim(radius: radius))
-        .glassEffect(Glass.regular.interactive(interactive), in: shape)
+      if customRim {
+        overlay(BotBarRim(radius: radius))
+          .glassEffect(Glass.regular.interactive(interactive), in: shape)
+      } else {
+        glassEffect(Glass.regular.interactive(interactive), in: shape)
+      }
     } else {
       overlay(BotBarRim(radius: radius)).background(.ultraThinMaterial, in: shape)
     }
@@ -821,7 +827,7 @@ struct BotBarRoot: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .botBarGlass(interactive: true, radius: BotBarMetrics.radius)
+      .botBarGlass(interactive: true, radius: BotBarMetrics.radius, customRim: model.customGlassRim)
     }
   }
 
@@ -917,7 +923,7 @@ struct BotBarRoot: View {
       }
       .frame(width: BotBarMetrics.height, height: BotBarMetrics.height)
       .contentShape(Circle())
-      .botBarGlass(interactive: true, radius: BotBarMetrics.radius)
+      .botBarGlass(interactive: true, radius: BotBarMetrics.radius, customRim: model.customGlassRim)
       // The UIKit button hosting the label reads its name from here, not from the menu.
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(model.label("avatar"))
@@ -962,7 +968,8 @@ struct BotBarRoot: View {
     .clipShape(RoundedRectangle(cornerRadius: BotBarMetrics.radius, style: .continuous))
     // One configuration through the morph: glass whose tint or interactivity changes mid-morph is
     // rebuilt at its final shape.
-    .botBarGlass(interactive: model.glassLive, radius: BotBarMetrics.radius)
+    .botBarGlass(
+      interactive: model.glassLive, radius: BotBarMetrics.radius, customRim: model.customGlassRim)
   }
 
   /// Three equal targets across the capsule; their glyphs ride its top edge as it grows.
@@ -1121,7 +1128,8 @@ struct BotBarRoot: View {
     )
     .contentShape(Rectangle())
     .clipShape(RoundedRectangle(cornerRadius: BotBarMetrics.radius, style: .continuous))
-    .botBarGlass(interactive: model.glassLive, radius: BotBarMetrics.radius)
+    .botBarGlass(
+      interactive: model.glassLive, radius: BotBarMetrics.radius, customRim: model.customGlassRim)
     .onTapGesture { model.setOpen(true, search: true) }
     .accessibilityElement(children: model.open ? .contain : .ignore)
     .accessibilityLabel(model.open ? "" : model.label("search"))

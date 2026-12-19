@@ -34,6 +34,7 @@ import {
   type MatterSection,
 } from "../navigation/shellChrome";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
+import { useGlassStyle } from "../ui/glassStyleStore";
 import { useLayoutMargin } from "../ui/tokens";
 import { startVoiceMode, voiceModeSupported } from "../voice/voiceModeStore";
 import { agentChats, matchesQuery, mergeNewest } from "./barChats";
@@ -82,6 +83,7 @@ interface AppBarProps extends ViewProps {
   readonly column: number;
   readonly columnCenter: number;
   readonly pinned: boolean;
+  readonly customGlassRim: boolean;
   readonly appearance: string;
   readonly onBarEvent: (event: NativeSyntheticEvent<BarEvent>) => void;
 }
@@ -118,6 +120,7 @@ export function AppBar() {
   const gt = useGT();
   const locale = useLocale();
   const chrome = useShellChrome();
+  const glassStyle = useGlassStyle().value;
   const root = useMatterRootNavigation();
   const scheme = useColorScheme();
   const window = useWindowDimensions();
@@ -347,6 +350,7 @@ export function AppBar() {
           pinned ? [StyleSheet.absoluteFill, { right: insets.right }] : StyleSheet.absoluteFill
         }
         pinned={pinned}
+        customGlassRim={glassStyle === "custom"}
         rows={rows}
         recents={recents.map((chat) => ({
           id: chat.key,

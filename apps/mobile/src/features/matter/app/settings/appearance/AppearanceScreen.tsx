@@ -3,6 +3,7 @@ import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useWindowDimensions, View } from "react-native";
 
 import { isDuoDevice } from "../../../../../lib/device-type";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../../native/native-glass";
 import { useDeviceType } from "../../../../../native/native-layout-metrics";
 import { AppText } from "../../../../../components/ui/AppText";
 import {
@@ -33,6 +34,7 @@ import {
   useSidebarButtonStyle,
 } from "../../navigation/sidebarButtonStyleStore";
 import { NavigationSettingSection } from "../../navigation/NavigationSettingSection";
+import { setGlassStyle, useGlassStyle } from "../../ui/glassStyleStore";
 import { useInterfaceFontFamilies } from "../../ui/interfaceFontStore";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
@@ -63,7 +65,7 @@ export function AppearanceScreen() {
       <ColorSchemeSection />
       <AppIconSection />
       <NavigationSettingSection />
-      <SidebarButtonSection />
+      <ChromeStyleSection />
       <ThemeSections />
       <TextSection />
       <InterfaceFontSection />
@@ -76,22 +78,47 @@ export function AppearanceScreen() {
   );
 }
 
-function SidebarButtonSection() {
+function ChromeStyleSection() {
   const gt = useGT();
-  const { loaded, value } = useSidebarButtonStyle();
-  if (!isDuoDevice(useDeviceType())) return null;
+  const sidebarButton = useSidebarButtonStyle();
+  const glassStyle = useGlassStyle();
+  const showSidebarButton = isDuoDevice(useDeviceType());
+  const showGlassStyle = NATIVE_LIQUID_GLASS_SUPPORTED;
+  if (!showSidebarButton && !showGlassStyle) return null;
   return (
     <MSection>
-      <MMenuRow
-        title={gt`Sidebar Button Style`}
-        selected={value}
-        disabled={!loaded}
-        onSelect={setSidebarButtonStyle}
-        choices={[
-          { value: "sidebar", label: gt`Sidebar Icon`, icon: "sidebar.left" },
-          { value: "morph", label: gt`Animated Menu`, icon: "line.3.horizontal" },
-        ]}
-      />
+      {showSidebarButton ? (
+        <MMenuRow
+          title={gt`Sidebar Button Style`}
+          selected={sidebarButton.value}
+          disabled={!sidebarButton.loaded}
+          onSelect={setSidebarButtonStyle}
+          choices={[
+            { value: "sidebar", label: gt`Sidebar Icon`, icon: "sidebar.left" },
+            { value: "morph", label: gt`Animated Menu`, icon: "line.3.horizontal" },
+          ]}
+        />
+      ) : null}
+      {showGlassStyle ? (
+        <MMenuRow
+          title={gt`Liquid Glass Style`}
+          selected={glassStyle.value}
+          disabled={!glassStyle.loaded}
+          onSelect={setGlassStyle}
+          choices={[
+            {
+              value: "custom",
+              label: gt({ context: "Liquid Glass style: Matter's custom rimmed look" })`Custom`,
+              icon: "circle.inset.filled",
+            },
+            {
+              value: "regular",
+              label: gt({ context: "Liquid Glass style: iOS system default glass" })`Regular`,
+              icon: "drop",
+            },
+          ]}
+        />
+      ) : null}
     </MSection>
   );
 }
