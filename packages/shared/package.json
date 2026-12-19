@@ -198,6 +198,10 @@
       "types": "./src/matterSharedMcp.ts",
       "import": "./src/matterSharedMcp.ts"
     },
+    "./matterLiveIntent": {
+      "types": "./src/matterLiveIntent.ts",
+      "import": "./src/matterLiveIntent.ts"
+    },
     "./matterBotCardOutput": {
       "types": "./src/matterBotCardOutput.ts",
       "import": "./src/matterBotCardOutput.ts"

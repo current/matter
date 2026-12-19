@@ -103,6 +103,7 @@ export * from "./matterTasks.ts";
 export * from "./matterOrchestrator.ts";
 export * from "./matterDesign/index.ts";
 export * from "./matterThreadRecap.ts";
+export * from "./matterLiveStatus.ts";
 export * from "./matterSharedMcp.ts";
 export * from "./matterSessionPrewarm.ts";
 export * from "./matterVoice.ts";

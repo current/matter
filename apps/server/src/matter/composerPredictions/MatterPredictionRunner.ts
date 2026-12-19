@@ -23,7 +23,11 @@ import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegist
 import { deriveProviderInstanceConfigMap } from "../../provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { predictionRoutes, type PredictionRoute } from "./predictionPolicy.ts";
+import {
+  predictionRoutes,
+  type PredictionRoute,
+  type PredictionRouteTier,
+} from "./predictionPolicy.ts";
 
 /** One stateless call: Claude gets the system prompt and a JSON schema, Codex one combined prompt. */
 export interface MatterOneShotTask {
@@ -80,6 +84,7 @@ export class MatterPredictionRunner extends Context.Service<
   {
     readonly routes: (input: {
       readonly threadInstanceId: ProviderInstanceId | null;
+      readonly tier?: PredictionRouteTier | undefined;
     }) => Effect.Effect<ReadonlyArray<PredictionRoute>>;
     /** The model's raw answer for the sanitizer. Interrupting it kills the CLI process. */
     readonly run: (input: {
@@ -125,6 +130,7 @@ const make = Effect.gen(function* () {
 
   const routes = Effect.fn("MatterPredictionRunner.routes")(function* (input: {
     readonly threadInstanceId: ProviderInstanceId | null;
+    readonly tier?: PredictionRouteTier | undefined;
   }) {
     const settings = yield* readSettings;
     if (Option.isNone(settings)) return [];
@@ -142,6 +148,7 @@ const make = Effect.gen(function* () {
       threadInstanceId: input.threadInstanceId,
       excludedInstanceIds: settings.value.fallbackExcludedInstanceIds,
       unreadableInstanceIds,
+      tier: input.tier,
       nowMs: DateTime.toEpochMillis(yield* DateTime.now),
     });
   });

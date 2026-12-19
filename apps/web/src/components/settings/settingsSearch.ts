@@ -510,6 +510,15 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("vignette gradient fade shadow blur frost mask top edge chat scroll header")],
   },
   {
+    id: "matter-live-status-narration",
+    title: msg("AI live status narration"),
+    to: "/settings/appearance",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("live status intent narrator activity working summary ai haiku luna running command"),
+    ],
+  },
+  {
     id: "matter-composer-material",
     title: msg("Composer material"),
     to: "/settings/appearance",

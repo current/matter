@@ -102,6 +102,7 @@ import * as MatterBotStore from "./matter/bots/MatterBotStore.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
 import { layerMatterOrchestrator } from "./matter/orchestrator/matterOrchestratorHttp.ts";
 import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHttp.ts";
+import { layerMatterLiveStatus } from "./matter/liveStatus/matterLiveStatusHttp.ts";
 import * as SpeechSynthesisStreams from "./speech/synthesisStreams.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -1084,6 +1085,7 @@ const layerMakeRoutes = Layer.mergeAll(
     layerMatterTasks,
     layerMatterOrchestrator,
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
+    layerMatterLiveStatus.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,
     MatterDesign.layerTurnEnds.pipe(Layer.provideMerge(MatterDesign.layer)),
     MatterDelegationQueue.layer,

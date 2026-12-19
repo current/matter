@@ -6,7 +6,8 @@ import type { OrchestrationV2AppThreadLineage, OrchestrationV2TurnItem } from "@
 import * as DateTime from "effect/DateTime";
 
 import {
-  deriveLiveActivityPhrase,
+  deriveLiveActivitySummary,
+  resolveLiveActivityPhrase,
   type LiveActivityProjection,
 } from "@t3tools/client-runtime/matter/live-activity-summary";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
@@ -152,6 +153,7 @@ export interface IslandThreadActivityInput {
   readonly title?: string;
   readonly awaitingUser: boolean;
   readonly preparingWorktree: boolean;
+  readonly narratedStatus?: { readonly runId: string; readonly phrase: string } | null;
 }
 
 export interface IslandThreadActivity {
@@ -183,7 +185,9 @@ export function deriveIslandThreadActivity(
     cached &&
     cached.input.title === input.title &&
     cached.input.awaitingUser === input.awaitingUser &&
-    cached.input.preparingWorktree === input.preparingWorktree
+    cached.input.preparingWorktree === input.preparingWorktree &&
+    cached.input.narratedStatus?.runId === input.narratedStatus?.runId &&
+    cached.input.narratedStatus?.phrase === input.narratedStatus?.phrase
   ) {
     return cached.activity;
   }
@@ -210,12 +214,20 @@ export function deriveIslandThreadActivity(
     ...input,
     compacting: false,
   });
+  const tier1 =
+    phase === "input" || phase === "setup" || phase === "compacting"
+      ? null
+      : deriveLiveActivitySummary(projection, input.title);
+  const tier2Phrase =
+    input.narratedStatus && runId !== null && input.narratedStatus.runId === runId
+      ? input.narratedStatus.phrase
+      : null;
   const activity: IslandThreadActivity = {
     phase,
     detail:
       phase === "input" || phase === "setup" || phase === "compacting"
         ? null
-        : deriveLiveActivityPhrase(projection, input.title),
+        : resolveLiveActivityPhrase(tier1, tier2Phrase, input.title),
     plan,
   };
   activityCache.set(projection, { input, activity });

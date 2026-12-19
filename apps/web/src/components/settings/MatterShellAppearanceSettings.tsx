@@ -27,6 +27,7 @@ import {
 } from "../matter/statusbar/matterStatusBarStore";
 import { MatterAppIconSetting } from "./MatterAppIconSetting";
 import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
+import { MatterLiveStatusNarrationSetting } from "./MatterLiveStatusNarrationSetting";
 import { MatterAccountMarkSetting } from "./MatterAccountMarkSetting";
 import { MatterChatMinimapSetting } from "./MatterChatMinimapSetting";
 import {
@@ -290,6 +291,7 @@ export function MatterShellAppearanceSettings() {
 
       <MatterSidebarSettings />
       <MatterAiStatusSetting />
+      <MatterLiveStatusNarrationSetting />
       <MatterStreamAnimationSetting />
       <MatterChatMinimapSetting />
       <MatterComposerAppearanceSettings />

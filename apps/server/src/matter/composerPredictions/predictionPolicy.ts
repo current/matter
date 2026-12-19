@@ -10,12 +10,17 @@ import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { buildPredictionTranscript, type PredictionMessage } from "./predictionText.ts";
 
 const PREDICTION_CLAUDE_MODEL = "claude-sonnet-5-5";
+const FAST_CLAUDE_MODEL = "claude-haiku-5-5";
 /**
  * Never spent on predictions, whatever the settings say: `claude-alt` is Chris's protected account,
  * and `lutheos` is a third-party model he tests by hand, so chat text must never reach it.
  */
 const NEVER_PREDICT_WITH: ReadonlySet<string> = new Set(["claude-alt", "lutheos"]);
 const SMALL_CODEX_MODEL = /mini|spark|nano|flash/i;
+const FAST_CODEX_MODEL = /luna|mini|spark|nano|flash/i;
+const PREFERRED_FAST_CODEX_MODEL = "gpt-6-luna";
+
+export type PredictionRouteTier = "default" | "fast";
 
 export type PredictionRoute =
   | { readonly kind: "claude"; readonly instanceId: ProviderInstanceId; readonly model: string }
@@ -39,8 +44,11 @@ export function predictionRoutes(input: {
   readonly excludedInstanceIds: ReadonlyArray<ProviderInstanceId>;
   /** Instances whose credentials are secret references the predictor cannot read. */
   readonly unreadableInstanceIds?: ReadonlySet<ProviderInstanceId> | undefined;
+  readonly tier?: PredictionRouteTier | undefined;
   readonly nowMs: number;
 }): ReadonlyArray<PredictionRoute> {
+  const fast = input.tier === "fast";
+  const claudeModel = fast ? FAST_CLAUDE_MODEL : PREDICTION_CLAUDE_MODEL;
   const excluded = new Set<string>([...NEVER_PREDICT_WITH, ...input.excludedInstanceIds]);
   const allowed = input.providers.filter(
     (provider) =>
@@ -53,20 +61,29 @@ export function predictionRoutes(input: {
   );
   const claude = threadFirst
     .filter(
-      (provider) =>
-        provider.driver === "claudeAgent" && usable(provider, input.nowMs, PREDICTION_CLAUDE_MODEL),
+      (provider) => provider.driver === "claudeAgent" && usable(provider, input.nowMs, claudeModel),
     )
     .map((provider) => ({
       kind: "claude" as const,
       instanceId: provider.instanceId,
-      model: PREDICTION_CLAUDE_MODEL,
+      model: claudeModel,
     }));
   const codex = threadFirst.flatMap((provider) => {
     if (provider.driver !== "codex") return [];
-    const model = provider.models.find(
-      (candidate) =>
-        SMALL_CODEX_MODEL.test(candidate.slug) && candidate.supportsTextGeneration !== false,
-    )?.slug;
+    const model = fast
+      ? (provider.models.find(
+          (candidate) =>
+            candidate.slug === PREFERRED_FAST_CODEX_MODEL &&
+            candidate.supportsTextGeneration !== false,
+        )?.slug ??
+        provider.models.find(
+          (candidate) =>
+            FAST_CODEX_MODEL.test(candidate.slug) && candidate.supportsTextGeneration !== false,
+        )?.slug)
+      : provider.models.find(
+          (candidate) =>
+            SMALL_CODEX_MODEL.test(candidate.slug) && candidate.supportsTextGeneration !== false,
+        )?.slug;
     return model !== undefined && usable(provider, input.nowMs, model)
       ? [{ kind: "codex" as const, instanceId: provider.instanceId, model }]
       : [];

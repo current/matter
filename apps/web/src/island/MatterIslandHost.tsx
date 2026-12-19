@@ -22,6 +22,7 @@ import {
   PlanId,
   RuntimeRequestId,
   ThreadId,
+  type MatterLiveStatusEntry,
   type ProviderApprovalDecision,
   type ScopedThreadRef,
   type ServerProvider,
@@ -37,6 +38,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useMatterApiConfig } from "../addons/matterApi";
+import { useMatterLiveStatusSnapshot } from "../state/matterLiveStatusStore";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { approveMatterPlan } from "../components/chat/useMatterPlanApproval.matter";
 import { createMatterTasksActions } from "../components/tasks/matterTasksStore";
@@ -332,6 +334,7 @@ interface IslandThreadsInput {
   readonly doneEntries: ReadonlyArray<IslandDoneEntry>;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly serverProviders: ReadonlyArray<ServerProvider>;
+  readonly liveStatusEntries: ReadonlyMap<string, MatterLiveStatusEntry>;
 }
 
 let lastIslandThreads: {
@@ -349,7 +352,8 @@ function readIslandThreadsCached(input: IslandThreadsInput): IslandThreadsView {
     last.input.liveWatch === input.liveWatch &&
     last.input.doneEntries === input.doneEntries &&
     last.input.projects === input.projects &&
-    last.input.serverProviders === input.serverProviders
+    last.input.serverProviders === input.serverProviders &&
+    last.input.liveStatusEntries === input.liveStatusEntries
   ) {
     return last.view;
   }
@@ -541,11 +545,13 @@ function readIslandThreads(input: IslandThreadsInput): IslandThreadsView {
       let detail: string | null = null;
       let plan: IslandPlanProgress | null = null;
       if (status === "needs-you" || status === "running") {
+        const narratedStatus = input.liveStatusEntries.get(record.key) ?? null;
         const activityInput = {
           title: shell.title,
           awaitingUser: status === "needs-you",
           preparingWorktree:
             shell.source.activityRunStatus === "preparing" || shell.runtime?.status === "preparing",
+          narratedStatus,
         };
         if (watchedActivity < MAX_WATCHED_ACTIVITY_THREADS) {
           watchedActivity += 1;
@@ -715,6 +721,7 @@ export function MatterIslandHost() {
   const voiceMicrophone = useClientSettings((s) => s.voiceMicrophone);
   const speechLanguage = useClientSettings((s) => s.speechLanguage);
   const serverProviders = useAtomValue(primaryServerProvidersAtom);
+  const liveStatusEntries = useMatterLiveStatusSnapshot();
   const tasksApiConfig = useMatterApiConfig();
 
   const respondToApproval = useOrchestrationCommand(threadEnvironment.respondToApproval, {
@@ -919,6 +926,7 @@ export function MatterIslandHost() {
     doneEntries,
     projects,
     serverProviders,
+    liveStatusEntries,
   });
   const { mainShells, threads, planMarkdownById, watchSignature, missingLucideNames } = view;
 

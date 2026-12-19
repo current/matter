@@ -132,6 +132,31 @@ describe("predictionRoutes", () => {
       [],
     );
   });
+
+  it("selects the cheapest fast models (haiku / gpt-6-luna) for tier='fast' while keeping exclusions", () => {
+    const fastProviders = [
+      provider("claude-alt", "claudeAgent"),
+      provider("lutheos", "claudeAgent"),
+      provider("claudeAgent", "claudeAgent"),
+      provider("codex", "codex", {
+        models: [
+          { slug: "gpt-6.3-astra", name: "Astra", isCustom: false, capabilities: null },
+          { slug: "gpt-5.5-mini", name: "Mini", isCustom: false, capabilities: null },
+          { slug: "gpt-6-luna", name: "Luna", isCustom: false, capabilities: null },
+        ],
+      }),
+    ];
+    assert.deepStrictEqual(
+      routeIds({
+        providers: fastProviders,
+        threadInstanceId: ProviderInstanceId.make("claude-alt"),
+        excludedInstanceIds: [],
+        tier: "fast",
+        nowMs,
+      }),
+      ["claude:claudeAgent:claude-haiku-5-5", "codex:codex:gpt-6-luna"],
+    );
+  });
 });
 
 const threadId = ThreadId.make("thread:predict");
