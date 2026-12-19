@@ -48,6 +48,7 @@ function fakeAssistant(
     handleTurn: () => Effect.die("unused"),
     generateBriefing: () => Effect.die("unused"),
     streamTurn: run,
+    threadAction: () => Effect.die("unused"),
     runtime: {
       openRouterKey: Effect.succeed(null),
       workspace: () => Effect.die("unused"),

@@ -731,10 +731,24 @@ const make = Effect.gen(function* () {
      * Set for words spoken in Talk, which are refused while the bot waits on a request.
      * `linkedRequests` reads what the bot's tasks in linked environments wait on.
      */
-    voice?: { readonly linkedRequests: RemoteDelegation["Service"]["requestsWaiting"] },
+    voice?: {
+      readonly expectedBotId?: string;
+      readonly expectedThreadId?: string;
+      readonly linkedRequests: RemoteDelegation["Service"]["requestsWaiting"];
+    },
   ) {
     const bot = yield* get(id);
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
+    const checkPrimary = Effect.fnUntraced(function* (main: ThreadId | null) {
+      if (!voice?.expectedBotId) return;
+      if (
+        voice.expectedBotId !== id ||
+        (yield* primaryBotId) !== id ||
+        (voice.expectedThreadId && voice.expectedThreadId !== main)
+      )
+        return yield* new MatterBotError({ reason: "conflict" });
+    });
+    yield* checkPrimary(bot.mainThreadId);
     // A run is memory upkeep's by its message id, and the host declines what such a run asks
     // approval for. No other sender may name a message so.
     if (from !== "upkeep" && nonce?.startsWith("upkeep:"))
@@ -752,6 +766,13 @@ const make = Effect.gen(function* () {
     // A linked machine cannot be read in the commit, so with tasks open there the words commit
     // held, starting no turn, and those machines are read again after it (below).
     const hold = clearedRemoteTaskIds !== undefined && clearedRemoteTaskIds.length > 0;
+    if (voice?.expectedBotId) {
+      const current = yield* get(id);
+      if (!current.enabled) return yield* new MatterBotError({ reason: "disabled" });
+      if (current.mainThreadId !== threadId || current.archivedAt !== null)
+        return yield* new MatterBotError({ reason: "conflict" });
+      yield* checkPrimary(threadId);
+    }
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({

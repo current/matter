@@ -1,5 +1,9 @@
+import { RemoteDelegation } from "../peer/RemoteDelegation.ts";
+import { authenticate } from "../bots/matterHttp.ts";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  MatterGlobalVoiceActionRequest,
   MATTER_VOICE_LIBRARY_PATH,
   MATTER_VOICE_VOICES_PATH,
   type EnvironmentAuthInvalidError,
@@ -238,6 +242,36 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
     const assistant = yield* VoiceAssistantService.VoiceAssistantService;
     const tts = yield* VoiceTtsService.VoiceTtsService;
 
+    const remote = yield* RemoteDelegation;
+    const actionRoute = HttpRouter.add(
+      "POST",
+      "/api/mattr/voice-assistant/thread-action",
+      Effect.gen(function* () {
+        const session = yield* authenticate(AuthOrchestrationReadScope);
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const parsed = yield* request.json.pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(MatterGlobalVoiceActionRequest)),
+          Effect.option,
+        );
+        if (parsed._tag === "None")
+          return HttpServerResponse.jsonUnsafe(
+            { error: "invalid_request" },
+            { status: 400, headers: NO_STORE_HEADERS },
+          );
+        const action = parsed.value;
+        if (
+          action.phase === "execute" &&
+          action.operation !== "thread_status" &&
+          action.operation !== "list_threads" &&
+          !session.scopes.includes(AuthOrchestrationOperateScope)
+        )
+          return yield* failEnvironmentScopeRequired(AuthOrchestrationOperateScope);
+        return HttpServerResponse.jsonUnsafe(
+          yield* assistant.threadAction(action, remote.requestsWaiting),
+          { headers: NO_STORE_HEADERS },
+        );
+      }).pipe(catchAuthErrors),
+    );
     const turnRoute = HttpRouter.add(
       "POST",
       "/api/mattr/voice-assistant/turn",
@@ -605,6 +639,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
     );
 
     return Layer.mergeAll(
+      actionRoute,
       transcriptGetRoute,
       transcriptPutRoute,
       turnRoute,

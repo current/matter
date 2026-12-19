@@ -1,3 +1,5 @@
+import { makeThreadAction } from "../matter/voiceRuntime/threadAction.ts";
+import * as Clock from "effect/Clock";
 import {
   CommandId,
   MessageId,
@@ -262,6 +264,7 @@ export class VoiceAssistantService extends Context.Service<
     ) => Effect.Effect<VoiceAssistantTurnResponse>;
     readonly generateBriefing: (req: VoiceBriefingRequest) => Effect.Effect<VoiceBriefingResponse>;
     /** What the Voice Mode runtime (`matter/voiceRuntime`) needs from the workspace. */
+    readonly threadAction: ReturnType<typeof makeThreadAction>;
     readonly runtime: VoiceRuntimeWorkspaceHooks;
     /** Voice turns said in a chat, which its timeline shows as messages. */
     readonly transcripts: {
@@ -3127,7 +3130,7 @@ const make = Effect.gen(function* () {
   const providerLabel = (driver: string | undefined) =>
     driver === "codex" ? "Codex" : driver === "claudeAgent" ? "Claude" : (driver ?? "agent");
 
-  const runtime: VoiceRuntimeWorkspaceHooks = {
+  const runtime = {
     openRouterKey: settingsService.getSettings.pipe(
       Effect.flatMap((settings) => {
         const source = settings.cloudSpeechCredentials.openrouter;
@@ -3171,6 +3174,7 @@ const make = Effect.gen(function* () {
       readonly project: string | null;
       readonly requestedDriver: string | null;
       readonly activeThreadId: string | null;
+      readonly global?: { projectId: ProjectId; actionId: string; deadlineMs: number };
     }) {
       if (yield* benchBlocksLaunch) return { ok: false, spoken: BENCH_REFUSAL };
       const context = yield* runtimeWorkspace(input.activeThreadId);
@@ -3186,11 +3190,13 @@ const make = Effect.gen(function* () {
       const activeProjectId = context.threads.find(
         (thread) => thread.threadId === input.activeThreadId,
       )?.projectId;
-      let projectId = named
-        ? ProjectId.make(named.id)
-        : activeProjectId
-          ? ProjectId.make(activeProjectId)
-          : undefined;
+      let projectId =
+        input.global?.projectId ??
+        (named
+          ? ProjectId.make(named.id)
+          : activeProjectId
+            ? ProjectId.make(activeProjectId)
+            : undefined);
       if (projectId === undefined) {
         const scratch = yield* managedProjectFolders.ensureScratchProject.pipe(
           Effect.orElseSucceed(() => null),
@@ -3221,10 +3227,21 @@ const make = Effect.gen(function* () {
           : ({ type: "root" } as const);
       const id = (prefix: string) =>
         random.uuidV4().pipe(Effect.map((uuid) => `${prefix}:${uuid}`));
+      const action = input.global?.actionId;
+      const threadId = ThreadId.make(
+        action ? "thread:global-voice:" + action : yield* id("thread"),
+      );
+      const messageId = MessageId.make(
+        action ? "message:global-voice:" + action : yield* id("message"),
+      );
+      if (input.global && (yield* Clock.currentTimeMillis) >= input.global.deadlineMs)
+        return { ok: false, spoken: "Request expired." };
       const launched = yield* threadLaunch
         .launch({
-          commandId: CommandId.make(yield* id("voice-thread-launch")),
-          threadId: ThreadId.make(yield* id("thread")),
+          commandId: CommandId.make(
+            action ? "voice-thread-launch:" + action : yield* id("voice-thread-launch"),
+          ),
+          threadId,
           projectId,
           title: "New thread",
           generateTitle: true,
@@ -3233,7 +3250,7 @@ const make = Effect.gen(function* () {
           interactionMode: "default",
           workspaceStrategy,
           initialMessage: {
-            messageId: MessageId.make(yield* id("message")),
+            messageId,
             text: input.task,
             attachments: [],
           },
@@ -3241,14 +3258,14 @@ const make = Effect.gen(function* () {
           creationSource: "server",
         })
         .pipe(
-          Effect.map(() => ({ ok: true as const, spoken: "Started." })),
+          Effect.map(() => ({ ok: true as const, spoken: "Started.", threadId, messageId })),
           Effect.catch((error) =>
             Effect.succeed({ ok: false as const, spoken: `I couldn't start it: ${error.message}` }),
           ),
         );
       return launched;
     }),
-  };
+  } satisfies VoiceRuntimeWorkspaceHooks;
 
   // One writer at a time, and the file read once: every later read is served from memory.
   const transcriptLock = yield* Semaphore.make(1);
@@ -3302,6 +3319,12 @@ const make = Effect.gen(function* () {
     streamTurn,
     generateBriefing,
     runtime,
+    threadAction: makeThreadAction(
+      threadManagement,
+      projectService,
+      serverEnvironment.getEnvironmentId,
+      runtime.launchThread,
+    ),
     transcripts,
   });
 });

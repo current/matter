@@ -1132,6 +1132,21 @@ it.effect(
               }),
           });
 
+        const primaryTurn = () =>
+          bots.message(bot.id, "hello", "user", "voice-test", {
+            expectedBotId: bot.id,
+            expectedThreadId: mainId,
+            linkedRequests: () => Effect.succeed(linked),
+          });
+        yield* bots.setPrimary(bot.id);
+        yield* bots.setPrimary(null);
+        expect((yield* Effect.flip(primaryTurn())).reason).toBe("conflict");
+        yield* bots.setPrimary(bot.id);
+        yield* bots.update(bot.id, { enabled: false });
+        expect((yield* Effect.flip(primaryTurn())).reason).toBe("disabled");
+        yield* bots.update(bot.id, { enabled: true });
+        expect(sent).toHaveLength(0);
+
         // Nothing waits: spoken words are a message like any other.
         family = [thread(mainId, {})];
         expect((yield* speak("how is the build")).delivery).toBe("started");

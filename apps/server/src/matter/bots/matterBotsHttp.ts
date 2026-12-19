@@ -301,7 +301,18 @@ export const layer = Layer.unwrap(
       ),
       route("POST", "/:id/message", (id) =>
         Effect.gen(function* () {
-          const input = yield* body(MatterBotMessageRequest);
+          const input = yield* body(
+            Schema.Struct({
+              ...MatterBotMessageRequest.fields,
+              expectedBotId: Schema.optionalKey(Schema.NonEmptyString),
+              expectedThreadId: Schema.optionalKey(Schema.NonEmptyString),
+            }),
+          );
+          if (
+            input?.expectedBotId &&
+            (input.source !== "voice" || !input.clientNonce || input.expectedBotId !== id)
+          )
+            return INVALID_REQUEST;
           return input
             ? json(
                 yield* bots.message(
@@ -310,7 +321,13 @@ export const layer = Layer.unwrap(
                   "user",
                   input.clientNonce,
                   input.source === "voice"
-                    ? { linkedRequests: remoteDelegation.requestsWaiting }
+                    ? {
+                        linkedRequests: remoteDelegation.requestsWaiting,
+                        ...(input.expectedBotId ? { expectedBotId: input.expectedBotId } : {}),
+                        ...(input.expectedThreadId
+                          ? { expectedThreadId: input.expectedThreadId }
+                          : {}),
+                      }
                     : undefined,
                 ),
               )

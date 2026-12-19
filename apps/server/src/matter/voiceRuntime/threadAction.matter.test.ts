@@ -1,0 +1,97 @@
+import { assert, it } from "@effect/vitest";
+import {
+  MATTER_GLOBAL_VOICE_FIXTURES as fixtures,
+  NodeId,
+  ThreadId,
+  ProjectId,
+  RunId,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Clock from "effect/Clock";
+import type {
+  ThreadManagementSendInput,
+  ThreadManagementService,
+} from "../../orchestration-v2/ThreadManagementService.ts";
+import type { ProjectService } from "../../project/ProjectService.ts";
+import { makeThreadAction } from "./threadAction.ts";
+
+it.effect("commits each action once, reports actual delivery, and rechecks held sends", () =>
+  Effect.gen(function* () {
+    const shell = {
+      id: ThreadId.make("lead"),
+      title: "Matter lead",
+      projectId: ProjectId.make("matter"),
+      lineage: { parentThreadId: null, relationshipToParent: null },
+      status: "running",
+      pendingRuntimeRequest: null,
+    };
+    const sends: ThreadManagementSendInput[] = [];
+    const settled: boolean[] = [];
+    let delivery = "started";
+    let waiting = false;
+    const threads = {
+      getThreadShell: () => Effect.succeed(shell),
+      readShellSnapshot: () => Effect.succeed(Effect.succeed({ threads: [shell] })),
+      readPendingRequests: () =>
+        Effect.succeed(
+          waiting ? [{ threadId: shell.id, kind: "command", runLive: true, id: "pending" }] : [],
+        ),
+      sendToThread: (input: ThreadManagementSendInput) =>
+        Effect.sync(() => {
+          sends.push(input);
+          return {
+            delivery,
+            message: { id: input.messageId, text: input.text, threadId: input.threadId },
+            run: { id: RunId.make("run") },
+          };
+        }),
+      settleHeldMessage: ({ send }: { send: unknown }) =>
+        Effect.sync(() => {
+          settled.push(!!send);
+          return send ? "steered" : "cancelled";
+        }),
+    } as unknown as ThreadManagementService["Service"];
+    const projects = {
+      getById: () => Effect.succeedSome({ archivedAt: null, deletedAt: null }),
+    } as unknown as ProjectService["Service"];
+    const action = makeThreadAction(threads, projects, Effect.succeed("mac"), () =>
+      Effect.die("unexpected launch"),
+    );
+    const deadlineMs = (yield* Clock.currentTimeMillis) + 5000;
+    const clear = { verified: true, waiting: null, unreachable: null, clearedTaskIds: [] };
+    const request = (actionId: string) => ({ ...fixtures.request, actionId, deadlineMs });
+    for (const expected of ["started", "steered", "queued"]) {
+      delivery = expected;
+      const send = action(request(expected), () => Effect.succeed(clear));
+      const [first, replay] = yield* Effect.all([send, send], { concurrency: "unbounded" });
+      assert.equal(first.receipt?.delivery, expected);
+      assert.deepEqual(replay, first);
+      assert.equal(sends.at(-1)?.mode, "auto");
+      assert.equal(sends.at(-1)?.messageId, "global-voice:" + expected);
+    }
+    assert.lengthOf(sends, 3);
+    waiting = true;
+    assert.equal(
+      (yield* action(request("blocked"), () => Effect.succeed(clear))).outcome,
+      "failed",
+    );
+    waiting = false;
+    assert.equal(
+      (yield* action(request("offline"), () => Effect.succeed({ ...clear, verified: false })))
+        .outcome,
+      "failed",
+    );
+    assert.lengthOf(sends, 3);
+    let reads = 0;
+    const held = yield* action(request("held"), () =>
+      Effect.sync(() => ({
+        ...clear,
+        clearedTaskIds: [NodeId.make("remote")],
+        verified: ++reads < 3,
+      })),
+    );
+    assert.equal(held.outcome, "failed");
+    assert.isTrue(sends.at(-1)?.refuseWhileRequestPending?.hold);
+    assert.deepEqual(settled, [false]);
+  }),
+);

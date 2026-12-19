@@ -1,3 +1,5 @@
+import { MatterGlobalVoiceStart, MatterGlobalVoiceActionResult } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as Effect from "effect/Effect";
@@ -44,9 +46,29 @@ type Outgoing = string | Uint8Array;
 
 const encodeServerMessage = (message: VoiceRuntimeServerMessage) => JSON.stringify(message);
 
+const decodeResult = Schema.decodeUnknownSync(MatterGlobalVoiceActionResult);
+const decodeStart = Schema.decodeUnknownSync(MatterGlobalVoiceStart);
+const decodeApps = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 function parseClientMessage(frame: string): VoiceRuntimeClientMessage | null {
   try {
-    const parsed = JSON.parse(frame) as { readonly type?: unknown } | null;
+    const parsed = JSON.parse(frame) as {
+      readonly type?: unknown;
+      origin?: unknown;
+      mode?: unknown;
+      apps?: unknown;
+    } | null;
+    if (parsed?.type === "global-action-result") return decodeResult(parsed);
+    if (parsed?.type === "start" && parsed.origin !== undefined && parsed.origin !== "thread") {
+      const start = decodeStart(parsed);
+      const mode = start.inputMode === "hands_free" ? "handsfree" : "ptt";
+      if (parsed.mode !== mode) return null;
+      return {
+        ...start,
+        type: "start",
+        mode,
+        apps: decodeApps(parsed.apps),
+      };
+    }
     return typeof parsed?.type === "string" ? (parsed as VoiceRuntimeClientMessage) : null;
   } catch {
     return null;
