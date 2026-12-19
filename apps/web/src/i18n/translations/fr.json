@@ -391,6 +391,7 @@
   "031dbf35acbb3c1f": "Impossible d’afficher le cadre",
   "031f46152ebac07b": ["Configurer les captures pour ", ["desktop"]],
   "0325345a208bc875": "Actif",
+  "957f336e59850b94": "PR",
   "03266c0790a8be16": ["Connecté à ", ["server"]],
   "032890dd9de2a6a3": [
     [
@@ -22973,6 +22974,11 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Afficher plus",
+  "3a342bf90f2bf416": "Aucune conversation au cours des 52 dernières semaines",
+  "183377dbbc2507d5": "Conversations créées · 52 semaines",
+  "792aea77c5ad1101": "Jour le plus actif",
+  "3035a8ec5ea2e6bb": "Cette semaine · Par agent",
+  "24f401c210c579eb": "Aucune conversation cette semaine",
   "c26bcadea290b1d5": ["Tout protéger (", ["count"], ")"],
   "c27287920a7628e6": ["Connecté · ", ["ms"], " ms"],
   "c275e5918cdc607e": "Actualisation...",

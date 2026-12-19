@@ -425,6 +425,7 @@
   "031dbf35acbb3c1f": "Nie mogłem zrobić ramki",
   "031f46152ebac07b": ["Skonfiguruj snapshoty dla ", ["desktop"]],
   "0325345a208bc875": "Aktywny",
+  "957f336e59850b94": "PR-y",
   "03266c0790a8be16": ["Zalogowano do ", ["server"]],
   "032890dd9de2a6a3": [
     [
@@ -24165,6 +24166,11 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Pokaż więcej",
+  "3a342bf90f2bf416": "Brak wątków w ostatnich 52 tygodniach",
+  "183377dbbc2507d5": "Rozpoczęte wątki · 52 tygodnie",
+  "792aea77c5ad1101": "Najaktywniejszy dzień",
+  "3035a8ec5ea2e6bb": "Ten tydzień · Według agenta",
+  "24f401c210c579eb": "Brak wątków w tym tygodniu",
   "c26bcadea290b1d5": ["Zabezpiecz wszystkie (", ["count"], ")"],
   "c27287920a7628e6": ["Połączono · ", ["ms"], " ms"],
   "c275e5918cdc607e": "Odświeżanie...",

@@ -57,6 +57,7 @@ import {
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
+import { ProjectMetadata } from "./MatterProjectHome";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
@@ -71,12 +72,14 @@ function identityKey(value: string) {
 }
 
 interface DraftHeroHeadlineProps {
+  readonly home?: { branch: string | null } | null;
   readonly draftId: DraftId | null;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectTitle: string | null;
 }
 
 export function DraftHeroHeadline({
+  home,
   draftId,
   activeProjectRef,
   activeProjectTitle,
@@ -248,6 +251,36 @@ export function DraftHeroHeadline({
     );
   }
 
+  if (home && activeProject && activeProjectRef && !isScratchDraft) {
+    return (
+      <div className="w-full">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="flex min-w-0 max-w-full items-center gap-2.5 font-medium text-xl tracking-tight">
+            <ProjectFavicon
+              project={activeProject}
+              fallbackProjects={
+                activeProjectGroup
+                  ? groupIconFallbacks(activeProjectGroup.memberProjects, activeProjectGroup)
+                  : []
+              }
+              className="size-6 shrink-0"
+            />
+            <span className="min-w-0">{projectSelector}</span>
+          </h1>
+          <div className="text-xs">{orStartWithoutProject}</div>
+        </div>
+        <ProjectMetadata
+          project={activeProjectRef}
+          host={environmentLabelById.get(activeProjectRef.environmentId)}
+          path={activeProject.workspaceRoot}
+          branch={home.branch}
+        />
+        {groupName !== null && sendsToGroup && (
+          <p className="mt-2 truncate text-muted-foreground text-xs">{gt`In group ${{ name: groupName }}`}</p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
       {hasResolvedProject && !isScratchDraft ? (

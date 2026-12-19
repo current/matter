@@ -383,6 +383,7 @@
   "031dbf35acbb3c1f": "No se ha podido renderizar el marco",
   "031f46152ebac07b": ["Configurar capturas para ", ["desktop"]],
   "0325345a208bc875": "Activo",
+  "957f336e59850b94": "PRs",
   "03266c0790a8be16": ["Sesión iniciada en ", ["server"]],
   "032890dd9de2a6a3": [
     [
@@ -22914,6 +22915,11 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Mostrar más",
+  "3a342bf90f2bf416": "No hay hilos en las últimas 52 semanas",
+  "183377dbbc2507d5": "Hilos iniciados · 52 semanas",
+  "792aea77c5ad1101": "Día de mayor actividad",
+  "3035a8ec5ea2e6bb": "Esta semana · Por agente",
+  "24f401c210c579eb": "No hay hilos esta semana",
   "c26bcadea290b1d5": ["Proteger todas (", ["count"], ")"],
   "c27287920a7628e6": ["Conectado · ", ["ms"], " ms"],
   "c275e5918cdc607e": "Actualizando...",

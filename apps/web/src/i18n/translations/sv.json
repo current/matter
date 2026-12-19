@@ -383,6 +383,7 @@
   "031dbf35acbb3c1f": "Kunde inte återge ramen",
   "031f46152ebac07b": ["Konfigurera ögonblicksbilder för ", ["desktop"]],
   "0325345a208bc875": "Aktiv",
+  "957f336e59850b94": "PR:er",
   "03266c0790a8be16": ["Inloggad på ", ["server"]],
   "032890dd9de2a6a3": [
     [
@@ -22704,6 +22705,11 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Visa mer",
+  "3a342bf90f2bf416": "Inga trådar de senaste 52 veckorna",
+  "183377dbbc2507d5": "Startade trådar · 52 veckor",
+  "792aea77c5ad1101": "Mest aktiva dag",
+  "3035a8ec5ea2e6bb": "Den här veckan · Per agent",
+  "24f401c210c579eb": "Inga trådar den här veckan",
   "c26bcadea290b1d5": ["Skydda alla (", ["count"], ")"],
   "c27287920a7628e6": ["Ansluten · ", ["ms"], " ms"],
   "c275e5918cdc607e": "Uppdaterar...",

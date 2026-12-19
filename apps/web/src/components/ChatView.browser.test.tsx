@@ -15,11 +15,15 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import * as DateTime from "effect/DateTime";
+import { getThemeSnapshot, setAppearanceMode } from "~/hooks/useTheme";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import stylesheet from "~/index.css?inline";
+import shellStyles from "../../../../matter/shell.css?inline";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
@@ -150,7 +154,89 @@ it("a new draft does not load its reserved thread before the server lists it", a
   expect(threadRequests).toEqual([]);
 });
 
+async function projectHomeViewport(width: number) {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  const style = document.createElement("style");
+  style.textContent = [stylesheet, shellStyles].join("\n");
+  document.head.append(style);
+  await page.viewport(width, 900);
+  return {
+    [Symbol.asyncDispose]: async () => {
+      style.remove();
+      await page.viewport(viewport.width, viewport.height);
+    },
+  };
+}
+
+it.each([
+  ["light", 760],
+  ["dark", 1440],
+] as const)(
+  "project home filters threads, shows activity and opens a thread in %s mode",
+  async (mode, width) => {
+    await using _viewport = await projectHomeViewport(width);
+    const appearance = getThemeSnapshot().appearanceMode;
+    using _restore = { [Symbol.dispose]: () => setAppearanceMode(appearance) };
+    const root = document.documentElement;
+    const native = root.hasAttribute("data-matter-native");
+    using _native = { [Symbol.dispose]: () => root.toggleAttribute("data-matter-native", native) };
+    root.toggleAttribute("data-matter-native", mode === "dark");
+    setAppearanceMode(mode);
+    const thread = {
+      ...threadWithHistory("project-home", 1),
+      pullRequests: [
+        {
+          host: "github.com",
+          repository: "example/repo",
+          number: 42,
+          url: "https://github.com/example/repo/pull/42",
+          source: "manual" as const,
+          linkedAt: "2026-01-01T00:00:00Z",
+          snapshot: null,
+          stack: null,
+        },
+      ],
+      shell: { createdAt: DateTime.nowUnsafe(), branch: "feature/home" },
+    };
+    using _environment = installFakeEnvironment([thread]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const draftId = DraftId.make("draft-project-home");
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+        threadId: ThreadId.make("home-draft"),
+      });
+    const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, { router: false });
+    const home = page.getByTestId("project-home");
+    await expect.element(home.getByText(thread.title)).toBeVisible();
+    expect(getThemeSnapshot().resolvedTheme).toBe(mode);
+    await home.getByText("Active", { exact: true }).click();
+    await expect.element(home.getByText("No threads found")).toBeVisible();
+    await home.getByText("Needs you", { exact: true }).click();
+    await expect.element(home.getByText("No threads found")).toBeVisible();
+    await home.getByText("PRs", { exact: true }).click();
+    await expect.element(home.getByText("#42")).toBeVisible();
+    await home.getByText("Activity", { exact: true }).click();
+    await expect.element(home.getByText("This week · By agent")).toBeVisible();
+    await expect.element(home.getByText("1", { exact: true })).toBeVisible();
+    const calendar = home.getByTestId("activity-calendar").element();
+    expect(calendar.clientHeight).toBeGreaterThan(0);
+    expect(calendar.children.length).toBeGreaterThanOrEqual(358);
+    expect(calendar.scrollWidth).toBeLessThanOrEqual(calendar.clientWidth);
+    await home.getByText("Threads", { exact: true }).click();
+    await home.getByText("All", { exact: true }).click();
+    await home.getByText(thread.title).click();
+    await vi.waitFor(() => expect(router.state.location.pathname).toContain(thread.id));
+  },
+);
+
 it("a first New worktree send reaches launch while Git status is pending", async () => {
+  await using _viewport = await projectHomeViewport(1280);
   using _environment = installFakeEnvironment([]);
   using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
     Effect.succeed({ commands: [] }),
@@ -178,6 +264,7 @@ it("a first New worktree send reaches launch while Git status is pending", async
   await expect.element(editor).toBeVisible();
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
   await userEvent.click(editor);
+  await expect.element(page.getByTestId("project-home").getByText("No threads yet")).toBeVisible();
   await insertText("Start without waiting for status");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
