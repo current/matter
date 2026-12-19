@@ -735,11 +735,19 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
     let transition = makeTransitionView(image, frame: page.imageView.convert(page.imageView.bounds, to: view))
     pager.isHidden = true
     guard let source = visibleSource(currentIndex) else {
+      if reduceMotion {
+        let animator = UIViewPropertyAnimator(duration: 0.2, curve: .easeOut) {
+          transition.alpha = 0
+          self.backdrop.alpha = 0
+        }
+        animator.addCompletion { _ in self.finishClose() }
+        animator.startAnimation()
+        return
+      }
       let direction: CGFloat = velocity.y < 0 ? -1 : 1
-      let animator = UIViewPropertyAnimator(duration: 0.3, curve: .easeIn) {
+      let animator = UIViewPropertyAnimator(duration: 0.26, curve: .easeOut) {
         transition.center.y += direction * self.view.bounds.height
         self.backdrop.alpha = 0
-        if self.reduceMotion { transition.alpha = 0 }
       }
       animator.addCompletion { _ in self.finishClose() }
       animator.startAnimation()
@@ -803,10 +811,18 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
       if gesture.state == .ended, flung || abs(translation.y) > 120 {
         close(velocity: velocity)
       } else {
-        UIViewPropertyAnimator(duration: 0.35, dampingRatio: 0.8) {
+        let remaining = CGPoint(x: -page.transform.tx, y: -page.transform.ty)
+        let unitVelocity = CGVector(
+          dx: abs(remaining.x) >= 1 ? min(max(velocity.x / remaining.x, -15), 15) : 0,
+          dy: abs(remaining.y) >= 1 ? min(max(velocity.y / remaining.y, -15), 15) : 0
+        )
+        let timing = UISpringTimingParameters(dampingRatio: 0.88, initialVelocity: unitVelocity)
+        let animator = UIViewPropertyAnimator(duration: 0.35, timingParameters: timing)
+        animator.addAnimations {
           page.transform = .identity
           self.backdrop.alpha = 1
-        }.startAnimation()
+        }
+        animator.startAnimation()
         setChromeHidden(chromeHiddenBeforeDrag)
       }
     default:

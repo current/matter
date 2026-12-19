@@ -203,10 +203,20 @@ final class T3PostureCover {
     let scale = max(bounds.width / size.width, bounds.height / size.height)
     frame.transform = CGAffineTransform(scaleX: scale, y: scale)
     frost.addSubview(frame)
-    let blur = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
-    blur.frame = frost.bounds
-    blur.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    frost.addSubview(blur)
+    let overlay: UIView
+    if UIAccessibility.isReduceTransparencyEnabled {
+      let light = lightColor
+      let dark = darkColor
+      let tint = UIView(frame: frost.bounds)
+      tint.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? dark : light }
+      overlay = tint
+    } else {
+      let blur = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
+      blur.frame = frost.bounds
+      overlay = blur
+    }
+    overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    frost.addSubview(overlay)
     return frost
   }
 
@@ -294,7 +304,7 @@ final class T3PostureCover {
     lifting = true
     cover.isUserInteractionEnabled = false
     UIView.animate(
-      withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState],
+      withDuration: 0.25, delay: 0, options: [.curveEaseOut, .beginFromCurrentState],
       animations: { cover.alpha = 0 },
       completion: { [weak self] _ in
         guard cover.alpha == 0 else { return }

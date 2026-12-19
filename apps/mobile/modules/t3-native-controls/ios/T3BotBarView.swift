@@ -143,7 +143,7 @@ enum BotBarMotion {
   /// Rows land with the panel's shape, top to bottom, so it never shows empty.
   static let rowsStagger = 0.01
   static let rowIn = Animation.easeOut(duration: 0.16)
-  static let rowOut = Animation.easeIn(duration: 0.1)
+  static let rowOut = Animation.easeOut(duration: 0.1)
   static let blurIn = 0.5
   static let blurOut = 0.4
   /// When each spring has all but settled: glass only changes how it answers touch at rest.
@@ -208,10 +208,13 @@ final class BotBarModel: ObservableObject {
 
   var searching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-  func setOpen(_ next: Bool, search: Bool = false, notify: Bool = true) {
+  func setOpen(_ next: Bool, search: Bool = false, notify: Bool = true, haptic: Bool = true) {
     guard next != open else {
       if next && search { focusSearch = true }
       return
+    }
+    if notify && haptic {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
     let reduced = UIAccessibility.isReduceMotionEnabled
     if next {
@@ -270,7 +273,7 @@ final class BotBarModel: ObservableObject {
   }
 
   private func dipThrough(_ change: @escaping () -> Void) {
-    withAnimation(.easeIn(duration: 0.12)) { dip = 0 }
+    withAnimation(.easeOut(duration: 0.12)) { dip = 0 }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
       var still = Transaction()
       still.disablesAnimations = true
@@ -545,26 +548,105 @@ struct BotBarBackdrop: UIViewRepresentable {
   }
 
   func updateUIView(_ view: UIVisualEffectView, context: Context) {
-    let target: UIVisualEffect? =
-      open ? UIBlurEffect(style: dark ? .systemThinMaterialDark : .systemThinMaterialLight) : nil
-    guard context.coordinator.open != open || context.coordinator.dark != dark else { return }
-    context.coordinator.open = open
-    context.coordinator.dark = dark
-    context.coordinator.animator?.stopAnimation(true)
+    let reducedMotion = UIAccessibility.isReduceMotionEnabled
+    let reducedTransparency = UIAccessibility.isReduceTransparencyEnabled
+    let coordinator = context.coordinator
+    guard
+      coordinator.open != open || coordinator.dark != dark
+        || coordinator.reducedMotion != reducedMotion
+        || coordinator.reducedTransparency != reducedTransparency
+    else { return }
+    let firstUpdate = !coordinator.initialized
+    coordinator.initialized = true
+    coordinator.open = open
+    coordinator.dark = dark
+    coordinator.reducedMotion = reducedMotion
+    coordinator.reducedTransparency = reducedTransparency
+    coordinator.animator?.stopAnimation(true)
+
+    if firstUpdate && !open {
+      view.effect = nil
+      view.backgroundColor = .clear
+      view.alpha = 1
+      return
+    }
+
+    if reducedTransparency {
+      let wasClear = view.backgroundColor == nil || view.backgroundColor == .clear
+      view.effect = nil
+      if !open && wasClear {
+        view.backgroundColor = .clear
+        view.alpha = 1
+        return
+      }
+      view.backgroundColor = UIColor.black.withAlphaComponent(dark ? 0.55 : 0.32)
+      if open && wasClear { view.alpha = 0 }
+      if firstUpdate {
+        view.alpha = open ? 1 : 0
+        return
+      }
+      let duration = reducedMotion ? 0.2 : (open ? 0.25 : 0.2)
+      let animator = UIViewPropertyAnimator(duration: duration, curve: .easeOut) {
+        view.alpha = open ? 1 : 0
+      }
+      animator.addCompletion { position in
+        if position == .end && !open { view.backgroundColor = .clear }
+      }
+      coordinator.animator = animator
+      animator.startAnimation()
+      return
+    }
+
+    view.backgroundColor = .clear
+    let blur = UIBlurEffect(style: dark ? .systemThinMaterialDark : .systemThinMaterialLight)
+
+    if reducedMotion {
+      if open {
+        if view.effect == nil { view.alpha = 0 }
+        view.effect = blur
+        let animator = UIViewPropertyAnimator(duration: 0.2, curve: .easeOut) {
+          view.alpha = 1
+        }
+        coordinator.animator = animator
+        animator.startAnimation()
+      } else if view.effect != nil {
+        let animator = UIViewPropertyAnimator(duration: 0.2, curve: .easeOut) {
+          view.alpha = 0
+        }
+        animator.addCompletion { position in
+          if position == .end {
+            view.effect = nil
+            view.alpha = 1
+          }
+        }
+        coordinator.animator = animator
+        animator.startAnimation()
+      } else {
+        view.alpha = 1
+      }
+      return
+    }
+
+    view.alpha = 1
+    if !open && view.effect == nil { return }
+    let target: UIVisualEffect? = open ? blur : nil
     let animator = UIViewPropertyAnimator(
       duration: open ? BotBarMotion.blurIn : BotBarMotion.blurOut, curve: .easeOut
     ) {
       view.effect = target
     }
-    context.coordinator.animator = animator
+    coordinator.animator = animator
     animator.startAnimation()
   }
 
   func makeCoordinator() -> Coordinator { Coordinator() }
 
   final class Coordinator {
+    var initialized = false
     var open = false
     var dark = true
+    var reducedMotion = false
+    var reducedTransparency = false
     var animator: UIViewPropertyAnimator?
   }
 }
@@ -636,7 +718,6 @@ struct BotBarRoot: View {
       }
     }
     .ignoresSafeArea()
-    .sensoryFeedback(.impact(weight: .light), trigger: model.open)
   }
 
   // MARK: Pinned
@@ -975,7 +1056,8 @@ struct BotBarRoot: View {
   private func item(_ row: BotBarRow, index: Int, type: String, tile: Bool) -> some View {
     let bright = row.selected || row.emphasized
     return Button {
-      model.setOpen(false)
+      UISelectionFeedbackGenerator().selectionChanged()
+      model.setOpen(false, haptic: false)
       model.emit(type, row.id)
     } label: {
       HStack(spacing: 9.5) {

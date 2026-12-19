@@ -2053,6 +2053,7 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
     lastDecelerationTimestamp = 0
 
     let displayLink = CADisplayLink(target: self, selector: #selector(stepHorizontalDeceleration(_:)))
+    displayLink.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
     displayLink.add(to: .main, forMode: .common)
     decelerationDisplayLink = displayLink
   }
