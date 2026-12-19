@@ -65,6 +65,12 @@ public final class T3NativeControlsModule: Module {
       ViewName("SidebarTransition")
     }
 
+    AsyncFunction("prepareSidebarTransition") {
+      MainActor.assumeIsolated {
+        T3SidebarTransitionSnapshot.shared.capture()
+      }
+    }.runOnQueue(.main)
+
     View(T3ScrollEdgeBleedView.self) {
       ViewName("ScrollEdgeBleed")
     }
@@ -537,8 +543,71 @@ public final class T3NativeControlsModule: Module {
   }
 }
 
-/// A single mount's previous frame, taken from the render server before UIKit presents the
-/// sidebar's new layout. The edge's animated style hides it in the first moving frame.
+/// Captures the pre-transition window frame on the main thread strictly before React/Fabric
+/// mutates transcript layout, eliminating mid-commit scroll/layout jumps inside the staged frame.
+@MainActor
+private final class T3SidebarTransitionSnapshot {
+  static let shared = T3SidebarTransitionSnapshot()
+
+  private struct Entry {
+    let view: UIView
+    let host: ObjectIdentifier
+    let size: CGSize
+    let capturedAt: CFTimeInterval
+  }
+
+  private var entry: Entry?
+  private var cleanup: DispatchWorkItem?
+
+  func capture() {
+    guard let host = Self.activeHostView(),
+      host.bounds.width > 0, host.bounds.height > 0,
+      let snapshot = host.snapshotView(afterScreenUpdates: false)
+    else { return }
+    snapshot.isUserInteractionEnabled = false
+    snapshot.accessibilityElementsHidden = true
+    entry = Entry(
+      view: snapshot,
+      host: ObjectIdentifier(host),
+      size: host.bounds.size,
+      capturedAt: CACurrentMediaTime()
+    )
+    cleanup?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      self?.entry = nil
+      self?.cleanup = nil
+    }
+    cleanup = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.75, execute: work)
+  }
+
+  func consume(for host: UIView) -> UIView? {
+    defer {
+      entry = nil
+      cleanup?.cancel()
+      cleanup = nil
+    }
+    guard let entry,
+      entry.host == ObjectIdentifier(host),
+      entry.size == host.bounds.size,
+      CACurrentMediaTime() - entry.capturedAt < 0.75
+    else { return nil }
+    return entry.view
+  }
+
+  private static func activeHostView() -> UIView? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let active =
+      scenes.first(where: { $0.activationState == .foregroundActive })
+      ?? scenes.first(where: { $0.activationState == .foregroundInactive })
+      ?? scenes.first
+    let window = active?.windows.first(where: \.isKeyWindow) ?? active?.windows.first
+    return window?.rootViewController?.view
+  }
+}
+
+/// A single mount's previous frame, taken before UIKit presents the sidebar's new layout.
+/// The edge's animated style hides it in the first moving frame.
 private final class T3SidebarTransitionView: ExpoView {
   private var previous: UIView?
 
@@ -546,11 +615,14 @@ private final class T3SidebarTransitionView: ExpoView {
     super.didMoveToWindow()
     previous?.removeFromSuperview()
     previous = nil
-    guard let host = window?.rootViewController?.view,
-      let frame = host.snapshotView(afterScreenUpdates: false)
-    else { return }
+    guard let host = window?.rootViewController?.view else { return }
+    let frame =
+      T3SidebarTransitionSnapshot.shared.consume(for: host)
+      ?? host.snapshotView(afterScreenUpdates: false)
+    guard let frame else { return }
     frame.isUserInteractionEnabled = false
     frame.accessibilityElementsHidden = true
+    frame.frame = convert(host.bounds, from: host)
     addSubview(frame)
     previous = frame
     setNeedsLayout()

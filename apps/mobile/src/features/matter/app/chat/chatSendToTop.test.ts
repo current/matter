@@ -18,10 +18,12 @@ import {
   capPinRoom,
   endPin,
   makeSendPinState,
+  pinnedEffectiveInset,
   pinnedSpacer,
   pinnedTurnRoom,
   sentMessageRest,
   sentRowToPin,
+  shouldReassertPinnedScroll,
   trimmedReserve,
 } from "./chatSendToTop";
 import type { ChatPendingMessage, ChatRow } from "./chatTranscriptRows";
@@ -232,5 +234,92 @@ describe("the reader and a pinned turn", () => {
     expect(pin.phase.value).toBe(PIN_NONE);
     expect(pin.reserve.value).toBe(0);
     expect(pin.cap.value).toBe(-1);
+  });
+});
+
+describe("keyboard dismissal while pinned", () => {
+  it("expands the reserve spacer as soon as keyboard height contracts ahead of onContentInsetChange", () => {
+    const room = pinnedTurnRoom({ pageHeight: 669, restTop: 58, belowTop: 140, cap: -1 });
+    // Keyboard fully open (300pt, offset 14 -> reported inset 286pt):
+    expect(pinnedEffectiveInset(286, 300, 14)).toBe(286);
+    expect(pinnedSpacer(room, pinnedEffectiveInset(286, 300, 14))).toBe(room - 286);
+    // Mid-dismissal: live keyboard shrinks to 120pt before reported inset updates from 286pt:
+    const midInset = pinnedEffectiveInset(286, 120, 14);
+    expect(midInset).toBe(106);
+    expect(pinnedSpacer(room, midInset)).toBe(room - 106);
+    // Fully dismissed: live keyboard reaches 0 while reported inset may still lag:
+    expect(pinnedEffectiveInset(286, 0, 14)).toBe(0);
+    expect(pinnedSpacer(room, pinnedEffectiveInset(286, 0, 14))).toBe(room);
+    // Or if reported inset drops to 0 first:
+    expect(pinnedEffectiveInset(0, 200, 14)).toBe(0);
+    expect(pinnedSpacer(room, pinnedEffectiveInset(0, 200, 14))).toBe(room);
+    // The instant keyboardWillHide fires (keyboardTargetHeight === 0), expand spacer immediately
+    // even while both reported inset and animated keyboard height are still at their open values:
+    expect(pinnedEffectiveInset(286, 300, 14, 0)).toBe(0);
+    expect(pinnedSpacer(room, pinnedEffectiveInset(286, 300, 14, 0))).toBe(room);
+    // While keyboard stays open (target 300) or before any handler event (Infinity), keep inset:
+    expect(pinnedEffectiveInset(286, 300, 14, 300)).toBe(286);
+    expect(pinnedEffectiveInset(286, 300, 14, Number.POSITIVE_INFINITY)).toBe(286);
+  });
+
+  it("reasserts the pinned anchor when keyboard dismissal clamps contentOffset, unless the reader scrolled", () => {
+    // Clamped from y=70 down to y=318 while resting and untouched:
+    expect(
+      shouldReassertPinnedScroll({
+        phase: PIN_RESTING,
+        cap: -1,
+        dragging: false,
+        momentum: false,
+        lifted: false,
+        currentTop: 318,
+        targetTop: 70,
+      }),
+    ).toBe(true);
+    // Already anchored within half a point:
+    expect(
+      shouldReassertPinnedScroll({
+        phase: PIN_RESTING,
+        cap: -1,
+        dragging: false,
+        momentum: false,
+        lifted: false,
+        currentTop: 70.2,
+        targetTop: 70,
+      }),
+    ).toBe(false);
+    // Reader manually scrolled (cap >= 0) or is actively dragging/coasting:
+    expect(
+      shouldReassertPinnedScroll({
+        phase: PIN_RESTING,
+        cap: 200,
+        dragging: false,
+        momentum: false,
+        lifted: false,
+        currentTop: 318,
+        targetTop: 70,
+      }),
+    ).toBe(false);
+    expect(
+      shouldReassertPinnedScroll({
+        phase: PIN_RESTING,
+        cap: -1,
+        dragging: true,
+        momentum: false,
+        lifted: false,
+        currentTop: 318,
+        targetTop: 70,
+      }),
+    ).toBe(false);
+    expect(
+      shouldReassertPinnedScroll({
+        phase: PIN_RESTING,
+        cap: -1,
+        dragging: false,
+        momentum: true,
+        lifted: false,
+        currentTop: 318,
+        targetTop: 70,
+      }),
+    ).toBe(false);
   });
 });

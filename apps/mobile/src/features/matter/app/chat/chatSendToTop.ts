@@ -133,6 +133,49 @@ export function pinnedSpacer(room: number, inset: number): number {
   return Math.max(0, room - Math.max(0, inset));
 }
 
+/**
+ * Use the smaller of the scroll view's reported bottom inset, live keyboard height, and target
+ * keyboard height past `keyboardOffset` so the spacer expands on the UI thread immediately when
+ * keyboard dismissal starts (matching iOS's immediate `contentInset.bottom` contraction).
+ */
+export function pinnedEffectiveInset(
+  reportedInset: number,
+  keyboardHeight: number,
+  keyboardOffset: number,
+  keyboardTargetHeight?: number,
+): number {
+  "worklet";
+  const reported = Math.max(0, reportedInset);
+  const liveHeight =
+    keyboardTargetHeight !== undefined
+      ? Math.min(Math.max(0, keyboardHeight), Math.max(0, keyboardTargetHeight))
+      : Math.max(0, keyboardHeight);
+  if (liveHeight <= 0) return 0;
+  const live = Math.max(0, liveHeight - Math.max(0, keyboardOffset));
+  return Math.min(reported, live);
+}
+
+/**
+ * Keep a resting pinned turn anchored at `targetTop` across keyboard dismissal or late header
+ * measurements without fighting a reader who has manually scrolled (`cap >= 0`, `dragging`, or
+ * `momentum`).
+ */
+export function shouldReassertPinnedScroll(input: {
+  readonly phase: number;
+  readonly cap: number;
+  readonly dragging: boolean;
+  readonly momentum: boolean;
+  readonly lifted: boolean;
+  readonly currentTop: number;
+  readonly targetTop: number;
+}): boolean {
+  "worklet";
+  if (input.phase !== PIN_RESTING) return false;
+  if (input.lifted) return true;
+  if (input.cap >= 0 || input.dragging || input.momentum) return false;
+  return Math.abs(input.currentTop - input.targetTop) > 0.5;
+}
+
 /** Trim only offscreen space. Use measurements from the same layout so repeated events cannot double-count it. */
 export function trimmedReserve(laid: number, cap: number, belowListBottom: number): number {
   "worklet";

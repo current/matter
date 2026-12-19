@@ -47,7 +47,7 @@ import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS, chatOpeningKey } from "../chat/chatOpening";
 import { DuoActionRail } from "../drawer/SidebarRail";
-import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
+import { PushRevealDrawer, prepareSidebarTransition } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { HeaderDisc } from "../home/HeaderDisc";
 import { shouldWaitForDrawerClose } from "../home/homeOpening";
@@ -55,7 +55,13 @@ import { MenuDisc } from "../home/MenuDisc";
 import { MatterKeyCommands } from "../keyboard/MatterKeyCommands";
 import { MSymbol } from "../ui/MSymbol";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
-import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  PAGE_COLUMN,
+  useLayoutMargin,
+  useMatterTint,
+} from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
 import { createDuoKeyboardRailStore, DuoKeyboardRail } from "./DuoKeyboardRail";
 import { useSidebarButtonStyle } from "./sidebarButtonStyleStore";
@@ -275,8 +281,9 @@ function MatterShellNavigator({
   const foldReduced = drawer.reducedMotion;
   const fold = (next: boolean) => {
     if (next === folds.get(foldPosture)) return;
+    if (!foldReduced) prepareSidebarTransition();
     // On the flat Duo the sidebar slides over the page, which the keyboard would cover it with.
-    if (!next) void KeyboardController.dismiss();
+    if (!next && KeyboardController.isVisible()) void KeyboardController.dismiss();
     if (foldReduced) prepareChatRelayout();
     folds.set(foldPosture, next);
   };
@@ -284,6 +291,7 @@ function MatterShellNavigator({
   // out once, at the page's new width; the slide waits for its rows (`PushRevealDrawer`).
   const shutForChat = (chat: ChatParams) => {
     if (!pushes || folds.get(foldPosture)) return;
+    if (!foldReduced) prepareSidebarTransition();
     prepareChatRelayout();
     folds.set(foldPosture, true, { chat: chatOpeningKey(chat.environmentId, chat.threadId) });
   };
@@ -296,6 +304,7 @@ function MatterShellNavigator({
   const [requestFold] = useState(() => (open: boolean, start: "tap" | "gesture") => {
     const current = currentFold.current;
     if (open !== folds.get(current.foldPosture)) return;
+    if (start === "tap" && !current.foldReduced) prepareSidebarTransition();
     if (current.foldReduced) prepareChatRelayout();
     folds.set(current.foldPosture, !open, start);
   });
@@ -591,6 +600,7 @@ function MatterShellNavigator({
           leading: homeBack !== null && route.name !== HOME_PAGE ? [homeBack] : [],
           toolbar: [],
           backOnDeck: false,
+          ...(pushes ? { titleLeadingReserve: MatterSpace.hit + 12 } : {}),
           ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
         };
   const shellBar = homeNav
@@ -650,6 +660,7 @@ function MatterShellNavigator({
                 }),
               ],
           backOnDeck: false,
+          ...(pushes ? { titleLeadingReserve: MatterSpace.hit + 12 } : {}),
           ...(layout.rail ? { setKeyboardRail: keyboardRail.set } : {}),
         }
       : deck > 0
@@ -819,12 +830,14 @@ function MatterShellNavigator({
     </Tabs.Host>
   );
 
+  const focusedFirstPage = onHome || (focused.state?.index ?? 0) === 0;
+  const focusedSearching = searchingIn === focused.key;
   const pageDrags = onHome
     ? // A chat in Home's place keeps its sideways drags (code, tables) for itself.
       chat
       ? ("edge" as const)
       : ("page" as const)
-    : (focused.state?.index ?? 0) === 0
+    : focusedFirstPage
       ? ("edge" as const)
       : ("none" as const);
 
@@ -853,6 +866,8 @@ function MatterShellNavigator({
                     motion: pushes ? sidebarFold : null,
                     drags: pushes ? pageDrags : "none",
                     toggle: { left: insets.left + margin, top: layout.barTop },
+                    hasBack: !focusedFirstPage,
+                    hideToggle: !focusedFirstPage || focusedSearching,
                   }
                 : null
             }

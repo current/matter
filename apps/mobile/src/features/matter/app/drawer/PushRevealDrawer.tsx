@@ -63,11 +63,22 @@ import {
 } from "./drawerMotion";
 import { useDrawerRevealed, type DrawerMotion, type useDrawerMotion } from "./useDrawerMotion";
 
-const SidebarTransition = requireOptionalNativeModule<{
+const nativeSidebarControls = requireOptionalNativeModule<{
   readonly ViewPrototypes?: { readonly T3NativeControls_SidebarTransition?: unknown };
-}>("T3NativeControls")?.ViewPrototypes?.T3NativeControls_SidebarTransition
+  readonly prepareSidebarTransition?: () => Promise<void>;
+}>("T3NativeControls");
+
+const SidebarTransition = nativeSidebarControls?.ViewPrototypes?.T3NativeControls_SidebarTransition
   ? requireNativeView<ViewProps>("T3NativeControls", "SidebarTransition")
   : null;
+
+/**
+ * Captures the current window frame on the main thread before a sidebar fold triggers React/Fabric
+ * relayout, so `SidebarPreviousFrame` mounts with the exact unshifted pre-tap frame.
+ */
+export function prepareSidebarTransition(): void {
+  void nativeSidebarControls?.prepareSidebarTransition?.();
+}
 
 function SidebarPreviousFrame({
   edge,
@@ -116,6 +127,10 @@ export interface DrawerSplit {
   readonly drags: "page" | "edge" | "none";
   /** The page's toggle where the page rests, in the page: a second tap there while it slides turns it back. */
   readonly toggle: { readonly left: number; readonly top: number };
+  /** Whether the focused tab has pushed a child route whose native bar owns `< Back`. */
+  readonly hasBack?: boolean;
+  /** Hides the fixed toggle while closed so native `< Back` or search chrome stays unobstructed. */
+  readonly hideToggle?: boolean;
 }
 
 /**
@@ -905,9 +920,18 @@ export function PushRevealDrawer(props: {
         // On the flat Duo, the page the sidebar pushed aside takes its touches as the drawer's strip does:
         // a drag closes it following the finger, and a tap closes it.
         // The toggle stays out of it, so it shows its own press as it closes the sidebar.
+        // On pushed stack screens, keep the native header bar above the strip so `< Back` stays tappable.
         <GestureDetector gesture={slider.strip}>
           <Animated.View
-            style={[styles.strip, { left: 0, right: 0, top: 0 }, stripStyle]}
+            style={[
+              styles.strip,
+              {
+                left: 0,
+                right: 0,
+                top: split?.hasBack ? split.toggle.top + MatterSpace.hit + 8 : 0,
+              },
+              stripStyle,
+            ]}
             accessible={splitStrip}
             accessibilityElementsHidden={!splitStrip}
             importantForAccessibility={splitStrip ? "auto" : "no-hide-descendants"}
@@ -917,12 +941,12 @@ export function PushRevealDrawer(props: {
           />
         </GestureDetector>
       ) : null}
-      {splitMotion && split ? (
+      {splitMotion && split && !(folded && split.hideToggle) ? (
         <View style={[styles.toggleSpot, { left: split.toggle.left, top: split.toggle.top }]}>
           <MenuDisc drawer={splitMotion} shown sidebar />
         </View>
       ) : null}
-      {dragsOn && split ? (
+      {dragsOn && split && !(folded && split.hideToggle) ? (
         // A second tap where the toggle was as the slide began turns the fold back, as the toggle
         // would, rather than landing on what slid under it (the sidebar's Search).
         <GestureDetector gesture={slider.turnBack}>

@@ -47,6 +47,8 @@ import {
 import {
   KeyboardChatScrollView,
   KeyboardController,
+  useKeyboardHandler,
+  useReanimatedKeyboardAnimation,
   type KeyboardChatScrollViewProps,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
@@ -134,10 +136,12 @@ import {
   PIN_RISING,
   SEND_HEADER_GAP,
   capPinRoom,
+  pinnedEffectiveInset,
   pinnedSpacer,
   pinnedTurnRoom,
   sentMessageRest,
   sentRowToPin,
+  shouldReassertPinnedScroll,
   trimmedReserve,
   type SendPinState,
 } from "./chatSendToTop";
@@ -1179,6 +1183,19 @@ export function ChatTranscript({
       if (previous !== null && next !== previous) runOnJS(setPinPhase)(next);
     },
   );
+  const keyboard = useReanimatedKeyboardAnimation();
+  const keyboardTargetHeight = useSharedValue(Number.POSITIVE_INFINITY);
+  useKeyboardHandler({
+    onStart: (event) => {
+      "worklet";
+      keyboardTargetHeight.set(event.height);
+    },
+    onEnd: (event) => {
+      "worklet";
+      keyboardTargetHeight.set(event.height);
+    },
+  });
+  const keyboardOffset = props.keyboardOffset;
   const placeMessage = (rowContentTop: number, top: number) => {
     "worklet";
     scrollTo(scrollRef, 0, rowContentTop - hidden.get() - top, false);
@@ -1194,9 +1211,14 @@ export function ChatTranscript({
     if (list === null || row === null || marker === null || reserve === null) return;
     if (container === null) return;
     const bar = contentTop.get() - hidden.get();
-    const inset = end.insetBottom.get();
+    const inset = pinnedEffectiveInset(
+      end.insetBottom.get(),
+      -keyboard.height.get(),
+      keyboardOffset,
+      keyboardTargetHeight.get(),
+    );
     // From the transcript's top edge (under the bar) to its bottom edge (over the keyboard).
-    const visibleHeight = list.height - hidden.get() - inset;
+    const visibleHeight = list.height - hidden.get() - end.insetBottom.get();
     if (phase === PIN_RISING && sendPin.startedAt.get() < 0) {
       // Where the message rests is settled before it moves and then held, so nothing measuring
       // later (the message, the composer, the keyboard) moves it again.
@@ -1239,10 +1261,26 @@ export function ChatTranscript({
     const rowContentTop = row.pageY - container.pageY;
     const scrollY = end.scrollY.get();
     if (phase === PIN_RESTING) {
-      if (lifted) placeMessage(rowContentTop, rest);
+      const currentTop = row.pageY - (list.pageY + hidden.get());
+      if (
+        shouldReassertPinnedScroll({
+          phase,
+          cap,
+          dragging: end.dragging.get(),
+          momentum: momentum.get(),
+          lifted,
+          currentTop,
+          targetTop: rest,
+        })
+      ) {
+        placeMessage(rowContentTop, rest);
+      }
       // The room is blank: only the reply running past the bottom edge leaves anything to jump to.
       const endBelow =
-        marker.pageY - reserve.height - container.pageY - (scrollY + list.height - inset);
+        marker.pageY -
+        reserve.height -
+        container.pageY -
+        (scrollY + list.height - end.insetBottom.get());
       reportFar(pinnedReplyPastEnd(endBelow));
       return;
     }
@@ -1319,6 +1357,9 @@ export function ChatTranscript({
             working,
             end.relayout.get(),
             end.insetBottom.get(),
+            keyboard.height.get(),
+            keyboard.progress.get(),
+            keyboardTargetHeight.get(),
             contentInsetEndAdjustment.get(),
             hidden.get(),
             contentTop.get(),
@@ -1339,7 +1380,15 @@ export function ChatTranscript({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the pin's frame callback only while something below the message can move
   useEffect(() => pinFrame.setActive(pinTracking), [pinFrame, pinTracking]);
   const reserveStyle = useAnimatedStyle(() => ({
-    height: pinnedSpacer(sendPin.reserve.get(), end.insetBottom.get()),
+    height: pinnedSpacer(
+      sendPin.reserve.get(),
+      pinnedEffectiveInset(
+        end.insetBottom.get(),
+        -keyboard.height.get(),
+        keyboardOffset,
+        keyboardTargetHeight.get(),
+      ),
+    ),
   }));
   const tickStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -sendPin.tick.get() }] }));
   const fadeStyle = useAnimatedStyle(() => ({ opacity: sendPin.fade.get() }));

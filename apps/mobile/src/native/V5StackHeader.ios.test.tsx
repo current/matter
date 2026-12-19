@@ -14,7 +14,12 @@ const bridge = vi.hoisted(() => ({
 vi.mock("@react-navigation/native", () => ({
   NavigationContext: createContext(undefined),
 }));
-vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
+vi.mock("react-native", () => ({
+  PlatformColor: (name: string) => name,
+  StyleSheet: { flatten: (style: unknown) => style },
+  Text: "Text",
+  View: "View",
+}));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { dismiss: vi.fn() },
   useKeyboardState: (selector: (state: { isVisible: boolean }) => unknown) =>
@@ -142,6 +147,66 @@ it("hands Duo keyboard-up dismiss and trailing items to the shell keyboard rail"
   } finally {
     bridge.keyboardVisible = false;
     bridge.verticalBarEdge = "none";
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("reserves leading title space on inline root headers when the shell supplies titleLeadingReserve", () => {
+  bridge.ios = undefined;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  try {
+    // Root inline header (e.g. Duo landscape Settings): emits a leading-padded titleItem.
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <V5StackHeader
+            canGoBack={false}
+            options={{ title: "Settings", headerLargeTitle: false }}
+          />
+        </ShellBarItemsContext>,
+      ),
+    );
+    const rootTitleItem = (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem;
+    expect(rootTitleItem?.id).toBe("title-reserved");
+    const rendered = rootTitleItem?.render() as {
+      props?: { style?: { paddingLeft?: number } };
+    };
+    expect(rendered?.props?.style?.paddingLeft).toBe(56);
+
+    // Pushed child screen with native Back: never replaces the native title.
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <V5StackHeader
+            canGoBack={true}
+            options={{ title: "Appearance", headerLargeTitle: false }}
+          />
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect((bridge.ios as StackHeaderConfigProps["ios"])?.titleItem).toBeUndefined();
+
+    // Large-title root screen (e.g. Portrait Settings): leaves UIKit's large title alone.
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <V5StackHeader
+            canGoBack={false}
+            options={{ title: "Settings", headerLargeTitle: true }}
+          />
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect((bridge.ios as StackHeaderConfigProps["ios"])?.titleItem).toBeUndefined();
+  } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();
   }

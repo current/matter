@@ -14,7 +14,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { PlatformColor, StyleSheet, Text, View } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
@@ -41,6 +41,8 @@ import {
 // UIKit's bar margins, and the width of a glass bar button.
 const BAR_MARGINS = 32;
 const BAR_BUTTON_WIDTH = 44;
+const LABEL_COLOR = PlatformColor("label");
+const SECONDARY_LABEL_COLOR = PlatformColor("secondaryLabel");
 
 type HeaderItem = NonNullable<NonNullable<StackHeaderConfigProps["ios"]>["leadingItems"]>[number];
 type ToolbarItem =
@@ -368,6 +370,9 @@ export function V5StackHeader(props: {
     typeof options.headerTitle === "function"
       ? options.headerTitle({ children: title ?? "", tintColor: options.headerTintColor })
       : undefined;
+  const subtitle = options.unstable_headerSubtitle ?? options.headerSubtitle;
+  const titleLeadingReserve =
+    !props.canGoBack && !options.headerLargeTitle ? (shell?.titleLeadingReserve ?? 0) : 0;
   const searchOptions = options.headerSearchBarOptions;
   const autofocusRef = searchOptions?.ref ?? searchRef;
   // iOS ignores the native autoFocus prop, and SearchBar's imperative handle changes every
@@ -398,6 +403,38 @@ export function V5StackHeader(props: {
     );
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
+  const reservedTitleElement =
+    !isValidElement(titleElement) &&
+    titleLeadingReserve > 0 &&
+    typeof title === "string" &&
+    title.length > 0 ? (
+      <View style={{ paddingLeft: titleLeadingReserve, justifyContent: "center" }}>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={{
+            fontSize: titleStyle?.fontSize ?? 17,
+            fontWeight: titleStyle?.fontWeight ?? "600",
+            fontFamily: titleStyle?.fontFamily,
+            color: titleStyle?.color ?? theme.colors.text ?? LABEL_COLOR,
+          }}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: options.headerSubtitleStyle?.fontSize ?? 12,
+              fontFamily: options.headerSubtitleStyle?.fontFamily,
+              color: options.headerSubtitleStyle?.color ?? SECONDARY_LABEL_COLOR,
+            }}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+    ) : null;
   const appearance = {
     // Clear colors remove UIKit material; let translucent bars supply their own blur background.
     backgroundColor: options.headerTransparent
@@ -417,7 +454,7 @@ export function V5StackHeader(props: {
         hidden={options.headerShown === false}
         transparent={options.headerTransparent}
         title={title}
-        subtitle={options.unstable_headerSubtitle ?? options.headerSubtitle}
+        subtitle={reservedTitleElement ? undefined : subtitle}
         backButtonHidden={backHidden}
         ios={{
           titleMenu: options.headerTitleMenu,
@@ -460,7 +497,9 @@ export function V5StackHeader(props: {
           trailingItems: trailing,
           titleItem: isValidElement(titleElement)
             ? { id: "title", render: () => titleElement }
-            : undefined,
+            : reservedTitleElement !== null
+              ? { id: "title-reserved", render: () => reservedTitleElement }
+              : undefined,
           largeTitleEnabled: options.headerLargeTitle,
           backButtonDisplayMode: options.headerBackButtonDisplayMode ?? "minimal",
           backButtonMenuEnabled: options.headerBackButtonMenuEnabled ?? true,

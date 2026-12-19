@@ -31,7 +31,7 @@ import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { ChatTile } from "../drawer/DrawerRows";
 import { MSymbol } from "../ui/MSymbol";
-import { useLayoutMargin } from "../ui/tokens";
+import { useLayoutMargin, useUnderBarReach } from "../ui/tokens";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
@@ -197,8 +197,20 @@ export function ChatHeaderEdge(props: {
   const ground = useChatGround();
   const appearance = useColorScheme() === "dark" ? "dark" : "light";
   const bar = useBarInset();
+  const slide = use(PageContentWidthContext);
+  const reach = useUnderBarReach();
   const totalHeight = resolveChatHeaderEdgeHeight(props.height ?? bar);
   if (totalHeight <= 0) return null;
+  // PageSlideLayout shrinks the pane to its target width on open while the visible pane still
+  // spans the full width (plus the vertical bar bleed). Extend trailing reach so the progressive
+  // top blur stays full-width across open, close, and mid-flight reversals.
+  const extra = slide?.sliding
+    ? Math.max(
+        0,
+        (slide.reflow?.open ? slide.reflow.width : 0) + Math.max(0, -reach.frame.marginRight),
+      )
+    : 0;
+  const edgeStyle = [styles.edge, { height: totalHeight }, extra > 0 ? { right: -extra } : null];
   if (NativeTopEdgeBlur !== null) {
     return (
       <NativeTopEdgeBlur
@@ -207,7 +219,7 @@ export function ChatHeaderEdge(props: {
         importantForAccessibility="no-hide-descendants"
         appearance={appearance}
         groundColor={ground.hex}
-        style={[styles.edge, { height: totalHeight }]}
+        style={edgeStyle}
       />
     );
   }
@@ -217,9 +229,8 @@ export function ChatHeaderEdge(props: {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[
-        styles.edge,
+        ...edgeStyle,
         {
-          height: totalHeight,
           experimental_backgroundImage: chatHeaderEdgeFallbackGradient(ground.rgb, totalHeight),
         },
       ]}
