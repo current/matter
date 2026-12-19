@@ -197,8 +197,8 @@ function svgMarkup(node: SvgNode): string {
 }
 function botFaces() {
   return MATTER_BOT_AVATAR_SHAPE_KEYS.map((_, shape) => {
-    const tree = avatarTree(shape, "currentColor", 96, `island-${shape}`);
-    tree.attrs.viewBox = "14 14 68 68";
+    const tree = avatarTree(shape, "currentColor", 96, "island-face");
+    tree.attrs.viewBox = "8 8 80 80";
     return svgMarkup(tree);
   });
 }

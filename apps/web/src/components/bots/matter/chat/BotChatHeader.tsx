@@ -1,18 +1,25 @@
+import { useAtomValue } from "@effect/atom-react";
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import { liveAvatarState, matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { MatterBot, MatterBotActivity } from "@t3tools/contracts";
+import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { ActivityIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useNowAfter } from "../../../../hooks/useDeadline";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
+import { deriveIslandThreadActivity } from "../../../../island/islandThreadActivity";
+import { environmentThreadDetails } from "../../../../state/threads";
 import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
 import { Button } from "../../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 import { WorkspaceBreadcrumbText } from "../../../WorkspaceBreadcrumb";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import type { BotStageSegment } from "./botStageState";
+
+const inactiveThread = Atom.make(null);
 
 type StatusTone = "success" | "accent" | "warning" | "danger";
 
@@ -80,6 +87,7 @@ export function BotChatHeaderLead({
   name,
   activity,
   run = null,
+  threadRef = null,
   status,
   topicTitle,
   meta,
@@ -89,6 +97,7 @@ export function BotChatHeaderLead({
   name: string;
   activity: MatterBotActivity;
   run?: EnvironmentThreadShell["latestRun"];
+  threadRef?: ScopedThreadRef | null;
   status: BotStatusLine | null;
   /** The open chat's title, shown where the switcher has no room for it. */
   topicTitle: string | null;
@@ -96,7 +105,21 @@ export function BotChatHeaderLead({
   meta: string;
   switcher: ReactNode;
 }) {
-  const nowMs = useNowAfter(run?.completedAt ? Date.parse(run.completedAt) + 8000 : null);
+  const phase = useAtomValue(
+    threadRef && activity === "working"
+      ? environmentThreadDetails.threadAtom(threadRef)
+      : inactiveThread,
+    (thread) =>
+      thread
+        ? deriveIslandThreadActivity(thread.projection, {
+            awaitingUser: false,
+            preparingWorktree: false,
+          }).phase
+        : undefined,
+  );
+  const offset = threadRef ? toServerClock(threadRef.environmentId, 0) : 0;
+  const nowMs =
+    useNowAfter(run?.completedAt ? Date.parse(run.completedAt) + 8000 - offset : null) + offset;
   const state =
     (activity === "idle" || activity === "failed") && run?.completedAt
       ? liveAvatarState(
@@ -111,7 +134,7 @@ export function BotChatHeaderLead({
           },
           nowMs,
         )
-      : matterBotAvatarState(activity);
+      : matterBotAvatarState(activity, phase);
   const showInlineStatus = status !== null && !status.quiet;
   const tooltipText = [status?.quiet ? status.text : null, meta || null]
     .filter(Boolean)

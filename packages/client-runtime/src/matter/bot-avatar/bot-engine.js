@@ -1427,6 +1427,7 @@ function xL(e = {}) {
     },
     setExpression(e, { isThroughBlink: t = !1 } = {}) {
       F(() => {
+        e ??= j ?? (D == null ? bL(x.expression, S) : bL(D.clip.expression, 0));
         t && !PF(e) && !PF(n.name) ? n.lidMorph(e) : n.morph(e);
       });
     },

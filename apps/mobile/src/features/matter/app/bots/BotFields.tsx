@@ -259,7 +259,11 @@ export function BotAvatarSection(props: {
             pokeable
           />
         </View>
-        <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={gt`Shape`}>
+        <View
+          style={[styles.choices, styles.shapeGrid]}
+          accessibilityRole="radiogroup"
+          accessibilityLabel={gt`Shape`}
+        >
           {SHIPPED_BOT_AVATAR_SHAPE_KEYS.map((key, shape) => {
             const selected = shape === props.avatar.shape;
             return (
@@ -490,8 +494,6 @@ const styles = StyleSheet.create({
   textRow: { paddingHorizontal: 16, paddingVertical: 11 },
   input: { fontSize: 17, letterSpacing: -0.43, padding: 0, color: MatterColors.label },
   preview: { alignItems: "center", paddingTop: 20, paddingBottom: 12 },
-  // One row each: choices shrink to share a narrow sheet rather than wrap an orphan.
-  // Both rows span one centred width, so the shapes and colours share their outer edges.
   choices: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -502,10 +504,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingBottom: 14,
   },
+  shapeGrid: { flexWrap: "wrap", justifyContent: "center", gap: 4 },
   chip: {
-    flex: 1,
-    maxWidth: CHIP,
-    aspectRatio: 1,
+    width: CHIP,
+    height: CHIP,
     borderRadius: 12,
     borderCurve: "continuous",
     borderWidth: 2,

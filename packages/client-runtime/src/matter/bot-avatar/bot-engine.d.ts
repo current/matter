@@ -40,7 +40,7 @@ interface Options {
 interface Gestures {
   poke(kind: Poke, options?: { turns: number }): void;
   blink(): void;
-  setExpression(name: Expression): void;
+  setExpression(name: Expression | null): void;
 }
 export interface BotMark extends Gestures {
   attach(nodes: { host: unknown; canvas: unknown }): () => void;

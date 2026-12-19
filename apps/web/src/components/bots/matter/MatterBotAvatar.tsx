@@ -6,7 +6,7 @@ import {
   type MatterBotAvatarState,
 } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MatterBotActivity, MatterBotAvatar as Value } from "@t3tools/contracts";
-import { useLayoutEffect, useRef, useId } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useId } from "react";
 import { useRenderedAppearance } from "../../../hooks/useTheme";
 import { registerAvatar } from "./matterBotAvatarDriver";
 import "./avatar.css";
@@ -61,13 +61,13 @@ export function MatterBotAvatar({
     celebrateSignal,
     poke,
   };
-  const initial = useRef(face);
+  const initial = useEffectEvent(() => face);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Mount the imperative SVG renderer once per identity.
   useLayoutEffect(() => {
     const node = host.current,
       layer = canvas.current;
     if (!node || !layer) return;
-    const entry = registerAvatar(node, layer, id, identity, gazeStyle, initial.current);
+    const entry = registerAvatar(node, layer, id, identity, gazeStyle, initial());
     driver.current = entry;
     return () => entry.dispose();
   }, [identity, id, gazeStyle]);

@@ -406,6 +406,7 @@ export function MatterBotPage({
     ) : null;
   const breadcrumb = (
     <BotChatHeaderLead
+      threadRef={threadRef}
       bot={bot}
       name={name}
       activity={paused || unavailable ? "offline" : activity}

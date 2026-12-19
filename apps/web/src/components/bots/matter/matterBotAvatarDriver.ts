@@ -37,6 +37,8 @@ export function registerAvatar(
   let face = initial;
   let visible = false;
   let state = face.state;
+  let liveState = state;
+  let celebration = 0;
   const mark = createBotMark({
     id,
     seed: identity,
@@ -85,8 +87,13 @@ export function registerAvatar(
   }
   function change(next: MatterBotAvatarState) {
     clearTimeout(transition);
-    clearTimeout(reset);
-    state = next;
+    if (reset) {
+      clearTimeout(reset);
+      reset = 0;
+      mark.setExpression(null);
+    }
+    liveState = next;
+    if (!celebration) state = next;
     sync();
     const delay =
       next === "blocked"
@@ -102,16 +109,23 @@ export function registerAvatar(
   function express(expression: "happy" | "surprised", duration = 600) {
     mark.setExpression(expression);
     clearTimeout(reset);
-    reset = window.setTimeout(
-      () => mark.setExpression(face.isEmphasized ? "surprised" : "neutral"),
-      duration,
-    );
+    reset = window.setTimeout(() => {
+      reset = 0;
+      mark.setExpression(null);
+    }, duration);
   }
   function celebrate() {
     if (!active()) return;
+    clearTimeout(celebration);
+    celebration = window.setTimeout(() => {
+      celebration = 0;
+      state = liveState;
+      sync();
+    }, 2200);
+    state = "happy";
+    sync();
     mark.poke("spin", { turns: 2 });
     mark.poke("bounce");
-    express("happy", 2200);
   }
   function gaze(point: Gaze, ms: number) {
     mark.gaze(point);
@@ -220,7 +234,7 @@ export function registerAvatar(
       events.abort();
       observer.disconnect();
       detach();
-      [blink, settle, transition, reset, center].forEach((n) => clearTimeout(n));
+      [blink, settle, transition, reset, celebration, center].forEach((n) => clearTimeout(n));
     },
   };
 }

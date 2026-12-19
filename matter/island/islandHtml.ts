@@ -1724,6 +1724,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     return { live, tone };
   }
 
+  let botFaceId = 0;
   function createBotRow(row, labels) {
     const meta = botRowMeta(row);
     const el = document.createElement("div");
@@ -1754,6 +1755,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       el,
       mainEl: main,
       avatarEl,
+      faceId: "island-face-" + (++botFaceId),
       avatarHtml: "",
       titleEl,
       livePh,
@@ -1779,7 +1781,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     entry.el.className = "row bot-row state-" + row.state + (replyKey === row.key ? " is-focused" : "");
     const title = row.name + " · " + row.host;
     if (entry.mainEl.title !== title) entry.mainEl.title = title;
-    const face = row.face ? { kind: "svg", color: row.face.color, markup: GLYPHS.botFaces[row.face.shape] } : null;
+    const face = row.face ? { kind: "svg", color: row.face.color, markup: GLYPHS.botFaces[row.face.shape]?.replaceAll("island-face", entry.faceId) } : null;
     const av = projectIcon({ projectIcon: face, providerName: row.name });
     if (entry.avatarHtml !== av) { entry.avatarHtml = av; entry.avatarEl.innerHTML = av; }
     if (entry.titleEl.textContent !== row.name) entry.titleEl.textContent = row.name;

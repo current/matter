@@ -101,7 +101,14 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
   );
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const body = shapeToBody(matterBotAvatarShapeKey(mascot.shape));
-  const previous = useRef(state);
+  const engine = useRef<{
+    identity: string;
+    compact: boolean;
+    body: string;
+    state: MatterBotAvatarState;
+    sim: ReturnType<typeof createBotSim>;
+    player: ReturnType<typeof createStatePlayer>;
+  } | null>(null);
   const played = useRef(0);
   const [poke, setPoke] = useState(0);
   const [frame, setFrame] = useState(() =>
@@ -109,13 +116,32 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Step the engine only while the native screen is foregrounded.
   useEffect(() => {
-    const sim = createBotSim({ body });
-    const wake = previous.current === "sleeping" && state === "idle";
-    previous.current = state;
-    const player = createStatePlayer(sim, wake ? "waking" : state, {
-      seed: avatarHash(identity),
-      isCompact: size < 48,
-    });
+    const compact = size < 48;
+    if (
+      !engine.current ||
+      engine.current.identity !== identity ||
+      engine.current.compact !== compact
+    ) {
+      const sim = createBotSim({ body });
+      engine.current = {
+        identity,
+        compact,
+        body,
+        state,
+        sim,
+        player: createStatePlayer(sim, state, { seed: avatarHash(identity), isCompact: compact }),
+      };
+    }
+    const live = engine.current;
+    const { sim, player } = live;
+    if (live.body !== body) {
+      sim.setBody(body);
+      live.body = body;
+    }
+    if (live.state !== state) {
+      player.setState(live.state === "sleeping" && state === "idle" && animate ? "waking" : state);
+      live.state = state;
+    }
     const paint = makeAppearance(ink);
     let raf = 0,
       timer: ReturnType<typeof setTimeout> | undefined;
@@ -131,14 +157,13 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
       if (now - last >= 32) {
         const dt = Math.min((now - last) / 1000, 0.1);
         last = now;
+        const before = player.state;
         player.advance(dt);
+        if (before !== player.state) start = now;
         sim.advance(dt);
         draw();
       }
-      if (
-        (player.state === "idle" || player.state === "sleeping") &&
-        now - start > (wake ? 3000 : 1400)
-      ) {
+      if ((player.state === "idle" || player.state === "sleeping") && now - start > 1400) {
         if (motion === "live" && player.state === "idle")
           timer = setTimeout(
             () => {
@@ -173,7 +198,7 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
       <Svg
         width={size}
         height={size}
-        viewBox={`${size / 7} ${size / 7} ${(size * 5) / 7} ${(size * 5) / 7}`}
+        viewBox={`${size * 0.08} ${size * 0.08} ${size * 0.84} ${size * 0.84}`}
       >
         {frame.children.map(nativeNode)}
       </Svg>
