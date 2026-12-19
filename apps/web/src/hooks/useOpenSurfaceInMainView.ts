@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { type LinkedThreadSurface, linkedThreadRouteParams } from "../linkedThreadSurface";
 import { type ThreadSurface, useRightPanelStore } from "../rightPanelStore";
+import { readEnvironment } from "../state/environments";
 import { buildThreadRouteParams } from "../threadRoutes";
 
 /**
@@ -15,7 +16,10 @@ export function useOpenSurfaceInMainView(panelRef: ScopedThreadRef | null) {
   return (surface: ThreadSurface | LinkedThreadSurface) => {
     if (panelRef === null) return;
     useRightPanelStore.getState().closeSurface(panelRef, surface.id);
-    if (surface.kind === "linked-thread") {
+    if (
+      surface.kind === "linked-thread" &&
+      readEnvironment(surface.environmentId)?.connection.phase !== "connected"
+    ) {
       void navigate({
         to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
         params: linkedThreadRouteParams(surface),
@@ -24,7 +28,12 @@ export function useOpenSurfaceInMainView(panelRef: ScopedThreadRef | null) {
     }
     void navigate({
       to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(scopeThreadRef(panelRef.environmentId, surface.threadId)),
+      params: buildThreadRouteParams(
+        scopeThreadRef(
+          surface.kind === "linked-thread" ? surface.environmentId : panelRef.environmentId,
+          surface.threadId,
+        ),
+      ),
     });
   };
 }

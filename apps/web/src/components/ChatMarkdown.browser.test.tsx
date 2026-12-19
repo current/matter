@@ -13,6 +13,7 @@ import "../index.css";
 import { filesystemEnvironment } from "../state/filesystem";
 import { environmentThreadShells } from "../state/threads";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
+import { LinkedThreadPane } from "./chat/LinkedThreadPane";
 import SideThreadPane from "./chat/SideThreadPane";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
@@ -124,6 +125,18 @@ vi.mock(import("../localApi"), async (original) => {
       contextMenuChoice.value === null
         ? actual.readLocalApi()
         : { contextMenu: { show: async () => contextMenuChoice.value } }) as never,
+  };
+});
+vi.mock(import("../state/environments"), async (original) => {
+  const actual = await original();
+  const remote = { label: "Matter Cloud 2", connection: { phase: "connected" } } as const;
+  return {
+    ...actual,
+    readEnvironment: (id) => (id === "env-2" ? (remote as never) : actual.readEnvironment(id)),
+    useEnvironment: (id) => {
+      const own = actual.useEnvironment(id);
+      return id === "env-2" ? (remote as never) : own;
+    },
   };
 });
 const threadWorktrees = vi.hoisted(() => new Map<string, string>());
@@ -546,6 +559,16 @@ function ThreadLinkPanel() {
     selectActiveRightPanelSurface(state.byThreadKey, parentRef),
   );
   const promote = useOpenSurfaceInMainView(parentRef);
+  if (surface?.kind === "linked-thread")
+    return (
+      <LinkedThreadPane
+        panelRef={parentRef}
+        surface={surface}
+        visible
+        onClose={vi.fn()}
+        onOpenInMainView={() => promote(surface)}
+      />
+    );
   return surface?.kind === "thread" ? (
     <SideThreadPane
       parentRef={parentRef}
@@ -558,51 +581,55 @@ function ThreadLinkPanel() {
 }
 
 it.each([
-  ["thread:delegated-task:child", 1280, true],
-  ["thread:subagent:child", 390, false],
-  ["ordinary", 1280, false],
-] as const)("opens an inline thread link for %s in the correct view", async (id, width, panel) => {
-  setup();
-  const { innerWidth, innerHeight } = window;
-  onTestFinished(() => page.viewport(innerWidth, innerHeight));
-  await page.viewport(width, 800);
-  const original = environmentThreadShells.quietThreadShellAtom;
-  const title = Atom.make({ title: "Target", projectId: null });
-  using _shell = vi
-    .spyOn(environmentThreadShells, "quietThreadShellAtom")
-    .mockImplementation((ref) => (ref.threadId === id ? (title as never) : original(ref)));
-  const previous = useRightPanelStore.getState();
-  onTestFinished(() => void useRightPanelStore.setState(previous, true));
-  await using screen = await render(
-    <>
-      <ChatMarkdown
-        cwd={undefined}
-        threadRef={parentRef}
-        text={`[Target](t3-thread://v2/env-1/${id})`}
-      />
-      <ThreadLinkPanel />
-    </>,
-    { router: "/env-1/parent" },
-  );
-  await screen.getByRole("link", { name: "Thread, Target" }).click();
-  if (panel) {
+  ["thread:delegated-task:child", 1280, true, "env-1"],
+  ["thread:delegated-task:child", 1280, true, "env-2"],
+  ["thread:subagent:child", 390, false, "env-1"],
+  ["ordinary", 1280, false, "env-1"],
+] as const)(
+  "opens an inline thread link for %s at %i (panel %s, %s)",
+  async (id, width, panel, env) => {
+    setup();
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(width, 800);
+    const original = environmentThreadShells.quietThreadShellAtom;
+    const title = Atom.make({ title: "Target", projectId: null });
+    using _shell = vi
+      .spyOn(environmentThreadShells, "quietThreadShellAtom")
+      .mockImplementation((ref) => (ref.threadId === id ? (title as never) : original(ref)));
+    const previous = useRightPanelStore.getState();
+    onTestFinished(() => void useRightPanelStore.setState(previous, true));
+    await using screen = await render(
+      <>
+        <ChatMarkdown
+          cwd={undefined}
+          threadRef={parentRef}
+          text={`[Target](t3-thread://v2/${env}/${id})`}
+        />
+        <ThreadLinkPanel />
+      </>,
+      { router: "/env-1/parent" },
+    );
+    await screen.getByRole("link", { name: "Thread, Target" }).click();
+    if (panel) {
+      await expect
+        .poll(() =>
+          screen.container
+            .querySelector("[data-side-chat-pane]")
+            ?.getAttribute("data-side-chat-pane"),
+        )
+        .toBe(id);
+      expect(screen.router?.state.location.pathname).toBe("/env-1/parent");
+      await screen.getByRole("button", { name: "Open in main view" }).click();
+    }
     await expect
-      .poll(() =>
-        screen.container
-          .querySelector("[data-side-chat-pane]")
-          ?.getAttribute("data-side-chat-pane"),
-      )
-      .toBe(id);
-    expect(screen.router?.state.location.pathname).toBe("/env-1/parent");
-    await screen.getByRole("button", { name: "Open in main view" }).click();
-  }
-  await expect
-    .poll(() => decodeURIComponent(screen.router!.state.location.pathname))
-    .toBe(`/env-1/${id}`);
-  expect(
-    selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, parentRef),
-  ).toBeNull();
-});
+      .poll(() => decodeURIComponent(screen.router!.state.location.pathname))
+      .toBe(`/${env}/${id}`);
+    expect(
+      selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, parentRef),
+    ).toBeNull();
+  },
+);
 
 it("treats a thread link on the app's own origin as a thread, not a web page", async () => {
   setup();

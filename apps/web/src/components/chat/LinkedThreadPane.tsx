@@ -3,7 +3,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
-import { SubagentPaneHeader } from "./SideThreadPane";
+import SideThreadPane, { SubagentPaneHeader } from "./SideThreadPane";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
@@ -278,6 +278,24 @@ export function LinkedThreadPane(props: {
   readonly onOpenInMainView?: (() => void) | undefined;
   readonly onClose?: (() => void) | undefined;
 }) {
+  const connected = useEnvironment(props.surface.environmentId)?.connection.phase === "connected";
+  if (connected && props.onOpenInMainView && props.onClose) {
+    // Diffs and shell commands must never run against the parent machine.
+    return (
+      <SideThreadPane
+        parentRef={props.panelRef}
+        surface={props.surface}
+        parentPanel={{
+          hostRef: props.surface,
+          openToolDiff: props.onOpenInMainView,
+          runShellCommand: props.onOpenInMainView,
+        }}
+        onClose={props.onClose}
+        onBackToSubagents={props.onBackToSubagents}
+        onOpenInMainView={props.onOpenInMainView}
+      />
+    );
+  }
   const renderHeader =
     props.onBackToSubagents || props.onOpenInMainView
       ? (title: string) => (

@@ -62,6 +62,7 @@ import { serverEnvironment } from "../../state/server";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useMatterCloudRunNudge, useMatterCloudRuns } from "../cloud/useMatterCloudRuns.matter";
@@ -89,6 +90,7 @@ import {
   countMatterPreviousAgents,
   deriveMatterWhisperRows,
   isMatterWhisperActive,
+  matterSubagentDriver,
   type MatterLineageView,
   type MatterWhisperRow,
   oldestMatterWhisperStart,
@@ -175,7 +177,7 @@ export function WhisperRowTimer({ startedAtMs }: { readonly startedAtMs: number 
   );
 }
 
-/** Opens a running row's child thread (side pane or route, as the click asks); remote ones can't. */
+/** Opens a running row's child thread (side pane or route, as the click asks). */
 function useOpenLineageRow(
   row: MatterWhisperRow,
   environmentId: EnvironmentId,
@@ -183,9 +185,16 @@ function useOpenLineageRow(
 ) {
   const navigate = useNavigate();
   const trigger = useSideThreadTrigger();
+  const gt = useGT();
+  const remote = useLinkedThreadOpener(
+    scopeThreadRef(environmentId, parentThreadId),
+    row.remoteChild ?? undefined,
+    row.title,
+  );
   const open = (intent: Parameters<typeof openSideThread>[0]["intent"]) => {
-    if (row.childThreadId === null) return;
     closeMatterLineagePopover();
+    if (remote) return remote.open(intent);
+    if (row.childThreadId === null) return;
     openSideThread({
       threadRef: scopeThreadRef(environmentId, row.childThreadId),
       panelRef: scopeThreadRef(environmentId, parentThreadId),
@@ -197,16 +206,32 @@ function useOpenLineageRow(
         }),
     });
   };
-  const navigable = row.childThreadId !== null && row.remoteChild === null;
+  const navigable = row.childThreadId !== null || remote !== null;
   const triggerProps = navigable ? trigger(open) : {};
   return {
     navigable,
+    tooltip: row.remoteChild
+      ? remote?.mode === "linked"
+        ? gt`Read the thread on ${{ label: row.remoteChild.label }}`
+        : gt`Open on ${{ label: row.remoteChild.label }}`
+      : undefined,
     triggerProps,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (triggerProps.onClick) triggerProps.onClick(event);
       else open("primary");
     },
   };
+}
+
+function whisperProviders(
+  row: MatterWhisperRow,
+  byEnvironment: ReturnType<typeof useEnvironmentProviders>,
+  local: readonly ServerProvider[] | undefined,
+  entries: readonly ProviderInstanceEntry[],
+) {
+  if (!row.remoteChild) return { providers: local, providerEntries: entries };
+  const providers = byEnvironment.get(row.remoteChild.environmentId);
+  return { providers, providerEntries: deriveProviderInstanceEntries(providers ?? []) };
 }
 
 function LineageRow(props: {
@@ -225,8 +250,9 @@ function LineageRow(props: {
   const { row, presence, onPresenceEnd } = props;
   const leaving = presence === "exit";
   const provider = props.providers?.find((entry) => entry.instanceId === row.providerInstanceId);
-  const driver = row.driver ?? provider?.driver;
-  const { navigable, triggerProps, onClick } = useOpenLineageRow(
+  const driver = matterSubagentDriver(provider?.driver ?? row.driver, row.providerInstanceId);
+  const step = useWhisperStep(props.environmentId, row);
+  const { navigable, tooltip, triggerProps, onClick } = useOpenLineageRow(
     row,
     props.environmentId,
     props.parentThreadId,
@@ -278,13 +304,7 @@ function LineageRow(props: {
             <TerminalIcon aria-hidden data-matter-lineage-row-glyph />
           )}
           <span data-matter-lineage-row-title>{row.title}</span>
-          {row.remoteChild !== null ? (
-            <span data-matter-lineage-row-meta>
-              <T>
-                on <Var>{row.remoteChild.label}</Var>
-              </T>
-            </span>
-          ) : null}
+          {row.remoteChild !== null ? <span data-matter-lineage-row-meta>{step}</span> : null}
           <span data-matter-lineage-row-time>
             {row.waitingForAccount ? (
               <T>Queued</T>
@@ -295,7 +315,7 @@ function LineageRow(props: {
         </TooltipTrigger>
         {/* Clears the row's Stop button, which shows on the same hover. */}
         <TooltipPopup side="right" sideOffset={32}>
-          {row.title}
+          {tooltip ?? row.title}
         </TooltipPopup>
       </Tooltip>
       {row.stopTarget !== null ? (
@@ -608,8 +628,12 @@ export function MatterLineagePopoverContent(
                 row={entry.item.row}
                 environmentId={props.environmentId}
                 parentThreadId={props.threadId}
-                providerEntries={providerEntries}
-                providers={providers}
+                {...whisperProviders(
+                  entry.item.row,
+                  providersByEnvironment,
+                  providers,
+                  providerEntries,
+                )}
                 stopping={stoppingKeys.has(entry.item.row.key)}
                 stopDisabled={!canInterrupt || stoppingKeys.has(entry.item.row.key)}
                 onStop={(target) => void stopRow(target)}
@@ -699,7 +723,10 @@ function LiveAgentGlyph(props: {
       : props.providers?.find((entry) => entry.instanceId === row.providerInstanceId);
   return (
     <ThreadRelationshipIcon
-      driver={row?.driver ?? provider?.driver}
+      driver={matterSubagentDriver(
+        provider?.driver ?? row?.driver,
+        row?.providerInstanceId ?? null,
+      )}
       provider={provider}
       providerEntries={props.providerEntries}
       fallbackIcon={BotIcon}
@@ -952,12 +979,19 @@ function LiveQuestionLine(props: {
 
 function useWhisperStep(environmentId: EnvironmentId, row: MatterWhisperRow | undefined) {
   const step = useMatterLiveActivity(
-    row?.childThreadId && !row.waitingForAccount
-      ? scopeThreadRef(environmentId, row.childThreadId)
+    row && !row.waitingForAccount
+      ? (row.remoteChild ??
+          (row.childThreadId ? scopeThreadRef(environmentId, row.childThreadId) : null))
       : null,
     row?.title,
   );
-  return step ?? row?.step ?? null;
+  const gt = useGT();
+  const phrase = step ?? row?.step ?? null;
+  return row?.remoteChild
+    ? phrase
+      ? [phrase, row.remoteChild.label].join(" · ")
+      : gt`on ${{ environment: row.remoteChild.label }}`
+    : phrase;
 }
 
 function LiveLine(props: {
@@ -978,7 +1012,7 @@ function LiveLine(props: {
   const step = useWhisperStep(props.environmentId, row);
   const leaving = presence === "exit";
   const isGhost = leaving || props.ghost === true;
-  const { navigable, triggerProps, onClick } = useOpenLineageRow(
+  const { navigable, tooltip, triggerProps, onClick } = useOpenLineageRow(
     row,
     props.environmentId,
     props.parentThreadId,
@@ -1009,41 +1043,43 @@ function LiveLine(props: {
     >
       <div data-matter-live-clip="">
         <div data-matter-live-line-main>
-          <button
-            type="button"
-            data-matter-live-line-open
-            disabled={!navigable}
-            {...triggerProps}
-            onClick={onClick}
-          >
-            <LiveAgentGlyph
-              row={row}
-              providers={props.providers}
-              providerEntries={props.providerEntries}
-            />
-            <span data-matter-live-line-title>{row.title}</span>
-            {row.remoteChild !== null ? (
-              <span data-matter-live-line-step>
-                <T>
-                  on <Var>{row.remoteChild.label}</Var>
-                </T>
-              </span>
-            ) : step !== null ? (
-              <MatterLiveText
-                data-matter-live-line-step=""
-                text={step}
-                live={!row.waitingForAccount && !isGhost}
-                hold={isGhost}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  data-matter-live-line-open
+                  aria-description={tooltip}
+                  disabled={!navigable}
+                  {...triggerProps}
+                  onClick={onClick}
+                />
+              }
+            >
+              <LiveAgentGlyph
+                row={row}
+                providers={props.providers}
+                providerEntries={props.providerEntries}
               />
-            ) : null}
-            <span data-matter-live-line-time>
-              {row.waitingForAccount ? (
-                <T>Queued</T>
-              ) : (
-                <WhisperRowTimer startedAtMs={row.startedAtMs} />
-              )}
-            </span>
-          </button>
+              <span data-matter-live-line-title>{row.title}</span>
+              {step !== null ? (
+                <MatterLiveText
+                  data-matter-live-line-step=""
+                  text={step}
+                  live={!row.remoteChild && !row.waitingForAccount && !isGhost}
+                  hold={isGhost}
+                />
+              ) : null}
+              <span data-matter-live-line-time>
+                {row.waitingForAccount ? (
+                  <T>Queued</T>
+                ) : (
+                  <WhisperRowTimer startedAtMs={row.startedAtMs} />
+                )}
+              </span>
+            </TooltipTrigger>
+            <TooltipPopup>{tooltip ?? row.title}</TooltipPopup>
+          </Tooltip>
           {row.stopTarget !== null ? (
             <Tooltip>
               <TooltipTrigger
@@ -1301,8 +1337,12 @@ function WhisperOpenLines(props: {
             row={item.row}
             environmentId={props.environmentId}
             parentThreadId={props.threadId}
-            providers={props.providers}
-            providerEntries={props.providerEntries}
+            {...whisperProviders(
+              item.row,
+              props.providersByEnvironment,
+              props.providers,
+              props.providerEntries,
+            )}
             stopping={props.stoppingKeys.has(item.row.key)}
             stopDisabled={!props.canInterrupt || props.stoppingKeys.has(item.row.key)}
             onStop={props.onStop}
@@ -1521,9 +1561,13 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     const avatars = stackMatterWhisperAvatars(
       uniqueMatterWhisperAgents(visibleRows, (row) =>
         row.kind === "subagent"
-          ? (row.driver ??
-            providers?.find((entry) => entry.instanceId === row.providerInstanceId)?.driver ??
-            "agent")
+          ? (matterSubagentDriver(
+              providersByEnvironment
+                .get(row.remoteChild?.environmentId ?? props.environmentId)
+                ?.find((entry) => entry.instanceId === row.providerInstanceId)?.driver ??
+                row.driver,
+              row.providerInstanceId,
+            ) ?? "agent")
           : "command",
       ),
     );
@@ -1669,10 +1713,13 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         {data.avatars.length > 0 || data.cloudRuns.length > 0 ? (
           <span data-matter-whisper-avatars aria-hidden>
             {data.avatars.map(({ row, zIndex }) => {
-              const provider = providers?.find(
-                (candidate) => candidate.instanceId === row.providerInstanceId,
-              );
-              const driver = row.kind === "subagent" ? (row.driver ?? provider?.driver) : null;
+              const provider = providersByEnvironment
+                .get(row.remoteChild?.environmentId ?? props.environmentId)
+                ?.find((candidate) => candidate.instanceId === row.providerInstanceId);
+              const driver =
+                row.kind === "subagent"
+                  ? matterSubagentDriver(provider?.driver ?? row.driver, row.providerInstanceId)
+                  : null;
               return (
                 <span key={row.key} data-matter-whisper-avatar style={{ zIndex }}>
                   {driver ? (

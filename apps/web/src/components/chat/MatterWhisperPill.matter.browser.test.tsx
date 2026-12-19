@@ -5,10 +5,11 @@ import type {
 import { EnvironmentId, NodeId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({
+  connected: false,
   subagents: [] as unknown[],
   shells: [] as unknown[],
   servers: [] as unknown[],
@@ -21,8 +22,27 @@ const state = vi.hoisted(() => ({
 
 vi.mock(import("~/state/environments"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironmentProviders: (() => new Map([["environment", state.providers]])) as never,
+  useEnvironment: ((id: string) =>
+    id === "remote" && state.connected
+      ? { label: "Matter Cloud 2", connection: { phase: "connected" } }
+      : null) as never,
+  useEnvironmentProviders: (() =>
+    new Map([
+      ["environment", state.providers],
+      [
+        "remote",
+        state.connected
+          ? [{ instanceId: "codex-max", driver: "codex", displayName: "Codex Max", models: [] }]
+          : [],
+      ],
+    ])) as never,
   usePrimaryEnvironmentId: (() => "environment") as never,
+}));
+vi.mock(import("~/hooks/useMatterLiveActivity"), () => ({
+  useMatterLiveActivity: (ref) =>
+    state.connected && ref?.environmentId === "remote" && ref.threadId === "child"
+      ? "Searching codebase"
+      : null,
 }));
 vi.mock(import("../cloud/useMatterCloudRuns.matter"), () => ({
   useMatterCloudRuns: (() => state.cloudRuns) as never,
@@ -73,6 +93,7 @@ vi.mock(import("./ThreadRelationshipsControl"), () => ({
   )) as never,
 }));
 
+import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import shellCss from "../../../../../matter/shell.css?inline";
 import indexCss from "../../index.css?inline";
 import { render } from "../../../test/render";
@@ -126,6 +147,7 @@ function withStyles() {
       style.remove();
       vi.useRealTimers();
       closeMatterLineagePopover();
+      state.connected = false;
       state.subagents = [];
       state.shells = [];
       state.servers = [];
@@ -150,6 +172,55 @@ describe("MatterWhisperPill", () => {
     const composer = screen.container.querySelector<HTMLElement>("[data-matter-composer]")!;
     expect(getComputedStyle(composer).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
+
+  it.each([true, false])(
+    "opens a remote agent with its glyph and host (connected %s)",
+    async (connected) => {
+      using _styles = withStyles();
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(1280, 800);
+      state.connected = connected;
+      const remoteChild = {
+        environmentId: EnvironmentId.make("remote"),
+        threadId: ThreadId.make("child"),
+        label: "Matter Cloud 2",
+      };
+      state.subagents = [
+        {
+          ...agent("remote", 2),
+          driver: "remote",
+          providerInstanceId: "codex-max",
+          childThreadId: null,
+          remoteChild,
+        },
+      ];
+      useRightPanelStore.setState(useRightPanelStore.getInitialState());
+      await using screen = await render(shelf());
+      const phrase = connected ? "Searching codebase · Matter Cloud 2" : "on Matter Cloud 2";
+      await expect.element(screen.getByText(phrase)).toBeVisible();
+      expect(screen.container.querySelector("[data-matter-whisper-avatar] svg")).toBeTruthy();
+      await page.getByRole("button", { name: "Lineage: 1 running" }).click();
+      const row = page.getByRole("button", { name: /^Build remote/ });
+      await expect.element(row.getByText(phrase)).toBeVisible();
+      await expect
+        .element(row)
+        .toHaveAttribute(
+          "aria-description",
+          connected ? "Open on Matter Cloud 2" : "Read the thread on Matter Cloud 2",
+        );
+      expect(row.element().querySelector("svg")).toBeTruthy();
+      expect(row.element().textContent?.match(/CM/g)?.length ?? 0).toBeLessThan(2);
+      await row.click();
+      expect(
+        selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, {
+          environmentId: ENVIRONMENT,
+          threadId: THREAD,
+        }),
+      ).toMatchObject({ kind: "linked-thread", viaEnvironmentId: ENVIRONMENT, ...remoteChild });
+      useRightPanelStore.setState(useRightPanelStore.getInitialState());
+    },
+  );
 
   it("folds into one 28px shelf row: agents, the newest one's step, the count and the oldest timer", async () => {
     using _styles = withStyles();

@@ -1,3 +1,4 @@
+import { ProviderDriverKind } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
@@ -125,4 +126,23 @@ export function toggleMatterLineagePopover(threadKey: string, pillVisible: boole
     return;
   }
   openMatterLineagePopover(threadKey, pillVisible ? "pill" : "ribbon");
+}
+
+/** Linked-only tasks report "remote" until the client has the host's provider catalog. */
+export function matterSubagentDriver(
+  driver: ProviderDriverKind | null | undefined,
+  instanceId: string | null,
+) {
+  if (driver && driver !== "remote") return driver;
+  const family = instanceId?.split("-")[0];
+  switch (family) {
+    case "codex":
+    case "antigravity":
+    case "claudeAgent":
+      return ProviderDriverKind.make(family);
+    case "claude":
+      return ProviderDriverKind.make("claudeAgent");
+    default:
+      return undefined;
+  }
 }

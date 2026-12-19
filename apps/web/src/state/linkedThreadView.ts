@@ -65,9 +65,10 @@ export function useLinkedThreadOpener(
   return {
     mode,
     open: (intent) => {
-      if (mode === "linked") {
+      if (mode === "linked" || connected) {
         openLinkedThreadRead({
           panelRef,
+          direct: connected,
           target: {
             viaEnvironmentId,
             environmentId: thread.environmentId,

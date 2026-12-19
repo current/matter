@@ -1,3 +1,4 @@
+import { matterSubagentDriver } from "./matterThreadRibbon.logic";
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -374,13 +375,16 @@ function RemoteSubagentRow(props: {
               size="sm"
               variant="ghost"
               part="row"
-              {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
+              {...(opener ? trigger(opener.open) : {})}
             />
           }
         >
           <ThreadRelationshipIcon
             // The task's own driver here is only a "remote" label.
-            driver={props.provider?.driver}
+            driver={
+              props.provider?.driver ??
+              matterSubagentDriver(props.agent.driver, props.agent.providerInstanceId)
+            }
             provider={props.provider}
             anyInstanceBadge={props.anyInstanceBadge}
             fallbackIcon={BotIcon}

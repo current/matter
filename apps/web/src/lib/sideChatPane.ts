@@ -15,6 +15,8 @@ import type { useNavigate } from "@tanstack/react-router";
 
 import type { MouseEvent } from "react";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
+import { readEnvironment } from "../state/environments";
+import { buildThreadRouteParams } from "../threadRoutes";
 import { readThreadShell } from "../state/entities";
 import { getClientSettings } from "../hooks/useSettings";
 import { linkedThreadRouteParams } from "../linkedThreadSurface";
@@ -87,6 +89,7 @@ export function isSubagentTarget(
   return (
     shell?.lineage.relationshipToParent === "subagent" ||
     ref.threadId.startsWith("thread:delegated-task:") ||
+    ref.threadId.startsWith("thread:mcp:") ||
     ref.threadId.startsWith("thread:subagent:")
   );
 }
@@ -101,6 +104,24 @@ export function handleSubagentLinkClick(
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
     return;
   if (!panelRef || !isSubagentTarget(threadRef, shell)) return;
+  if (panelRef.environmentId !== threadRef.environmentId) {
+    const own = readEnvironment(threadRef.environmentId);
+    if (own?.connection.phase !== "connected") return;
+    if (
+      openLinkedPanel(
+        panelRef,
+        {
+          ...threadRef,
+          viaEnvironmentId: panelRef.environmentId,
+          label: own.label,
+          title: shell?.title ?? null,
+        },
+        "primary",
+      )
+    )
+      event.preventDefault();
+    return;
+  }
   const target = openSideThread({ threadRef, panelRef, intent: "primary", navigate: null });
   if (target === "panel") event.preventDefault();
 }
@@ -131,27 +152,47 @@ export function openSideThread(input: {
 }
 
 /**
- * Opens the read-only view of a linked environment's thread where the click asked: as a tab in
+ * Opens a linked environment's thread where the click asked: as a tab in
  * `panelRef`'s right panel, or on the main screen, which is also where it goes without a panel.
  */
 export function openLinkedThreadRead(input: {
   readonly panelRef: ScopedThreadRef | null;
   readonly target: LinkedThreadTarget;
+  readonly direct?: boolean;
   readonly intent: SideThreadOpenIntent;
   readonly navigate: ReturnType<typeof useNavigate>;
 }) {
   const { panelRef, target } = input;
-  const place = resolveSideThreadOpenTarget({
-    preference: getClientSettings().sideThreadOpenTarget,
-    intent: input.intent,
-    panelAvailable: panelRef !== null && !isThreadPoppedOut(rightPanelHostRef(panelRef)),
-  });
-  if (place === "panel" && panelRef !== null) {
-    useRightPanelStore.getState().openLinkedThread(panelRef, target);
+  if (openLinkedPanel(panelRef, target, input.intent)) return;
+  if (input.direct) {
+    void input.navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(target),
+    });
     return;
   }
   void input.navigate({
     to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
     params: linkedThreadRouteParams(target),
   });
+}
+
+function openLinkedPanel(
+  panelRef: ScopedThreadRef | null,
+  target: LinkedThreadTarget,
+  intent: SideThreadOpenIntent,
+) {
+  const place = resolveSideThreadOpenTarget({
+    preference: getClientSettings().sideThreadOpenTarget,
+    intent,
+    panelAvailable:
+      panelRef !== null &&
+      !isThreadPoppedOut(rightPanelHostRef(panelRef)) &&
+      !globalThis.matchMedia?.(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches,
+  });
+  if (place === "panel" && panelRef !== null) {
+    useRightPanelStore.getState().openLinkedThread(panelRef, target);
+    return true;
+  }
+  return false;
 }

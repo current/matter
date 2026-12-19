@@ -1,3 +1,4 @@
+import { matterSubagentDriver } from "./matterThreadRibbon.logic";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { liveProgressPhrase } from "@t3tools/client-runtime/matter/live-activity-summary";
@@ -63,7 +64,11 @@ function useMatterSubagentProvider(input: {
     return entry !== undefined && shouldShowInstanceBadge(entry, all) ? entry.displayName : null;
   });
   return {
-    driver: driver ?? (input.remote === undefined ? input.driver : undefined),
+    driver:
+      driver ??
+      (input.remote === undefined
+        ? input.driver
+        : matterSubagentDriver(input.driver, input.providerInstanceId)),
     account,
   };
 }
@@ -119,8 +124,11 @@ export function MatterSubagentRowContent(props: {
   const showLiveStep = mode !== "timeline" && running && !props.event;
   const meta = props.remote ? gt`on ${{ environment: props.remote.label }}` : provider.account;
   const step = useMatterLiveActivity(
-    showLiveStep && props.childThreadId
-      ? scopeThreadRef(props.environmentId, ThreadId.make(props.childThreadId))
+    showLiveStep
+      ? (props.remote ??
+          (props.childThreadId
+            ? scopeThreadRef(props.environmentId, ThreadId.make(props.childThreadId))
+            : null))
       : null,
     props.title,
   );

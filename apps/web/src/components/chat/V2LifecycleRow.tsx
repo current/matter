@@ -1,3 +1,4 @@
+import { matterSubagentDriver } from "./matterThreadRibbon.logic";
 import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
 import { textDirection } from "~/textDirection";
 import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
@@ -370,7 +371,10 @@ export function EnvironmentSubagentAvatar({
   return (
     <SubagentAvatar
       {...props}
-      driver={providerDriver ?? (remote === undefined ? driver : undefined)}
+      driver={
+        providerDriver ??
+        (remote === undefined ? driver : matterSubagentDriver(driver, providerInstanceId))
+      }
       displayName={displayName}
       iconUrl={iconUrl}
       accentColor={accentColor}
@@ -551,8 +555,7 @@ function SubagentTimelineLink(props: {
     : threadId !== null
       ? (intent: SideThreadOpenIntent) => props.onOpenThread(threadId, undefined, intent)
       : (remoteOpener?.open ?? null);
-  // A task on a connected linked environment opens there, on the main screen only.
-  const panel = threadId !== null || remoteOpener?.mode === "linked";
+  const panel = threadId !== null || remoteOpener !== null;
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
   const timelineCtx = use(TimelineRowCtx);
