@@ -6,11 +6,9 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { msg, getMessages } from "gt-react";
-import {
-  rankVoiceTargets,
-  voiceName,
-} from "../../../../packages/client-runtime/src/matter/globalVoice";
+import { rankVoiceTargets, voiceName } from "@t3tools/client-runtime/matter/global-voice";
 import { MatterApiError, matterApiRequest } from "../addons/matterApi";
+import { matterBotVoiceRefusal } from "../components/bots/matter/matterBotsApi";
 import { globalBotTalk, primaryVoiceBot } from "../components/bots/matter/globalBotTalk";
 import { liveVoiceTargets, voiceHosts, type VoiceHost } from "./globalVoiceTargets";
 
@@ -86,7 +84,7 @@ export async function routeGlobalVoice(
     if (operation === "primary_bot_turn") {
       if (target.kind !== "primary_bot" || phase !== "execute" || !request.text) return botError;
       const host = hosts.find((h) => h.id === target.environmentId);
-      if (!host?.current(true)) return botError;
+      if (!host?.current(true)) return offline;
       const result = await globalBotTalk(host, target, request.text, actionId, deadlineMs, signal);
       return result ? { ...reply("ok", result.summary), receipt: result.receipt } : botError;
     }
@@ -183,8 +181,17 @@ export async function routeGlobalVoice(
       ),
     );
   } catch (error) {
-    if (isApiError(error) && error.status < 500)
-      return operation === "primary_bot_turn" ? botError : offline;
+    if (isApiError(error) && error.status < 500) {
+      if (operation !== "primary_bot_turn") return offline;
+      const refusal = matterBotVoiceRefusal(error);
+      if (refusal?.error === "request_waiting")
+        return reply("failed", m(msg("A request needs your attention in chat.")));
+      if (refusal?.error === "request_unknown")
+        return reply("failed", m(msg("I couldn't check requests on a linked machine.")));
+      if (error.status === 429)
+        return reply("failed", m(msg("The bot has reached its limit. Try again later.")));
+      return error.status === 404 || error.code === "conflict" ? botError : offline;
+    }
     return reply("unknown", m(msg("I couldn't verify delivery.")));
   }
 }

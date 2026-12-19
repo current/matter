@@ -1,9 +1,12 @@
 import type { MatterGlobalVoiceTarget } from "@t3tools/contracts";
 import {
   configureGlobalVoice,
+  globalSettingsError,
   useGlobalSettings,
   useIslandSettings,
 } from "../../island/islandSettingsStore";
+import { Kbd } from "../ui/kbd";
+import { voiceAccelerator, voiceShortcutLabel } from "../../island/globalVoiceShortcut";
 import { probeNativeVoiceRuntime } from "../../island/voiceNativeRuntime";
 import { voiceHosts } from "../../island/globalVoiceTargets";
 import { primaryVoiceBot } from "../bots/matter/globalBotTalk";
@@ -2095,7 +2098,8 @@ function GlobalVoiceSettings() {
   const ids = useConnectedEnvironmentIds();
   const [bots, setBots] = useState<PrimaryTarget[]>([]);
   const [recording, setRecording] = useState(false);
-  const [denied, setDenied] = useState(false);
+  const [permission, setPermission] = useState<"unknown" | "granted" | "denied">("unknown");
+  const denied = permission === "denied";
   const conflict = island.enabled && island.shortcut === "option";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh eligible primary bots when machines connect or disconnect
   useEffect(() => {
@@ -2114,6 +2118,11 @@ function GlobalVoiceSettings() {
     gt`Primary Bot · ${{ name: bot.botName }} · ${{ machine: bot.hostLabel }}`;
   const general = gt`General Assistant`;
   const right = gt`Right Option`;
+  const selected = typeof shortcut === "object" ? "custom" : conflict ? "off" : shortcut;
+  const custom =
+    typeof shortcut === "object" ? (
+      <Kbd variant="outline">{voiceShortcutLabel(shortcut.accelerator)}</Kbd>
+    ) : null;
   const record = gt`Record shortcut`;
   const active =
     target.kind === "primary_bot"
@@ -2124,8 +2133,10 @@ function GlobalVoiceSettings() {
       : null;
   const checkMic = async () => {
     const native = await probeNativeVoiceRuntime();
-    setDenied(
-      (await native?.command({ type: "global-request-permission" }).catch(() => false)) !== true,
+    setPermission(
+      (await native?.command({ type: "global-request-permission" }).catch(() => false)) === true
+        ? "granted"
+        : "denied",
     );
   };
   return (
@@ -2134,12 +2145,19 @@ function GlobalVoiceSettings() {
         devicePreference
         title={gt`Global shortcut`}
         description={gt`Double-tap Right Option for hands-free voice anywhere. Hold for 220 ms to talk. A custom shortcut toggles hands-free voice. Dictation stays separate (⌘⇧D).`}
-        status={error ? <span role="alert">{error}</span> : null}
+        status={
+          error ? (
+            <span role="alert" className="text-destructive">
+              {error}
+            </span>
+          ) : null
+        }
         control={
           recording ? (
             <Button
               size="sm"
               autoFocus
+              data-keybinding-capture=""
               variant="outline"
               onBlur={() => setRecording(false)}
               onKeyDown={(event) => {
@@ -2150,16 +2168,12 @@ function GlobalVoiceSettings() {
                   return;
                 }
                 if (event.repeat || ["Meta", "Alt", "Control", "Shift"].includes(event.key)) return;
-                const key = event.code.replace(/^(Key|Digit)/, "");
-                const accelerator = [
-                  event.metaKey && "Command",
-                  event.ctrlKey && "Control",
-                  event.altKey && "Alt",
-                  event.shiftKey && "Shift",
-                  key,
-                ]
-                  .filter(Boolean)
-                  .join("+");
+                const accelerator = voiceAccelerator(event);
+                if (!accelerator) {
+                  setRecording(false);
+                  globalSettingsError(gt`Choose a supported key with Command, Control or Option.`);
+                  return;
+                }
                 setRecording(false);
                 void configureGlobalVoice({ shortcut: { kind: "custom", accelerator } });
                 void checkMic();
@@ -2168,7 +2182,7 @@ function GlobalVoiceSettings() {
           ) : (
             <Select
               disabled={pending}
-              value={typeof shortcut === "string" ? shortcut : "custom"}
+              value={selected}
               onValueChange={(value) => {
                 if (value === "record") setRecording(true);
                 else if (value === "off" || value === "right-option") {
@@ -2178,18 +2192,13 @@ function GlobalVoiceSettings() {
               }}
             >
               <SelectTrigger size="sm" aria-label={gt`Global shortcut`}>
-                <SelectValue>
-                  {typeof shortcut === "object"
-                    ? shortcut.accelerator
-                    : shortcut === "off"
-                      ? gt`Off`
-                      : right}
-                </SelectValue>
+                <SelectValue>{custom ?? (selected === "off" ? gt`Off` : right)}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="right-option" disabled={conflict}>
                   {right}
                 </SelectItem>
+                {custom ? <SelectItem value="custom">{custom}</SelectItem> : null}
                 <SelectItem value="record">{record}</SelectItem>
                 <SelectItem value="off">{gt`Off`}</SelectItem>
               </SelectPopup>
@@ -2218,7 +2227,7 @@ function GlobalVoiceSettings() {
         title={gt`Talk to`}
         description={
           target.kind === "primary_bot" && !active
-            ? gt`Select the current primary bot or switch to General Assistant in Voice settings.`
+            ? gt`Select the current primary bot or switch to General Assistant.`
             : null
         }
         control={
@@ -2255,7 +2264,13 @@ function GlobalVoiceSettings() {
       />
       <SettingsRow
         title={gt`Microphone`}
-        description={denied ? gt`Allow Matter to use the microphone in System Settings.` : null}
+        description={
+          denied ? (
+            gt`Allow Matter to use the microphone in System Settings.`
+          ) : permission === "granted" ? (
+            <span role="status">{gt`Microphone access granted.`}</span>
+          ) : null
+        }
         control={
           <Button
             size="sm"

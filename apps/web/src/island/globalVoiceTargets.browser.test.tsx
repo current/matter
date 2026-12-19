@@ -1,4 +1,10 @@
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+import {
+  configureGlobalVoice,
+  updateIslandSettings,
+  getIslandSettings,
+} from "./islandSettingsStore";
 import { render } from "../../test/render";
 import { VoiceSettingsPanel } from "../components/settings/VoiceSettingsPanel";
 import { SettingsScopeProvider } from "../components/settings/SettingsScopeContext";
@@ -20,7 +26,23 @@ it.each(["light", "dark"])(
     root.classList.toggle("dark", theme === "dark");
     root.toggleAttribute("data-matter-native", true);
     vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
-    vi.stubGlobal("desktopBridge", { island: {} });
+    const previous = getIslandSettings();
+    vi.stubGlobal("desktopBridge", {
+      getClientSettings: async () => ({}),
+      getLocalEnvironmentBootstraps: () => [],
+      island: { updateSettings: async () => {} },
+      voiceRuntime: {
+        command: async ({ type }: { type: string }) =>
+          type === "status"
+            ? { available: true }
+            : type === "global-request-permission"
+              ? true
+              : { ok: true },
+      },
+    });
+    cleanup.defer(() => updateIslandSettings(previous));
+    await configureGlobalVoice({ shortcut: "right-option" });
+    updateIslandSettings({ enabled: true, shortcut: "option" });
     await using screen = await render(
       <div data-mla-settings="">
         <SettingsScopeProvider search={{}} onChange={() => {}}>
@@ -36,5 +58,31 @@ it.each(["light", "dark"])(
     expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth + 1);
     expect(section.textContent).toContain("General Assistant");
     expect(section.textContent).toContain("⌘⇧D");
+    const trigger = screen.getByRole("combobox", { name: "Global shortcut" });
+    await expect.element(trigger).toHaveTextContent("Off");
+    const record = async (code: string) => {
+      await trigger.click();
+      await page.getByRole("option", { name: "Record shortcut" }).click();
+      const button = screen.getByRole("button", { name: "Press shortcut" });
+      await expect.element(button).toHaveAttribute("data-keybinding-capture", "");
+      button.element().dispatchEvent(
+        new KeyboardEvent("keydown", {
+          code,
+          key: code.slice(-1),
+          metaKey: true,
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+    await record("Unidentified");
+    await expect
+      .element(screen.getByRole("alert"))
+      .toHaveTextContent("Choose a supported key with Command, Control or Option.");
+    await record("KeyV");
+    await expect.element(trigger).toHaveTextContent("⌘⇧V");
+    await screen.getByRole("button", { name: "Check access" }).click();
+    await expect.element(screen.getByText("Microphone access granted.")).toBeVisible();
   },
 );

@@ -5,6 +5,7 @@ import {
   ThreadId,
   ProjectId,
   isListedThreadLineage,
+  isMatterBotFamilyThread,
   MATTER_ROOM_THREAD_PREFIX,
   type MatterGlobalVoiceActionRequest as Request,
   type MatterGlobalVoiceActionResult as Result,
@@ -31,6 +32,7 @@ type Launch = (input: {
 }) => Effect.Effect<{ ok: boolean; spoken: string; threadId?: string; messageId?: string }>;
 const eligible = (t: OrchestrationV2ThreadShell) =>
   !t.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
+  !isMatterBotFamilyThread(t) &&
   !t.deletedAt &&
   !t.archivedAt &&
   !t.settledAt &&

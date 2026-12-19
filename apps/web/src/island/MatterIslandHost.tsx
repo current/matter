@@ -778,7 +778,9 @@ export function MatterIslandHost() {
       dictation?.cancel();
       toastManager.add({ type: "info", title: gt`End Voice Mode before dictating.` });
     }
-    setGlobalMicrophone(dictating || voiceBusy);
+    setGlobalMicrophone(
+      (dictating && assistantState.origin !== "global" && !voiceBusy) || voiceBusy,
+    );
   }, [islandBridge, dictating, dictation, voiceBusy, assistantState.origin, gt]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Electron sends global events only to the registered main renderer
   useEffect(() => {

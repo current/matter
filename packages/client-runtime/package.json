@@ -264,6 +264,10 @@
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"
     },
+    "./matter/global-voice": {
+      "types": "./src/matter/globalVoice.ts",
+      "default": "./src/matter/globalVoice.ts"
+    },
     "./matter/bot-cards": {
       "types": "./src/matter/bot-cards/index.ts",
       "default": "./src/matter/bot-cards/index.ts"

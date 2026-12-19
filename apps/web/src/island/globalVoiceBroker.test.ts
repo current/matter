@@ -1,3 +1,7 @@
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { makeThreadFixture } from "../test-fixtures";
+import { liveVoiceTargets } from "./globalVoiceTargets";
+import { voiceAccelerator, voiceShortcutLabel } from "./globalVoiceShortcut";
 import {
   EnvironmentId,
   MATTER_GLOBAL_VOICE_FIXTURES as fixture,
@@ -156,4 +160,69 @@ it("never sends to a replacement primary", async () => {
   );
   expect(result.outcome).toBe("unavailable");
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("includes ordinary forks but excludes bots and their forks", () => {
+  const main = makeThreadFixture({ environmentId: host.id });
+  const bot = matterBotMainThreadId("paused");
+  const fork = {
+    ...main,
+    lineage: { ...main.lineage, parentThreadId: main.id, relationshipToParent: "fork" },
+  };
+  const shells = [
+    fork,
+    { ...main, id: bot },
+    { ...fork, id: "topic", lineage: { ...fork.lineage, rootThreadId: bot } },
+  ];
+  using _read = vi.spyOn(appAtomRegistry, "get").mockReturnValueOnce(shells);
+  const fresh = shells.map((t) => ({
+    environmentId: host.id,
+    threadId: t.id,
+    projectId: t.projectId,
+    displayName: t.title || "Untitled",
+  }));
+  expect(liveVoiceTargets(host.id, fresh).map((d) => d.threadId)).toEqual([main.id]);
+});
+
+it.each([
+  [409, "request_waiting", "A request needs your attention in chat."],
+  [409, "request_unknown", "I couldn't check requests on a linked machine."],
+  [429, "limit", "The bot has reached its limit. Try again later."],
+] as const)("preserves %s %s bot refusals", async (status, error, summary) => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ bots: [{ id: "robot", primary: true, name: "Bot", enabled: true }] }),
+      )
+      .mockResolvedValueOnce(Response.json({ error }, { status })),
+  );
+  expect(
+    await routeGlobalVoice(
+      { ...request, operation: "primary_bot_turn", target },
+      new AbortController().signal,
+      [host],
+    ),
+  ).toMatchObject({ outcome: "failed", summary });
+});
+
+it("records Electron keys and renders Mac glyphs", () => {
+  const record = (code: string) =>
+    voiceAccelerator({ code, metaKey: true, shiftKey: true, ctrlKey: false, altKey: false });
+  for (const [code, key] of Object.entries({
+    Slash: "/",
+    Backquote: "`",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    Period: ".",
+    Comma: ",",
+    Semicolon: ";",
+    ArrowUp: "Up",
+    KeyV: "V",
+  }))
+    expect(record(code)).toBe("Command+Shift+" + key);
+  expect(record("Unidentified")).toBeNull();
+  expect(voiceShortcutLabel(record("KeyV")!)).toBe("⌘⇧V");
 });

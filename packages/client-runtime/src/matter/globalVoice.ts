@@ -36,18 +36,23 @@ function similarity(a: string, b: string) {
 export function rankVoiceTargets(query: string, targets: readonly VoiceCandidate[]) {
   let name = title(query);
   let pool = targets;
-  for (const [prefix, field] of [
-    [" on ", "machine"],
-    [" in ", "project"],
-  ] as const) {
-    const i = name.lastIndexOf(prefix);
-    if (i < 0) continue;
-    const qualifier = name.slice(i + prefix.length).replace(/ project$/, "");
-    pool = pool.filter(
-      (t) =>
-        voiceName(t[field] ?? "") === qualifier ||
-        (field === "machine" && voiceName(t.hostLabel ?? "") === qualifier),
+  for (let remaining = 2; remaining > 0; remaining--) {
+    if (
+      pool.some((t) => [t.displayName, ...(t.aliases ?? [])].some((s) => title(s).includes(name)))
+    )
+      break;
+    const on = name.lastIndexOf(" on ");
+    const inProject = name.lastIndexOf(" in ");
+    const i = Math.max(on, inProject);
+    if (i < 0) break;
+    const qualifier = name.slice(i + 4).replace(/ project$/, "");
+    const matches = pool.filter((t) =>
+      i === on
+        ? [t.machine, t.hostLabel].some((label) => label && voiceName(label) === qualifier)
+        : t.project && voiceName(t.project) === qualifier,
     );
+    if (!matches.length) break;
+    pool = matches;
     name = title(name.slice(0, i));
   }
   const exact = pool.filter((t) =>

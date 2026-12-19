@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import {
   MATTER_GLOBAL_VOICE_FIXTURES as fixtures,
+  matterBotMainThreadId,
   NodeId,
   ThreadId,
   ProjectId,
@@ -21,16 +22,27 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
       id: ThreadId.make("lead"),
       title: "Matter lead",
       projectId: ProjectId.make("matter"),
-      lineage: { parentThreadId: null, relationshipToParent: null },
+      lineage: {
+        rootThreadId: ThreadId.make("lead"),
+        parentThreadId: null,
+        relationshipToParent: null,
+      },
       status: "running",
       pendingRuntimeRequest: null,
+    };
+    const bot = { ...shell, id: matterBotMainThreadId("paused") };
+    const fork = {
+      ...shell,
+      id: ThreadId.make("fork"),
+      lineage: { ...shell.lineage, parentThreadId: shell.id, relationshipToParent: "fork" },
     };
     const sends: ThreadManagementSendInput[] = [];
     const settled: boolean[] = [];
     let delivery = "started";
     let waiting = false;
     const threads = {
-      getThreadShell: () => Effect.succeed(shell),
+      getThreadShell: (id: ThreadId) => Effect.succeed(id === bot.id ? bot : shell),
+      getShellSnapshot: () => Effect.succeed({ threads: [shell, bot, fork] }),
       readShellSnapshot: () => Effect.succeed(Effect.succeed({ threads: [shell] })),
       readPendingRequests: () =>
         Effect.succeed(
@@ -60,6 +72,19 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
     const deadlineMs = (yield* Clock.currentTimeMillis) + 5000;
     const clear = { verified: true, waiting: null, unreachable: null, clearedTaskIds: [] };
     const request = (actionId: string) => ({ ...fixtures.request, actionId, deadlineMs });
+    const listed = yield* action({ ...request("list"), operation: "list_threads" }, () =>
+      Effect.succeed(clear),
+    );
+    assert.deepEqual(
+      listed.candidates?.map((d) => d.threadId),
+      [shell.id, fork.id],
+    );
+    const blocked = yield* action(
+      { ...request("bot"), destination: { ...fixtures.request.destination, threadId: bot.id } },
+      () => Effect.succeed(clear),
+    );
+    assert.equal(blocked.outcome, "failed");
+    assert.isEmpty(sends);
     for (const expected of ["started", "steered", "queued"]) {
       delivery = expected;
       const send = action(request(expected), () => Effect.succeed(clear));

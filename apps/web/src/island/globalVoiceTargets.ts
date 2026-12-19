@@ -1,10 +1,11 @@
 import {
+  isMatterBotFamilyThread,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   type EnvironmentId,
   type MatterGlobalVoiceDestination,
 } from "@t3tools/contracts";
-import { voiceName } from "../../../../packages/client-runtime/src/matter/globalVoice";
+import { voiceName } from "@t3tools/client-runtime/matter/global-voice";
 import { matterApiConfigFor } from "../addons/matterApi";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readEnvironment } from "../state/environments";
@@ -57,7 +58,7 @@ export function liveVoiceTargets(
           t.environmentId === id &&
           isIslandMainThread(t) &&
           !t.workflowRun &&
-          t.lineage.parentThreadId === null,
+          !isMatterBotFamilyThread(t),
       )
       .map((t) => [String(t.id), t]),
   );

@@ -1,3 +1,5 @@
+import { setGlobalVoiceSession } from "../island/voiceAssistantStore";
+import { toastManager } from "../components/ui/toast";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { createRef, useRef, useState, type RefObject } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -456,4 +458,21 @@ it("routes pop-out Escape to dictation and leaves Enter to the focused editor", 
   const cancel = new Key("keydown", { key: "Escape", bubbles: true, cancelable: true });
   expect(field.dispatchEvent(cancel)).toBe(false);
   expect(speech.cancel).toHaveBeenCalledOnce();
+});
+
+it("blocks dictation synchronously while global voice owns the microphone", async () => {
+  const speech = actions(true);
+  await using _screen = await render(<Probe speech={speech} />);
+  using toast = vi.spyOn(toastManager, "add");
+  setGlobalVoiceSession("global");
+  try {
+    expect(press()).toBe(false);
+    expect(speech.start).not.toHaveBeenCalled();
+    expect(speech.stop).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "End Voice Mode before dictating." }),
+    );
+  } finally {
+    setGlobalVoiceSession(null);
+  }
 });

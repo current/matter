@@ -2,6 +2,9 @@ import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import { useEffect, useRef, type RefObject } from "react";
 
+import { useGT } from "gt-react";
+import { getVoiceAssistantState } from "../island/voiceAssistantStore";
+import { toastManager } from "../components/ui/toast";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import {
   ESCAPE_LAYER_SELECTOR,
@@ -240,6 +243,7 @@ function beginHold(press: HoldPress) {
 }
 
 export function useDictationShortcut(input: ShortcutInput) {
+  const gt = useGT();
   const view = useOwnerWindow();
   const id = useRef(Symbol("dictation-target"));
   const subscribeKeys = input.subscribeKeys;
@@ -302,6 +306,10 @@ export function useDictationShortcut(input: ShortcutInput) {
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat || (!canStart && speech.state.phase !== "recording")) return;
+      if (canStart && getVoiceAssistantState().origin === "global") {
+        toastManager.add({ type: "info", title: gt`End Voice Mode before dictating.` });
+        return;
+      }
       // macOS may omit the previous non-modifier keyup while Command is held.
       endHold();
       holdGeneration += 1;
@@ -335,7 +343,7 @@ export function useDictationShortcut(input: ShortcutInput) {
       unsubscribe?.();
       view.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [mode, subscribeKeys, view]);
+  }, [gt, mode, subscribeKeys, view]);
 
   return shortcutLabelForCommand(input.keybindings, "composer.dictation", {
     context: { terminalFocus: false, terminalOpen: input.terminalOpen },
