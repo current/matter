@@ -480,7 +480,7 @@ describe("Regressions: Run Execution", () => {
 
   it.effect.each([
     { name: "below the trigger", from: 3_000, count: 60, keeps: [3_000] },
-    { name: "across the trigger", from: 64_960, count: 128, keeps: [64_960, 65_000] },
+    { name: "across the trigger", from: 79_960, count: 128, keeps: [79_960, 80_000] },
   ])(
     "[#58594] background compaction holds unwatched usage ticks $name",
     ({ from, count, keeps }) => {

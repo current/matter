@@ -90,6 +90,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 
 - **composer** — one shelf: attach, `@` and `/` up front, a plan or goal pill, the model picker, dictation and send. project, branch, workspace and permissions sit underneath.
 - **predictions** — after each turn the empty composer offers your likely next message, for every provider. tab or → takes it.
+- **claude side answers** — send or queue a follow-up while claude is working and get a quick reply from the conversation so far. the tool keeps running and your message still goes through.
 - **replies** — reply to any message. the reply shows above your message and jumps back to the original.
 - **new messages scroll to top** — short exchanges stay together. after a long reply, your next message rises into view with room for the answer below.
 - **thread recap** — a short goal, done so far, where it stands and next for any long chat, made only when you ask and copyable for hand-offs.

@@ -43,6 +43,7 @@ import {
   ProviderTurnId,
   RunAttemptId,
   RunId,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -349,6 +350,9 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
       readonly attachments?: ProviderAdapter.ProviderAdapterTurnMessage["attachments"];
       readonly modelSelection?: ModelSelection;
       readonly appContext?: ProviderAdapter.ProviderAdapterTurnInput["appContext"];
+      readonly scheduledTaskId?: ScheduledTaskId;
+      readonly createdBy?: ProviderAdapter.ProviderAdapterTurnMessage["createdBy"];
+      readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
     } = {},
   ) =>
     harness.session.steerTurn({
@@ -360,8 +364,9 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
         nativeTurnId: `turn:${turn.attemptId}`,
       }),
       message: {
-        createdBy: "user",
-        creationSource: "web",
+        createdBy: opts.createdBy ?? "user",
+        creationSource: opts.creationSource ?? "web",
+        ...(opts.scheduledTaskId === undefined ? {} : { scheduledTaskId: opts.scheduledTaskId }),
         messageId:
           opts.messageId ??
           MessageId.make(`steer-${turn.attemptId}-${fake.controller.offers().length}`),
@@ -1259,7 +1264,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("sends MCP servers over stdin and title via initialize, not argv or env", () =>
+  it.effect("uses SDK control requests for MCP servers, the title and side questions", () =>
     Effect.gen(function* () {
       const spawns: Array<SpawnOptions> = [];
       const controlRequests: Array<object> = [];
@@ -1293,7 +1298,14 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
                 response: {
                   subtype: "success",
                   request_id: frame.request_id,
-                  response: setServers ? { added: [], removed: [], errors: {} } : {},
+                  response: setServers
+                    ? { added: [], removed: [], errors: {} }
+                    : frame.request.subtype === "side_question"
+                      ? {
+                          response: "Still building.",
+                          synthetic: frame.request.question === "No answer?",
+                        }
+                      : {},
                 },
               })}\n`,
             );
@@ -1328,7 +1340,10 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
           spawnClaudeCodeProcess: spawn,
         },
       });
+      assert.equal(yield* session.askSideQuestion("Status?"), "Still building.");
+      assert.isNull(yield* session.askSideQuestion("No answer?"));
       yield* session.close;
+      assert.deepInclude(controlRequests, { subtype: "side_question", question: "Status?" });
       assert.deepInclude(controlRequests, {
         subtype: "mcp_set_servers",
         servers: { "t3-code": t3McpServer },
@@ -3241,9 +3256,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
         { type: "custom-title", customTitle: CLAUDE_COMPACTION_TITLE, sessionId: "copy" },
         { type: "user", uuid: "c1", parentUuid: null, forkedFrom: { messageUuid: "s1" } },
         ...rows,
-      ]
-        .map((row) => encodeJsonString(row))
-        .join("\n");
+      ].map((row) => encodeJsonString(row));
     const unlabelled = { type: "queue-operation", operation: "enqueue", sessionId: "copy" };
     const command = {
       type: "user",
@@ -3313,8 +3326,8 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       line("r2", "r1", "user", [res("tool-b")]),
       line("a2", "r2", "assistant", [{ type: "text", text: "Both ran" }], "end_turn"),
     ];
-    assert.equal(claudeCompactionCutPoint(parallel.join("\n")), "a0");
-    assert.equal(claudeCompactionCutPoint(finished.join("\n")), "a2");
+    assert.equal(claudeCompactionCutPoint(parallel), "a0");
+    assert.equal(claudeCompactionCutPoint(finished), "a2");
 
     const copyAt = (cutPoint: string) => [
       { type: "user", uuid: "c0", parentUuid: null, sessionId: copySessionId },
@@ -3344,7 +3357,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
     const tail = (source: ReadonlyArray<string>, cutPoint: string, settledCursor?: string) =>
       claudePreparedCompactionTail({
         settledCursor,
-        source: source.join("\n"),
+        source,
         copy: copyAt(cutPoint),
         sourceSessionId: sessionId,
         copySessionId,
@@ -3384,12 +3397,9 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       (tail(source, "a0") ?? []).map((entry) => JSON.parse(entry).forkedFrom.messageUuid);
     assert.deepEqual(copied(branched), ["u1", "b1", "b2", "b3", "rd", "re", "rc", "a3"]);
     const [rd, re, rc] = branched.slice(6, 9);
-    assert.equal(claudeCompactionCutPoint([...branched.slice(0, 6), rc!].join("\n")), "a0");
-    assert.equal(
-      claudeCompactionCutPoint([...branched.slice(0, 6), rc!, rd!, re!].join("\n")),
-      "a0",
-    );
-    assert.equal(claudeCompactionCutPoint(branched.join("\n")), "a3");
+    assert.equal(claudeCompactionCutPoint([...branched.slice(0, 6), rc!]), "a0");
+    assert.equal(claudeCompactionCutPoint([...branched.slice(0, 6), rc!, rd!, re!]), "a0");
+    assert.equal(claudeCompactionCutPoint(branched), "a3");
     assert.deepEqual(
       copied([
         ...parallel.slice(0, 3),
@@ -3504,6 +3514,15 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
         const h = yield* makeClaudeHarness({
           environment: { CLAUDE_CONFIG_DIR: configDir },
           backgroundCompaction: true,
+          // A real transcript may exceed the JS string limit. Force records across chunk boundaries.
+          fileSystem: {
+            ...fileSystem,
+            readFileString: (path, encoding) =>
+              path.endsWith(".jsonl")
+                ? Effect.die("transcript does not fit in one string")
+                : fileSystem.readFileString(path, encoding),
+            stream: (path, options) => fileSystem.stream(path, { ...options, chunkSize: 127 }),
+          },
           settings: {
             ...DEFAULT_CLAUDE_SETTINGS,
             launchArgs: `--settings '{"precomputeCompactionEnabled":true}'`,
@@ -4330,6 +4349,152 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         () => steerStatuses()["message-steer-unread"] === "completed",
       );
     }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("skips automated steers and delivers a human steer when the side request stalls", () =>
+    Effect.gen(function* () {
+      const asked = yield* Deferred.make<void>();
+      const h = yield* makeClaudeHarness({
+        query: {
+          onAskSideQuestion: () =>
+            Deferred.succeed(asked, undefined).pipe(Effect.andThen(Effect.never)),
+        },
+      });
+      const turn = yield* h.startTurn("Run the build.");
+      yield* h.steerTurn(turn, "Scheduled", { scheduledTaskId: ScheduledTaskId.make("schedule") });
+      yield* h.steerTurn(turn, "Wake", { creationSource: "server" });
+      yield* h.steerTurn(turn, "Tool", { creationSource: "mcp" });
+      assert.isFalse(yield* Deferred.isDone(asked));
+      const steer = yield* h.steerTurn(turn, "Status?").pipe(Effect.forkChild);
+      yield* Deferred.await(asked);
+      yield* TestClock.adjust("3 seconds");
+      yield* Fiber.join(steer);
+      assert.lengthOf(h.claude.offers(), 5);
+      assert.equal(h.claude.offers().at(-1)?.message.content, "Ultrathink:\nStatus?");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("answers a person's steer at once beside the turn and still steers it", () =>
+    Effect.gen(function* () {
+      const questions: Array<string> = [];
+      const h = yield* makeClaudeHarness({
+        query: {
+          onAskSideQuestion: (question) =>
+            Effect.sync(() => {
+              questions.push(question);
+              return "Still building. The full answer follows.";
+            }),
+        },
+      });
+      const turn = yield* h.startTurn("Run the slow build.");
+      yield* h.steerTurn(turn, "Note from another agent.", {
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      yield* h.steerTurn(turn, "how's it going? also run the linter after");
+      const side = yield* h.harness.awaitEventOf(
+        "turn_item.updated",
+        (e) => e.turnItem.type === "assistant_message" && e.turnItem.delivery === "async",
+      );
+      assert.deepEqual(
+        h.claude.offers().map((offer) => offer.priority),
+        [undefined, "next", "next"],
+      );
+      assert.lengthOf(questions, 1);
+      assert.include(JSON.stringify(h.claude.offers()[2]?.message.content), "<side_answer>");
+      assert.include(JSON.stringify(h.claude.offers()[2]?.message.content), "Still building.");
+      assert.include(
+        questions[0],
+        "<message>\nhow's it going? also run the linter after\n</message>",
+      );
+      assert.include(questions[0], "never predict or promise what it will do");
+      assert.include(questions[0], 'End with: "The full answer follows."');
+      assert.include(
+        side.turnItem.type === "assistant_message" ? side.turnItem.text : "",
+        "Still building.",
+      );
+
+      yield* h.claude.emitAndWait(F.commandLifecycle(h.claude.promptUuid(1), "started"));
+      yield* h.claude.emitAndWait(F.commandLifecycle(h.claude.promptUuid(2), "started"));
+      const read = yield* h.harness.awaitEventOf(
+        "steer.updated",
+        (e) => e.status === "completed" && e.replyItemId !== undefined,
+      );
+      assert.equal(read.replyItemId, side.turnItem.id);
+      assert.isTrue(read.atPromptStart);
+      yield* h.claude.emitAndWait(F.assistantText("Built and linted."));
+      yield* h.claude.emitAndWait(
+        F.result({ result: "Built and linted.", userMessageUuid: h.claude.promptUuid(2) }),
+      );
+      assert.equal((yield* h.awaitTerminal(1)).status, "completed");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "answers a person's queued message beside the turn once, even when it is promoted",
+    () =>
+      Effect.gen(function* () {
+        const questions: Array<string> = [];
+        const h = yield* makeClaudeHarness({
+          query: {
+            onAskSideQuestion: (question) =>
+              Effect.sync(() => {
+                questions.push(question);
+                return "Still building.";
+              }),
+          },
+        });
+        const turn = yield* h.startTurn("Run the slow build.");
+        const queued = (
+          messageId: string,
+          createdBy: ProviderAdapter.ProviderAdapterTurnMessage["createdBy"],
+        ) =>
+          h.runtime.answerAside!({
+            threadId: turn.threadId,
+            runId: turn.runId,
+            providerThread: turn.providerThread,
+            providerTurnId: h.lastProviderTurn().id,
+            message: {
+              messageId: MessageId.make(messageId),
+              text: "how's it going?",
+              attachments: [],
+              createdBy,
+              creationSource: createdBy === "user" ? "mobile" : "mcp",
+            },
+          });
+        yield* h.claude.emitAndWait(F.assistantText("Building."));
+        yield* queued("queued-agent", "agent");
+        yield* queued("queued-person", "user");
+        const side = yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.type === "assistant_message" && e.turnItem.delivery === "async",
+        );
+        assert.lengthOf(questions, 1);
+        assert.include(questions[0], "queued for the main run");
+        assert.include(
+          side.turnItem.type === "assistant_message" ? side.turnItem.text : "",
+          '**Side answer** to "how\'s it going?". Your message is queued.',
+        );
+
+        yield* h.steerTurn(turn, "how's it going?", { messageId: MessageId.make("queued-person") });
+        assert.lengthOf(questions, 1);
+        // The promoted steer tells the run what the user was already told, so it is not said twice.
+        const promoted = JSON.stringify(h.claude.offers()[1]?.message.content);
+        assert.include(promoted, "already shown to the user");
+        assert.include(promoted, "Still building.");
+        assert.notInclude(JSON.stringify(h.claude.offers()[0]?.message.content), "already shown");
+        yield* h.claude.emitAndWait(F.commandLifecycle(h.claude.promptUuid(1), "started"));
+        const read = yield* h.harness.awaitEventOf(
+          "steer.updated",
+          (e) => e.status === "completed" && e.replyItemId !== undefined,
+        );
+        assert.equal(read.replyItemId, side.turnItem.id);
+        yield* h.claude.emitAndWait(F.assistantText("Built."));
+        yield* h.claude.emitAndWait(
+          F.result({ result: "Built.", userMessageUuid: h.claude.promptUuid(1) }),
+        );
+        assert.equal((yield* h.awaitTerminal(1)).status, "completed");
+      }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect(

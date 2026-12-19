@@ -505,6 +505,47 @@ const STEER_TOOL_GRACE_MS = 3_000;
 const STEER_MOVE_RETRY_WINDOW = "15 seconds";
 // How long a Stop waits for the CLI to exit before the user is offered Force stop.
 const CLAUDE_STOP_CONFIRM_TIMEOUT_MS = 10_000;
+// The steer carries the answer, so a slow or unsupported side request must give way quickly.
+const CLAUDE_SIDE_ANSWER_TIMEOUT = "3 seconds";
+
+// Quotes the message it answers: a queued message opens the next run, so its answer shows under earlier ones.
+function claudeSideAnswerLabel(text: string, delivery: "steer" | "queued"): string {
+  const words = text
+    .replace(/[`*_~[\]<>#|\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const quote = words.length > 60 ? `${words.slice(0, 59).trimEnd()}…` : words;
+  return delivery === "steer"
+    ? `**Side answer** to "${quote}" while the run continues`
+    : `**Side answer** to "${quote}". Your message is queued.`;
+}
+
+// The main run never sees a side answer, so without this it answers the same message again from scratch.
+function claudeSideAnswerNote(answers: ReadonlyArray<string>): string {
+  return [
+    "[T3: While you were busy, this quick reply to the message above was already shown to the user. It came from the conversation so far, without tools. Do what the message asks, but in your reply give only what is new or corrected since that quick reply, and never restate what it said. If nothing is new, say so in one line.]",
+    ...answers.map((answer) => `<side_answer>\n${answer}\n</side_answer>`),
+  ].join("\n");
+}
+
+const claudeSideAnswerItemId = (messageId: string) => `side-answer:${messageId}`;
+
+// The side model sees the conversation but cannot act; the steer or the queued turn carries any request.
+function claudeSideQuestionPrompt(text: string, delivery: "steer" | "queued"): string {
+  return [
+    delivery === "steer"
+      ? "The user sent the message below while your current task is still running. The main run will receive the same message as a steer."
+      : "The user sent the message below while your current task is still running. The same message is queued for the main run after the current task.",
+    "Reply now, in at most three short sentences, from what you can already see. Do not restate the message or the request back to the user. If the conversation already answers or settles it, say so in one line instead of answering it again.",
+    "Say only what the conversation so far already establishes. You cannot see what the main run will decide, so never predict or promise what it will do, how, or when. If the message asks for something to be done or changed, do not say you will do it, are doing it or have done it, and do none of it here.",
+    'End with: "The full answer follows."',
+    "",
+    "<message>",
+    text,
+    "</message>",
+  ].join("\n");
+}
+
 // A wake turn waits at most this long for the CLI to apply a changed model selection.
 const CLAUDE_LIVE_SELECTION_TIMEOUT_MS = 10_000;
 // Matches the stderr tail the SDK keeps for a CLI it spawns itself.
@@ -1021,6 +1062,26 @@ function closeClaudeQuery(queryRuntime: ClaudeQuery) {
     try: () => queryRuntime.close(),
     catch: (cause) => queryRunnerError(cause, "close"),
   });
+}
+
+// SDK 0.3.321 ships Query.askSideQuestion (the `/btw` control request) without typing it.
+async function askClaudeSideQuestion(
+  queryRuntime: ClaudeQuery,
+  question: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const ask: unknown = Reflect.get(queryRuntime, "askSideQuestion");
+  if (typeof ask !== "function") {
+    throw new Error("This Claude Agent SDK cannot ask a side question.");
+  }
+  const reply: unknown = await Reflect.apply(ask, queryRuntime, [question, { signal }]);
+  // A synthetic reply is Claude Code's placeholder for "no answer", not the model's.
+  return Predicate.isObject(reply) &&
+    typeof reply.response === "string" &&
+    reply.synthetic !== true &&
+    reply.response.trim().length > 0
+    ? reply.response.trim()
+    : null;
 }
 
 const decodeClaudeMcpAuthenticateReply = Schema.decodeUnknownEffect(
@@ -2170,6 +2231,11 @@ export const makeClaudeQueryRunner = (
               }),
             ),
           ),
+        askSideQuestion: (question) =>
+          Effect.tryPromise({
+            try: (signal) => askClaudeSideQuestion(queryRuntime, question, signal),
+            catch: (cause) => queryRunnerError(cause, "askSideQuestion"),
+          }),
         mcpServerStatus: Effect.tryPromise({
           try: () => queryRuntime.mcpServerStatus(),
           catch: (cause) => queryRunnerError(cause, "mcpServerStatus"),
@@ -5685,6 +5751,7 @@ function buildAssistantArtifacts(input: {
   // A streamed message keeps its first timestamp across updates.
   readonly createdAt?: DateTime.Utc;
   readonly finalAnswer?: boolean;
+  readonly delivery?: "async";
 }): {
   readonly node: OrchestrationV2ExecutionNode;
   readonly message: OrchestrationV2ConversationMessage;
@@ -5760,6 +5827,7 @@ function buildAssistantArtifacts(input: {
       updatedAt: input.completedAt,
       type: "assistant_message",
       ...(input.finalAnswer === true ? { phase: "final_answer" as const } : {}),
+      ...(input.delivery === undefined ? {} : { delivery: input.delivery }),
       messageId,
       text: input.text,
       streaming,
@@ -10827,6 +10895,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly completedAt: DateTime.Utc;
           readonly createdAt?: DateTime.Utc;
           readonly finalAnswer?: boolean;
+          readonly delivery?: "async";
         }) {
           const ordinal = yield* resolveItemOrdinal(input.context, input.nativeItemId);
           const artifacts = buildAssistantArtifacts({
@@ -10841,6 +10910,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             completedAt: input.completedAt,
             ...(input.createdAt === undefined ? {} : { createdAt: input.createdAt }),
             ...(input.finalAnswer === undefined ? {} : { finalAnswer: input.finalAnswer }),
+            ...(input.delivery === undefined ? {} : { delivery: input.delivery }),
           });
           yield* Effect.all(
             [
@@ -10949,6 +11019,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           messageId: MessageId,
           status: "pending" | "completed" | "cancelled",
           atPromptStart = false,
+          withSideAnswer = false,
         ) =>
           emitProviderEvent({
             type: "steer.updated",
@@ -10958,6 +11029,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             messageId,
             status,
             ...(atPromptStart ? { atPromptStart: true } : {}),
+            ...(withSideAnswer && sideAnswers.get(messageId)?.reply !== undefined
+              ? {
+                  replyItemId: idAllocator.derive.turnItemFromProviderItem({
+                    driver: CLAUDE_PROVIDER,
+                    nativeItemId: claudeSideAnswerItemId(messageId),
+                  }),
+                }
+              : {}),
           });
 
         // A held result's usage joins the steered segments once another result settles the turn.
@@ -11107,7 +11186,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               steer.messageId,
               "completed",
               message.type !== "result",
+              true,
             );
+            sideAnswers.delete(steer.messageId);
           }
           // Claude removed the steer before reading it. Its item stays pending, so the orchestrator
           // sends it as the next turn once this run ends.
@@ -16023,6 +16104,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               pdfBudgets.get(nativeThreadId)!,
               persistAttachmentBudget(nativeThreadId),
             );
+            const promptMessageIds = [
+              turnInput.message.messageId,
+              ...(turnInput.message.carriedSteerMessageIds ?? []),
+            ];
             const promptText = applyClaudePromptEffortPrefix(
               turnInput.message.text,
               compileClaudeModelSelection(turnInput.modelSelection, modelCatalog).promptEffort,
@@ -16046,7 +16131,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       uuid: promptUuid,
                     }
                   : yield* makeClaudeUserMessageWithAttachments({
-                      text: promptText,
+                      text: withSideAnswerNote(promptText, promptMessageIds),
                       // Mentions in inline handoff history are history, not this turn's skill.
                       ...(turnInput.inlineContextLength === undefined
                         ? {}
@@ -16295,6 +16380,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             if (userMessage !== null && !turnInput.resume) {
               yield* attachTurn;
               yield* offerUserMessage;
+              for (const id of promptMessageIds) sideAnswers.delete(id);
               return;
             }
             // Transcript reads suspend replay; hold SDK frames until the buffer is applied to preserve order.
@@ -16585,6 +16671,111 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ),
         );
 
+        // Promotion can race a queued side question. Share its result until Claude reads the message.
+        interface SideAnswer {
+          readonly done: Deferred.Deferred<void>;
+          readonly question: string;
+          reply?: string;
+        }
+        const sideAnswers = new Map<MessageId, SideAnswer>();
+        const withSideAnswerNote = (text: string, messageIds: ReadonlyArray<MessageId>) => {
+          // Editing a queued prompt keeps its id. Only attach answers to questions still present.
+          const answers = messageIds.flatMap((id) => {
+            const answer = sideAnswers.get(id);
+            return answer?.reply !== undefined && text.includes(answer.question)
+              ? [answer.reply]
+              : [];
+          });
+          return answers.length === 0 ? text : `${text}\n\n${claudeSideAnswerNote(answers)}`;
+        };
+
+        const answerBesideTurn = Effect.fnUntraced(function* (
+          live: ClaudeLiveQueryContext,
+          turn: ActiveClaudeTurnContext,
+          message: ProviderAdapter.ProviderAdapterTurnMessage,
+          delivery: "steer" | "queued",
+        ) {
+          if (
+            message.createdBy !== "user" ||
+            (message.creationSource !== "web" && message.creationSource !== "mobile") ||
+            message.scheduledTaskId !== undefined ||
+            message.senderThreadId !== undefined ||
+            message.text.trim().length === 0 ||
+            // Appending a note would change the command's arguments.
+            /^\s*\/[^\s/]+(?:\s|$)/u.test(message.text)
+          )
+            return;
+          const isCurrent = Effect.gen(function* () {
+            return (
+              !live.stopping &&
+              !turn.steersClosed &&
+              (yield* Ref.get(activeTurn)) === turn &&
+              (yield* Ref.get(queryContext)) === live &&
+              !(yield* Ref.get(interruptedTurns)).has(turn.providerTurnId)
+            );
+          });
+          if (!(yield* isCurrent)) return;
+          const prior = sideAnswers.get(message.messageId);
+          if (prior !== undefined) return yield* Deferred.await(prior.done);
+          const done = Deferred.makeUnsafe<void>();
+          const entry: SideAnswer = {
+            done,
+            question: message.text.trim(),
+          };
+          sideAnswers.set(message.messageId, entry);
+          yield* Effect.gen(function* () {
+            const startedAt = yield* DateTime.now;
+            const reply = yield* live.query
+              .askSideQuestion(claudeSideQuestionPrompt(message.text, delivery))
+              .pipe(Effect.timeoutOption(CLAUDE_SIDE_ANSWER_TIMEOUT));
+            if (Option.isNone(reply) || reply.value === null) return;
+            const text = reply.value;
+            yield* sdkMessageLock.withPermits(1)(
+              Effect.gen(function* () {
+                if (!(yield* isCurrent)) return;
+                const answeredAt = yield* DateTime.now;
+                yield* publishAssistantArtifacts({
+                  context: turn,
+                  nativeItemId: claudeSideAnswerItemId(message.messageId),
+                  text: `${claudeSideAnswerLabel(message.text, delivery)}\n\n${text}`,
+                  status: "completed",
+                  startedAt,
+                  createdAt: answeredAt,
+                  completedAt: answeredAt,
+                  delivery: "async",
+                });
+                entry.reply = text;
+              }),
+            );
+          }).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("orchestration-v2.claude-side-answer-failed", {
+                providerTurnId: turn.providerTurnId,
+                cause,
+              }),
+            ),
+            Effect.ensuring(Deferred.succeed(done, undefined)),
+          );
+        });
+
+        const answerAside = Effect.fn("ClaudeAdapter.answerAside")(function* (
+          turnInput: ProviderAdapter.ProviderAdapterSteerInput,
+        ) {
+          const existing = yield* Ref.get(queryContext);
+          const currentTurn = yield* Ref.get(activeTurn);
+          if (
+            existing === null ||
+            currentTurn === null ||
+            currentTurn.providerTurnId !== turnInput.providerTurnId ||
+            currentTurn.steersClosed
+          ) {
+            return;
+          }
+          yield* answerBesideTurn(existing, currentTurn, turnInput.message, "queued").pipe(
+            Effect.forkIn(sessionScope),
+          );
+        });
+
         const steerTurn = Effect.fn("ClaudeAdapter.steerTurn")(
           function* (turnInput: ProviderAdapter.ProviderAdapterSteerInput) {
             modelCatalog = yield* loadModelCatalog;
@@ -16651,8 +16842,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 existing.openedPermissionMode === currentTurn.queryPolicy.permissionMode)
                 ? steerSelection
                 : undefined;
+            yield* answerBesideTurn(existing, currentTurn, turnInput.message, "steer");
             const promptText = applyClaudePromptEffortPrefix(
-              turnInput.message.text,
+              withSideAnswerNote(turnInput.message.text, [turnInput.message.messageId]),
               (
                 liveSteerSelection ??
                 compileClaudeModelSelection(currentTurn.input.modelSelection, modelCatalog)
@@ -16881,13 +17073,44 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           );
         });
 
+        // The lines of `text.split("\n")`, without the whole file as one string: a long
+        // session's transcript can pass V8's string limit.
+        const readTranscriptLines = (filePath: string) =>
+          fileSystem.stream(filePath).pipe(
+            Stream.decodeText(),
+            Stream.runFold(
+              () => ({ lines: new Array<string>(), pending: new Array<string>() }),
+              (state, chunk) => {
+                const parts = chunk.split("\n");
+                state.pending.push(parts[0]!);
+                for (const part of parts.slice(1)) {
+                  state.lines.push(state.pending.join(""));
+                  state.pending = [part];
+                }
+                return state;
+              },
+            ),
+            Effect.map((state) => [...state.lines, state.pending.join("")]),
+          );
+
+        const writeTranscriptLines = (
+          filePath: string,
+          lines: ReadonlyArray<string>,
+          flag: "w" | "a" = "w",
+        ) =>
+          Stream.fromIterable(lines).pipe(
+            Stream.intersperse("\n"),
+            Stream.encodeText,
+            Stream.run(fileSystem.sink(filePath, { flag })),
+          );
+
         const readTranscript = Effect.fn("ClaudeAdapter.readTranscript")(function* (
           nativeThreadId: string,
         ) {
           const transcriptPath = yield* locateClaudeTranscript(nativeThreadId);
           return transcriptPath === undefined
             ? undefined
-            : { path: transcriptPath, text: yield* fileSystem.readFileString(transcriptPath) };
+            : { path: transcriptPath, lines: yield* readTranscriptLines(transcriptPath) };
         });
 
         // A background compaction moves the thread to a copy whose entries have new ids, so a
@@ -16902,14 +17125,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const seen = new Set(visited).add(nativeThreadId);
             const transcript = yield* readTranscript(nativeThreadId);
             if (transcript === undefined) return undefined;
-            const found = claudeCursorInTranscript(transcript.text, cursor);
+            const found = claudeCursorInTranscript(transcript.lines, cursor);
             if (found.uuid !== undefined) return found.uuid;
             for (const source of found.sources) {
               const sourceCursor = yield* resolveCopiedCursor(source, cursor, seen);
               const copy =
                 sourceCursor === undefined
                   ? undefined
-                  : claudeCopyOf(transcript.text, source, sourceCursor);
+                  : claudeCopyOf(transcript.lines, source, sourceCursor);
               if (copy !== undefined) return copy;
             }
             return undefined;
@@ -16921,7 +17144,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           function* (prepared: ProviderAdapter.ProviderAdapterPreparedCompaction) {
             if (prepared.nativeThreadId === prepared.sourceNativeThreadId) return;
             const copy = yield* readTranscript(prepared.nativeThreadId);
-            if (!copy || !isUnusedClaudeCompaction(copy.text, prepared.cutPoint)) return;
+            if (!copy || !isUnusedClaudeCompaction(copy.lines, prepared.cutPoint)) return;
             yield* fileSystem.remove(copy.path);
             yield* fileSystem.remove(copy.path.replace(/\.jsonl$/, ""), {
               recursive: true,
@@ -17099,7 +17322,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
             const source = yield* readTranscript(sourceNativeThreadId);
             const cutPoint =
-              source === undefined ? undefined : claudeCompactionCutPoint(source.text);
+              source === undefined ? undefined : claudeCompactionCutPoint(source.lines);
             if (cutPoint === undefined) return null;
             const prepared = yield* Effect.acquireRelease(
               queryRunner
@@ -17121,15 +17344,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 Exit.isFailure(exit) ? discardPreparedCompaction(copy) : Effect.void,
             );
             if (prepared.nativeThreadId === sourceNativeThreadId) return null;
-            if (source?.text.includes('"backgroundTaskId"')) {
+            if (source?.lines.some((line) => line.includes('"backgroundTaskId"'))) {
               const copy = yield* readTranscript(prepared.nativeThreadId);
-              const contents = copy && detachClaudeCompactionTasks(copy.text, sourceNativeThreadId);
+              const contents =
+                copy && detachClaudeCompactionTasks(copy.lines, sourceNativeThreadId);
               if (!copy || contents === undefined) {
                 return yield* backgroundCompactionError(
                   "Claude could not detach background tasks from the copy",
                 );
               }
-              if (contents !== copy.text) yield* fileSystem.writeFileString(copy.path, contents);
+              if (contents !== copy.lines) yield* writeTranscriptLines(copy.path, contents);
             }
             const compaction = yield* compactCopy(live, threadId, prepared.nativeThreadId).pipe(
               Effect.timeout(CLAUDE_BACKGROUND_COMPACTION_TIMEOUT),
@@ -17199,11 +17423,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const copyEntries =
               copyTranscript === undefined
                 ? undefined
-                : parseUnusedClaudeCompaction(copyTranscript.text);
+                : parseUnusedClaudeCompaction(copyTranscript.lines);
             if (copyTranscript === undefined || copyEntries === undefined) return null;
-            const planTail = (sourceText: string, sourceLive = false) =>
+            const planTail = (sourceLines: ReadonlyArray<string>, sourceLive = false) =>
               claudePreparedCompactionTail({
-                source: sourceText,
+                source: sourceLines,
                 sourceLive,
                 settledCursor: sourceLive
                   ? null
@@ -17214,7 +17438,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 cutPoint: prepared.cutPoint,
               });
             const openSource = yield* readTranscript(source);
-            if (openSource === undefined || planTail(openSource.text, true) === undefined) {
+            if (openSource === undefined || planTail(openSource.lines, true) === undefined) {
               return null;
             }
             if (yield* sourceBusy) return null;
@@ -17232,20 +17456,24 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
             const sourceTranscript = yield* readTranscript(source);
             if (sourceTranscript === undefined) return null;
-            const tail = planTail(sourceTranscript.text);
+            const tail = planTail(sourceTranscript.lines);
             if (tail === undefined) return null;
             const uuids = yield* Effect.forEach(Array.from({ length: tail.size }), () =>
               random.uuidV4(),
             );
             let nextUuid = 0;
             const lines = tail.lines(() => uuids[nextUuid++]!);
-            if ((yield* fileSystem.readFileString(copyTranscript.path)) !== copyTranscript.text)
+            const copyNow = yield* readTranscriptLines(copyTranscript.path);
+            if (
+              copyNow.length !== copyTranscript.lines.length ||
+              copyNow.some((line, index) => line !== copyTranscript.lines[index])
+            )
               return null;
             if (lines.length > 0) {
-              yield* fileSystem.writeFileString(
+              yield* writeTranscriptLines(
                 copyTranscript.path,
-                `${copyTranscript.text.endsWith("\n") ? "" : "\n"}${lines.join("\n")}\n`,
-                { flag: "a" },
+                [...(copyTranscript.lines.at(-1) === "" ? [] : [""]), ...lines, ""],
+                "a",
               );
             }
             yield* Ref.update(openedNativeThreads, (current) =>
@@ -17488,6 +17716,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ),
             ),
           steerTurn,
+          answerAside,
           mcpApps: {
             listClaudeGmailConnectors: Effect.fn("ClaudeAdapter.listClaudeGmailConnectors")(
               function* ({ providerThread }) {

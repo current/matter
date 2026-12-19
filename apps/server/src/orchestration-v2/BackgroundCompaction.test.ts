@@ -127,15 +127,22 @@ const event = (
     payload,
   }) as OrchestrationV2DomainEvent;
 
+it("waits for 80% of the provider compaction point, including session fallback", () => {
+  expect(shouldPrepareBackgroundCompaction(usage(53_599, 1))).toBe(false);
+  expect(shouldPrepareBackgroundCompaction(usage(53_600, 1))).toBe(true);
+  const { autoCompactThreshold, ...below } = usage(50_250, 1);
+  expect(shouldPrepareBackgroundCompaction(below, autoCompactThreshold)).toBe(false);
+});
+
 it("counts only growth in the space left after adopting a compacted copy", () => {
-  const adopted = { ...usage(56_708, 1), autoCompactThreshold: 87_000 };
+  const adopted = { ...usage(70_000, 1), autoCompactThreshold: 87_000 };
   expect(shouldPrepareBackgroundCompaction(adopted)).toBe(true);
-  expect(shouldPrepareBackgroundCompaction(adopted, undefined, 56_708)).toBe(false);
+  expect(shouldPrepareBackgroundCompaction(adopted, undefined, 70_000)).toBe(false);
   expect(
-    shouldPrepareBackgroundCompaction({ ...adopted, usedTokens: 56_785 }, undefined, 56_708),
+    shouldPrepareBackgroundCompaction({ ...adopted, usedTokens: 83_599 }, undefined, 70_000),
   ).toBe(false);
   expect(
-    shouldPrepareBackgroundCompaction({ ...adopted, usedTokens: 76_398 }, undefined, 56_708),
+    shouldPrepareBackgroundCompaction({ ...adopted, usedTokens: 83_600 }, undefined, 70_000),
   ).toBe(true);
 });
 

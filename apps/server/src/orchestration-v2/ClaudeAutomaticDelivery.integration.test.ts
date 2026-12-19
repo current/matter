@@ -40,6 +40,7 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+import * as QueuedSideAnswerReactor from "./QueuedSideAnswerReactor.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
@@ -122,7 +123,13 @@ const result = (uuid: string, aborted: boolean) =>
     modelUsage: {},
   });
 
-const deliveries = ["child completion", "scheduled message", "user steering"] as const;
+const deliveries = [
+  "child completion",
+  "scheduled message",
+  "user steering",
+  "user queue",
+  "promoted queue",
+] as const;
 
 it.effect.each(deliveries)(
   "delivers %s without Claude cancelling the pending tool calls in its batch",
@@ -132,6 +139,7 @@ it.effect.each(deliveries)(
       const sdkMessages = yield* Queue.unbounded<SDKMessage>();
       const offers: SDKUserMessage[] = [];
       const nativeQueue: SDKUserMessage[] = [];
+      const questions: string[] = [];
       // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- The fake SDK interrupts its batch independently of the test fiber.
       const batchAbort = new AbortController();
       const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
@@ -162,6 +170,11 @@ it.effect.each(deliveries)(
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
+              askSideQuestion: (question) =>
+                Effect.sync(() => {
+                  questions.push(question);
+                  return "The build is still running.";
+                }),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unexpected MCP resource read"),
               callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -182,6 +195,7 @@ it.effect.each(deliveries)(
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        yield* (yield* QueuedSideAnswerReactor.QueuedSideAnswerReactor).start();
         const threadId = ThreadId.make("thread:automatic-delivery");
         const projectId = ProjectId.make("project:automatic-delivery");
         const watch = (predicate: (event: OrchestrationV2DomainEvent) => boolean) =>
@@ -329,6 +343,12 @@ it.effect.each(deliveries)(
             creationSource: "web",
           });
         } else {
+          const answered = yield* watch(
+            (event) =>
+              event.type === "turn-item.updated" &&
+              event.payload.type === "assistant_message" &&
+              event.payload.delivery === "async",
+          );
           yield* orchestrator.dispatch({
             type: "message.dispatch",
             commandId: CommandId.make("queue"),
@@ -338,30 +358,35 @@ it.effect.each(deliveries)(
             attachments: [],
             dispatchMode: { type: "queue_after_active" },
             createdBy: "user",
-            creationSource: "web",
+            creationSource: "mobile",
           });
-          const queuedRun = (yield* orchestrator.getThreadProjection(threadId)).runs[1]!;
-          yield* orchestrator.dispatch({
-            type: "queued-message.promote-to-steer",
-            commandId: CommandId.make("promote"),
-            threadId,
-            queuedRunId: queuedRun.id,
-            targetRunId: parent.id,
-          });
-          const promoted = yield* orchestrator.getThreadProjection(threadId);
-          assert.equal(promoted.runs.find((run) => run.id === queuedRun.id)?.status, "cancelled");
-          assert.equal(
-            promoted.messages.find((message) => message.id === messageId)?.runId,
-            parent.id,
-          );
-          const steer = promoted.turnItems.find(
-            (item) => item.type === "user_message" && item.messageId === messageId,
-          );
-          assert.ok(steer?.type === "user_message");
-          assert.equal(steer.inputIntent, "promoted_queued_to_steer");
+          yield* Fiber.join(answered);
+          assert.lengthOf(offers, 1);
+          if (delivery === "promoted queue") {
+            const queuedRun = (yield* orchestrator.getThreadProjection(threadId)).runs[1]!;
+            yield* orchestrator.dispatch({
+              type: "queued-message.promote-to-steer",
+              commandId: CommandId.make("promote"),
+              threadId,
+              queuedRunId: queuedRun.id,
+              targetRunId: parent.id,
+            });
+            const promoted = yield* orchestrator.getThreadProjection(threadId);
+            assert.equal(promoted.runs.find((run) => run.id === queuedRun.id)?.status, "cancelled");
+            assert.equal(
+              promoted.messages.find((message) => message.id === messageId)?.runId,
+              parent.id,
+            );
+            const steer = promoted.turnItems.find(
+              (item) => item.type === "user_message" && item.messageId === messageId,
+            );
+            assert.ok(steer?.type === "user_message");
+            assert.equal(steer.inputIntent, "promoted_queued_to_steer");
+          }
         }
         yield* worker.drain();
-        const queuesBehindActiveTurn = delivery === "scheduled message";
+        const queuesBehindActiveTurn =
+          delivery === "scheduled message" || delivery === "user queue";
         assert.equal(batchAbort.signal.aborted, false);
         assert.lengthOf(offers, queuesBehindActiveTurn ? 1 : 2);
         if (!queuesBehindActiveTurn) assert.equal(offers[1]?.priority, "next");
@@ -407,6 +432,16 @@ it.effect.each(deliveries)(
           assert.equal(read.type === "dynamic_tool" && read.output === refusal, false);
         }
         assert.lengthOf(offers, 2);
+        const human = delivery !== "child completion" && delivery !== "scheduled message";
+        assert.lengthOf(questions, human ? 1 : 0);
+        if (human) {
+          assert.include(JSON.stringify(offers[1]?.message.content), "<side_answer>");
+          assert.include(JSON.stringify(offers[1]?.message.content), "The build is still running.");
+          assert.equal(
+            after.messages.find((message) => message.id === messageId)?.text,
+            "Change direction now.",
+          );
+        }
         assert.equal(offers.filter((offer) => offer.priority === "now").length, 0);
         if (delivery === "child completion") {
           assert.lengthOf(after.runs, 1);
@@ -421,7 +456,7 @@ it.effect.each(deliveries)(
           assert.lengthOf(after.runs, 2);
           assert.equal(
             after.messages.filter((message) => message.scheduledTaskId !== undefined).length,
-            1,
+            delivery === "scheduled message" ? 1 : 0,
           );
         }
         yield* orchestrator.recoverDelegatedTasks;
@@ -430,10 +465,14 @@ it.effect.each(deliveries)(
         assert.equal(offers.length, 2);
       }).pipe(
         Effect.provide(
-          ProviderReplayHarness.layerWithRegistry(
-            { name: "claude-automatic-delivery" },
-            ProviderAdapterRegistry.layerSingle(adapter),
-            { runEffectWorker: false },
+          QueuedSideAnswerReactor.layer.pipe(
+            Layer.provideMerge(
+              ProviderReplayHarness.layerWithRegistry(
+                { name: "claude-automatic-delivery" },
+                ProviderAdapterRegistry.layerSingle(adapter),
+                { runEffectWorker: false },
+              ),
+            ),
           ),
         ),
       );
@@ -553,6 +592,7 @@ it.effect("offers a continuation for a later wake after a queued continuation is
                 setPermissionMode: () => Effect.void,
                 renameSession: () => Effect.void,
                 backgroundTasks: () => Effect.succeed(false),
+                askSideQuestion: () => Effect.succeed(null),
                 mcpServerStatus: Effect.succeed([]),
                 readMcpResource: () => Effect.die("unexpected MCP resource read"),
                 callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -754,6 +794,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
               setPermissionMode: () => Effect.void,
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
+              askSideQuestion: () => Effect.succeed(null),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unexpected MCP resource read"),
               callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -1089,6 +1130,7 @@ const exitWhileIdle = (options: {
                     setPermissionMode: () => Effect.void,
                     renameSession: () => Effect.void,
                     backgroundTasks: () => Effect.succeed(false),
+                    askSideQuestion: () => Effect.succeed(null),
                     mcpServerStatus: Effect.succeed([]),
                     readMcpResource: () => Effect.die("unexpected MCP resource read"),
                     callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -1416,6 +1458,7 @@ it.effect.each([
                         Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 10 })),
                       ),
               backgroundTasks: () => Effect.succeed(false),
+              askSideQuestion: () => Effect.succeed(null),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unexpected MCP resource read"),
               callMcpTool: () => Effect.die("unexpected MCP tool call"),
