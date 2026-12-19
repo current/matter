@@ -201,6 +201,42 @@ describe("buildWidgetUsageAccounts", () => {
     // Never an email, even when it is all the account is called by.
     expect(accounts[0]!.name).not.toContain("@");
   });
+
+  it("ignores Antigravity's Claude and GPT pool when normal Gemini windows exist", () => {
+    const accounts = buildWidgetUsageAccounts(
+      presentations([
+        {
+          instanceId: "antigravity",
+          driver: "antigravity",
+          displayName: "Antigravity",
+          windows: [
+            window({ id: "gemini-5h", kind: "session", label: "Session", usedPercent: 2 }),
+            window({ id: "gemini-weekly", kind: "weekly", label: "Weekly", usedPercent: 35 }),
+            window({
+              id: "3p-5h",
+              kind: "session",
+              label: "Claude and GPT session",
+              usedPercent: 0,
+            }),
+            window({
+              id: "3p-weekly",
+              kind: "weekly",
+              label: "Claude and GPT weekly",
+              usedPercent: 42,
+            }),
+          ],
+        },
+      ]),
+      NOW_MS,
+    );
+    expect(accounts).toEqual([
+      expect.objectContaining({
+        driver: "antigravity",
+        left: 65,
+        window: "Week",
+      }),
+    ]);
+  });
 });
 
 describe("connectedMachineName", () => {

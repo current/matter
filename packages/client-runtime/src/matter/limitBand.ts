@@ -9,7 +9,39 @@ import {
   availableAccountSelection,
   exhaustedUsageWindow,
   modelUsageWindows,
+  planUsageWindows,
 } from "@t3tools/shared/usageLimits";
+
+/** Antigravity meters Gemini and third-party ("3p-") pools apart; summary meters show Gemini. */
+function isAntigravityPrimaryWindow(
+  window: Pick<ServerProviderUsageWindow, "id" | "label">,
+): boolean {
+  const idPrefix = window.id.match(/^(.+)-[^-]+$/)?.[1]?.toLowerCase();
+  if (idPrefix === "gemini" || idPrefix?.startsWith("gemini-")) return true;
+  if (idPrefix === "3p" || idPrefix?.startsWith("3p-")) return false;
+  const label = window.label.trim().toLowerCase();
+  return (
+    label === "session" ||
+    label === "weekly" ||
+    label.startsWith("gemini ") ||
+    label.startsWith("gemini ·")
+  );
+}
+
+/**
+ * Windows that represent a provider's primary account-wide allowance for compact summary meters
+ * (status bar, sidebar footer, widgets), excluding model-only and secondary third-party pools.
+ */
+export function primaryUsageMeterWindows(
+  driver: string | undefined,
+  windows: ReadonlyArray<ServerProviderUsageWindow>,
+): ReadonlyArray<ServerProviderUsageWindow> {
+  const planWindows = planUsageWindows(driver, windows);
+  const general = planWindows.filter((window) => (window.modelIds?.length ?? 0) === 0);
+  const primary = driver === "antigravity" ? general.filter(isAntigravityPrimaryWindow) : general;
+  if (primary.length > 0) return primary;
+  return general.length > 0 ? general : planWindows;
+}
 
 /** Used share at which the composer starts warning about the account it will send on. */
 const MATTER_LIMIT_BAND_THRESHOLD = 90;

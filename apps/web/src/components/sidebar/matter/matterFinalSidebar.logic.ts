@@ -1,4 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-band";
 import { compactAge, type MatterListFilter } from "@t3tools/client-runtime/matter/timeline-feed";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import type {
@@ -132,10 +133,10 @@ export interface MatterUsageMeter {
 }
 
 function mostConstrainingWindow(
+  driver: ProviderDriverKind,
   windows: ReadonlyArray<ServerProviderUsageWindow>,
 ): ServerProviderUsageWindow | null {
-  const general = windows.filter((window) => (window.modelIds?.length ?? 0) === 0);
-  const pool = general.length > 0 ? general : windows;
+  const pool = primaryUsageMeterWindows(driver, windows);
   let best: ServerProviderUsageWindow | null = null;
   for (const window of pool)
     if (best === null || window.usedPercent > best.usedPercent) best = window;
@@ -156,7 +157,7 @@ export function pickUsageMeters(
     const limits = provider.usageLimits;
     if (!provider.enabled || limits === undefined || limits.unavailable !== undefined) continue;
     if (hiddenDrivers.includes(provider.driver)) continue;
-    const window = mostConstrainingWindow(limits.windows);
+    const window = mostConstrainingWindow(provider.driver, limits.windows);
     if (window === null) continue;
     const meter: MatterUsageMeter = {
       key: `${provider.instanceId}:${window.id}`,

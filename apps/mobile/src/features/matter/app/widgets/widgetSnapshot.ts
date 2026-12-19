@@ -1,3 +1,4 @@
+import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-band";
 import {
   buildTimelineSections,
   type MatterThreadItem,
@@ -227,9 +228,7 @@ export function buildWidgetUsageAccounts(
 ): ReadonlyArray<WidgetUsageAccount> {
   return collectLimitAccounts(presentations)
     .flatMap((account): WidgetUsageAccount[] => {
-      const windows = account.limits.windows;
-      const general = windows.filter((window) => (window.modelIds?.length ?? 0) === 0);
-      const pool = general.length > 0 ? general : windows;
+      const pool = primaryUsageMeterWindows(account.driver, account.limits.windows);
       let tightest: ServerProviderUsageWindow | null = null;
       for (const window of pool) {
         if (tightest === null || remainingPercent(window) < remainingPercent(tightest)) {

@@ -279,6 +279,57 @@ describe("usage meters", () => {
     expect(meters.map((meter) => meter.accountName)).toEqual(["codex", "grok"]);
   });
 
+  it("shows Antigravity's normal Gemini usage instead of the Claude and GPT pool", () => {
+    const antigravity = provider("antigravity", "antigravity", [
+      window("gemini-5h", "session", 2, { label: "Session", windowDurationMins: 300 }),
+      window("gemini-weekly", "weekly", 35, { label: "Weekly", windowDurationMins: 10080 }),
+      window("3p-5h", "session", 0, { label: "Claude and GPT session", windowDurationMins: 300 }),
+      window("3p-weekly", "weekly", 42, {
+        label: "Claude and GPT weekly",
+        windowDurationMins: 10080,
+      }),
+    ]);
+    const meters = pickUsageMeters([antigravity], 3);
+    expect(meters).toEqual([
+      expect.objectContaining({
+        key: "antigravity:gemini-weekly",
+        driver: "antigravity",
+        windowLabel: "week",
+        usedPercent: 35,
+      }),
+    ]);
+
+    const hotSession = provider("antigravity", "antigravity", [
+      window("gemini-5h", "session", 80, { label: "Session", windowDurationMins: 300 }),
+      window("gemini-weekly", "weekly", 35, { label: "Weekly", windowDurationMins: 10080 }),
+      window("3p-weekly", "weekly", 95, {
+        label: "Claude and GPT weekly",
+        windowDurationMins: 10080,
+      }),
+    ]);
+    expect(pickUsageMeters([hotSession], 3)).toEqual([
+      expect.objectContaining({
+        key: "antigravity:gemini-5h",
+        windowLabel: "5h",
+        usedPercent: 80,
+      }),
+    ]);
+
+    const thirdPartyOnly = provider("antigravity", "antigravity", [
+      window("3p-weekly", "weekly", 42, {
+        label: "Claude and GPT weekly",
+        windowDurationMins: 10080,
+      }),
+    ]);
+    expect(pickUsageMeters([thirdPartyOnly], 3)).toEqual([
+      expect.objectContaining({
+        key: "antigravity:3p-weekly",
+        windowLabel: "week",
+        usedPercent: 42,
+      }),
+    ]);
+  });
+
   it("formats near resets and drops far ones", () => {
     expect(formatResetLabel("2026-03-10T17:14:00.000Z", NOW_MS)).toBe("2h 14m");
     expect(formatResetLabel("2026-03-10T15:20:00.000Z", NOW_MS)).toBe("20m");
