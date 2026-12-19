@@ -67,7 +67,6 @@ import { makeTopicModels } from "./matterBotTopicModels.ts";
 import { makeReminders } from "./MatterBotReminders.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
-import { UPKEEP_TOOLS } from "./claudeUpkeepGuard.ts";
 import { makeLastLineReader, newestConversation } from "./matterBotLastLine.ts";
 
 export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?: ThreadId) {
@@ -141,7 +140,6 @@ function activityOf(
     return "waiting";
   return "idle";
 }
-export { UPKEEP_TOOLS };
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
 const storageError = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 export const mainThreadIdFor = matterBotMainThreadId;
@@ -718,7 +716,6 @@ const make = Effect.gen(function* () {
     text: string,
     from:
       | "user"
-      | "upkeep"
       | "email"
       | "slack"
       | "imessage"
@@ -749,10 +746,6 @@ const make = Effect.gen(function* () {
         return yield* new MatterBotError({ reason: "conflict" });
     });
     yield* checkPrimary(bot.mainThreadId);
-    // A run is memory upkeep's by its message id, and the host declines what such a run asks
-    // approval for. No other sender may name a message so.
-    if (from !== "upkeep" && nonce?.startsWith("upkeep:"))
-      return yield* new MatterBotError({ reason: "invalid_request" });
     const { id: threadId, projectId } = yield* mainThreadTarget(bot);
     // Voice never decides a request, and words sent past one would queue behind it or steer the
     // run that asked. The client checks too, but only this host sees a request the moment it is
@@ -793,9 +786,7 @@ const make = Effect.gen(function* () {
         messageId: MessageId.make(commandId),
         text: typeof from === "object" ? attributedText(from.label, text) : text,
         attachments: [],
-        // Upkeep, incoming mail and channel messages wait for a running turn instead of steering it.
         mode:
-          from === "upkeep" ||
           from === "email" ||
           from === "slack" ||
           from === "imessage" ||
@@ -804,14 +795,10 @@ const make = Effect.gen(function* () {
           from === "computer"
             ? "queue"
             : "auto",
-        // Nobody is there for upkeep: it runs supervised whatever the chat's mode, and what it
-        // asks approval for is declined as it is raised (its memory tools need none).
-        ...(from === "upkeep" ? { unattended: true as const } : {}),
         createdBy:
           from === "user"
             ? "user"
-            : from === "upkeep" ||
-                from === "email" ||
+            : from === "email" ||
                 from === "slack" ||
                 from === "imessage" ||
                 from === "telegram" ||
@@ -864,32 +851,6 @@ const make = Effect.gen(function* () {
       messageId: sent.message.id,
     };
     return result;
-  });
-  /**
-   * Memory upkeep (an `unattended` run) may only use the memory tools: a tool the provider runs
-   * without asking, such as one of this host's MCP tools, is refused, and journaled.
-   */
-  const upkeepRefusesTool = Effect.fn("MatterBotService.upkeepRefusesTool")(function* (
-    threadId: ThreadId,
-    tool: string,
-  ) {
-    if (UPKEEP_TOOLS.has(tool)) return false;
-    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
-    if (!shell?.activeRunId) return false;
-    const { runs } = yield* threads
-      .getThreadRecords(threadId, ["runs"], { runIds: [shell.activeRunId] })
-      .pipe(Effect.mapError(threadError));
-    const run = runs.find((candidate) => candidate.id === shell.activeRunId);
-    if (run?.unattended !== true) return false;
-    const bot = yield* botForThread(threadId);
-    if (bot)
-      yield* store.appendJournal(
-        bot.id,
-        DateTime.formatIso(yield* DateTime.now).slice(0, 10),
-        `<!-- upkeep-refused:${run.id}:${tool} -->`,
-        `Memory upkeep was refused ${tool} (it only writes memory).`,
-      );
-    return true;
   });
   const computerChanges = new Map<string, Deferred.Deferred<void>>();
   // Crew's Needs you and the page's sign-in card follow the hold, not the roster's next poll.
@@ -1022,7 +983,6 @@ const make = Effect.gen(function* () {
     message,
     voiceWaiting,
     voiceWaitingAfter,
-    upkeepRefusesTool,
     awaitComputer,
     computerHold,
     computerState,

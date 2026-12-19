@@ -224,15 +224,6 @@ export const check = Effect.gen(function* () {
       if (!discussionAllows(scope, bot, name)) return false;
     }
     if (method !== "tools/call") return true;
-    // Memory upkeep may only use its memory tools (tool_call's own call is checked here too).
-    if (
-      target !== "tool_search" &&
-      target !== "tool_call" &&
-      (yield* bots
-        .upkeepRefusesTool(thread.threadId, target)
-        .pipe(Effect.orElseSucceed(() => true)))
-    )
-      return false;
     const grant = grantFor(target);
     if (discussion || !grant) return true;
     return yield* bots.botForThread(thread.threadId).pipe(

@@ -15,7 +15,8 @@ import {
   MatterBotCardRef,
   MatterBotMessageRequest,
   MatterBotMessageResult,
-  MatterBotMemoryWriteRequest,
+  MatterBotRememberRequest,
+  MatterBotRememberResult,
   MatterRoutineTriggerInput,
   MatterBotRoom,
   MatterBotRoomMessage,
@@ -166,10 +167,21 @@ export const MatterBotsToolkit = Toolkit.make(
     ...shared,
     dependencies: [...shared.dependencies, Cards.MatterBotCardService],
     description:
-      "Find relevant passages in your bot’s memory files and past chats by keyword. Returns ranked snippets and links to their sources. When the user asks what you remember or know about something, search here first: in a chat with the user, they see the passages as a card linking to each source, so answer in a sentence or two instead of listing them.",
-    parameters: Schema.Struct({ query: TrimmedNonEmptyString.check(Schema.isMaxLength(2000)) }),
+      "Use past=true for ended entries, optionally filtered by query. Otherwise find relevant passages in your bot’s memory files and past chats by keyword. Returns ranked snippets and links to their sources. When the user asks what you remember or know about something, search here first: in a chat with the user, they see the passages as a card linking to each source, so answer in a sentence or two instead of listing them.",
+    parameters: Schema.Struct({
+      query: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2000))),
+      past: Schema.optionalKey(Schema.Boolean),
+    }),
     success: Schema.Struct({
       hits: Schema.Array(MatterBotRecallHit),
+      content: Schema.optionalKey(Schema.String),
+      note: Schema.optionalKey(Schema.String),
+      truncated: Schema.optionalKey(Schema.Boolean),
+      notes: Schema.optionalKey(
+        Schema.Array(
+          Schema.Struct({ scope: Schema.String, path: Schema.String, memory: Schema.String }),
+        ),
+      ),
       /** The memory card the user sees in place of this call. */
       matterCard: Schema.optionalKey(MatterBotCardRef),
     }),
@@ -178,19 +190,21 @@ export const MatterBotsToolkit = Toolkit.make(
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_memory_read", {
     ...shared,
-    description:
-      "Read a Markdown file in your own bot's memory. Daily journals use journal/YYYY-MM-DD.md (UTC). Use the file's sha256 when saving edits.",
-    parameters: Schema.Struct({ path: TrimmedNonEmptyString }),
+    description: "Read a Markdown file in your own bot's memory. Set shared to read shared memory.",
+    parameters: Schema.Struct({
+      path: TrimmedNonEmptyString,
+      shared: Schema.optionalKey(Schema.Boolean),
+    }),
     success: Schema.Struct({ file: MatterBotMemoryFile, content: Schema.String }),
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
-  Tool.make("matter_bot_memory_write", {
+  Tool.make("matter_bot_remember", {
     ...shared,
     description:
-      "Save Markdown in your own bot's memory. Pass the sha256 you read, or null to create a new file. Read again on conflict.",
-    parameters: MatterBotMemoryWriteRequest,
-    success: MatterBotMemoryFile,
+      "Save lasting facts before replying. Write one short fact per entry. Replace or remove by quoting old_text. Set until to the last day a fact holds or the event that ends it. Default MEMORY.md (16000 bytes), USER.md (4000 bytes), or an existing topic or playbook. Set shared only for facts every bot should know. Operations apply all or none and only the result counts toward the limit. Make room in the same call by merging duplicates or removing outdated facts. Keep exact wording. Never save credentials.",
+    parameters: MatterBotRememberRequest,
+    success: MatterBotRememberResult,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_artifact_create", {
     ...artifactTool,

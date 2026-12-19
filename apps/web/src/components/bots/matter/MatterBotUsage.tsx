@@ -51,7 +51,7 @@ export function MatterBotUsage({ thread }: { thread: ThreadStructure }) {
                 ? tokenCounts(total, locale, gt)
                 : gt`Some providers don’t report token counts for individual turns.`
             }
-            status={gt`Finished turns in loaded history include routines and upkeep. Child chats and subagents are excluded.`}
+            status={gt`Finished turns in loaded history include routines. Child chats and subagents are excluded.`}
             control={
               <CollapsibleTrigger render={<Button size="xs" variant="outline" data-mns-push="" />}>
                 {gt`By model`}

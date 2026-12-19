@@ -43,7 +43,6 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
-  BrainIcon,
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -673,15 +672,6 @@ export function useAutomationMessageHeader(
   const tasksQuery = useEnvironmentQuery(
     scheduledTaskId ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
   );
-  if (presentation?.memoryUpkeep) {
-    return {
-      icon: BrainIcon,
-      label: gt`Automatic memory upkeep`,
-      fitLabel: true,
-      summary: null,
-      taskId: undefined,
-    };
-  }
   const task = tasksQuery.data?.tasks.find((candidate) => candidate.id === scheduledTaskId);
   return {
     icon: CalendarClockIcon,

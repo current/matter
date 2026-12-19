@@ -104,9 +104,8 @@ function QueuedRunSender(props: {
       ? serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} })
       : null,
   );
-  const sender = memoryUpkeep
-    ? { icon: null, label: gt`Automatic memory upkeep` }
-    : attribution === "automation"
+  const sender =
+    attribution === "automation"
       ? {
           icon: "calendar.badge.clock" as const,
           label: watchRetry
@@ -386,8 +385,8 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={
-                      presentation?.memoryUpkeep || presentation?.watchRetry
-                        ? gt`${{ sender: presentation.watchRetry ? gt`Automation retry` : gt`Automatic memory upkeep` }}: ${{ message: title }}`
+                      presentation?.watchRetry
+                        ? gt`${{ sender: gt`Automation retry` }}: ${{ message: title }}`
                         : title
                     }
                     accessibilityHint={

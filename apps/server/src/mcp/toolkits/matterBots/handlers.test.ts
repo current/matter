@@ -90,6 +90,7 @@ it.effect(
         }),
         Layer.succeed(Invocation.McpInvocationContext, scope),
         Store.layer.pipe(
+          Layer.provide(Sqlite.layerMemory),
           Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-mcp-" })),
           Layer.provide(NodeServices.layer),
         ),
@@ -120,7 +121,7 @@ it.effect(
         const toolkit = yield* MatterBotsToolkit;
         const store = yield* Store.MatterBotStore;
         const bot = yield* store.create(input, "user");
-        const { file } = yield* store.readMemory(bot.id, "MEMORY.md");
+
         const deps = yield* Effect.context<
           | Store.MatterBotStore
           | Service.MatterBotService
@@ -135,10 +136,9 @@ it.effect(
           Effect.provide(deps),
         );
         const write = toolkit
-          .handle("matter_bot_memory_write", {
+          .handle("matter_bot_remember", {
             path: "MEMORY.md",
-            expectedSha256: file.sha256,
-            content: "ok",
+            operations: [{ action: "add", content: "ok" }],
           })
           .pipe(
             Stream.unwrap,
@@ -156,12 +156,9 @@ it.effect(
         expect(yield* read).toMatchObject({ code: "capability_denied" });
         expect(yield* write).toMatchObject({ code: "capability_denied" });
         owner = bot;
-        expect(yield* write).toMatchObject({ path: file.path, bytes: 2 });
-        expect(yield* read).toMatchObject({ content: "ok" });
-        expect(yield* write).toMatchObject({
-          code: "invalid_request",
-          message: "Matter Bot: conflict.",
-        });
+        expect(yield* write).toMatchObject({ ok: true });
+        expect(yield* read).toMatchObject({ content: expect.stringContaining("ok (saved") });
+        expect(yield* write).toMatchObject({ ok: true, alreadySaved: ["ok"] });
         expect(yield* search).toMatchObject({ hits: [{ snippet: bot.id }] });
         const hatch = toolkit.handle("matter_bot_create", input).pipe(
           Stream.unwrap,

@@ -32,6 +32,7 @@ it("lists bot core tools instead of coding delegation tools for bot sessions", (
     "matter_bot_show",
     "matter_bot_memory_search",
     "matter_bot_memory_read",
+    "matter_bot_remember",
     "matter_bot_gmail_accounts",
     "matter_bot_calendar_list",
     McpToolExposure.TOOL_SEARCH,

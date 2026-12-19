@@ -48,7 +48,6 @@ it.effect(
         ),
         Layer.mock(Service.MatterBotService)({
           botForThread: () => Effect.sync(() => bot),
-          upkeepRefusesTool: () => Effect.succeed(false),
         }),
         Layer.mock(Cards.MatterBotCardService)({
           sendByRule: () => Effect.succeed({ result: null } as never),

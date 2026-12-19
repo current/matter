@@ -5,7 +5,6 @@ import {
   type ThreadRequestsResolved,
 } from "@t3tools/client-runtime/state/thread-requests";
 import {
-  MATTER_BOT_UPKEEP_PROMPT,
   type MatterBotActivity,
   type MatterBotVoiceRefusal,
   type MatterVoiceList,
@@ -342,39 +341,8 @@ function raisedInRun(
   return Number.isNaN(at) || Number.isNaN(from) || at >= from;
 }
 
-/** Memory upkeep's message, by the id the bot's host gives it. */
-const UPKEEP_MESSAGE = /^matter-bot:[^:]+:upkeep:/;
-
-/**
- * Whether the bot's chat runs its host's memory upkeep: one message, the host's, saying only
- * what upkeep sends. Its host declines what such a run asks approval for, so an approval there
- * is no card to answer (should a decline fail, the host still refuses the words and names it).
- */
-export function botTalkUpkeepRuns(
-  activeRunId: string | null,
-  runs: ReadonlyArray<{ readonly id: string; readonly userMessageId: string }> | null,
-  items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
-): boolean {
-  const run = activeRunId === null ? undefined : runs?.find((entry) => entry.id === activeRunId);
-  if (run === undefined || !UPKEEP_MESSAGE.test(run.userMessageId)) return false;
-  const messages = items.filter(
-    ({ item }) => item.type === "user_message" && item.runId === run.id,
-  );
-  const [own] = messages;
-  return (
-    messages.length === 1 &&
-    own?.item.type === "user_message" &&
-    own.item.messageId === run.userMessageId &&
-    own.item.createdBy === "system" &&
-    own.item.text === MATTER_BOT_UPKEEP_PROMPT &&
-    own.item.attachments.length === 0
-  );
-}
-
 /** What the app holds of a bot's chat and the chats under it that ask. */
 export interface BotTalkChatRequests {
-  /** The chat's run is memory upkeep's own: its host answers the approvals it asks for. */
-  readonly upkeep?: boolean;
   readonly own: PendingThreadRequests | null;
   readonly shell: Pick<
     EnvironmentThreadShell,
@@ -412,15 +380,11 @@ function liveChildRequests(chat: BotTalkChatRequests) {
   };
 }
 
-/** The chat's own requests that wait on you: none of memory upkeep's approvals. */
-const ownRequests = (chat: BotTalkChatRequests): PendingThreadRequests | null =>
-  chat.own !== null && chat.upkeep === true ? { ...chat.own, approvals: [] } : chat.own;
-
 /** What the bot's chat shows that waits on you, its subagents' requests included. */
 export function botTalkRequests(chat: BotTalkChatRequests): BotTalkRequests {
   const { shell, children } = chat;
-  const own = ownRequests(chat);
-  const ownApproval = chat.upkeep !== true && shell?.hasPendingApprovals === true;
+  const own = chat.own;
+  const ownApproval = shell?.hasPendingApprovals === true;
   const live = liveChildRequests(chat);
   // A chat's summary says a request waits before it loads, and when the one it names was
   // raised: an approval an earlier run left behind asks nothing, loaded or not (reopening a chat
@@ -473,11 +437,6 @@ function readBotTalkChat(ref: ScopedThreadRef): BotTalkChatRequests {
     waitingAtoms(ref);
   const shell = appAtomRegistry.get(shellAtom);
   return {
-    upkeep: botTalkUpkeepRuns(
-      shell?.runtime?.activeRunId ?? null,
-      appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection.runs ?? null,
-      appAtomRegistry.get(environmentThreadDetails.visibleTurnItemsAtom(ref)),
-    ),
     own: appAtomRegistry.get(ownAtom),
     shell,
     children: appAtomRegistry.get(childrenAtom),
@@ -491,7 +450,7 @@ function readShownIds(ref: ScopedThreadRef): ReadonlyArray<string> {
   const chat = readBotTalkChat(ref);
   const live = liveChildRequests(chat);
   // Every question counts, also a subagent's the composer holds back behind the chat's own.
-  const own = ownRequests(chat);
+  const own = chat.own;
   return [
     ...(own?.approvals ?? []),
     ...(own?.userInputs ?? []),

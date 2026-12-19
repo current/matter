@@ -23,6 +23,7 @@ const BOT_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "matter_bot_show",
   "matter_bot_memory_search",
   "matter_bot_memory_read",
+  "matter_bot_remember",
   "matter_bot_gmail_accounts",
   "matter_bot_calendar_list",
   TOOL_SEARCH,

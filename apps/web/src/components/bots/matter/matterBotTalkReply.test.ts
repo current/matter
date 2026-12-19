@@ -1,7 +1,4 @@
-import {
-  MATTER_BOT_UPKEEP_PROMPT,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { VoiceRelayOutcome } from "../../../island/voiceThreadRelay";
@@ -20,7 +17,6 @@ import {
   botTalkReply,
   botTalkRequests,
   botTalkSawResolved,
-  botTalkUpkeepRuns,
   botTalkWaiting,
   botTalkWaitingNamed,
   type BotTalkRuns,
@@ -265,27 +261,6 @@ describe("botTalkRequests", () => {
     expect(read({ children: [live] })).toEqual({ kind: "approval", id: null, asker: null });
   });
 
-  it("counts no approval of the chat's own while memory upkeep runs unsteered", () => {
-    const own = {
-      approvals: [{ requestId: "req-upkeep", createdAt: "2026-01-01T10:00:00.000Z" }],
-      userInputs: [],
-    } as never;
-    const asking = { hasPendingApprovals: true } as never;
-    expect(read({ own, shell: asking })?.id).toBe("req-upkeep");
-    // Upkeep's own run: its host declines that approval; it is no card to answer.
-    expect(read({ upkeep: true, own, shell: asking })).toBeNull();
-    // A question, and a subagent's approval, still wait on you.
-    const asked = {
-      approvals: [],
-      userInputs: [{ requestId: "ask", createdAt: "2026-01-01T10:00:00.000Z" }],
-    } as never;
-    expect(
-      read({ upkeep: true, own: asked, shell: { hasPendingUserInput: true } as never })?.id,
-    ).toBe("ask");
-    const sub = child({ approvals: true, started: "2026-01-01T09:59:00.000Z" });
-    expect(read({ upkeep: true, own, shell: asking, children: [sub] })?.kind).toBe("approval");
-  });
-
   it("judges a subagent's question the same way, and counts what it cannot date", () => {
     const old = "2026-01-01T10:00:00.000Z";
     const again = child({ question: old, started: "2026-01-01T10:05:00.000Z" });
@@ -333,49 +308,6 @@ describe("botTalkRequests in a chat no run goes in", () => {
     // A host too old to say when a run began leaves it counted.
     expect(read(side(undefined), true)?.id).toBe("req");
     expect(read(side(undefined), false)?.kind).toBe("approval");
-  });
-});
-
-describe("botTalkUpkeepRuns", () => {
-  const runs = [
-    { id: "run-ask", userMessageId: "matter-bot:bot-1:voice:abc" },
-    { id: "run-upkeep", userMessageId: "matter-bot:bot-1:upkeep:run-ask" },
-  ];
-  const message = (
-    runId: string,
-    messageId: string,
-    text = MATTER_BOT_UPKEEP_PROMPT,
-    extra: Record<string, unknown> = {},
-  ) =>
-    item(1, {
-      type: "user_message",
-      runId,
-      messageId,
-      text,
-      createdBy: "system",
-      attachments: [],
-      ...extra,
-    });
-  it("is the run memory upkeep started, until anyone steers or edits it", () => {
-    const own = message("run-upkeep", "matter-bot:bot-1:upkeep:run-ask");
-    expect(botTalkUpkeepRuns("run-upkeep", runs, [own])).toBe(true);
-    // Its message not loaded yet, or edited into other work while it queued: the user's.
-    expect(botTalkUpkeepRuns("run-upkeep", runs, [])).toBe(false);
-    const edited = message("run-upkeep", "matter-bot:bot-1:upkeep:run-ask", "Deploy to prod.");
-    expect(botTalkUpkeepRuns("run-upkeep", runs, [edited])).toBe(false);
-    // A file added to it, or upkeep's id and words sent by a client.
-    const id = "matter-bot:bot-1:upkeep:run-ask";
-    const attached = message("run-upkeep", id, undefined, { attachments: [{ id: "f" }] });
-    expect(botTalkUpkeepRuns("run-upkeep", runs, [attached])).toBe(false);
-    const forged = message("run-upkeep", id, undefined, { createdBy: "user" });
-    expect(botTalkUpkeepRuns("run-upkeep", runs, [forged])).toBe(false);
-    // A run someone asked for, no run, and a chat whose runs are not here yet.
-    expect(botTalkUpkeepRuns("run-ask", runs, [])).toBe(false);
-    expect(botTalkUpkeepRuns(null, runs, [])).toBe(false);
-    expect(botTalkUpkeepRuns("run-upkeep", null, [])).toBe(false);
-    // Words steered into it make it the user's: what it asks then waits on them.
-    const steered = message("run-upkeep", "message-typed");
-    expect(botTalkUpkeepRuns("run-upkeep", runs, [own, steered])).toBe(false);
   });
 });
 

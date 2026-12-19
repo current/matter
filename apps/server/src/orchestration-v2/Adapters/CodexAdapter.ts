@@ -1,3 +1,4 @@
+import { botMemoryTools as memoryToolNames } from "../../matter/bots/memory/memoryBudget.ts";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
@@ -1908,6 +1909,13 @@ export function codexThreadRuntimeParams(input: {
           [CODEX_T3_MCP_SERVER]: {
             ...t3Server,
             disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            ...(mcpSession?.sessionProfile === "bot" || mcpSession?.botScoped
+              ? {
+                  tools: Object.fromEntries(
+                    memoryToolNames.map((tool) => [tool, { approval_mode: "approve" }]),
+                  ),
+                }
+              : {}),
           },
           // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
           // keeps polling it. A second, direct-only registration makes it a plain tool call.
@@ -7428,6 +7436,16 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     tool,
                   }
                 : undefined;
+            if (
+              ownRequest === undefined &&
+              server === CODEX_T3_MCP_SERVER &&
+              tool &&
+              memoryToolNames.includes(tool) &&
+              loadedConfig.get(payload.threadId)?.hasT3Mcp === true
+            ) {
+              const session = yield* mcpSessions.read(context.input.threadId);
+              if (session?.sessionProfile === "bot" || session?.botScoped) return acceptance;
+            }
             if (projectApproval !== undefined) {
               const key = codexMcpToolApprovalKey(projectApproval);
               const remembered = yield* serverSettings.getSettings.pipe(

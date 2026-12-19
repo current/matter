@@ -530,7 +530,7 @@ function BotTurnCap({
   return (
     <MSection
       captionInk={MatterColors.secondaryInk}
-      footer={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines, memory upkeep and runs that later fail. The count resets at 00:00 UTC.`}
+      footer={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines and runs that later fail. The count resets at 00:00 UTC.`}
     >
       <MRow
         title={gt`Daily turn cap`}

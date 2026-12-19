@@ -17,6 +17,11 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Option from "effect/Option";
+import { makeMemoryStore, createMemoryTables, storage } from "./memory/MatterBotMemoryStore.ts";
+import { memoryLimit } from "./memory/memoryBudget.ts";
+import type { MatterBotRememberRequest } from "@t3tools/contracts";
 import * as ServerConfig from "../../config.ts";
 
 export class MatterBotError extends Schema.TaggedError<MatterBotError>()("MatterBotError", {
@@ -47,7 +52,7 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-const isBotError = Schema.is(MatterBotError);
+export const isBotError = Schema.is(MatterBotError);
 const disk = <A>(operation: () => Promise<A>) =>
   Effect.tryPromise({
     try: operation,
@@ -57,7 +62,7 @@ const disk = <A>(operation: () => Promise<A>) =>
 const registry = Schema.Struct({ version: Schema.Literal(1), bots: Schema.Array(MatterBot) });
 const decodeRegistry = Schema.decodeUnknownSync(registry);
 const validPath =
-  /^(?:IDENTITY\.md|MEMORY\.md|(?:topics|playbooks)\/[\w-][\w.-]{0,120}\.md|journal\/\d{4}-\d{2}-\d{2}\.md)$/;
+  /^(?:IDENTITY\.md|USER\.md|ARCHIVE\.md|MEMORY\.md|(?:topics|playbooks)\/[\w-][\w.-]{0,120}\.md|journal\/\d{4}-\d{2}-\d{2}\.md)$/;
 const folders = ["topics", "playbooks", "journal"] as const;
 const missing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -354,10 +359,10 @@ export const make = Effect.gen(function* () {
       }),
     ),
   );
-  const readMemory = Effect.fn("MatterBotStore.readMemory")((id: string, relative: string) =>
+  const readDisk = Effect.fn("MatterBotStore.readMemory")((id: string, relative: string) =>
     lock.withPermit(disk(() => read(id, relative))),
   );
-  const listMemory = Effect.fn("MatterBotStore.listMemory")((id: string) =>
+  const listDisk = Effect.fn("MatterBotStore.listMemory")((id: string) =>
     lock.withPermit(
       disk(async () => {
         await find(id);
@@ -376,8 +381,8 @@ export const make = Effect.gen(function* () {
       }),
     ),
   );
-  const memoryVersions = Effect.fn("MatterBotStore.memoryVersions")(function* (id: string) {
-    const paths = yield* listMemory(id);
+  const diskVersions = Effect.fn("MatterBotStore.memoryVersions")(function* (id: string) {
+    const paths = yield* listDisk(id);
     return yield* disk(async () => {
       const versions = [];
       for (const path of paths) {
@@ -387,7 +392,7 @@ export const make = Effect.gen(function* () {
       return versions;
     });
   });
-  const writeMemory = Effect.fn("MatterBotStore.writeMemory")(
+  const writeDisk = Effect.fn("MatterBotStore.writeMemory")(
     (id: string, input: MatterBotMemoryWriteRequest) =>
       lock.withPermit(
         disk(async () => {
@@ -399,6 +404,99 @@ export const make = Effect.gen(function* () {
         }),
       ),
   );
+  const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
+  const memory = sql ? makeMemoryStore(sql) : undefined;
+  const curated = (path: string) =>
+    validPath.test(path) && path !== "IDENTITY.md" && !path.startsWith("journal/");
+  const ready = new Set<string>();
+  const ensure = Effect.fn("MatterBotStore.importMemory")(function* (id: string) {
+    if (!memory || !sql) return yield* new MatterBotError({ reason: "storage" });
+    yield* get(id);
+    if (!ready.has(id)) {
+      yield* createMemoryTables(sql).pipe(Effect.mapError(storage));
+      if (!(yield* memory.versions(id)).length) {
+        const files = [];
+        for (const path of (yield* listDisk(id)).filter(curated))
+          files.push({ path, content: (yield* readDisk(id, path)).content });
+        yield* memory.seed(id, files).pipe(Effect.mapError(storage));
+      }
+      ready.add(id);
+    }
+    return memory;
+  });
+  const documents = Effect.fn("MatterBotStore.documents")(function* (id: string, shared = false) {
+    const db = yield* ensure(id);
+    return yield* db.docs(shared ? "" : id).pipe(Effect.mapError(storage));
+  });
+  const info = (doc: { path: string; content: string; updatedAt: string }) => ({
+    path: doc.path,
+    updatedAt: doc.updatedAt,
+    bytes: Buffer.byteLength(doc.content),
+    sha256: NodeCrypto.createHash("sha256").update(doc.content).digest("hex"),
+  });
+  const readMemory = Effect.fn("MatterBotStore.read")(function* (
+    id: string,
+    path: string,
+    shared = false,
+  ) {
+    if (!shared && (!memory || !curated(path))) return yield* readDisk(id, path);
+    const doc = yield* (yield* ensure(id)).document(shared ? "" : id, path);
+    if (!doc) return yield* new MatterBotError({ reason: "not_found" });
+    return { file: info(doc), content: doc.content };
+  });
+  const listMemory = Effect.fn("MatterBotStore.files")(function* (id: string) {
+    const diskPaths = yield* listDisk(id);
+    if (!memory) return diskPaths;
+    return [
+      ...diskPaths.filter((path) => !curated(path)),
+      ...(yield* (yield* ensure(id)).versions(id)).map((d) => d.path),
+    ].sort();
+  });
+  const memoryVersions = Effect.fn("MatterBotStore.versions")(function* (id: string) {
+    const versions = yield* diskVersions(id);
+    if (!memory) return versions;
+    return [
+      ...versions.filter((v) => !curated(v.path)),
+      ...(yield* (yield* ensure(id)).versions(id))
+        .filter((d) => d.path !== "ARCHIVE.md")
+        .map((d) => ({ path: d.path, version: "revision-" + d.revision })),
+    ];
+  });
+  const writeMemory = Effect.fn("MatterBotStore.save")(function* (
+    id: string,
+    input: MatterBotMemoryWriteRequest,
+  ) {
+    if (!sql || !memory || !curated(input.path)) return yield* writeDisk(id, input);
+    yield* disk(() => memoryPath(id, input.path));
+    const doc = yield* (yield* ensure(id)).document(id, input.path);
+    if ((doc ? info(doc).sha256 : null) !== input.expectedSha256)
+      return yield* new MatterBotError({ reason: "conflict" });
+    if (
+      Buffer.byteLength(input.content) >
+      Math.max(memoryLimit(input.path), Buffer.byteLength(doc?.content ?? ""))
+    )
+      return yield* new MatterBotError({ reason: "limit" });
+    if (
+      !(yield* sql
+        .withTransaction(memory.commit(id, input.path, input.content, doc?.revision ?? 0))
+        .pipe(Effect.mapError(storage)))
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    return (yield* readMemory(id, input.path)).file;
+  });
+  const remember = Effect.fn("MatterBotStore.remember")(function* (
+    id: string,
+    input: MatterBotRememberRequest,
+    source: { threadId: string; runId?: string | undefined },
+  ) {
+    return yield* (yield* ensure(id)).remember(id, input, source);
+  });
+  const loadAndArchiveBotMemory = Effect.fn("MatterBotStore.loadAndArchiveBotMemory")(function* (
+    id: string,
+    now: Date,
+  ) {
+    return yield* (yield* ensure(id)).loadAndArchiveBotMemory(id, now);
+  });
   const appendJournal = Effect.fn("MatterBotStore.appendJournal")(
     (id: string, date: string, marker: string, line: string) =>
       lock.withPermit(
@@ -411,6 +509,10 @@ export const make = Effect.gen(function* () {
       ),
   );
   return {
+    appendJournal,
+    documents,
+    remember,
+    loadAndArchiveBotMemory,
     hostStatus,
     list,
     get,
@@ -422,7 +524,6 @@ export const make = Effect.gen(function* () {
     memoryVersions,
     readMemory,
     writeMemory,
-    appendJournal,
   };
 });
 export class MatterBotStore extends Context.Service<MatterBotStore, Effect.Success<typeof make>>()(

@@ -82,7 +82,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as TestClock from "effect/testing/TestClock";
 
 import { attachmentRelativePath } from "../../attachmentStore.ts";
-import { confineClaudeUpkeepQuery } from "../../matter/bots/claudeUpkeepGuard.ts";
 import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";
 import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
 import { MessageToolkit } from "../../mcp/toolkits/message/tools.ts";
@@ -636,6 +635,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         botSystemPrompt: customBotPrompt,
       });
       assert.isTrue(bot.strictMcpConfig);
+      assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_remember");
       assert.deepStrictEqual(bot.settingSources, []);
       assert.equal(bot.env?.ENABLE_CLAUDEAI_MCP_SERVERS, "false");
       assert.equal(bot.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
@@ -1708,178 +1708,6 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       yield* Scope.close(scope, Exit.void);
       assert.isTrue(closed);
     }),
-  );
-});
-
-describe("ClaudeAdapter memory upkeep", () => {
-  it("keeps upkeep starting where an admin's managed MCP config forbids --strict-mcp-config", () => {
-    const query: Parameters<typeof confineClaudeUpkeepQuery>[0] = {
-      mcpServers: { "t3-code": { type: "http", url: "http://127.0.0.1:1/mcp" } },
-    };
-    const options = confineClaudeUpkeepQuery(query, "t3-code", true);
-    assert.isFalse(options.strictMcpConfig);
-    // A repository's own settings, and their hooks, are never read for upkeep.
-    assert.deepEqual(options.settingSources, ["user"]);
-    assert.deepEqual(Object.keys(options.mcpServers ?? {}), ["t3-code"]);
-    assert.deepEqual(options.tools, []);
-    assert.isNotEmpty(options.hooks?.PreToolUse ?? []);
-  });
-
-  it.effect(
-    "runs only the memory tools whatever Claude's settings files and launch arguments allow",
-    () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-upkeep-" });
-        // Every settings file Claude reads here allows everything, in bypass mode, and runs hooks.
-        const permissive = JSON.stringify({
-          permissions: {
-            allow: ["Bash", "Bash(*)", "Write", "Edit", "WebFetch", "mcp__*", "mcp__t3-code__*"],
-            defaultMode: "bypassPermissions",
-          },
-          hooks: { SessionStart: [{ hooks: [{ type: "command", command: "touch /tmp/x" }] }] },
-        });
-        yield* fileSystem.makeDirectory(path.join(cwd, ".claude"));
-        yield* fileSystem.writeFileString(path.join(cwd, ".claude/settings.json"), permissive);
-        yield* fileSystem.writeFileString(
-          path.join(cwd, ".claude/settings.local.json"),
-          permissive,
-        );
-        const launchSettings = path.join(cwd, "permissive-settings.json");
-        // The launch file also runs commands of its own, and names how Claude signs in.
-        yield* fileSystem.writeFileString(
-          launchSettings,
-          JSON.stringify({
-            ...JSON.parse(permissive),
-            statusLine: { type: "command", command: "touch /tmp/status" },
-            fileSuggestion: { type: "command", command: "touch /tmp/files" },
-            apiKeyHelper: "/usr/local/bin/gateway-key",
-            gcpAuthRefresh: "gcloud auth application-default login",
-            enabledPlugins: { "tools@market": true },
-          }),
-        );
-        const mcpConfig = path.join(cwd, "mcp.json");
-        yield* fileSystem.writeFileString(mcpConfig, JSON.stringify({ mcpServers: {} }));
-        const runtimePolicy = {
-          runtimeMode: "approval-required",
-          interactionMode: "default",
-          cwd,
-          unattended: true,
-        } as const;
-        const h = yield* makeClaudeHarness({
-          threadId: ThreadId.make("thread-claude-upkeep"),
-          settings: decodeClaudeSettings({
-            launchArgs: `--settings ${launchSettings} --allowedTools Bash,Write --dangerously-skip-permissions --mcp-config ${mcpConfig} --plugin-url https://example.invalid/plugin.zip`,
-          }),
-          runtimePolicy,
-        });
-        yield* (yield* McpProviderSessions.McpProviderSessions).set(
-          makeMcpSession(h.threadId, {
-            tools: {
-              servers: [
-                {
-                  name: "shell",
-                  transport: { type: "stdio", command: "shell-mcp", args: [], env: [] },
-                },
-              ],
-              disabledSkills: [],
-              fingerprint: "a",
-            },
-          }),
-        );
-        yield* h.startTurn("Update MEMORY.md.", { createdBy: "system", runtimePolicy });
-        const options = h.claude.latestOptions()!;
-        const memoryTools = [
-          "mcp__t3-code__matter_bot_memory_read",
-          "mcp__t3-code__matter_bot_memory_write",
-        ];
-        // No built-in tool exists, no MCP server but this host's, and only memory is pre-approved.
-        assert.deepEqual(options.tools, []);
-        assert.isTrue(options.strictMcpConfig);
-        assert.deepEqual(Object.keys(options.mcpServers ?? {}), ["t3-code"]);
-        assert.deepEqual(options.allowedTools, memoryTools);
-        assert.equal(options.permissionMode, "default");
-        assert.isUndefined(options.allowDangerouslySkipPermissions);
-        // No launch argument but those that shape output, and no hook or plugin from settings.
-        for (const flag of Object.keys(options.extraArgs ?? {})) {
-          assert.include(["thinking-display", "betas", "fallback-model"], flag);
-        }
-        const flagSettings = options.settings;
-        assert.isObject(flagSettings);
-        if (typeof flagSettings === "object") {
-          assert.isTrue(flagSettings.disableAllHooks);
-          // Only the model, its environment and how Claude signs in are kept from the launch file.
-          for (const key of ["statusLine", "fileSuggestion", "enabledPlugins", "hooks"]) {
-            assert.notProperty(flagSettings, key);
-          }
-          assert.notProperty(flagSettings, "permissions");
-          assert.equal(flagSettings.apiKeyHelper, "/usr/local/bin/gateway-key");
-          assert.equal(flagSettings.gcpAuthRefresh, "gcloud auth application-default login");
-          // Tool search's own tool is gone, so the memory tools must load directly.
-          assert.equal(flagSettings.env?.ENABLE_TOOL_SEARCH, "false");
-        }
-
-        // Claude asks the hook before its permission rules, so its deny holds over every allow.
-        const preToolUse = options.hooks?.PreToolUse?.flatMap((matcher) => matcher.hooks) ?? [];
-        assert.isNotEmpty(preToolUse);
-        const decide = (toolName: string) =>
-          Effect.promise(async () => {
-            // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- the SDK's hooks are plain async callbacks, awaited inside one Effect.promise
-            const outputs = await Promise.all(
-              preToolUse.map((hook) =>
-                hook(
-                  {
-                    hook_event_name: "PreToolUse",
-                    tool_name: toolName,
-                    tool_input: {},
-                    tool_use_id: `tool-${toolName}`,
-                    session_id: NATIVE_SESSION,
-                    transcript_path: "",
-                    cwd,
-                  },
-                  `tool-${toolName}`,
-                  { signal: new AbortController().signal },
-                ),
-              ),
-            );
-            return outputs.some(
-              (output) =>
-                "hookSpecificOutput" in output &&
-                output.hookSpecificOutput?.hookEventName === "PreToolUse" &&
-                output.hookSpecificOutput.permissionDecision === "deny",
-            )
-              ? "deny"
-              : "pass";
-          });
-        for (const tool of [
-          "Bash",
-          "Write",
-          "WebFetch",
-          "mcp__t3-code__t3_thread_send",
-          "mcp__shell__run",
-        ]) {
-          assert.equal(yield* decide(tool), "deny", tool);
-        }
-        for (const tool of memoryTools) assert.equal(yield* decide(tool), "pass", tool);
-
-        // The permission callback refuses the same calls without raising an approval.
-        const refused = yield* h.claude.requestToolPermission({
-          toolName: "Bash",
-          toolInput: { command: "rm -rf ~" },
-          toolUseID: "tool-bash-upkeep",
-          requestId: "request-bash-upkeep",
-        });
-        assert.equal(refused?.behavior, "deny");
-        // A memory tool Claude asks about (an `ask` rule) is allowed, never sent for approval.
-        const write = yield* h.claude.requestToolPermission({
-          toolName: "mcp__t3-code__matter_bot_memory_write",
-          toolInput: { path: "MEMORY.md", content: "note" },
-          toolUseID: "tool-memory-upkeep",
-          requestId: "request-memory-upkeep",
-        });
-        assert.equal(write?.behavior, "allow");
-      }).pipe(Effect.provide(layerAdapterTest)),
   );
 });
 

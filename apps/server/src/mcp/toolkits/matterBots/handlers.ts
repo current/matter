@@ -1,3 +1,5 @@
+import { readMemoryArchiveEntries } from "../../../matter/bots/memory/memoryEdit.ts";
+import { searchMemoryNotes } from "../../../matter/bots/memory/memoryQuery.ts";
 import type * as Addons from "../../../bots/AddonConfigService.ts";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Schema from "effect/Schema";
@@ -469,33 +471,55 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
       };
     }),
   ),
-  matter_bot_memory_search: Access.readsAsCaller(({ query }) =>
+  matter_bot_memory_search: Access.readsAsCaller(({ query = "", past }) =>
     Effect.gen(function* () {
       const { bot, service, environmentId, thread } = yield* personalBot;
       const run = yield* readActiveRun(yield* loadCaller()).pipe(
         Effect.orElseSucceed(() => undefined),
+      );
+      const store = yield* Store.MatterBotStore;
+      const docs = [
+        ...(yield* store.documents(bot.id).pipe(Effect.mapError(failure))),
+        ...(yield* store.documents(bot.id, true).pipe(Effect.mapError(failure))),
+      ];
+      if (past)
+        return {
+          hits: [],
+          ...readMemoryArchiveEntries(
+            docs.filter((d) => d.path === "ARCHIVE.md"),
+            query,
+          ),
+        };
+      if (!query) return { hits: [], note: "Supply a query to search active memory." };
+      const notes = searchMemoryNotes(
+        docs.filter((d) => d.path !== "ARCHIVE.md"),
+        query,
       );
       // The message that asked is no memory of its answer.
       const hits = yield* service
         .searchMemory(bot, query, environmentId, run?.userMessageId)
         .pipe(Effect.mapError(failure));
       const matterCard = yield* showMemory(bot, thread.threadId, query, hits, run);
-      return { hits, ...(matterCard ? { matterCard } : {}) };
+      return { hits, notes, ...(matterCard ? { matterCard } : {}) };
     }),
   ),
-  matter_bot_memory_read: Access.readsAsCaller(({ path }) =>
+  matter_bot_memory_read: Access.readsAsCaller(({ path, shared }) =>
     Effect.gen(function* () {
       const { bot } = yield* personalBot;
       return yield* (yield* Store.MatterBotStore)
-        .readMemory(bot.id, path)
+        .readMemory(bot.id, path, shared)
         .pipe(Effect.mapError(failure));
     }),
   ),
-  matter_bot_memory_write: Access.actsAsCaller((input) =>
+  matter_bot_remember: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot } = yield* personalBot;
+      const { bot, thread } = yield* personalBot;
+      const { caller } = yield* loadCaller();
       return yield* (yield* Store.MatterBotStore)
-        .writeMemory(bot.id, input)
+        .remember(bot.id, input, {
+          threadId: thread.threadId,
+          runId: caller?.activeRunId ?? undefined,
+        })
         .pipe(Effect.mapError(failure));
     }),
   ),

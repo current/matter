@@ -1,3 +1,4 @@
+import { buildAgentMemoryPrompt } from "./memory/memoryPrompt.ts";
 import * as Adapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as SqlClient from "effect/sql/SqlClient";
 import {
@@ -5,7 +6,6 @@ import {
   MATTER_ROOM_THREAD_PREFIX,
   matterRoomThreadBinding,
   type MatterBotRecallHit,
-  type MessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadShell,
   type RunId,
@@ -135,7 +135,6 @@ export const makeTurnContext = Effect.gen(function* () {
   return Effect.fn("MatterBot.turnContext")(function* (
     thread: TurnThread,
     runId: RunId,
-    upkeepMessageId?: MessageId,
     incoming?: { readonly id: string; readonly text: string },
   ) {
     const binding = turnBinding(thread);
@@ -166,47 +165,10 @@ export const makeTurnContext = Effect.gen(function* () {
       if (rows.length === 0) return yield* new Store.MatterBotError({ reason: "limit" });
     }
     const key = `matter_bot_${bot.id}`;
-    const role = clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000);
     if (binding.discussion) return guidanceEntries(key, roleSections(bot));
-    const paths = yield* store.listMemory(bot.id);
-    let journal = paths.filter((p) => p.startsWith("journal/")).at(-1);
-    const upkeepPrefix = `matter-bot:${bot.id}:upkeep:`;
-    const upkeepSource =
-      thread.id === bot.mainThreadId && upkeepMessageId?.startsWith(upkeepPrefix)
-        ? upkeepMessageId.slice(upkeepPrefix.length)
-        : undefined;
-    if (upkeepSource !== undefined && sql) {
-      // A queued upkeep can start after the next UTC day's journal already exists.
-      const [source] = yield* sql<{ stamp: string }>`
-        SELECT COALESCE(completed_at, requested_at) AS stamp FROM orchestration_v2_projection_runs
-        WHERE run_id = ${upkeepSource}
-      `.pipe(Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })));
-      if (source) journal = `journal/${source.stamp.slice(0, 10)}.md`;
-    }
+    const snapshot = yield* store.loadAndArchiveBotMemory(bot.id, DateTime.toDateUtc(now));
+    const memory = buildAgentMemoryPrompt(snapshot, incoming?.text);
     const identity = (yield* store.readMemory(bot.id, "IDENTITY.md")).content;
-    const memory = (yield* store.readMemory(bot.id, "MEMORY.md")).content;
-    const recent = journal ? (yield* store.readMemory(bot.id, journal)).content : "";
-    const files = clip(paths.filter((p) => /^(topics|playbooks)\//.test(p)).join("\n"), 1150);
-    if (upkeepSource !== undefined) {
-      // Codex truncates each note at 4,000 bytes. A long MEMORY.md used to hide the journal path.
-      return [
-        {
-          key: `${key}_upkeep`,
-          text: [
-            "For this unattended upkeep use only the host's matter_bot_memory_read and matter_bot_memory_write. If unavailable or denied, report what was skipped. Never use workspace files or shell commands.",
-            "Read MEMORY.md and any topic you edit in full. Pass that file's file.sha256 as expectedSha256, or null only to create a new topics/<name>.md. On conflict read again and merge.",
-            ...(journal
-              ? [`Read the journal for this upkeep with matter_bot_memory_read: ${journal}`]
-              : []),
-            files,
-            clip(recent, 1750, true),
-          ].join("\n"),
-        },
-        { key, text: `<matter_bot>\n${role}\n</matter_bot>` },
-        { key: `${key}_identity`, text: clip(identity, 1800) },
-        { key: `${key}_memory`, text: clip(memory, 3500) },
-      ];
-    }
     const hits =
       sql && incoming
         ? yield* searchRecall(sql, store, bot, incoming.text, undefined, incoming.id).pipe(
@@ -220,9 +182,7 @@ export const makeTurnContext = Effect.gen(function* () {
     const entries = guidanceEntries(key, [
       ...roleSections(bot),
       clip(identity, 1400),
-      clip(memory, hits.length ? 2900 : 4400),
-      files,
-      ...(journal ? [journal + "\n" + clip(recent, 1750, true)] : []),
+      memory,
       currentTime,
     ]);
     if (hits.length) entries.push({ key: `${key}_recall`, text: quotedRecall(hits) });

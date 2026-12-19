@@ -1,13 +1,11 @@
 // oxlint-disable effecttsgo/node-builtin-import -- This fixture places a real symlink outside the memory boundary.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import {
-  MATTER_BOT_UPKEEP_PROMPT,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   matterRoomThreadId,
@@ -214,7 +212,13 @@ it.effect("restores one retirement once, preserving memory and identity across r
     expect(yield* reopened.list()).toEqual([namesake]);
     yield* reopened.restore(bot.id, again.archivedAt!);
     expect((yield* reopened.get(bot.id)).enabled).toBe(false);
-  }).pipe(Effect.provide(deps)),
+  }).pipe(
+    Effect.provide(
+      Layer.merge(deps, Database.layer).pipe(
+        Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+      ),
+    ),
+  ),
 );
 
 it.effect(
@@ -251,7 +255,7 @@ it.effect(
       yield* store.writeMemory(bot.id, {
         path: file.path,
         expectedSha256: file.sha256,
-        content: "🛠".repeat(10000),
+        content: "🛠".repeat(1000),
       });
       yield* store.writeMemory(bot.id, {
         path: "topics/hosting.md",
@@ -265,7 +269,6 @@ it.effect(
           content: "archive",
         });
       }
-      yield* store.appendJournal(bot.id, "2026-12-06", "run:1", "界".repeat(600) + "Latest result");
       const entries = yield* context(thread, runId);
       const guidance = entries.map((entry) => entry.text);
       for (const text of guidance) {
@@ -274,45 +277,13 @@ it.effect(
         );
       }
       const combined = guidance.join("\n");
-      expect(combined).toMatch(
-        /Scout \(@scout\).*# Scout.*🛠.*topics\/hosting\.md.*journal\/2026-12-06\.md.*Latest result/su,
-      );
+      expect(combined).toMatch(/Scout \(@scout\).*# Scout.*🛠.*topics\/hosting\.md/su);
       expect(Buffer.byteLength(combined)).toBeLessThanOrEqual(12288);
       expect(combined).not.toContain("�");
-      expect(combined.match(/🛠/gu)).toHaveLength(1100);
+      expect(combined.match(/🛠/gu)).toHaveLength(1000);
       expect(
         yield* context({ ...thread, lineage: { ...thread.lineage, rootThreadId: id } }, runId),
       ).toEqual([]);
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`CREATE TABLE orchestration_v2_projection_runs(run_id TEXT PRIMARY KEY, requested_at TEXT, completed_at TEXT)`;
-      yield* sql`INSERT INTO orchestration_v2_projection_runs VALUES ('source', '2026-12-06T23:59:00.000Z', '2026-12-06T23:59:59.000Z')`;
-      yield* store.appendJournal(bot.id, "2026-12-07", "run:2", "After midnight");
-      const upkeepId = MessageId.make(`matter-bot:${bot.id}:upkeep:source`);
-      const main = {
-        ...liveThreadShell(root),
-        projectId: thread.projectId,
-        lineage: { rootThreadId: root, parentThreadId: null, relationshipToParent: null },
-      };
-      const queued = yield* context(main, runId, upkeepId, {
-        id: upkeepId,
-        text: MATTER_BOT_UPKEEP_PROMPT,
-      });
-      const notes = queued.map((entry) => entry.text);
-      for (const text of notes) {
-        expect(Buffer.byteLength(text)).toBeLessThanOrEqual(
-          CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
-        );
-      }
-      expect(Buffer.byteLength(notes.join("\n"))).toBeLessThanOrEqual(12288);
-      const journal = notes.find((text) => text.includes("journal/2026-12-06.md"));
-      expect(journal).toContain("matter_bot_memory_read");
-      expect(journal).toContain("matter_bot_memory_write");
-      expect(journal).toContain("expectedSha256");
-      expect(notes.join("\n")).not.toContain("After midnight");
-      const child = yield* context(thread, runId, upkeepId);
-      const childText = child.map((entry) => entry.text).join("\n");
-      expect(childText).toContain("After midnight");
-      expect(childText).not.toContain("matter_bot_memory_write");
       const seen: string[][] = [];
       const injected: string[] = [];
       const record = (input: Pick<ProviderAdapter.ProviderAdapterTurnInput, "appContext">) =>

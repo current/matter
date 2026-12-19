@@ -1,3 +1,4 @@
+import { botMemoryTools as memoryToolNames } from "../../matter/bots/memory/memoryBudget.ts";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   type AntigravityAuthMethod,
@@ -268,7 +269,10 @@ const isAntigravityT3McpTool = (
   );
 };
 
-function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionRequest): boolean {
+function isAntigravityT3McpRequest(
+  request: EffectAcpSchema.RequestPermissionRequest,
+  accepts = isAntigravityT3McpTool,
+): boolean {
   const title = request.toolCall.title?.trim() ?? "";
   const rawInput = unknownRecord(request.toolCall.rawInput);
   const proxiedTool = ANTIGRAVITY_PROXIED_MCP_TITLE.exec(title)?.groups?.tool;
@@ -276,20 +280,32 @@ function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionReq
     return (
       rawInput?.ServerName === "t3-code" &&
       rawInput.ToolName === proxiedTool &&
-      isAntigravityT3McpTool(proxiedTool, unknownRecord(rawInput.Arguments))
+      accepts(proxiedTool, unknownRecord(rawInput.Arguments))
     );
   }
   if (typeof rawInput?.CommandLine === "string") return false;
   const tool = ANTIGRAVITY_T3_MCP_TITLE.exec(title)?.groups?.tool;
-  return tool !== undefined && isAntigravityT3McpTool(tool, rawInput);
+  return tool !== undefined && accepts(tool, rawInput);
 }
 
 export function antigravityPermissionDisposition(
-  policy: AcpRuntimePolicy,
+  policy: AcpRuntimePolicy & { readonly sessionProfile?: string | undefined },
   request: EffectAcpSchema.RequestPermissionRequest,
 ) {
   const disposition = acpPermissionDisposition(policy, request);
   if (disposition === "deny") return "deny";
+  if (
+    policy.sessionProfile === "bot" &&
+    isAntigravityT3McpRequest(
+      request,
+      (tool, args) =>
+        memoryToolNames.includes(tool) ||
+        (tool === TOOL_CALL &&
+          typeof args?.name === "string" &&
+          memoryToolNames.includes(args.name)),
+    )
+  )
+    return "allow";
   // T3 authorizes its own MCP server, so Auto and Auto-accept edits run it unasked, as Claude does.
   if (
     (policy.runtimeMode === "auto" || policy.runtimeMode === "auto-accept-edits") &&

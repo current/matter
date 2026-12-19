@@ -44,7 +44,7 @@ export interface BotSystemPromptInput {
   readonly replyMode?: MatterBotReplyMode | undefined;
   /** Explicit offered tool names; when omitted, derived from `bot.grants` and `trigger`. */
   readonly offeredTools?: ReadonlySet<string> | undefined;
-  /** Include the inline `remember` clause (enabled in Slice 2 when `matter_bot_remember` is offered). */
+  /** Include the inline `remember` clause. */
   readonly rememberOffered?: boolean | undefined;
 }
 
@@ -152,7 +152,7 @@ function offeredToolClauses(
 
   if (offered.has("matter_bot_remember")) {
     clauses.push(
-      "Before you answer, save with matter_bot_remember every new or changed fact about the user, people they know, their work or decisions that will still hold next time, even a small personal detail mentioned only in passing or as part of the request. Then do the task. For a temporary instruction or state, set until to the last date it holds or the event that ends it. Skip pending work and one-time details unless asked. Never store passwords or credentials.",
+      "Before you answer, save with matter_bot_remember every new or changed fact about the user, people they know, their work or decisions that will still hold next time, even a small personal detail mentioned only in passing or as part of the request. Then do the task. Keep each recurring requirement with its subject and exact reference. For a temporary instruction or state, set until to the last date it holds or the event that ends it. Skip pending work and one-time details unless asked. Never store passwords or credentials. Each entry shows the date it was saved; work out relative dates from that. Remove a temporary entry as soon as the user lifts it or its event happens; dated ones drop out by themselves.",
     );
   }
 
@@ -262,7 +262,7 @@ export function buildBotSystemPrompt(input: BotSystemPromptInput): string {
   const replyMode = input.replyMode ?? input.bot.replyMode ?? "chat";
   const offered =
     input.offeredTools ??
-    offeredBotToolsForProfile(input.bot, trigger, input.rememberOffered === true);
+    offeredBotToolsForProfile(input.bot, trigger, input.rememberOffered !== false);
   return [
     MATTER_BOT_PLATFORM_INSTRUCTION,
     botIdentityInstruction(input.bot, trigger),

@@ -36,12 +36,7 @@ export const createRecallTables = Effect.fn("MatterBotRecall.createTables")(func
 const discussionThreads = `${MATTER_ROOM_THREAD_PREFIX}*`;
 
 /** The memory editor at a file's line (`part` is 0-based). */
-export const memoryLineLink = (
-  botId: string,
-  path: string,
-  part: number,
-  environmentId?: EnvironmentId,
-) =>
+const memoryLineLink = (botId: string, path: string, part: number, environmentId?: EnvironmentId) =>
   `/bots/matter/${encodeURIComponent(botId)}?tab=memory&file=${encodeURIComponent(path)}&line=${part + 1}${environmentId ? "&environmentId=" + encodeURIComponent(environmentId) : ""}`;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 const refresh = Effect.fn("MatterBotRecall.refresh")(function* (

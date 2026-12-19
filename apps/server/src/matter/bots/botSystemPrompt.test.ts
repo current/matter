@@ -67,7 +67,6 @@ describe("botSystemPrompt", () => {
       "<durable_memory>",
       "AGENTS.md",
       "matter_bot_desktop",
-      "matter_bot_remember",
       "A bot and a subagent are different.",
     ]) {
       expect(prompt).not.toContain(forbidden);

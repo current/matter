@@ -197,6 +197,18 @@ describe("Antigravity Auto", () => {
         toolCall: { toolCallId: "call-1", title, kind: "execute", rawInput },
         options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
       });
+      const supervised = { runtimeMode: "approval-required" as const, cwd: null };
+      const remember = request("Run mcp_t3-code_matter_bot_remember?");
+      expect(antigravityPermissionDisposition(supervised, remember)).toBe("ask");
+      expect(
+        antigravityPermissionDisposition({ ...supervised, sessionProfile: "bot" }, remember),
+      ).toBe("allow");
+      expect(
+        antigravityPermissionDisposition(
+          { ...supervised, sessionProfile: "bot" },
+          request("Run mcp_t3-code_delegate_task?"),
+        ),
+      ).toBe("ask");
       for (const t3Call of [
         request("Run mcp_t3-code_t3_thread_list?"),
         request("Run mcp_t3-code_tool_search?"),

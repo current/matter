@@ -799,7 +799,7 @@ function TurnCapRows({
             role="status"
           >{gt`Turns today (UTC) · ${{ progress }}`}</span>
         }
-        description={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines, memory upkeep and runs that later fail.`}
+        description={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines and runs that later fail.`}
         status={[
           reason,
           waiting && gt`Waiting routines keep their retry times. See Health for details.`,

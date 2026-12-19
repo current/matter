@@ -157,25 +157,24 @@ it.effect("keeps discussion history and personal memory separate while sharing t
         text: `<matter_bot>\nScout (@scout)\nReview releases\n</matter_bot>`,
       },
     ];
-    expect(yield* context(chat(discussion), run, undefined, incoming)).toEqual(role);
+    expect(yield* context(chat(discussion), run, incoming)).toEqual(role);
     expect(yield* context(chat(discussion), run)).toEqual(role);
     expect(yield* sql`SELECT source FROM matter_bot_sources`).toEqual([]);
     // A stale index from an earlier host must be pruned even if the message version still matches.
     yield* sql`INSERT INTO matter_bot_sources(bot,source,thread,version) VALUES (${bot.id},'message/room',${discussion},'now')`;
     yield* sql`INSERT INTO matter_bot_passages(source_id,part,text) SELECT id,0,'zircon discussion' FROM matter_bot_sources`;
     for (const id of [main, topic]) {
-      const entries = yield* context(chat(id), RunId.make("run:" + id), undefined, incoming);
+      const entries = yield* context(chat(id), RunId.make("run:" + id), incoming);
       const text = entries.map((entry) => entry.text).join("\n");
       for (const marker of [
         "private identity",
         "private memory",
-        "private journal",
         "topics/private.md",
         "zircon legacy",
         "zircon direct",
       ])
         expect(text).toContain(marker);
-      expect(text).not.toMatch(/discussion|sibling/);
+      expect(text).not.toMatch(/discussion|sibling|private journal/);
     }
     expect(
       yield* sql`SELECT thread FROM matter_bot_sources WHERE thread IN (${discussion},${sibling})`,
@@ -305,7 +304,6 @@ it.effect(
         const turn = context(
           { ...liveThreadShell(chat.id), lineage: chat.lineage, projectId: ProjectId.make("proj") },
           RunId.make(`run:${chat.id}`),
-          undefined,
           {
             id: chat.id === topic ? "incoming" : `incoming:${chat.id}`,
             text: "solenoid",

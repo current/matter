@@ -1,10 +1,5 @@
+import { botMemoryTools as memoryToolNames } from "../../matter/bots/memory/memoryBudget.ts";
 import { routineSpan } from "@t3tools/shared/observability";
-import {
-  claudeUpkeepAllows,
-  CLAUDE_MANAGED_MCP_PATH,
-  confineClaudeUpkeepQuery,
-  UPKEEP_REFUSAL,
-} from "../../matter/bots/claudeUpkeepGuard.ts";
 import { claudeMcpStartupEnvironment, claudeToolSearchOff } from "../../matter/claudeMcpStartup.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
@@ -2730,15 +2725,13 @@ export function makeClaudeQueryOptions(input: {
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   /**
-   * Memory upkeep: launch arguments' --permission-mode and --dangerously-skip-permissions don't
-   * apply, and the process is confined to the memory tools whatever Claude's settings allow.
+   * Unattended turns: launch arguments' --permission-mode and --dangerously-skip-permissions don't
+   * apply.
    */
   readonly ignoreLaunchPermissions?: boolean;
   readonly botScoped?: boolean;
   readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
   readonly botSystemPrompt?: string;
-  /** An admin's managed-mcp.json is on this host (see `CLAUDE_MANAGED_MCP_PATH`). */
-  readonly managedMcp?: boolean;
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
@@ -2882,7 +2875,11 @@ export function makeClaudeQueryOptions(input: {
         }),
     ...threadIdentity,
     ...(input.resumeSessionAt === undefined ? {} : { resumeSessionAt: input.resumeSessionAt }),
-    ...(input.allowedTools === undefined ? {} : { allowedTools: [...input.allowedTools] }),
+    ...(isBot
+      ? { allowedTools: [...new Set([...(input.allowedTools ?? []), ...botMemoryTools])] }
+      : input.allowedTools === undefined
+        ? {}
+        : { allowedTools: [...input.allowedTools] }),
     ...(input.disallowedTools === undefined ? {} : { disallowedTools: [...input.disallowedTools] }),
     ...(input.canUseTool === undefined ? {} : { canUseTool: input.canUseTool }),
     ...(input.allowDangerouslySkipPermissions === true
@@ -2987,9 +2984,7 @@ export function makeClaudeQueryOptions(input: {
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
   const withCwd = input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
-  return input.ignoreLaunchPermissions
-    ? confineClaudeUpkeepQuery(withCwd, CLAUDE_T3_MCP_SERVER, input.managedMcp === true)
-    : withCwd;
+  return withCwd;
 }
 
 /**
@@ -3064,6 +3059,7 @@ const CLAUDE_T3_MCP_SERVER = "t3-code";
 // request_secret can wait an hour; exceed Claude's default 60 s timeout.
 export const CLAUDE_T3_MCP_TOOL_TIMEOUT_MS = 65 * 60 * 1_000;
 
+const botMemoryTools = memoryToolNames.map((name) => `mcp__${CLAUDE_T3_MCP_SERVER}__${name}`);
 // allowedTools pre-approves calls; tools controls availability. Pre-approve T3 tools for headless modes,
 // limited to annotated read-only tools in read-only sandboxes.
 
@@ -4162,7 +4158,7 @@ export interface ClaudeRuntimeQueryPolicy {
   readonly allowedTools?: ReadonlyArray<string>;
   readonly allowDangerouslySkipPermissions?: true;
   readonly installPermissionCallback: boolean;
-  /** An unattended turn (memory upkeep): only its memory tools run, whatever settings allow. */
+  /** Unattended turns ignore launch permissions. */
   readonly ignoreLaunchPermissions?: true;
   /** Matter Orchestrate: tools taken from the lead, so it delegates edits instead. */
   readonly disallowedTools?: ReadonlyArray<string>;
@@ -4212,7 +4208,6 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
       ...(allowedTools === undefined ? {} : { allowedTools }),
       // Claude routes Plan-mode writes to the callback even in Auto or Full access.
       installPermissionCallback: true,
-      // Upkeep starts in the default mode (runModesFor), but its process is confined in any mode.
       ...(runtimePolicy.unattended === true ? { ignoreLaunchPermissions: true } : {}),
       ...(runtimePolicy.orchestrator === true
         ? { disallowedTools: MATTER_ORCHESTRATOR_DISALLOWED_TOOLS }
@@ -14718,16 +14713,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               toolUseID: callbackOptions.toolUseID,
             } satisfies PermissionResult;
           }
-          if (
-            context.input.runtimePolicy.unattended === true &&
-            !claudeUpkeepAllows(CLAUDE_T3_MCP_SERVER, toolName)
-          ) {
-            return {
-              behavior: "deny",
-              message: UPKEEP_REFUSAL,
-              toolUseID: callbackOptions.toolUseID,
-            } satisfies PermissionResult;
-          }
 
           const nativeRequestId = callbackOptions.toolUseID;
           const nativeToolInput = claudeNativeToolInputFromRecord(toolInput);
@@ -14872,9 +14857,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             } satisfies PermissionResult;
           }
 
-          // Upkeep's memory tools need nobody's approval, though a Claude `ask` rule sends them
-          // here: asking would only decline them, as nobody is there for upkeep.
-          if (!requiresClaudeApproval(context) || context.input.runtimePolicy.unattended === true) {
+          if (
+            !requiresClaudeApproval(context) ||
+            (context.input.runtimePolicy.sessionProfile === "bot" &&
+              botMemoryTools.includes(toolName))
+          ) {
             return {
               behavior: "allow",
               updatedInput: toolInput,
@@ -15809,9 +15796,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ? {}
               : {
                   ignoreLaunchPermissions: true,
-                  managedMcp: yield* fileSystem
-                    .exists(CLAUDE_MANAGED_MCP_PATH[yield* HostProcess.Platform] ?? "")
-                    .pipe(Effect.orElseSucceed(() => false)),
                 }),
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}

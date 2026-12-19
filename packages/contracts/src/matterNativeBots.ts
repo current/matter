@@ -15,13 +15,30 @@ import { ScopedThreadRef } from "./environment.ts";
 import { ProviderOptionSelections } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
-/**
- * What the bot's host sends for memory upkeep. A run is upkeep's only while its message still
- * says exactly this, under upkeep's message id: its host declines what such a run asks approval for.
- */
-export const MATTER_BOT_UPKEEP_PROMPT =
-  "Update MEMORY.md and topics from today's journal. Keep facts concise and preserve their sources.";
-
+export type MatterBotMemoryScope = "bot" | "shared";
+const fact = { content: TrimmedNonEmptyString, until: Schema.optionalKey(Schema.String) };
+export const MatterBotRememberOperation = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("add"), ...fact }),
+  Schema.Struct({ action: Schema.Literal("replace"), old_text: TrimmedNonEmptyString, ...fact }),
+  Schema.Struct({ action: Schema.Literal("remove"), old_text: TrimmedNonEmptyString }),
+]);
+export type MatterBotRememberOperation = typeof MatterBotRememberOperation.Type;
+export const MatterBotRememberRequest = Schema.Struct({
+  operations: Schema.Array(MatterBotRememberOperation).check(Schema.isMinLength(1)),
+  path: Schema.optionalKey(TrimmedNonEmptyString),
+  shared: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotRememberRequest = typeof MatterBotRememberRequest.Type;
+export const MatterBotRememberResult = Schema.Union([
+  Schema.Struct({
+    ok: Schema.Literal(true),
+    alreadySaved: Schema.optionalKey(Schema.Array(Schema.String)),
+    dropped: Schema.optionalKey(Schema.Array(Schema.String)),
+    droppedNote: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({ error: Schema.String, entries: Schema.Array(Schema.String) }),
+]);
+export type MatterBotRememberResult = typeof MatterBotRememberResult.Type;
 export const MatterBotAvatar = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("mascot"),
