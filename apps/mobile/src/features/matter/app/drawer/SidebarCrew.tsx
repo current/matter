@@ -3,7 +3,12 @@ import type { ReactNode } from "react";
 import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
-import { ConversationContent, conversationRow, useSelectionFill } from "./DrawerRows";
+import {
+  CONVERSATION_PRESSED,
+  ConversationContent,
+  conversationRow,
+  useConversationSelectionFill,
+} from "./DrawerRows";
 import { chatRowTime } from "./chatPreview";
 import { useBotModeContext } from "../botmode/useBotModeData";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
@@ -14,6 +19,7 @@ import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
+import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
 import { MatterColors, useAccessibilityTextSize, useMatterTint } from "../ui/tokens";
 import type { SidebarNav } from "./SidebarRail";
@@ -33,7 +39,7 @@ export function SidebarCrew({
 }) {
   const gt = useGT();
   const tint = useMatterTint();
-  const selectedFill = useSelectionFill();
+  const selectedFill = useConversationSelectionFill();
   const dark = useColorScheme() === "dark";
   const { data, rooms, online, labels } = useBotModeContext();
   const root = useMatterRootNavigation();
@@ -61,20 +67,10 @@ export function SidebarCrew({
     return count === undefined ? undefined : gt`${{ count }} bots`;
   };
   const bots = data.crew.slice(0, 4);
+  const hasMoreBots = data.crew.length > bots.length;
   const timeline = new Map(items.map((item) => [item.key, item]));
   return (
     <View>
-      <View style={[styles.line, { paddingHorizontal: edge, justifyContent: "flex-end" }]}>
-        <Pressable
-          accessibilityHint={gt`My bots`}
-          accessibilityRole="button"
-          onPress={onAll}
-          style={styles.line}
-        >
-          <Text style={{ color: dark ? "#ADBDFF" : "#35478B", fontSize: 14 }}>{gt`All bots`}</Text>
-          <MSymbol name="chevron.right" size={12} tintColor={tint} />
-        </Pressable>
-      </View>
       {bots.map((bot) => {
         const chat = bot.chat;
         const key = chatKey(chat);
@@ -103,7 +99,13 @@ export function SidebarCrew({
             }}
             style={({ pressed }) => [
               conversationRow,
-              { backgroundColor: selected || pressed ? selectedFill : "transparent" },
+              {
+                backgroundColor: selected
+                  ? selectedFill
+                  : pressed
+                    ? CONVERSATION_PRESSED
+                    : "transparent",
+              },
             ]}
           >
             <ConversationContent
@@ -111,7 +113,7 @@ export function SidebarCrew({
                 <MatterBotAvatar
                   avatar={bot.entry.bot.avatar}
                   identity={bot.entry.bot.id}
-                  size={42}
+                  size={46}
                   activity={bot.activity}
                   motion="static"
                 />
@@ -132,6 +134,25 @@ export function SidebarCrew({
           </Pressable>
         );
       })}
+      {hasMoreBots ? (
+        <Pressable
+          accessibilityHint={gt`My bots`}
+          accessibilityRole="button"
+          onPress={() => {
+            selectionHaptic();
+            onAll();
+          }}
+          style={({ pressed }) => [
+            styles.allBotsRow,
+            { paddingRight: edge, opacity: pressed ? 0.55 : 1 },
+          ]}
+        >
+          <MText variant="subheadline" color="secondaryLabel" style={styles.allBotsLabel}>
+            {gt`All bots`}
+          </MText>
+          <MSymbol name="chevron.right" size={11} weight="semibold" color="tertiaryLabel" />
+        </Pressable>
+      ) : null}
       {availableRooms.length > 1 ? (
         <AccessibleMenuView
           accessible
@@ -186,6 +207,7 @@ export function CrewFooter({
   const stacked = useAccessibilityTextSize();
   return (
     <View
+      pointerEvents="box-none"
       style={{ paddingLeft: edge, paddingRight: trailing, paddingBottom: bottom, paddingTop: 8 }}
     >
       <GlassControl radius={25} style={styles.bar}>
@@ -235,6 +257,14 @@ export function CrewFooter({
 
 const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 7 },
+  allBotsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 40,
+    gap: 5,
+    paddingLeft: 84,
+  },
+  allBotsLabel: { fontSize: 14, lineHeight: 19 },
   attention: {
     width: 13,
     height: 13,

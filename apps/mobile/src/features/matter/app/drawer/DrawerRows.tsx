@@ -7,6 +7,7 @@ import { part, plural, useGT, useLocale, useMessages } from "gt-react-native";
 import { memo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  DynamicColorIOS,
   PlatformColor,
   Pressable,
   StyleSheet,
@@ -80,6 +81,19 @@ const SELECTED_LIGHT = PlatformColor("systemFill");
 const SELECTED_DARK = PlatformColor("tertiarySystemFill");
 const PRESSED = PlatformColor("quaternarySystemFill");
 
+/** Subtle cool-neutral floating pill fills for Grok-style conversation rows. */
+const CONVERSATION_SELECTED_LIGHT = "rgba(0, 0, 0, 0.06)";
+const CONVERSATION_SELECTED_DARK = "rgba(255, 255, 255, 0.09)";
+export const CONVERSATION_PRESSED = DynamicColorIOS({
+  light: "rgba(0, 0, 0, 0.035)",
+  dark: "rgba(255, 255, 255, 0.055)",
+});
+/** Quiet timestamp tone — noticeably softer than secondaryLabel while staying legible on pills. */
+const CONVERSATION_TIME_INK = DynamicColorIOS({
+  light: "rgba(60, 60, 67, 0.46)",
+  dark: "rgba(235, 235, 245, 0.44)",
+});
+
 /** Accessible status inks (4.5:1+ on light and dark sidebar grounds). */
 function needsInk(dark: boolean): string {
   return dark ? "#FFBE38" : "#9A5200";
@@ -87,6 +101,11 @@ function needsInk(dark: boolean): string {
 /** The selection pill's fill: a step stronger in light, so it reads on the sidebar there too. */
 export function useSelectionFill() {
   return useColorScheme() === "dark" ? SELECTED_DARK : SELECTED_LIGHT;
+}
+
+/** Subtle floating selection pill fill for spacious conversation rows. */
+export function useConversationSelectionFill(): string {
+  return useColorScheme() === "dark" ? CONVERSATION_SELECTED_DARK : CONVERSATION_SELECTED_LIGHT;
 }
 
 /**
@@ -402,6 +421,123 @@ const NO_FAVICON = Atom.make<string | null>(null);
 const TILE_GLYPH = "#FFFFFF";
 const NO_PROJECT_TINT = PlatformColor("systemGray");
 
+interface SoftTileTone {
+  readonly lightBg: string;
+  readonly lightInk: string;
+  readonly lightBorder: string;
+  readonly darkBg: string;
+  readonly darkInk: string;
+  readonly darkBorder: string;
+}
+
+/** Calm soft-tinted circular badge tones for 46pt conversation rows (avoiding loud neon fills). */
+const ROUND_TILE_TONES: Readonly<Record<string, SoftTileTone>> = {
+  systemBlue: {
+    lightBg: "rgba(0, 122, 255, 0.11)",
+    lightInk: "#0066D6",
+    lightBorder: "rgba(0, 122, 255, 0.10)",
+    darkBg: "rgba(10, 132, 255, 0.20)",
+    darkInk: "#64B5FF",
+    darkBorder: "rgba(100, 181, 255, 0.16)",
+  },
+  systemTeal: {
+    lightBg: "rgba(48, 176, 199, 0.13)",
+    lightInk: "#0E7C90",
+    lightBorder: "rgba(48, 176, 199, 0.12)",
+    darkBg: "rgba(64, 200, 224, 0.20)",
+    darkInk: "#6ED8EC",
+    darkBorder: "rgba(110, 216, 236, 0.16)",
+  },
+  systemIndigo: {
+    lightBg: "rgba(88, 86, 214, 0.12)",
+    lightInk: "#4B48C4",
+    lightBorder: "rgba(88, 86, 214, 0.10)",
+    darkBg: "rgba(94, 92, 230, 0.22)",
+    darkInk: "#9390FF",
+    darkBorder: "rgba(147, 144, 255, 0.16)",
+  },
+  systemPurple: {
+    lightBg: "rgba(175, 82, 222, 0.12)",
+    lightInk: "#8F38BC",
+    lightBorder: "rgba(175, 82, 222, 0.10)",
+    darkBg: "rgba(191, 90, 242, 0.21)",
+    darkInk: "#D183FF",
+    darkBorder: "rgba(209, 131, 255, 0.16)",
+  },
+  systemGreen: {
+    lightBg: "rgba(52, 199, 89, 0.13)",
+    lightInk: "#1F8A3B",
+    lightBorder: "rgba(52, 199, 89, 0.12)",
+    darkBg: "rgba(48, 209, 88, 0.20)",
+    darkInk: "#62E082",
+    darkBorder: "rgba(98, 224, 130, 0.16)",
+  },
+  systemMint: {
+    lightBg: "rgba(0, 199, 190, 0.13)",
+    lightInk: "#0A857E",
+    lightBorder: "rgba(0, 199, 190, 0.12)",
+    darkBg: "rgba(99, 230, 226, 0.18)",
+    darkInk: "#7CEBE7",
+    darkBorder: "rgba(124, 235, 231, 0.15)",
+  },
+  systemCyan: {
+    lightBg: "rgba(50, 173, 230, 0.13)",
+    lightInk: "#0E78A8",
+    lightBorder: "rgba(50, 173, 230, 0.12)",
+    darkBg: "rgba(100, 210, 255, 0.19)",
+    darkInk: "#78D6FF",
+    darkBorder: "rgba(120, 214, 255, 0.16)",
+  },
+  systemOrange: {
+    lightBg: "rgba(255, 149, 0, 0.13)",
+    lightInk: "#B86200",
+    lightBorder: "rgba(255, 149, 0, 0.12)",
+    darkBg: "rgba(255, 159, 10, 0.20)",
+    darkInk: "#FFB84D",
+    darkBorder: "rgba(255, 184, 77, 0.16)",
+  },
+  systemYellow: {
+    lightBg: "rgba(235, 180, 0, 0.14)",
+    lightInk: "#996F00",
+    lightBorder: "rgba(235, 180, 0, 0.14)",
+    darkBg: "rgba(255, 214, 10, 0.19)",
+    darkInk: "#FFE066",
+    darkBorder: "rgba(255, 224, 102, 0.16)",
+  },
+  systemRed: {
+    lightBg: "rgba(255, 59, 48, 0.11)",
+    lightInk: "#C92A20",
+    lightBorder: "rgba(255, 59, 48, 0.10)",
+    darkBg: "rgba(255, 69, 58, 0.20)",
+    darkInk: "#FF7A70",
+    darkBorder: "rgba(255, 122, 112, 0.16)",
+  },
+  systemPink: {
+    lightBg: "rgba(255, 45, 85, 0.11)",
+    lightInk: "#C81E46",
+    lightBorder: "rgba(255, 45, 85, 0.10)",
+    darkBg: "rgba(255, 55, 95, 0.20)",
+    darkInk: "#FF7A96",
+    darkBorder: "rgba(255, 122, 150, 0.16)",
+  },
+  systemBrown: {
+    lightBg: "rgba(162, 132, 94, 0.14)",
+    lightInk: "#7A5B36",
+    lightBorder: "rgba(162, 132, 94, 0.14)",
+    darkBg: "rgba(172, 142, 104, 0.22)",
+    darkInk: "#D4B48C",
+    darkBorder: "rgba(212, 180, 140, 0.16)",
+  },
+  systemGray: {
+    lightBg: "rgba(142, 142, 147, 0.13)",
+    lightInk: "#636366",
+    lightBorder: "rgba(142, 142, 147, 0.12)",
+    darkBg: "rgba(142, 142, 147, 0.22)",
+    darkInk: "#AEAEB2",
+    darkBorder: "rgba(174, 174, 178, 0.16)",
+  },
+};
+
 function projectTint(project: EnvironmentProject): ColorValue {
   return PlatformColor(projectTileTint(project));
 }
@@ -413,6 +549,7 @@ export function ChatTile(props: {
   readonly round?: boolean;
 }) {
   const { project, size } = props;
+  const dark = useColorScheme() === "dark";
   const icon = project?.projectIcon ?? null;
   const url = useAtomValue(
     project === undefined || project.workspaceRoot == null || icon !== null
@@ -431,8 +568,67 @@ export function ChatTile(props: {
       : { width: size, height: size, borderRadius: size / 4 },
   ];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
-  // Favicons are too small to stay sharp at a Home row's size, so the round tile is the colour one.
-  if (project && (picked || (hasFavicon && !props.round))) {
+  if (props.round) {
+    if (project && picked) {
+      return (
+        <View style={[tile, styles.faviconRim]}>
+          <ProjectFavicon
+            environmentId={project.environmentId}
+            faviconPath={project.faviconPath}
+            projectIcon={project.projectIcon}
+            projectTitle={project.title}
+            workspaceRoot={project.workspaceRoot}
+            size={size}
+          />
+        </View>
+      );
+    }
+    if (project && hasFavicon) {
+      // Frame real favicons inside a crisp soft circular badge so small favicons stay sharp
+      // and light favicons never wash out into the sidebar ground.
+      return (
+        <View
+          style={[
+            tile,
+            styles.faviconRim,
+            { backgroundColor: dark ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.88)" },
+          ]}
+        >
+          <ProjectFavicon
+            environmentId={project.environmentId}
+            faviconPath={project.faviconPath}
+            projectIcon={project.projectIcon}
+            projectTitle={project.title}
+            workspaceRoot={project.workspaceRoot}
+            size={Math.round(size * 0.6)}
+          />
+        </View>
+      );
+    }
+    const tintName = project ? projectTileTint(project) : "systemGray";
+    const tone = ROUND_TILE_TONES[tintName] ?? ROUND_TILE_TONES.systemGray!;
+    const name: SFSymbol = project ? (projectTileSymbol(project) as SFSymbol) : "bubble.left.fill";
+    return (
+      <View
+        style={[
+          tile,
+          {
+            backgroundColor: dark ? tone.darkBg : tone.lightBg,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: dark ? tone.darkBorder : tone.lightBorder,
+          },
+        ]}
+      >
+        <MSymbol
+          name={name}
+          size={Math.round(size * 0.44)}
+          weight="medium"
+          tintColor={dark ? tone.darkInk : tone.lightInk}
+        />
+      </View>
+    );
+  }
+  if (project && (picked || hasFavicon)) {
     // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
     return (
       <View style={[tile, styles.faviconRim]}>
@@ -659,12 +855,13 @@ function previewInk(entry: DrawerChat, dark: boolean, tint: string): ColorValue 
 export const conversationRow = {
   flexDirection: "row",
   alignItems: "center",
-  gap: 10,
-  minHeight: 64,
-  paddingVertical: 10,
-  paddingHorizontal: 10,
-  marginHorizontal: 10,
-  borderRadius: 16,
+  gap: 14,
+  minHeight: 72,
+  paddingVertical: 13,
+  paddingHorizontal: 12,
+  marginHorizontal: 12,
+  marginVertical: 1,
+  borderRadius: 19,
   borderCurve: "continuous",
 } as const;
 
@@ -680,12 +877,11 @@ export function ConversationContent(props: {
 }) {
   const stacked = useAccessibilityTextSize();
   const time = useChatRowTimeText(props.time);
-  const muted = useColorScheme() === "dark" ? "#BEBEC6" : "#54545D";
   const meta = (
     <>
       {props.badge}
       {time ? (
-        <MText variant="caption1" tabular numberOfLines={1} style={{ color: muted }}>
+        <MText variant="footnote" tabular numberOfLines={1} style={styles.conversationTime}>
           {time}
         </MText>
       ) : null}
@@ -695,24 +891,28 @@ export function ConversationContent(props: {
     <>
       <View>
         {props.avatar}
-        <View style={{ position: "absolute", bottom: 0, right: -1 }}>{props.status}</View>
+        {props.status ? <View style={styles.conversationStatus}>{props.status}</View> : null}
       </View>
       <View style={styles.body}>
-        <View style={styles.titleLine}>
+        <View style={styles.conversationTitleLine}>
           <MText
-            variant="subheadline"
-            weight={props.unread ? "700" : "600"}
+            variant="body"
+            weight={props.unread ? "600" : "400"}
             numberOfLines={stacked ? 3 : 1}
-            style={[styles.label, { fontSize: 16 }]}
+            style={[styles.label, styles.conversationTitle]}
           >
             {props.title}
           </MText>
           {!stacked ? meta : null}
         </View>
         <MText
-          variant="footnote"
+          variant="subheadline"
+          color="secondaryLabel"
           numberOfLines={stacked ? 3 : 1}
-          style={{ color: props.detailColor ?? muted, marginTop: 3 }}
+          style={[
+            styles.conversationPreview,
+            props.detailColor ? { color: props.detailColor } : undefined,
+          ]}
         >
           {props.preview}
         </MText>
@@ -739,6 +939,7 @@ function DrawerChatRowView(props: {
   const stacked = useAccessibilityTextSize();
   const tint = useMatterTint();
   const selectedFill = useSelectionFill();
+  const conversationSelectedFill = useConversationSelectionFill();
   const [menuOpen, setMenuOpen] = useState(false);
   const accessibilityLabel = useChatAccessibilityLabel(props.entry);
   const hasSubagentPill =
@@ -816,10 +1017,16 @@ function DrawerChatRowView(props: {
             <View
               style={[
                 styles.chatPill,
-                props.messenger && { borderRadius: 16 },
+                props.messenger && { borderRadius: 19 },
                 props.outline && { left: pillLeft, top: 1.5, bottom: 1.5, borderRadius: 10 },
                 {
-                  backgroundColor: pressed || !props.selected ? PRESSED : selectedFill,
+                  backgroundColor: props.messenger
+                    ? pressed && !props.selected
+                      ? CONVERSATION_PRESSED
+                      : conversationSelectedFill
+                    : pressed || !props.selected
+                      ? PRESSED
+                      : selectedFill,
                 },
               ]}
             />
@@ -875,7 +1082,7 @@ function DrawerChatRowView(props: {
               preview={preview ?? props.project?.title ?? gt`No Project`}
               time={props.entry.time}
               unread={item.unread}
-              avatar={<ChatTile project={props.project} size={42} round />}
+              avatar={<ChatTile project={props.project} size={46} round />}
               status={<ChatStatusMark entry={props.entry} size={10} />}
               badge={
                 <>
@@ -1081,6 +1288,17 @@ const styles = StyleSheet.create({
   rowTile: { alignSelf: "center", marginRight: TILE_GAP },
   rowTileTop: { marginRight: TILE_GAP },
   titleLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  conversationTitleLine: { flexDirection: "row", alignItems: "center", gap: 8 },
+  conversationTitle: { fontSize: 17, lineHeight: 21 },
+  conversationPreview: { fontSize: 15, lineHeight: 20, marginTop: 3.5 },
+  conversationTime: {
+    flexShrink: 0,
+    fontSize: 13,
+    lineHeight: 18,
+    paddingTop: 1,
+    color: CONVERSATION_TIME_INK,
+  },
+  conversationStatus: { position: "absolute", bottom: -1, right: -1 },
   detailLine: { flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 1 },
   stackedMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },

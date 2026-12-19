@@ -381,9 +381,7 @@ export function MatterDrawer() {
       <MSymbol name="xmark.circle.fill" size={13 * glyphScale} tintColor={tint} />
     </Pressable>
   ) : null;
-  const crewNavs = columnNavs.filter(
-    (nav) => !["BotsTab", "UsageTab", "ArchivedTab"].includes(nav.key),
-  );
+  const crewNavs = columnNavs.filter((nav) => !["UsageTab", "ArchivedTab"].includes(nav.key));
   const footer: SidebarNav[] = [
     {
       key: "group",
@@ -411,12 +409,15 @@ export function MatterDrawer() {
       </AccessibleMenuView>
     ) : null;
   const capsule = !crew && !barHoldsNewChat;
-  // The list runs to the bottom edge, keeping only the inset the system reports there, and room
-  // for the New chat capsule where it floats. In the Duo's tabletop pose it ends at the crease,
-  // and New chat joins the page's bar under it.
-  const listBottom = crew ? 16 : deck > 0 ? 8 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
   const floor = Math.max(12, insets.bottom);
   const crewFoot = deck > 0 ? deck + 8 : railFoot;
+  // The list runs to the bottom edge, keeping only the inset the system reports there, and room
+  // for the floating bottom bar/capsule so the last row scrolls completely clear above it.
+  const listBottom = crew
+    ? crewFoot + 74
+    : deck > 0
+      ? 8
+      : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
 
   return (
     <>
@@ -492,12 +493,12 @@ export function MatterDrawer() {
           renderScrollComponent={NativeScrollView}
           scrollsToTop={!statusBand}
           data={noChats ? [] : entries}
-          estimatedItemSize={pushes ? 64 : 42}
+          estimatedItemSize={pushes ? 74 : 42}
           onScrollBeginDrag={closeOpenChatRow}
           extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}`}
           recycleItems={false}
           keyExtractor={(entry) => entry.key}
-          contentContainerStyle={{ paddingBottom: listBottom }}
+          contentContainerStyle={{ paddingTop: pushes ? 14 : 4, paddingBottom: listBottom }}
           style={[styles.fill, { marginRight: crease, marginBottom: crew ? 0 : deck }]}
           ListHeaderComponent={
             <>
@@ -533,7 +534,7 @@ export function MatterDrawer() {
                 return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
               })}
               {crew && pushes ? (
-                <View style={[styles.crewDivider, { marginHorizontal: edge, marginVertical: 8 }]} />
+                <View style={[styles.crewDivider, { marginHorizontal: 24, marginVertical: 10 }]} />
               ) : crew ? (
                 <>
                   <View style={[styles.crewDivider, { marginHorizontal: edge }]} />
@@ -690,35 +691,45 @@ export function MatterDrawer() {
           }}
         />
         {crew ? (
-          <View style={styles.fadeAnchor}>
-            <View
-              pointerEvents="none"
-              style={[
-                styles.softEdge,
-                { bottom: 0, right: crease, experimental_backgroundImage: palette.sidebarFade },
-              ]}
-            />
-          </View>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.edgeFade,
+              {
+                bottom: 0,
+                right: crease,
+                height: crewFoot + 114,
+                experimental_backgroundImage: palette.sidebarFootFade,
+              },
+            ]}
+          />
         ) : null}
         {bulk.selectionMode ? (
-          <View style={{ paddingHorizontal: 8, marginRight: crease, paddingBottom: crewFoot }}>
+          <View
+            style={[
+              styles.floatingFoot,
+              { paddingHorizontal: 8, marginRight: crease, paddingBottom: crewFoot },
+            ]}
+          >
             {bulk.selectionBar}
           </View>
         ) : crew ? (
-          <CrewFooter
-            edge={edge}
-            trailing={trailing}
-            items={footer}
-            bottom={crewFoot}
-            controls={
-              pushes ? (
-                <>
-                  {filterButton}
-                  {more}
-                </>
-              ) : null
-            }
-          />
+          <View pointerEvents="box-none" style={styles.floatingFoot}>
+            <CrewFooter
+              edge={edge}
+              trailing={trailing}
+              items={footer}
+              bottom={crewFoot}
+              controls={
+                pushes ? (
+                  <>
+                    <View style={styles.footerSlot}>{filterButton}</View>
+                    {more ? <View style={styles.footerSlot}>{more}</View> : null}
+                  </>
+                ) : null
+              }
+            />
+          </View>
         ) : deck > 0 ? (
           // Rows scrolling down to the crease fade out there instead of being cut.
           <View
@@ -913,7 +924,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: MatterColors.separator,
     marginTop: 14,
-    opacity: 0.65,
+    opacity: 0.45,
   },
   crewSectionBar: {
     flexDirection: "row",
@@ -937,10 +948,12 @@ const styles = StyleSheet.create({
   },
   filterChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   capsuleSlot: { position: "absolute" },
+  floatingFoot: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  footerSlot: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
   edgeFade: { position: "absolute", left: 0, height: TABLETOP_EDGE_FADE },
   /** Takes no layout, so a soft edge can hang off it over the list beside it. */
   fadeAnchor: { height: 0, zIndex: 1 },
-  softEdge: { position: "absolute", left: 0, height: 18 },
+  softEdge: { position: "absolute", left: 0, height: 22 },
   capsule: {
     minHeight: CAPSULE_HEIGHT,
     flexDirection: "row",

@@ -21,8 +21,11 @@ const LIGHT = {
   sceneFade: "linear-gradient(180deg, rgba(242,242,247,0) 0%, rgba(242,242,247,1) 100%)",
   /** The same over the sidebar's ground, where its list ends above the tabletop crease. */
   sidebarFade: "linear-gradient(180deg, rgba(242,242,247,0) 0%, rgba(242,242,247,1) 100%)",
+  /** Smooth bottom dissolve above the floating Liquid Glass filter capsule. */
+  sidebarFootFade:
+    "linear-gradient(180deg, rgba(242,242,247,0) 0%, rgba(242,242,247,0.52) 26%, rgba(242,242,247,0.95) 46%, rgba(242,242,247,1) 60%)",
   /** Rows scrolling up under the sidebar's header fade out there. */
-  sidebarFadeTop: "linear-gradient(0deg, rgba(242,242,247,0) 0%, rgba(242,242,247,1) 70%)",
+  sidebarFadeTop: "linear-gradient(0deg, rgba(242,242,247,0) 0%, rgba(242,242,247,1) 75%)",
 } as const;
 
 const DARK: { readonly [Key in keyof typeof LIGHT]: string } = {
@@ -37,7 +40,9 @@ const DARK: { readonly [Key in keyof typeof LIGHT]: string } = {
     "0px 6px 14px rgba(0,0,0,0.45), inset 0px 0px 0px 0.75px rgba(255,255,255,0.12), inset 0px 1px 0px rgba(255,255,255,0.06)",
   sceneFade: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 100%)",
   sidebarFade: "linear-gradient(180deg, rgba(28,28,30,0) 0%, rgba(28,28,30,1) 100%)",
-  sidebarFadeTop: "linear-gradient(0deg, rgba(28,28,30,0) 0%, rgba(28,28,30,1) 70%)",
+  sidebarFootFade:
+    "linear-gradient(180deg, rgba(28,28,30,0) 0%, rgba(28,28,30,0.52) 26%, rgba(28,28,30,0.95) 46%, rgba(28,28,30,1) 60%)",
+  sidebarFadeTop: "linear-gradient(0deg, rgba(28,28,30,0) 0%, rgba(28,28,30,1) 75%)",
 };
 
 export type ShellPalette = typeof DARK;
