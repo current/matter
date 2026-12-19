@@ -23,9 +23,13 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+let passive = false;
 contextBridge.exposeInMainWorld("matterIsland", {
   onSnapshot: (listener: (snapshot: IslandSnapshot) => void) =>
-    subscribe(ISLAND_SNAPSHOT_CHANNEL, listener),
+    subscribe<IslandSnapshot>(ISLAND_SNAPSHOT_CHANNEL, (snapshot) => {
+      passive = !!snapshot.voiceSession?.global;
+      listener(snapshot);
+    }),
   onCommand: (listener: (command: IslandWindowCommand) => void) =>
     subscribe(ISLAND_EXPAND_REQUEST_CHANNEL, listener),
   onDisplayMetrics: (listener: (metrics: IslandDisplayMetrics) => void) =>
@@ -38,11 +42,11 @@ contextBridge.exposeInMainWorld("matterIsland", {
   },
   /** Keys the island without activating Matter, so the current app keeps its Space. */
   focusWindow: () => {
-    ipcRenderer.send(ISLAND_FOCUS_WINDOW_CHANNEL);
+    if (!passive) ipcRenderer.send(ISLAND_FOCUS_WINDOW_CHANNEL);
   },
   /** Gives keyboard focus back to the app the user was in. */
   releaseFocus: () => {
-    ipcRenderer.send(ISLAND_RELEASE_FOCUS_CHANNEL);
+    if (!passive) ipcRenderer.send(ISLAND_RELEASE_FOCUS_CHANNEL);
   },
   showContextMenu: () => {
     ipcRenderer.send(ISLAND_CONTEXT_MENU_CHANNEL);

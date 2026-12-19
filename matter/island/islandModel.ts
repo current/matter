@@ -332,7 +332,7 @@ export function islandModelRuntime() {
       readonly orbPanel?: boolean;
     },
   ): IslandVoiceSize {
-    if (input.hover || input.pinned) return "expanded";
+    if (view.origin === "global" || input.hover || input.pinned) return "expanded";
     if (input.orbPanel && !input.mainWindowFocused) return "compact";
     const state = view.state;
     if (
@@ -360,7 +360,8 @@ export function islandModelRuntime() {
     nowMs: number,
   ): { readonly hold: IslandVoiceHold | null; readonly wakeAt: number | null } {
     if (!next) return { hold: null, wakeAt: null };
-    if (!hold) return { hold: { session: next, since: nowMs }, wakeAt: null };
+    if (!hold || next.global || hold.session.global)
+      return { hold: { session: next, since: nowMs }, wakeAt: null };
     if (hold.session.view.state === next.view.state) {
       return { hold: { session: next, since: hold.since }, wakeAt: null };
     }
@@ -388,7 +389,8 @@ export function islandModelRuntime() {
    * draws nothing, as the in-chat strip's resting meter doesn't.
    */
   function voiceWaveLive(view: VoiceSessionView, reducedMotion: boolean): boolean {
-    if (reducedMotion) return false;
+    if (reducedMotion || (view.origin === "global" && (view.muted || view.level <= 0)))
+      return false;
     if (view.state === "speaking") return true;
     return view.state === "user-speaking" && !view.muted;
   }

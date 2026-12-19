@@ -1,3 +1,11 @@
+import type {
+  MatterGlobalVoiceActionRequest,
+  MatterGlobalVoiceActionCancel,
+  MatterGlobalVoiceActionResult,
+  MatterGlobalVoiceProgress,
+  MatterGlobalVoiceStart,
+  MatterGlobalVoiceCapabilities,
+} from "../../packages/contracts/src/matterGlobalVoice.ts";
 // Voice Mode runtime wire formats, shared by the native helper's stdio, Electron main and the server.
 // Times are epoch milliseconds with sub-millisecond precision: every process sits on the same Mac,
 // so the wall clock is the one shared clock and no offsets are exchanged.
@@ -41,6 +49,8 @@ export interface VoiceNativeAction {
 
 /** Helper → main. */
 export type VoiceHelperEvent =
+  | { readonly type: "escape"; readonly sessionId: string }
+  | { readonly type: "escape-support"; readonly sessionId: string; readonly supported: boolean }
   | {
       readonly type: "hello";
       readonly version: string;
@@ -85,7 +95,12 @@ export type VoiceHelperEvent =
       readonly stallMs?: number;
     }
   /** About 15 Hz while capturing or playing, for the Siri wave. */
-  | { readonly type: "level"; readonly input: number; readonly output: number }
+  | {
+      readonly type: "level";
+      readonly input: number;
+      readonly output: number;
+      readonly playedMs?: number;
+    }
   | {
       readonly type: "action-result";
       readonly id: string;
@@ -99,6 +114,7 @@ export type VoiceHelperEvent =
 
 /** Main → helper. */
 export type VoiceHelperCommand =
+  | { readonly type: "escape-session"; readonly sessionId: string | null }
   | {
       readonly type: "config";
       readonly hotkey: VoiceHotkeyMode;
@@ -121,13 +137,14 @@ export type VoiceHelperCommand =
 
 /** Main → server over the runtime WebSocket: mic PCM as binary frames, plus these. */
 export type VoiceRuntimeClientMessage =
-  | {
+  | MatterGlobalVoiceActionResult
+  | ({
       readonly type: "start";
       readonly mode: "handsfree" | "ptt";
       /** Installed app names from the helper, for keyterms and command matching. */
       readonly apps: ReadonlyArray<string>;
       readonly activeThreadId?: string | null;
-    }
+    } & (MatterGlobalVoiceStart | { readonly origin?: "thread" }))
   | { readonly type: "ptt-end"; readonly at: number }
   /** The helper's local VAD heard speech begin; far earlier than the first transcript. */
   | { readonly type: "speech-start"; readonly at: number }
@@ -153,9 +170,13 @@ export type VoiceRuntimeClientMessage =
 export type VoiceTurnState = "listening" | "thinking" | "speaking" | "done" | "cancelled";
 
 /** Server → main: reply PCM as binary frames (`u32 LE turnId` + PCM), plus these. */
-export type VoiceRuntimeServerMessage =
+export type VoiceRuntimeServerMessage = (
+  | MatterGlobalVoiceActionRequest
+  | MatterGlobalVoiceActionCancel
+  | MatterGlobalVoiceProgress
   | {
       readonly type: "ready";
+      readonly capabilities?: MatterGlobalVoiceCapabilities;
       readonly at: number;
       readonly sttReadyAt: number;
       readonly ttsReadyAt: number;
@@ -213,7 +234,8 @@ export type VoiceRuntimeServerMessage =
       readonly model: string | null;
       readonly costUsd: number | null;
     }
-  | { readonly type: "error"; readonly message: string; readonly fatal: boolean };
+  | { readonly type: "error"; readonly message: string; readonly fatal: boolean }
+) & { readonly sessionId?: string };
 
 /** Electron main → renderer: what the Voice Mode surfaces draw. */
 export type VoiceBridgeStatus = "idle" | "connecting" | "listening" | "thinking" | "speaking";
@@ -249,7 +271,12 @@ export type VoiceBridgeEvent =
   /** The user cut in and the reply stopped; the next transcript ends it. */
   | { readonly type: "interrupted" }
   | { readonly type: "mic-permission"; readonly permission: "granted" | "denied" | "undetermined" }
-  | { readonly type: "level"; readonly input: number; readonly output: number }
+  | {
+      readonly type: "level";
+      readonly input: number;
+      readonly output: number;
+      readonly playedMs?: number;
+    }
   | {
       readonly type: "confirm";
       readonly text: string;

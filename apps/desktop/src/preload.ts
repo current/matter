@@ -109,6 +109,22 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
+let globalSession: string | null = null;
+ipcRenderer.on("desktop:voice-runtime-event", (_event, event: unknown) => {
+  if (
+    !event ||
+    typeof event !== "object" ||
+    !("type" in event) ||
+    !("sessionId" in event) ||
+    typeof event.sessionId !== "string"
+  )
+    return;
+  if (event.type === "starting" && "origin" in event && event.origin === "global") {
+    globalSession = event.sessionId;
+    void ipcRenderer.invoke("desktop:voice-orb-panel-sync", null);
+  } else if (event.type === "global-ended" && event.sessionId === globalSession)
+    globalSession = null;
+});
 contextBridge.exposeInMainWorld("desktopBridge", {
   connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
@@ -629,7 +645,17 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     },
   },
   voiceOrbPanel: {
-    sync: (snapshot) => ipcRenderer.invoke("desktop:voice-orb-panel-sync", snapshot),
+    sync: (snapshot) =>
+      ipcRenderer.invoke(
+        "desktop:voice-orb-panel-sync",
+        globalSession ||
+          (snapshot &&
+            typeof snapshot === "object" &&
+            "origin" in snapshot &&
+            snapshot.origin === "global")
+          ? null
+          : snapshot,
+      ),
     onAction: (listener) => {
       const wrapped = (_event: Electron.IpcRendererEvent, action: unknown) => listener(action);
       ipcRenderer.on("desktop:voice-orb-panel-action", wrapped);

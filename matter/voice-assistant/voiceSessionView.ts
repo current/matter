@@ -1,3 +1,4 @@
+import type { MatterGlobalVoicePresentation } from "../../packages/contracts/src/matterGlobalVoice.ts";
 // One state model for every Voice Mode surface (the Island panel, the in-chat bar, the web pill).
 // Each state has a text label, so colour and motion are never the only signal.
 
@@ -21,6 +22,7 @@ export interface VoiceSessionApproval {
 }
 
 export interface VoiceSessionView {
+  readonly origin?: "global" | "thread";
   readonly state: VoiceSessionState;
   /** Your words: live while you speak, then the last thing you said. */
   readonly userCaption: string;
@@ -141,5 +143,33 @@ export function deriveVoiceSessionView(input: VoiceSessionInput): VoiceSessionVi
         : state === "user-speaking"
           ? input.inputLevel
           : 0,
+  };
+}
+
+export function globalVoiceSessionView(voice: MatterGlobalVoicePresentation): VoiceSessionView {
+  const speaking = voice.state === "speaking";
+  const state =
+    voice.state === "error"
+      ? "error"
+      : speaking
+        ? "speaking"
+        : voice.state === "listening"
+          ? voice.level > 0
+            ? "user-speaking"
+            : "listening"
+          : "thinking";
+  return {
+    origin: "global",
+    state,
+    userCaption: speaking ? "" : voice.caption,
+    assistantCaption: speaking ? voice.caption : "",
+    detail: voice.actionPill,
+    approval: null,
+    pendingLaunch: false,
+    launchTarget: null,
+    speaking,
+    muted: voice.muted,
+    mode: voice.inputMode === "ptt" ? "ptt" : "handsfree",
+    level: voice.muted ? 0 : voice.level,
   };
 }

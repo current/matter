@@ -1,16 +1,27 @@
 // oxlint-disable effecttsgo/global-fetch -- The bridge's connect callback runs outside Effect, from the helper's hotkey.
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
+import {
+  isModifierPairShortcut,
+  MatterGlobalVoiceCommand,
+  PRIMARY_LOCAL_ENVIRONMENT_ID,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Electron from "electron";
 
 import {
   createVoiceRuntimeBridge,
   type VoiceBridgeEvent,
 } from "../../../../matter/voice-assistant/runtimeBridge.ts";
+import { DesktopSnapShot } from "../snapShot/DesktopSnapShot.ts";
+import { toElectronAccelerator } from "../snapShot/snapShot.ts";
+import { createDesktopGlobalVoice } from "./DesktopGlobalVoice.ts";
+import { DesktopIsland } from "../island/DesktopIsland.ts";
+import { ElectronWindow } from "../electron/ElectronWindow.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopLocalEnvironmentAuth from "../backend/DesktopLocalEnvironmentAuth.ts";
@@ -68,6 +79,8 @@ export const layer = Layer.effectDiscard(
       );
       Electron.ipcMain.handle(VOICE_RUNTIME_COMMAND_CHANNEL, () => ({
         available: false,
+        ok: false,
+        error: "Install the Matter voice helper to enable Global Voice Mode.",
         status: null,
       }));
       yield* Effect.addFinalizer(() =>
@@ -125,32 +138,126 @@ export const layer = Layer.effectDiscard(
       Electron.BrowserWindow.getAllWindows().forEach(mute);
       Electron.app.on("browser-window-created", (_event, window) => mute(window));
     }
+    const island = yield* (yield* DesktopIsland).globalVoice;
+    const random = yield* SecureRandom.SecureRandom;
+    const sessionPrefix = yield* random.uuidV4().pipe(Effect.orDie);
+    let sequence = 0;
+    const windows = yield* ElectronWindow;
+    const snapShot = yield* DesktopSnapShot;
+    const micAccess = () => {
+      if (testMicDenied) return false;
+      const status = Electron.systemPreferences.getMediaAccessStatus("microphone");
+      if (status === "granted") return true;
+      if (status !== "not-determined") return false;
+      return Electron.systemPreferences.askForMediaAccess("microphone").catch(() => false);
+    };
+    let owner: Electron.WebContents | null = null;
     const bridge = createVoiceRuntimeBridge({
       helperPath,
       connect,
       ...(testInject ? { inject: testInject } : {}),
       silentOutput: testSilent,
-      // The Island panel floats on top; only a focused main window shows the chat.
-      toggleMode: () => {
-        const focused = Electron.BrowserWindow.getFocusedWindow();
-        return focused !== null && !focused.isAlwaysOnTop() ? "handsfree" : "ptt";
-      },
-      micAccess: () => {
-        if (testMicDenied) return false;
-        const status = Electron.systemPreferences.getMediaAccessStatus("microphone");
-        if (status === "granted") return true;
-        if (status !== "not-determined") return false;
-        return Electron.systemPreferences.askForMediaAccess("microphone").catch(() => false);
-      },
-      // The hotkey's session shows in the notch Island (the renderer opens it and the Island draws
-      // it), never by bringing the main window forward or switching Spaces.
+      hotkey: "off",
+      micAccess,
+      onGesture: (kind) => globalVoice.gesture(kind),
+      onGlobalEvent: (sessionId, event) => globalVoice.onEvent(sessionId, event),
       onEvent: broadcast,
       log: (message, data) => void runPromise(Effect.logInfo(message, data ?? {})),
     });
 
-    const onCommand = (_event: Electron.IpcMainInvokeEvent, raw: unknown) => {
+    const globalVoice = createDesktopGlobalVoice({
+      bridge,
+      nextId: () => sessionPrefix + "-" + ++sequence,
+      registry: Electron.globalShortcut,
+      present: island.setGlobalVoice,
+      island: island.settings,
+      open: island.openVoiceThread,
+      settings: () => void Electron.shell.openExternal(MIC_PRIVACY_SETTINGS_URL),
+      host: (event) => {
+        if (owner && !owner.isDestroyed()) owner.send(VOICE_RUNTIME_EVENT_CHANNEL, event);
+      },
+    });
+    island.attachGlobalVoice(globalVoice);
+    const detach = () => {
+      owner?.removeListener("destroyed", detach);
+      owner?.removeListener("render-process-gone", detach);
+      owner?.removeListener("did-start-navigation", navigation);
+      owner = null;
+      globalVoice.dispose();
+    };
+    function navigation(_event: Electron.Event, _url: string, inPlace: boolean, main: boolean) {
+      if (main && !inPlace) detach();
+    }
+    const suspended = new Set<string>();
+    const suspend = (reason: string) => {
+      suspended.add(reason);
+      globalVoice.suspend();
+    };
+    const resume = (reason: string) => {
+      suspended.delete(reason);
+      if (!suspended.size) globalVoice.resume();
+    };
+    const sleep = () => suspend("sleep");
+    const wake = () => resume("sleep");
+    const lock = () => suspend("lock");
+    const unlock = () => resume("lock");
+    Electron.powerMonitor
+      .on("suspend", sleep)
+      .on("resume", wake)
+      .on("lock-screen", lock)
+      .on("unlock-screen", unlock);
+    const decode = Schema.decodeUnknownOption(MatterGlobalVoiceCommand);
+    const onCommand = async (event: Electron.IpcMainInvokeEvent, raw: unknown) => {
       if (typeof raw !== "object" || raw === null) return null;
+      if ("type" in raw && typeof raw.type === "string" && raw.type.startsWith("global-")) {
+        const decoded = decode(raw);
+        const [windowOption, capture] = await Promise.all([
+          runPromise(windows.main),
+          runPromise(snapShot.state),
+        ]);
+        const main = Option.getOrNull(windowOption);
+        if (
+          !main ||
+          main.isDestroyed() ||
+          main.webContents !== event.sender ||
+          event.senderFrame !== event.sender.mainFrame ||
+          Option.isNone(decoded)
+        )
+          return { ok: false, error: "Invalid Global Voice Mode request." };
+        const command = decoded.value;
+        if (command.type === "global-request-permission") return micAccess();
+        if (command.type === "global-configure") {
+          if (owner !== event.sender) {
+            detach();
+            owner = event.sender;
+            owner.once("destroyed", detach);
+            owner.once("render-process-gone", detach);
+            owner.on("did-start-navigation", navigation);
+          }
+          if (capture.shortcutRegistered && !isModifierPairShortcut(capture.shortcut)) {
+            return globalVoice.configure({
+              ...command,
+              reserved: [...(command.reserved ?? []), toElectronAccelerator(capture.shortcut)],
+            });
+          }
+          return globalVoice.configure(command);
+        }
+        if (event.sender !== owner) return false;
+        if (command.type === "global-microphone") {
+          globalVoice.microphone(command.busy);
+          return true;
+        }
+        return globalVoice.result(command);
+      }
       const command = raw as VoiceRuntimeCommand;
+      if (globalVoice.active && command.type !== "status" && command.type !== "open-mic-settings") {
+        if (command.type === "start")
+          event.sender.send(VOICE_RUNTIME_EVENT_CHANNEL, {
+            type: "error",
+            message: "End Global Voice Mode first.",
+          });
+        return null;
+      }
       switch (command.type) {
         case "start":
           bridge.start({
@@ -185,6 +292,13 @@ export const layer = Layer.effectDiscard(
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         Electron.ipcMain.removeHandler(VOICE_RUNTIME_COMMAND_CHANNEL);
+        Electron.powerMonitor
+          .removeListener("suspend", sleep)
+          .removeListener("resume", wake)
+          .removeListener("lock-screen", lock)
+          .removeListener("unlock-screen", unlock);
+        detach();
+        island.attachGlobalVoice(null);
         bridge.dispose();
       }),
     );

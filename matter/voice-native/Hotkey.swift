@@ -30,6 +30,9 @@ final class Hotkey: @unchecked Sendable {
   private(set) var mechanism = Mechanism.off
   private let queue = DispatchQueue(label: "matter-voice.hotkey", qos: .userInteractive)
   private let emit: (String, Double) -> Void
+  private var escapeSession: String?
+  private var escapeWriter: Writer?
+  private var escapeTimer: DispatchSourceTimer?
   private var enabled = false
   private var state = State.idle
   private var holdTimer: DispatchSourceTimer?
@@ -68,6 +71,32 @@ final class Hotkey: @unchecked Sendable {
       case .off:
         break
       }
+    }
+  }
+
+  func watchEscape(session: String?, writer: Writer) {
+    queue.async { [self] in
+      escapeTimer?.cancel()
+      escapeTimer = nil
+      escapeSession = session
+      escapeWriter = session == nil ? nil : writer
+      setKeyTapEnabled(isPressedOrHolding)
+      guard let session else { return }
+      let canPoll = mechanism != .off && CGPreflightListenEventAccess()
+      writer.send(["type": "escape-support", "sessionId": session, "supported": keyTap != nil || canPoll])
+      guard keyTap == nil && canPoll else { return }
+      var down = CGEventSource.keyState(.combinedSessionState, key: 53)
+      let timer = DispatchSource.makeTimerSource(queue: queue)
+      timer.schedule(deadline: .now(), repeating: .milliseconds(16))
+      timer.setEventHandler { [weak self] in
+        let next = CGEventSource.keyState(.combinedSessionState, key: 53)
+        if next && !down && self?.escapeSession == session {
+          writer.send(["type": "escape", "sessionId": session])
+        }
+        down = next
+      }
+      escapeTimer = timer
+      timer.resume()
     }
   }
 
@@ -168,7 +197,7 @@ final class Hotkey: @unchecked Sendable {
         eventsOfInterest: CGEventMask(1 << CGEventType.flagsChanged.rawValue), callback: hotkeyTapCallback,
         userInfo: refcon)
     else { return false }
-    // Key downs only matter during a press, so their tap stays disabled otherwise.
+    // Listen for key downs only during a gesture or a global session.
     let keys = CGEvent.tapCreate(
       tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
       eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue), callback: hotkeyTapCallback,
@@ -191,21 +220,25 @@ final class Hotkey: @unchecked Sendable {
   }
 
   private func setKeyTapEnabled(_ on: Bool) {
-    if let keyTap { CGEvent.tapEnable(tap: keyTap, enable: on) }
+    if let keyTap { CGEvent.tapEnable(tap: keyTap, enable: on || escapeSession != nil) }
   }
 
   fileprivate func tapEvent(type: CGEventType, event: CGEvent) {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
       queue.async { [self] in
         if enabled, let flagsTap { CGEvent.tapEnable(tap: flagsTap, enable: true) }
-        if isPressedOrHolding { setKeyTapEnabled(true) }
+        setKeyTapEnabled(isPressedOrHolding)
       }
       return
     }
     let at = Clock.epochMs(eventTimestamp: event.timestamp)
     let flags = event.flags.rawValue
     let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+    let escape = type == .keyDown && keyCode == 53 && event.getIntegerValueField(.keyboardEventAutorepeat) == 0
     queue.async { [self] in
+      if escape, let session = escapeSession {
+        escapeWriter?.send(["type": "escape", "sessionId": session])
+      }
       guard enabled else { return }
       if type == .keyDown {
         otherInput(at: at)

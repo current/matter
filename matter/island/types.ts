@@ -1,3 +1,4 @@
+import type { MatterGlobalVoicePresentation } from "../../packages/contracts/src/matterGlobalVoice.ts";
 import {
   DEFAULT_VOICE_ASSISTANT_SETTINGS,
   type VoiceAssistantSettings,
@@ -254,6 +255,7 @@ export interface IslandVoiceSessionLabels {
 
 /** An open Voice Mode session: what the notch shows instead of agents while it runs. */
 export interface IslandVoiceSession {
+  readonly global?: MatterGlobalVoicePresentation;
   readonly view: VoiceSessionView;
   /** The state's one-line label (`useVoiceSessionLabel`). */
   readonly label: string;
@@ -351,7 +353,13 @@ export type IslandBotCommand =
       readonly requestId: string;
     };
 
+export type GlobalVoiceControl = "mute" | "end" | "retry" | "settings" | "open";
 export type IslandAction =
+  | {
+      readonly type: "global-voice-control";
+      readonly action: GlobalVoiceControl;
+      readonly sessionId: string;
+    }
   | { readonly type: "panel-focus"; readonly focused: boolean }
   | { readonly type: "open-bot"; readonly key: string }
   | IslandBotCommand

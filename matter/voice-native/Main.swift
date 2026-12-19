@@ -48,7 +48,7 @@ struct MatterVoice {
       FileHandle.standardError.write(
         "matter-voice: apps \(Int(scannedAt - launchedAt)) ms, hello \(Int(Clock.epochMs() - launchedAt)) ms after main\n".data(using: .utf8)!)
     }
-    hotkey.setEnabled(true)
+
 
     let actions = Actions(writer: writer, catalog: { catalog })
     actions.prepare()

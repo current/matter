@@ -16,7 +16,16 @@ const syncSnapshot = DesktopIpc.makeIpcMethod({
   result: Schema.Void,
   handler: (raw, event) =>
     DesktopIsland.DesktopIsland.pipe(
-      Effect.flatMap((island) => island.syncSnapshot(raw as IslandSnapshot, event?.sender.id)),
+      Effect.flatMap((island) => {
+        const snapshot = raw as IslandSnapshot;
+        // A renderer cannot replay a transient desktop session into the ordinary snapshot.
+        return island.syncSnapshot(
+          snapshot.voiceSession?.global || snapshot.voiceSession?.view.origin === "global"
+            ? { ...snapshot, voiceSession: null }
+            : snapshot,
+          event?.sender.id,
+        );
+      }),
     ),
 });
 

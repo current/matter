@@ -112,3 +112,4 @@ export * from "./matterBotCards.ts";
 export * from "./matterBotInbox.ts";
 export * from "./readAloud.ts";
 export * from "./matterDecisions.ts";
+export * from "./matterGlobalVoice.ts";

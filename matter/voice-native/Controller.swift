@@ -67,6 +67,8 @@ final class Controller: @unchecked Sendable {
   func handle(json message: [String: Any]) {
     let type = message["type"] as? String ?? ""
     switch type {
+    case "escape-session":
+      hotkey?.watchEscape(session: message["sessionId"] as? String, writer: writer)
     case "config":
       if let mode = message["hotkey"] as? String { hotkey?.setEnabled(mode == "right-option") }
       if let ms = (message["prebufferMs"] as? NSNumber)?.doubleValue, ms.isFinite {
@@ -310,7 +312,8 @@ final class Controller: @unchecked Sendable {
 
   func tickLevels() {
     writer.send(
-      ["type": "level", "input": Double(sink.inputLevel.exchange(0)), "output": Double(playback.outputLevel.exchange(0))],
+      ["type": "level", "input": Double(sink.inputLevel.exchange(0)), "output": Double(playback.outputLevel.exchange(0)),
+        "playedMs": playback.playedMs],
       droppable: true)
   }
 

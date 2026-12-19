@@ -1,5 +1,9 @@
+import { MATTER_GLOBAL_VOICE_FIXTURES } from "@t3tools/contracts";
+import type { BrowserWindow } from "electron";
+import { focusIslandWithoutActivating } from "./IslandMacPanel.ts";
 import { describe, expect, it } from "vite-plus/test";
 import { buildIslandHtml } from "../../../../matter/island/islandHtml.ts";
+import { ISLAND_SHIMMER } from "../../../../matter/island/islandMotion.ts";
 import { islandModelRuntime } from "../../../../matter/island/islandModel.ts";
 import {
   ISLAND_DROP_ARM_HEIGHT,
@@ -17,6 +21,7 @@ import {
 } from "../../../../matter/island/MacControlTapMonitor.ts";
 import {
   INITIAL_MODIFIER_ROUTING,
+  islandVoiceSnapshot,
   buildIslandWindowOptions,
   createIslandMonitorController,
   isIslandRendererAction,
@@ -80,8 +85,8 @@ describe("Matter Island document", () => {
     const infiniteRules = html.match(/animation:[^;]*infinite/g) ?? [];
     expect(infiniteRules.length).toBeGreaterThan(0);
     for (const rule of infiniteRules) {
-      expect(rule).toMatch(
-        /matter-shimmer\s+var\(--matter-shimmer-time,\s*1\.48s\)\s+steps\(var\(--matter-shimmer-steps,\s*89\)\)/,
+      expect(rule).toContain(
+        `matter-shimmer var(--matter-shimmer-time, ${ISLAND_SHIMMER.defaultTimeSec}s) linear`,
       );
     }
     expect(html).not.toMatch(/animation-iteration-count:\s*infinite/);
@@ -550,4 +555,40 @@ describe("island actions", () => {
     expect(isIslandRendererAction(null)).toBe(false);
     expect(isIslandRendererAction({ type: 1 })).toBe(false);
   });
+});
+
+it("replays voice alone on cold load and incoming disabled snapshots, restoring the latest settings and threads", () => {
+  const global = MATTER_GLOBAL_VOICE_FIXTURES.presentation;
+  const base = makeIslandSnapshot({ threads: [makeIslandThread({})] });
+  const off = { ...base, settings: { ...base.settings, enabled: false } };
+  for (const previous of [null, base, off]) {
+    const snapshot = islandVoiceSnapshot(previous, global)!;
+    expect(snapshot.voiceSession?.global).toEqual(global);
+    expect(snapshot.threads).toEqual([]);
+    expect(snapshot.settings.enabled).toBe(true);
+    expect(
+      islandModelRuntime().voiceSize(snapshot.voiceSession!.view, {
+        hover: false,
+        pinned: false,
+        mainWindowFocused: false,
+        orbPanel: true,
+      }),
+    ).toBe("expanded");
+    expect(islandVoiceSnapshot(previous, null)).toBe(previous);
+  }
+});
+it("never attempts to key a passive voice panel, including after the native focus loader resolves", async () => {
+  const passive = { isDestroyed: () => false, isFocusable: () => false };
+  await focusIslandWithoutActivating(passive as BrowserWindow, true);
+  let eligible = true;
+  const changed = {
+    ...passive,
+    isVisible: () => true,
+    isFocusable: () => {
+      const prior = eligible;
+      eligible = false;
+      return prior;
+    },
+  };
+  await focusIslandWithoutActivating(changed as BrowserWindow, false);
 });

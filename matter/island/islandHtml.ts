@@ -474,6 +474,9 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .v-body:empty, .v-controls:empty { display: none; }
   .v-caps { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
   .v-cap { margin: 0; font-size: 13px; line-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+  .v-target, .v-action-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); background: var(--surface); border-radius: 12px; padding: 4px 9px; font-size: 11.5px; font-weight: 500; }
+  .v-target { grid-column: 2; grid-row: 1; max-width: 156px; }
+  .v-action-pill { align-self: flex-start; color: var(--fg); }
   .v-cap.user { color: var(--muted); }
   /* A cut reply fades back; your words that cut it keep the secondary ink. */
   .v-cap.cut { color: var(--subtle); }
@@ -763,6 +766,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   // What the wave draws and whether it moves. A Voice Mode session moves it only while someone talks.
   function waveVisual() {
     const view = voiceHold ? voiceHold.session.view : null;
+    if(view?.origin==="global")return {variant:"wave",level:view.level,live:M.voiceWaveLive(view,reducedMotion.matches),still:!view.level};
     if (view) {
       const live = view.state === "speaking" || ((view.state === "listening" || view.state === "user-speaking") && !view.muted);
       const level = view.state === "speaking" ? Math.max(0.18, view.level || 0)
@@ -826,7 +830,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
         waveTime = (now - waveStart) / 1000;
         drawWave(next, waveTime);
         // ~30 fps, waking once per drawn frame rather than on every display refresh.
-        waveTimer = setTimeout(() => { waveTimer = 0; waveRaf = requestAnimationFrame(frame); }, 30);
+        waveTimer = setTimeout(() => { waveTimer = 0; waveRaf = requestAnimationFrame(frame); }, 34);
       };
       waveRaf = requestAnimationFrame(frame);
       return;
@@ -1236,6 +1240,12 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   function voiceBody(session) {
     const v = session.view;
     const L = session.labels;
+    if(session.global){
+      const g=session.global;
+      const caption=g.caption?'<p class="v-cap'+(g.tentative?' user':'')+'">'+esc(g.state==="error"?g.caption:liveTail(g.caption))+'</p>':"";
+      const pill=g.actionPill?'<span class="v-action-pill" role="status">'+esc(g.actionPill)+'</span>':"";
+      return {item:"",html:'<div class="v-caps">'+caption+pill+'</div>'};
+    }
     if (v.state === "approval" && v.approval) {
       const a = v.approval;
       const data = ' data-env="' + esc(a.environmentId) + '" data-thread="' + esc(a.threadId) + '" data-request="' + esc(a.requestId) + '"';
@@ -1278,6 +1288,12 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     const v = session.view;
     const L = session.labels;
     const stopped = v.state === "error" || v.state === "no-permission";
+    if(session.global){
+      const g=session.global;
+      const first=stopped?voiceAct("v-retry",L.retry,null,L)+voiceAct("v-settings",L.openSettings,null,L):
+        voiceCircle("v-mute",v.muted?L.unmute:L.mute,null,L,v.muted?ICONS.vmicOff:ICONS.vmic,v.muted?" muted":"");
+      return first+(g.receiptTarget&&!stopped?voiceAct("v-open-chat",L.openChat,null,L):"")+voiceAct("v-end",L.end,g.escapeSupported?"escape":null,L);
+    }
     const keys = M.voiceControlKeys(windowKey, stopped);
     // Nothing to mute while the mic is blocked or the session has stopped.
     const mute = stopped ? "" : voiceCircle("v-mute", v.muted ? L.unmute : L.mute, keys.mute, L,
@@ -1333,6 +1349,12 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       if (grew && !reducedMotion.matches) { void voiceEl.offsetWidth; voiceEl.classList.add("v-grow"); }
     }
     paintVoiceLabel(session.label, voiceTone(v.state));
+    let targetPill=voiceEl.querySelector(".v-target");
+    if(session.global){
+      if(!targetPill){targetPill=document.createElement("span");targetPill.className="v-target";voiceEl.append(targetPill);}
+      const name=(session.global.inputMode==="ptt"?"PTT · ":"Hands-free · ")+session.global.targetLabel;
+      if(targetPill.textContent!==name){targetPill.textContent=name;targetPill.title=name;}
+    }else if(targetPill)targetPill.remove();
     const muted = voiceEl.querySelector(".v-muted");
     // "Muted" is already the label while listening; elsewhere the glyph says the mic is off.
     const showMuted = v.muted && v.state !== "listening" && v.state !== "user-speaking";
@@ -1363,6 +1385,12 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
 
   function voiceAction(action, d) {
     if (!voiceHold) return;
+    const global=voiceHold.session.global;
+    if(global){
+      const control={"v-end":"end","v-mute":"mute","v-open-chat":"open","v-retry":"retry","v-settings":"settings"}[action];
+      if(control)bridge.sendAction({type:"global-voice-control",action:control,sessionId:global.sessionId});
+      return;
+    }
     switch (action) {
       case "v-mute": bridge.sendAction({ type: "voice-session-mute" }); break;
       case "v-end": voicePinned = false; bridge.sendAction({ type: "voice-session-end" }); break;
@@ -2287,7 +2315,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     const voiceSize = session
       ? M.voiceSize(session.view, { hover, pinned: voicePinned, mainWindowFocused: snapshot.mainWindowFocused, orbPanel: snapshot.settings.voiceOverlay !== "island" })
       : null;
-    mode = snapshot.settings.enabled
+    mode = session?.global ? "voice-open" : snapshot.settings.enabled
       ? M.resolveMode({ open, dropActive, hover, hud: Boolean(event), compactKind: c.kind, voice: voiceSize })
       : "hidden";
     const voiceMode = mode === "voice" || mode === "voice-open";
@@ -2328,6 +2356,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
 
   // ---- Open / close ----
   function openIsland(reason) {
+    if(snapshot?.voiceSession?.global)return;
     // The target is fixed when the island opens, so a busy thread can't take over the draft.
     // With nothing running, the composer starts a new thread rather than replying to an old one.
     if (!open && snapshot) target = M.reconcileTarget(snapshot, M.rows(snapshot, answered).length === 0 ? { kind: "new-thread" } : null);
@@ -2733,6 +2762,10 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   }
 
   window.addEventListener("pointermove", (event) => {
+    if(snapshot?.voiceSession?.global){
+      setPassthrough(!document.elementFromPoint(event.clientX,event.clientY)?.closest("#voice button[data-action]"));
+      return;
+    }
     const inside = open || dropActive || shellContains(event.clientX, event.clientY);
     setPassthrough(!inside);
     if (inside === pointerInside) return;
@@ -2740,6 +2773,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     if (inside) onEnter(); else onLeave();
   });
   document.addEventListener("mouseleave", () => {
+    if(snapshot?.voiceSession?.global){setPassthrough(true);return;}
     if (open || dropActive) return;
     pointerInside = false;
     setPassthrough(true);
@@ -2776,6 +2810,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     if (zone !== dropZone) { dropZone = zone; render(); }
   });
   window.addEventListener("drop", (event) => {
+    if(snapshot?.voiceSession?.global){event.preventDefault();return;}
     event.preventDefault();
     const zone = zoneAt(event.clientX, event.clientY);
     const data = event.dataTransfer;
@@ -2823,7 +2858,10 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   });
 
   bridge.onSnapshot((next) => {
+    const wasGlobal=!!snapshot?.voiceSession?.global;
     snapshot = next;
+    if(wasGlobal!==!!next.voiceSession?.global){lastPassthrough=null;setPassthrough(true);dropActive=false;hover=false;pointerInside=false;}
+    if(next.voiceSession?.global){render();return;}
     if (!next.settings.enabled) {
       botDrafts.clear();
       replyKey = null;
@@ -2854,6 +2892,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   });
 
   bridge.onCommand((command) => {
+    if(snapshot?.voiceSession?.global)return;
     if (command.type === "close-panel") { closeIsland(); return; }
     if (command.type === "open") {
       if (open && command.reason === "shortcut") { closeIsland(); return; }

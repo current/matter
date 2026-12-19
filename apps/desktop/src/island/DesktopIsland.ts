@@ -5,6 +5,8 @@ import {
   matterBotAvatarEyeRects,
   matterBotAvatarShapePath,
 } from "@t3tools/client-runtime/matter/bot-avatar";
+import type { MatterGlobalVoicePresentation } from "@t3tools/contracts";
+import { globalVoiceSessionView } from "../../../../matter/voice-assistant/voiceSessionView.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -48,6 +50,7 @@ import {
   ISLAND_SNAPSHOT_CHANNEL,
   type ComposerDictationHoldPhase,
   type IslandAction,
+  type GlobalVoiceControl,
   type IslandDisplayMetrics,
   type IslandSettings,
   type IslandSnapshot,
@@ -203,6 +206,7 @@ function botFaces() {
 
 /** What the island renderer may ask the main window to do; main-only actions never pass. */
 const ISLAND_RENDERER_ACTION_TYPES: ReadonlySet<string> = new Set<IslandAction["type"]>([
+  "global-voice-control",
   "open-thread",
   "open-bot",
   "stop-bot",
@@ -239,6 +243,14 @@ export function isIslandRendererAction(raw: unknown): raw is IslandAction {
     !ISLAND_RENDERER_ACTION_TYPES.has(raw.type)
   )
     return false;
+  if (raw.type === "global-voice-control")
+    return (
+      "sessionId" in raw &&
+      typeof raw.sessionId === "string" &&
+      "action" in raw &&
+      typeof raw.action === "string" &&
+      ["mute", "end", "retry", "settings", "open"].includes(raw.action)
+    );
   if (raw.type !== "open-bot" && raw.type !== "stop-bot" && raw.type !== "reply-bot") return true;
   if (!("key" in raw) || typeof raw.key !== "string" || !raw.key) return false;
   if (raw.type === "open-bot") return true;
@@ -324,9 +336,93 @@ export function createIslandMonitorController(options: IslandMonitorControllerOp
   };
 }
 
+export function islandVoiceSnapshot(
+  base: IslandSnapshot | null,
+  global: MatterGlobalVoicePresentation | null,
+): IslandSnapshot | null {
+  if (!global) return base;
+  const state = global.state;
+  const label = global.muted
+    ? "Muted"
+    : state === "listening" && global.inputMode === "ptt" && !global.held
+      ? "Hold to speak"
+      : state === "error"
+        ? "Voice unavailable"
+        : state === "receipt"
+          ? "Delivery update"
+          : state.charAt(0).toUpperCase() + state.slice(1);
+  return {
+    theme: base?.theme ?? "dark",
+    mainWindowFocused: false,
+    settings: { ...DEFAULT_ISLAND_SETTINGS, showNotifications: false, voiceOverlay: "island" },
+    threads: [],
+    selectedThread: null,
+    canStartThread: false,
+    canCreateTask: false,
+    localEnvironmentId: null,
+    voice: {
+      phase: "idle",
+      level: 0,
+      previewCommitted: "",
+      previewTentative: "",
+      draftText: "",
+      draftRevision: 0,
+      error: null,
+      available: false,
+    },
+    assistant: {
+      mode: "voice-mode",
+      phase: "idle",
+      handsFreeActive: false,
+      muted: false,
+      speaking: false,
+      outputLevel: 0,
+      liveTranscript: "",
+      statusLabel: null,
+      lastReply: null,
+      lastToolResults: [],
+      recentTurns: [],
+      activeBriefingLabel: null,
+      pendingBriefingCount: 0,
+      error: null,
+    },
+    voiceSession: {
+      global,
+      view: globalVoiceSessionView(global),
+      label,
+      labels: {
+        mute: "Mute",
+        unmute: "Unmute",
+        openChat: "Open thread",
+        end: "End",
+        allow: "",
+        deny: "",
+        cancel: "",
+        retry: "Retry",
+        interrupted: "",
+        openSettings: "Settings",
+        micBlockedHelp: "",
+        launchHint: "",
+        keyReturn: "",
+        keyEscape: "Escape",
+        keyEndGesture: "",
+      },
+    },
+  };
+}
+interface GlobalControls {
+  control: (action: GlobalVoiceControl, sessionId: string) => void;
+  refresh: () => void;
+}
 export class DesktopIsland extends Context.Service<
   DesktopIsland,
   {
+    readonly globalVoice: Effect.Effect<{
+      readonly settings: () => IslandSettings;
+      readonly setGlobalVoice: (view: MatterGlobalVoicePresentation | null) => void;
+      readonly attachGlobalVoice: (controls: GlobalControls | null) => void;
+      readonly openVoiceThread: (environmentId: string, threadId: string) => void;
+    }>;
     readonly syncSnapshot: (
       snapshot: IslandSnapshot,
       senderWebContentsId?: number,
@@ -352,6 +448,9 @@ export const layer = Layer.effect(
 
     let islandWindow: Electron.BrowserWindow | null = null;
     let islandReady = false;
+    let voice: MatterGlobalVoicePresentation | null = null;
+    let controls: GlobalControls | null = null;
+    let baseSnapshot: IslandSnapshot | null = null;
     let latestSnapshot: IslandSnapshot | null = null;
     let latestMetrics: IslandDisplayMetrics = {
       hasNotch: isMac,
@@ -480,7 +579,10 @@ export const layer = Layer.effect(
       win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
       islandReady = false;
-      win.webContents.once("did-finish-load", () => {
+      win.webContents.on("did-start-loading", () => {
+        islandReady = false;
+      });
+      win.webContents.on("did-finish-load", () => {
         islandReady = true;
         if (!win.isDestroyed()) {
           win.webContents.send(ISLAND_DISPLAY_METRICS_CHANNEL, latestMetrics);
@@ -488,12 +590,16 @@ export const layer = Layer.effect(
         }
       });
 
+      win.webContents.on("render-process-gone", () => {
+        if (voice) controls?.control("end", voice.sessionId);
+      });
       win.on("closed", () => {
         sendToMainRenderer({ type: "panel-focus", focused: false });
         clearPendingHide();
         islandWindow = null;
         islandReady = false;
         forcedOpen = false;
+        if (voice) controls?.control("end", voice.sessionId);
       });
 
       void win.loadURL(
@@ -504,7 +610,7 @@ export const layer = Layer.effect(
     };
 
     const syncVisibility = () => {
-      if (!currentSettings.enabled) {
+      if ((!currentSettings.enabled || !latestSnapshot) && !voice) {
         clearPendingHide();
         if (usable(islandWindow) && islandWindow.isVisible()) {
           islandWindow.setIgnoreMouseEvents(true, { forward: true });
@@ -514,15 +620,18 @@ export const layer = Layer.effect(
       }
       const placement = computeNotchPlacement(isMac);
       latestMetrics = placement.metrics;
-      const keepAlive = shouldKeepIslandWindowAlive(
-        latestSnapshot,
-        forcedOpen || dragNear,
-        placement.metrics.hasNotch,
-        Date.now(),
-      );
+      const keepAlive =
+        !!voice ||
+        shouldKeepIslandWindowAlive(
+          latestSnapshot,
+          forcedOpen || dragNear,
+          placement.metrics.hasNotch,
+          Date.now(),
+        );
       if (keepAlive) {
         clearPendingHide();
         const win = ensureIslandWindow();
+        if (voice && win.isFocusable()) win.setFocusable(false);
         if (!win.isVisible()) {
           repositionIsland();
           win.showInactive();
@@ -535,6 +644,7 @@ export const layer = Layer.effect(
     };
 
     const focusIsland = () => {
+      if (voice) return;
       if (!usable(islandWindow)) return;
       clearPendingHide();
       forcedOpen = true;
@@ -557,6 +667,7 @@ export const layer = Layer.effect(
     };
 
     const openIsland = (reason: "shortcut" | "settings") => {
+      if (voice) return;
       if (!currentSettings.enabled) return;
       clearPendingHide();
       const win = ensureIslandWindow();
@@ -564,6 +675,7 @@ export const layer = Layer.effect(
       repositionIsland();
       win.setIgnoreMouseEvents(false);
       const dispatch = () => {
+        if (voice) return;
         sendCommandToIsland({ type: "open", reason });
         void focusIslandWithoutActivating(win, isMac).then(() => repositionIsland());
       };
@@ -667,6 +779,7 @@ export const layer = Layer.effect(
     };
 
     const onMonitorEvent = (event: MacMonitorEvent) => {
+      if (voice && !modifierRouting.holdTarget) return;
       if (isMacDragEvent(event)) {
         onDragEvent(event);
         return;
@@ -733,6 +846,12 @@ export const layer = Layer.effect(
     const onIslandAction = (event: Electron.IpcMainEvent, rawAction: unknown) => {
       if (!fromIsland(event) || !isIslandRendererAction(rawAction)) return;
       const action = rawAction;
+      if (action.type === "global-voice-control") {
+        if (voice?.sessionId === action.sessionId)
+          controls?.control(action.action, action.sessionId);
+        return;
+      }
+      if (voice) return;
       if (action.type === "voice-session-open-mic-settings") {
         void Electron.shell.openExternal(MICROPHONE_SETTINGS_URL).catch(() => undefined);
         return;
@@ -761,13 +880,13 @@ export const layer = Layer.effect(
     };
 
     const onFocusWindow = (event: Electron.IpcMainEvent) => {
-      if (!fromIsland(event)) return;
+      if (voice || !fromIsland(event)) return;
       focusIsland();
       sendToMainRenderer({ type: "panel-focus", focused: true });
     };
 
     const onReleaseFocus = (event: Electron.IpcMainEvent) => {
-      if (fromIsland(event)) releaseIslandFocus();
+      if (!voice && fromIsland(event)) releaseIslandFocus();
     };
 
     const onAnimationIdle = (event: Electron.IpcMainEvent) => {
@@ -783,6 +902,7 @@ export const layer = Layer.effect(
     const onContextMenu = (event: Electron.IpcMainEvent) => {
       const win = fromIsland(event);
       if (!win) return;
+      if (voice) return;
       const toMain = (action: IslandAction) => () => {
         forcedOpen = false;
         syncVisibility();
@@ -832,22 +952,52 @@ export const layer = Layer.effect(
       }),
     );
 
+    const publish = (visibility = true) => {
+      latestSnapshot = islandVoiceSnapshot(baseSnapshot, voice);
+      if (usable(islandWindow) && islandReady && latestSnapshot)
+        islandWindow.webContents.send(ISLAND_SNAPSHOT_CHANNEL, latestSnapshot);
+      if (visibility || !usable(islandWindow)) syncVisibility();
+    };
     return DesktopIsland.of({
+      globalVoice: Effect.succeed({
+        settings: () => currentSettings,
+        attachGlobalVoice(next) {
+          controls = next;
+        },
+        openVoiceThread(environmentId, threadId) {
+          revealMainWindow();
+          sendToMainRenderer({ type: "open-thread", environmentId, threadId });
+        },
+        setGlobalVoice(next) {
+          const changed = !!next !== !!voice;
+          voice = next;
+          if (changed) {
+            stopDragWatch();
+            dragNear = false;
+            if (usable(islandWindow)) {
+              islandWindow.setIgnoreMouseEvents(true, { forward: true });
+              if (voice && islandWindow.isFocused()) islandWindow.hide();
+              islandWindow.setFocusable(!voice);
+            }
+          }
+          publish(changed);
+        },
+      }),
       syncSnapshot: Effect.fn("desktop.island.syncSnapshot")(
         function* (snapshot, senderWebContentsId) {
           yield* Effect.sync(() => {
             if (senderWebContentsId !== undefined) mainWebContentsId = senderWebContentsId;
-            latestSnapshot = snapshot;
+            baseSnapshot = snapshot;
             const shortcutsChanged =
               !shortcutsInitialized ||
               snapshot.settings.enabled !== currentSettings.enabled ||
               snapshot.settings.shortcut !== currentSettings.shortcut;
             currentSettings = snapshot.settings;
-            if (shortcutsChanged) applyShortcuts(currentSettings);
-            if (usable(islandWindow) && islandReady) {
-              islandWindow.webContents.send(ISLAND_SNAPSHOT_CHANNEL, snapshot);
+            if (shortcutsChanged) {
+              applyShortcuts(currentSettings);
+              controls?.refresh();
             }
-            syncVisibility();
+            publish();
           });
         },
       ),
@@ -859,7 +1009,11 @@ export const layer = Layer.effect(
             settings.enabled !== currentSettings.enabled ||
             settings.shortcut !== currentSettings.shortcut;
           currentSettings = settings;
-          if (shortcutsChanged) applyShortcuts(settings);
+          if (baseSnapshot) baseSnapshot = { ...baseSnapshot, settings };
+          if (shortcutsChanged) {
+            applyShortcuts(settings);
+            controls?.refresh();
+          }
           syncVisibility();
         });
       }),
@@ -868,6 +1022,7 @@ export const layer = Layer.effect(
       }),
       closePanel: Effect.fn("desktop.island.closePanel")(function* () {
         yield* Effect.sync(() => {
+          if (voice) return;
           sendCommandToIsland({ type: "close-panel" });
           releaseIslandFocus();
         });

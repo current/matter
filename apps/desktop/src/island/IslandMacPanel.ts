@@ -50,9 +50,10 @@ export async function focusIslandWithoutActivating(
   window: Electron.BrowserWindow,
   isMac: boolean,
 ): Promise<void> {
-  if (window.isDestroyed()) return;
+  if (window.isDestroyed() || !window.isFocusable()) return;
   if (!window.isVisible()) window.showInactive();
   const makeKey = isMac ? await loadMakeKey() : null;
+  if (window.isDestroyed() || !window.isFocusable()) return;
   const handle = window.getNativeWindowHandle();
   if (makeKey && Buffer.isBuffer(handle) && handle.byteLength >= 8 && !window.isDestroyed()) {
     makeKey(handle.readBigUInt64LE(0));
