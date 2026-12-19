@@ -18,12 +18,12 @@ html [data-matter-bot-presentation] [data-matter-composer] {
 
 html.dark [data-matter-bot-presentation] [data-matter-composer],
 .dark [data-matter-bot-presentation] [data-matter-composer] {
-  --mc-card: #202020;
-  --mc-card-line: rgb(255 255 255 / 11%);
+  --mc-card: #1f1f1f;
+  --mc-card-line: #505050;
   --mc-card-shadow: 0 6px 22px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 4%);
-  --mbp-well: rgb(255 255 255 / 8.5%);
+  --mbp-well: #303030;
   --mbp-well-hover: rgb(255 255 255 / 14%);
-  --mbp-well-ink: rgb(255 255 255 / 72%);
+  --mbp-well-ink: #999999;
   --mbp-ink: #f5f5f7;
   --mbp-ink-hover: #ffffff;
   --mbp-ink-glyph: #141416;
@@ -286,7 +286,7 @@ html [data-matter-bot-presentation] [data-matter-composer] [data-voice-composer-
     [data-chat-composer-stack]
     > div
     > [aria-hidden].bg-background:last-child {
-    height: calc(env(safe-area-inset-bottom) + 26px);
+    height: calc(env(safe-area-inset-bottom) + 27px);
   }
 
   [data-matter-bot-presentation] [data-chat-composer-expanded-image] {

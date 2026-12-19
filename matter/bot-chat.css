@@ -12,25 +12,28 @@
   --mbc-lane: 100%;
 
   /* Light mode surfaces: airy soft neutral bot bubble, crisp elevated user bubble. */
-  --mbc-bubble: rgb(0 0 0 / 4%);
+  --mbc-bubble: #f0f0f0;
+  --mbc-ink: #1c1c1c;
   --mbc-bubble-edge: rgb(0 0 0 / 6.5%);
-  --mbc-user-bubble: rgb(0 0 0 / 8.5%);
-  --mbc-user-ink: var(--foreground);
+  --mbc-user-bubble: #222222;
+  --mbc-user-ink: #fff;
   --mbc-ink-2: var(--muted-foreground);
-  --mbc-divider-ink: rgb(0 0 0 / 44%);
+  --mbc-divider-ink: #666666;
 }
 
 :root.dark [data-matter-bot-presentation],
 .dark [data-matter-bot-presentation] {
-  --mbc-bubble: rgb(255 255 255 / 4.5%);
+  --mbc-bubble: #1f1f1f;
+  --mbc-ink: #f5f5f5;
   --mbc-bubble-edge: rgb(255 255 255 / 6.5%);
-  --mbc-user-bubble: rgb(255 255 255 / 12%);
-  --mbc-user-ink: rgb(255 255 255 / 95%);
-  --mbc-divider-ink: rgb(255 255 255 / 44%);
+  --mbc-user-bubble: #3c3c3c;
+  --mbc-user-ink: #f5f5f5;
+  --mbc-divider-ink: #aaa;
 }
 
 /* Custom themes derive bot and user bubble surfaces smoothly from theme tokens. */
 html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
+  --mbc-ink: var(--foreground);
   --mbc-bubble: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
   --mbc-bubble-edge: color-mix(in srgb, var(--foreground) 7.5%, transparent);
   --mbc-user-bubble: color-mix(in srgb, var(--foreground) 12%, var(--background));
@@ -66,19 +69,14 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 14px 0 12px;
+  padding: 14px 0 18px;
   user-select: none;
-}
-
-/* The first row in the transcript already sits under the top fade spacer. */
-[data-matter-bot-presentation] [data-timeline-row-id]:first-child .mbc-time-divider {
-  padding-top: 4px;
 }
 
 .mbc-time-divider-label {
   color: var(--mbc-divider-ink);
-  font-size: 11.5px;
-  font-weight: 450;
+  font-size: 13px;
+  font-weight: 400;
   letter-spacing: 0.005em;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
@@ -118,18 +116,17 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
     100%;
 }
 
-/* Airy, consistent messenger rhythm between bubbles without coding-chat dead space. */
-[data-matter-bot-presentation]
-  [data-timeline-row-kind]:is(
-    [data-timeline-row-kind="message"],
-    [data-timeline-row-kind="assistant-meta"]
-  ) {
+[data-matter-bot-presentation] [data-timeline-row-kind="message"],
+[data-matter-bot-presentation] [data-timeline-row-kind="assistant-meta"] {
   padding-bottom: 2px;
 }
 
-[data-matter-bot-presentation] [data-message-role="assistant"] > div {
-  padding-inline: 0;
-  padding-block: 0;
+[data-matter-bot-presentation] [data-timeline-row-kind="message"]:is(.pb-1, .pb-2) {
+  padding-bottom: 6px;
+}
+
+[data-matter-bot-presentation] [data-message-role="assistant"] > div:not(.mbc-time-divider) {
+  padding: 0;
 }
 
 /* Upstream names every reply "T3 Code" for screen readers; BotMessageAuthor names the bot instead. */
@@ -143,14 +140,16 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
 
 [data-matter-bot-presentation] [data-message-role="assistant"] [data-thread-find-text] {
   width: fit-content;
-  max-width: 74%;
-  padding: 13px 17px;
+  max-width: 73%;
+  padding: 7.5px 13px;
+  letter-spacing: 0.36px;
   border-radius: 20px;
   background: var(--mbc-bubble);
-  box-shadow: inset 0 0 0 1px var(--mbc-bubble-edge);
-  color: var(--foreground);
-  font-size: 14.5px;
-  line-height: 1.52;
+  border: 0;
+  box-shadow: none;
+  color: var(--mbc-ink);
+  font-size: 16.5px;
+  line-height: 24px;
 }
 
 /* Code blocks and tables get slightly more breathing room so structured content stays legible. */
@@ -161,12 +160,22 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
   max-width: 88%;
 }
 
-[data-matter-bot-presentation]
-  [data-message-role="assistant"]
-  [data-thread-find-text]
-  .chat-markdown
-  p {
-  margin-block: 0.55em;
+[data-matter-bot-presentation] [data-message-role] [data-thread-find-text] .chat-markdown {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+[data-matter-bot-presentation] [data-message-role] .chat-markdown p {
+  margin-block: 6px;
+}
+
+[data-matter-bot-presentation] [data-message-role] .chat-markdown p:first-child {
+  margin-top: 0;
+}
+
+[data-matter-bot-presentation] [data-message-role] .chat-markdown p:last-child {
+  margin-bottom: 0;
 }
 
 [data-matter-bot-presentation]
@@ -241,15 +250,16 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
 
 [data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble],
 [data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble].p-3 {
-  max-width: 74%;
-  padding: 13px 17px;
+  max-width: 73%;
+  padding: 7.5px 13px;
+  letter-spacing: 0.36px;
   border: 0;
   border-radius: 20px;
   background: var(--mbc-user-bubble);
   box-shadow: none;
   color: var(--mbc-user-ink);
-  font-size: 14.5px;
-  line-height: 1.52;
+  font-size: 16.5px;
+  line-height: 24px;
 }
 
 [data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble].rounded-tr-md {
@@ -265,8 +275,8 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
   [data-user-message-bubble]
   .user-message-markdown,
 [data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble] p {
-  font-size: 14.5px;
-  line-height: 1.52;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 /* External channel deliveries (e.g. Slack / Email): keep origin badge subtle and refined. */
@@ -285,8 +295,8 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
   [data-user-message-bubble]
   > p[data-thread-find-text] {
   margin-top: 2px;
-  font-size: 14.5px;
-  line-height: 1.52;
+  font-size: 16.5px;
+  line-height: 24px;
 }
 
 /* ---------- hover-only actions (zero permanent timestamps, zero layout shift) ---------- */
@@ -312,6 +322,12 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
 
 /* Keep assistant hover actions hidden at rest (even on AssistantMetaTimelineRow) with zero shift. */
 @media (hover: hover) and (pointer: fine) {
+  /* Hover controls share the gap between turns without changing the timeline's height. */
+  [data-matter-bot-presentation] [data-message-role] [data-matter-assistant-meta],
+  [data-matter-bot-presentation] [data-matter-user-row] > [data-matter-actions-below] {
+    margin-bottom: -12px;
+  }
+
   [data-matter-bot-presentation] [data-matter-assistant-meta] > button,
   [data-matter-bot-presentation] [data-matter-channel-delivery] [data-matter-actions-below] {
     opacity: 0;
