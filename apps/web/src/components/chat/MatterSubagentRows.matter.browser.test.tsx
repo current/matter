@@ -110,6 +110,7 @@ function timelineCtx(options?: {
   readonly timestampFormat?: TimelineRowSharedState["timestampFormat"];
 }): TimelineRowSharedState {
   return {
+    readAloudEnabled: false,
     pendingApprovals: new Map(),
     respondingRequestIds: [],
     canOperateThread: true,

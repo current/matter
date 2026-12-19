@@ -106,11 +106,12 @@ export function withCreationProvenance(
 ): OrchestrationV2Command {
   switch (command.type) {
     case "thread.create": {
-      // A client cannot claim a link, workflow or bot family, or bypass first-message intake.
+      // Only the server can supply these fields when launching a thread.
       const {
         linkOrigin: _linkOrigin,
         delegatedFrom: _delegatedFrom,
         initialMessage: _initialMessage,
+        reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
         matterBotTopicOf: _matterBotTopicOf,
         ...rest
@@ -556,6 +557,7 @@ export interface ThreadManagementServiceShape {
   readonly getThreadTitles: Orchestrator.OrchestratorV2["Service"]["getThreadTitles"];
   /** Omit `projectId` to list every project's threads. Side chats are never listed. */
   readonly listProjectThreads: (input: {
+    readonly threadId?: ThreadId | undefined;
     readonly projectId?: ProjectId | undefined;
     readonly includeSubagents: boolean;
     readonly liveCandidatesOnly?: boolean;
@@ -990,7 +992,7 @@ const make = Effect.gen(function* () {
     );
 
   const listProjectThreads: ThreadManagementServiceShape["listProjectThreads"] = (input) =>
-    orchestrator.listActiveThreads(input.projectId, input.liveCandidatesOnly).pipe(
+    orchestrator.listActiveThreads(input.projectId, input.liveCandidatesOnly, input.threadId).pipe(
       Effect.mapError(
         (cause) =>
           new ThreadManagementProjectThreadsListError({

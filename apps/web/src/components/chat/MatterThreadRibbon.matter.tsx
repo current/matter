@@ -1,3 +1,4 @@
+import { shortcutLabelForCommand } from "../../keybindings";
 import { CLAUDE_CLOUD_ADDON_ID } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -557,7 +558,10 @@ export function MatterThreadRibbon(props: MatterThreadRibbonProps) {
             ) : null}
             {showOpenIn ? (
               <OpenInPicker
-                keybindings={props.keybindings}
+                openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
+                  props.keybindings,
+                  "editor.openFavorite",
+                )}
                 environmentId={props.environmentId}
                 availableEditors={props.availableEditors}
                 openInCwd={props.gitCwd}

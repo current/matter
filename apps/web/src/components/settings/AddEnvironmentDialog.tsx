@@ -456,6 +456,7 @@ export function AddEnvironmentDialog({
             <T>Pairing code</T>
           </span>
           <Input
+            data-broadcast-field
             value={savedBackendPairingCode}
             onChange={(event) => changePairingField(event.target.value, setSavedBackendPairingCode)}
             placeholder={gt`PAIRCODE`}

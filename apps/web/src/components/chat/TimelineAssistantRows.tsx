@@ -52,13 +52,8 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const attachments = row.message.attachments;
   const hasAttachments = !!attachments?.length;
-  const messageText =
-    !row.message.streaming &&
-    !row.suppressEmptyResponse &&
-    !hasAttachments &&
-    text.trim().length === 0
-      ? gt`(empty response)`
-      : text;
+  const emptyResponse = !hasAttachments && !row.message.streaming && text.trim().length === 0;
+  const messageText = emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text;
 
   return (
     <>
@@ -85,6 +80,8 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
           >
             <ChatMarkdown
               text={messageText}
+              // Adding offsets only at completion replaces static list HTML and clears selections.
+              speechOffsets={ctx.readAloudEnabled && !emptyResponse}
               renderInsights
               previewMarkdownFences
               cwd={ctx.markdownCwd}

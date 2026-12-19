@@ -13,7 +13,6 @@ import {
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
 import { getThemeSnapshot, setAppearanceMode } from "~/hooks/useTheme";
@@ -281,6 +280,15 @@ it.each([
 it("a first New worktree send reaches launch while Git status is pending", async () => {
   await using _viewport = await projectHomeViewport(1280);
   using _environment = installFakeEnvironment([]);
+  using _refs = answerRpc(WS_METHODS.vcsListRefs, () =>
+    Effect.succeed({
+      refs: [],
+      isRepo: true,
+      hasPrimaryRemote: false,
+      nextCursor: null,
+      totalCount: 0,
+    }),
+  );
   using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
     Effect.succeed({ commands: [] }),
   );
@@ -1534,4 +1542,48 @@ it("keeps a newly sent worktree chat clickable across navigation and replaces it
   expect(newRows()).toHaveLength(1);
 
   launch.release();
+});
+
+it("/fork in an embedded side chat forks from its last completed response", async () => {
+  await page.viewport(1400, 900);
+  const parent = threadWithHistory("parent-fork", 1);
+  const sideChat = { ...threadWithHistory("side-fork", 1), sideChatOf: parent.id };
+  const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
+  const sideChatRef = scopeThreadRef(ENVIRONMENT_ID, sideChat.id);
+  using _environment = installFakeEnvironment([parent, sideChat], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${parent.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 0 for ${parent.id}.`)).toBeVisible();
+  act(() => useRightPanelStore.getState().openThread(parentRef, sideChat.id));
+  await expect.element(page.getByText(`Answer 0 for ${sideChat.id}.`)).toBeVisible();
+
+  const sideEditor = page.getByTestId("side-thread-pane").getByTestId("composer-editor");
+  await userEvent.click(sideEditor);
+  await insertText("/fork");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => {
+    expect(
+      dispatchedCommands().find((command) => command.type === "thread.fork"),
+      "side chat /fork dispatches thread.fork",
+    ).toEqual(
+      expect.objectContaining({
+        sourceThreadId: sideChat.id,
+        sourcePoint: { type: "run", runId: sideChat.runs[0]!.id },
+      }),
+    );
+  });
+  await expect
+    .element(page.getByRole("textbox", { name: `Message ${sideChat.title} fork`, exact: true }))
+    .toBeVisible();
+  expect(readComposerDraftPrompt(sideChatRef)).toBe("");
 });

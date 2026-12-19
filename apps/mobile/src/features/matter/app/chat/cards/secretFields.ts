@@ -1,7 +1,7 @@
 import {
   secretRequestAnswerInput,
   secretRequestInputs,
-  secretRequestSources,
+  configuredSecretSources,
   type SecretRequestInput,
   type SecretRequestItem,
   type SecretRequestSource,
@@ -10,8 +10,9 @@ import type { SecretProviderId, SecretRequestAnswerInput } from "@t3tools/contra
 import type { MenuAction } from "@react-native-menu/menu";
 
 type Resolve = Parameters<typeof secretRequestInputs>[1];
-type SourcesConfig = Parameters<typeof secretRequestSources>[0] & {
-  readonly settings: { readonly secretProviders: Parameters<typeof secretRequestSources>[1] };
+type SourcesConfig = {
+  readonly secretRequestReferences?: boolean;
+  readonly settings: { readonly secretProviders: Parameters<typeof configuredSecretSources>[0] };
 };
 type CardItem = Pick<SecretRequestItem, "id" | "threadId" | "label" | "placeholder" | "fields">;
 
@@ -88,8 +89,9 @@ export function secretCardSources(
   config: SourcesConfig | null | undefined,
   resolve?: Resolve,
 ): ReadonlyArray<SecretRequestSource> {
-  if (item.fields !== undefined || !canUseReferences || config == null) return NO_SOURCES;
-  return secretRequestSources(config, config.settings.secretProviders, resolve);
+  if (item.fields !== undefined || !canUseReferences || config?.secretRequestReferences !== true)
+    return NO_SOURCES;
+  return configuredSecretSources(config.settings.secretProviders, resolve);
 }
 
 const VALUE_ACTION = "value";

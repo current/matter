@@ -2244,7 +2244,7 @@ function RoomComposer({
       const field = event.currentTarget;
       const key = getTimelinePageScrollKey({
         altKey: event.altKey,
-        caretAtBoundary: false,
+        composerEmpty: field.value.length === 0,
         clientHeight: field.clientHeight,
         ctrlKey: event.ctrlKey,
         defaultPrevented: event.defaultPrevented,

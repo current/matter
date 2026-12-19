@@ -320,6 +320,7 @@ function GuestShareDialog({
               <>
                 <div className="flex items-center gap-2" data-matter-guest-link="">
                   <Input
+                    data-broadcast-field
                     readOnly
                     aria-label={gt`Guest link`}
                     value={state.url}

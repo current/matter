@@ -245,6 +245,7 @@ export function useComposerController(input: {
         sideChat: !thread.redirectsApproval,
         usageLimits: usageLimitsOffered,
         codexFeedback: provider?.driver === "codex",
+        fork: false,
         freshSession: thread.freshSession !== null && draft.context === undefined,
       }));
   const sendPresentation = resolveComposerSendPresentation(
