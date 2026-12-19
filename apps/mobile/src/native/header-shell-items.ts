@@ -39,3 +39,10 @@ export const BarTrailingReserveContext = createContext(0);
  * pinned at the window's leading edge, so inline titles keep clear of the open sidebar.
  */
 export const BarAnchoredLeadingContext = createContext(0);
+
+/**
+ * Visible horizontal width available to the navigation bar (excluding any sliding trailing reserve
+ * and vertical rail), so custom inline `titleItem` views ellipsize before trailing actions and the
+ * Duo's shared status band.
+ */
+export const BarAvailableWidthContext = createContext<number | null>(null);

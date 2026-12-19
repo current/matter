@@ -49,6 +49,7 @@ import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS } from "../chat/chatOpening";
 import {
   BarAnchoredLeadingContext,
+  BarAvailableWidthContext,
   BarTrailingReserveContext,
 } from "../../../../native/header-shell-items";
 import { useShellPalette } from "../navigation/shellPalette";
@@ -832,6 +833,9 @@ export function PushRevealDrawer(props: {
               : null,
         }
       : null;
+  const barTrailingReserve = pageContent?.sliding && props.rail === null ? target - narrowest : 0;
+  const barAvailableWidth =
+    splitting && shellWidth > 0 ? Math.max(0, stackWidth - barTrailingReserve - under) : null;
   // The sidebar over the page slides in from the leading edge, or fades in under Reduce Motion.
   // Shut, it waits off screen past the leading bar and its own shadow, never at no opacity: glass
   // under a view that sat at no opacity never draws, even mounted again.
@@ -999,11 +1003,11 @@ export function PushRevealDrawer(props: {
                     its trailing items ride in with the page's edge. Beside a vertical bar UIKit
                     folds the bar's empty item row into it, and an item added mid-slide brings
                     that row back, a bar's height off the transcript's end. */}
-                <BarTrailingReserveContext
-                  value={pageContent?.sliding && props.rail === null ? target - narrowest : 0}
-                >
+                <BarTrailingReserveContext value={barTrailingReserve}>
                   <BarAnchoredLeadingContext value={anchored ? target : 0}>
-                    {props.children}
+                    <BarAvailableWidthContext value={barAvailableWidth}>
+                      {props.children}
+                    </BarAvailableWidthContext>
                   </BarAnchoredLeadingContext>
                 </BarTrailingReserveContext>
               </PageContentWidthContext>

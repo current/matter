@@ -17,11 +17,13 @@ import {
 import { PlatformColor, StyleSheet, Text, View } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
+import { deriveSharedTopBand } from "../lib/reserved-regions";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import { HeaderItemsWidthContext } from "./header-items-width";
 import {
   BarAnchoredLeadingContext,
+  BarAvailableWidthContext,
   BarTrailingReserveContext,
   ShellBarItemsContext,
   type KeyboardRailItem,
@@ -42,8 +44,67 @@ import {
 // UIKit's bar margins, and the width of a glass bar button.
 const BAR_MARGINS = 32;
 const BAR_BUTTON_WIDTH = 44;
+// Clearance between adjacent trailing buttons and between trailing controls and Duo's status block.
+const BAR_ITEM_GAP = 8;
+const STATUS_BAND_GAP = 14;
+const BAR_TRAILING_RESERVE_ID = "bar-trailing-reserve";
 const LABEL_COLOR = PlatformColor("label");
 const SECONDARY_LABEL_COLOR = PlatformColor("secondaryLabel");
+
+export interface ReservedTitleMaxWidthInput {
+  readonly barWidth: number | null;
+  readonly hasVerticalBar: boolean;
+  readonly hasBackButton: boolean;
+  readonly hasSearchButton: boolean;
+  readonly leadingItemsWidth: number;
+  readonly trailingItemsWidth: number;
+  readonly trailingItemCount: number;
+  readonly sharedTopBand: { readonly left: number; readonly right: number } | null;
+}
+
+/**
+ * Maximum width of a custom `titleItem` inside the visible navigation bar so long titles ellipsize
+ * before trailing bar items and Duo's top-right status block instead of bleeding behind them.
+ */
+export function resolveReservedTitleMaxWidth(
+  input: ReservedTitleMaxWidthInput,
+): number | undefined {
+  if (input.barWidth === null || !Number.isFinite(input.barWidth)) return undefined;
+  const statusOcclusion =
+    input.sharedTopBand === null
+      ? 0
+      : input.sharedTopBand.left + input.sharedTopBand.right + STATUS_BAND_GAP;
+  const horizontalLeading =
+    (input.hasBackButton ? BAR_BUTTON_WIDTH : 0) +
+    (input.hasVerticalBar ? 0 : input.leadingItemsWidth);
+  const horizontalTrailing =
+    (input.hasSearchButton ? BAR_BUTTON_WIDTH : 0) +
+    (input.hasVerticalBar
+      ? 0
+      : input.trailingItemsWidth + Math.max(0, input.trailingItemCount - 1) * BAR_ITEM_GAP);
+  return Math.max(
+    0,
+    Math.floor(
+      input.barWidth - BAR_MARGINS - statusOcclusion - horizontalLeading - horizontalTrailing,
+    ),
+  );
+}
+
+function measureHeaderItems(items: ReadonlyArray<HeaderItem>) {
+  let width = 0;
+  let count = 0;
+  for (const item of items) {
+    if (item.type === "spacer") {
+      if (item.sizing === "fixed") width += item.width;
+      continue;
+    }
+    // Keyboard dismiss rides the vertical bar, and the synthetic reserve is already subtracted from barWidth.
+    if (item.id === "dismiss-keyboard" || item.id === BAR_TRAILING_RESERVE_ID) continue;
+    width += BAR_BUTTON_WIDTH;
+    count += 1;
+  }
+  return { width, count };
+}
 
 type HeaderItem = NonNullable<NonNullable<StackHeaderConfigProps["ios"]>["leadingItems"]>[number];
 type ToolbarItem =
@@ -217,11 +278,13 @@ export function V5StackHeader(props: {
   // iOS 26 draws a fixed space as the standard gap between glass groups, whatever its width.
   const reserve = card ? use(BarTrailingReserveContext) : 0;
   const anchoredLeading = card ? use(BarAnchoredLeadingContext) : 0;
+  const barAvailableWidth = card ? use(BarAvailableWidthContext) : null;
   const rawTrailing: NativeStackHeaderItem[] = [
     ...(reserve > 0
       ? [
           {
             type: "custom" as const,
+            identifier: BAR_TRAILING_RESERVE_ID,
             hidesSharedBackground: true,
             element: (
               <View
@@ -401,30 +464,46 @@ export function V5StackHeader(props: {
     return () => cancelAnimationFrame(frame);
   }, [searchOptions?.autoFocus, autofocusRef]);
   const searchButton = !bottomSearch && searchOptions?.placement === "integratedButton";
+  const hasBackButton = props.canGoBack && !backHidden;
+  const leadingMetrics = measureHeaderItems(leading);
+  const trailingMetrics = measureHeaderItems(trailing);
   const itemsWidth =
     BAR_MARGINS +
-    (props.canGoBack && !backHidden ? BAR_BUTTON_WIDTH : 0) +
+    (hasBackButton ? BAR_BUTTON_WIDTH : 0) +
     (searchButton ? BAR_BUTTON_WIDTH : 0) +
-    [...leading, ...trailing].reduce(
-      (width, item) =>
-        width +
-        (item.type === "spacer"
-          ? item.sizing === "fixed"
-            ? item.width
-            : 0
-          : // The keyboard dismiss rides the vertical bar, not beside the title.
-            item.id === "dismiss-keyboard"
-            ? 0
-            : BAR_BUTTON_WIDTH),
-      0,
-    );
+    leadingMetrics.width +
+    trailingMetrics.width;
+  const fallbackBarWidth =
+    nativeMetrics === null
+      ? null
+      : Math.max(
+          0,
+          nativeMetrics.width - nativeMetrics.safeArea.left - nativeMetrics.safeArea.right,
+        );
+  const reservedTitleMaxWidth = resolveReservedTitleMaxWidth({
+    barWidth: barAvailableWidth ?? fallbackBarWidth,
+    hasVerticalBar,
+    hasBackButton,
+    hasSearchButton: searchButton,
+    leadingItemsWidth: leadingMetrics.width,
+    trailingItemsWidth: trailingMetrics.width,
+    trailingItemCount: trailingMetrics.count,
+    sharedTopBand: deriveSharedTopBand(nativeMetrics),
+  });
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
   const reservedTitleElement = useReservedTitle ? (
-    <View style={{ paddingLeft: titleLeadingReserve, justifyContent: "center" }}>
+    <View
+      style={{
+        paddingLeft: titleLeadingReserve,
+        ...(reservedTitleMaxWidth !== undefined ? { maxWidth: reservedTitleMaxWidth } : null),
+        justifyContent: "center",
+      }}
+    >
       <Text
         accessibilityRole="header"
         numberOfLines={1}
+        ellipsizeMode="tail"
         style={{
           fontSize: titleStyle?.fontSize ?? 17,
           fontWeight: titleStyle?.fontWeight ?? "600",
@@ -437,6 +516,7 @@ export function V5StackHeader(props: {
       {subtitle ? (
         <Text
           numberOfLines={1}
+          ellipsizeMode="tail"
           style={{
             fontSize: options.headerSubtitleStyle?.fontSize ?? 12,
             fontFamily: options.headerSubtitleStyle?.fontFamily,

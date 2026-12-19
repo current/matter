@@ -5,14 +5,18 @@ import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
 import {
   BarAnchoredLeadingContext,
+  BarAvailableWidthContext,
+  BarTrailingReserveContext,
   ShellBarItemsContext,
   type KeyboardRailItem,
 } from "./header-shell-items";
+import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 
 const bridge = vi.hoisted(() => ({
   ios: undefined as StackHeaderConfigProps["ios"],
   keyboardVisible: false,
   verticalBarEdge: "none" as "none" | "left" | "right",
+  nativeMetricsOverride: undefined as NativeLayoutMetrics | null | undefined,
 }));
 
 vi.mock("@react-navigation/native", () => ({
@@ -35,17 +39,19 @@ vi.mock("../lib/useMobileNavigationTheme", () => ({
 vi.mock("./native-layout-metrics", () => ({
   useDeviceType: () => (bridge.verticalBarEdge === "none" ? "phone" : "duo-folded"),
   useNativeLayoutMetrics: () =>
-    bridge.verticalBarEdge === "none"
-      ? null
-      : {
-          verticalBarEdge: bridge.verticalBarEdge,
-          horizontalSizeClass: "compact",
-          width: 430,
-          height: 932,
-          safeArea: { top: 0, bottom: 0, left: 0, right: 84 },
-          reservedRegions: [],
-          hasHinge: true,
-        },
+    bridge.nativeMetricsOverride !== undefined
+      ? bridge.nativeMetricsOverride
+      : bridge.verticalBarEdge === "none"
+        ? null
+        : {
+            verticalBarEdge: bridge.verticalBarEdge,
+            horizontalSizeClass: "compact",
+            width: 430,
+            height: 932,
+            safeArea: { top: 0, bottom: 0, left: 0, right: 84 },
+            reservedRegions: [],
+            hasHinge: true,
+          },
 }));
 vi.mock("react-native-screens", () => ({
   SearchBar: () => null,
@@ -57,7 +63,7 @@ vi.mock("react-native-screens", () => ({
   },
 }));
 
-import { V5StackHeader } from "./V5StackHeader.ios";
+import { resolveReservedTitleMaxWidth, V5StackHeader } from "./V5StackHeader.ios";
 
 it.each(["leadingItems", "trailingItems", "toolbarItems"] as const)(
   "updates native enabled state after permissions change in %s",
@@ -261,6 +267,200 @@ it("reserves leading title space on inline root headers when the shell supplies 
         ?.style?.paddingLeft,
     ).toBe(56);
   } finally {
+    bridge.verticalBarEdge = "none";
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("bounds reserved inline titles before trailing controls and Duo status band in portrait and landscape", () => {
+  bridge.ios = undefined;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const more: NativeStackHeaderItem = {
+    type: "menu",
+    identifier: "more",
+    label: "",
+    accessibilityLabel: "More",
+    icon: { type: "sfSymbol", name: "ellipsis" },
+    menu: { items: [{ type: "action", label: "Archive", onPress: () => {} }] },
+  };
+  const git: NativeStackHeaderItem = {
+    type: "menu",
+    identifier: "git",
+    label: "",
+    accessibilityLabel: "Git",
+    icon: { type: "sfSymbol", name: "arrow.triangle.branch" },
+    menu: { items: [{ type: "action", label: "Commit", onPress: () => {} }] },
+  };
+  const duoPortraitMetrics: NativeLayoutMetrics = {
+    width: 669,
+    height: 951,
+    hasHinge: true,
+    horizontalSizeClass: "regular",
+    verticalBarEdge: "none",
+    safeArea: { top: 82, bottom: 20, left: 0, right: 0 },
+    reservedRegions: [{ kind: "occlusion", x: 535, y: 0, width: 134, height: 82 }],
+  };
+  const duoLandscapeMetrics: NativeLayoutMetrics = {
+    width: 951,
+    height: 669,
+    hasHinge: true,
+    horizontalSizeClass: "regular",
+    verticalBarEdge: "right",
+    safeArea: { top: 0, bottom: 20, left: 0, right: 84 },
+    reservedRegions: [],
+  };
+  const renderTitleStyle = () =>
+    (
+      (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem?.render() as {
+        props?: { style?: { paddingLeft?: number; maxWidth?: number } };
+      }
+    )?.props?.style;
+
+  try {
+    // Portrait with sidebar closed (669pt visible pane, 134pt status band, 1 trailing More button).
+    bridge.nativeMetricsOverride = duoPortraitMetrics;
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <BarAvailableWidthContext value={669}>
+            <V5StackHeader
+              canGoBack={false}
+              options={{
+                title: "Review the release checklist",
+                unstable_headerSubtitle: "Orchard",
+                headerLargeTitle: false,
+                unstable_headerRightItems: () => [more],
+              }}
+            />
+          </BarAvailableWidthContext>
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 445 });
+
+    // Portrait with sidebar open (290pt sidebar -> 379pt visible pane): title clamps cleanly left of More.
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <BarAvailableWidthContext value={379}>
+            <V5StackHeader
+              canGoBack={false}
+              options={{
+                title: "Review the release checklist",
+                unstable_headerSubtitle: "Orchard",
+                headerLargeTitle: false,
+                unstable_headerRightItems: () => [more],
+              }}
+            />
+          </BarAvailableWidthContext>
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 155 });
+
+    // Portrait opening slide (barTrailingReserve = 290, barAvailableWidth = 379):
+    // synthetic reserve spacer is not double-counted, so maxWidth matches settled open with zero jump.
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <BarTrailingReserveContext value={290}>
+            <BarAvailableWidthContext value={379}>
+              <V5StackHeader
+                canGoBack={false}
+                options={{
+                  title: "Review the release checklist",
+                  unstable_headerSubtitle: "Orchard",
+                  headerLargeTitle: false,
+                  unstable_headerRightItems: () => [more],
+                }}
+              />
+            </BarAvailableWidthContext>
+          </BarTrailingReserveContext>
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 155 });
+
+    // Portrait closed with two trailing actions (Git + More) accounts for both buttons and their gap.
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <BarAvailableWidthContext value={669}>
+            <V5StackHeader
+              canGoBack={false}
+              options={{
+                title: "Review the release checklist",
+                headerLargeTitle: false,
+                unstable_headerRightItems: () => [more, git],
+              }}
+            />
+          </BarAvailableWidthContext>
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 393 });
+
+    // Duo landscape with open sidebar (vertical rail owns trailing buttons, bar spans 867pt).
+    bridge.nativeMetricsOverride = duoLandscapeMetrics;
+    act(() =>
+      root.render(
+        <ShellBarItemsContext
+          value={{ leading: [], toolbar: [], backOnDeck: false, titleLeadingReserve: 56 }}
+        >
+          <BarAnchoredLeadingContext value={310}>
+            <BarAvailableWidthContext value={867}>
+              <V5StackHeader
+                canGoBack={true}
+                options={{
+                  title: "Machines",
+                  headerLargeTitle: false,
+                  unstable_headerRightItems: () => [more],
+                }}
+              />
+            </BarAvailableWidthContext>
+          </BarAnchoredLeadingContext>
+        </ShellBarItemsContext>,
+      ),
+    );
+    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 310, maxWidth: 791 });
+
+    // Direct helper checks: undefined when bar width is unknown, and adapts to wider Live Activity occlusion.
+    expect(
+      resolveReservedTitleMaxWidth({
+        barWidth: null,
+        hasVerticalBar: false,
+        hasBackButton: false,
+        hasSearchButton: false,
+        leadingItemsWidth: 0,
+        trailingItemsWidth: 44,
+        trailingItemCount: 1,
+        sharedTopBand: { left: 0, right: 134 },
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveReservedTitleMaxWidth({
+        barWidth: 379,
+        hasVerticalBar: false,
+        hasBackButton: false,
+        hasSearchButton: false,
+        leadingItemsWidth: 0,
+        trailingItemsWidth: 44,
+        trailingItemCount: 1,
+        sharedTopBand: { left: 0, right: 180 },
+      }),
+    ).toBe(109);
+  } finally {
+    bridge.nativeMetricsOverride = undefined;
     bridge.verticalBarEdge = "none";
     act(() => root.unmount());
     vi.unstubAllGlobals();
