@@ -20,6 +20,14 @@ import {
   chatUserWaitMs,
 } from "./chatAiStatus";
 import { subagentBatch } from "./subagentBatch";
+import {
+  isViewedImagePathArgument,
+  resolveWorkStepViewedImage,
+  workStepHasImages,
+  workStepOutputImages,
+  workStepOutputNoteKind,
+  workStepViewedImagePath,
+} from "./workStepImages";
 
 it("keeps a single answer in flight across card replacements and allows retry after failure", async () => {
   const thread = { environmentId: EnvironmentId.make("host"), threadId: ThreadId.make("chat") };
@@ -261,5 +269,163 @@ describe("subagentBatch", () => {
 
   it("leaves a lone subagent without a summary", () => {
     expect(subagentBatch(turn, "d")).toBeNull();
+  });
+});
+
+describe("workStepImages", () => {
+  const childThreadId = ThreadId.make("subagent-thread");
+  const tool = (
+    overrides: Partial<Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>>,
+  ): Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }> => ({
+    ...base("tool-1"),
+    type: "dynamic_tool",
+    toolName: "Read",
+    input: undefined,
+    output: undefined,
+    ...overrides,
+  });
+
+  it("extracts viewedImagePath explicitly or from a read tool's image path input, skipping live, failed, and Aside steps", () => {
+    expect(
+      workStepViewedImagePath(
+        tool({ toolName: "view_image", viewedImagePath: ".t3/proof/old-landscape-open.jpg" }),
+      ),
+    ).toBe(".t3/proof/old-landscape-open.jpg");
+    expect(
+      workStepViewedImagePath(
+        tool({ toolName: "Read", input: { file_path: ".t3/proof/old-landscape-open.jpg" } }),
+      ),
+    ).toBe(".t3/proof/old-landscape-open.jpg");
+    expect(workStepViewedImagePath(tool({ input: { path: "src/index.ts" } }))).toBeNull();
+    expect(
+      workStepViewedImagePath(
+        tool({ toolName: "Write", input: { path: ".t3/proof/old-landscape-open.jpg" } }),
+      ),
+    ).toBeNull();
+    expect(
+      workStepViewedImagePath(
+        tool({ status: "running", viewedImagePath: ".t3/proof/old-landscape-open.jpg" }),
+      ),
+    ).toBeNull();
+    expect(
+      workStepViewedImagePath(
+        tool({ status: "failed", viewedImagePath: ".t3/proof/old-landscape-open.jpg" }),
+      ),
+    ).toBeNull();
+    expect(
+      workStepViewedImagePath(tool({ viewedImagePath: "/aside/shot.png" }), { external: true }),
+    ).toBeNull();
+  });
+
+  it("keeps relative viewed paths relative on foreign threads with unknown worktrees and binds sourceThreadId", () => {
+    const resolved = resolveWorkStepViewedImage(
+      tool({ viewedImagePath: ".t3/proof/old-landscape-open.jpg" }),
+      { external: false, threadId: childThreadId, workspaceRoot: null },
+    );
+    expect(resolved?.asset.resource).toEqual({
+      _tag: "media-file",
+      threadId: childThreadId,
+      path: ".t3/proof/old-landscape-open.jpg",
+    });
+    expect(resolved?.asset.alt).toBe("old-landscape-open.jpg");
+  });
+
+  it("resolves tool-output-image resources for screenshot/MCP tools and marks steps expandable", () => {
+    const screenshot = tool({
+      toolName: "device_screenshot",
+      input: undefined,
+      output: [{ type: "image", mimeType: "image/jpeg", data: "AAAA" }],
+    });
+    const sourceItemId = TurnItemId.make("child-item-1");
+    expect(
+      workStepOutputImages(screenshot, { threadId: childThreadId, itemId: sourceItemId }),
+    ).toEqual([
+      {
+        resource: {
+          _tag: "tool-output-image",
+          threadId: childThreadId,
+          itemId: sourceItemId,
+          index: 0,
+        },
+        name: "image-1.jpg",
+        mimeType: "image/jpeg",
+      },
+    ]);
+    expect(
+      workStepOutputImages(
+        screenshot,
+        { threadId: childThreadId, itemId: sourceItemId },
+        { hasViewedImage: true },
+      ),
+    ).toEqual([]);
+    expect(
+      workStepHasImages(screenshot, {
+        external: false,
+        threadId: childThreadId,
+        itemId: sourceItemId,
+        workspaceRoot: "/repo",
+      }),
+    ).toBe(true);
+    expect(
+      workStepHasImages(
+        tool({ toolName: "view_image", input: undefined, viewedImagePath: "shot.png" }),
+        {
+          external: false,
+          threadId,
+          itemId: TurnItemId.make("view-1"),
+          workspaceRoot: "/repo",
+        },
+      ),
+    ).toBe(true);
+  });
+
+  it("matches tappable path arguments and suppresses 'No output.' when images are present", () => {
+    expect(
+      isViewedImagePathArgument(
+        "path",
+        ".t3/proof/old-landscape-open.jpg",
+        "/worktree/.t3/proof/old-landscape-open.jpg",
+      ),
+    ).toBe(true);
+    expect(
+      isViewedImagePathArgument(
+        "prompt",
+        ".t3/proof/old-landscape-open.jpg",
+        ".t3/proof/old-landscape-open.jpg",
+      ),
+    ).toBe(false);
+    expect(
+      workStepOutputNoteKind({
+        text: null,
+        hasMedia: true,
+        fetches: false,
+        fetched: false,
+        hasResponse: false,
+        error: null,
+        live: false,
+      }),
+    ).toBeNull();
+    expect(
+      workStepOutputNoteKind({
+        text: null,
+        hasMedia: false,
+        fetches: false,
+        fetched: false,
+        hasResponse: false,
+        error: null,
+        live: false,
+      }),
+    ).toBe("no-output");
+    expect(
+      workStepOutputNoteKind({
+        text: null,
+        hasMedia: false,
+        fetches: true,
+        fetched: false,
+        hasResponse: false,
+        error: null,
+        live: false,
+      }),
+    ).toBe("loading");
   });
 });

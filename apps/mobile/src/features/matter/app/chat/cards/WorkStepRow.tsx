@@ -4,16 +4,28 @@ import {
   turnItemNeedsDetailFetch,
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
+import { viewedImageMarkdownSource } from "@t3tools/client-runtime/work-log/presentation";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { mediaMimeType } from "@t3tools/shared/mediaPreview";
 import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { FilePreviewGallery } from "../../../../../components/ui/FilePreviewGallery";
+import type {
+  FilePreviewItem,
+  FilePreviewSource,
+} from "../../../../../components/ui/FilePreviewModal.types";
+import { filePreviewSourceIdentifier } from "../../../../../lib/filePreviewGallery";
 import { MOBILE_MONO_FONT_FAMILIES } from "../../../../../lib/fontFamilies";
-import { useServerConfigs } from "../../../../../state/entities";
+import { resolveMarkdownMediaPreview } from "../../../../../lib/markdownMedia";
+import type { MediaActionsSource } from "../../../../../lib/mediaActionsSource";
+import { useProject, useQuietThreadShell, useServerConfigs } from "../../../../../state/entities";
 import { orchestrationEnvironment } from "../../../../../state/orchestration";
 import { useTurnItemDetail } from "../../../../../state/queries";
 import { useEnvironmentQuery } from "../../../../../state/query";
+import { ThreadMarkdownImage } from "../../../../threads/ThreadMarkdownImage";
 import { AsideToolShots, useAsideToolShots } from "../../aside/AsideToolShots";
 import { useChatGround } from "../chatColors";
 import { ChatFoldBody } from "../ChatMotionHeight";
@@ -22,10 +34,18 @@ import { useChatTranscript } from "../ChatTranscriptContext";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
+import { MatterColors, useAccessibilityTextSize, useMatterTint } from "../../ui/tokens";
 import type { MatterChatCardProps } from "./index";
 import { MONO_MAX_SCALE, ScrollWell } from "./ScrollWell";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./workGlyph";
+import {
+  isViewedImagePathArgument,
+  resolveWorkStepViewedImage,
+  workStepHasImages,
+  workStepOutputImages,
+  workStepOutputNoteKind,
+  type WorkStepViewedImage,
+} from "./workStepImages";
 import { useWorkLane } from "./workLane";
 
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
@@ -37,6 +57,26 @@ type Item = MatterChatCardProps["entry"]["item"];
 
 function isLive(item: Item): boolean {
   return item.status === "pending" || item.status === "running" || item.status === "waiting";
+}
+
+/**
+ * Resolves the workspace root of the thread that owns a work step. Projected items from a child
+ * or ancestor thread may belong to a different worktree; returning null when that thread's shell
+ * is unloaded keeps relative paths relative so the server resolves them against `sourceThreadId`.
+ */
+function useSourceWorkspaceRoot(sourceThreadId: ThreadId, enabled: boolean): string | null {
+  const transcript = useChatTranscript();
+  const isForeign = enabled && sourceThreadId !== transcript.threadId;
+  const sourceShell = useQuietThreadShell(
+    isForeign ? { environmentId: transcript.environmentId, threadId: sourceThreadId } : null,
+  );
+  const sourceProject = useProject(
+    sourceShell === null
+      ? null
+      : { environmentId: transcript.environmentId, projectId: sourceShell.projectId },
+  );
+  if (!enabled || !isForeign) return transcript.workspaceRoot;
+  return sourceShell?.worktreePath ?? sourceProject?.workspaceRoot ?? null;
 }
 
 /**
@@ -54,7 +94,19 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const failed = item.status === "failed";
   const label = chatWorkLabel(item, transcript.workspaceRoot, m);
   const shots = useAsideToolShots(item.id);
-  const opens = turnItemHasDetail(item) || shots.length > 0;
+  const sourceWorkspaceRoot = useSourceWorkspaceRoot(
+    props.entry.sourceThreadId,
+    item.type === "dynamic_tool",
+  );
+  const opens =
+    turnItemHasDetail(item) ||
+    shots.length > 0 ||
+    workStepHasImages(item, {
+      external: transcript.externalEntries !== null,
+      threadId: props.entry.sourceThreadId,
+      itemId: props.entry.sourceItemId,
+      workspaceRoot: sourceWorkspaceRoot,
+    });
   const { glyph, lane, gap } = useWorkLane();
   const counts = item.type === "file_change" ? changeCounts(item) : null;
   const exit =
@@ -297,6 +349,7 @@ function FetchedOutputContent(props: {
   readonly fetched: Item | null;
   readonly hasResponse: boolean;
   readonly error: string | null;
+  readonly hasMedia?: boolean;
 }) {
   const gt = useGT();
   const outputOmitted =
@@ -305,21 +358,29 @@ function FetchedOutputContent(props: {
   const shown = props.fetched ?? (outputOmitted ? null : props.item);
   const text = shown ? turnItemOutputText(shown) : null;
   if (text) return <OutputText text={terminalOutputPlainText(text)} />;
-  return (
-    <OutputNote
-      text={
-        props.error
-          ? gt`Couldn't load output: ${{ error: props.error }}`
-          : props.fetches && props.fetched === null
-            ? props.hasResponse
-              ? gt`Output is no longer available.`
-              : gt`Loading output…`
-            : isLive(props.item)
-              ? gt`No output yet.`
-              : gt`No output.`
-      }
-    />
-  );
+  const note = workStepOutputNoteKind({
+    text,
+    hasMedia: props.hasMedia === true,
+    fetches: props.fetches,
+    fetched: props.fetched !== null,
+    hasResponse: props.hasResponse,
+    error: props.error,
+    live: isLive(props.item),
+  });
+  switch (note) {
+    case null:
+      return null;
+    case "error":
+      return <OutputNote text={gt`Couldn't load output: ${{ error: props.error! }}`} />;
+    case "unavailable":
+      return <OutputNote text={gt`Output is no longer available.`} />;
+    case "loading":
+      return <OutputNote text={gt`Loading output…`} />;
+    case "no-output-yet":
+      return <OutputNote text={gt`No output yet.`} />;
+    case "no-output":
+      return <OutputNote text={gt`No output.`} />;
+  }
 }
 
 function FileChangeDetail(props: { readonly item: Extract<Item, { type: "file_change" }> }) {
@@ -415,32 +476,147 @@ function QueryDetail(props: {
   );
 }
 
+function buildViewedImagePreview(input: {
+  readonly viewed: WorkStepViewedImage;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly workspaceRoot: string | null;
+}) {
+  const { viewed, environmentId, threadId, workspaceRoot } = input;
+  const media = resolveMarkdownMediaPreview(viewedImageMarkdownSource(viewed.path), {
+    environmentId,
+    threadId,
+    workspaceRoot,
+    imageEmbed: true,
+  });
+  const mediaActions = media?.source.actionsSource;
+  const actionsSource: MediaActionsSource =
+    mediaActions && "resource" in mediaActions
+      ? { ...mediaActions, resource: viewed.asset.resource }
+      : {
+          environmentId,
+          threadId,
+          resource: viewed.asset.resource,
+          name: viewed.asset.alt,
+          mimeType: mediaMimeType(viewed.path) ?? "image/*",
+        };
+  const item: FilePreviewItem = {
+    kind: "image",
+    name: viewed.asset.alt,
+    environmentId,
+    resource: viewed.asset.resource,
+    ...(viewed.asset.srcFragment ? { srcFragment: viewed.asset.srcFragment } : {}),
+    actionsSource,
+  };
+  return {
+    path: viewed.path,
+    asset: viewed.asset,
+    actionsSource,
+    item,
+  };
+}
+
 /** A tool call's arguments, one per line, over what it returned. */
 function ToolDetail(props: {
   readonly entry: MatterChatCardProps["entry"];
   readonly item: Extract<Item, { type: "dynamic_tool" }>;
 }) {
+  const gt = useGT();
   const transcript = useChatTranscript();
-  const fetches = transcript.externalEntries === null && turnItemNeedsDetailFetch(props.item);
+  const tint = useMatterTint();
+  const external = transcript.externalEntries !== null;
+  const shots = useAsideToolShots(props.item.id);
+  const fetches = !external && turnItemNeedsDetailFetch(props.item);
   const detail = useTurnItemDetail(
     fetches ? { environmentId: transcript.environmentId, row: props.entry } : null,
   );
   const fetched = detail.data?.item?.type === "dynamic_tool" ? detail.data.item : null;
   const shown = fetched ?? props.item;
+  const sourceWorkspaceRoot = useSourceWorkspaceRoot(props.entry.sourceThreadId, true);
   const call = toolCallLines({ args: shown.input });
+  const viewed = resolveWorkStepViewedImage(shown, {
+    external,
+    threadId: props.entry.sourceThreadId,
+    workspaceRoot: sourceWorkspaceRoot,
+  });
+  const viewedPreview = viewed
+    ? buildViewedImagePreview({
+        viewed,
+        environmentId: transcript.environmentId,
+        threadId: props.entry.sourceThreadId,
+        workspaceRoot: sourceWorkspaceRoot,
+      })
+    : null;
+  const outputImages = workStepOutputImages(
+    shown,
+    { threadId: props.entry.sourceThreadId, itemId: props.entry.sourceItemId },
+    { external, hasViewedImage: viewedPreview !== null },
+  ).map((image) => {
+    const actionsSource: MediaActionsSource = {
+      environmentId: transcript.environmentId,
+      threadId: props.entry.sourceThreadId,
+      resource: image.resource,
+      name: image.name,
+      mimeType: image.mimeType,
+    };
+    const item: FilePreviewItem = {
+      kind: "image",
+      name: image.name,
+      environmentId: transcript.environmentId,
+      resource: image.resource,
+      actionsSource,
+    };
+    return { resource: image.resource, actionsSource, item };
+  });
+  const galleryItems: FilePreviewItem[] = [
+    ...(viewedPreview ? [viewedPreview.item] : []),
+    ...outputImages.map((image) => image.item),
+  ];
+  const hasMedia = viewedPreview !== null || outputImages.length > 0 || shots.length > 0;
+  const openPreview = (source: FilePreviewSource) => {
+    selectionHaptic();
+    transcript.onPreview(source);
+  };
   return (
     <Well>
-      {call.args?.map((argument) => (
-        <Text
-          key={argument.key}
-          selectable
-          maxFontSizeMultiplier={MONO_MAX_SCALE}
-          style={[styles.code, { color: MatterColors.label }]}
-        >
-          <Text style={{ color: MatterColors.secondaryLabel }}>{`${argument.key}: `}</Text>
-          {argument.text}
-        </Text>
-      ))}
+      {call.args?.map((argument) => {
+        const opensImage =
+          viewedPreview !== null &&
+          isViewedImagePathArgument(argument.key, argument.text, viewedPreview.path);
+        return opensImage ? (
+          <Pressable
+            key={argument.key}
+            accessibilityRole="button"
+            accessibilityLabel={gt`Open ${{ name: viewedPreview.asset.alt }}`}
+            onPress={() =>
+              openPreview({
+                ...viewedPreview.item,
+                sourceIdentifier: filePreviewSourceIdentifier(viewedPreview.item),
+                gallery: galleryItems,
+              })
+            }
+            style={({ pressed }) => (pressed ? styles.pressed : null)}
+          >
+            <Text
+              maxFontSizeMultiplier={MONO_MAX_SCALE}
+              style={[styles.code, { color: MatterColors.label }]}
+            >
+              <Text style={{ color: MatterColors.secondaryLabel }}>{`${argument.key}: `}</Text>
+              <Text style={{ color: tint }}>{argument.text}</Text>
+            </Text>
+          </Pressable>
+        ) : (
+          <Text
+            key={argument.key}
+            selectable
+            maxFontSizeMultiplier={MONO_MAX_SCALE}
+            style={[styles.code, { color: MatterColors.label }]}
+          >
+            <Text style={{ color: MatterColors.secondaryLabel }}>{`${argument.key}: `}</Text>
+            {argument.text}
+          </Text>
+        );
+      })}
       {call.argsText ? (
         <Text
           selectable
@@ -451,12 +627,39 @@ function ToolDetail(props: {
         </Text>
       ) : null}
       {call.args || call.argsText ? <View style={styles.wellRule} /> : null}
+      {viewedPreview !== null || outputImages.length > 0 ? (
+        <FilePreviewGallery value={galleryItems}>
+          <View style={styles.media}>
+            {viewedPreview ? (
+              <ThreadMarkdownImage
+                environmentId={transcript.environmentId}
+                resource={viewedPreview.asset.resource}
+                alt={viewedPreview.asset.alt}
+                srcFragment={viewedPreview.asset.srcFragment}
+                actionsSource={viewedPreview.actionsSource}
+                onPressPreview={openPreview}
+              />
+            ) : null}
+            {outputImages.map((image) => (
+              <ThreadMarkdownImage
+                key={image.resource.index}
+                environmentId={transcript.environmentId}
+                resource={image.resource}
+                alt={null}
+                actionsSource={image.actionsSource}
+                onPressPreview={openPreview}
+              />
+            ))}
+          </View>
+        </FilePreviewGallery>
+      ) : null}
       <FetchedOutputContent
         item={props.item}
         fetches={fetches}
         fetched={fetched}
         hasResponse={detail.data !== null && detail.data !== undefined}
         error={detail.error}
+        hasMedia={hasMedia}
       />
       <AsideToolShots itemId={props.item.id} />
     </Well>
@@ -511,5 +714,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   wellRule: { height: StyleSheet.hairlineWidth, backgroundColor: MatterColors.separator },
+  media: { gap: 8 },
+  pressed: { opacity: 0.65 },
   code: { fontFamily: MONO, fontSize: 13, lineHeight: 18 },
 });
