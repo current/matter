@@ -1,6 +1,7 @@
-import type { ComponentProps } from "react";
+import { use, type ComponentProps } from "react";
 
 import { useMatterChatMinimapSetting } from "../../matterChatMinimap";
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import { TIMELINE_MINIMAP_MIN_ITEMS } from "./MessagesTimeline.logic";
 import { TimelineMinimap } from "./TimelineMinimap";
 
@@ -17,7 +18,7 @@ const OPEN_FLASH_SETTLE_MS = 600;
  */
 export function MatterTimelineMinimap(props: ComponentProps<typeof TimelineMinimap>) {
   const [mode] = useMatterChatMinimapSetting();
-  if (mode === "hidden") return null;
+  if (use(MatterBotChatPresentationCtx) || mode === "hidden") return null;
   if (mode === "always") return <TimelineMinimap {...props} />;
   // Listen once the minimap renders, so Auto's opening flash lands on it.
   const ready = props.items.length >= TIMELINE_MINIMAP_MIN_ITEMS;

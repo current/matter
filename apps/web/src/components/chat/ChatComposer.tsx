@@ -130,6 +130,7 @@ import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import {
   MatterBotChatPresentationCtx,
   botChatPlaceholder,
+  observeBotComposer,
   botChatRedirectPlaceholder,
 } from "../bots/matter/chat/botChatPresentation";
 import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
@@ -1438,6 +1439,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [composerSubmissionError, setComposerSubmissionError] = useState<string | null>(null);
   const [composerMenuAnchor, setComposerMenuAnchor] = useState<HTMLDivElement | null>(null);
+  const botPresentation = use(MatterBotChatPresentationCtx);
+  const isBotChat = botPresentation !== null;
+  const botAttachments =
+    isBotChat &&
+    (composerImages.length > 0 ||
+      composerFiles.length > 0 ||
+      preparingComposerImages.length > 0 ||
+      Boolean(queuedTiles?.length));
   const [hasWrappedPrompt, observeWrappedPrompt] = useComposerMultilinePrompt();
   const hasMultilinePrompt = prompt.includes("\n") || hasWrappedPrompt;
   // A pending question stays expanded: its card moves into the banner dock,
@@ -1457,6 +1466,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerFormRef = useRef<HTMLFormElement>(null);
   const composerAttachInputRef = useRef<HTMLInputElement>(null);
   const composerSurfaceRef = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follow the editor’s intrinsic height as lines and attachments change
+  useLayoutEffect(() => {
+    if (isBotChat && composerSurfaceRef.current)
+      return observeBotComposer(composerSurfaceRef.current);
+  }, [isBotChat]);
   const providerInputRejectedRef = useRef(false);
   const composerSelectLockRef = useRef(false);
   const composerMenuItemsRef = useRef<ComposerCommandItem[]>([]);
@@ -3308,6 +3322,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !freshSessionArmed &&
     !voiceInputActive &&
     composerContextRecords.size === 0 &&
+    !botAttachments &&
     replyTo === null &&
     !isComposerApprovalState &&
     !activePendingProgress &&
@@ -5103,6 +5118,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <div
             ref={composerSurfaceRef}
             data-chat-composer-surface="true"
+            data-bot-expanded={
+              (isBotChat && !isMobileViewport && (botAttachments || hasMultilinePrompt)) ||
+              undefined
+            }
             data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
             className={cn(
               "rounded-2xl transition-[background-color] duration-200",
@@ -5139,8 +5158,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       {offeredPromptSuggestion}
                     </span>
                   ) : (
-                    (botChatPlaceholder(use(MatterBotChatPresentationCtx), gt) ??
-                    gt`Ask anything...`)
+                    (botChatPlaceholder(botPresentation, gt, botAttachments) ?? gt`Ask anything...`)
                   )}
                 </button>
                 {collapsedComposerImagePreviews}
@@ -5351,7 +5369,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       isComposerApprovalState
                         ? activePendingApproval?.supportsFeedback
                           ? gt`Send feedback to decline this request`
-                          : (botChatRedirectPlaceholder(use(MatterBotChatPresentationCtx), gt) ??
+                          : (botChatRedirectPlaceholder(botPresentation, gt) ??
                             gt`Send a message to decline and redirect the agent`)
                         : activePendingProgress
                           ? isChoiceOnlyPendingQuestion
@@ -5370,9 +5388,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                       context: "composer placeholder while Voice Mode runs",
                                     })`Type`
                                   : (offeredPromptSuggestion ??
-                                    botChatPlaceholder(use(MatterBotChatPresentationCtx), gt) ??
+                                    botChatPlaceholder(botPresentation, gt, botAttachments) ??
                                     m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
+                    showPlaceholderWithContext={botAttachments}
                     placeholderContent={
                       offeredPromptSuggestion !== null ? (
                         <PromptPredictionGhost

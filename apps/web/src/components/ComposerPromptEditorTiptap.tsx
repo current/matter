@@ -225,6 +225,7 @@ export interface ComposerPromptEditorProps {
   disabled: boolean;
   workspaceUnavailable?: boolean;
   placeholder: string;
+  showPlaceholderWithContext?: boolean;
   /** Rendered after the placeholder text, such as a key hint. */
   placeholderSuffix?: ReactNode;
   /** Matter: rendered instead of the placeholder text, which stays the accessible placeholder. */
@@ -2720,7 +2721,9 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {isEmpty && contextRecords.size === 0 && placeholder ? (
+            {isEmpty &&
+            (contextRecords.size === 0 || props.showPlaceholderWithContext) &&
+            placeholder ? (
               <div
                 dir="auto"
                 className={cn(

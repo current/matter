@@ -75,7 +75,7 @@ function makeMessage(
   };
 }
 
-function PlaceholderProbe() {
+function PlaceholderProbe({ attached }: { attached: boolean }) {
   const gt = useGT();
   const label = botChatPlaceholder(
     {
@@ -87,6 +87,7 @@ function PlaceholderProbe() {
       talk: null,
     },
     gt,
+    attached,
   );
   return <span data-placeholder-probe="">{label}</span>;
 }
@@ -179,6 +180,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
 
     await expect.element(page.getByText("Slack works—I received your message.")).toBeVisible();
 
+    expect(screen.container.querySelector('[data-testid="timeline-minimap"]')).toBeNull();
     const dividers = [...screen.container.querySelectorAll("[data-matter-bot-time-divider]")];
     expect(dividers).toHaveLength(3);
     expect(dividers[0]?.textContent).toMatch(/Jun 18/);
@@ -400,6 +402,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     };
 
     function FloatingHarness() {
+      const [attached, setAttached] = useState(false);
       const [activeSegment, setActiveSegment] = useState<string | null>(null);
       return (
         <SidebarProvider>
@@ -457,7 +460,10 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             }
           >
             <div className="flex flex-1 flex-col gap-6 pt-20 px-6">
-              <PlaceholderProbe />
+              <PlaceholderProbe attached={attached} />
+              <button type="button" onClick={() => setAttached(!attached)}>
+                Toggle attachment
+              </button>
               <MatterBotChatPresentationCtx
                 value={{
                   bot: SCHOOL_BOT,
@@ -468,7 +474,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
                   talk,
                 }}
               >
-                <BotComposerPrimary idle>
+                <BotComposerPrimary idle={!attached}>
                   <button type="submit">Send</button>
                 </BotComposerPrimary>
               </MatterBotChatPresentationCtx>
@@ -528,6 +534,19 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(
       screen.container.querySelector('[data-matter-bot-call] [data-matter-icon="voice-mode"]'),
     ).not.toBeNull();
+
+    const toggle = page.getByRole("button", { name: "Toggle attachment" });
+    const call = page.getByRole("button", { name: "Call School" });
+    const send = page.getByRole("button", { name: "Send" });
+    await toggle.click();
+    await expect.element(page.getByText("Add a message, or hit send")).toBeVisible();
+    await expect.element(send).toBeVisible();
+    expect(send.element().closest("[inert]")).toBeNull();
+    expect(call.element().closest("[inert]")).not.toBeNull();
+    await toggle.click();
+    await expect.element(call).toBeVisible();
+    expect(call.element().closest("[inert]")).toBeNull();
+    expect(send.element().closest("[inert]")).not.toBeNull();
 
     // Multi-bot room keeps both speakers' avatars and names visible.
     const roomSpeakers = [

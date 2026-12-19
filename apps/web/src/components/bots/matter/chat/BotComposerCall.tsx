@@ -35,8 +35,15 @@ export function BotComposerPrimary({
   children: ReactNode;
 }) {
   const talk = use(MatterBotChatPresentationCtx)?.talk ?? null;
-  if (!talk || !idle) return children;
-  return <BotComposerCallButton talk={talk} />;
+  if (!talk) return children;
+  return (
+    <span data-bot-primary="">
+      <span inert={!idle}>
+        <BotComposerCallButton talk={talk} />
+      </span>
+      <span inert={idle}>{children}</span>
+    </span>
+  );
 }
 
 function BotComposerCallButton({ talk }: { talk: MatterBotTalk }) {

@@ -1,8 +1,4 @@
-/* A bot chat's composer (MatterBotChatView's [data-matter-bot-presentation]): one slim Grok-Bot
-   capsule. 34px circles inset 6px inside a 46px pill with a concentric 23px radius: + on the left,
-   Message <BotName> in the middle, subtle mic + crisp high-contrast voice-wave / send / stop
-   circle on the right. A taller draft grows the pill upward; the circles stay anchored on its
-   bottom row. Coding chats never match these rules. */
+/* The host adds a 1px rim around the 46px row. Its 30px discs share the pill’s centerline. */
 
 html [data-matter-bot-presentation] [data-matter-composer] {
   --mc-radius-card: 24px;
@@ -10,8 +6,8 @@ html [data-matter-bot-presentation] [data-matter-composer] {
   --mc-card: #ffffff;
   --mc-card-line: rgb(0 0 0 / 10%);
   --mc-card-shadow: 0 2px 10px rgb(0 0 0 / 5%), 0 1px 2px rgb(0 0 0 / 3%);
-  --mbp-circle: 34px;
-  --mbp-inset: 6px;
+  --mbp-circle: 30px;
+  --mbp-inset: 8px;
   --mbp-well: rgb(0 0 0 / 6%);
   --mbp-well-hover: rgb(0 0 0 / 11%);
   --mbp-well-ink: rgb(0 0 0 / 64%);
@@ -22,7 +18,7 @@ html [data-matter-bot-presentation] [data-matter-composer] {
 
 html.dark [data-matter-bot-presentation] [data-matter-composer],
 .dark [data-matter-bot-presentation] [data-matter-composer] {
-  --mc-card: #1b1b1d;
+  --mc-card: #202020;
   --mc-card-line: rgb(255 255 255 / 11%);
   --mc-card-shadow: 0 6px 22px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 4%);
   --mbp-well: rgb(255 255 255 / 8.5%);
@@ -93,7 +89,7 @@ html
   grid-column: 2;
   align-self: center;
   /* (46px pill - one 20px line) / 2 = 13px above and below the text. */
-  padding: 13px 6px 13px 8px;
+  padding: 13px 9px;
 }
 
 html [data-matter-bot-presentation] [data-matter-composer] [data-chat-composer-footer] {
@@ -121,18 +117,18 @@ html
   > [data-chat-composer-actions="right"] {
   grid-column: 3;
   flex: none;
-  gap: 6px;
+  gap: 9px;
   padding: 0 var(--mbp-inset) var(--mbp-inset) 0;
 }
 
-/* The field starts one crisp line tall matching the 14.5px chat typography. */
-[data-matter-bot-presentation] [data-chat-composer-body] .composer-tiptap {
+/* The field starts one crisp line tall matching the reference. */
+[data-matter-bot-presentation] [data-chat-composer-body] :is(.composer-tiptap, .text-placeholder) {
   min-height: 20px;
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 20px;
 }
 
-/* ---------- the slim 34px circles ---------- */
+/* ---------- the slim 30px circles ---------- */
 
 html
   [data-matter-bot-presentation]
@@ -163,8 +159,8 @@ html
 }
 
 html [data-matter-bot-presentation] [data-matter-composer] [data-matter-composer-attach] svg {
-  width: 16px !important;
-  height: 16px !important;
+  width: 20px !important;
+  height: 20px !important;
 }
 
 html
@@ -173,8 +169,8 @@ html
   [data-chat-composer-footer]
   button[data-composer-dictate]
   svg {
-  width: 15px !important;
-  height: 15px !important;
+  width: 18px !important;
+  height: 18px !important;
 }
 
 /* Voice-wave Talk, Send and Stop share one crisp high-contrast ink circle. */
@@ -240,8 +236,8 @@ html
   [data-chat-composer-footer]
   :is(button[type="submit"], button[data-matter-bot-call])
   svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
 }
 
 html
@@ -259,9 +255,9 @@ html
   outline-offset: 2px;
 }
 
-/* Talk's Mute and End take the same 34px circles while a call runs in this chat. */
+/* Talk's Mute and End take the same 30px circles while a call runs in this chat. */
 html [data-matter-bot-presentation] [data-matter-composer] [data-voice-composer-controls] {
-  gap: 6px;
+  gap: 9px;
 }
 
 html [data-matter-bot-presentation] [data-matter-composer] [data-voice-composer-controls] > button {
@@ -274,4 +270,60 @@ html [data-matter-bot-presentation] [data-matter-composer] [data-voice-composer-
 [data-matter-bot-presentation] [data-matter-composer] [data-matter-reply-bar] {
   border-radius: calc(var(--mc-radius-card) - 1px) calc(var(--mc-radius-card) - 1px) 0 0;
   padding-inline: 16px 16px;
+}
+
+@media (min-width: 640px) {
+  html
+    [data-matter-bot-presentation]
+    [data-matter-composer]
+    [data-bot-expanded]
+    > [data-chat-composer-body] {
+    grid-column: 1 / -1;
+    padding: 12px 14px 13px;
+  }
+
+  [data-matter-bot-presentation]
+    [data-chat-composer-stack]
+    > div
+    > [aria-hidden].bg-background:last-child {
+    height: calc(env(safe-area-inset-bottom) + 26px);
+  }
+
+  [data-matter-bot-presentation] [data-chat-composer-expanded-image] {
+    width: 60px;
+    height: 60px;
+    border-radius: 12px;
+  }
+}
+
+[data-bot-primary] {
+  display: grid;
+}
+
+[data-bot-primary] > span {
+  display: flex;
+  grid-area: 1 / 1;
+}
+
+[data-bot-primary] > [inert] {
+  opacity: 0;
+  scale: 0.78;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-bot-primary] > span {
+    transition:
+      opacity 140ms ease,
+      scale 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+@media (min-width: 640px) {
+  [data-matter-bot-presentation] [data-chat-composer-main-surface] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: end;
+    overflow: clip;
+  }
 }

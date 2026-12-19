@@ -4,7 +4,7 @@
 
 [data-matter-bot-presentation] {
   /* Centered, focused messenger reading column even on wide desktop windows. */
-  --chat-content-max-width: 47.5rem;
+  --chat-content-max-width: 52.75rem;
   /* Clearance so the first message starts below the floating glass pill while scrolled text glides under it. */
   --workspace-titlebar-scroll-fade-height: 76px;
   /* 1:1 chats drop the repetitive left avatar gutter; messages align directly to the reading column. */
@@ -36,6 +36,10 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
   --mbc-user-bubble: color-mix(in srgb, var(--foreground) 12%, var(--background));
   --mbc-user-ink: var(--foreground);
   --mbc-divider-ink: color-mix(in srgb, var(--foreground) 46%, transparent);
+}
+
+[data-matter-bot-presentation] .chat-content-lane {
+  margin-inline: auto;
 }
 
 /* Optional strips mounted above ChatView (sign-in card, assignments) clear the floating glass pill. */

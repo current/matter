@@ -2,6 +2,7 @@ import type { MatterBotActivity, MatterBotAvatar } from "@t3tools/contracts";
 import type { useGT } from "gt-react";
 import { createContext, type ReactNode } from "react";
 
+import { observeResize } from "../../../../lib/observeResize";
 import type { MatterBotTalk } from "../MatterBotTalk";
 
 /** The bot a chat belongs to, as its messages and status rows draw it. */
@@ -40,7 +41,9 @@ export const MatterBotLiveHostCtx = createContext<string | null>(null);
 export function botChatPlaceholder(
   presentation: MatterBotChatPresentation | null,
   gt: ReturnType<typeof useGT>,
+  hasAttachments = false,
 ): string | null {
+  if (presentation && hasAttachments) return gt`Add a message, or hit send`;
   return presentation ? gt`Message ${{ name: presentation.bot.name }}` : null;
 }
 
@@ -50,4 +53,31 @@ export function botChatRedirectPlaceholder(
   gt: ReturnType<typeof useGT>,
 ): string | null {
   return presentation ? gt`Tell ${{ name: presentation.bot.name }} what to do instead` : null;
+}
+
+/** Animate the rim, leaving the measured grid at its natural size and its controls on the bottom. */
+export function observeBotComposer(surface: HTMLElement) {
+  const rim = surface.parentElement;
+  if (!rim) return;
+  const motion = window.matchMedia(
+    "(min-width: 640px) and (prefers-reduced-motion: no-preference)",
+  );
+  let previous = surface.offsetHeight;
+  let glide: Animation | undefined;
+  const stop = observeResize(surface, () => {
+    const next = surface.offsetHeight;
+    if (next === previous) return;
+    const from = glide?.playState === "running" ? rim.getBoundingClientRect().height : previous + 2;
+    previous = next;
+    glide?.cancel();
+    if (!motion.matches || !next) return;
+    glide = rim.animate([{ height: `${from}px` }, { height: `${next + 2}px` }], {
+      duration: 210,
+      easing: "cubic-bezier(0.2, 0, 0, 1)",
+    });
+  });
+  return () => {
+    stop();
+    glide?.cancel();
+  };
 }

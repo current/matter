@@ -12,11 +12,22 @@ function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
     Number.parseFloat(bodyStyle.paddingRight);
   const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight);
   const range = document.createRange();
-  range.selectNodeContents(editor);
+  const surface = body.parentElement;
+  const expandedBot = surface?.hasAttribute("data-bot-expanded");
+  // Selecting the paragraph itself includes its full block width, even when empty.
+  const paragraph = expandedBot && editor.childElementCount === 1 ? editor.firstElementChild : null;
+  range.selectNodeContents(paragraph?.tagName === "P" ? paragraph : editor);
   const bounds = range.getBoundingClientRect();
 
   // Measure against expanded width to prevent inline actions oscillating collapse.
-  return bounds.height > lineHeight + 1 || bounds.width > expandedWidth + 1;
+  // A bot draft must fit between the two button groups before it can return inline.
+  let inlineWidth = expandedWidth;
+  if (surface && expandedBot) {
+    const left = surface.querySelector<HTMLElement>("[data-chat-composer-footer] > :first-child");
+    const right = surface.querySelector<HTMLElement>('[data-chat-composer-actions="right"]');
+    inlineWidth = surface.clientWidth - (left?.offsetWidth ?? 0) - (right?.offsetWidth ?? 0) - 18;
+  }
+  return bounds.height > lineHeight + 1 || bounds.width > inlineWidth + 1;
 }
 
 /** Whether the prompt wraps, and the ref callback that measures it on the composer body. */
