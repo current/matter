@@ -475,13 +475,40 @@ describe("MatterTimelineSidebar", () => {
     // A waiting subagent raises its thread into Needs you.
     expect(row(screen.container, working)!.querySelector(".mlf-st")?.textContent).toBe("Subagent");
 
+    const moreRow = screen.container.querySelector<HTMLElement>(".mlf-more")!;
+    const moreLabel = moreRow.querySelector<HTMLElement>(".mts-st")!;
+    const moreChevron = moreRow.querySelector<SVGSVGElement>(".mts-cr")!;
+    const expectChevronAligned = async (expectedRotate: string) => {
+      await vi.waitFor(() => {
+        const style = getComputedStyle(moreChevron);
+        expect(style.transformOrigin).toBe("7px 7px");
+        expect(style.flex).toBe("0 0 auto");
+        expect(style.rotate).toBe(expectedRotate);
+
+        const rowRect = moreRow.getBoundingClientRect();
+        const labelRect = moreLabel.getBoundingClientRect();
+        const chevronRect = moreChevron.getBoundingClientRect();
+        const rowCenterY = rowRect.top + rowRect.height / 2;
+        const labelCenterY = labelRect.top + labelRect.height / 2;
+        const chevronCenterY = chevronRect.top + chevronRect.height / 2;
+
+        expect(Math.abs(chevronCenterY - labelCenterY)).toBeLessThanOrEqual(1);
+        expect(Math.abs(chevronCenterY - rowCenterY)).toBeLessThanOrEqual(1);
+        expect(chevronRect.left - labelRect.right).toBeGreaterThanOrEqual(3);
+        expect(chevronRect.left - labelRect.right).toBeLessThanOrEqual(5);
+      });
+    };
+
     const more = page.getByRole("button", { name: "Show 3 more running subagents" });
+    await expectChevronAligned("90deg");
     await more.click();
     await expect.element(page.getByRole("button", { name: "Agent five" })).toBeVisible();
     expect(shown()).toHaveLength(6);
     expect(screen.container.textContent).not.toContain("Agent done");
+    await expectChevronAligned("-90deg");
     await page.getByRole("button", { name: "Show fewer subagents" }).click();
     await expect.element(page.getByRole("button", { name: "Agent five" })).not.toBeInTheDocument();
+    await expectChevronAligned("90deg");
   });
 
   it("gives an open finished subagent its own row, unless subagents are off", async () => {
