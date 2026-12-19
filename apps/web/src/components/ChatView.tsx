@@ -102,6 +102,7 @@ import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   matterRoomThreadBinding,
@@ -391,6 +392,8 @@ import type {
   MessagesTimelineHistoryControls,
   TimelineTurnNavigation,
 } from "./chat/MessagesTimeline";
+import { useChatArtifacts } from "./artifacts/ChatArtifacts";
+import { useMatterApiConfig } from "../addons/matterApi";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { NativeChildWorkTimeline } from "./chat/NativeChildWorkTimeline";
@@ -4213,6 +4216,30 @@ export default function ChatView(props: ChatViewProps) {
   const nativeChildWorkLive =
     isWorking ||
     (providerSubagentStatus !== null && isOrchestrationV2WorkActive(providerSubagentStatus.status));
+  const artifactConfig = useMatterApiConfig(activeThreadRef?.environmentId);
+  const canShareArtifact = useEnvironmentScope(environmentId, AuthAccessWriteScope);
+  const canReadArtifacts = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const artifactCall = activeRunningTurnId
+    ? serverVisibleTurnItems.findLast(
+        (row) =>
+          isCompleteTurnItemRow(row) &&
+          row.item.type === "dynamic_tool" &&
+          row.item.status === "completed" &&
+          /matter_artifact_(create|update)$/.test(row.item.toolName ?? ""),
+      )
+    : null;
+  const artifacts = useChatArtifacts({
+    config: artifactConfig,
+    threadId:
+      isServerThread && hasWorkspacePanels && hasOperateScope && canReadArtifacts
+        ? activeThreadId
+        : null,
+    domain: serverConfig?.settings.customShareDomain ?? null,
+    canShare: canShareArtifact,
+    revision: JSON.stringify([activeRunningTurnId, artifactCall?.position]),
+    panelOpen: rightPanelOpen,
+    closePanel: closePreviewPanelStable,
+  });
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   const timelineFooter =
@@ -4396,10 +4423,13 @@ export default function ChatView(props: ChatViewProps) {
     "rightPanel.toggleMaximized",
   );
   const panelToggleControls = (
-    <PanelLayoutControls
-      {...panelToggleControlProps}
-      showThreadPanelControl={!inlineRightPanelOwnsTitleBar && !matterThreadRibbon}
-    />
+    <>
+      {artifacts?.header}
+      <PanelLayoutControls
+        {...panelToggleControlProps}
+        showThreadPanelControl={!inlineRightPanelOwnsTitleBar && !matterThreadRibbon}
+      />
+    </>
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
@@ -4433,7 +4463,7 @@ export default function ChatView(props: ChatViewProps) {
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
+      className="@container/workspace relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
       {!hasWorkspacePanels ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
@@ -4661,7 +4691,16 @@ export default function ChatView(props: ChatViewProps) {
                     : {})}
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
-                  footer={timelineFooter}
+                  footer={
+                    artifacts?.cards ? (
+                      <>
+                        {artifacts.cards}
+                        {timelineFooter}
+                      </>
+                    ) : (
+                      timelineFooter
+                    )
+                  }
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />
@@ -5283,6 +5322,7 @@ export default function ChatView(props: ChatViewProps) {
         ) : null}
       </div>
 
+      {artifacts?.pane}
       {rightPanelPresent && activeThreadRef && hasWorkspacePanels ? (
         <ChatRightPanel
           ref={rightPanelTabsRef}

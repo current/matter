@@ -1,6 +1,10 @@
 import { celebrateBot } from "./matterBotAvatarDriver";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { MatterBotArtifact, MatterBotArtifactDetail } from "@t3tools/contracts";
+import {
+  AuthAccessWriteScope,
+  type MatterBotArtifact,
+  type MatterBotArtifactDetail,
+} from "@t3tools/contracts";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
@@ -19,12 +23,18 @@ import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matter
 import { writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../../hooks/useSettings";
 import { useOwnerWindow } from "../../../lib/ownerWindow";
-import { readPrimaryEnvironmentId, usePrimaryEnvironmentId } from "../../../state/environments";
+import {
+  readPrimaryEnvironmentId,
+  usePrimaryEnvironmentId,
+  useEnvironment,
+} from "../../../state/environments";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
-import { Input } from "../../ui/input";
+import { CopyArtifactLink, SlugField } from "../../artifacts/ArtifactLinkFields";
+import { artifactSlug, artifactLink } from "../../artifacts/artifactLinks";
+import { useEnvironmentScopeDenied } from "../../../state/session";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
 import { artifactPdfTarget, downloadArtifactPdf } from "./matterArtifactPdf";
@@ -266,7 +276,16 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
     matterBotArtifactsApi.shareStatus(config, botId, current.id, signal),
   );
   const [url, setUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const primary = usePrimaryEnvironmentId();
+  const route = useMatch({ from: "/_chat/bots/matter/$botId", shouldThrow: false });
+  const hostId = route?.search.environmentId ?? primary;
+  const environment = useEnvironment(hostId);
+  const host = useAtomValue(hostId ? botDayHost(hostId) : noHost);
+  const bound = host && matterApiConfigFor(host.prepared) === config;
+  const domain = bound ? (environment?.serverConfig?.settings.customShareDomain ?? null) : null;
+  const lacksAccess = useEnvironmentScopeDenied(hostId, AuthAccessWriteScope);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [pending, setPending] = useState(false);
   const [denied, setDenied] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -276,8 +295,11 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   const share = status.data?.share;
   const canFollowLatest = status.data?.canFollowLatest === true;
   const followLatest = canFollowLatest && includeEdits;
-  const origin = artifactShareOrigin(config.baseUrl);
-  const canCreate = origin && !blocked && !denied;
+  const origin = domain ?? artifactShareOrigin(config.baseUrl);
+  const value = draft ?? share?.slug ?? "";
+  const slug = artifactSlug(value);
+  const activeUrl = share?.slug && origin ? artifactLink(origin, domain, share.slug) : url;
+  const canCreate = origin && !blocked && !denied && !(bound && lacksAccess);
   const change = async (action: "create" | "stop") => {
     if (pending || (action === "create" && !canCreate)) return;
     if (action === "create" && (share || followLatest) && !confirming) {
@@ -287,11 +309,12 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
     }
     setPending(true);
     setMessage(null);
-    setCopied(false);
+    setConflict(false);
     setUrl(null);
     try {
       if (action === "stop") {
         await matterBotArtifactsApi.stopSharing(config, botId, current.id);
+        setDraft(null);
         status.setData({ share: null, canFollowLatest });
       } else {
         const created = await matterBotArtifactsApi.createShare(
@@ -299,13 +322,21 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
           botId,
           current,
           followLatest,
+          slug ?? undefined,
+          domain,
         );
         status.setData({ share: created.share, canFollowLatest });
+        setDraft(null);
         setUrl(created.url);
         celebrateBot(botId);
       }
       setIncludeEdits(false);
     } catch (cause) {
+      if (isMatterBotConflict(cause) && slug && action === "create") {
+        setConflict(true);
+        setPending(false);
+        return;
+      }
       if (isMatterBotConflict(cause)) onConflict(cause);
       else if (action === "create" && isArtifactApiError(cause) && cause.status === 403) {
         setDenied(true);
@@ -321,16 +352,6 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
     setConfirming(false);
     setPending(false);
   };
-  const copyLink = async () => {
-    if (!url) return;
-    setMessage(null);
-    try {
-      setCopied(await writeTextToClipboard(url));
-    } catch {
-      setMessage(gt`Select the link and copy it manually.`);
-    }
-  };
-
   if (status.loading) return <Spinner />;
   if (status.error) {
     return (
@@ -365,31 +386,21 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         <p>
           <T>This address only works on this device. Send a copy instead.</T>
         </p>
-      ) : denied ? (
+      ) : denied || (bound && lacksAccess) ? (
         <p role="alert">
           <T>You don’t have permission to create links on this host.</T>
         </p>
       ) : blocked ? (
         <p>{blocked}</p>
-      ) : url ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <Input
-              size="compact"
-              aria-label={gt`Read-only link`}
-              readOnly
-              value={url}
-              onFocus={(event) => event.target.select()}
-            />
-            <Button size="compact" onClick={() => void copyLink()}>
-              {copied ? <CheckIcon /> : <CopyIcon />}
-              {copied ? gt`Copied` : gt`Copy link`}
-            </Button>
-          </div>
-          <p>
-            <T>This is the only time you can copy this link.</T>
-          </p>
-        </div>
+      ) : activeUrl && !confirming ? (
+        <>
+          <CopyArtifactLink key={activeUrl} url={activeUrl} />
+          {!share?.slug ? (
+            <p>
+              <T>This is the only time you can copy this link.</T>
+            </p>
+          ) : null}
+        </>
       ) : !share || confirming ? (
         <div className="flex flex-col gap-2">
           <p className="font-medium text-foreground">
@@ -399,6 +410,17 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
                 ? gt`Share future edits?`
                 : gt`Version ${{ version: current.version }} · Read-only for 7 days`}
           </p>
+          <SlugField
+            origin={origin}
+            domain={domain}
+            value={value}
+            onChange={(next) => {
+              setDraft(next);
+              setConflict(false);
+            }}
+            disabled={pending}
+            conflict={conflict}
+          />
           {canFollowLatest && (share || !confirming) ? (
             <label className="flex items-center gap-2 text-foreground">
               <Checkbox
@@ -411,7 +433,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
             </label>
           ) : null}
           <div id={detailsId} role="status" className="flex flex-col gap-1 wrap-anywhere">
-            {share ? (
+            {share && (!slug || slug !== share.slug) ? (
               <p>
                 <T>The old link will stop working.</T>
               </p>
@@ -448,15 +470,19 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
               size="compact"
               variant="outline"
               disabled={pending}
-              onClick={() => setConfirming(false)}
+              onClick={() => {
+                setDraft(null);
+                setConflict(false);
+                setConfirming(false);
+              }}
             >
               <T>Cancel</T>
             </Button>
           ) : null}
-          {canCreate && !url ? (
+          {canCreate ? (
             <Button
               size="compact"
-              disabled={pending}
+              disabled={pending || slug === null || conflict}
               aria-describedby={confirming ? detailsId : undefined}
               onClick={() => void change("create")}
             >

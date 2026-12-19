@@ -18,6 +18,7 @@ import {
 } from "@t3tools/shared/matterArtifactComparison";
 import * as Schema from "effect/Schema";
 
+import { artifactLink } from "../../artifacts/artifactLinks";
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 
 export const isArtifactApiError = Schema.is(MatterApiError);
@@ -35,8 +36,8 @@ export const isArtifactDetail = Schema.is(MatterBotArtifactDetail);
 const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
 const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
 
-function shareDetails({ version, expiresAt, followLatest }: MatterBotArtifactShare) {
-  return { version, expiresAt, followLatest: followLatest === true };
+function shareDetails({ version, expiresAt, followLatest, slug }: MatterBotArtifactShare) {
+  return { version, expiresAt, slug, followLatest: followLatest === true };
 }
 
 export function artifactShareOrigin(baseUrl: string) {
@@ -196,13 +197,16 @@ export const matterBotArtifactsApi = {
     botId: string,
     current: MatterBotArtifact,
     followLatest: boolean,
+    slug?: string,
+    domain: string | null = null,
   ) {
-    const origin = artifactShareOrigin(config.baseUrl);
+    const origin = domain ?? artifactShareOrigin(config.baseUrl);
     if (!origin) throw new Error("No remote artifact origin");
     const result = await matterApiRequest<unknown>(config, `${path(botId, current.id)}/share`, {
       method: "POST",
       body: {
         expectedVersion: current.version,
+        ...(slug ? { slug } : {}),
         ...(followLatest ? { followLatest: true } : {}),
       } satisfies MatterBotArtifactShareRequest,
     });
@@ -211,13 +215,16 @@ export const matterBotArtifactsApi = {
       result.version !== current.version ||
       (result.followLatest ?? false) !== followLatest ||
       !Number.isFinite(Date.parse(result.expiresAt)) ||
-      !/^\/api\/mattr\/shared-artifact\?token=[A-Za-z0-9_-]+$/.test(result.path)
+      result.slug !== slug ||
+      (slug
+        ? result.path !== "/a/" + slug
+        : !/^\/api\/mattr\/shared-artifact\?token=[A-Za-z0-9_-]+$/.test(result.path))
     ) {
       throw new Error("Invalid artifact share");
     }
     return {
       share: shareDetails(result),
-      url: new URL(result.path, origin).href,
+      url: slug ? artifactLink(origin, domain, slug) : new URL(result.path, origin).href,
     };
   },
   async stopSharing(config: MatterApiConfig, botId: string, id: string) {

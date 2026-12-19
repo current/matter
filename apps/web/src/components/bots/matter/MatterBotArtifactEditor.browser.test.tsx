@@ -353,3 +353,27 @@ it("keeps a split app draft and selection on resize and requires consent for eac
   await expect.element(frame).not.toBeInTheDocument();
   await expect.element(source).toHaveValue(draft);
 });
+
+it("publishes a bot artifact under a normalized custom slug and copies the named link", async () => {
+  using clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (!String(url).endsWith("/share")) return Response.json({ artifact: latest });
+    if (init?.method !== "POST") return Response.json({ share: null });
+    expect(JSON.parse(String(init.body))).toEqual({
+      expectedVersion: latest.version,
+      slug: "winter-birds",
+    });
+    return Response.json({
+      version: latest.version,
+      expiresAt,
+      slug: "winter-birds",
+      path: "/a/winter-birds",
+    });
+  });
+  await using screen = await render(<Fixture />);
+  await screen.getByRole("button", { name: "Share artifact" }).click();
+  await page.getByRole("textbox", { name: "Custom slug" }).fill("Winter-Birds");
+  await button("Create link").click();
+  await button("Copy link").click();
+  expect(clipboard).toHaveBeenCalledWith(config.baseUrl + "/a/winter-birds");
+});

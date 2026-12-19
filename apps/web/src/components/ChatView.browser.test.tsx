@@ -1587,3 +1587,94 @@ it("/fork in an embedded side chat forks from its last completed response", asyn
     .toBeVisible();
   expect(readComposerDraftPrompt(sideChatRef)).toBe("");
 });
+
+it("opens a chat artifact inline, saves a revision, and recovers from a public slug conflict", async () => {
+  await using _viewport = await projectHomeViewport(1440);
+  const thread = threadWithHistory("field-guide", 1);
+  const domain = "https://docs.example.com";
+  using _environment = installFakeEnvironment([thread], {
+    settings: { customShareDomain: domain },
+  });
+  const original = globalThis.fetch;
+  let artifact = {
+    id: "241ed42c-58b8-4491-91d1-de832eea057e",
+    threadId: thread.id,
+    kind: "doc",
+    version: 1,
+    title: "Coastal field guide",
+    createdAt: "2026-12-17T09:00:00.000Z",
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    trashedAt: null,
+    content: "# Shorebirds",
+  };
+  const path = "/api/mattr/threads/" + thread.id + "/artifacts";
+  const writes: unknown[] = [];
+  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = new URL(
+      input instanceof Request ? input.url : String(input),
+      window.location.origin,
+    );
+    if (!url.pathname.startsWith(path)) return original(input, init);
+    if (url.pathname === path) return Response.json({ artifacts: [artifact] });
+    if (url.pathname.endsWith("/share")) {
+      if (init?.method !== "POST") return Response.json({ share: null });
+      const body = JSON.parse(String(init.body)) as { slug: string };
+      writes.push(body);
+      if (body.slug === "guide") return Response.json({ error: "conflict" }, { status: 409 });
+      return Response.json({
+        slug: body.slug,
+        version: artifact.version,
+        token: "test",
+        url: domain + "/" + body.slug,
+        fallbackUrl: url.origin + "/a/" + body.slug,
+        expiresAt: null,
+        followLatest: false,
+      });
+    }
+    if (init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body)) as { content: string };
+      writes.push(body);
+      if (artifact.version === 1) {
+        artifact = { ...artifact, content: "# Tidal flats", version: 2 };
+        return Response.json({ error: "conflict" }, { status: 409 });
+      }
+      artifact = { ...artifact, content: body.content, version: 3 };
+    }
+    return Response.json({ artifact });
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await page.getByRole("button", { name: /Coastal field guide.*Open/ }).click();
+  const pane = page.getByRole("complementary", { name: "Artifacts" });
+  await pane.getByRole("radio", { name: "Edit" }).click();
+  await pane.getByRole("textbox", { name: "Source" }).fill("# Estuaries");
+  await pane.getByRole("button", { name: "Save version" }).click();
+  await expect.element(pane.getByText(/A newer version was saved/)).toBeVisible();
+  await expect.element(pane.getByRole("textbox", { name: "Source" })).toHaveValue("# Estuaries");
+  await pane.getByRole("button", { name: "Replace with my draft" }).click();
+  await expect.element(pane.getByText("Version 3")).toBeVisible();
+  await pane.getByRole("button", { name: "Share artifact" }).click();
+  const slug = page.getByRole("textbox", { name: "Custom slug" });
+  await slug.fill("guide");
+  await page.getByRole("radio", { name: "Never" }).click();
+  await page.getByRole("button", { name: "Create link" }).click();
+  await expect.element(page.getByText(/That slug is taken/)).toBeVisible();
+  await slug.fill("coastal-guide");
+  await page.getByRole("button", { name: "Create link" }).click();
+  await expect
+    .element(page.getByRole("textbox", { name: "Read-only link" }))
+    .toHaveValue(domain + "/coastal-guide");
+  expect(writes).toEqual([
+    { expectedVersion: 1, title: artifact.title, content: "# Estuaries" },
+    { expectedVersion: 2, title: artifact.title, content: "# Estuaries" },
+    { expectedVersion: 3, expiresInDays: null, slug: "guide" },
+    { expectedVersion: 3, expiresInDays: null, slug: "coastal-guide" },
+  ]);
+});

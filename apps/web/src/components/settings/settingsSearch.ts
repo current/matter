@@ -1853,6 +1853,13 @@ const SETTINGS_SEARCH_ITEMS = [
     cloudOnly: true,
   },
   {
+    id: "artifact-domain",
+    title: msg("Artifact sharing"),
+    to: "/settings/access",
+    targetId: "artifact-domain",
+    searchTerms: [msg("Artifact custom domain")],
+  },
+  {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
     to: "/settings/access",

@@ -1,6 +1,7 @@
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { ArtifactDomainRow } from "./ArtifactDomainRow.matter";
 import { SessionPermissions } from "./SessionPermissions";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
@@ -821,6 +822,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     authAccessChanges.data?.type === "snapshot"
       ? (authAccessChanges.data.payload.connectDevices ?? null)
       : null;
+  const canUpdateSettings = useAtomValue(
+    serverEnvironment.updateSettings.permissionAtom(accessEnvironmentId),
+  );
   const updateAccessSettings = useUpdateEnvironmentSettings(accessEnvironmentId);
   const [pendingConnectRevoke, setPendingConnectRevoke] =
     useState<ConnectDeviceRevokeRequest | null>(null);
@@ -1494,6 +1498,23 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             ) : null}
           </SettingsSection>
 
+          {accessServerConfig && accessEnvironmentId ? (
+            <SettingsSection {...searchableSetting("artifact-domain")}>
+              <ArtifactDomainRow
+                key={JSON.stringify([
+                  accessEnvironmentId,
+                  accessServerConfig.settings.customShareDomain,
+                ])}
+                value={accessServerConfig.settings.customShareDomain ?? ""}
+                disabled={
+                  !canUpdateSettings ||
+                  (accessPolicy !== undefined &&
+                    isManagedSettingPath(accessPolicy, "customShareDomain"))
+                }
+                update={updateAccessSettings}
+              />
+            </SettingsSection>
+          ) : null}
           {canReadAccess || canWriteAccess ? (
             <FoldedSettingsSection
               id="authorized-clients"
