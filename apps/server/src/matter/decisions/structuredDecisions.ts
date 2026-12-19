@@ -66,6 +66,19 @@ type Row = {
   run_status: string | null;
 };
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(OrchestrationV2TurnItemJson));
+const RECOMMENDED_LABEL = /^(?:\(recommended\)\s+(.+?)|(.+?)\s*\(recommended\))$/i;
+
+function structuredOption(
+  option: { readonly label: string; readonly value?: string | undefined },
+  index: number,
+): MatterDecision["options"][number] {
+  const match = RECOMMENDED_LABEL.exec(option.label.trim());
+  const label = (match?.[1] ?? match?.[2])?.trim();
+  const replyText = option.value ?? option.label;
+  return label
+    ? { id: String(index), label, replyText, recommended: true }
+    : { id: String(index), label: option.label, replyText };
+}
 
 export const structuredDecisions = Effect.fn("DecisionInbox.structured")(function* (
   sql: SqlClient.SqlClient,
@@ -165,11 +178,7 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
           ].join("\n"),
           selectionMode: "single",
           freeformAllowed: q.allowCustomAnswer !== false,
-          options: q.options.map((o, i) => ({
-            id: String(i),
-            label: o.label,
-            replyText: o.value ?? o.label,
-          })),
+          options: q.options.map(structuredOption),
           allowedActions: ["answer", "open", "snooze"],
         });
       } else result.push(base);

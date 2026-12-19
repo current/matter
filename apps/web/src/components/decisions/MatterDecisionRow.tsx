@@ -127,6 +127,9 @@ export function MatterDecisionRow({
           <Radio value={o.id} />
         )}
         <span className="wrap-anywhere">{o.label}</span>
+        {o.recommended ? (
+          <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary dark:bg-primary/20 dark:text-foreground">{gt`Recommended`}</span>
+        ) : null}
       </label>
     ));
   const heading =
@@ -272,16 +275,17 @@ export function MatterDecisionRow({
                     render={
                       <Button
                         variant="outline"
-                        size="sm"
+                        size="sm-multiline"
+                        className="max-w-full"
                         data-decision-pick={!native ? i + 1 : undefined}
                         disabled={sending}
                         onClick={() => void submit({ action: "reply", optionIds: [o.id] })}
                       />
                     }
                   >
-                    <span className="max-w-48 truncate">{o.label}</span>
+                    <span className="min-w-0 text-left wrap-anywhere">{o.label}</span>
                     {o.recommended ? (
-                      <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary dark:bg-primary/20 dark:text-foreground">{gt`Recommended`}</span>
+                      <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary dark:bg-primary/20 dark:text-foreground">{gt`Recommended`}</span>
                     ) : null}
                   </TooltipTrigger>
                   <TooltipPopup role="tooltip" side="bottom">

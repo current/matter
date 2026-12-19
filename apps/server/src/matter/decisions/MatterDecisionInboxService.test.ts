@@ -8,6 +8,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
+  type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -29,6 +30,7 @@ import { decisionPassage } from "./decisionPolicy.ts";
 import { decisionTask, decisionText } from "./decisionText.ts";
 import { currentSource } from "./decisionGuard.ts";
 import { makeDecisionInbox, setup } from "./MatterDecisionInboxService.ts";
+import { structuredDecisions } from "./structuredDecisions.ts";
 
 it("filters the entire answer before spending model quota", () => {
   for (const [id, text, expected] of fixtures) expect(!!decisionPassage(text), id).toBe(expected);
@@ -362,6 +364,98 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
         expect(sent).toHaveLength(2);
         expect((yield* inbox.read).decisions).toEqual([]);
         expect(modelCalls).toBe(0);
+      }),
+  );
+});
+
+it.layer(Sqlite.layerMemory)("structured user_input options", (it) => {
+  it.effect(
+    "strips (Recommended) from user_input option labels while preserving exact replyText",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`CREATE TABLE matter_orchestrator_threads(thread_id TEXT,enabled INTEGER)`;
+        yield* sql`CREATE TABLE matter_orchestrator_asks(thread_id TEXT,message_id TEXT,state TEXT,updated_at TEXT,note TEXT)`;
+        yield* sql`INSERT INTO orchestration_v2_projection_threads(thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
+ VALUES ('chat','project','A','codex','default','default','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z','{}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
+ VALUES ('run','chat',1,'codex','waiting','2026-01-01T00:00:00.000Z',NULL,'{}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_nodes(node_id,thread_id,run_id,root_node_id,kind,status,payload_json)
+ VALUES ('node','chat','run','node','provider_turn','running','{}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests(runtime_request_id,thread_id,node_id,kind,status,created_at,payload_json)
+ VALUES ('req-1','chat','node','user_input','pending','2026-01-01T00:00:00.000Z','{"responseCapability":{"type":"live"}}')`;
+        const turnItemPayload = JSON.stringify({
+          id: "item-1",
+          threadId: "chat",
+          nodeId: "node",
+          runId: "run",
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status: "waiting",
+          title: null,
+          startedAt: "2026-01-01T00:00:00.000Z",
+          completedAt: null,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          type: "user_input_request",
+          requestId: "req-1",
+          questions: [
+            {
+              id: "q-1",
+              header: "Validation",
+              question: "Which validation mode should we use?",
+              options: [
+                { label: "Strict schemas (Recommended)", description: "Validate every field" },
+                { label: "(Recommended) Fast path", description: "Skip optional checks" },
+                { label: "UI flexibility", description: "Allow extra fields" },
+                {
+                  label: "Balanced (recommended)",
+                  value: "balanced_v1",
+                  description: "Explicit provider value",
+                },
+              ],
+            },
+          ],
+        });
+        yield* sql`INSERT INTO orchestration_v2_projection_turn_items(turn_item_id,thread_id,run_id,ordinal,type,status,updated_at,payload_json)
+ VALUES ('item-1','chat','run',1,'user_input_request','waiting','2026-01-01T00:00:00.000Z',${turnItemPayload})`;
+        const stubThread = {
+          id: thread,
+          projectId: ProjectId.make("project"),
+          deletedAt: null,
+          archivedAt: null,
+          settledOverride: null,
+          lineage: { kind: "root", rootThreadId: thread },
+        } as unknown as OrchestrationV2AppThread;
+        const decisions = yield* structuredDecisions(sql, () => Effect.succeed(stubThread));
+        expect(decisions).toHaveLength(1);
+        expect(decisions[0]?.options).toEqual([
+          {
+            id: "0",
+            label: "Strict schemas",
+            replyText: "Strict schemas (Recommended)",
+            recommended: true,
+          },
+          {
+            id: "1",
+            label: "Fast path",
+            replyText: "(Recommended) Fast path",
+            recommended: true,
+          },
+          {
+            id: "2",
+            label: "UI flexibility",
+            replyText: "UI flexibility",
+          },
+          {
+            id: "3",
+            label: "Balanced",
+            replyText: "balanced_v1",
+            recommended: true,
+          },
+        ]);
       }),
   );
 });
