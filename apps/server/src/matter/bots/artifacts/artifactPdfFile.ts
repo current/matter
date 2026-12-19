@@ -19,6 +19,16 @@ export const readArtifactPdf = Effect.fn("MatterBotArtifacts.readPdf")(function*
     return yield* new MatterBotError({ reason: "invalid_request" });
   const artifacts = yield* MatterBotArtifacts;
   const doc = yield* artifacts.read(botId, id, version);
+  const file = yield* printArtifactPdf(doc);
+  yield* artifacts.read(botId, id, version);
+  return file;
+});
+export const printArtifactPdf = Effect.fn("printArtifactPdf")(function* (doc: {
+  kind: string;
+  title: string;
+  content: string;
+  version: number;
+}) {
   if (doc.kind !== "doc" || !doc.content.trim())
     return yield* new MatterBotError({ reason: "invalid_request" });
   const executable = yield* (yield* PreviewBrowser).installed;
@@ -34,7 +44,5 @@ export const readArtifactPdf = Effect.fn("MatterBotArtifacts.readPdf")(function*
     new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-"
   )
     return null;
-  // A saved revision is immutable, but it may have gone to Trash while Chrome was printing.
-  yield* artifacts.read(botId, id, version);
   return { name: artifactPdfName(doc), mimeType: PDF_MIME, bytes };
 });

@@ -1,4 +1,6 @@
 import { googleLayer } from "./matter/bots/connectors/googleOAuthConnector.ts";
+import * as ChatArtifactsHttp from "./matter/artifacts/matterChatArtifactsHttp.ts";
+import * as ChatShares from "./matter/artifacts/MatterChatArtifactShares.ts";
 import { layerMatterDecisions } from "./matter/decisions/matterDecisionsHttp.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
@@ -1059,7 +1061,11 @@ const layerMakeRoutes = Layer.mergeAll(
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
-    ServerHttp.layerStaticAndDevRoute,
+    ServerHttp.layerStaticWithArtifacts.pipe(
+      Layer.provide(ChatShares.layer),
+      Layer.provide(AddonConfig.layer),
+    ),
+    ChatArtifactsHttp.layer.pipe(Layer.provide(AddonConfig.layer)),
     Ws.layer.pipe(
       Layer.provide(MatterComposerPredictions.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
     ),

@@ -1,3 +1,4 @@
+import { MatterArtifactSlug } from "./matterArtifactLinks.ts";
 import * as Schema from "effect/Schema";
 import { IsoDateTime, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
@@ -77,12 +78,16 @@ export const MatterBotArtifactAccessRequest = Schema.Struct({
 export type MatterBotArtifactAccessRequest = typeof MatterBotArtifactAccessRequest.Type;
 
 export const MatterBotArtifactShareRequest = Schema.Struct({
+  slug: Schema.optionalKey(MatterArtifactSlug),
   expectedVersion: PositiveInt,
   followLatest: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotArtifactShareRequest = typeof MatterBotArtifactShareRequest.Type;
 
 export const MatterBotArtifactShare = Schema.Struct({
+  slug: Schema.optionalKey(Schema.String),
+  url: Schema.optionalKey(Schema.String),
+  fallbackUrl: Schema.optionalKey(Schema.String),
   version: PositiveInt,
   expiresAt: Schema.String,
   followLatest: Schema.optionalKey(Schema.Boolean),

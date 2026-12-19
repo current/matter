@@ -1,3 +1,4 @@
+import { makeShareUrls } from "../../artifacts/shareUrls.ts";
 import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
@@ -85,6 +86,7 @@ export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const bots = yield* Bots.MatterBotService;
     const artifacts = yield* Artifacts.MatterBotArtifacts;
+    const shareUrls = yield* makeShareUrls;
     const shares = yield* Shares.MatterBotArtifactShares;
     const render = yield* readerResponse;
     const browser = yield* PreviewBrowser;
@@ -190,8 +192,10 @@ export const layer = Layer.unwrap(
           const input = yield* readJson(decodeShare);
           if (!input) return INVALID_REQUEST;
           const { token, ...result } = yield* shares.create(botId, id, input);
+          const path = result.slug ? `/a/${result.slug}` : `${reader}?token=${token}`;
           return json({
-            path: `${reader}?token=${token}`,
+            path,
+            ...(yield* shareUrls(path, result.slug)),
             ...result,
           } satisfies MatterBotArtifactShareResult);
         }),

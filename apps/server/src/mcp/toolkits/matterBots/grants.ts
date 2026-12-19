@@ -44,7 +44,8 @@ const discussionPermission = (target: string): boolean | "owner" | keyof MatterB
     target.startsWith("t3_thread_") ||
     target.startsWith("t3_workflow") ||
     target.startsWith("claude_cloud_") ||
-    target.startsWith("grok_bot_")
+    target.startsWith("grok_bot_") ||
+    target.startsWith("matter_artifact_")
   )
     return false;
   if (target.startsWith("matter_room_"))
@@ -135,6 +136,7 @@ export function botSessionAllowsTool(
     target.startsWith("design_") ||
     target.startsWith("t3_theme_") ||
     target.startsWith("matter_task_") ||
+    target.startsWith("matter_artifact_") ||
     target.startsWith("t3_workflow") ||
     target.startsWith("t3_project_") ||
     target.startsWith("t3_environment_") ||

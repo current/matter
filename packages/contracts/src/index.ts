@@ -87,6 +87,8 @@ export * from "./matterNativeBots.ts";
 export * from "./matterBotTemplates.ts";
 export * from "./matterBotComputerSteps.ts";
 export * from "./matterBotArtifacts.ts";
+export * from "./matterChatArtifacts.ts";
+export * from "./matterArtifactLinks.ts";
 export * from "./matterRoutineTriggers.ts";
 export * from "./matterBotRooms.ts";
 export * from "./matterBotReactions.ts";

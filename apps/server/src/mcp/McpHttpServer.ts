@@ -1,4 +1,7 @@
 import * as BotConnectors from "./toolkits/matterBotConnectors/handlers.ts";
+import * as ChatArtifacts from "../matter/artifacts/MatterChatArtifacts.ts";
+import { MatterArtifactsToolkit } from "./toolkits/matterArtifacts/tools.ts";
+import * as ChatArtifactHandlers from "./toolkits/matterArtifacts/handlers.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -2263,6 +2266,9 @@ export const layer = layerMcpTransport(
     McpServer.visibility(MatterBotGrants.check, { global: true }),
     layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudSessionsApi.layerWithService)),
     layerMatterDesignToolkit.pipe(Layer.provide(MatterDesignService.layer)),
+    toolkitRegistration(MatterArtifactsToolkit, ChatArtifactHandlers.layer).pipe(
+      Layer.provide(ChatArtifacts.layer),
+    ),
     // Same layer as the /api/mattr/tasks routes, so both share one memoized instance and cache.
     toolkitRegistration(MatterTasksToolkit, MatterTasksHandlers.layer).pipe(
       Layer.provide(MatterTasksService.layer),

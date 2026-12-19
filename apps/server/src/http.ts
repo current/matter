@@ -1,3 +1,4 @@
+import { rootReader } from "./matter/artifacts/matterChatArtifactsHttp.ts";
 import * as NodeZlib from "node:zlib";
 
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
@@ -1251,3 +1252,21 @@ export const layerStaticAndDevRoute = Layer.unwrap(
 );
 
 export { layerVoiceAssistantRoutes } from "./voiceAssistant/voiceAssistantHttp.ts";
+
+export const layerStaticWithArtifacts = Layer.unwrap(
+  Effect.gen(function* () {
+    const assets = yield* loadImmutableBuildAssets;
+    const root = yield* rootReader;
+    const fallback = handleStaticAndDevRequest(assets, new Map());
+    return HttpRouter.add(
+      "GET",
+      "*",
+      root.pipe(
+        Effect.filterOrElse(
+          (response) => response !== null,
+          () => fallback,
+        ),
+      ),
+    );
+  }),
+);
