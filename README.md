@@ -48,7 +48,7 @@ Matter runs the coding agents on your machine (claude code, codex, cursor, openc
 </p>
 
 - **timeline sidebar** — needs you (questions, approvals, plans and failed runs you haven't opened), then pinned and active threads, then the rest by day, each led by its project's icon. snoozed and archived fold away at the end. in settings → appearance, show active subagents under their thread and put each status beside the name or on the right. a run that goes quiet says so. closed, it leaves a column of icons on the window's edge, with a count of what needs you.
-- **decision inbox** — open needs you on desktop or web to answer questions, snooze them or jump to their source. turn on decision inbox in settings → threads to find choices in new replies. you have five seconds to undo a reply to one of those choices.
+- **decision inbox** — by default, needs you filters waiting threads or cycles through them in the collapsed sidebar. turn on the inbox in settings → threads on desktop or web to review screenshots, diffs, plans and drafts. clear optional items together and restore them from snoozed and dismissed. turn on question detection separately to find choices in new replies. you have five seconds to undo a reply to one of those choices.
 - **attention cycling** — `cmd+shift+u` or the command palette jumps to the next chat waiting on you, then to finished chats you haven't opened.
 - **questions card** — agent questions arrive as lettered options. press a–i or 1–9, type something else inline, and step between questions.
 - **status bar** — the open chat's machine, branch and context, and every provider's usage, under the page.

@@ -159,32 +159,56 @@ export function MatterDecisionInboxSetting({ disabled }: { disabled: boolean }) 
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const proseMixed = useScopedSettingsMixed(["decisionInboxProseExtractionEnabled"]);
-  const defaultValue = DEFAULT_SERVER_SETTINGS.decisionInboxProseExtractionEnabled;
+  const mixed = useScopedSettingsMixed(["decisionInboxEnabled"]);
+  const enabled = !mixed && settings.decisionInboxEnabled;
   return (
-    <SettingsRow
-      serverScoped
-      settingKeys={["decisionInboxProseExtractionEnabled"]}
-      mixed={proseMixed}
-      description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
-      control={
-        <Switch
-          disabled={disabled}
-          aria-label={gt`Decision inbox`}
-          mixed={proseMixed}
-          checked={!proseMixed && settings.decisionInboxProseExtractionEnabled}
-          onCheckedChange={(next) => updateSettings({ decisionInboxProseExtractionEnabled: next })}
-        />
-      }
-      {...searchableSetting("matter-decision-inbox")}
-      resetAction={
-        !disabled &&
-        (proseMixed || settings.decisionInboxProseExtractionEnabled !== defaultValue) ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset decision inbox to default`}
-            onClick={() => updateSettings({ decisionInboxProseExtractionEnabled: defaultValue })}
+    <>
+      <SettingsRow
+        serverScoped
+        settingKeys={["decisionInboxEnabled"]}
+        mixed={mixed}
+        {...searchableSetting("matter-decision-inbox")}
+        description={gt`Open questions and reviews in Needs you instead of filtering waiting threads.`}
+        control={
+          <Switch
+            disabled={disabled}
+            aria-label={gt`Decision inbox`}
+            mixed={mixed}
+            checked={enabled}
+            onCheckedChange={(next) => updateSettings({ decisionInboxEnabled: next })}
           />
-        ) : null
-      }
-    />
+        }
+        resetAction={
+          !disabled && (mixed || enabled) ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset decision inbox to default`}
+              onClick={() => updateSettings({ decisionInboxEnabled: false })}
+            />
+          ) : null
+        }
+      />
+      {enabled ? (
+        <div className="ms-4 border-s border-border/60 ps-4">
+          <SettingsRow
+            serverScoped
+            settingKeys={["decisionInboxProseExtractionEnabled"]}
+            mixed={proseMixed}
+            title={gt`Find questions in completed replies`}
+            description={gt`Find questions in new completed replies for Needs you. Sends short passages to an eligible Claude or Codex account, which may differ from the thread’s account. Up to 30 calls per host per day.`}
+            control={
+              <Switch
+                disabled={disabled}
+                aria-label={gt`Find questions in completed replies`}
+                mixed={proseMixed}
+                checked={!proseMixed && settings.decisionInboxProseExtractionEnabled}
+                onCheckedChange={(next) =>
+                  updateSettings({ decisionInboxProseExtractionEnabled: next })
+                }
+              />
+            }
+          />
+        </div>
+      ) : null}
+    </>
   );
 }

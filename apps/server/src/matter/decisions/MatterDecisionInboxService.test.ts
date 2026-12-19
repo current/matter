@@ -216,7 +216,7 @@ function hostDependencies(
     ),
     // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the isolated SQLite fixture owns the ask tables and needs a silent ledger stream
     Layer.mock(MatterOrchestratorService)({ changes: Stream.empty }),
-    settingsLayer({ decisionInboxProseExtractionEnabled: true }),
+    settingsLayer({ decisionInboxEnabled: true, decisionInboxProseExtractionEnabled: true }),
     Layer.succeed(MatterPredictionRunner, {
       routes: () =>
         Effect.succeed([
@@ -307,6 +307,28 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
     () =>
       Effect.gen(function* () {
         const { sql, item } = yield* seed;
+        const change = {
+          id: "change",
+          threadId: thread,
+          runId: "run",
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 2,
+          status: "completed",
+          title: null,
+          startedAt: null,
+          completedAt: null,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          type: "file_change",
+          fileName: "src/app.ts",
+          diffStr: "-const n = 1;\n+const n = 2;",
+        };
+        yield* sql`INSERT INTO orchestration_v2_projection_turn_items(turn_item_id,thread_id,run_id,ordinal,type,status,updated_at,payload_json)
+          VALUES ('change','chat','run',2,'file_change','completed','2',${JSON.stringify(change)}),
+                 ('hidden','chat','run',3,'file_change','completed','2',${JSON.stringify({ ...change, id: "hidden", ordinal: 3, fileName: ".env", diffStr: "+private" })})`;
         const { deps, sent, modelCalls } = hostDependencies(sql);
         const start = Effect.all([makeDecisionInbox, ServerSettingsService]).pipe(
           Effect.provide(deps),
@@ -357,7 +379,20 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
         yield* Effect.promise(() => reader.cancel());
         const response = yield* request("", "reader");
         expect(yield* Effect.promise(() => response.json())).toMatchObject({
-          decisions: [{ allowedActions: ["open"] }],
+          decisions: [
+            {
+              allowedActions: ["open"],
+              visualCategory: "code",
+              meta: { providerDriver: "codex" },
+              diffSummary: {
+                totalFiles: 1,
+                totalAdditions: 1,
+                totalDeletions: 1,
+                files: [{ path: "src/app.ts", additions: 1, deletions: 1 }],
+                previewLines: ["-const n = 1;", "+const n = 2;"],
+              },
+            },
+          ],
         });
         yield* Effect.promise(dispose);
         const reply = {
@@ -376,8 +411,14 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
               Stream.runHead,
               Effect.forkScoped({ startImmediately: true }),
             );
-            yield* settings.updateSettings({ decisionInboxProseExtractionEnabled: false });
+            yield* settings.updateSettings({ decisionInboxEnabled: false });
             yield* Fiber.join(changed);
+            expect((yield* inbox.read).decisions).toEqual([]);
+            expect(yield* inbox.act(item.id, reply)).toBe(false);
+            yield* settings.updateSettings({
+              decisionInboxEnabled: true,
+              decisionInboxProseExtractionEnabled: false,
+            });
             expect((yield* inbox.read).decisions).toEqual([]);
             expect(yield* inbox.act(item.id, reply)).toBe(false);
             yield* settings.updateSettings({ decisionInboxProseExtractionEnabled: true });

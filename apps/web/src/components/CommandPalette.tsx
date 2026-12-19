@@ -1,3 +1,4 @@
+import { useDecisionInboxEnabled } from "./decisions/decisionHosts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -509,6 +510,7 @@ function OpenCommandPaletteDialog(props: {
   const router = useRouter();
   const navigate = useNavigate();
   const matterDesignEnabled = useMatterDesignEnabled();
+  const inboxEnabled = useDecisionInboxEnabled();
   const matterBotItems = useMatterBotsPaletteItems();
   const designCompare = useDesignCompareStore((state) => state.candidate);
   const canvasHandoffItem = useCanvasHandoffPaletteItem();
@@ -2145,16 +2147,18 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  actionItems.push(matterAttentionPaletteItem(), {
-    kind: "action",
-    value: "action:decision-inbox",
-    title: gt`Decision inbox`,
-    searchTerms: ["needs you", "decisions", "waiting"],
-    icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/needs-you" });
-    },
-  });
+  actionItems.push(matterAttentionPaletteItem());
+  if (inboxEnabled)
+    actionItems.push({
+      kind: "action",
+      value: "action:decision-inbox",
+      title: gt`Decision inbox`,
+      searchTerms: ["needs you", "decisions", "waiting"],
+      icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/needs-you" });
+      },
+    });
 
   actionItems.push({
     kind: "action",

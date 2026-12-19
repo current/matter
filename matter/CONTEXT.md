@@ -40,7 +40,7 @@ The iMessage channel binds a bot to an explicitly enrolled Mac and allowed handl
 
 ## Decision inbox
 
-Needs you on web and desktop combines host decisions with native attention. The host starts at the current event watermark. Prose extraction is opt-in per host, uses one eligible prediction route, and never backfills earlier chats. Only completed runs can offer prose replies, which have a durable five-second Undo window. Optional decisions and merge prompts stay in the inbox without raising sidebar attention. Live requests can be snoozed but cannot be dismissed. The normal orchestration transaction rechecks the source before starting a turn. Structured requests, secure input and bot actions remain with their native owners.
+Decision inbox is opt-in per host. With no enabled host, Needs you filters waiting threads or cycles through them from the rail. Only enabled hosts connect to the decision stream. On web and desktop, the inbox combines visual decision cards with native attention. The host starts at the current event watermark. Prose extraction is opt-in per host, uses one eligible prediction route, and never backfills earlier chats. Only completed runs can offer prose replies, which have a durable five-second Undo window. Optional decisions and merge prompts stay in the inbox without raising sidebar attention. Live requests can be snoozed but cannot be dismissed. The normal orchestration transaction rechecks the source before starting a turn. Structured requests, secure input and bot actions remain with their native owners.
 
 ## Branding
 

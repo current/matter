@@ -2,6 +2,7 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import type { ServerProvider } from "@t3tools/contracts";
+import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, plural, part } from "gt-react";
 import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
@@ -1284,6 +1285,7 @@ export function MatterTimelineSidebar({
   routeReveal?: SidebarRouteReveal | undefined;
 }) {
   const gt = useGT();
+  const inbox = useDecisionInboxEnabled();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -1443,16 +1445,30 @@ export function MatterTimelineSidebar({
             <SearchGlyph data-matter-morph-id="search" />
           </button>
         </MatterTip>
-        <MatterTip label={gt`Needs you`}>
+        <MatterTip
+          label={
+            inbox
+              ? gt`Needs you`
+              : filter === "needs"
+                ? gt`Show all threads`
+                : needsCount > 0
+                  ? gt`Show only what needs you`
+                  : gt`Nothing needs you`
+          }
+        >
           <button
             type="button"
             className="mts-ib"
             aria-label={
               needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
             }
-            aria-pressed={pathname === "/needs-you"}
+            aria-pressed={inbox ? pathname === "/needs-you" : filter === "needs"}
             data-has-needs={needsCount > 0 ? "" : undefined}
-            onClick={() => go(() => void navigate({ to: "/needs-you" }))}
+            onClick={() =>
+              inbox
+                ? go(() => void navigate({ to: "/needs-you" }))
+                : setFilter((current) => (current === "needs" ? "all" : "needs"))
+            }
           >
             <InboxGlyph data-matter-morph-id="needs" />
           </button>

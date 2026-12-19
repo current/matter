@@ -1,4 +1,6 @@
-import type { MatterDecision, MatterDecisionAction } from "@t3tools/contracts";
+import { DecisionMeta, DecisionVisuals } from "./DecisionVisuals";
+import { DecisionPlanActions } from "./DecisionPlanActions";
+import type { EnvironmentId, MatterDecision, MatterDecisionAction } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +17,7 @@ export type DecisionInput = Pick<
 export function MatterDecisionRow({
   item,
   thread,
+  environmentId,
   selected,
   onSelect,
   onOpen,
@@ -24,6 +27,7 @@ export function MatterDecisionRow({
 }: {
   item: MatterDecision;
   thread: string;
+  environmentId: EnvironmentId;
   selected: boolean;
   onSelect: () => void;
   onOpen: () => void;
@@ -154,9 +158,9 @@ export function MatterDecisionRow({
       data-selected={selected}
       onFocus={onSelect}
       onPointerDown={onSelect}
-      className="min-w-0 rounded-xl border border-border/70 bg-background px-4 py-3 text-sm transition-colors data-[selected=true]:border-foreground/30 motion-reduce:transition-none"
+      className="min-w-0 rounded-xl border border-border/70 bg-background px-4 py-3 text-sm text-foreground data-[selected=true]:border-foreground/30"
     >
-      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span
           className={
             item.urgency === "blocking"
@@ -166,7 +170,7 @@ export function MatterDecisionRow({
           role="img"
           aria-label={item.urgency === "blocking" ? gt`Blocking` : gt`Optional`}
         />
-        <span className="mr-auto truncate">{thread}</span>
+        <DecisionMeta item={item} thread={thread} />
         {item.snoozedUntil ? (
           <span className="shrink-0">{gt`Snoozed until ${{ time: new Date(item.snoozedUntil).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }}`}</span>
         ) : item.dismissed ? (
@@ -181,7 +185,7 @@ export function MatterDecisionRow({
         className="flex w-full items-center gap-1.5 text-left font-medium text-foreground"
         onClick={() => setExpanded(!expanded)}
       >
-        <span className="wrap-anywhere">{heading}</span>
+        <span className="truncate">{heading}</span>
         {item.sourceExcerpt ? (
           expanded ? (
             <ChevronDownIcon className="size-3.5" />
@@ -190,9 +194,7 @@ export function MatterDecisionRow({
           )
         ) : null}
       </button>
-      {item.contextLine ? (
-        <div className="mt-0.5 truncate text-muted-foreground">{item.contextLine}</div>
-      ) : null}
+      <DecisionVisuals item={item} environmentId={environmentId} />
       {expanded ? (
         <div className="my-3 max-h-64 overflow-auto border-l-2 border-border pl-3 whitespace-pre-wrap wrap-anywhere">
           {item.sourceExcerpt}
@@ -213,7 +215,8 @@ export function MatterDecisionRow({
       {canReply && custom ? (
         <div className="mt-3 flex flex-col gap-2">
           <Textarea
-            aria-label={gt`Custom reply`}
+            aria-label={gt`Steer instead…`}
+            autoFocus={!item.failedDraft}
             value={draft}
             maxLength={8000}
             onChange={(e) => setDraft(e.target.value)}
@@ -242,6 +245,15 @@ export function MatterDecisionRow({
         </div>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {item.source.kind === "proposed_plan" &&
+        item.planPreview &&
+        item.allowedActions.includes("snooze") ? (
+          <DecisionPlanActions
+            item={item}
+            environmentId={environmentId}
+            planId={item.planPreview.planId}
+          />
+        ) : null}
         {!inlineActions ? open : null}
         {merge && item.allowedActions.includes("dismiss") ? (
           <>
@@ -275,7 +287,7 @@ export function MatterDecisionRow({
                     render={
                       <Button
                         variant="outline"
-                        size="sm-multiline"
+                        size="multiline"
                         className="max-w-full"
                         data-decision-pick={!native ? i + 1 : undefined}
                         disabled={sending}
@@ -283,6 +295,14 @@ export function MatterDecisionRow({
                       />
                     }
                   >
+                    {selected && !native ? (
+                      <kbd
+                        aria-hidden
+                        className="shrink-0 rounded border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground"
+                      >
+                        {i + 1}
+                      </kbd>
+                    ) : null}
                     <span className="min-w-0 text-left wrap-anywhere">{o.label}</span>
                     {o.recommended ? (
                       <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary dark:bg-primary/20 dark:text-foreground">{gt`Recommended`}</span>
@@ -296,10 +316,10 @@ export function MatterDecisionRow({
             )}
             {item.freeformAllowed ? (
               <Button
-                size="compact"
-                variant="ghost-muted"
+                size="sm"
+                variant="secondary"
                 onClick={() => setCustom(true)}
-              >{gt`Custom reply…`}</Button>
+              >{gt`Steer instead…`}</Button>
             ) : null}
           </>
         ) : null}

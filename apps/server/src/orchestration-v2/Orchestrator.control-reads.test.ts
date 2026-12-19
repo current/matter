@@ -4633,7 +4633,10 @@ it.effect(
       const inbox = yield* makeDecisionInbox.pipe(
         Effect.provide(
           Layer.mergeAll(
-            settingsLayer({ decisionInboxProseExtractionEnabled: true }),
+            settingsLayer({
+              decisionInboxEnabled: true,
+              decisionInboxProseExtractionEnabled: true,
+            }),
             // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- this host has no ledger changes during the two revisions
             Layer.mock(MatterOrchestratorService)({ changes: Stream.empty }),
             Layer.succeed(MatterPredictionRunner, {

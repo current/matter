@@ -36,6 +36,14 @@ const settingsByHost = Atom.family((ids: string) =>
       ),
   ),
 );
+function useEnabledHosts() {
+  const ids = useConnectedEnvironmentIds();
+  const settings = useAtomValue(settingsByHost(ids.join("\0")));
+  return ids.filter((id) => settings.get(id)?.decisionInboxEnabled);
+}
+export function useDecisionInboxEnabled() {
+  return useEnabledHosts().length > 0;
+}
 export function useDecisionHosts() {
   const hosts = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const threads = useQuietThreadShells();
@@ -106,5 +114,5 @@ function Connection({ id }: { id: EnvironmentId }) {
   return null;
 }
 export function DecisionHosts() {
-  return useConnectedEnvironmentIds().map((id) => <Connection key={id} id={id} />);
+  return useEnabledHosts().map((id) => <Connection key={id} id={id} />);
 }

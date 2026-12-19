@@ -1616,6 +1616,7 @@ export const ServerSettings = Schema.Struct({
   fallbackExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
+  decisionInboxEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   decisionInboxProseExtractionEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2451,6 +2452,7 @@ export const ServerSettingsPatch = Schema.Struct({
   fallbackModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   fallbackToAvailableAccounts: Schema.optionalKey(Schema.Boolean),
   fallbackExcludedInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
+  decisionInboxEnabled: Schema.optionalKey(Schema.Boolean),
   decisionInboxProseExtractionEnabled: Schema.optionalKey(Schema.Boolean),
   mattrMultiProviderDelegation: Schema.optionalKey(Schema.Boolean),
   mattrDelegationExcludedInstanceIds: Schema.optionalKey(Schema.Array(ProviderInstanceId)),

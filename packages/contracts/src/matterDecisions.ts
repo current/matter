@@ -1,5 +1,12 @@
 import * as Schema from "effect/Schema";
-import { ProjectId, RuntimeRequestId, ThreadId } from "./baseSchemas.ts";
+import {
+  PlanId,
+  TurnItemId,
+  NonNegativeInt,
+  ProjectId,
+  RuntimeRequestId,
+  ThreadId,
+} from "./baseSchemas.ts";
 
 const short = Schema.String.check(Schema.isMaxLength(60));
 const text = Schema.String.check(Schema.isMaxLength(8000));
@@ -58,6 +65,68 @@ export const MatterDecision = Schema.Struct({
   sourceAnchor: Schema.String,
   createdAt: Schema.String,
   updatedAt: Schema.String,
+  // Older cached prose decisions and remote hosts can lack previews.
+  visualCategory: Schema.optionalKey(
+    Schema.Literals(["ui", "code", "plan", "pr", "approval", "draft", "question"]),
+  ),
+  meta: Schema.optionalKey(
+    Schema.Struct({
+      projectName: Schema.String,
+      branch: Schema.optionalKey(Schema.String),
+      providerDriver: Schema.optionalKey(Schema.String),
+      waitingSinceMs: Schema.Number,
+    }),
+  ),
+  media: Schema.optionalKey(
+    Schema.Array(
+      Schema.Union([
+        Schema.TaggedStruct("workspace-file", { path: Schema.String }),
+        Schema.TaggedStruct("attachment", {
+          attachmentId: Schema.String,
+          fileName: Schema.String,
+          mimeType: Schema.String,
+        }),
+        Schema.TaggedStruct("tool-output-image", { itemId: TurnItemId, index: NonNegativeInt }),
+      ]),
+    ).check(Schema.isMaxLength(3)),
+  ),
+  diffSummary: Schema.optionalKey(
+    Schema.Struct({
+      files: Schema.Array(
+        Schema.Struct({
+          path: Schema.String,
+          additions: NonNegativeInt,
+          deletions: NonNegativeInt,
+        }),
+      ),
+      totalFiles: Schema.optionalKey(NonNegativeInt),
+      totalAdditions: NonNegativeInt,
+      totalDeletions: NonNegativeInt,
+      previewLines: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
+  ),
+  planPreview: Schema.optionalKey(
+    Schema.Struct({
+      planId: PlanId,
+      steps: Schema.Array(Schema.String).check(Schema.isMaxLength(5)),
+      totalSteps: NonNegativeInt,
+    }),
+  ),
+  approvalPreview: Schema.optionalKey(
+    Schema.Struct({
+      commandOrTool: Schema.String,
+      target: Schema.optionalKey(Schema.String),
+      risk: Schema.optionalKey(Schema.Literals(["normal", "elevated"])),
+    }),
+  ),
+  draftPreview: Schema.optionalKey(
+    Schema.Struct({
+      kind: Schema.Literals(["email_draft", "message_draft"]),
+      recipient: Schema.optionalKey(Schema.String),
+      subject: Schema.optionalKey(Schema.String),
+      snippet: Schema.String,
+    }),
+  ),
   headline: short,
   contextLine: Schema.String.check(Schema.isMaxLength(110)),
   sourceExcerpt: Schema.String,

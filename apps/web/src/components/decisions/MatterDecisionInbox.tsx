@@ -29,7 +29,9 @@ import { needsYouRows } from "../sidebar/matter/matterTimelineSidebar.logic";
 import { useMatterSidebarModel } from "../sidebar/matter/useMatterSidebarModel";
 import { Button } from "../ui/button";
 import { actOnDecision, useDecisionHosts } from "./decisionHosts";
-import { MatterDecisionRow } from "./MatterDecisionRow";
+import { DecisionDraft, DecisionTag, draftPreview } from "./DecisionVisuals";
+import { RelativeTime } from "../RelativeTime";
+import { MatterDecisionRow, type DecisionInput } from "./MatterDecisionRow";
 
 export function useDecisionKeys() {
   const root = useRef<HTMLDivElement>(null);
@@ -111,7 +113,7 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
   const index = new Map([...model.items, ...model.children].map((t) => [t.key, t]));
   const project = model.projects.find((p) => p.key === filter);
   const covered = new Set<string>();
-  const rows = hosts
+  const decisions = hosts
     .flatMap((host) =>
       host.status !== "ready"
         ? []
@@ -132,9 +134,27 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
             return [
               {
                 item,
+                review: [
+                  "proposed_plan",
+                  "approval",
+                  "merge_settle",
+                  "email_draft",
+                  "message_draft",
+                ].includes(item.source.kind),
+                optional: item.urgency === "optional",
+                stale:
+                  item.urgency === "optional" &&
+                  !item.failedDraft &&
+                  !later &&
+                  model.nowMs - Date.parse(item.createdAt) > 86_400_000,
+                pending: !!item.pendingDispatch,
                 environmentId,
                 key: environmentId + "/" + item.id,
-                thread: [parent.projectName, parent.title, target !== parent ? target?.title : null]
+                thread: [
+                  item.meta?.projectName ?? parent.projectName,
+                  parent.title,
+                  target !== parent ? target?.title : null,
+                ]
                   .filter(Boolean)
                   .join(" · "),
               },
@@ -147,16 +167,103 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
         Number(a.item.urgency === "optional") - Number(b.item.urgency === "optional") ||
         b.item.updatedAt.localeCompare(a.item.updatedAt),
     );
-  const selected =
-    rows.find((r) => r.key === focus && !r.item.pendingDispatch) ??
-    rows.find((r) => !r.item.pendingDispatch);
-  const native = later
+  const waiting = later
     ? []
     : needsYouRows(
         model.items,
         parentsWithNeedsChild(indexChildrenByParent(model.children)),
       ).filter((t) => !covered.has(t.key) && (!project || project.key === t.projectKey));
-  const botRows = project ? [] : bots.items.filter((b) => later === !!b.snoozedUntil);
+  const botItems = project ? [] : bots.items.filter((b) => later === !!b.snoozedUntil);
+  const act = async ({ environmentId, item }: (typeof decisions)[number], input: DecisionInput) => {
+    const ok = await actOnDecision(environmentId, item.id, {
+      ...input,
+      revision: item.revision,
+      actionId: randomUUID(),
+    });
+    if (
+      ok &&
+      item.source.kind === "merge_settle" &&
+      (input.action === "dismiss" || input.action === "restore")
+    ) {
+      dismissMergeSettlePrompt(
+        scopedThreadKey(scopeThreadRef(environmentId, item.targetThreadId)),
+        Number(item.sourceAnchor),
+        input.action === "dismiss",
+      );
+    }
+    return ok;
+  };
+  const entries = [
+    ...decisions.map((row) => ({ ...row, kind: "decision" as const })),
+    ...waiting.map((t) => ({
+      kind: "thread" as const,
+      t,
+      review: t.needsKind === "approval",
+      optional: false,
+      stale: false,
+      pending: false,
+    })),
+    ...botItems.map((b) => ({
+      kind: "bot" as const,
+      b,
+      review: b.kind === "approval" || (b.kind === "card" && !!draftPreview(b.card)),
+      optional: false,
+      stale: false,
+      pending: false,
+    })),
+  ].sort(
+    (a, b) =>
+      Number(b.pending) - Number(a.pending) ||
+      Number(a.optional) - Number(b.optional) ||
+      Number(a.stale) - Number(b.stale),
+  );
+  const [tab, setTab] = useState<"all" | "blocking" | "reviews" | "optional">("all");
+  const [showOlder, setShowOlder] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const active = entries.filter((entry) => !entry.pending);
+  const tabs = [
+    ["all", gt`All`, active.length],
+    ["blocking", gt`Blocking`, active.filter((entry) => !entry.optional).length],
+    ["reviews", gt`Reviews`, active.filter((entry) => entry.review).length],
+    ["optional", gt`Optional`, active.filter((entry) => entry.optional).length],
+  ] as const;
+  const showTabs = !later && active.length > 0;
+  const current = showTabs && tabs.some(([id, , count]) => id === tab && count) ? tab : "all";
+  const filtered = entries.filter(
+    (entry) =>
+      entry.pending ||
+      current === "all" ||
+      (current === "reviews"
+        ? entry.review
+        : current === "optional"
+          ? entry.optional
+          : !entry.optional),
+  );
+  const staleCount = filtered.filter((entry) => entry.stale && !entry.pending).length;
+  const rows = filtered.filter(
+    (entry) => entry.pending || !entry.stale || showOlder || current === "optional",
+  );
+  const selected =
+    rows.find((r) => r.kind === "decision" && r.key === focus && !r.pending) ??
+    rows.find((r) => r.kind === "decision" && !r.pending);
+  const clearable = decisions.filter(
+    (row) =>
+      !later &&
+      row.optional &&
+      !row.pending &&
+      writable.has(row.environmentId) &&
+      row.item.allowedActions.includes("dismiss"),
+  );
+  const clear = async () => {
+    setClearing(true);
+    const results = await Promise.allSettled(
+      clearable.map((row) => act(row, { action: "dismiss" })),
+    );
+    setFailed(results.some((r) => r.status === "rejected" || !r.value));
+    setClearing(false);
+    setTab("all");
+  };
   const open = (environmentId: EnvironmentId, item: MatterDecision) => {
     const ref = scopeThreadRef(environmentId, item.targetThreadId);
     if (item.source.kind !== "merge_settle")
@@ -179,73 +286,131 @@ export function MatterDecisionInbox({ later }: { later: boolean }) {
             className="text-sm text-muted-foreground"
           >{gt`Decision inbox unavailable on ${{ host: label }}. Showing waiting threads.`}</p>
         ))}
-        {rows.map(({ item, environmentId, key, thread }) => (
-          <MatterDecisionRow
-            key={key + item.revision + String(!!item.failedDraft)}
-            item={writable.has(environmentId) ? item : { ...item, allowedActions: ["open"] }}
-            selected={selected?.key === key}
-            thread={thread}
-            onSelect={() => setFocus(key)}
-            onOpen={() => open(environmentId, item)}
-            onArchive={async () =>
-              (await settleThread(scopeThreadRef(environmentId, item.targetThreadId)))._tag ===
-              "Success"
-            }
-            onAct={async (input) => {
-              const ok = await actOnDecision(environmentId, item.id, {
-                ...input,
-                revision: item.revision,
-                actionId: randomUUID(),
-              });
-              if (
-                ok &&
-                item.source.kind === "merge_settle" &&
-                (input.action === "dismiss" || input.action === "restore")
-              ) {
-                dismissMergeSettlePrompt(
-                  scopedThreadKey(scopeThreadRef(environmentId, item.targetThreadId)),
-                  Number(item.sourceAnchor),
-                  input.action === "dismiss",
-                );
+        {showTabs || clearable.length ? (
+          <div className="flex flex-wrap items-center gap-1">
+            {showTabs
+              ? tabs.map(([id, label, count]) => (
+                  <Button
+                    key={id}
+                    size="sm-pill"
+                    aria-pressed={current === id}
+                    variant={current === id ? "secondary" : "ghost-muted"}
+                    disabled={!count}
+                    onClick={() => setTab(id)}
+                  >
+                    {label}
+                    <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+                  </Button>
+                ))
+              : null}
+            {clearable.length ? (
+              <div className="ms-auto">
+                <Button
+                  variant="ghost-muted"
+                  size="compact"
+                  disabled={clearing}
+                  onClick={() => void clear()}
+                >{gt`Clear optional`}</Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {failed ? (
+          <p
+            role="alert"
+            className="text-xs text-destructive"
+          >{gt`Already handled or unavailable. Refresh and try again.`}</p>
+        ) : null}
+        {rows.map((entry) => {
+          if (entry.kind === "thread") {
+            const { t } = entry;
+            return (
+              <button
+                type="button"
+                key={t.key}
+                className="rounded-xl border border-border/70 bg-background px-4 py-3 text-left text-sm hover:bg-muted"
+                onClick={() => model.actions.openThread(t)}
+              >
+                <span className="flex items-center gap-2">
+                  <DecisionTag category={entry.review ? "approval" : "question"} />
+                  <span className="truncate">
+                    {t.projectName} · {t.title}
+                  </span>
+                  ↗
+                </span>
+              </button>
+            );
+          }
+          if (entry.kind === "bot") {
+            const { b } = entry;
+            const draft = b.kind === "card" ? draftPreview(b.card) : undefined;
+            return (
+              <button
+                type="button"
+                key={b.id}
+                className="rounded-xl border border-border/70 bg-background px-4 py-3 text-left text-sm hover:bg-muted"
+                onClick={() => void navigate({ to: "/bots/inbox", search: { item: b.id } })}
+              >
+                <span className="flex items-center gap-2">
+                  <DecisionTag
+                    category={draft ? "draft" : b.kind === "approval" ? "approval" : "question"}
+                  />
+                  <span className="truncate">
+                    {b.bot.name} · {botInboxItemTitle(b, gt)}
+                  </span>
+                  <span className="ms-auto shrink-0 text-xs text-muted-foreground">
+                    <RelativeTime timestamp={b.createdAt} />
+                  </span>
+                  ↗
+                </span>
+                {draft ? <DecisionDraft draft={draft} /> : null}
+              </button>
+            );
+          }
+          const { item, environmentId, key, thread } = entry;
+          return (
+            <MatterDecisionRow
+              key={key + item.revision + String(!!item.failedDraft)}
+              item={writable.has(environmentId) ? item : { ...item, allowedActions: ["open"] }}
+              selected={selected?.kind === "decision" && selected.key === key}
+              thread={thread}
+              environmentId={environmentId}
+              onSelect={() => setFocus(key)}
+              onOpen={() => open(environmentId, item)}
+              onArchive={async () =>
+                (await settleThread(scopeThreadRef(environmentId, item.targetThreadId)))._tag ===
+                "Success"
               }
-              return ok;
-            }}
-            onAnswer={async (text) => {
-              const source = item.source;
-              if (source.kind !== "user_input" || !source.questionId) return false;
-              const result = await respond({
-                environmentId,
-                input: {
-                  threadId: item.targetThreadId,
-                  requestId: source.requestId,
-                  answers: { [source.questionId]: text },
-                },
-              });
-              return AsyncResult.isSuccess(result);
-            }}
-          />
-        ))}
-        {native.map((t) => (
-          <button
-            type="button"
-            key={t.key}
-            className="rounded-xl border border-border/70 bg-background px-4 py-3 text-left text-sm hover:bg-muted"
-            onClick={() => model.actions.openThread(t)}
-          >
-            {t.projectName} · {t.title} ↗
-          </button>
-        ))}
-        {botRows.map((b) => (
-          <button
-            type="button"
-            key={b.id}
-            className="rounded-xl border border-border/70 bg-background px-4 py-3 text-left text-sm hover:bg-muted"
-            onClick={() => void navigate({ to: "/bots/inbox", search: { item: b.id } })}
-          >
-            {b.bot.name} · {botInboxItemTitle(b, gt)} ↗
-          </button>
-        ))}
-        {!rows.length && !native.length && !botRows.length ? (
+              onAct={(input) => act(entry, input)}
+              onAnswer={async (text) => {
+                const source = item.source;
+                if (source.kind !== "user_input" || !source.questionId) return false;
+                const result = await respond({
+                  environmentId,
+                  input: {
+                    threadId: item.targetThreadId,
+                    requestId: source.requestId,
+                    answers: { [source.questionId]: text },
+                  },
+                });
+                return AsyncResult.isSuccess(result);
+              }}
+            />
+          );
+        })}
+        {staleCount > 0 && current !== "optional" ? (
+          <div>
+            <Button
+              variant="ghost-muted"
+              size="compact"
+              aria-expanded={showOlder}
+              onClick={() => setShowOlder(!showOlder)}
+            >
+              {gt`Older questions`} ({staleCount})
+            </Button>
+          </div>
+        ) : null}
+        {!rows.length && !staleCount ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
             {later ? gt`No snoozed or dismissed decisions` : gt`Nothing needs you`}
           </div>

@@ -89,13 +89,19 @@ describe("MatterDelegationSettings", () => {
     await using _screen = await setup();
     const toggle = page.getByRole("switch", { name: "Decision inbox" });
     await expect.element(toggle).not.toBeChecked();
+    const prose = page.getByRole("switch", { name: "Find questions in completed replies" });
+    await expect.element(prose).not.toBeInTheDocument();
     await toggle.click();
+    await expect.element(prose).not.toBeChecked();
+    await prose.click();
+    await expect.element(prose).toBeChecked();
     await expect.element(toggle).toBeChecked();
     await page.getByRole("button", { name: "Reset decision inbox to default" }).click();
     expect(state.updateSettings).toHaveBeenLastCalledWith({
-      decisionInboxProseExtractionEnabled: false,
+      decisionInboxEnabled: false,
     });
     await expect.element(toggle).not.toBeChecked();
+    await expect.element(prose).not.toBeInTheDocument();
   });
   it("is on by default and lists enabled instances in the delegation pool", async () => {
     await using _screen = await setup();

@@ -1,11 +1,49 @@
-import { ProjectId, RuntimeRequestId, ThreadId, type MatterDecision } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  WS_METHODS,
+  PlanId,
+  EnvironmentId,
+  ProjectId,
+  RuntimeRequestId,
+  ThreadId,
+  type MatterDecision,
+} from "@t3tools/contracts";
+import { minuteTick } from "@t3tools/client-runtime/clock";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { render } from "../../../test/render";
+import { appAtomRegistry as registry, AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import { Atom } from "effect/reactivity";
+import { act, render, stubGlobal } from "../../../test/render";
 import "../../index.css";
 import { MatterDecisionRow, type DecisionInput } from "./MatterDecisionRow";
 import { useDecisionKeys } from "./MatterDecisionInbox";
+
+import { DecisionHosts } from "./decisionHosts";
+import { Route } from "../../routes/_chat.needs-you";
+import { SidebarProvider } from "../ui/sidebar";
+import { serverEnvironment } from "../../state/server";
+import type * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import {
+  answerRpc,
+  installFakeEnvironment,
+  threadWithHistory,
+  type FakeDriver,
+} from "../../../test/fakeEnvironment";
+
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- connect the route to the in-process environment driver
+vi.mock(
+  "../../../../../packages/client-runtime/src/connection/driver.ts",
+  async (importOriginal) => {
+    const [actual, { fakeDriver }, Layer] = await Promise.all([
+      importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+      import("../../../test/fakeEnvironment"),
+      import("effect/Layer"),
+    ]);
+    return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+  },
+);
 
 const item: MatterDecision = {
   id: "port",
@@ -15,7 +53,7 @@ const item: MatterDecision = {
   targetThreadId: ThreadId.make("thread"),
   projectId: ProjectId.make("p"),
   sourceAnchor: "message",
-  createdAt: "1",
+  createdAt: "2026-12-19T10:01:00Z",
   updatedAt: "2",
   headline: "Delegate the #59890 port or wait for upstream?",
   contextLine: "The port brings side questions to Matter.",
@@ -46,6 +84,7 @@ function setup() {
         {rows.map((row, i) => (
           <MatterDecisionRow
             key={row.id}
+            environmentId={EnvironmentId.make("local")}
             item={row}
             thread="Matter · Side questions"
             selected={i === selected}
@@ -65,6 +104,7 @@ it("previews the exact reply, expands the source and exposes Undo only for a pen
   const { List, onAct } = setup();
   await using screen = await render(<List rows={[item]} />);
   const pick = page.getByRole("button", { name: "Delegate port" });
+  expect(pick.element().querySelector("kbd")?.textContent).toBe("1");
   const height = screen.container.querySelector("article")!.clientHeight;
   await pick.hover();
   await expect.element(page.getByRole("tooltip")).toHaveTextContent("Delegate the #59890 port.");
@@ -175,4 +215,183 @@ it("keeps live blockers visible and offers archive or keep open for a merged PR"
   expect(onArchive).toHaveBeenCalledOnce();
   await page.getByRole("button", { name: "Keep open" }).click();
   expect(onAct).toHaveBeenCalledWith({ action: "dismiss" });
+});
+
+it("keeps the disabled route offline, connects only while enabled, filters reviews and restores optional choices", async () => {
+  const settings = Atom.make({
+    ...DEFAULT_SERVER_SETTINGS,
+    decisionInboxProseExtractionEnabled: true,
+  });
+  using _environment = installFakeEnvironment([threadWithHistory("thread", 1)]);
+  using _assets = answerRpc(WS_METHODS.assetsCreateUrl, () =>
+    Effect.succeed({ relativeUrl: "/favicon.ico", expiresAt: 0 }),
+  );
+  using _update = answerRpc(
+    WS_METHODS.serverUpdateSettings,
+    ({ patch }: { patch: Partial<typeof DEFAULT_SERVER_SETTINGS> }) => {
+      registry.set(settings, { ...registry.get(settings), ...patch });
+      return Effect.succeed(registry.get(settings));
+    },
+  );
+  using _settings = vi.spyOn(serverEnvironment, "settingsValueAtom").mockReturnValue(settings);
+  const meta = {
+    projectName: "Matter",
+    branch: "feat/side-questions",
+    providerDriver: "codex",
+    waitingSinceMs: 1,
+  };
+  const view: MatterDecision = {
+    ...item,
+    meta,
+    visualCategory: "ui",
+    createdAt: minuteTick.getSnapshot() + ":00Z",
+    options: item.options.map((o, i) => ({ ...o, recommended: i === 0 })),
+    media: [{ _tag: "workspace-file", path: "screen.png" }],
+    diffSummary: {
+      files: [{ path: "src/Sidebar.tsx", additions: 48, deletions: 12 }],
+      totalAdditions: 48,
+      totalDeletions: 12,
+      previewLines: ["-const gap = 4", "+const gap = 8"],
+    },
+  };
+  const approval: MatterDecision = {
+    ...view,
+    id: "approval",
+    source: { kind: "approval", requestId: RuntimeRequestId.make("request") },
+    visualCategory: "approval",
+    urgency: "blocking",
+    media: [],
+    options: [],
+    sourceExcerpt: "",
+    allowedActions: ["open", "snooze"],
+    approvalPreview: { commandOrTool: "vp test run sidebar" },
+  };
+  const plan: MatterDecision = {
+    ...item,
+    meta,
+    id: "plan",
+    source: { kind: "proposed_plan" },
+    visualCategory: "plan",
+    urgency: "blocking",
+    options: [],
+    allowedActions: ["open", "snooze"],
+    planPreview: {
+      planId: PlanId.make("plan"),
+      steps: ["Update the sidebar", "Check keyboard navigation"],
+      totalSteps: 2,
+    },
+  };
+  const old: MatterDecision = {
+    ...item,
+    id: "old",
+    headline: "Keep the old shortcut?",
+    createdAt: "2020-01-01T00:00:00Z",
+  };
+  let decisions = [view, approval, plan, old];
+  const paths: string[] = [];
+  let streamSignal: AbortSignal | null | undefined;
+  const fetchHost = globalThis.fetch;
+  using _fetch = stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input, init) => {
+      const path = new URL(
+        input instanceof Request ? input.url : String(input),
+        window.location.href,
+      ).pathname;
+      if (!path.startsWith("/api/mattr/decisions")) return fetchHost(input, init);
+      paths.push(path);
+      if (path.endsWith("/events")) {
+        streamSignal = init?.signal;
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              init?.signal?.addEventListener("abort", () => controller.close());
+            },
+          }),
+        );
+      }
+      if (init?.method === "POST") {
+        const dismiss = JSON.parse(String(init.body)).action === "dismiss";
+        decisions = decisions.map((d) =>
+          path.endsWith("/" + d.id + "/actions")
+            ? {
+                ...d,
+                dismissed: dismiss,
+                allowedActions: dismiss ? ["open", "restore"] : d.allowedActions,
+              }
+            : d,
+        );
+        return Response.json({ ok: true });
+      }
+      return Response.json({ revision: 1, decisions });
+    }),
+  );
+  const NeedsYou = Route.options.component!;
+  await page.viewport(900, 900);
+  await using screen = await render(
+    <AppAtomRegistryProvider>
+      <SidebarProvider>
+        <DecisionHosts />
+        <NeedsYou />
+      </SidebarProvider>
+    </AppAtomRegistryProvider>,
+  );
+  await expect.element(page.getByText("Decision inbox is off")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Enable" })).toBeVisible();
+  expect(paths).toEqual([]);
+  await page.getByRole("button", { name: "Enable" }).click();
+  await expect.element(page.getByText("Check keyboard navigation")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Approve plan" })).not.toBeInTheDocument();
+  expect(paths.slice(0, 2)).toEqual(["/api/mattr/decisions/events", "/api/mattr/decisions"]);
+  expect(screen.container.querySelector("code")?.textContent).toBe("vp test run sidebar");
+  const click = (name: string | RegExp) => page.getByRole("button", { name }).click();
+  await expect.element(page.getByText(old.headline)).not.toBeInTheDocument();
+  await click(/Older questions/);
+  await expect.element(page.getByText(old.headline)).toBeVisible();
+  await click(/Older questions/);
+  for (const dark of [true, false]) {
+    document.documentElement.classList.toggle("dark", dark);
+    for (const row of screen.container.querySelectorAll("article"))
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  }
+  await click(/Reviews/);
+  await expect.element(page.getByText(view.headline)).not.toBeInTheDocument();
+  await click(/Blocking/);
+  await expect.element(page.getByText("Check keyboard navigation")).toBeVisible();
+  await click(/Optional/);
+  await expect.element(page.getByText("Check keyboard navigation")).not.toBeInTheDocument();
+  await click(/^All/);
+  await click("screen.png");
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  const card = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("button", { name: "screen.png" }) });
+  await card.getByRole("button", { name: "Sidebar.tsx" }).click();
+  await expect.element(page.getByText("src/Sidebar.tsx")).toBeVisible();
+  await card.getByRole("button", { name: "Diff" }).click();
+  await expect.element(page.getByText("+const gap = 8")).toBeVisible();
+  await click("Clear optional");
+  await expect.element(page.getByText(view.headline)).not.toBeInTheDocument();
+  expect(decisions.filter((d) => d.dismissed).map((d) => d.id)).toEqual(["port", "old"]);
+  await click("Snoozed and dismissed");
+  await page.getByRole("button", { name: "Restore" }).first().click();
+  await expect.element(page.getByRole("button", { name: "Restore" })).toHaveLength(1);
+  await act(() =>
+    registry.set(settings, { ...registry.get(settings), decisionInboxEnabled: false }),
+  );
+  await expect.element(page.getByText("Decision inbox is off")).toBeVisible();
+  expect(streamSignal?.aborted).toBe(true);
+  const count = paths.length;
+  window.dispatchEvent(new Event("focus"));
+  expect(paths).toHaveLength(count);
+});
+
+it("steers with the exact custom text without selecting a suggested answer", async () => {
+  const { List, onAct } = setup();
+  await using screen = await render(<List rows={[item]} />);
+  await screen.getByRole("button", { name: "Steer instead…" }).click();
+  await screen.getByRole("textbox").fill("Port only the keyboard shortcut.");
+  await screen.getByRole("button", { name: "Send", exact: true }).click();
+  expect(onAct).toHaveBeenCalledWith({ action: "reply", text: "Port only the keyboard shortcut." });
 });

@@ -4,6 +4,7 @@ import {
   matterBotFamilyBotId,
   OrchestrationV2TurnItemJson,
   RuntimeRequestId,
+  PlanId,
   ThreadId,
   type MatterDecision,
   type OrchestrationV2AppThread,
@@ -12,6 +13,22 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { digest } from "./decisionGuard.ts";
+
+function planSteps(markdown: string) {
+  const lines = markdown.replace(/^```[^]*?^```.*$/gm, "").split("\n");
+  const collect = (pattern: RegExp) =>
+    lines.flatMap((line) => {
+      const text = pattern
+        .exec(line)?.[1]
+        ?.replace(/\[([ xX])\]\s*|[*_`]/g, "")
+        .trim();
+      return text ? [text.slice(0, 110)] : [];
+    });
+  const numbered = collect(/^ {0,3}\d+[.)]\s+(.+)/);
+  const bullets = numbered.length ? numbered : collect(/^ {0,3}[-*+]\s+(.+)/);
+  const steps = bullets.length ? bullets : collect(/^#{2,4}\s+(.+)/);
+  return { steps: steps.slice(0, 5), totalSteps: steps.length };
+}
 
 export function card(
   thread: OrchestrationV2AppThread,
@@ -26,6 +43,14 @@ export function card(
     id: digest(thread.id, source.kind, anchor),
     source,
     sourceAnchor: anchor,
+    visualCategory:
+      source.kind === "proposed_plan"
+        ? "plan"
+        : source.kind === "merge_settle"
+          ? "pr"
+          : source.kind === "approval"
+            ? "approval"
+            : "question",
     revision,
     rootThreadId: isListedThreadLineage(thread.lineage) ? thread.id : thread.lineage.rootThreadId,
     targetThreadId: thread.id,
@@ -85,7 +110,7 @@ function structuredOption(
 export const structuredQuery = (sql: SqlClient.SqlClient) => sql<Row>`
  SELECT q.thread_id,CASE WHEN q.kind='user_input' THEN 'user_input' ELSE 'approval' END kind,
  COALESCE(i.turn_item_id,q.runtime_request_id) anchor,q.created_at at,
- CASE WHEN i.type='user_input_request' THEN i.payload_json END detail,q.runtime_request_id request,
+ CASE WHEN i.type IN ('user_input_request','approval_request') THEN i.payload_json END detail,q.runtime_request_id request,
  json_extract(q.payload_json,'$.responseCapability.type') IN ('live','message') live, r.status run_status
  FROM orchestration_v2_projection_runtime_requests q
  LEFT JOIN orchestration_v2_projection_nodes n ON n.node_id=q.node_id
@@ -101,7 +126,7 @@ export const structuredQuery = (sql: SqlClient.SqlClient) => sql<Row>`
  WHERE active.archived_at IS NULL AND active.deleted_at IS NULL AND i.status IN ('pending','running','waiting') AND i.status='waiting' AND i.type IN ('secret_request','link_request')
  AND ((i.type='secret_request' AND r.status IN ('preparing','starting','running','waiting')) OR
  (i.type='link_request' AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_runs later WHERE later.thread_id=i.thread_id AND later.status='completed' AND later.requested_at>i.updated_at)))
- UNION ALL SELECT p.thread_id,'proposed_plan',i.turn_item_id,i.updated_at,NULL,NULL,0,NULL
+ UNION ALL SELECT p.thread_id,'proposed_plan',i.turn_item_id,i.updated_at,COALESCE(json_extract(p.payload_json,'$.markdown'),json_extract(i.payload_json,'$.markdown')),p.plan_id,0,NULL
  FROM orchestration_v2_projection_plans p CROSS JOIN orchestration_v2_projection_turn_items i ON i.run_id=p.run_id AND i.type='proposed_plan' AND json_extract(i.payload_json,'$.planId')=p.plan_id
  WHERE p.status='active' AND p.kind='proposed_plan' AND i.status='completed'
  AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_runs r WHERE r.thread_id=p.thread_id AND r.requested_at>i.updated_at)
@@ -160,7 +185,20 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
         row.at,
         kind === "approval" ? "Approval required" : "Question",
       );
-      const item = kind === "user_input" && row.detail ? decode(row.detail) : null;
+      const item = row.detail ? decode(row.detail) : null;
+      if (kind === "approval" && item?._tag === "Some" && item.value.type === "approval_request") {
+        const { prompt, appName, requestKind, fullAccessOverride } = item.value;
+        const command = prompt?.trim() || appName || requestKind;
+        result.push({
+          ...base,
+          approvalPreview: {
+            commandOrTool: command.slice(0, 180),
+            ...(appName && command !== appName ? { target: appName } : {}),
+            ...(fullAccessOverride ? { risk: "elevated" as const } : {}),
+          },
+        });
+        continue;
+      }
       const questions =
         item?._tag === "Some" && item.value.type === "user_input_request"
           ? item.value.questions
@@ -197,7 +235,15 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
         proposed_plan: "Review plan",
         orchestrate_wait: "Decision needed",
       }[kind];
-      result.push(card(thread, { kind }, row.anchor, revision, row.at, title, row.detail ?? ""));
+      const base = card(thread, { kind }, row.anchor, revision, row.at, title, row.detail ?? "");
+      result.push(
+        kind === "proposed_plan" && row.request && row.detail
+          ? {
+              ...base,
+              planPreview: { planId: PlanId.make(row.request), ...planSteps(row.detail) },
+            }
+          : base,
+      );
     }
   }
   return result;

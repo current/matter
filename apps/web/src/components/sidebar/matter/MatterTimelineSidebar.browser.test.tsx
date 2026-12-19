@@ -755,6 +755,11 @@ describe("MatterTimelineSidebar", () => {
       new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }),
     );
     expect(current.actions.openThreadMenu).toHaveBeenCalledWith(lastWeek, { x: 80, y: 120 });
+    const needs = page.getByRole("button", { name: /^Needs you, \d+ waiting$/ });
+    await needs.click();
+    expect(sectionIds(screen.container)).toEqual(["needs"]);
+    await needs.click();
+    await expect.element(page.getByRole("button", { name: "Old fix" })).toBeVisible();
 
     await page.getByRole("button", { name: "View options" }).click();
     await page.getByRole("menuitemcheckbox", { name: "Show waiting threads" }).click();

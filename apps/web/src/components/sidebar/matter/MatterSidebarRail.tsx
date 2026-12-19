@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `msr-*` classes come from the fork stylesheet matter/sidebar-rail.css, which loads outside Tailwind. */
 import { useAtomValue } from "@effect/atom-react";
+import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useRef, type ReactNode } from "react";
@@ -15,7 +16,11 @@ import { MATTER_DESIGN_PATH, isMatterDesignPage } from "../../matterDesign/matte
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
 import { useSidebar } from "../../ui/sidebar";
 import { useNavigateToMainApp } from "../mainAppLocation";
-import { startMatterNewThread, useMatterNeedsYouCount } from "./MatterAttentionCycling.matter";
+import {
+  runNextAttention,
+  startMatterNewThread,
+  useMatterNeedsYouCount,
+} from "./MatterAttentionCycling.matter";
 import { CrewRailFaces } from "./MatterCrewBots";
 import { useMatterSidebarMorph } from "./matterSidebarMorph";
 import { useCrewBots } from "./MatterRailParts";
@@ -90,6 +95,7 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
   const railRef = useRef<HTMLElement | null>(null);
   useMatterSidebarMorph(railRef, open);
   const gt = useGT();
+  const inbox = useDecisionInboxEnabled();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -136,8 +142,9 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
         spokenLabel={
           needsCount > 0 ? gt`Needs you, ${{ count: needsCount }} waiting` : gt`Needs you`
         }
-        current={pathname === "/needs-you"}
-        onClick={() => void navigate({ to: "/needs-you" })}
+        current={inbox && pathname === "/needs-you"}
+        shortcut={inbox ? null : shortcutLabelForCommand(keybindings, "thread.nextAttention")}
+        onClick={inbox ? () => void navigate({ to: "/needs-you" }) : runNextAttention}
       >
         <InboxGlyph data-matter-morph-id="needs" />
         {badgePresence.entries.map((entry) => (

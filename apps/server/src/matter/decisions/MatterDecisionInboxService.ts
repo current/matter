@@ -28,6 +28,7 @@ import { ownedThreadIds, readPendingRequests, requestWaitingIn } from "../reques
 import { currentSource, decisionGuard, digest } from "./decisionGuard.ts";
 import { decisionPassage, eligibleThread, finalAnswer } from "./decisionPolicy.ts";
 import { decisionTask, decisionText } from "./decisionText.ts";
+import { enrichDecision } from "./decisionVisuals.ts";
 import { card, structuredDecisions } from "./structuredDecisions.ts";
 
 const version = 1;
@@ -103,21 +104,38 @@ export const makeDecisionInbox = Effect.gen(function* () {
   yield* setup(sql, yield* sink.latestSequence());
   const find = (id: ThreadId) => projections.findThread(id).pipe(Effect.orElseSucceed(() => null));
   const enabled = settings.getSettings.pipe(
-    Effect.map((s) => s.decisionInboxProseExtractionEnabled),
+    Effect.map((s) => s.decisionInboxEnabled && s.decisionInboxProseExtractionEnabled),
     Effect.orElseSucceed(() => false),
   );
   const settingsChanges = yield* settings.subscribeChanges;
+  const running = new Map<ThreadId, Set<Fiber.Fiber<unknown, unknown>>>();
   let proseEnabled = yield* enabled;
+  let inboxEnabled = yield* settings.getSettings.pipe(
+    Effect.map((s) => s.decisionInboxEnabled),
+    Effect.orElseSucceed(() => false),
+  );
   yield* settingsChanges.pipe(
     Stream.runForEach((next) => {
-      if (next.decisionInboxProseExtractionEnabled === proseEnabled) return Effect.void;
-      proseEnabled = next.decisionInboxProseExtractionEnabled;
-      return notify;
+      const prose = next.decisionInboxEnabled && next.decisionInboxProseExtractionEnabled;
+      if (next.decisionInboxEnabled === inboxEnabled && prose === proseEnabled) return Effect.void;
+      inboxEnabled = next.decisionInboxEnabled;
+      proseEnabled = prose;
+      return Effect.gen(function* () {
+        if (!prose) {
+          for (const work of running.values()) {
+            for (const fiber of work) yield* Fiber.interrupt(fiber);
+          }
+          yield* sql`DELETE FROM matter_decision_extractions WHERE version=0`.pipe(Effect.ignore);
+        }
+        yield* notify;
+      });
     }),
     Effect.forkScoped,
   );
   const load = Effect.gen(function* () {
     const start = revision;
+    if (!(yield* settings.getSettings).decisionInboxEnabled)
+      return { revision: start, decisions: [] };
     const items = yield* structuredDecisions(sql, find);
     const blocked = new Set(
       items
@@ -154,7 +172,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
     if (flight?.revision === revision) return yield* flight.result;
     const start = revision;
     const result = yield* Effect.cached(
-      load.pipe(
+      enriched.pipe(readOnly,
         Effect.ensuring(
           Effect.sync(() => {
             if (flight?.revision === start) flight = undefined;
@@ -165,6 +183,13 @@ export const makeDecisionInbox = Effect.gen(function* () {
     flight = { revision: start, result };
     return yield* result;
   });
+  const enriched = Effect.gen(function* () {
+    const snapshot = yield* load;
+    const decisions = yield* Effect.forEach(snapshot.decisions, (item) =>
+      enrichDecision(sql, item),
+    );
+    return { ...snapshot, decisions };
+  });
   const send = Effect.fn("DecisionInbox.send")(function* (pending: string) {
     const now = yield* Clock.currentTimeMillis;
     const [state] =
@@ -174,7 +199,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
     const commandId = CommandId.make("decision:" + pending);
     const guard = { runId: state.run_id, revision: state.revision, commandId };
     const source = yield* readOnly(currentSource(sql, threadId, guard.runId));
-    if (source?.revision === guard.revision) {
+    if (source?.revision === guard.revision && (yield* enabled)) {
       yield* orchestrator
         .dispatch({
           type: "message.dispatch",
@@ -318,7 +343,6 @@ export const makeDecisionInbox = Effect.gen(function* () {
     yield* sql`UPDATE matter_decision_extractions SET result=${yield* encode(decision)} WHERE thread_id=${id} AND run_id=${runId} AND revision=${key} AND version=${version}`;
     yield* notify;
   }, slots.withPermit);
-  const running = new Map<ThreadId, Set<Fiber.Fiber<unknown, unknown>>>();
   const enqueue = Effect.fn("DecisionInbox.enqueue")(function* (
     id: ThreadId,
     run: RunId,
@@ -340,6 +364,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
       if (!work.size && running.get(id) === work) running.delete(id);
     });
   });
+  if (!proseEnabled) yield* sql`DELETE FROM matter_decision_extractions WHERE version=0`;
   for (const work of yield* sql<{
     thread_id: string;
     run_id: string;

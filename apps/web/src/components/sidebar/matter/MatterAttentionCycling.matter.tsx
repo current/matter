@@ -29,7 +29,7 @@ let needsYouCount = 0;
 const needsYouListeners = new Set<() => void>();
 
 /** Runs Thread: Next That Needs You, as the shortcut does. */
-function runNextAttention(): void {
+export function runNextAttention(): void {
   cycleAttention?.();
 }
 
