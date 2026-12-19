@@ -79,7 +79,7 @@ class ContextMenuImageCopyError extends Schema.TaggedError<ContextMenuImageCopyE
 }
 // Match the titlebar row in matter/shell.css; native macOS buttons stay 14 points at any zoom.
 const WORKSPACE_TOPBAR_HEIGHT = 38;
-const MACOS_WINDOW_BUTTON_X = 20;
+const MACOS_WINDOW_BUTTON_X = 13;
 const MACOS_WINDOW_BUTTON_RADIUS = 7;
 // Offset 1pt below mathematical center so the visible gaps below macOS's 1pt top rim and above the dark card match.
 const MACOS_WINDOW_BUTTON_OPTICAL_Y_OFFSET = 1;
