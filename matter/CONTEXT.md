@@ -38,6 +38,12 @@ Upstream's `AGENTS.md` and `docs/internals/` still apply to the code itself.
 
 The iMessage channel binds a bot to an explicitly enrolled Mac and allowed handles. The host pulls new text over its environment link. Only the Mac reads Messages or sends Apple events. An uncertain send stays recorded so a replay cannot send it twice.
 
+## Cloud dev offload
+
+- Before starting parallel worktrees, heavy `vp run check:changed` runs, Chromium tests or server refactors, and whenever the Mac is under load, on battery or running hot, call `t3_environment_links`. Spread Linux-compatible work across reachable hosts with `delegate_task` (`target.environmentId` from the link, `isolation: "worktree"`). Use `t3_environment_read` to compare load.
+- `Matter Cloud 1` and `Matter Cloud 2` are linked AWS Linux hosts with `~/Developer/t3code`, `mise` + Node, `vp`, Playwright Chromium, `codex-max`, `antigravity` and `claude-alt` ready.
+- Keep Xcode, Swift, iOS Simulator (`Matter Lead Duo`), physical iPhone installs (`devicectl`), Electron signing (`ship-local.mjs`), macOS Accessibility, Aside browser tasks and live dev servers Chris is watching on the Mac.
+
 ## Decision inbox
 
 Decision inbox is opt-in per host. With no enabled host, Needs you filters waiting threads or cycles through them from the rail. Only enabled hosts connect to the decision stream. On web and desktop, the inbox combines visual decision cards with native attention. The host starts at the current event watermark. Prose extraction is opt-in per host, uses one eligible prediction route, and never backfills earlier chats. Only completed runs can offer prose replies, which have a durable five-second Undo window. Optional decisions and merge prompts stay in the inbox without raising sidebar attention. Live requests can be snoozed but cannot be dismissed. The normal orchestration transaction rechecks the source before starting a turn. Structured requests, secure input and bot actions remain with their native owners.
