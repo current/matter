@@ -512,4 +512,47 @@ describe("MatterWhisperPill", () => {
     expect(lines.textContent).toContain("CL");
     expect(lines.textContent).toContain("CA");
   });
+
+  it("matches the shelf top corner concentrically on the header row in collapsed and expanded states", async () => {
+    using _styles = withStyles();
+    state.subagents = [agent("a", 2), agent("b", 18)];
+    await using screen = await render(shelf({ contextRow: true }));
+
+    const toggle = () => screen.container.querySelector<HTMLElement>("[data-matter-live-toggle]")!;
+    const readRadii = () => {
+      const style = getComputedStyle(toggle());
+      return {
+        tl: style.borderTopLeftRadius,
+        tr: style.borderTopRightRadius,
+        bl: style.borderBottomLeftRadius,
+        br: style.borderBottomRightRadius,
+      };
+    };
+
+    // Default shelf (17px radius, 1px border, 4px pad => 12px concentric top, 8px bottom).
+    expect(readRadii()).toEqual({ tl: "12px", tr: "12px", bl: "8px", br: "8px" });
+
+    // Expanded header keeps the same concentric top curve.
+    await page.getByRole("button", { name: "Lineage: 2 running" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Lineage: 2 running" }))
+      .toHaveAttribute("aria-expanded", "true");
+    expect(readRadii()).toEqual({ tl: "12px", tr: "12px", bl: "8px", br: "8px" });
+
+    // Pill shelf (22px radius, 1px border, 4px pad => 17px top, 8px bottom — not a full capsule).
+    document.documentElement.dataset.matterComposerShape = "pill";
+    try {
+      expect(readRadii()).toEqual({ tl: "17px", tr: "17px", bl: "8px", br: "8px" });
+    } finally {
+      delete document.documentElement.dataset.matterComposerShape;
+    }
+
+    // Minimal material has no shelf border, so every corner takes the row radius.
+    document.documentElement.dataset.matterComposerMaterial = "minimal";
+    try {
+      expect(readRadii()).toEqual({ tl: "8px", tr: "8px", bl: "8px", br: "8px" });
+    } finally {
+      delete document.documentElement.dataset.matterComposerMaterial;
+    }
+  });
 });

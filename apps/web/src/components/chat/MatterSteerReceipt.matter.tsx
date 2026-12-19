@@ -30,20 +30,24 @@ function formatSteerReceiptTime(atMs: number, timestampFormat: TimestampFormat):
 
 export function MatterSteerReceipt({
   row,
+  inline = false,
 }: {
   readonly row: Extract<TimelineRow, { kind: "message" }>;
+  readonly inline?: boolean;
 }) {
   const steer = row.steer;
   if (steer == null) return null;
-  return <MatterSteerReceiptInner row={row} steer={steer} />;
+  return <MatterSteerReceiptInner row={row} steer={steer} inline={inline} />;
 }
 
 function MatterSteerReceiptInner({
   row,
   steer,
+  inline,
 }: {
   readonly row: Extract<TimelineRow, { kind: "message" }>;
   readonly steer: SteerReceipt | "earlier";
+  readonly inline: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
@@ -99,7 +103,10 @@ function MatterSteerReceiptInner({
     <SharedTooltipTrigger
       render={
         <div
-          className="me-1 flex items-center justify-end text-xs leading-none text-muted-foreground tabular-nums"
+          className={cn(
+            "flex items-center justify-end text-xs leading-none text-muted-foreground tabular-nums",
+            !inline && "me-1",
+          )}
           data-user-message-intent={intent}
           data-matter-steer-receipt={steer === "earlier" ? "earlier" : steer.kind}
           data-grouped-next={row.groupedWithNext ? "" : undefined}

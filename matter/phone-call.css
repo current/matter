@@ -27,7 +27,8 @@
   --mpc-hover: var(--mc-hover);
   --mpc-live: var(--color-diff-addition-foreground, #3fb950);
   --mpc-stop: var(--destructive-foreground);
-  --mpc-radius: max(6px, calc(var(--mc-radius-card) - 4px));
+  --mpc-radius: clamp(6px, calc(var(--mc-radius-card) - 5px), 8px);
+  --mpc-top-radius: max(6px, calc(var(--mc-radius-shelf) - 1px - var(--mc-shelf-pad)));
   --mlr-muted: var(--mpc-muted);
   --mlr-needs: var(--warning-foreground);
   --matter-shimmer-glint: var(--mpc-ink);
@@ -152,6 +153,19 @@
   height: 28px;
 }
 
+.dark [data-matter-phone-call] {
+  --mpc-hover: rgb(255 255 255 / 4.5%);
+}
+
+html[data-matter-composer-material="minimal"]
+  [data-matter-composer][data-context-row]
+  [data-matter-phone-call],
+:is([data-matter-limit-band], [data-matter-whisper-wrap])
+  ~ [data-matter-phone-wrap]
+  [data-matter-phone-call] {
+  --mpc-top-radius: var(--mpc-radius);
+}
+
 [data-matter-phone-toggle] {
   display: flex;
   flex: 1;
@@ -160,9 +174,10 @@
   min-width: 0;
   height: 100%;
   padding-inline: 10px 8px;
-  border-radius: var(--mpc-radius);
+  border-radius: var(--mpc-top-radius) var(--mpc-top-radius) var(--mpc-radius) var(--mpc-radius);
   text-align: start;
   cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 [data-matter-phone-toggle]:not([aria-disabled="true"]):hover {

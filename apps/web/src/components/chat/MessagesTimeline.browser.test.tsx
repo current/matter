@@ -1175,6 +1175,71 @@ describe("MessagesTimeline messages", () => {
     expect((globalThis as { __t3Xss?: number }).__t3Xss).toBeUndefined();
   });
 
+  it("places steer hover actions inline with the delivery receipt with zero vertical shift", async () => {
+    const runId = RunId.make("run-steer-inline");
+    const steerMessage = message(
+      "Wait — keep it on one line",
+      { runId, inputIntent: "steer" },
+      "steer-inline-1",
+    ) as Extract<Entry, { kind: "message" }>;
+    const steerEntry: Extract<Entry, { kind: "message" }> = {
+      ...steerMessage,
+      projectedItem: v2Item("user_message", {
+        id: "steer-inline-1",
+        runId,
+        inputIntent: "steer",
+        status: "pending",
+      }),
+    };
+    await using screen = await renderTimeline(
+      [message("Start working", { runId }, "turn-start-1"), steerEntry],
+      {
+        isWorking: true,
+        runs: [
+          {
+            id: runId,
+            threadId: ThreadId.make("thread-1"),
+            ordinal: 0,
+            providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+            modelSelection: {
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              model: "claude-sonnet",
+            },
+            status: "running",
+            createdAt: DateTime.makeUnsafe(CREATED_AT),
+            startedAt: DateTime.makeUnsafe(CREATED_AT),
+            completedAt: null,
+          } as never,
+        ],
+      },
+    );
+
+    const row = screen.container.querySelector<HTMLElement>('[data-message-id="steer-inline-1"]')!;
+    const footer = row.querySelector<HTMLElement>("[data-matter-user-footer]")!;
+    const actions = footer.querySelector<HTMLElement>("[data-matter-actions-below]")!;
+    const receipt = footer.querySelector<HTMLElement>("[data-matter-steer-receipt]")!;
+    expect(receipt.textContent).toContain("Steer");
+    expect(receipt.textContent).toContain("Delivered");
+
+    const beforeHeight = row.getBoundingClientRect().height;
+    const beforeReceiptTop = receipt.getBoundingClientRect().top;
+    const actionsRect = actions.getBoundingClientRect();
+    const receiptRect = receipt.getBoundingClientRect();
+    // Hover actions sit to the left of Steer · Delivered on the exact same horizontal line.
+    expect(actionsRect.right).toBeLessThanOrEqual(receiptRect.left);
+    expect(
+      Math.abs(
+        actionsRect.top + actionsRect.height / 2 - (receiptRect.top + receiptRect.height / 2),
+      ),
+    ).toBeLessThan(2);
+
+    row.dataset.matterNear = "";
+    const afterHeight = row.getBoundingClientRect().height;
+    const afterReceiptTop = receipt.getBoundingClientRect().top;
+    expect(afterHeight).toBe(beforeHeight);
+    expect(afterReceiptTop).toBe(beforeReceiptTop);
+  });
+
   it("renders sanitized raw HTML in assistant messages", async () => {
     await using screen = await renderTimeline([
       message(

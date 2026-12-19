@@ -39,7 +39,9 @@
   --mlr-hover: var(--mc-hover);
   --mlr-needs: var(--mc-amber);
   --mlr-needs-fill: color-mix(in srgb, var(--mc-amber) 14%, transparent);
-  --mlr-radius: max(6px, calc(var(--mc-radius-card) - 4px));
+  --mlr-radius: clamp(6px, calc(var(--mc-radius-card) - 5px), 8px);
+  /* Concentric with the shelf's inner corner (radius - 1px border - shelf pad). */
+  --mlr-top-radius: max(6px, calc(var(--mc-radius-shelf) - 1px - var(--mc-shelf-pad)));
   position: relative;
   z-index: 10;
   display: flex;
@@ -49,6 +51,17 @@
   font-size: 12px;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
+}
+
+.dark [data-matter-whisper-row] {
+  --mlr-hover: rgb(255 255 255 / 4.5%);
+}
+
+html[data-matter-composer-material="minimal"]
+  [data-matter-composer][data-context-row]
+  [data-matter-whisper-row],
+[data-matter-limit-band] ~ [data-matter-whisper-wrap] [data-matter-whisper-row] {
+  --mlr-top-radius: var(--mlr-radius);
 }
 
 [data-matter-live-active] {
@@ -275,11 +288,18 @@
   height: 28px;
   /* Leads on the tray words' edge (strip 4px + label 6px). */
   padding-inline: 10px 8px;
-  border-radius: var(--mlr-radius);
+  border-radius: var(--mlr-top-radius) var(--mlr-top-radius) var(--mlr-radius) var(--mlr-radius);
 }
 
 [data-matter-live-toggle] {
   cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-live-toggle] {
+    transition: none;
+  }
 }
 
 [data-matter-live-toggle]:hover {

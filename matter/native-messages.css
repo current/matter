@@ -32,6 +32,7 @@ html[data-matter-native]
   [data-matter-user-row]
   > :is(
     [data-matter-actions-below],
+    [data-matter-user-footer],
     [data-user-message-intent],
     [data-user-message-attribution],
     :has(> [data-matter-guest-name], > [data-matter-status])
@@ -41,8 +42,10 @@ html[data-matter-native]
 
 html[data-matter-native]
   [data-matter-user-row]
-  > :is([data-user-message-intent], [data-user-message-attribution], :has(> [data-matter-status])),
-html[data-matter-native] [data-matter-user-row] [data-matter-guest-name] {
+  > :is([data-user-message-attribution], :has(> [data-matter-status])),
+html[data-matter-native]
+  [data-matter-user-row]
+  :is([data-user-message-intent], [data-matter-guest-name]) {
   margin-inline-end: 0;
 }
 
@@ -57,7 +60,7 @@ html[data-matter-native] [data-matter-user-row] [data-matter-guest-name] {
   @container (width < 37rem) {
     html[data-matter-native]
       [data-matter-user-row]
-      > [data-matter-actions-below][data-matter-actions-float] {
+      [data-matter-actions-below][data-matter-actions-float] {
       display: none;
     }
 
@@ -100,12 +103,10 @@ html[data-matter-native] [data-matter-user-row] [data-matter-reply-header] {
    14px line, so each baseline sits consistently beside the bubble whatever its size. The reply
    header's hover pill gives its 2px bottom padding back to the row's gap (only the bottom: the row
    clips its paint, so a negative top would cut the pill's top and its focus ring). */
+html[data-matter-native] [data-matter-user-row] > [data-user-message-attribution="t3code"],
 html[data-matter-native]
   [data-matter-user-row]
-  > :is([data-user-message-attribution="t3code"], [data-user-message-intent]),
-html[data-matter-native]
-  [data-matter-user-row]
-  :is([data-matter-guest-name], [data-matter-reply-header]) {
+  :is([data-user-message-intent], [data-matter-guest-name], [data-matter-reply-header]) {
   line-height: 14px;
 }
 

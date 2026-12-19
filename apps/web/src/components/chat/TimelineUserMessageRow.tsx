@@ -1264,12 +1264,14 @@ function UserTimelineRow({
       </div>
     </div>
   );
+  const steerReceipt = row.steer != null ? <MatterSteerReceipt row={row} inline /> : null;
+  const hasInlineFooterMeta = steerReceipt !== null || note !== null;
   const footerActions =
     !folded || expanded ? (
       <div
         className={cn(
           "flex justify-end",
-          note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
+          hasInlineFooterMeta ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
           ACTIONS_REVEAL_CLASS_NAME,
         )}
@@ -1542,10 +1544,18 @@ function UserTimelineRow({
       </div>
       <DirectReaction item={row.projectedItem} messageId={row.message.id} />
       <UserMessageProjectedStatus row={row} />
-      <MatterSteerReceipt row={row} />
-      {note ? (
-        <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
+      {hasInlineFooterMeta ? (
+        <div
+          className={cn(
+            "flex w-full min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 gap-y-0.5 pe-1",
+            steerReceipt === null && "max-w-[80%]",
+          )}
+          data-matter-user-footer=""
+          data-has-steer={steerReceipt !== null ? "" : undefined}
+          data-grouped-next={row.groupedWithNext ? "" : undefined}
+        >
           {footerActions}
+          {steerReceipt}
           {note}
         </div>
       ) : (
