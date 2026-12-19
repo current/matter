@@ -122,6 +122,16 @@ export function useVoiceException(
       },
     };
   }
+  if (state.notice && view.state !== "error" && view.state !== "no-permission") {
+    return {
+      tone: "warning",
+      text:
+        state.notice === "reconnecting"
+          ? gt`Reconnecting… Some audio may be missing.`
+          : gt`Voice Mode ends in 30 seconds.`,
+      action: null,
+    };
+  }
   // In a bot's Talk, the bot waiting on you says so beside the orb, with what to do.
   const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
   const talk = relay && view.state !== "error" ? relay : null;

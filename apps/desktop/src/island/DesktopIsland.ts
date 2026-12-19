@@ -5,7 +5,10 @@ import {
   type SvgNode,
 } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MatterGlobalVoicePresentation } from "@t3tools/contracts";
-import { globalVoiceSessionView } from "../../../../matter/voice-assistant/voiceSessionView.ts";
+import {
+  globalVoiceSessionView,
+  withVoiceWorkTitle,
+} from "../../../../matter/voice-assistant/voiceSessionView.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -247,7 +250,10 @@ export function isIslandRendererAction(raw: unknown): raw is IslandAction {
       typeof raw.sessionId === "string" &&
       "action" in raw &&
       typeof raw.action === "string" &&
-      ["mute", "end", "retry", "settings", "open"].includes(raw.action)
+      (["mute", "end", "retry", "settings", "open", "stop-speech"].includes(raw.action) ||
+        (["open-work", "cancel-work"].includes(raw.action) &&
+          "taskId" in raw &&
+          typeof raw.taskId === "string"))
     );
   if (raw.type !== "open-bot" && raw.type !== "stop-bot" && raw.type !== "reply-bot") return true;
   if (!("key" in raw) || typeof raw.key !== "string" || !raw.key) return false;
@@ -340,15 +346,28 @@ export function islandVoiceSnapshot(
 ): IslandSnapshot | null {
   if (!global) return base;
   const state = global.state;
-  const label = global.muted
-    ? "Muted"
-    : state === "listening" && global.inputMode === "ptt" && !global.held
-      ? "Hold to speak"
-      : state === "error"
-        ? "Voice unavailable"
-        : state === "receipt"
-          ? "Delivery update"
-          : state.charAt(0).toUpperCase() + state.slice(1);
+  const work = base?.voiceWorkLabels ?? {
+    review: "Review",
+    cancelTask: "Cancel task",
+    interrupt: "Interrupt",
+    idleWarning: "Voice Mode ends in 30 seconds.",
+    reconnecting: "Reconnecting… Some audio may be missing.",
+    openChat: "Open chat",
+  };
+  const label =
+    global.notice === "idle-warning"
+      ? work.idleWarning
+      : global.notice === "reconnecting"
+        ? work.reconnecting
+        : global.muted
+          ? "Muted"
+          : state === "listening" && global.inputMode === "ptt" && !global.held
+            ? "Hold to speak"
+            : state === "error"
+              ? "Voice unavailable"
+              : state === "receipt"
+                ? "Delivery update"
+                : state.charAt(0).toUpperCase() + state.slice(1);
   return {
     theme: base?.theme ?? "dark",
     mainWindowFocused: false,
@@ -385,10 +404,13 @@ export function islandVoiceSnapshot(
       error: null,
     },
     voiceSession: {
-      global,
+      global: global.work
+        ? { ...global, work: global.work.map((job) => withVoiceWorkTitle(job, base?.threads)) }
+        : global,
       view: globalVoiceSessionView(global),
       label,
       labels: {
+        work,
         mute: "Mute",
         unmute: "Unmute",
         openChat: "Open thread",
@@ -409,7 +431,7 @@ export function islandVoiceSnapshot(
   };
 }
 interface GlobalControls {
-  control: (action: GlobalVoiceControl, sessionId: string) => void;
+  control: (action: GlobalVoiceControl, sessionId: string, taskId?: string) => void;
   refresh: () => void;
 }
 export class DesktopIsland extends Context.Service<
@@ -419,7 +441,11 @@ export class DesktopIsland extends Context.Service<
       readonly settings: () => IslandSettings;
       readonly setGlobalVoice: (view: MatterGlobalVoicePresentation | null) => void;
       readonly attachGlobalVoice: (controls: GlobalControls | null) => void;
-      readonly openVoiceThread: (environmentId: string, threadId: string) => void;
+      readonly openVoiceThread: (
+        environmentId: string,
+        threadId: string,
+        requestId?: string,
+      ) => void;
     }>;
     readonly syncSnapshot: (
       snapshot: IslandSnapshot,
@@ -846,7 +872,7 @@ export const layer = Layer.effect(
       const action = rawAction;
       if (action.type === "global-voice-control") {
         if (voice?.sessionId === action.sessionId)
-          controls?.control(action.action, action.sessionId);
+          controls?.control(action.action, action.sessionId, action.taskId);
         return;
       }
       if (voice) return;
@@ -962,9 +988,14 @@ export const layer = Layer.effect(
         attachGlobalVoice(next) {
           controls = next;
         },
-        openVoiceThread(environmentId, threadId) {
+        openVoiceThread(environmentId, threadId, requestId) {
           revealMainWindow();
-          sendToMainRenderer({ type: "open-thread", environmentId, threadId });
+          sendToMainRenderer({
+            type: "open-thread",
+            environmentId,
+            threadId,
+            ...(requestId ? { requestId } : {}),
+          });
         },
         setGlobalVoice(next) {
           const changed = !!next !== !!voice;

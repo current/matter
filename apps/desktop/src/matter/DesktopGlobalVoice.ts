@@ -8,6 +8,10 @@ import type {
   MatterGlobalVoiceShortcut,
   MatterGlobalVoiceStart,
 } from "@t3tools/contracts";
+import {
+  canCancelVoiceWork,
+  updateVoiceWork,
+} from "../../../../matter/voice-assistant/voiceSessionView.ts";
 import type { IslandSettings, GlobalVoiceControl } from "../../../../matter/island/types.ts";
 import type {
   GlobalBridgeEvent,
@@ -115,7 +119,7 @@ export function createDesktopGlobalVoice(deps: {
   host: (event: MatterGlobalVoiceHostEvent) => void;
   island: () => IslandSettings;
   settings: () => void;
-  open: (environmentId: string, threadId: string) => void;
+  open: (environmentId: string, threadId: string, requestId?: string) => void;
 }) {
   const { bridge, host } = deps;
   let config: Extract<MatterGlobalVoiceCommand, { type: "global-configure" }> | undefined;
@@ -253,6 +257,13 @@ export function createDesktopGlobalVoice(deps: {
   const onEvent = (sessionId: string, event: GlobalBridgeEvent) => {
     if (!view || view.sessionId !== sessionId) return;
     switch (event.type) {
+      case "work":
+        patch({ work: updateVoiceWork(view.work ?? [], event) });
+        break;
+      case "idle-warning":
+      case "reconnecting":
+        patch({ notice: event.type });
+        break;
       case "global-action":
       case "global-action-cancel":
         host(event);
@@ -283,6 +294,7 @@ export function createDesktopGlobalVoice(deps: {
         }
         break;
       case "session":
+        if (view.notice === "reconnecting" && event.connectMs !== null) patch({ notice: null });
         if (
           "voiceMode" in event &&
           (event.voiceMode === "live" || event.voiceMode === "takeTurns")
@@ -295,7 +307,10 @@ export function createDesktopGlobalVoice(deps: {
         break;
       case "transcript":
         reply = "";
-        if (event.text.trim()) activity();
+        if (event.text.trim()) {
+          activity();
+          if (view.notice === "idle-warning") patch({ notice: null });
+        }
         patch({ caption: event.text, tentative: !event.final });
         break;
       case "reply":
@@ -335,6 +350,7 @@ export function createDesktopGlobalVoice(deps: {
         cancelReceipt();
         patch({
           state: "error",
+          notice: null,
           actionPill: null,
           escapeSupported: false,
           level: 0,
@@ -388,9 +404,21 @@ export function createDesktopGlobalVoice(deps: {
       }
       return true;
     },
-    control(action: GlobalVoiceControl, sessionId: string) {
+    control(action: GlobalVoiceControl, sessionId: string, taskId?: string) {
       if (!view || view.sessionId !== sessionId) return;
       switch (action) {
+        case "stop-speech":
+          bridge.cancel();
+          break;
+        case "open-work":
+        case "cancel-work": {
+          const job = view.work?.find((item) => item.taskId === taskId);
+          if (!job) break;
+          if (action === "open-work") deps.open(job.environmentId, job.threadId, job.requestId);
+          else if (canCancelVoiceWork(job) && view.notice !== "reconnecting")
+            bridge.cancelWork(job.taskId);
+          break;
+        }
         case "end":
           end();
           break;

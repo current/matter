@@ -1,3 +1,4 @@
+import type { MatterVoiceWork } from "../../packages/contracts/src/matterVoiceSession.ts";
 import type { MatterGlobalVoicePresentation } from "../../packages/contracts/src/matterGlobalVoice.ts";
 // One state model for every Voice Mode surface (the Island panel, the in-chat bar, the web pill).
 // Each state has a text label, so colour and motion are never the only signal.
@@ -172,4 +173,30 @@ export function globalVoiceSessionView(voice: MatterGlobalVoicePresentation): Vo
     mode: voice.inputMode === "ptt" ? "ptt" : "handsfree",
     level: voice.muted ? 0 : voice.level,
   };
+}
+
+export function withVoiceWorkTitle(
+  job: MatterVoiceWork,
+  threads: readonly { environmentId: string; threadId: string; title: string }[] | undefined,
+) {
+  if (job.title) return job;
+  const thread = threads?.find(
+    (item) => item.environmentId === job.environmentId && item.threadId === job.threadId,
+  );
+  return thread ? { ...job, title: thread.title } : job;
+}
+
+export function canCancelVoiceWork(job: MatterVoiceWork) {
+  return job.status === "running" || job.status === "queued" || job.status === "needsInput";
+}
+
+// Keep every active job and the latest outcome without filling the panel with past calls.
+export function updateVoiceWork(jobs: readonly MatterVoiceWork[], event: MatterVoiceWork) {
+  return [
+    event,
+    ...jobs.filter(
+      (job) =>
+        job.taskId !== event.taskId && (canCancelVoiceWork(job) || job.status === "cancelling"),
+    ),
+  ];
 }

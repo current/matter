@@ -104,6 +104,7 @@ export interface VoiceRuntimeBridge {
   stop(): void;
   cancel(): void;
   cancelLaunch(): void;
+  cancelWork(taskId: string): void;
   pttEnd(): void;
   /** The renderer painted the Voice Mode bar after a hotkey; `at` is that frame's wall time. */
   overlayShown(at: number): void;
@@ -334,8 +335,6 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
             generationId: turnId,
             playedSamples: Math.round(event.playedMs * 24),
           });
-        if (session.resume && session.acknowledged && session.turn === turnId)
-          session.resume = { ...session.resume, playedSamples: Math.round(event.playedMs * 24) };
         if (!session.acknowledged || session.muted || turnId <= session.endedTurn) return;
         if (event.event === "started") status("speaking");
         if (event.event === "drained") status("listening");
@@ -481,6 +480,7 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
   };
   const onServerMessage = (current: Session, message: VoiceRuntimeServerMessage) => {
     const global = current.global;
+    if (global && message.sessionId !== undefined && message.sessionId !== global.sessionId) return;
     if (message.type === "ready") {
       if (current.acknowledged) return;
       const key = message.voice;
@@ -556,8 +556,11 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       ]);
       if ((current.revisions.get(id) ?? -1) >= message.revision) return;
       current.revisions.set(id, message.revision);
-      const update = { type: "reply", text: message.summary, work: message } as const;
-      emit(update);
+      emit(message);
+      return;
+    }
+    if (message.type === "idle-warning") {
+      emit({ type: "idle-warning" });
       return;
     }
     if (message.type === "flush" || (message.type === "turn" && message.state === "cancelled")) {
@@ -565,7 +568,6 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       if (!global) current.endedTurn = Math.max(current.endedTurn, message.turnId);
     }
     if (global) {
-      if (message.sessionId !== undefined && message.sessionId !== global.sessionId) return;
       if (message.type === "ready") {
         if (current.acknowledged) return;
         if (
@@ -795,6 +797,7 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
         if (current.turn)
           sendHelper({ type: "flush", turnId: toHelperTurn(current, current.turn) });
         status("connecting");
+        emit({ type: "reconnecting", audioGap: true });
         current.retry = setTimeout(connect, 500);
       };
       const connect = () =>
@@ -996,6 +999,9 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     stop,
     cancel,
     cancelLaunch,
+    cancelWork(taskId) {
+      sendServer({ type: "cancel-work", taskId });
+    },
     pttEnd,
     overlayShown(at) {
       if (lastHotkeyAt !== null) emit({ type: "overlay", hotkeyToOverlayMs: at - lastHotkeyAt });

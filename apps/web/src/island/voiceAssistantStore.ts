@@ -33,6 +33,12 @@ import {
   reportNativeOverlayPainted,
   type NativeVoiceLatency,
 } from "./voiceNativeRuntime";
+import {
+  canCancelVoiceWork,
+  updateVoiceWork,
+  withVoiceWorkTitle,
+} from "../../../../matter/voice-assistant/voiceSessionView";
+import type { MatterVoiceWork } from "@t3tools/contracts";
 import type { VoiceBridgeEvent } from "../../../../matter/voice-assistant/runtimeProtocol";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
 import {
@@ -64,6 +70,8 @@ export interface VoiceAssistantThreadScope {
 }
 
 export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
+  readonly work: readonly MatterVoiceWork[];
+  readonly notice: "idle-warning" | "reconnecting" | null;
   readonly origin: "global" | "thread" | null;
   readonly sessionOpen: boolean;
   readonly inputLevel: number;
@@ -330,6 +338,8 @@ function createInitialState(): VoiceAssistantStoreState {
     activeBriefingLabel: null,
     pendingBriefingCount: 0,
     error: null,
+    work: [],
+    notice: null,
     origin: null,
     sessionOpen: false,
     scopedThread: null,
@@ -475,6 +485,29 @@ let activeTurnCounter = 0;
 let activeTurnRunning = false;
 let activeBriefingRunning = false;
 let userSpeaking = false;
+let interruption = 0;
+let quietUntil = 0;
+let resumeAnswer: (() => void) | undefined;
+
+function finishUserSpeech() {
+  if (!userSpeaking) return;
+  userSpeaking = false;
+  quietUntil = Date.now() + 400;
+  resumeAnswer?.();
+}
+
+async function waitForQuiet(stamp: number, signal: AbortSignal) {
+  while (!signal.aborted && stamp === interruption && (userSpeaking || Date.now() < quietUntil)) {
+    await new Promise<void>((resolve) => {
+      const timer = userSpeaking ? undefined : setTimeout(resolve, quietUntil - Date.now());
+      resumeAnswer = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    resumeAnswer = undefined;
+  }
+}
 /**
  * What Talk's bot waits on you for now, as this app shows it: its chat's live requests, or what
  * its run last said.
@@ -493,7 +526,7 @@ function noteSpeechStart(): void {
 
 /** A turn heard that ended with no words to hand on: what waited for it to end may speak now. */
 function noteSpeechEnd(): void {
-  userSpeaking = false;
+  finishUserSpeech();
   void drainBriefingQueue();
 }
 
@@ -727,6 +760,7 @@ function emit(patch: Partial<VoiceAssistantStoreState>): void {
   )
     captureEpoch++;
   if (patch.handsFreeActive === false) {
+    patch = { ...patch, connecting: false, work: [], notice: null };
     releaseDesktopInput?.();
     releaseDesktopInput = undefined;
     releaseLease?.();
@@ -1649,6 +1683,27 @@ function sendNativeStop(): void {
 export function endpointPreset(ms: number) {
   return ms === 1200 ? "fast" : ms >= 2500 ? "patient" : "balanced";
 }
+function captureError(result: unknown) {
+  if (result === false) return m(msg("Could not start hands-free voice mode."));
+  if (typeof result !== "object" || !result || !("reason" in result)) return null;
+  switch (result.reason) {
+    case "global-voice":
+      return m(msg("End Global Voice Mode first."));
+    case "other-window":
+      return m(msg("Voice Mode is active in another window."));
+    case "dictation":
+      return m(msg("Finish dictation before starting Voice Mode."));
+    default:
+      return m(msg("Could not start hands-free voice mode."));
+  }
+}
+
+export function cancelVoiceWork(taskId: string) {
+  const job = state.work.find((item) => item.taskId === taskId);
+  if (job && canCancelVoiceWork(job) && !state.connecting)
+    void pinnedNative?.command({ type: "cancel-work", taskId, captureId: nativeCaptureId });
+}
+
 function sendNativeStart(mode: "handsfree" | "ptt"): void {
   nativeStopSentAt = Number.NEGATIVE_INFINITY;
   pinnedNative = sessionNative();
@@ -1663,20 +1718,25 @@ function sendNativeStart(mode: "handsfree" | "ptt"): void {
       activeThreadId: state.scopedThread?.threadId ?? null,
     })
     .then((result) => {
-      if (result === false && captureId === nativeCaptureId)
+      const error = captureError(result);
+      if (error && captureId === nativeCaptureId) {
+        pinnedNative = null;
         emit({
           handsFreeActive: false,
           phase: "error",
-          error: m(msg("Finish dictation before starting Voice Mode.")),
+          error,
         });
+      }
     })
     .catch(() => {
-      if (captureId === nativeCaptureId)
+      if (captureId === nativeCaptureId) {
+        pinnedNative = null;
         emit({
           handsFreeActive: false,
           phase: "error",
           error: m(msg("Could not start hands-free voice mode.")),
         });
+      }
     });
 }
 
@@ -1709,6 +1769,17 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
   if (state.origin === "global" || ("captureId" in event && event.captureId !== nativeCaptureId))
     return;
   switch (event.type) {
+    case "work": {
+      const job = event.title
+        ? event
+        : withVoiceWorkTitle(event, hostBridge?.getWorkspaceContext().threads);
+      emit({ work: updateVoiceWork(state.work, job) });
+      return;
+    }
+    case "reconnecting":
+    case "idle-warning":
+      emit({ notice: event.type });
+      return;
     case "status":
       if (event.status === "idle") {
         pinnedNative = null;
@@ -1729,6 +1800,9 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
         emit({
           handsFreeActive: true,
           connecting: event.status === "connecting",
+          ...(event.status !== "connecting" && state.notice === "reconnecting"
+            ? { notice: null }
+            : {}),
           paused: false,
           mode: "voice-mode",
           speaking: event.status === "speaking",
@@ -1771,6 +1845,7 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       }
       return;
     case "transcript":
+      if (event.text.trim() && state.notice === "idle-warning") emit({ notice: null });
       if (event.final) {
         appendTurn({ role: "user", text: event.text });
         nativeReplyTurnId = null;
@@ -1801,11 +1876,6 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       emit({ micBlocked: event.permission !== "granted" });
       return;
     case "reply": {
-      if ("work" in event) {
-        appendTurn({ role: "assistant", text: event.text });
-        emit({ lastReply: event.text, statusLabel: event.text });
-        return;
-      }
       if (nativeReplyTurnId === null) {
         appendTurn({ role: "assistant", text: event.text });
         nativeReplyTurnId = state.recentTurns.at(-1)?.id ?? null;
@@ -2099,6 +2169,8 @@ export function clearVoiceAssistantHistory(): void {
 }
 
 export function bargeInVoiceAssistant(): void {
+  interruption++;
+  resumeAnswer?.();
   if (sessionNative() && state.handsFreeActive) void sessionNative()?.command({ type: "cancel" });
   ttsPlayer?.stop();
   stopActiveReply();
@@ -2151,7 +2223,7 @@ export function toggleVoiceAssistantMute(): void {
   muteCount += 1;
   if (native) void native.command({ type: "mute", muted: true });
   vadCapture?.setMuted(true);
-  userSpeaking = false;
+  finishUserSpeech();
   emit({ muted: true, paused: false, inputLevel: 0, liveTranscript: "" });
   // A request that came in while you spoke still gets read out.
   void drainBriefingQueue();
@@ -2195,7 +2267,7 @@ async function startVadCapture(): Promise<void> {
     onSpeechEnd: noteSpeechEnd,
     onUtterance: (pcm16k, sampleRate, startedAt) => {
       if (suppressOverlap(startedAt)) return;
-      userSpeaking = false;
+      finishUserSpeech();
       if (!state.handsFreeActive || state.muted) return;
       if (replyGuardActive()) {
         void handleUtteranceDuringReply(pcm16k, sampleRate, startedAt);
@@ -2205,7 +2277,7 @@ async function startVadCapture(): Promise<void> {
     },
     onError: (message, cause) => {
       if (vadCapture !== capture) return;
-      userSpeaking = false;
+      finishUserSpeech();
       vadCapture = null;
       emit({
         handsFreeActive: false,
@@ -2248,20 +2320,26 @@ async function startVadCapture(): Promise<void> {
   }
 }
 
+let startingCapture: number | undefined;
 let leaseRequest: Promise<void> | undefined;
 let releaseLease: (() => void) | undefined;
 let releaseDesktopInput: (() => void) | undefined;
 async function startHandsFree(): Promise<void> {
-  if (microphoneTaken() || state.handsFreeActive) return;
-  if (typeof window === "undefined" || !globalThis.navigator?.locks || releaseLease)
-    return startCapture();
+  if (
+    microphoneTaken() ||
+    state.handsFreeActive ||
+    releaseLease ||
+    startingCapture === captureEpoch
+  )
+    return;
+  if (typeof window === "undefined" || !globalThis.navigator?.locks) return startCapture();
   const epoch = captureEpoch;
   if (leaseRequest) await leaseRequest;
-  if (epoch !== captureEpoch || state.handsFreeActive) return;
+  if (epoch !== captureEpoch || state.handsFreeActive || releaseLease) return;
   leaseRequest = navigator.locks.request("matter-voice-capture", { ifAvailable: true }, (lock) => {
     if (epoch !== captureEpoch || releaseLease) return;
     if (!lock) {
-      emit({ phase: "error", error: m(msg("Finish dictation before starting Voice Mode.")) });
+      emit({ phase: "error", error: captureError({ reason: "other-window" }) });
       return;
     }
     const held = Promise.withResolvers<void>();
@@ -2298,20 +2376,23 @@ async function startCapture(): Promise<void> {
   if (desktop) {
     const captureId = ++nativeCaptureId;
     const epoch = captureEpoch;
+    startingCapture = epoch;
     const acquired = await desktop
       .command({ type: "browser-acquire", captureId })
       .catch(() => false);
+    if (startingCapture === epoch) startingCapture = undefined;
     const release = () =>
       void desktop.command({ type: "browser-release", captureId }).catch(() => undefined);
     if (epoch !== captureEpoch || captureId !== nativeCaptureId) {
-      if (acquired) release();
+      if (acquired === true) release();
       return;
     }
-    if (acquired === false) {
+    const error = captureError(acquired);
+    if (error) {
       emit({
         phase: "error",
         handsFreeActive: false,
-        error: m(msg("Finish dictation before starting Voice Mode.")),
+        error,
       });
       return;
     }
@@ -2358,6 +2439,7 @@ async function startCapture(): Promise<void> {
           active && getIslandSettings().voiceAssistant.bargeInEnabled ? "live" : "takeTurns",
       }),
     getApiConfig,
+    getEndpointPreset: () => endpointPreset(getIslandSettings().voiceAssistant.silenceTimeoutMs),
     allowOverlap: () => getIslandSettings().voiceAssistant.bargeInEnabled,
     getMicrophoneId: () => hostBridge?.getMicrophoneId?.() ?? "",
     fetchImpl: getFetchImpl(),
@@ -2407,7 +2489,7 @@ async function startCapture(): Promise<void> {
     onFinalTranscript: (transcript, startedAt, earliestStart) => {
       interim = undefined;
       if (suppressOverlap(startedAt)) return;
-      userSpeaking = false;
+      finishUserSpeech();
       if (!state.handsFreeActive || state.muted) return;
       let trimmed = transcript.trim();
       if (replyGuardActive()) {
@@ -2442,13 +2524,13 @@ async function startCapture(): Promise<void> {
     onSpeechEnd: noteSpeechEnd,
     onFallbackToVad: () => {
       if (vadCapture !== capture || !state.handsFreeActive) return;
-      userSpeaking = false;
+      finishUserSpeech();
       vadCapture = null;
       void startVadCapture();
     },
     onError: (message, cause) => {
       if (vadCapture !== capture) return;
-      userSpeaking = false;
+      finishUserSpeech();
       vadCapture = null;
       emit({
         handsFreeActive: false,
@@ -2898,6 +2980,8 @@ function endRelayWatch(): void {
   relayJobs.clear();
   for (const job of lateJobs) job.abort();
   lateJobs.clear();
+  resumeAnswer?.();
+  quietUntil = 0;
   answers = Promise.resolve();
   relayWatch = null;
 }
@@ -3085,8 +3169,11 @@ async function finishRelayWatch(
 ): Promise<void> {
   const result = await outcome.catch(() => null);
   if (!relayJobs.has(controller)) return;
+  const stamp = interruption;
   answers = answers
     .then(async () => {
+      if (result && (userSpeaking || Date.now() < quietUntil))
+        await waitForQuiet(stamp, controller.signal);
       if (!relayJobs.delete(controller) || controller.signal.aborted) return;
       if (relayWatch === controller) {
         if (relayUpdateTimer !== null) clearTimeout(relayUpdateTimer);
@@ -3095,7 +3182,8 @@ async function finishRelayWatch(
         relayWatch = Array.from(relayJobs.keys()).at(-1) ?? null;
         emit({ relayStatus: relayWatch ? (relayJobs.get(relayWatch) ?? "working") : null });
       }
-      if (result) await speakRelayResult(relay, result, controller);
+      if (result && stamp === interruption) await speakRelayResult(relay, result, controller);
+      else if (!state.speaking && !activeTurnRunning) emit({ phase: idlePhaseForMode() });
     })
     .catch(() => undefined);
 }
@@ -3222,6 +3310,7 @@ export function resetVoiceAssistantStoreForTests(): void {
   talkWatch?.off();
   talkWatch = null;
   talkScopeKey = null;
+  pinnedSpeech = null;
   resetTalkRequests();
   talkLineFor = null;
   relayUpdateFor = null;

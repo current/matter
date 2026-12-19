@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import { MatterVoiceWork } from "./matterVoiceSession.ts";
 
 export const MATTER_GLOBAL_VOICE_VERSION = 1;
 export const MatterGlobalVoiceOrigin = Schema.Literals(["global", "thread"]);
@@ -137,6 +138,8 @@ export const MatterGlobalVoicePresentation = Schema.Struct({
   caption: Schema.String,
   tentative: Schema.Boolean,
   actionPill: Schema.NullOr(Schema.String),
+  work: Schema.optionalKey(Schema.Array(MatterVoiceWork)),
+  notice: Schema.optionalKey(Schema.NullOr(Schema.Literals(["idle-warning", "reconnecting"]))),
   receiptTarget: Schema.NullOr(MatterGlobalVoiceDestination),
   muted: Schema.Boolean,
   held: Schema.Boolean,
@@ -152,7 +155,11 @@ export const MatterGlobalVoiceCommand = Schema.Union([
     reserved: Schema.optionalKey(Schema.Array(id)),
     microphoneBusy: Schema.optionalKey(Schema.Boolean),
   }),
-  Schema.Struct({ type: Schema.Literal("global-microphone"), busy: Schema.Boolean }),
+  Schema.Struct({
+    type: Schema.Literal("global-microphone"),
+    busy: Schema.Boolean,
+    dictating: Schema.optionalKey(Schema.Boolean),
+  }),
   Schema.Struct({ type: Schema.Literal("global-request-permission") }),
   MatterGlobalVoiceActionResult,
 ]);

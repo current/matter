@@ -1,3 +1,7 @@
+import { useNavigate } from "@tanstack/react-router";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { canCancelVoiceWork } from "../../../../../matter/voice-assistant/voiceSessionView";
+import { revealVoiceRequest } from "./showPendingRequestCard";
 import { useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
@@ -9,6 +13,7 @@ import { cn } from "~/lib/utils";
 import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import {
   bargeInVoiceAssistant,
+  cancelVoiceWork,
   setVoiceAssistantScopedThread,
   setVoiceModeOpen,
   toggleVoiceAssistantHandsFree,
@@ -31,6 +36,52 @@ import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceCont
 import { VoiceOrb } from "./VoiceOrb";
 import { PAUSED_ORB } from "./VoiceOrbOverlay";
 import { chatRunsUnderOrb, dockTimeline } from "./voiceOrbDock";
+
+function VoiceWorkRows() {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const { work, connecting } = useVoiceAssistantState();
+  if (!work.length) return null;
+  return (
+    <div className="pointer-events-auto max-h-24 w-full max-w-md shrink-0 overflow-y-auto rounded-2xl border border-border bg-popover p-1 text-xs shadow-sm">
+      {work.map((job) => {
+        const label = [job.title, job.summary].filter(Boolean).join(" · ");
+        return (
+          <div key={job.taskId} role="group" aria-label={label} className="flex items-center gap-1">
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-start hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              onClick={() =>
+                void navigate({
+                  to: "/$environmentId/$threadId",
+                  params: {
+                    environmentId: EnvironmentId.make(job.environmentId),
+                    threadId: ThreadId.make(job.threadId),
+                  },
+                }).then(() => revealVoiceRequest(job))
+              }
+            >
+              <span role="status" className="line-clamp-2 flex-1 break-words">
+                {label}
+              </span>
+              <span className="shrink-0 font-medium">
+                {job.status === "needsInput" ? gt`Review` : gt`Open chat`}
+              </span>
+            </button>
+            {canCancelVoiceWork(job) ? (
+              <button
+                type="button"
+                disabled={connecting}
+                className="shrink-0 cursor-pointer rounded-full bg-foreground/8 px-3 py-1.5 font-medium hover:bg-foreground/14 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50"
+                onClick={() => cancelVoiceWork(job.taskId)}
+              >{gt`Cancel task`}</button>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const TITLE_PREFIX = /^● .*? · /;
 
@@ -304,7 +355,7 @@ function VoiceChatOrb(props: {
           (!showLabel || exception) && "sr-only",
         )}
       >
-        {leaving ? null : state.speaking ? orbAction.label : label}
+        {leaving ? null : state.speaking ? gt({ context: "Voice Mode status" })`Speaking` : label}
       </p>
       {docked ? (
         <button
@@ -348,6 +399,7 @@ function VoiceChatOrb(props: {
         <div className="flex shrink-0" style={{ height: ORB_SIZE }}>
           {docked ? null : orb(ORB_SIZE)}
         </div>
+        {!leaving ? <VoiceWorkRows /> : null}
         {/* A fixed room under the orb for the label or the line a state adds, so neither moves it. */}
         <div
           data-voice-orb-line

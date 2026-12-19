@@ -56,6 +56,7 @@ export const MatterVoiceOutcome = Schema.Literals([
 export const MatterVoiceWork = Schema.Struct({
   type: Schema.Literal("work"),
   taskId: id,
+  title: Schema.optionalKey(Schema.String),
   turnId: seq,
   environmentId: id,
   threadId: id,

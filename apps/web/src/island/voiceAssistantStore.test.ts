@@ -765,7 +765,7 @@ describe("Deepgram Flux streaming STT", () => {
     await capture.start();
 
     expect(constructedUrls).toEqual([
-      "wss://mac.tailnet.ts.net:3773/api/mattr/voice-assistant/flux?wsTicket=media-ticket-123",
+      "wss://mac.tailnet.ts.net:3773/api/mattr/voice-assistant/flux?endpointPreset=balanced&wsTicket=media-ticket-123",
     ]);
     expect(fallbackReasons).toEqual(["deepgram_not_configured"]);
     expect(capture.isActive()).toBe(false);

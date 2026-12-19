@@ -288,7 +288,14 @@ export interface VoiceBridgeTurnLatency {
   readonly costUsd: number | null;
 }
 
+export type VoiceCaptureConflict = {
+  readonly reason: "dictation" | "global-voice" | "other-window";
+};
+
 export type VoiceBridgeEvent =
+  | MatterVoiceWork
+  | { readonly type: "idle-warning" }
+  | { readonly type: "reconnecting"; readonly audioGap: true }
   | {
       readonly type: "status";
       readonly status: VoiceBridgeStatus;

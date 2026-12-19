@@ -20,6 +20,7 @@ import {
   submitVoiceAssistantUtterance,
   toggleVoiceAssistantMute,
 } from "./voiceAssistantStore";
+import * as nativeRuntime from "./voiceNativeRuntime";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
 import type { VoicePlayback } from "./voiceModeAudio";
 import {
@@ -262,6 +263,92 @@ describe("voice thread relay (a bot's Talk)", () => {
     await settle();
     await settle();
     expect(spoken.map((request) => request.text)).toEqual(["New answer.", "Old answer."]);
+  });
+
+  it("skips already queued narration on interruption and waits for quiet on new answers", async () => {
+    vi.useFakeTimers();
+    const spoken: VoiceSpeakRequest[] = [];
+    const hand = handMic({ spoken });
+    const bot = replying({ kind: "reply", text: "Deployed." });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    await submitVoiceAssistantUtterance("start the deploy", { modeOverride: "voice-mode" });
+    hand.mic.onSpeechStart();
+    bot.answer();
+    await settle();
+    expect(spoken).toEqual([]);
+    bargeInVoiceAssistant();
+    hand.mic.onSpeechEnd?.();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(spoken).toEqual([]);
+    await submitVoiceAssistantUtterance("try again", { modeOverride: "voice-mode" });
+    hand.mic.onSpeechStart();
+    bot.answer();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(spoken).toEqual([]);
+    hand.mic.onSpeechEnd?.();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(spoken).toEqual([]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(spoken.map((request) => request.text)).toEqual(["Deployed."]);
+  });
+
+  it("holds one capture lease across an asynchronous desktop reservation", async () => {
+    const acquire = Promise.withResolvers<boolean>();
+    const command = vi.fn(() => acquire.promise);
+    const native = vi
+      .spyOn(nativeRuntime, "nativeVoiceRuntime")
+      .mockReturnValue({ command, onEvent: () => () => {} });
+    const request = vi.fn(
+      async (_name: string, _options: unknown, run: (lock: object) => Promise<void>) => run({}),
+    );
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("navigator", { locks: { request } });
+    try {
+      handMic({ spoken: [] });
+      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+      openThreadVoiceMode(BOT_THREAD);
+      await settle();
+      expect(command).toHaveBeenCalledWith(expect.objectContaining({ type: "browser-acquire" }));
+      openThreadVoiceMode(BOT_THREAD);
+      await settle();
+      expect(request).toHaveBeenCalledOnce();
+      expect(command).toHaveBeenCalledOnce();
+      acquire.resolve(true);
+      await settle();
+      expect(getVoiceAssistantState().handsFreeActive).toBe(true);
+      setVoiceModeOpen(false);
+      expect(command).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: "browser-release" }),
+      );
+    } finally {
+      native.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["global-voice", "End Global Voice Mode first."],
+    ["other-window", "Voice Mode is active in another window."],
+    ["dictation", "Finish dictation before starting Voice Mode."],
+  ])("explains %s contention when reserving the browser mic", async (reason, error) => {
+    const native = vi
+      .spyOn(nativeRuntime, "nativeVoiceRuntime")
+      .mockReturnValue({ command: async () => ({ reason }), onEvent: () => () => {} });
+    try {
+      handMic({ spoken: [] });
+      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+      openThreadVoiceMode(BOT_THREAD);
+      await settle();
+      expect(getVoiceAssistantState()).toMatchObject({
+        handsFreeActive: false,
+        phase: "error",
+        error,
+      });
+    } finally {
+      native.mockRestore();
+    }
   });
 
   it("keeps waiting through an interruption of what it says meanwhile", async () => {

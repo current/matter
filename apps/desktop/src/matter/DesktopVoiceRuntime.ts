@@ -17,6 +17,7 @@ import {
   createVoiceRuntimeBridge,
   type VoiceBridgeEvent,
 } from "../../../../matter/voice-assistant/runtimeBridge.ts";
+import type { VoiceCaptureConflict } from "../../../../matter/voice-assistant/runtimeProtocol.ts";
 import { DesktopSnapShot } from "../snapShot/DesktopSnapShot.ts";
 import { toElectronAccelerator } from "../snapShot/snapShot.ts";
 import { createDesktopGlobalVoice } from "./DesktopGlobalVoice.ts";
@@ -46,6 +47,7 @@ type VoiceRuntimeCommand =
   | { readonly type: "browser-acquire"; readonly captureId: number }
   | { readonly type: "browser-release"; readonly captureId: number }
   | { readonly type: "stop" }
+  | { readonly type: "cancel-work"; readonly taskId: string; readonly captureId: number }
   | { readonly type: "cancel" }
   | { readonly type: "cancel-launch" }
   | { readonly type: "ptt-end" }
@@ -200,7 +202,9 @@ export const layer = Layer.effectDiscard(
       },
     });
     island.attachGlobalVoice(globalVoice);
+    let dictating = false;
     const detach = () => {
+      dictating = false;
       owner?.removeListener("destroyed", detach);
       owner?.removeListener("render-process-gone", detach);
       owner?.removeListener("did-start-navigation", navigation);
@@ -266,6 +270,7 @@ export const layer = Layer.effectDiscard(
         }
         if (event.sender !== owner) return false;
         if (command.type === "global-microphone") {
+          dictating = command.dictating === true;
           globalVoice.microphone(command.busy);
           return true;
         }
@@ -273,12 +278,7 @@ export const layer = Layer.effectDiscard(
       }
       const command = raw as VoiceRuntimeCommand;
       if (globalVoice.active && command.type !== "status" && command.type !== "open-mic-settings") {
-        if (command.type === "start")
-          event.sender.send(VOICE_RUNTIME_EVENT_CHANNEL, {
-            type: "error",
-            message: "End Global Voice Mode first.",
-          });
-        return false;
+        return { reason: "global-voice" } satisfies VoiceCaptureConflict;
       }
       if (
         command.type !== "status" &&
@@ -286,7 +286,7 @@ export const layer = Layer.effectDiscard(
         (event.senderFrame !== event.sender.mainFrame ||
           (captureOwner && captureOwner !== event.sender))
       )
-        return false;
+        return { reason: "other-window" } satisfies VoiceCaptureConflict;
       switch (command.type) {
         case "mute":
           if (captureOwner === event.sender) bridge.setMuted(command.muted);
@@ -297,7 +297,9 @@ export const layer = Layer.effectDiscard(
           return null;
         case "browser-acquire":
         case "start":
-          if (bridge.busy || captureOwner) return false;
+          if (bridge.busy || captureOwner)
+            return { reason: "other-window" } satisfies VoiceCaptureConflict;
+          if (dictating) return { reason: "dictation" } satisfies VoiceCaptureConflict;
           captureId = command.captureId;
           captureOwner = event.sender;
           captureOwner.once("destroyed", lost);
@@ -313,6 +315,15 @@ export const layer = Layer.effectDiscard(
           return null;
         case "stop":
           bridge.stop();
+          return null;
+        case "cancel-work":
+          if (
+            captureOwner === event.sender &&
+            captureId === command.captureId &&
+            typeof command.taskId === "string" &&
+            command.taskId
+          )
+            bridge.cancelWork(command.taskId);
           return null;
         case "cancel":
           bridge.cancel();

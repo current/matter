@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld("matterVoiceOrbPanel", {
     ipcRenderer.on(VOICE_ORB_PANEL_SNAPSHOT_CHANNEL, handler);
     return () => ipcRenderer.removeListener(VOICE_ORB_PANEL_SNAPSHOT_CHANNEL, handler);
   },
-  sendAction: (action: VoiceOrbPanelAction) => {
+  sendAction: (action: { epoch: string; action: VoiceOrbPanelAction | "stop-speech" }) => {
     ipcRenderer.send(VOICE_ORB_PANEL_ACTION_CHANNEL, action);
   },
   /** The card's height in CSS px (window padding included) and whether the pointer is on it. */

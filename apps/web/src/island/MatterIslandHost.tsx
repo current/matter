@@ -1,4 +1,5 @@
 import type { MatterGlobalVoiceHostEvent } from "@t3tools/contracts";
+import { revealVoiceRequest } from "./voiceOrb/showPendingRequestCard";
 import { globalVoiceBroker } from "./globalVoiceBroker";
 import {
   configureGlobalVoice,
@@ -780,6 +781,7 @@ export function MatterIslandHost() {
     }
     setGlobalMicrophone(
       (dictating && assistantState.origin !== "global" && !voiceBusy) || voiceBusy,
+      dictating && !voiceBusy,
     );
   }, [islandBridge, dictating, dictation, voiceBusy, assistantState.origin, gt]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Electron sends global events only to the registered main renderer
@@ -1598,7 +1600,7 @@ export function MatterIslandHost() {
             environmentId: EnvironmentId.make(action.environmentId),
             threadId: ThreadId.make(action.threadId),
           },
-        });
+        }).then(() => revealVoiceRequest(action));
         return;
       }
       case "dismiss-done": {
@@ -1794,6 +1796,14 @@ export function MatterIslandHost() {
           available: speech.available || deepgramAvailable,
         },
         assistant: toIslandVoiceAssistantState(assistantState),
+        voiceWorkLabels: {
+          review: gt`Review`,
+          cancelTask: gt`Cancel task`,
+          interrupt: gt({ context: "verb, stops the spoken reply" })`Interrupt`,
+          idleWarning: gt`Voice Mode ends in 30 seconds.`,
+          reconnecting: gt`Reconnecting… Some audio may be missing.`,
+          openChat: gt`Open chat`,
+        },
         voiceSession: assistantState.sessionOpen
           ? {
               view: voiceSessionView,

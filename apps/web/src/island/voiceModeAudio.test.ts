@@ -66,6 +66,19 @@ describe("createVoiceTtsPlayer playback result", () => {
     utterances[0]!.onerror?.({ error: "interrupted" });
   });
 
+  it("retries a failed prefetch once before falling back to browser speech", async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 503 }));
+    const tts = createVoiceTtsPlayer({
+      getApiConfig: () => ({ baseUrl: "" }),
+      fetchImpl,
+      onOutputLevel: vi.fn(),
+    });
+    const request = { text: "Next.", provider: "elevenlabs" } as const;
+    tts.prefetch?.(request);
+    await expect(tts.speak(request)).resolves.toBe("failed");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it("reports failed when nothing here can speak", async () => {
     await expect(player().speak({ text: "Hello.", provider: "browser" })).resolves.toBe("failed");
     await expect(player().speak({ text: "  ", provider: "browser" })).resolves.toBe("failed");
@@ -92,7 +105,10 @@ class FakeFluxSocket {
         this.onmessage?.({ data: JSON.stringify({ type: "Connected" }) });
     });
   }
-  send(): void {}
+  readonly sent: Uint8Array[] = [];
+  send(data: Uint8Array): void {
+    this.sent.push(data);
+  }
   close(): void {
     this.readyState = 3;
   }
@@ -184,6 +200,83 @@ describe("createDeepgramFluxCapture", () => {
     expect(second.stop).toHaveBeenCalledOnce();
     devices.dispatchEvent(new Event("devicechange"));
     expect(devices.getUserMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["fast", "balanced", "patient"] as const)(
+    "streams silence under speaker echo with the %s endpoint preset",
+    async (preset) => {
+      const mic = stubMicrophone();
+      const onLevel = vi.fn();
+      const capture = createDeepgramFluxCapture({
+        getEndpointPreset: () => preset,
+        getApiConfig: () => ({ baseUrl: "https://example.com" }),
+        webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+        onLevel,
+        onSpeechStart: vi.fn(),
+        onLiveTranscript: vi.fn(),
+        onFinalTranscript: vi.fn(),
+        onFallbackToVad: vi.fn(),
+        onError: vi.fn(),
+      });
+      await capture.start();
+      const socket = FakeFluxSocket.all[0]!;
+      expect(new URL(socket.url).searchParams.get("endpointPreset")).toBe(preset);
+      mic.hear(0.2);
+      expect(socket.sent.pop()?.some(Boolean)).toBe(true);
+      capture.setSpeakingDuck(true);
+      for (let n = 0; n < 100; n++) mic.hear(0.4);
+      expect(socket.sent).toHaveLength(160);
+      expect(socket.sent.every((frame) => frame.length === 2560 && !frame.some(Boolean))).toBe(
+        true,
+      );
+      expect(onLevel).toHaveBeenLastCalledWith(0);
+      capture.stop();
+    },
+  );
+
+  it("retries a concurrent ended event and ignores frames from a dead replacement", async () => {
+    vi.useFakeTimers();
+    try {
+      const mic = stubMicrophone();
+      const first = Object.assign(new EventTarget(), { readyState: "live", stop: vi.fn() });
+      const next = Object.assign(new EventTarget(), { readyState: "ended", stop: vi.fn() });
+      const enumerating = Promise.withResolvers<never[]>();
+      const devices = Object.assign(new EventTarget(), {
+        enumerateDevices: vi.fn(() => enumerating.promise),
+        getUserMedia: vi
+          .fn()
+          .mockResolvedValueOnce({ getTracks: () => [first], getAudioTracks: () => [first] })
+          .mockResolvedValueOnce({ getTracks: () => [next], getAudioTracks: () => [next] }),
+      });
+      vi.stubGlobal("navigator", { mediaDevices: devices });
+      const onError = vi.fn();
+      const capture = createDeepgramFluxCapture({
+        getMicrophoneId: () => "preferred",
+        getApiConfig: () => ({ baseUrl: "https://example.com" }),
+        webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+        onLevel: vi.fn(),
+        onSpeechStart: vi.fn(),
+        onLiveTranscript: vi.fn(),
+        onFinalTranscript: vi.fn(),
+        onFallbackToVad: vi.fn(),
+        onError,
+      });
+      await capture.start();
+      devices.dispatchEvent(new Event("devicechange"));
+      await Promise.resolve();
+      expect(devices.enumerateDevices).toHaveBeenCalledOnce();
+      first.readyState = "ended";
+      first.dispatchEvent(new Event("ended"));
+      enumerating.resolve([]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(devices.getUserMedia).toHaveBeenCalledTimes(2);
+      mic.hear(0);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(onError).toHaveBeenCalledOnce();
+      capture.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("drops the assistant saying stop during playback and the echo tail without verified AEC", async () => {

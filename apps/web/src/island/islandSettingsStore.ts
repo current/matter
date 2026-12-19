@@ -273,10 +273,10 @@ export function useGlobalSettings() {
   );
 }
 let micBusy = false;
-export function setGlobalMicrophone(busy: boolean) {
+export function setGlobalMicrophone(busy: boolean, dictating = false) {
   micBusy = busy;
   void nativeVoiceRuntime()
-    ?.command({ type: "global-microphone", busy })
+    ?.command({ type: "global-microphone", busy, dictating })
     .catch(() => undefined);
 }
 

@@ -230,7 +230,16 @@ export interface IslandPendingPlan {
 }
 
 /** Button words for the Voice Mode layout, translated by the web app (the notch has no i18n). */
+interface VoiceWorkLabels {
+  readonly review: string;
+  readonly cancelTask: string;
+  readonly interrupt: string;
+  readonly idleWarning: string;
+  readonly reconnecting: string;
+  readonly openChat: string;
+}
 export interface IslandVoiceSessionLabels {
+  readonly work?: VoiceWorkLabels;
   readonly mute: string;
   readonly unmute: string;
   readonly openChat: string;
@@ -318,6 +327,7 @@ export interface IslandSnapshot {
   readonly voice: IslandVoiceState;
   readonly assistant: IslandVoiceAssistantState;
   /** Set while a Voice Mode session is open; the island then never hides. */
+  readonly voiceWorkLabels?: VoiceWorkLabels;
   readonly voiceSession: IslandVoiceSession | null;
 }
 
@@ -353,17 +363,31 @@ export type IslandBotCommand =
       readonly requestId: string;
     };
 
-export type GlobalVoiceControl = "mute" | "end" | "retry" | "settings" | "open";
+export type GlobalVoiceControl =
+  | "open-work"
+  | "cancel-work"
+  | "stop-speech"
+  | "mute"
+  | "end"
+  | "retry"
+  | "settings"
+  | "open";
 export type IslandAction =
   | {
       readonly type: "global-voice-control";
       readonly action: GlobalVoiceControl;
+      readonly taskId?: string;
       readonly sessionId: string;
     }
   | { readonly type: "panel-focus"; readonly focused: boolean }
   | { readonly type: "open-bot"; readonly key: string }
   | IslandBotCommand
-  | { readonly type: "open-thread"; readonly environmentId: string; readonly threadId: string }
+  | {
+      readonly type: "open-thread";
+      readonly requestId?: string;
+      readonly environmentId: string;
+      readonly threadId: string;
+    }
   | {
       readonly type: "submit-capture";
       readonly target: IslandCaptureTarget;

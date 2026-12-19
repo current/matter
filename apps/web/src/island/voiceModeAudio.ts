@@ -53,6 +53,7 @@ export type DeepgramFluxServerMessage =
     };
 
 export interface DeepgramFluxCaptureOptions {
+  readonly getEndpointPreset?: () => "fast" | "balanced" | "patient";
   readonly onProcessing?: (active: boolean) => void;
   readonly getApiConfig: () => Promise<VoiceTtsApiConfig> | VoiceTtsApiConfig;
   readonly allowOverlap?: () => boolean;
@@ -228,9 +229,14 @@ function watchInput(
   let current = initial;
   let closed = false;
   let switching = false;
+  let retryNeeded = false;
   let fresh: ReturnType<typeof setTimeout> | undefined;
   const recover = async () => {
-    if (closed || switching) return;
+    if (closed) return;
+    if (switching) {
+      retryNeeded = true;
+      return;
+    }
     switching = true;
     try {
       const requested = (await getPreferred?.()) ?? "";
@@ -281,6 +287,10 @@ function watchInput(
       if (!closed && current.getTracks().some((t) => t.readyState === "ended")) failed(error);
     } finally {
       switching = false;
+      if (retryNeeded) {
+        retryNeeded = false;
+        void recover();
+      }
     }
   };
   const listen = () => {
@@ -291,7 +301,7 @@ function watchInput(
   return {
     refresh: recover,
     frame: () => {
-      if (fresh !== undefined) {
+      if (fresh !== undefined && current.getAudioTracks?.()[0]?.readyState === "live") {
         clearTimeout(fresh);
         fresh = undefined;
       }
@@ -691,6 +701,7 @@ function readAuthorizationHeader(headers: Record<string, string> | undefined): s
 async function resolveFluxWebSocketUrl(
   apiConfig: VoiceTtsApiConfig,
   fetchFn: typeof fetch,
+  preset: "fast" | "balanced" | "patient" = "balanced",
 ): Promise<string> {
   const rawBase = apiConfig.baseUrl.trim().replace(/\/+$/, "");
   const fallbackOrigin =
@@ -699,6 +710,7 @@ async function resolveFluxWebSocketUrl(
       : "http://localhost";
   const httpBase = rawBase.length > 0 ? rawBase : fallbackOrigin;
   const wsUrl = new URL(FLUX_WS_PATH, `${httpBase}/`);
+  wsUrl.searchParams.set("endpointPreset", preset);
   wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:";
 
   const authHeader = readAuthorizationHeader(apiConfig.headers);
@@ -859,18 +871,25 @@ export function createDeepgramFluxCapture(
     if (!active || pcm16k.length === 0) return;
 
     const frameMs = (pcm16k.length / TARGET_SAMPLE_RATE) * 1000;
-    const rms = computeRms(pcm16k);
-    const targetLevel = muted ? 0 : Math.min(1, rms * 4.2);
-    const timeConstant = targetLevel > smoothedLevel ? 0.075 : 0.2;
-    const decay = Math.exp(-frameMs / 1000 / timeConstant);
-    smoothedLevel = targetLevel + (smoothedLevel - targetLevel) * decay;
-    options.onLevel(muted ? 0 : smoothedLevel);
-
-    if (muted || gated()) {
-      pendingLength = 0;
-      return;
+    const silent = muted || gated();
+    if (silent) {
+      smoothedLevel = 0;
+      options.onLevel(0);
+      if (muted) {
+        pendingLength = 0;
+        return;
+      }
+      // Flux needs continuous audio even while the speakers own the microphone.
+      pendingPcm.fill(0, 0, pendingLength);
+    } else {
+      const rms = computeRms(pcm16k);
+      const targetLevel = Math.min(1, rms * 4.2);
+      const timeConstant = targetLevel > smoothedLevel ? 0.075 : 0.2;
+      const decay = Math.exp(-frameMs / 1000 / timeConstant);
+      smoothedLevel = targetLevel + (smoothedLevel - targetLevel) * decay;
+      options.onLevel(smoothedLevel);
+      noteLevel(rms, frameMs);
     }
-    noteLevel(rms, frameMs);
     if (!ws || ws.readyState !== 1) {
       pendingLength = 0;
       return;
@@ -882,7 +901,8 @@ export function createDeepgramFluxCapture(
       grown.set(pendingPcm.subarray(0, pendingLength), 0);
       pendingPcm = grown;
     }
-    pendingPcm.set(pcm16k, pendingLength);
+    if (silent) pendingPcm.fill(0, pendingLength, needed);
+    else pendingPcm.set(pcm16k, pendingLength);
     pendingLength = needed;
 
     let offset = 0;
@@ -987,7 +1007,11 @@ export function createDeepgramFluxCapture(
       try {
         const apiConfig = await options.getApiConfig();
         if (token !== startToken || intentionalStop || fellBack) return;
-        wsUrl = await resolveFluxWebSocketUrl(apiConfig, options.fetchImpl ?? fetch);
+        wsUrl = await resolveFluxWebSocketUrl(
+          apiConfig,
+          options.fetchImpl ?? fetch,
+          options.getEndpointPreset?.(),
+        );
       } catch {
         triggerFallback("flux_config_failed");
         return;
@@ -1458,7 +1482,9 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
         const controller = prepared?.controller ?? new AbortController();
         abortController = controller;
         try {
-          const bytes = await (prepared?.bytes ?? load(normalizedRequest, controller));
+          const cached = await prepared?.bytes;
+          if (token !== playbackToken || controller.signal.aborted) return "stopped";
+          const bytes = cached ?? (await load(normalizedRequest, controller));
           if (bytes) {
             if (token !== playbackToken) return "stopped";
             if (bytes.byteLength > 0) {

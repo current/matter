@@ -155,6 +155,25 @@ const chatIn = (
 
 let cancelPending: (() => void) | null = null;
 
+export function revealVoiceRequest(target: {
+  environmentId: string;
+  threadId: string;
+  requestId?: string;
+}) {
+  cancelPending?.();
+  cancelPending = null;
+  const { requestId } = target;
+  if (!requestId) return;
+  const selector = `[data-chat-environment="${CSS.escape(target.environmentId)}"][data-chat-thread="${CSS.escape(target.threadId)}"]`;
+  cancelPending = showRequestCard(
+    chatIn(
+      () => document.querySelector(selector),
+      () => requestId,
+      () => {},
+    ),
+  );
+}
+
 type Asker = NonNullable<VoiceRelayRequest["asker"]>;
 
 /**

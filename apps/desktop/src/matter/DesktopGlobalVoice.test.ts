@@ -327,6 +327,8 @@ it("numbers buffered audio before release and deduplicates independent work revi
     taskId: "a",
     runId: "1",
     revision: 1,
+    status: "running",
+    turnId: 1,
     summary: "First",
   };
   socket.receive({ ...work, eventSeq: 2 });
@@ -336,9 +338,94 @@ it("numbers buffered audio before release and deduplicates independent work revi
   expect(
     h.legacy.mock.calls
       .map(([e]) => e)
-      .filter((e) => e.type === "reply")
-      .map((e) => e.text),
+      .filter((e) => e.type === "work")
+      .map((e) => e.summary),
   ).toEqual(["First", "Second"]);
+});
+
+it("resumes from acknowledged playback after dropping an outbound playback report", async () => {
+  vi.useFakeTimers();
+  try {
+    using h = setup();
+    h.bridge.start({ mode: "handsfree" });
+    await Promise.resolve();
+    const socket = h.sockets[0]!;
+    socket.dispatchEvent(new Event("open"));
+    socket.receive({ type: "ready", voice: readyKey });
+    socket.dispatchEvent(
+      new MessageEvent("message", { data: new Uint8Array([1, 0, 0, 0, 0, 0]).buffer }),
+    );
+    h.stdout.emit(
+      "data",
+      encodeVoiceJsonFrame({
+        type: "playback",
+        turnId: 1,
+        event: "stalled",
+        at: 200,
+        playedMs: 120,
+      }),
+    );
+    expect(socket.sent.at(-1)).toMatchObject({ type: "playback", playedSamples: 2880 });
+    socket.dispatchEvent(new Event("close"));
+    expect(h.legacy).toHaveBeenCalledWith({ type: "reconnecting", audioGap: true });
+    await vi.advanceTimersByTimeAsync(500);
+    const next = h.sockets[1]!;
+    next.dispatchEvent(new Event("open"));
+    expect(next.sent[0]).toMatchObject({
+      voice: { resume: { playedSamples: 0, resumeHandle: "first" } },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps work separate from speech and opens only the requested approval", async () => {
+  using h = setup();
+  h.configure();
+  h.hotkey("toggle");
+  const sessionId = h.views.at(-1)!.sessionId;
+  await Promise.resolve();
+  const socket = h.sockets[0]!;
+  socket.dispatchEvent(new Event("open"));
+  socket.receive({
+    type: "ready",
+    voice: { ...readyKey, sessionId },
+    capabilities: { globalVoiceVersion: 1, sessionId },
+  });
+  const work = {
+    type: "work",
+    epoch: 1,
+    turnId: 1,
+    taskId: "job",
+    threadId: "t",
+    environmentId: "mac",
+    runId: "run",
+    title: "Deploy",
+    status: "needsInput",
+    revision: 1,
+    requestId: "req",
+    summary: "Waiting",
+    eventSeq: 2,
+  };
+  socket.receive(work);
+  socket.receive({ ...work, taskId: "other", threadId: "other", eventSeq: 3 });
+  socket.receive({ type: "idle-warning", epoch: 1, eventSeq: 4, micSeq: 0 });
+  expect(h.views.at(-1)).toMatchObject({
+    notice: "idle-warning",
+    work: [{ taskId: "other" }, work],
+  });
+  h.controller.control("open-work", sessionId, "job");
+  expect(h.open).toHaveBeenCalledWith("mac", "t", "req");
+  h.controller.control("cancel-work", sessionId, "job");
+  h.controller.control("cancel-work", "stale", "other");
+  h.controller.control("cancel-work", sessionId, "unknown");
+  expect(socket.sent.slice(1)).toEqual([{ type: "cancel-work", taskId: "job" }]);
+  expect(h.bridge.busy).toBe(true);
+  h.controller.control("stop-speech", sessionId);
+  expect(socket.sent.at(-1)).toEqual({ type: "stop-speech" });
+  socket.receive({ ...work, eventSeq: 5, status: "cancelled", revision: 2 });
+  h.controller.control("cancel-work", sessionId, "job");
+  expect(socket.sent).toHaveLength(3);
 });
 
 it("restores ducked gain without a result and keeps mute through a rotated resume", async () => {

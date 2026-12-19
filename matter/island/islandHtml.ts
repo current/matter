@@ -477,6 +477,12 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .v-target, .v-action-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); background: var(--surface); border-radius: 12px; padding: 4px 9px; font-size: 11.5px; font-weight: 500; }
   .v-target { grid-column: 2; grid-row: 1; max-width: 156px; }
   .v-action-pill { align-self: flex-start; color: var(--fg); }
+  .v-jobs { display: flex; flex-direction: column; gap: 4px; max-height: 94px; overflow-y: auto; }
+  .v-job { display: flex; align-items: center; gap: 6px; }
+  .v-job .v-act { flex: none; }
+  .v-job .v-job-open { flex: 1; min-width: 0; }
+  .v-job-open span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; text-align: left; }
+  .v-job-open strong { flex: none; }
   .v-cap.user { color: var(--muted); }
   /* A cut reply fades back; your words that cut it keep the secondary ink. */
   .v-cap.cut { color: var(--subtle); }
@@ -1244,7 +1250,15 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       const g=session.global;
       const caption=g.caption?'<p class="v-cap'+(g.tentative?' user':'')+'">'+esc(g.state==="error"?g.caption:liveTail(g.caption))+'</p>':"";
       const pill=g.actionPill?'<span class="v-action-pill" role="status">'+esc(g.actionPill)+'</span>':"";
-      return {item:"",html:'<div class="v-caps">'+caption+pill+'</div>'};
+      const work=g.state==="error"?"":(g.work||[]).map(job=>{
+        const data=' data-task="'+esc(job.taskId)+'"';
+        const label=esc([job.title,job.summary].filter(Boolean).join(" · "));
+        const open='<button class="v-act v-job-open" data-action="v-open-work"'+data+' title="'+label+'"><span>'+label+'</span><strong>'+esc(job.status==="needsInput"?L.work.review:L.work.openChat)+'</strong></button>';
+        const cancel=g.notice!=="reconnecting"&&["running","queued","needsInput"].includes(job.status)
+          ?'<button class="v-act" data-action="v-cancel-work"'+data+'>'+esc(L.work.cancelTask)+'</button>':"";
+        return '<div class="v-job">'+open+cancel+'</div>';
+      }).join("");
+      return {item:"",html:'<div class="v-caps">'+caption+pill+(work?'<div class="v-jobs">'+work+'</div>':"")+'</div>'};
     }
     if (v.state === "approval" && v.approval) {
       const a = v.approval;
@@ -1292,7 +1306,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       const g=session.global;
       const first=stopped?voiceAct("v-retry",L.retry,null,L)+voiceAct("v-settings",L.openSettings,null,L):
         voiceCircle("v-mute",v.muted?L.unmute:L.mute,null,L,v.muted?ICONS.vmicOff:ICONS.vmic,v.muted?" muted":"");
-      return first+(g.receiptTarget&&!stopped?voiceAct("v-open-chat",L.openChat,null,L):"")+voiceAct("v-end",L.end,g.escapeSupported?"escape":null,L);
+      return first+(v.speaking?voiceAct("v-stop-speech",L.work.interrupt,null,L):"")+(g.receiptTarget&&!stopped?voiceAct("v-open-chat",L.openChat,null,L):"")+voiceAct("v-end",L.end,g.escapeSupported?"escape":null,L);
     }
     const keys = M.voiceControlKeys(windowKey, stopped);
     // Nothing to mute while the mic is blocked or the session has stopped.
@@ -1387,8 +1401,8 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     if (!voiceHold) return;
     const global=voiceHold.session.global;
     if(global){
-      const control={"v-end":"end","v-mute":"mute","v-open-chat":"open","v-retry":"retry","v-settings":"settings"}[action];
-      if(control)bridge.sendAction({type:"global-voice-control",action:control,sessionId:global.sessionId});
+      const control={"v-open-work":"open-work","v-cancel-work":"cancel-work","v-stop-speech":"stop-speech","v-end":"end","v-mute":"mute","v-open-chat":"open","v-retry":"retry","v-settings":"settings"}[action];
+      if(control)bridge.sendAction({type:"global-voice-control",action:control,sessionId:global.sessionId,taskId:d.task});
       return;
     }
     switch (action) {
