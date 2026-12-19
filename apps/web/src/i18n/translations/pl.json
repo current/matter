@@ -21203,6 +21203,18 @@
   "aa7d39bce794d76c": "Wybierz element · Esc anuluje",
   "aa7d8b8b3f843e11": [["alt"], " i ", ["count"], " więcej"],
   "aa8772199d5e0809": ["Automatyczne zatwierdzanie w ", ["seconds"], " s"],
+  "a396b2e918d5d504": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " aktywne drzewa robocze"],
+        "many": [["count"], " aktywnych drzew roboczych"],
+        "one": [["count"], " aktywne drzewo robocze"],
+        "other": [["count"], " aktywnych drzew roboczych"]
+      }
+    ]
+  ],
   "aa896fe79afbd359": "Komórka notatnika ma zbyt dużo wyników do podglądu.",
   "aa89f6777d9766de": "Mów w dowolnym języku i otrzymuj tekst po angielsku.",
   "aa9d6b9fc5e5238a": "Powiązane zgłoszenia",
@@ -24166,9 +24178,12 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Pokaż więcej",
+  "06065aac27f7bdbf": "Pokaż zarchiwizowane wątki",
   "3a342bf90f2bf416": "Brak wątków w ostatnich 52 tygodniach",
   "183377dbbc2507d5": "Rozpoczęte wątki · 52 tygodnie",
   "792aea77c5ad1101": "Najaktywniejszy dzień",
+  "98a49d55b2eed959": "Mniej",
+  "7fed50d7ad444591": "Więcej",
   "3035a8ec5ea2e6bb": "Ten tydzień · Według agenta",
   "24f401c210c579eb": "Brak wątków w tym tygodniu",
   "c26bcadea290b1d5": ["Zabezpiecz wszystkie (", ["count"], ")"],

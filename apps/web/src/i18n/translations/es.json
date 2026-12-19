@@ -20152,6 +20152,16 @@
   "aa7d39bce794d76c": "Selecciona un elemento · Esc para cancelar",
   "aa7d8b8b3f843e11": [["alt"], " y ", ["count"], " más"],
   "aa8772199d5e0809": ["Aprobación automática en ", ["seconds"], "s"],
+  "a396b2e918d5d504": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " árbol de trabajo activo"],
+        "other": [["count"], " árboles de trabajo activos"]
+      }
+    ]
+  ],
   "aa896fe79afbd359": "Una celda del notebook tiene demasiadas salidas para previsualizarla.",
   "aa89f6777d9766de": "Habla en cualquier idioma y obtén texto en inglés.",
   "aa9d6b9fc5e5238a": "Issues vinculadas",
@@ -22915,9 +22925,12 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Mostrar más",
+  "06065aac27f7bdbf": "Ver archivados",
   "3a342bf90f2bf416": "No hay hilos en las últimas 52 semanas",
   "183377dbbc2507d5": "Hilos iniciados · 52 semanas",
   "792aea77c5ad1101": "Día de mayor actividad",
+  "98a49d55b2eed959": "Menos",
+  "7fed50d7ad444591": "Más",
   "3035a8ec5ea2e6bb": "Esta semana · Por agente",
   "24f401c210c579eb": "No hay hilos esta semana",
   "c26bcadea290b1d5": ["Proteger todas (", ["count"], ")"],

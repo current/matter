@@ -19968,6 +19968,16 @@
   "aa7d39bce794d76c": "Välj ett element · Esc för att avbryta",
   "aa7d8b8b3f843e11": [["alt"], " och ", ["count"], " till"],
   "aa8772199d5e0809": ["Godkänns automatiskt om ", ["seconds"], "s"],
+  "a396b2e918d5d504": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktivt arbetsträd"],
+        "other": [["count"], " aktiva arbetsträd"]
+      }
+    ]
+  ],
   "aa896fe79afbd359": "En notebook-cell har för många utdata för att förhandsvisas.",
   "aa89f6777d9766de": "Prata vilket språk som helst och få engelsk text.",
   "aa9d6b9fc5e5238a": "Länkade ärenden",
@@ -22705,9 +22715,12 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Visa mer",
+  "06065aac27f7bdbf": "Visa arkiverade trådar",
   "3a342bf90f2bf416": "Inga trådar de senaste 52 veckorna",
   "183377dbbc2507d5": "Startade trådar · 52 veckor",
   "792aea77c5ad1101": "Mest aktiva dag",
+  "98a49d55b2eed959": "Färre",
+  "7fed50d7ad444591": "Fler",
   "3035a8ec5ea2e6bb": "Den här veckan · Per agent",
   "24f401c210c579eb": "Inga trådar den här veckan",
   "c26bcadea290b1d5": ["Skydda alla (", ["count"], ")"],

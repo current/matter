@@ -2125,6 +2125,11 @@ export default function ChatView(props: ChatViewProps) {
     !roomHistory
       ? activeProjectRef
       : null;
+  const composerOverlayClassName = projectHome
+    ? "scrollbar-gutter-both topbar-scroll-fade absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background pt-20 [@media(max-height:42rem)]:pt-6"
+    : isDraftHeroState
+      ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
+      : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2";
   const matterWhisperRow = matterThreadRibbon && !isDraftHeroState && isServerThread;
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
@@ -4681,14 +4686,7 @@ export default function ChatView(props: ChatViewProps) {
               }}
               inert={isRevertingCheckpoint}
               data-chat-composer-overlay="true"
-              className={cn(
-                "scrollbar-gutter-both",
-                projectHome
-                  ? "absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background pt-20 [@media(max-height:42rem)]:pt-6"
-                  : isDraftHeroState
-                    ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                    : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
-              )}
+              className={composerOverlayClassName}
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
@@ -5083,10 +5081,12 @@ export default function ChatView(props: ChatViewProps) {
                     </div>
                     {/* Opaque, and up behind the composer's rounded corners: the timeline runs under
                         the composer and must not peek out below it. */}
-                    <div
-                      aria-hidden
-                      className="-mt-4 h-[calc(env(safe-area-inset-bottom)+2rem)] bg-background sm:h-[calc(env(safe-area-inset-bottom)+2.25rem)]"
-                    />
+                    {!projectHome && (
+                      <div
+                        aria-hidden
+                        className="-mt-4 h-[calc(env(safe-area-inset-bottom)+2rem)] bg-background sm:h-[calc(env(safe-area-inset-bottom)+2.25rem)]"
+                      />
+                    )}
                   </div>
                 </div>
                 {projectHome && (

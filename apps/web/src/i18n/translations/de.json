@@ -20130,6 +20130,16 @@
   "aa7d39bce794d76c": "Element auswählen · Esc zum Abbrechen",
   "aa7d8b8b3f843e11": [["alt"], " und ", ["count"], " weitere"],
   "aa8772199d5e0809": ["Automatische Genehmigung in ", ["seconds"], "s"],
+  "a396b2e918d5d504": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiver Worktree"],
+        "other": [["count"], " aktive Worktrees"]
+      }
+    ]
+  ],
   "aa896fe79afbd359": "Eine Notebook-Zelle hat zu viele Ausgaben für die Vorschau.",
   "aa89f6777d9766de": "Sprich in beliebiger Sprache und erhalte englischen Text.",
   "aa9d6b9fc5e5238a": "Verknüpfte Issues",
@@ -22927,9 +22937,12 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Mehr anzeigen",
+  "06065aac27f7bdbf": "Archivierte Threads anzeigen",
   "3a342bf90f2bf416": "Keine Threads in den letzten 52 Wochen",
   "183377dbbc2507d5": "Gestartete Threads · 52 Wochen",
   "792aea77c5ad1101": "Aktivster Tag",
+  "98a49d55b2eed959": "Weniger",
+  "7fed50d7ad444591": "Mehr",
   "3035a8ec5ea2e6bb": "Diese Woche · Nach Agent",
   "24f401c210c579eb": "Diese Woche keine Threads",
   "c26bcadea290b1d5": ["Alle schützen (", ["count"], ")"],

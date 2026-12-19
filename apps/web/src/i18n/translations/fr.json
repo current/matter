@@ -20204,6 +20204,16 @@
   "aa7d39bce794d76c": "Sélectionnez un élément · Esc pour annuler",
   "aa7d8b8b3f843e11": [["alt"], " et ", ["count"], " de plus"],
   "aa8772199d5e0809": ["Approbation automatique dans ", ["seconds"], "s"],
+  "a396b2e918d5d504": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbre de travail actif"],
+        "other": [["count"], " arbres de travail actifs"]
+      }
+    ]
+  ],
   "aa896fe79afbd359": "Une cellule du notebook a trop de sorties pour l’aperçu.",
   "aa89f6777d9766de": "Parlez dans n’importe quelle langue et obtenez du texte en anglais.",
   "aa9d6b9fc5e5238a": "Tickets associés",
@@ -22974,9 +22984,12 @@
     "-Enter interrupts and sends now."
   ],
   "c269e209043238c5": "Afficher plus",
+  "06065aac27f7bdbf": "Voir les fils archivés",
   "3a342bf90f2bf416": "Aucune conversation au cours des 52 dernières semaines",
   "183377dbbc2507d5": "Conversations créées · 52 semaines",
   "792aea77c5ad1101": "Jour le plus actif",
+  "98a49d55b2eed959": "Moins",
+  "7fed50d7ad444591": "Plus",
   "3035a8ec5ea2e6bb": "Cette semaine · Par agent",
   "24f401c210c579eb": "Aucune conversation cette semaine",
   "c26bcadea290b1d5": ["Tout protéger (", ["count"], ")"],

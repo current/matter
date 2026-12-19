@@ -11,7 +11,7 @@ import {
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
-import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
+import { ChevronDownIcon, FolderPlusIcon, ListTreeIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
@@ -191,6 +191,7 @@ export function DraftHeroHeadline({
 
   const projectSelector = shouldShowProjectMenu ? (
     <DraftHeroProjectPicker
+      showChevron={!!home}
       pickableGroups={pickableGroups}
       activeProjectRef={activeProjectRef}
       activeProjectKey={activeProjectKey}
@@ -267,12 +268,24 @@ export function DraftHeroHeadline({
             />
             <span className="min-w-0">{projectSelector}</span>
           </h1>
-          <div className="text-xs">{orStartWithoutProject}</div>
+          <SharedTooltipTrigger
+            label={activeProject.workspaceRoot}
+            render={
+              <span
+                dir="ltr"
+                className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs"
+              />
+            }
+          >
+            {activeProject.workspaceRoot}
+          </SharedTooltipTrigger>
+          <div className="text-xs opacity-80 hover:opacity-100 focus-within:opacity-100">
+            {orStartWithoutProject}
+          </div>
         </div>
         <ProjectMetadata
           project={activeProjectRef}
           host={environmentLabelById.get(activeProjectRef.environmentId)}
-          path={activeProject.workspaceRoot}
           branch={home.branch}
         />
         {groupName !== null && sendsToGroup && (
@@ -316,6 +329,7 @@ export function DraftHeroHeadline({
 }
 
 function DraftHeroProjectPicker({
+  showChevron,
   pickableGroups,
   activeProjectRef,
   activeProjectKey,
@@ -329,6 +343,7 @@ function DraftHeroProjectPicker({
   onSelectProject,
   onOpenAddProject,
 }: {
+  readonly showChevron: boolean;
   readonly pickableGroups: readonly SidebarProjectSnapshot[];
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectKey: string;
@@ -466,6 +481,7 @@ function DraftHeroProjectPicker({
           }
         >
           <DraftProjectName value={triggerLabel} singleLine />
+          {showChevron && <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />}
         </TooltipTrigger>
         {resolvedProjectTitle && !isScratchDraft ? (
           <TooltipPopup side="top" dir={textDirection(resolvedProjectTitle)}>

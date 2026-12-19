@@ -180,25 +180,44 @@ it.each([
     const root = document.documentElement;
     const native = root.hasAttribute("data-matter-native");
     using _native = { [Symbol.dispose]: () => root.toggleAttribute("data-matter-native", native) };
-    root.toggleAttribute("data-matter-native", mode === "dark");
+    root.toggleAttribute("data-matter-native", true);
     setAppearanceMode(mode);
-    const thread = {
-      ...threadWithHistory("project-home", 1),
+    const projectThread = (number: number, state: "open" | "merged") => ({
+      ...threadWithHistory(`project-home-${number}`, 1),
       pullRequests: [
         {
           host: "github.com",
           repository: "example/repo",
-          number: 42,
-          url: "https://github.com/example/repo/pull/42",
+          number,
+          url: `https://github.com/example/repo/pull/${number}`,
           source: "manual" as const,
           linkedAt: "2026-01-01T00:00:00Z",
-          snapshot: null,
+          snapshot: {
+            state,
+            title: "Project home",
+            headBranch: "feature/home",
+            baseBranch: "main",
+            isDraft: false,
+            updatedAt: null,
+            syncedAt: "2026-01-01T00:00:00Z",
+          },
           stack: null,
         },
       ],
       shell: { createdAt: DateTime.nowUnsafe(), branch: "feature/home" },
-    };
-    using _environment = installFakeEnvironment([thread]);
+    });
+    const thread = projectThread(42, "open");
+    const merged = projectThread(43, "merged");
+    const child = threadWithHistory("home-child", 1);
+    using _environment = installFakeEnvironment([
+      thread,
+      merged,
+      {
+        ...child,
+        providerSubagentOf: thread.id,
+        shell: { status: "running", activeRunId: child.runs[0]!.id },
+      },
+    ]);
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
       onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -215,15 +234,39 @@ it.each([
     const home = page.getByTestId("project-home");
     await expect.element(home.getByText(thread.title)).toBeVisible();
     expect(getThemeSnapshot().resolvedTheme).toBe(mode);
-    await home.getByText("Active", { exact: true }).click();
-    await expect.element(home.getByText("No threads found")).toBeVisible();
+    const active = home.getByRole("button", { name: "Active 1" });
+    await expect.element(active).toBeVisible();
+    const style = getComputedStyle(active.element());
+    expect(style.fontSize).toBe(
+      getComputedStyle(home.getByText("Threads", { exact: true }).element()).fontSize,
+    );
+    expect(style.fontWeight).toBe("400");
+    await expect.element(home.getByRole("button", { name: "All 2" })).toBeVisible();
+    await expect.element(home.getByRole("button", { name: "Needs you 0" })).toBeVisible();
+    await expect.element(home.getByRole("button", { name: "PRs 2" })).toBeVisible();
+    await active.click();
+    await expect.element(home.getByText(thread.title)).toBeVisible();
+    await expect.element(home.getByText(merged.title)).not.toBeInTheDocument();
+    const spinner = home.element().querySelector("svg.visible-animate-spin")!;
+    await vi.waitFor(() => expect(getComputedStyle(spinner).animationName).toBe("spin"));
+    expect(getComputedStyle(spinner).color).toBe("rgb(47, 158, 90)");
+    expect(getComputedStyle(spinner).animationTimingFunction).toContain("steps(24)");
     await home.getByText("Needs you", { exact: true }).click();
     await expect.element(home.getByText("No threads found")).toBeVisible();
     await home.getByText("PRs", { exact: true }).click();
-    await expect.element(home.getByText("#42")).toBeVisible();
+    await expect
+      .element(home.getByText("#42"))
+      .toHaveClass("text-emerald-600", "dark:text-emerald-300/90");
+    await expect
+      .element(home.getByText("#43"))
+      .toHaveClass("text-violet-600", "dark:text-violet-300/90");
     await home.getByText("Activity", { exact: true }).click();
     await expect.element(home.getByText("This week · By agent")).toBeVisible();
-    await expect.element(home.getByText("1", { exact: true })).toBeVisible();
+    await expect.element(home.getByText("2", { exact: true })).toBeVisible();
+    const chart = home.getByRole("img", { name: /Threads started/ });
+    await expect.element(chart.getByText("Mon")).toBeVisible();
+    expect(chart.element().textContent).toMatch(/Jan|Feb|Mar/);
+    await expect.element(home.getByText(/Less.*More/)).toBeVisible();
     const calendar = home.getByTestId("activity-calendar").element();
     expect(calendar.clientHeight).toBeGreaterThan(0);
     expect(calendar.children.length).toBeGreaterThanOrEqual(358);
@@ -265,6 +308,9 @@ it("a first New worktree send reaches launch while Git status is pending", async
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
   await userEvent.click(editor);
   await expect.element(page.getByTestId("project-home").getByText("No threads yet")).toBeVisible();
+  await expect
+    .element(page.getByTestId("project-home").getByRole("button"))
+    .not.toBeInTheDocument();
   await insertText("Start without waiting for status");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
