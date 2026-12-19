@@ -309,6 +309,7 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 }
 
 [data-matter-subagent-heading] {
+  position: relative;
   display: flex;
   min-width: 0;
   flex: 1 1 0;
@@ -336,16 +337,19 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 }
 [data-subagent-group] [data-matter-wl-target] {
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 100000 auto;
   overflow: hidden;
   padding-inline-start: 0.3em;
   text-overflow: ellipsis;
   color: var(--matter-wl-secondary-ink);
 }
 [data-matter-workflow-tally] {
-  display: inline-flex;
-  flex: none;
-  align-items: baseline;
+  display: block;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 [data-matter-subagent-preview] {
   display: flex;
@@ -395,7 +399,33 @@ html:not(.dark) [data-matter-subagent-count][data-tone="attention"] {
   color: var(--muted-foreground);
   transition: transform 160ms var(--matter-wl-ease);
 }
-/* At narrow desktop/side-pane widths, collapse secondary preview/timestamps before the chevron. */
+/* At narrow desktop/side-pane widths, collapse secondary workflow counts, previews, and timestamps
+   before the tally truncates or the disclosure chevron could ever clip. Routine/total workflow
+   counts stay in the DOM for screen readers. */
+@container matter-subagent-header (max-width: 480px) {
+  [data-matter-workflow-tally]
+    [data-matter-subagent-count]:is([data-tone="running"], [data-tone="done"], [data-tone="idle"]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    animation: none;
+  }
+}
+@container matter-subagent-header (max-width: 420px) {
+  [data-matter-subagent-heading][data-matter-workflow-alerts] [data-matter-workflow-name],
+  [data-matter-subagent-heading][data-matter-workflow-alerts] [data-matter-workflow-total] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 @container matter-subagent-header (max-width: 340px) {
   [data-matter-subagent-preview] {
     display: none;
@@ -404,6 +434,17 @@ html:not(.dark) [data-matter-subagent-count][data-tone="attention"] {
 @container matter-subagent-header (max-width: 300px) {
   [data-matter-subagent-state][data-tone="event"] [data-matter-subagent-time] {
     display: none;
+  }
+}
+@container matter-subagent-header (max-width: 260px) {
+  [data-matter-workflow-name] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 @container matter-subagent-header (max-width: 240px) {

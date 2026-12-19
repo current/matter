@@ -107,6 +107,7 @@ function batchRow(
 function timelineCtx(options?: {
   readonly subagentRequests?: TimelineRowSharedState["subagentRequests"];
   readonly onOpenThread?: TimelineRowSharedState["onOpenThread"];
+  readonly timestampFormat?: TimelineRowSharedState["timestampFormat"];
 }): TimelineRowSharedState {
   return {
     pendingApprovals: new Map(),
@@ -116,7 +117,7 @@ function timelineCtx(options?: {
     citationRequest: null,
     onReplyToResponse: undefined,
     listRef: { current: null },
-    timestampFormat: "24-hour",
+    timestampFormat: options?.timestampFormat ?? "24-hour",
     routeThreadKey: `${ENVIRONMENT}:${THREAD}`,
     threadRef: { environmentId: ENVIRONMENT, threadId: THREAD },
     markdownCwd: undefined,
@@ -546,6 +547,102 @@ describe("MatterSubagentBatch & MatterSubagentRowContent", () => {
         expect(chevronRect.width).toBeGreaterThanOrEqual(14);
         expect(chevronRect.right).toBeLessThanOrEqual(rowRect.right + 0.5);
       }
+    }
+  });
+
+  it("keeps mixed-status workflow chevrons strictly unclipped inside the heading box at 366px width", async () => {
+    const mixedWorkflow = makeWorkflowOpening({
+      messageId: "wf-mixed-366",
+      name: "Cross-provider UI/UX audit across web and desktop",
+      status: "running",
+      members: [
+        workflowMember({
+          id: "mix-run",
+          title: "Verify narrow layout truncation",
+          status: "running",
+          progress: "Measuring bounding boxes",
+        }),
+        workflowMember({
+          id: "mix-fail",
+          title: "Check desktop build",
+          status: "failed",
+          result: "Timed out",
+        }),
+        workflowMember({
+          id: "mix-stop",
+          title: "Audit i18n catalogs",
+          status: "cancelled",
+        }),
+      ],
+    });
+
+    for (const native of [true, false]) {
+      using _styles = withStyles({ dark: true, native });
+      for (const width of [366, 280]) {
+        await using screen = await render(
+          wrapTimeline(
+            <div style={{ width: `${width}px`, boxSizing: "border-box" }}>
+              <MatterWorkflowOpeningBlock
+                anchorKey={`wf-mixed-${native ? "native" : "plain"}-${width}`}
+                opening={mixedWorkflow}
+                environmentId={ENVIRONMENT}
+                onOpenThread={() => {}}
+              />
+            </div>,
+            { timestampFormat: "12-hour" },
+          ),
+        );
+
+        const trigger = screen.container.querySelector<HTMLButtonElement>(
+          "[data-subagent-group] > button",
+        )!;
+        const triggerRect = trigger.getBoundingClientRect();
+        const heading = trigger.querySelector<HTMLElement>("[data-matter-subagent-heading]")!;
+        const headingRect = heading.getBoundingClientRect();
+        const chevron = trigger.querySelector<SVGElement>("[data-matter-subagent-chevron]")!;
+        const chevronRect = chevron.getBoundingClientRect();
+        expect(chevronRect.width).toBeGreaterThanOrEqual(12);
+        expect(chevronRect.height).toBeGreaterThanOrEqual(12);
+        expect(chevronRect.left).toBeGreaterThanOrEqual(headingRect.left);
+        expect(chevronRect.right).toBeLessThanOrEqual(headingRect.right);
+        expect(chevronRect.right).toBeLessThanOrEqual(triggerRect.right);
+
+        // Screen-reader tally text stays present even when narrow breakpoints collapse secondary counts.
+        expect(trigger.textContent).toContain("3 agents");
+        expect(trigger.textContent).toContain("1 running");
+        expect(trigger.textContent).toContain("1 failed");
+        expect(trigger.textContent).toContain("1 stopped");
+
+        if (width === 366) {
+          const failedCount = trigger.querySelector<HTMLElement>(
+            "[data-matter-subagent-count][data-tone='failed']",
+          )!;
+          const stoppedCount = trigger.querySelector<HTMLElement>(
+            "[data-matter-subagent-count][data-tone='stopped']",
+          )!;
+          expect(failedCount.getBoundingClientRect().width).toBeGreaterThan(20);
+          expect(stoppedCount.getBoundingClientRect().width).toBeGreaterThan(20);
+        }
+      }
+
+      // At wide widths, the workflow name absorbs truncation before the tally shrinks.
+      await using wideScreen = await render(
+        wrapTimeline(
+          <div style={{ width: "640px", boxSizing: "border-box" }}>
+            <MatterWorkflowOpeningBlock
+              anchorKey={`wf-mixed-wide-${native ? "native" : "plain"}`}
+              opening={mixedWorkflow}
+              environmentId={ENVIRONMENT}
+              onOpenThread={() => {}}
+            />
+          </div>,
+          { timestampFormat: "12-hour" },
+        ),
+      );
+      const wideTally = wideScreen.container.querySelector<HTMLElement>(
+        "[data-matter-workflow-tally]",
+      )!;
+      expect(wideTally.scrollWidth).toBeLessThanOrEqual(wideTally.clientWidth);
     }
   });
 

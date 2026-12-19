@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { matterSubagentDetail } from "@t3tools/client-runtime/matter/subagent-rows";
+import {
+  matterSubagentCounts,
+  matterSubagentDetail,
+} from "@t3tools/client-runtime/matter/subagent-rows";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import {
   isActiveSubagentStatus,
@@ -83,6 +86,9 @@ export function MatterWorkflowOpeningBlock(props: Props) {
   const members = group
     ? [...phases.flatMap((phase) => phase.members), ...group.unphasedMembers]
     : [];
+  const memberStatuses = members.map((member) => member.status);
+  const memberCounts = matterSubagentCounts(memberStatuses);
+  const hasAlertTally = memberCounts.failed > 0 || memberCounts.stopped > 0;
   const live = group !== null && !isTerminalSubagentStatus(group.workflow.status);
   const workflowActive = group !== null && isActiveSubagentStatus(group.workflow.status);
   const workflowStartedIso = group?.workflow.startedAt ?? group?.workflow.firstSeenAt ?? null;
@@ -111,7 +117,10 @@ export function MatterWorkflowOpeningBlock(props: Props) {
               <WorkflowIcon className="size-3.5" />
             </span>
           </span>
-          <span data-matter-subagent-heading>
+          <span
+            data-matter-subagent-heading
+            data-matter-workflow-alerts={hasAlertTally || undefined}
+          >
             <span data-matter-wl-verb>{gt`Workflow`}</span>
             {target === null ? null : (
               <span data-matter-wl-target data-matter-workflow-name data-thread-find-text="true">
@@ -120,7 +129,7 @@ export function MatterWorkflowOpeningBlock(props: Props) {
             )}
             {members.length > 0 ? (
               <span aria-live="polite" data-matter-workflow-tally>
-                <span data-matter-subagent-count>
+                <span data-matter-subagent-count data-matter-workflow-total>
                   <MatterLiveText
                     text={gt`${plural(
                       { count: members.length },
@@ -131,7 +140,7 @@ export function MatterWorkflowOpeningBlock(props: Props) {
                     )}`}
                   />
                 </span>
-                <MatterSubagentTally statuses={members.map((member) => member.status)} />
+                <MatterSubagentTally statuses={memberStatuses} />
               </span>
             ) : null}
             <ChevronRightIcon
