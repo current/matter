@@ -735,7 +735,7 @@ function SubagentTimelineLink(props: {
       event={props.event}
       startedTimestamp={startedTimestamp}
       mode={props.inBatch ? "batch-member" : "timeline"}
-      elapsed={<AgentElapsed agent={timing} />}
+      elapsed={settled ? <AgentElapsed agent={timing} /> : null}
       openable={open !== null}
     />
   ) : null;

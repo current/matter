@@ -146,14 +146,15 @@ export function MatterSubagentRowContent(props: {
     setPrevDetail(detail);
   }
   const timelineRunning = mode === "timeline" && tone === "running" && !props.event;
-  const batchMemberRunning = mode === "batch-member" && tone === "running" && !props.event;
+  const memberRunning =
+    (mode === "batch-member" || mode === "workflow-member") && tone === "running" && !props.event;
   const stateLabel = props.event
     ? props.event.label
     : timelineRunning
       ? props.status === "pending"
         ? gt({ context: "subagent status" })`Queued`
         : gt({ context: "subagent status" })`Started`
-      : batchMemberRunning
+      : memberRunning
         ? props.status === "pending"
           ? gt({ context: "subagent status" })`Queued`
           : gt({ context: "subagent status" })`Running`
@@ -203,13 +204,13 @@ export function MatterSubagentRowContent(props: {
           props.startedTimestamp ? (
             <span data-matter-subagent-time>{props.startedTimestamp}</span>
           ) : null
-        ) : batchMemberRunning || tone === "idle" ? null : (
+        ) : memberRunning || tone === "idle" ? null : (
           <span data-matter-subagent-time>{props.elapsed}</span>
         )}
       </span>
       {props.openable ? (
         <span aria-hidden data-matter-wl-chevron>
-          <ChevronRightIcon className="size-3" />
+          <ChevronRightIcon className="size-3 shrink-0" />
         </span>
       ) : null}
     </>
@@ -412,7 +413,7 @@ export function MatterSubagentGroupHeader(props: {
             <span data-matter-subagent-preview-text>{previewText}</span>
           </span>
         ) : null}
-        <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
+        <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5 shrink-0" />
       </span>
       <span data-matter-subagent-state data-tone={trailingTone}>
         {trailingLabel ? (

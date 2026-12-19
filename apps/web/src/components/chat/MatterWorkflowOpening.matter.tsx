@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { matterSubagentDetail } from "@t3tools/client-runtime/matter/subagent-rows";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import {
+  isActiveSubagentStatus,
   isTerminalSubagentStatus,
   workflowMemberModelSelection,
   workflowOpeningHeadline,
@@ -20,6 +21,7 @@ import { use, useRef, useState } from "react";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
+import { formatShortTimestamp } from "../../timestampFormat";
 import { MatterLiveText } from "../matter/MatterLiveText";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -53,7 +55,7 @@ export function MatterWorkflowOpening({ anchorKey, ...props }: Props) {
  * agent count and tally, duration) that opens to its phases' one-line agent rows and the script.
  * It starts open, since it is the thread's plan; a fold is remembered while the row remounts.
  */
-function MatterWorkflowOpeningBlock(props: Props) {
+export function MatterWorkflowOpeningBlock(props: Props) {
   const gt = useGT();
   const m = useMessages();
   const ctx = use(TimelineRowCtx);
@@ -82,6 +84,11 @@ function MatterWorkflowOpeningBlock(props: Props) {
     ? [...phases.flatMap((phase) => phase.members), ...group.unphasedMembers]
     : [];
   const live = group !== null && !isTerminalSubagentStatus(group.workflow.status);
+  const workflowActive = group !== null && isActiveSubagentStatus(group.workflow.status);
+  const workflowStartedIso = group?.workflow.startedAt ?? group?.workflow.firstSeenAt ?? null;
+  const workflowStartedTimestamp = workflowStartedIso
+    ? formatShortTimestamp(workflowStartedIso, ctx.timestampFormat)
+    : null;
   // The name already heads the row; a description that only repeats it adds nothing.
   const description = headline.description === headline.title ? null : headline.description;
   // "Workflow" is the row's verb; a workflow with neither name nor description has no target.
@@ -127,11 +134,31 @@ function MatterWorkflowOpeningBlock(props: Props) {
                 <MatterSubagentTally statuses={members.map((member) => member.status)} />
               </span>
             ) : null}
-            <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
+            <ChevronRightIcon
+              aria-hidden
+              data-matter-subagent-chevron
+              className="size-3.5 shrink-0"
+            />
           </span>
-          <span data-matter-wl-duration>
-            {group?.workflow.startedAt ? <AgentElapsed agent={group.workflow} /> : null}
-          </span>
+          {workflowActive ? (
+            <span data-matter-subagent-state data-tone="event">
+              <MatterLiveText
+                data-matter-subagent-state-label
+                text={
+                  group.workflow.status === "pending"
+                    ? gt({ context: "subagent status" })`Queued`
+                    : gt({ context: "subagent status" })`Started`
+                }
+              />
+              {workflowStartedTimestamp ? (
+                <span data-matter-subagent-time>{workflowStartedTimestamp}</span>
+              ) : null}
+            </span>
+          ) : (
+            <span data-matter-wl-duration>
+              {group?.workflow.startedAt ? <AgentElapsed agent={group.workflow} /> : null}
+            </span>
+          )}
         </CollapsibleTrigger>
         <CollapsiblePanel
           ref={(element) => {
@@ -335,7 +362,7 @@ function MatterWorkflowMemberRow(props: {
       }
       status={member.status}
       mode="workflow-member"
-      elapsed={member.startedAt ? <AgentElapsed agent={member} /> : null}
+      elapsed={settled && member.startedAt ? <AgentElapsed agent={member} /> : null}
       openable={threadId !== null}
       leaving={props.leaving === true}
     />

@@ -10,6 +10,13 @@
   --matter-wl-glide: cubic-bezier(0.32, 0.72, 0, 1);
   /* A row's trailing 16px chevron and the 6px gap before it: times without one keep the slot. */
   --matter-wl-chevron-slot: 22px;
+  /* Quieter secondary previews, details and timestamps that still clear WCAG AA (>= 4.5:1). */
+  --matter-wl-secondary-ink: var(--mla-ink-3, var(--muted-foreground));
+  --matter-wl-time-ink: var(--mla-ink-3, var(--muted-foreground));
+}
+html.dark {
+  --matter-wl-secondary-ink: color-mix(in srgb, var(--muted-foreground) 85%, transparent);
+  --matter-wl-time-ink: color-mix(in srgb, var(--muted-foreground) 82%, transparent);
 }
 
 /* ---------- rows ---------- */
@@ -81,8 +88,7 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   min-width: 32px;
   text-align: end;
   font-size: 11px;
-  color: var(--muted-foreground);
-  opacity: 0.7;
+  color: var(--matter-wl-time-ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -268,6 +274,7 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
    and a chronological right column ("Started 12:02 PM", "1/2 done", or final duration). Opened,
    each subagent hangs off a hairline under the mark, like the sidebar's nested rows. */
 [data-subagent-group] > button:has(> [data-matter-subagent-marks]) {
+  container: matter-subagent-header / inline-size;
   display: flex;
   width: 100%;
   min-width: 0;
@@ -304,14 +311,17 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 [data-matter-subagent-heading] {
   display: flex;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0;
   align-items: center;
   overflow: hidden;
   white-space: nowrap;
 }
 /* Like the native work rows' verbs: muted once settled, full ink while something runs. */
 [data-matter-subagent-heading] [data-matter-wl-verb] {
+  min-width: 0;
   flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--muted-foreground);
   transition:
     color 160ms var(--matter-wl-ease),
@@ -324,12 +334,26 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   color: var(--foreground);
   opacity: 0.86;
 }
+[data-subagent-group] [data-matter-wl-target] {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  padding-inline-start: 0.3em;
+  text-overflow: ellipsis;
+  color: var(--matter-wl-secondary-ink);
+}
+[data-matter-workflow-tally] {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+}
 [data-matter-subagent-preview] {
   display: flex;
   min-width: 0;
   flex: 0 1 auto;
   align-items: baseline;
-  color: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
+  overflow: hidden;
+  color: var(--matter-wl-secondary-ink);
 }
 [data-matter-subagent-preview]::before {
   content: "·";
@@ -354,7 +378,7 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   margin-inline: 0.3em;
 }
 [data-matter-subagent-count][data-tone="failed"] {
-  color: var(--destructive);
+  color: var(--destructive-foreground);
 }
 [data-matter-subagent-count][data-tone="attention"] {
   color: var(--warning);
@@ -366,10 +390,26 @@ html:not(.dark) [data-matter-subagent-count][data-tone="attention"] {
 
 /* Like the "Worked for" fold: the chevron follows the label and turns down while open. */
 [data-matter-subagent-chevron] {
-  flex: none;
+  flex: 0 0 auto;
   margin-inline-start: 4px;
   color: var(--muted-foreground);
   transition: transform 160ms var(--matter-wl-ease);
+}
+/* At narrow desktop/side-pane widths, collapse secondary preview/timestamps before the chevron. */
+@container matter-subagent-header (max-width: 340px) {
+  [data-matter-subagent-preview] {
+    display: none;
+  }
+}
+@container matter-subagent-header (max-width: 300px) {
+  [data-matter-subagent-state][data-tone="event"] [data-matter-subagent-time] {
+    display: none;
+  }
+}
+@container matter-subagent-header (max-width: 240px) {
+  [data-matter-subagent-heading] [data-matter-wl-verb] {
+    flex: 0 1 auto;
+  }
 }
 [data-subagent-group] > button[aria-expanded="true"] [data-matter-subagent-chevron] {
   transform: rotate(90deg);
@@ -414,6 +454,7 @@ html:not(.dark) [data-matter-subagent-count][data-tone="attention"] {
 
 /* One subagent: one 24px work row, its name like a verb and its latest step like a target. */
 [data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]) {
+  container: matter-subagent-row / inline-size;
   display: flex;
   width: 100%;
   min-width: 0;
@@ -435,9 +476,10 @@ button[data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]):hover {
 [data-matter-subagent-text] {
   display: flex;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0;
   align-items: baseline;
   gap: 0.3em;
+  overflow: hidden;
   font-size: 13px;
   line-height: 20px;
   white-space: nowrap;
@@ -473,11 +515,12 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
 }
 [data-matter-subagent-detail] {
   display: flex;
-  min-width: 48px;
-  flex: 1 1 0;
+  min-width: 0;
+  flex: 1 1000 0;
   align-items: baseline;
-  padding-inline-end: 12px;
-  color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
+  overflow: hidden;
+  padding-inline-end: 8px;
+  color: var(--matter-wl-secondary-ink);
 }
 [data-matter-subagent-detail][data-attention] {
   color: var(--warning);
@@ -512,12 +555,12 @@ html:not(.dark) [data-matter-subagent-detail][data-attention] {
   transition: color 160ms var(--matter-wl-ease);
 }
 [data-matter-subagent-time] {
+  color: var(--matter-wl-time-ink);
   font-variant-numeric: tabular-nums;
-  opacity: 0.7;
-  transition: opacity 160ms var(--matter-wl-ease);
+  transition: color 160ms var(--matter-wl-ease);
 }
 [data-matter-subagent-state][data-tone="failed"] {
-  color: var(--destructive);
+  color: var(--destructive-foreground);
 }
 [data-matter-subagent-state][data-tone="attention"] {
   color: var(--warning);
@@ -526,7 +569,7 @@ html:not(.dark) [data-matter-subagent-state][data-tone="attention"] {
   color: var(--mk-warning-ink);
 }
 [data-matter-subagent-state][data-tone="running"] [data-matter-subagent-time] {
-  opacity: 1;
+  color: var(--muted-foreground);
 }
 /* Rows without a chevron keep its slot, so times share one column. */
 [data-matter-subagent-state]:last-child {
@@ -536,10 +579,20 @@ html:not(.dark) [data-matter-subagent-state][data-tone="attention"] {
   display: flex;
   width: 16px;
   height: 20px;
-  flex: none;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   color: var(--color-icon-muted);
+}
+@container matter-subagent-row (max-width: 340px) {
+  [data-matter-subagent-detail]:not([data-attention]) {
+    display: none;
+  }
+}
+@container matter-subagent-row (max-width: 280px) {
+  [data-matter-subagent-state][data-tone="event"] [data-matter-subagent-time] {
+    display: none;
+  }
 }
 
 /* The open batch: each row's mark sits on the heading's text column, hanging off a hairline
@@ -571,23 +624,6 @@ html:not(.dark) [data-matter-subagent-state][data-tone="attention"] {
     animation: matter-sub-row-fade 133.33ms linear 166.67ms backwards;
   }
 
-  [data-matter-subagent-preview] {
-    display: flex;
-    min-width: 0;
-    flex: 0 1 auto;
-    align-items: baseline;
-    color: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
-  }
-  [data-matter-subagent-preview]::before {
-    content: "·";
-    flex: none;
-    margin-inline: 0.3em;
-  }
-  [data-matter-subagent-preview-text] {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   [data-matter-subagent-count] {
     transform-origin: left center;
     transition:

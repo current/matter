@@ -94,6 +94,21 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
   const needYou = members.filter(
     (item) => item.childThreadId && ctx.subagentRequests?.has(item.childThreadId),
   ).length;
+  const needYouLabel =
+    needYou > 0
+      ? gt`${plural(
+          { count: needYou },
+          {
+            one: part`${{ count: needYou }} needs you`,
+            other: part`${{ count: needYou }} need you`,
+          },
+        )}`
+      : null;
+  const statusSummary = summarizeSubagentStatuses(
+    agents.map(({ status }) => status),
+    m,
+  );
+  const ariaDescription = [needYouLabel, statusSummary].filter(Boolean).join(" · ");
   const label = gt`${plural(
     { count: members.length },
     {
@@ -125,13 +140,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
         data-subagent-group
         data-matter-batch-motion={motion ?? undefined}
       >
-        <CollapsibleTrigger
-          aria-label={label}
-          aria-description={summarizeSubagentStatuses(
-            agents.map(({ status }) => status),
-            m,
-          )}
-        >
+        <CollapsibleTrigger aria-label={label} aria-description={ariaDescription}>
           <MatterSubagentGroupHeader
             environmentId={ctx.activeThreadEnvironmentId}
             agents={agents}
