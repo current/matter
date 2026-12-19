@@ -6,9 +6,10 @@ import Foundation
 /// reference) and the reply's source node. Built on start, torn down on stop, and rebuilt when
 /// the route or format changes (AirPods in or out, a call ends).
 final class VoiceAudioHost {
+  let epoch: Int
   private let playback: PlaybackCore
   private let sink: CaptureSink
-  private let onConfigurationChange: () -> Void
+  private let onConfigurationChange: (Int) -> Void
   private var engine: AVAudioEngine?
   private var observer: NSObjectProtocol?
   private(set) var mic: MicCapture?
@@ -17,16 +18,28 @@ final class VoiceAudioHost {
   /// Set once a sink node heard nothing: from then on this session reads the mic through a tap.
   private(set) var usingTap = false
   private var withMic = false
-  /// Whether voice processing came up; the simulator and some routes refuse it.
+  /// Whether hardware voice processing is actually enabled on the active input node.
   private(set) var voiceProcessing = false
 
-  init(playback: PlaybackCore, sink: CaptureSink, onConfigurationChange: @escaping () -> Void) {
+  init(
+    epoch: Int,
+    playback: PlaybackCore,
+    sink: CaptureSink,
+    onConfigurationChange: @escaping (Int) -> Void
+  ) {
+    self.epoch = epoch
     self.playback = playback
     self.sink = sink
     self.onConfigurationChange = onConfigurationChange
   }
 
   var isRunning: Bool { engine?.isRunning == true }
+
+  /// True only when the running engine's input node actually has hardware voice processing active.
+  var isVoiceProcessingActive: Bool {
+    guard withMic, let engine else { return false }
+    return voiceProcessing && engine.inputNode.isVoiceProcessingEnabled
+  }
 
   /// Starts the engine; with `withMic`, also the mic, delivering frames from the returned time.
   @discardableResult
@@ -43,13 +56,14 @@ final class VoiceAudioHost {
       if wantsVoiceProcessing {
         do {
           try input.setVoiceProcessingEnabled(true)
-          voiceProcessing = true
+          voiceProcessing = input.isVoiceProcessingEnabled
           // Voice processing ducks other audio by default; keep that to a minimum.
           input.voiceProcessingOtherAudioDuckingConfiguration =
             AVAudioVoiceProcessingOtherAudioDuckingConfiguration(
               enableAdvancedDucking: false, duckingLevel: .min)
         } catch {
-          sink.output?.captureError("voice processing unavailable: \(error.localizedDescription)")
+          voiceProcessing = false
+          sink.output?.captureError("voice processing unavailable: \(error.localizedDescription)", epoch: epoch)
         }
       }
       capture = try attachMic(engine)
@@ -70,12 +84,16 @@ final class VoiceAudioHost {
     engine.mainMixerNode.outputVolume = silentOutput ? 0 : 1
     engine.prepare()
     try engine.start()
+    if withMic {
+      voiceProcessing = wantsVoiceProcessing && engine.inputNode.isVoiceProcessingEnabled
+    }
     let startedAt = Clock.epochMs()
     self.engine = engine
+    let capturedEpoch = epoch
     observer = NotificationCenter.default.addObserver(
       forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
     ) { [weak self] _ in
-      self?.onConfigurationChange()
+      self?.onConfigurationChange(capturedEpoch)
     }
     if let capture {
       mic = capture
@@ -88,13 +106,19 @@ final class VoiceAudioHost {
   /// format. A new engine would enable voice processing again, and that change stops it in turn:
   /// on the Duo that rebuilt the engine every 0.7 s and no frame ever reached the server.
   @discardableResult
-  func restart(requestedAt: Double) throws -> Double {
+  func restart(requestedAt: Double, wantsVoiceProcessing: Bool = true) throws -> Double {
     guard let engine else { throw VoiceRuntimeError("the audio engine is gone") }
     engine.stop()
     detachMic(engine)
+    if withMic && wantsVoiceProcessing && !engine.inputNode.isVoiceProcessingEnabled {
+      try? engine.inputNode.setVoiceProcessingEnabled(true)
+    }
     let capture = withMic ? try attachMic(engine) : nil
     engine.prepare()
     try engine.start()
+    if withMic {
+      voiceProcessing = engine.inputNode.isVoiceProcessingEnabled
+    }
     let startedAt = Clock.epochMs()
     if let capture {
       mic = capture
@@ -107,7 +131,7 @@ final class VoiceAudioHost {
   @discardableResult
   func fallBackToTap(requestedAt: Double) throws -> Double {
     usingTap = true
-    return try restart(requestedAt: requestedAt)
+    return try restart(requestedAt: requestedAt, wantsVoiceProcessing: voiceProcessing)
   }
 
   private func attachMic(_ engine: AVAudioEngine) throws -> MicCapture {
@@ -189,6 +213,7 @@ final class VoiceAudioHost {
     mic?.stop()
     mic = nil
     engine = nil
+    voiceProcessing = false
   }
 
   /// Output latency of the current route (speaker, AirPods), for the reply's audible time.

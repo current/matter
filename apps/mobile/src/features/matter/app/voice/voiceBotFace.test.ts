@@ -49,6 +49,12 @@ describe("voiceBotFaceState", () => {
     expect(
       voiceBotFaceState(snapshotFor({ status: "speaking" }, { state: "tool", speaking: true })),
     ).toBe("speaking");
+    expect(voiceBotFaceState(snapshotFor({ status: "listening" }, { state: "approval" }))).toBe(
+      "thinking",
+    );
+    expect(voiceBotFaceState(snapshotFor({ status: "connecting", reconnecting: true }))).toBe(
+      "connecting",
+    );
   });
 });
 

@@ -6,6 +6,17 @@
 import { msg } from "gt-i18n";
 
 export type VoiceRuntimeStatus = "idle" | "connecting" | "listening" | "thinking" | "speaking";
+export type VoiceEndpointPreset = "fast" | "balanced" | "patient";
+export type VoiceEffectiveMode = "live" | "takeTurns";
+export type VoiceTurnOutcome = "drained" | "interrupted" | "failed" | "cancelled";
+export type VoiceWorkStatus =
+  | "queued"
+  | "running"
+  | "needsInput"
+  | "cancelling"
+  | "cancelled"
+  | "completed"
+  | "failed";
 
 export interface VoiceRuntimeTurn {
   readonly id: number;
@@ -26,11 +37,48 @@ export type VoiceRouteKind =
   | "airplay"
   | "other";
 
+export interface VoiceRuntimeRoute {
+  readonly output: string;
+  readonly kind: VoiceRouteKind;
+  readonly processingActive?: boolean;
+  readonly effectiveMode?: VoiceEffectiveMode;
+}
+
+export interface VoiceRuntimeWorkItem {
+  readonly taskId: string;
+  readonly turnId: number;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly runId: string;
+  readonly revision: number;
+  readonly status: VoiceWorkStatus;
+  readonly summary: string;
+  readonly requestId?: string;
+}
+
+export interface VoiceRuntimeApproval {
+  readonly taskId: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly runId: string;
+  readonly requestId: string;
+  readonly text: string;
+}
+
 export interface VoiceRuntimeState {
   /** Voice Mode is on screen, from Start until End, whether or not audio runs. */
   readonly open: boolean;
+  /** Monotonic local session epoch; stale events from prior epochs are rejected. */
+  readonly epoch: number;
+  readonly protocolVersion: 1 | 2;
   readonly status: VoiceRuntimeStatus;
   readonly mode: "handsfree" | "ptt";
+  readonly effectiveMode: VoiceEffectiveMode;
+  readonly processingActive: boolean;
+  readonly endpointPreset: VoiceEndpointPreset;
+  readonly captureReady: boolean;
+  readonly recognitionReady: boolean;
+  readonly playbackReady: boolean;
   readonly muted: boolean;
   /**
    * The session stopped while still on screen: a call or Siri took the audio, or nobody spoke for
@@ -40,6 +88,12 @@ export interface VoiceRuntimeState {
   readonly pausedBy: "interruption" | "idle" | null;
   /** The interruption ended and iOS says the session may take the audio back. */
   readonly resumable: boolean;
+  readonly reconnecting: boolean;
+  readonly reconnectAttempt: number;
+  readonly reconnectDeadlineAt: number | null;
+  /** Unacknowledged audio dropped during a reconnect outage; cleared on next speech or close. */
+  readonly audioGapMs: number;
+  readonly idleWarning: boolean;
   readonly liveTranscript: string;
   readonly lastUserText: string;
   readonly lastReply: string;
@@ -52,11 +106,17 @@ export interface VoiceRuntimeState {
   readonly answering: boolean;
   readonly interrupted: boolean;
   readonly pendingLaunch: boolean;
+  readonly pendingLaunchId: string | null;
   /** The spoken launch line while a thread launch can still be cancelled. */
   readonly launchLine: string | null;
+  readonly workItems: ReadonlyArray<VoiceRuntimeWorkItem>;
+  readonly pendingApproval: VoiceRuntimeApproval | null;
+  readonly activeTurnId: number | null;
+  readonly activeGenerationId: number | null;
+  readonly lastTurnOutcome: VoiceTurnOutcome | null;
   readonly error: string | null;
   readonly micBlocked: boolean;
-  readonly route: { readonly output: string; readonly kind: VoiceRouteKind } | null;
+  readonly route: VoiceRuntimeRoute | null;
   /** Epoch ms of the last speech or reply, for ending a forgotten session. */
   readonly lastActivityAt: number;
   readonly latency: {
@@ -68,7 +128,7 @@ export interface VoiceRuntimeState {
   readonly nextTurnId: number;
 }
 
-export type VoiceRuntimeEvent =
+export type VoiceRuntimeEvent = (
   | {
       readonly type: "status";
       readonly status: VoiceRuntimeStatus;
@@ -76,12 +136,43 @@ export type VoiceRuntimeEvent =
       /** Why an idle status came: a request, an error, the system's interruption, a closed socket. */
       readonly reason?: string;
     }
+  | {
+      readonly type: "ready";
+      readonly version: 1 | 2;
+      readonly mode: VoiceEffectiveMode;
+      readonly processingActive: boolean;
+      readonly routeClass?: string;
+      readonly captureReady: boolean;
+      readonly recognitionReady: boolean;
+      readonly playbackReady: boolean;
+      readonly muted: boolean;
+      readonly serverEpoch?: number;
+    }
+  | {
+      readonly type: "reconnecting";
+      readonly attempt: number;
+      readonly deadlineAt: number;
+      readonly reason?: string;
+    }
+  | { readonly type: "reconnected" }
+  | { readonly type: "audio-gap"; readonly droppedMs: number }
+  | { readonly type: "idle-warning" }
+  | { readonly type: "work"; readonly work: VoiceRuntimeWorkItem }
+  | {
+      readonly type: "turn";
+      readonly turnId: number;
+      readonly generationId?: number;
+      readonly state: VoiceRuntimeStatus | "done" | "cancelled";
+      readonly outcome?: VoiceTurnOutcome;
+    }
   | { readonly type: "transcript"; readonly text: string; readonly final: boolean }
   | { readonly type: "reply"; readonly text: string; readonly turnId?: number | null }
   | { readonly type: "interrupted" }
   | { readonly type: "mic-permission"; readonly permission: "granted" | "denied" | "undetermined" }
   | {
       readonly type: "confirm";
+      readonly id?: string;
+      readonly turnId?: number;
       readonly text: string;
       readonly deadlineAt: number;
       readonly outcome: string | null;
@@ -98,14 +189,30 @@ export type VoiceRuntimeEvent =
     }
   | { readonly type: "error"; readonly message: string }
   | { readonly type: "system"; readonly kind: "interrupted" | "resumable" | "ended" }
-  | { readonly type: "route"; readonly output: string; readonly kind: string }
-  | { readonly type: "vad"; readonly speech: boolean };
+  | {
+      readonly type: "route";
+      readonly output: string;
+      readonly kind: string;
+      readonly processingActive?: boolean;
+      readonly effectiveMode?: VoiceEffectiveMode;
+    }
+  | { readonly type: "vad"; readonly speech: boolean }
+) & {
+  readonly epoch?: number;
+};
 
 /** A session nobody speaks in for this long ends itself (as on desktop). */
 export const VOICE_IDLE_END_MS = 10 * 60_000;
 /** How long Thinking shows after your words before the runtime confirms it. */
 export const VOICE_ANSWER_SETTLE_MS = 1_500;
+/** Server lease window for seamless v2 reconnection after transient socket loss. */
+export const VOICE_RECONNECT_LEASE_MS = 30_000;
+/** Maximum unacknowledged mic audio held in memory across a disconnect. */
+export const VOICE_MAX_UNACKED_MIC_MS = 8_000;
+/** Echo tail gated after playback ends in take-turns mode. */
+export const VOICE_ECHO_TAIL_MS = 600;
 const MAX_TURNS = 40;
+const MAX_WORK_ITEMS = 32;
 
 const ROUTE_KINDS: ReadonlySet<string> = new Set([
   "speaker",
@@ -116,14 +223,99 @@ const ROUTE_KINDS: ReadonlySet<string> = new Set([
   "airplay",
 ]);
 
+export function isHeadphoneVoiceRoute(kind: string): boolean {
+  return kind === "headphones" || kind === "bluetooth";
+}
+
+export function resolveEffectiveVoiceMode(input: {
+  readonly requestedMode: VoiceEffectiveMode;
+  readonly routeKind: string;
+  readonly processingActive: boolean;
+  readonly bargeIn: boolean;
+}): VoiceEffectiveMode {
+  if (input.requestedMode === "takeTurns" || !input.bargeIn) return "takeTurns";
+  if (!input.processingActive && !isHeadphoneVoiceRoute(input.routeKind)) return "takeTurns";
+  return "live";
+}
+
+export function isVoiceWorkTerminal(status: VoiceWorkStatus): boolean {
+  return status === "completed" || status === "failed" || status === "cancelled";
+}
+
+export function activeVoiceWorkItems(
+  state: VoiceRuntimeState,
+): ReadonlyArray<VoiceRuntimeWorkItem> {
+  return state.workItems.filter((item) => !isVoiceWorkTerminal(item.status));
+}
+
+function derivePendingApproval(
+  workItems: ReadonlyArray<VoiceRuntimeWorkItem>,
+): VoiceRuntimeApproval | null {
+  const waiting = workItems.find(
+    (item) => item.status === "needsInput" && typeof item.requestId === "string" && item.requestId,
+  );
+  if (!waiting?.requestId) return null;
+  return {
+    taskId: waiting.taskId,
+    environmentId: waiting.environmentId,
+    threadId: waiting.threadId,
+    runId: waiting.runId,
+    requestId: waiting.requestId,
+    text: waiting.summary,
+  };
+}
+
+function upsertWorkItem(
+  items: ReadonlyArray<VoiceRuntimeWorkItem>,
+  incoming: VoiceRuntimeWorkItem,
+): ReadonlyArray<VoiceRuntimeWorkItem> | null {
+  const index = items.findIndex((item) => item.taskId === incoming.taskId);
+  if (index >= 0) {
+    const existing = items[index]!;
+    if (incoming.revision < existing.revision) return null;
+    if (
+      incoming.revision === existing.revision &&
+      incoming.status === existing.status &&
+      incoming.summary === existing.summary &&
+      incoming.requestId === existing.requestId
+    ) {
+      return null;
+    }
+    const next = items.slice();
+    next[index] = incoming;
+    return next;
+  }
+  const next = [...items, incoming];
+  if (next.length <= MAX_WORK_ITEMS) return next;
+  const evictIndex = next.findIndex((item) => isVoiceWorkTerminal(item.status));
+  if (evictIndex >= 0) {
+    next.splice(evictIndex, 1);
+    return next;
+  }
+  return next.slice(-MAX_WORK_ITEMS);
+}
+
 export const VOICE_RUNTIME_CLOSED: VoiceRuntimeState = {
   open: false,
+  epoch: 0,
+  protocolVersion: 1,
   status: "idle",
   mode: "handsfree",
+  effectiveMode: "live",
+  processingActive: true,
+  endpointPreset: "balanced",
+  captureReady: false,
+  recognitionReady: false,
+  playbackReady: false,
   muted: false,
   paused: false,
   pausedBy: null,
   resumable: false,
+  reconnecting: false,
+  reconnectAttempt: 0,
+  reconnectDeadlineAt: null,
+  audioGapMs: 0,
+  idleWarning: false,
   liveTranscript: "",
   lastUserText: "",
   lastReply: "",
@@ -133,7 +325,13 @@ export const VOICE_RUNTIME_CLOSED: VoiceRuntimeState = {
   answering: false,
   interrupted: false,
   pendingLaunch: false,
+  pendingLaunchId: null,
   launchLine: null,
+  workItems: [],
+  pendingApproval: null,
+  activeTurnId: null,
+  activeGenerationId: null,
+  lastTurnOutcome: null,
   error: null,
   micBlocked: false,
   route: null,
@@ -143,20 +341,38 @@ export const VOICE_RUNTIME_CLOSED: VoiceRuntimeState = {
 };
 
 /** Start (or Resume): the session is open and connecting; captions and history carry over. */
-export function openVoiceRuntime(state: VoiceRuntimeState, nowMs: number): VoiceRuntimeState {
+export function openVoiceRuntime(
+  state: VoiceRuntimeState,
+  nowMs: number,
+  options?: {
+    readonly epoch?: number;
+    readonly endpointPreset?: VoiceEndpointPreset;
+  },
+): VoiceRuntimeState {
   return {
     ...state,
     open: true,
+    epoch: options?.epoch ?? state.epoch + 1,
     status: "connecting",
+    endpointPreset: options?.endpointPreset ?? state.endpointPreset,
+    captureReady: false,
+    recognitionReady: false,
+    playbackReady: false,
     paused: false,
     pausedBy: null,
     resumable: false,
+    reconnecting: false,
+    reconnectAttempt: 0,
+    reconnectDeadlineAt: null,
+    audioGapMs: 0,
+    idleWarning: false,
     error: null,
     micBlocked: false,
     liveTranscript: "",
     answering: false,
     interrupted: false,
     pendingLaunch: false,
+    pendingLaunchId: null,
     launchLine: null,
     lastActivityAt: nowMs,
   };
@@ -177,16 +393,50 @@ export function pauseVoiceRuntime(
     paused: true,
     pausedBy: by,
     resumable: false,
+    reconnecting: false,
+    reconnectAttempt: 0,
+    reconnectDeadlineAt: null,
+    idleWarning: false,
     liveTranscript: "",
     answering: false,
     pendingLaunch: false,
+    pendingLaunchId: null,
     launchLine: null,
   };
 }
 
-/** Mute drops the words still being heard; the reply keeps playing. */
+/** Mute drops the words still being heard and any unacknowledged gap; the reply keeps playing. */
 export function muteVoiceRuntime(state: VoiceRuntimeState, muted: boolean): VoiceRuntimeState {
-  return muted ? { ...state, muted, liveTranscript: "" } : { ...state, muted };
+  return muted ? { ...state, muted, liveTranscript: "", audioGapMs: 0 } : { ...state, muted };
+}
+
+/** Stops local spoken output state without cancelling background work or ending the call. */
+export function stopVoiceSpeechState(state: VoiceRuntimeState): VoiceRuntimeState {
+  if (!state.open) return state;
+  return {
+    ...state,
+    status: state.status === "speaking" ? "listening" : state.status,
+    interrupted: false,
+  };
+}
+
+/** Marks a single job cancelling locally until the server confirms with a higher revision. */
+export function markVoiceWorkCancelling(
+  state: VoiceRuntimeState,
+  taskId: string,
+): VoiceRuntimeState {
+  if (!state.open) return state;
+  const index = state.workItems.findIndex((item) => item.taskId === taskId);
+  if (index < 0) return state;
+  const existing = state.workItems[index]!;
+  if (isVoiceWorkTerminal(existing.status) || existing.status === "cancelling") return state;
+  const workItems = state.workItems.slice();
+  workItems[index] = { ...existing, status: "cancelling" };
+  return {
+    ...state,
+    workItems,
+    pendingApproval: derivePendingApproval(workItems),
+  };
 }
 
 export function settleVoiceAnswer(state: VoiceRuntimeState): VoiceRuntimeState {
@@ -213,7 +463,90 @@ export function reduceVoiceRuntime(
   nowMs: number,
 ): VoiceRuntimeState {
   if (!state.open) return state;
+  if (event.epoch !== undefined && event.epoch !== state.epoch) return state;
   switch (event.type) {
+    case "ready": {
+      const routeKind =
+        event.routeClass && ROUTE_KINDS.has(event.routeClass)
+          ? (event.routeClass as VoiceRouteKind)
+          : (state.route?.kind ?? "speaker");
+      const effectiveMode = resolveEffectiveVoiceMode({
+        requestedMode: event.mode,
+        routeKind,
+        processingActive: event.processingActive,
+        bargeIn: event.mode !== "takeTurns",
+      });
+      return {
+        ...state,
+        protocolVersion: event.version,
+        effectiveMode,
+        processingActive: event.processingActive,
+        captureReady: event.captureReady,
+        recognitionReady: event.recognitionReady,
+        playbackReady: event.playbackReady,
+        reconnecting: false,
+        reconnectAttempt: 0,
+        reconnectDeadlineAt: null,
+        error: null,
+        micBlocked: false,
+        idleWarning: false,
+        lastActivityAt: nowMs,
+      };
+    }
+    case "reconnecting":
+      if (state.paused) return state;
+      return {
+        ...state,
+        status: "connecting",
+        reconnecting: true,
+        reconnectAttempt: event.attempt,
+        reconnectDeadlineAt: event.deadlineAt,
+        error: null,
+        liveTranscript: "",
+        answering: false,
+      };
+    case "reconnected":
+      return {
+        ...state,
+        reconnecting: false,
+        reconnectAttempt: 0,
+        reconnectDeadlineAt: null,
+        error: null,
+        idleWarning: false,
+        lastActivityAt: nowMs,
+      };
+    case "audio-gap":
+      if (event.droppedMs <= 0) return state;
+      return { ...state, audioGapMs: state.audioGapMs + event.droppedMs };
+    case "idle-warning":
+      return state.idleWarning ? state : { ...state, idleWarning: true };
+    case "work": {
+      const workItems = upsertWorkItem(state.workItems, event.work);
+      if (workItems === null) return state;
+      return {
+        ...state,
+        workItems,
+        pendingApproval: derivePendingApproval(workItems),
+      };
+    }
+    case "turn": {
+      const status =
+        event.state === "done" || event.state === "cancelled"
+          ? state.status === "speaking" || state.status === "thinking"
+            ? "listening"
+            : state.status
+          : event.state;
+      return {
+        ...state,
+        status,
+        activeTurnId: event.turnId,
+        activeGenerationId: event.generationId ?? event.turnId,
+        ...(event.outcome ? { lastTurnOutcome: event.outcome } : {}),
+        ...(event.state === "thinking" || event.state === "speaking" ? { answering: false } : {}),
+        ...(event.state === "speaking" ? { interrupted: false, lastActivityAt: nowMs } : {}),
+        ...(event.state === "done" || event.state === "cancelled" ? { answering: false } : {}),
+      };
+    }
     case "status":
       if (event.status === "idle") {
         // A stop we asked for (End, Pause, Resume's restart) is already reflected; only the
@@ -223,33 +556,55 @@ export function reduceVoiceRuntime(
         return {
           ...state,
           status: "idle",
+          reconnecting: false,
+          reconnectAttempt: 0,
+          reconnectDeadlineAt: null,
+          idleWarning: false,
           liveTranscript: "",
           answering: false,
           pendingLaunch: false,
+          pendingLaunchId: null,
+          launchLine: null,
           // A socket that closed without an error still needs a way back.
           error:
             state.error ??
-            (event.reason === "closed" ? msg("Voice Mode lost its connection.") : null),
+            (event.reason === "closed" || event.reason === "expired"
+              ? msg("Voice Mode lost its connection.")
+              : null),
         };
       }
       return {
         ...state,
         status: event.status,
         ...(event.mode ? { mode: event.mode } : {}),
+        ...(event.status !== "connecting"
+          ? { reconnecting: false, reconnectAttempt: 0, reconnectDeadlineAt: null }
+          : {}),
         // A live status means the session runs on, so a passing error from the server goes.
         error: null,
-        ...(event.status === "speaking" ? { interrupted: false, lastActivityAt: nowMs } : {}),
+        ...(event.status === "speaking"
+          ? { interrupted: false, idleWarning: false, lastActivityAt: nowMs }
+          : {}),
         ...(event.status === "thinking" || event.status === "speaking" ? { answering: false } : {}),
         micBlocked: false,
       };
     case "transcript": {
       if (state.muted) return state;
-      if (!event.final) return { ...state, liveTranscript: event.text, lastActivityAt: nowMs };
+      if (!event.final)
+        return {
+          ...state,
+          liveTranscript: event.text,
+          audioGapMs: 0,
+          idleWarning: false,
+          lastActivityAt: nowMs,
+        };
       const text = event.text.trim();
       const next = text ? withTurn(state, "user", text, nowMs) : state;
       return {
         ...next,
         liveTranscript: "",
+        audioGapMs: 0,
+        idleWarning: false,
         lastUserText: text || state.lastUserText,
         replyTurnId: null,
         interrupted: false,
@@ -270,12 +625,16 @@ export function reduceVoiceRuntime(
           replyTurnId: next.nextTurnId - 1,
           replyServerTurn: serverTurn,
           lastReply: event.text,
+          idleWarning: false,
+          lastActivityAt: nowMs,
         };
       }
       const id = state.replyTurnId;
       return {
         ...state,
         lastReply: event.text,
+        idleWarning: false,
+        lastActivityAt: nowMs,
         turns: state.turns.map((turn) => (turn.id === id ? { ...turn, text: event.text } : turn)),
       };
     }
@@ -293,12 +652,22 @@ export function reduceVoiceRuntime(
     case "mic-permission":
       return event.permission === "granted"
         ? { ...state, micBlocked: false }
-        : { ...state, micBlocked: true, status: "idle" };
+        : {
+            ...state,
+            micBlocked: true,
+            status: "idle",
+            reconnecting: false,
+            reconnectAttempt: 0,
+            reconnectDeadlineAt: null,
+          };
     case "confirm":
       return {
         ...state,
         pendingLaunch: event.outcome === null,
+        pendingLaunchId: event.outcome === null ? (event.id ?? state.pendingLaunchId) : null,
         launchLine: event.outcome === null ? event.text || state.launchLine : null,
+        idleWarning: false,
+        lastActivityAt: nowMs,
       };
     case "session":
       return {
@@ -320,31 +689,65 @@ export function reduceVoiceRuntime(
         },
       };
     case "error":
-      return { ...state, error: event.message, liveTranscript: "", answering: false };
+      return {
+        ...state,
+        error: event.message,
+        reconnecting: false,
+        reconnectAttempt: 0,
+        reconnectDeadlineAt: null,
+        liveTranscript: "",
+        answering: false,
+      };
     case "system":
       if (event.kind === "interrupted") return pauseVoiceRuntime(state, "interruption");
       if (event.kind === "resumable" && state.pausedBy === "interruption")
         return { ...state, resumable: true };
       return state;
-    case "route":
+    case "route": {
+      const kind: VoiceRouteKind = ROUTE_KINDS.has(event.kind)
+        ? (event.kind as VoiceRouteKind)
+        : "other";
+      const processingActive = event.processingActive ?? state.processingActive;
+      const effectiveMode =
+        event.effectiveMode ??
+        resolveEffectiveVoiceMode({
+          requestedMode: state.effectiveMode,
+          routeKind: kind,
+          processingActive,
+          bargeIn: state.effectiveMode !== "takeTurns",
+        });
       return {
         ...state,
+        processingActive,
+        effectiveMode,
         route: {
           output: event.output,
-          kind: ROUTE_KINDS.has(event.kind) ? (event.kind as VoiceRouteKind) : "other",
+          kind,
+          ...(event.processingActive !== undefined
+            ? { processingActive: event.processingActive }
+            : {}),
+          ...(event.effectiveMode !== undefined ? { effectiveMode: event.effectiveMode } : {}),
         },
       };
+    }
     case "vad":
-      return event.speech ? { ...state, lastActivityAt: nowMs } : state;
+      return event.speech
+        ? { ...state, audioGapMs: 0, idleWarning: false, lastActivityAt: nowMs }
+        : state;
   }
 }
 
-/** Whether an open, running session has gone unspoken long enough to end itself. */
+/**
+ * Whether an open, running session has gone without conversation long enough to pause itself.
+ * Guards against stuck thinking/speaking/connecting states too, not only listening, and never
+ * lets an unresolved background job hold the microphone open indefinitely.
+ */
 export function voiceRuntimeIdle(state: VoiceRuntimeState, nowMs: number): boolean {
   return (
     state.open &&
     !state.paused &&
-    state.status === "listening" &&
+    !state.reconnecting &&
+    state.status !== "idle" &&
     state.lastActivityAt > 0 &&
     nowMs - state.lastActivityAt >= VOICE_IDLE_END_MS
   );
@@ -363,6 +766,15 @@ export function voiceRuntimeSessionInput(state: VoiceRuntimeState) {
         : state.status === "speaking"
           ? "speaking"
           : "listening";
+  const approval = state.pendingApproval
+    ? {
+        environmentId: state.pendingApproval.environmentId,
+        threadId: state.pendingApproval.threadId,
+        requestId: state.pendingApproval.requestId,
+        threadTitle: "",
+        text: state.pendingApproval.text,
+      }
+    : null;
   return {
     phase,
     speaking: state.status === "speaking",
@@ -377,7 +789,7 @@ export function voiceRuntimeSessionInput(state: VoiceRuntimeState) {
     micBlocked: state.micBlocked,
     interrupted: state.interrupted,
     pendingLaunch: state.pendingLaunch,
-    approval: null,
+    approval,
     mode: state.mode,
   } as const;
 }

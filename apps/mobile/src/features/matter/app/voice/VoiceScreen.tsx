@@ -17,6 +17,7 @@ import {
   VoiceStateAction,
   VoiceStateLine,
   VoiceTranscript,
+  VoiceWorkTray,
   voiceOrbStill,
   voiceStateHasAction,
 } from "./VoiceControls";
@@ -244,6 +245,11 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         <View style={styles.caption}>
           <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
         </View>
+        {snapshot.runtime.workItems.length > 0 ? (
+          <View style={styles.caption}>
+            <VoiceWorkTray items={snapshot.runtime.workItems} />
+          </View>
+        ) : null}
         <View style={{ height: PAIR_GAP }} />
         <PairedControls snapshot={snapshot} />
       </View>
@@ -277,16 +283,20 @@ function useWindowFrame(
   return [frame ?? { x: 0, y: 0, width: window.width, height: window.height }, onLayout] as const;
 }
 
-/** Where the voice plays when it isn't the phone itself (AirPods, the car). */
+/** Where the voice plays when it isn't the phone itself, or when taking turns on speakers. */
 function RouteChip(props: { readonly snapshot: VoiceModeSnapshot }) {
   const gt = useGT();
-  const route = props.snapshot.runtime.route;
+  const { route, effectiveMode } = props.snapshot.runtime;
   const away = route !== null && route.kind !== "speaker" && route.kind !== "receiver";
+  const takeTurns = effectiveMode === "takeTurns";
+  const show = away || takeTurns;
   return (
     <View
       style={styles.route}
-      accessible={away}
-      accessibilityLabel={away ? gt`Playing on ${route.output}` : undefined}
+      accessible={show}
+      accessibilityLabel={
+        away ? gt`Playing on ${route.output}` : takeTurns ? gt`Take turns mode active` : undefined
+      }
     >
       {away ? (
         <>
@@ -303,6 +313,13 @@ function RouteChip(props: { readonly snapshot: VoiceModeSnapshot }) {
           />
           <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
             {route.output}
+          </MText>
+        </>
+      ) : takeTurns ? (
+        <>
+          <MSymbol name="arrow.left.arrow.right" size={14} color="secondaryLabel" />
+          <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
+            {gt`Take turns`}
           </MText>
         </>
       ) : null}

@@ -46,23 +46,30 @@ export function voiceActivityContent(
     ? "paused"
     : view.state === "error" || view.state === "no-permission"
       ? "error"
-      : runtime.status === "connecting"
+      : runtime.reconnecting || runtime.status === "connecting"
         ? "connecting"
-        : view.state === "user-speaking"
-          ? "hearing"
-          : view.state === "thinking"
-            ? "thinking"
-            : view.state === "speaking"
-              ? "speaking"
-              : view.state === "tool"
-                ? "working"
-                : "listening";
+        : view.state === "approval"
+          ? "working"
+          : view.state === "user-speaking"
+            ? "hearing"
+            : view.state === "thinking"
+              ? "thinking"
+              : view.state === "speaking"
+                ? "speaking"
+                : view.state === "tool"
+                  ? "working"
+                  : "listening";
   const yours = phase === "hearing" || phase === "thinking" || view.assistantCaption === "";
-  const caption = (yours ? view.userCaption : view.assistantCaption).trim();
+  const rawCaption =
+    view.state === "approval"
+      ? (view.detail ?? "")
+      : yours
+        ? view.userCaption
+        : view.assistantCaption;
   return {
     phase,
-    caption: newestWords(caption),
-    captionIsYours: yours,
+    caption: newestWords(rawCaption.trim()),
+    captionIsYours: view.state === "approval" ? false : yours,
     muted: view.muted,
   };
 }

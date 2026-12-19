@@ -72,9 +72,14 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
   func dismiss() {
     DispatchQueue.main.async {
       self.enqueue {
-        guard let activity = self.activity else { return }
+        let current = self.activity
         self.activity = nil
-        await activity.end(nil, dismissalPolicy: .immediate)
+        if let current {
+          await current.end(nil, dismissalPolicy: .immediate)
+        }
+        for stale in Activity<MatterVoiceAttributes>.activities {
+          await stale.end(nil, dismissalPolicy: .immediate)
+        }
       }
     }
   }

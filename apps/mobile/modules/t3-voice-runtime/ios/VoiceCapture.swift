@@ -65,13 +65,13 @@ struct Vad {
 
 /// What the capture side reports. Mic frames come from the capture worker's thread; keep them cheap.
 protocol VoiceCaptureOutput: AnyObject, Sendable {
-  func captureFrame(_ samples: UnsafePointer<Int16>, count: Int, capturedAt: Double)
-  func captureReady(requestedAt: Double, engineStartedAt: Double, firstFrameAt: Double, source: String)
+  func captureFrame(_ samples: UnsafePointer<Int16>, count: Int, capturedAt: Double, epoch: Int)
+  func captureReady(requestedAt: Double, engineStartedAt: Double, firstFrameAt: Double, source: String, epoch: Int)
   /// The local VAD on the echo-cancelled signal; `at` is the onset, or the last voiced frame.
-  func captureVad(speech: Bool, at: Double)
+  func captureVad(speech: Bool, at: Double, epoch: Int)
   /// Speech began while a reply played; playback is already ducked.
-  func captureBargeIn(at: Double, playedMs: Double)
-  func captureError(_ message: String)
+  func captureBargeIn(at: Double, playedMs: Double, generationId: UInt32, candidateId: String, epoch: Int)
+  func captureError(_ message: String, epoch: Int)
 }
 
 /// Where 16 kHz frames land, whatever their source: levels, the frame to the socket, VAD and
@@ -80,21 +80,28 @@ final class CaptureSink: @unchecked Sendable {
   static let frameSamples = 320
   static let sampleRate = 16_000.0
   static let bargeInGain: Float = 0.15
+  /// Echo tail gated after playback ends when running in take-turns mode.
+  static let echoTailMs: Int64 = 600
 
+  let epoch: Int
   weak var output: VoiceCaptureOutput?
   let playback: PlaybackCore
   let inputLevel = AtomicFloat(0)
-  /// Muted: frames go out as silence (the server's speech-to-text stays connected), with no VAD.
+  /// Muted: capture halts transmission completely (zero mic frames emitted) with no VAD.
   let muted = Atomic<Bool>(false)
+  /// Take-turns mode: capture is gated during playback + echo tail and barge-in is disabled.
+  let takeTurns = Atomic<Bool>(false)
+  let bargeInEnabled = Atomic<Bool>(true)
   private var vad = Vad()
   private var firstFrame = true
   private var ready: (requestedAt: Double, engineStartedAt: Double, source: String) = (0, 0, "mic")
-  private var silence = [Int16](repeating: 0, count: CaptureSink.frameSamples)
   private var checkedFrames = 0
   private var checkedPeak: Float = 0
+  private var bargeSeq = 0
 
-  init(playback: PlaybackCore) {
+  init(playback: PlaybackCore, epoch: Int = 0) {
     self.playback = playback
+    self.epoch = epoch
   }
 
   func begin(requestedAt: Double, engineStartedAt: Double, source: String) {
@@ -110,14 +117,23 @@ final class CaptureSink: @unchecked Sendable {
       firstFrame = false
       output?.captureReady(
         requestedAt: ready.requestedAt, engineStartedAt: ready.engineStartedAt, firstFrameAt: capturedAt,
-        source: ready.source)
+        source: ready.source, epoch: epoch)
     }
     if muted.load(ordering: .relaxed) {
       if vad.speaking { vad = Vad() }
-      silence.withUnsafeBufferPointer {
-        output?.captureFrame($0.baseAddress!, count: CaptureSink.frameSamples, capturedAt: capturedAt)
-      }
+      inputLevel.store(0)
       return
+    }
+    let isTakeTurns = takeTurns.load(ordering: .relaxed)
+    if isTakeTurns {
+      let playing = playback.playingTurn.load(ordering: .relaxed) >= 0
+      let endedAt = playback.lastPlaybackEndedAtMs.load(ordering: .relaxed)
+      let inEchoTail = endedAt > 0 && (Int64(capturedAt) - endedAt) < CaptureSink.echoTailMs
+      if playing || inEchoTail {
+        if vad.speaking { vad = Vad() }
+        inputLevel.store(0)
+        return
+      }
     }
     var energy: Float = 0
     for i in 0..<CaptureSink.frameSamples {
@@ -131,16 +147,21 @@ final class CaptureSink: @unchecked Sendable {
       checkedPeak = max(checkedPeak, rms)
       if checkedFrames == 150 { NSLog("matter-voice: first 3 s of mic, peak level %.4f", checkedPeak) }
     }
-    output?.captureFrame(frame, count: CaptureSink.frameSamples, capturedAt: capturedAt)
+    output?.captureFrame(frame, count: CaptureSink.frameSamples, capturedAt: capturedAt, epoch: epoch)
     guard let change = vad.process(rms: rms, at: capturedAt) else { return }
-    if change.speech && playback.playingTurn.load(ordering: .relaxed) >= 0 {
+    let playing = playback.playingTurn.load(ordering: .relaxed)
+    if change.speech && playing >= 0 && !isTakeTurns && bargeInEnabled.load(ordering: .relaxed) {
       // Duck in this frame; the server decides between interruption and backchannel.
       playback.targetGain.store(CaptureSink.bargeInGain)
-      output?.captureVad(speech: true, at: change.at)
-      output?.captureBargeIn(at: change.at, playedMs: playback.playedMs)
+      bargeSeq += 1
+      let candidateId = "\(epoch)-\(playing)-\(bargeSeq)"
+      output?.captureVad(speech: true, at: change.at, epoch: epoch)
+      output?.captureBargeIn(
+        at: change.at, playedMs: playback.playedMs, generationId: UInt32(playing),
+        candidateId: candidateId, epoch: epoch)
       return
     }
-    output?.captureVad(speech: change.speech, at: change.at)
+    output?.captureVad(speech: change.speech, at: change.at, epoch: epoch)
   }
 }
 
@@ -244,6 +265,8 @@ final class MicCapture: @unchecked Sendable {
   private let overflowed = Atomic<Bool>(false)
   /// Whether any buffer has arrived, for the sink node's fallback to a tap.
   let heard = Atomic<Bool>(false)
+  /// Count of input buffers delivered on the audio thread, for post-route fresh-frame verification.
+  let frameCount = Atomic<Int>(0)
 
   init(inputRate: Double, sink: CaptureSink) {
     self.inputRate = inputRate
@@ -255,6 +278,8 @@ final class MicCapture: @unchecked Sendable {
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
     guard frames > 0, let first = buffers.first, let data = first.mData else { return }
     heard.store(true, ordering: .relaxed)
+    let count = frameCount.load(ordering: .relaxed)
+    frameCount.store(count &+ 1, ordering: .relaxed)
     let channels = Int(max(1, first.mNumberChannels))
     let source = data.assumingMemoryBound(to: Float.self)
     if ring.free() < frames || !chunks.push(Chunk(hostTime: hostTime, frames: frames)) {
@@ -295,7 +320,7 @@ final class MicCapture: @unchecked Sendable {
         commonFormat: .pcmFormatInt16, sampleRate: CaptureSink.sampleRate, channels: 1, interleaved: false),
       let converter = AVAudioConverter(from: inputFormat, to: outputFormat)
     else {
-      sink.output?.captureError("cannot convert \(inputRate) Hz mic audio to 16 kHz")
+      sink.output?.captureError("cannot convert \(inputRate) Hz mic audio to 16 kHz", epoch: sink.epoch)
       return
     }
     converter.primeMethod = .none
@@ -307,7 +332,7 @@ final class MicCapture: @unchecked Sendable {
       wake.wait()
       if stopRequested.load(ordering: .relaxed) { return }
       if overflowed.exchange(false, ordering: .relaxed) {
-        sink.output?.captureError("mic capture fell behind; dropped audio")
+        sink.output?.captureError("mic capture fell behind; dropped audio", epoch: sink.epoch)
       }
       while let chunk = chunks.pop() {
         guard let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(chunk.frames))
@@ -332,7 +357,7 @@ final class MicCapture: @unchecked Sendable {
           return input
         }
         if let error {
-          sink.output?.captureError("mic conversion failed: \(error.localizedDescription)")
+          sink.output?.captureError("mic conversion failed: \(error.localizedDescription)", epoch: sink.epoch)
           continue
         }
         let chunkMs = Clock.epochMs(hostTime: chunk.hostTime)

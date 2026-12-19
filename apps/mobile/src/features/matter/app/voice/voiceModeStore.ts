@@ -1,14 +1,17 @@
 import {
   closeVoiceRuntime,
+  markVoiceWorkCancelling,
   muteVoiceRuntime,
   openVoiceRuntime,
   pauseVoiceRuntime,
   reduceVoiceRuntime,
   settleVoiceAnswer,
+  stopVoiceSpeechState,
   VOICE_ANSWER_SETTLE_MS,
   VOICE_RUNTIME_CLOSED,
   voiceRuntimeIdle,
   voiceRuntimeSessionInput,
+  type VoiceEndpointPreset,
   type VoiceRuntimeEvent,
   type VoiceRuntimeState,
   type VoiceRuntimeTurn,
@@ -16,7 +19,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
-import { msg } from "gt-react-native";
+import { mSource as m, msg } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
@@ -24,9 +27,9 @@ import {
   deriveVoiceSessionView,
   type VoiceSessionView,
 } from "../../../../../../../matter/voice-assistant/voiceSessionView";
-import { mSource as m } from "gt-react-native";
 import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
 import { parseStoredLastChat } from "../navigation/lastChatStore";
+import { linkToMatterPath } from "../navigation/matterLinking";
 import {
   voiceActivityContent,
   voiceActivityUrgent,
@@ -42,13 +45,21 @@ interface VoiceRuntimeModule {
   start(options: {
     readonly url: string;
     readonly mode: "handsfree" | "ptt";
+    readonly voiceMode?: "live" | "takeTurns";
+    readonly endpointPreset?: VoiceEndpointPreset;
+    readonly bargeIn?: boolean;
     readonly activeThreadId: string | null;
+    readonly expectedBotId?: string;
     readonly muted: boolean;
+    readonly epoch: number;
     readonly inject?: string;
     readonly silent?: boolean;
   }): void;
+  reconnect(options: { readonly url: string; readonly epoch: number }): void;
   stop(): void;
   setMuted(muted: boolean): void;
+  stopSpeech(): void;
+  cancelWork(taskId: string): void;
   cancel(): void;
   cancelLaunch(): void;
   pttEnd(): void;
@@ -76,6 +87,7 @@ export interface VoiceModeScope {
   readonly environmentId: EnvironmentId | null;
   readonly threadId: string | null;
   readonly title: string | null;
+  readonly expectedBotId?: string | null;
 }
 
 export interface VoiceModeSnapshot {
@@ -91,6 +103,12 @@ const DEV_SILENT = __DEV__ && process.env.EXPO_PUBLIC_MATTER_VOICE_SILENT === "1
 const DEV_RUNTIME_URL = __DEV__ ? (process.env.EXPO_PUBLIC_MATTER_VOICE_RUNTIME_URL ?? "") : "";
 const TRANSCRIPT_SAVE_DELAY_MS = 800;
 const IDLE_CHECK_MS = 30_000;
+const RECONNECT_BACKOFF_MS = [500, 1_000, 2_000, 4_000, 5_000] as const;
+
+export function voiceReconnectDelayMs(attempt: number): number {
+  const index = Math.max(0, Math.min(attempt - 1, RECONNECT_BACKOFF_MS.length - 1));
+  return RECONNECT_BACKOFF_MS[index] ?? 5_000;
+}
 
 const viewOf = (runtime: VoiceRuntimeState) =>
   deriveVoiceSessionView(voiceRuntimeSessionInput(runtime));
@@ -116,11 +134,14 @@ function playVoiceHaptic(haptic: VoiceHaptic) {
       return void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   }
 }
-/** Bumped on every Start and End, so a ticket that resolves late starts nothing. */
+
+/** Monotonic client epoch; bumped on every Start, Resume and End to reject stale tickets/events. */
 let generation = 0;
 let sessionId = "";
 let answerTimer: ReturnType<typeof setTimeout> | null = null;
 let idleTimer: ReturnType<typeof setInterval> | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let connectAbort: AbortController | null = null;
 const transcriptTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const savedTurnText = new Map<number, string>();
 
@@ -132,6 +153,7 @@ function commit(runtime: VoiceRuntimeState, scope: VoiceModeScope | null = snaps
   if (haptic) playVoiceHaptic(haptic);
   if (runtime.turns !== previous.runtime.turns) scheduleTranscriptSaves();
   if (!runtime.open || runtime.paused || runtime.error !== null) clearIdleWatch();
+  if (!runtime.open || !runtime.reconnecting) clearReconnectWork();
   syncActivity();
   for (const listener of listeners) listener();
 }
@@ -143,6 +165,8 @@ let activityTimer: ReturnType<typeof setTimeout> | null = null;
 const ACTIVITY_CAPTION_EVERY_MS = 1000;
 
 function activityLabel(phase: VoiceActivityPhase, muted: boolean): string {
+  if (snapshot.runtime.reconnecting) return m(msg("Reconnecting…"));
+  if (snapshot.runtime.pendingApproval !== null) return m(msg("Needs your input"));
   if (muted && phase !== "paused" && phase !== "error") return m(msg("Muted"));
   switch (phase) {
     case "connecting":
@@ -243,25 +267,113 @@ function onRuntimeEvent(event: VoiceRuntimeEvent) {
       commit(settleVoiceAnswer(snapshot.runtime));
     }, VOICE_ANSWER_SETTLE_MS);
   }
-  // An interruption that has ended comes back by itself, as a call ending does in FaceTime.
-  if (next.resumable && !snapshot.runtime.resumable) {
-    commit(next);
-    resumeVoiceMode();
-    return;
-  }
   commit(next);
+  // On transient v2 socket loss, fetch a fresh media ticket within the 30 s lease window.
+  // System interruptions stay safely paused with explicit Resume rather than hijacking the mic.
+  if (event.type === "reconnecting" && next.reconnecting && next.reconnectDeadlineAt !== null) {
+    scheduleReconnect(next.epoch, next.reconnectAttempt, next.reconnectDeadlineAt);
+  }
 }
 
-async function connect(scope: VoiceModeScope, token: number) {
-  if (DEV_RUNTIME_URL) return startNative(DEV_RUNTIME_URL, scope);
+function clearReconnectWork() {
+  if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  connectAbort?.abort();
+  connectAbort = null;
+}
+
+function scheduleReconnect(epoch: number, attempt: number, deadlineAt: number) {
+  clearReconnectWork();
+  const remaining = deadlineAt - Date.now();
+  if (remaining <= 0) {
+    if (epoch === generation && snapshot.runtime.open) {
+      native?.stop();
+      commit(
+        reduceVoiceRuntime(
+          snapshot.runtime,
+          { type: "status", status: "idle", mode: null, reason: "expired", epoch },
+          Date.now(),
+        ),
+      );
+    }
+    return;
+  }
+  const delay = Math.min(voiceReconnectDelayMs(attempt), remaining);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    void attemptReconnect(epoch, attempt, deadlineAt);
+  }, delay);
+}
+
+async function attemptReconnect(epoch: number, attempt: number, deadlineAt: number) {
+  const scope = snapshot.scope;
+  if (
+    epoch !== generation ||
+    !scope ||
+    !snapshot.runtime.open ||
+    !snapshot.runtime.reconnecting ||
+    snapshot.runtime.paused ||
+    snapshot.runtime.micBlocked
+  ) {
+    return;
+  }
+  if (Date.now() >= deadlineAt) {
+    native?.stop();
+    commit(
+      reduceVoiceRuntime(
+        snapshot.runtime,
+        { type: "status", status: "idle", mode: null, reason: "expired", epoch },
+        Date.now(),
+      ),
+    );
+    return;
+  }
+  if (DEV_RUNTIME_URL) {
+    native?.reconnect({ url: DEV_RUNTIME_URL, epoch });
+    return;
+  }
   const prepared = voiceConnectionForScope(scope, pickVoiceConnection);
   if (!prepared) {
-    if (token === generation)
+    scheduleReconnect(epoch, attempt + 1, deadlineAt);
+    return;
+  }
+  const controller = new AbortController();
+  connectAbort = controller;
+  try {
+    const url = await voiceRuntimeSocketUrl(prepared, controller.signal);
+    if (
+      epoch !== generation ||
+      !snapshot.runtime.open ||
+      !snapshot.runtime.reconnecting ||
+      Date.now() >= deadlineAt
+    ) {
+      return;
+    }
+    native?.reconnect({ url, epoch });
+  } catch {
+    if (
+      epoch !== generation ||
+      !snapshot.runtime.open ||
+      !snapshot.runtime.reconnecting ||
+      snapshot.runtime.paused
+    ) {
+      return;
+    }
+    scheduleReconnect(epoch, attempt + 1, deadlineAt);
+  }
+}
+
+async function connect(scope: VoiceModeScope, epoch: number) {
+  if (DEV_RUNTIME_URL) return startNative(DEV_RUNTIME_URL, scope, epoch);
+  const prepared = voiceConnectionForScope(scope, pickVoiceConnection);
+  if (!prepared) {
+    if (epoch === generation)
       commit(
         reduceVoiceRuntime(
           snapshot.runtime,
           {
             type: "error",
+            epoch,
             message:
               scope.threadId === null
                 ? m(msg("Connect to a machine to use Voice Mode."))
@@ -272,17 +384,21 @@ async function connect(scope: VoiceModeScope, token: number) {
       );
     return;
   }
+  connectAbort?.abort();
+  const controller = new AbortController();
+  connectAbort = controller;
   try {
-    const url = await voiceRuntimeSocketUrl(prepared);
-    if (token !== generation) return;
-    startNative(url, scope);
+    const url = await voiceRuntimeSocketUrl(prepared, controller.signal);
+    if (epoch !== generation || !snapshot.runtime.open) return;
+    startNative(url, scope, epoch);
   } catch (error) {
-    if (token !== generation) return;
+    if (epoch !== generation || !snapshot.runtime.open) return;
     commit(
       reduceVoiceRuntime(
         snapshot.runtime,
         {
           type: "error",
+          epoch,
           message: `${m(msg("Voice Mode couldn't connect:"))} ${error instanceof Error ? error.message : String(error)}`,
         },
         Date.now(),
@@ -291,12 +407,17 @@ async function connect(scope: VoiceModeScope, token: number) {
   }
 }
 
-function startNative(url: string, scope: VoiceModeScope) {
+function startNative(url: string, scope: VoiceModeScope, epoch: number) {
   native?.start({
     url,
     mode: "handsfree",
+    voiceMode: "live",
+    endpointPreset: snapshot.runtime.endpointPreset,
+    bargeIn: true,
     activeThreadId: scope.threadId,
+    ...(scope.expectedBotId ? { expectedBotId: scope.expectedBotId } : {}),
     muted: snapshot.runtime.muted,
+    epoch,
     ...(DEV_INJECT ? { inject: DEV_INJECT } : {}),
     ...(DEV_SILENT ? { silent: true } : {}),
   });
@@ -322,6 +443,7 @@ function clearTimers() {
   if (answerTimer !== null) clearTimeout(answerTimer);
   answerTimer = null;
   clearIdleWatch();
+  clearReconnectWork();
 }
 
 const sameScope = (a: VoiceModeScope | null, b: VoiceModeScope) =>
@@ -338,30 +460,33 @@ export function startVoiceMode(scope: VoiceModeScope) {
   if (snapshot.runtime.open) endVoiceMode();
   native.prewarmOrb(currentVoiceOrbStyle());
   generation += 1;
+  const epoch = generation;
   sessionId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   savedTurnText.clear();
-  commit(openVoiceRuntime(VOICE_RUNTIME_CLOSED, Date.now()), scope);
+  commit(openVoiceRuntime(VOICE_RUNTIME_CLOSED, Date.now(), { epoch }), scope);
   startIdleWatch();
-  void connect(scope, generation);
+  void connect(scope, epoch);
 }
 
 /** Starts the session again after a pause or an error, keeping what was said. */
 export function resumeVoiceMode() {
   const scope = snapshot.scope;
   if (!native || !scope || !snapshot.runtime.open) return;
+  clearReconnectWork();
   generation += 1;
+  const epoch = generation;
   native.stop();
   // Mute is your choice, so it holds across a pause, a call and Try Again.
-  commit(openVoiceRuntime(snapshot.runtime, Date.now()));
+  commit(openVoiceRuntime(snapshot.runtime, Date.now(), { epoch }));
   startIdleWatch();
-  void connect(scope, generation);
+  void connect(scope, epoch);
 }
 
 export function endVoiceMode() {
   if (!snapshot.runtime.open) return;
   generation += 1;
-  native?.stop();
   clearTimers();
+  native?.stop();
   flushTranscriptSaves();
   commit(closeVoiceRuntime(), null);
 }
@@ -374,9 +499,33 @@ export function toggleVoiceMute() {
   commit(muteVoiceRuntime(snapshot.runtime, muted));
 }
 
+/** Stops only the current spoken reply without cancelling background work or ending the call. */
+export function stopVoiceSpeech() {
+  if (!snapshot.runtime.open) return;
+  native?.stopSpeech();
+  commit(stopVoiceSpeechState(snapshot.runtime));
+}
+
+/** Requests cancellation of a single background job by its taskId without ending the call. */
+export function cancelVoiceWork(taskId: string) {
+  if (!snapshot.runtime.open || !taskId) return;
+  native?.cancelWork(taskId);
+  commit(markVoiceWorkCancelling(snapshot.runtime, taskId));
+}
+
 export function cancelVoiceLaunch() {
   native?.cancelLaunch();
-  commit({ ...snapshot.runtime, pendingLaunch: false, launchLine: null });
+  commit({ ...snapshot.runtime, pendingLaunch: false, pendingLaunchId: null, launchLine: null });
+}
+
+/** Opens the chat owning a pending approval/question card so the user can decide on screen. */
+export function openVoiceApprovalChat(approval: {
+  readonly environmentId: string;
+  readonly threadId: string;
+}) {
+  linkToMatterPath(
+    `/threads/${encodeURIComponent(approval.environmentId)}/${encodeURIComponent(approval.threadId)}`,
+  );
 }
 
 function subscribe(listener: () => void) {

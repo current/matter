@@ -14,6 +14,7 @@ struct PlaybackEvent {
   enum Kind: UInt8 { case started, drained, stalled, flushed }
   var kind: Kind
   var turn: UInt32
+  var epoch: Int
   var at: Double
   var playedFrames: Int
   var stallMs: Double
@@ -21,7 +22,7 @@ struct PlaybackEvent {
 
 /// The reply player: a 24 kHz jitter buffer and the render function that drains it. The live
 /// engine's source node and the offline renderer call the same `render`, so prebuffering,
-/// stalls, flushes and gain ramps behave the same in tests as on the speaker.
+/// stalls, flushes, route pauses and gain ramps behave the same in tests as on the speaker.
 final class PlaybackCore: @unchecked Sendable {
   static let sampleRate = 24_000.0
   static let msPerFrame = 1000.0 / sampleRate
@@ -29,16 +30,22 @@ final class PlaybackCore: @unchecked Sendable {
   static let rampFrames: Float = 240
   static let flushFadeFrames = 120
 
+  let epoch: Int
   /// About 87 s of reply audio: TTS can run far ahead of real time.
   let ring = SampleRing(capacity: 1 << 21)
   let commands = SPSCRing<PlaybackCommand>(capacity: 256, empty: PlaybackCommand(kind: .start, turn: 0, index: 0))
-  let events = SPSCRing<PlaybackEvent>(
-    capacity: 256, empty: PlaybackEvent(kind: .started, turn: 0, at: 0, playedFrames: 0, stallMs: 0))
+  let events: SPSCRing<PlaybackEvent>
   let targetGain = AtomicFloat(1)
   let prebufferFrames = Atomic<Int>(1440)
+  /// Paused during audio route reconfiguration: holds ring readIndex and playedFrames intact.
+  let paused = Atomic<Bool>(false)
+  /// Incremented on every audio render callback so route recovery can verify the playback clock.
+  let renderTicks = Atomic<Int>(0)
   /// The turn whose audio is audible now (started, not drained or flushed), or -1.
   let playingTurn = Atomic<Int>(-1)
   let playedFrames = Atomic<Int>(0)
+  /// Epoch ms when the last turn finished playing (drain/flush), for take-turns echo-tail gating.
+  let lastPlaybackEndedAtMs = Atomic<Int64>(0)
   let outputLevel = AtomicFloat(0)
   /// Called on the render thread after events were queued; must be real-time safe.
   var eventsPosted: (() -> Void)?
@@ -58,6 +65,13 @@ final class PlaybackCore: @unchecked Sendable {
   private var gain: Float = 1
   private var rampTarget: Float = 1
   private var rampStep: Float = 0
+
+  init(epoch: Int = 0) {
+    self.epoch = epoch
+    self.events = SPSCRing<PlaybackEvent>(
+      capacity: 256,
+      empty: PlaybackEvent(kind: .started, turn: 0, epoch: epoch, at: 0, playedFrames: 0, stallMs: 0))
+  }
 
   // MARK: Control thread
 
@@ -86,6 +100,9 @@ final class PlaybackCore: @unchecked Sendable {
   // MARK: Render thread (no allocation, no locks)
 
   func render(_ out: UnsafeMutablePointer<Float>, frames: Int, hostTime: UInt64?) {
+    let ticks = renderTicks.load(ordering: .relaxed)
+    renderTicks.store(ticks &+ 1, ordering: .relaxed)
+
     let startMs: Double
     if let virtualStartMs {
       startMs = virtualStartMs + Double(renderedFrames) * PlaybackCore.msPerFrame
@@ -126,7 +143,7 @@ final class PlaybackCore: @unchecked Sendable {
             // Cut short while dry: still report the stall, up to the flush.
             posted = post(.stalled, turn, stalledAt, stallMs: startMs - stalledAt) || posted
           }
-          if started && !rebuffering && !cutShort {
+          if started && !rebuffering && !cutShort && !paused.load(ordering: .relaxed) {
             // Fade what this cycle would have played over 5 ms instead of clicking.
             var r = ring.readIndex.load(ordering: .relaxed)
             let available = ring.writeIndex.load(ordering: .acquiring) - r
@@ -144,14 +161,19 @@ final class PlaybackCore: @unchecked Sendable {
           cutShort = true
           active = false
           playingTurn.store(-1, ordering: .relaxed)
+          lastPlaybackEndedAtMs.store(Int64(startMs + Double(written) * PlaybackCore.msPerFrame), ordering: .relaxed)
           playedFrames.store(played, ordering: .relaxed)
+          targetGain.store(1)
+          gain = 1
+          rampTarget = 1
+          rampStep = 0
         }
         let flushedPlayed = command.turn == turn ? played : 0
         posted = post(.flushed, command.turn, startMs + Double(written) * PlaybackCore.msPerFrame, played: flushedPlayed) || posted
       }
     }
 
-    if cutShort || !active {
+    if cutShort || !active || paused.load(ordering: .relaxed) {
       fill(out, from: written, to: frames, level: 0)
       if posted { eventsPosted?() }
       return
@@ -220,6 +242,8 @@ final class PlaybackCore: @unchecked Sendable {
   private func finish(at: Double) -> Bool {
     active = false
     playingTurn.store(-1, ordering: .relaxed)
+    lastPlaybackEndedAtMs.store(Int64(at), ordering: .relaxed)
+    targetGain.store(1)
     return post(.drained, turn, at)
   }
 
@@ -231,7 +255,8 @@ final class PlaybackCore: @unchecked Sendable {
   private func post(
     _ kind: PlaybackEvent.Kind, _ turn: UInt32, _ at: Double, stallMs: Double = 0, played: Int? = nil
   ) -> Bool {
-    events.push(PlaybackEvent(kind: kind, turn: turn, at: at, playedFrames: played ?? self.played, stallMs: stallMs))
+    events.push(
+      PlaybackEvent(kind: kind, turn: turn, epoch: epoch, at: at, playedFrames: played ?? self.played, stallMs: stallMs))
     return true
   }
 }

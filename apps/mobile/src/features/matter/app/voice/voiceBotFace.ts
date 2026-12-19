@@ -69,7 +69,8 @@ export function voiceBotFaceState(snapshot: VoiceModeSnapshot): VoiceBotFaceStat
   if (view.state === "error" || view.state === "no-permission") return "error";
   if (runtime.status === "connecting") return "connecting";
   if (view.state === "speaking" || (view.state === "tool" && view.speaking)) return "speaking";
-  if (view.state === "thinking" || view.state === "tool") return "thinking";
+  if (view.state === "thinking" || view.state === "tool" || view.state === "approval")
+    return "thinking";
   if (view.muted) return "muted";
   if (view.state === "user-speaking") return "hearing";
   return "listening";

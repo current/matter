@@ -1,3 +1,4 @@
+import type { VoiceRuntimeWorkItem } from "@t3tools/client-runtime/matter/voice-runtime";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
@@ -15,15 +16,18 @@ import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import type { VoiceSessionView } from "../../../../../../../matter/voice-assistant/voiceSessionView";
 import { useChatGround } from "../chat/chatColors";
+import { selectionHaptic, tapHaptic } from "../ui/haptics";
 import { usePressScale } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MText, type MTextProps } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import { selectionHaptic, tapHaptic } from "../ui/haptics";
 import {
   cancelVoiceLaunch,
+  cancelVoiceWork,
   endVoiceMode,
+  openVoiceApprovalChat,
   resumeVoiceMode,
+  stopVoiceSpeech,
   toggleVoiceMute,
   type VoiceModeSnapshot,
 } from "./voiceModeStore";
@@ -122,14 +126,24 @@ export function useVoiceStateLabel(snapshot: VoiceModeSnapshot): string {
   const gt = useGT();
   const { view, runtime } = snapshot;
   if (runtime.paused) {
-    return runtime.pausedBy === "interruption" ? gt`Paused for a call` : gt`Paused`;
+    if (runtime.pausedBy === "interruption") {
+      return runtime.resumable ? gt`Call ended · Tap Resume` : gt`Paused for a call`;
+    }
+    return gt`Paused`;
   }
+  if (runtime.reconnecting) return gt`Reconnecting…`;
   if (runtime.status === "connecting" && view.state !== "error") return gt`Connecting…`;
+  if (runtime.idleWarning && view.state === "listening") return gt`Ending soon due to inactivity`;
+  if (runtime.audioGapMs > 0 && view.state === "listening" && !view.muted) {
+    return gt`Some audio was missed while reconnecting`;
+  }
   switch (view.state) {
     case "no-permission":
       return gt`Matter can't use the microphone`;
     case "error":
       return view.detail ?? gt`Voice Mode stopped`;
+    case "approval":
+      return gt`Needs your input`;
     case "tool":
       return view.pendingLaunch
         ? view.launchTarget
@@ -154,10 +168,14 @@ function labelNeeded(snapshot: VoiceModeSnapshot): boolean {
   const { view, runtime } = snapshot;
   return (
     runtime.paused ||
+    runtime.reconnecting ||
+    runtime.idleWarning ||
+    runtime.audioGapMs > 0 ||
     runtime.status === "connecting" ||
     view.muted ||
     view.state === "error" ||
     view.state === "no-permission" ||
+    view.state === "approval" ||
     view.pendingLaunch
   );
 }
@@ -166,7 +184,12 @@ function labelNeeded(snapshot: VoiceModeSnapshot): boolean {
 export function voiceStateHasAction(snapshot: VoiceModeSnapshot): boolean {
   const { view, runtime } = snapshot;
   return (
-    runtime.paused || view.state === "no-permission" || view.state === "error" || view.pendingLaunch
+    runtime.paused ||
+    view.state === "no-permission" ||
+    view.state === "error" ||
+    view.state === "approval" ||
+    view.pendingLaunch ||
+    (!runtime.reconnecting && view.state === "speaking")
   );
 }
 
@@ -176,19 +199,27 @@ export function voiceOrbStill(snapshot: VoiceModeSnapshot): boolean {
   return runtime.paused || view.state === "error" || view.state === "no-permission";
 }
 
-/** The one thing a state asks of you (Resume, Try Again, Open Settings, Cancel), as a capsule. */
+/**
+ * The one thing a state asks of you (Resume, Try Again, Open Settings, Open chat, Cancel, Stop
+ * speaking), as a capsule. Stop speaking never cancels background work or ends the call.
+ */
 export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }) {
   const gt = useGT();
   const { view, runtime } = props.snapshot;
+  const approval = runtime.pendingApproval;
   const action = runtime.paused
     ? { label: gt`Resume`, run: resumeVoiceMode }
     : view.state === "no-permission"
       ? { label: gt`Open Settings`, run: () => void Linking.openSettings() }
       : view.state === "error"
         ? { label: gt`Try Again`, run: resumeVoiceMode }
-        : view.pendingLaunch
-          ? { label: gt`Cancel`, run: cancelVoiceLaunch }
-          : null;
+        : view.state === "approval" && approval
+          ? { label: gt`Open chat`, run: () => openVoiceApprovalChat(approval) }
+          : view.pendingLaunch
+            ? { label: gt`Cancel`, run: cancelVoiceLaunch }
+            : !runtime.reconnecting && view.state === "speaking"
+              ? { label: gt`Stop speaking`, run: stopVoiceSpeech }
+              : null;
   if (!action) return null;
   return (
     <Pressable
@@ -204,6 +235,81 @@ export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }
         {action.label}
       </MText>
     </Pressable>
+  );
+}
+
+/**
+ * Compact tray of active/recent background jobs with independent per-job cancellation (`taskId`)
+ * and chat-open for approval/question cards. Shown only while work items exist.
+ */
+export function VoiceWorkTray(props: { readonly items: ReadonlyArray<VoiceRuntimeWorkItem> }) {
+  const gt = useGT();
+  if (props.items.length === 0) return null;
+  const visible = props.items.slice(-3);
+  return (
+    <View style={styles.workTray}>
+      {visible.map((item) => {
+        const canCancel = item.status === "queued" || item.status === "running";
+        const needsInput = item.status === "needsInput";
+        const statusLabel =
+          item.status === "queued"
+            ? gt`Queued`
+            : item.status === "running"
+              ? gt`Running`
+              : item.status === "needsInput"
+                ? gt`Needs input`
+                : item.status === "cancelling"
+                  ? gt`Stopping…`
+                  : item.status === "cancelled"
+                    ? gt`Cancelled`
+                    : item.status === "completed"
+                      ? gt`Done`
+                      : gt`Failed`;
+        return (
+          <View key={item.taskId} style={styles.workRow}>
+            <View style={styles.workCopy}>
+              <MText variant="footnote" weight="600" color="label" numberOfLines={1}>
+                {statusLabel}
+              </MText>
+              {item.summary ? (
+                <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
+                  {item.summary}
+                </MText>
+              ) : null}
+            </View>
+            {needsInput ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Open chat`}
+                onPress={() => {
+                  tapHaptic();
+                  openVoiceApprovalChat(item);
+                }}
+                style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <MText variant="footnote" weight="600" color="label">
+                  {gt`Open chat`}
+                </MText>
+              </Pressable>
+            ) : canCancel ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Cancel task`}
+                onPress={() => {
+                  tapHaptic();
+                  cancelVoiceWork(item.taskId);
+                }}
+                style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <MText variant="footnote" weight="600" color="label">
+                  {gt`Cancel`}
+                </MText>
+              </Pressable>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -324,7 +430,12 @@ export function VoiceCaption(props: {
   const height = useLinesHeight(props.lines, variant);
   const { view } = props;
   const yours = view.state === "user-speaking" || view.state === "thinking";
-  const text = yours ? view.userCaption : view.assistantCaption;
+  const text =
+    view.state === "approval"
+      ? (view.detail ?? "")
+      : yours
+        ? view.userCaption
+        : view.assistantCaption;
   return (
     <FollowingScroll height={height} empty={!text} ground={props.ground ?? "page"}>
       {text ? (
@@ -451,6 +562,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: MatterColors.fill,
+  },
+  workTray: {
+    alignSelf: "stretch",
+    gap: 6,
+    paddingTop: 4,
+  },
+  workRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: MatterColors.fill,
+  },
+  workCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  workChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    backgroundColor: MatterColors.groupedCell,
   },
   stateLine: { alignItems: "center", justifyContent: "flex-start", gap: 2, overflow: "hidden" },
   fill: { flex: 1, alignSelf: "stretch" },

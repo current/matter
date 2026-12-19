@@ -15,6 +15,7 @@ import {
   VoiceMuteButton,
   VoiceStateAction,
   VoiceStateLine,
+  VoiceWorkTray,
   useLinesHeight,
   voiceOrbStill,
   voiceStateHasAction,
@@ -144,6 +145,7 @@ function StageBody(props: {
           <VoiceCaption view={snapshot.view} lines={2} variant="callout" ground="chat" />
         )}
       </View>
+      <VoiceWorkTray items={snapshot.runtime.workItems} />
     </Animated.View>
   );
 }

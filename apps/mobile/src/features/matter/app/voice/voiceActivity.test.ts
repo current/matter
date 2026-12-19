@@ -10,28 +10,41 @@ const content = (
   extra: {
     status?: string;
     paused?: boolean;
+    reconnecting?: boolean;
     muted?: boolean;
+    detail?: string | null;
     userCaption?: string;
     assistantCaption?: string;
   } = {},
 ) =>
   voiceActivityContent(
-    { status: extra.status ?? "listening", paused: extra.paused ?? false } as Runtime,
+    {
+      status: extra.status ?? "listening",
+      paused: extra.paused ?? false,
+      reconnecting: extra.reconnecting ?? false,
+    } as Runtime,
     {
       state,
       muted: extra.muted ?? false,
+      detail: extra.detail ?? null,
       userCaption: extra.userCaption ?? "",
       assistantCaption: extra.assistantCaption ?? "",
     } as View,
   );
 
 describe("voice Live Activity content", () => {
-  it("names the phase the island shows", () => {
+  it("names the phase the island shows including reconnecting and approval", () => {
     expect(content("listening", { status: "connecting" }).phase).toBe("connecting");
+    expect(content("listening", { reconnecting: true }).phase).toBe("connecting");
     expect(content("user-speaking").phase).toBe("hearing");
     expect(content("thinking").phase).toBe("thinking");
     expect(content("speaking").phase).toBe("speaking");
     expect(content("tool").phase).toBe("working");
+    expect(content("approval", { detail: "Approve deploy?" })).toMatchObject({
+      phase: "working",
+      caption: "Approve deploy?",
+      captionIsYours: false,
+    });
     expect(content("no-permission").phase).toBe("error");
     expect(content("speaking", { paused: true }).phase).toBe("paused");
   });
