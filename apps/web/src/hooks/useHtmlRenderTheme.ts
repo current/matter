@@ -5,6 +5,7 @@ import { Atom } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
 
 import { appearanceFontStack } from "../appearanceFonts";
+import { matterUiFontDefinition, useMatterUiFont } from "../matterUiFont";
 import { environmentPresentations } from "../state/presentation";
 import { previewEnvironment } from "../state/preview";
 import {
@@ -40,15 +41,17 @@ export function useHtmlRenderTheme() {
     () => resolveActiveThemeColors(theme, themeHalves, resolvedTheme),
     () => getStandardThemeColors(resolvedTheme),
   );
-  const sans = useClientSettings((settings) => settings.fontFamilySans);
+  const [uiFont] = useMatterUiFont();
   const mono = useClientSettings((settings) => settings.fontFamilyCode);
+  const sans =
+    uiFont === "system" ? HTML_RENDER_DEFAULT_FONTS.sans : matterUiFontDefinition(uiFont).stack;
   return htmlRenderTheme(
     Object.fromEntries(
       Object.entries(colors).map(([role, color]) => [role, themeColorToHex(color) ?? color]),
     ) as typeof colors,
     resolvedTheme,
     {
-      sans: appearanceFontStack(sans, HTML_RENDER_DEFAULT_FONTS.sans),
+      sans,
       mono: appearanceFontStack(mono, HTML_RENDER_DEFAULT_FONTS.mono),
     },
   );

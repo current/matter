@@ -28,8 +28,10 @@ import {
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../../appearanceFonts";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { MatterUiFontSetting } from "./MatterUiFontSetting";
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
 import { discoverInstalledFonts, FontFamilyPicker, useFontEnumeration } from "./FontFamilyPicker";
+import { matterUiFontDefinition, useMatterUiFont } from "../../matterUiFont";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import {
@@ -58,14 +60,53 @@ function resolveFontDefaultFamilies() {
 
 function useFontDefaultFamilies() {
   const gt = useGT();
-  const settings = useScopedSettings();
+  const [uiFont] = useMatterUiFont();
   const [defaults] = useState(resolveFontDefaultFamilies);
   const sans = defaults.sans ?? gt`System default`;
   return {
     sans,
     code: defaults.code ?? gt`System monospace`,
-    interfaceFamily: settings.fontFamilySans.trim() || sans,
+    interfaceFamily: uiFont === "system" ? sans : matterUiFontDefinition(uiFont).name,
   };
+}
+
+function FontSizeSelect({
+  size,
+}: {
+  readonly size: {
+    label: string;
+    min: number;
+    max: number;
+    value: number;
+    defaultValue: number;
+    onChange: (v: number) => void;
+  };
+}) {
+  return (
+    <Select
+      value={String(size.value)}
+      onValueChange={(next) => {
+        if (typeof next !== "string") return;
+        const parsed = Number(next);
+        if (Number.isInteger(parsed) && parsed >= size.min && parsed <= size.max) {
+          size.onChange(parsed);
+        }
+      }}
+    >
+      <SelectTrigger size="sm" className="w-22 shrink-0" aria-label={size.label}>
+        <SelectValue>{size.value} px</SelectValue>
+      </SelectTrigger>
+      <SelectPopup align="end" alignItemWithTrigger={false}>
+        {Array.from({ length: size.max - size.min + 1 }, (_, index) => size.min + index).map(
+          (px) => (
+            <SelectItem hideIndicator key={px} value={String(px)}>
+              {px} px
+            </SelectItem>
+          ),
+        )}
+      </SelectPopup>
+    </Select>
+  );
 }
 
 function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
@@ -73,32 +114,32 @@ function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const defaults = useFontDefaultFamilies();
   return (
-    <FontFamilySettingsRow
+    <MatterUiFontSetting
       {...searchableSetting("interface-font")}
       resetLabel={gt`Reset interface font to default`}
-      description={gt`Everything outside code blocks and the terminal.`}
-      defaultFamily={defaults.sans}
-      defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilySans}
-      value={settings.fontFamilySans}
-      onValueChange={(fontFamilySans) => updateSettings({ fontFamilySans })}
-      onReset={() =>
+      hasExtraChanges={settings.fontSizeInterface !== DEFAULT_UNIFIED_SETTINGS.fontSizeInterface}
+      onResetExtra={() =>
         updateSettings({
           fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
           fontSizeInterface: DEFAULT_UNIFIED_SETTINGS.fontSizeInterface,
         })
       }
-      size={{
-        label: gt`Interface font size`,
-        min: MIN_INTERFACE_FONT_SIZE,
-        max: MAX_INTERFACE_FONT_SIZE,
-        value: settings.fontSizeInterface,
-        defaultValue: DEFAULT_UNIFIED_SETTINGS.fontSizeInterface,
-        onChange: (fontSizeInterface) => updateSettings({ fontSizeInterface }),
-      }}
-      {...(preview !== undefined ? { preview } : {})}
-    />
+      control={
+        <FontSizeSelect
+          size={{
+            label: gt`Interface font size`,
+            min: MIN_INTERFACE_FONT_SIZE,
+            max: MAX_INTERFACE_FONT_SIZE,
+            value: settings.fontSizeInterface,
+            defaultValue: DEFAULT_UNIFIED_SETTINGS.fontSizeInterface,
+            onChange: (fontSizeInterface) => updateSettings({ fontSizeInterface }),
+          }}
+        />
+      }
+    >
+      {preview}
+    </MatterUiFontSetting>
   );
 }
 
@@ -540,29 +581,7 @@ function FontFamilySettingsRow({
   const control = (
     <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto @min-[32rem]/settings-row:flex-nowrap">
       <div className="min-w-36 flex-1 sm:w-44 sm:flex-none">{familyControl}</div>
-      <Select
-        value={String(size.value)}
-        onValueChange={(next) => {
-          if (typeof next !== "string") return;
-          const parsed = Number(next);
-          if (Number.isInteger(parsed) && parsed >= size.min && parsed <= size.max) {
-            size.onChange(parsed);
-          }
-        }}
-      >
-        <SelectTrigger size="sm" className="w-22 shrink-0" aria-label={size.label}>
-          <SelectValue>{size.value} px</SelectValue>
-        </SelectTrigger>
-        <SelectPopup align="end" alignItemWithTrigger={false}>
-          {Array.from({ length: size.max - size.min + 1 }, (_, index) => size.min + index).map(
-            (px) => (
-              <SelectItem hideIndicator key={px} value={String(px)}>
-                {px} px
-              </SelectItem>
-            ),
-          )}
-        </SelectPopup>
-      </Select>
+      <FontSizeSelect size={size} />
     </div>
   );
   return (

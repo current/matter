@@ -33,6 +33,7 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
+import { useMatterUiFont } from "../../matterUiFont";
 import { useProjects } from "../../state/entities";
 import { useProjectIconFallbacks } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
@@ -112,7 +113,7 @@ export const ChatHeader = memo(function ChatHeader({
       : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
     : undefined;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
-  const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
+  const [interfaceFont] = useMatterUiFont();
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
   const [collapseParentTitle, setCollapseParentTitle] = useState(false);
   const activeThreadRef = scopeThreadRef(activeThreadEnvironmentId, activeThreadId);

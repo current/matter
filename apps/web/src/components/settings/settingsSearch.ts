@@ -608,7 +608,9 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "interface-font",
     title: msg("Interface font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size system sans")],
+    searchTerms: [
+      msg("typography ui font family size system sans geist inter ibm plex sans berkeley mono"),
+    ],
   },
   {
     id: "prompt-font",

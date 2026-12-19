@@ -69,6 +69,15 @@ export interface AppearanceFontPreferences {
   readonly separate: boolean;
 }
 
+export function applyListMarkerSans(root: HTMLElement, fontStack: string): void {
+  const markerWidth = probeWidth(fontStack, LIST_MARKER_PROBE_TEXT);
+  if (markerWidth === null) {
+    root.style.removeProperty("--list-marker-sans");
+  } else {
+    root.style.setProperty("--list-marker-sans", `${(markerWidth / PROBE_FONT_SIZE).toFixed(3)}em`);
+  }
+}
+
 /** Interface size sets the root; prompt and code use pixels to avoid double scaling. */
 export function applyAppearanceFontVariables(
   root: HTMLElement,
@@ -88,15 +97,7 @@ export function applyAppearanceFontVariables(
     }
   }
 
-  const markerWidth = probeWidth(
-    appearanceFontStack(preferences.sans, DEFAULT_SANS_FONT_STACK),
-    LIST_MARKER_PROBE_TEXT,
-  );
-  if (markerWidth === null) {
-    root.style.removeProperty("--list-marker-sans");
-  } else {
-    root.style.setProperty("--list-marker-sans", `${(markerWidth / PROBE_FONT_SIZE).toFixed(3)}em`);
-  }
+  applyListMarkerSans(root, appearanceFontStack(preferences.sans, DEFAULT_SANS_FONT_STACK));
 
   root.style.fontSize = `${clampInterfaceFontSize(preferences.sizeInterface)}px`;
   root.style.setProperty(

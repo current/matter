@@ -1,5 +1,6 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { CheckIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -11,6 +12,7 @@ import {
   loadMatterUiFont,
   MATTER_UI_FONTS,
   MatterUiFont,
+  matterUiFontLocalFamilies,
   type MatterUiFontDefinition,
   SYSTEM_STAND_IN,
   useMatterUiFont,
@@ -30,8 +32,28 @@ function isInstalled(family: string): boolean {
   return installed;
 }
 
-/** Settings → Appearance: the interface typeface, saved on this device. */
-export function MatterUiFontSetting() {
+export interface MatterUiFontSettingProps {
+  readonly id?: string;
+  readonly title?: string;
+  readonly description?: string;
+  readonly control?: ReactNode;
+  readonly hasExtraChanges?: boolean;
+  readonly resetLabel?: string;
+  readonly onResetExtra?: () => void;
+  readonly children?: ReactNode;
+}
+
+/** Settings → Appearance → Typography: the interface typeface, saved on this device. */
+export function MatterUiFontSetting({
+  id = "matter-ui-font",
+  title,
+  description,
+  control,
+  hasExtraChanges = false,
+  resetLabel,
+  onResetExtra,
+  children,
+}: MatterUiFontSettingProps = {}) {
   const gt = useGT();
   const [font, setFont] = useMatterUiFont();
 
@@ -40,19 +62,26 @@ export function MatterUiFontSetting() {
     for (const definition of MATTER_UI_FONTS) void loadMatterUiFont(definition.id);
   }, []);
 
+  const canReset = font !== DEFAULT_MATTER_UI_FONT || hasExtraChanges;
+
   return (
     <SettingsRow
-      id="matter-ui-font"
-      title={gt`UI font`}
-      description={gt`The typeface for the whole interface. Code keeps the code font. Licensed faces are used when installed, otherwise a bundled open stand-in.`}
+      id={id}
+      title={title ?? gt`UI font`}
+      description={
+        description ??
+        gt`The typeface for the whole interface. Code keeps the code font. Licensed faces are used when installed, otherwise a bundled open stand-in.`
+      }
       devicePreference
+      control={control}
       resetAction={
-        font !== DEFAULT_MATTER_UI_FONT ? (
+        canReset ? (
           <SettingResetButton
-            ariaLabel={gt`Reset UI font to default`}
+            ariaLabel={resetLabel ?? gt`Reset UI font to default`}
             onClick={() => {
               applyMatterUiFont(document.documentElement, DEFAULT_MATTER_UI_FONT);
               setFont(DEFAULT_MATTER_UI_FONT);
+              onResetExtra?.();
             }}
           />
         ) : null
@@ -60,7 +89,7 @@ export function MatterUiFontSetting() {
     >
       <div className="pt-3 pb-2">
         <RadioGroup
-          aria-label={gt`UI font`}
+          aria-label={title ?? gt`UI font`}
           value={font}
           onValueChange={(value) => {
             if (!isMatterUiFont(value)) return;
@@ -75,13 +104,14 @@ export function MatterUiFontSetting() {
           ))}
         </RadioGroup>
       </div>
+      {children}
     </SettingsRow>
   );
 }
 
 function MatterUiFontTile({ definition }: { readonly definition: MatterUiFontDefinition }) {
   const gt = useGT();
-  const installed = definition.localFamily !== undefined && isInstalled(definition.localFamily);
+  const installed = matterUiFontLocalFamilies(definition).some(isInstalled);
   // Without the licensed face this pick renders exactly like the default, so it can't be picked.
   const unavailable = definition.standIn === SYSTEM_STAND_IN && !installed;
   const standInNote =

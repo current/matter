@@ -1,6 +1,7 @@
 /* oxlint-disable react/no-array-index-key -- Positions identify source rows and columns. */
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useMatterUiFont } from "~/matterUiFont";
 import { observeResize } from "~/lib/observeResize";
 import { PREVIEW_PAGE_ROWS } from "./largeTextProtocol";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -364,9 +365,9 @@ function ScaledRows(
     heights: ReadonlyMap<number, number>;
   }>({ key: "", heights: new Map() });
   const [, setRowMeasureTick] = useState(0);
-  const typographyKey = useClientSettings(
-    (settings) => `${settings.fontFamilySans}:${settings.fontSizeInterface}`,
-  );
+  const [uiFont] = useMatterUiFont();
+  const fontSizeInterface = useClientSettings((settings) => settings.fontSizeInterface);
+  const typographyKey = `${uiFont}:${fontSizeInterface}`;
   const [layout, setLayout] = useState({ offset: 0, height: 0, rowHeight: 29 });
   const [top, setTop] = useState(0);
   const pendingReveal = useRef<PendingReveal | null>(null);

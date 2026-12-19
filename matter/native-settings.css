@@ -243,7 +243,7 @@ html[data-matter-native]
 html[data-matter-native]
   [data-mla-settings]
   [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(:first-child, #matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width) {
+  > :is(:first-child, #matter-ai-status, #matter-scroll-fade, #chat-width) {
   border-radius: 13px 13px 0 0;
   background-image: none;
   box-shadow:
@@ -254,19 +254,13 @@ html[data-matter-native]
 html[data-matter-native]
   [data-mla-settings]
   [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(#matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width) {
+  > :is(#matter-ai-status, #matter-scroll-fade, #chat-width) {
   margin-top: 20px;
 }
 html[data-matter-native]
   [data-mla-settings]
   [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(
-    :last-child,
-    :has(+ #matter-ui-font),
-    :has(+ #matter-ai-status),
-    :has(+ #matter-scroll-fade),
-    :has(+ #chat-width)
-  ) {
+  > :is(:last-child, :has(+ #matter-ai-status), :has(+ #matter-scroll-fade), :has(+ #chat-width)) {
   border-radius: 0 0 13px 13px;
   box-shadow:
     inset 1px 0 var(--mla-card-line),
@@ -277,9 +271,8 @@ html[data-matter-native]
 html[data-matter-native]
   [data-mla-settings]
   [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(#matter-ui-font, #matter-ai-status, #matter-scroll-fade, #chat-width):is(
+  > :is(#matter-ai-status, #matter-scroll-fade, #chat-width):is(
     :last-child,
-    :has(+ #matter-ui-font),
     :has(+ #matter-ai-status),
     :has(+ #matter-scroll-fade),
     :has(+ #chat-width)

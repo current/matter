@@ -1,6 +1,10 @@
 import * as Schema from "effect/Schema";
 
-import { DEFAULT_CODE_FONT_STACK, DEFAULT_SANS_FONT_STACK } from "./appearanceFonts";
+import {
+  applyListMarkerSans,
+  DEFAULT_CODE_FONT_STACK,
+  DEFAULT_SANS_FONT_STACK,
+} from "./appearanceFonts";
 import {
   readLocalStorageValue,
   subscribeLocalStorageKey,
@@ -37,6 +41,8 @@ export interface MatterUiFontDefinition {
   readonly stack: string;
   /** The licensed face, used first when it is installed on this machine. */
   readonly localFamily?: string;
+  /** Alternate installed family names for the licensed face (e.g. Berkeley Mono v2 "TX-02"). */
+  readonly alternateLocalFamilies?: readonly string[];
   /** The bundled open face used when the licensed one is not installed. */
   readonly standIn?: string;
   readonly mono?: boolean;
@@ -112,6 +118,7 @@ export const MATTER_UI_FONTS: readonly MatterUiFontDefinition[] = [
     name: "Berkeley Mono as UI",
     usedBy: "Amp",
     localFamily: "Berkeley Mono",
+    alternateLocalFamilies: ["TX-02"],
     standIn: "Commit Mono",
     mono: true,
     stack: `"Berkeley Mono", "TX-02", "Commit Mono", ${DEFAULT_CODE_FONT_STACK}`,
@@ -124,9 +131,17 @@ export function matterUiFontDefinition(id: MatterUiFont): MatterUiFontDefinition
   return FONTS_BY_ID.get(id) ?? MATTER_UI_FONTS[0]!;
 }
 
+export function matterUiFontLocalFamilies(definition: MatterUiFontDefinition): readonly string[] {
+  if (definition.localFamily === undefined) return definition.alternateLocalFamilies ?? [];
+  return definition.alternateLocalFamilies
+    ? [definition.localFamily, ...definition.alternateLocalFamilies]
+    : [definition.localFamily];
+}
+
 // Each bundled face is its own chunk, fetched only once that font is picked or previewed.
 export const MATTER_UI_FONT_LOADERS: Partial<Record<MatterUiFont, () => Promise<unknown>>> = {
   geist: () => import("@fontsource-variable/geist/index.css"),
+  inter: () => import("@fontsource-variable/inter/index.css"),
   "ibm-plex-sans": () =>
     Promise.all([
       import("@fontsource/ibm-plex-sans/400.css"),
@@ -153,30 +168,52 @@ export function loadMatterUiFont(id: MatterUiFont): Promise<unknown> {
   const existing = loadedFonts.get(id);
   if (existing) return existing;
   const loader = MATTER_UI_FONT_LOADERS[id];
-  const pending = loader ? loader().catch(() => undefined) : Promise.resolve();
+  if (!loader) return Promise.resolve();
+  const pending = loader().catch(() => {
+    loadedFonts.delete(id);
+    return undefined;
+  });
   loadedFonts.set(id, pending);
   return pending;
 }
 
 const STYLE_ELEMENT_ID = "matter-ui-font";
+const applyGenerations = new WeakMap<Document, number>();
+
+export function syncMatterUiFontListMarker(root: HTMLElement = document.documentElement): void {
+  applyListMarkerSans(root, matterUiFontDefinition(readMatterUiFont()).stack);
+}
 
 /**
- * A stylesheet rule rather than an inline property: appInit owns the inline `--font-sans`
- * (Typography's custom interface font) and clears it, and an explicit pick here should win.
+ * Applies the selected Matter UI font as the sole owner of `--font-sans`.
+ * Removes any legacy inline `--font-sans` so picking `system` genuinely restores
+ * `DEFAULT_SANS_FONT_STACK` instead of exposing a stale client setting.
  */
 export function applyMatterUiFont(root: HTMLElement, id: MatterUiFont): void {
   const doc = root.ownerDocument;
+  const generation = (applyGenerations.get(doc) ?? 0) + 1;
+  applyGenerations.set(doc, generation);
+
+  root.style.removeProperty("--font-sans");
   const existing = doc.getElementById(STYLE_ELEMENT_ID);
   if (id === "system") {
     delete root.dataset.matterUiFont;
     existing?.remove();
+    applyListMarkerSans(root, DEFAULT_SANS_FONT_STACK);
     return;
   }
-  void loadMatterUiFont(id);
+  const { stack } = matterUiFontDefinition(id);
   root.dataset.matterUiFont = id;
   const style = existing ?? doc.head.appendChild(doc.createElement("style"));
   style.id = STYLE_ELEMENT_ID;
-  style.textContent = `:root { --font-sans: ${matterUiFontDefinition(id).stack} !important; }`;
+  style.textContent = `:root { --font-sans: ${stack} !important; }`;
+  applyListMarkerSans(root, stack);
+  void loadMatterUiFont(id).then(async () => {
+    await doc.fonts.ready;
+    if (applyGenerations.get(doc) === generation) {
+      applyListMarkerSans(root, stack);
+    }
+  });
 }
 
 export function readMatterUiFont(): MatterUiFont {

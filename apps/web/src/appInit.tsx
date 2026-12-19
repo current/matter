@@ -12,6 +12,7 @@ import { getMessages, msg, onLocaleChange } from "gt-react";
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyMatterShellAppearance } from "./matterShellAppearance";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
+import { syncMatterUiFontListMarker } from "./matterUiFont";
 import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { startBrowserProfileReporting } from "./browser/BrowserProfileReporter";
 import { startPreviewTitleRecording } from "./browserHistoryStore";
@@ -112,7 +113,7 @@ function startClientAppearance(): void {
       applyMatterShellAppearance(root, settings);
     }
     if (
-      previous?.fontFamilySans !== settings.fontFamilySans ||
+      previous === null ||
       previous.fontFamilyCode !== settings.fontFamilyCode ||
       previous.fontFamilyComposer !== settings.fontFamilyComposer ||
       previous.fontSizeInterface !== settings.fontSizeInterface ||
@@ -122,7 +123,8 @@ function startClientAppearance(): void {
       previousSeparateFonts !== separateFonts
     ) {
       applyAppearanceFontVariables(root, {
-        sans: settings.fontFamilySans,
+        // Matter owns `--font-sans` via MatterUiFontSetting; ignore legacy `fontFamilySans`.
+        sans: "",
         code: settings.fontFamilyCode,
         composer: settings.fontFamilyComposer,
         sizeInterface: settings.fontSizeInterface,
@@ -131,6 +133,7 @@ function startClientAppearance(): void {
         smoothing: settings.fontSmoothing,
         separate: separateFonts,
       });
+      syncMatterUiFontListMarker(root);
     }
   };
   subscribeClientSettings(apply);

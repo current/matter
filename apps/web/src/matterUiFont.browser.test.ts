@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import "~/index.css";
-import { DEFAULT_CODE_FONT_STACK, DEFAULT_SANS_FONT_STACK } from "./appearanceFonts";
+import {
+  applyAppearanceFontVariables,
+  DEFAULT_CODE_FONT_STACK,
+  DEFAULT_SANS_FONT_STACK,
+} from "./appearanceFonts";
 import { writeLocalStorageValue } from "./hooks/useLocalStorage";
 import {
   applyMatterUiFont,
@@ -13,6 +17,7 @@ import {
   matterUiFontDefinition,
   readMatterUiFont,
   startMatterUiFont,
+  syncMatterUiFontListMarker,
   SYSTEM_STAND_IN,
 } from "./matterUiFont";
 
@@ -26,6 +31,7 @@ function fontScope(): Disposable {
       localStorage.removeItem(MATTER_UI_FONT_STORAGE_KEY);
       applyMatterUiFont(root, DEFAULT_MATTER_UI_FONT);
       root.style.removeProperty("--font-sans");
+      root.style.removeProperty("--list-marker-sans");
     },
   };
 }
@@ -46,11 +52,12 @@ describe("Matter UI font", () => {
     );
   });
 
-  it("loads every bundled stand-in as its own font-face", async () => {
+  it("loads every bundled font and stand-in as its own font-face", async () => {
     await Promise.all(Object.values(MATTER_UI_FONT_LOADERS).map((load) => load()));
     const families = new Set([...document.fonts].map((face) => face.family.replaceAll('"', "")));
     for (const family of [
       "Geist Variable",
+      "Inter Variable",
       "IBM Plex Sans",
       "Figtree Variable",
       "Source Sans 3 Variable",
@@ -62,25 +69,51 @@ describe("Matter UI font", () => {
     }
   });
 
-  it("keeps the default free: no loader, no attribute, no override", () => {
+  it("keeps the system face free of loaders, attributes, and stylesheet overrides", () => {
     using _scope = fontScope();
     expect(MATTER_UI_FONT_LOADERS.system).toBeUndefined();
-    expect(MATTER_UI_FONT_LOADERS.inter).toBeUndefined();
     expect(MATTER_UI_FONT_LOADERS["sf-pro-text"]).toBeUndefined();
+    expect(MATTER_UI_FONT_LOADERS.inter).toBeTypeOf("function");
     applyMatterUiFont(root, "system");
     expect(root.dataset.matterUiFont).toBeUndefined();
     expect(document.getElementById("matter-ui-font")).toBeNull();
   });
 
-  it("overrides the interface font, even over Typography's inline custom font", () => {
+  it("owns --font-sans and clears any legacy inline --font-sans when switching to system", () => {
     using _scope = fontScope();
-    root.style.setProperty("--font-sans", '"Comic Sans MS", sans-serif');
+    root.style.setProperty("--font-sans", "Geneva, -apple-system, sans-serif");
     applyMatterUiFont(root, "geist");
     expect(root.dataset.matterUiFont).toBe("geist");
     expect(renderedSans()).toContain('"Geist"');
+    expect(renderedSans()).not.toContain("Geneva");
 
     applyMatterUiFont(root, "system");
-    expect(renderedSans()).toContain("Comic Sans MS");
+    expect(root.dataset.matterUiFont).toBeUndefined();
+    expect(root.style.getPropertyValue("--font-sans")).toBe("");
+    expect(renderedSans()).not.toContain("Geneva");
+    expect(renderedSans()).toContain("system-ui");
+  });
+
+  it("keeps --list-marker-sans synced with the active Matter UI font", () => {
+    using _scope = fontScope();
+    writeLocalStorageValue(MATTER_UI_FONT_STORAGE_KEY, "berkeley-mono", "system", MatterUiFont);
+    applyMatterUiFont(root, "berkeley-mono");
+    const monoMarker = root.style.getPropertyValue("--list-marker-sans");
+    expect(monoMarker).toMatch(/em$/);
+
+    applyAppearanceFontVariables(root, {
+      sans: "",
+      code: "",
+      composer: "",
+      sizeInterface: 14,
+      sizePrompt: 14,
+      sizeCode: 13,
+      smoothing: true,
+      separate: false,
+    });
+    syncMatterUiFontListMarker(root);
+    expect(root.style.getPropertyValue("--list-marker-sans")).toBe(monoMarker);
+    expect(renderedSans()).toContain("Berkeley Mono");
   });
 
   it("restores the saved font on start and follows later writes", () => {

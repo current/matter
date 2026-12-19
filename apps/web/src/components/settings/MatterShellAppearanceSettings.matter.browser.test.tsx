@@ -41,7 +41,6 @@ Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: 
 vi.mock("../sidebar/matter/MatterSidebarSettings", () => ({
   MatterSidebarSettings: () => null,
 }));
-vi.mock("./MatterUiFontSetting", () => ({ MatterUiFontSetting: () => null }));
 vi.mock("./MatterComposerAppearanceSettings", () => ({
   MatterComposerAppearanceSettings: () => null,
 }));
@@ -64,6 +63,8 @@ describe("MatterShellAppearanceSettings", () => {
     expect(document.querySelector('[data-testid="setting-shell-transparency"]')).toBeNull();
     expect(document.querySelector('[data-testid="setting-shell-blur"]')).toBeNull();
     expect(document.querySelector('[data-testid="shell-glass-style"]')).toBeNull();
+    expect(document.querySelector('[data-testid="matter-ui-font"]')).toBeNull();
+    expect(document.querySelector("[data-matter-ui-font-option]")).toBeNull();
   });
 
   it("shows transparency and blur amount for Blur and saves each slider", async () => {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { isFontFamilyAvailable } from "../../appearanceFonts";
+import { applyAppearanceFontVariables, isFontFamilyAvailable } from "../../appearanceFonts";
 import {
   applyMatterUiFont,
   DEFAULT_MATTER_UI_FONT,
@@ -12,6 +12,7 @@ import {
   matterUiFontDefinition,
   readMatterUiFont,
   startMatterUiFont,
+  syncMatterUiFontListMarker,
 } from "../../matterUiFont";
 
 vi.mock(import("./settingsLayout"), async (original) => ({
@@ -25,6 +26,17 @@ vi.mock(import("./settingsLayout"), async (original) => ({
 }));
 
 import { MatterUiFontSetting } from "./MatterUiFontSetting";
+
+const BUNDLED_UI_FONT_CASES = [
+  ["geist", "Geist Variable"],
+  ["inter", "Inter Variable"],
+  ["ibm-plex-sans", "IBM Plex Sans"],
+  ["allo", "Figtree Variable"],
+  ["anthropic-sans", "Source Sans 3 Variable"],
+  ["jetbrains-sans", "Inter Tight Variable"],
+  ["google-sans-flex", "Google Sans Flex Variable"],
+  ["berkeley-mono", "Commit Mono"],
+] as const;
 
 describe("MatterUiFontSetting", () => {
   it("previews each face in itself and applies a pick across the app at once", async () => {
@@ -57,6 +69,84 @@ describe("MatterUiFontSetting", () => {
     await userEvent.click(page.getByRole("button", { name: "Reset UI font to default" }));
     expect(readMatterUiFont()).toBe(DEFAULT_MATTER_UI_FONT);
     expect(document.documentElement.dataset.matterUiFont).toBeUndefined();
+  });
+
+  // Regression: every bundled UI font loads cleanly, updates real UI surfaces, survives
+  // appearance variable updates without being clobbered, and restores cleanly across reload.
+  it("switches through every bundled Matter UI font cleanly and restores system without clobbering", async () => {
+    using _font = {
+      [Symbol.dispose]: () => {
+        localStorage.removeItem(MATTER_UI_FONT_STORAGE_KEY);
+        applyMatterUiFont(document.documentElement, DEFAULT_MATTER_UI_FONT);
+        document.documentElement.style.removeProperty("--font-sans");
+      },
+    };
+    // Simulate a legacy inline --font-sans (e.g. persisted "Geneva") before switching.
+    document.documentElement.style.setProperty("--font-sans", "Geneva, sans-serif");
+
+    const surfaceHost = document.body.appendChild(document.createElement("div"));
+    surfaceHost.innerHTML = `
+      <aside class="mfs"><div class="mts">Sidebar item</div></aside>
+      <div class="font-(family-name:--font-composer,var(--font-sans))" data-testid="composer-probe">Composer prompt</div>
+      <p class="font-sans" data-testid="message-probe">Assistant message</p>
+    `;
+    using _surface = { [Symbol.dispose]: () => surfaceHost.remove() };
+    const sidebarProbe = surfaceHost.querySelector<HTMLElement>(".mfs")!;
+    const timelineProbe = surfaceHost.querySelector<HTMLElement>(".mts")!;
+    const composerProbe = surfaceHost.querySelector<HTMLElement>('[data-testid="composer-probe"]')!;
+    const messageProbe = surfaceHost.querySelector<HTMLElement>('[data-testid="message-probe"]')!;
+
+    await using _screen = await render(<MatterUiFontSetting />, { router: false });
+
+    for (const [id, family] of BUNDLED_UI_FONT_CASES) {
+      const option = page.getByRole("radio", {
+        name: new RegExp(`^${matterUiFontDefinition(id).name}`),
+      });
+      await userEvent.click(option);
+      await expect.element(option).toBeChecked();
+
+      expect(readMatterUiFont()).toBe(id);
+      expect(document.documentElement.dataset.matterUiFont).toBe(id);
+
+      await expect
+        .poll(() =>
+          [...document.fonts].some(
+            (face) => face.family.replaceAll('"', "") === family && face.status === "loaded",
+          ),
+        )
+        .toBe(true);
+
+      // Appearance updates (e.g. font size / code font changes) must never clobber the pick.
+      applyAppearanceFontVariables(document.documentElement, {
+        sans: "",
+        code: "",
+        composer: "",
+        sizeInterface: 14,
+        sizePrompt: 14,
+        sizeCode: 13,
+        smoothing: true,
+        separate: false,
+      });
+      syncMatterUiFontListMarker(document.documentElement);
+
+      for (const el of [document.body, sidebarProbe, timelineProbe, composerProbe, messageProbe]) {
+        const computed = getComputedStyle(el).fontFamily;
+        expect(computed).toContain(family);
+        expect(computed).not.toContain("Geneva");
+      }
+    }
+
+    // Switching back to SF Pro / system-ui clears the override and must NOT fall back to Geneva.
+    const systemOption = page.getByRole("radio", { name: /^SF Pro \/ system-ui/ });
+    await userEvent.click(systemOption);
+    await expect.element(systemOption).toBeChecked();
+    expect(readMatterUiFont()).toBe("system");
+    expect(document.documentElement.dataset.matterUiFont).toBeUndefined();
+    for (const el of [document.body, sidebarProbe, timelineProbe, composerProbe, messageProbe]) {
+      const computed = getComputedStyle(el).fontFamily;
+      expect(computed).toContain("system-ui");
+      expect(computed).not.toContain("Geneva");
+    }
   });
 
   // Regression: the app font must change on click even when no entry hook subscribed to storage.

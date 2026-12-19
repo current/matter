@@ -37,7 +37,6 @@ import {
 } from "./MatterAppearanceControls";
 import { MatterComposerAppearanceSettings } from "./MatterComposerAppearanceSettings";
 import { MatterStreamAnimationSetting } from "./MatterStreamAnimationSetting";
-import { MatterUiFontSetting } from "./MatterUiFontSetting";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -290,7 +289,6 @@ export function MatterShellAppearanceSettings() {
       />
 
       <MatterSidebarSettings />
-      <MatterUiFontSetting />
       <MatterAiStatusSetting />
       <MatterStreamAnimationSetting />
       <MatterChatMinimapSetting />
