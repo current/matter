@@ -515,7 +515,51 @@ describe("MatterTimelineSidebar", () => {
     expect(shown()).toHaveLength(6);
     expect(screen.container.textContent).not.toContain("Agent done");
     await expectChevronAligned("-90deg");
-    await page.getByRole("button", { name: "Show fewer subagents" }).click();
+    await vi.waitFor(() =>
+      expect(moreRow.parentElement!.querySelector("[data-presence]")).toBeNull(),
+    );
+    const toggle = moreRow.querySelector("button")!;
+    const below = moreRow.closest(".mlf-rows > li")!.nextElementSibling!;
+    const positions = () => [toggle.getBoundingClientRect().top, below.getBoundingClientRect().top];
+    const frames = [positions()];
+    await act(async () => toggle.click());
+    const closing = moreRow
+      .parentElement!.getAnimations({ subtree: true })
+      .filter(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName === "mts-sub-close",
+      );
+    expect(closing).toHaveLength(3);
+    const end = Number(closing[0]!.effect!.getComputedTiming().endTime);
+    for (const animation of closing) animation.pause();
+
+    // Step the CSS clock so even a slow runner samples the last layout before React removes the rows.
+    // oxlint-disable-next-line t3code/no-frame-waits-in-browser-tests -- frame-by-frame geometry is the behavior under test.
+    const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+    for (let step = 0; step <= 18; step++) {
+      for (const animation of closing)
+        animation.currentTime = Math.min((end * step) / 18, end - 0.1);
+      await nextFrame();
+      frames.push(positions());
+    }
+    for (const animation of closing) animation.finish();
+    const beforeRemoval = positions();
+    frames.push(beforeRemoval);
+    do {
+      await nextFrame();
+      frames.push(positions());
+    } while (shown().length > 3);
+    for (let i = 0; i < 10; i++) {
+      await nextFrame();
+      frames.push(positions());
+    }
+
+    expect(beforeRemoval).toEqual(positions());
+    for (const [index, frame] of frames.entries()) {
+      if (index === 0) continue;
+      expect(frame[0]!).toBeLessThanOrEqual(frames[index - 1]![0]!);
+      expect(frame[1]!).toBeLessThanOrEqual(frames[index - 1]![1]!);
+    }
     await expect.element(page.getByRole("button", { name: "Agent five" })).not.toBeInTheDocument();
     await expectChevronAligned("90deg");
   });

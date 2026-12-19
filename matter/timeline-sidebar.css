@@ -885,11 +885,16 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   height: 28px;
   align-items: center;
   gap: 7px;
-  margin: 1px 0 2px;
+  margin: 0 0 2px;
   padding: 0 8px 0 31px;
   border-radius: 8px;
   color: var(--mts-nav);
   font-size: 12px;
+}
+
+/* Each row owns the gap below it so adjacent exits collapse independently to zero. */
+.mts .mts-sub:first-child {
+  margin-top: 1px;
 }
 
 .mts .mts-sub:hover {
@@ -1077,24 +1082,18 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   }
 }
 
-/* Sibling margins collapse, but never through a row, which has children: a closed row keeps -1px
-   below to cancel the next row's 1px top, or the rows below jump a pixel as it mounts and goes. */
 @keyframes mts-sub-open {
   from {
     height: 0;
-    margin-block: 0 var(--mts-sub-tail, -1px);
+    margin-block: 0;
   }
 }
 
 @keyframes mts-sub-close {
   to {
     height: 0;
-    margin-block: 0 var(--mts-sub-tail, -1px);
+    margin-block: 0;
   }
-}
-
-.mts .mts-sub:last-child {
-  --mts-sub-tail: 0px;
 }
 
 /* Usage limits footer: top hairline separates scrolled rows; supports 3+ providers & narrow stack. */
