@@ -81,12 +81,18 @@ export class GlobalVoice {
   private readonly start: MatterGlobalVoiceStart;
   private readonly send: (frame: VoiceRuntimeServerMessage) => void;
   private readonly now: () => number;
+  private readonly work: import("./voiceWork.ts").VoiceWork | undefined;
+  private readonly environmentId: string | undefined;
   constructor(
     start: MatterGlobalVoiceStart,
     send: (frame: VoiceRuntimeServerMessage) => void,
     now: () => number,
+    work?: import("./voiceWork.ts").VoiceWork,
+    environmentId?: string,
   ) {
     this.start = start;
+    this.work = work;
+    this.environmentId = environmentId;
     this.send = send;
     this.now = now;
   }
@@ -216,6 +222,13 @@ export class GlobalVoice {
         .filter(Boolean)
         .join(" · "),
     );
+    if (
+      this.work &&
+      operation !== "thread_status" &&
+      operation !== "list_threads" &&
+      !this.work.canStart(d?.threadId)
+    )
+      return "Please wait for the current work to finish.";
     const result = await this.ask(turnId, intent, "execute");
     if (!result || result.outcome === "unknown") return uncertain;
     const { receipt, summary } = result;
@@ -231,6 +244,19 @@ export class GlobalVoice {
       return uncertain;
     if (receipt.delivery === "unknown") return uncertain;
     if (receipt.delivery === "failed") return summary || "Delivery failed.";
+    if (receipt.runId && receipt.environmentId === this.environmentId) {
+      this.work?.track(
+        {
+          taskId: result.actionId,
+          turnId,
+          environmentId: receipt.environmentId,
+          threadId: receipt.threadId,
+          runId: receipt.runId,
+        },
+        this.now(),
+        receipt.delivery === "queued",
+      );
+    }
     if (receipt.delivery === "waiting")
       return summary.slice(0, 500) || "Still waiting for a reply.";
     if (!receipt.messageId && !receipt.runId) return uncertain;

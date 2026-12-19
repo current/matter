@@ -460,7 +460,7 @@ describe("VoiceAssistantService", () => {
   );
 
   it.effect(
-    "executes local approvals directly on server, forwards remote approvals to client, and maps dictation",
+    "keeps persistent permissions and ambiguous approval fragments on screen for both local and remote chats",
     () =>
       Effect.gen(function* () {
         const approvalPlan = JSON.stringify({
@@ -471,7 +471,13 @@ describe("VoiceAssistantService", () => {
           expectFollowUp: false,
         });
 
-        const harness = makeTestHarness({ llmReplies: [approvalPlan, approvalPlan] });
+        const harness = makeTestHarness({
+          llmReplies: [
+            approvalPlan,
+            approvalPlan,
+            approvalPlan.replace("acceptForSession", "accept"),
+          ],
+        });
 
         const localApprovalResult = yield* VoiceAssistantService.VoiceAssistantService.pipe(
           Effect.flatMap((service) =>
@@ -498,25 +504,9 @@ describe("VoiceAssistantService", () => {
           Effect.provide(harness.layer),
         );
 
-        assert.strictEqual(localApprovalResult.route, "approval");
-        assert.deepStrictEqual(localApprovalResult.clientActions, []);
-        assert.strictEqual(localApprovalResult.toolResults[0]?.tool, "respond_approval");
-        assert.strictEqual(localApprovalResult.toolResults[0]?.ok, true);
-        assert.strictEqual(harness.dispatchedCommands.length, 1);
-        assert.deepStrictEqual(
-          {
-            type: harness.dispatchedCommands[0]?.type,
-            threadId: (harness.dispatchedCommands[0] as { threadId?: string })?.threadId,
-            requestId: (harness.dispatchedCommands[0] as { requestId?: string })?.requestId,
-            decision: (harness.dispatchedCommands[0] as { decision?: string })?.decision,
-          },
-          {
-            type: "runtime-request.respond",
-            threadId: "thread-1",
-            requestId: "req-42",
-            decision: "acceptForSession",
-          },
-        );
+        assert.isEmpty(localApprovalResult.clientActions);
+        assert.isEmpty(localApprovalResult.toolResults);
+        assert.isEmpty(harness.dispatchedCommands);
 
         const remoteEnvId = EnvironmentId.make("env-remote-vps");
         const remoteApprovalResult = yield* VoiceAssistantService.VoiceAssistantService.pipe(
@@ -544,16 +534,36 @@ describe("VoiceAssistantService", () => {
           Effect.provide(harness.layer),
         );
 
-        assert.deepStrictEqual(remoteApprovalResult.clientActions, [
-          {
-            type: "respond-approval",
-            environmentId: remoteEnvId,
-            threadId: "thread-remote-1",
-            requestId: "req-remote-42",
-            decision: "acceptForSession",
-          },
-        ]);
+        assert.isEmpty(remoteApprovalResult.clientActions);
+        assert.isEmpty(harness.dispatchedCommands);
 
+        const echo = yield* VoiceAssistantService.VoiceAssistantService.pipe(
+          Effect.flatMap((service) =>
+            service.handleTurn({
+              utterance: "yes",
+              mode: "voice-mode",
+              history: [],
+              context: emptyContext({
+                pendingApprovals: [
+                  {
+                    environmentId: LOCAL_ENV_ID,
+                    threadId: "chat",
+                    threadTitle: "Chat",
+                    requestId: "new",
+                    requestKind: "command",
+                    title: "Run tests",
+                    detail: null,
+                    reason: null,
+                  },
+                ],
+              }),
+            }),
+          ),
+          Effect.provide(harness.layer),
+        );
+        assert.isEmpty(echo.clientActions);
+        assert.isEmpty(harness.dispatchedCommands);
+        assert.include(echo.spokenReply, "review");
         const dictationResult = yield* VoiceAssistantService.VoiceAssistantService.pipe(
           Effect.flatMap((service) =>
             service.handleTurn({
@@ -948,7 +958,7 @@ describe("VoiceAssistantService", () => {
         assert.strictEqual(approval.expectFollowUp, true);
         assert.include(approval.spokenText, "API Migration");
         assert.include(approval.spokenText, "run database migration");
-        assert.include(approval.spokenText, "Say approve, always allow, or deny.");
+        assert.include(approval.spokenText, "Review the request in chat.");
 
         const question = yield* VoiceAssistantService.VoiceAssistantService.pipe(
           Effect.flatMap((service) =>

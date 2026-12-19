@@ -29,6 +29,8 @@ import {
 import { createVoicePhraseChunker, type VoicePhraseChunker } from "./voicePhraseChunker.ts";
 import { createVoiceTtsPool, type VoiceTtsPool, type VoiceTtsSpeaker } from "./voiceTts.ts";
 
+import { MATTER_VOICE_ENDPOINTS } from "@t3tools/contracts";
+import { voiceSpeech } from "./voiceSpeech.ts";
 const VOICE_ACTION_GATE_MS = 400;
 /** After a delegation's confirmation line has played, how long "stop" can still cancel it. */
 const VOICE_DELEGATION_CANCEL_MS = 2_000;
@@ -70,6 +72,12 @@ export interface VoiceWorkspaceDigest {
 }
 
 export interface VoiceRuntimeDeps {
+  readonly steer?: (turnId: number, text: string, queue: boolean) => Promise<string | null>;
+  readonly work?: import("./voiceWork.ts").VoiceWork;
+  readonly environmentId?: string;
+  readonly initialTurnId?: number;
+  readonly history?: VoiceLlmMessage[];
+
   readonly deepgramKey: string;
   readonly elevenLabsKey: string;
   readonly voiceId: string;
@@ -84,7 +92,12 @@ export interface VoiceRuntimeDeps {
     readonly task: string;
     readonly project: string | null;
     readonly requestedDriver: string | null;
-  }) => Promise<{ readonly ok: boolean; readonly spoken: string }>;
+  }) => Promise<{
+    readonly ok: boolean;
+    readonly spoken: string;
+    readonly threadId?: string;
+    readonly runId?: string;
+  }>;
   /** Says whether a named provider can take voice work, before the confirmation is spoken. */
   readonly delegationTarget: (
     requestedDriver: string | null,
@@ -215,6 +228,11 @@ const DELEGATE: VoiceLlmTool = {
 };
 
 interface Generation {
+  speech: ReturnType<typeof voiceSpeech>;
+  produced?: boolean;
+  samples: number;
+  drainTimer?: ReturnType<typeof setTimeout>;
+
   readonly turnId: number;
   readonly text: string;
   confirmed: boolean;
@@ -259,7 +277,9 @@ export class VoiceRuntimeSession {
   private readonly global: GlobalVoice | null;
   private ignoreUntilSpeech = false;
   private routing: Generation | null = null;
-  private readonly flux: VoiceFluxClient;
+  private flux: VoiceFluxClient;
+  private readonly openFlux: () => VoiceFluxClient;
+  private fluxEpoch = 0;
   private readonly tts: VoiceTtsPool;
   private readonly apps: ReadonlyArray<string>;
   private workspace: VoiceWorkspaceDigest | null = null;
@@ -267,14 +287,23 @@ export class VoiceRuntimeSession {
   private speculative: Generation | null = null;
   private active: Generation | null = null;
   private history: VoiceLlmMessage[] = [];
-  private holding: { text: string; since: number; timer: ReturnType<typeof setTimeout> } | null =
-    null;
+  private holding: {
+    delay: number;
+    text: string;
+    since: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
   private mergePrefix: string | null = null;
   private pttForced = false;
   /** The current turn already cancelled a pending thread; its end is not a new request. */
   private swallowTurn = false;
   private speechAt = 0;
-  private bargeIn: { at: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  private bargeIn: {
+    candidateId?: string;
+    generationId?: number;
+    at: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
   private readonly echoGuards = new Map<number, VoiceEchoGuard>();
   private startedEchoGuards: VoiceEchoGuard[] = [];
   private suggestion: VoiceNativeAction | null = null;
@@ -294,10 +323,15 @@ export class VoiceRuntimeSession {
     start: Extract<VoiceRuntimeClientMessage, { type: "start" }>,
   ) {
     this.deps = deps;
+    this.turnSeq = deps.initialTurnId ?? 0;
+    this.history = deps.history ?? [];
     this.start = start;
     this.apps = start.apps;
     this.now = deps.now ?? nowMs;
-    this.global = start.origin === "global" ? new GlobalVoice(start, deps.send, this.now) : null;
+    this.global =
+      start.origin === "global"
+        ? new GlobalVoice(start, deps.send, this.now, deps.work, deps.environmentId)
+        : null;
     const startedAt = this.now();
     const createTtsPool = deps.createTtsPool ?? createVoiceTtsPool;
     const connectFlux = deps.connectFlux ?? connectVoiceFlux;
@@ -310,23 +344,36 @@ export class VoiceRuntimeSession {
         () => deps.log("voice workspace digest failed", {}),
       );
     }
-    this.flux = connectFlux(
-      {
-        apiKey: deps.deepgramKey,
-        mode: start.mode,
-        keyterms: ["Matter", "Claude", "Codex", ...deps.extraKeyterms, ...start.apps],
-      },
-      (event) => this.onFlux(event),
-      (reason) => {
-        if (!this.closed) deps.send({ type: "error", message: reason, fatal: true });
-      },
-    );
+    this.openFlux = () => {
+      const epoch = ++this.fluxEpoch;
+      return connectFlux(
+        {
+          apiKey: deps.deepgramKey,
+          mode: start.mode,
+          keyterms: ["Matter", "Claude", "Codex", ...deps.extraKeyterms, ...start.apps],
+        },
+        (event) => {
+          if (epoch === this.fluxEpoch) this.onFlux(event);
+        },
+        (reason) => {
+          if (!this.closed && epoch === this.fluxEpoch)
+            deps.send({ type: "error", message: reason, fatal: true });
+        },
+      );
+    };
+    this.flux = this.openFlux();
     void Promise.all([this.flux.ready, this.tts.ready]).then(
       ([sttReadyAt, ttsReadyAt]) =>
         deps.send({
           type: "ready",
           ...(start.origin === "global"
-            ? { capabilities: { sessionId: start.sessionId, globalVoiceVersion: 1 as const } }
+            ? {
+                capabilities: {
+                  sessionId: start.sessionId,
+                  globalVoiceVersion: 1 as const,
+                  ...(start.voice ? { voiceSessionVersion: 2 as const } : {}),
+                },
+              }
             : {}),
           at: this.now(),
           sttReadyAt,
@@ -342,7 +389,67 @@ export class VoiceRuntimeSession {
     });
   }
 
+  private quietAfter = 0;
+  private lateBarge = false;
+  private muted = false;
+  private caller = false;
+  setMuted(value: boolean) {
+    if (this.muted === value) return;
+    this.muted = value;
+    if (!value) {
+      const previous = this.flux;
+      this.flux = this.openFlux();
+      previous.close();
+      const epoch = this.fluxEpoch;
+      void this.flux.ready.catch(() => {
+        if (!this.closed && epoch === this.fluxEpoch)
+          this.deps.send({
+            type: "error",
+            message: "Recognition unavailable. Reconnect to continue.",
+            fatal: true,
+          });
+      });
+    }
+    this.speechAt = this.now();
+    if (this.routing) this.cancelGeneration(this.routing, true);
+    this.ignoreUntilSpeech = true;
+    this.mergePrefix = null;
+    this.pttForced = false;
+    this.caller = false;
+    this.dropSpeculation();
+    this.cancelDelegation();
+    if (this.holding) clearTimeout(this.holding.timer);
+    this.holding = null;
+    this.resolveBargeIn("noise");
+  }
+  tick() {
+    if (
+      this.closed ||
+      this.active ||
+      this.holding ||
+      this.caller ||
+      this.delegation ||
+      this.speculative ||
+      this.now() < this.quietAfter
+    )
+      return;
+    const news = this.deps.work?.take();
+    if (news) this.say(news, this.now(), "");
+  }
+  overflow(turnId: number) {
+    if (this.active?.turnId === turnId) this.failPlayback(this.active);
+  }
   onMicAudio(pcm: Uint8Array) {
+    if (
+      this.muted ||
+      (this.start.voice &&
+        (!this.start.voice.bargeIn ||
+          this.start.voice.mode === "takeTurns" ||
+          !this.start.voice.processingActive) &&
+        (this.active || this.now() < this.quietAfter))
+    )
+      return;
+
     if (!this.closed) this.flux.send(pcm);
   }
 
@@ -352,16 +459,19 @@ export class VoiceRuntimeSession {
         this.global?.result(message);
         return;
       case "ptt-end":
+        if (this.muted) return;
         this.pttForced = true;
         this.flux.forceEndTurn();
         return;
       case "speech-start":
+        if (this.muted) return;
+        if (this.delegation && !this.active) this.cancelDelegation();
         this.ignoreUntilSpeech = false;
         this.resumeSpeech();
         return;
       case "barge-in":
-        this.resumeSpeech();
-        this.onBargeIn(message.at);
+        if (!this.start.voice || message.generationId === this.active?.turnId) this.resumeSpeech();
+        this.onBargeIn(message);
         return;
       case "playback":
         this.onPlayback(message);
@@ -378,6 +488,10 @@ export class VoiceRuntimeSession {
         if (this.global) this.cancelEverything("cancel launch");
         this.cancelDelegation();
         return;
+      case "stop-speech":
+        this.cancelEverything("stop speech");
+        return;
+      case "end-call":
       case "stop":
         this.close();
         return;
@@ -407,12 +521,20 @@ export class VoiceRuntimeSession {
 
   private resumeSpeech() {
     this.speechAt = this.now();
+    this.dropSpeculation();
     if (this.routing) this.cancelGeneration(this.routing, true);
   }
 
   private onFlux(event: VoiceFluxTurnEvent) {
-    if (this.closed) return;
-    if (event.event === "StartOfTurn") this.ignoreUntilSpeech = false;
+    if (this.closed || this.muted) return;
+    if (event.event === "EndOfTurn") {
+      this.caller = false;
+      this.quietAfter = this.now() + 1000;
+    }
+    if (event.event === "StartOfTurn") {
+      this.lateBarge = false;
+      this.ignoreUntilSpeech = false;
+    }
     if (this.ignoreUntilSpeech) return;
     const text = event.transcript.trim();
     const partial = event.event === "Update" || event.event === "StartOfTurn";
@@ -422,6 +544,7 @@ export class VoiceRuntimeSession {
     if (echo) {
       if (!partial) this.dropSpeculation();
       if (event.event === "EndOfTurn") {
+        this.resolveBargeIn(echo === "echo" ? "echo" : "noise");
         this.swallowTurn = false;
         this.pttForced = false;
       }
@@ -432,7 +555,11 @@ export class VoiceRuntimeSession {
       event.event === "StartOfTurn" ||
       event.event === "TurnResumed" ||
       (event.event === "Update" && text.length > 0);
-    if (speaking) this.resumeSpeech();
+    if (speaking) {
+      if (this.holding) this.resumeHeldTurn();
+      this.caller = true;
+      this.resumeSpeech();
+    }
     if (partial) {
       if (text.length > 0) {
         this.deps.send({
@@ -443,7 +570,7 @@ export class VoiceRuntimeSession {
         });
         // "Stop" cancels a pending thread as soon as it is heard: push-to-talk turns end only on
         // release, so waiting for the final transcript would let the launch window run out.
-        if (this.delegation && STOP_WORDS.test(text)) {
+        if (this.delegation && (STOP_WORDS.test(text) || /^yeah[, ]+stop\b/i.test(text))) {
           this.cancelDelegation();
           this.swallowTurn = true;
           this.say("Cancelled.", event.at, text);
@@ -461,6 +588,8 @@ export class VoiceRuntimeSession {
     }
     if (text.length === 0) {
       if (event.event === "EndOfTurn") {
+        this.resolveBargeIn("noise");
+        this.dropSpeculation();
         this.swallowTurn = false;
         this.pttForced = false;
       }
@@ -493,15 +622,31 @@ export class VoiceRuntimeSession {
     // EndOfTurn.
     const forced = this.pttForced;
     this.pttForced = false;
-    if (this.bargeIn) this.judgeBargeIn(text);
-    const full = this.withPrefix(text);
-    if (!forced && this.start.mode === "handsfree" && voiceTranscriptLooksUnfinished(text)) {
+    if (this.lateBarge) {
+      this.lateBarge = false;
+      if (/^(?:yeah|yes|mhm|okay|ok|uh|hmm|yep)[.!?]?$/i.test(text)) {
+        this.dropSpeculation();
+        return;
+      }
+    }
+    if (this.bargeIn && this.judgeBargeIn(text, true)) {
       this.dropSpeculation();
+      return;
+    }
+    const full = this.withPrefix(text);
+    const preset = this.start.voice && MATTER_VOICE_ENDPOINTS[this.start.voice.endpointPreset];
+    const delay = voiceTranscriptLooksUnfinished(text)
+      ? (preset?.quietMs ?? VOICE_HOLD_MS)
+      : (preset?.revisionMs ?? 0);
+    if (!forced && this.start.mode === "handsfree" && delay) {
+      if (this.holding) clearTimeout(this.holding.timer);
+      if (this.speculative?.text !== full) this.dropSpeculation();
       this.deps.send({ type: "transcript", kind: "update", text: full, at: event.at });
       this.holding = {
+        delay,
         text: full,
         since: this.now(),
-        timer: setTimeout(() => this.commitHeldTurn(event.at), VOICE_HOLD_MS),
+        timer: setTimeout(() => this.commitHeldTurn(event.at), delay),
       };
       return;
     }
@@ -523,36 +668,40 @@ export class VoiceRuntimeSession {
 
   private commitHeldTurn(endOfTurnAt: number) {
     if (!this.holding) return;
-    const wait = voiceHeldTurnDeadline(this.holding.since, this.speechAt) - this.now();
+    const wait =
+      voiceHeldTurnDeadline(this.holding.since, this.speechAt, this.holding.delay) - this.now();
     if (wait > 0) {
       this.holding.timer = setTimeout(() => this.commitHeldTurn(endOfTurnAt), wait);
       return;
     }
+    if (this.speechAt > this.holding.since) {
+      this.resumeHeldTurn();
+      this.dropSpeculation();
+      return;
+    }
+    const gateFrom = this.holding.since;
     const text = this.holding.text;
     this.holding = null;
     this.mergePrefix = null;
     this.deps.send({ type: "transcript", kind: "final", text, at: this.now() });
-    // The hold already waited for more speech, so its actions need no gate.
-    this.commitTurn(text, endOfTurnAt, null);
+    this.commitTurn(text, endOfTurnAt, gateFrom);
   }
 
   private commitTurn(text: string, endOfTurnAt: number, gateFrom: number | null) {
-    if (this.delegation && STOP_WORDS.test(text)) {
+    if (this.delegation && (STOP_WORDS.test(text) || /^yeah[, ]+stop\b/i.test(text))) {
+      this.cancelDelegation();
       this.dropSpeculation();
-      void this.passGate(gateFrom).then((pass) => {
-        if (!pass || !this.delegation) return;
-        this.cancelDelegation();
-        this.say("Cancelled.", endOfTurnAt, text);
-      });
+      this.say("Cancelled.", endOfTurnAt, text);
       return;
     }
-    if (/^(stop|cancel|never ?mind|be quiet|shut up|enough)[.!]?$/i.test(text)) {
+    if (/^(?:yeah[, ]+)?(stop|cancel|never ?mind|be quiet|shut up|enough)[.!]?$/i.test(text)) {
       this.dropSpeculation();
       void this.passGate(gateFrom).then((pass) => {
         if (pass) this.cancelEverything("spoken stop");
       });
       return;
     }
+    if (this.delegation) this.cancelDelegation();
     const spec = this.speculative;
     this.speculative = null;
     if (spec && spec.text === text && !spec.cancelled) {
@@ -573,10 +722,10 @@ export class VoiceRuntimeSession {
    * at once, but anything that changes state waits out this window and is dropped if speech resumes.
    */
   private async passGate(gateFrom: number | null): Promise<boolean> {
-    if (gateFrom === null) return true;
+    if (gateFrom === null) return !this.closed && !this.muted;
     const wait = gateFrom + VOICE_ACTION_GATE_MS - this.now();
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    const pass = this.speechAt <= gateFrom && !this.closed;
+    const pass = this.speechAt <= gateFrom && !this.closed && !this.muted;
     if (!pass) this.deps.log("voice action dropped: speech resumed", {});
     return pass;
   }
@@ -596,6 +745,8 @@ export class VoiceRuntimeSession {
     const generation: Generation = {
       turnId,
       text,
+      speech: voiceSpeech(text),
+      samples: 0,
       confirmed: false,
       cancelled: false,
       speculative,
@@ -631,6 +782,16 @@ export class VoiceRuntimeSession {
     }
 
     if (this.global) return generation;
+    if (this.start.voice && this.start.activeThreadId && this.deps.steer) {
+      const steering =
+        /^(?:steer(?: this (?:chat|thread))?|send (?:this )?to this (?:chat|thread))[:, ]+(.+)$/i.exec(
+          text,
+        );
+      if (steering || this.start.voice.expectedBotId) {
+        generation.route = "scoped";
+        return generation;
+      }
+    }
     const suggestion = this.suggestion;
     if (suggestion && AFFIRM.test(text)) {
       generation.route = "rule:confirm-suggestion";
@@ -722,6 +883,12 @@ export class VoiceRuntimeSession {
         onEnd: ({ costUsd, error }) => {
           generation.costUsd = costUsd;
           if (error && error !== "aborted") this.deps.log("voice llm failed", { error });
+          if (error && generation.confirmed && generation.spoken)
+            this.deps.send({
+              type: "error",
+              fatal: false,
+              message: "The answer was cut short. Ask me to repeat it.",
+            });
           generation.chunker.flush();
           generation.llmDone = true;
           if (error && error !== "aborted" && generation.spoken === "" && !generation.pendingTool)
@@ -740,6 +907,8 @@ export class VoiceRuntimeSession {
 
   private sayPhrase(generation: Generation, phrase: string) {
     if (generation.cancelled) return;
+    phrase = generation.speech(phrase);
+    if (!phrase) return;
     generation.metrics.firstPhraseAt ??= this.now();
     generation.spoken = generation.spoken ? `${generation.spoken} ${phrase}` : phrase;
     generation.speaker.say(phrase);
@@ -749,8 +918,13 @@ export class VoiceRuntimeSession {
 
   private onAudio(generation: Generation, pcm: Uint8Array) {
     if (generation.cancelled) return;
+    generation.samples += pcm.byteLength / 2;
     generation.metrics.ttsFirstAudioAt ??= this.now();
     generation.echo.audio(generation.spoken, pcm.byteLength, this.now());
+    if (!generation.confirmed && generation.samples > 192000) {
+      this.cancelGeneration(generation);
+      return;
+    }
     if (generation.confirmed) this.deps.sendAudio(generation.turnId, pcm);
     else generation.held.push(pcm);
   }
@@ -775,10 +949,39 @@ export class VoiceRuntimeSession {
     });
     if (generation.spoken)
       this.deps.send({ type: "reply", turnId: generation.turnId, text: generation.spoken });
-    for (const pcm of generation.held.splice(0)) this.deps.sendAudio(generation.turnId, pcm);
+    for (const pcm of generation.held.splice(0)) {
+      this.deps.sendAudio(generation.turnId, pcm);
+      if (generation.cancelled) return;
+    }
+    if (generation.route === "scoped") void this.steer(generation);
     if (this.global && !generation.llmDone) void this.routeGlobal(generation, this.global);
     if (generation.pendingRule) void this.runAction(generation, generation.pendingRule);
     if (generation.pendingTool) void this.runTool(generation);
+    this.maybeFinish(generation);
+  }
+
+  private async steer(generation: Generation) {
+    const threadId = this.start.activeThreadId;
+    const { work, steer } = this.deps;
+    if (!threadId || !work || !steer) return this.failPlayback(generation);
+    this.routing = generation;
+    if (!(await this.passGate(generation.gateFrom)) || generation.cancelled || this.closed) return;
+    this.routing = null;
+    const text = generation.text
+      .replace(
+        /^(?:steer(?: this (?:chat|thread))?|send (?:this )?to this (?:chat|thread))[:, ]+/i,
+        "",
+      )
+      .trim();
+    const release = work.reserve();
+    const reply = release
+      ? await steer(generation.turnId, text, work.dependsOn(threadId))
+          .catch(() => null)
+          .finally(release)
+      : "Four tasks are already active.";
+    if (generation.cancelled || this.closed) return;
+    this.sayPhrase(generation, reply ?? "I couldn't verify delivery. Check the chat.");
+    generation.llmDone = true;
     this.maybeFinish(generation);
   }
 
@@ -943,6 +1146,13 @@ export class VoiceRuntimeSession {
     }
     const requestedDriver = requestedVoiceDriver(generation.text);
     const target = await this.deps.delegationTarget(requestedDriver);
+    if (
+      this.closed ||
+      generation.cancelled ||
+      this.active !== generation ||
+      (generation.gateFrom !== null && this.speechAt > generation.gateFrom)
+    )
+      return;
     if (!target.ok) {
       this.sayPhrase(generation, target.reason ?? "No agent account can take that right now.");
       return;
@@ -960,6 +1170,12 @@ export class VoiceRuntimeSession {
       requestedDriver,
       timer: null,
     };
+    if (voiceSpeech("")(line) !== line) {
+      this.cancelDelegation();
+      this.sayPhrase(generation, "Please start that task in chat.");
+      return;
+    }
+    generation.speech = voiceSpeech("");
     this.sayPhrase(generation, line);
     this.deps.send({
       type: "confirm",
@@ -968,8 +1184,9 @@ export class VoiceRuntimeSession {
       text: line,
       deadlineAt: this.now() + 8_000,
     });
-    // The cancel window starts when the line has played (see onPlayback); this is the backstop.
-    this.delegation.timer = setTimeout(() => void this.launchDelegation(id), 8_000);
+    this.delegation.timer = setTimeout(() => {
+      if (this.delegation?.id === id) this.cancelDelegation();
+    }, 8_000);
   }
 
   private async launchDelegation(id: string) {
@@ -977,13 +1194,44 @@ export class VoiceRuntimeSession {
     if (!pending || pending.id !== id) return;
     this.delegation = null;
     if (pending.timer) clearTimeout(pending.timer);
+    const release = this.deps.work?.reserve();
+    if (release === null) {
+      this.deps.send({
+        type: "confirm",
+        turnId: pending.turnId,
+        id,
+        text: "Four jobs are already active.",
+        outcome: "failed",
+        deadlineAt: this.now(),
+      });
+      return;
+    }
     const result = await this.deps
       .launchThread({
         task: pending.task,
         project: pending.project,
         requestedDriver: pending.requestedDriver,
       })
-      .catch((error) => ({ ok: false, spoken: `I couldn't start it: ${String(error)}` }));
+      .catch(() => ({ ok: false, spoken: "I couldn't confirm that launch. Check chat." }))
+      .finally(release);
+    if (
+      result.ok &&
+      "runId" in result &&
+      result.runId &&
+      result.threadId &&
+      this.deps.environmentId
+    ) {
+      this.deps.work?.track(
+        {
+          taskId: id,
+          turnId: pending.turnId,
+          runId: result.runId,
+          threadId: result.threadId,
+          environmentId: this.deps.environmentId,
+        },
+        this.now(),
+      );
+    }
     this.deps.send({
       type: "confirm",
       turnId: pending.turnId,
@@ -1014,26 +1262,55 @@ export class VoiceRuntimeSession {
     if (!generation.confirmed || generation.cancelled || generation.finishing) return;
     if (!generation.llmDone || generation.pendingTool || generation.toolBusy) return;
     generation.finishing = true;
-    void generation.speaker.finished().then(() => {
-      if (generation.cancelled) return;
-      generation.speaker.release();
-      this.deps.send({ type: "end-of-turn-audio", turnId: generation.turnId });
-      this.recordHistory(generation.text, generation.spoken);
-      this.deps.send({
-        type: "metrics",
-        turnId: generation.turnId,
-        ...generation.metrics,
-        speculative: generation.speculative,
-        route: generation.route,
-        model: generation.llm?.current()?.model ?? null,
-        costUsd: generation.costUsd,
-      });
-      if (generation.spoken === "")
-        this.deps.send({ type: "turn", turnId: generation.turnId, state: "done", at: this.now() });
+    void generation.speaker.finished().then(
+      () => {
+        if (generation.cancelled) return;
+        generation.speaker.release();
+        generation.produced = true;
+        generation.drainTimer = setTimeout(
+          () => this.failPlayback(generation),
+          10000 + generation.samples / 24,
+        );
+        this.deps.send({ type: "end-of-turn-audio", turnId: generation.turnId });
+
+        this.deps.send({
+          type: "metrics",
+          turnId: generation.turnId,
+          ...generation.metrics,
+          speculative: generation.speculative,
+          route: generation.route,
+          model: generation.llm?.current()?.model ?? null,
+          costUsd: generation.costUsd,
+        });
+        if (!generation.samples) this.failPlayback(generation);
+      },
+      () => this.failPlayback(generation),
+    );
+  }
+
+  private failPlayback(generation: Generation) {
+    if (this.active !== generation) return;
+    this.cancelGeneration(generation, true, "failed");
+    this.deps.send({
+      type: "error",
+      fatal: false,
+      message: "Playback failed. Read the reply or ask me to repeat it.",
     });
   }
 
   private onPlayback(message: Extract<VoiceRuntimeClientMessage, { type: "playback" }>) {
+    if (message.event === "flushed") this.echoGuards.get(message.turnId)?.end(this.now());
+    const active = this.active;
+    if (
+      !active ||
+      active.turnId !== message.turnId ||
+      (this.start.voice && message.generationId !== active.turnId)
+    )
+      return;
+    if (message.event === "flushed") {
+      this.cancelGeneration(active, true);
+      return;
+    }
     if (message.event === "started") {
       if (this.start.mode === "handsfree") {
         const guard = this.echoGuards.get(message.turnId);
@@ -1044,11 +1321,32 @@ export class VoiceRuntimeSession {
       }
       this.deps.send({ type: "turn", turnId: message.turnId, state: "speaking", at: message.at });
     }
-    if (message.event === "drained" || message.event === "flushed") {
-      this.echoGuards.get(message.turnId)?.end(this.now());
-    }
+
     if (message.event === "drained") {
-      this.deps.send({ type: "turn", turnId: message.turnId, state: "done", at: message.at });
+      if (!active.produced || !active.samples) return;
+      if (
+        this.start.voice
+          ? message.playedSamples !== active.samples
+          : !(
+              Number.isFinite(message.playedMs) &&
+              message.playedMs > 0 &&
+              (!this.delegation || message.playedMs * 24 + 480 >= active.samples)
+            )
+      )
+        return;
+      this.echoGuards.get(message.turnId)?.end(this.now());
+      this.recordHistory(active.text, active.spoken);
+      clearTimeout(active.drainTimer);
+      this.resolveBargeIn("noise");
+      this.active = null;
+      this.quietAfter = this.now() + 1000;
+      this.deps.send({
+        type: "turn",
+        turnId: message.turnId,
+        state: "done",
+        outcome: "drained",
+        at: message.at,
+      });
       const pending = this.delegation;
       if (pending && pending.turnId === message.turnId) {
         if (pending.timer) clearTimeout(pending.timer);
@@ -1068,25 +1366,31 @@ export class VoiceRuntimeSession {
     }
   }
 
-  private onBargeIn(at: number) {
-    if (!this.active || this.bargeIn) return;
+  private onBargeIn(message: Extract<VoiceRuntimeClientMessage, { type: "barge-in" }>) {
+    this.resolveBargeIn("noise");
     this.bargeIn = {
-      at,
-      timer: setTimeout(() => this.resolveBargeIn("noise"), BARGE_IN_WORDS_MS),
+      ...message,
+      timer: setTimeout(() => {
+        this.lateBarge = true;
+        this.resolveBargeIn("noise");
+      }, BARGE_IN_WORDS_MS),
     };
+    if (
+      !this.active ||
+      (this.start.voice &&
+        (!this.start.voice.bargeIn || message.generationId !== this.active.turnId))
+    )
+      this.resolveBargeIn("noise");
   }
 
-  private judgeBargeIn(transcript: string) {
-    if (!this.bargeIn) return;
-    const words = transcript
-      .toLowerCase()
-      .replace(/[^\p{L}\s']/gu, " ")
-      .split(/\s+/)
-      .filter(Boolean);
-    if (words.length === 0) return;
-    if (words.every((word) => BACKCHANNEL.has(word)) && words.length <= 3)
-      return this.resolveBargeIn("backchannel");
+  private judgeBargeIn(transcript: string, final = false) {
+    const words = transcript.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+    if (!words.length || (words.length <= 3 && words.every((word) => BACKCHANNEL.has(word)))) {
+      if (final) this.resolveBargeIn(words.length ? "backchannel" : "noise");
+      return true;
+    }
     this.resolveBargeIn("interrupt");
+    return false;
   }
 
   private resolveBargeIn(outcome: "interrupt" | "backchannel" | "echo" | "noise") {
@@ -1094,20 +1398,33 @@ export class VoiceRuntimeSession {
     if (!pending) return;
     clearTimeout(pending.timer);
     this.bargeIn = null;
-    this.deps.send({ type: "barge-in-result", outcome, at: this.now() });
+    this.deps.send({
+      type: "barge-in-result",
+      ...(pending.candidateId ? { candidateId: pending.candidateId } : {}),
+      ...(pending.generationId !== undefined ? { generationId: pending.generationId } : {}),
+      outcome,
+      at: this.now(),
+    });
     if (outcome === "interrupt" && this.active) {
       const interrupted = this.active;
-      this.cancelGeneration(interrupted, true);
-      this.recordHistory(interrupted.text, `${interrupted.spoken} [interrupted by the user]`);
+      this.cancelGeneration(interrupted, true, "interrupted");
+      this.recordHistory(interrupted.text, "[interrupted by the user]");
     }
   }
 
-  private cancelGeneration(generation: Generation, flush = false) {
+  private cancelGeneration(
+    generation: Generation,
+    flush = false,
+    outcome: "cancelled" | "interrupted" | "failed" = "cancelled",
+  ) {
     if (generation.cancelled) return;
     if (this.routing === generation) {
       this.global?.cancel();
       this.routing = null;
     }
+    clearTimeout(generation.drainTimer);
+    if (this.active === generation) this.resolveBargeIn("noise");
+    if (this.delegation?.turnId === generation.turnId) this.cancelDelegation();
     generation.cancelled = true;
     generation.echo.cancel(this.now());
     generation.llm?.abort();
@@ -1118,6 +1435,7 @@ export class VoiceRuntimeSession {
         type: "turn",
         turnId: generation.turnId,
         state: "cancelled",
+        outcome,
         at: this.now(),
       });
     }
@@ -1126,15 +1444,14 @@ export class VoiceRuntimeSession {
 
   private cancelEverything(reason: string) {
     this.global?.cancel(true);
-    if (this.global) this.mergePrefix = null;
+    this.mergePrefix = null;
     this.deps.log("voice runtime cancelled", { reason });
     this.dropSpeculation();
     if (this.active) this.cancelGeneration(this.active, true);
     this.cancelDelegation();
     if (this.holding) clearTimeout(this.holding.timer);
     this.holding = null;
-    if (this.bargeIn) clearTimeout(this.bargeIn.timer);
-    this.bargeIn = null;
+    this.resolveBargeIn("noise");
   }
 
   private recordHistory(user: string, assistant: string) {
@@ -1143,7 +1460,7 @@ export class VoiceRuntimeSession {
       { role: "user", content: user || "(silence)" },
       { role: "assistant", content: assistant || "(no reply)" },
     );
-    this.history = this.history.slice(-HISTORY_TURNS * 2);
+    this.history.splice(0, Math.max(0, this.history.length - HISTORY_TURNS * 2));
   }
 }
 

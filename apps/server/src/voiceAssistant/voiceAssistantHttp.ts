@@ -1,9 +1,11 @@
+import { voiceSpeech } from "../matter/voiceRuntime/voiceSpeech.ts";
 import { RemoteDelegation } from "../peer/RemoteDelegation.ts";
 import { authenticate } from "../bots/matterHttp.ts";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MatterGlobalVoiceActionRequest,
+  MATTER_VOICE_ENDPOINTS,
   MATTER_VOICE_LIBRARY_PATH,
   MATTER_VOICE_VOICES_PATH,
   type EnvironmentAuthInvalidError,
@@ -295,7 +297,10 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
         const result = yield* assistant.handleTurn(
           decoded.value satisfies VoiceAssistantTurnRequest,
         );
-        return HttpServerResponse.jsonUnsafe(result, { headers: NO_STORE_HEADERS });
+        return HttpServerResponse.jsonUnsafe(
+          { ...result, spokenReply: voiceSpeech(decoded.value.utterance)(result.spokenReply) },
+          { headers: NO_STORE_HEADERS },
+        );
       }).pipe(catchAuthErrors),
     );
 
@@ -525,7 +530,15 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       Effect.gen(function* () {
         yield* authenticateOperate();
         const preferences: VoiceServerTtsPreferences = yield* tts.getTtsPreferences;
-        return HttpServerResponse.jsonUnsafe(preferences, { headers: NO_STORE_HEADERS });
+        return HttpServerResponse.jsonUnsafe(
+          {
+            ...preferences,
+            voiceSessionVersion: 2,
+            endpointPresets: MATTER_VOICE_ENDPOINTS,
+            liveLanguages: ["en"],
+          },
+          { headers: NO_STORE_HEADERS },
+        );
       }).pipe(catchAuthErrors),
     );
 
@@ -656,7 +669,7 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
       configSaveRoute,
       configPutRoute,
       makeVoiceAssistantFluxRoute(tts),
-      makeVoiceRuntimeRoute(tts, assistant),
+      makeVoiceRuntimeRoute(tts, assistant, remote.requestsWaiting),
     );
   }),
 );

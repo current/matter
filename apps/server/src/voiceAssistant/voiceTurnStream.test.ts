@@ -224,6 +224,28 @@ describe("makeVoiceTurnStream", () => {
     }),
   );
 
+  it.effect("keeps code out of TTS and preserves display text", () =>
+    Effect.gen(function* () {
+      const raw = "Tests passed. `git push`";
+      const calls: string[] = [];
+      const events = yield* Stream.runCollect(
+        makeVoiceTurnStream({
+          request,
+          speak: {},
+          assistant: fakeAssistant(() =>
+            Effect.succeed(response({ spokenReply: raw, displayReply: raw })),
+          ),
+          tts: fakeTts((req) => {
+            calls.push(req.text);
+            return Effect.succeed(audioOf(req.text));
+          }),
+        }),
+      );
+      assert.deepEqual(calls, ["Tests passed.", "The details are in the text."]);
+      const last = events.at(-1);
+      assert.isTrue(last?.type === "done" && last.displayReply === raw);
+    }),
+  );
   it.effect("reports a failed turn as an error event", () =>
     Effect.gen(function* () {
       const stream = makeVoiceTurnStream({

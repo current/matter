@@ -1,4 +1,6 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { voiceTranscriptLooksUnfinished } from "../matter/voiceRuntime/voiceHoldRule.ts";
+import * as Fiber from "effect/Fiber";
+import { MATTER_VOICE_ENDPOINTS, AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import type * as Duration from "effect/Duration";
@@ -169,6 +171,7 @@ const runVoiceAssistantFluxProxy = Effect.fn("voiceAssistant.runFluxProxy")(func
   client: Socket.Socket,
   upstream: Socket.Socket,
   options?: {
+    readonly endpointPreset?: keyof typeof MATTER_VOICE_ENDPOINTS;
     readonly idleTimeout?: Duration.Input;
     readonly maxDuration?: Duration.Input;
   },
@@ -210,6 +213,10 @@ const runVoiceAssistantFluxProxy = Effect.fn("voiceAssistant.runFluxProxy")(func
         }
       });
 
+      const preset = options?.endpointPreset && MATTER_VOICE_ENDPOINTS[options.endpointPreset];
+      let held: Fiber.Fiber<void, Socket.SocketError> | undefined;
+      let prefix = "";
+      let pending = "";
       const pumpUpstreamToClient = Effect.gen(function* () {
         const decoder = new TextDecoder();
         while (true) {
@@ -217,7 +224,33 @@ const runVoiceAssistantFluxProxy = Effect.fn("voiceAssistant.runFluxProxy")(func
           yield* Queue.offer(activity, undefined);
           for (const frame of frames) {
             const text = typeof frame === "string" ? frame : decoder.decode(frame);
-            const event = parseDeepgramFluxEvent(text);
+            let event = parseDeepgramFluxEvent(text);
+            if (preset && event?.type === "TurnInfo") {
+              if (held) {
+                yield* Fiber.interrupt(held);
+                held = undefined;
+                prefix = pending;
+              }
+              if (prefix)
+                event = { ...event, transcript: (prefix + " " + event.transcript).trim() };
+              if (event.event === "EndOfTurn" && event.transcript) {
+                pending = event.transcript;
+                const final = encodeDeepgramFluxEvent(event);
+                const delay = voiceTranscriptLooksUnfinished(pending)
+                  ? preset.quietMs
+                  : preset.revisionMs;
+                held = yield* Effect.sleep(delay).pipe(
+                  Effect.andThen(() => {
+                    prefix = "";
+                    pending = "";
+                    held = undefined;
+                    return writeToClient.write(final);
+                  }),
+                  Effect.forkScoped,
+                );
+                continue;
+              }
+            }
             if (event) {
               yield* writeToClient.write(encodeDeepgramFluxEvent(event));
             }
@@ -308,6 +341,11 @@ export function makeVoiceAssistantFluxRoute(
         return HttpServerResponse.empty();
       }
 
+      const selected = new URL(request.url, "http://local").searchParams.get("endpointPreset");
+      const endpointPreset =
+        selected === "fast" || selected === "balanced" || selected === "patient"
+          ? selected
+          : undefined;
       const upstream = yield* Socket.makeWebSocket(upstreamUrl, {
         openTimeout: connectTimeout,
         headers: {
@@ -317,6 +355,7 @@ export function makeVoiceAssistantFluxRoute(
 
       yield* Effect.raceFirst(
         runVoiceAssistantFluxProxy(client, upstream, {
+          ...(endpointPreset ? { endpointPreset } : {}),
           ...(options?.idleTimeout !== undefined ? { idleTimeout: options.idleTimeout } : {}),
           ...(options?.maxDuration !== undefined ? { maxDuration: options.maxDuration } : {}),
         }),

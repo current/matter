@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-timers -- Provider callback deadline before recognition is available.
 import { parseDeepgramFluxEvent } from "../../voiceAssistant/voiceAssistantFluxWs.ts";
 
 export interface VoiceFluxOptions {
@@ -55,20 +56,47 @@ export function connectVoiceFlux(
   socket.binaryType = "arraybuffer";
   let open = false;
   let closed = false;
-  const queued: Uint8Array[] = [];
+  const queued: (Uint8Array | string)[] = [];
+  let bytes = 0;
+  let finalIndex = -1;
+  const send = (frame: Uint8Array | string) => {
+    if (closed) return;
+    if (open) {
+      socket.send(frame);
+      return;
+    }
+    if (typeof frame !== "string") bytes += frame.byteLength;
+    if (bytes > 160000 || queued.length >= 512) {
+      closed = true;
+      socket.close();
+      onClose("Voice input buffer full");
+      return;
+    }
+    queued.push(frame);
+  };
   const ready = new Promise<number>((resolve, reject) => {
+    const deadline = setTimeout(() => {
+      if (open || closed) return;
+      reject(new Error("Speech recognition timed out"));
+      socket.close();
+    }, 5000);
     socket.addEventListener("message", (message) => {
       const text =
         typeof message.data === "string"
           ? message.data
           : new TextDecoder().decode(message.data as ArrayBuffer);
       const event = parseDeepgramFluxEvent(text);
-      if (event === null) return;
+      if (closed || event === null) return;
       if (event.type === "Connected") {
+        clearTimeout(deadline);
         open = true;
         for (const chunk of queued.splice(0)) socket.send(chunk);
         resolve(nowMs());
       } else if (event.type === "TurnInfo") {
+        if (event.turn_index !== undefined) {
+          if (event.turn_index <= finalIndex) return;
+          if (event.event === "EndOfTurn") finalIndex = event.turn_index;
+        }
         onTurn({ event: event.event, transcript: event.transcript, at: nowMs() });
       } else {
         onClose(`flux error: ${event.description ?? "unknown"}`);
@@ -76,26 +104,18 @@ export function connectVoiceFlux(
     });
     socket.addEventListener("error", () => reject(new Error("Deepgram Flux connection failed")));
     socket.addEventListener("close", (event) => {
+      clearTimeout(deadline);
       closed = true;
       reject(new Error(`Deepgram Flux closed (${event.code})`));
       onClose(`flux closed ${event.code} ${event.reason}`);
     });
   });
   ready.catch(() => undefined);
-  // The mic starts before Flux answers; up to 5 s of audio waits here so the first words survive.
-  const MAX_QUEUED = 250;
   return {
     ready,
-    send(pcm) {
-      if (closed) return;
-      if (!open) {
-        if (queued.length < MAX_QUEUED) queued.push(pcm);
-        return;
-      }
-      socket.send(pcm);
-    },
+    send,
     forceEndTurn() {
-      if (open && !closed) socket.send(JSON.stringify({ type: "ForceEndTurn" }));
+      send(JSON.stringify({ type: "ForceEndTurn" }));
     },
     close() {
       if (closed) return;

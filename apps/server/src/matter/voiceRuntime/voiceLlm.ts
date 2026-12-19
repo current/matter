@@ -154,14 +154,20 @@ function streamOnce(
           } catch {}
         }
       };
-      for (;;) {
+      let complete = false;
+      read: for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) {
-          if (!line.startsWith("data: ") || line.includes("[DONE]")) continue;
+          if (line.trim() === "data: [DONE]") {
+            complete = true;
+            void reader.cancel().catch(() => undefined);
+            break read;
+          }
+          if (!line.startsWith("data: ")) continue;
           let chunk: {
             usage?: { cost?: number };
             choices?: Array<{
@@ -198,11 +204,13 @@ function streamOnce(
             }
             if (call.function?.arguments) tool.args += call.function.arguments;
           }
-          if (choice?.finish_reason) finishTools();
+          if (choice?.finish_reason === "tool_calls" || choice?.finish_reason === "stop") {
+            complete = true;
+            finishTools();
+          }
         }
       }
-      finishTools();
-      hooks.onEnd({ costUsd, error: null });
+      hooks.onEnd({ costUsd, error: complete ? null : "Voice reply ended early" });
     } catch (error) {
       hooks.onEnd({ costUsd, error: controller.signal.aborted ? "aborted" : String(error) });
     }
@@ -227,6 +235,8 @@ export function streamVoiceReply(input: {
     .filter(
       (entry): entry is { route: VoiceLlmRoute; endpoint: Endpoint } => entry.endpoint !== null,
     );
+  if (candidates.length === 1) candidates.push(candidates[0]!);
+  candidates.splice(2);
   const streams: VoiceLlmStream[] = [];
   let winner: VoiceLlmStream | null = null;
   let finished = false;
@@ -234,11 +244,17 @@ export function streamVoiceReply(input: {
   let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
   const finish = (result: { costUsd: number | null; error: string | null }) => {
     if (finished) return;
+    clearTimeout(deadline);
     finished = true;
     if (hedgeTimer) clearTimeout(hedgeTimer);
     input.hooks.onEnd(result);
   };
 
+  const timeout = () => {
+    finish({ costUsd: null, error: "Voice model timed out" });
+    for (const stream of streams) stream.abort();
+  };
+  let deadline = setTimeout(timeout, 4000);
   const start = (index: number) => {
     const candidate = candidates[index];
     if (finished || winner !== null || streams.length > index) return;
@@ -254,7 +270,10 @@ export function streamVoiceReply(input: {
         if (hedgeTimer) clearTimeout(hedgeTimer);
         for (const other of streams) if (other !== stream) other.abort();
       }
-      return winner === stream;
+      if (winner !== stream) return false;
+      clearTimeout(deadline);
+      deadline = setTimeout(timeout, 5000);
+      return true;
     };
     const stream: VoiceLlmStream = streamOnce(candidate.route, candidate.endpoint, input, {
       onText: (text) => {
@@ -285,6 +304,7 @@ export function streamVoiceReply(input: {
   return {
     current: () => winner ?? streams[0] ?? null,
     abort: () => {
+      clearTimeout(deadline);
       finished = true;
       if (hedgeTimer) clearTimeout(hedgeTimer);
       for (const stream of streams) stream.abort();

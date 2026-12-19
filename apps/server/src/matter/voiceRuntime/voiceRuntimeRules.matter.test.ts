@@ -1,6 +1,8 @@
 import { vi } from "vite-plus/test";
 import {
   MATTER_GLOBAL_VOICE_FIXTURES as fixtures,
+  MATTER_VOICE_START_FIXTURE,
+  type MatterVoiceStart,
   type MatterGlobalVoiceStart,
   type MatterGlobalVoiceActionRequest,
 } from "@t3tools/contracts";
@@ -20,7 +22,7 @@ import {
   requestedVoiceDriver,
 } from "./voiceDelegationGuard.ts";
 import { VoiceEchoGuard } from "./voiceEchoGuard.ts";
-import type { VoiceFluxTurnEvent } from "./voiceFlux.ts";
+import { connectVoiceFlux, type VoiceFluxTurnEvent } from "./voiceFlux.ts";
 import {
   VOICE_HOLD_MS,
   voiceHeldTurnDeadline,
@@ -518,6 +520,8 @@ describe("VoiceRuntimeSession synthetic regression", () => {
 
   function createHarness(options: {
     readonly global?: MatterGlobalVoiceStart;
+    readonly voice?: MatterVoiceStart;
+    readonly steer?: VoiceRuntimeDeps["steer"];
     readonly mode?: "handsfree" | "ptt";
     readonly activeThreadId?: string | null;
     readonly apps?: ReadonlyArray<string>;
@@ -542,6 +546,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     }> = [];
 
     const deps: VoiceRuntimeDeps = {
+      ...(options.steer ? { steer: options.steer, work: new VoiceWork() } : {}),
       deepgramKey: "test-dg",
       elevenLabsKey: "test-el",
       voiceId: "test-voice",
@@ -620,6 +625,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
 
     const session = new VoiceRuntimeSession(deps, {
       type: "start",
+      ...(options.voice ? { voice: options.voice } : {}),
       mode: options.mode ?? "handsfree",
       apps: options.apps ?? APPS,
       ...(options.global ?? {
@@ -650,6 +656,116 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     };
   }
 
+  it.each(["missing", "zero", "drained"])(
+    "requires confirmed playback and a complete cancellation window (%s)",
+    async (evidence) => {
+      vi.useFakeTimers();
+      const h = createHarness({
+        mode: "ptt",
+        replies: [{ toolCall: { name: "delegate_to_agent", args: { task: "Fix the build" } } }],
+      });
+      try {
+        h.flux("EndOfTurn", "Launch a Claude thread to fix the build");
+        await h.flushMicrotasks();
+        assert.isTrue(h.sent.some((m) => m.type === "confirm" && !m.outcome));
+        if (evidence !== "missing")
+          h.session.onClientMessage({
+            type: "playback",
+            event: "drained",
+            playedMs: evidence === "zero" ? 0 : 2000,
+            turnId: 1,
+            at: h.now(),
+          });
+        await vi.advanceTimersByTimeAsync(1999);
+        assert.isEmpty(h.launched);
+        await vi.advanceTimersByTimeAsync(7000);
+        assert.lengthOf(h.launched, evidence === "drained" ? 1 : 0);
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    },
+  );
+  it.each(["yeah stop", "42", "yeah"])(
+    "waits for corrections and consumes a final backchannel (%s)",
+    async (text) => {
+      const h = createHarness({});
+      try {
+        h.flux("EndOfTurn", "What time is it?");
+        await h.flushMicrotasks();
+        h.session.onClientMessage({ type: "barge-in", at: h.now(), playedMs: 25 });
+        h.flux("Update", "yeah");
+        assert.isFalse(h.sent.some((m) => m.type === "barge-in-result"));
+        h.flux("EndOfTurn", text);
+        await h.flushMicrotasks();
+        const results = h.sent.filter((m) => m.type === "barge-in-result");
+        assert.lengthOf(results, 1);
+        assert.equal(results[0]?.outcome, text === "yeah" ? "backchannel" : "interrupt");
+        if (text === "yeah") assert.lengthOf(h.llmCalls, 1);
+      } finally {
+        h.session.close();
+      }
+    },
+  );
+
+  it.each(["bot", "chat"])(
+    "routes only committed %s input through guarded dispatch",
+    async (kind) => {
+      const calls: string[] = [];
+      const h = createHarness({
+        mode: "ptt",
+        activeThreadId: "selected",
+        voice: {
+          ...MATTER_VOICE_START_FIXTURE,
+          ...(kind === "bot" ? { expectedBotId: "test" } : {}),
+        },
+        steer: async (_, text) => {
+          calls.push(text);
+          return "Sent.";
+        },
+      });
+      try {
+        h.flux("Update", "Steer: start the release");
+        h.flux("EagerEndOfTurn", "Steer: start the release");
+        h.flux("TurnResumed", "No wait");
+        await h.flushMicrotasks();
+        assert.isEmpty(calls);
+        h.session.onClientMessage({ type: "ptt-end", throughMicSeq: 10, at: h.now() });
+        h.flux("EndOfTurn", kind === "bot" ? "Check the build" : "Steer: Check the build");
+        await h.flushMicrotasks();
+        assert.deepEqual(calls, ["Check the build"]);
+        assert.isEmpty(h.llmCalls);
+      } finally {
+        h.session.close();
+      }
+    },
+  );
+  it("resolves noise once and consumes a delayed acknowledgement", async () => {
+    vi.useFakeTimers();
+    const h = createHarness({});
+    try {
+      h.flux("EndOfTurn", "What time is it?");
+      await h.flushMicrotasks();
+      h.session.onClientMessage({
+        type: "barge-in",
+        at: h.now(),
+        playedMs: 50,
+        candidateId: "cough",
+      });
+      await vi.advanceTimersByTimeAsync(950);
+      h.flux("EndOfTurn", "Yeah.");
+      assert.lengthOf(
+        h.sent.filter(
+          (m) => m.type === "barge-in-result" && m.candidateId === "cough" && m.outcome === "noise",
+        ),
+        1,
+      );
+      assert.lengthOf(h.llmCalls, 1);
+    } finally {
+      h.session.close();
+      vi.useRealTimers();
+    }
+  });
   const spoken =
     "Hey, send to the Matter lead thread a message that setting a primary bot on a different machine gets an error.";
   const bot = {
@@ -1025,6 +1141,216 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       assert.strictEqual(h.llmCalls.length, 3);
     } finally {
       h.session.close();
+    }
+  });
+});
+
+import { createVoiceTtsPool } from "./voiceTts.ts";
+import { VoiceWork } from "./voiceWork.ts";
+import { VoiceLeases, VoiceOutbound } from "./voiceTransport.ts";
+import { voiceSpeech } from "./voiceSpeech.ts";
+import { streamVoiceReply, VOICE_LLM_ROUTES } from "./voiceLlm.ts";
+
+class SocketFake extends EventTarget {
+  static sockets: SocketFake[] = [];
+  sent: unknown[] = [];
+  constructor() {
+    super();
+    SocketFake.sockets.push(this);
+  }
+  send(frame: unknown) {
+    this.sent.push(frame);
+  }
+  close() {
+    this.dispatchEvent(new Event("close"));
+  }
+  receive(data: unknown) {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
+  }
+}
+describe("voice transport", () => {
+  it("queues a 300ms press and release until recognition is connected", async () => {
+    vi.stubGlobal("WebSocket", SocketFake);
+    SocketFake.sockets = [];
+    const flux = connectVoiceFlux(
+      { mode: "ptt", apiKey: "fake", keyterms: [] },
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      for (let i = 0; i < 15; i++) flux.send(new Uint8Array(640));
+      flux.forceEndTurn();
+      const socket = SocketFake.sockets[0]!;
+      assert.isEmpty(socket.sent);
+      socket.receive({ type: "Connected" });
+      await flux.ready;
+      assert.lengthOf(socket.sent, 16);
+      assert.equal(socket.sent.at(-1), JSON.stringify({ type: "ForceEndTurn" }));
+    } finally {
+      flux.close();
+      vi.unstubAllGlobals();
+    }
+  });
+  it.each(["missing", "false", "close", "error", "success", "cancel"])(
+    "settles borrowed TTS once on %s",
+    async (mode) => {
+      vi.useFakeTimers();
+      vi.stubGlobal("WebSocket", SocketFake);
+      SocketFake.sockets = [];
+      const pool = createVoiceTtsPool("fake", "test");
+      try {
+        const socket = SocketFake.sockets[0]!;
+        socket.dispatchEvent(new Event("open"));
+        await pool.ready;
+        const speaker = pool.speaker(() => undefined);
+        speaker.say("Hello");
+        await Promise.resolve();
+        const result = speaker.finished().then(
+          () => true,
+          () => false,
+        );
+        socket.receive({ audio: "AAAAAA==" });
+        if (mode === "success" || mode === "false")
+          socket.receive({ is_final_audio_for_turn: mode === "success" });
+        if (mode === "close" || mode === "error") socket.dispatchEvent(new Event(mode));
+        if (mode === "cancel") speaker.cancel();
+        await vi.advanceTimersByTimeAsync(5001);
+        assert.equal(await result, mode === "success" || mode === "cancel");
+      } finally {
+        pool.close();
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
+    },
+  );
+  it("retries once before the first sample and never replays partial audio", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", SocketFake);
+    SocketFake.sockets = [];
+    const pool = createVoiceTtsPool("fake", "test");
+    try {
+      for (const socket of SocketFake.sockets) socket.dispatchEvent(new Event("open"));
+      await pool.ready;
+      const audio = vi.fn();
+      const speaker = pool.speaker(audio);
+      speaker.say("Good morning");
+      await vi.advanceTimersByTimeAsync(3001);
+      const spare = SocketFake.sockets[1]!;
+      assert.lengthOf(spare.sent, 3);
+      spare.receive({ audio: "AAAAAA==" });
+      spare.close();
+      assert.isFalse(
+        await speaker.finished().then(
+          () => true,
+          () => false,
+        ),
+      );
+      assert.equal(audio.mock.calls.length, 1);
+    } finally {
+      pool.close();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+  it("bounds queued audio and puts flush before other PCM", () => {
+    const out = new VoiceOutbound();
+    assert.isTrue(out.audio(1, new Uint8Array(300000)));
+    assert.isTrue(out.audio(2, new Uint8Array(100)));
+    assert.isFalse(out.audio(1, new Uint8Array(100000)));
+    out.control({ type: "flush", turnId: 1 });
+    assert.deepEqual(out.take(), { type: "flush", turnId: 1 });
+    assert.instanceOf(out.take(), Uint8Array);
+    assert.isUndefined(out.take());
+  });
+  it("consumes one owner-bound lease exactly once within thirty seconds", () => {
+    vi.useFakeTimers();
+    try {
+      const leases = new VoiceLeases();
+      const first = leases.open("mac", "owner", "thread", 0)!;
+      const key = first.key;
+      leases.detach(first, 0);
+      assert.isNull(leases.open("mac", "other", "thread", 1, key));
+      assert.isNull(leases.open("mac", "owner", "other", 1, key));
+      const next = leases.open("mac", "owner", "thread", 29999, key)!;
+      assert.equal(next.key.epoch, 2);
+      assert.isNull(leases.open("mac", "owner", "thread", 29999, key));
+      next.work.track(
+        { taskId: "task", runId: "run", turnId: 3, threadId: "thread", environmentId: "mac" },
+        30000,
+      );
+      leases.detach(next, 30000);
+      vi.advanceTimersByTime(30000);
+      const fresh = leases.open("mac", "owner", "thread", 60000)!;
+      assert.equal(fresh.work.outstanding()[0]?.runId, "run");
+      assert.notEqual(fresh.key.sessionId, next.key.sessionId);
+      assert.isNull(leases.open("mac", "owner", "thread", 60000, next.key));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("keeps code, paths, links and follow-on fragments out of narration", () => {
+    const say = voiceSpeech("");
+    assert.equal(say("Tests passed. Ready now. Third sentence."), "Tests passed. Ready now.");
+    for (const text of ["```js", "src/app.ts", "https://example.com"]) {
+      const speech = voiceSpeech("");
+      assert.notInclude(speech(text), text);
+      assert.equal(speech("const secret = 5"), "");
+    }
+  });
+  it("terminates a stalled model after one streamed answer fragment", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Hello"}}]}\n'),
+              );
+            },
+          }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const onText = vi.fn(),
+        onEnd = vi.fn();
+      streamVoiceReply({
+        keys: { openrouter: "test", groq: null, together: null },
+        available: new Set(VOICE_LLM_ROUTES.map((r) => r.id)),
+        messages: [],
+        tools: [],
+        hooks: { onText, onToolName: vi.fn(), onToolCall: vi.fn(), onEnd },
+      });
+      await vi.advanceTimersByTimeAsync(5001);
+      assert.equal(onText.mock.calls.length, 1);
+      assert.equal(fetch.mock.calls.length, 1);
+      assert.equal(onEnd.mock.calls.length, 1);
+      assert.isTrue(!!onEnd.mock.calls[0]?.[0].error);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("ends blackholed model calls once within the shared first-token budget", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => new Promise<Response>(() => undefined));
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const onEnd = vi.fn();
+      streamVoiceReply({
+        keys: { openrouter: "test", groq: null, together: null },
+        available: new Set(VOICE_LLM_ROUTES.map((r) => r.id)),
+        messages: [],
+        tools: [],
+        hooks: { onText: vi.fn(), onToolName: vi.fn(), onToolCall: vi.fn(), onEnd },
+      });
+      await vi.advanceTimersByTimeAsync(4100);
+      assert.equal(fetch.mock.calls.length, 2);
+      assert.equal(onEnd.mock.calls.length, 1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
     }
   });
 });

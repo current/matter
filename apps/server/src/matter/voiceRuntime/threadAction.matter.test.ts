@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   MATTER_GLOBAL_VOICE_FIXTURES as fixtures,
   matterBotMainThreadId,
+  EnvironmentId,
   NodeId,
   ThreadId,
   ProjectId,
@@ -118,5 +119,82 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
     assert.equal(held.outcome, "failed");
     assert.isTrue(sends.at(-1)?.refuseWhileRequestPending?.hold);
     assert.deepEqual(settled, [false]);
+    const scoped = (botId: string) =>
+      makeThreadAction(
+        threads,
+        projects,
+        Effect.succeed("mac"),
+        () => Effect.die("unexpected launch"),
+        { botId, queue: true },
+      );
+    const sendToBot = {
+      ...request("guarded-bot"),
+      destination: { ...fixtures.request.destination, threadId: bot.id },
+    };
+    assert.equal(
+      (yield* scoped("different")(sendToBot, () => Effect.succeed(clear))).outcome,
+      "failed",
+    );
+    waiting = true;
+    assert.equal(
+      (yield* scoped("paused")(sendToBot, () =>
+        Effect.succeed({
+          ...clear,
+          waiting: {
+            environmentId: EnvironmentId.make("remote"),
+            label: "Remote",
+            askingThreadId: bot.id,
+            threadId: bot.id,
+            requestId: "pending",
+            kind: "approval" as const,
+          },
+        }),
+      )).outcome,
+      "failed",
+    );
+    waiting = false;
+    const received = yield* scoped("paused")(sendToBot, () => Effect.succeed(clear));
+    assert.equal(received.receipt?.runId, "run");
+    assert.equal(sends.at(-1)?.mode, "queue");
+    assert.lengthOf(sends, 5);
   }),
 );
+
+import { VoiceWork } from "./voiceWork.ts";
+import type { MatterVoiceWork } from "@t3tools/contracts";
+it("tracks four independent results in reverse order and cancels only the requested run", async () => {
+  const jobs = new VoiceWork();
+  const events: MatterVoiceWork[] = [];
+  jobs.attach((event) => events.push(event));
+  for (let i = 1; i <= 4; i++) {
+    const id = String(i);
+    const receipt = { taskId: id, turnId: i, environmentId: "mac", threadId: id, runId: id };
+    jobs.track(receipt, 0);
+    jobs.track(receipt, 0);
+    assert.isFalse(jobs.canStart(id));
+  }
+  assert.lengthOf(events, 4);
+  assert.isFalse(jobs.canStart("5"));
+  await jobs.refresh(8000, async () => ({ status: "running" }));
+  assert.lengthOf(events, 8);
+  await jobs.cancel("2", 9000, async (event) => {
+    assert.equal(event.runId, "2");
+    return { status: "cancelling" };
+  });
+  for (const id of ["4", "3", "2", "1"]) {
+    await jobs.refresh(10000, async (event) =>
+      event.taskId === id
+        ? { status: id === "2" ? "cancelled" : "completed", summary: "Finished " + id }
+        : null,
+    );
+  }
+  assert.deepEqual(
+    events.slice(-4).map((e) => e.taskId),
+    ["4", "3", "2", "1"],
+  );
+  assert.deepEqual(
+    events.filter((e) => e.status === "cancelled").map((e) => e.taskId),
+    ["2"],
+  );
+  assert.isTrue(jobs.canStart("5"));
+});

@@ -51,8 +51,12 @@ const VOICE_HOLD_RESUMED_MS = 1_500;
  * When a held turn may be answered: at the end of its hold, unless the local VAD heard speech
  * again during it, in which case the words Flux hasn't sent yet are waited for.
  */
-export function voiceHeldTurnDeadline(heldAt: number, speechAt: number): number {
-  const deadline = heldAt + VOICE_HOLD_MS;
+export function voiceHeldTurnDeadline(
+  heldAt: number,
+  speechAt: number,
+  delay = VOICE_HOLD_MS,
+): number {
+  const deadline = heldAt + delay;
   if (speechAt <= heldAt || speechAt > deadline) return deadline;
   return Math.max(deadline, speechAt + VOICE_HOLD_RESUMED_MS);
 }
@@ -62,7 +66,7 @@ export function voiceTranscriptLooksUnfinished(transcript: string): boolean {
   const trimmed = transcript.trim();
   if (trimmed.length === 0) return false;
   if (/[,;:–—-]$/.test(trimmed) || LEAD_IN.test(trimmed) || BARE_VERB.test(trimmed)) return true;
-  if (/[.!?]$/.test(trimmed) && !/\b(um|uh|er|erm|hmm)[.!?]$/i.test(trimmed)) return false;
+  if (/[?!]$|\b(approve|deny|do) (that|it)[.!?]$/i.test(trimmed)) return false;
   const lastWord = trimmed
     .toLowerCase()
     .replace(/[^\p{L}\p{N}'\s]/gu, "")

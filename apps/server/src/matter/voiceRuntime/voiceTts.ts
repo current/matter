@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/global-timers -- Real-time socket client at the adapter boundary, driven by callbacks.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-random -- Real-time socket client at the adapter boundary, driven by callbacks.
 
 // ElevenLabs v4 Turbo over the Text to Dialogue WebSocket: 136/199 ms warm first audio in the
 // Phase 1 bench, against 553 ms for the old whole-sentence HTTP path. One voice per socket, and a
@@ -10,62 +10,72 @@ const KEEP_ALIVE_MS = 15_000;
 interface DialogueSocket {
   readonly socket: WebSocket;
   readonly ready: Promise<number>;
+  fail: () => void;
   onAudio: (pcm: Uint8Array) => void;
   onFinal: () => void;
+  onFailure: () => void;
   dead: boolean;
-  keepAlive: ReturnType<typeof setInterval>;
 }
 
-function openDialogueSocket(apiKey: string, voiceId: string, onDead: () => void): DialogueSocket {
+function openDialogueSocket(apiKey: string, voiceId: string): DialogueSocket {
   const socket = new WebSocket(DIALOGUE_URL);
+  const ready = Promise.withResolvers<number>();
+  void ready.promise.catch(() => undefined);
+  const connect = setTimeout(() => entry.fail(), 5000);
+  const keepAlive = setInterval(() => {
+    try {
+      socket.send(JSON.stringify({ keep_alive: true }));
+    } catch {
+      entry.fail();
+    }
+  }, KEEP_ALIVE_MS);
   const entry: DialogueSocket = {
     socket,
-    ready: Promise.resolve(0),
+    ready: ready.promise,
+    dead: false,
     onAudio: () => undefined,
     onFinal: () => undefined,
-    dead: false,
-    keepAlive: setInterval(() => {
+    onFailure: () => undefined,
+    fail() {
+      if (entry.dead) return;
+      entry.dead = true;
+      clearTimeout(connect);
+      clearInterval(keepAlive);
+      ready.reject(new Error("Voice connection failed"));
       try {
-        socket.send(JSON.stringify({ keep_alive: true }));
+        socket.close();
       } catch {}
-    }, KEEP_ALIVE_MS),
+      entry.onFailure();
+    },
   };
-  (entry as { ready: Promise<number> }).ready = new Promise<number>((resolve, reject) => {
-    socket.addEventListener("open", () => {
-      socket.send(JSON.stringify({ voices: [voiceId], xi_api_key: apiKey }));
-      resolve(nowMs());
-    });
-    socket.addEventListener("error", () => reject(new Error("ElevenLabs connection failed")));
-  });
-  entry.ready.catch(() => undefined);
-  socket.addEventListener("message", (message) => {
-    if (typeof message.data !== "string") return;
-    let parsed: { audio?: string; is_final_audio_for_turn?: unknown; is_final?: boolean };
+  socket.addEventListener("open", () => {
+    if (entry.dead) return;
+    clearTimeout(connect);
     try {
-      parsed = JSON.parse(message.data);
+      socket.send(JSON.stringify({ voices: [voiceId], xi_api_key: apiKey }));
+      ready.resolve(nowMs());
     } catch {
-      return;
+      entry.fail();
     }
-    if (parsed.audio) entry.onAudio(Buffer.from(parsed.audio, "base64"));
-    // Each flush ends with `is_final_audio_for_turn`; `is_final` only comes when the socket closes.
-    if ("is_final_audio_for_turn" in parsed) entry.onFinal();
   });
-  socket.addEventListener("close", () => {
-    entry.dead = true;
-    clearInterval(entry.keepAlive);
-    onDead();
+  socket.addEventListener("error", entry.fail);
+  socket.addEventListener("close", entry.fail);
+  socket.addEventListener("message", (message) => {
+    if (entry.dead || typeof message.data !== "string") return;
+    try {
+      const data = JSON.parse(message.data);
+      if (data.error) return entry.fail();
+      if (typeof data.audio === "string" && data.audio) {
+        const pcm = Buffer.from(data.audio, "base64");
+        if (!pcm.length || pcm.length % 2) return entry.fail();
+        entry.onAudio(pcm);
+      }
+      if (data.is_final_audio_for_turn === true) entry.onFinal();
+    } catch {
+      entry.fail();
+    }
   });
   return entry;
-}
-
-function closeDialogueSocket(entry: DialogueSocket) {
-  clearInterval(entry.keepAlive);
-  entry.dead = true;
-  try {
-    if (entry.socket.readyState === WebSocket.OPEN)
-      entry.socket.send(JSON.stringify({ close_socket: true }));
-    entry.socket.close();
-  } catch {}
 }
 
 export interface VoiceTtsSpeaker {
@@ -87,79 +97,138 @@ export interface VoiceTtsPool {
 
 export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPool {
   let closed = false;
-  let warm: DialogueSocket | null = null;
-  let spare: DialogueSocket | null = null;
-  const replace = () => {
-    if (closed) return;
-    if (warm?.dead) warm = null;
-    if (spare?.dead) spare = null;
-    if (!warm) {
-      warm = spare ?? openDialogueSocket(apiKey, voiceId, replace);
-      spare = null;
+  const warm: DialogueSocket[] = [];
+  const borrowers = new Set<() => void>();
+  let failures = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const fill = () => {
+    if (closed || retry || failures >= 6) return;
+    while (warm.length < 2) {
+      const entry = openDialogueSocket(apiKey, voiceId);
+      warm.push(entry);
+      entry.onFailure = () => {
+        warm.splice(warm.indexOf(entry), 1);
+        if (closed || retry || ++failures >= 6) return;
+        retry = setTimeout(
+          () => {
+            retry = undefined;
+            fill();
+          },
+          250 * 2 ** (failures - 1) + Math.random() * 200,
+        );
+      };
     }
-    spare ??= openDialogueSocket(apiKey, voiceId, replace);
   };
-  replace();
+  fill();
+  const ready = Promise.any(warm.map((socket) => socket.ready));
+  void ready.catch(() => undefined);
   return {
-    ready: warm!.ready,
+    ready,
     speaker(onAudio) {
-      replace();
-      // The turn owns this socket until it ends, then closes it; the pool reopens a spare.
-      const entry = warm!;
-      warm = null;
-      replace();
-      let pending = 0;
-      let cancelled = false;
-      let released = false;
-      let settle: (() => void) | null = null;
-      const release = () => {
-        if (released) return;
-        released = true;
-        closeDialogueSocket(entry);
+      let entry: DialogueSocket | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let done: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+      let ended = closed;
+      let audible = false;
+      let retried = false;
+      let sent = 0;
+      let finals = 0;
+      let audioSinceFinal = false;
+      let budget: ReturnType<typeof setTimeout> | undefined;
+      const phrases: string[] = [];
+      const stop = (failed = false) => {
+        if (ended) return;
+        ended = true;
+        clearTimeout(timer);
+        clearTimeout(budget);
+        borrowers.delete(cancel);
+        entry?.fail();
+        if (failed) done?.reject(new Error("Voice playback incomplete"));
+        else done?.resolve();
       };
-      entry.onAudio = (pcm) => {
-        if (!cancelled) onAudio(pcm);
+      const cancel = () => stop();
+      if (!closed) borrowers.add(cancel);
+      const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => entry?.fail(), audible ? 5000 : 3000);
       };
-      entry.onFinal = () => {
-        pending = Math.max(0, pending - 1);
-        if (pending === 0) settle?.();
-      };
-      let first = true;
-      return {
-        say(phrase) {
-          if (cancelled || closed) return;
-          pending++;
-          const newTurn = first;
-          first = false;
-          void entry.ready.then(() => {
-            if (cancelled || entry.dead) return;
-            entry.socket.send(
+      const write = (socket: DialogueSocket) => {
+        if (ended || socket.dead || entry !== socket) return;
+        try {
+          while (sent < phrases.length) {
+            if (sent === finals) arm();
+            socket.socket.send(
               JSON.stringify({
-                inputs: [{ text: `${phrase} `, voice_id: voiceId, new_turn: newTurn }],
+                inputs: [{ text: phrases[sent] + " ", voice_id: voiceId, new_turn: sent === 0 }],
               }),
             );
-            entry.socket.send(JSON.stringify({ flush: true }));
-          });
+            sent++;
+            socket.socket.send(JSON.stringify({ flush: true }));
+          }
+        } catch {
+          socket.fail();
+        }
+      };
+      const borrow = () => {
+        const socket = warm.shift() ?? openDialogueSocket(apiKey, voiceId);
+        entry = socket;
+        socket.onFailure = () => {
+          if (ended) return;
+          if (finals === phrases.length) {
+            entry = undefined;
+            return;
+          }
+          if (audible || retried) return stop(true);
+          retried = true;
+          sent = 0;
+          clearTimeout(timer);
+          borrow();
+        };
+        socket.onAudio = (pcm) => {
+          if (finals >= sent) return;
+          clearTimeout(budget);
+          audible = true;
+          audioSinceFinal = true;
+          failures = 0;
+          arm();
+          onAudio(pcm);
+        };
+        socket.onFinal = () => {
+          if (!audioSinceFinal || finals >= sent) return;
+          audioSinceFinal = false;
+          if (++finals === phrases.length) {
+            clearTimeout(timer);
+            done?.resolve();
+          } else arm();
+        };
+        fill();
+        void socket.ready.then(() => write(socket), socket.fail);
+      };
+      return {
+        say(phrase) {
+          if (ended) return;
+          if (finals === phrases.length) {
+            done = Promise.withResolvers<void>();
+            void done.promise.catch(() => undefined);
+          }
+          if (!phrases.length) budget = setTimeout(() => stop(true), 8000);
+          phrases.push(phrase);
+          if (!entry) borrow();
+          else {
+            const socket = entry;
+            void socket.ready.then(() => write(socket), socket.fail);
+          }
         },
-        finished: () =>
-          pending === 0 || cancelled
-            ? Promise.resolve()
-            : new Promise<void>((resolve) => {
-                settle = resolve;
-              }),
-        cancel() {
-          cancelled = true;
-          settle?.();
-          release();
-        },
-        release,
+        finished: () => done?.promise ?? Promise.resolve(),
+        cancel,
+        release: cancel,
       };
     },
     close() {
       closed = true;
-      for (const entry of [warm, spare]) if (entry) closeDialogueSocket(entry);
-      warm = null;
-      spare = null;
+      clearTimeout(retry);
+      for (const cancel of borrowers) cancel();
+      while (warm.length) warm[0]!.fail();
     },
   };
 }

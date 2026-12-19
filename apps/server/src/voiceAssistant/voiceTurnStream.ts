@@ -1,3 +1,4 @@
+import { voiceSpeech } from "../matter/voiceRuntime/voiceSpeech.ts";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -74,21 +75,26 @@ export function makeVoiceTurnStream(input: {
       >();
 
       const speakOptions = input.speak;
-      const chunker = createSentenceChunker();
+      const chunker = createSentenceChunker({ minClauseChars: 24, maxChars: 120 });
+      const speech = voiceSpeech(input.request.utterance);
       let spokenText = "";
+      let audioFailed = false;
+      let audioSent = false;
       const synthesize = (text: string) =>
         speakOptions === null
           ? Effect.void
           : input.tts.speak({ ...speakOptions, text }).pipe(
-              Effect.catch((error) =>
-                Effect.logWarning("Streaming TTS chunk failed.", { error }).pipe(Effect.as(null)),
+              Effect.timeout("3 seconds"),
+              Effect.retry({ times: 1, while: () => !audioSent && !audioFailed }),
+              Effect.catch(() =>
+                Effect.logWarning("Streaming TTS chunk failed.").pipe(Effect.as(null)),
               ),
               Semaphore.withPermit(semaphore),
               Effect.forkIn(scope),
               Effect.flatMap((fiber) => Queue.offer(synthesized, { text, fiber })),
             );
       const sendChunks = (chunks: ReadonlyArray<string>) =>
-        Effect.forEach(chunks, synthesize, { discard: true });
+        Effect.forEach(chunks.map(speech).filter(Boolean), synthesize, { discard: true });
 
       const player = yield* Effect.forkScoped(
         Effect.gen(function* () {
@@ -96,18 +102,25 @@ export function makeVoiceTurnStream(input: {
           yield* Stream.fromQueue(synthesized).pipe(
             Stream.runForEach(({ text, fiber }) =>
               Fiber.join(fiber).pipe(
-                Effect.flatMap((audio) =>
-                  audio === null
-                    ? Effect.void
-                    : emit({
-                        type: "audio_chunk",
-                        seq: seq++,
-                        text,
-                        contentType: audio.contentType,
-                        audioBase64: toBase64(audio.bytes),
-                        provider: audio.provider ?? null,
-                      }),
-                ),
+                Effect.flatMap((audio) => {
+                  if (audioFailed) return Effect.void;
+                  if (audio === null || !audio.bytes.length) {
+                    audioFailed = true;
+                    return emit({
+                      type: "error",
+                      message: "Playback stopped. Read the reply or ask me to repeat it.",
+                    });
+                  }
+                  audioSent = true;
+                  return emit({
+                    type: "audio_chunk",
+                    seq: seq++,
+                    text,
+                    contentType: audio.contentType,
+                    audioBase64: toBase64(audio.bytes),
+                    provider: audio.provider ?? null,
+                  });
+                }),
               ),
             ),
           );
@@ -135,7 +148,7 @@ export function makeVoiceTurnStream(input: {
       yield* Fiber.join(player);
       yield* emit({
         type: "done",
-        reply: response.spokenReply,
+        reply: voiceSpeech(input.request.utterance)(response.spokenReply),
         displayReply: response.displayReply,
         route: response.route,
         expectFollowUp: response.expectFollowUp,

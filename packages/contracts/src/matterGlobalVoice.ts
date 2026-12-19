@@ -37,6 +37,7 @@ export const DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS: MatterGlobalVoiceSettings = {
 };
 export const MatterGlobalVoiceCapabilities = Schema.Struct({
   globalVoiceVersion: Schema.Literal(1),
+  voiceSessionVersion: Schema.optionalKey(Schema.Literal(2)),
   sessionId: id,
 });
 export type MatterGlobalVoiceCapabilities = typeof MatterGlobalVoiceCapabilities.Type;

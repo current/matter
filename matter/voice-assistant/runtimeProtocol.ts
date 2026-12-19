@@ -1,4 +1,11 @@
 import type {
+  MatterVoiceCommand,
+  MatterVoiceStart,
+  MatterVoiceReady,
+  MatterVoiceWork,
+  MatterVoiceOutcome,
+} from "../../packages/contracts/src/matterVoiceSession.ts";
+import type {
   MatterGlobalVoiceActionRequest,
   MatterGlobalVoiceActionCancel,
   MatterGlobalVoiceActionResult,
@@ -135,22 +142,38 @@ export type VoiceHelperCommand =
   | { readonly type: "ping"; readonly sentAt: number }
   | { readonly type: "quit" };
 
-/** Main → server over the runtime WebSocket: mic PCM as binary frames, plus these. */
+/** v1 sends raw PCM. With start.voice.version 2 each mic frame starts with a u32 LE
+ * micSeq, starting at one and continuing after ready.voice.micSeq on resume.
+ * Reply audio keeps the turn prefix. Each turn has one generation with the same ID. */
+export function encodeVoiceMicFrame(micSeq: number, pcm: Uint8Array) {
+  return encodeTurnAudio(micSeq, pcm);
+}
+
 export type VoiceRuntimeClientMessage =
+  | typeof MatterVoiceCommand.Type
   | MatterGlobalVoiceActionResult
   | ({
       readonly type: "start";
+      readonly voice?: MatterVoiceStart;
       readonly mode: "handsfree" | "ptt";
       /** Installed app names from the helper, for keyterms and command matching. */
       readonly apps: ReadonlyArray<string>;
       readonly activeThreadId?: string | null;
     } & (MatterGlobalVoiceStart | { readonly origin?: "thread" }))
-  | { readonly type: "ptt-end"; readonly at: number }
+  | { readonly type: "ptt-end"; readonly throughMicSeq?: number; readonly at: number }
   /** The helper's local VAD heard speech begin; far earlier than the first transcript. */
   | { readonly type: "speech-start"; readonly at: number }
-  | { readonly type: "barge-in"; readonly at: number; readonly playedMs: number }
+  | {
+      readonly type: "barge-in";
+      readonly candidateId?: string;
+      readonly generationId?: number;
+      readonly at: number;
+      readonly playedMs: number;
+    }
   | {
       readonly type: "playback";
+      readonly generationId?: number;
+      readonly playedSamples?: number;
       readonly turnId: number;
       readonly event: "started" | "drained" | "flushed" | "stalled";
       readonly at: number;
@@ -171,11 +194,14 @@ export type VoiceTurnState = "listening" | "thinking" | "speaking" | "done" | "c
 
 /** Server → main: reply PCM as binary frames (`u32 LE turnId` + PCM), plus these. */
 export type VoiceRuntimeServerMessage = (
+  | MatterVoiceWork
+  | { readonly type: "ping" | "idle-warning" | "mic-ack"; readonly micSeq: number }
   | MatterGlobalVoiceActionRequest
   | MatterGlobalVoiceActionCancel
   | MatterGlobalVoiceProgress
   | {
       readonly type: "ready";
+      readonly voice?: MatterVoiceReady;
       readonly capabilities?: MatterGlobalVoiceCapabilities;
       readonly at: number;
       readonly sttReadyAt: number;
@@ -192,6 +218,7 @@ export type VoiceRuntimeServerMessage = (
       readonly type: "turn";
       readonly turnId: number;
       readonly state: VoiceTurnState;
+      readonly outcome?: typeof MatterVoiceOutcome.Type;
       readonly at: number;
       readonly userText?: string;
     }
@@ -217,6 +244,7 @@ export type VoiceRuntimeServerMessage = (
   /** What the words after a barge-in were: only `interrupt` stops the reply; the rest unduck it. */
   | {
       readonly type: "barge-in-result";
+      readonly candidateId?: string;
       readonly outcome: "interrupt" | "backchannel" | "echo" | "noise";
       readonly at: number;
     }
@@ -235,7 +263,12 @@ export type VoiceRuntimeServerMessage = (
       readonly costUsd: number | null;
     }
   | { readonly type: "error"; readonly message: string; readonly fatal: boolean }
-) & { readonly sessionId?: string };
+) & {
+  readonly sessionId?: string;
+  readonly epoch?: number;
+  readonly eventSeq?: number;
+  readonly generationId?: number;
+};
 
 /** Electron main → renderer: what the Voice Mode surfaces draw. */
 export type VoiceBridgeStatus = "idle" | "connecting" | "listening" | "thinking" | "speaking";

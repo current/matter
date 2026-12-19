@@ -5,7 +5,7 @@ import {
   ThreadId,
   ProjectId,
   isListedThreadLineage,
-  isMatterBotFamilyThread,
+  matterBotFamilyBotId,
   MATTER_ROOM_THREAD_PREFIX,
   type MatterGlobalVoiceActionRequest as Request,
   type MatterGlobalVoiceActionResult as Result,
@@ -29,10 +29,16 @@ type Launch = (input: {
   requestedDriver: string | null;
   activeThreadId: null;
   global: { projectId: ProjectId; actionId: string; deadlineMs: number };
-}) => Effect.Effect<{ ok: boolean; spoken: string; threadId?: string; messageId?: string }>;
-const eligible = (t: OrchestrationV2ThreadShell) =>
+}) => Effect.Effect<{
+  ok: boolean;
+  spoken: string;
+  threadId?: string;
+  messageId?: string;
+  runId?: string;
+}>;
+const eligible = (t: OrchestrationV2ThreadShell, botId: string | null = null) =>
   !t.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
-  !isMatterBotFamilyThread(t) &&
+  matterBotFamilyBotId(t) === botId &&
   !t.deletedAt &&
   !t.archivedAt &&
   !t.settledAt &&
@@ -45,6 +51,7 @@ export function makeThreadAction(
   projects: ProjectService["Service"],
   environment: Effect.Effect<string>,
   launch: Launch,
+  scoped?: { botId: string | null; queue: boolean },
 ) {
   const execute = Effect.fn("VoiceAssistantService.executeThreadAction")(function* (
     request: Request,
@@ -117,13 +124,14 @@ export function makeThreadAction(
         displayName: "New thread",
         delivery: "started",
         messageId: result.messageId,
+        ...(result.runId ? { runId: result.runId } : {}),
       });
     }
     if (operation === "primary_bot_turn") return failed("Use the guarded bot message route.");
     if (operation === "list_threads" || (!d && phase === "resolve")) {
       const snapshot = yield* threads.getShellSnapshot({ unsettledOnly: true });
       const candidates = snapshot.threads
-        .filter(eligible)
+        .filter((t) => eligible(t))
         .filter((t) => !request.projectId || request.projectId === t.projectId)
         .map((t) => ({
           environmentId,
@@ -147,8 +155,8 @@ export function makeThreadAction(
     const shell = yield* threads.getThreadShell(threadId);
     if (
       !shell ||
-      !eligible(shell) ||
-      (shell.title || "Untitled") !== d.displayName ||
+      !eligible(shell, scoped?.botId) ||
+      (!scoped && (shell.title || "Untitled") !== d.displayName) ||
       (d.projectId && shell.projectId !== d.projectId) ||
       (request.projectId && shell.projectId !== request.projectId) ||
       !(yield* projectAvailable(shell.projectId))
@@ -190,7 +198,7 @@ export function makeThreadAction(
             messageId,
             text,
             attachments: [],
-            mode: "auto",
+            mode: scoped?.queue ? "queue" : "auto",
             createdBy: "user",
             creationSource: "server",
             refuseWhileRequestPending: { ...before, ...(hold ? { hold: true as const } : {}) },

@@ -2,6 +2,8 @@ import { makeThreadAction } from "../matter/voiceRuntime/threadAction.ts";
 import * as Clock from "effect/Clock";
 import {
   CommandId,
+  RunId,
+  type MatterVoiceWork,
   MessageId,
   ProjectId,
   ProviderRequestKind,
@@ -85,7 +87,7 @@ import {
 } from "./voiceWorkspaceSearch.ts";
 
 const DIRECT_TURN_TIMEOUT_MS = 15_000;
-const FALLBACK_TURN_TIMEOUT_MS = 25_000;
+const FALLBACK_TURN_TIMEOUT_MS = 4_000;
 const BRIEFING_LLM_TIMEOUT_MS = 4_000;
 const ANTHROPIC_API_VERSION = "2023-06-01";
 // Voice Mode's model IDs live in one place (VOICE_LLM_ROUTES), checked against OpenRouter at startup.
@@ -275,6 +277,16 @@ export class VoiceAssistantService extends Context.Service<
 >()("t3/voiceAssistant/VoiceAssistantService") {}
 
 export interface VoiceRuntimeWorkspaceHooks {
+  readonly environmentId?: Effect.Effect<string>;
+  readonly scopedAction?: (
+    botId: string | null,
+    queue: boolean,
+  ) => ReturnType<typeof makeThreadAction>;
+  readonly work?: (
+    event: MatterVoiceWork,
+    cancel: boolean,
+  ) => Effect.Effect<import("../matter/voiceRuntime/voiceWork.ts").WorkSnapshot | null>;
+
   readonly openRouterKey: Effect.Effect<string | null>;
   readonly workspace: (activeThreadId: string | null) => Effect.Effect<VoiceWorkspaceContext>;
   /** Which account a voice-started thread would run on, with the exclusion lists applied. */
@@ -287,7 +299,12 @@ export interface VoiceRuntimeWorkspaceHooks {
     readonly project: string | null;
     readonly requestedDriver: string | null;
     readonly activeThreadId: string | null;
-  }) => Effect.Effect<{ readonly ok: boolean; readonly spoken: string }>;
+  }) => Effect.Effect<{
+    readonly ok: boolean;
+    readonly spoken: string;
+    readonly runId?: string;
+    readonly threadId?: string;
+  }>;
 }
 
 const VOICE_ASSISTANT_SYSTEM_PROMPT = `You are Matter, a warm, sharp conversational voice engineering co-pilot built directly into the user's coding agent workspace.
@@ -1143,8 +1160,8 @@ function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingRes
     const detail = sanitizeSpeechText(req.detail ?? "", 120) || "run a command";
     const spokenText =
       count > 1
-        ? `Heads up: ${threadName} and ${count - 1} other ${count - 1 === 1 ? "thread" : "threads"} need approval. First up, ${threadName} wants permission to ${detail}. Say approve, always allow, or deny.`
-        : `Heads up: ${threadName} wants permission to ${detail}. Say approve, always allow, or deny.`;
+        ? `Heads up: ${threadName} and ${count - 1} other ${count - 1 === 1 ? "thread" : "threads"} need approval. First up, ${threadName} wants permission to ${detail}. Review the request in chat.`
+        : `Heads up: ${threadName} wants permission to ${detail}. Review the request in chat.`;
     return {
       spokenText,
       shortLabel: `Approval · ${threadName}`,
@@ -1518,15 +1535,24 @@ const make = Effect.gen(function* () {
       yield* response.stream.pipe(
         Stream.decodeText,
         Stream.splitLines,
-        Stream.runForEach((line) => {
-          const delta = parseSseTextDelta(line);
-          if (!delta) return Effect.void;
+        Stream.map(parseSseTextDelta),
+        Stream.filter((delta): delta is string => !!delta),
+        Stream.timeoutOrElse({
+          duration: "5 seconds",
+          orElse: () => Stream.fail(new VoiceAssistantLlmError({ stage: "direct-http" })),
+        }),
+        Stream.runForEach((delta) => {
           text += delta;
           return onText(delta);
         }),
       );
     });
-    yield* run.pipe(
+    const firstTokenDeadline = Effect.sleep("4 seconds").pipe(
+      Effect.andThen(() =>
+        text ? Effect.never : Effect.fail(new VoiceAssistantLlmError({ stage: "direct-http" })),
+      ),
+    );
+    yield* Effect.raceFirst(run, firstTokenDeadline).pipe(
       Effect.timeoutOrElse({
         duration: Duration.millis(input.timeoutMs),
         orElse: () => Effect.fail(new VoiceAssistantLlmError({ stage: "direct-http" })),
@@ -1648,7 +1674,9 @@ const make = Effect.gen(function* () {
         if (emitted) return yield* new VoiceAssistantLlmError({ stage: "direct-http" });
       }
     }
-    for (const candidate of directCandidates) {
+    if (onText && directCandidates.length >= 2)
+      return yield* new VoiceAssistantLlmError({ stage: "direct-http" });
+    for (const candidate of onText ? [] : directCandidates) {
       const directResult = yield* callDirectLlm(candidate, {
         systemPrompt: input.systemPrompt,
         userPrompt: input.userPrompt,
@@ -1916,6 +1944,40 @@ const make = Effect.gen(function* () {
     }
 
     const plan = parseVoiceAssistantPlan(rawPlanText.value);
+    // Legacy HTTP clips have no trusted playback or finality evidence for permission grants.
+    if (
+      plan.actions.some(
+        (action) =>
+          action.type === "respond_approval" ||
+          (action.type === "send_to_thread" &&
+            (hydratedContext.pendingApprovals.length > 0 ||
+              hydratedContext.pendingQuestions.length > 0)) ||
+          ((action.type === "respond_question" || action.type === "dismiss_question") &&
+            (plan.actions.length !== 1 ||
+              hydratedContext.pendingQuestions.length !== 1 ||
+              !hydratedContext.pendingQuestions.some(
+                (q) =>
+                  (!action.requestId || q.requestId === action.requestId) &&
+                  (!action.threadId || q.threadId === action.threadId) &&
+                  (!action.environmentId || q.environmentId === action.environmentId),
+              ) ||
+              !(
+                action.type === "dismiss_question"
+                  ? /^(?:skip|dismiss|cancel) (?:that |the )?question[.!]?$/i
+                  : /^(?:pick|select|choose|answer) .+/i
+              ).test(req.utterance.trim()))),
+      )
+    ) {
+      const text = "Please review that request in chat.";
+      return {
+        route: "assistant",
+        spokenReply: text,
+        displayReply: text,
+        expectFollowUp: false,
+        toolResults: [],
+        clientActions: [],
+      } satisfies VoiceAssistantTurnResponse;
+    }
     const defaultEnvId = hydratedContext.activeEnvironmentId ?? localEnvironmentId;
 
     const toolResults: Array<VoiceAssistantToolResult> = [];
@@ -3131,6 +3193,52 @@ const make = Effect.gen(function* () {
     driver === "codex" ? "Codex" : driver === "claudeAgent" ? "Claude" : (driver ?? "agent");
 
   const runtime = {
+    environmentId: serverEnvironment.getEnvironmentId,
+    work: Effect.fn("VoiceAssistantService.voiceWork")(
+      function* (event: MatterVoiceWork, cancel: boolean) {
+        if (event.environmentId !== (yield* serverEnvironment.getEnvironmentId)) return null;
+        const threadId = ThreadId.make(event.threadId);
+        const projection = yield* threadManagement.getThreadProjection(threadId);
+        const run = projection.runs.find((r) => r.id === event.runId);
+        if (!run) return null;
+        const status = run.status;
+        if (status === "completed") {
+          const message = projection.messages.findLast(
+            (m) => m.role === "assistant" && m.runId === run.id && !m.streaming,
+          );
+          return { status, summary: message?.text ?? "" } as const;
+        }
+        if (status === "failed" || status === "rolled_back") return { status: "failed" } as const;
+        if (status === "cancelled" || status === "interrupted")
+          return { status: "cancelled" } as const;
+        if (cancel) {
+          const result = yield* threadManagement.interruptThread({
+            projectId: projection.thread.projectId,
+            threadId,
+            runId: RunId.make(event.runId),
+            commandId: CommandId.make("voice-stop:" + event.taskId),
+          });
+          if (result.type === "already_terminal") {
+            return {
+              status:
+                result.run.status === "completed"
+                  ? "completed"
+                  : result.run.status === "failed"
+                    ? "failed"
+                    : "cancelled",
+            } as const;
+          }
+          return { status: "cancelling" } as const;
+        }
+        const card = projection.runtimeRequests.find(
+          (r) => r.status === "pending" && r.nodeId === run.rootNodeId,
+        );
+        if (card) return { status: "needsInput", requestId: card.id } as const;
+        return { status: status === "queued" ? "queued" : "running" } as const;
+      },
+      Effect.orElseSucceed(() => null),
+    ),
+
     openRouterKey: settingsService.getSettings.pipe(
       Effect.flatMap((settings) => {
         const source = settings.cloudSpeechCredentials.openrouter;
@@ -3258,7 +3366,16 @@ const make = Effect.gen(function* () {
           creationSource: "server",
         })
         .pipe(
-          Effect.map(() => ({ ok: true as const, spoken: "Started.", threadId, messageId })),
+          Effect.map(({ projection }) => {
+            const run = projection.runs.find((r) => r.userMessageId === messageId);
+            return {
+              ok: true as const,
+              spoken: "Started.",
+              threadId,
+              messageId,
+              ...(run ? { runId: run.id } : {}),
+            };
+          }),
           Effect.catch((error) =>
             Effect.succeed({ ok: false as const, spoken: `I couldn't start it: ${error.message}` }),
           ),
@@ -3318,7 +3435,17 @@ const make = Effect.gen(function* () {
     handleTurn,
     streamTurn,
     generateBriefing,
-    runtime,
+    runtime: {
+      ...runtime,
+      scopedAction: (botId, queue) =>
+        makeThreadAction(
+          threadManagement,
+          projectService,
+          serverEnvironment.getEnvironmentId,
+          runtime.launchThread,
+          { botId, queue },
+        ),
+    },
     threadAction: makeThreadAction(
       threadManagement,
       projectService,
