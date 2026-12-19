@@ -15,6 +15,13 @@ import type { BotStageSegment } from "./botStageState";
 
 type StatusTone = "success" | "accent" | "warning" | "danger";
 
+export interface BotStatusLine {
+  readonly text: string;
+  readonly tone?: StatusTone;
+  /** Quiet idle/ready states stay in the tooltip so the floating bot pill remains serene. */
+  readonly quiet?: boolean;
+}
+
 /** What the bot is doing now, or when it last did something. */
 export function useBotStatusLine({
   activity,
@@ -28,7 +35,7 @@ export function useBotStatusLine({
   unavailable: boolean;
   signInSite: string | undefined;
   shell: Pick<EnvironmentThreadShell, "latestRun" | "runtime" | "latestUserMessageAt"> | null;
-}): { text: string; tone?: StatusTone } {
+}): BotStatusLine {
   const gt = useGT();
   const m = useMessages();
   const now = Date.parse(`${useNowMinute()}Z`);
@@ -60,10 +67,13 @@ export function useBotStatusLine({
       tone: "danger",
     };
   if (activity === "offline") return { text: gt({ context: "bot state" })`Asleep` };
-  return { text: when ? gt`Last active ${{ when }}` : gt({ context: "bot state" })`Ready` };
+  return {
+    text: when ? gt`Last active ${{ when }}` : gt({ context: "bot state" })`Ready`,
+    quiet: true,
+  };
 }
 
-/** The page header's leading side: the bot's live face, its name and what it is doing. */
+/** The floating glass identity pill: the bot's face, name, active state and topic switcher. */
 export function BotChatHeaderLead({
   bot,
   name,
@@ -76,22 +86,32 @@ export function BotChatHeaderLead({
   bot: Pick<MatterBot, "id" | "avatar"> | null;
   name: string;
   activity: MatterBotActivity;
-  status: { text: string; tone?: StatusTone } | null;
+  status: BotStatusLine | null;
   /** The open chat's title, shown where the switcher has no room for it. */
   topicTitle: string | null;
   /** Handle, computer and model: kept out of the row, shown on hover. */
   meta: string;
   switcher: ReactNode;
 }) {
+  const showInlineStatus = status !== null && !status.quiet;
+  const tooltipText = [status?.quiet ? status.text : null, meta || null]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <div className="flex min-w-0 items-center gap-2" data-matter-bot-header="">
-      {bot ? (
-        <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={28} />
-      ) : null}
+    <div className="flex min-w-0 items-center" data-matter-bot-header="" data-matter-bot-pill="">
       <Tooltip>
         <TooltipTrigger
-          render={<div className="min-w-0 max-w-[min(15rem,60%)]" data-matter-bot-title="" />}
+          render={
+            <div
+              className="flex min-w-0 items-center gap-2"
+              data-matter-bot-identity=""
+              data-matter-bot-title=""
+            />
+          }
         >
+          {bot ? (
+            <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={22} />
+          ) : null}
           {status ? (
             <span className="block truncate font-medium" data-matter-bot-name="">
               {name}
@@ -99,24 +119,41 @@ export function BotChatHeaderLead({
           ) : (
             <WorkspaceBreadcrumbText className="font-medium">{name}</WorkspaceBreadcrumbText>
           )}
-          {status ? (
+          {showInlineStatus ? (
             <span
-              className="block truncate text-muted-foreground"
+              className="flex min-w-0 items-center gap-1.5 truncate"
               data-matter-bot-status=""
               data-tone={status.tone}
               data-matter-bot-state={matterBotAvatarState(activity)}
               aria-live="polite"
             >
-              {topicTitle ? (
-                <span className="hidden @max-[22rem]/bot-toolbar:inline">{topicTitle} · </span>
-              ) : null}
+              <span data-matter-bot-status-dot="" aria-hidden="true" />
+              <span className="truncate">
+                {topicTitle ? (
+                  <span className="hidden @max-[22rem]/bot-toolbar:inline">{topicTitle} · </span>
+                ) : null}
+                {status.text}
+              </span>
+            </span>
+          ) : status ? (
+            <span
+              className="sr-only"
+              data-matter-bot-status=""
+              data-matter-bot-state={matterBotAvatarState(activity)}
+              aria-live="polite"
+            >
               {status.text}
             </span>
           ) : null}
         </TooltipTrigger>
-        {meta ? <TooltipPopup side="bottom">{meta}</TooltipPopup> : null}
+        {tooltipText ? <TooltipPopup side="bottom">{tooltipText}</TooltipPopup> : null}
       </Tooltip>
-      {switcher}
+      {switcher ? (
+        <>
+          <span data-matter-bot-pill-divider="" aria-hidden="true" />
+          {switcher}
+        </>
+      ) : null}
     </div>
   );
 }

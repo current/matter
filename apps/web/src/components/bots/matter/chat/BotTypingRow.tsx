@@ -3,7 +3,6 @@ import { useGT, useMessages } from "gt-react";
 import { use } from "react";
 
 import { tickTextContent } from "../../../../lib/tickTextContent";
-import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
 import {
   TimelineRowActivityCtx,
@@ -18,7 +17,6 @@ import {
   MatterBotLiveComputerCtx,
   MatterBotLiveHostCtx,
 } from "./botChatPresentation";
-import { botRowInfo } from "./botChatRows";
 
 type GT = ReturnType<typeof useGT>;
 
@@ -79,29 +77,17 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
   const { createdAt } = row;
   const needsYou = shownPhase === "input";
   return (
-    <div
-      className="mbc-typing"
-      data-matter-bot-typing={needsYou ? "needs-you" : ""}
-      data-grouped={botRowInfo(row)?.leadsGroup === false ? "" : undefined}
-    >
+    <div className="mbc-typing" data-matter-bot-typing={needsYou ? "needs-you" : ""}>
       <span className="mbc-typing-face" aria-hidden="true">
         <MatterBotAvatar
           avatar={bot.avatar}
           identity={bot.id}
           activity={needsYou ? "needs-you" : "working"}
-          size={28}
+          size={22}
         />
       </span>
       <div className="mbc-typing-body">
-        {needsYou ? (
-          <span className="mbc-typing-alert" aria-hidden="true" />
-        ) : (
-          <span className="mbc-typing-dots" ref={observeVisibleAnimation} aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-        )}
+        {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
         <MatterLiveText
           className="mbc-typing-text"
           role="status"

@@ -35,8 +35,10 @@ export type BotRunVerb =
 export interface BotRowInfo {
   /** The user message that started this row's run; "" before the first one. */
   readonly segmentKey: string;
-  /** A reply or activity line that opens a group of the bot's rows: avatar, name and time. */
+  /** A reply or activity line that opens a group of the bot's rows. */
   readonly leadsGroup?: boolean;
+  /** Centered timestamp cluster divider shown above this row when a new time cluster starts. */
+  readonly timeDividerAt?: string | undefined;
   /** A fold the bot chat added, for a run upstream left itemized; its toggle is ours. */
   readonly synthetic?: boolean;
   /** The fold of the run still going: its line says what the bot is doing so far. */
@@ -273,9 +275,11 @@ function setInfo(row: object, info: BotRowInfo) {
     current &&
     current.segmentKey === info.segmentKey &&
     current.leadsGroup === info.leadsGroup &&
+    current.timeDividerAt === info.timeDividerAt &&
     current.synthetic === info.synthetic &&
     current.live === info.live &&
     current.betweenSteps === info.betweenSteps &&
+    current.revealed === info.revealed &&
     current.summary === info.summary
   ) {
     return;
@@ -284,6 +288,7 @@ function setInfo(row: object, info: BotRowInfo) {
 }
 
 const GROUP_GAP_MS = 5 * 60_000;
+const TIME_DIVIDER_GAP_MS = 20 * 60_000;
 
 export interface BotRowsCache {
   readonly cards: WeakMap<WorkRow, WorkRow>;
@@ -380,6 +385,23 @@ export function presentBotChatRows(
   key = "";
   // When the bot last showed something (an activity line, a reply, a card); the user's turn ends it.
   let botAt: number | null = null;
+  // Last timestamped visible row, for centered Grok/iMessage-style time cluster dividers.
+  let lastDividerMs: number | null = null;
+  let lastDividerDay: string | null = null;
+  const timeDividerFor = (createdAt: string | undefined): string | undefined => {
+    if (!createdAt) return undefined;
+    const ms = Date.parse(createdAt);
+    if (!Number.isFinite(ms)) return undefined;
+    const date = new Date(ms);
+    const dayKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const startsCluster =
+      lastDividerMs === null ||
+      dayKey !== lastDividerDay ||
+      ms - lastDividerMs >= TIME_DIVIDER_GAP_MS;
+    lastDividerMs = ms;
+    lastDividerDay = dayKey;
+    return startsCluster ? createdAt : undefined;
+  };
   // An activity line hands on its run's last moment, so a long run's reply stays in its group.
   const leads = (createdAt: string | undefined, endedAt?: string | null) => {
     const at = createdAt ? Date.parse(createdAt) : Number.NaN;
@@ -417,6 +439,10 @@ export function presentBotChatRows(
       key = row.message.id;
       botAt = null;
       fold = null;
+      const timeDividerAt = timeDividerFor(row.message.createdAt ?? row.createdAt);
+      setInfo(row, { segmentKey: key, ...(timeDividerAt ? { timeDividerAt } : {}) });
+      out.push(row);
+      continue;
     }
     const segment = segmentOf(key);
     if (row.kind === "turn-fold") fold = row;
@@ -430,10 +456,12 @@ export function presentBotChatRows(
     if (row.kind === "turn-fold") {
       if (!lined) continue;
       const summary = summaries.get(row.runId);
+      const timeDividerAt = timeDividerFor(row.createdAt);
       setInfo(row, {
         segmentKey: key,
         summary,
         leadsGroup: leads(row.createdAt, summary?.endedAt),
+        ...(timeDividerAt ? { timeDividerAt } : {}),
         ...(revealed && segment.carried ? { revealed } : {}),
       });
       out.push(row);
@@ -444,8 +472,19 @@ export function presentBotChatRows(
       const createdAt = row.createdAt ?? "";
       const endedAt = segment.runId ? summaries.get(segment.runId)?.endedAt : null;
       const at = leads(createdAt, endedAt);
+      const timeDividerAt = timeDividerFor(createdAt || undefined);
       out.push(
-        syntheticFold(cache, key, segment.runId, createdAt, shown, summaries, at, segment.live),
+        syntheticFold(
+          cache,
+          key,
+          segment.runId,
+          createdAt,
+          shown,
+          summaries,
+          at,
+          segment.live,
+          timeDividerAt,
+        ),
       );
     }
     if (isStepRow(row)) {
@@ -459,9 +498,11 @@ export function presentBotChatRows(
     }
     if (row.kind === "message" && row.message.role === "assistant") {
       const betweenSteps = shown && segment.lastStepIndex > index;
+      const timeDividerAt = timeDividerFor(row.message.createdAt ?? row.createdAt);
       pushCarrier(row, segment, {
         segmentKey: key,
         leadsGroup: leads(row.createdAt),
+        ...(timeDividerAt ? { timeDividerAt } : {}),
         ...(betweenSteps ? { betweenSteps } : {}),
       });
       continue;
@@ -471,7 +512,12 @@ export function presentBotChatRows(
       continue;
     }
     if (row.kind === "sent-message") {
-      pushCarrier(row, segment, { segmentKey: key, leadsGroup: botAt === null });
+      const timeDividerAt = timeDividerFor(row.createdAt);
+      pushCarrier(row, segment, {
+        segmentKey: key,
+        leadsGroup: botAt === null,
+        ...(timeDividerAt ? { timeDividerAt } : {}),
+      });
       continue;
     }
     if (row.kind !== "message" && CARRIER_KINDS.has(row.kind)) {
@@ -509,6 +555,7 @@ function syntheticFold(
   summaries: ReadonlyMap<RunId, BotRunSummary>,
   leadsGroup: boolean,
   live: boolean,
+  timeDividerAt?: string,
 ): FoldRow {
   const id = `bot-steps:${segmentKey}`;
   const summary = runId ? summaries.get(runId) : undefined;
@@ -525,6 +572,13 @@ function syntheticFold(
           expanded,
         };
   cache.folds.set(id, row);
-  setInfo(row, { segmentKey, synthetic: true, summary, leadsGroup, live });
+  setInfo(row, {
+    segmentKey,
+    synthetic: true,
+    summary,
+    leadsGroup,
+    live,
+    ...(timeDividerAt ? { timeDividerAt } : {}),
+  });
   return row;
 }

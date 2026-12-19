@@ -169,6 +169,7 @@ import {
 import { useMatterBotChatRows } from "../bots/matter/chat/useBotChatRows";
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import { BotActivityLine } from "../bots/matter/chat/BotActivityLine";
+import { BotTimeDivider } from "../bots/matter/chat/BotMessageRow";
 import { useBotStepsRowMenu } from "../bots/matter/chat/BotStepsToggle";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import {
@@ -2323,6 +2324,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       }
       data-message-role={row.kind === "message" ? row.message.role : undefined}
     >
+      <BotTimeDivider row={row} />
       <MatterDesignTurnCards row={row} placement="before" />
       {isWorkLogRow ? (
         <WorkLogBlock

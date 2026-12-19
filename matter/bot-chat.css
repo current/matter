@@ -1,50 +1,87 @@
-/* A native bot's chat, drawn as a messenger over upstream's ChatView. Every rule is scoped to
-   [data-matter-bot-presentation] (MatterBotChatView), so coding chats never see them. The bot's
-   replies are bubbles in a column beside its face; each run's work folds to one activity line
-   (BotActivityLine) and the live run is a typing row (BotTypingRow). */
+/* A native 1:1 bot's chat, drawn as a clean Grok-Bot-grade messenger over upstream's ChatView.
+   Every rule is scoped to [data-matter-bot-presentation] (MatterBotChatView), so coding chats
+   and multi-bot Rooms (MatterBotRoomPage) never see them. */
 
 [data-matter-bot-presentation] {
-  /* The face's column: 28px face plus the gap to the bubble. */
-  --mbc-gutter: 38px;
-  /* The bot's column runs to the composer's edge, so wide replies, steps and the composer share it. */
+  /* Centered, focused messenger reading column even on wide desktop windows. */
+  --chat-content-max-width: 47.5rem;
+  /* Clearance so the first message starts below the floating glass pill while scrolled text glides under it. */
+  --workspace-titlebar-scroll-fade-height: 76px;
+  /* 1:1 chats drop the repetitive left avatar gutter; messages align directly to the reading column. */
+  --mbc-gutter: 0px;
   --mbc-lane: 100%;
-  /* The bot speaks from a raised bubble with a hairline; your own bubbles keep their fill. */
-  --mbc-bubble: var(--mk-raised, var(--card));
-  --mbc-bubble-edge: var(--mk-line, color-mix(in srgb, var(--foreground) 9%, transparent));
+
+  /* Light mode surfaces: airy soft neutral bot bubble, crisp elevated user bubble. */
+  --mbc-bubble: rgb(0 0 0 / 4%);
+  --mbc-bubble-edge: rgb(0 0 0 / 6.5%);
+  --mbc-user-bubble: rgb(0 0 0 / 8.5%);
+  --mbc-user-ink: var(--foreground);
   --mbc-ink-2: var(--muted-foreground);
+  --mbc-divider-ink: rgb(0 0 0 / 44%);
 }
 
 :root.dark [data-matter-bot-presentation],
 .dark [data-matter-bot-presentation] {
-  --mbc-bubble: color-mix(in srgb, var(--foreground) 4%, transparent);
-  --mbc-bubble-edge: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --mbc-bubble: rgb(255 255 255 / 4.5%);
+  --mbc-bubble-edge: rgb(255 255 255 / 6.5%);
+  --mbc-user-bubble: rgb(255 255 255 / 12%);
+  --mbc-user-ink: rgb(255 255 255 / 95%);
+  --mbc-divider-ink: rgb(255 255 255 / 44%);
 }
 
-/* On a phone, as in Messages' one-to-one chats, the name carries the bot and the face column
-   goes, so bubbles get the width. */
+/* Custom themes derive bot and user bubble surfaces smoothly from theme tokens. */
+html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
+  --mbc-bubble: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
+  --mbc-bubble-edge: color-mix(in srgb, var(--foreground) 7.5%, transparent);
+  --mbc-user-bubble: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  --mbc-user-ink: var(--foreground);
+  --mbc-divider-ink: color-mix(in srgb, var(--foreground) 46%, transparent);
+}
+
+/* Optional strips mounted above ChatView (sign-in card, assignments) clear the floating glass pill. */
+[data-matter-bot-presentation] > :not([data-chat-canvas]):first-child {
+  padding-top: 64px;
+}
+
+/* On narrow screens give bubbles a bit more horizontal width. */
 @media (max-width: 640px) {
-  [data-matter-bot-presentation] {
-    --mbc-gutter: 0px;
-  }
   [data-matter-bot-stage-toggle] {
     display: none !important;
   }
-  [data-matter-bot-presentation] :is(.mbc-author-face, .mbc-typing-face) {
-    display: none;
-  }
-  [data-matter-bot-presentation] .mbc-typing {
-    padding-inline-start: 4px;
-  }
   [data-matter-bot-presentation]
     [data-message-role="assistant"]
-    [data-thread-find-text]:not(:has(pre, table)) {
-    max-width: 88%;
+    [data-thread-find-text]:not(:has(pre, table)),
+  [data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble] {
+    max-width: 86%;
   }
 }
 
-/* ---------- the bot's messages ---------- */
+/* ---------- centered quiet timestamp group dividers ---------- */
 
-/* Its words, its steps when open, and its cards sit in the column right of its face. */
+.mbc-time-divider {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 14px 0 12px;
+  user-select: none;
+}
+
+/* The first row in the transcript already sits under the top fade spacer. */
+[data-matter-bot-presentation] [data-timeline-row-id]:first-child .mbc-time-divider {
+  padding-top: 4px;
+}
+
+.mbc-time-divider-label {
+  color: var(--mbc-divider-ink);
+  font-size: 11.5px;
+  font-weight: 450;
+  letter-spacing: 0.005em;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- row rhythm & column alignment ---------- */
+
 [data-matter-bot-presentation]
   :is(
     [data-timeline-row-kind="message"][data-message-role="assistant"],
@@ -60,11 +97,11 @@
     [data-timeline-row-kind="html-render"],
     [data-timeline-row-kind="event"]
   ) {
-  max-width: calc(var(--mbc-gutter) + var(--mbc-lane));
-  padding-inline-start: var(--mbc-gutter);
+  max-width: var(--mbc-lane);
+  padding-inline-start: 0;
 }
 
-/* Open steps hang from their activity line: glyphs under its glyph, words under its words. */
+/* Open steps hang from their activity line with a clean quiet rail. */
 [data-matter-bot-presentation]
   [data-timeline-row-kind]:is(
     [data-timeline-row-kind="work"],
@@ -72,20 +109,23 @@
     [data-timeline-row-kind="work-toggle"],
     [data-timeline-row-kind="thinking"]
   ) {
-  padding-inline-start: calc(var(--mbc-gutter) + 5px);
-  /* A rail on the bubbles' edge ties the open steps to the line that opened them. */
-  background: linear-gradient(var(--mbc-bubble-edge), var(--mbc-bubble-edge)) no-repeat
-    calc(var(--mbc-gutter) + 4px) 0 / 1px 100%;
+  padding-inline-start: 10px;
+  background: linear-gradient(var(--mbc-bubble-edge), var(--mbc-bubble-edge)) no-repeat 4px 0 / 1px
+    100%;
 }
 
-/* One rhythm between speakers: each message keeps its hover row (time, actions) but not the
-   coding chat's extra 16px under it. */
+/* Airy, consistent messenger rhythm between bubbles without coding-chat dead space. */
 [data-matter-bot-presentation]
   [data-timeline-row-kind]:is(
     [data-timeline-row-kind="message"],
     [data-timeline-row-kind="assistant-meta"]
   ) {
-  padding-bottom: 4px;
+  padding-bottom: 2px;
+}
+
+[data-matter-bot-presentation] [data-message-role="assistant"] > div {
+  padding-inline: 0;
+  padding-block: 0;
 }
 
 /* Upstream names every reply "T3 Code" for screen readers; BotMessageAuthor names the bot instead. */
@@ -95,55 +135,36 @@
   display: none;
 }
 
-.mbc-author {
-  position: relative;
-  display: flex;
-  min-height: 20px;
-  align-items: baseline;
-  gap: 7px;
-  margin: 2px 0 3px;
-}
+/* ---------- bot bubbles (left) ---------- */
 
-.mbc-author-face {
-  position: absolute;
-  top: 1px;
-  inset-inline-start: calc(-1 * var(--mbc-gutter) - 4px);
-  display: flex;
-}
-
-.mbc-author-name {
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.mbc-author-time {
-  color: var(--mk-muted, var(--muted-foreground));
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The reply itself is the bubble; reactions and the meta row stay under it. */
 [data-matter-bot-presentation] [data-message-role="assistant"] [data-thread-find-text] {
   width: fit-content;
-  max-width: 100%;
-  padding: 8px 13px;
-  border-radius: 16px 16px 16px 5px;
+  max-width: 74%;
+  padding: 13px 17px;
+  border-radius: 20px;
   background: var(--mbc-bubble);
   box-shadow: inset 0 0 0 1px var(--mbc-bubble-edge);
-  font-size: 14px;
-  line-height: 1.55;
+  color: var(--foreground);
+  font-size: 14.5px;
+  line-height: 1.52;
 }
 
-/* A reply that carries a block (code, a table, a list, headings) fills the bot's column, so the
-   column keeps one right edge; plain sentences stay as wide as their words. */
+/* Code blocks and tables get slightly more breathing room so structured content stays legible. */
 [data-matter-bot-presentation]
   [data-message-role="assistant"]
-  [data-thread-find-text]:has(pre, table, ul, ol, blockquote, h1, h2, h3, h4) {
+  [data-thread-find-text]:has(pre, table) {
   width: 100%;
+  max-width: 88%;
 }
 
-/* Headings inside a bubble are a chat's, not a document's. */
+[data-matter-bot-presentation]
+  [data-message-role="assistant"]
+  [data-thread-find-text]
+  .chat-markdown
+  p {
+  margin-block: 0.55em;
+}
+
 [data-matter-bot-presentation]
   [data-message-role="assistant"]
   [data-thread-find-text]
@@ -153,8 +174,7 @@
   line-height: 1.4;
 }
 
-/* A bubble's code block drops its language row: the badge goes and the actions float in the
-   corner, so the well starts with the code. */
+/* A bubble's code block drops its language row: the badge goes and actions float in the corner. */
 [data-matter-bot-presentation] [data-message-role="assistant"] .chat-markdown-codeblock {
   position: relative;
 }
@@ -186,7 +206,6 @@
     > div:last-child:has(> button) {
     opacity: 1;
   }
-  /* The table's copy row folds into the table's top corner instead of taking a line. */
   [data-matter-bot-presentation] .chat-markdown-table-container {
     position: relative;
   }
@@ -214,9 +233,129 @@
   margin-bottom: 0;
 }
 
-/* The author line carries the name, so the visually hidden coding-agent heading has nothing to add. */
-[data-matter-bot-presentation] [data-message-role="assistant"] [data-matter-assistant-meta] {
-  padding-inline-start: 4px;
+/* ---------- user bubbles (right) ---------- */
+
+[data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble],
+[data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble].p-3 {
+  max-width: 74%;
+  padding: 13px 17px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--mbc-user-bubble);
+  box-shadow: none;
+  color: var(--mbc-user-ink);
+  font-size: 14.5px;
+  line-height: 1.52;
+}
+
+[data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble].rounded-tr-md {
+  border-top-right-radius: 8px;
+}
+
+[data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble].rounded-br-md {
+  border-bottom-right-radius: 8px;
+}
+
+[data-matter-bot-presentation]
+  [data-message-role="user"]
+  [data-user-message-bubble]
+  .user-message-markdown,
+[data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble] p {
+  font-size: 14.5px;
+  line-height: 1.52;
+}
+
+/* External channel deliveries (e.g. Slack / Email): keep origin badge subtle and refined. */
+[data-matter-bot-presentation]
+  [data-matter-channel-delivery]
+  [data-user-message-bubble]
+  > div:first-of-type {
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  opacity: 0.72;
+}
+
+[data-matter-bot-presentation]
+  [data-matter-channel-delivery]
+  [data-user-message-bubble]
+  > p[data-thread-find-text] {
+  margin-top: 2px;
+  font-size: 14.5px;
+  line-height: 1.52;
+}
+
+/* ---------- hover-only actions (zero permanent timestamps, zero layout shift) ---------- */
+
+[data-matter-bot-presentation] [data-matter-assistant-meta] {
+  height: 20px;
+  min-height: 20px;
+  margin-top: 2px;
+  padding-inline-start: 10px;
+  gap: 2px;
+  opacity: 1;
+}
+
+[data-matter-bot-presentation] [data-matter-assistant-meta].mt-1\.5 {
+  margin-top: 2px;
+}
+
+/* Drop duplicate timestamps under every bubble; centered cluster dividers carry the time. */
+[data-matter-bot-presentation] [data-matter-assistant-meta] > [data-matter-message-time],
+[data-matter-bot-presentation] [data-matter-message-actions] > [data-matter-message-time] {
+  display: none;
+}
+
+/* Keep assistant hover actions hidden at rest (even on AssistantMetaTimelineRow) with zero shift. */
+@media (hover: hover) and (pointer: fine) {
+  [data-matter-bot-presentation] [data-matter-assistant-meta] > button,
+  [data-matter-bot-presentation] [data-matter-channel-delivery] [data-matter-actions-below] {
+    opacity: 0;
+    transition:
+      opacity 140ms var(--matter-msg-ease, ease),
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  [data-matter-bot-presentation]
+    :is(
+      [data-matter-near],
+      .group\/assistant:hover,
+      .group\/assistant:focus-within,
+      [data-timeline-row-kind="assistant-meta"]:hover,
+      [data-timeline-row-kind="assistant-meta"]:focus-within
+    )
+    [data-matter-assistant-meta]
+    > button {
+    opacity: 1;
+    transform: none;
+  }
+
+  [data-matter-bot-presentation]
+    :is([data-matter-near], [data-matter-user-row]:hover, [data-matter-user-row]:focus-within)
+    :is(
+      [data-matter-message-actions] > :not([data-matter-message-time]),
+      [data-matter-message-buttons] > *,
+      [data-matter-actions-overlay]
+    ) {
+    opacity: 1;
+    transform: none;
+  }
+
+  [data-matter-bot-presentation]
+    [data-matter-channel-delivery]:is(:hover, :focus-within, [data-matter-near])
+    [data-matter-actions-below] {
+    opacity: 1;
+  }
+}
+
+[data-matter-bot-presentation] [data-matter-user-row] > [data-matter-actions-below] {
+  height: 20px;
+  min-height: 20px;
+}
+
+[data-matter-bot-presentation] [data-matter-user-row] {
+  gap: 2px;
 }
 
 /* ---------- a run's activity line ---------- */
@@ -225,8 +364,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  /* Upstream's reply row insets its bubble by 4px; the line and its author share that edge. */
-  padding: 2px 0 2px 4px;
+  padding: 2px 0 2px 2px;
 }
 
 .mbc-activity-line {
@@ -271,12 +409,10 @@
   flex: none;
 }
 
-/* A live run's glyph takes the ink, so it never reads as a finished summary. */
 [data-matter-bot-activity="live"] .mbc-activity-glyph {
   color: var(--foreground);
 }
 
-/* Carries the open steps' rail past a reply, on the bubbles' edge like the steps' own. */
 .mbc-steps-rail {
   position: absolute;
   top: 0;
@@ -286,19 +422,12 @@
   background: var(--mbc-bubble-edge);
 }
 
-/* As the work log marks a failed step: a faint error glyph, the words in their usual ink. */
 [data-matter-bot-activity="failed"] .mbc-activity-glyph {
   color: color-mix(in srgb, var(--tool-error-icon) 40%, transparent);
 }
 
-/* The host's give-back note (MatterBotComputerReceipt): its glyph on the face column, its words on
-   the bot's content edge, and the same space under it as over it, so it sits between turns. */
 [data-matter-bot-computer-receipt] {
-  padding-block-end: 26px;
-}
-/* The words start after the row's 2px inset, the 24px glyph lane and this gap. */
-html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line] > :first-child {
-  column-gap: max(6px, calc(var(--mbc-gutter) + 4px - 26px));
+  padding-block-end: 20px;
 }
 
 .mbc-activity-text {
@@ -310,7 +439,6 @@ html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line
 
 .mbc-activity-duration {
   flex: none;
-  /* The flex gap plus the dot's own space would read wider than the other separators. */
   margin-inline-start: -2px;
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
@@ -321,8 +449,21 @@ html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line
   flex: none;
   align-items: center;
   gap: 2px;
+  padding: 2px 6px;
+  border-radius: 6px;
   color: var(--mbc-ink-2);
   font-size: 12px;
+  cursor: pointer;
+}
+
+.mbc-typing-steps:hover {
+  background: var(--mk-fill-hover, color-mix(in srgb, var(--foreground) 9%, transparent));
+  color: var(--foreground);
+}
+
+.mbc-typing-steps:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
 }
 
 .mbc-activity-chevron {
@@ -339,7 +480,6 @@ html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line
   opacity: 1;
 }
 
-/* chat-worklog.css animates turn-fold SVGs on click; the bot chevron uses its own transition. */
 [data-matter-bot-presentation]
   [data-timeline-row-kind="turn-fold"]
   .mbc-activity
@@ -358,112 +498,56 @@ html[data-matter-native] [data-matter-bot-computer-receipt] [data-matter-wl-line
   }
 }
 
-/* ---------- the live run ---------- */
+/* ---------- the live working status row (Grok Bot style) ---------- */
 
 .mbc-typing {
   display: flex;
-  align-items: flex-start;
-  /* Face plus gap ends where the bubbles start (the gutter and upstream's 4px row inset). */
-  gap: 14px;
-  padding: 6px 0 12px;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 2px 12px;
 }
 
 .mbc-typing-face {
   display: flex;
-  width: 28px;
+  width: 22px;
+  height: 22px;
   flex: none;
-}
-
-/* Under the bot's own reply or activity line, the group's face already stands above. */
-.mbc-typing[data-grouped] .mbc-typing-face {
-  visibility: hidden;
+  align-items: center;
+  justify-content: center;
 }
 
 .mbc-typing-body {
   display: flex;
   min-width: 0;
-  min-height: 28px;
+  min-height: 22px;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 6px;
   row-gap: 2px;
 }
 
-.mbc-typing-dots {
-  display: inline-flex;
-  height: 26px;
-  align-items: center;
-  gap: 4px;
-  padding: 0 11px;
-  border-radius: 14px 14px 14px 5px;
-  background: var(--mbc-bubble);
-  box-shadow: inset 0 0 0 1px var(--mbc-bubble-edge);
-  color: var(--mbc-ink-2);
-}
-
-.mbc-typing-dots > i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.35;
-  /* Stepped, so the dots change a few times a second instead of repainting every frame. */
-  animation: mbc-typing-dot 1.2s steps(4, jump-none) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-}
-
-.mbc-typing-dots[data-animation-idle] > i {
-  animation-name: none;
-}
-
-.mbc-typing-dots > i:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.mbc-typing-dots > i:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes mbc-typing-dot {
-  0%,
-  100% {
-    opacity: 0.3;
-  }
-  40% {
-    opacity: 0.9;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mbc-typing-dots > i {
-    animation: none;
-    opacity: 0.55;
-  }
-}
-
-/* What the bot waits on sits right under this row, so the row leans on it. */
 .mbc-typing[data-matter-bot-typing="needs-you"] {
-  padding-top: 0;
-  padding-bottom: 2px;
+  padding-top: 2px;
+  padding-bottom: 4px;
 }
 
 .mbc-typing-alert {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   flex: none;
   border-radius: 50%;
-  /* The sidebar's needs-you dot, which follows light and dark. */
   background: var(--warning);
 }
 
 .mbc-typing-text {
   min-width: 0;
   color: var(--mbc-ink-2);
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 450;
+  line-height: 1.4;
   --matter-shimmer-glint: var(--foreground);
 }
 
-/* The header's "Needs you" ink: the theme's in dark, the darker kit ink in light. */
 [data-matter-bot-typing="needs-you"] .mbc-typing-text {
   color: var(--warning-foreground);
   font-weight: 500;
@@ -473,53 +557,40 @@ html[data-matter-native]:not(.dark) [data-matter-bot-typing="needs-you"] .mbc-ty
 }
 
 .mbc-typing-timer {
-  color: var(--mk-muted, var(--muted-foreground));
-  font-size: 11.5px;
+  color: var(--mbc-divider-ink);
+  font-size: 13px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
-.mbc-typing-steps {
-  padding: 2px 6px;
-  border-radius: 6px;
-  cursor: pointer;
+.mbc-typing-timer:not(:empty)::before {
+  content: "·";
+  margin-inline-end: 6px;
+  opacity: 0.72;
 }
 
-.mbc-typing-steps:hover {
-  background: var(--mk-fill-hover, color-mix(in srgb, var(--foreground) 9%, transparent));
-  color: var(--foreground);
-}
-
-.mbc-typing-steps:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-
-/* The timeline's last 16px under the composer's room would leave a messenger's last reply nearly
-   three times as far above the card as the card sits above the window's edge. */
+/* The timeline's last 16px under the composer's room would leave a messenger's last reply far
+   above the slim floating composer pill. */
 [data-matter-bot-presentation] .min-h-4.overflow-clip > [aria-hidden]:last-child:not([style]) {
   display: none;
 }
 
 /* ---------- approvals ---------- */
 
-/* A request the bot raises sits in its column, not across the whole chat. */
 [data-matter-bot-presentation] .chat-content-lane > * > [data-v2-item-type="approval_request"] {
-  max-width: calc(var(--mbc-lane) - 8px);
-  margin-inline-start: calc(var(--mbc-gutter) + 4px);
+  max-width: min(74%, 560px);
+  margin-inline-start: 0;
 }
 
-/* A request reads as the bot's sentence: no shield, and only as wide as it needs. */
 html[data-matter-native]
   [data-matter-bot-presentation]
   [data-pending-approval][data-pending-approval][data-pending-approval][data-v2-item-type][role="group"] {
   width: fit-content;
   min-width: min(360px, 100%);
-  /* Right under the presence row that names it, without the work log's top margin. */
   margin-top: 0;
   padding: 14px;
 }
 
-/* The path sits in the native well on the sentence's edge, not in a bordered field around it. */
 html[data-matter-native]
   [data-matter-bot-presentation]
   [data-pending-approval]
@@ -532,7 +603,7 @@ html[data-matter-native]
   display: none;
 }
 
-/* Wide screens keep Computer and Library as header chips, so the More menu leaves them out. */
+/* Wide screens keep Computer, Activity and Library in the floating glass pill; narrow screens fold them into More. */
 @media (min-width: 641px) {
   [data-matter-bot-more] [data-matter-bot-more-chip] {
     display: none;

@@ -2,21 +2,20 @@
 import { useMessages } from "gt-react";
 import { use } from "react";
 
-import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../../../timestampFormat";
+import { useNowMinute } from "../../../../hooks/useNowMinute";
+import { formatBotTimeDivider, formatChatTimestampTooltip } from "../../../../timestampFormat";
 import { TimelineRowCtx, type TimelineRow } from "../../../chat/timelineRowContext";
 import { SharedTooltipTrigger } from "../../../ui/shared-tooltip";
-import { MatterBotAvatar } from "../MatterBotAvatar";
 import { MatterBotChatPresentationCtx } from "./botChatPresentation";
 import { botRowInfo } from "./botChatRows";
 
 /**
- * The bot's face and name over the first of its messages in a group, in a bot chat; nothing
- * anywhere else. The message's own text becomes a bubble through matter/bot-chat.css.
+ * Screen-reader heading and open-steps rail for a bot's reply in a 1:1 bot chat; nothing anywhere
+ * else. The 1:1 transcript drops repetitive per-message avatar/name headers in favor of centered
+ * time cluster dividers (BotTimeDivider), keeping multi-bot room headers in MatterBotRoomPage.
  */
 export function BotMessageAuthor({ row }: { row: TimelineRow }) {
   const presentation = use(MatterBotChatPresentationCtx);
-  const ctx = use(TimelineRowCtx);
-  const m = useMessages();
   if (!presentation) return null;
   const { bot } = presentation;
   // Stands in for upstream's "T3 Code" heading, which bot-chat.css hides from screen readers.
@@ -28,33 +27,34 @@ export function BotMessageAuthor({ row }: { row: TimelineRow }) {
   const info = botRowInfo(row);
   // A reply between a run's open steps carries their rail past it.
   const rail = info?.betweenSteps ? <span className="mbc-steps-rail" aria-hidden="true" /> : null;
-  if (!info?.leadsGroup) {
-    return (
-      <>
-        {heading}
-        {rail}
-      </>
-    );
-  }
-  const at = row.kind === "message" ? row.message.createdAt : row.createdAt;
   return (
     <>
       {heading}
       {rail}
-      <div className="mbc-author" data-matter-bot-author="">
-        <span className="mbc-author-face" aria-hidden="true">
-          <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={28} still />
-        </span>
-        <span className="mbc-author-name">{bot.name}</span>
-        {at ? (
-          <SharedTooltipTrigger
-            render={<time className="mbc-author-time" dateTime={at} />}
-            label={formatChatTimestampTooltip(at, ctx.timestampFormat, m)}
-          >
-            {formatDayAwareTimestamp(at, ctx.timestampFormat, undefined, undefined, m)}
-          </SharedTooltipTrigger>
-        ) : null}
-      </div>
     </>
+  );
+}
+
+/** Centered quiet timestamp divider above the first row of each time cluster in a 1:1 bot chat. */
+export function BotTimeDivider({ row }: { row: TimelineRow }) {
+  const presentation = use(MatterBotChatPresentationCtx);
+  const ctx = use(TimelineRowCtx);
+  const m = useMessages();
+  const nowMinute = useNowMinute();
+  if (!presentation) return null;
+  const dividerAt = botRowInfo(row)?.timeDividerAt;
+  if (!dividerAt) return null;
+  const nowMs = Date.parse(`${nowMinute}Z`);
+  const label = formatBotTimeDivider(dividerAt, ctx.timestampFormat, nowMs, undefined, m);
+  if (!label) return null;
+  return (
+    <div className="mbc-time-divider" data-matter-bot-time-divider="">
+      <SharedTooltipTrigger
+        render={<time className="mbc-time-divider-label" dateTime={dividerAt} />}
+        label={formatChatTimestampTooltip(dividerAt, ctx.timestampFormat, m)}
+      >
+        {label}
+      </SharedTooltipTrigger>
+    </div>
   );
 }

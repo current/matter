@@ -738,7 +738,7 @@ export function MatterBotPage({
     </>
   );
   return (
-    <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions}>
+    <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions} floatingHeader>
       <ArtifactOwnerContext
         value={
           threadRef && canEdit && shellLive && !paused && !unavailable

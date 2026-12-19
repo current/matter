@@ -36,12 +36,12 @@ export const MatterBotLiveComputerCtx = createContext<ReactNode>(null);
 /** The site the bot's browser is on during the live run, for "Rex is browsing acme.com…". */
 export const MatterBotLiveHostCtx = createContext<string | null>(null);
 
-/** The composer's prompt in a bot chat: "Ask Rex". */
+/** The composer's prompt in a bot chat: "Message Rex". */
 export function botChatPlaceholder(
   presentation: MatterBotChatPresentation | null,
   gt: ReturnType<typeof useGT>,
 ): string | null {
-  return presentation ? gt`Ask ${{ name: presentation.bot.name }}` : null;
+  return presentation ? gt`Message ${{ name: presentation.bot.name }}` : null;
 }
 
 /** The composer's prompt while the bot waits on an approval: "Tell Rex what to do instead". */

@@ -211,4 +211,39 @@ describe("presentBotChatRows", () => {
     const rows = [user("u1"), working, work("w1")];
     expect(botChatSourceRows(present(rows))).toBe(rows);
   });
+
+  it("assigns centered time cluster dividers on first message, 20m+ gaps, and day changes", () => {
+    const u1 = {
+      ...user("u1"),
+      createdAt: "2026-12-12T14:29:00.000Z",
+      message: {
+        id: "u1",
+        role: "user",
+        runId: null,
+        createdAt: "2026-12-12T14:29:00.000Z",
+      },
+    } as unknown as Row;
+    const a1 = reply("a1", "2026-12-12T14:30:00.000Z");
+    const u2 = {
+      ...user("u2"),
+      createdAt: "2026-12-12T14:40:00.000Z",
+      message: {
+        id: "u2",
+        role: "user",
+        runId: null,
+        createdAt: "2026-12-12T14:40:00.000Z",
+      },
+    } as unknown as Row;
+    const a2 = reply("a2", "2026-12-12T15:05:00.000Z");
+    const a3 = reply("a3", "2026-12-13T14:02:00.000Z");
+
+    const out = present([u1, a1, u2, a2, a3]);
+    expect(out.map((row) => botRowInfo(row)?.timeDividerAt)).toEqual([
+      "2026-12-12T14:29:00.000Z",
+      undefined,
+      undefined,
+      "2026-12-12T15:05:00.000Z",
+      "2026-12-13T14:02:00.000Z",
+    ]);
+  });
 });

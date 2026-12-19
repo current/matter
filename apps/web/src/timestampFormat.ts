@@ -232,6 +232,19 @@ const numericDateWithYearFormatter = new Intl.DateTimeFormat(timestampLocale, {
   ...numericDateWithYearOptions,
   timeZone: "UTC",
 });
+const shortMonthDayOptions: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+const shortMonthDayWithYearOptions: Intl.DateTimeFormatOptions = {
+  ...shortMonthDayOptions,
+  year: "numeric",
+};
+const shortMonthDayFormatter = new Intl.DateTimeFormat(timestampLocale, {
+  ...shortMonthDayOptions,
+  timeZone: "UTC",
+});
+const shortMonthDayWithYearFormatter = new Intl.DateTimeFormat(timestampLocale, {
+  ...shortMonthDayWithYearOptions,
+  timeZone: "UTC",
+});
 
 interface CalendarDay {
   year: number;
@@ -286,6 +299,43 @@ export function formatDayAwareTimestamp(
   if (dayDiff <= 0) return time;
   if (dayDiff === 1) return resolve(msg`yesterday at ${{ time }}`);
   return `${formatNumericDate(date, messageDay.year === today.year, timeZone)} ${time}`;
+}
+
+function formatShortMonthDay(date: Date, sameYear: boolean, timeZone: string | undefined): string {
+  if (!timeZone) {
+    return (sameYear ? shortMonthDayFormatter : shortMonthDayWithYearFormatter).format(
+      wallClockAsUtc(date),
+    );
+  }
+  return new Intl.DateTimeFormat(timestampLocale, {
+    ...(sameYear ? shortMonthDayOptions : shortMonthDayWithYearOptions),
+    timeZone,
+  }).format(date);
+}
+
+/** Centered chat cluster divider: "Today 8:02 AM", "Yesterday 8:29 AM", or "Dec 7, 12:27 AM". */
+export function formatBotTimeDivider(
+  isoDate: string,
+  timestampFormat: TimestampFormat,
+  nowMs: number = Date.now(),
+  timeZone?: string,
+  resolve: MessageResolver = mSource,
+): string {
+  const date = parseTimestampDate(isoDate);
+  if (!date) return "";
+  const time = formatTime(date, timestampFormat, timeZone);
+
+  const today = calendarDay(new Date(nowMs), timeZone);
+  const messageDay = calendarDay(date, timeZone);
+  const dayDiff = today.index - messageDay.index;
+
+  if (dayDiff <= 0) {
+    return resolve(msg({ context: "chat timestamp divider for today" })`Today ${{ time }}`);
+  }
+  if (dayDiff === 1) {
+    return resolve(msg({ context: "chat timestamp divider for yesterday" })`Yesterday ${{ time }}`);
+  }
+  return `${formatShortMonthDay(date, messageDay.year === today.year, timeZone)}, ${time}`;
 }
 
 /** `timeZone` overrides the system's current zone. */

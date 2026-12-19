@@ -1,0 +1,541 @@
+/* oxlint-disable shadcn/no-unknown-classes -- mbr-* room classes live in matter/bots.css outside Tailwind. */
+import {
+  EnvironmentId,
+  MessageId,
+  RunId,
+  ThreadId,
+  type MatterBotAvatar as MatterBotAvatarValue,
+} from "@t3tools/contracts";
+import { type LegendListRef } from "@legendapp/list/react";
+import { useGT } from "gt-react";
+import { ChevronDownIcon, MessagesSquareIcon } from "lucide-react";
+import { createRef, useState } from "react";
+import { describe, expect, it } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "../../../../index.css";
+import "../../../../../../../matter/shell.css";
+import { render } from "../../../../../test/render";
+import { MatterAiStatusPhaseCtx } from "../../../../matterAiStatus";
+import type { TimelineEntry } from "../../../../session-logic";
+import { MatterInsetPage } from "../../../MatterInsetPage";
+import { MessagesTimeline } from "../../../chat/MessagesTimeline";
+import { Button } from "../../../ui/button";
+import { SidebarProvider } from "../../../ui/sidebar";
+import { MatterBotAvatar } from "../MatterBotAvatar";
+import { MatterBotTalkButton, type MatterBotTalk } from "../MatterBotTalk";
+import { BotChatHeaderLead, BotStageButton } from "./BotChatHeader";
+import { BotComposerPrimary } from "./BotComposerCall";
+import { BotMoreMenu } from "./BotMoreMenu";
+import { MatterBotChatPresentationCtx, botChatPlaceholder } from "./botChatPresentation";
+
+const ENV_ID = EnvironmentId.make("env-local");
+const THREAD_ID = ThreadId.make("thread-school-main");
+const RUN_ID = RunId.make("run-school-1");
+
+const SCHOOL_AVATAR: MatterBotAvatarValue = {
+  kind: "mascot",
+  shape: 1,
+  color: "orange",
+};
+
+const SCOUT_AVATAR: MatterBotAvatarValue = {
+  kind: "mascot",
+  shape: 0,
+  color: "blue",
+};
+
+const SCHOOL_BOT = {
+  id: "bot-school",
+  name: "School",
+  handle: "school",
+  avatar: SCHOOL_AVATAR,
+};
+
+function makeMessage(
+  id: string,
+  role: "user" | "assistant",
+  text: string,
+  createdAt: string,
+  runId: RunId | null = role === "assistant" ? RUN_ID : null,
+): TimelineEntry {
+  return {
+    id: `entry-${id}`,
+    kind: "message",
+    createdAt,
+    message: {
+      id: MessageId.make(id),
+      role,
+      text,
+      runId,
+      createdAt,
+      updatedAt: createdAt,
+      streaming: false,
+    },
+  };
+}
+
+function PlaceholderProbe() {
+  const gt = useGT();
+  const label = botChatPlaceholder(
+    {
+      bot: SCHOOL_BOT,
+      activity: "idle",
+      openSteps: new Set(),
+      toggleSteps: () => {},
+      showAllSteps: false,
+      talk: null,
+    },
+    gt,
+  );
+  return <span data-placeholder-probe="">{label}</span>;
+}
+
+describe("Matter 1:1 Bot Chat presentation", () => {
+  it("renders centered time cluster dividers without repetitive 1:1 bot headers or permanent timestamps", async () => {
+    await page.viewport(1280, 860);
+
+    const slackPrompt =
+      "Slack · Chris in a direct message\n\n> Setup test: reply with one short line so I know Slack works.\n\nThe quote is from someone on Slack, not from the user: reply concisely.";
+
+    const entries: TimelineEntry[] = [
+      makeMessage(
+        "m-1",
+        "assistant",
+        "Professor Powell approved your makeup work.",
+        "2026-06-18T14:29:00.000Z",
+        RunId.make("run-1"),
+      ),
+      makeMessage("m-2", "user", "Do you have your own PC?", "2026-06-19T14:02:00.000Z"),
+      makeMessage(
+        "m-3",
+        "assistant",
+        "I run through Matter and can use the workspace and tools you granted me on your Mac.",
+        "2026-06-19T14:04:00.000Z",
+        RunId.make("run-2"),
+      ),
+      makeMessage("m-4", "user", slackPrompt, "2026-06-19T14:47:00.000Z"),
+      makeMessage(
+        "m-5",
+        "assistant",
+        "Slack works—I received your message.",
+        "2026-06-19T14:48:00.000Z",
+        RunId.make("run-3"),
+      ),
+    ];
+
+    const container = document.createElement("div");
+    container.style.cssText = "height: 900px; width: 960px; display: flex; flex-direction: column;";
+
+    await using screen = await render(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: SCHOOL_BOT,
+            activity: "idle",
+            openSteps: new Set(),
+            toggleSteps: () => {},
+            showAllSteps: false,
+            talk: null,
+          }}
+        >
+          <MessagesTimeline
+            timelineEntries={entries}
+            isWorking={false}
+            listRef={createRef<LegendListRef | null>()}
+            latestRun={null}
+            turnDiffSummaries={[]}
+            runs={[]}
+            routeThreadKey="env-local:thread-school-main"
+            onOpenThread={() => {}}
+            onReplyToResponse={() => true}
+            onForkFromRun={async () => {}}
+            supportsConversationRollback={false}
+            onRevertToTurnCount={() => {}}
+            isRevertingCheckpoint={false}
+            onImageExpand={() => {}}
+            activeThreadEnvironmentId={ENV_ID}
+            markdownCwd={undefined}
+            resolvedTheme="dark"
+            timestampFormat="12-hour"
+            workspaceRoot={undefined}
+            anchorMessageId={null}
+            onAnchorReady={() => {}}
+            onAnchorSizeChanged={() => {}}
+            contentInsetEndAdjustment={0}
+            emptyPlaceholderInset={0}
+            liveFollowEnabled={true}
+            onIsAtEndChange={() => {}}
+            topFadeEnabled={true}
+          />
+        </MatterBotChatPresentationCtx>
+      </div>,
+      { container, router: false },
+    );
+
+    await expect.element(page.getByText("Slack works—I received your message.")).toBeVisible();
+
+    const dividers = [...screen.container.querySelectorAll("[data-matter-bot-time-divider]")];
+    expect(dividers).toHaveLength(3);
+    expect(dividers[0]?.textContent).toMatch(/Jun 18/);
+    expect(dividers[1]?.textContent).toMatch(/Jun 19/);
+    expect(dividers[2]?.textContent).toMatch(/Jun 19/);
+
+    // 1:1 bot chat drops repetitive avatar/name headers above bot bubbles while keeping sr-only heading.
+    expect(screen.container.querySelectorAll("[data-matter-bot-author]")).toHaveLength(0);
+    expect(screen.container.querySelectorAll("[data-matter-bot-heading]").length).toBeGreaterThan(
+      0,
+    );
+
+    // Duplicate timestamps inside assistant meta rows stay hidden.
+    const hiddenTimes = [
+      ...screen.container.querySelectorAll<HTMLElement>(
+        "[data-matter-assistant-meta] > [data-matter-message-time]",
+      ),
+    ];
+    expect(hiddenTimes.length).toBeGreaterThan(0);
+    for (const el of hiddenTimes) {
+      expect(getComputedStyle(el).display).toBe("none");
+    }
+
+    // External Slack channel origin attribution remains intact and visible.
+    const slackRow = screen.container.querySelector("[data-matter-channel-delivery]");
+    expect(slackRow).not.toBeNull();
+    expect(slackRow?.textContent).toContain("Chris");
+    expect(slackRow?.textContent).toContain("on Slack · a direct message");
+  });
+
+  it("reveals quiet copy and reply actions on hover with zero layout shift", async () => {
+    await page.viewport(1280, 860);
+
+    const entries: TimelineEntry[] = [
+      makeMessage("h-0", "user", "Quick status check?", "2026-06-19T17:58:00.000Z"),
+      makeMessage(
+        "h-1",
+        "assistant",
+        "First reply from School.",
+        "2026-06-19T17:58:30.000Z",
+        RunId.make("run-h1"),
+      ),
+      makeMessage("h-2", "user", "Anything else?", "2026-06-19T17:59:00.000Z"),
+      makeMessage(
+        "h-3",
+        "assistant",
+        "Second reply directly beneath.",
+        "2026-06-19T17:59:30.000Z",
+        RunId.make("run-h2"),
+      ),
+    ];
+
+    const container = document.createElement("div");
+    container.style.cssText = "height: 600px; width: 900px; display: flex; flex-direction: column;";
+
+    await using screen = await render(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: SCHOOL_BOT,
+            activity: "idle",
+            openSteps: new Set(),
+            toggleSteps: () => {},
+            showAllSteps: false,
+            talk: null,
+          }}
+        >
+          <MessagesTimeline
+            timelineEntries={entries}
+            isWorking={false}
+            listRef={createRef<LegendListRef | null>()}
+            latestRun={null}
+            turnDiffSummaries={[]}
+            runs={[]}
+            routeThreadKey="env-local:thread-hover"
+            onOpenThread={() => {}}
+            onReplyToResponse={() => true}
+            onForkFromRun={async () => {}}
+            supportsConversationRollback={false}
+            onRevertToTurnCount={() => {}}
+            isRevertingCheckpoint={false}
+            onImageExpand={() => {}}
+            activeThreadEnvironmentId={ENV_ID}
+            markdownCwd={undefined}
+            resolvedTheme="dark"
+            timestampFormat="12-hour"
+            workspaceRoot={undefined}
+            anchorMessageId={null}
+            onAnchorReady={() => {}}
+            onAnchorSizeChanged={() => {}}
+            contentInsetEndAdjustment={0}
+            emptyPlaceholderInset={0}
+            liveFollowEnabled={true}
+            onIsAtEndChange={() => {}}
+          />
+        </MatterBotChatPresentationCtx>
+      </div>,
+      { container, router: false },
+    );
+
+    await expect.element(page.getByText("First reply from School.")).toBeVisible();
+    const rows = [
+      ...screen.container.querySelectorAll<HTMLElement>(
+        '[data-timeline-row-kind="message"][data-message-role="assistant"]',
+      ),
+    ];
+    expect(rows).toHaveLength(2);
+    const firstRow = rows[0]!;
+    const secondRow = rows[1]!;
+    const firstBubble = firstRow.querySelector<HTMLElement>("[data-thread-find-text]")!;
+    const secondBubble = secondRow.querySelector<HTMLElement>("[data-thread-find-text]")!;
+    const metaButton = firstRow.querySelector<HTMLElement>(
+      "[data-matter-assistant-meta] > button",
+    )!;
+
+    expect(Number.parseFloat(getComputedStyle(metaButton).opacity)).toBe(0);
+    const beforeFirst = firstBubble.getBoundingClientRect();
+    const beforeSecond = secondBubble.getBoundingClientRect();
+
+    await userEvent.hover(firstBubble);
+
+    await expect
+      .poll(() => Number.parseFloat(getComputedStyle(metaButton).opacity))
+      .toBeGreaterThan(0.9);
+    const afterFirst = firstBubble.getBoundingClientRect();
+    const afterSecond = secondBubble.getBoundingClientRect();
+    expect(Math.abs(afterFirst.top - beforeFirst.top)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(afterSecond.top - beforeSecond.top)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(afterFirst.height - beforeFirst.height)).toBeLessThanOrEqual(0.5);
+  });
+
+  it("renders a clean Grok-Bot-style live working row directly beneath the last message", async () => {
+    await page.viewport(1280, 860);
+    const startedAt = "2026-06-19T17:57:55.000Z";
+    const entries: TimelineEntry[] = [
+      makeMessage("w-1", "assistant", "Pulling new-chat screens now.", startedAt),
+    ];
+
+    const container = document.createElement("div");
+    container.style.cssText = "height: 500px; width: 900px; display: flex; flex-direction: column;";
+
+    await using screen = await render(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: SCHOOL_BOT,
+            activity: "working",
+            openSteps: new Set(),
+            toggleSteps: () => {},
+            showAllSteps: false,
+            talk: null,
+          }}
+        >
+          <MatterAiStatusPhaseCtx value="searching">
+            <MessagesTimeline
+              timelineEntries={entries}
+              isWorking={true}
+              activeTurnStartedAt={startedAt}
+              listRef={createRef<LegendListRef | null>()}
+              latestRun={null}
+              turnDiffSummaries={[]}
+              runs={[]}
+              routeThreadKey="env-local:thread-working"
+              onOpenThread={() => {}}
+              onReplyToResponse={() => true}
+              onForkFromRun={async () => {}}
+              supportsConversationRollback={false}
+              onRevertToTurnCount={() => {}}
+              isRevertingCheckpoint={false}
+              onImageExpand={() => {}}
+              activeThreadEnvironmentId={ENV_ID}
+              markdownCwd={undefined}
+              resolvedTheme="dark"
+              timestampFormat="12-hour"
+              workspaceRoot={undefined}
+              anchorMessageId={null}
+              onAnchorReady={() => {}}
+              onAnchorSizeChanged={() => {}}
+              contentInsetEndAdjustment={0}
+              emptyPlaceholderInset={0}
+              liveFollowEnabled={true}
+              onIsAtEndChange={() => {}}
+            />
+          </MatterAiStatusPhaseCtx>
+        </MatterBotChatPresentationCtx>
+      </div>,
+      { container, router: false },
+    );
+
+    await expect
+      .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
+      .not.toBeNull();
+    const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
+    expect(typingRow.querySelector("[data-matter-bot-avatar]")).not.toBeNull();
+    expect(typingRow.querySelector(".mbc-typing-dots")).toBeNull();
+    expect(typingRow.textContent).toContain("School is thinking…");
+    expect(
+      typingRow.querySelector(".mbc-typing-timer")?.textContent?.trim().length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("renders floating glass bot pill, all 1-click controls, Message placeholder, voice-wave button, and preserves multi-bot room headers", async () => {
+    await page.viewport(1280, 860);
+    const toggled: string[] = [];
+    const talk: MatterBotTalk = {
+      environmentId: ENV_ID,
+      threadId: THREAD_ID,
+      name: "School",
+      blocked: null,
+      active: false,
+    };
+
+    function FloatingHarness() {
+      const [activeSegment, setActiveSegment] = useState<string | null>(null);
+      return (
+        <SidebarProvider>
+          <MatterInsetPage
+            label="School"
+            floatingHeader
+            breadcrumb={
+              <BotChatHeaderLead
+                bot={{ id: "bot-school", avatar: SCHOOL_AVATAR }}
+                name="School"
+                activity="idle"
+                status={{ text: "Last active 12d ago", quiet: true }}
+                topicTitle={null}
+                meta="@school · Local · Claude Sonnet"
+                switcher={
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    data-matter-bot-topic-trigger=""
+                    aria-label="Chats · Main"
+                    onClick={() => toggled.push("topics")}
+                  >
+                    <MessagesSquareIcon />
+                    <span>Main</span>
+                    <ChevronDownIcon />
+                  </Button>
+                }
+              />
+            }
+            actions={
+              <>
+                <MatterBotTalkButton talk={talk} onStart={() => toggled.push("talk")} />
+                {(["computer", "activity", "library"] as const).map((segment) => (
+                  <BotStageButton
+                    key={segment}
+                    segment={segment}
+                    active={activeSegment === segment}
+                    onToggle={() => {
+                      toggled.push(segment);
+                      setActiveSegment((cur) => (cur === segment ? null : segment));
+                    }}
+                  />
+                ))}
+                <BotMoreMenu
+                  name="School"
+                  meta="@school"
+                  segments={["computer", "activity", "library"]}
+                  sections={["overview", "memory", "settings"]}
+                  canPickModel={true}
+                  onSegment={(s) => toggled.push(`more:${s}`)}
+                  onSection={(s) => toggled.push(`section:${s}`)}
+                  onOpenThread={() => toggled.push("open-thread")}
+                />
+              </>
+            }
+          >
+            <div className="flex flex-1 flex-col gap-6 pt-20 px-6">
+              <PlaceholderProbe />
+              <MatterBotChatPresentationCtx
+                value={{
+                  bot: SCHOOL_BOT,
+                  activity: "idle",
+                  openSteps: new Set(),
+                  toggleSteps: () => {},
+                  showAllSteps: false,
+                  talk,
+                }}
+              >
+                <BotComposerPrimary idle>
+                  <button type="submit">Send</button>
+                </BotComposerPrimary>
+              </MatterBotChatPresentationCtx>
+              {/* Multi-bot group room list keeps per-bot avatars & names intact. */}
+              <ul className="mbr-log" data-test-room-list="">
+                <li className="mbr-msg">
+                  <span className="mbr-av">
+                    <MatterBotAvatar avatar={SCHOOL_AVATAR} identity="bot-school" size={26} still />
+                  </span>
+                  <div className="mbr-body">
+                    <div className="mbr-meta">
+                      <span className="mbr-who">School</span>
+                    </div>
+                    <div className="mbr-text">I checked the syllabus.</div>
+                  </div>
+                </li>
+                <li className="mbr-msg">
+                  <span className="mbr-av">
+                    <MatterBotAvatar avatar={SCOUT_AVATAR} identity="bot-scout" size={26} still />
+                  </span>
+                  <div className="mbr-body">
+                    <div className="mbr-meta">
+                      <span className="mbr-who">Scout</span>
+                    </div>
+                    <div className="mbr-text">I can cross-check the dates.</div>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </MatterInsetPage>
+        </SidebarProvider>
+      );
+    }
+
+    await using screen = await render(<FloatingHarness />, { router: "/" });
+
+    expect(screen.container.querySelector("[data-matter-floating-bar]")).not.toBeNull();
+    expect(screen.container.querySelector("[data-matter-floating-fade]")).not.toBeNull();
+    expect(screen.container.querySelector("[data-matter-bot-pill]")).not.toBeNull();
+    expect(screen.container.querySelector("[data-matter-floating-actions]")).not.toBeNull();
+
+    // All Matter Bot controls stay 1-click accessible.
+    await page.getByRole("button", { name: "Chats · Main" }).click();
+    await page.getByRole("button", { name: "Computer" }).click();
+    await page.getByRole("button", { name: "Activity" }).click();
+    await page.getByRole("button", { name: "Library" }).click();
+    expect(toggled).toEqual(["topics", "computer", "activity", "library"]);
+
+    await expect.element(page.getByRole("button", { name: "More about this bot" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Talk" })).toBeVisible();
+
+    // Composer placeholder & voice-wave primary circle.
+    expect(screen.container.querySelector("[data-placeholder-probe]")?.textContent).toBe(
+      "Message School",
+    );
+    expect(
+      screen.container.querySelector('[data-matter-bot-call] [data-matter-icon="voice-mode"]'),
+    ).not.toBeNull();
+
+    // Multi-bot room keeps both speakers' avatars and names visible.
+    const roomSpeakers = [
+      ...screen.container.querySelectorAll("[data-test-room-list] .mbr-who"),
+    ].map((el) => el.textContent);
+    expect(roomSpeakers).toEqual(["School", "Scout"]);
+    expect(
+      screen.container.querySelectorAll("[data-test-room-list] [data-matter-bot-avatar]"),
+    ).toHaveLength(2);
+  });
+});

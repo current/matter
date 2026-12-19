@@ -201,7 +201,15 @@ export function MatterBotChats(props: ChatsProps) {
         }}
       >
         <PopoverTrigger
-          render={<Button variant="ghost" size="compact" aria-label={hint} title={hint} />}
+          render={
+            <Button
+              variant="ghost"
+              size="compact"
+              data-matter-bot-topic-trigger=""
+              aria-label={hint}
+              title={hint}
+            />
+          }
         >
           <MessagesSquareIcon />
           <span className="max-w-36 truncate @max-[46rem]/bot-toolbar:max-w-24 @max-[22rem]/bot-toolbar:hidden">
