@@ -2,6 +2,7 @@ import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
 import type { ResponseContextRecord } from "@t3tools/contracts";
 import { BlurView } from "expo-blur";
 import { useGT } from "gt-react-native";
+import { use, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -13,7 +14,16 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  FadeOutDown,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 import {
   clearMatterReply,
@@ -21,7 +31,7 @@ import {
   useMatterReply,
 } from "../../replies/matterReplies";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
-import { GlassSurface, useGlassEffect } from "../ui/GlassSurface";
+import { GlassOpaqueContext, GlassSurface, useGlassEffect } from "../ui/GlassSurface";
 import { selectionHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useSentBubbleColor } from "../ui/messageBubbleColor";
@@ -38,10 +48,12 @@ import {
 import { BUBBLE_COLOR } from "./chatColors";
 import { focusedReplyText } from "./chatFocusedReplyLogic";
 
-const BACKDROP_IN = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
-const BACKDROP_OUT = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
-const STAGE_IN = FadeInDown.duration(220).reduceMotion(ReduceMotion.System);
-const STAGE_OUT = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
+const REPLY_EASE = Easing.out(Easing.cubic);
+const BACKDROP_IN = FadeIn.duration(200).easing(REPLY_EASE).reduceMotion(ReduceMotion.Never);
+const BACKDROP_OUT = FadeOut.duration(160).easing(REPLY_EASE).reduceMotion(ReduceMotion.Never);
+const STAGE_OUT = FadeOutDown.duration(160).easing(REPLY_EASE).reduceMotion(ReduceMotion.Never);
+const REDUCED_IN = FadeIn.duration(200).easing(REPLY_EASE).reduceMotion(ReduceMotion.Never);
+const REDUCED_OUT = FadeOut.duration(200).easing(REPLY_EASE).reduceMotion(ReduceMotion.Never);
 
 const CLOSE_CIRCLE = 32;
 
@@ -53,9 +65,14 @@ export function ChatFocusedReplyBackdrop(props: { readonly threadKey: string }) 
   const gt = useGT();
   const reply = useMatterReply(props.threadKey);
   const dark = useColorScheme() === "dark";
+  const reduced = useReducedMotion();
   if (reply === null) return null;
   return (
-    <Animated.View entering={BACKDROP_IN} exiting={BACKDROP_OUT} style={StyleSheet.absoluteFill}>
+    <Animated.View
+      entering={reduced ? REDUCED_IN : BACKDROP_IN}
+      exiting={reduced ? REDUCED_OUT : BACKDROP_OUT}
+      style={StyleSheet.absoluteFill}
+    >
       <BlurView
         tint={dark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"}
         intensity={75}
@@ -102,6 +119,17 @@ function FocusedReplyBody(props: {
   const tintBubble = useMatterTintBubble();
   const sentPreference = useSentBubbleColor();
   const glass = useGlassEffect();
+  const reduced = useReducedMotion();
+  const parentOpaque = use(GlassOpaqueContext);
+  const [entered, setEntered] = useState(false);
+
+  const stageEntering = (reduced ? FadeIn.duration(200) : FadeInDown.duration(220))
+    .easing(REPLY_EASE)
+    .reduceMotion(ReduceMotion.Never)
+    .withCallback((finished) => {
+      "worklet";
+      if (finished) scheduleOnRN(setEntered, true);
+    });
 
   const { record } = props;
   const role = resolveReplyRole(record);
@@ -123,75 +151,77 @@ function FocusedReplyBody(props: {
 
   return (
     <Animated.View
-      entering={STAGE_IN}
-      exiting={STAGE_OUT}
+      entering={stageEntering}
+      exiting={reduced ? REDUCED_OUT : STAGE_OUT}
       pointerEvents="box-none"
       style={[styles.stage, { paddingHorizontal: margin }, props.style]}
     >
-      <View style={styles.headerRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`${{ heading }}: ${{ excerpt: bodyText }}`}
-          accessibilityHint={gt`Shows the message in the chat`}
-          onPress={() => {
-            selectionHaptic();
-            clearMatterReply(props.threadKey);
-            jumpToMatterReplyTarget(record);
-          }}
-          style={({ pressed }) => [styles.headingRow, pressed ? styles.pressed : null]}
-        >
-          <MSymbol name="arrowshape.turn.up.left.fill" size={12 * scale} color="secondaryLabel" />
-          <MText
-            variant="footnote"
-            weight="600"
-            color="secondaryLabel"
-            numberOfLines={1}
-            style={styles.headingText}
+      <GlassOpaqueContext value={parentOpaque && entered}>
+        <View style={styles.headerRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`${{ heading }}: ${{ excerpt: bodyText }}`}
+            accessibilityHint={gt`Shows the message in the chat`}
+            onPress={() => {
+              selectionHaptic();
+              clearMatterReply(props.threadKey);
+              jumpToMatterReplyTarget(record);
+            }}
+            style={({ pressed }) => [styles.headingRow, pressed ? styles.pressed : null]}
           >
-            {heading}
-          </MText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Cancel reply`}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          onPress={() => {
-            selectionHaptic();
-            clearMatterReply(props.threadKey);
-          }}
-          style={({ pressed }) => [styles.closeHit, pressed ? styles.pressed : null]}
-        >
-          <GlassSurface key={glass.key} interactive style={styles.closeCircle}>
-            <MSymbol name="xmark" size={14} weight="semibold" color="label" />
-          </GlassSurface>
-        </Pressable>
-      </View>
+            <MSymbol name="arrowshape.turn.up.left.fill" size={12 * scale} color="secondaryLabel" />
+            <MText
+              variant="footnote"
+              weight="600"
+              color="secondaryLabel"
+              numberOfLines={1}
+              style={styles.headingText}
+            >
+              {heading}
+            </MText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Cancel reply`}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() => {
+              selectionHaptic();
+              clearMatterReply(props.threadKey);
+            }}
+            style={({ pressed }) => [styles.closeHit, pressed ? styles.pressed : null]}
+          >
+            <GlassSurface key={glass.key} interactive style={styles.closeCircle}>
+              <MSymbol name="xmark" size={14} weight="semibold" color="label" />
+            </GlassSurface>
+          </Pressable>
+        </View>
 
-      <View
-        style={[
-          styles.bubbleShell,
-          isUser ? styles.alignTrailing : styles.alignLeading,
-          { maxHeight: maxBubbleHeight },
-          bot !== null ? styles.botBubble : styles.bubble,
-          userFill !== null ? { backgroundColor: userFill } : null,
-        ]}
-      >
-        <ScrollView
-          bounces={false}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="always"
+        <View
+          style={[
+            styles.bubbleShell,
+            isUser ? styles.alignTrailing : styles.alignLeading,
+            { maxHeight: maxBubbleHeight },
+            bot !== null ? styles.botBubble : styles.bubble,
+            userFill !== null ? { backgroundColor: userFill } : null,
+          ]}
         >
-          <Text
-            style={[
-              styles.bubbleText,
-              { fontSize, lineHeight, fontFamily },
-              userFill !== null ? { color: MatterColors.white } : null,
-            ]}
+          <ScrollView
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="always"
           >
-            {bodyText}
-          </Text>
-        </ScrollView>
-      </View>
+            <Text
+              style={[
+                styles.bubbleText,
+                { fontSize, lineHeight, fontFamily },
+                userFill !== null ? { color: MatterColors.white } : null,
+              ]}
+            >
+              {bodyText}
+            </Text>
+          </ScrollView>
+        </View>
+      </GlassOpaqueContext>
     </Animated.View>
   );
 }

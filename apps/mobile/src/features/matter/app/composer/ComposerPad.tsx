@@ -1,13 +1,22 @@
 import { useGT } from "gt-react-native";
-import { useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Pressable, StyleSheet } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
 import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
+import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
 import { useComposerQuietInk } from "./ComposerRow";
 import type { ComposerController } from "./useComposerController";
 
@@ -25,12 +34,34 @@ export function ComposerPad(props: {
 }) {
   const gt = useGT();
   const ink = useComposerQuietInk();
+  const reduced = useReducedMotion();
   const keyboard = useReanimatedKeyboardAnimation();
   const fade = useAnimatedStyle(() => ({ opacity: 1 - keyboard.progress.get() }));
   const holding = useRef(false);
   const { controller } = props;
   const { voice } = controller;
   const recording = voice.controller.state.phase === "recording";
+  const active = useSharedValue(recording ? 1 : 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the hold-to-talk disc's recording transition
+  useEffect(() => {
+    active.set(
+      reduced
+        ? withTiming(recording ? 1 : 0, {
+            duration: COMPOSER_REDUCED_FADE_MS,
+            easing: Easing.out(Easing.cubic),
+            reduceMotion: ReduceMotion.Never,
+          })
+        : withSpring(recording ? 1 : 0, {
+            duration: 240,
+            dampingRatio: 1,
+            reduceMotion: ReduceMotion.Never,
+          }),
+    );
+  }, [active, recording, reduced]);
+  const discStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reduced ? 1 : 1 + 0.06 * active.get() }],
+  }));
+  const hintStyle = useAnimatedStyle(() => ({ opacity: 1 - active.get() }));
   const canTalk =
     controller.source.canOperate &&
     !controller.locked &&
@@ -59,10 +90,16 @@ export function ComposerPad(props: {
     >
       {voice.padPrompt || recording ? (
         <Animated.View pointerEvents="none" style={[styles.prompt, fade]}>
-          <View
+          <Animated.View
             style={[
               styles.disc,
-              { backgroundColor: recording ? MatterColors.red : MatterColors.fill },
+              {
+                backgroundColor: recording ? MatterColors.red : MatterColors.fill,
+                transitionProperty: "backgroundColor",
+                transitionDuration: 180,
+                transitionTimingFunction: "ease-out",
+              },
+              discStyle,
             ]}
           >
             {recording ? (
@@ -70,10 +107,12 @@ export function ComposerPad(props: {
             ) : (
               <MSymbol name="mic.fill" size={28} weight="medium" color="label" />
             )}
-          </View>
-          <MText variant="subheadline" style={[{ color: ink }, recording ? styles.gone : null]}>
-            {gt`Tap to type · hold to talk`}
-          </MText>
+          </Animated.View>
+          <Animated.View style={hintStyle}>
+            <MText variant="subheadline" style={{ color: ink }}>
+              {gt`Tap to type · hold to talk`}
+            </MText>
+          </Animated.View>
         </Animated.View>
       ) : null}
     </Pressable>
@@ -91,5 +130,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  gone: { opacity: 0 },
 });

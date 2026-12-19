@@ -27,10 +27,14 @@ import {
   type ColorValue,
 } from "react-native";
 import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
   LinearTransition,
   ReduceMotion,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
 } from "react-native-reanimated";
 
@@ -39,7 +43,7 @@ import { useSideChats } from "../../../../state/entities";
 import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { ComposerFold } from "../composer/ComposerFold";
-import { COMPOSER_SPRING } from "../composer/composerMotion";
+import { COMPOSER_REDUCED_FADE_MS, COMPOSER_SPRING } from "../composer/composerMotion";
 import { composerCircleLook } from "../composer/composerLogic";
 import { useComposerQuietInk } from "../composer/ComposerRow";
 import { ComposerSurface } from "../composer/ComposerSurface";
@@ -55,11 +59,23 @@ const PILL_HEIGHT = 36;
 const SEGMENT_SLOP = { top: (MatterSpace.hit - PILL_HEIGHT) / 2, bottom: 4 } as const;
 const STOP_DISC = 26;
 const MAX_AVATARS = 3;
+const PILL_EASE = Easing.out(Easing.cubic);
 // A segment arriving or leaving resizes the capsule on the composer's spring.
 const RESIZE = LinearTransition.springify()
   .duration(COMPOSER_SPRING.duration)
   .dampingRatio(COMPOSER_SPRING.dampingRatio)
-  .reduceMotion(ReduceMotion.System);
+  .reduceMotion(ReduceMotion.Never);
+const RESIZE_REDUCED = LinearTransition.duration(COMPOSER_REDUCED_FADE_MS)
+  .easing(PILL_EASE)
+  .reduceMotion(ReduceMotion.Never);
+const LIST_IN = FadeIn.duration(180).easing(PILL_EASE).reduceMotion(ReduceMotion.Never);
+const LIST_OUT = FadeOut.duration(140).easing(PILL_EASE).reduceMotion(ReduceMotion.Never);
+const LIST_REDUCED_IN = FadeIn.duration(COMPOSER_REDUCED_FADE_MS)
+  .easing(PILL_EASE)
+  .reduceMotion(ReduceMotion.Never);
+const LIST_REDUCED_OUT = FadeOut.duration(COMPOSER_REDUCED_FADE_MS)
+  .easing(PILL_EASE)
+  .reduceMotion(ReduceMotion.Never);
 
 interface PillContent {
   readonly summary: MatterWhisperSegments;
@@ -128,6 +144,7 @@ function SideChatLane(props: {
   readonly chats: ReturnType<typeof useSideChats>;
 }) {
   const gt = useGT();
+  const reduced = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
   const multiple = props.chats.length > 1;
   if (!multiple && expanded) setExpanded(false);
@@ -178,7 +195,7 @@ function SideChatLane(props: {
           onLayout={(event) => width.set(event.nativeEvent.layout.width)}
           onContentSizeChange={(size) => content.set(size)}
           onScroll={scroll}
-          scrollEventThrottle={16}
+          scrollEventThrottle={8}
         >
           {props.children}
           {multiple ? (
@@ -218,28 +235,33 @@ function SideChatLane(props: {
         <Animated.View pointerEvents="none" style={[styles.edge, styles.rightEdge, fade, right]} />
       </View>
       {expanded && multiple ? (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          style={[styles.chatList, { marginHorizontal: props.margin }]}
+        <Animated.View
+          entering={reduced ? LIST_REDUCED_IN : LIST_IN}
+          exiting={reduced ? LIST_REDUCED_OUT : LIST_OUT}
         >
-          <ThreadSideChatButtons
-            sideChats={props.chats.map((chat, index) =>
-              (titles.get(chat.title) ?? 0) > 1
-                ? { ...chat, title: chat.title + " · " + (index + 1) }
-                : chat,
-            )}
-            onClose={() => setExpanded(false)}
-            renderPill={(title, indicator) => (
-              <View style={styles.chatChoice}>
-                {indicator}
-                <MText variant="subheadline" numberOfLines={2} style={styles.choiceTitle}>
-                  {title}
-                </MText>
-                <Glyph name="chevron.right" size={11} />
-              </View>
-            )}
-          />
-        </ScrollView>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={[styles.chatList, { marginHorizontal: props.margin }]}
+          >
+            <ThreadSideChatButtons
+              sideChats={props.chats.map((chat, index) =>
+                (titles.get(chat.title) ?? 0) > 1
+                  ? { ...chat, title: chat.title + " · " + (index + 1) }
+                  : chat,
+              )}
+              onClose={() => setExpanded(false)}
+              renderPill={(title, indicator) => (
+                <View style={styles.chatChoice}>
+                  {indicator}
+                  <MText variant="subheadline" numberOfLines={2} style={styles.choiceTitle}>
+                    {title}
+                  </MText>
+                  <Glyph name="chevron.right" size={11} />
+                </View>
+              )}
+            />
+          </ScrollView>
+        </Animated.View>
       ) : null}
     </>
   );
@@ -286,6 +308,8 @@ function PillCapsule(
 ) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
+  const reduced = useReducedMotion();
+  const resize = reduced ? RESIZE_REDUCED : RESIZE;
   const { summary, serverPorts, canStop } = props.content;
   const open = useOpenMatterWork(props);
   const oldestAgent = oldestMatterWhisperStart(summary.agents);
@@ -395,12 +419,12 @@ function PillCapsule(
   };
 
   return (
-    <Animated.View layout={RESIZE}>
+    <Animated.View layout={resize}>
       <PillGlass>
         <View style={styles.row}>
           {summary.segments.map(segment)}
           {canStop && props.stop.enabled ? (
-            <Animated.View layout={RESIZE} style={styles.stopSlot}>
+            <Animated.View layout={resize} style={styles.stopSlot}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={props.stop.pending ? gt`Stopping...` : gt`Stop background work`}
@@ -433,8 +457,9 @@ function Segment(props: {
   readonly onPress: () => void;
   readonly children: ReactNode;
 }) {
+  const reduced = useReducedMotion();
   return (
-    <Animated.View layout={RESIZE} style={styles.segmentSlot}>
+    <Animated.View layout={reduced ? RESIZE_REDUCED : RESIZE} style={styles.segmentSlot}>
       {props.divided ? <View style={styles.divider} /> : null}
       <Pressable
         accessibilityRole="button"

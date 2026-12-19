@@ -1,11 +1,13 @@
-/** A gate nobody opens (a swap outside any shell) lets the fade go after this many frames. */
-export const SWAP_GATE_FRAMES = 60;
+/** A gate nobody opens (a swap outside any shell) lets the fade go after this long. */
+export const SWAP_GATE_MS = 1000;
 
 export interface SwapFadeState {
   current: number;
   /** When the fade plays from (wall-clock ms); negative while it waits on its gate. */
   startAt: number;
   frames: number;
+  /** Wall-clock ms of the first frame waiting on the gate; initialized on frame 1. */
+  firstAt?: number;
 }
 
 export interface SwapFadeSpec {
@@ -29,8 +31,12 @@ export function swapFadeFrame(state: SwapFadeState, now: number, spec: SwapFadeS
   "worklet";
   if (state.startAt < 0) {
     state.frames += 1;
-    if (state.frames === 1 && spec.open !== null) spec.open();
-    if (!spec.isOpen() && state.frames < SWAP_GATE_FRAMES) return false;
+    if (state.frames === 1) {
+      state.firstAt = now;
+      if (spec.open !== null) spec.open();
+    }
+    const waited = state.firstAt === undefined ? 0 : now - state.firstAt;
+    if (!spec.isOpen() && waited < SWAP_GATE_MS) return false;
     state.startAt = now + spec.delay;
   }
   const t = Math.min(1, Math.max(0, (now - state.startAt) / spec.duration));

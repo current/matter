@@ -106,7 +106,9 @@ export function AsideComposer(props: {
   const placeholder = gt({ context: "Aside composer placeholder" })`Reply to Aside`;
 
   return (
-    <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
+    <Animated.View
+      style={[{ paddingHorizontal: margin, paddingBottom: bottom.paddingBottom }, bottom.lift]}
+    >
       {error !== null ? (
         <View style={styles.notice}>
           <MatterNotice
@@ -221,7 +223,9 @@ export function AsideSubagentFooter(props: {
   const tint = useMatterTint();
   const lead = gt`Continue in the parent chat`;
   return (
-    <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
+    <Animated.View
+      style={[{ paddingHorizontal: margin, paddingBottom: bottom.paddingBottom }, bottom.lift]}
+    >
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={props.parentTitle === null ? lead : `${lead}, ${props.parentTitle}`}
@@ -253,15 +257,19 @@ export function AsideSubagentFooter(props: {
   );
 }
 
-/** The card's gap to the bottom edge, growing to the keyboard gap as the keyboard rises. */
+/**
+ * Fixed rest padding plus a GPU translateY lift as the keyboard rises, landing the card
+ * `KEYBOARD_GAP` above the keys without triggering per-frame Yoga layout passes.
+ */
 function useCardBottomPadding() {
   const inset = useComposerBottomInset();
   const keyboard = useReanimatedKeyboardAnimation();
   const closed = useComposerRestPadding();
   const opened = inset + KEYBOARD_GAP;
-  return useAnimatedStyle(() => ({
-    paddingBottom: closed + (opened - closed) * keyboard.progress.value,
+  const lift = useAnimatedStyle(() => ({
+    transform: [{ translateY: (closed - opened) * keyboard.progress.get() }],
   }));
+  return { paddingBottom: closed, lift };
 }
 
 const styles = StyleSheet.create({

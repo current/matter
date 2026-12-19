@@ -130,7 +130,7 @@ function Folded<T>(props: {
   const value = props.value ?? shown;
   return (
     <View style={styles.shadowRoom}>
-      <ComposerFold open={props.value !== null} anchor="bottom">
+      <ComposerFold open={props.value !== null} anchor="bottom" fade={false}>
         {value === null ? null : <View style={styles.gap}>{props.children(value)}</View>}
       </ComposerFold>
     </View>

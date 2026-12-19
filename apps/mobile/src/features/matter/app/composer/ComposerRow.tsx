@@ -12,6 +12,8 @@ import {
   type ColorValue,
 } from "react-native";
 import Animated, {
+  Easing,
+  ReduceMotion,
   runOnJS,
   runOnUI,
   useAnimatedStyle,
@@ -497,13 +499,21 @@ export function ComposerCircle(props: {
   const busy = props.busy === true;
   const voiceFill = useMatterTintBubble();
   const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark, voiceFill, pill });
+  const reduced = motion.reduced;
   const pressed = useSharedValue(0);
-  const press = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - 0.08 * pressed.get() }],
-  }));
+  const press = useAnimatedStyle(() =>
+    reduced
+      ? { opacity: 1 - 0.28 * pressed.get(), transform: [{ scale: 1 }] }
+      : { opacity: 1, transform: [{ scale: 1 - 0.05 * pressed.get() }] },
+  );
   const pressTo = (to: number) => {
-    if (motion.reduced) return;
-    pressed.set(withTiming(to, { duration: to === 1 ? 90 : 160 }));
+    pressed.set(
+      withTiming(to, {
+        duration: to === 1 ? 90 : 160,
+        easing: Easing.out(Easing.cubic),
+        reduceMotion: ReduceMotion.Never,
+      }),
+    );
   };
   const symbolSize = (glyph: "phone" | "arrow" | "stop" | "play") => {
     if (!pill) {

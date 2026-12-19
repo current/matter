@@ -1,14 +1,47 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
 import Animated, {
-  useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { animateComposerValue } from "./composerMotion";
+
+interface FoldDriveState {
+  measuredHeight: number;
+  settled: boolean;
+  lastTarget: number;
+}
+
+function driveFold(
+  state: FoldDriveState,
+  height: SharedValue<number>,
+  open: boolean,
+  reduced: boolean,
+  mountedOpen: boolean,
+  onClosed: () => void,
+) {
+  if (state.measuredHeight < 0) return;
+  const target = open ? state.measuredHeight : 0;
+  if (target === state.lastTarget) return;
+  state.lastTarget = target;
+  if (!state.settled) {
+    state.settled = true;
+    if (mountedOpen && open) {
+      height.set(target);
+      return;
+    }
+  }
+  height.set(
+    animateComposerValue(target, reduced, (finished) => {
+      "worklet";
+      if (finished && target === 0) scheduleOnRN(onClosed);
+    }),
+  );
+}
 
 /**
  * Opens and closes its content by animating its own height frame by frame: the chat measures the
@@ -29,39 +62,30 @@ export function ComposerFold(props: {
   if (props.open && !mounted) setMounted(true);
   const measured = useSharedValue(-1);
   const height = useSharedValue(0);
-  const settled = useSharedValue(false);
+  const drive = useRef<FoldDriveState>({ measuredHeight: -1, settled: false, lastTarget: -1 });
   const open = props.open;
 
-  useAnimatedReaction(
-    () => (measured.value < 0 ? -1 : open ? measured.value : 0),
-    (target, previous) => {
-      if (target < 0 || target === previous) return;
-      if (!settled.value) {
-        settled.value = true;
-        if (mountedOpen && open) {
-          height.value = target;
-          return;
-        }
-      }
-      height.value = animateComposerValue(target, reduced, (finished) => {
-        if (finished && target === 0) scheduleOnRN(setMounted, false);
-      });
-    },
-    [open, reduced, mountedOpen],
-  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the fold's animated height directly when open changes
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    driveFold(drive.current, height, open, reduced, mountedOpen, () => setMounted(false));
+  }, [height, mounted, mountedOpen, open, reduced]);
 
   const fade = props.fade ?? true;
   const outer = useAnimatedStyle(() => {
-    const full = measured.value > 0 ? measured.value : 1;
+    const full = measured.get() > 0 ? measured.get() : 1;
     return {
-      height: height.value,
-      opacity: fade ? Math.min(1, height.value / full) : 1,
+      height: height.get(),
+      opacity: fade ? Math.min(1, height.get() / full) : 1,
     };
   });
 
   if (!mounted) return null;
   const measure = (event: LayoutChangeEvent) => {
-    measured.set(event.nativeEvent.layout.height);
+    const next = event.nativeEvent.layout.height;
+    drive.current.measuredHeight = next;
+    measured.set(next);
+    driveFold(drive.current, height, open, reduced, mountedOpen, () => setMounted(false));
   };
   return (
     <Animated.View

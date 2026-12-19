@@ -1,4 +1,6 @@
 import {
+  Easing,
+  ReduceMotion,
   useReducedMotion,
   withSpring,
   withTiming,
@@ -14,6 +16,7 @@ export const COMPOSER_GROW_SPRING = { duration: 240, dampingRatio: 1 } as const;
 const GLYPH_SPRING = { duration: 220, dampingRatio: 1 } as const;
 /** Reduce Motion swaps movement for a short fade. */
 export const COMPOSER_REDUCED_FADE_MS = 200;
+const COMPOSER_EASE_OUT = Easing.out(Easing.cubic);
 
 /** Animates a value on the default spring, or a 200ms timing under Reduce Motion. */
 export function animateComposerValue(
@@ -23,8 +26,16 @@ export function animateComposerValue(
 ): number {
   "worklet";
   return reduced
-    ? withTiming(target, { duration: COMPOSER_REDUCED_FADE_MS }, callback)
-    : withSpring(target, COMPOSER_SPRING, callback);
+    ? withTiming(
+        target,
+        {
+          duration: COMPOSER_REDUCED_FADE_MS,
+          easing: COMPOSER_EASE_OUT,
+          reduceMotion: ReduceMotion.Never,
+        },
+        callback,
+      )
+    : withSpring(target, { ...COMPOSER_SPRING, reduceMotion: ReduceMotion.Never }, callback);
 }
 
 function glyphEntering(reduced: boolean): EntryExitAnimationFunction {
@@ -33,13 +44,25 @@ function glyphEntering(reduced: boolean): EntryExitAnimationFunction {
     return reduced
       ? {
           initialValues: { opacity: 0 },
-          animations: { opacity: withTiming(1, { duration: COMPOSER_REDUCED_FADE_MS }) },
+          animations: {
+            opacity: withTiming(1, {
+              duration: COMPOSER_REDUCED_FADE_MS,
+              easing: COMPOSER_EASE_OUT,
+              reduceMotion: ReduceMotion.Never,
+            }),
+          },
         }
       : {
-          initialValues: { opacity: 0, transform: [{ scale: 0.7 }] },
+          initialValues: { opacity: 0, transform: [{ scale: 0.85 }] },
           animations: {
-            opacity: withTiming(1, { duration: 110 }),
-            transform: [{ scale: withSpring(1, GLYPH_SPRING) }],
+            opacity: withTiming(1, {
+              duration: 110,
+              easing: COMPOSER_EASE_OUT,
+              reduceMotion: ReduceMotion.Never,
+            }),
+            transform: [
+              { scale: withSpring(1, { ...GLYPH_SPRING, reduceMotion: ReduceMotion.Never }) },
+            ],
           },
         };
   };
@@ -51,13 +74,25 @@ function glyphExiting(reduced: boolean): EntryExitAnimationFunction {
     return reduced
       ? {
           initialValues: { opacity: 1 },
-          animations: { opacity: withTiming(0, { duration: COMPOSER_REDUCED_FADE_MS }) },
+          animations: {
+            opacity: withTiming(0, {
+              duration: COMPOSER_REDUCED_FADE_MS,
+              easing: COMPOSER_EASE_OUT,
+              reduceMotion: ReduceMotion.Never,
+            }),
+          },
         }
       : {
           initialValues: { opacity: 1, transform: [{ scale: 1 }] },
           animations: {
-            opacity: withTiming(0, { duration: 80 }),
-            transform: [{ scale: withSpring(0.7, GLYPH_SPRING) }],
+            opacity: withTiming(0, {
+              duration: 80,
+              easing: COMPOSER_EASE_OUT,
+              reduceMotion: ReduceMotion.Never,
+            }),
+            transform: [
+              { scale: withSpring(0.85, { ...GLYPH_SPRING, reduceMotion: ReduceMotion.Never }) },
+            ],
           },
         };
   };

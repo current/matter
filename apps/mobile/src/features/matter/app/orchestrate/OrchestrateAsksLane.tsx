@@ -50,7 +50,7 @@ export function OrchestrateAsksLane(props: {
   }
   const content = current ?? shown;
   return (
-    <ComposerFold open={current !== null} anchor="bottom">
+    <ComposerFold open={current !== null} anchor="bottom" fade={false}>
       {content === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
           <AsksPill thread={props.thread} counts={content} />

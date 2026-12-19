@@ -10,10 +10,12 @@ import {
   type ColorValue,
 } from "react-native";
 import Animated, {
+  Easing,
   FadeIn,
   FadeOut,
   ReduceMotion,
   useAnimatedStyle,
+  useReducedMotion,
   type SharedValue,
 } from "react-native-reanimated";
 
@@ -22,11 +24,13 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
 import { botPillMetrics, composerCircleLook } from "./composerLogic";
+import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
 import { useComposerQuietInk } from "./ComposerRow";
 import type { ComposerMetrics } from "./useComposerMetrics";
 
 const BAR_WIDTH = 3;
 const BAR_GAP = 2;
+const DICTATION_EASE = Easing.out(Easing.cubic);
 
 function WaveformBar(props: {
   readonly levels: SharedValue<ReadonlyArray<number>>;
@@ -34,11 +38,18 @@ function WaveformBar(props: {
   readonly maxHeight: number;
   readonly ink: ColorValue;
 }) {
+  const { levels, sample, maxHeight } = props;
+  const minScale = maxHeight > 0 ? Math.min(1, 3 / maxHeight) : 1;
   const style = useAnimatedStyle(() => {
-    const level = props.levels.value[props.sample] ?? 0;
-    return { height: 3 + Math.min(1, Math.max(0, level)) * (props.maxHeight - 3) };
+    const raw = levels.get()[sample] ?? 0;
+    const clamped = Math.min(1, Math.max(0, raw));
+    return {
+      transform: [{ scaleY: Math.max(minScale, clamped) }],
+    };
   });
-  return <Animated.View style={[styles.bar, { backgroundColor: props.ink }, style]} />;
+  return (
+    <Animated.View style={[styles.bar, { height: maxHeight, backgroundColor: props.ink }, style]} />
+  );
 }
 
 /**
@@ -100,6 +111,7 @@ export function ComposerDictation(props: {
 }) {
   const gt = useGT();
   const quietInk = useComposerQuietInk();
+  const reduced = useReducedMotion();
   const { metrics } = props;
   const recording = props.state.phase === "recording";
   const working = props.state.phase === "transcribing" || props.state.phase === "post-processing";
@@ -121,8 +133,12 @@ export function ComposerDictation(props: {
   });
   return (
     <Animated.View
-      entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
-      exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 160)
+        .easing(DICTATION_EASE)
+        .reduceMotion(ReduceMotion.Never)}
+      exiting={FadeOut.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 120)
+        .easing(DICTATION_EASE)
+        .reduceMotion(ReduceMotion.Never)}
       style={[styles.row, { minHeight: metrics.target }]}
     >
       <Pressable

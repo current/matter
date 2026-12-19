@@ -1,6 +1,12 @@
 import { useEffect } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 import { voiceOrbState } from "../../../../../../../matter/voice-assistant/voiceOrbState";
 import {
@@ -28,6 +34,11 @@ const ORB_BOX = 112;
 const CONTROL = 52;
 /** One line of state words ("Muted", where a launch goes), empty in most states. */
 const STATE_ROW = 22;
+const STAGE_EASE = Easing.out(Easing.cubic);
+const STAGE_IN = FadeIn.duration(260).easing(STAGE_EASE).reduceMotion(ReduceMotion.Never);
+const STAGE_OUT = FadeOut.duration(180).easing(STAGE_EASE).reduceMotion(ReduceMotion.Never);
+const STAGE_REDUCED_IN = FadeIn.duration(200).easing(STAGE_EASE).reduceMotion(ReduceMotion.Never);
+const STAGE_REDUCED_OUT = FadeOut.duration(200).easing(STAGE_EASE).reduceMotion(ReduceMotion.Never);
 
 /**
  * Voice Mode in its chat: the orb sits over the composer, with Mute and End beside it, and the
@@ -95,8 +106,8 @@ function StageBody(props: {
   const still = voiceOrbStill(snapshot);
   return (
     <Animated.View
-      entering={reduced ? undefined : FadeIn.duration(260)}
-      exiting={reduced ? undefined : FadeOut.duration(180)}
+      entering={reduced ? STAGE_REDUCED_IN : STAGE_IN}
+      exiting={reduced ? STAGE_REDUCED_OUT : STAGE_OUT}
       style={styles.stage}
     >
       <View style={styles.row}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { SWAP_GATE_FRAMES, swapFadeFrame, type SwapFadeState } from "./chatSwapFade";
+import { SWAP_GATE_MS, swapFadeFrame, type SwapFadeState } from "./chatSwapFade";
 
 const FRAME_MS = 1000 / 120;
 
@@ -53,11 +53,17 @@ describe("swapFadeFrame", () => {
     expect(swap.state.current).toBe(0);
   });
 
-  it("lets a gate nobody opens go after its frame limit", () => {
+  it("lets a gate nobody opens go after its wall-clock limit regardless of refresh rate", () => {
     const swap = fade({ isOpen: () => false });
-    for (let frame = 1; frame < SWAP_GATE_FRAMES; frame += 1) swap.frame(frame * FRAME_MS);
+    const startAt = 500;
+    // 60 frames at 120Hz is only 500ms, so it must still wait for the full SWAP_GATE_MS.
+    for (let frame = 0; frame < 60; frame += 1) {
+      expect(swap.frame(startAt + frame * FRAME_MS)).toBe(false);
+    }
     expect(swap.state.startAt).toBe(-1);
-    swap.frame(SWAP_GATE_FRAMES * FRAME_MS);
-    expect(swap.state.startAt).toBe(SWAP_GATE_FRAMES * FRAME_MS);
+    expect(swap.frame(startAt + SWAP_GATE_MS - 1)).toBe(false);
+    expect(swap.state.startAt).toBe(-1);
+    swap.frame(startAt + SWAP_GATE_MS);
+    expect(swap.state.startAt).toBe(startAt + SWAP_GATE_MS);
   });
 });

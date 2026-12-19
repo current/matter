@@ -59,7 +59,7 @@ import {
   type KeyboardChatScrollViewProps,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
-import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useBarInset } from "../../../../../components/ui/useBarInset";
@@ -1510,7 +1510,7 @@ function RoomPage(props: {
           }
         }}
         onScrollBeginDrag={() => setPostJump(null)}
-        scrollEventThrottle={32}
+        scrollEventThrottle={8}
       >
         <View
           style={[column, styles.log]}
@@ -2143,7 +2143,9 @@ function UserMessage({
   const fill = useSentBubbleColor();
   return (
     <Animated.View
-      entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(180)
+        .easing(Easing.out(Easing.cubic))
+        .reduceMotion(ReduceMotion.Never)}
       style={[styles.userRow, { paddingTop: props.grouped ? 3 : 14 }]}
     >
       {props.message.attachments?.length ? (
@@ -2219,7 +2221,9 @@ function BotMessage({
   const name = bot?.name ?? props.formerName ?? gt`Former member`;
   return (
     <Animated.View
-      entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(180)
+        .easing(Easing.out(Easing.cubic))
+        .reduceMotion(ReduceMotion.Never)}
       style={[styles.botRow, { paddingTop: props.grouped ? 2 : 14 }]}
     >
       <View style={styles.avatarColumn}>
@@ -2458,7 +2462,9 @@ function RoomDeliveryRow(
         : gt({ context: "bot state" })`Waiting`;
   return (
     <Animated.View
-      entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(180)
+        .easing(Easing.out(Easing.cubic))
+        .reduceMotion(ReduceMotion.Never)}
       style={[styles.botRow, styles.typingRow]}
     >
       <View style={styles.avatarColumn}>

@@ -244,7 +244,7 @@ function CallPage(props: {
             layoutMeasurement.height;
           pinned.current = fromEnd < 64;
         }}
-        scrollEventThrottle={32}
+        scrollEventThrottle={8}
       >
         {/* On the line the bar carries where the call stands and its timer. */}
         {/* A finished call leads with how it went and what it reached; what it was for follows. */}

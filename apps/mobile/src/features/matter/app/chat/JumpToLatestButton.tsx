@@ -1,11 +1,25 @@
 import { useGT } from "gt-react-native";
+import { use, useEffect, useState } from "react";
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassControl } from "../ui/GlassMaterial";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
+import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace } from "../ui/tokens";
-import { matterSpring, useMatterMotion } from "./chatMotion";
+import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
+
+const JUMP_EASE = Easing.out(Easing.cubic);
 
 /**
  * Shown once the reader is more than a screen above the newest message. It springs in from 0.9
@@ -19,26 +33,72 @@ export function JumpToLatestButton(props: {
   const gt = useGT();
   const { reduced } = useMatterMotion();
   const { visible } = props;
+  const parentOpaque = use(GlassOpaqueContext);
+  const [mounted, setMounted] = useState(visible);
+  const [glassOpaque, setGlassOpaque] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+  if (!visible && glassOpaque) setGlassOpaque(false);
+
+  const opacity = useSharedValue(visible ? 1 : 0);
+  const scale = useSharedValue(visible || reduced ? 1 : 0.9);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives visibility opacity and scale transitions when visible changes
+  useEffect(() => {
+    if (!mounted && !visible) return;
+    opacity.set(
+      withTiming(
+        visible ? 1 : 0,
+        {
+          duration: MATTER_REDUCED_FADE_MS,
+          easing: JUMP_EASE,
+          reduceMotion: ReduceMotion.Never,
+        },
+        (finished) => {
+          "worklet";
+          if (!finished) return;
+          if (visible) scheduleOnRN(setGlassOpaque, true);
+          else scheduleOnRN(setMounted, false);
+        },
+      ),
+    );
+    scale.set(
+      reduced
+        ? 1
+        : withSpring(visible ? 1 : 0.9, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
+    );
+  }, [mounted, opacity, reduced, scale, visible]);
+
   const presence = useAnimatedStyle(() => ({
-    opacity: matterSpring(visible ? 1 : 0, true),
-    transform: [{ scale: reduced ? 1 : matterSpring(visible ? 1 : 0.9, false) }],
+    opacity: opacity.get(),
+    transform: [{ scale: scale.get() }],
   }));
+
   return (
     <Animated.View
       pointerEvents={visible ? "auto" : "none"}
       style={[styles.frame, props.style, presence]}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt`Jump to latest message`}
-        accessibilityElementsHidden={!visible}
-        importantForAccessibility={visible ? "yes" : "no-hide-descendants"}
-        onPress={props.onPress}
-      >
-        <GlassControl radius={MatterSpace.hit / 2} style={styles.circle}>
-          <MSymbol name="arrow.down" size={17} weight="semibold" color="label" />
-        </GlassControl>
-      </Pressable>
+      {mounted ? (
+        <GlassOpaqueContext value={parentOpaque && glassOpaque}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Jump to latest message`}
+            accessibilityElementsHidden={!visible}
+            importantForAccessibility={visible ? "yes" : "no-hide-descendants"}
+            onPress={() => {
+              tapHaptic();
+              props.onPress();
+            }}
+            style={({ pressed }) =>
+              !NATIVE_LIQUID_GLASS_SUPPORTED && pressed ? styles.pressed : null
+            }
+          >
+            <GlassControl radius={MatterSpace.hit / 2} style={styles.circle}>
+              <MSymbol name="arrow.down" size={17} weight="semibold" color="label" />
+            </GlassControl>
+          </Pressable>
+        </GlassOpaqueContext>
+      ) : null}
     </Animated.View>
   );
 }
@@ -51,4 +111,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  pressed: { opacity: 0.7 },
 });

@@ -6,17 +6,27 @@ import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import type { ComposerTriggerKind } from "@t3tools/shared/composerTrigger";
 import type { SFSymbol } from "expo-symbols";
 import { msg, useMessages } from "gt-react-native";
+import { use, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../components/EnvironmentMachineSymbol";
 import type { ComposerCommandItem } from "../../../threads/ComposerCommandPopover";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
 import { selectionHaptic } from "../ui/haptics";
 import { COMPOSER_HIT } from "./composerLogic";
+import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
 import { ComposerSurface } from "./ComposerSurface";
 
 const VISIBLE_ROWS = 5;
@@ -97,68 +107,80 @@ export function ComposerSuggestions(props: {
   readonly onSelect: (item: ComposerCommandItem) => void;
 }) {
   const m = useMessages();
+  const reduced = useReducedMotion();
+  const parentOpaque = use(GlassOpaqueContext);
+  const [entered, setEntered] = useState(false);
   const title = heading(props.triggerKind, props.items);
   const rowHeight = Math.max(COMPOSER_HIT, props.rowHeight);
+  const entering = FadeIn.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 140)
+    .easing(Easing.out(Easing.cubic))
+    .reduceMotion(ReduceMotion.Never)
+    .withCallback((finished) => {
+      "worklet";
+      if (finished) scheduleOnRN(setEntered, true);
+    });
+  const exiting = FadeOut.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 100)
+    .easing(Easing.out(Easing.cubic))
+    .reduceMotion(ReduceMotion.Never);
   return (
-    <Animated.View
-      entering={FadeIn.duration(140).reduceMotion(ReduceMotion.System)}
-      exiting={FadeOut.duration(100).reduceMotion(ReduceMotion.System)}
-    >
-      <ComposerSurface radius={PANEL_RADIUS} clip>
-        {title ? (
-          <MText variant="footnote" weight="600" color="secondaryLabel" style={styles.heading}>
-            {m(title)}
-          </MText>
-        ) : null}
-        {props.items.length > 0 ? (
-          <ScrollView
-            keyboardShouldPersistTaps="always"
-            showsVerticalScrollIndicator={props.items.length > VISIBLE_ROWS}
-            style={{ maxHeight: rowHeight * VISIBLE_ROWS + rowHeight / 2 }}
-            contentContainerStyle={styles.list}
-          >
-            {props.items.map((item, index) => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  item.description ? `${item.label}, ${item.description}` : item.label
-                }
-                onPress={() => {
-                  selectionHaptic();
-                  props.onSelect(item);
-                }}
-                style={({ pressed }) => [
-                  styles.row,
-                  { minHeight: rowHeight },
-                  pressed ? { backgroundColor: MatterColors.fill } : null,
-                  index > 0 ? styles.rowDivider : null,
-                ]}
-              >
-                <View style={styles.symbol}>
-                  <MSymbol name={itemSymbol(item)} size={17} color="secondaryLabel" />
-                </View>
-                <View style={styles.text}>
-                  <MText variant="callout" weight="500" numberOfLines={1}>
-                    {props.triggerKind === "slash-command" && item.type === "skill"
-                      ? `/${formatProviderSkillDisplayName(item.skill)}`
-                      : item.label}
-                  </MText>
-                  {item.description ? (
-                    <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
-                      {item.description}
+    <Animated.View entering={entering} exiting={exiting}>
+      <GlassOpaqueContext value={parentOpaque && entered}>
+        <ComposerSurface radius={PANEL_RADIUS} clip>
+          {title ? (
+            <MText variant="footnote" weight="600" color="secondaryLabel" style={styles.heading}>
+              {m(title)}
+            </MText>
+          ) : null}
+          {props.items.length > 0 ? (
+            <ScrollView
+              keyboardShouldPersistTaps="always"
+              showsVerticalScrollIndicator={props.items.length > VISIBLE_ROWS}
+              style={{ maxHeight: rowHeight * VISIBLE_ROWS + rowHeight / 2 }}
+              contentContainerStyle={styles.list}
+            >
+              {props.items.map((item, index) => (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    item.description ? `${item.label}, ${item.description}` : item.label
+                  }
+                  onPress={() => {
+                    selectionHaptic();
+                    props.onSelect(item);
+                  }}
+                  style={({ pressed }) => [
+                    styles.row,
+                    { minHeight: rowHeight },
+                    pressed ? { backgroundColor: MatterColors.fill } : null,
+                    index > 0 ? styles.rowDivider : null,
+                  ]}
+                >
+                  <View style={styles.symbol}>
+                    <MSymbol name={itemSymbol(item)} size={17} color="secondaryLabel" />
+                  </View>
+                  <View style={styles.text}>
+                    <MText variant="callout" weight="500" numberOfLines={1}>
+                      {props.triggerKind === "slash-command" && item.type === "skill"
+                        ? `/${formatProviderSkillDisplayName(item.skill)}`
+                        : item.label}
                     </MText>
-                  ) : null}
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : (
-          <MText variant="footnote" color="secondaryLabel" style={styles.empty}>
-            {props.error ?? m(emptyText(props.triggerKind, props.isLoading))}
-          </MText>
-        )}
-      </ComposerSurface>
+                    {item.description ? (
+                      <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
+                        {item.description}
+                      </MText>
+                    ) : null}
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : (
+            <MText variant="footnote" color="secondaryLabel" style={styles.empty}>
+              {props.error ?? m(emptyText(props.triggerKind, props.isLoading))}
+            </MText>
+          )}
+        </ComposerSurface>
+      </GlassOpaqueContext>
     </Animated.View>
   );
 }

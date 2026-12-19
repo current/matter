@@ -5,7 +5,15 @@ import {
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useRef, useState, useImperativeHandle, type Ref, type ComponentRef } from "react";
+import {
+  use,
+  useRef,
+  useState,
+  useImperativeHandle,
+  type ReactNode,
+  type Ref,
+  type ComponentRef,
+} from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -15,18 +23,29 @@ import {
   useColorScheme,
   View,
   type LayoutChangeEvent,
+  type StyleProp,
   type TextInputInstance,
+  type ViewStyle,
 } from "react-native";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { ComposerDictationError } from "../../../../voice-input/ComposerDictationControl";
 import { ComposerDictation } from "../../composer/ComposerDictation";
+import { COMPOSER_REDUCED_FADE_MS } from "../../composer/composerMotion";
 import { ComposerMic } from "../../composer/ComposerRow";
 import { useComposerMetrics } from "../../composer/useComposerMetrics";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { GlassLayer } from "../../ui/GlassMaterial";
+import { GlassOpaqueContext } from "../../ui/GlassSurface";
 import { selectionHaptic, tapHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
@@ -67,6 +86,43 @@ const SEND = 32;
 /** One line of the field: its 22 pt line and 5 pt above and below. */
 const LINE = 32;
 const MAX_INPUT = 6 * 22;
+
+/**
+ * Keeps floating glass panels dematerialized until their entering fade reaches full opacity so
+ * UIKit on iOS 26 installs Liquid Glass cleanly.
+ */
+function FloatingGlassPanel(props: {
+  readonly fade: boolean;
+  readonly onLayout?: (event: LayoutChangeEvent) => void;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const parentOpaque = use(GlassOpaqueContext);
+  const [entered, setEntered] = useState(!props.fade);
+  const entering = props.fade
+    ? FadeIn.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 160)
+        .easing(Easing.out(Easing.cubic))
+        .reduceMotion(ReduceMotion.Never)
+        .withCallback((finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(setEntered, true);
+        })
+    : undefined;
+  const exiting = FadeOut.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 120)
+    .easing(Easing.out(Easing.cubic))
+    .reduceMotion(ReduceMotion.Never);
+  return (
+    <Animated.View
+      onLayout={props.onLayout}
+      entering={entering}
+      exiting={exiting}
+      style={props.style}
+    >
+      <GlassOpaqueContext value={parentOpaque && entered}>{props.children}</GlassOpaqueContext>
+    </Animated.View>
+  );
+}
 
 /**
  * The room's field. Its first line names who the draft reaches. An @handle that matches nobody
@@ -502,11 +558,7 @@ export function RoomComposer({
         </View>
       ) : null}
       {unsent.length > 0 ? (
-        <Animated.View
-          onLayout={measures("unsent")}
-          entering={scrolls ? undefined : FadeIn.duration(160).reduceMotion(ReduceMotion.Never)}
-          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.Never)}
-        >
+        <FloatingGlassPanel fade={!scrolls} onLayout={measures("unsent")}>
           <GlassLayer radius={RADIUS} clip style={styles.mentions}>
             <View accessible accessibilityRole="alert" style={styles.heldNote}>
               <View style={styles.lead}>
@@ -545,14 +597,10 @@ export function RoomComposer({
               </MText>
             </Pressable>
           </GlassLayer>
-        </Animated.View>
+        </FloatingGlassPanel>
       ) : null}
       {options.length > 0 ? (
-        <Animated.View
-          entering={scrolls ? undefined : FadeIn.duration(160).reduceMotion(ReduceMotion.Never)}
-          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.Never)}
-          style={styles.yields}
-        >
+        <FloatingGlassPanel fade={!scrolls} style={styles.yields}>
           <GlassLayer radius={RADIUS} clip style={[styles.mentions, styles.shrinks]}>
             <ScrollView
               accessibilityRole="menu"
@@ -595,14 +643,10 @@ export function RoomComposer({
               ))}
             </ScrollView>
           </GlassLayer>
-        </Animated.View>
+        </FloatingGlassPanel>
       ) : null}
       {outdated ? (
-        <Animated.View
-          onLayout={measures("outdated")}
-          entering={scrolls ? undefined : FadeIn.duration(160).reduceMotion(ReduceMotion.Never)}
-          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.Never)}
-        >
+        <FloatingGlassPanel fade={!scrolls} onLayout={measures("outdated")}>
           <GlassLayer radius={RADIUS} clip style={styles.mentions}>
             <View accessible accessibilityRole="alert" style={styles.heldNote}>
               <View style={styles.lead}>
@@ -622,14 +666,10 @@ export function RoomComposer({
               </View>
             </View>
           </GlassLayer>
-        </Animated.View>
+        </FloatingGlassPanel>
       ) : null}
       {held ? (
-        <Animated.View
-          entering={scrolls ? undefined : FadeIn.duration(160).reduceMotion(ReduceMotion.Never)}
-          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.Never)}
-          style={styles.shrinks}
-        >
+        <FloatingGlassPanel fade={!scrolls} style={styles.shrinks}>
           <GlassLayer radius={RADIUS} clip style={[styles.mentions, styles.shrinks]}>
             {/* The note and three fixes and a half show; more typos, or less room, scroll them,
               down to the note and its first fix. */}
@@ -713,7 +753,7 @@ export function RoomComposer({
               </MText>
             </Pressable>
           </GlassLayer>
-        </Animated.View>
+        </FloatingGlassPanel>
       ) : null}
     </>
   );

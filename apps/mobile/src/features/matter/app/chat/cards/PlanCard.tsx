@@ -13,6 +13,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
@@ -260,10 +261,11 @@ function PlanSheet(props: {
   const tint = useMatterTint();
   const insets = useSafeAreaInsets();
   const transcript = useChatTranscript();
+  const reduced = useReducedMotion();
   return (
     <Modal
       visible={props.open}
-      animationType="slide"
+      animationType={reduced ? "fade" : "slide"}
       presentationStyle="pageSheet"
       onRequestClose={props.onClose}
     >

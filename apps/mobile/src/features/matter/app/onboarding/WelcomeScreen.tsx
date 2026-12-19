@@ -5,7 +5,13 @@ import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Image, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
@@ -20,7 +26,13 @@ import { evaluateWelcomeSignInAdvance } from "./onboardingFlow";
 
 const APP_ICON = require("../../../../../../../assets/nightly/nightly-web-apple-touch-180.png");
 
-const ENTER = FadeInDown.duration(420).reduceMotion(ReduceMotion.System);
+const WELCOME_EASE = Easing.out(Easing.cubic);
+const ENTER = FadeInDown.duration(300).easing(WELCOME_EASE).reduceMotion(ReduceMotion.Never);
+const ENTER_FEATURES = FadeInDown.duration(300)
+  .delay(120)
+  .easing(WELCOME_EASE)
+  .reduceMotion(ReduceMotion.Never);
+const REDUCED_ENTER = FadeIn.duration(200).easing(WELCOME_EASE).reduceMotion(ReduceMotion.Never);
 
 /**
  * First launch: what Matter does, then one way in. It goes away once a machine is saved. On the
@@ -33,8 +45,9 @@ export function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
   const spread = useDuoSpread();
+  const reduced = useReducedMotion();
   const hero = (
-    <Animated.View entering={ENTER} style={styles.hero}>
+    <Animated.View entering={reduced ? REDUCED_ENTER : ENTER} style={styles.hero}>
       <Image
         source={APP_ICON}
         accessibilityIgnoresInvertColors
@@ -50,7 +63,7 @@ export function WelcomeScreen() {
     </Animated.View>
   );
   const features = (
-    <Animated.View entering={ENTER.delay(120)} style={styles.features}>
+    <Animated.View entering={reduced ? REDUCED_ENTER : ENTER_FEATURES} style={styles.features}>
       <Feature
         symbol="desktopcomputer"
         title={gt`Your machines, anywhere`}
