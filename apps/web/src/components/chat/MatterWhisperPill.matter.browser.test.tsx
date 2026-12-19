@@ -555,4 +555,139 @@ describe("MatterWhisperPill", () => {
       delete document.documentElement.dataset.matterComposerMaterial;
     }
   });
+
+  it("glides the hover pill across concentric header and subagent rows, settles cleanly, and fades out on leave", async () => {
+    using _styles = withStyles();
+    state.subagents = [agent("a", 2), agent("b", 18)];
+    await using screen = await render(shelf({ contextRow: true }));
+
+    const toggle = page.getByRole("button", { name: "Lineage: 2 running" });
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+
+    const whisperRow = screen.container.querySelector<HTMLElement>("[data-matter-whisper-row]")!;
+    const pill = screen.container.querySelector<HTMLElement>("[data-matter-whisper-hover-pill]")!;
+    const header = screen.container.querySelector<HTMLElement>("[data-matter-live-toggle]")!;
+    const lines = screen.container.querySelectorAll<HTMLElement>(
+      "[data-matter-live-line] [data-matter-live-line-main]",
+    );
+    const row1 = lines[0]!;
+    const row2 = lines[1]!;
+
+    const readRadii = (el: HTMLElement) => {
+      const style = getComputedStyle(el);
+      return {
+        tl: style.borderTopLeftRadius,
+        tr: style.borderTopRightRadius,
+        bl: style.borderBottomLeftRadius,
+        br: style.borderBottomRightRadius,
+      };
+    };
+
+    const expectRectMatch = (actual: DOMRect, target: DOMRect) => {
+      expect(Math.abs(actual.left - target.left)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(actual.top - target.top)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(actual.width - target.width)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(actual.height - target.height)).toBeLessThanOrEqual(0.5);
+    };
+
+    // Hovering the top header activates the pill with concentric shelf top radii and suppresses static fill.
+    await toggle.hover();
+    expect(whisperRow.dataset.hoverGlide).toBe("active");
+    expect(pill.dataset.visible).toBe("true");
+    expect(getComputedStyle(header).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(readRadii(pill)).toEqual({ tl: "12px", tr: "12px", bl: "8px", br: "8px" });
+    expectRectMatch(pill.getBoundingClientRect(), header.getBoundingClientRect());
+
+    // Hovering row 1 glides via rAF, morphs radii to 8px, and stops the loop once settled.
+    using rafSpy = vi.spyOn(window, "requestAnimationFrame");
+    await page.elementLocator(row1).hover();
+    await expect
+      .poll(() => ({
+        gliding: pill.dataset.gliding,
+        settled:
+          Math.abs(pill.getBoundingClientRect().top - row1.getBoundingClientRect().top) <= 0.5,
+      }))
+      .toEqual({ gliding: undefined, settled: true });
+    expect(rafSpy.mock.calls.length).toBeGreaterThan(0);
+    expectRectMatch(pill.getBoundingClientRect(), row1.getBoundingClientRect());
+    expect(readRadii(pill)).toEqual({ tl: "8px", tr: "8px", bl: "8px", br: "8px" });
+    expect(getComputedStyle(row1).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+
+    // Hovering row 2 glides down to row 2 and stops scheduling frames once settled.
+    rafSpy.mockClear();
+    await page.elementLocator(row2).hover();
+    await expect
+      .poll(() => ({
+        gliding: pill.dataset.gliding,
+        settled:
+          Math.abs(pill.getBoundingClientRect().top - row2.getBoundingClientRect().top) <= 0.5,
+      }))
+      .toEqual({ gliding: undefined, settled: true });
+    expect(rafSpy.mock.calls.length).toBeGreaterThan(0);
+    expectRectMatch(pill.getBoundingClientRect(), row2.getBoundingClientRect());
+    expect(readRadii(pill)).toEqual({ tl: "8px", tr: "8px", bl: "8px", br: "8px" });
+
+    // Moving the pointer out of the tray fades the pill out cleanly without scheduling extra frames.
+    rafSpy.mockClear();
+    await page
+      .elementLocator(screen.container.querySelector("[data-slot='composer-host']")!)
+      .hover();
+    expect(pill.dataset.visible).toBeUndefined();
+    expect(whisperRow.dataset.hoverGlide).toBeUndefined();
+    await expect.poll(() => Number(getComputedStyle(pill).opacity)).toBe(0);
+    expect(rafSpy).not.toHaveBeenCalled();
+
+    // Pill shape concentric top corners (17px) are mirrored 1:1 on re-entry.
+    document.documentElement.dataset.matterComposerShape = "pill";
+    try {
+      await toggle.hover();
+      expect(readRadii(pill)).toEqual({ tl: "17px", tr: "17px", bl: "8px", br: "8px" });
+    } finally {
+      delete document.documentElement.dataset.matterComposerShape;
+    }
+  });
+
+  it("disables hover glide and keeps static CSS hover under prefers-reduced-motion: reduce", async () => {
+    using _styles = withStyles();
+    const originalMatchMedia = window.matchMedia.bind(window);
+    using _matchMedia = vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
+      if (query === "(prefers-reduced-motion: reduce)") {
+        return {
+          matches: true,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        } as unknown as MediaQueryList;
+      }
+      return originalMatchMedia(query);
+    });
+
+    state.subagents = [agent("a", 2), agent("b", 18)];
+    await using screen = await render(shelf({ contextRow: true }));
+
+    const toggle = page.getByRole("button", { name: "Lineage: 2 running" });
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+
+    const whisperRow = screen.container.querySelector<HTMLElement>("[data-matter-whisper-row]")!;
+    const pill = screen.container.querySelector<HTMLElement>("[data-matter-whisper-hover-pill]")!;
+    const lines = screen.container.querySelectorAll<HTMLElement>(
+      "[data-matter-live-line] [data-matter-live-line-main]",
+    );
+    const row1 = lines[0]!;
+    const row2 = lines[1]!;
+
+    await page.elementLocator(row1).hover();
+    await page.elementLocator(row2).hover();
+
+    expect(whisperRow.dataset.hoverGlide).toBeUndefined();
+    expect(pill.dataset.visible).toBeUndefined();
+    expect(pill.dataset.gliding).toBeUndefined();
+    expect(getComputedStyle(row2).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  });
 });

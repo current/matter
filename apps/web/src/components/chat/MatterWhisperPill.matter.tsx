@@ -74,6 +74,7 @@ import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { useMatterChildQuestions } from "./matterChildQuestions.matter";
 import { useMatterOrchestratorThread } from "./matterOrchestrator.matter";
+import { attachMatterWhisperHoverGlide } from "./matterWhisperHoverGlide";
 import { MatterWhisperAsks } from "./MatterWhisperAsks.matter";
 import { MatterServerIcon } from "./MatterServerIcon.matter";
 import { ShellCommandBlock } from "./ShellCommandBlock";
@@ -1906,10 +1907,12 @@ export function MatterWhisperPill(props: LineageThreadProps) {
       }}
     >
       <div
+        ref={attachMatterWhisperHoverGlide}
         data-matter-whisper-row=""
         data-matter-whisper-pill={leaving ? undefined : ""}
         data-expanded={shown.expanded ? "true" : "false"}
       >
+        <div data-matter-whisper-hover-pill="" aria-hidden="true" />
         <div
           data-matter-live-active=""
           data-matter-live-enter={
