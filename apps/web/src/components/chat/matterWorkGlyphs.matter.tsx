@@ -9,6 +9,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { observeVisibleAnimation } from "../../lib/visibleAnimation";
+
+export function ThinkingDots({ className }: { className: string }) {
+  return (
+    <EllipsisIcon
+      ref={observeVisibleAnimation}
+      className={className}
+      data-matter-thinking-dots=""
+      aria-hidden
+    />
+  );
+}
+
 export type MatterWorkEntryIconName = "book" | "rotate";
 
 // The iOS work log's glyph set (apps/mobile/src/features/matter/app/chat/cards/workGlyph.ts),

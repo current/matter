@@ -634,6 +634,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     showWarningIndicator || showDestructiveRowStyle
       ? "circle-alert"
       : workEntryIconName(workEntry, m);
+  const activity =
+    entryIconName === "brain" && workEntry.toolLifecycleStatus === "inProgress"
+      ? use(TimelineRowActivityCtx)
+      : null;
   const entryToolIcon =
     showWarningIndicator || showDestructiveRowStyle
       ? undefined
@@ -802,6 +806,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           <ToolActivityIconView
             icon={entryToolIcon}
             fallbackName={entryIconName}
+            active={
+              !!activity?.isWorking &&
+              workEntry.runId === activity.latestRunId &&
+              !showFailedIndicator &&
+              ctx.pendingApprovals.size === 0
+            }
             className="block size-3.5 shrink-0 stroke-2"
             muted
           />

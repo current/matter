@@ -26,7 +26,11 @@ import {
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { TimelineRowCtx } from "./timelineRowContext";
-import { matterWorkGlyph, type MatterWorkEntryIconName } from "./matterWorkGlyphs.matter";
+import {
+  ThinkingDots,
+  matterWorkGlyph,
+  type MatterWorkEntryIconName,
+} from "./matterWorkGlyphs.matter";
 
 export const failedToolIconClassName = "text-tool-error-icon/40";
 
@@ -83,9 +87,13 @@ export function ToolActivityIconView(props: {
   fallbackName: WorkEntryIconName;
   className: string;
   muted: boolean;
+  active?: boolean;
 }) {
   const fallbackClassName = cn(props.className, props.muted && "opacity-70 light:brightness-60");
   if (!props.icon) {
+    if (props.active && props.fallbackName === "brain") {
+      return <ThinkingDots className={fallbackClassName} />;
+    }
     return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
   }
   if (props.icon._tag === "website") {

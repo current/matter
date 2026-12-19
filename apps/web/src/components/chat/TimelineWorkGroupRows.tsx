@@ -708,6 +708,7 @@ function LiveActivityContent({
               <ToolActivityIconView
                 icon={toolIcon}
                 fallbackName={iconName}
+                active={active}
                 className="block size-3.5 shrink-0 stroke-2"
                 muted
               />
