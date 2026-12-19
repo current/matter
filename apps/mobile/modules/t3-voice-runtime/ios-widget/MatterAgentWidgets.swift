@@ -533,106 +533,131 @@ struct MatterRunLiveActivity: Widget {
     ActivityConfiguration(for: MatterRunAttributes.self) { context in
       RunLockScreenView(
         state: context.state, startedAt: context.attributes.startedAt, stale: context.isStale)
-        .activityBackgroundTint(nil)
         .activitySystemActionForegroundColor(.primary)
         .widgetURL(URL(string: context.state.url))
     } dynamicIsland: { context in
       let state = context.state
+      let stale = context.isStale
+      let startedAt = context.attributes.startedAt
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          HStack(spacing: 10) {
-            ProjectTile(symbol: state.symbol, tint: state.tint, size: 36)
-            VStack(alignment: .leading, spacing: 1) {
-              Text(state.title)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-              RunStatusLine(state: state, stale: context.isStale)
-                .font(.footnote)
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-          }
-          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+          RunBadge(size: 32)
+            .frame(minHeight: 38)
         }
-        DynamicIslandExpandedRegion(.trailing) {
-          RunClock(state: state, startedAt: context.attributes.startedAt, stale: context.isStale)
-            .font(.title3.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
+        DynamicIslandExpandedRegion(.trailing, priority: 1) {
+          RunClock(state: state, startedAt: startedAt, stale: stale)
+            .frame(minHeight: 38)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          RunProgress(state: state)
-            .padding(.top, 6)
+          VStack(alignment: .leading, spacing: 6) {
+            Text(state.title)
+              .font(.headline)
+              .lineLimit(1)
+            RunStatusLine(state: state, stale: stale)
+            RunProgress(state: state)
+          }
+          .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
       } compactLeading: {
-        ProjectTile(symbol: state.symbol, tint: state.tint, size: 20)
-          .accessibilityHidden(false)
+        RunBadge(size: 20)
           .accessibilityLabel(Text(state.title))
       } compactTrailing: {
-        RunCompactTrailing(state: state, startedAt: context.attributes.startedAt, stale: context.isStale)
+        RunClock(state: state, startedAt: startedAt, stale: stale, compact: true)
       } minimal: {
-        ProjectTile(symbol: state.symbol, tint: state.tint, size: 22)
-          .overlay(alignment: .topTrailing) {
-            if state.phase == "needs" {
-              Circle().fill(Color(uiColor: .systemOrange)).frame(width: 8, height: 8)
-                .offset(x: 3, y: -3)
-            }
+        RunBadge(size: 22)
+          .overlay(alignment: .bottomTrailing) {
+            RunMark(phase: state.phase, stale: stale)
+              .background(.black, in: Circle())
           }
           .accessibilityLabel(Text(state.title))
       }
-      .keylineTint(state.phase == "needs" ? Color(uiColor: .systemOrange) : MatterTint.color(state.tint))
+      .keylineTint(state.phase == "needs" ? .orange : .white.opacity(0.25))
+      .widgetURL(URL(string: state.url))
     }
   }
 }
 
+private struct RunBadge: View {
+  let size: CGFloat
+
+  var body: some View {
+    Image(systemName: "cube.fill")
+      .symbolRenderingMode(.hierarchical)
+      .font(.system(size: size * 0.62, weight: .medium))
+      .foregroundStyle(.primary)
+      .frame(width: size, height: size)
+      .background(.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: size * 0.29))
+  }
+}
+
 struct RunLockScreenView: View {
+  @Environment(\.isLuminanceReduced) private var dimmed
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.activityFamily) private var family
   let state: MatterRunAttributes.ContentState
   let startedAt: Date
   let stale: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 12) {
-        ProjectTile(symbol: state.symbol, tint: state.tint, size: 38)
-        VStack(alignment: .leading, spacing: 1) {
+    let small = family == .small
+    let subtitle = [state.provider, state.project ?? ""].filter { !$0.isEmpty }
+      .joined(separator: " · ")
+    VStack(alignment: .leading, spacing: small ? 6 : 12) {
+      HStack(spacing: 10) {
+        if !small {
+          RunBadge(size: 38)
+            .accessibilityHidden(true)
+        }
+        VStack(alignment: .leading, spacing: 2) {
           Text(state.title)
             .font(.headline)
-            .lineLimit(2)
-          Text(verbatim: [state.provider, state.project ?? ""].filter { !$0.isEmpty }
-            .joined(separator: " · "))
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
             .lineLimit(1)
+          if !small && !subtitle.isEmpty {
+            Text(verbatim: subtitle)
+              .font(.footnote)
+              .foregroundStyle(.primary.opacity(0.75))
+              .lineLimit(1)
+          }
         }
-        .layoutPriority(1)
-        Spacer(minLength: 8)
-        RunClock(state: state, startedAt: startedAt, stale: stale)
-          .font(.title3.weight(.semibold))
-          .minimumScaleFactor(0.8)
-          .frame(width: 64, alignment: .trailing)
-      }
-      HStack(spacing: 6) {
-        ChatStateMark(state: markState(state.phase), size: 9)
-        RunStatusLine(state: state, stale: stale)
-          .font(.subheadline)
-        Spacer(minLength: 8)
-        if let step = stepLabel(state) {
-          Text(step)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if !small {
+          RunClock(state: state, startedAt: startedAt, stale: stale)
         }
       }
-      RunProgress(state: state)
+      RunStatusLine(state: state, stale: stale, showStep: !small)
+      if !small {
+        RunProgress(state: state)
+      }
     }
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    .padding(16)
+    .padding(small ? 8 : 16)
+    .activityBackgroundTint(
+      Color(uiColor: .systemBackground).opacity(dimmed || reduceTransparency ? 1 : 0.62))
   }
 }
 
-private func markState(_ phase: String) -> String {
-  switch phase {
-  case "needs": "needs"
-  case "failed": "failed"
-  case "done": "idle"
-  default: "running"
+private struct RunMark: View {
+  let phase: String
+  let stale: Bool
+
+  var body: some View {
+    Group {
+      if stale {
+        Image(systemName: "clock")
+          .foregroundStyle(.secondary)
+      } else {
+        switch phase {
+        case "done": Image(systemName: "checkmark").foregroundStyle(.green)
+        case "failed": Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+        case "needs": Circle().fill(.orange)
+        default: Circle().fill(.green)
+        }
+      }
+    }
+    .font(.system(size: 10, weight: .bold))
+    .frame(width: 8, height: 8)
+    .accessibilityHidden(true)
   }
 }
 
@@ -643,78 +668,74 @@ private func stepLabel(_ state: MatterRunAttributes.ContentState) -> String? {
     .replacingOccurrences(of: "{count}", with: "\(count)")
 }
 
-struct RunStatusLine: View {
+private struct RunStatusLine: View {
   let state: MatterRunAttributes.ContentState
   let stale: Bool
+  var showStep = true
 
   var body: some View {
-    let text: String =
-      switch state.phase {
-      case "done": state.status.isEmpty ? state.doneLabel : state.status
-      case "failed": state.status.isEmpty ? state.failedLabel : state.status
-      case "needs": state.status.isEmpty ? state.needsYouLabel : state.status
-      default: state.status
-      }
-    Text(text)
-      .foregroundStyle(
-        state.phase == "needs"
-          ? Color(uiColor: .systemOrange)
-          : state.phase == "failed" ? Color(uiColor: .systemRed) : .secondary
-      )
-      .opacity(stale ? 0.6 : 1)
-      .lineLimit(1)
-  }
-}
-
-/// The run's time, counted by the system; a finished run says so instead.
-struct RunClock: View {
-  let state: MatterRunAttributes.ContentState
-  let startedAt: Date
-  let stale: Bool
-
-  var body: some View {
-    switch state.phase {
-    case "done":
-      Image(systemName: "checkmark.circle.fill")
-        .foregroundStyle(Color(uiColor: .systemGreen))
-        .accessibilityLabel(Text(state.doneLabel))
-    case "failed":
-      Image(systemName: "xmark.octagon.fill")
-        .foregroundStyle(Color(uiColor: .systemRed))
-        .accessibilityLabel(Text(state.failedLabel))
-    default:
-      Text(timerInterval: startedAt...Date.distantFuture, countsDown: false)
-        .monospacedDigit()
-        .multilineTextAlignment(.trailing)
-        .foregroundStyle(
-          stale
-            ? Color.secondary
-            : state.phase == "needs" ? Color.primary : Color(uiColor: .systemGreen))
+    let fallback = switch state.phase {
+    case "done": state.doneLabel
+    case "failed": state.failedLabel
+    case "needs": state.needsYouLabel
+    default: ""
     }
+    HStack(spacing: 8) {
+      RunMark(phase: state.phase, stale: stale)
+      Text(state.status.isEmpty ? fallback : state.status)
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.primary.opacity(stale ? 0.75 : 0.9))
+        .frame(maxWidth: .infinity, alignment: .leading)
+      if showStep, let step = stepLabel(state) {
+        Text(step)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .minimumScaleFactor(0.8)
+          .layoutPriority(1)
+      }
+    }
+    .lineLimit(1)
   }
 }
 
-struct RunCompactTrailing: View {
+private struct RunClock: View {
   let state: MatterRunAttributes.ContentState
   let startedAt: Date
   let stale: Bool
+  var compact = false
 
   var body: some View {
     Group {
       switch state.phase {
+      case "done":
+        Image(systemName: "checkmark.circle.fill")
+          .foregroundStyle(.green)
+          .accessibilityLabel(Text(state.doneLabel))
+      case "failed":
+        Image(systemName: "xmark.octagon.fill")
+          .foregroundStyle(.red)
+          .accessibilityLabel(Text(state.failedLabel))
       case "needs":
         Image(systemName: "hand.raised.fill")
-          .foregroundStyle(Color(uiColor: .systemOrange))
+          .foregroundStyle(.orange)
           .accessibilityLabel(Text(state.needsYouLabel))
-      case "done", "failed":
-        RunClock(state: state, startedAt: startedAt, stale: stale)
       default:
-        RunClock(state: state, startedAt: startedAt, stale: stale)
-          .font(.caption.weight(.semibold))
-          .minimumScaleFactor(0.6)
-          .frame(maxWidth: 52)
+        // Timer text is flexible. Reserve two hour digits even before the first hour rolls over.
+        Text(verbatim: "00:00:00")
+          .hidden()
+          .fixedSize(horizontal: true, vertical: false)
+          .overlay(alignment: .trailing) {
+            Text(timerInterval: startedAt...Date.distantFuture, countsDown: false)
+              .multilineTextAlignment(.trailing)
+              .minimumScaleFactor(0.8)
+              .foregroundStyle(stale ? Color.secondary : Color.primary)
+          }
       }
     }
+    .font(.system(size: compact ? 11 : 15, weight: .semibold))
+    .monospacedDigit()
+    .lineLimit(1)
+    .layoutPriority(1)
   }
 }
 

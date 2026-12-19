@@ -1,3 +1,4 @@
+import { deriveLiveActivitySummary } from "@t3tools/client-runtime/matter/live-activity-summary";
 import {
   timelineRowState,
   type MatterThreadItem,
@@ -514,10 +515,21 @@ export function createRunActivityFeed(deps: RunActivityFeedDeps): RunActivityFee
         });
         const entries = deps.readEntries();
         // The phase replaces only the generic "responding": starting, queued or waiting say more.
-        const phaseLabel =
-          preview.kind === "responding" && entries.length > 0
-            ? deps.phaseLabel(entries, state.nowMs)
+        let phaseLabel = null;
+        if (preview.kind === "responding" && entries.length > 0) {
+          const runId = shell?.runtime?.activeRunId ?? shell?.latestRun?.runId;
+          const summary = runId
+            ? deriveLiveActivitySummary(
+                { runs: [{ id: runId }], visibleTurnItems: entries },
+                item.title,
+                resolve,
+              )
             : null;
+          phaseLabel =
+            summary && summary.quality !== "generic"
+              ? summary.phrase
+              : deps.phaseLabel(entries, state.nowMs);
+        }
         current = {
           chatKey: item.key,
           bot: false,
