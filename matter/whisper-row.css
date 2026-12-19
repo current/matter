@@ -24,7 +24,6 @@
   --mlr-needs: var(--mc-amber);
   --mlr-needs-fill: color-mix(in srgb, var(--mc-amber) 14%, transparent);
   --mlr-radius: max(6px, calc(var(--mc-radius-card) - 4px));
-  --matter-shimmer-glint: var(--mlr-ink);
   position: relative;
   z-index: 10;
   display: flex;
@@ -147,15 +146,11 @@
   }
 
   /* Siblings that start together glint out of step. */
-  [data-matter-live-item]:nth-child(3n + 2)
-    [data-matter-live-line-step]
-    > [data-matter-shimmer]:not(.matter-live-in) {
+  [data-matter-live-item]:nth-child(3n + 2) [data-matter-live-line-step] > [data-matter-shimmer] {
     --matter-shimmer-phase: 0.44;
   }
 
-  [data-matter-live-item]:nth-child(3n)
-    [data-matter-live-line-step]
-    > [data-matter-shimmer]:not(.matter-live-in) {
+  [data-matter-live-item]:nth-child(3n) [data-matter-live-line-step] > [data-matter-shimmer] {
     --matter-shimmer-phase: 0.88;
   }
 }
@@ -335,6 +330,16 @@
 [data-matter-live-line-step] {
   flex: 0 10 auto;
   color: var(--mlr-muted);
+}
+
+[data-matter-live-line-step] > [data-matter-shimmer] {
+  color: var(--matter-live-base);
+}
+
+:is([data-matter-live-line-open], [data-matter-whisper-pill]):is(:hover, :focus-visible)
+  [data-matter-live-line-step]
+  > [data-matter-shimmer] {
+  color: color-mix(in srgb, var(--mlr-ink) 72%, transparent);
 }
 
 [data-matter-live-count] {

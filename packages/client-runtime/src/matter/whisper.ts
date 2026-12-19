@@ -8,7 +8,7 @@ import type {
 import * as DateTime from "effect/DateTime";
 
 import { formatSubagentDisplayTitle } from "../state/subagentDisplay.ts";
-import { matterSubagentDetail } from "./subagentRows.ts";
+import { liveProgressPhrase } from "./liveActivitySummary.ts";
 
 const ACTIVE_STATUSES = new Set(["pending", "running", "waiting"]);
 
@@ -89,7 +89,7 @@ export function deriveMatterWhisperRows(input: {
       key: `subagent:${agent.id}`,
       kind: "subagent",
       title,
-      step: matterSubagentDetail(agent.progress, title),
+      step: liveProgressPhrase(agent.progress, title),
       status: agent.status as MatterWhisperRow["status"],
       driver: agent.driver,
       providerInstanceId: agent.providerInstanceId,

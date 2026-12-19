@@ -542,6 +542,7 @@ function readIslandThreads(input: IslandThreadsInput): IslandThreadsView {
       let plan: IslandPlanProgress | null = null;
       if (status === "needs-you" || status === "running") {
         const activityInput = {
+          title: shell.title,
           awaitingUser: status === "needs-you",
           preparingWorktree:
             shell.source.activityRunStatus === "preparing" || shell.runtime?.status === "preparing",

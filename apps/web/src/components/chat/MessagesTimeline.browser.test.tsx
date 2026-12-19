@@ -46,7 +46,7 @@ import { PortalContainerContext } from "../ui/portal-container";
 import { ScrollToEndButton } from "./TimelineOverlays";
 import { useTimelineFollow } from "./useTimelineFollow";
 import { resolveTimelineIsAtEnd } from "./MessagesTimeline.logic";
-import { makeStreamingTimelineFixture } from "../../test-fixtures";
+import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import {
   type PendingApproval,
   deriveTimelineEntriesFromVisibleTurnItems,
@@ -656,7 +656,7 @@ describe("MessagesTimeline work rows", () => {
       ];
       using _threadAtom = vi.spyOn(environmentThreadDetails, "threadAtom").mockReturnValue(
         Atom.make({
-          projection: { subagents: tasks, turnItems: [], visibleTurnItems: [] },
+          projection: { ...makeThreadProjectionFixture(), subagents: tasks },
         }) as never,
       );
       const onOpenThread = vi.fn();
@@ -700,7 +700,9 @@ describe("MessagesTimeline work rows", () => {
     setup();
     using _threadAtom = vi
       .spyOn(environmentThreadDetails, "threadAtom")
-      .mockReturnValue(Atom.make({ projection: { subagents: [] } }) as never);
+      .mockReturnValue(
+        Atom.make({ environmentId: ENVIRONMENT_ID, projection: makeThreadProjectionFixture() }),
+      );
     const subagent = (id: string) =>
       ({
         id,

@@ -29,7 +29,6 @@ import {
 } from "./islandBots";
 import {
   deriveIslandThreadActivity,
-  describeToolItem,
   isIslandMainThread,
   islandShellState,
   orderIslandThreads,
@@ -127,37 +126,6 @@ describe("orderIslandThreads", () => {
   });
 });
 
-describe("describeToolItem", () => {
-  it("prefers the provider title, else the first command line or a file basename", () => {
-    expect(
-      describeToolItem({
-        ...base("read", runId, 1),
-        type: "dynamic_tool",
-        toolName: "read_file",
-        title: "Read ship-local.mjs",
-        input: {},
-      }),
-    ).toBe("Read ship-local.mjs");
-    expect(
-      describeToolItem({
-        ...base("cmd", runId, 2),
-        type: "command_execution",
-        input: "vp test run\n--watch",
-      }),
-    ).toBe("vp test run");
-    expect(
-      describeToolItem({ ...base("edit", runId, 3), type: "file_change", fileName: "/repo/a.ts" }),
-    ).toBe("a.ts");
-    expect(
-      describeToolItem({
-        ...base("think", runId, 4),
-        type: "reasoning",
-        streaming: false,
-      }),
-    ).toBeNull();
-  });
-});
-
 describe("deriveIslandThreadActivity", () => {
   const idle = { awaitingUser: false, preparingWorktree: false };
 
@@ -178,7 +146,7 @@ describe("deriveIslandThreadActivity", () => {
       ),
     ).toEqual({
       phase: "running",
-      detail: "vp test run",
+      detail: "Running tests",
       plan: { completed: 1, total: 3, currentStep: "Carousel" },
     });
   });

@@ -322,15 +322,17 @@ function MatterWorkflowMemberRow(props: {
   const settled = isTerminalSubagentStatus(member.status);
   const content = (
     <MatterSubagentRowContent
+      childThreadId={threadId}
       environmentId={props.environmentId}
       providerInstanceId={props.providerInstanceId}
       driver={props.driver}
       remote={undefined}
       title={member.title}
-      detail={matterSubagentDetail(
-        settled ? (member.error ?? member.result ?? member.progress) : member.progress,
-        settled ? undefined : member.title,
-      )}
+      detail={
+        settled
+          ? matterSubagentDetail(member.error ?? member.result ?? member.progress)
+          : member.progress
+      }
       status={member.status}
       elapsed={member.startedAt ? <AgentElapsed agent={member} /> : null}
       openable={threadId !== null}

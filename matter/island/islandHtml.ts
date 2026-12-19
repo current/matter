@@ -133,11 +133,11 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   #hudrow > * { flex: none; }
   #hudrow > .hud-detail { flex: 0 1 auto; }
   .hud-title { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hud-detail { font-size: 12px; color: var(--subtle); max-width: 120px; --matter-shimmer-glint: var(--fg); }
+  .hud-detail { font-size: 12px; color: var(--subtle); max-width: 120px; }
   .hud-num { min-width: 22px; text-align: right; font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; color: rgba(255,255,255,0.86); }
   .slider { position: relative; width: 68px; height: 5px; border-radius: 2.5px; background: rgba(255,255,255,0.2); overflow: hidden; }
   .slider i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: #fff; transition: width var(--island-dur-settle) var(--island-ease-settle); }
-  .summary { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; --matter-shimmer-glint: var(--fg); }
+  .summary { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; }
   .summary .amber { color: var(--amber); }
 
   /* Live text glint & swap (exact port of matter/shimmer.css); glint runs only while open or in HUD. */
@@ -148,36 +148,37 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   @media (prefers-reduced-motion: no-preference) {
     .mode-open [data-matter-shimmer],
     .mode-hud [data-matter-shimmer] {
-      --matter-shimmer-ink: var(--matter-shimmer-glint, var(--fg));
+      color: #6e6e73;
+      --matter-shimmer-ink: #fff;
       background-image:
         linear-gradient(
           90deg,
           transparent 0,
-          color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 1.2em,
-          color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 2.2em,
-          color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 3.4em,
-          var(--matter-shimmer-ink) 4.6em,
-          color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 5.3em,
-          color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 6.1em,
-          color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 6.8em,
-          transparent 7.4em
+          color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 0.85em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 1.6em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 2.1em,
+          var(--matter-shimmer-ink) 2.65em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 3.15em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 3.55em,
+          color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 4.05em,
+          transparent 4.6em
         ),
         linear-gradient(currentColor, currentColor);
-      background-position: -7.4em 0, 0 0;
+      background-position: -4.6em 0, 0 0;
       background-repeat: no-repeat;
-      background-size: 7.4em 100%, 100% 100%;
+      background-size: 4.6em 100%, 100% 100%;
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-      animation: matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) steps(var(--matter-shimmer-steps, ${sh.defaultSteps})) infinite;
-      animation-delay: calc(round(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0) * -1, ${sh.frameMs}ms) - ${sh.gridOffsetMs}ms);
+      animation: matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) linear infinite;
+      animation-delay: calc(var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0) * -1);
     }
     .matter-live-in { animation: matter-live-in ${lt.inMs}ms linear ${lt.inDelayMs}ms backwards; }
     .mode-open .matter-live-in[data-matter-shimmer],
     .mode-hud .matter-live-in[data-matter-shimmer] {
       animation:
         matter-live-in ${lt.inMs}ms linear ${lt.inDelayMs}ms backwards,
-        matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) steps(var(--matter-shimmer-steps, ${sh.defaultSteps})) ${lt.shimmerDelayMs}ms infinite;
+        matter-shimmer var(--matter-shimmer-time, ${sh.defaultTimeSec}s) linear calc(${lt.shimmerDelayMs}ms - var(--matter-shimmer-time, ${sh.defaultTimeSec}s) * var(--matter-shimmer-phase, 0)) infinite;
     }
     .matter-live-out { animation: matter-live-out ${lt.outMs}ms linear forwards; }
     .mode-open .content-out [data-matter-shimmer],
@@ -186,10 +187,10 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       -webkit-text-fill-color: currentColor;
       animation: none;
     }
-    .mode-open .row:nth-child(3n + 2) [data-matter-shimmer]:not(.matter-live-in) {
+    .mode-open .row:nth-child(3n + 2) [data-matter-shimmer] {
       --matter-shimmer-phase: 0.44;
     }
-    .mode-open .row:nth-child(3n) [data-matter-shimmer]:not(.matter-live-in) {
+    .mode-open .row:nth-child(3n) [data-matter-shimmer] {
       --matter-shimmer-phase: 0.88;
     }
   }
@@ -201,7 +202,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     [data-matter-shimmer] { background-image: none; -webkit-text-fill-color: currentColor; animation: none; }
   }
   @keyframes matter-shimmer {
-    from { background-position: -7.4em 0, 0 0; }
+    from { background-position: -4.6em 0, 0 0; }
     to { background-position: calc(100% + ${sh.extraTravelEm}em) 0, 0 0; }
   }
   @keyframes matter-live-out {
@@ -341,8 +342,8 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .title { font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: 11.5px; }
-  .sub .ph { flex: none; --matter-shimmer-glint: var(--fg); }
-  .sub .detail { flex: 0 1 auto; min-width: 0; color: color-mix(in srgb, var(--muted) 80%, transparent); --matter-shimmer-glint: var(--fg); }
+  .sub .ph { flex: 0 1 auto; min-width: 0; }
+  .sub .detail { flex: 0 1 auto; min-width: 0; color: color-mix(in srgb, var(--muted) 80%, transparent); }
   .sub .ph .needs-you { color: var(--amber); }
   .sub .ph .failed, .sub .ph .limited { color: var(--red); }
   .sub .ph .done { color: var(--green); }
@@ -841,7 +842,6 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   // ---- Live text & shimmer ----
   const SHIMMER_SPEED = ${sh.speedEmPerSec};
   const SHIMMER_EXTRA = ${sh.extraTravelEm};
-  const SHIMMER_FPS = ${sh.fps};
   const shimmerObservers = new WeakMap();
 
   function stopShimmerMeasure(el) {
@@ -853,9 +853,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     if (!(width > 0)) return false;
     const fontSize = Number.parseFloat(getComputedStyle(el).fontSize);
     if (!(fontSize > 0)) return false;
-    const frames = Math.max(1, Math.round(((width / fontSize + SHIMMER_EXTRA) / SHIMMER_SPEED) * SHIMMER_FPS));
-    el.style.setProperty("--matter-shimmer-time", (frames / SHIMMER_FPS) + "s");
-    el.style.setProperty("--matter-shimmer-steps", String(frames));
+    el.style.setProperty("--matter-shimmer-time", ((width / fontSize + SHIMMER_EXTRA) / SHIMMER_SPEED) + "s");
     el.dataset.shimmerMeasured = "1";
     return true;
   }
@@ -1404,9 +1402,9 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       };
     }
     return {
-      label: t.phaseLabel || "Working",
+      label: t.detail || t.phaseLabel || "Working",
       phase: t.phase || "working",
-      detail: t.detail || "",
+      detail: "",
       live: true,
       tone: "",
     };

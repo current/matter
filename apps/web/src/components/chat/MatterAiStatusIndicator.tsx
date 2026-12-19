@@ -1,8 +1,18 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `matter-ais*` classes come from the fork stylesheet matter/rareui-chat.css, which loads outside Tailwind. */
-import { use, useEffect, useRef, useState, type AnimationEvent, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  type AnimationEvent,
+  type ReactNode,
+} from "react";
 import { useGT, useMessages } from "gt-react";
 
 import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/ai-status";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { cn } from "~/lib/utils";
@@ -45,13 +55,17 @@ const AIS = {
   check: "matter-ais-check",
 } as const;
 
+const LivePhraseCtx = createContext<string | null>(null);
+
 /** Upstream's activity provider plus the live turn's AI status phase, derived only while it runs. */
 export function MatterTimelineActivityProvider({
   value,
+  threadRef = null,
   rows,
   children,
 }: {
   readonly value: TimelineRowActivityState;
+  readonly threadRef?: ScopedThreadRef | null;
   readonly rows: ReadonlyArray<TimelineRow>;
   readonly children: ReactNode;
 }) {
@@ -75,12 +89,26 @@ export function MatterTimelineActivityProvider({
     providerStartingLabel: value.providerStartingLabel !== null,
     liveAnswerPreview: value.liveAnswerPreview !== null,
   });
+  const phrase = useMatterLiveActivity(
+    value.isWorking &&
+      !value.awaitingUser &&
+      !value.isCompacting &&
+      !value.isPreparingWorktree &&
+      !value.waitingForAccount &&
+      !value.providerStarting &&
+      !value.providerStartingLabel &&
+      !botChat
+      ? threadRef
+      : null,
+  );
   const liveHost = botChat && phase === "browsing" ? liveBrowserHost(sourceRows) : null;
   return (
     <TimelineRowActivityCtx value={value}>
       <MatterAiStatusPhaseCtx value={phase}>
         <MatterThinkingCoordinationCtx value={thinkingCoordination}>
-          <MatterBotLiveHostCtx value={liveHost}>{children}</MatterBotLiveHostCtx>
+          <LivePhraseCtx value={phrase}>
+            <MatterBotLiveHostCtx value={liveHost}>{children}</MatterBotLiveHostCtx>
+          </LivePhraseCtx>
         </MatterThinkingCoordinationCtx>
       </MatterAiStatusPhaseCtx>
     </TimelineRowActivityCtx>
@@ -110,6 +138,7 @@ export function MatterWorkingTimelineRow({
 }) {
   const [style] = useMatterAiStatusStyle();
   const { backgroundWorktreeSetup, waitingForAccount } = use(TimelineRowActivityCtx);
+  const phrase = use(LivePhraseCtx);
   const { thinkingRowOwnsStatus } = use(MatterThinkingCoordinationCtx);
   if (use(MatterBotChatPresentationCtx)) return <BotTypingRow row={row} />;
   // Upstream's row keeps the background setup chip, and stays a calm elapsed timer when a lower
@@ -120,7 +149,12 @@ export function MatterWorkingTimelineRow({
     backgroundWorktreeSetup !== null ||
     thinkingRowOwnsStatus
   ) {
-    return <WorkingTimelineRow row={row} />;
+    return (
+      <WorkingTimelineRow
+        row={row}
+        phrase={thinkingRowOwnsStatus || backgroundWorktreeSetup ? null : phrase}
+      />
+    );
   }
   return <RareUiWorkingRow row={row} />;
 }
@@ -142,10 +176,11 @@ export function MatterThinkingTimelineRow({
     providerStartingLabel,
     providerStarting,
   } = use(TimelineRowActivityCtx);
+  const phrase = use(LivePhraseCtx);
   const { suppressPlainThinkingRow } = use(MatterThinkingCoordinationCtx);
 
   if (style === "default" || isPreparingWorktree || isCompacting || providerStarting !== null) {
-    return <ThinkingTimelineRow row={row} />;
+    return <ThinkingTimelineRow row={row} phrase={suppressPlainThinkingRow ? null : phrase} />;
   }
 
   const isPlainThinking =
@@ -165,6 +200,7 @@ export function MatterThinkingTimelineRow({
     (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
     row.label ??
     liveAnswerPreview ??
+    phrase ??
     gt`Thinking`;
   const swapKey = isStreamingPreview ? "preview" : `label:${label}`;
   const icon: MatterAiStatusIcon = row.label !== undefined ? "analyzing" : "thinking";
@@ -192,12 +228,13 @@ function RareUiWorkingRow({ row }: { row: Extract<TimelineRow, { kind: "working"
   const phase = useHeldValue(use(MatterAiStatusPhaseCtx), MATTER_AI_STATUS_PHASE_HOLD_MS);
   const { activeThreadEnvironmentId } = use(TimelineRowCtx);
   const config = MATTER_AI_STATUS_PHASES[row.compacting ? "compacting" : phase];
+  const phrase = use(LivePhraseCtx);
   const { createdAt } = row;
   return (
     <div className="border-b border-border/60 pb-2 pt-1">
       <MatterAiStatus
         icon={config.icon}
-        label={m(config.label)}
+        label={row.compacting ? m(config.label) : (phrase ?? m(config.label))}
         active={config.active}
         timer={
           createdAt ? (
@@ -246,7 +283,7 @@ interface QueuedSwapState<K, V> {
  * mid-swap changes until the current entrance finishes, and updates `value` in place without
  * swapping when `key` stays unchanged (e.g. streaming preview tokens).
  */
-function useQueuedSwap<K, V>(key: K, value: V) {
+function useQueuedSwap<K, V>(key: K, value: V, active: boolean) {
   const [state, setState] = useState<QueuedSwapState<K, V>>({
     key,
     value,
@@ -254,7 +291,7 @@ function useQueuedSwap<K, V>(key: K, value: V) {
     swaps: 0,
     swapping: false,
   });
-  if (!Object.is(key, state.key) && !state.swapping) {
+  if (!Object.is(key, state.key) && (!state.swapping || !active)) {
     setState({
       key,
       value,
@@ -305,8 +342,8 @@ export function MatterAiStatus({
   readonly timer?: ReactNode;
   readonly className?: string;
 }) {
-  const iconSwap = useQueuedSwap(icon, icon);
-  const labelSwap = useQueuedSwap(swapKey ?? label, label);
+  const iconSwap = useQueuedSwap(icon, icon, active);
+  const labelSwap = useQueuedSwap(swapKey ?? label, label, active);
   return (
     <div
       ref={active ? observeVisibleAnimation : undefined}

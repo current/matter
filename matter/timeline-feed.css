@@ -7,17 +7,11 @@
   /* Amber text sits on the bare shell, so it leans toward the ink to stay readable when small. */
   --mlf-needs-ink: color-mix(in srgb, var(--mts-needs) 70%, var(--mts-ink));
   --mlf-running-ink: var(--success-foreground, var(--success));
-  --mlf-running-muted: color-mix(in oklab, var(--mlf-running-ink) 68%, transparent);
   --mlf-failed-ink: var(--destructive-foreground, var(--destructive));
 }
 
 .dark .mts.mlf {
   --mlf-needs-ink: color-mix(in srgb, var(--mts-needs) 85%, var(--mts-ink));
-  --mlf-running-muted: color-mix(in oklab, var(--mlf-running-ink) 62%, transparent);
-}
-
-html[data-matter-shell-material]:not([data-matter-shell-material="solid"]):not(.dark) .mts.mlf {
-  --mlf-running-muted: color-mix(in oklab, var(--mlf-running-ink) 74%, transparent);
 }
 
 .mts.mlf .mts-pill {
@@ -361,23 +355,26 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
   }
 }
 
-/* Line 2 names the run beside the light on line 1: green while the agent works, quiet while it
-   waits on background work it resumes from. Both glint from secondary strength to their bright ink. */
+/* Leave half the line for project and branch. A long branch truncates before a short step. */
+.mts.mlf .mlf-row .mts-l2:has(.mlf-st[data-tone="running"]) .mts-proj {
+  max-width: 30%;
+}
+
 .mts.mlf .mts-l2 .mlf-st > .matter-live {
   justify-items: end;
 }
 
-.mts.mlf .mlf-row .mts-l2 .mlf-st[data-tone="running"] {
-  color: var(--mlf-running-ink);
-  --matter-shimmer-glint: var(--mlf-running-ink);
+.mts.mlf .mlf-row .mts-l2 .mlf-st:is([data-tone="running"], [data-tone="background"]) {
+  min-width: 0;
+  max-width: 50%;
+  color: var(--matter-live-base, var(--mts-muted));
 }
 
-.mts.mlf .mlf-row .mts-l2 .mlf-st[data-tone="background"] {
-  --matter-shimmer-glint: var(--mts-ink);
-}
-
-.mts.mlf .mlf-row:is(:hover, [data-active]) .mts-l2 .mlf-st[data-tone="background"] {
-  color: color-mix(in srgb, var(--mts-ink) 68%, transparent);
+.mts.mlf
+  .mlf-row:is(:hover, :focus-within, [data-active])
+  .mts-l2
+  .mlf-st:is([data-tone="running"], [data-tone="background"]) {
+  color: color-mix(in srgb, var(--mts-ink) 72%, transparent);
 }
 
 .mts.mlf .mlf-row .mlf-wait {
@@ -388,24 +385,11 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mts.mlf .mlf-row .mts-l2 .mlf-st[data-tone="running"] {
-    color: var(--mlf-running-muted);
-  }
-
-  .mts.mlf .mlf-row:is(:hover, [data-active]) .mts-l2 .mlf-st[data-tone="running"] {
-    color: color-mix(in oklab, var(--mlf-running-ink) 74%, transparent);
-  }
-
-  .mts.mlf
-    .mlf-rows
-    > li:nth-child(3n + 2)
-    .mts-l2
-    .mlf-st
-    [data-matter-shimmer]:not(.matter-live-in) {
+  .mts.mlf .mlf-rows > li:nth-child(3n + 2) .mts-l2 .mlf-st [data-matter-shimmer] {
     --matter-shimmer-phase: 0.44;
   }
 
-  .mts.mlf .mlf-rows > li:nth-child(3n) .mts-l2 .mlf-st [data-matter-shimmer]:not(.matter-live-in) {
+  .mts.mlf .mlf-rows > li:nth-child(3n) .mts-l2 .mlf-st [data-matter-shimmer] {
     --matter-shimmer-phase: 0.88;
   }
 }

@@ -163,7 +163,7 @@ describe("MatterWhisperPill", () => {
     const toggle = page.getByRole("button", { name: "Lineage: 4 running" });
     await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
     await expect.element(screen.getByText("Audit composer tokens")).toBeVisible();
-    await expect.element(screen.getByText("tests", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Running tests", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("29m")).toBeVisible();
     const row = screen.container.querySelector<HTMLElement>("[data-matter-whisper-pill]")!;
     expect(row.getBoundingClientRect().height).toBe(28);

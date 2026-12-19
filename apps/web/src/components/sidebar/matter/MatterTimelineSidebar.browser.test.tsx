@@ -14,6 +14,7 @@ import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,
 } from "@t3tools/shared/keybindings";
+import { Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -24,7 +25,14 @@ import "../../../../../../matter/timeline-sidebar.css";
 import "../../../../../../matter/timeline-feed.css";
 import { resetAddonStoreForTests } from "../../../addons/addonStore";
 import type { SidebarProjectSnapshot } from "../../../sidebarProjectGrouping";
-import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
+import { environmentThreadDetails } from "../../../state/threads";
+import {
+  makeStreamingWorkTimelineFixture,
+  makeThreadFixture,
+  makeThreadProjectionFixture,
+  withStreamedText,
+  type ThreadFixtureOverrides,
+} from "../../../test-fixtures";
 import { resetBotsStoreForTests } from "../../bots/botsStore";
 import { SidebarProvider } from "../../ui/sidebar";
 
@@ -294,6 +302,36 @@ describe("MatterTimelineSidebar", () => {
     expect(workingRow.querySelector(".mts-spin")).not.toBeNull();
     expect(workingRow.querySelector(".mts-l2 .mlf-st")?.textContent).toBe("Working");
     expect(row(screen.container, today)!.querySelector(".mts-age")?.textContent).toBe("3h");
+  });
+
+  it("shows each running thread's own step alongside its title", async () => {
+    using _server = useServer();
+    const fixture = makeStreamingWorkTimelineFixture("reasoning");
+    const detail = (text: string) =>
+      Atom.make({
+        environmentId,
+        projection: {
+          ...makeThreadProjectionFixture(),
+          visibleTurnItems: withStreamedText(
+            fixture.visibleTurnItems,
+            fixture.streamingItemId,
+            text,
+            fixture.time(8),
+          ),
+        },
+      });
+    const main = detail("**Drafting the post**");
+    const child = detail("### Checking contrast");
+    using _details = vi
+      .spyOn(environmentThreadDetails, "threadAtom")
+      .mockImplementation((ref) => (ref.threadId === working.ref.threadId ? main : child));
+    await using screen = await renderTimeline(model({ children: [subagent("QA review")] }));
+    expect(row(screen.container, working)?.querySelector(".mts-l2 .mlf-st")?.textContent).toBe(
+      "Drafting the post",
+    );
+    expect(
+      screen.container.querySelector("[data-matter-timeline-subagent] .mts-step")?.textContent,
+    ).toBe("Checking contrast");
   });
 
   it("says No activity on a working row whose agent has gone quiet", async () => {

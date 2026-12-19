@@ -1,9 +1,8 @@
 import { observeResize } from "./observeResize";
 
-// shimmer.css: the band travels the text plus 11.8em at a constant 12.8em/s, stepped at 60 fps.
+// shimmer.css: the band travels the text plus a 4.6em glint and 7.7em rest.
 const SPEED_EM_PER_S = 12.8;
-const EXTRA_TRAVEL_EM = 11.8;
-const FPS = 60;
+const EXTRA_TRAVEL_EM = 12.3;
 
 /**
  * Ref callback for a `data-matter-shimmer` element: sets its glint's period from its width, so
@@ -23,12 +22,8 @@ export function measureShimmer(element: HTMLElement | null) {
     const entry = entries.at(-1);
     const width = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
     if (width <= 0) return;
-    const frames = Math.max(
-      1,
-      Math.round(((width / fontSize + EXTRA_TRAVEL_EM) / SPEED_EM_PER_S) * FPS),
-    );
-    element.style.setProperty("--matter-shimmer-time", `${frames / FPS}s`);
-    element.style.setProperty("--matter-shimmer-steps", String(frames));
+    const seconds = (width / fontSize + EXTRA_TRAVEL_EM) / SPEED_EM_PER_S;
+    element.style.setProperty("--matter-shimmer-time", `${seconds}s`);
     stop();
   });
   return stop;

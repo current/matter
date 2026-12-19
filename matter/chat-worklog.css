@@ -256,7 +256,6 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
    Block-grid on work-log lines avoids inline-grid's overflow baseline shift. */
 [data-matter-wl-line] .matter-live {
   display: grid;
-  --matter-shimmer-glint: var(--foreground);
 }
 /* Keeps a ticking clock inside a glinting label ("Working for 12s") in steady solid ink. */
 [data-matter-shimmer-static] {
@@ -325,7 +324,6 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   flex: none;
   align-items: baseline;
   color: var(--muted-foreground);
-  --matter-shimmer-glint: var(--foreground);
 }
 /* The Thought row's separator: one even space either side of the dot. */
 [data-matter-subagent-count]::before {
@@ -454,9 +452,8 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
 /* A running subagent with no step yet glints on its name in secondary ink so the bright band
    shows, then settles to full ink as the first step rises in. */
 [data-matter-subagent-text][data-tone="running"] [data-matter-subagent-name][data-matter-shimmer] {
-  color: var(--muted-foreground);
+  color: var(--matter-live-base);
   opacity: 1;
-  --matter-shimmer-glint: var(--foreground);
 }
 [data-matter-subagent-detail] {
   display: flex;
@@ -465,8 +462,11 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   align-items: baseline;
   padding-inline-end: 12px;
   color: color-mix(in srgb, var(--muted-foreground) 76%, transparent);
-  --matter-shimmer-glint: var(--foreground);
 }
+[data-matter-subagent-detail] [data-matter-shimmer] {
+  color: var(--matter-live-base);
+}
+
 [data-matter-subagent-detail][hidden] {
   display: none;
 }
@@ -663,14 +663,14 @@ button[data-v2-item-type="subagent"]:hover [data-matter-subagent-name] {
   [data-matter-subagent-item]:nth-child(3n + 2)
     [data-matter-subagent-detail]
     > .matter-live
-    > [data-matter-shimmer]:not(.matter-live-in),
+    > [data-matter-shimmer],
   [data-matter-subagent-item]:nth-child(3n + 2) [data-matter-subagent-name][data-matter-shimmer] {
     --matter-shimmer-phase: 0.44;
   }
   [data-matter-subagent-item]:nth-child(3n)
     [data-matter-subagent-detail]
     > .matter-live
-    > [data-matter-shimmer]:not(.matter-live-in),
+    > [data-matter-shimmer],
   [data-matter-subagent-item]:nth-child(3n) [data-matter-subagent-name][data-matter-shimmer] {
     --matter-shimmer-phase: 0.88;
   }

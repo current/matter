@@ -62,6 +62,7 @@ import { serverEnvironment } from "../../state/server";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useMatterCloudRunNudge, useMatterCloudRuns } from "../cloud/useMatterCloudRuns.matter";
 import { MatterLiveText } from "../matter/MatterLiveText";
@@ -948,6 +949,16 @@ function LiveQuestionLine(props: {
   );
 }
 
+function useWhisperStep(environmentId: EnvironmentId, row: MatterWhisperRow | undefined) {
+  const step = useMatterLiveActivity(
+    row?.childThreadId && !row.waitingForAccount
+      ? scopeThreadRef(environmentId, row.childThreadId)
+      : null,
+    row?.title,
+  );
+  return step ?? row?.step ?? null;
+}
+
 function LiveLine(props: {
   readonly row: MatterWhisperRow;
   readonly environmentId: EnvironmentId;
@@ -963,6 +974,7 @@ function LiveLine(props: {
 }) {
   const gt = useGT();
   const { row, presence, onPresenceEnd } = props;
+  const step = useWhisperStep(props.environmentId, row);
   const leaving = presence === "exit";
   const isGhost = leaving || props.ghost === true;
   const { navigable, triggerProps, onClick } = useOpenLineageRow(
@@ -1015,10 +1027,10 @@ function LiveLine(props: {
                   on <Var>{row.remoteChild.label}</Var>
                 </T>
               </span>
-            ) : row.step !== null ? (
+            ) : step !== null ? (
               <MatterLiveText
                 data-matter-live-line-step=""
-                text={row.step}
+                text={step}
                 live={!row.waitingForAccount && !isGhost}
                 hold={isGhost}
               />
@@ -1377,14 +1389,15 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     if (!active && open) closeMatterLineagePopover();
   }, [active, open]);
 
+  const expanded = open || approvals.length > 0;
+  const agents = rows.filter((row) => row.kind === "subagent");
+  const agentsOnly =
+    !expanded && (agents.length > 0 || cloudRuns.length > 0 || questions.length > 0);
+  const visibleRows = agentsOnly ? agents : rows;
+  const firstStep = useWhisperStep(props.environmentId, visibleRows[0]);
   let activeSnapshot: WhisperPillSnapshot | null = null;
   if (active) {
     const forcedOpen = approvals.length > 0;
-    const expanded = open || forcedOpen;
-    const agents = rows.filter((row) => row.kind === "subagent");
-    const agentsOnly =
-      !expanded && (agents.length > 0 || cloudRuns.length > 0 || questions.length > 0);
-    const visibleRows = agentsOnly ? agents : rows;
     const oldest = [
       oldestMatterWhisperStart(visibleRows),
       ...cloudRuns.map((run) => Date.parse(run.startedAt)),
@@ -1486,7 +1499,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
       questionLead !== undefined
         ? gt`Asks you`
         : lead !== null
-          ? lead.step
+          ? firstStep
           : cloudLead !== undefined
             ? cloudLead.waitsOn === "user"
               ? gt`Needs you`
@@ -1500,7 +1513,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
         : undefined;
     const leadStepLive =
       lead !== null
-        ? lead.step !== null && !lead.waitingForAccount
+        ? firstStep !== null && !lead.waitingForAccount
         : cloudLead !== undefined
           ? cloudLead.waitsOn === null
           : false;

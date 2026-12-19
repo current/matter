@@ -712,12 +712,13 @@ function SubagentTimelineLink(props: {
   };
   const matterContent = MATTER_SUBAGENT_ROWS ? (
     <MatterSubagentRowContent
+      childThreadId={threadId}
       environmentId={props.parentRef.environmentId}
       providerInstanceId={props.providerInstanceId}
       driver={props.driver}
       remote={remote}
       title={props.title}
-      detail={attention ?? matterSubagentDetail(rawDetail, settled ? undefined : props.title)}
+      detail={attention ?? (settled ? matterSubagentDetail(rawDetail) : rawDetail || null)}
       attention={attention !== null}
       status={liveStatus}
       event={props.event}

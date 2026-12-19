@@ -2011,7 +2011,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
     <TooltipProvider>
       {activityAnnouncer}
       <MarkdownFindContext value={findActive}>
-        <MatterTimelineActivityProvider value={activityState} rows={rows}>
+        <MatterTimelineActivityProvider
+          value={activityState}
+          rows={rows}
+          threadRef={citationThreadRef}
+        >
           <TooltipScrollDismissArea
             ref={attachTimelineViewportElement}
             className="relative h-full min-h-0"

@@ -1,17 +1,15 @@
-/* Live text glints, measured 1:1 from Raycast's agent list (a 60 fps recording): a soft band, a
-   little longer behind than ahead, sweeps left to right at a constant 12.8em/s in the text's
-   brightest ink, then the text rests until the band comes round again (1.48 s for 7em of text).
-   `measureShimmer` (lib/matterShimmer.ts) measures the text and sets the period, so every label
-   glints at the same speed; unmeasured text keeps the 7em period. The band repaints the text, so
-   it steps at 60 fps (the reference's own rate) and runs only while `observeVisibleAnimation`
-   says it is on screen; without one, or under reduced motion, the text sits still in its own ink.
-   Animations start on a frame, so a step landing on one repeats or skips it: every delay sits a
-   quarter frame early (mid-frame at 120 Hz too), and `--matter-shimmer-phase` (a fraction of the
-   period, for siblings that glint out of step) rounds to whole frames first.
-   The box hugs its text, or a short word in a wide box would glint across empty space. Base ink
-   should be a secondary ink with `--matter-shimmer-glint` brighter; on full ink the band can't
-   show. `-webkit-text-fill-color` hides the glyphs instead of `color`, so `currentColor` in the
-   base layer is still the element's ink. */
+/* At 12.8em/s the 4.6em band clears a 7em label in 0.91s. Another 7.7em off
+   the text leaves 0.60s of rest. Keep the travel in sync with measureShimmer. */
+:root {
+  --matter-live-base: #8e8e93;
+  --matter-shimmer-glint: #09090b;
+}
+
+:root.dark {
+  --matter-live-base: #6e6e73;
+  --matter-shimmer-glint: #fff;
+}
+
 [data-matter-shimmer],
 [data-matter-pulse] {
   width: fit-content;
@@ -26,56 +24,48 @@
       linear-gradient(
         90deg,
         transparent 0,
-        color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 1.2em,
-        color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 2.2em,
-        color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 3.4em,
-        var(--matter-shimmer-ink) 4.6em,
-        color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 5.3em,
-        color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 6.1em,
-        color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 6.8em,
-        transparent 7.4em
+        color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 0.85em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 1.6em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 2.1em,
+        var(--matter-shimmer-ink) 2.65em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 85%, transparent) 3.15em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 50%, transparent) 3.55em,
+        color-mix(in oklab, var(--matter-shimmer-ink) 15%, transparent) 4.05em,
+        transparent 4.6em
       ),
       linear-gradient(currentColor, currentColor);
     background-position:
-      -7.4em 0,
+      -4.6em 0,
       0 0;
     background-repeat: no-repeat;
     background-size:
-      7.4em 100%,
+      4.6em 100%,
       100% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: matter-shimmer var(--matter-shimmer-time, 1.48s)
-      steps(var(--matter-shimmer-steps, 89)) infinite;
-    animation-delay: calc(
-      round(var(--matter-shimmer-time, 1.48s) * var(--matter-shimmer-phase, 0) * -1, 16.667ms) -
-        4.17ms
+    --matter-shimmer-delay: calc(
+      var(--matter-shimmer-time, 1.51s) * var(--matter-shimmer-phase, 0) * -1
     );
+    animation: matter-shimmer var(--matter-shimmer-time, 1.51s) linear var(--matter-shimmer-delay)
+      infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
 
-/* The band starts with its leading edge on the text's first letter and travels the text, its own
-   length and 4.4em more: that last stretch, off the text, is the rest between glints. */
 @keyframes matter-shimmer {
   from {
     background-position:
-      -7.4em 0,
+      -4.6em 0,
       0 0;
   }
   to {
     background-position:
-      calc(100% + 11.8em) 0,
+      calc(100% + 12.3em) 0,
       0 0;
   }
 }
 
-/* `MatterLiveText`: text that changes in place, measured frame by frame from the same recording.
-   The glint stops, the old text lifts 0.19em and fades in 100 ms, the line rests empty for 67 ms,
-   the new text rises 0.21em into place in 133 ms, and 33 ms later it starts to glint. Keyframes
-   hold the reference's per-frame values; stops between frames are linear. Under reduced motion
-   the 1 ms animations still end, so the leaving text goes and the next change swaps in. */
 .matter-live {
   display: inline-grid;
   min-width: 0;
@@ -92,19 +82,19 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .matter-live-in {
-    animation: matter-live-in 133.33ms linear 166.67ms backwards;
+    animation: matter-live-in 150ms ease-out 40ms backwards;
   }
 
   .matter-live-in[data-matter-shimmer] {
     animation:
-      matter-live-in 133.33ms linear 166.67ms backwards,
-      matter-shimmer var(--matter-shimmer-time, 1.48s) steps(var(--matter-shimmer-steps, 89))
-        329.17ms infinite;
+      matter-live-in 150ms ease-out 40ms backwards,
+      matter-shimmer var(--matter-shimmer-time, 1.51s) linear
+        calc(190ms + var(--matter-shimmer-delay)) infinite;
     animation-play-state: running, var(--visible-animation-state, paused);
   }
 
   .matter-live-out {
-    animation: matter-live-out 100ms linear forwards;
+    animation: matter-live-out 110ms ease-in forwards;
   }
 }
 
@@ -120,72 +110,16 @@
 }
 
 @keyframes matter-live-out {
-  0% {
-    opacity: 1;
-    translate: 0 0;
-  }
-  16.667% {
-    opacity: 0.77;
-    translate: 0 -0.043em;
-  }
-  33.333% {
-    opacity: 0.53;
-    translate: 0 -0.085em;
-  }
-  50% {
-    opacity: 0.36;
-    translate: 0 -0.107em;
-  }
-  66.667% {
-    opacity: 0.15;
-    translate: 0 -0.15em;
-  }
-  83.333% {
-    opacity: 0.02;
-    translate: 0 -0.17em;
-  }
-  100% {
+  to {
     opacity: 0;
     translate: 0 -0.19em;
   }
 }
 
 @keyframes matter-live-in {
-  0% {
+  from {
     opacity: 0;
     translate: 0 0.21em;
-  }
-  12.5% {
-    opacity: 0.12;
-    translate: 0 0.19em;
-  }
-  25% {
-    opacity: 0.28;
-    translate: 0 0.15em;
-  }
-  37.5% {
-    opacity: 0.45;
-    translate: 0 0.126em;
-  }
-  50% {
-    opacity: 0.58;
-    translate: 0 0.084em;
-  }
-  62.5% {
-    opacity: 0.74;
-    translate: 0 0.063em;
-  }
-  75% {
-    opacity: 0.83;
-    translate: 0 0.042em;
-  }
-  87.5% {
-    opacity: 0.92;
-    translate: 0 0.021em;
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0;
   }
 }
 

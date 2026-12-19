@@ -100,7 +100,7 @@ describe("deriveMatterWhisperSegments", () => {
       backgroundTasks: [command("dev")],
       fallbackTitle: "Subagent",
     });
-    expect(rows.map((row) => row.step)).toEqual(["tests in apps/web", null, null]);
+    expect(rows.map((row) => row.step)).toEqual(["Running tests in apps/web", null, null]);
   });
 
   it("shows a server alone once its command has finished", () => {

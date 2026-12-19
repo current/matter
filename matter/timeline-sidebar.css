@@ -990,7 +990,10 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   min-width: 0;
   flex: 1 1 0;
   color: var(--mts-muted);
-  --matter-shimmer-glint: var(--mts-ink);
+}
+
+.mts .mts-step[data-tone="running"] {
+  color: var(--matter-live-base, var(--mts-muted));
 }
 
 /* The muted ink drops under 4.5:1 on the hover and selected fills. */
@@ -1067,11 +1070,11 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   }
 
   /* Siblings that start together glint out of step. */
-  .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer]:not(.matter-live-in) {
+  .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer] {
     --matter-shimmer-phase: 0.44;
   }
 
-  .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer]:not(.matter-live-in) {
+  .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer] {
     --matter-shimmer-phase: 0.88;
   }
 }

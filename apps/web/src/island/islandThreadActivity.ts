@@ -5,7 +5,10 @@ import {
 import type { OrchestrationV2AppThreadLineage, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
+import {
+  deriveLiveActivityPhrase,
+  type LiveActivityProjection,
+} from "@t3tools/client-runtime/matter/live-activity-summary";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type {
   IslandPhase,
@@ -87,39 +90,11 @@ function truncateText(text: string, maxLength: number): string {
   return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
-function basename(path: string): string {
-  const trimmed = path.replace(/[\\/]+$/, "");
-  const slash = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
-  return slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
-}
-
 function isRunningStatus(status: OrchestrationV2TurnItem["status"]): boolean {
   return status === "running" || status === "pending" || status === "waiting";
 }
 
-/** Short, provider-titled label for a tool turn item; null for non-tool items. */
-export function describeToolItem(item: ThreadStructureTurnItem): string | null {
-  const titled = (fallback: string) =>
-    truncateText(item.title?.trim() || fallback, MAX_LABEL_LENGTH) || null;
-  switch (item.type) {
-    case "command_execution":
-      return titled(item.input.split("\n")[0] ?? "");
-    case "file_change":
-      return titled(basename(item.fileName));
-    case "file_search":
-      return titled(item.pattern ?? "");
-    case "web_search":
-      return titled(item.patterns?.[0] ?? "");
-    case "subagent":
-      return titled(item.progress ?? item.prompt.split("\n")[0] ?? "");
-    case "dynamic_tool":
-      return titled(item.toolName ?? "");
-    default:
-      return null;
-  }
-}
-
-function toStatusRow(item: ThreadStructureTurnItem): MatterAiStatusRow {
+function toStatusRow(item: OrchestrationV2TurnItem): MatterAiStatusRow {
   switch (item.type) {
     case "assistant_message":
     case "proposed_plan":
@@ -158,7 +133,7 @@ function toStatusRow(item: ThreadStructureTurnItem): MatterAiStatusRow {
   }
 }
 
-function summarizePlan(item: ThreadStructureTurnItem): IslandPlanProgress | null {
+function summarizePlan(item: OrchestrationV2TurnItem): IslandPlanProgress | null {
   if (item.type !== "todo_list" || item.steps.length === 0) return null;
   let completed = 0;
   let currentStep: string | null = null;
@@ -174,6 +149,7 @@ function summarizePlan(item: ThreadStructureTurnItem): IslandPlanProgress | null
 }
 
 export interface IslandThreadActivityInput {
+  readonly title?: string;
   readonly awaitingUser: boolean;
   readonly preparingWorktree: boolean;
 }
@@ -184,20 +160,14 @@ export interface IslandThreadActivity {
   readonly plan: IslandPlanProgress | null;
 }
 
-/** The parts of a thread projection the activity reads; it never reads streamed message text. */
-export interface IslandActivityProjection {
-  readonly runs: ReadonlyArray<{ readonly id: string }>;
-  readonly visibleTurnItems: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>;
-}
-
 const activityCache = new WeakMap<
-  IslandActivityProjection,
+  LiveActivityProjection,
   { readonly input: IslandThreadActivityInput; readonly activity: IslandThreadActivity }
 >();
 
 /** The live phase, what it is about and the newest plan's progress, read from the current run. */
 export function deriveIslandThreadActivity(
-  projection: IslandActivityProjection | null,
+  projection: LiveActivityProjection | null,
   input: IslandThreadActivityInput,
 ): IslandThreadActivity {
   if (projection === null) {
@@ -211,6 +181,7 @@ export function deriveIslandThreadActivity(
   const cached = activityCache.get(projection);
   if (
     cached &&
+    cached.input.title === input.title &&
     cached.input.awaitingUser === input.awaitingUser &&
     cached.input.preparingWorktree === input.preparingWorktree
   ) {
@@ -220,7 +191,6 @@ export function deriveIslandThreadActivity(
   const runId = projection.runs.at(-1)?.id ?? null;
   const items = projection.visibleTurnItems;
   let row: MatterAiStatusRow = null;
-  let rowItem: ThreadStructureTurnItem | null = null;
   let plan: IslandPlanProgress | null = null;
   let inCurrentRun = true;
   for (let index = items.length - 1; index >= 0; index -= 1) {
@@ -230,7 +200,6 @@ export function deriveIslandThreadActivity(
     }
     if (inCurrentRun && row === null) {
       row = toStatusRow(item);
-      if (row !== null) rowItem = item;
     }
     // Plans outlive the run that wrote them, so the newest one from any run counts.
     if (plan === null) plan = summarizePlan(item);
@@ -243,7 +212,10 @@ export function deriveIslandThreadActivity(
   });
   const activity: IslandThreadActivity = {
     phase,
-    detail: (rowItem ? describeToolItem(rowItem) : null) ?? plan?.currentStep ?? null,
+    detail:
+      phase === "input" || phase === "setup" || phase === "compacting"
+        ? null
+        : deriveLiveActivityPhrase(projection, input.title),
     plan,
   };
   activityCache.set(projection, { input, activity });

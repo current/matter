@@ -1,10 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { liveProgressPhrase } from "@t3tools/client-runtime/matter/live-activity-summary";
 import {
   matterSubagentCounts,
   matterSubagentTone,
 } from "@t3tools/client-runtime/matter/subagent-rows";
 import {
   ASIDE_ADDON_ID,
+  ThreadId,
   type EnvironmentId,
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2TurnItem,
@@ -12,10 +15,11 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { part, plural, useGT } from "gt-react";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { BotIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
 import { type ReactNode, type TransitionEvent, useState } from "react";
 
+import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { attachPresenceMotion, useMatterPresence } from "../../lib/matterPresence";
 import { measureShimmer } from "../../lib/matterShimmer";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
@@ -86,6 +90,7 @@ function MatterSubagentMark(props: {
 }
 
 export function MatterSubagentRowContent(props: {
+  readonly childThreadId: string | null;
   readonly environmentId: EnvironmentId;
   readonly providerInstanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind | undefined;
@@ -101,19 +106,30 @@ export function MatterSubagentRowContent(props: {
   readonly leaving?: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const provider = useMatterSubagentProvider(props);
   const tone = matterSubagentTone(props.status);
   const leaving = props.leaving === true;
   const running = tone === "running" && !props.attention && !leaving;
   const meta = props.remote ? gt`on ${{ environment: props.remote.label }}` : provider.account;
+  const step = useMatterLiveActivity(
+    running && !props.event && props.childThreadId
+      ? scopeThreadRef(props.environmentId, ThreadId.make(props.childThreadId))
+      : null,
+    props.title,
+  );
+  const detail =
+    running && !props.event
+      ? (step ?? liveProgressPhrase(props.detail, props.title, m))
+      : props.detail;
   const settledPathDetail =
-    !running && props.detail !== null && props.detail.includes("/") && !props.detail.includes(" ");
-  const glint = !running ? null : props.detail === null ? "name" : "detail";
+    !running && detail !== null && detail.includes("/") && !detail.includes(" ");
+  const glint = !running ? null : detail === null ? "name" : "detail";
   const [detailArrived, setDetailArrived] = useState(false);
-  const [prevDetail, setPrevDetail] = useState(props.detail);
-  if (props.detail !== prevDetail) {
-    setDetailArrived(prevDetail === null && props.detail !== null);
-    setPrevDetail(props.detail);
+  const [prevDetail, setPrevDetail] = useState(detail);
+  if (detail !== prevDetail) {
+    setDetailArrived(prevDetail === null && detail !== null);
+    setPrevDetail(detail);
   }
   const stateLabel = props.event
     ? props.event.label
@@ -143,15 +159,15 @@ export function MatterSubagentRowContent(props: {
         </span>
         {settledPathDetail ? (
           <span data-matter-subagent-detail>
-            <MiddleTruncate value={props.detail} showTitle={false} className="flex" />
+            <MiddleTruncate value={detail} showTitle={false} className="flex" />
           </span>
         ) : (
           <span
             data-matter-subagent-detail
             data-detail-enter={detailArrived || undefined}
-            hidden={props.detail === null}
+            hidden={detail === null}
           >
-            <MatterLiveText text={props.detail ?? ""} live={glint === "detail"} hold={leaving} />
+            <MatterLiveText text={detail ?? ""} live={glint === "detail"} hold={leaving} />
           </span>
         )}
       </span>

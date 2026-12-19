@@ -138,7 +138,8 @@ import {
   useMatterPresence,
 } from "../../../lib/matterPresence";
 import { MatterLiveText } from "../../matter/MatterLiveText";
-import { MatterSubagentStepText, useMatterSubagentStep } from "./MatterTimelineSubagentStep.matter";
+import { useMatterLiveActivity } from "../../../hooks/useMatterLiveActivity";
+import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
@@ -513,6 +514,12 @@ function TimelineRow({
             : item.unread
               ? "unread"
               : null;
+  const liveStep = useMatterLiveActivity(
+    !leaving && density === "full" && state.tone === "running" && quietFor === null
+      ? item.ref
+      : null,
+    item.title,
+  );
   const l2State =
     state.tone === "needs"
       ? { tone: "needs", text: needsLabel(state.kind, gt, state.count), live: false }
@@ -522,7 +529,7 @@ function TimelineRow({
           ? quietFor === null
             ? {
                 tone: "running",
-                text: gt({ context: "a thread's agent is running now" })`Working`,
+                text: liveStep ?? gt({ context: "a thread's agent is running now" })`Working`,
                 live: true,
               }
             : { tone: "quiet", text: noActivityLabel(gt), live: false }
@@ -563,7 +570,9 @@ function TimelineRow({
         {...renameTriggers(model, item)}
       />
       <span id={leaving ? undefined : summaryId(item.key)} className="sr-only">
-        {rowSummary(item, state, subagentCount, quietFor, gt)}
+        {[rowSummary(item, state, subagentCount, quietFor, gt), liveStep]
+          .filter(Boolean)
+          .join(", ")}
       </span>
       <span className="mts-l1">
         <span className="mts-pi" aria-hidden>
@@ -691,7 +700,10 @@ function TimelineSubagent({
         : status.tone === "failed"
           ? gt`Failed`
           : gt`Done`;
-  const liveStep = useMatterSubagentStep(status.tone === "running" ? item.ref : null, item.title);
+  const liveStep = useMatterLiveActivity(
+    !leaving && status.tone === "running" ? item.ref : null,
+    item.title,
+  );
   const step =
     status.tone === "needs"
       ? needsLabel(item.needsKind ?? "request", gt)

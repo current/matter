@@ -357,7 +357,16 @@ button.mfs-lab:hover {
 
 .mfs-st[data-tone="running"] {
   color: var(--mfs-success);
-  --matter-shimmer-glint: color-mix(in oklab, var(--mfs-success) 38%, #fff);
+}
+
+.mfs-st[data-tone="running"] [data-matter-shimmer] {
+  color: var(--matter-live-base);
+}
+
+.mfs-sub:is(:hover, :focus-within, [data-active])
+  .mfs-st[data-tone="running"]
+  [data-matter-shimmer] {
+  color: var(--mfs-fg);
 }
 
 .mfs-st[data-tone="needs"] {
@@ -624,6 +633,5 @@ button.mfs-lab:hover {
   gap: 8px;
   padding: 6px 8px;
   color: var(--muted-foreground);
-  --matter-shimmer-glint: var(--popover-foreground);
   font-size: 12px;
 }

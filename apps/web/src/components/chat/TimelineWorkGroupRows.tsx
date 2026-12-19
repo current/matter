@@ -434,7 +434,13 @@ export function WorkDisclosure({
   );
 }
 
-export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
+export function WorkingTimelineRow({
+  row,
+  phrase,
+}: {
+  row: Extract<TimelineRow, { kind: "working" }>;
+  phrase?: string | null;
+}) {
   const { onToggleWorkGroup } = use(TimelineRowCtx);
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup, waitingForAccount } =
     use(TimelineRowActivityCtx);
@@ -455,6 +461,11 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     </span>
   ) : compacting ? (
     <CompactingLabel createdAt={row.createdAt} />
+  ) : phrase ? (
+    <span className="inline-flex min-w-0 items-baseline gap-1.5">
+      <MatterLiveText text={phrase} live />
+      {row.createdAt ? <WorkingTimer createdAt={row.createdAt} /> : null}
+    </span>
   ) : row.createdAt ? (
     <span key="working-for" ref={measureShimmer} data-matter-shimmer="" className="inline-block">
       <T>
@@ -484,7 +495,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
             onToggle={() => onToggleWorkGroup(agents.groupId, row.id)}
           />
         ) : (
-          <span className="relative shrink-0 whitespace-nowrap">{label}</span>
+          <span className="relative inline-flex min-w-0 whitespace-nowrap">{label}</span>
         )}
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
@@ -555,7 +566,13 @@ function CompactingLabel({ createdAt }: { createdAt: string | null }) {
   );
 }
 
-export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "thinking" }> }) {
+export function ThinkingTimelineRow({
+  row,
+  phrase,
+}: {
+  row: Extract<TimelineRow, { kind: "thinking" }>;
+  phrase?: string | null;
+}) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const m = useMessages();
@@ -577,6 +594,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
         row.label ??
         liveAnswerPreview ??
+        phrase ??
         gt`Thinking`
       }
       iconName="brain"
