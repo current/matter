@@ -244,7 +244,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(getVoiceAssistantState().phase).toBe("idle");
   });
 
-  it("new words replace the wait on the last answer, which then stays unspoken", async () => {
+  it("speaks both jobs in completion order when a follow-up finishes first", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     connect({ spoken });
     const first = replying({ kind: "reply", text: "Old answer." });
@@ -256,11 +256,12 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(getVoiceAssistantState().phase).toBe("thinking");
     send.mockImplementation(second.send);
     await submitVoiceAssistantUtterance("actually wait", { modeOverride: "voice-mode" });
-    expect(first.signal()?.aborted).toBe(true);
-    first.answer();
+    expect(first.signal()?.aborted).toBe(false);
     second.answer();
+    first.answer();
     await settle();
-    expect(spoken.map((request) => request.text)).toEqual(["New answer."]);
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual(["New answer.", "Old answer."]);
   });
 
   it("keeps waiting through an interruption of what it says meanwhile", async () => {

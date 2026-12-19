@@ -13,6 +13,8 @@ import type {
 import { DEFAULT_VOICE_ASSISTANT_SETTINGS } from "../../../../matter/voice-assistant/types";
 import { updateIslandSettings, updateVoiceAssistantSettings } from "./islandSettingsStore";
 import {
+  voiceCaptureEpoch,
+  endpointPreset,
   applyThreadScopeToWorkspaceContext,
   bargeInVoiceAssistant as bargeIn,
   buildServerTtsPreferences,
@@ -1248,7 +1250,21 @@ describe("voice barge-in guard", () => {
     expect(harness.utterances).toEqual(["how is the build"]);
   });
 
-  it("two words cut the reply and the same Flux turn becomes the next request", async () => {
+  it("ignores even an explicit stop during playback with interruptions disabled", async () => {
+    const harness = startStreamedReply({ flux: true });
+    updateVoiceAssistantSettings({ bargeInEnabled: false });
+    await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
+    const reply = await harness.speakFirstTurn(() =>
+      harness.flux().onFinalTranscript("how is the build", 0),
+    );
+    harness.flux().onSpeechStart();
+    harness.flux().onLiveTranscript("stop");
+    harness.flux().onFinalTranscript("stop", 0);
+    expect(reply.stop).not.toHaveBeenCalled();
+    expect(harness.utterances).toEqual(["how is the build"]);
+  });
+
+  it("two stable words cut the reply and the same Flux turn becomes the next request", async () => {
     const harness = startStreamedReply({ flux: true });
     await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
     const reply = await harness.speakFirstTurn(() =>
@@ -1258,7 +1274,12 @@ describe("voice barge-in guard", () => {
     harness.flux().onSpeechStart();
     harness.flux().onLiveTranscript("actually");
     expect(reply.stop).not.toHaveBeenCalled();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(100);
     harness.flux().onLiveTranscript("actually check");
+    expect(reply.stop).not.toHaveBeenCalled();
+    clock.mockReturnValue(400);
+    harness.flux().onLiveTranscript("actually check");
+    clock.mockRestore();
     expect(reply.stop).toHaveBeenCalledTimes(1);
     expect(getVoiceAssistantState().speaking).toBe(false);
     expect(getVoiceAssistantState().liveTranscript).toBe("actually check");
@@ -1578,4 +1599,19 @@ describe("in-thread voice mode scoping", () => {
     expect(getVoiceAssistantState().scopedThread).toBeNull();
     expect(getVoiceAssistantState().originThread).toBeNull();
   });
+});
+
+it("changes capture epoch for the same thread on another host", () => {
+  const scope = { threadId: "chat", environmentId: "mac", title: "Chat" };
+  openThreadVoiceMode(scope, { autoStartHandsFree: false });
+  const epoch = voiceCaptureEpoch();
+  openThreadVoiceMode({ ...scope, environmentId: "remote" }, { autoStartHandsFree: false });
+  expect(voiceCaptureEpoch()).toBeGreaterThan(epoch);
+  expect([1150, 1200, 1700, 2500].map(endpointPreset)).toEqual([
+    "balanced",
+    "fast",
+    "balanced",
+    "patient",
+  ]);
+  resetVoiceAssistantStoreForTests();
 });

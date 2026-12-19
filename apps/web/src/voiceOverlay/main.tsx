@@ -16,9 +16,13 @@ import {
 import type { VoiceOverlaySnapshot } from "../../../../matter/voice-assistant/voiceOverlaySnapshot";
 
 /** Exposed by the desktop's `voice-orb-panel-preload`. */
+type PanelSnapshot = VoiceOverlaySnapshot & { epoch: string };
 interface VoiceOrbPanelBridge {
-  readonly onSnapshot: (listener: (snapshot: VoiceOverlaySnapshot) => void) => () => void;
-  readonly sendAction: (action: VoiceOrbPanelAction) => void;
+  readonly onSnapshot: (listener: (snapshot: PanelSnapshot) => void) => () => void;
+  readonly sendAction: (event: {
+    epoch: string;
+    action: VoiceOrbPanelAction | "stop-speech";
+  }) => void;
   readonly setLayout: (layout: { readonly height: number; readonly interactive: boolean }) => void;
 }
 
@@ -30,7 +34,7 @@ function VoiceOrbPanel(props: { readonly bridge: VoiceOrbPanelBridge }) {
   const { bridge } = props;
   // Subscribes to the stored theme and the system scheme, so the panel follows both.
   useTheme();
-  const [snapshot, setSnapshot] = useState<VoiceOverlaySnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<PanelSnapshot | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const interactiveRef = useRef(false);
 
@@ -57,6 +61,9 @@ function VoiceOrbPanel(props: { readonly bridge: VoiceOrbPanelBridge }) {
     }
   };
 
+  const send = (action: VoiceOrbPanelAction | "stop-speech") => {
+    if (snapshot) bridge.sendAction({ action, epoch: snapshot.epoch });
+  };
   return (
     <div
       ref={frameRef}
@@ -70,10 +77,11 @@ function VoiceOrbPanel(props: { readonly bridge: VoiceOrbPanelBridge }) {
         >
           <VoiceOrbOverlay
             snapshot={snapshot}
-            onOpen={snapshot.threadTitle !== null ? () => bridge.sendAction("open") : null}
-            onToggleMute={() => bridge.sendAction("toggle-mute")}
-            onEnd={() => bridge.sendAction("end")}
-            onAction={(id) => bridge.sendAction(`action:${id}`)}
+            onOpen={snapshot.threadTitle !== null ? () => send("open") : null}
+            onToggleMute={() => send("toggle-mute")}
+            onStop={() => send("stop-speech")}
+            onEnd={() => send("end")}
+            onAction={(id) => send(`action:${id}`)}
           />
         </div>
       ) : null}

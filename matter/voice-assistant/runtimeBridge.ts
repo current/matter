@@ -15,6 +15,7 @@ import {
 } from "../../packages/contracts/src/matterGlobalVoice.ts";
 import {
   createVoiceFrameReader,
+  encodeVoiceMicFrame,
   encodeVoiceFrame,
   encodeVoiceJsonFrame,
   VOICE_FRAME_JSON,
@@ -28,6 +29,11 @@ import {
   type VoiceBridgeEvent,
   type VoiceBridgeStatus,
 } from "./runtimeProtocol.ts";
+
+import type {
+  MatterVoiceResume,
+  MatterVoiceStart,
+} from "../../packages/contracts/src/matterVoiceSession.ts";
 
 export type {
   VoiceBridgeEvent,
@@ -86,6 +92,8 @@ export interface VoiceRuntimeBridge {
   hold(phase: "ptt-down" | "ptt-up" | "ptt-cancel"): void;
   result(result: MatterGlobalVoiceActionResult): boolean;
   start(input: {
+    readonly endpointPreset?: MatterVoiceStart["endpointPreset"];
+    readonly bargeIn?: boolean;
     readonly global?: MatterGlobalVoiceStart;
     readonly mode: "handsfree" | "ptt";
     readonly activeThreadId?: string | null;
@@ -116,6 +124,8 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
   let hotkey: VoiceHotkeyMode = options.hotkey ?? "right-option";
   // A replay of real reply-audio arrivals stalled no turn at 80 ms (5% of turns at 0 ms).
   const prebufferMs = options.prebufferMs ?? 80;
+  let echoTailMs = 600;
+  let reportsProcessing = false;
   let apps: ReadonlyArray<string> = [];
   let helper: VoiceHelperProcess | null = null;
   let resolveReady: () => void = () => undefined;
@@ -126,6 +136,18 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     readonly global: MatterGlobalVoiceStart | undefined;
     muted: boolean;
     acknowledged: boolean;
+    resume?: MatterVoiceResume;
+    micSeq: number;
+    overlap: boolean;
+    processing: boolean;
+    startWhenReady?: () => void;
+    tailUntil: number;
+    playing: number;
+    watchdog?: ReturnType<typeof setTimeout>;
+    retry?: ReturnType<typeof setTimeout>;
+    deadline: number;
+    revisions: Map<string, number>;
+    candidateId?: string;
     turn: number;
     endedTurn: number;
     timeout?: ReturnType<typeof setTimeout>;
@@ -176,10 +198,24 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       mode: value === "idle" ? null : (session?.mode ?? null),
     });
 
+  const restore = (current: Session) => {
+    clearTimeout(current.watchdog);
+    sendHelper({ type: "unduck" });
+  };
+  const finishPlayback = (current: Session) => {
+    restore(current);
+    if (current.playing) current.tailUntil = performance.now() + echoTailMs;
+    current.playing = 0;
+  };
+  const gated = (current: Session) =>
+    current.muted ||
+    (!current.overlap && (current.playing !== 0 || performance.now() < current.tailUntil));
   const onHelperEvent = (event: VoiceHelperEvent) => {
     switch (event.type) {
       case "hello":
         apps = event.apps;
+        reportsProcessing = "reportsProcessing" in event && event.reportsProcessing === true;
+        echoTailMs = 600 + Math.max(0, event.outputLatencyMs + event.inputLatencyMs);
         log("voice helper ready", {
           version: event.version,
           hotkey: event.hotkey,
@@ -221,13 +257,29 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
         return;
       case "mic-ready":
         log("voice capture started", { source: session?.inject ? "file" : "microphone" });
-        if (session && event.requestedAt === session.requestedAt) {
+        if (session && event.requestedAt >= session.requestedAt) {
+          session.processing = "processingActive" in event && event.processingActive === true;
+          if (!session.processing && session.overlap) {
+            session.overlap = false;
+            if (session.acknowledged) {
+              const route = {
+                type: "session",
+                micReadyMs: session.micReadyMs,
+                connectMs: session.connectMs,
+                model: null,
+                voiceMode: "takeTurns",
+              } as const;
+              emit(route);
+            }
+          }
           session.micReadyMs = event.firstFrameAt - event.requestedAt;
           emitSession();
+          session.startWhenReady?.();
+          delete session.startWhenReady;
         }
         return;
       case "vad":
-        if (session?.muted || (session?.mode === "ptt" && !session.held)) return;
+        if (!session || gated(session) || (session.mode === "ptt" && !session.held)) return;
         if (event.state === "speech") sendServer({ type: "speech-start", at: event.at });
         if (session && event.state === "silence") {
           session.speechEnds.push(event.at);
@@ -235,11 +287,23 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
         }
         return;
       case "barge-in":
-        if (session?.muted || (session?.mode === "ptt" && !session.held)) {
+        if (!session || gated(session) || (session.mode === "ptt" && !session.held)) {
           sendHelper({ type: "unduck" });
           return;
         }
-        sendServer({ type: "barge-in", at: event.at, playedMs: event.playedMs });
+        clearTimeout(session.watchdog);
+        const candidate = session;
+        candidate.candidateId = String(event.at);
+        candidate.watchdog = setTimeout(() => {
+          if (session === candidate) restore(candidate);
+        }, 1500);
+        sendServer({
+          type: "barge-in",
+          candidateId: String(event.at),
+          generationId: session.playing,
+          at: event.at,
+          playedMs: event.playedMs,
+        });
         return;
       case "playback": {
         if (!session || event.turnId <= session.turnBase) return;
@@ -249,6 +313,8 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
           (session.muted || turnId !== session.turn || turnId <= session.endedTurn)
         )
           return;
+        if ((event.event === "drained" || event.event === "flushed") && session.playing === turnId)
+          finishPlayback(session);
         if (event.event === "started" && event.audibleAt !== undefined)
           session.audibleAt.set(turnId, event.audibleAt);
         if (event.event === "stalled")
@@ -265,7 +331,12 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
             event: event.event,
             at: event.at,
             playedMs: event.playedMs,
+            generationId: turnId,
+            playedSamples: Math.round(event.playedMs * 24),
           });
+        if (session.resume && session.acknowledged && session.turn === turnId)
+          session.resume = { ...session.resume, playedSamples: Math.round(event.playedMs * 24) };
+        if (!session.acknowledged || session.muted || turnId <= session.endedTurn) return;
         if (event.event === "started") status("speaking");
         if (event.event === "drained") status("listening");
         return;
@@ -279,14 +350,14 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
         sendServer({ type: "action-result", id: event.id, ok: event.ok, summary: event.summary });
         return;
       case "error":
-        if (session?.global) {
+        if (session) {
           emit({ type: "error", message: event.message });
           stop();
         }
         log("voice helper error", { message: event.message });
         return;
       case "mic-stopped":
-        if (event.reason === "error" && session?.global && event.at >= session.requestedAt) {
+        if (event.reason === "error" && session && event.at >= session.requestedAt) {
           emit({ type: "error", message: "Microphone disconnected." });
           stop();
         }
@@ -308,7 +379,7 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     if (kind === VOICE_FRAME_MIC && session && !session.closed) {
       // Payload: f64 capturedAt, then PCM; the server only wants the PCM.
       if (
-        session.muted ||
+        gated(session) ||
         payload.length < 8 ||
         new DataView(payload.buffer, payload.byteOffset).getFloat64(0, true) < session.requestedAt
       )
@@ -324,7 +395,12 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
   };
 
   const sendMic = (current: Session, pcm: Uint8Array) => {
-    if (current.open && current.acknowledged) current.socket?.send(pcm as Uint8Array<ArrayBuffer>);
+    if (current.open && current.acknowledged)
+      current.socket?.send(
+        (current.resume
+          ? encodeVoiceMicFrame(++current.micSeq, pcm)
+          : pcm) as Uint8Array<ArrayBuffer>,
+      );
     else if (current.pendingMic.length < MAX_PENDING_MIC_FRAMES) current.pendingMic.push(pcm);
   };
 
@@ -385,8 +461,11 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
 
   const drain = (current: Session) => {
     for (const frame of current.pendingMic.splice(0)) {
-      if (typeof frame === "string") current.socket?.send(frame);
-      else current.socket?.send(frame as Uint8Array<ArrayBuffer>);
+      if (typeof frame === "string")
+        current.socket?.send(
+          JSON.stringify({ ...JSON.parse(frame), throughMicSeq: current.micSeq }),
+        );
+      else sendMic(current, frame);
     }
     status("listening");
   };
@@ -402,6 +481,89 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
   };
   const onServerMessage = (current: Session, message: VoiceRuntimeServerMessage) => {
     const global = current.global;
+    if (message.type === "ready") {
+      if (current.acknowledged) return;
+      const key = message.voice;
+      if (
+        current.resume &&
+        (!key ||
+          key.epoch <= current.resume.epoch ||
+          key.sessionId !== current.resume.sessionId ||
+          key.ownerId !== current.resume.ownerId ||
+          key.environmentId !== current.resume.environmentId)
+      ) {
+        stop();
+        return;
+      }
+      if (key) {
+        const {
+          ownerId,
+          environmentId,
+          sessionId,
+          epoch,
+          resumeHandle,
+          micSeq,
+          eventSeq,
+          playedSamples,
+        } = key;
+        current.resume = {
+          ownerId,
+          environmentId,
+          sessionId,
+          epoch,
+          resumeHandle,
+          micSeq,
+          eventSeq,
+          playedSamples,
+        };
+        current.micSeq = key.micSeq;
+        current.overlap = current.overlap && key.mode === "live";
+        current.deadline = 0;
+        if (key.muted !== current.muted)
+          current.socket?.send(JSON.stringify({ type: "mute", muted: current.muted }));
+      }
+      clearTimeout(current.timeout);
+      if (!global) {
+        current.acknowledged = true;
+        drain(current);
+      }
+    } else if (current.resume && message.type !== "error") {
+      if (
+        message.epoch !== current.resume.epoch ||
+        message.eventSeq === undefined ||
+        message.eventSeq <= current.resume.eventSeq
+      )
+        return;
+      current.resume = {
+        ...current.resume,
+        eventSeq: message.eventSeq,
+        ...("micSeq" in message ? { micSeq: message.micSeq } : {}),
+      };
+    }
+    if (message.type === "turn" && message.turnId > current.turn && current.resume)
+      current.resume = { ...current.resume, playedSamples: 0 };
+    if (!current.acknowledged && message.type !== "ready" && message.type !== "error") return;
+    if (message.type === "ping") {
+      sendServer({ type: "pong" });
+      return;
+    }
+    if (message.type === "work") {
+      const id = JSON.stringify([
+        message.environmentId,
+        message.threadId,
+        message.taskId,
+        message.runId,
+      ]);
+      if ((current.revisions.get(id) ?? -1) >= message.revision) return;
+      current.revisions.set(id, message.revision);
+      const update = { type: "reply", text: message.summary, work: message } as const;
+      emit(update);
+      return;
+    }
+    if (message.type === "flush" || (message.type === "turn" && message.state === "cancelled")) {
+      if (current.playing === message.turnId) finishPlayback(current);
+      if (!global) current.endedTurn = Math.max(current.endedTurn, message.turnId);
+    }
     if (global) {
       if (message.sessionId !== undefined && message.sessionId !== global.sessionId) return;
       if (message.type === "ready") {
@@ -458,12 +620,15 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       }
       case "ready":
         current.connectMs = message.at - current.requestedAt;
-        emit({
+        const details = {
           type: "session",
           micReadyMs: current.micReadyMs,
           connectMs: current.connectMs,
           model: message.model,
-        });
+          voiceMode: message.voice?.mode,
+          epoch: message.voice?.epoch,
+        } as const;
+        emit(details);
         return;
       case "transcript":
         if (message.kind === "final")
@@ -496,8 +661,9 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
         sendHelper({ type: "flush", turnId: toHelperTurn(current, message.turnId) });
         return;
       case "barge-in-result":
-        if (message.outcome !== "interrupt") sendHelper({ type: "unduck" });
-        else emit({ type: "interrupted" });
+        if (message.candidateId && message.candidateId !== current.candidateId) return;
+        restore(current);
+        if (message.outcome === "interrupt") emit({ type: "interrupted" });
         return;
       case "metrics": {
         // The VAD reports silence 300 ms after the last voiced frame, often after the final
@@ -545,7 +711,14 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     const requestedAt = performance.timeOrigin + performance.now();
     const current: Session = {
       global: input.global,
-      acknowledged: !input.global,
+      acknowledged: false,
+      micSeq: 0,
+      overlap: input.bargeIn !== false,
+      processing: false,
+      tailUntil: 0,
+      playing: 0,
+      deadline: 0,
+      revisions: new Map(),
       muted: false,
       turn: 0,
       endedTurn: 0,
@@ -581,76 +754,139 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
         stop();
         return;
       }
-      if (input.global)
-        current.timeout = setTimeout(() => {
-          if (session === current) {
-            emit({ type: "error", message: "The voice server did not respond." });
-            stop();
-          }
-        }, 10000);
+      current.timeout = setTimeout(() => {
+        if (session === current) {
+          emit({ type: "error", message: "The voice server did not respond." });
+          stop();
+        }
+      }, 10000);
       // The mic opens first: words said while the socket connects wait in `pendingMic`.
       current.inject = inject !== undefined;
-      sendHelper({ type: "start-capture", requestedAt, ...(inject ? { inject } : {}) });
-      void options.connect().then(
-        (url) => {
-          if (current.closed) return;
-          const socket = new WebSocket(url);
-          socket.binaryType = "arraybuffer";
-          current.socket = socket;
-          socket.addEventListener("open", () => {
-            if (current.closed) return;
-            current.open = true;
-            socket.send(
-              JSON.stringify({
-                type: "start",
-                mode: input.mode,
-                apps,
-                activeThreadId: input.activeThreadId ?? null,
-                ...input.global,
-              }),
-            );
-            if (current.acknowledged) drain(current);
-          });
-          socket.addEventListener("message", (message) => {
-            if (session !== current || current.closed) return;
-            if (typeof message.data === "string") {
-              try {
-                onServerMessage(current, JSON.parse(message.data) as VoiceRuntimeServerMessage);
-              } catch (error) {
-                log("voice runtime sent bad JSON", { error: String(error) });
-              }
-            } else if (helper?.stdin.writable) {
-              // Reply audio is `u32 turnId + PCM`, the helper's playback payload once the id is moved.
-              const frame = new Uint8Array((message.data as ArrayBuffer).slice(0));
-              const view = new DataView(frame.buffer);
-              if (frame.length < 4) return;
-              const turnId = view.getUint32(0, true);
-              if (
-                current.global &&
-                (!current.acknowledged ||
-                  current.muted ||
-                  turnId !== current.turn ||
-                  turnId <= current.endedTurn)
-              )
-                return;
-              view.setUint32(0, toHelperTurn(current, turnId), true);
-              helper.stdin.write(encodeVoiceFrame(VOICE_FRAME_PLAYBACK, frame));
-            }
-          });
-          socket.addEventListener("close", (event) => {
-            log("voice runtime socket closed", { code: event.code, byClient: current.closed });
+      const capture = {
+        type: "start-capture",
+        requestedAt,
+        bargeIn: current.overlap,
+        ...(inject ? { inject } : {}),
+      } as const;
+      sendHelper(capture);
+      const retry = () => {
+        if (session !== current || current.closed) return;
+        finishPlayback(current);
+        if (!current.resume) {
+          emit({ type: "error", message: "The voice connection closed." });
+          stop();
+          return;
+        }
+        if (!current.deadline) {
+          current.deadline = performance.now() + 30000;
+          current.timeout = setTimeout(() => {
             if (session === current) {
-              if (current.global) emit({ type: "error", message: "The voice connection closed." });
+              emit({ type: "error", message: "The voice connection closed." });
               stop();
             }
-          });
-        },
-        (error) => {
-          if (session !== current) return;
-          emit({ type: "error", message: `Voice Mode couldn't connect: ${String(error)}` });
-          if (session === current) stop();
-        },
-      );
+          }, 30000);
+        }
+        current.open = false;
+        current.acknowledged = false;
+        current.socket = null;
+        current.pendingMic.length = 0;
+        current.preroll.length = 0;
+        cancelActions(current);
+        if (current.turn)
+          sendHelper({ type: "flush", turnId: toHelperTurn(current, current.turn) });
+        status("connecting");
+        current.retry = setTimeout(connect, 500);
+      };
+      const connect = () =>
+        void options.connect().then(
+          (url) => {
+            if (current.closed) return;
+            const socket = new WebSocket(url);
+            socket.binaryType = "arraybuffer";
+            current.socket = socket;
+            socket.addEventListener("open", () => {
+              if (current.closed || socket !== current.socket) return;
+              const announce = () => {
+                if (current.closed || socket !== current.socket) return;
+                current.open = true;
+                socket.send(
+                  JSON.stringify({
+                    type: "start",
+                    mode: input.mode,
+                    voice: {
+                      version: 2,
+                      mode: current.overlap && current.processing ? "live" : "takeTurns",
+                      bargeIn: input.bargeIn !== false,
+                      endpointPreset: input.endpointPreset ?? "balanced",
+                      routeClass: current.inject
+                        ? "inject"
+                        : current.processing
+                          ? "mac-voice-processing"
+                          : "mac-input",
+                      processingActive: current.processing,
+                      captureReady: current.micReadyMs !== null,
+                      inputFormat: "pcm16_16000",
+                      expectedBotId:
+                        input.global?.target.kind === "primary_bot"
+                          ? input.global.target.expectedBotId
+                          : undefined,
+                      resume: current.resume,
+                    },
+                    apps,
+                    activeThreadId: input.activeThreadId ?? null,
+                    ...input.global,
+                  }),
+                );
+              };
+              if (reportsProcessing && current.micReadyMs === null)
+                current.startWhenReady = announce;
+              else announce();
+            });
+            socket.addEventListener("message", (message) => {
+              if (session !== current || current.closed || socket !== current.socket) return;
+              if (typeof message.data === "string") {
+                try {
+                  onServerMessage(current, JSON.parse(message.data) as VoiceRuntimeServerMessage);
+                } catch (error) {
+                  log("voice runtime sent bad JSON", { error: String(error) });
+                }
+              } else if (helper?.stdin.writable) {
+                // Reply audio is `u32 turnId + PCM`, the helper's playback payload once the id is moved.
+                const frame = new Uint8Array((message.data as ArrayBuffer).slice(0));
+                const view = new DataView(frame.buffer);
+                if (frame.length < 4) return;
+                const turnId = view.getUint32(0, true);
+                if (
+                  current.global &&
+                  (!current.acknowledged ||
+                    current.muted ||
+                    turnId !== current.turn ||
+                    turnId <= current.endedTurn)
+                )
+                  return;
+                if (!current.acknowledged || current.muted || turnId <= current.endedTurn) return;
+                current.playing = turnId;
+                current.turn = Math.max(current.turn, turnId);
+                view.setUint32(0, toHelperTurn(current, turnId), true);
+                helper.stdin.write(encodeVoiceFrame(VOICE_FRAME_PLAYBACK, frame));
+              }
+            });
+            socket.addEventListener("close", (event) => {
+              log("voice runtime socket closed", { code: event.code, byClient: current.closed });
+              if (current.socket === socket) retry();
+            });
+          },
+          (error) => {
+            if (session !== current) return;
+            if (current.resume) {
+              retry();
+              return;
+            }
+            emit({ type: "error", message: `Voice Mode couldn't connect: ${String(error)}` });
+            if (session === current) stop();
+          },
+        );
+      connect();
     };
     if (typeof access === "boolean") begin(access);
     else void access.then(begin, () => begin(false));
@@ -660,12 +896,12 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     const current = session;
     if (!current) return;
     current.closed = true;
+    clearTimeout(current.retry);
+    finishPlayback(current);
     clearTimeout(current.timeout);
     cancelActions(current);
-    if (current.global) {
-      sendHelper({ type: "escape-session", sessionId: null });
-      if (current.turn) sendHelper({ type: "flush", turnId: toHelperTurn(current, current.turn) });
-    }
+    if (current.global) sendHelper({ type: "escape-session", sessionId: null });
+    if (current.turn) sendHelper({ type: "flush", turnId: toHelperTurn(current, current.turn) });
     sendHelper({ type: "stop-capture" });
     if (current.socket) {
       try {
@@ -678,13 +914,21 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
     session = null;
   };
 
-  const cancel = () => sendServer({ type: "cancel" });
+  const cancel = () => {
+    if (session?.playing) {
+      session.endedTurn = Math.max(session.endedTurn, session.playing);
+      sendHelper({ type: "flush", turnId: toHelperTurn(session, session.playing) });
+      finishPlayback(session);
+      status("listening");
+    }
+    sendServer({ type: session?.resume ? "stop-speech" : "cancel" });
+  };
   const cancelLaunch = () => sendServer({ type: "cancel-launch" });
   const pttEnd = () => {
     const end = { type: "ptt-end", at: performance.timeOrigin + performance.now() } as const;
     if (session && (!session.open || !session.acknowledged))
       session.pendingMic.push(JSON.stringify(end));
-    else sendServer(end);
+    else sendServer({ ...end, throughMicSeq: session?.micSeq ?? 0 });
   };
 
   // Callers create the bridge on macOS only, where the helper exists.
@@ -713,15 +957,17 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       options.onGlobalEvent?.(session.global.sessionId, { type: "held", held: down });
     },
     setMuted(muted) {
-      if (!session?.global || session.muted === muted) return;
+      if (!session || session.muted === muted) return;
       session.muted = muted;
+      if (session.resume) sendServer({ type: "mute", muted });
       if (!muted) return;
       session.held = false;
       session.pendingMic.length = 0;
       session.preroll.length = 0;
       session.endedTurn = session.turn;
+      finishPlayback(session);
       cancelActions(session);
-      cancel();
+      if (!session.resume) cancel();
       if (session.turn) sendHelper({ type: "flush", turnId: toHelperTurn(session, session.turn) });
     },
     result(result) {

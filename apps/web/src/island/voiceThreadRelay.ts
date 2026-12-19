@@ -73,6 +73,7 @@ export interface VoiceThreadRelay {
     text: string,
     options: {
       readonly signal: AbortSignal;
+      readonly onSection?: (text: string) => void;
       readonly onProgress: (progress: VoiceRelayProgress) => void;
     },
   ) => Promise<
@@ -142,4 +143,58 @@ const subscribe = subscribeVoiceThreadRelays;
 export function useHasVoiceThreadRelay(threadKey: string | null): boolean {
   const has = () => threadKey !== null && relays.has(threadKey);
   return useSyncExternalStore(subscribe, has, has);
+}
+
+/** A spoken section of a long answer stays under the server's cap on one clip. */
+const SPEECH_SECTION_CHARS = 280;
+/** Sections read aloud before the rest is left to the chat. */
+const SPEECH_SECTIONS = 4;
+
+/**
+ * A long answer split for speaking: sections that end on sentences, each under the server's cap
+ * on one clip, so a barge-in can stop between them; past a few, the rest stays in the chat.
+ */
+export function speechSections(
+  text: string,
+  maxChars = SPEECH_SECTION_CHARS,
+  maxSections = SPEECH_SECTIONS,
+): {
+  readonly sections: ReadonlyArray<string>;
+  readonly more: boolean;
+  /** The reply held code, which stays in the chat. */
+  readonly code: boolean;
+} {
+  // Code is read on screen, never aloud.
+  const withoutCode = text.replace(/```[\s\S]*?(?:```|$)/g, " ");
+  const plain = withoutCode.replace(/\s+/g, " ").trim();
+  const sentences = plain.match(/[^.!?]+(?:[.!?]+["')\]]*|$)\s*/g) ?? [];
+  const sections: string[] = [];
+  let current = "";
+  const push = () => {
+    if (current.trim()) sections.push(current.trim());
+    current = "";
+  };
+  for (const sentence of sentences) {
+    if (current && current.length + sentence.length > maxChars) push();
+    if (sentence.length <= maxChars) {
+      current += sentence;
+      continue;
+    }
+    // One sentence longer than a section: cut it between words.
+    for (const word of sentence.split(" ")) {
+      if (current && current.length + word.length + 1 > maxChars) push();
+      // A run with no spaces at all (a URL, a hash) is cut where it hits the limit.
+      for (let start = 0; start < word.length; start += maxChars) {
+        const piece = word.slice(start, start + maxChars);
+        if (start > 0) push();
+        current += `${piece} `;
+      }
+    }
+  }
+  push();
+  return {
+    sections: sections.slice(0, maxSections),
+    more: sections.length > maxSections,
+    code: withoutCode !== text,
+  };
 }

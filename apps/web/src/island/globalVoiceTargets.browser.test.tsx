@@ -84,5 +84,11 @@ it.each(["light", "dark"])(
     await expect.element(trigger).toHaveTextContent("⌘⇧V");
     await screen.getByRole("button", { name: "Check access" }).click();
     await expect.element(screen.getByText("Microphone access granted.")).toBeVisible();
+    const endpoint = screen.getByRole("combobox", { name: "Pause before replying" });
+    await expect.element(endpoint).toHaveTextContent("Balanced · 1.7 s");
+    await endpoint.click();
+    await page.getByRole("option", { name: "Patient · 2.5 s" }).click();
+    expect(getIslandSettings().voiceAssistant.silenceTimeoutMs).toBe(2500);
+    await expect.element(endpoint).toHaveTextContent("Patient · 2.5 s");
   },
 );

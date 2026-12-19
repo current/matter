@@ -1177,6 +1177,41 @@ describe("followBotTalkReply", () => {
     vi.useRealTimers();
   });
 
+  it("prefetches one final section from the right run without committing streaming text", async () => {
+    const source = chat([sent], shell({ active: true }));
+    const first = vi.fn();
+    const controller = new AbortController();
+    const done = followBotTalkReply(
+      source,
+      baseline,
+      controller.signal,
+      undefined,
+      undefined,
+      first,
+    );
+    const long = "A stable sentence. ".repeat(24);
+    source.set([sent, own(3, long, { phase: "commentary", streaming: true })]);
+    expect(first).not.toHaveBeenCalled();
+    source.set([sent, own(3, long, { phase: "final_answer", streaming: true })]);
+    source.set([sent, own(3, long + "More.", { phase: "final_answer", streaming: true })]);
+    expect(first).toHaveBeenCalledTimes(1);
+    controller.abort();
+    expect(await done).toBeNull();
+  });
+
+  it("keeps another observer attached when the first caller leaves", async () => {
+    const source = chat([sent], shell({ active: true }));
+    const left = new AbortController();
+    const first = follow(source, left.signal);
+    const second = follow(source);
+    left.abort();
+    source.set([sent, own(3, "Done.", { phase: "final_answer" })], shell({}));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.outcome()).toBeNull();
+    expect(second.outcome()).toEqual({ kind: "reply", text: "Done." });
+    expect(source.listeners.size).toBe(0);
+  });
+
   it("speaks a final answer that lands long after the run was reported ended", async () => {
     const source = chat(
       [sent, own(3, "Let me look.", { phase: "commentary" })],

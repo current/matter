@@ -2162,6 +2162,8 @@
   "13d4f258e93f1dc1": "Conecte um ambiente para gerenciar os provedores de segredos de onde as variáveis de provedor dele leem.",
   "13dc9ca6becbe8df": "Adicionar sombra",
   "13de75e54231d1f7": "Ao vivo",
+  "336e22def09b8677": "Clipes de voz",
+  "632ffb935d856038": "Por turnos",
   "13e193600720c760": "Chat paralelo não iniciado",
   "13e7faef464f6529": [
     [
@@ -19452,6 +19454,10 @@
   "a4e595301b3341ed": "Microfone",
   "a4ec28193a956093": "Enviar para uma thread do T3",
   "a4ed8f21157b51a8": "Automaticamente falar Matter Assistente responde em voz alta.",
+  "f960bafdf68b61b9": "Pausa antes de responder",
+  "da4e78032b204bb5": "Rápida · 1,2 s",
+  "8e4909214aa444c8": "Equilibrada · 1,7 s",
+  "c9f848e32d9b7711": "Paciente · 2,5 s",
   "a4eda188f4f06e36": "Carregar mais pull requests",
   "a4f13dad16d66ee3": "X",
   "a4f25ab910bc2f7d": [

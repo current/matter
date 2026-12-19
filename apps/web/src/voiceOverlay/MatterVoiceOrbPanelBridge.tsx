@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
+import { randomUUID } from "../lib/utils";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useIslandSettings } from "../island/islandSettingsStore";
 import {
@@ -9,6 +10,8 @@ import {
   useVoiceOverlaySnapshot,
 } from "../island/voiceOrb/useVoiceOverlaySnapshot";
 import {
+  bargeInVoiceAssistant,
+  voiceCaptureEpoch,
   setVoiceModeOpen,
   toggleVoiceAssistantMute,
   useVoiceAssistantState,
@@ -16,12 +19,14 @@ import {
 import { useVoiceSessionView } from "../island/voiceSessionView";
 import {
   createTrailingThrottle,
-  isVoiceOrbPanelAction,
   shouldShowVoiceOrbPanel,
   type VoiceOrbPanelAction,
 } from "../../../../matter/voice-assistant/voiceOrbPanel";
+import { panelAction } from "./panelAction";
 import type { VoiceOverlaySnapshot } from "../../../../matter/voice-assistant/voiceOverlaySnapshot";
 
+const owner = randomUUID();
+const panelEpoch = () => owner + "." + voiceCaptureEpoch();
 type PanelBridge = NonNullable<NonNullable<Window["desktopBridge"]>["voiceOrbPanel"]>;
 
 /** About 20 frames a second of audio level is all the panel's orb needs. */
@@ -69,9 +74,12 @@ export function MatterVoiceOrbPanelBridge(props: { readonly mainWindowFocused: b
   useEffect(() => {
     if (!bridge) return;
     return bridge.onAction((raw) => {
-      if (isVoiceOrbPanelAction(raw)) runAction(raw);
+      if (!state.sessionOpen) return;
+      const action = panelAction(raw, panelEpoch());
+      if (action === "stop-speech") bargeInVoiceAssistant();
+      else if (action) runAction(action);
     });
-  }, [bridge, runAction]);
+  }, [bridge, runAction, state.sessionOpen]);
 
   const show =
     bridge !== undefined &&
@@ -104,7 +112,8 @@ function VoiceOrbPanelSync(props: { readonly bridge: PanelBridge }) {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes the overlay snapshot to the desktop panel
   useEffect(() => {
-    throttle.push(snapshot);
+    const update = { ...snapshot, epoch: panelEpoch() };
+    throttle.push(update);
   }, [throttle, snapshot]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hides the desktop panel when this unmounts

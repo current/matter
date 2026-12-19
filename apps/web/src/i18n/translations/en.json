@@ -2147,6 +2147,8 @@
   "13d4f258e93f1dc1": "Connect an environment to manage the secret providers its provider variables read from.",
   "13dc9ca6becbe8df": "Add shadow",
   "13de75e54231d1f7": "Live",
+  "336e22def09b8677": "Voice clips",
+  "632ffb935d856038": "Take turns",
   "13e193600720c760": "Side chat not started",
   "13e7faef464f6529": [
     [
@@ -19178,6 +19180,10 @@
   "a4e595301b3341ed": "Microphone",
   "a4ec28193a956093": "Send to a T3 thread",
   "a4ed8f21157b51a8": "Automatically speak Matter Assistant replies aloud.",
+  "f960bafdf68b61b9": "Pause before replying",
+  "da4e78032b204bb5": "Fast · 1.2 s",
+  "8e4909214aa444c8": "Balanced · 1.7 s",
+  "c9f848e32d9b7711": "Patient · 2.5 s",
   "a4eda188f4f06e36": "Load more pull requests",
   "a4f13dad16d66ee3": "X",
   "a4f25ab910bc2f7d": [

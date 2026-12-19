@@ -1326,6 +1326,38 @@ export function VoiceAssistantSettingsSections() {
         />
 
         <SettingsRow
+          title={gt`Pause before replying`}
+          control={
+            <Select
+              value={
+                va.silenceTimeoutMs === 1200
+                  ? "1200"
+                  : va.silenceTimeoutMs >= 2500
+                    ? "2500"
+                    : "1700"
+              }
+              onValueChange={(value) => {
+                if (value) updateVoiceAssistantSettings({ silenceTimeoutMs: Number(value) });
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Pause before replying`}>
+                <SelectValue>
+                  {va.silenceTimeoutMs === 1200
+                    ? gt`Fast · 1.2 s`
+                    : va.silenceTimeoutMs >= 2500
+                      ? gt`Patient · 2.5 s`
+                      : gt`Balanced · 1.7 s`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end">
+                <SelectItem value="1200">{gt`Fast · 1.2 s`}</SelectItem>
+                <SelectItem value="1700">{gt`Balanced · 1.7 s`}</SelectItem>
+                <SelectItem value="2500">{gt`Patient · 2.5 s`}</SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <SettingsRow
           title={gt`Interrupt on speech (barge-in)`}
           description={gt`Immediately stop Matter from speaking when you start talking in Voice Mode.`}
           control={

@@ -20,6 +20,7 @@ export function VoiceOrbOverlay(props: {
   readonly snapshot: VoiceOverlaySnapshot;
   readonly onOpen: (() => void) | null;
   readonly onToggleMute: () => void;
+  readonly onStop?: () => void;
   readonly onEnd: () => void;
   readonly onAction: (id: VoiceExceptionActionId) => void;
   readonly className?: string;
@@ -86,6 +87,11 @@ export function VoiceOrbOverlay(props: {
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-2.5">{head}</div>
         )}
+        {snapshot.orbState === "speaking" && props.onStop ? (
+          <button type="button" className="h-9 px-2 text-xs font-medium" onClick={props.onStop}>{gt(
+            { context: "verb, stops the spoken reply" },
+          )`Interrupt`}</button>
+        ) : null}
         {snapshot.canMute ? (
           <VoiceMuteButton
             muted={snapshot.muted}

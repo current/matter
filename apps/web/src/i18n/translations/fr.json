@@ -2190,6 +2190,8 @@
   "13d4f258e93f1dc1": "Connectez un environnement pour gérer les fournisseurs de secrets lus par ses variables de fournisseur.",
   "13dc9ca6becbe8df": "Ajouter une ombre",
   "13de75e54231d1f7": "En direct",
+  "336e22def09b8677": "Extraits vocaux",
+  "632ffb935d856038": "À tour de rôle",
   "13e193600720c760": "Discussion annexe non démarrée",
   "13e7faef464f6529": [
     [
@@ -19533,6 +19535,10 @@
   "a4e595301b3341ed": "Micro",
   "a4ec28193a956093": "Envoyer vers un fil T3",
   "a4ed8f21157b51a8": "Lire automatiquement les réponses de l’assistant Matter à voix haute.",
+  "f960bafdf68b61b9": "Pause avant la réponse",
+  "da4e78032b204bb5": "Rapide · 1,2 s",
+  "8e4909214aa444c8": "Équilibrée · 1,7 s",
+  "c9f848e32d9b7711": "Patiente · 2,5 s",
   "a4eda188f4f06e36": "Charger plus de pull requests",
   "a4f13dad16d66ee3": "X",
   "a4f25ab910bc2f7d": [

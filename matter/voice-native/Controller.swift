@@ -56,7 +56,7 @@ final class Controller: @unchecked Sendable {
   func sendHello(catalog: AppCatalog) {
     measureLatencies()
     writer.send([
-      "type": "hello", "version": Controller.version, "hotkey": hotkey?.mechanism.rawValue ?? "off",
+      "type": "hello", "version": Controller.version, "reportsProcessing": true, "hotkey": hotkey?.mechanism.rawValue ?? "off",
       "outputLatencyMs": outputLatencyMs, "inputLatencyMs": inputLatencyMs,
       "micPermission": SystemInfo.micPermission(), "apps": catalog.names,
     ])
@@ -76,6 +76,7 @@ final class Controller: @unchecked Sendable {
       }
       if let silent = message["silentOutput"] as? Bool { audio?.silentOutput = silent }
     case "start-capture":
+      sink.allowOverlap.store(message["bargeIn"] as? Bool ?? true, ordering: .relaxed)
       startCapture(requestedAt: (message["requestedAt"] as? NSNumber)?.doubleValue ?? now(),
         inject: message["inject"] as? String)
     case "stop-capture":

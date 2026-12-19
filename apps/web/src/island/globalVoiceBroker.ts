@@ -202,12 +202,19 @@ export function globalVoiceBroker(
   error: (message: string) => void,
 ) {
   let session: string | null = null;
+  let targetKey = "";
+  const seen = new Set<string>();
+  const key = (target: Request["target"]) =>
+    target.kind === "general"
+      ? "general"
+      : JSON.stringify([target.environmentId, target.expectedBotId]);
   const actions = new Map<string, AbortController>();
   let start: AbortController | null = null;
   function end() {
     start?.abort();
     for (const action of actions.values()) action.abort();
     actions.clear();
+    seen.clear();
     session = null;
     origin(null);
   }
@@ -219,6 +226,7 @@ export function globalVoiceBroker(
       session = event.sessionId;
       origin(session);
       const target = event.target;
+      targetKey = key(target);
       if (target.kind === "primary_bot") {
         start = new AbortController();
         const host = voiceHosts().find((h) => h.id === target.environmentId);
@@ -240,11 +248,13 @@ export function globalVoiceBroker(
     if (event.type === "global-action-cancel") return actions.get(event.actionId)?.abort();
     if (
       event.type !== "global-action" ||
-      actions.has(event.actionId) ||
+      key(event.target) !== targetKey ||
+      seen.has(event.actionId) ||
       event.deadlineMs <= Date.now()
     )
       return;
     const action = new AbortController();
+    seen.add(event.actionId);
     actions.set(event.actionId, action);
     const signal = AbortSignal.any([
       action.signal,

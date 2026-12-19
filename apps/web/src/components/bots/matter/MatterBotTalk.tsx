@@ -76,7 +76,11 @@ export function useMatterBotTalk(
   const send = useEffectEvent(
     async (
       text: string,
-      options: { signal: AbortSignal; onProgress: (progress: VoiceRelayProgress) => void },
+      options: {
+        signal: AbortSignal;
+        onSection?: (text: string) => void;
+        onProgress: (progress: VoiceRelayProgress) => void;
+      },
     ) => {
       if (!config || !bot || !environmentId || !threadId) throw new Error(gt`Talk isn't ready.`);
       const ref = { environmentId, threadId };
@@ -102,7 +106,7 @@ export function useMatterBotTalk(
       // The host took the words, so nothing waits on a linked machine.
       hostSaid(null);
       return {
-        outcome: turn.wait(sent, options.onProgress),
+        outcome: turn.wait(sent, options.onProgress, options.onSection),
       };
     },
   );

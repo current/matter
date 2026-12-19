@@ -212,6 +212,7 @@ function VoiceChatOrb(props: {
   // The orb says most states by itself; these need words, and under Reduce Motion every one does.
   // A bot's Talk always says whose turn it is (Listening, Speaking): its answers take a while.
   const showLabel =
+    state.speaking ||
     reducedMotion ||
     voiceThreadRelay(state.sessionOpen ? scoped : null) !== null ||
     label !== presenceLabel ||
@@ -303,7 +304,7 @@ function VoiceChatOrb(props: {
           (!showLabel || exception) && "sr-only",
         )}
       >
-        {leaving ? null : label}
+        {leaving ? null : state.speaking ? orbAction.label : label}
       </p>
       {docked ? (
         <button

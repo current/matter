@@ -41,7 +41,9 @@ export function probeNativeVoiceRuntime(): Promise<NativeVoiceBridge | null> {
       }
     }
     return null;
-  })();
+  })().finally(() => {
+    if (!available) probed = null;
+  });
   return probed;
 }
 
@@ -68,4 +70,13 @@ export function reportNativeOverlayPainted(): void {
         }),
     ),
   );
+}
+
+export function onVoiceHelperReady(listener: () => void) {
+  const bridge = (globalThis as { desktopBridge?: { voiceRuntime?: NativeVoiceBridge } })
+    .desktopBridge?.voiceRuntime;
+  return bridge?.onEvent?.((event) => {
+    if (event && typeof event === "object" && "type" in event && event.type === "helper-ready")
+      listener();
+  });
 }

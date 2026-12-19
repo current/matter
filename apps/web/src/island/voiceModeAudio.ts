@@ -9,7 +9,7 @@ const PRE_SPEECH_SAMPLES = Math.round((TARGET_SAMPLE_RATE * PRE_SPEECH_MS) / 100
 const TRAILING_PAD_MS = 260;
 const TRAILING_PAD_SAMPLES = Math.round((TARGET_SAMPLE_RATE * TRAILING_PAD_MS) / 1000);
 const MIN_UTTERANCE_MS = 220;
-const DEFAULT_SILENCE_TIMEOUT_MS = 1150;
+const DEFAULT_SILENCE_TIMEOUT_MS = 1700;
 const DEFAULT_MAX_UTTERANCE_MS = 30_000;
 const ONSET_MS = 140;
 const DUCKED_ONSET_MS = 185;
@@ -53,7 +53,9 @@ export type DeepgramFluxServerMessage =
     };
 
 export interface DeepgramFluxCaptureOptions {
+  readonly onProcessing?: (active: boolean) => void;
   readonly getApiConfig: () => Promise<VoiceTtsApiConfig> | VoiceTtsApiConfig;
+  readonly allowOverlap?: () => boolean;
   readonly getMicrophoneId?: (() => string | Promise<string>) | undefined;
   readonly fetchImpl?: typeof fetch | undefined;
   readonly webSocketImpl?: typeof WebSocket | undefined;
@@ -75,10 +77,11 @@ export interface DeepgramFluxCaptureOptions {
     earliestStart?: number,
   ) => void;
   readonly onFallbackToVad: (reason: string) => void;
-  readonly onError: (message: string) => void;
+  readonly onError: (message: string, cause?: unknown) => void;
 }
 
 export interface HandsFreeVadCaptureOptions {
+  readonly allowOverlap?: () => boolean;
   readonly getMicrophoneId?: (() => string | Promise<string>) | undefined;
   readonly getSilenceTimeoutMs?: (() => number) | undefined;
   readonly silenceTimeoutMs?: number | undefined;
@@ -89,10 +92,11 @@ export interface HandsFreeVadCaptureOptions {
   readonly onSpeechEnd?: () => void;
   /** `startedAt` is when the clip's first sample was heard (epoch ms). */
   readonly onUtterance: (pcm16k: Float32Array, sampleRate: 16000, startedAt: number) => void;
-  readonly onError: (message: string) => void;
+  readonly onError: (message: string, cause?: unknown) => void;
 }
 
 export interface HandsFreeVadCapture {
+  readonly refreshInput?: () => void;
   readonly start: () => Promise<void>;
   readonly stop: () => void;
   /**
@@ -124,6 +128,7 @@ export interface VoiceTtsPlayerOptions {
 export type VoicePlayback = "ended" | "stopped" | "failed";
 
 export interface VoiceTtsPlayer {
+  readonly prefetch?: (request: VoiceSpeakRequest) => void;
   readonly speak: (request: VoiceSpeakRequest) => Promise<VoicePlayback>;
   readonly stop: () => void;
   readonly isSpeaking: () => boolean;
@@ -212,6 +217,93 @@ function computeRms(samples: Float32Array): number {
   return Math.sqrt(energy / samples.length);
 }
 
+function watchInput(
+  initial: MediaStream,
+  preferred: string,
+  getPreferred: HandsFreeVadCaptureOptions["getMicrophoneId"],
+  change: (stream: MediaStream) => void,
+  failed: (cause?: unknown) => void,
+) {
+  const devices = navigator.mediaDevices;
+  let current = initial;
+  let closed = false;
+  let switching = false;
+  let fresh: ReturnType<typeof setTimeout> | undefined;
+  const recover = async () => {
+    if (closed || switching) return;
+    switching = true;
+    try {
+      const requested = (await getPreferred?.()) ?? "";
+      const changed = requested !== preferred;
+      const track = current.getAudioTracks?.()[0] ?? current.getTracks()[0];
+      const lost = track?.readyState === "ended";
+      if (
+        !changed &&
+        !lost &&
+        (!preferred ||
+          track?.getSettings?.().deviceId === preferred ||
+          !(await devices.enumerateDevices()).some(
+            (d) => d.kind === "audioinput" && d.deviceId === preferred,
+          ))
+      )
+        return;
+      if (closed) return;
+      if (navigator.permissions?.query) {
+        const permission = await navigator.permissions
+          .query({ name: "microphone" })
+          .catch(() => null);
+        if (closed) return;
+        if (permission && permission.state !== "granted") {
+          if (lost) failed(new DOMException("Microphone", "NotAllowedError"));
+          return;
+        }
+      }
+      const next = await openHandsFreeMicrophone(requested);
+      if (closed) {
+        for (const t of next.getTracks()) t.stop();
+        return;
+      }
+      try {
+        change(next);
+      } catch (error) {
+        for (const t of next.getTracks()) t.stop();
+        throw error;
+      }
+      preferred = requested;
+      clearTimeout(fresh);
+      fresh = setTimeout(() => {
+        if (!closed) failed();
+      }, 3000);
+      for (const t of current.getTracks()) t.stop();
+      current = next;
+      listen();
+    } catch (error) {
+      if (!closed && current.getTracks().some((t) => t.readyState === "ended")) failed(error);
+    } finally {
+      switching = false;
+    }
+  };
+  const listen = () => {
+    for (const t of current.getTracks()) t.addEventListener("ended", recover, { once: true });
+  };
+  listen();
+  devices.addEventListener?.("devicechange", recover);
+  return {
+    refresh: recover,
+    frame: () => {
+      if (fresh !== undefined) {
+        clearTimeout(fresh);
+        fresh = undefined;
+      }
+    },
+    stop: () => {
+      clearTimeout(fresh);
+      closed = true;
+      devices.removeEventListener?.("devicechange", recover);
+    },
+  };
+}
+
 async function openHandsFreeMicrophone(microphoneId: string): Promise<MediaStream> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     throw new Error("Microphone capture is not available in this browser.");
@@ -246,6 +338,12 @@ export function createHandsFreeVadCapture(
   let active = false;
   let muted = false;
   let speakingDuck = false;
+  let inputWatch: ReturnType<typeof watchInput> | undefined;
+  let tailUntil = 0;
+  const gated = () =>
+    (speakingDuck || performance.now() < tailUntil) &&
+    (options.allowOverlap?.() === false ||
+      stream?.getAudioTracks?.()[0]?.getSettings?.().echoCancellation !== true);
   let startToken = 0;
 
   let stream: MediaStream | undefined;
@@ -310,6 +408,8 @@ export function createHandsFreeVadCapture(
       } catch {}
       muteGainNode = undefined;
     }
+    inputWatch?.stop();
+    inputWatch = undefined;
     if (stream) {
       for (const track of stream.getTracks()) track.stop();
       stream = undefined;
@@ -333,7 +433,7 @@ export function createHandsFreeVadCapture(
     smoothedLevel = targetLevel + (smoothedLevel - targetLevel) * decay;
     options.onLevel(muted ? 0 : smoothedLevel);
 
-    if (muted) {
+    if (muted || gated()) {
       if (inSpeech) resetSpeechBuffer();
       preSpeechChunks = [];
       preSpeechSamples = 0;
@@ -435,6 +535,7 @@ export function createHandsFreeVadCapture(
 
         processor.onaudioprocess = (event) => {
           if (!active) return;
+          inputWatch?.frame();
           const channel = event.inputBuffer.getChannelData(0);
           const output = event.outputBuffer.getChannelData(0);
           output.fill(0);
@@ -444,17 +545,23 @@ export function createHandsFreeVadCapture(
           processPcm16k(resampled);
         };
 
-        for (const track of mediaStream.getTracks()) {
-          track.addEventListener(
-            "ended",
-            () => {
-              if (!active) return;
-              cleanup();
-              options.onError(m(msg("The microphone disconnected.")));
-            },
-            { once: true },
-          );
-        }
+        inputWatch = watchInput(
+          mediaStream,
+          microphoneId,
+          options.getMicrophoneId,
+          (next) => {
+            const replacement = ctx.createMediaStreamSource(next);
+            replacement.connect(processor);
+            sourceNode?.disconnect();
+            sourceNode = replacement;
+            stream = next;
+          },
+          (cause) => {
+            if (!active) return;
+            cleanup();
+            options.onError(m(msg("The microphone disconnected.")), cause);
+          },
+        );
 
         source.connect(processor);
         processor.connect(zeroGain);
@@ -472,7 +579,7 @@ export function createHandsFreeVadCapture(
           error instanceof Error && error.message
             ? error.message
             : "Could not access microphone for hands-free voice mode.";
-        options.onError(message);
+        options.onError(message, error);
         throw error;
       }
     },
@@ -480,6 +587,7 @@ export function createHandsFreeVadCapture(
       startToken += 1;
       cleanup();
     },
+    refreshInput: () => void inputWatch?.refresh(),
     setMuted: (nextMuted: boolean) => {
       muted = nextMuted;
       if (muted) {
@@ -489,6 +597,8 @@ export function createHandsFreeVadCapture(
       }
     },
     setSpeakingDuck: (speaking: boolean) => {
+      if (speakingDuck && !speaking)
+        tailUntil = performance.now() + 600 + 1000 * (audioContext?.outputLatency || 0);
       speakingDuck = speaking;
     },
     isActive: () => active,
@@ -626,6 +736,12 @@ export function createDeepgramFluxCapture(
   // Mute closes the stream and Unmute opens a new one, so a turn heard before Mute can't end after.
   let reopenOnUnmute = false;
   let speakingDuck = false;
+  let inputWatch: ReturnType<typeof watchInput> | undefined;
+  let tailUntil = 0;
+  const gated = () =>
+    (speakingDuck || performance.now() < tailUntil) &&
+    (options.allowOverlap?.() === false ||
+      stream?.getAudioTracks?.()[0]?.getSettings?.().echoCancellation !== true);
   let intentionalStop = false;
   let fellBack = false;
   let startToken = 0;
@@ -699,6 +815,8 @@ export function createDeepgramFluxCapture(
       } catch {}
       muteGainNode = undefined;
     }
+    inputWatch?.stop();
+    inputWatch = undefined;
     if (stream) {
       for (const track of stream.getTracks()) track.stop();
       stream = undefined;
@@ -748,7 +866,7 @@ export function createDeepgramFluxCapture(
     smoothedLevel = targetLevel + (smoothedLevel - targetLevel) * decay;
     options.onLevel(muted ? 0 : smoothedLevel);
 
-    if (muted) {
+    if (muted || gated()) {
       pendingLength = 0;
       return;
     }
@@ -797,7 +915,7 @@ export function createDeepgramFluxCapture(
       triggerFallback(message.description ?? "deepgram_flux_error");
       return;
     }
-    if (message.type !== "TurnInfo" || muted) return;
+    if (message.type !== "TurnInfo" || muted || gated()) return;
 
     const trimmed = message.transcript.trim();
     switch (message.event) {
@@ -946,6 +1064,9 @@ export function createDeepgramFluxCapture(
           return;
         }
         stream = mediaStream;
+        options.onProcessing?.(
+          stream.getAudioTracks?.()[0]?.getSettings?.().echoCancellation === true,
+        );
         const ctx = new AudioContext();
         audioContext = ctx;
         const inputRate = ctx.sampleRate;
@@ -961,6 +1082,7 @@ export function createDeepgramFluxCapture(
 
         processor.onaudioprocess = (event) => {
           if (!active) return;
+          inputWatch?.frame();
           const channel = event.inputBuffer.getChannelData(0);
           const output = event.outputBuffer.getChannelData(0);
           output.fill(0);
@@ -970,18 +1092,27 @@ export function createDeepgramFluxCapture(
           appendAndSendPcm(resampled);
         };
 
-        for (const track of mediaStream.getTracks()) {
-          track.addEventListener(
-            "ended",
-            () => {
-              if (!active) return;
-              intentionalStop = true;
-              cleanupResources(true);
-              options.onError(m(msg("The microphone disconnected.")));
-            },
-            { once: true },
-          );
-        }
+        inputWatch = watchInput(
+          mediaStream,
+          microphoneId,
+          options.getMicrophoneId,
+          (next) => {
+            const replacement = ctx.createMediaStreamSource(next);
+            replacement.connect(processor);
+            sourceNode?.disconnect();
+            sourceNode = replacement;
+            stream = next;
+            options.onProcessing?.(
+              stream.getAudioTracks?.()[0]?.getSettings?.().echoCancellation === true,
+            );
+          },
+          (cause) => {
+            if (!active) return;
+            intentionalStop = true;
+            cleanupResources(true);
+            options.onError(m(msg("The microphone disconnected.")), cause);
+          },
+        );
 
         source.connect(processor);
         processor.connect(zeroGain);
@@ -1000,7 +1131,7 @@ export function createDeepgramFluxCapture(
           error instanceof Error && error.message
             ? error.message
             : "Could not access microphone for hands-free voice mode.";
-        options.onError(message);
+        options.onError(message, error);
         throw error;
       }
     },
@@ -1010,6 +1141,7 @@ export function createDeepgramFluxCapture(
       startToken += 1;
       cleanupResources(true);
     },
+    refreshInput: () => void inputWatch?.refresh(),
     setMuted: (nextMuted: boolean) => {
       muted = nextMuted;
       if (muted && active) {
@@ -1031,8 +1163,9 @@ export function createDeepgramFluxCapture(
       }
     },
     setSpeakingDuck: (speaking: boolean) => {
+      if (speakingDuck && !speaking)
+        tailUntil = performance.now() + 600 + 1000 * (audioContext?.outputLatency || 0);
       speakingDuck = speaking;
-      void speakingDuck;
     },
     isActive: () => active,
   };
@@ -1270,7 +1403,42 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     });
   };
 
+  const load = async (normalizedRequest: VoiceSpeakRequest, controller: AbortController) => {
+    const apiConfig = await options.getApiConfig();
+    if (controller.signal.aborted) return null;
+    const fetchFn = options.fetchImpl ?? fetch;
+    const base = apiConfig.baseUrl.replace(/\/+$/, "");
+    const response = await fetchFn(`${base}/api/mattr/voice-assistant/speak`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...apiConfig.headers,
+      },
+      credentials: apiConfig.credentials ?? "include",
+      body: JSON.stringify(normalizedRequest),
+      signal: controller.signal,
+    });
+    return response.ok ? response.arrayBuffer() : null;
+  };
+  let next:
+    | { key: string; controller: AbortController; bytes: Promise<ArrayBuffer | null> }
+    | undefined;
   return {
+    prefetch(request) {
+      next?.controller.abort();
+      if (request.provider === "off" || request.provider === "browser") return;
+      const controller = new AbortController();
+      const normalized = {
+        ...request,
+        text: request.text.trim(),
+        speed: clampSpeed(request.speed),
+      };
+      next = {
+        key: JSON.stringify(normalized),
+        controller,
+        bytes: load(normalized, controller).catch(() => null),
+      };
+    },
     speak: async (request: VoiceSpeakRequest) => {
       stopPlaybackResources();
       const text = request.text.trim();
@@ -1284,26 +1452,14 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
       };
 
       if (normalizedRequest.provider !== "browser") {
-        const controller = new AbortController();
+        const prepared = next?.key === JSON.stringify(normalizedRequest) ? next : undefined;
+        if (!prepared) next?.controller.abort();
+        next = undefined;
+        const controller = prepared?.controller ?? new AbortController();
         abortController = controller;
         try {
-          const apiConfig = await options.getApiConfig();
-          if (token !== playbackToken) return "stopped";
-          const fetchFn = options.fetchImpl ?? fetch;
-          const base = apiConfig.baseUrl.replace(/\/+$/, "");
-          const response = await fetchFn(`${base}/api/mattr/voice-assistant/speak`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...apiConfig.headers,
-            },
-            credentials: apiConfig.credentials ?? "include",
-            body: JSON.stringify(normalizedRequest),
-            signal: controller.signal,
-          });
-          if (token !== playbackToken) return "stopped";
-          if (response.ok) {
-            const bytes = await response.arrayBuffer();
+          const bytes = await (prepared?.bytes ?? load(normalizedRequest, controller));
+          if (bytes) {
             if (token !== playbackToken) return "stopped";
             if (bytes.byteLength > 0) {
               const played = await playAudioBuffer(bytes, token);
@@ -1322,6 +1478,8 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
       return speakWithBrowserSynthesis(normalizedRequest, token);
     },
     stop: () => {
+      next?.controller.abort();
+      next = undefined;
       playbackToken += 1;
       stopPlaybackResources();
     },

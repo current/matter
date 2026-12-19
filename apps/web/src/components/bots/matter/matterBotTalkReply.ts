@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
 
+import { speechSections } from "../../../island/voiceThreadRelay";
 import type {
   VoiceRelayOutcome,
   VoiceRelayProgress,
@@ -243,6 +244,12 @@ function spokenAnswer(
     return { kind: "unmarked", text: last.text.trim() };
   }
   return { kind: "none", stopped };
+}
+
+export function readBotTalkRunId(ref: ScopedThreadRef, messageId: string) {
+  const items = appAtomRegistry.get(environmentThreadDetails.visibleTurnItemsAtom(ref));
+  return items.find(({ item }) => item.type === "user_message" && item.messageId === messageId)
+    ?.item.runId;
 }
 
 export function readBotTalkBaseline(ref: ScopedThreadRef): BotTalkBaseline {
@@ -886,6 +893,7 @@ export function waitForBotTalkReply(
   baseline: BotTalkBaseline,
   signal: AbortSignal,
   onProgress?: (progress: VoiceRelayProgress) => void,
+  section?: (text: string) => void,
 ): Promise<VoiceRelayOutcome | null> {
   const itemsAtom = environmentThreadDetails.visibleTurnItemsAtom(ref);
   const shellAtom = environmentThreadShells.threadShellAtom(ref);
@@ -912,6 +920,8 @@ export function waitForBotTalkReply(
     baseline,
     signal,
     onProgress,
+    BOT_TALK_WAITS,
+    section,
   );
 }
 
@@ -927,6 +937,7 @@ export function followBotTalkReply(
   signal: AbortSignal,
   onProgress: (progress: VoiceRelayProgress) => void = () => {},
   waits: BotTalkWaits = BOT_TALK_WAITS,
+  section?: (text: string) => void,
 ): Promise<VoiceRelayOutcome | null> {
   return new Promise((resolve) => {
     let unsubscribe: (() => void) | null = null;
@@ -984,8 +995,32 @@ export function followBotTalkReply(
         }),
       });
     };
+    let prefetched = false;
     const answerNow = () => {
       const { items, shell, runs, waiting } = chat.read();
+      if (section && !prefetched && !settle && !waiting && baseline.messageId) {
+        const sent = items.find(
+          ({ item }) => item.type === "user_message" && item.messageId === baseline.messageId,
+        );
+        if (sent?.item.runId) {
+          const final = items.findLast(
+            ({ item, position }) =>
+              position > sent.position &&
+              item.runId === sent.item.runId &&
+              item.type === "assistant_message" &&
+              item.phase === "final_answer" &&
+              item.streaming &&
+              item.delivery !== "async",
+          )?.item;
+          if (final?.type === "assistant_message" && final.text.length > 280) {
+            const first = speechSections(final.text, 280, 1).sections[0];
+            if (first) {
+              prefetched = true;
+              section(first);
+            }
+          }
+        }
+      }
       return { shell, waiting, answer: botTalkAnswer(items, shell, baseline, runs) };
     };
     const check = () => {

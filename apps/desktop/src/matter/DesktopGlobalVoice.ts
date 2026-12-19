@@ -109,6 +109,7 @@ export function createVoiceRegistration(
 export function createDesktopGlobalVoice(deps: {
   nextId: () => string;
   bridge: VoiceRuntimeBridge;
+  captureBusy?: () => boolean;
   registry: Registry;
   present: (view: MatterGlobalVoicePresentation | null) => void;
   host: (event: MatterGlobalVoiceHostEvent) => void;
@@ -123,6 +124,7 @@ export function createDesktopGlobalVoice(deps: {
   let suspended = false;
   let registered = false;
   let receiptTimer: ReturnType<typeof setTimeout> | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let reply = "";
   let lastLevelAt = -Infinity;
   const patch = (update: Partial<MatterGlobalVoicePresentation>) => {
@@ -136,6 +138,7 @@ export function createDesktopGlobalVoice(deps: {
   };
   const clear = () => {
     cancelReceipt();
+    clearTimeout(idleTimer);
     view = null;
     reply = "";
     deps.present(null);
@@ -144,6 +147,13 @@ export function createDesktopGlobalVoice(deps: {
     if (!view) return;
     if (view.state !== "error") bridge.stop();
     if (view) clear();
+  };
+  const activity = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      patch({ caption: "Voice Mode ends in 30 seconds.", tentative: false });
+      idleTimer = setTimeout(end, 30000);
+    }, 570000);
   };
   const start = (ptt: boolean, held = ptt) => {
     if (!registered || !config || suspended || view) return;
@@ -178,13 +188,23 @@ export function createDesktopGlobalVoice(deps: {
       tentative: false,
       level: 0,
     };
-    if (busy || bridge.busy) {
+    if (busy || bridge.busy || deps.captureBusy?.()) {
       patch({ state: "error", caption: "Finish dictation, Talk or in-chat Voice Mode first." });
       return;
     }
     host({ ...info, type: "starting" });
     deps.present(view);
-    bridge.start({ global: info, mode: ptt ? "ptt" : "handsfree", activeThreadId: null, held });
+    activity();
+    const { bargeInEnabled, silenceTimeoutMs } = deps.island().voiceAssistant;
+    bridge.start({
+      bargeIn: bargeInEnabled,
+      endpointPreset:
+        silenceTimeoutMs === 1200 ? "fast" : silenceTimeoutMs >= 2500 ? "patient" : "balanced",
+      global: info,
+      mode: ptt ? "ptt" : "handsfree",
+      activeThreadId: null,
+      held,
+    });
   };
   const gesture = (kind: "toggle" | "ptt-down" | "ptt-up" | "ptt-cancel") => {
     if (!registered || suspended) return;
@@ -262,8 +282,20 @@ export function createDesktopGlobalVoice(deps: {
           });
         }
         break;
+      case "session":
+        if (
+          "voiceMode" in event &&
+          (event.voiceMode === "live" || event.voiceMode === "takeTurns")
+        ) {
+          const route = event.voiceMode === "live" ? "Live" : "Take turns";
+          patch({
+            targetLabel: view.targetLabel.replace(/ · (Live|Take turns)$/, "") + " · " + route,
+          });
+        }
+        break;
       case "transcript":
         reply = "";
+        if (event.text.trim()) activity();
         patch({ caption: event.text, tentative: !event.final });
         break;
       case "reply":
@@ -299,6 +331,7 @@ export function createDesktopGlobalVoice(deps: {
       }
       case "mic-permission":
       case "error":
+        clearTimeout(idleTimer);
         cancelReceipt();
         patch({
           state: "error",

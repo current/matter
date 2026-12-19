@@ -69,6 +69,8 @@ final class CaptureSink: @unchecked Sendable {
 
   let writer: Writer
   let playback: PlaybackCore
+  let processingActive = Atomic<Bool>(false)
+  let allowOverlap = Atomic<Bool>(true)
   let inputLevel = AtomicFloat(0)
   private var vad = Vad()
   private var firstFrame = true
@@ -93,16 +95,18 @@ final class CaptureSink: @unchecked Sendable {
     }
     let rms = (energy / Float(CaptureSink.frameSamples)).squareRoot()
     inputLevel.raise(to: rms)
-    writer.sendMic(frame, count: CaptureSink.frameSamples, capturedAt: capturedAt)
     if firstFrame {
       firstFrame = false
       writer.send([
         "type": "mic-ready", "requestedAt": ready.requestedAt, "engineStartedAt": ready.engineStartedAt,
         "firstFrameAt": capturedAt, "source": ready.source,
+        "processingActive": ready.source == "inject" || processingActive.load(ordering: .relaxed),
       ])
     }
+    writer.sendMic(frame, count: CaptureSink.frameSamples, capturedAt: capturedAt)
     guard let change = vad.process(rms: rms, at: capturedAt) else { return }
-    if change.speech && playback.playingTurn.load(ordering: .relaxed) >= 0 {
+    if allowOverlap.load(ordering: .relaxed) && (ready.source == "inject" || processingActive.load(ordering: .relaxed))
+      && change.speech && playback.playingTurn.load(ordering: .relaxed) >= 0 {
       // Duck in this frame; main decides between flush (interruption) and unduck (backchannel).
       playback.targetGain.store(CaptureSink.bargeInGain)
       writer.send(["type": "vad", "state": "speech", "at": change.at])

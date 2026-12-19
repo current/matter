@@ -8,9 +8,9 @@ import {
 import { msg, getMessages } from "gt-react";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import type { VoiceHost } from "../../../island/globalVoiceTargets";
-import type { VoiceRelayProgress } from "../../../island/voiceThreadRelay";
+import { speechSections, type VoiceRelayProgress } from "../../../island/voiceThreadRelay";
 import { matterBotsApi } from "./matterBotsApi";
-import { readBotTalkBaseline, waitForBotTalkReply } from "./matterBotTalkReply";
+import { readBotTalkRunId, readBotTalkBaseline, waitForBotTalkReply } from "./matterBotTalkReply";
 
 export function botTalkTurn(ref: ScopedThreadRef, signal: AbortSignal) {
   const baseline = readBotTalkBaseline(ref);
@@ -26,12 +26,17 @@ export function botTalkTurn(ref: ScopedThreadRef, signal: AbortSignal) {
           : undefined,
         nonce ? signal : undefined,
       ),
-    wait: (sent: MatterBotMessageResult, progress?: (value: VoiceRelayProgress) => void) =>
+    wait: (
+      sent: MatterBotMessageResult,
+      progress?: (value: VoiceRelayProgress) => void,
+      section?: (text: string) => void,
+    ) =>
       waitForBotTalkReply(
         ref,
         { ...baseline, messageId: sent.messageId ?? null },
         signal,
         progress,
+        section,
       ),
   };
 }
@@ -89,19 +94,36 @@ export async function globalBotTalk(
     messageId: sent.messageId,
     delivery: "waiting",
   };
+  if (sent.delivery === "queued")
+    return { receipt: { ...receipt, delivery: "queued" as const }, summary: "" };
+  let waiting = false;
   const timer = setTimeout(() => waiter.abort(), Math.max(0, deadline - Date.now() - 450));
   try {
     const answer = await turn.wait(sent, (progress) => {
-      if (progress === "approval" || progress === "question") waiter.abort();
+      if (progress === "approval" || progress === "question") {
+        waiting = true;
+        waiter.abort();
+      }
     });
     if (answer?.kind === "reply" && answer.text && host.current()) {
-      return {
-        receipt: { ...receipt, delivery: "started" as const },
-        summary: answer.text.slice(0, 500),
-      };
+      const brief = speechSections(answer.text, 280, 1).sections[0];
+      if (brief)
+        return {
+          receipt: { ...receipt, delivery: "started" as const },
+          summary: brief,
+        };
     }
     const m = await getMessages();
-    return { receipt, summary: m(msg("Check the bot chat for a reply or a pending request.")) };
+    const runId =
+      host.current() && !signal.aborted && !answer
+        ? readBotTalkRunId({ environmentId: host.id, threadId }, sent.messageId)
+        : null;
+    return {
+      receipt: runId ? { ...receipt, runId } : receipt,
+      summary: waiting
+        ? m(msg("A request needs your attention in chat."))
+        : m(msg("Check the bot chat for a reply or a pending request.")),
+    };
   } finally {
     clearTimeout(timer);
     waiter.abort();

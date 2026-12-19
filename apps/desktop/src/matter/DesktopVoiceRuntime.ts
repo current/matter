@@ -36,9 +36,15 @@ const MIC_PRIVACY_SETTINGS_URL =
 type VoiceRuntimeCommand =
   | {
       readonly type: "start";
+      readonly captureId?: number;
+      readonly endpointPreset: "fast" | "balanced" | "patient";
+      readonly bargeIn: boolean;
       readonly mode: "handsfree" | "ptt";
       readonly activeThreadId?: string | null;
     }
+  | { readonly type: "mute"; readonly muted: boolean }
+  | { readonly type: "browser-acquire"; readonly captureId: number }
+  | { readonly type: "browser-release"; readonly captureId: number }
   | { readonly type: "stop" }
   | { readonly type: "cancel" }
   | { readonly type: "cancel-launch" }
@@ -116,11 +122,16 @@ export const layer = Layer.effectDiscard(
     };
 
     let lastStatus: VoiceBridgeEvent | null = null;
+    let captureId: number | undefined;
+    let captureOwner: Electron.WebContents | null = null;
     const broadcast = (event: VoiceBridgeEvent) => {
       if (event.type === "status") lastStatus = event;
-      for (const window of Electron.BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed()) window.webContents.send(VOICE_RUNTIME_EVENT_CHANNEL, event);
-      }
+      if (captureOwner && !captureOwner.isDestroyed())
+        captureOwner.send(
+          VOICE_RUNTIME_EVENT_CHANNEL,
+          captureId === undefined ? event : { ...event, captureId },
+        );
+      if (event.type === "status" && event.status === "idle") release();
     };
 
     // Dev and bench runs without a person at the Mac: a WAV stands in for the mic, replies are silent.
@@ -165,7 +176,18 @@ export const layer = Layer.effectDiscard(
       log: (message, data) => void runPromise(Effect.logInfo(message, data ?? {})),
     });
 
+    function release() {
+      captureOwner?.removeListener("destroyed", lost);
+      captureOwner?.removeListener("render-process-gone", lost);
+      captureOwner?.removeListener("did-navigate", lost);
+      captureOwner = null;
+    }
+    function lost() {
+      release();
+      bridge.stop();
+    }
     const globalVoice = createDesktopGlobalVoice({
+      captureBusy: () => captureOwner !== null,
       bridge,
       nextId: () => sessionPrefix + "-" + ++sequence,
       registry: Electron.globalShortcut,
@@ -256,11 +278,35 @@ export const layer = Layer.effectDiscard(
             type: "error",
             message: "End Global Voice Mode first.",
           });
-        return null;
+        return false;
       }
+      if (
+        command.type !== "status" &&
+        command.type !== "open-mic-settings" &&
+        (event.senderFrame !== event.sender.mainFrame ||
+          (captureOwner && captureOwner !== event.sender))
+      )
+        return false;
       switch (command.type) {
+        case "mute":
+          if (captureOwner === event.sender) bridge.setMuted(command.muted);
+          return null;
+        case "browser-release":
+          if (!bridge.busy && captureOwner === event.sender && command.captureId === captureId)
+            release();
+          return null;
+        case "browser-acquire":
         case "start":
+          if (bridge.busy || captureOwner) return false;
+          captureId = command.captureId;
+          captureOwner = event.sender;
+          captureOwner.once("destroyed", lost);
+          captureOwner.once("render-process-gone", lost);
+          captureOwner.once("did-navigate", lost);
+          if (command.type === "browser-acquire") return true;
           bridge.start({
+            bargeIn: command.bargeIn,
+            endpointPreset: command.endpointPreset,
             mode: command.mode === "ptt" ? "ptt" : "handsfree",
             activeThreadId: command.activeThreadId ?? null,
           });
@@ -289,6 +335,12 @@ export const layer = Layer.effectDiscard(
       return null;
     };
     Electron.ipcMain.handle(VOICE_RUNTIME_COMMAND_CHANNEL, onCommand);
+    void bridge.ready.then(() => {
+      for (const window of Electron.BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed())
+          window.webContents.send(VOICE_RUNTIME_EVENT_CHANNEL, { type: "helper-ready" });
+      }
+    });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         Electron.ipcMain.removeHandler(VOICE_RUNTIME_COMMAND_CHANNEL);
@@ -299,6 +351,7 @@ export const layer = Layer.effectDiscard(
           .removeListener("unlock-screen", unlock);
         detach();
         island.attachGlobalVoice(null);
+        release();
         bridge.dispose();
       }),
     );

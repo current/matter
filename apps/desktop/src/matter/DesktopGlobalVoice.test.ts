@@ -86,10 +86,11 @@ class Socket extends EventTarget {
 function setup() {
   const sockets: Socket[] = [];
   const stdout = new NodeEvents.EventEmitter();
+  const writes = vi.fn<(frame: Uint8Array) => void>();
   const helper = Object.assign(new NodeEvents.EventEmitter(), {
     stdout,
     stderr: new NodeEvents.EventEmitter(),
-    stdin: Object.assign(new NodeEvents.EventEmitter(), { writable: true, write() {} }),
+    stdin: Object.assign(new NodeEvents.EventEmitter(), { writable: true, write: writes }),
     kill() {},
   });
   vi.stubGlobal(
@@ -139,6 +140,8 @@ function setup() {
     });
   return {
     sockets,
+    writes,
+    stdout,
     bridge,
     controller,
     hotkey,
@@ -274,7 +277,10 @@ it("keeps explicit legacy chat starts scoped and refuses to replace them with a 
   const socket = h.sockets[0]!;
   socket.dispatchEvent(new Event("open"));
   h.mic();
-  expect(socket.sent[0]).toEqual({
+  expect(socket.sent).toHaveLength(1);
+  socket.receive({ type: "ready" });
+  expect(socket.sent[0]).toMatchObject({
+    voice: { version: 2 },
     type: "start",
     mode: "handsfree",
     activeThreadId: "chat",
@@ -283,3 +289,150 @@ it("keeps explicit legacy chat starts scoped and refuses to replace them with a 
   expect(socket.sent[1]).toBeInstanceOf(Uint8Array);
   h.bridge.stop();
 });
+
+const readyKey = {
+  version: 2,
+  environmentId: "mac",
+  sessionId: "call",
+  ownerId: "owner",
+  epoch: 1,
+  resumeHandle: "first",
+  micSeq: 0,
+  eventSeq: 1,
+  playedSamples: 0,
+  mode: "live",
+  muted: false,
+};
+
+it("numbers buffered audio before release and deduplicates independent work revisions", async () => {
+  using h = setup();
+  h.bridge.start({ mode: "ptt", held: true, endpointPreset: "patient" });
+  h.mic();
+  h.mic();
+  h.bridge.pttEnd();
+  await Promise.resolve();
+  const socket = h.sockets[0]!;
+  socket.dispatchEvent(new Event("open"));
+  expect(socket.sent).toHaveLength(1);
+  expect(socket.sent[0]).toMatchObject({ voice: { version: 2, endpointPreset: "patient" } });
+  socket.receive({ type: "ready", voice: readyKey });
+  expect(socket.sent[3]).toMatchObject({ type: "ptt-end", throughMicSeq: 2 });
+  for (const i of [1, 2])
+    expect(new DataView((socket.sent[i] as Uint8Array).buffer).getUint32(0, true)).toBe(i);
+  const work = {
+    type: "work",
+    epoch: 1,
+    environmentId: "mac",
+    threadId: "t",
+    taskId: "a",
+    runId: "1",
+    revision: 1,
+    summary: "First",
+  };
+  socket.receive({ ...work, eventSeq: 2 });
+  socket.receive({ ...work, eventSeq: 3, taskId: "b", summary: "Second" });
+  socket.receive({ ...work, eventSeq: 4 });
+  socket.receive({ ...work, eventSeq: 5, revision: 2, epoch: 0 });
+  expect(
+    h.legacy.mock.calls
+      .map(([e]) => e)
+      .filter((e) => e.type === "reply")
+      .map((e) => e.text),
+  ).toEqual(["First", "Second"]);
+});
+
+it("restores ducked gain without a result and keeps mute through a rotated resume", async () => {
+  vi.useFakeTimers();
+  try {
+    using h = setup();
+    h.bridge.start({ mode: "handsfree" });
+    await Promise.resolve();
+    const socket = h.sockets[0]!;
+    socket.dispatchEvent(new Event("open"));
+    socket.receive({ type: "ready", voice: readyKey });
+    h.stdout.emit("data", encodeVoiceJsonFrame({ type: "barge-in", at: 7, playedMs: 80 }));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(h.writes).toHaveBeenLastCalledWith(encodeVoiceJsonFrame({ type: "unduck" }));
+    socket.receive({ type: "ping", epoch: 1, eventSeq: 2, micSeq: 0 });
+    h.bridge.setMuted(true);
+    socket.dispatchEvent(new Event("close"));
+    await vi.advanceTimersByTimeAsync(500);
+    const next = h.sockets[1]!;
+    next.dispatchEvent(new Event("open"));
+    expect(next.sent[0]).toMatchObject({
+      voice: { resume: { resumeHandle: "first", eventSeq: 2 } },
+    });
+    next.receive({
+      type: "ready",
+      voice: { ...readyKey, epoch: 2, resumeHandle: "second", eventSeq: 3 },
+    });
+    h.mic();
+    expect(next.sent.slice(1)).toEqual([{ type: "mute", muted: true }]);
+    h.bridge.setMuted(false);
+    h.mic();
+    expect(next.sent.at(-1)).toBeInstanceOf(Uint8Array);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("warns before ending an idle global session", async () => {
+  vi.useFakeTimers();
+  try {
+    using h = setup();
+    h.configure();
+    h.hotkey("toggle");
+    await Promise.resolve();
+    const socket = h.sockets[0]!;
+    socket.dispatchEvent(new Event("open"));
+    socket.receive({
+      type: "ready",
+      capabilities: { globalVoiceVersion: 1, sessionId: h.views.at(-1)!.sessionId },
+    });
+    await vi.advanceTimersByTimeAsync(570000);
+    expect(h.views.at(-1)?.caption).toContain("30");
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(h.bridge.busy).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([true, false])(
+  "uses first-frame voice processing evidence (%s) to negotiate overlap",
+  async (processingActive) => {
+    using h = setup();
+    const hello = {
+      type: "hello",
+      version: "test",
+      hotkey: "off",
+      outputLatencyMs: 12,
+      inputLatencyMs: 5,
+      micPermission: "granted",
+      apps: [],
+      reportsProcessing: true,
+    } as const;
+    h.stdout.emit("data", encodeVoiceJsonFrame(hello));
+    h.bridge.start({ mode: "handsfree" });
+    await Promise.resolve();
+    const socket = h.sockets[0]!;
+    socket.dispatchEvent(new Event("open"));
+    expect(socket.sent).toHaveLength(0);
+    const ready = {
+      type: "mic-ready",
+      requestedAt: Number.MAX_SAFE_INTEGER,
+      engineStartedAt: 0,
+      firstFrameAt: 1,
+      source: "mic",
+      processingActive,
+    } as const;
+    h.stdout.emit("data", encodeVoiceJsonFrame(ready));
+    expect(socket.sent[0]).toMatchObject({
+      voice: {
+        processingActive,
+        captureReady: true,
+        mode: processingActive ? "live" : "takeTurns",
+      },
+    });
+  },
+);

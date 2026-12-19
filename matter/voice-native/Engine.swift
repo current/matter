@@ -93,10 +93,13 @@ final class AudioHost {
     var capture: MicCapture?
     if withMic {
       let input = engine.inputNode
-      try input.setVoiceProcessingEnabled(true)
-      // VPIO ducks every other app's audio by default; keep that to a minimum.
-      input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(
-        enableAdvancedDucking: false, duckingLevel: .min)
+      try? input.setVoiceProcessingEnabled(true)
+      sink.processingActive.store(input.isVoiceProcessingEnabled, ordering: .relaxed)
+      if input.isVoiceProcessingEnabled {
+        // VPIO ducks every other app's audio by default; keep that to a minimum.
+        input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(
+          enableAdvancedDucking: false, duckingLevel: .min)
+      }
       let format = input.outputFormat(forBus: 0)
       guard format.sampleRate > 0 else { throw HelperError("the input device reports no format") }
       let micCapture = MicCapture(inputRate: format.sampleRate, sink: sink)

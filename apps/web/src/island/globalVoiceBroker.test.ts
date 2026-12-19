@@ -148,6 +148,23 @@ it("pins a primary turn to Main and detaches without cancelling the accepted mes
   expect(result.receipt).toMatchObject({ threadId, messageId: "own", delivery: "waiting" });
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+it("returns a durable queued receipt without waiting through the broker deadline", async () => {
+  const threadId = matterBotMainThreadId("robot");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ bots: [{ id: "robot", primary: true, name: "Bot", enabled: true }] }),
+    )
+    .mockResolvedValueOnce(Response.json({ threadId, messageId: "queued-id", delivery: "queued" }));
+  vi.stubGlobal("fetch", fetch);
+  const result = await routeGlobalVoice(
+    { ...request, operation: "primary_bot_turn", target },
+    new AbortController().signal,
+    [host],
+  );
+  expect(result.receipt).toMatchObject({ delivery: "queued", messageId: "queued-id" });
+});
+
 it("never sends to a replacement primary", async () => {
   const fetch = vi.fn(async () =>
     Response.json({ bots: [{ id: "new", primary: true, name: "New", enabled: true }] }),
@@ -225,4 +242,22 @@ it("records Electron keys and renders Mac glyphs", () => {
     expect(record(code)).toBe("Command+Shift+" + key);
   expect(record("Unidentified")).toBeNull();
   expect(voiceShortcutLabel(record("KeyV")!)).toBe("⌘⇧V");
+});
+
+it("probes again when the helper starts after the initial ten seconds", async () => {
+  vi.useFakeTimers();
+  try {
+    const { probeNativeVoiceRuntime } = await import("./voiceNativeRuntime");
+    const command = vi.fn().mockRejectedValue(new Error("not ready"));
+    const bridge = { command, onEvent: vi.fn() };
+    vi.stubGlobal("desktopBridge", { voiceRuntime: bridge });
+    const first = probeNativeVoiceRuntime();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(await first).toBeNull();
+    command.mockResolvedValue({ available: true });
+    expect(await probeNativeVoiceRuntime()).toBe(bridge);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });

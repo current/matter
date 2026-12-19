@@ -207,12 +207,25 @@ export const layer = Layer.effectDiscard(
       main.focus();
     };
 
-    const fromPanel = (event: Electron.IpcMainEvent) =>
+    const fromPanel = (event: Pick<Electron.IpcMainEvent, "sender">) =>
       usable(panel) && event.sender === panel.webContents;
 
     const onAction = (event: Electron.IpcMainEvent, raw: unknown) => {
-      if (!fromPanel(event) || !isVoiceOrbPanelAction(raw)) return;
-      if (voiceOrbPanelActionRevealsMain(raw)) revealMainWindow();
+      if (
+        !fromPanel(event) ||
+        !latest ||
+        !("epoch" in latest) ||
+        !raw ||
+        typeof raw !== "object" ||
+        !("epoch" in raw) ||
+        raw.epoch !== latest.epoch ||
+        !("action" in raw)
+      )
+        return;
+      if (raw.action !== "stop-speech") {
+        if (!isVoiceOrbPanelAction(raw.action)) return;
+        if (voiceOrbPanelActionRevealsMain(raw.action)) revealMainWindow();
+      }
       const main = findMainWindow();
       if (main) main.webContents.send(VOICE_ORB_PANEL_RENDERER_ACTION_CHANNEL, raw);
     };
@@ -246,6 +259,8 @@ export const layer = Layer.effectDiscard(
     };
 
     Electron.ipcMain.handle(VOICE_ORB_PANEL_SYNC_CHANNEL, (event, raw: unknown) => {
+      if (event.senderFrame !== event.sender.mainFrame || fromPanel(event)) return;
+      if (latest && mainWebContentsId !== event.sender.id && findMainWindow()) return;
       mainWebContentsId = event.sender.id;
       latest = typeof raw === "object" && raw !== null ? raw : null;
       sync();

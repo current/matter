@@ -69,6 +69,21 @@ export function useVoiceRelayLabel(view: VoiceSessionView, label: string): strin
   const gt = useGT();
   const state = useVoiceAssistantState();
   const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
+  if (
+    view.state === "listening" &&
+    !state.connecting &&
+    !state.paused &&
+    !state.muted &&
+    state.voiceRoute
+  ) {
+    const mode =
+      state.voiceRoute === "live"
+        ? gt`Live`
+        : state.voiceRoute === "clip"
+          ? gt`Voice clips`
+          : gt`Take turns`;
+    return [label, mode].join(" · ");
+  }
   if (!relay || view.state !== "thinking") return label;
   if (state.relayStatus === "working") {
     return gt({ context: "Voice Mode status; the value is a bot's name" })`${{

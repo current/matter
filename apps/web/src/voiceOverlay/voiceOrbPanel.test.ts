@@ -1,3 +1,4 @@
+import { panelAction } from "./panelAction";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -133,4 +134,13 @@ describe("createTrailingThrottle", () => {
     advance(100);
     expect(sent).toEqual([1, null]);
   });
+});
+
+it("rejects another window and stale actions after a session changes", () => {
+  const end = { epoch: "a.1", action: "end" };
+  expect(panelAction(end, "a.1")).toBe("end");
+  expect(panelAction(end, "b.1")).toBeNull();
+  expect(panelAction(end, "a.2")).toBeNull();
+  expect(panelAction("end", "a.1")).toBeNull();
+  expect(panelAction({ ...end, action: "stop-speech" }, "a.1")).toBe("stop-speech");
 });

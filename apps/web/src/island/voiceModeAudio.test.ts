@@ -149,6 +149,66 @@ describe("createDeepgramFluxCapture", () => {
     vi.unstubAllGlobals();
   });
 
+  it("replaces a lost input without reopening Flux or unmuting a stopped device", async () => {
+    const mic = stubMicrophone();
+    const released = Promise.withResolvers<void>();
+    const first = Object.assign(new EventTarget(), {
+      readyState: "live",
+      stop: () => released.resolve(),
+    });
+    const second = Object.assign(new EventTarget(), { readyState: "live", stop: vi.fn() });
+    const devices = Object.assign(new EventTarget(), {
+      getUserMedia: vi
+        .fn()
+        .mockResolvedValueOnce({ getTracks: () => [first] })
+        .mockResolvedValueOnce({ getTracks: () => [second] }),
+    });
+    vi.stubGlobal("navigator", { mediaDevices: devices });
+    const capture = createDeepgramFluxCapture({
+      getApiConfig: () => ({ baseUrl: "http://localhost:3773" }),
+      webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+      onLevel: vi.fn(),
+      onSpeechStart: vi.fn(),
+      onLiveTranscript: vi.fn(),
+      onFinalTranscript: vi.fn(),
+      onFallbackToVad: vi.fn(),
+      onError: vi.fn(),
+    });
+    await capture.start();
+    first.readyState = "ended";
+    first.dispatchEvent(new Event("ended"));
+    await released.promise;
+    mic.hear(0.1);
+    expect(FakeFluxSocket.all).toHaveLength(1);
+    capture.stop();
+    expect(second.stop).toHaveBeenCalledOnce();
+    devices.dispatchEvent(new Event("devicechange"));
+    expect(devices.getUserMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the assistant saying stop during playback and the echo tail without verified AEC", async () => {
+    stubMicrophone();
+    const finals: string[] = [];
+    const capture = createDeepgramFluxCapture({
+      allowOverlap: () => true,
+      getApiConfig: () => ({ baseUrl: "http://localhost:3773" }),
+      webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+      onLevel: () => undefined,
+      onSpeechStart: () => undefined,
+      onLiveTranscript: () => undefined,
+      onFinalTranscript: (text) => finals.push(text),
+      onFallbackToVad: () => undefined,
+      onError: () => undefined,
+    });
+    await capture.start();
+    const [before] = FakeFluxSocket.all;
+    capture.setSpeakingDuck(true);
+    before!.turn("EndOfTurn", "stop");
+    capture.setSpeakingDuck(false);
+    before!.turn("EndOfTurn", "stop");
+    expect(finals).toEqual([]);
+    capture.stop();
+  });
   it("closes its stream on Mute, so a turn heard before it can't end after Unmute", async () => {
     stubMicrophone();
     const finals: string[] = [];
