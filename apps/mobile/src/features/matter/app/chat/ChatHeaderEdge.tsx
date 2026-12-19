@@ -1,7 +1,16 @@
 import { useNavigation } from "@react-navigation/native";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { requireNativeView, requireOptionalNativeModule } from "expo";
 import { use } from "react";
-import { Keyboard, Pressable, StyleSheet, View } from "react-native";
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  View,
+  type ViewProps,
+} from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedReaction,
@@ -10,6 +19,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useChatGround } from "./chatColors";
+import {
+  chatHeaderEdgeFallbackGradient,
+  resolveChatHeaderEdgeHeight,
+} from "./chatHeaderEdgeMetrics";
 import { ChatEndContext } from "./ChatMotionHeight";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
@@ -25,6 +38,25 @@ import { IOS_NAV_BAR_HEIGHT } from "../../../../lib/layoutMetrics";
 import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
 import { usePageSlideShift } from "../navigation/PageSlideLayout";
 import { useHomeNavigation } from "../navigation/homeNavigation";
+
+interface NativeTopEdgeBlurProps extends ViewProps {
+  readonly appearance: "light" | "dark";
+  readonly groundColor: string;
+}
+
+function resolveTopEdgeBlur() {
+  try {
+    const module = requireOptionalNativeModule<{
+      readonly ViewPrototypes?: { readonly T3NativeControls_TopEdgeBlur?: unknown };
+    }>("T3NativeControls");
+    if (!module?.ViewPrototypes?.T3NativeControls_TopEdgeBlur) return null;
+    return requireNativeView<NativeTopEdgeBlurProps>("T3NativeControls", "TopEdgeBlur");
+  } catch {
+    return null;
+  }
+}
+
+const NativeTopEdgeBlur = Platform.OS === "ios" ? resolveTopEdgeBlur() : null;
 
 export function useSideStatusBar() {
   const edge = useNativeLayoutMetrics()?.verticalBarEdge;
@@ -89,10 +121,10 @@ export function RailChatTitle(props: {
       ],
     };
   });
-  if (!shell?.title) return null;
+  if (!shell?.title) return <ChatHeaderEdge height={top + TITLE_HEIGHT} />;
   return (
     <>
-      {centred ? <ChatHeaderEdge height={top + TITLE_HEIGHT + TITLE_FADE} /> : null}
+      <ChatHeaderEdge height={top + TITLE_HEIGHT} />
       <Animated.View
         pointerEvents="box-none"
         style={[
@@ -146,21 +178,32 @@ export function RailChatTitle(props: {
 }
 
 const TITLE_HEIGHT = 44;
-/** The fade runs past the capsule, so no line reads as cut off under it. */
-const TITLE_FADE = 14;
 
-/** Keep contrast behind the title and clock without washing out the next line of text. */
+/**
+ * Progressive top edge blur behind the chat's floating bar and title pills, matching iOS 26/27's
+ * soft scroll-edge effect while keeping `ChatTranscript`'s bottom-anchored scroll view intact.
+ */
 export function ChatHeaderEdge(props: {
-  readonly statusOnly?: boolean;
-  /** In place of the bar's height, where the vertical bar leaves none. */
+  /** Header bar height to cover when the vertical bar owns the status bar (Duo landscape). */
   readonly height?: number;
 }) {
-  const ground = useChatGround().rgb;
+  const ground = useChatGround();
+  const appearance = useColorScheme() === "dark" ? "dark" : "light";
   const bar = useBarInset();
-  const height = props.height ?? (props.statusOnly ? bar - IOS_NAV_BAR_HEIGHT : bar);
-  if (height <= 0) return null;
-  const heightWithFade = height + (props.statusOnly ? 4 : 10);
-  const fade = (Math.min(heightWithFade, props.statusOnly ? 10 : 32) / heightWithFade) * 100;
+  const totalHeight = resolveChatHeaderEdgeHeight(props.height ?? bar);
+  if (totalHeight <= 0) return null;
+  if (NativeTopEdgeBlur !== null) {
+    return (
+      <NativeTopEdgeBlur
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        appearance={appearance}
+        groundColor={ground.hex}
+        style={[styles.edge, { height: totalHeight }]}
+      />
+    );
+  }
   return (
     <View
       pointerEvents="none"
@@ -169,8 +212,8 @@ export function ChatHeaderEdge(props: {
       style={[
         styles.edge,
         {
-          height: heightWithFade,
-          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${ground}, 1) 0%, rgba(${ground}, 1) ${100 - fade}%, rgba(${ground}, 0.85) ${100 - fade * 0.75}%, rgba(${ground}, 0.5) ${100 - fade * 0.5}%, rgba(${ground}, 0.15) ${100 - fade * 0.25}%, rgba(${ground}, 0) 100%)`,
+          height: totalHeight,
+          experimental_backgroundImage: chatHeaderEdgeFallbackGradient(ground.rgb, totalHeight),
         },
       ]}
     />
@@ -189,5 +232,5 @@ const styles = StyleSheet.create({
     gap: 7,
     alignItems: "center",
   },
-  edge: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
+  edge: { position: "absolute", top: 0, left: 0, right: 0 },
 });

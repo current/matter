@@ -174,11 +174,12 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       : null;
   // The bot's own conversations speak as it: Main, its topics and its side of a room.
   const sideStatusBar = useSideStatusBar();
-  const capsuleBar = owner !== null && owner.bot.mainThreadId === thread.threadId;
   const botChat = useBotChatPresentation(
     owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
     !reserved,
   );
+  const capsuleBar = owner !== null && owner.bot.mainThreadId === thread.threadId;
+  const showsRailTitle = sideStatusBar && !zen && botChat === null;
   const project = useProject(
     shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
   );
@@ -290,14 +291,16 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                 />
               </BotChatAssignments>
             </BotChatArtifacts>
+            {!showsRailTitle ? (
+              capsuleBar && chrome?.sidebarFold ? (
+                <ChatHeaderEdge height={chrome.barTop + 44} />
+              ) : (
+                <ChatHeaderEdge />
+              )
+            ) : null}
             <ChatFocusedReplyBackdrop
               threadKey={scopedThreadKey(thread.environmentId, thread.threadId)}
             />
-            {capsuleBar && chrome?.sidebarFold ? (
-              <ChatHeaderEdge height={chrome.barTop + 44} />
-            ) : !sideStatusBar ? (
-              <ChatHeaderEdge statusOnly={capsuleBar} />
-            ) : null}
             {deck > 0 ? (
               <ChatDeckBar
                 chat={props.chat}

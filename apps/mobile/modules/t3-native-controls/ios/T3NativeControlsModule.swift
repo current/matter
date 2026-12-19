@@ -69,6 +69,12 @@ public final class T3NativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
+    View(T3TopEdgeBlurView.self) {
+      ViewName("TopEdgeBlur")
+      Prop("appearance") { (view: T3TopEdgeBlurView, value: String) in view.appearance = value }
+      Prop("groundColor") { (view: T3TopEdgeBlurView, value: UIColor) in view.groundColor = value }
+    }
+
     View(T3BotBarView.self) {
       ViewName("BotBar")
       Events("onBarEvent")
