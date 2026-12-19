@@ -17,13 +17,13 @@ export interface ShellChrome {
   readonly drawer: DrawerMotion | null;
   readonly sidebar: boolean;
   /**
-   * What the page's menu disc drives: the drawer, or the pinned sidebar's fold to its icon rail.
+   * What the page's menu disc drives: the drawer, or the pinned sidebar's fold to zero width.
    * Pages keep room for the disc while it is set.
    */
   readonly menu: DrawerMotion | null;
   /**
    * The drawer the page's own menu disc opens: a phone's, without the Duo's vertical bar (which
-   * carries the toggle as a bar item). A pinned sidebar or rail carries its toggle itself.
+   * carries the toggle as a bar item). The split shell owns the flat Duo toggle.
    */
   readonly menuDisc: DrawerMotion | null;
   /** Whether the sidebar lies under the page (`drawer`) or is pinned beside it (`column`). */
@@ -33,11 +33,9 @@ export interface ShellChrome {
    * re-renders only its readers, never the shell or its pages.
    */
   readonly sidebarFold: SidebarFoldSource | null;
-  /** Whether the pinned sidebar folds to its icon rail; otherwise it folds away (`shut`). */
-  readonly sidebarRail: boolean;
   /** The sidebar's full width as a column, or the drawer's. */
   readonly sidebarWidth: number;
-  /** Opens or closes the drawer, or folds the pinned sidebar to its rail and back. */
+  /** Opens or closes the drawer, or folds the pinned sidebar. */
   readonly toggleSidebar: () => void;
   /**
    * The page's bar items sit in the system's vertical bar beside it (the iPhone Duo), with the
@@ -98,11 +96,11 @@ export interface PageContentWidth {
   /** The width the page has once its edge settles, from the render that starts the slide. */
   readonly width: number;
   readonly sliding: boolean;
-  /** The page pushes off the window, with no vertical bar to clip against. */
-  readonly push: boolean;
+  /** Beside the system bar, the stack stays put and only its contents move. */
+  readonly contentEdge: SharedValue<number> | null;
   /** A chat mounting under Home at the width it will have when the sidebar shuts. */
   readonly pickEdge: SharedValue<number> | null;
-  /** The upright sidebar beside a page already on screen, including the start of a drag. */
+  /** The flat Duo sidebar beside a page already on screen, including the start of a drag. */
   readonly reflow: {
     readonly edge: SharedValue<number>;
     readonly width: number;
@@ -123,8 +121,7 @@ export const PageContentWidthContext = createContext<PageContentWidth | null>(nu
 export const ShellSideInsetsContext = createContext({ left: 0, right: 0 });
 
 /**
- * The full sidebar sliding over the page instead of the page sliding off it: on the Duo's inner
- * display upright, over its icon rail, and folded beside the vertical bar, which keeps the page's
+ * The full sidebar sliding over the page instead of the page sliding off it: folded beside the vertical bar, which keeps the page's
  * bar items only while the page stays put.
  */
 export const SidebarOverlayContext = createContext(false);
@@ -135,16 +132,16 @@ export function useShellChrome(): ShellChrome {
   return chrome;
 }
 
-export type SidebarMode = "drawer" | "column" | "rail" | "shut";
+export type SidebarMode = "drawer" | "column" | "shut";
 
 /**
- * How the sidebar shows: under the page, pinned beside it, folded to its icon rail, or folded away
- * entirely (`shut`, upright on the Duo, where it pushes the page aside as it opens).
+ * How the sidebar shows: under the page, pinned beside it, or folded away entirely
+ * (`shut` on the flat Duo).
  */
 export function sidebarModeOf(chrome: ShellChrome | null, folded: boolean): SidebarMode {
   if (!chrome || chrome.sidebarMode === "drawer") return "drawer";
   if (!folded || chrome.sidebarFold === null) return "column";
-  return chrome.sidebarRail ? "rail" : "shut";
+  return "shut";
 }
 
 /**

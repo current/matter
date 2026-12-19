@@ -135,7 +135,7 @@ export function withTapSpring(
           if (now === state.startedAt) return false;
           state.waiting = false;
           state.young = true;
-          state.start = now - FRAME_MS;
+          state.start = now - Math.min(FRAME_MS, now - state.startedAt);
         } else if (state.young) {
           // The sidebar's rewrap commit can land on frame 1 or frame 2; absorb that single early
           // commit stall once, then follow wall time through any later display jitter.

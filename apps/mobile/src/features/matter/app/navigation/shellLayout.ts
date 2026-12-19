@@ -20,12 +20,10 @@ const DUO_BAR_TOP = 24;
  */
 const DUO_PAGE_RADIUS = 6.5;
 /** The pinned sidebar, as Mail's and Notes' are: held as a book, and narrower upright. */
-const SIDEBAR_WIDTH = 320;
+const SIDEBAR_WIDTH = 310;
 const SIDEBAR_WIDTH_UPRIGHT = 290;
 /** How much wider it gets at the largest text sizes. */
 const SIDEBAR_TEXT_GROWTH = 40;
-/** The collapsed sidebar: its glyphs and chat tiles in a strip, as Messages' avatars are. */
-export const SIDEBAR_RAIL_WIDTH = 68;
 /** Closed and held sideways, the drawer stops short so the page keeps a strip worth reading. */
 const DUO_LANDSCAPE_DRAWER = 320;
 
@@ -53,7 +51,7 @@ export interface ShellLayout {
   /** The sidebar's width from the leading edge while split and expanded. */
   readonly sidebarWidth: number;
   /**
-   * The Duo's sidebar may fold to its icon rail. Half-open as a book it fills the left page
+   * The Duo's sidebar may fold away. Half-open as a book it fills the left page
    * instead; iPad keeps it open.
    */
   readonly collapsible: boolean;

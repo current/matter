@@ -100,6 +100,14 @@ export const READABLE_COLUMN = 480;
  */
 export const PAGE_COLUMN = 780;
 
+/** A moving column needs its leading and trailing edges to track the same pane throughout. */
+export function useChatColumn() {
+  const metrics = useNativeLayoutMetrics();
+  return metrics?.hasHinge && metrics.verticalBarEdge === "right"
+    ? Math.max(PAGE_COLUMN, metrics.width)
+    : PAGE_COLUMN;
+}
+
 /**
  * A grouped page's column: `PAGE_COLUMN` wide at most, plus its margins, centred in a wider page.
  * `inset` pads its content further in, as a section header's text sits over its rows' text.

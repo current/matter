@@ -13,15 +13,15 @@ import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
-import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
+import { MSymbol } from "../ui/MSymbol";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
 
 /**
  * The page's menu button: opens and closes the drawer, its glyph bending as the page moves, and
- * VoiceOver returns to it when the drawer closes. Beside a pinned sidebar it folds the sidebar to
- * its icon rail and back. While chats wait on the user it carries their count, which shrinks away
+ * VoiceOver returns to it when the drawer closes. Beside a pinned sidebar it closes and reopens the
+ * sidebar. While chats wait on the user it carries their count, which shrinks away
  * as the page leaves for the drawer (whose Needs You row shows it) and grows back as it lands.
  */
 export function MenuDisc(props: {
@@ -74,7 +74,7 @@ export function MenuDisc(props: {
         onPress={drawer.toggle}
       >
         {props.sidebar ? (
-          <DuoRailGlyph name="sidebar.left" size={18} tintColor={palette.ink} />
+          <MSymbol name="sidebar.left" size={19} weight="medium" tintColor={palette.ink} />
         ) : (
           <MenuMorphGlyph
             offset={drawer.offset}

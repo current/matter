@@ -31,9 +31,7 @@ import Animated, {
   FadeOut,
   runOnJS,
   useAnimatedReaction,
-  useDerivedValue,
   useSharedValue,
-  withTiming,
 } from "react-native-reanimated";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,7 +45,6 @@ import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-i
 import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS, chatOpeningKey } from "../chat/chatOpening";
-import { DRAWER_REDUCED_TIMING } from "../drawer/drawerMotion";
 import { DuoActionRail } from "../drawer/SidebarRail";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
@@ -70,7 +67,6 @@ import {
   SidebarOverlayContext,
   type MatterSection,
 } from "./shellChrome";
-import { SIDEBAR_RAIL_WIDTH } from "./shellLayout";
 import { createSidebarFolds } from "./sidebarFold";
 import { TabletopDeck } from "./TabletopDeck";
 import { useShellPalette } from "./shellPalette";
@@ -206,10 +202,8 @@ function MatterShellNavigator({
   // Search and New chat, and the drawer every destination.
   const barTabs = verticalBar && !homeNav && (wide || window.height > window.width);
   const pageOffset = useSharedValue(0);
-  // Upright on the Duo's inner display the sidebar rests shut and pushes the page aside as it
-  // opens, as Grok's does: the page takes the rest of the width. Held as a book it folds to its
-  // icon rail and back from its own toggle; half-open as a book it fills the left page regardless.
-  const upright = wide && layout.collapsible && layout.hinge?.axis === "horizontal";
+  // Both flat orientations push the page aside. The half-open book stays on the crease.
+  const pushes = wide && !botMode && layout.collapsible;
   const pageDrawer = !zen && !wide && !tabs && !botMode && !homeNav;
   // Folded beside the vertical bar the drawer slides over the page, which must stay put for the
   // bar to keep its items.
@@ -223,46 +217,36 @@ function MatterShellNavigator({
   // Each posture remembers its own fold, outside this navigator's state: each of its renders draws
   // every page again, so a fold re-renders only what reads it (`useSidebarFolded`).
   const [folds] = useState(createSidebarFolds);
-  const foldPosture = upright ? ("upright" as const) : ("book" as const);
-  const foldable = wide && !botMode && layout.collapsible;
-  const foldSource = foldable ? { folds, posture: foldPosture } : null;
-  // Upright the folded sidebar leaves nothing beside the page; held as a book, its icon rail.
-  const restWidth = upright ? 0 : SIDEBAR_RAIL_WIDTH;
+  const foldPosture =
+    layout.hinge?.axis === "horizontal" ? ("upright" as const) : ("book" as const);
+  const foldSource = pushes ? { folds, posture: foldPosture } : null;
   const sidebarEdge = useSharedValue(0);
-  // The disc's glyph bends with the fold as it does with the drawer: open beside the full sidebar.
-  // Under Reduce Motion the page's edge moves at once, and the sidebar and its rail cross-fade on
-  // their own clock.
-  const reducedFoldOffset = useSharedValue(0);
   const foldReduced = drawer.reducedMotion;
-  useAnimatedReaction(
-    () => (foldReduced ? Math.max(0, sidebarEdge.get() - restWidth) : null),
-    (to) => {
-      if (to !== null) reducedFoldOffset.set(withTiming(to, DRAWER_REDUCED_TIMING));
-    },
-  );
-  const foldOffset = useDerivedValue(() =>
-    foldReduced ? reducedFoldOffset.get() : Math.max(0, sidebarEdge.get() - restWidth),
-  );
-  // Upright the rows keep their clips and follow the edge as it slides.
   const fold = (next: boolean) => {
     if (next === folds.get(foldPosture)) return;
-    // Upright the sidebar slides over the page, which the keyboard would cover it with.
-    if (!next && foldPosture === "upright") void KeyboardController.dismiss();
-    if (layout.split && layout.collapsible && (!upright || foldReduced)) prepareChatRelayout();
+    // On the flat Duo the sidebar slides over the page, which the keyboard would cover it with.
+    if (!next) void KeyboardController.dismiss();
+    if (foldReduced) prepareChatRelayout();
     folds.set(foldPosture, next);
   };
-  // Upright, a chat taking Home's place shuts the sidebar in the commit that mounts it, so it lays
+  // On the flat Duo, a chat taking Home's place shuts the sidebar in the commit that mounts it, so it lays
   // out once, at the page's new width; the slide waits for its rows (`PushRevealDrawer`).
-  const shutUprightFor = (chat: ChatParams) => {
-    if (!upright || folds.get("upright")) return;
+  const shutForChat = (chat: ChatParams) => {
+    if (!pushes || folds.get(foldPosture)) return;
     prepareChatRelayout();
-    folds.set("upright", true, { chat: chatOpeningKey(chat.environmentId, chat.threadId) });
+    folds.set(foldPosture, true, { chat: chatOpeningKey(chat.environmentId, chat.threadId) });
   };
-  // The upright fold for the drags, which are made once and so need one function for good.
-  const [foldUpright] = useState(() => (open: boolean, start: "tap" | "gesture") => {
-    if (open !== folds.get("upright")) return;
-    if (foldReduced) prepareChatRelayout();
-    folds.set("upright", !open, start);
+  // The UI-thread pan outlives a rotation. Read the current fold when JS receives its request.
+  const currentFold = useRef({ foldPosture, foldReduced });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native pan survives rotation and must target the current posture and motion setting
+  useLayoutEffect(() => {
+    currentFold.current = { foldPosture, foldReduced };
+  }, [foldPosture, foldReduced]);
+  const [requestFold] = useState(() => (open: boolean, start: "tap" | "gesture") => {
+    const current = currentFold.current;
+    if (open !== folds.get(current.foldPosture)) return;
+    if (current.foldReduced) prepareChatRelayout();
+    folds.set(current.foldPosture, !open, start);
   });
   const bookFoldable = wide && layout.collapsible;
   const reveal = drawer.reveal;
@@ -280,9 +264,9 @@ function MatterShellNavigator({
   }, [bookFoldable, foldPosture, folds, reveal]);
   const sidebarFold: DrawerMotion = {
     kind: "sidebar",
-    offset: foldOffset,
+    offset: sidebarEdge,
     reveal: { subscribe: folds.subscribe, get: () => !folds.get(foldPosture) },
-    width: Math.max(1, layout.sidebarWidth - restWidth),
+    width: layout.sidebarWidth,
     reducedMotion: drawer.reducedMotion,
     open: () => fold(false),
     close: () => fold(true),
@@ -351,15 +335,7 @@ function MatterShellNavigator({
     : wide && !botMode && layout.collapsible
       ? sidebarFold
       : null;
-  // The page's own menu disc opens a phone's drawer, and upright the sidebar that rests shut; the
-  // Duo's vertical bar carries it as a bar item, and a pinned sidebar or rail carries its toggle
-  // itself.
-  const menuDisc =
-    menuMotion?.kind === "drawer" && !verticalBar
-      ? menuMotion
-      : upright && menuMotion !== null
-        ? menuMotion
-        : null;
+  const menuDisc = pageDrawer && !verticalBar ? drawer : null;
   const screen = useNavigation();
   const chatGround = useChatGround().hex;
   const pageGround = onHome ? chatGround : MatterColors.groupedBackground;
@@ -405,16 +381,15 @@ function MatterShellNavigator({
         source: homeRoute.key,
       });
   };
-  // Upright the sidebar shuts once a chat or section it opened takes the page, as the drawer it
-  // replaced did; held as a book it stays pinned.
+
   const closeDrawer = () => {
-    if (upright) fold(true);
+    if (pushes) fold(true);
     else drawer.closeAfterMount();
   };
   // A chat's rows mount after its page does; a slide under way then would stall halfway.
   const closeWhenDrawn = useEffectEvent((params: object) => {
     if (
-      !(upright && !folds.get("upright")) &&
+      !(pushes && !folds.get(foldPosture)) &&
       !shouldWaitForDrawerClose({
         offset: pageOffset.get(),
         revealed: drawer.reveal.get(),
@@ -423,12 +398,12 @@ function MatterShellNavigator({
       return undefined;
     }
     const chat = (params as { readonly selected?: ChatParams }).selected;
-    if (chat !== undefined && inPage && upright) {
-      shutUprightFor(chat);
+    if (chat !== undefined && inPage && pushes) {
+      shutForChat(chat);
       return undefined;
     }
     if (chat === undefined || !inPage) {
-      // Upright the sidebar folds by a render of its own, so it waits for this commit's frame.
+      // On the flat Duo the sidebar folds by a render of its own, so it waits for this commit's frame.
       const frame = requestAnimationFrame(closeDrawer);
       return () => cancelAnimationFrame(frame);
     }
@@ -499,7 +474,6 @@ function MatterShellNavigator({
     menuDisc,
     sidebarMode: wide ? ("column" as const) : ("drawer" as const),
     sidebarFold: foldSource,
-    sidebarRail: !upright,
     sidebarWidth: wide ? layout.sidebarWidth : layout.drawerTravel,
     toggleSidebar: () => menuMotion?.toggle(),
     verticalBar,
@@ -511,15 +485,15 @@ function MatterShellNavigator({
     openSection: (section: MatterSection) => {
       const index = state.routeNames.indexOf(section);
       if (index >= 0) select(index);
-      // A new Home closes the drawer once it has drawn (above). Upright the sidebar folds in the
+      // A new Home closes the drawer once it has drawn (above). On the flat Duo the sidebar folds in the
       // same commit, so the new page first shows at its new width in the slide's first frame.
       if (inPage && section === "HomeTab") setHomeChat(undefined);
-      if (upright) fold(true);
+      if (pushes) fold(true);
       else if (!(inPage && section === "HomeTab")) drawer.close();
     },
     openChat: inPage
       ? (next: ChatParams) => {
-          shutUprightFor(next);
+          shutForChat(next);
           // One action: jumpTo replaces the tab's params, so a setParams before it would be lost.
           navigation.dispatch({
             ...TabActions.jumpTo("HomeTab", { selected: next }),
@@ -802,20 +776,19 @@ function MatterShellNavigator({
               wide
                 ? {
                     sidebar: layout.sidebarWidth,
-                    rest: restWidth,
                     folds: foldSource,
                     fold: layout.fold,
                     ground: pageGround,
                     // In light mode every page is nearly the sidebar's grey, as Settings' two panes.
                     line: light,
-                    motion: upright ? sidebarFold : null,
-                    drags: upright ? pageDrags : "none",
+                    motion: pushes ? sidebarFold : null,
+                    drags: pushes ? pageDrags : "none",
                     toggle: { left: insets.left + margin, top: layout.barTop },
                   }
                 : null
             }
             edge={sidebarEdge}
-            foldUpright={foldUpright}
+            requestFold={requestFold}
             noteSidebarDrag={folds.noteDrag}
             radius={layout.pageRadius}
             rail={
@@ -828,7 +801,7 @@ function MatterShellNavigator({
             }
             // Named as the sidebar toggle it covers: the vertical bar's, the upright split's, or the
             // tabletop deck's.
-            closeLabel={verticalBar || upright || deck > 0 ? gt`Hide Sidebar` : gt`Close menu`}
+            closeLabel={verticalBar || pushes || deck > 0 ? gt`Hide Sidebar` : gt`Close menu`}
             dragOpens={pageDrawer ? pageDrags : "none"}
           >
             <ShellBarItemsContext value={shellBar}>{scenes}</ShellBarItemsContext>

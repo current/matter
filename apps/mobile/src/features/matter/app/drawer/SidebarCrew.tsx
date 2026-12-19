@@ -1,14 +1,16 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
+import type { ReactNode } from "react";
+import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
-import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import type { BotModeBot } from "../botmode/botModeTypes";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
+import { ConversationContent, conversationRow, useSelectionFill } from "./DrawerRows";
+import { chatRowTime } from "./chatPreview";
 import { useBotModeContext } from "../botmode/useBotModeData";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { chatKey } from "../navigation/chatPlacement";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useShellChrome } from "../navigation/shellChrome";
-import { useOpenChat } from "../navigation/useOpenChat";
+import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
@@ -16,66 +18,23 @@ import { selectionHaptic } from "../ui/haptics";
 import { MatterColors, useAccessibilityTextSize, useMatterTint } from "../ui/tokens";
 import type { SidebarNav } from "./SidebarRail";
 
-function Tile({
-  bot,
-  selected,
-  detail,
-  onPress,
-}: {
-  bot: BotModeBot;
-  selected: boolean;
-  detail: string;
-  onPress: () => void;
-}) {
-  const dark = useColorScheme() === "dark";
-  const color = bot.face?.color ?? "#448bff";
-  const attention = bot.online && bot.activity === "needs-you";
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.tile,
-        {
-          backgroundColor: color + (dark ? "24" : "19"),
-          borderColor: selected ? color : "transparent",
-          opacity: pressed ? 0.65 : 1,
-        },
-      ]}
-    >
-      <MatterBotAvatar
-        avatar={bot.entry.bot.avatar}
-        identity={bot.entry.bot.id}
-        size={34}
-        activity={bot.activity}
-        motion="static"
-      />
-      <Text numberOfLines={1} style={styles.name}>
-        {bot.name}
-      </Text>
-      <Text
-        numberOfLines={1}
-        style={[styles.detail, attention ? { color: dark ? "#ffbe38" : "#875000" } : null]}
-      >
-        {detail}
-      </Text>
-    </Pressable>
-  );
-}
-
 export function SidebarCrew({
   edge,
   selectedKey,
+  items,
+  nowMs,
   onAll,
 }: {
   edge: number;
   selectedKey: string | null;
+  items: readonly MatterThreadItem[];
+  nowMs: number;
   onAll: () => void;
 }) {
   const gt = useGT();
   const tint = useMatterTint();
-  const stacked = useAccessibilityTextSize();
+  const selectedFill = useSelectionFill();
+  const dark = useColorScheme() === "dark";
   const { data, rooms, online, labels } = useBotModeContext();
   const root = useMatterRootNavigation();
   const chrome = useShellChrome();
@@ -102,49 +61,77 @@ export function SidebarCrew({
     return count === undefined ? undefined : gt`${{ count }} bots`;
   };
   const bots = data.crew.slice(0, 4);
-  const stride = stacked ? 1 : 2;
+  const timeline = new Map(items.map((item) => [item.key, item]));
   return (
-    <View style={{ paddingHorizontal: edge }}>
-      <View style={styles.line}>
-        <Text accessibilityRole="header" style={styles.heading}>{gt`My bots`}</Text>
-        <Pressable accessibilityRole="button" onPress={onAll} style={styles.line}>
-          <Text style={{ color: tint, fontSize: 14 }}>{gt`All bots`}</Text>
+    <View>
+      <View style={[styles.line, { paddingHorizontal: edge, justifyContent: "flex-end" }]}>
+        <Pressable
+          accessibilityHint={gt`My bots`}
+          accessibilityRole="button"
+          onPress={onAll}
+          style={styles.line}
+        >
+          <Text style={{ color: dark ? "#ADBDFF" : "#35478B", fontSize: 14 }}>{gt`All bots`}</Text>
           <MSymbol name="chevron.right" size={12} tintColor={tint} />
         </Pressable>
       </View>
-      {bots.map((first, index) =>
-        index % stride ? null : (
-          <View key={first.key} style={[styles.pair, index > 0 ? { marginTop: 8 } : null]}>
-            {bots.slice(index, index + stride).map((bot) => {
-              const chat = bot.chat;
-              const duplicate = data.crew.some(
-                (other) => other.name === bot.name && other.key !== bot.key,
-              );
-              const machine = labels.get(bot.entry.environmentId) ?? bot.entry.machineLabel;
-              const detail =
-                bot.activity === "idle" && bot.online ? (bot.lastLine ?? bot.status) : bot.status;
-              return (
-                <Tile
-                  key={bot.key}
-                  bot={bot}
-                  selected={chat !== null && chatKey(chat) === selectedKey}
-                  detail={duplicate ? machine + " · " + detail : detail}
-                  onPress={() => {
-                    selectionHaptic();
-                    if (!chat) return onAll();
-                    startOpeningEnvironmentThread(
-                      bot.entry.environmentId,
-                      ThreadId.make(chat.threadId),
-                    );
-                    open(chat);
-                  }}
+      {bots.map((bot) => {
+        const chat = bot.chat;
+        const key = chatKey(chat);
+        const item = key ? timeline.get(key) : undefined;
+        const selected = key !== null && key === selectedKey;
+        const duplicate = data.crew.some(
+          (other) => other.name === bot.name && other.key !== bot.key,
+        );
+        const machine = labels.get(bot.entry.environmentId) ?? bot.entry.machineLabel;
+        const detail =
+          bot.activity === "idle" && bot.online ? (bot.lastLine ?? bot.status) : bot.status;
+        const attention = bot.online && bot.activity === "needs-you";
+        return (
+          <Pressable
+            key={bot.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPressIn={() => {
+              if (chat) preloadChat(chat);
+            }}
+            onPress={() => {
+              if (chrome.sidebarFold?.folds.takeDrag()) return;
+              selectionHaptic();
+              if (!chat) return onAll();
+              open(chat);
+            }}
+            style={({ pressed }) => [
+              conversationRow,
+              { backgroundColor: selected || pressed ? selectedFill : "transparent" },
+            ]}
+          >
+            <ConversationContent
+              avatar={
+                <MatterBotAvatar
+                  avatar={bot.entry.bot.avatar}
+                  identity={bot.entry.bot.id}
+                  size={42}
+                  activity={bot.activity}
+                  motion="static"
                 />
-              );
-            })}
-            {stride === 2 && !bots[index + 1] ? <View style={styles.emptyTile} /> : null}
-          </View>
-        ),
-      )}
+              }
+              status={
+                attention ? (
+                  <View style={styles.attention} />
+                ) : bot.activity === "working" ? (
+                  <ActivityIndicator size="small" color={tint} />
+                ) : null
+              }
+              title={bot.name}
+              unread={item?.unread ?? false}
+              preview={duplicate ? machine + " · " + detail : detail}
+              detailColor={attention ? (dark ? "#ffbe38" : "#794300") : undefined}
+              time={item ? chatRowTime(item.activityAt, nowMs) : null}
+            />
+          </Pressable>
+        );
+      })}
       {availableRooms.length > 1 ? (
         <AccessibleMenuView
           accessible
@@ -187,11 +174,13 @@ export function CrewFooter({
   edge,
   trailing,
   bottom,
+  controls,
 }: {
   items: readonly SidebarNav[];
   edge: number;
   trailing: number;
   bottom: number;
+  controls: ReactNode;
 }) {
   const tint = useMatterTint();
   const stacked = useAccessibilityTextSize();
@@ -200,6 +189,7 @@ export function CrewFooter({
       style={{ paddingLeft: edge, paddingRight: trailing, paddingBottom: bottom, paddingTop: 8 }}
     >
       <GlassControl radius={25} style={styles.bar}>
+        {controls}
         {items.map((nav) => (
           <Pressable
             accessibilityRole="button"
@@ -218,22 +208,24 @@ export function CrewFooter({
           >
             <MSymbol
               name={nav.icon}
-              size={stacked ? 18 : 15}
+              size={controls || stacked ? 18 : 15}
               tintColor={nav.selected ? tint : MatterColors.label}
             />
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-              maxFontSizeMultiplier={1.3}
-              style={[
-                styles.actionLabel,
-                stacked && styles.stackedLabel,
-                { color: nav.selected ? tint : MatterColors.label },
-              ]}
-            >
-              {nav.title}
-            </Text>
+            {controls ? null : (
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                maxFontSizeMultiplier={1.3}
+                style={[
+                  styles.actionLabel,
+                  stacked && styles.stackedLabel,
+                  { color: nav.selected ? tint : MatterColors.label },
+                ]}
+              >
+                {nav.title}
+              </Text>
+            )}
           </Pressable>
         ))}
       </GlassControl>
@@ -243,29 +235,17 @@ export function CrewFooter({
 
 const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 7 },
-  heading: { fontSize: 17, fontWeight: "600", color: MatterColors.label, flex: 1 },
-  pair: { flexDirection: "row", gap: 8 },
-  emptyTile: { flex: 1, paddingHorizontal: 10, borderWidth: 1.5, borderColor: "transparent" },
-  tile: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 91,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: MatterColors.label,
-    marginTop: 6,
-    marginBottom: 2,
+  attention: {
+    width: 13,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: "#F58C00",
+    borderWidth: 2,
+    borderColor: MatterColors.sidebar,
   },
   detail: { fontSize: 12, color: MatterColors.secondaryLabel },
   room: { flex: 1, fontSize: 15, color: MatterColors.label },
-  rooms: { marginTop: 8, gap: 10 },
+  rooms: { marginTop: 8, gap: 10, paddingHorizontal: 20 },
   bar: { flexDirection: "row", paddingHorizontal: 5, paddingVertical: 3, minHeight: 50 },
   action: {
     flex: 1,

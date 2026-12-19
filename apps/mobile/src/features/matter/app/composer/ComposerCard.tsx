@@ -31,7 +31,7 @@ import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { usePageSlideStretch } from "../navigation/PageSlideLayout";
-import { PAGE_COLUMN, useLayoutMargin } from "../ui/tokens";
+import { useChatColumn, useLayoutMargin } from "../ui/tokens";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
 import { ComposerPad } from "./ComposerPad";
@@ -214,7 +214,7 @@ export function ComposerCard(props: {
  * composer does. Transforms and the material's own leaf only: the card lays out once.
  */
 function useComposerStretch() {
-  return usePageSlideStretch(PAGE_COLUMN + 2 * useLayoutMargin());
+  return usePageSlideStretch(useChatColumn() + 2 * useLayoutMargin());
 }
 
 function SlideTrailing(props: {

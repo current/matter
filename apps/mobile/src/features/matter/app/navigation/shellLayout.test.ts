@@ -97,7 +97,7 @@ describe("matterShellLayout on the iPhone Duo", () => {
   it("pins the sidebar held as a book, and ends it on the fold half-open", () => {
     const flat = matterShellLayout(book);
     expect(flat.split).toBe(true);
-    expect(flat.sidebarWidth).toBe(320);
+    expect(flat.sidebarWidth).toBe(310);
     expect(flat.collapsible).toBe(true);
     expect(flat.fold).toBe(0);
     expect(flat.hinge).toEqual({ axis: "vertical", start: 475.5, end: 475.5, active: false });
@@ -131,7 +131,7 @@ describe("matterShellLayout on the iPhone Duo", () => {
     expect(upright.statusBand).toBe(true);
     expect(matterShellLayout(book).statusBand).toBe(false);
     const large = matterShellLayout({ ...book, window: { ...book.window, fontScale: 1.8 } });
-    expect(large.sidebarWidth).toBe(360);
+    expect(large.sidebarWidth).toBe(350);
   });
 
   it("hides the sidebar in tabletop, where the fold would cut its rows", () => {

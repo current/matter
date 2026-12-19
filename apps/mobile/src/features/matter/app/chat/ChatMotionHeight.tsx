@@ -306,6 +306,7 @@ export function useChatReflow(
   top: number,
   height: number,
   anchorIndex: number | null,
+  bottom: { head: AnimatedRef<View>; marker: AnimatedRef<View> } | null,
 ) {
   const reflow = page?.reflow;
   const opening = page?.sliding ? (reflow?.open ?? null) : null;
@@ -318,9 +319,30 @@ export function useChatReflow(
       if (next === before) return;
       moving.set(next);
       if (next !== null) {
-        end.relayoutTail.set(RELAYOUT_TAIL);
+        // A short transcript rests against the bottom via flex-end. Extra scroll space
+        // would push it to the top even though there is no offset for UIKit to clamp.
+        if (!bottom) end.relayoutTail.set(RELAYOUT_TAIL);
         const delta = reflowRows(rows, anchorIndex, top, height);
         measuredOpen.set(next);
+        // UIKit can clamp a shrinking list and then apply the marker's move a second time.
+        // Read the new extent once, independent of the scroll offset and flex-end spacing.
+        if (bottom) {
+          const placeEnd = () => {
+            "worklet";
+            if (moving.get() !== next || end.dragging.get()) return;
+            const head = measure(bottom.head);
+            const marker = measure(bottom.marker);
+            if (!head || !marker) return;
+            const offset = top + marker.pageY - head.pageY - height;
+            scrollTo(scrollRef, 0, Math.max(0, offset) + end.insetBottom.get(), false);
+          };
+          // The native anchor runs during the commit. Both display links precede the
+          // staged spring, and the second also catches a late anchor adjustment.
+          requestAnimationFrame(() => {
+            placeEnd();
+            requestAnimationFrame(placeEnd);
+          });
+        }
         // The first row of the oversized list can be well above the screen. Keep the first
         // row the reader actually sees, once UIKit has applied its own anchor adjustment.
         if (anchorIndex === null) {

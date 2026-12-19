@@ -232,6 +232,7 @@ export function buildDrawerChats(input: {
   readonly nowMs: number;
   readonly folds: Readonly<Record<string, boolean>>;
   readonly grouping?: DrawerGrouping;
+  readonly flat?: boolean;
   readonly projectFolders?: boolean;
   readonly projectChatLimit?: number;
   readonly selectedKey?: string | null;
@@ -303,6 +304,13 @@ export function buildDrawerChats(input: {
     return { count: items.length, activeCount, unreadCount };
   };
   if (input.grouping !== "project") {
+    if (input.flat) {
+      return sections.flatMap((section) =>
+        ACTIVITY_KIND[section.kind] === undefined
+          ? []
+          : section.items.flatMap((item) => rows(item, item.pinned, false)),
+      );
+    }
     const entries: DrawerChatsEntry[] = [];
     const groupedSections: Array<{
       readonly id: string;

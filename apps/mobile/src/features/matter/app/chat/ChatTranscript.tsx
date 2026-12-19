@@ -171,7 +171,7 @@ import {
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
-import { PAGE_COLUMN, useBarReach, useLayoutMargin, useUnderBarReach } from "../ui/tokens";
+import { useChatColumn, useBarReach, useLayoutMargin, useUnderBarReach } from "../ui/tokens";
 
 /** Following the newest text holds while the reader is within this of the end (spec §3). */
 const FOLLOW_END_PT = 24;
@@ -503,7 +503,7 @@ export function ChatTranscript({
     setPin({ key: null, phase: PIN_NONE });
   }
 
-  const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, PAGE_COLUMN));
+  const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, useChatColumn()));
   // Sent messages ride the window edge with their clips, or the narrower clip cuts them off.
   const trailing = usePageSlideTrailing();
   const [laidWidth, setLaidWidth] = useState(columnWidth);
@@ -1394,6 +1394,7 @@ export function ChatTranscript({
   // A pinned turn holds its message still, wherever the reader is.
   const anchorIndex =
     pin.phase !== PIN_NONE && pinIndex >= 0 ? pinIndex + 1 : pinned ? endIndex : 1;
+  const followBottom = reflow !== null && pinned && pin.phase === PIN_NONE;
   const remaining = useChatReflow(
     end,
     freeRows ? null : pageSlide,
@@ -1402,12 +1403,12 @@ export function ChatTranscript({
     barInset,
     viewport.height,
     pinned || pin.phase !== PIN_NONE ? anchorIndex - 1 : null,
+    followBottom ? { head: headRef, marker: markerRef } : null,
   );
   const relayoutTailStyle = useAnimatedStyle(() => ({ height: end.relayoutTail.get() }));
   // A sent bubble can trail beyond the narrower page during the push. Let the scroll
   // view reach the window edge while its content keeps the measured column width.
-  const extra =
-    pageSlide?.push && pageSliding && pageSlide.reflow?.open ? pageSlide.reflow.width : 0;
+  const extra = pageSliding && pageSlide?.reflow?.open ? pageSlide.reflow.width : 0;
   const column = { width: laidWidth, alignSelf: "center" as const };
   return (
     <ChatThreadContext value={thread}>

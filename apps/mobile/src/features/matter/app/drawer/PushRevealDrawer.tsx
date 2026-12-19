@@ -37,6 +37,7 @@ import {
   useNativeLayoutMetrics,
 } from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
+import { MenuDisc } from "../home/MenuDisc";
 import { useChatGround } from "../chat/chatColors";
 import { PageContentWidthContext } from "../navigation/shellChrome";
 import {
@@ -80,7 +81,7 @@ function SidebarPreviousFrame({
     <Animated.View
       pointerEvents="none"
       accessibilityElementsHidden
-      style={[StyleSheet.absoluteFill, style]}
+      style={[StyleSheet.absoluteFill, { zIndex: 3 }, style]}
     >
       <SidebarTransition style={styles.fill} />
     </Animated.View>
@@ -95,8 +96,6 @@ const EDGE_WIDTH = 24;
 export interface DrawerSplit {
   /** The sidebar's width unfolded, where the page starts. */
   readonly sidebar: number;
-  /** Its width folded: its icon rail, or nothing where it folds away. */
-  readonly rest: number;
   /** Its fold, where it folds. Read here, so a fold renders this and its readers, not the shell. */
   readonly folds: SidebarFoldSource | null;
   /**
@@ -109,8 +108,8 @@ export interface DrawerSplit {
   /** A hairline parts the page from the sidebar, where their grounds are the same grey. */
   readonly line: boolean;
   /**
-   * Upright, the fold the page's drags and its toggle drive: a drag follows the finger and hands its
-   * speed to the fold's spring. Pinned or folding to its rail, none.
+   * On the flat Duo, the fold the page's drags and its toggle drive: a drag follows the finger and hands its
+   * speed to the fold's spring. Pinned, none.
    */
   readonly motion: DrawerMotion | null;
   /** Where on the shut page a drag opens it, as the phone's drawer: open, the whole page closes it. */
@@ -157,8 +156,8 @@ export function PushRevealDrawer(props: {
    * place of the page.
    */
   readonly overlay: ReactNode | null;
-  /** Opens or shuts the upright sidebar: the same function every render, as the drags are made once. */
-  readonly foldUpright: (open: boolean, start: "tap" | "gesture") => void;
+  /** Opens or shuts the flat Duo sidebar: the same function every render, as the drags are made once. */
+  readonly requestFold: (open: boolean, start: "tap" | "gesture") => void;
   readonly noteSidebarDrag: (dragged: boolean) => void;
 }) {
   const { offset, width, reducedMotion, close } = props.motion;
@@ -262,7 +261,7 @@ export function PushRevealDrawer(props: {
 
   // Both extremes of the slide determine the page's stack and content widths.
   const folded = useSidebarFolded(split?.folds ?? null);
-  const target = split === null ? 0 : folded ? split.rest : split.sidebar;
+  const target = folded ? 0 : (split?.sidebar ?? 0);
   const fold = split?.fold ?? 0;
   const pageMargin = useLayoutMargin();
   // The crease's band stands in for the page's leading margin: its content starts at the band's end.
@@ -321,11 +320,9 @@ export function PushRevealDrawer(props: {
     SidebarTransition !== null &&
     moving &&
     dragsOn &&
-    props.rail === null &&
-    foldStart === "tap" &&
+    (foldStart === "tap" || waits) &&
     held.from !== null;
   const shut = useDerivedValue(() => folded);
-  const restAt = useDerivedValue(() => split?.rest ?? 0);
   const openAt = useDerivedValue(() => split?.sidebar ?? 0);
   const splitDragFrom = split?.drags ?? "none";
   const splitDrags = useDerivedValue(() => splitDragFrom);
@@ -334,8 +331,6 @@ export function PushRevealDrawer(props: {
     // Where the edge's motion heads, and where it last settled: the first of a slide's starts wins.
     const heading = makeMutable(Number.NaN);
     const settledAt = makeMutable(Number.NaN);
-    // Where the edge last rested before the motion under way: the toggle a second tap turns back.
-    const origin = makeMutable(Number.NaN);
     // A slide that waits for the chat taking Home's place to draw its rows.
     const pending = makeMutable(Number.NaN);
     const requested = makeMutable(false);
@@ -344,11 +339,11 @@ export function PushRevealDrawer(props: {
       setHeld((now) =>
         now.target === at ? { ...now, widest: at, narrowest: at, moving: false } : now,
       );
-    const requestFold = props.foldUpright;
+    const requestFold = props.requestFold;
     const noteSidebarDrag = props.noteSidebarDrag;
     const slideTo = (to: number, velocity: number) => {
       "worklet";
-      if (!Number.isNaN(settledAt.get())) origin.set(settledAt.get());
+
       heading.set(to);
       settledAt.set(Number.NaN);
       pending.set(Number.NaN);
@@ -390,7 +385,6 @@ export function PushRevealDrawer(props: {
       }
       // UIKit delivers a late display link during the rewrap, then one as it commits the
       // new layers. Start on the next refresh, unless a gesture or posture took over.
-      origin.set(from);
       heading.set(to);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -423,9 +417,8 @@ export function PushRevealDrawer(props: {
     // Where a released or cancelled drag settles, and the fold it asks for if it changed its mind.
     const releaseDrag = (velocity: number) => {
       "worklet";
-      const rest = restAt.get();
-      const open = drawerSettlesOpen(edge.get() - rest, velocity, openAt.get() - rest);
-      const to = open ? openAt.get() : rest;
+      const open = drawerSettlesOpen(edge.get(), velocity, openAt.get());
+      const to = open ? openAt.get() : 0;
       dragging.set(false);
       if (reduced.get()) {
         heading.set(to);
@@ -436,7 +429,7 @@ export function PushRevealDrawer(props: {
       }
       if (open !== requested.get()) runOnJS(requestFold)(open, "gesture");
     };
-    // Upright the page's edge follows a drag 1:1. The fold is asked for as it starts, so the page
+    // On the flat Duo the page's edge follows a drag 1:1. The fold is asked for as it starts, so the page
     // rewraps while the finger moves, and asked back if the release settles the other way. Every
     // way a drag ends (release, cancel, a detector going away) lets go of the edge.
     const pan = (on: "page" | "strip" | "sidebar") =>
@@ -460,7 +453,6 @@ export function PushRevealDrawer(props: {
           if (on === "sidebar") runOnJS(noteSidebarDrag)(true);
           dragging.set(true);
           cancelAnimation(edge);
-          if (!Number.isNaN(settledAt.get())) origin.set(settledAt.get());
           heading.set(Number.NaN);
           settledAt.set(Number.NaN);
           pending.set(Number.NaN);
@@ -472,10 +464,7 @@ export function PushRevealDrawer(props: {
         })
         .onUpdate((event) => {
           if (!dragging.get()) return;
-          const rest = restAt.get();
-          edge.set(
-            rest + drawerDragOffset(start.get() + event.translationX - rest, openAt.get() - rest),
-          );
+          edge.set(drawerDragOffset(start.get() + event.translationX, openAt.get()));
         })
         .onEnd((event) => {
           if (dragging.get()) releaseDrag(event.velocityX);
@@ -492,8 +481,8 @@ export function PushRevealDrawer(props: {
       .onEnd(() => {
         const to = heading.get();
         if (dragging.get() || Number.isNaN(to) || settledAt.get() === to) return;
-        const open = to === restAt.get();
-        slideTo(open ? openAt.get() : restAt.get(), 0);
+        const open = to === 0;
+        slideTo(open ? openAt.get() : 0, 0);
         runOnJS(requestFold)(open, "gesture");
       });
     const tapClose = Gesture.Tap().onEnd(() => {
@@ -506,18 +495,13 @@ export function PushRevealDrawer(props: {
       dragging,
       heading,
       settledAt,
-      origin,
       turnBack,
       pan,
       strip: Gesture.Exclusive(pan("strip"), tapClose),
-      stripBar: Gesture.Exclusive(
-        pan("strip"),
-        Gesture.Tap().onEnd(() => runOnJS(requestFold)(false, "tap")),
-      ),
     };
   });
   // Gesture Handler copies a replacement pan's callbacks onto the previously attached pan.
-  // Reusing that object after a fold would leave the upright page with the outer drawer's pan.
+  // Reusing that object after a fold would leave the unfolded page with the outer drawer's pan.
   const gestures = useMemo(
     () =>
       dragsOn
@@ -527,7 +511,7 @@ export function PushRevealDrawer(props: {
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the page's edge lives on the UI thread: the sidebar collapsing or expanding slides it to the sidebar's new width, a turn or the device folding puts it there at once
   useLayoutEffect(() => {
-    // Under Reduce Motion the edge moves at once and the sidebar cross-fades in place.
+    // Under Reduce Motion the page and sidebar move into place together.
     const slide = moving && !reducedMotion;
     const settled = moving && reducedMotion;
     const posture = !known;
@@ -575,31 +559,24 @@ export function PushRevealDrawer(props: {
       animations: { opacity: withTiming(0, { duration: 0 }) },
     };
   };
-  // Upright the strip of page the sidebar pushed aside closes it: placed wherever the edge stands
+  // On the flat Duo the strip of page the sidebar pushed aside closes it: placed wherever the edge stands
   // aside or a drag holds it, so the detector a drag starts on stays for the whole drag (a fold
   // asked for as it starts would otherwise unmount it under the finger), and off the page at rest.
-  const { dragging, heading, settledAt, origin } = slider;
+  const { dragging, heading, settledAt } = slider;
   const stripLive = () => {
     "worklet";
-    return dragging.get() || edge.get() > restAt.get() + 0.5;
+    return dragging.get() || edge.get() > 0.5;
   };
   const stripStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: stripLive() ? edge.get() : shellWidth + under }],
-  }));
-  const toggleEnd = split ? split.toggle.left + MatterSpace.hit : 0;
-  const stripBarStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: stripLive() ? edge.get() + toggleEnd : shellWidth + under }],
   }));
   // While the edge slides, where the toggle was as it began: a second tap there turns it back.
   const toggleLeft = split?.toggle.left ?? 0;
   const toggleSpotStyle = useAnimatedStyle(() => {
     const to = heading.get();
     const sliding = !dragging.get() && !Number.isNaN(to) && settledAt.get() !== to;
-    const from = origin.get();
     return {
-      transform: [
-        { translateX: sliding && !Number.isNaN(from) ? from + toggleLeft : -2 * MatterSpace.hit },
-      ],
+      transform: [{ translateX: sliding ? toggleLeft : -2 * MatterSpace.hit }],
     };
   });
 
@@ -640,6 +617,9 @@ export function PushRevealDrawer(props: {
   // in from the leading edge, or fades in.
   const away = -(paneWidth + leading);
   const drawerStyle = useAnimatedStyle(() => {
+    if (dragsOn) {
+      return { opacity: 1, transform: [{ translateX: edge.get() - paneWidth }] };
+    }
     if (splitting) {
       const shown = sidebarIn.get();
       return reducedMotion
@@ -652,30 +632,28 @@ export function PushRevealDrawer(props: {
       transform: [{ translateX: open ? 0 : away }],
     };
   });
-  // Upright the page can move without layout. Beside a vertical bar UIKit needs the
-  // untransformed frame of the stack to keep its items in the bar.
-  const push = dragsOn && props.rail === null;
-  const pageStyle = useAnimatedStyle(() =>
-    push
-      ? { left: 0, transform: [{ translateX: edge.get() }] }
-      : splitting
-        ? { left: edge.get(), transform: [{ translateX: 0 }] }
-        : { left: -before, transform: [{ translateX: slides ? offset.get() : 0 }] },
-  );
+  // A transform on the stack detaches UIKit's right bar. Keep its full frame even
+  // at rest: rebasing the transform after the stack shrinks takes a second frame.
+  const anchored = dragsOn && props.rail !== null;
+  const pushStack = dragsOn && !anchored;
+  const pageLeft = splitting ? (dragsOn ? 0 : narrowest) : -before;
+  const pageStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pushStack ? edge.get() : slides ? offset.get() : 0 }],
+  }));
   const edgeStyle = useAnimatedStyle(() => ({ opacity: slides && offset.get() > 0 ? 1 : 0 }));
   // Beside the sidebar the page's screens keep the width the narrowest sidebar leaves them while
   // the edge slides, so they only move: the Duo's bar keeps the page's items only while nothing
   // clips, covers or falls short of its edge, and a width changing every frame lays every row out.
-  const stackWidth = shellWidth - narrowest - pageFold + under;
+  const stackWidth = shellWidth - (anchored ? 0 : narrowest) - pageFold + under;
   const visible = useDerivedValue(() => shellWidth - edge.get() - pageFold);
   const pageContent =
-    splitting && held.known
+    splitting && (held.known || anchored)
       ? {
           width: shellWidth - target - pageFold,
           sliding: moving,
           narrowest: shellWidth - widest - pageFold,
           visible,
-          push,
+          contentEdge: anchored ? edge : null,
           pickEdge: waits ? edge : null,
           reflow:
             dragsOn && !reducedMotion && !waits
@@ -801,7 +779,7 @@ export function PushRevealDrawer(props: {
       ) : null}
       <GestureDetector gesture={gestures.sidebar}>
         <Animated.View
-          style={[styles.drawer, { width: paneWidth }, drawerStyle]}
+          style={[styles.drawer, { width: paneWidth, zIndex: dragsOn ? 1 : 0 }, drawerStyle]}
           accessibilityElementsHidden={drawerHidden}
           importantForAccessibility={drawerHidden ? "no-hide-descendants" : "auto"}
           onAccessibilityEscape={splitting || overlaying ? undefined : close}
@@ -817,7 +795,7 @@ export function PushRevealDrawer(props: {
           style={[
             styles.page,
             styles.continuous,
-            { right: -under, borderRadius: radius, boxShadow: palette.pageShadow },
+            { left: pageLeft, right: -under, borderRadius: radius, boxShadow: palette.pageShadow },
             pageStyle,
           ]}
         />
@@ -829,6 +807,7 @@ export function PushRevealDrawer(props: {
             styles.clip,
             styles.continuous,
             {
+              left: pageLeft,
               right: -under,
               bottom: relayout ? StyleSheet.hairlineWidth : 0,
               borderRadius: radius,
@@ -857,7 +836,7 @@ export function PushRevealDrawer(props: {
               </PageContentWidthContext>
             </NativeColumnSlidingContext>
           </View>
-          {split?.line ? (
+          {split?.line && !dragsOn ? (
             // Over the content, which would cover a border.
             <View
               pointerEvents="none"
@@ -923,42 +902,25 @@ export function PushRevealDrawer(props: {
         </GestureDetector>
       ) : null}
       {dragsOn && splitMotion ? (
-        // Upright, the page the sidebar pushed aside takes its touches as the drawer's strip does:
+        // On the flat Duo, the page the sidebar pushed aside takes its touches as the drawer's strip does:
         // a drag closes it following the finger, and a tap closes it.
         // The toggle stays out of it, so it shows its own press as it closes the sidebar.
-        <>
-          <GestureDetector gesture={slider.strip}>
-            <Animated.View
-              style={[
-                styles.strip,
-                { left: 0, right: -under, top: split ? split.toggle.top + MatterSpace.hit : 0 },
-                stripStyle,
-              ]}
-              accessible={splitStrip}
-              accessibilityElementsHidden={!splitStrip}
-              importantForAccessibility={splitStrip ? "auto" : "no-hide-descendants"}
-              accessibilityRole="button"
-              accessibilityLabel={props.closeLabel}
-              onAccessibilityTap={splitMotion.close}
-            />
-          </GestureDetector>
-          <GestureDetector gesture={slider.stripBar}>
-            <Animated.View
-              style={[
-                styles.strip,
-                {
-                  right: -under,
-                  left: 0,
-                  bottom: undefined,
-                  height: split ? split.toggle.top + MatterSpace.hit : 0,
-                },
-                stripBarStyle,
-              ]}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            />
-          </GestureDetector>
-        </>
+        <GestureDetector gesture={slider.strip}>
+          <Animated.View
+            style={[styles.strip, { left: 0, right: 0, top: 0 }, stripStyle]}
+            accessible={splitStrip}
+            accessibilityElementsHidden={!splitStrip}
+            importantForAccessibility={splitStrip ? "auto" : "no-hide-descendants"}
+            accessibilityRole="button"
+            accessibilityLabel={props.closeLabel}
+            onAccessibilityTap={splitMotion.close}
+          />
+        </GestureDetector>
+      ) : null}
+      {splitMotion && split ? (
+        <View style={[styles.toggleSpot, { left: split.toggle.left, top: split.toggle.top }]}>
+          <MenuDisc drawer={splitMotion} shown sidebar />
+        </View>
       ) : null}
       {dragsOn && split ? (
         // A second tap where the toggle was as the slide began turns the fold back, as the toggle
@@ -1025,7 +987,13 @@ const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: "black" },
   overlay: { borderRightWidth: StyleSheet.hairlineWidth },
   railCover: { position: "absolute", top: 0, bottom: 0 },
-  toggleSpot: { position: "absolute", left: 0, width: MatterSpace.hit, height: MatterSpace.hit },
+  toggleSpot: {
+    position: "absolute",
+    zIndex: 2,
+    left: 0,
+    width: MatterSpace.hit,
+    height: MatterSpace.hit,
+  },
   probe: { position: "absolute", top: 0, left: 0, width: 1, height: 1, opacity: 0 },
   leadGround: {
     position: "absolute",

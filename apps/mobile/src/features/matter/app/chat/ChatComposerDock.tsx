@@ -45,7 +45,7 @@ import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
 import { LiveCallLane } from "../phone/LiveCallLane";
-import { PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
+import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useMatterMotion } from "./chatMotion";
@@ -117,7 +117,10 @@ export function ChatComposerDock(props: {
   const { reduced } = useMatterMotion();
   const windowHeight = useWindowDimensions().height;
   // The card keeps to the transcript's column on a page wider than it (the Duo's inner display).
-  const composerColumn = { width: "100%", maxWidth: PAGE_COLUMN + 2 * useLayoutMargin() } as const;
+  const composerColumn = {
+    width: "100%",
+    maxWidth: useChatColumn() + 2 * useLayoutMargin(),
+  } as const;
   // Beside the bar the card starts or ends on it, as the transcript does.
   const reach = useBarReach();
   const composerBottomInset = useComposerBottomInset();

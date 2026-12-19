@@ -85,7 +85,7 @@ function needsInk(dark: boolean): string {
   return dark ? "#FFBE38" : "#9A5200";
 }
 /** The selection pill's fill: a step stronger in light, so it reads on the sidebar there too. */
-function useSelectionFill() {
+export function useSelectionFill() {
   return useColorScheme() === "dark" ? SELECTED_DARK : SELECTED_LIGHT;
 }
 
@@ -656,7 +656,74 @@ function previewInk(entry: DrawerChat, dark: boolean, tint: string): ColorValue 
   return undefined;
 }
 
+export const conversationRow = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 10,
+  minHeight: 64,
+  paddingVertical: 10,
+  paddingHorizontal: 10,
+  marginHorizontal: 10,
+  borderRadius: 16,
+  borderCurve: "continuous",
+} as const;
+
+export function ConversationContent(props: {
+  title: string;
+  preview: string;
+  time: ChatRowTime | null;
+  unread?: boolean;
+  avatar: ReactNode;
+  status?: ReactNode;
+  badge?: ReactNode;
+  detailColor?: ColorValue | undefined;
+}) {
+  const stacked = useAccessibilityTextSize();
+  const time = useChatRowTimeText(props.time);
+  const muted = useColorScheme() === "dark" ? "#BEBEC6" : "#54545D";
+  const meta = (
+    <>
+      {props.badge}
+      {time ? (
+        <MText variant="caption1" tabular numberOfLines={1} style={{ color: muted }}>
+          {time}
+        </MText>
+      ) : null}
+    </>
+  );
+  return (
+    <>
+      <View>
+        {props.avatar}
+        <View style={{ position: "absolute", bottom: 0, right: -1 }}>{props.status}</View>
+      </View>
+      <View style={styles.body}>
+        <View style={styles.titleLine}>
+          <MText
+            variant="subheadline"
+            weight={props.unread ? "700" : "600"}
+            numberOfLines={stacked ? 3 : 1}
+            style={[styles.label, { fontSize: 16 }]}
+          >
+            {props.title}
+          </MText>
+          {!stacked ? meta : null}
+        </View>
+        <MText
+          variant="footnote"
+          numberOfLines={stacked ? 3 : 1}
+          style={{ color: props.detailColor ?? muted, marginTop: 3 }}
+        >
+          {props.preview}
+        </MText>
+        {stacked ? <View style={styles.stackedMeta}>{meta}</View> : null}
+      </View>
+    </>
+  );
+}
+
 function DrawerChatRowView(props: {
+  readonly messenger?: boolean;
   readonly outline?: boolean;
   readonly entry: DrawerChat;
   readonly selected: boolean;
@@ -732,12 +799,16 @@ function DrawerChatRowView(props: {
         if (!props.selecting) preloadChat(item.ref);
       }}
       onPress={() => props.onOpen(props.entry)}
-      style={[
-        styles.chatRow,
-        oneLine ? styles.chatRowOneLine : props.outline ? styles.outlineRow : null,
-        oneLine && styles.oneLine,
-        { marginHorizontal: margin, paddingRight: props.edge - margin - TRAILING_INK },
-      ]}
+      style={
+        props.messenger
+          ? conversationRow
+          : [
+              styles.chatRow,
+              oneLine ? styles.chatRowOneLine : props.outline ? styles.outlineRow : null,
+              oneLine && styles.oneLine,
+              { marginHorizontal: margin, paddingRight: props.edge - margin - TRAILING_INK },
+            ]
+      }
     >
       {({ pressed }) => (
         <>
@@ -745,6 +816,7 @@ function DrawerChatRowView(props: {
             <View
               style={[
                 styles.chatPill,
+                props.messenger && { borderRadius: 16 },
                 props.outline && { left: pillLeft, top: 1.5, bottom: 1.5, borderRadius: 10 },
                 {
                   backgroundColor: pressed || !props.selected ? PRESSED : selectedFill,
@@ -760,7 +832,7 @@ function DrawerChatRowView(props: {
                 color={props.selected ? "blue" : "secondaryInk"}
               />
             </View>
-          ) : props.outline ? (
+          ) : props.messenger ? null : props.outline ? (
             <>
               <View
                 pointerEvents="none"
@@ -797,60 +869,80 @@ function DrawerChatRowView(props: {
               </View>
             </>
           )}
-          {tiled && !props.selecting ? (
-            <View style={stacked ? styles.rowTileTop : styles.rowTile}>
-              <ChatTile project={props.project} size={tile} />
-            </View>
-          ) : null}
-          <View style={styles.body}>
-            <View style={styles.titleLine}>
-              {/* Semibold for the active open chat or unread chats so both scan immediately. */}
-              <MText
-                variant={props.outline ? "footnote" : "subheadline"}
-                weight={activeSelected || item.unread ? "600" : "400"}
-                numberOfLines={stacked ? 3 : 1}
-                style={[
-                  styles.label,
-                  props.outline ? styles.outlineTitle : styles.recentTitle,
-                  nested && !activeSelected && { color: MatterColors.secondaryLabel },
-                  item.orchestrator === true && styles.titleHug,
-                ]}
-              >
-                {item.title}
-              </MText>
-              {item.orchestrator === true ? (
+          {props.messenger ? (
+            <ConversationContent
+              title={item.title}
+              preview={preview ?? props.project?.title ?? gt`No Project`}
+              time={props.entry.time}
+              unread={item.unread}
+              avatar={<ChatTile project={props.project} size={42} round />}
+              status={<ChatStatusMark entry={props.entry} size={10} />}
+              badge={
                 <>
-                  <OrchestrateMark />
-                  <View style={styles.titleFill} />
+                  {item.orchestrator ? <OrchestrateMark /> : null}
+                  {subagentPill}
                 </>
+              }
+              detailColor={detailColor}
+            />
+          ) : (
+            <>
+              {tiled && !props.selecting ? (
+                <View style={stacked ? styles.rowTileTop : styles.rowTile}>
+                  <ChatTile project={props.project} size={tile} />
+                </View>
               ) : null}
-              {!stacked && subagentPill ? subagentPill : null}
-              {stacked || timedDetail ? null : timeText}
-            </View>
-            {preview === null ? null : (
-              <View style={timedDetail ? styles.detailLine : undefined}>
-                <MText
-                  style={[
-                    timedDetail ? styles.label : undefined,
-                    detailColor ? { color: detailColor } : undefined,
-                  ]}
-                  variant="caption1"
-                  color="secondaryLabel"
-                  numberOfLines={stacked ? 3 : 1}
-                >
-                  {preview}
-                </MText>
-                {timedDetail ? timeText : null}
+              <View style={styles.body}>
+                <View style={styles.titleLine}>
+                  {/* Semibold for the active open chat or unread chats so both scan immediately. */}
+                  <MText
+                    variant={props.outline ? "footnote" : "subheadline"}
+                    weight={activeSelected || item.unread ? "600" : "400"}
+                    numberOfLines={stacked ? 3 : 1}
+                    style={[
+                      styles.label,
+                      props.outline ? styles.outlineTitle : styles.recentTitle,
+                      nested && !activeSelected && { color: MatterColors.secondaryLabel },
+                      item.orchestrator === true && styles.titleHug,
+                    ]}
+                  >
+                    {item.title}
+                  </MText>
+                  {item.orchestrator === true ? (
+                    <>
+                      <OrchestrateMark />
+                      <View style={styles.titleFill} />
+                    </>
+                  ) : null}
+                  {!stacked && subagentPill ? subagentPill : null}
+                  {stacked || timedDetail ? null : timeText}
+                </View>
+                {preview === null ? null : (
+                  <View style={timedDetail ? styles.detailLine : undefined}>
+                    <MText
+                      style={[
+                        timedDetail ? styles.label : undefined,
+                        detailColor ? { color: detailColor } : undefined,
+                      ]}
+                      variant="caption1"
+                      color="secondaryLabel"
+                      numberOfLines={stacked ? 3 : 1}
+                    >
+                      {preview}
+                    </MText>
+                    {timedDetail ? timeText : null}
+                  </View>
+                )}
+                {/* At accessibility sizes the badge and time take their own line so titles keep width. */}
+                {stacked && (subagentPill || timeText) ? (
+                  <View style={styles.stackedMeta}>
+                    {subagentPill}
+                    {timeText}
+                  </View>
+                ) : null}
               </View>
-            )}
-            {/* At accessibility sizes the badge and time take their own line so titles keep width. */}
-            {stacked && (subagentPill || timeText) ? (
-              <View style={styles.stackedMeta}>
-                {subagentPill}
-                {timeText}
-              </View>
-            ) : null}
-          </View>
+            </>
+          )}
         </>
       )}
     </Pressable>

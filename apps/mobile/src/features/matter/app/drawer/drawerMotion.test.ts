@@ -116,6 +116,9 @@ describe("withTapSpring", () => {
     expect(spring.current).toBe(0);
     spring.onFrame(spring, 1033);
     expect(spring.current / 290).toBeCloseTo(0.037, 2);
+    spring.onStart(spring, 0, 1000, undefined);
+    spring.onFrame(spring, 1000 + 1000 / 120);
+    expect(spring.current / 290).toBeCloseTo(0.0106, 3);
   });
 
   it("absorbs a single early sidebar mount stall (frame 1 or frame 2) and follows wall time after", () => {

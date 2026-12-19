@@ -22,6 +22,8 @@ import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { useBarInset } from "../../../../components/ui/useBarInset";
 import { IOS_NAV_BAR_HEIGHT } from "../../../../lib/layoutMetrics";
+import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
+import { usePageSlideShift } from "../navigation/PageSlideLayout";
 import { useHomeNavigation } from "../navigation/homeNavigation";
 
 export function useSideStatusBar() {
@@ -48,8 +50,10 @@ export function RailChatTitle(props: {
   const travel = useSharedValue(0);
   const margin = useLayoutMargin();
   const top = Math.max(14, useBarInset() - IOS_NAV_BAR_HEIGHT);
-  // Home's chats centre the title, as Grok Bot's do.
-  const centred = useHomeNavigation();
+  const split = use(ShellChromeContext)?.sidebarFold != null;
+  const slide = use(PageContentWidthContext);
+  const shift = usePageSlideShift(0);
+  const centred = useHomeNavigation() || split;
   useAnimatedReaction(
     () => ({
       y: Math.max(0, end?.scrollY.get() ?? 0),
@@ -79,7 +83,10 @@ export function RailChatTitle(props: {
   const motion = useAnimatedStyle(() => {
     const hide = !reader && hidden.get();
     return {
-      transform: [{ translateY: withTiming(hide ? -top - 64 : 0, { duration: hide ? 145 : 185 }) }],
+      transform: [
+        { translateX: split ? shift.get() : 0 },
+        { translateY: withTiming(hide ? -top - 64 : 0, { duration: hide ? 145 : 185 }) },
+      ],
     };
   });
   if (!shell?.title) return null;
@@ -98,7 +105,13 @@ export function RailChatTitle(props: {
           accessibilityRole="button"
           accessibilityLabel={shell.title}
           hitSlop={4}
-          style={centred ? styles.centredTitle : undefined}
+          style={
+            split && slide?.sliding
+              ? { maxWidth: slide.narrowest * 0.7 }
+              : centred
+                ? styles.centredTitle
+                : undefined
+          }
           onPress={() => {
             Keyboard.dismiss();
             navigation.navigate(

@@ -16,29 +16,18 @@ export function pageSlideLayout({ children }: { readonly children: ReactElement 
 
 function PageSlideLayout({ children }: { readonly children: ReactElement }) {
   const slide = use(PageContentWidthContext);
-  const sliding = slide?.sliding === true && !slide.push;
-  const visible = slide?.visible;
-  // The part of the page left of the bar; what lies past its leading edge is under the sidebar.
-  const clip = useAnimatedStyle(() =>
-    sliding && visible !== undefined ? { width: visible.get() } : { width: "100%" },
-  );
-  const width = slide?.width ?? 0;
-  // Only the content moves: a transform on the page itself would drop the bar's items. It stays
-  // attached at rest, so a slide a posture change cuts short writes its 0: Reanimated leaves a
-  // detached style's last value on the view.
+  const edge = slide?.contentEdge;
   const ride = useAnimatedStyle(() => ({
-    transform: [{ translateX: sliding && visible !== undefined ? width - visible.get() : 0 }],
+    transform: [{ translateX: edge?.get() ?? 0 }],
   }));
-  // Upright the window itself clips the page. Nothing inside it needs per-frame layout.
-  const pushed = slide?.sliding && slide.push;
   return (
-    <Animated.View style={[styles.fill, sliding ? styles.clip : null, clip]}>
+    <Animated.View style={[styles.fill, edge ? styles.clip : null]}>
       <Animated.View
-        style={
-          sliding
-            ? [styles.trailing, { width }, ride]
-            : [styles.fill, pushed ? { width } : null, ride]
-        }
+        style={[
+          styles.fill,
+          slide && (slide.sliding || edge) ? { width: slide.width } : null,
+          ride,
+        ]}
       >
         {children}
       </Animated.View>
@@ -99,5 +88,4 @@ export function usePageSlideStretch(maxWidth: number) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   clip: { overflow: "hidden" },
-  trailing: { position: "absolute", top: 0, bottom: 0, right: 0 },
 });

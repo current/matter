@@ -15,7 +15,6 @@ import {
 import {
   duoSpread,
   matterShellLayout,
-  SIDEBAR_RAIL_WIDTH,
   tabletopCrease,
   tabletopDeck,
   type ShellLayout,
@@ -75,7 +74,7 @@ export function useDuoSpread() {
 
 function pageWidthOf(chrome: ShellChrome | null, mode: SidebarMode, width: number): number {
   if (!chrome || mode === "drawer" || mode === "shut") return width;
-  return width - (mode === "rail" ? SIDEBAR_RAIL_WIDTH : chrome.sidebarWidth);
+  return width - chrome.sidebarWidth;
 }
 
 /**

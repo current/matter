@@ -1,7 +1,11 @@
 import { GlassView } from "expo-glass-effect";
 import type { ReactNode } from "react";
 import { StyleSheet, useColorScheme, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassSurface, useGlassEffect } from "./GlassSurface";
@@ -85,10 +89,22 @@ export function GlassLayer(props: {
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
   const stretch = props.stretch;
-  // Only the material's own leaf takes the new width each frame; nothing inside it lays out.
-  const reach = useAnimatedStyle(() => ({ right: stretch ? -stretch.get() : 0 }));
+  const width = useSharedValue(0);
+  const reach = useAnimatedStyle(() => {
+    const delta = stretch?.get() ?? 0;
+    const base = width.get();
+    return {
+      transform: [
+        { translateX: delta / 2 },
+        { scaleX: base > 0 ? Math.max(0, 1 + delta / base) : 1 },
+      ],
+    };
+  });
   return (
-    <View style={[shape, stretch ? null : { boxShadow: edge.shadow }, props.style]}>
+    <View
+      onLayout={stretch ? (event) => width.set(event.nativeEvent.layout.width) : undefined}
+      style={[shape, stretch ? null : { boxShadow: edge.shadow }, props.style]}
+    >
       <Animated.View
         key={glass.key}
         pointerEvents="none"

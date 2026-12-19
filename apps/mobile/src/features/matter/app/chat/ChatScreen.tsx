@@ -130,7 +130,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     environmentId: EnvironmentId.make(props.chat.environmentId),
     threadId: ThreadId.make(props.chat.threadId),
   };
-  const zen = use(ShellChromeContext)?.zen;
+  const chrome = use(ShellChromeContext);
+  const zen = chrome?.zen;
   const focused = useIsFocused();
   const speechPrefix = `${thread.environmentId}:${thread.threadId}:`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Speech belongs to the focused chat and can outlive its screen.
@@ -292,7 +293,11 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             <ChatFocusedReplyBackdrop
               threadKey={scopedThreadKey(thread.environmentId, thread.threadId)}
             />
-            {!sideStatusBar ? <ChatHeaderEdge statusOnly={capsuleBar} /> : null}
+            {capsuleBar && chrome?.sidebarFold ? (
+              <ChatHeaderEdge height={chrome.barTop + 44} />
+            ) : !sideStatusBar ? (
+              <ChatHeaderEdge statusOnly={capsuleBar} />
+            ) : null}
             {deck > 0 ? (
               <ChatDeckBar
                 chat={props.chat}

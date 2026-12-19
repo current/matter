@@ -114,6 +114,7 @@ import { chatWorkLabel } from "./chatWorkLabel";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { useSentBubbleColor } from "../ui/messageBubbleColor";
 import { MatterColors, MatterSpace, useMatterTintBubble } from "../ui/tokens";
 
@@ -126,8 +127,10 @@ const BOT_BUBBLE_TRAILING = 24;
 const BOT_BUBBLE_MAX = 400;
 
 /** At accessibility sizes a bot chat's bubbles take the column, or a line would hold a word. */
-function botBubbleMax(fontScale: number): number {
-  return fontScale > ACCESSIBILITY_FONT_SCALE ? Number.POSITIVE_INFINITY : BOT_BUBBLE_MAX;
+function useBotBubbleMax(fontScale: number): number {
+  const metrics = useNativeLayoutMetrics();
+  if (fontScale > ACCESSIBILITY_FONT_SCALE) return Number.POSITIVE_INFINITY;
+  return metrics?.hasHinge && Math.min(metrics.width, metrics.height) >= 600 ? 640 : BOT_BUBBLE_MAX;
 }
 
 const NO_TEXT_ATOM = Atom.make<string | null>(null);
@@ -138,6 +141,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
   const { margin, columnWidth, environmentId, threadId } = useChatTranscript();
   const bot = useBotChat();
   const { fontScale } = useWindowDimensions();
+  const maximum = useBotBubbleMax(fontScale);
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
   // A bot's lines and steps start past its avatar column, on its bubbles' edge.
@@ -239,7 +243,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                       120,
                       Math.min(
                         columnWidth - (bot.direct ? 0 : BOT_GUTTER) - BOT_BUBBLE_TRAILING,
-                        botBubbleMax(fontScale),
+                        maximum,
                       ) -
                         2 * BOT_BUBBLE_INSET_X,
                     ),
@@ -360,9 +364,10 @@ function ChatUserRow(props: {
   const preference = useSentBubbleColor();
   const fill = (sender === null ? preference : null) ?? (botChat ? tintBubble : null);
   const insetX = botChat ? BOT_BUBBLE_INSET_X : BUBBLE_INSET_X;
+  const maximum = useBotBubbleMax(fontScale);
   const bubbleWidth = Math.min(
     Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION),
-    botChat ? botBubbleMax(fontScale) : Number.POSITIVE_INFINITY,
+    botChat ? maximum : Number.POSITIVE_INFINITY,
   );
   const long =
     bubbleText.length > BUBBLE_FOLD_CHARS || bubbleText.split("\n").length > BUBBLE_FOLD_LINES;

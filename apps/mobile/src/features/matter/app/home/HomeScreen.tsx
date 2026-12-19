@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { useGT } from "gt-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   KeyboardController,
   KeyboardStickyView,
@@ -59,9 +59,14 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { PageContentWidthContext, useShellChrome } from "../navigation/shellChrome";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { TabletopDeck, useTabletopPad } from "../navigation/TabletopDeck";
-import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
+import {
+  usePageBarCapacity,
+  useTabletopDeck,
+  useShellLayout,
+  usePageWidth,
+} from "../navigation/useShellLayout";
 import { withSteadyClock } from "../ui/steadyClock";
-import { MatterSpace, PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
+import { MatterSpace, useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 import { shouldHandOffHomeComposerFocus } from "./homeOpening";
@@ -179,7 +184,7 @@ export function HomeScreen() {
   // would rebuild the native bar a second time on the first moving frames.
   const current = shown === null ? null : chatBar?.key === shown ? chatBar : chatBars.get(shown);
   const compact = current?.compact;
-  const bar =
+  const bar: NativeStackNavigationOptions =
     shown === null || opening === null || (leave !== null && !leave.fading)
       ? { ...HOME_BAR, contentStyle: { backgroundColor: ground } }
       : !current
@@ -187,6 +192,24 @@ export function HomeScreen() {
         : compact && compact.count > capacity
           ? { ...current.options, unstable_headerRightItems: () => compact.items }
           : current.options;
+  // The native title centres on the navigation controller. The capsule tracks the visible pane.
+  const layout = useShellLayout();
+  const title =
+    chrome.sidebarFold && typeof bar.headerTitle === "function" ? bar.headerTitle : null;
+  const slide = use(PageContentWidthContext);
+  const edge = slide?.contentEdge;
+  const visible = slide?.visible;
+  const pageWidth = usePageWidth();
+  const windowWidth = useWindowDimensions().width;
+  // Upright the clock, Island and More occupy the trailing end even on the narrow page.
+  const reserve = layout.statusBand ? 204 : 0;
+  const titleWidth = Math.min(320, windowWidth - chrome.sidebarWidth - reserve - 2 * margin);
+  const titleStyle = useAnimatedStyle(() => {
+    if (!reserve) return { transform: [{ translateX: (edge?.get() ?? 0) / 2 }] };
+    const width = visible?.get() ?? pageWidth;
+    const centre = Math.min(width / 2, width - reserve - titleWidth / 2);
+    return { transform: [{ translateX: centre - windowWidth / 2 }] };
+  });
   const setPageBar = (
     chat: ChatParams,
     options: NativeStackNavigationOptions,
@@ -210,11 +233,32 @@ export function HomeScreen() {
             }}
           >
             <HomeStack.Navigator screenLayout={pageSlideLayout}>
-              <HomeStack.Screen name="Home" component={HomeContent} options={bar} />
+              <HomeStack.Screen
+                name="Home"
+                component={HomeContent}
+                options={title ? { ...bar, headerTitle: "", title: "" } : bar}
+              />
             </HomeStack.Navigator>
           </HomeLeaveContext>
         </PageChatBarContext>
       </WindowTopInset>
+      {title ? (
+        <Animated.View
+          pointerEvents="box-none"
+          style={[
+            styles.menu,
+            {
+              top: chrome.barTop,
+              left: 0,
+              width: windowWidth - layout.railWidth,
+              alignItems: "center",
+            },
+            titleStyle,
+          ]}
+        >
+          <View style={{ maxWidth: titleWidth }}>{title({ children: bar.title ?? "" })}</View>
+        </Animated.View>
+      ) : null}
       {disc ? (
         // Over the bar, as a section's disc is: an RN view inside the bar doesn't keep a tap from
         // it. A chat's bar keeps room for it (`useChatHeader`).
@@ -465,7 +509,7 @@ function HomePage() {
 
   // The chat's own column and reach to the Duo's bar, so the card holds still as a chat takes
   // Home's place.
-  const column = PAGE_COLUMN + 2 * useLayoutMargin();
+  const column = useChatColumn() + 2 * useLayoutMargin();
   const reach = useBarReach();
   const greetingShift = usePageSlideShift(0);
   const composerShift = usePageSlideShift(column);
