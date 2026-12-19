@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSlideShift } from "../navigation/PageSlideLayout";
 import { useShellChrome } from "../navigation/shellChrome";
 import { useTabletopDeck } from "../navigation/useShellLayout";
+import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { withSteadyClock } from "../ui/steadyClock";
 import { MatterColors } from "../ui/tokens";
@@ -49,7 +50,7 @@ function arriving({ targetWidth }: EntryAnimationsValues) {
     initialValues: { transform: [{ translateX: targetWidth }], borderRadius: 46 },
     animations: {
       transform: [{ translateX: withTiming(0, { duration: PUSH, easing: curve }) }],
-      borderRadius: withTiming(0, { duration: PUSH, easing: Easing.in(Easing.cubic) }),
+      borderRadius: withTiming(0, { duration: PUSH, easing: MATTER_EASE_OUT }),
     },
   };
 }
@@ -64,8 +65,8 @@ function leaving({ currentWidth }: ExitAnimationsValues) {
     },
   };
 }
-const dissolveIn = FadeIn.duration(150).reduceMotion(ReduceMotion.Never);
-const dissolveOut = FadeOut.duration(130).reduceMotion(ReduceMotion.Never);
+const dissolveIn = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+const dissolveOut = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 
 /** A full chat keeps its own safe areas, keyboard dock, and native header. */
 export function ZenChatPage({ children }: { readonly children: ReactNode }) {
@@ -74,8 +75,8 @@ export function ZenChatPage({ children }: { readonly children: ReactNode }) {
     <Animated.View
       accessibilityViewIsModal
       style={[styles.page, styles.chat]}
-      entering={reduced ? undefined : arriving}
-      exiting={reduced ? undefined : leaving}
+      entering={reduced ? dissolveIn : arriving}
+      exiting={reduced ? dissolveOut : leaving}
     >
       {children}
     </Animated.View>

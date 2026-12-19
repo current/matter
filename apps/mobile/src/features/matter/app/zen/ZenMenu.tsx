@@ -5,17 +5,61 @@ import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
+  ReduceMotion,
   useReducedMotion,
-  ZoomIn,
-  ZoomOut,
+  withDelay,
+  withTiming,
+  type EntryExitAnimationFunction,
 } from "react-native-reanimated";
 
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
+import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useAccessibilityTextSize } from "../ui/tokens";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { INSET, pageStyles, paper, tile, ZenTool } from "./ZenPage";
+
+const OVERLAY_IN = FadeIn.duration(130).reduceMotion(ReduceMotion.Never);
+const OVERLAY_OUT = FadeOut.duration(140).reduceMotion(ReduceMotion.Never);
+const CHOICE_REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+const CHOICE_REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(
+  ReduceMotion.Never,
+);
+
+function choiceEntering(delayMs: number): EntryExitAnimationFunction {
+  return () => {
+    "worklet";
+    const timing = {
+      duration: 215,
+      easing: MATTER_EASE_OUT,
+      reduceMotion: ReduceMotion.Never,
+    };
+    return {
+      initialValues: { opacity: 0, transform: [{ scale: 0.85 }] },
+      animations: {
+        opacity: withDelay(delayMs, withTiming(1, timing), ReduceMotion.Never),
+        transform: [{ scale: withDelay(delayMs, withTiming(1, timing), ReduceMotion.Never) }],
+      },
+    };
+  };
+}
+
+const CHOICE_OUT: EntryExitAnimationFunction = () => {
+  "worklet";
+  const timing = {
+    duration: 140,
+    easing: MATTER_EASE_OUT,
+    reduceMotion: ReduceMotion.Never,
+  };
+  return {
+    initialValues: { opacity: 1, transform: [{ scale: 1 }] },
+    animations: {
+      opacity: withTiming(0, timing),
+      transform: [{ scale: withTiming(0.85, timing) }],
+    },
+  };
+};
 
 export type ZenSort = "recent" | "name";
 
@@ -124,8 +168,8 @@ export function ZenMenu(props: {
       style={styles.overlay}
       accessibilityViewIsModal
       onAccessibilityEscape={close}
-      entering={FadeIn.duration(130)}
-      exiting={FadeOut.duration(140)}
+      entering={OVERLAY_IN}
+      exiting={OVERLAY_OUT}
     >
       <Pressable
         accessible={false}
@@ -136,10 +180,8 @@ export function ZenMenu(props: {
         {items.map((choice, index) => (
           <Animated.View
             key={choice.id}
-            entering={
-              reduced ? undefined : ZoomIn.duration(215).delay((items.length - index - 1) * 45)
-            }
-            exiting={reduced ? undefined : ZoomOut.duration(140)}
+            entering={reduced ? CHOICE_REDUCED_IN : choiceEntering((items.length - index - 1) * 45)}
+            exiting={reduced ? CHOICE_REDUCED_OUT : CHOICE_OUT}
             style={styles.pivot}
           >
             <Pressable

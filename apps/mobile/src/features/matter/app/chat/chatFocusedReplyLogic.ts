@@ -5,7 +5,11 @@ import {
 import type { ResponseContextRecord } from "@t3tools/contracts";
 
 /** Horizontal drag distance (pt) past which releasing starts a focused reply. */
-export const SWIPE_REPLY_THRESHOLD = 52;
+export const SWIPE_REPLY_ARM = 52;
+/** Horizontal drag distance (pt) below which an armed swipe disarms (hysteresis against jitter). */
+export const SWIPE_REPLY_DISARM = 44;
+/** Backwards-compatible alias for the arm threshold. */
+export const SWIPE_REPLY_THRESHOLD = SWIPE_REPLY_ARM;
 /** Maximum visual horizontal offset (pt) a message slides while swiping to reply. */
 export const SWIPE_REPLY_MAX_OFFSET = 68;
 
@@ -16,7 +20,7 @@ export const SWIPE_REPLY_MAX_OFFSET = 68;
 export function swipeReplyOffset(translationX: number): number {
   "worklet";
   if (translationX <= 0) return 0;
-  const knee = SWIPE_REPLY_THRESHOLD * 0.5;
+  const knee = SWIPE_REPLY_ARM * 0.5;
   if (translationX <= knee) return translationX;
   const extra = translationX - knee;
   const headroom = SWIPE_REPLY_MAX_OFFSET - knee;
@@ -27,13 +31,19 @@ export function swipeReplyOffset(translationX: number): number {
 export function swipeReplyProgress(translationX: number): number {
   "worklet";
   if (translationX <= 0) return 0;
-  return Math.min(1, translationX / SWIPE_REPLY_THRESHOLD);
+  return Math.min(1, translationX / SWIPE_REPLY_ARM);
 }
 
 /** Whether releasing at `translationX` commits a reply. */
 export function swipeReplyArmed(translationX: number): boolean {
   "worklet";
-  return translationX >= SWIPE_REPLY_THRESHOLD;
+  return translationX >= SWIPE_REPLY_ARM;
+}
+
+/** Hysteretic armed state: arms at `SWIPE_REPLY_ARM`, stays armed until below `SWIPE_REPLY_DISARM`. */
+export function swipeReplyNextArmed(translationX: number, wasArmed: boolean): boolean {
+  "worklet";
+  return wasArmed ? translationX >= SWIPE_REPLY_DISARM : translationX >= SWIPE_REPLY_ARM;
 }
 
 /** Plain readable body for the isolated quoted message in focused reply mode. */

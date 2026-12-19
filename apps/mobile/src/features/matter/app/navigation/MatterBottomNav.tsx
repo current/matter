@@ -16,6 +16,7 @@ import { GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { tapHaptic } from "../ui/haptics";
+import { MATTER_PILL_SPRING, usePressScale } from "../ui/motion";
 import { bottomNavPillOffset, bottomNavSlotStart, type BottomNavMetrics } from "./bottomNavLayout";
 import { useShellPalette } from "./shellPalette";
 
@@ -27,9 +28,6 @@ export interface BottomNavItem {
   /** Chats waiting on the user, drawn as UIKit's red badge on the icon. */
   readonly badge?: number;
 }
-
-/** Slides between slots with a touch of overshoot, as Dockside's pill does. */
-const PILL_SPRING = { duration: 300, dampingRatio: 0.78 } as const;
 
 /**
  * Dockside's floating nav in the composer's glass: the selected icon sits on the glass's selection
@@ -56,7 +54,7 @@ export function MatterBottomNav(props: {
     () => pillLeft,
     (target) => {
       if (pillX.get() === target) return;
-      pillX.set(reducedMotion ? target : withSpring(target, PILL_SPRING));
+      pillX.set(reducedMotion ? target : withSpring(target, MATTER_PILL_SPRING));
     },
   );
   // Under the keyboard, the nav leaves VoiceOver and touches.
@@ -136,6 +134,7 @@ function NavItem(props: {
   readonly onPress: () => void;
 }) {
   const palette = useShellPalette();
+  const press = usePressScale({ scale: 0.94 });
   const { item, selected } = props;
   const badgeText = useNeedsYouText(item.badge ?? 0);
   return (
@@ -148,10 +147,12 @@ function NavItem(props: {
       accessibilityState={{ selected }}
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={item.title}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={props.onPress}
       style={[styles.slot, { width: props.width }]}
     >
-      <View>
+      <Animated.View style={press.style}>
         <MSymbol
           name={selected ? (item.selectedIcon ?? item.icon) : item.icon}
           size={props.iconSize}
@@ -162,7 +163,7 @@ function NavItem(props: {
           count={item.badge ?? 0}
           style={[styles.badge, { left: Math.round(props.iconSize * 0.62) + 3 }]}
         />
-      </View>
+      </Animated.View>
     </Pressable>
   );
 }

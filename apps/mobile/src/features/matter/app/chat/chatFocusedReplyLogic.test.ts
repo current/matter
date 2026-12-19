@@ -3,10 +3,13 @@ import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  SWIPE_REPLY_ARM,
+  SWIPE_REPLY_DISARM,
   SWIPE_REPLY_MAX_OFFSET,
   SWIPE_REPLY_THRESHOLD,
   focusedReplyText,
   swipeReplyArmed,
+  swipeReplyNextArmed,
   swipeReplyOffset,
   swipeReplyProgress,
 } from "./chatFocusedReplyLogic";
@@ -34,6 +37,17 @@ describe("chatFocusedReply", () => {
     expect(swipeReplyArmed(SWIPE_REPLY_THRESHOLD - 1)).toBe(false);
     expect(swipeReplyArmed(SWIPE_REPLY_THRESHOLD)).toBe(true);
     expect(swipeReplyArmed(SWIPE_REPLY_THRESHOLD + 20)).toBe(true);
+  });
+
+  it("applies arm/disarm hysteresis so small jitter does not retrigger haptics", () => {
+    expect(SWIPE_REPLY_ARM).toBe(52);
+    expect(SWIPE_REPLY_DISARM).toBe(44);
+    expect(swipeReplyNextArmed(SWIPE_REPLY_ARM - 1, false)).toBe(false);
+    expect(swipeReplyNextArmed(SWIPE_REPLY_ARM, false)).toBe(true);
+    expect(swipeReplyNextArmed(SWIPE_REPLY_ARM - 1, true)).toBe(true);
+    expect(swipeReplyNextArmed(SWIPE_REPLY_DISARM, true)).toBe(true);
+    expect(swipeReplyNextArmed(SWIPE_REPLY_DISARM - 1, true)).toBe(false);
+    expect(swipeReplyNextArmed(SWIPE_REPLY_DISARM + 4, false)).toBe(false);
   });
 
   it("extracts readable plain text for the isolated reply bubble", () => {

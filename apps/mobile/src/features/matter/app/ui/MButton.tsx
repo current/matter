@@ -1,7 +1,10 @@
 import type { SFSymbol } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
 
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassControl } from "./GlassMaterial";
+import { usePressScale } from "./motion";
 import { MSymbol } from "./MSymbol";
 import { MText } from "./MText";
 import { hitSlopFor } from "./metrics";
@@ -49,6 +52,8 @@ export function MButton(props: {
   const filledColor = props.destructive ? MatterColors.red : fill;
   const ink = variant === "filled" ? MatterColors.white : color;
   const inactive = props.disabled === true || props.loading === true;
+  const nativeGlass = variant === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED;
+  const press = usePressScale({ disabled: inactive || nativeGlass });
   const label = (
     <View style={styles.label}>
       {props.loading ? (
@@ -80,27 +85,31 @@ export function MButton(props: {
       accessibilityState={{ disabled: inactive, busy: props.loading === true }}
       disabled={inactive}
       hitSlop={large ? undefined : { top: SMALL_SLOP, bottom: SMALL_SLOP }}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={props.onPress}
-      style={({ pressed }) => ({ maxWidth: "100%", opacity: inactive ? 0.4 : pressed ? 0.7 : 1 })}
+      style={{ maxWidth: "100%", opacity: inactive ? 0.4 : 1 }}
     >
-      {variant === "glass" ? (
-        <GlassControl radius={CAPSULE} style={shape}>
-          {label}
-        </GlassControl>
-      ) : (
-        <View
-          style={[
-            shape,
-            variant === "filled"
-              ? { backgroundColor: filledColor }
-              : variant === "tinted"
-                ? { backgroundColor: MatterColors.fill }
-                : null,
-          ]}
-        >
-          {label}
-        </View>
-      )}
+      <Animated.View style={press.style}>
+        {variant === "glass" ? (
+          <GlassControl radius={CAPSULE} style={shape}>
+            {label}
+          </GlassControl>
+        ) : (
+          <View
+            style={[
+              shape,
+              variant === "filled"
+                ? { backgroundColor: filledColor }
+                : variant === "tinted"
+                  ? { backgroundColor: MatterColors.fill }
+                  : null,
+            ]}
+          >
+            {label}
+          </View>
+        )}
+      </Animated.View>
     </Pressable>
   );
 }

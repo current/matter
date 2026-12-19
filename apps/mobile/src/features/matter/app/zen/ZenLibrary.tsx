@@ -1,13 +1,16 @@
-import { LegendList } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import Animated, {
   Easing,
-  type SharedValue,
+  FadeIn,
   FadeInDown,
   FadeOut,
   FadeOutDown,
+  ReduceMotion,
+  type SharedValue,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -17,6 +20,7 @@ import Animated, {
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { selectionHaptic } from "../ui/haptics";
+import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { MText } from "../ui/MText";
 import { withSteadyClock } from "../ui/steadyClock";
 import { useMatterGlyphScale } from "../ui/tokens";
@@ -188,6 +192,19 @@ export function ZenLibrary(props: {
   );
 }
 
+const TOPICS_REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+const TOPICS_REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(
+  ReduceMotion.Never,
+);
+const TOPICS_OUT = FadeOut.duration(130).easing(MATTER_EASE_OUT).reduceMotion(ReduceMotion.Never);
+const TOPICS_LIST_IN = FadeInDown.delay(220)
+  .duration(280)
+  .easing(MATTER_EASE_OUT)
+  .reduceMotion(ReduceMotion.Never);
+const TOPICS_LIST_OUT = FadeOutDown.duration(155)
+  .easing(MATTER_EASE_OUT)
+  .reduceMotion(ReduceMotion.Never);
+
 function Topics(props: {
   readonly focus: SharedValue<number>;
   readonly group: ZenGroup;
@@ -206,10 +223,21 @@ function Topics(props: {
   const edge = useAnimatedStyle(() => ({ opacity: fade.get() }));
   const size = useSharedValue(0);
   const viewport = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    fade.set(
+      Math.max(
+        0,
+        Math.min(
+          1,
+          (event.contentSize.height - event.contentOffset.y - event.layoutMeasurement.height) / 40,
+        ),
+      ),
+    );
+  });
   return (
     <Animated.View
       style={StyleSheet.absoluteFill}
-      exiting={reduced ? undefined : FadeOut.duration(130)}
+      exiting={reduced ? TOPICS_REDUCED_OUT : TOPICS_OUT}
     >
       <Animated.View
         accessible
@@ -225,10 +253,10 @@ function Topics(props: {
           viewport.set(event.nativeEvent.layout.height);
           fade.set(size.get() > event.nativeEvent.layout.height ? 1 : 0);
         }}
-        entering={reduced ? undefined : FadeInDown.delay(220).duration(280)}
-        exiting={reduced ? undefined : FadeOutDown.duration(155)}
+        entering={reduced ? TOPICS_REDUCED_IN : TOPICS_LIST_IN}
+        exiting={reduced ? TOPICS_REDUCED_OUT : TOPICS_LIST_OUT}
       >
-        <LegendList
+        <AnimatedLegendList
           data={chats}
           keyExtractor={(item) => item.key}
           renderScrollComponent={NativeScrollView}
@@ -239,14 +267,7 @@ function Topics(props: {
             size.set(h);
             fade.set(h > viewport.get() ? 1 : 0);
           }}
-          onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
-            fade.set(
-              Math.max(
-                0,
-                Math.min(1, (contentSize.height - contentOffset.y - layoutMeasurement.height) / 40),
-              ),
-            );
-          }}
+          onScroll={onScroll}
           ListEmptyComponent={
             <MText style={[pageStyles.regular, styles.empty]} color="secondaryInk">
               {group.owner && !group.owner.bot.enabled ? gt`This bot is paused.` : gt`No Chats Yet`}

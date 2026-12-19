@@ -11,6 +11,7 @@ import Animated, {
   cancelAnimation,
   useAnimatedProps,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withTiming,
@@ -192,17 +193,34 @@ export const VoiceBotAvatar = memo(function VoiceBotAvatar(props: {
 
   const mascotSize = Math.round(props.size * MASCOT_RATIO);
 
-  const bodyStyle = useAnimatedStyle(() => {
-    const frame = voiceBotFaceFrame({
-      state: stateValue.value,
-      timeSec: seconds.value,
-      level: levelValue.value,
-      pulse: pulseValue.value,
+  const motionFrame = useDerivedValue(() =>
+    voiceBotFaceFrame({
+      state: stateValue.get(),
+      timeSec: seconds.get(),
+      level: levelValue.get(),
+      pulse: pulseValue.get(),
       seed,
-      still: stillValue.value,
-      accent: accentValue.value,
-      accentProgress: accentProgress.value,
-    });
+      still: stillValue.get(),
+      accent: accentValue.get(),
+      accentProgress: accentProgress.get(),
+    }),
+  );
+
+  const faceFrame = useDerivedValue(() =>
+    voiceBotFaceFrame({
+      state: stateValue.get(),
+      timeSec: Math.floor(seconds.get() / FACE_STEP) * FACE_STEP,
+      level: levelValue.get(),
+      pulse: pulseValue.get(),
+      seed,
+      still: stillValue.get(),
+      accent: accentValue.get(),
+      accentProgress: accentProgress.get(),
+    }),
+  );
+
+  const bodyStyle = useAnimatedStyle(() => {
+    const frame = motionFrame.get();
     return {
       transform: [
         { translateX: frame.translateX * mascotSize },
@@ -212,37 +230,18 @@ export const VoiceBotAvatar = memo(function VoiceBotAvatar(props: {
         { scaleY: frame.scaleY },
       ],
     };
-  }, [mascotSize, seed]);
+  }, [mascotSize]);
 
   const auraStyle = useAnimatedStyle(() => {
-    const frame = voiceBotFaceFrame({
-      state: stateValue.value,
-      timeSec: seconds.value,
-      level: levelValue.value,
-      pulse: pulseValue.value,
-      seed,
-      still: stillValue.value,
-      accent: accentValue.value,
-      accentProgress: accentProgress.value,
-    });
+    const frame = motionFrame.get();
     return {
       opacity: frame.auraOpacity,
       transform: [{ scale: frame.auraScale }],
     };
-  }, [seed]);
+  });
 
   const leftEyeProps = useAnimatedProps(() => {
-    const quantized = Math.floor(seconds.value / FACE_STEP) * FACE_STEP;
-    const { leftEye } = voiceBotFaceFrame({
-      state: stateValue.value,
-      timeSec: quantized,
-      level: levelValue.value,
-      pulse: pulseValue.value,
-      seed,
-      still: stillValue.value,
-      accent: accentValue.value,
-      accentProgress: accentProgress.value,
-    });
+    const { leftEye } = faceFrame.get();
     return {
       x: leftEye.x,
       y: leftEye.y,
@@ -250,20 +249,10 @@ export const VoiceBotAvatar = memo(function VoiceBotAvatar(props: {
       height: leftEye.height,
       rx: leftEye.rx,
     };
-  }, [seed]);
+  });
 
   const rightEyeProps = useAnimatedProps(() => {
-    const quantized = Math.floor(seconds.value / FACE_STEP) * FACE_STEP;
-    const { rightEye } = voiceBotFaceFrame({
-      state: stateValue.value,
-      timeSec: quantized,
-      level: levelValue.value,
-      pulse: pulseValue.value,
-      seed,
-      still: stillValue.value,
-      accent: accentValue.value,
-      accentProgress: accentProgress.value,
-    });
+    const { rightEye } = faceFrame.get();
     return {
       x: rightEye.x,
       y: rightEye.y,
@@ -271,20 +260,10 @@ export const VoiceBotAvatar = memo(function VoiceBotAvatar(props: {
       height: rightEye.height,
       rx: rightEye.rx,
     };
-  }, [seed]);
+  });
 
   const mouthProps = useAnimatedProps(() => {
-    const quantized = Math.floor(seconds.value / FACE_STEP) * FACE_STEP;
-    const { mouth } = voiceBotFaceFrame({
-      state: stateValue.value,
-      timeSec: quantized,
-      level: levelValue.value,
-      pulse: pulseValue.value,
-      seed,
-      still: stillValue.value,
-      accent: accentValue.value,
-      accentProgress: accentProgress.value,
-    });
+    const { mouth } = faceFrame.get();
     return {
       x: mouth.x,
       y: mouth.y,
@@ -293,7 +272,7 @@ export const VoiceBotAvatar = memo(function VoiceBotAvatar(props: {
       rx: mouth.rx,
       opacity: mouth.opacity,
     };
-  }, [seed]);
+  });
 
   const dimmed = pausedOrStopped || faceState === "muted";
 

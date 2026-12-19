@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-vi.mock("react-native-reanimated", () => ({ ReduceMotion: { Never: "never" } }));
+vi.mock("react-native-reanimated", () => ({
+  Easing: { out: (fn: unknown) => fn, cubic: (t: number) => t },
+  ReduceMotion: { Never: "never" },
+}));
 
 const { MATTER_REDUCED_FADE_MS, MATTER_SPRING } = await import("./chatMotion");
 

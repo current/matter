@@ -3,15 +3,12 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { MatterTask, MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  LayoutAnimation,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  LinearTransition,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
@@ -55,6 +52,11 @@ import { taskSectionTitle } from "./taskTitles";
 const LINGER_MS = 900;
 /** Room under the last row for the floating section nav. */
 const FLOATING_NAV_CLEARANCE = 72;
+/** Scoped critically damped spring for task row and section reordering. */
+const TASK_ROW_LAYOUT = LinearTransition.springify()
+  .duration(300)
+  .dampingRatio(1)
+  .reduceMotion(ReduceMotion.System);
 
 /**
  * Matter's to-do list from every connected machine, merged: Awaiting you first (tasks whose
@@ -135,9 +137,6 @@ export function TasksScreen() {
     });
   }, [navigation, gt, canAdd, newTask]);
 
-  const animateNext = () => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-  };
   const saveFailed = (error: unknown) => {
     errorHaptic();
     Dialog.alert(gt`Couldn’t Save the Task`, describeMatterTaskError(error, m));
@@ -153,7 +152,6 @@ export function TasksScreen() {
         entry.key,
         setTimeout(() => {
           lingerTimers.current.delete(entry.key);
-          animateNext();
           setLingering((map) => {
             const next = new Map(map);
             next.delete(entry.key);
@@ -161,8 +159,6 @@ export function TasksScreen() {
           });
         }, LINGER_MS),
       );
-    } else {
-      animateNext();
     }
     matterTasksActions.update(entry.environmentId, entry.task.id, { status }).catch((error) => {
       // A check-off that didn't save stops reading as done straight away.
@@ -223,7 +219,6 @@ export function TasksScreen() {
         }
         case "delete":
           tapHaptic();
-          animateNext();
           matterTasksActions.remove(entry.environmentId, entry.task.id).catch(saveFailed);
       }
     },
@@ -325,15 +320,15 @@ export function TasksScreen() {
           <MachineNotes notes={notes} />
           {sections.map((section) => {
             const folded = section.id === "done" && !showDone;
+            const rowLayout = reduceMotion ? undefined : TASK_ROW_LAYOUT;
             return (
-              <View key={section.id}>
+              <Animated.View key={section.id} layout={rowLayout}>
                 <SectionHeader
                   id={section.id}
                   title={taskSectionTitle(section.id, m)}
                   count={section.entries.length}
                   folded={section.id === "done" ? folded : null}
                   onToggleFold={() => {
-                    animateNext();
                     setShowDone((current) => !current);
                   }}
                 />
@@ -344,23 +339,24 @@ export function TasksScreen() {
                     {section.entries.map((entry) => {
                       const checked = entry.task.status === "done" || lingering.has(entry.key);
                       return (
-                        <TaskRow
-                          key={entry.key}
-                          entry={entry}
-                          checked={checked}
-                          awaiting={section.id === "awaiting"}
-                          linked={linkedTaskThread(entry.task, threadsByKey, m)}
-                          projectTitle={projectOf(entry)?.title ?? null}
-                          environmentLabel={environmentLabel(entry)}
-                          readOnly={offlineIds.has(entry.environmentId)}
-                          today={today}
-                          onAction={onAction}
-                        />
+                        <Animated.View key={entry.key} layout={rowLayout}>
+                          <TaskRow
+                            entry={entry}
+                            checked={checked}
+                            awaiting={section.id === "awaiting"}
+                            linked={linkedTaskThread(entry.task, threadsByKey, m)}
+                            projectTitle={projectOf(entry)?.title ?? null}
+                            environmentLabel={environmentLabel(entry)}
+                            readOnly={offlineIds.has(entry.environmentId)}
+                            today={today}
+                            onAction={onAction}
+                          />
+                        </Animated.View>
                       );
                     })}
                   </MSection>
                 )}
-              </View>
+              </Animated.View>
             );
           })}
         </>

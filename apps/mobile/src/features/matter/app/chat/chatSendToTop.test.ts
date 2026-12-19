@@ -2,6 +2,7 @@ import { SENT_ROW_LEAD } from "./chatTranscriptRows";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native-reanimated", () => ({
+  Easing: { out: (fn: unknown) => fn, cubic: (t: number) => t },
   makeMutable: (value: unknown) => ({ value }),
   withTiming: (value: unknown) => value,
   ReduceMotion: { Never: "never" },

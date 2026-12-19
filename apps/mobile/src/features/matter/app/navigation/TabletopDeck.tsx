@@ -16,6 +16,8 @@ import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { menuTint } from "../chats/chatRowActions";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassControl } from "../ui/GlassMaterial";
+import { tapHaptic } from "../ui/haptics";
+import { usePressScale } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { tabletopBarOpacity } from "./shellLayout";
@@ -138,16 +140,24 @@ export function TabletopButton(props: {
   readonly onPress: () => void;
 }) {
   const width = use(ItemWidthContext);
+  const press = usePressScale({ scale: 0.94 });
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.label}
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={props.label}
-      onPress={props.onPress}
-      style={({ pressed }) => [styles.item, { width, opacity: pressed ? 0.35 : 1 }]}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      onPress={() => {
+        tapHaptic();
+        props.onPress();
+      }}
+      style={[styles.item, { width }]}
     >
-      <MSymbol name={props.icon as SFSymbol} size={19} weight="medium" color="label" />
+      <Animated.View style={press.style}>
+        <MSymbol name={props.icon as SFSymbol} size={19} weight="medium" color="label" />
+      </Animated.View>
     </Pressable>
   );
 }

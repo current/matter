@@ -12,22 +12,19 @@ import { Atom } from "effect/reactivity";
 import { SymbolView } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useState } from "react";
-import {
-  Animated as NativeAnimated,
-  Easing as NativeEasing,
-  Pressable,
-  StyleSheet,
-  View,
-  type ColorValue,
-} from "react-native";
+import { Pressable, StyleSheet, View, type ColorValue } from "react-native";
 import Animated, {
+  cancelAnimation,
   Easing,
   FadeIn,
   FadeOut,
   LayoutAnimationConfig,
   LinearTransition,
   ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
   withDelay,
+  withRepeat,
   withTiming,
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
@@ -37,8 +34,6 @@ import { environmentThreadDetails } from "../../../../../state/threads";
 import { useVisibleSecondClock } from "../../../../threads/use-visible-second-clock";
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { selectionHaptic } from "../../ui/haptics";
-import { useMatterTextScale } from "../../../kit/useMatterTextScale";
-import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { MatterBotAvatar } from "../../bots/avatar/MatterBotAvatar";
@@ -56,6 +51,7 @@ import { useChatCreationDetail } from "../chatCreation";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
 import { ChatLiveWorkContext } from "../ChatTranscriptContext";
 import type { ChatTurnEntry } from "../chatTranscriptRows";
+import { DisclosureChevron } from "../DisclosureChevron";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "../chatMotion";
 import {
   chatAiStatusChangesAtOnce,
@@ -258,7 +254,6 @@ function LiveStatus(props: {
   // A bot's chat says who works, as a messenger says someone is typing.
   const bot = useBotChat();
   const ground = useChatGround();
-  const textScale = useMatterTextScale();
   const entries = useAtomValue(
     props.entries ??
       (props.detailRef === null
@@ -397,14 +392,7 @@ function LiveStatus(props: {
             </MText>
           </Animated.View>
         ) : null}
-        {steps === null ? null : (
-          <MSymbol
-            name={steps.open ? "chevron.down" : "chevron.right"}
-            size={12 * textScale}
-            weight="semibold"
-            color="tertiaryLabel"
-          />
-        )}
+        {steps === null ? null : <DisclosureChevron open={steps.open} />}
       </Pressable>
     </LayoutAnimationConfig>
   );
@@ -413,32 +401,34 @@ function LiveStatus(props: {
 function WorkingRays({ size }: { readonly size: number }) {
   const active = useAppActive();
   const focused = useIsFocused();
-  const [turn] = useState(() => new NativeAnimated.Value(0));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop the native rotation while the chat is offscreen.
+  const { reduced } = useMatterMotion();
+  const angle = useSharedValue(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop the UI-thread rotation while the chat is offscreen or Reduce Motion is active.
   useEffect(() => {
-    if (!active || !focused) return;
-    const spin = NativeAnimated.loop(
-      NativeAnimated.timing(turn, {
-        toValue: 1,
-        duration: 4200,
-        easing: NativeEasing.linear,
-        useNativeDriver: true,
-        isInteraction: false,
-      }),
+    if (!active || !focused || reduced) {
+      cancelAnimation(angle);
+      return;
+    }
+    const start = angle.get() % 360;
+    angle.set(start);
+    angle.set(
+      withRepeat(
+        withTiming(start + 360, {
+          duration: 4200,
+          easing: Easing.linear,
+          reduceMotion: ReduceMotion.Never,
+        }),
+        -1,
+        false,
+      ),
     );
-    spin.start();
-    return () => spin.stop();
-  }, [active, focused, turn]);
+    return () => cancelAnimation(angle);
+  }, [active, focused, reduced, angle]);
+  const spin = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${angle.get()}deg` }],
+  }));
   return (
-    <NativeAnimated.View
-      style={{
-        width: size,
-        height: size,
-        transform: [
-          { rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
-        ],
-      }}
-    >
+    <Animated.View style={[{ width: size, height: size }, spin]}>
       <SymbolView
         name={PHASE_GLYPHS.working}
         size={size}
@@ -446,7 +436,7 @@ function WorkingRays({ size }: { readonly size: number }) {
         tintColor={GLYPH_TINT as string}
         style={{ width: size, height: size }}
       />
-    </NativeAnimated.View>
+    </Animated.View>
   );
 }
 

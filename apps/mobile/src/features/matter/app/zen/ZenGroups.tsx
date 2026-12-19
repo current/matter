@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -13,10 +14,15 @@ import Animated, {
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { SettingsDragHandle } from "../../../settings/components/SettingsDragHandle";
 import { selectionHaptic } from "../ui/haptics";
+import { MATTER_EASE_OUT, MATTER_REDUCED_TIMING } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { faint, INSET, pageStyles, paper } from "./ZenPage";
 import type { ZenGroup } from "./zenChats";
+
+const EDIT_MARK_SHIFT = 36;
+const HANDLE_IN = FadeIn.duration(160).reduceMotion(ReduceMotion.Never);
+const HANDLE_OUT = FadeOut.duration(130).reduceMotion(ReduceMotion.Never);
 
 interface Drag {
   readonly from: number;
@@ -83,7 +89,7 @@ export function ZenGroups(props: {
     >
       <NativeScrollView
         scrollsToTop={!props.hidden}
-        scrollEventThrottle={16}
+        scrollEventThrottle={8}
         onScroll={(event) => {
           y.current = event.nativeEvent.contentOffset.y;
         }}
@@ -139,6 +145,20 @@ function GroupRow({
   readonly move: (from: number, to: number) => void;
 }) {
   const reduced = useReducedMotion();
+  const editProgress = useSharedValue(editing ? 1 : 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives GPU translateX/opacity for the edit selection slot on the UI thread
+  useLayoutEffect(() => {
+    const target = editing ? 1 : 0;
+    editProgress.set(
+      reduced
+        ? withTiming(target, MATTER_REDUCED_TIMING)
+        : withTiming(target, {
+            duration: 200,
+            easing: MATTER_EASE_OUT,
+            reduceMotion: ReduceMotion.Never,
+          }),
+    );
+  }, [editing, reduced, editProgress]);
   const position = useAnimatedStyle(() => {
     const held = drag.get();
     const lifted = held?.from === index;
@@ -165,7 +185,11 @@ function GroupRow({
           translateY: lifted
             ? held.y
             : !reduced && held
-              ? withTiming(shift, { duration: 165 })
+              ? withTiming(shift, {
+                  duration: 165,
+                  easing: MATTER_EASE_OUT,
+                  reduceMotion: ReduceMotion.Never,
+                })
               : reduced
                 ? 0
                 : distance,
@@ -173,9 +197,23 @@ function GroupRow({
       ],
     };
   });
-  const mark = useAnimatedStyle(() => ({
-    width: withTiming(editing ? 36 : 0, { duration: reduced ? 0 : 200 }),
-    opacity: withTiming(editing ? 1 : 0, { duration: 145 }),
+  const mark = useAnimatedStyle(() => {
+    const t = editProgress.get();
+    return {
+      opacity: t,
+      transform: [{ translateX: reduced ? 0 : -12 * (1 - t) }],
+    };
+  });
+  const nameShift = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: reduced
+          ? editing
+            ? EDIT_MARK_SHIFT
+            : 0
+          : EDIT_MARK_SHIFT * editProgress.get(),
+      },
+    ],
   }));
   const destination = (dy: number) =>
     Math.max(0, Math.min(length - 1, index + Math.round(dy / height)));
@@ -191,21 +229,21 @@ function GroupRow({
         onPress={pick}
         style={({ pressed }) => [styles.select, { opacity: pressed ? 0.4 : 1 }]}
       >
-        <Animated.View style={[styles.selection, mark]}>
+        <Animated.View pointerEvents="none" style={[styles.selection, mark]}>
           <MSymbol
             name={selected ? "checkmark.circle.fill" : "circle"}
             color={selected ? "label" : "secondaryLabel"}
             size={21}
           />
         </Animated.View>
-        <GroupName group={group} />
+        <Animated.View
+          style={[styles.nameWrap, editing ? { paddingRight: EDIT_MARK_SHIFT } : null, nameShift]}
+        >
+          <GroupName group={group} />
+        </Animated.View>
       </Pressable>
       {editing ? (
-        <Animated.View
-          style={styles.handle}
-          entering={FadeIn.duration(160)}
-          exiting={FadeOut.duration(130)}
-        >
+        <Animated.View style={styles.handle} entering={HANDLE_IN} exiting={HANDLE_OUT}>
           <SettingsDragHandle
             title={group.identity}
             canMoveUp={index > 0}
@@ -246,7 +284,8 @@ const styles = StyleSheet.create({
   name: { flexDirection: "row", alignItems: "flex-start", flexShrink: 1, gap: 2 },
   nameText: { fontSize: 27, lineHeight: 34, letterSpacing: -0.55, flexShrink: 1 },
   count: { color: faint },
-  select: { flex: 1, alignItems: "center", flexDirection: "row" },
+  select: { flex: 1, alignItems: "center", flexDirection: "row", overflow: "hidden" },
+  nameWrap: { flexShrink: 1 },
   handle: { flexDirection: "row" },
-  selection: { overflow: "hidden" },
+  selection: { position: "absolute", left: 0, width: EDIT_MARK_SHIFT },
 });

@@ -2,6 +2,7 @@ import type { MessageId } from "@t3tools/contracts";
 import { useEffect } from "react";
 import Animated, {
   Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -24,15 +25,26 @@ export function MatterReplyHighlight(props: { readonly messageId: MessageId }) {
 
 function MatterReplyHighlightFlash() {
   const reduceMotion = useReducedMotion();
-  // Reduced motion holds a still tint until the highlight ends and the overlay unmounts.
-  const opacity = useSharedValue(reduceMotion ? 1 : 0);
+  const opacity = useSharedValue(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the finite native flash once the highlighted row mounts
   useEffect(() => {
-    if (reduceMotion) return;
+    const easeOut = Easing.out(Easing.cubic);
     opacity.set(
       withSequence(
-        withTiming(1, { duration: 180, easing: Easing.out(Easing.quad) }),
-        withDelay(700, withTiming(0, { duration: 620, easing: Easing.in(Easing.quad) })),
+        withTiming(1, {
+          duration: reduceMotion ? 200 : 180,
+          easing: easeOut,
+          reduceMotion: ReduceMotion.Never,
+        }),
+        withDelay(
+          700,
+          withTiming(0, {
+            duration: reduceMotion ? 400 : 620,
+            easing: easeOut,
+            reduceMotion: ReduceMotion.Never,
+          }),
+          ReduceMotion.Never,
+        ),
       ),
     );
   }, [opacity, reduceMotion]);

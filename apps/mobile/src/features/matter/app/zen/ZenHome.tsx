@@ -2,12 +2,7 @@ import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3to
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { DynamicColorIOS, Image, Pressable, StyleSheet, useColorScheme, View } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { readEnvironmentScope } from "../../../../state/session";
@@ -19,6 +14,7 @@ import { ZenSymbols } from "../navigation/zenSymbols";
 import { LiveCallLane } from "../phone/LiveCallLane";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { selectionHaptic, tapHaptic } from "../ui/haptics";
+import { usePressScale } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterGlyphScale } from "../ui/tokens";
@@ -314,9 +310,7 @@ function Disc({
   readonly disabled?: boolean;
 }) {
   const plus = icon === "plus";
-  const reduced = useReducedMotion();
-  const scale = useSharedValue(1);
-  const press = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const press = usePressScale({ scale: 0.94, disabled });
   return (
     <Pressable
       accessibilityRole="button"
@@ -326,13 +320,11 @@ function Disc({
       accessibilityLargeContentTitle={label}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={() => {
-        if (!reduced) scale.set(withTiming(0.94, { duration: 90 }));
-      }}
-      onPressOut={() => scale.set(withTiming(1, { duration: 170 }))}
-      style={({ pressed }) => [styles.disc, { opacity: disabled ? 0.4 : pressed ? 0.72 : 1 }]}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      style={[styles.disc, { opacity: disabled ? 0.4 : 1 }]}
     >
-      <Animated.View style={[styles.face, plus ? null : styles.neutral, press]}>
+      <Animated.View style={[styles.face, plus ? null : styles.neutral, press.style]}>
         <Image
           accessible={false}
           source={ZenSymbols[icon]}

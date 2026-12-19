@@ -2,10 +2,14 @@ import { useGT } from "gt-react-native";
 import { useEffect, useRef, type ComponentRef } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import Animated, {
+  FadeIn,
+  FadeOut,
   LayoutAnimationConfig,
+  ReduceMotion,
   useAnimatedStyle,
-  ZoomIn,
-  ZoomOut,
+  withSpring,
+  withTiming,
+  type EntryExitAnimationFunction,
 } from "react-native-reanimated";
 
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
@@ -14,9 +18,50 @@ import { useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion"
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
 import { MSymbol } from "../ui/MSymbol";
+import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
+
+const BADGE_SPRING = {
+  duration: 240,
+  dampingRatio: 0.9,
+  reduceMotion: ReduceMotion.Never,
+} as const;
+
+const BADGE_IN: EntryExitAnimationFunction = () => {
+  "worklet";
+  return {
+    initialValues: { opacity: 0, transform: [{ scale: 0.85 }] },
+    animations: {
+      opacity: withTiming(1, {
+        duration: 180,
+        easing: MATTER_EASE_OUT,
+        reduceMotion: ReduceMotion.Never,
+      }),
+      transform: [{ scale: withSpring(1, BADGE_SPRING) }],
+    },
+  };
+};
+
+const BADGE_OUT: EntryExitAnimationFunction = () => {
+  "worklet";
+  const timing = {
+    duration: 160,
+    easing: MATTER_EASE_OUT,
+    reduceMotion: ReduceMotion.Never,
+  };
+  return {
+    initialValues: { opacity: 1, transform: [{ scale: 1 }] },
+    animations: {
+      opacity: withTiming(0, timing),
+      transform: [{ scale: withTiming(0.85, timing) }],
+    },
+  };
+};
+
+const BADGE_REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+const BADGE_REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 
 /**
  * The page's menu button: opens and closes the drawer, its glyph bending as the page moves, and
@@ -50,12 +95,12 @@ export function MenuDisc(props: {
   const needsYou = useMatterNeedsYouCount();
   const needsYouText = useNeedsYouText(needsYou);
   const badged = needsYou > 0 && !revealed;
-  const { offset, width } = drawer;
+  const { offset, width, reducedMotion } = drawer;
   const badgeStyle = useAnimatedStyle(() => {
     const open = Math.min(1, Math.max(0, offset.get() / width));
     // Gone in the slide's first third, before the drawer's row shows the count.
     const shown = 1 - Math.min(1, open * 3);
-    return { opacity: shown, transform: [{ scale: 0.5 + 0.5 * shown }] };
+    return { opacity: shown, transform: [{ scale: reducedMotion ? 1 : 0.85 + 0.15 * shown }] };
   });
   return (
     <View>
@@ -91,8 +136,8 @@ export function MenuDisc(props: {
             pointerEvents="none"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
-            entering={ZoomIn.springify().damping(16).stiffness(320)}
-            exiting={ZoomOut.duration(160)}
+            entering={reducedMotion ? BADGE_REDUCED_IN : BADGE_IN}
+            exiting={reducedMotion ? BADGE_REDUCED_OUT : BADGE_OUT}
             style={styles.badge}
           >
             <Animated.View style={badgeStyle}>

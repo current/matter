@@ -11,10 +11,11 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import type { VoiceSessionView } from "../../../../../../../matter/voice-assistant/voiceSessionView";
 import { useChatGround } from "../chat/chatColors";
+import { usePressScale } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MText, type MTextProps } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
@@ -33,6 +34,7 @@ import {
  */
 export function VoiceMuteButton(props: { readonly muted: boolean; readonly size: number }) {
   const gt = useGT();
+  const press = usePressScale({ scale: 0.95 });
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,29 +43,37 @@ export function VoiceMuteButton(props: { readonly muted: boolean; readonly size:
       accessibilityHint={
         props.muted ? gt`Turns your microphone back on` : gt`Turns your microphone off`
       }
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={() => {
         selectionHaptic();
         toggleVoiceMute();
       }}
       hitSlop={8}
-      style={({ pressed }) => [
-        styles.circle,
-        {
-          width: props.size,
-          height: props.size,
-          borderRadius: props.size / 2,
-          backgroundColor: props.muted ? MatterColors.red : MatterColors.fill,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
     >
-      <MSymbol
-        // The slashed mic in both states, as FaceTime draws Mute: a plain mic would read as "talk".
-        name="mic.slash.fill"
-        size={Math.round(props.size * 0.4)}
-        weight="semibold"
-        color={props.muted ? "white" : "label"}
-      />
+      <Animated.View
+        style={[
+          styles.circle,
+          {
+            width: props.size,
+            height: props.size,
+            borderRadius: props.size / 2,
+            backgroundColor: props.muted ? MatterColors.red : MatterColors.fill,
+            transitionProperty: "backgroundColor",
+            transitionDuration: 160,
+            transitionTimingFunction: "ease-out",
+          },
+          press.style,
+        ]}
+      >
+        <MSymbol
+          // The slashed mic in both states, as FaceTime draws Mute: a plain mic would read as "talk".
+          name="mic.slash.fill"
+          size={Math.round(props.size * 0.4)}
+          weight="semibold"
+          color={props.muted ? "white" : "label"}
+        />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -71,27 +81,38 @@ export function VoiceMuteButton(props: { readonly muted: boolean; readonly size:
 /** End: the same circle with an ×; Voice Mode closes and the chat's composer comes back. */
 export function VoiceEndButton(props: { readonly size: number }) {
   const gt = useGT();
+  const press = usePressScale({ scale: 0.95 });
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gt`End Voice Mode`}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={() => {
         tapHaptic();
         endVoiceMode();
       }}
       hitSlop={8}
-      style={({ pressed }) => [
-        styles.circle,
-        {
-          width: props.size,
-          height: props.size,
-          borderRadius: props.size / 2,
-          backgroundColor: MatterColors.fill,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
     >
-      <MSymbol name="xmark" size={Math.round(props.size * 0.36)} weight="semibold" color="label" />
+      <Animated.View
+        style={[
+          styles.circle,
+          {
+            width: props.size,
+            height: props.size,
+            borderRadius: props.size / 2,
+            backgroundColor: MatterColors.fill,
+          },
+          press.style,
+        ]}
+      >
+        <MSymbol
+          name="xmark"
+          size={Math.round(props.size * 0.36)}
+          weight="semibold"
+          color="label"
+        />
+      </Animated.View>
     </Pressable>
   );
 }

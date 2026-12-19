@@ -2,12 +2,16 @@ import { MenuView, type MenuAction } from "@react-native-menu/menu";
 import type { MatterTaskStatus } from "@t3tools/contracts";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { Fragment, memo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import {
   MATTER_TASK_STATUS_OPTIONS,
@@ -114,6 +118,15 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
   const scale = useMatterGlyphScale();
   const scheme = useColorScheme();
   const swipeable = useRef<SwipeableMethods>(null);
+  // Kept apart from `swipeable`, which React clears before an unmount's cleanup runs.
+  const opened = useRef<SwipeableMethods | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a row that unmounts while open (completed, deleted, filtered) must not keep a stale open handle
+  useEffect(() => {
+    const row = opened;
+    return () => {
+      if (openRow !== null && openRow === row.current) openRow = null;
+    };
+  }, []);
   // The row stays highlighted while its menu is open, so the menu reads as this row's.
   const [menuOpen, setMenuOpen] = useState(false);
   const { task } = props.entry;
@@ -330,6 +343,9 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
       ref={swipeable}
       enabled={!readOnly}
       friction={1}
+      dragOffsetFromLeft={12}
+      dragOffsetFromRight={-12}
+      failOffsetY={[-12, 12]}
       leftThreshold={TILE_WIDTH / 2}
       rightThreshold={TILE_WIDTH / 2}
       overshootFriction={8}
@@ -341,11 +357,12 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         <SwipeTiles progress={progress} tiles={[remove]} onAction={(id) => onMenu(id)} />
       )}
       onSwipeableWillOpen={() => {
-        if (openRow && openRow !== swipeable.current) openRow.close();
-        openRow = swipeable.current;
+        opened.current = swipeable.current;
+        if (openRow && openRow !== opened.current) openRow.close();
+        openRow = opened.current;
       }}
       onSwipeableClose={() => {
-        if (openRow === swipeable.current) openRow = null;
+        if (openRow === opened.current) openRow = null;
       }}
     >
       <MenuView
@@ -375,8 +392,20 @@ function SwipeTiles(props: {
   readonly tiles: ReadonlyArray<SwipeTile>;
   readonly onAction: (id: SwipeTile["id"]) => void;
 }) {
-  // Closed tiles sit behind the row; a row fading out as it leaves would show them through.
-  const shown = useAnimatedStyle(() => ({ opacity: props.progress.value > 0.01 ? 1 : 0 }));
+  const { progress } = props;
+  const reduced = useReducedMotion();
+  // Closed tiles sit behind the row; fade smoothly out near rest so nothing shows through.
+  const shown = useAnimatedStyle(() => {
+    const p = Math.max(0, progress.get());
+    return { opacity: Math.min(1, p / 0.15) };
+  });
+  const contentStyle = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, progress.get()));
+    return {
+      opacity: p,
+      transform: [{ scale: reduced ? 1 : 0.85 + 0.15 * p }],
+    };
+  });
   return (
     // Hidden from VoiceOver: the row offers the same actions as custom actions.
     <Animated.View
@@ -395,16 +424,18 @@ function SwipeTiles(props: {
             { backgroundColor: MatterColors[tile.color], opacity: pressed ? 0.8 : 1 },
           ]}
         >
-          <MSymbol name={tile.symbol} size={20} weight="medium" color="white" />
-          <MText
-            variant="footnote"
-            weight="500"
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.2}
-            style={styles.tileLabel}
-          >
-            {tile.label}
-          </MText>
+          <Animated.View style={[styles.tileContent, contentStyle]}>
+            <MSymbol name={tile.symbol} size={20} weight="medium" color="white" />
+            <MText
+              variant="footnote"
+              weight="500"
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.2}
+              style={styles.tileLabel}
+            >
+              {tile.label}
+            </MText>
+          </Animated.View>
         </Pressable>
       ))}
     </Animated.View>
@@ -440,8 +471,8 @@ const styles = StyleSheet.create({
     width: TILE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
     paddingHorizontal: 4,
   },
+  tileContent: { alignItems: "center", justifyContent: "center", gap: 3 },
   tileLabel: { color: MatterColors.white },
 });

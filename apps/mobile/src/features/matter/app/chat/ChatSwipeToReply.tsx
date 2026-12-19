@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -11,49 +11,70 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { tapHaptic } from "../ui/haptics";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { mediumHaptic } from "../ui/haptics";
+import { MATTER_MOMENTUM_SPRING, MATTER_REDUCED_TIMING } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors } from "../ui/tokens";
-import { swipeReplyArmed, swipeReplyOffset, swipeReplyProgress } from "./chatFocusedReplyLogic";
-import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
+import { swipeReplyNextArmed, swipeReplyOffset, swipeReplyProgress } from "./chatFocusedReplyLogic";
+import { useMatterMotion } from "./chatMotion";
 
 const BADGE_SIZE = 32;
+const BADGE_POP_SPRING = {
+  duration: 180,
+  dampingRatio: 0.75,
+  reduceMotion: ReduceMotion.Never,
+} as const;
 
 function makeSwipeReplyPan(params: {
   readonly enabled: boolean;
   readonly reduced: boolean;
   readonly dragX: SharedValue<number>;
   readonly armed: SharedValue<boolean>;
+  readonly badgePop: SharedValue<number>;
+  readonly releaseVelocity: SharedValue<number>;
   readonly onReply: () => void;
 }) {
-  const { enabled, reduced, dragX, armed, onReply } = params;
+  const { enabled, reduced, dragX, armed, badgePop, releaseVelocity, onReply } = params;
   return Gesture.Pan()
     .enabled(enabled)
     .activeOffsetX(14)
     .failOffsetX(-10)
     .failOffsetY([-12, 12])
+    .onBegin(() => {
+      releaseVelocity.set(0);
+    })
     .onUpdate((event) => {
       dragX.set(event.translationX);
-      const nextArmed = swipeReplyArmed(event.translationX);
-      if (nextArmed && !armed.get()) {
+      const wasArmed = armed.get();
+      const nextArmed = swipeReplyNextArmed(event.translationX, wasArmed);
+      if (nextArmed && !wasArmed) {
         armed.set(true);
-        runOnJS(tapHaptic)();
-      } else if (!nextArmed && armed.get()) {
+        if (!reduced) badgePop.set(withSpring(1.12, BADGE_POP_SPRING));
+        runOnJS(mediumHaptic)();
+      } else if (!nextArmed && wasArmed) {
         armed.set(false);
+        if (!reduced) badgePop.set(withSpring(1, BADGE_POP_SPRING));
       }
     })
-    .onEnd(() => {
+    .onEnd((event) => {
+      releaseVelocity.set(event.velocityX);
       if (armed.get()) {
         runOnJS(onReply)();
       }
     })
-    .onFinalize(() => {
+    .onFinalize((_event, success) => {
+      const velocity = success ? releaseVelocity.get() : 0;
+      releaseVelocity.set(0);
       armed.set(false);
-      dragX.set(
-        reduced
-          ? withTiming(0, { duration: MATTER_REDUCED_FADE_MS, reduceMotion: ReduceMotion.Never })
-          : withSpring(0, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
-      );
+      if (!reduced) badgePop.set(withSpring(1, BADGE_POP_SPRING));
+      if (dragX.get() !== 0) {
+        dragX.set(
+          reduced
+            ? withTiming(0, MATTER_REDUCED_TIMING)
+            : withSpring(0, { ...MATTER_MOMENTUM_SPRING, velocity }),
+        );
+      }
     });
 }
 
@@ -68,12 +89,27 @@ export function ChatSwipeToReply(props: {
   readonly style?: StyleProp<ViewStyle>;
   readonly children: ReactNode;
 }) {
-  const { enabled, onReply } = props;
+  const { enabled } = props;
+  const handleReply = useStableCallback(props.onReply);
   const { reduced } = useMatterMotion();
   const dragX = useSharedValue(0);
   const armed = useSharedValue(false);
+  const badgePop = useSharedValue(1);
+  const releaseVelocity = useSharedValue(0);
 
-  const pan = makeSwipeReplyPan({ enabled, reduced, dragX, armed, onReply });
+  const pan = useMemo(
+    () =>
+      makeSwipeReplyPan({
+        enabled,
+        reduced,
+        dragX,
+        armed,
+        badgePop,
+        releaseVelocity,
+        onReply: handleReply,
+      }),
+    [enabled, reduced, dragX, armed, badgePop, releaseVelocity, handleReply],
+  );
 
   const contentStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: swipeReplyOffset(dragX.get()) }],
@@ -81,7 +117,7 @@ export function ChatSwipeToReply(props: {
 
   const badgeStyle = useAnimatedStyle(() => {
     const progress = swipeReplyProgress(dragX.get());
-    const scale = progress === 0 ? 0.4 : 0.65 + 0.35 * progress + (armed.get() ? 0.1 : 0);
+    const scale = reduced ? 1 : (0.85 + 0.15 * progress) * badgePop.get();
     return {
       opacity: progress,
       transform: [{ translateX: Math.min(8, swipeReplyOffset(dragX.get()) * 0.2) }, { scale }],

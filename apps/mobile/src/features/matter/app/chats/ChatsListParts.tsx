@@ -1,7 +1,7 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import { MenuView } from "@react-native-menu/menu";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react-native";
-import { useEffect } from "react";
+import { use, useEffect, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -10,7 +10,15 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  FadeOutDown,
+  ReduceMotion,
+  runOnJS,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 import {
   dismissThreadUndoNotice,
@@ -19,8 +27,11 @@ import {
 } from "../../../home/thread-undo-notice";
 import { matterTimelineSectionLabel } from "../../timeline/matterTimelineCopy";
 import { setMatterTimelineFold } from "../../timeline/matterTimelineFolds";
+import { DisclosureChevron } from "../chat/DisclosureChevron";
 import { GlassControl } from "../ui/GlassMaterial";
-import { selectionHaptic } from "../ui/haptics";
+import { GlassOpaqueContext } from "../ui/GlassSurface";
+import { selectionHaptic, tapHaptic } from "../ui/haptics";
+import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS, MATTER_SPRING } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { NeedsYouBadge } from "../ui/NeedsYouBadge";
@@ -74,14 +85,7 @@ export function ChatsSectionHeader(props: {
           {String(count)}
         </MText>
       ) : null}
-      {section.foldable ? (
-        <MSymbol
-          name={open ? "chevron.down" : "chevron.forward"}
-          size={13 * glyph}
-          weight="semibold"
-          color="tertiaryLabel"
-        />
-      ) : null}
+      {section.foldable ? <DisclosureChevron open={open} /> : null}
     </>
   );
   const style = [
@@ -99,7 +103,7 @@ export function ChatsSectionHeader(props: {
         selectionHaptic();
         setMatterTimelineFold(section.id, !open);
       }}
-      style={style}
+      style={({ pressed }) => [...style, pressed ? styles.sectionPressed : null]}
     >
       {content}
     </Pressable>
@@ -321,48 +325,90 @@ const UNDO_HEIGHT = 50;
  */
 export function ChatsUndoNotice(props: { readonly bottom: number; readonly margin: number }) {
   const gt = useGT();
-  const tint = useMatterTint();
-  const reduceMotion = useReducedMotion();
   const notice = useThreadUndoNotice();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- iOS doesn't read an alert role aloud, so VoiceOver is told when the notice appears
   useEffect(() => {
     if (notice !== null) AccessibilityInfo.announceForAccessibility(undoMessage(gt, notice.action));
   }, [notice, gt]);
   if (notice === null) return null;
-  const message = undoMessage(gt, notice.action);
+  return (
+    <UndoNoticeCapsule
+      notice={notice}
+      message={undoMessage(gt, notice.action)}
+      bottom={props.bottom}
+      margin={props.margin}
+    />
+  );
+}
+
+function UndoNoticeCapsule(props: {
+  readonly notice: NonNullable<ReturnType<typeof useThreadUndoNotice>>;
+  readonly message: string;
+  readonly bottom: number;
+  readonly margin: number;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const reduceMotion = useReducedMotion();
+  const parentOpaque = use(GlassOpaqueContext);
+  const [opaque, setOpaque] = useState(false);
+  const entering = reduceMotion
+    ? FadeIn.duration(MATTER_REDUCED_FADE_MS)
+        .reduceMotion(ReduceMotion.Never)
+        .withCallback((finished) => {
+          "worklet";
+          if (finished) runOnJS(setOpaque)(true);
+        })
+    : FadeInDown.springify()
+        .duration(MATTER_SPRING.duration)
+        .dampingRatio(MATTER_SPRING.dampingRatio)
+        .reduceMotion(ReduceMotion.Never)
+        .withCallback((finished) => {
+          "worklet";
+          if (finished) runOnJS(setOpaque)(true);
+        });
+  const exiting = reduceMotion
+    ? FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never)
+    : FadeOutDown.duration(180).easing(MATTER_EASE_OUT).reduceMotion(ReduceMotion.Never);
   return (
     <Animated.View
-      entering={reduceMotion ? undefined : FadeInDown.springify().damping(30).stiffness(320)}
-      exiting={reduceMotion ? undefined : FadeOutDown.duration(180)}
+      entering={entering}
+      exiting={exiting}
       pointerEvents="box-none"
       style={[styles.noticeSlot, { bottom: props.bottom, paddingHorizontal: props.margin }]}
     >
-      <GlassControl radius={UNDO_HEIGHT / 2} style={styles.undo}>
-        <View accessible accessibilityLabel={message} style={styles.undoText}>
-          <MText variant="subheadline" weight="600" numberOfLines={2}>
-            {message}
-          </MText>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void notice.undo()}
-          style={({ pressed }) => [styles.undoButton, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <MText variant="subheadline" weight="600" style={{ color: tint }}>
-            {gt`Undo`}
-          </MText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Dismiss`}
-          onPress={() => {
-            if (readThreadUndoNotice() === notice) dismissThreadUndoNotice();
-          }}
-          style={styles.undoClose}
-        >
-          <MSymbol name="xmark" size={13} weight="semibold" color="secondaryLabel" />
-        </Pressable>
-      </GlassControl>
+      <GlassOpaqueContext value={parentOpaque && opaque}>
+        <GlassControl radius={UNDO_HEIGHT / 2} style={styles.undo}>
+          <View accessible accessibilityLabel={props.message} style={styles.undoText}>
+            <MText variant="subheadline" weight="600" numberOfLines={2}>
+              {props.message}
+            </MText>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              tapHaptic();
+              void props.notice.undo();
+            }}
+            style={({ pressed }) => [styles.undoButton, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <MText variant="subheadline" weight="600" style={{ color: tint }}>
+              {gt`Undo`}
+            </MText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Dismiss`}
+            onPress={() => {
+              tapHaptic();
+              if (readThreadUndoNotice() === props.notice) dismissThreadUndoNotice();
+            }}
+            style={({ pressed }) => [styles.undoClose, { opacity: pressed ? 0.55 : 1 }]}
+          >
+            <MSymbol name="xmark" size={13} weight="semibold" color="secondaryLabel" />
+          </Pressable>
+        </GlassControl>
+      </GlassOpaqueContext>
     </Animated.View>
   );
 }
@@ -378,6 +424,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     minHeight: MatterSpace.hit,
   },
+  sectionPressed: { opacity: 0.6 },
   sectionUnread: { borderRadius: 999, backgroundColor: MatterColors.blue },
   more: { minHeight: MatterSpace.hit, justifyContent: "center", paddingVertical: 11 },
   filterLine: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 6 },

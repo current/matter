@@ -19,9 +19,13 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
+  ReduceMotion,
   runOnJS,
-  useSharedValue,
+  useAnimatedReaction,
   useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
   type SharedValue,
 } from "react-native-reanimated";
 
@@ -32,6 +36,7 @@ import { chatPreviewText } from "../drawer/chatPreviewText";
 import { useLatestReplies } from "../drawer/latestReplies";
 import { homeRowDay } from "../homenav/homeList";
 import { preloadChat } from "../navigation/useOpenChat";
+import { mediumHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useSideStatusBar } from "../chat/ChatHeaderEdge";
@@ -58,6 +63,13 @@ const STATE_COLOR: Record<MatterTimelineRowState["tone"], MatterColorName> = {
 
 /** Mail's swipe tiles: wide enough for a symbol over a one-word label. */
 const TILE_WIDTH = 74;
+const FULL_SWIPE_HYSTERESIS = 10;
+const FULL_FILL_WIDTH = 1200;
+const FULL_SWIPE_SPRING = {
+  duration: 220,
+  dampingRatio: 0.92,
+  reduceMotion: ReduceMotion.Never,
+} as const;
 const DOT = 9;
 const ICON_TOP = 14;
 
@@ -351,6 +363,7 @@ export function ChatSwipe(props: {
   const { actionSet, act } = props;
   const dark = useColorScheme() === "dark";
   const width = useSharedValue(0);
+  const fullArmed = useSharedValue(false);
   const swipeable = useRef<SwipeableMethods>(null);
   // Kept apart from `swipeable`, which React clears before an unmount's cleanup runs.
   const opened = useRef<SwipeableMethods | null>(null);
@@ -372,18 +385,21 @@ export function ChatSwipe(props: {
     <ReanimatedSwipeable
       ref={swipeable}
       friction={1}
+      dragOffsetFromLeft={12}
+      dragOffsetFromRight={-12}
+      failOffsetY={[-12, 12]}
       leftThreshold={TILE_WIDTH / 2}
       rightThreshold={TILE_WIDTH / 2}
       overshootFriction={primary ? 1 : 8}
       onSwipeableRelease={(translation, cancelled) => {
         "worklet";
-        if (
-          cancelled ||
-          !primary ||
-          width.get() <= 0 ||
-          -translation.get() < Math.max(threshold, width.get() * 0.58)
-        )
-          return false;
+        const armed =
+          !cancelled &&
+          Boolean(primary) &&
+          width.get() > 0 &&
+          (fullArmed.get() || -translation.get() >= Math.max(threshold, width.get() * 0.58));
+        fullArmed.set(false);
+        if (!armed) return false;
         runOnJS(commitSwipe)();
         return true;
       }}
@@ -403,9 +419,13 @@ export function ChatSwipe(props: {
       renderRightActions={
         actionSet.trailing.length === 0
           ? undefined
-          : (progress) => (
+          : (progress, drag) => (
               <SwipeTiles
                 progress={progress}
+                drag={drag}
+                rowWidth={width}
+                fullThreshold={primary ? threshold : null}
+                fullArmed={fullArmed}
                 actions={[...actionSet.trailing].reverse()}
                 onAction={act}
                 dark={dark}
@@ -418,6 +438,7 @@ export function ChatSwipe(props: {
         openRow = opened.current;
       }}
       onSwipeableClose={() => {
+        fullArmed.set(false);
         if (openRow === opened.current) openRow = null;
       }}
     >
@@ -479,12 +500,94 @@ export const ChatRow = memo(ChatRowView, (before, after) => {
 
 function SwipeTiles(props: {
   readonly progress: SharedValue<number>;
+  readonly drag?: SharedValue<number>;
+  readonly rowWidth?: SharedValue<number>;
+  readonly fullThreshold?: number | null;
+  readonly fullArmed?: SharedValue<boolean>;
   readonly actions: ReadonlyArray<ChatSwipeAction>;
   readonly onAction: (id: string) => void;
   readonly dark: boolean;
 }) {
-  // Closed tiles sit behind the row; hide them so nothing shows through at rest.
-  const shown = useAnimatedStyle(() => ({ opacity: props.progress.value > 0.01 ? 1 : 0 }));
+  const { progress, drag, rowWidth, fullThreshold, fullArmed, actions } = props;
+  const reduced = useReducedMotion();
+  const expand = useSharedValue(0);
+  const fullEnabled =
+    fullThreshold != null &&
+    drag !== undefined &&
+    rowWidth !== undefined &&
+    fullArmed !== undefined;
+  const trayWidth = actions.length * TILE_WIDTH;
+  const primaryAction = fullEnabled ? actions[actions.length - 1] : undefined;
+  const overshootAction = fullEnabled ? actions[0] : undefined;
+
+  useAnimatedReaction(
+    () => {
+      if (!fullEnabled || !drag || !rowWidth || fullThreshold == null || !fullArmed) return false;
+      const w = rowWidth.get();
+      if (w <= 0) return false;
+      const armAt = Math.max(fullThreshold, w * 0.58);
+      const disarmAt = Math.max(0, armAt - FULL_SWIPE_HYSTERESIS);
+      const pulled = -drag.get();
+      return fullArmed.get() ? pulled >= disarmAt : pulled >= armAt;
+    },
+    (armed, wasArmed) => {
+      if (!fullArmed) return;
+      if (armed && !wasArmed) {
+        fullArmed.set(true);
+        expand.set(reduced ? 1 : withSpring(1, FULL_SWIPE_SPRING));
+        runOnJS(mediumHaptic)();
+      } else if (!armed && wasArmed) {
+        fullArmed.set(false);
+        expand.set(reduced ? 0 : withSpring(0, FULL_SWIPE_SPRING));
+      }
+    },
+    [fullEnabled, fullThreshold, reduced],
+  );
+
+  // Closed tiles sit behind the row; fade smoothly out near rest so nothing shows through.
+  const shown = useAnimatedStyle(() => {
+    const p = Math.max(0, progress.get());
+    return { opacity: Math.min(1, p / 0.15) };
+  });
+
+  const secondaryContentStyle = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, progress.get()));
+    const fadeOut = fullEnabled ? 1 - expand.get() : 1;
+    return {
+      opacity: p * fadeOut,
+      transform: [{ scale: reduced ? 1 : 0.85 + 0.15 * p }],
+    };
+  });
+
+  const primaryContentStyle = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, progress.get()));
+    const e = expand.get();
+    const pulled = drag ? Math.max(0, -drag.get()) : 0;
+    const shift = -Math.max(0, pulled - TILE_WIDTH) * e;
+    return {
+      opacity: p,
+      transform: [{ translateX: shift }, { scale: reduced ? 1 : 0.85 + 0.15 * p }],
+    };
+  });
+
+  const overshootFillStyle = useAnimatedStyle(() => {
+    if (!fullEnabled || !drag) return { opacity: 0 };
+    return { opacity: -drag.get() > trayWidth ? 1 : 0 };
+  });
+
+  const fullOverlayStyle = useAnimatedStyle(() => {
+    const e = expand.get();
+    if (!fullEnabled || !drag || e <= 0.001) {
+      return { opacity: 0, transform: [{ translateX: FULL_FILL_WIDTH }] };
+    }
+    const pulled = Math.max(TILE_WIDTH, -drag.get());
+    const fillWidth = TILE_WIDTH + (pulled - TILE_WIDTH) * e;
+    return {
+      opacity: 1,
+      transform: [{ translateX: FULL_FILL_WIDTH - fillWidth }],
+    };
+  });
+
   return (
     // Hidden from VoiceOver: the row offers the same actions as custom actions.
     <Animated.View
@@ -492,7 +595,30 @@ function SwipeTiles(props: {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {props.actions.map((action) => {
+      {overshootAction ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.overshootFill,
+            { right: trayWidth, backgroundColor: MatterColors[overshootAction.color] },
+            overshootFillStyle,
+          ]}
+        />
+      ) : null}
+      {primaryAction ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.fullOverlay,
+            { backgroundColor: MatterColors[primaryAction.color] },
+            fullOverlayStyle,
+          ]}
+        />
+      ) : null}
+      {actions.map((action, index) => {
+        const isPrimary = fullEnabled && index === actions.length - 1;
+        const contentStyle = isPrimary ? primaryContentStyle : secondaryContentStyle;
+        const slotStyle = isPrimary ? styles.primaryTileSlot : styles.tileSlot;
         const tile = (pressed: boolean) => (
           <View
             style={[
@@ -500,18 +626,20 @@ function SwipeTiles(props: {
               { backgroundColor: MatterColors[action.color], opacity: pressed ? 0.8 : 1 },
             ]}
           >
-            <MSymbol name={action.symbol} size={20} weight="medium" color="white" />
-            <MText
-              variant="footnote"
-              weight="500"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-              maxFontSizeMultiplier={1.2}
-              style={styles.tileLabel}
-            >
-              {action.label}
-            </MText>
+            <Animated.View style={[styles.tileContent, contentStyle]}>
+              <MSymbol name={action.symbol} size={20} weight="medium" color="white" />
+              <MText
+                variant="footnote"
+                weight="500"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                maxFontSizeMultiplier={1.2}
+                style={styles.tileLabel}
+              >
+                {action.label}
+              </MText>
+            </Animated.View>
           </View>
         );
         if (action.menu) {
@@ -521,7 +649,7 @@ function SwipeTiles(props: {
               actions={[...action.menu]}
               title={action.label}
               themeVariant={props.dark ? "dark" : "light"}
-              style={styles.tileSlot}
+              style={slotStyle}
               onPressAction={({ nativeEvent }) => props.onAction(nativeEvent.event)}
             >
               {tile(false)}
@@ -534,7 +662,7 @@ function SwipeTiles(props: {
             accessibilityRole="button"
             accessibilityLabel={action.label}
             onPress={() => props.onAction(action.id)}
-            style={styles.tileSlot}
+            style={slotStyle}
           >
             {({ pressed }) => tile(pressed)}
           </Pressable>
@@ -580,8 +708,25 @@ const styles = StyleSheet.create({
   /** The Orchestrate mark follows the title's words, so the title hugs them. */
   titleHug: { flex: 0, flexShrink: 1 },
   titleFill: { flex: 1 },
-  tiles: { flexDirection: "row", alignItems: "stretch" },
-  tileSlot: { width: TILE_WIDTH },
-  tile: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 4 },
+  tiles: { flexDirection: "row", alignItems: "stretch", overflow: "visible" },
+  tileSlot: { width: TILE_WIDTH, zIndex: 1 },
+  primaryTileSlot: { width: TILE_WIDTH, zIndex: 3, overflow: "visible" },
+  overshootFill: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: FULL_FILL_WIDTH,
+    zIndex: 0,
+  },
+  fullOverlay: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: FULL_FILL_WIDTH,
+    zIndex: 2,
+  },
+  tile: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  tileContent: { alignItems: "center", justifyContent: "center", gap: 3 },
   tileLabel: { color: MatterColors.white },
 });
