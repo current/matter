@@ -1,3 +1,8 @@
+import {
+  dispatchHiddenBotTurn,
+  appConnectedPrompt,
+  mcpConnectedPrompt,
+} from "../turns/hiddenTurns.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import {
   CommandId,
@@ -210,7 +215,10 @@ const make = Effect.gen(function* () {
     // A routine's run, or the host's own unattended turn: nobody is there to look at the card.
     const background =
       run !== undefined &&
-      (run.userMessageId.startsWith("scheduled-task:") || run.unattended === true);
+      (run.trigger === "routine" ||
+        run.trigger === "webhook" ||
+        run.userMessageId.startsWith("scheduled-task:") ||
+        run.unattended === true);
     return { runId, routine: background };
   });
 
@@ -356,6 +364,19 @@ const make = Effect.gen(function* () {
     const shell = yield* threads.getThreadShell(card.threadId as ThreadId);
     if (!shell) return;
     const id = matterBotCardReceiptId(card.id, card.revision, action);
+    if (card.kind === "connect" && action === "confirm") {
+      const name = card.payload.server;
+      yield* dispatchHiddenBotTurn(threads, {
+        threadId: shell.id,
+        projectId: shell.projectId,
+        id,
+        trigger: "follow_up",
+        text: /^(calendar|gmail|google|api)/i.test(name)
+          ? appConnectedPrompt(name)
+          : mcpConnectedPrompt(name),
+      });
+      return;
+    }
     yield* threads.sendToThread({
       projectId: shell.projectId,
       threadId: card.threadId as ThreadId,

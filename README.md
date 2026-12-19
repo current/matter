@@ -125,7 +125,7 @@ with bots enabled, the ios sidebar shows up to four bot tiles above your project
 persistent teammates with their own memory, on any computer you connect (the matter bots add-on).
 
 - **create** — start from a role, a template or your own instructions, then choose the host, model, project and what each bot may do.
-- **routines** — schedules, page and inbox watches, project events and webhooks keep running with the app closed. for overnight work, use a [linux server](matter/bot-computer/README.md).
+- **routines** — schedules, page and inbox watches, project events and webhooks keep running with the app closed. bots can check quietly and post only what changed. optional daily check-ins follow up on unfinished work. for overnight work, use a [linux server](matter/bot-computer/README.md).
 - **crew and the bot inbox** — bots and rooms live in the sidebar, and the bot inbox lists every card, approval and question waiting on you across computers.
 - **rooms** — group chats with two to six bots, with separate discussions and shared goals.
 - **cards, not walls of text** — on mac, web and ios, bots ask and show through cards: choices, forms, time slots, tables, places, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.

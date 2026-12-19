@@ -149,7 +149,9 @@ export function resolveMessageDispatchIntent(
   // and wait for a turn of their own.
   if (
     (mode.type === "steer_active" || mode.type === "restart_active") &&
-    projection.runs.find((run) => run.id === mode.targetRunId)?.unattended === true
+    projection.runs.some(
+      (run) => run.id === mode.targetRunId && (run.unattended || run.hiddenPrompt),
+    )
   ) {
     return { type: "queue_after_active" };
   }

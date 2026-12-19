@@ -13,6 +13,122 @@ import { threadShellFromProjection } from "../src/orchestration-v2/ProjectionSto
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
 describe("Spec: Thread Lifecycle (Settle and Archive)", () => {
+  it.effect.each([
+    { reply: "NO_RESPONSENO_RESPONSE", quiet: true, daily: false },
+    { reply: "Build failed.NO_RESPONSE", quiet: false, daily: false },
+    { reply: "", quiet: true, daily: true },
+  ])(
+    "a hidden routine keeps its provider context separate and reports only a real answer ($reply)",
+    ({ reply, quiet, daily }) => {
+      const story = Story.make({ name: "hidden-routine" });
+      const t = Thread.ref("hidden-routine");
+      return story(
+        Story.runningTurn(t, "Main chat"),
+        Story.when(
+          Thread.queue(t, "Synthetic check", {
+            hiddenPrompt: true,
+            trigger: "routine",
+            routineLabel: "Build",
+            freshContext: true,
+            ...(daily ? {} : { scheduledTaskId: ScheduledTaskId.make("task:build") }),
+          }),
+        ),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, /Synthetic check/),
+        Story.emit(Provider.noWait(Provider.assistantMessage(t, "Checking now"))),
+        Story.emit(Provider.commandItem(t, { id: "check", command: "check", status: "completed" })),
+        ...(reply ? [Story.emit(Provider.noWait(Provider.assistantMessage(t, reply)))] : []),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.projection(t, (p) => {
+          const run = p.runs[1]!;
+          assert.notEqual(run.providerThreadId, p.runs[0]?.providerThreadId);
+          assert.equal(run.marksUnread, !quiet);
+          assert.equal(p.messages.find((m) => m.id === run.userMessageId)?.text, "Synthetic check");
+          assert.deepEqual(
+            p.messages
+              .filter((m) => m.runId === run.id && m.role === "assistant")
+              .map((m) => m.text),
+            quiet ? [] : ["Build failed."],
+          );
+          assert.isTrue(
+            p.turnItems.some(
+              (item) => item.runId === run.id && item.type === "user_message" && item.hidden,
+            ),
+          );
+          assert.isFalse(
+            p.visibleTurnItems.some(
+              ({ item }) => item.runId === run.id && item.type === "user_message",
+            ),
+          );
+          assert.deepEqual(
+            p.visibleTurnItems
+              .filter(({ item }) => item.runId === run.id)
+              .map(({ item }) => item.type),
+            quiet ? [] : ["assistant_message"],
+          );
+          assert.deepEqual(
+            p.visibleTurnItems.flatMap(({ item }) =>
+              item.runId === run.id && item.type === "assistant_message" ? [item.routineLabel] : [],
+            ),
+            quiet ? [] : ["Build"],
+          );
+        }),
+        Story.shell(t, (shell) => {
+          assert.equal(shell.latestRunQuiet, quiet);
+          const notification = projectThreadAwarenessV2({
+            environmentId: EnvironmentId.make("host"),
+            project: { title: "project" },
+            thread: shell,
+          });
+          assert.equal(notification === null, quiet);
+        }),
+        Story.when(Thread.send(t, "continue")),
+        Story.turnStarts(t, /continue/),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.projection(t, (p) =>
+          assert.equal(p.runs[2]?.providerThreadId, p.runs[0]?.providerThreadId),
+        ),
+      );
+    },
+  );
+  it.effect("a webhook's card survives a silent final reply and is the only visible item", () => {
+    const story = Story.make({ name: "hidden-webhook-card" });
+    const t = Thread.ref("hidden-webhook-card");
+    return story(
+      Story.runningTurn(t, "Main chat"),
+      Story.emit(Provider.turnCompleted(t)),
+      Story.when(
+        Thread.send(t, "Webhook", {
+          hiddenPrompt: true,
+          trigger: "webhook",
+          freshContext: true,
+          scheduledTaskId: ScheduledTaskId.make("task:webhook"),
+        }),
+      ),
+      Story.turnStarts(t, /Webhook/),
+      Story.emit(
+        Provider.turnItem(t, {
+          id: "choice",
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "mcp__t3-code__matter_bot_ask",
+          input: {},
+          output: { matterCard: { cardId: "mbc_abcdefghijkl", kind: "choice", revision: 1 } },
+        }),
+      ),
+      Story.emit(Provider.noWait(Provider.assistantMessage(t, "NO_RESPONSE"))),
+      Story.emit(Provider.turnCompleted(t)),
+      Story.projection(t, (p) => {
+        const run = p.runs[1]!;
+        assert.isTrue(run.marksUnread);
+        assert.deepEqual(
+          p.visibleTurnItems.filter(({ item }) => item.runId === run.id).map(({ item }) => item.id),
+          ["choice"],
+        );
+      }),
+      Story.shell(t, (shell) => assert.isFalse(shell.latestRunQuiet)),
+    );
+  });
   it.effect("rejects settling and expectedEmpty metadata claims while a run is active", () => {
     const story = Story.make({ name: "lifecycle-active-settle" });
     const t1 = Thread.ref("active-settle");

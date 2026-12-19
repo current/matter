@@ -1845,7 +1845,8 @@ function conversationProviderThread(
           !cancelledBeforeStart(run) &&
           isScheduledFreshRun(run, projection.turnItems),
       )
-      .map((run) => scheduledRunTaskId(run, projection.turnItems)),
+      .map((run) => scheduledRunTaskId(run, projection.turnItems))
+      .filter((id): boolean => id !== undefined),
   );
   // A fresh-session schedule that launched the thread sent its first run without freshContext;
   // once another run continued that session, it is the thread's conversation.
@@ -1878,7 +1879,11 @@ function conversationProviderThread(
           !startedByScheduledFreshRun(candidate),
       )
       .toSorted((left, right) => (right.lastRunOrdinal ?? 0) - (left.lastRunOrdinal ?? 0))[0] ??
-    active
+    (projection.runs.some(
+      (run) => run.ordinal === active.firstRunOrdinal && run.hiddenPrompt && run.freshContext,
+    )
+      ? undefined
+      : active)
   );
 }
 
@@ -3225,7 +3230,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const freshContext = queuedRun.freshContext === true;
       // A scheduled fresh run is a side conversation, so it must not drop the fork's context.
       const supersededForkTransfer =
-        freshContext && queuedMessage.scheduledTaskId === undefined
+        freshContext && queuedMessage.scheduledTaskId === undefined && !queuedRun.hiddenPrompt
           ? pendingForkTransferForThread(projection)
           : undefined;
       const activeProviderThread = dispatchProviderThread(projection, queuedMessage, freshContext);
@@ -3339,7 +3344,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ]);
       // A busy session left behind by a user's fresh run would wake on its background work and
       // take turns outside the new conversation, so it ends; its release reports that work.
-      const endsBusySessions = freshContext && queuedMessage.scheduledTaskId === undefined;
+      const endsBusySessions =
+        freshContext && queuedMessage.scheduledTaskId === undefined && !queuedRun.hiddenPrompt;
       const busySessionIds = new Set<ProviderSessionId>();
       for (const session of endsBusySessions ? [] : releasableSessions) {
         if (yield* sessionHasBackgroundWork(session, projection.providerThreads)) {
@@ -3684,6 +3690,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ? {}
             : { idleCompaction: queuedMessage.idleCompaction }),
         }),
+        ...(queuedRun.hiddenPrompt ? { hidden: true } : {}),
         ...(freshContext ? { freshContext: true } : {}),
         providerThreadId: queuedProviderThread.id,
         inputIntent: "queued_turn",
@@ -9348,6 +9355,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         active !== undefined &&
         // An accepted steer counts as delivery, but upkeep can only update memory.
         active.unattended !== true &&
+        !active.hiddenPrompt &&
         activeTurn !== undefined &&
         providerThread?.providerSessionId != null &&
         (!goalNotice || providerThread.goal?.status === "active") &&
@@ -9790,6 +9798,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         status: "queued",
         ...(command.explicitQueue === true ? { explicitQueue: true as const } : {}),
         ...unattendedRun(command),
+        ...(command.hiddenPrompt ? { hiddenPrompt: true } : {}),
+        ...(command.trigger ? { trigger: command.trigger } : {}),
+        ...(command.routineLabel ? { routineLabel: command.routineLabel } : {}),
         ...(steerWhenReadyRunId === undefined ? {} : { steerWhenReadyRunId }),
         // A restart cancels its run; nobody knows whether the provider read the steer, so a person decides.
         ...(voiceHold ? { voiceHold: true as const } : {}),
@@ -9865,6 +9876,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const message: OrchestrationV2ConversationMessage = {
         createdBy: command.createdBy,
         creationSource: command.creationSource,
+        ...(command.hiddenPrompt ? { hidden: true } : {}),
         ...(command.scheduledTaskId === undefined
           ? {}
           : { scheduledTaskId: command.scheduledTaskId }),
@@ -10015,6 +10027,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             updatedAt: now,
             createdBy: command.createdBy,
             creationSource: command.creationSource,
+            ...(command.hiddenPrompt ? { hidden: true } : {}),
             ...(command.scheduledTaskId === undefined
               ? {}
               : { scheduledTaskId: command.scheduledTaskId }),
@@ -10049,7 +10062,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return;
     }
     // A scheduled fresh run is a side conversation, so it must not drop the fork's context.
-    const supersedesForkTransfer = freshContext && command.scheduledTaskId === undefined;
+    const supersedesForkTransfer =
+      freshContext && command.scheduledTaskId === undefined && !command.hiddenPrompt;
     const pendingForkTransfer = supersedesForkTransfer
       ? undefined
       : pendingForkTransferForThread(projection);
@@ -10155,7 +10169,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     for (const detaching of releasableSessions) {
       if (yield* sessionHasBackgroundWork(detaching, projection.providerThreads)) {
         // A schedule has nobody to wait or press Stop; like a queued fresh start, leave it running.
-        if (freshContext && command.scheduledTaskId !== undefined) continue;
+        if (freshContext && (command.scheduledTaskId !== undefined || command.hiddenPrompt))
+          continue;
         // A handoff starts its own session, so the busy one stays up, as for a queued handoff.
         if (!freshContext && providerSwitchPlan?.transition.type !== "restart_and_resume") {
           continue;
@@ -10276,6 +10291,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         status: dispatchMode.type === "defer_start" ? "preparing" : "starting",
         ...(waitingForAccount ? { waitingForAccount: true } : {}),
         ...unattendedRun(command),
+        ...(command.hiddenPrompt ? { hiddenPrompt: true } : {}),
+        ...(command.trigger ? { trigger: command.trigger } : {}),
+        ...(command.routineLabel ? { routineLabel: command.routineLabel } : {}),
         queuePosition: null,
         requestedAt: now,
         startedAt: null,
@@ -10333,6 +10351,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const message: OrchestrationV2ConversationMessage = {
         createdBy: command.createdBy,
         creationSource: command.creationSource,
+        ...(command.hiddenPrompt ? { hidden: true } : {}),
         ...(command.scheduledTaskId === undefined
           ? {}
           : { scheduledTaskId: command.scheduledTaskId }),
@@ -10357,6 +10376,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const turnItem: OrchestrationV2TurnItem = {
         createdBy: command.createdBy,
         creationSource: command.creationSource,
+        ...(command.hiddenPrompt ? { hidden: true } : {}),
         ...(command.scheduledTaskId === undefined
           ? {}
           : { scheduledTaskId: command.scheduledTaskId }),
@@ -11147,6 +11167,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       activeAttemptId: attemptId,
       status: "starting",
       ...unattendedRun(command),
+      ...(command.hiddenPrompt ? { hiddenPrompt: true } : {}),
+      ...(command.trigger ? { trigger: command.trigger } : {}),
+      ...(command.routineLabel ? { routineLabel: command.routineLabel } : {}),
       queuePosition: null,
       requestedAt: now,
       startedAt: null,
@@ -11205,6 +11228,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const message: OrchestrationV2ConversationMessage = {
       createdBy: command.createdBy,
       creationSource: command.creationSource,
+      ...(command.hiddenPrompt ? { hidden: true } : {}),
       ...(command.scheduledTaskId === undefined
         ? {}
         : { scheduledTaskId: command.scheduledTaskId }),
@@ -11228,6 +11252,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const turnItem: OrchestrationV2TurnItem = {
       createdBy: command.createdBy,
       creationSource: command.creationSource,
+      ...(command.hiddenPrompt ? { hidden: true } : {}),
       ...(command.scheduledTaskId === undefined
         ? {}
         : { scheduledTaskId: command.scheduledTaskId }),
@@ -14263,7 +14288,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     // Memory upkeep runs only as its own supervised turn: steered in, it would take the target's.
-    if (queuedRun.unattended === true) {
+    if (queuedRun.unattended === true || queuedRun.hiddenPrompt) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
@@ -14315,7 +14340,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : parsedGoalCommand;
     const target = projection.runs.find((run) => run.id === command.targetRunId);
     // Memory upkeep's process may use only the memory tools: the words wait for their own turn.
-    if (target?.unattended === true) {
+    if (target?.unattended === true || target?.hiddenPrompt) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,

@@ -1,5 +1,6 @@
 import {
   MatterBot,
+  MatterBotScratchpadItem,
   MatterBotAssignment,
   MessageId,
   MatterBotDesktopAction,
@@ -48,6 +49,7 @@ export const MatterBotRoutineCreateRequest = Schema.Struct({
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
   prompt: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
   schedule: ScheduledTaskUpsertSchedule,
+  inChat: Schema.optionalKey(Schema.Boolean),
   /** Page and Gmail watches need an interval. Events need a webhook without a signature. */
   matterTrigger: Schema.optionalKey(MatterRoutineTriggerInput),
 });
@@ -163,6 +165,48 @@ export const MatterBotsToolkit = Toolkit.make(
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_scratchpad_list", {
+    ...shared,
+    description: "List your bot's open loops and their notes. Filter by open, done or parked.",
+    parameters: Schema.Struct({
+      status: Schema.optionalKey(MatterBotScratchpadItem.fields.status),
+    }),
+    success: Schema.Struct({ items: Schema.Array(MatterBotScratchpadItem) }),
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_scratchpad_add", {
+    ...shared,
+    description:
+      "Track unfinished work for this bot on its scratchpad. Keep open loops here instead of in durable memory.",
+    parameters: Schema.Struct({
+      title: MatterBotScratchpadItem.fields.title,
+      notes: Schema.optionalKey(MatterBotScratchpadItem.fields.notes),
+    }),
+    success: MatterBotScratchpadItem,
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_scratchpad_update", {
+    ...shared,
+    description:
+      "Revise an open loop on your bot's scratchpad, mark it done, park it, or reopen it.",
+    parameters: Schema.Struct({
+      id: MatterBotScratchpadItem.fields.id,
+      title: Schema.optionalKey(MatterBotScratchpadItem.fields.title),
+      notes: Schema.optionalKey(MatterBotScratchpadItem.fields.notes),
+      status: Schema.optionalKey(MatterBotScratchpadItem.fields.status),
+    }),
+    success: MatterBotScratchpadItem,
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_update", {
+    ...shared,
+    description: "Update your own bot profile from the user's answers about its purpose.",
+    parameters: Schema.Struct({
+      name: Schema.optionalKey(MatterBot.fields.name),
+      description: MatterBot.fields.description,
+      rolePrompt: Schema.optionalKey(MatterBot.fields.rolePrompt),
+    }),
+    success: Schema.Struct({ name: MatterBot.fields.name }),
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_memory_search", {
     ...shared,
     dependencies: [...shared.dependencies, Cards.MatterBotCardService],

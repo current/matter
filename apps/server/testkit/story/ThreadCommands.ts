@@ -109,6 +109,9 @@ interface SendOptions {
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly deliveryIntent?: "auto" | "steer" | "restart";
+  readonly hiddenPrompt?: boolean;
+  readonly trigger?: "routine" | "webhook";
+  readonly routineLabel?: string;
   readonly freshContext?: boolean;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly notification?: OrchestrationV2Notification;
@@ -136,6 +139,9 @@ const dispatchMessage = (
   ...(options.senderThreadId === undefined ? {} : { senderThreadId: options.senderThreadId }),
   ...(options.linkedSender === undefined ? {} : { linkedSender: options.linkedSender }),
   ...(options.deliveryIntent === undefined ? {} : { deliveryIntent: options.deliveryIntent }),
+  ...(options.hiddenPrompt ? { hiddenPrompt: true } : {}),
+  ...(options.trigger ? { trigger: options.trigger } : {}),
+  ...(options.routineLabel ? { routineLabel: options.routineLabel } : {}),
   ...(options.freshContext === undefined ? {} : { freshContext: options.freshContext }),
   ...(options.scheduledTaskId === undefined ? {} : { scheduledTaskId: options.scheduledTaskId }),
   ...(options.notification === undefined ? {} : { notification: options.notification }),

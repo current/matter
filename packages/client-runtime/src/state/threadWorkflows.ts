@@ -194,7 +194,10 @@ export function getUserQueuedThreadRuns(
       .map((message) => message.id),
   );
   return projection.runs.filter(
-    (run) => run.status === "queued" && !automaticCompletionMessageIds.has(run.userMessageId),
+    (run) =>
+      run.status === "queued" &&
+      !run.hiddenPrompt &&
+      !automaticCompletionMessageIds.has(run.userMessageId),
   );
 }
 

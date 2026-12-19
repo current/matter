@@ -172,6 +172,7 @@ export const check = Effect.gen(function* () {
   const bots = yield* Service.MatterBotService;
   // Visibility runs once per registration. Share the owner lookup only inside one list request.
   const listing = new WeakMap<object, Effect.Effect<MatterBot | null>>();
+  const restrictions = new WeakMap<object, ReturnType<typeof bots.botTurnRestriction>>();
   return Effect.fnUntraced(function* ({
     target,
     method,
@@ -201,6 +202,19 @@ export const check = Effect.gen(function* () {
       args = Predicate.hasProperty(args, "arguments") ? args.arguments : undefined;
     }
     if (!botSessionAllowsTool(scope, name)) return false;
+    if (thread.sessionProfile === "bot" && thread.threadId.startsWith("matter-bot-")) {
+      const read =
+        (method === "tools/list" && requestContext && restrictions.get(requestContext)) ||
+        (yield* Effect.cached(bots.botTurnRestriction(thread.threadId)));
+      if (method === "tools/list" && requestContext) restrictions.set(requestContext, read);
+      const limit = yield* read.pipe(Effect.orElseSucceed(() => "daily" as const));
+      if (
+        limit &&
+        name !== "matter_bot_ask" &&
+        !(limit === "created" && name === "matter_bot_update")
+      )
+        return false;
+    }
     const discussion = thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
     if (discussion) {
       if (

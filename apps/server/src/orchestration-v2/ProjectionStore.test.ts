@@ -71,6 +71,10 @@ import { buildBoundedThreadStreamSnapshot } from "./ThreadStream.ts";
 
 import { layerReaderDatabase, traceSqlRouting } from "../persistence/testkit/SqliteRouting.ts";
 import {
+  makeDynamicToolItem,
+  makeMessage,
+  messageUpdatedEvent,
+  turnItemUpdatedEvent,
   makeProviderThread,
   makeRun,
   makeThread,
@@ -193,6 +197,67 @@ const assertShellIndexCoversShells = Effect.fnUntraced(function* () {
     if (isLiveSubagentShell(shell)) assert.isTrue(index[position]?.mayBeLive, shell.id);
   });
 });
+
+it.effect.each([false, true])(
+  "pages only reported bot cards and keeps prompts out of shell activity (report %s)",
+  (report) =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("matter-bot-scout");
+      const runId = RunId.make("watch");
+      const card = TurnItemId.make("card");
+      const run = makeRun(threadId, runId, now, {
+        hiddenPrompt: true,
+        trigger: "routine",
+        marksUnread: report,
+        ...(report ? { reportedCardIds: [card] } : {}),
+      });
+      yield* store.apply(threadCreatedEvent("thread", makeThread(threadId, now)));
+      yield* store.apply(runEvent("watch", "run.created", run));
+      yield* store.apply(
+        messageUpdatedEvent(
+          "message",
+          makeMessage(threadId, run.userMessageId, now, { runId, role: "user", hidden: true }),
+        ),
+      );
+      yield* store.apply(
+        turnItemUpdatedEvent("prompt", {
+          ...makeDynamicToolItem(threadId, TurnItemId.make("prompt"), now, { runId }),
+          type: "user_message",
+          messageId: run.userMessageId,
+          inputIntent: "turn_start",
+          createdBy: "user",
+          creationSource: "server",
+          hidden: true,
+          text: "private",
+          attachments: [],
+        }),
+      );
+      yield* store.apply(
+        turnItemUpdatedEvent(
+          "lookup",
+          makeDynamicToolItem(threadId, TurnItemId.make("lookup"), now, { runId, ordinal: 2 }),
+        ),
+      );
+      if (report)
+        yield* store.apply(
+          turnItemUpdatedEvent(
+            "card",
+            makeDynamicToolItem(threadId, card, now, { runId, ordinal: 3 }),
+          ),
+        );
+      const page = yield* store.getTimelinePage(threadId, { view: "activity", limit: 10 });
+      assert.equal(page.totalItems, report ? 1 : 0);
+      assert.deepEqual(
+        page.items.map((row) => row.item.id),
+        report ? [card] : [],
+      );
+      const shell = yield* store.getThreadShell(threadId);
+      assert.equal(shell?.latestRunQuiet, !report);
+      assert.isNull(shell?.latestUserMessageAt);
+    }).pipe(Effect.provide(layerTest)),
+);
 
 const addRolledBackRecoveryCandidate = Effect.fn("addRolledBackRecoveryCandidate")(function* (
   suffix: string,

@@ -53,6 +53,12 @@ export const layer = Layer.effectDiscard(
         )`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_reminders_due ON matter_bot_reminders(check_at) WHERE check_at IS NOT NULL`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routine_meta(task_id TEXT PRIMARY KEY REFERENCES matter_bot_routines(task_id) ON DELETE CASCADE, in_chat INTEGER NOT NULL DEFAULT 0)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_scratchpad(
+          id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, title TEXT NOT NULL, notes TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('open','done','parked')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_scratchpad_by_bot ON matter_bot_scratchpad(bot_id,status,updated_at)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_check_ins(bot_id TEXT PRIMARY KEY, message_id TEXT NOT NULL, started_at TEXT NOT NULL, failed INTEGER NOT NULL DEFAULT 0)`;
         // Files are version references, including when a deleted artifact needs replacing.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_inputs (
           task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE,
@@ -159,6 +165,7 @@ const watchTurn = (sql: SqlClient.SqlClient, problem: boolean) =>
 /** Fork columns for a `scheduled_tasks` select. */
 export const routineColumns = (sql: SqlClient.SqlClient) =>
   sql`(SELECT bot_id FROM matter_bot_routines WHERE task_id = scheduled_tasks.task_id) AS matter_bot_id,
+ (SELECT in_chat FROM matter_bot_routine_meta WHERE task_id=scheduled_tasks.task_id) AS matter_in_chat,
       (SELECT json_object('revision',i.revision,'files',i.files_json,'matches',
           i.created_at=scheduled_tasks.created_at AND i.project_id=scheduled_tasks.project_id
           AND i.thread_id IS scheduled_tasks.thread_id AND
@@ -272,6 +279,9 @@ export const saveRoutineBinding = Effect.fn("MatterBotDatabase.saveRoutineBindin
     yield* sql`INSERT INTO matter_bot_routines(task_id,bot_id) VALUES(${task.id},${task.botId})
           ON CONFLICT(task_id) DO UPDATE SET bot_id=excluded.bot_id`;
   else yield* sql`DELETE FROM matter_bot_routines WHERE task_id=${task.id}`;
+  if (task.botId)
+    yield* sql`INSERT INTO matter_bot_routine_meta(task_id,in_chat) VALUES(${task.id},${task.inChat ? 1 : 0})
+    ON CONFLICT(task_id) DO UPDATE SET in_chat=excluded.in_chat`;
   const trigger = task.matterTrigger;
   if (!trigger) {
     yield* sql`DELETE FROM matter_routine_triggers WHERE task_id=${task.id}`;

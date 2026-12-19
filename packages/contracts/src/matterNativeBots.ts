@@ -107,6 +107,7 @@ const editable = {
   options: ProviderOptionSelections,
   projectId: Schema.NullOr(ProjectId),
   grants: MatterBotGrants,
+  dailyCheckIns: Schema.optionalKey(Schema.Boolean),
   enabled: Schema.Boolean,
   usageCap: Schema.NullOr(PositiveInt),
 };
@@ -358,6 +359,7 @@ export const MatterBotUpdateRequest = Schema.Struct({
   expectedGrants: Schema.optionalKey(MatterBotGrants),
   enabled: Schema.optionalKey(editable.enabled),
   usageCap: Schema.optionalKey(editable.usageCap),
+  dailyCheckIns: editable.dailyCheckIns,
   voice: Schema.optionalKey(MatterBotVoice),
 });
 export type MatterBotUpdateRequest = typeof MatterBotUpdateRequest.Type;
@@ -366,6 +368,16 @@ export const MatterBotRestoreRequest = Schema.Struct({
   expectedArchivedAt: TrimmedNonEmptyString,
 });
 export type MatterBotRestoreRequest = typeof MatterBotRestoreRequest.Type;
+export const MatterBotScratchpadItem = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  botId: MatterBot.fields.id,
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(300)),
+  notes: Schema.String.check(Schema.isMaxLength(4000)),
+  status: Schema.Literals(["open", "done", "parked"]),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type MatterBotScratchpadItem = typeof MatterBotScratchpadItem.Type;
 export const MatterBotMemoryFile = Schema.Struct({
   path: Schema.String,
   sha256: Schema.String,

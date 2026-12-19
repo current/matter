@@ -37,7 +37,7 @@ function conversationLine(items: readonly OrchestrationV2ProjectedTurnItem[]): s
     if (memoryUpkeep || (item.runId !== null && upkeepRuns.has(item.runId))) continue;
     if (item.type === "assistant_message") {
       if (item.phase === "commentary") continue;
-    } else if (item.type !== "user_message" || item.createdBy === "system") continue;
+    } else if (item.type !== "user_message" || item.hidden || item.createdBy === "system") continue;
     const line = plainLine(item.text);
     if (line !== "") return line;
   }

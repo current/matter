@@ -84,7 +84,13 @@ const showMemory = Effect.fn("MatterBots.showMemory")(function* (
   run: OrchestrationV2Run | undefined,
 ) {
   if (hits.length === 0) return undefined;
-  if (!run || run.unattended === true || run.userMessageId.startsWith("scheduled-task:"))
+  if (
+    !run ||
+    run.trigger === "routine" ||
+    run.trigger === "webhook" ||
+    run.unattended === true ||
+    run.userMessageId.startsWith("scheduled-task:")
+  )
     return undefined;
   const store = yield* Store.MatterBotStore;
   const files = new Map<string, readonly string[]>();
@@ -469,6 +475,37 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
           .list({ ...input, ...source })
           .pipe(Effect.mapError(failure)),
       };
+    }),
+  ),
+  matter_bot_scratchpad_list: Access.readsAsCaller(({ status }) =>
+    Effect.gen(function* () {
+      const { bot, service } = yield* personalBot;
+      return {
+        items: yield* (yield* service.scratchpad)
+          .list(bot.id, status)
+          .pipe(Effect.mapError(failure)),
+      };
+    }),
+  ),
+  matter_bot_scratchpad_add: Access.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot, service } = yield* personalBot;
+      return yield* (yield* service.scratchpad).add(bot.id, input).pipe(Effect.mapError(failure));
+    }),
+  ),
+  matter_bot_scratchpad_update: Access.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot, service } = yield* personalBot;
+      return yield* (yield* service.scratchpad)
+        .update(bot.id, input)
+        .pipe(Effect.mapError(failure));
+    }),
+  ),
+  matter_bot_update: Access.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot, service } = yield* personalBot;
+      const updated = yield* service.update(bot.id, input).pipe(Effect.mapError(failure));
+      return { name: updated.name };
     }),
   ),
   matter_bot_memory_search: Access.readsAsCaller(({ query = "", past }) =>

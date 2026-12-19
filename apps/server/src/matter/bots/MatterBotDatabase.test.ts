@@ -1,7 +1,13 @@
+import * as TestClock from "effect/testing/TestClock";
+import { makeDailyCheckIn, makeScratchpad, openScratchpad } from "./turns/dailyCheckIn.ts";
+import { noteReplyElsewhere, routineContext, recentChat } from "./turns/routineContext.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
+  matterBotMainThreadId,
+  type MatterBot,
+  type OrchestrationV2Run,
   EnvironmentId,
   ProviderDriverKind,
   ProjectId,
@@ -172,8 +178,14 @@ it.effect(
         } as const;
         const binding = sql`SELECT bot_id FROM matter_bot_routines WHERE task_id=${input.id}`;
         yield* service.upsert({ ...input, botId: "scout" });
-        expect((yield* service.list()).tasks[0]).toMatchObject({ botId: "scout", threadId });
-        expect((yield* service.upsert(input)).task.botId).toBe("scout");
+        expect((yield* service.list()).tasks[0]).toMatchObject({
+          botId: "scout",
+          threadId,
+          inChat: false,
+        });
+        yield* service.upsert({ ...input, inChat: true });
+        expect((yield* service.list()).tasks[0]?.inChat).toBe(true);
+        expect((yield* service.upsert(input)).task).toMatchObject({ botId: "scout", inChat: true });
         yield* service.upsert({ ...input, botId: null });
         expect(yield* binding).toEqual([]);
         yield* service.upsert({ ...input, botId: "scout" });
@@ -213,5 +225,118 @@ it.effect(
       );
       expect(rows[0]?.excerpt).toBe("x".repeat(240));
       expect(rows[1]?.excerpt).toBeNull();
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect(
+  "check-ins park abandoned work, respect opt-in, and persist the daily and failure windows",
+  () =>
+    Effect.gen(function* () {
+      const id = "11111111-1111-4111-8111-111111111111";
+      const threadId = matterBotMainThreadId(id);
+      const shell = liveThreadShell(threadId, { activeRunId: null });
+      const bot = {
+        id,
+        mainThreadId: threadId,
+        projectId: null,
+        enabled: true,
+        dailyCheckIns: true,
+        archivedAt: null,
+      } as MatterBot;
+      const sent: Threads.ThreadManagementSendInput[] = [];
+      const reconcile = yield* makeDailyCheckIn.pipe(
+        Effect.provide(
+          Layer.mock(Threads.ThreadManagementService)({
+            getThreadShell: () => Effect.succeed(shell),
+            sendToThread: (input) => {
+              sent.push(input);
+              if (sent.length === 2)
+                return Effect.fail(
+                  new Threads.ThreadManagementThreadNotFoundError({
+                    projectId: shell.projectId,
+                    threadId,
+                  }),
+                );
+              return Effect.succeed({ delivery: "started" } as Threads.ThreadManagementSendResult);
+            },
+          }),
+        ),
+      );
+      const pad = yield* makeScratchpad;
+      const old = yield* pad.add(id, { title: "expired" });
+      yield* TestClock.adjust("15 days");
+      const entry = yield* pad.add(id, { title: "Decide", notes: "</scratchpad_items>" });
+      expect(yield* pad.list("other")).toEqual([]);
+      expect(
+        (yield* Effect.flip(pad.update("other", { id: entry.id, status: "done" }))).reason,
+      ).toBe("not_found");
+      yield* reconcile([bot]);
+      expect(sent).toHaveLength(0);
+      expect((yield* pad.list(id, "parked"))[0]?.id).toBe(old.id);
+      const open = yield* openScratchpad(yield* SqlClient.SqlClient, id);
+      expect(open).toContain(entry.id);
+      expect(open).not.toContain(old.id);
+      yield* TestClock.adjust("13 hours");
+      yield* reconcile([{ ...bot, dailyCheckIns: false }]);
+      expect(sent).toHaveLength(0);
+      yield* reconcile([bot]);
+      yield* reconcile([bot]);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        hiddenPrompt: true,
+        trigger: "routine",
+        freshContext: true,
+        threadId,
+      });
+      expect(sent[0]?.text).toContain("&lt;/scratchpad_items&gt;");
+      expect(sent[0]?.text).toContain("NO_RESPONSE");
+      yield* TestClock.adjust("24 hours");
+      yield* reconcile([bot]);
+      expect(sent).toHaveLength(2);
+      yield* TestClock.adjust("6 days");
+      yield* reconcile([bot]);
+      expect(sent).toHaveLength(2);
+      yield* TestClock.adjust("1 day");
+      yield* reconcile([bot]);
+      expect(sent).toHaveLength(3);
+      yield* pad.update(id, { id: entry.id, status: "done" });
+      expect(yield* pad.list(id, "open")).toEqual([]);
+    }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
+);
+
+it.effect(
+  "beside-chat history quotes two results, skips hidden inputs and carries a report across a silent run",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const thread = ThreadId.make("matter-bot-scout");
+      const task = ScheduledTaskId.make("watch");
+      for (let i = 1; i <= 5; i++) {
+        const id = "r" + i;
+        const message = "input" + i;
+        const owner = i === 5;
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
+ VALUES(${id},${thread},${i},'codex','completed','now','now',json_object('userMessageId',${message},'freshContext',1,'marksUnread',${i <= 3 ? 1 : 0}))`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+ VALUES(${message},${thread},${id},'user',0,${id},${id},json_object('text','synthetic','hidden',${owner ? 0 : 1},'createdBy','user','scheduledTaskId',${task}))`;
+        if (i <= 3)
+          yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+ VALUES(${"reply" + i},${thread},${id},'assistant',0,${id},${id},json_object('text',${"report " + i}))`;
+      }
+      const run = { ordinal: 5, freshContext: true } as OrchestrationV2Run;
+      const parts = yield* routineContext(sql, thread, task, run);
+      expect(parts.join(" ")).not.toContain("synthetic");
+      expect(parts.at(-1)).toBe('["report 2","report 3"]');
+      expect(yield* noteReplyElsewhere(sql, thread, run)).toContain("report 3");
+      expect(yield* noteReplyElsewhere(sql, thread, { ...run, ordinal: 6 })).toBe("");
+      const text = recentChat(
+        Array.from({ length: 12 }, (_, i) => ({
+          role: i === 9 ? "user" : "assistant",
+          text: String(i) + "x".repeat(3000),
+        })),
+      );
+      expect(text).toContain("Owner: 9");
+      expect(text.length).toBeLessThanOrEqual(16000);
+      expect(text.split("\n").every((line) => line.length <= 2000)).toBe(true);
     }).pipe(Effect.provide(Sqlite.layerMemory)),
 );

@@ -1776,6 +1776,7 @@ const shellIndexLineage = (row: {
   ...(row.side_chat === null ? {} : { sideChat: row.side_chat === 1 }),
 });
 
+const decodeCardIds = Schema.decodeSync(Schema.fromJsonString(Schema.Array(TurnItemId)));
 const encodeIdList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 const encodeRowIdList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.Number)));
 // Bucket sizes must match the `>> 10` / `>> 26` trigger shifts in 161_TimelineHistoryReadIndexes.ts.
@@ -2361,7 +2362,10 @@ export function threadShellFromProjection(
   );
 
   const userMessages = projection.messages
-    .filter((message) => message.role === "user" && idleCompactionOf(message) === undefined)
+    .filter(
+      (message) =>
+        message.role === "user" && !message.hidden && idleCompactionOf(message) === undefined,
+    )
     .toSorted(
       (left, right) =>
         DateTime.toEpochMillis(right.updatedAt) - DateTime.toEpochMillis(left.updatedAt),
@@ -2619,6 +2623,7 @@ function isQuietRunForShell(
   run: OrchestrationV2ThreadProjection["runs"][number],
   projection: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
 ): boolean {
+  if (run.marksUnread !== undefined) return !run.marksUnread;
   return (
     run.status === "completed" &&
     run.output === undefined &&
@@ -3753,9 +3758,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               const createdAt = yield* encodePayloadTimestamp(event.payload.createdAt);
               const updatedAt = yield* encodePayloadTimestamp(event.payload.updatedAt);
               const payload = encoded === undefined ? payloadJson : insertedPayload;
-              const searchText = event.payload.streaming
-                ? null
-                : readableSearchText(event.payload.text);
+              const searchText =
+                event.payload.streaming || event.payload.hidden
+                  ? null
+                  : readableSearchText(event.payload.text);
               const insert = sql`
               INSERT INTO orchestration_v2_projection_messages (
                 message_id,
@@ -10321,6 +10327,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           FROM orchestration_v2_projection_run_attempts
           WHERE thread_id = ${threadId} AND status = 'superseded'`,
       ]);
+      const botRuns =
+        threadId.startsWith("matter-bot-") || threadId.startsWith("matter-topic-")
+          ? yield* sql<{
+              id: RunId;
+              status: OrchestrationV2Run["status"];
+              unread: number | null;
+              cards: string | null;
+            }>`
+          SELECT run_id AS id,status,json_extract(payload_json,'$.marksUnread') AS unread, json_extract(payload_json,'$.reportedCardIds') AS cards
+          FROM orchestration_v2_projection_runs WHERE thread_id=${threadId}
+          AND status NOT IN ('rolled_back','queued')
+          AND (status <> 'cancelled' OR json_extract(payload_json, '$.startedAt') IS NOT NULL)
+          AND json_extract(payload_json,'$.hiddenPrompt')=1`
+          : [];
       const stopRequests =
         superseded.length === 0
           ? []
@@ -10328,7 +10348,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               SELECT DISTINCT run_id FROM orchestration_v2_projection_turn_items
               WHERE thread_id = ${threadId} AND type = 'run_interrupt_request' AND status <> 'cancelled'`;
       const isVisible = createOrchestrationV2TurnItemVisibility({
-        runs: hidingRuns,
+        runs: [
+          ...hidingRuns,
+          ...botRuns.map((run) => ({
+            ...run,
+            hiddenPrompt: true,
+            ...(run.unread === null ? {} : { marksUnread: !!run.unread }),
+            ...(run.cards ? { reportedCardIds: decodeCardIds(run.cards) } : {}),
+          })),
+        ],
         attempts: superseded,
         items: stopRequests.map((row) => ({
           type: "run_interrupt_request" as const,
@@ -10343,6 +10371,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const runsWithStatus = (...statuses: ReadonlyArray<OrchestrationV2Run["status"]>) =>
         hidingRuns.flatMap((run) => (statuses.includes(run.status) ? [String(run.id)] : []));
       const rolledBack = runsWithStatus("rolled_back");
+      const botIds = botRuns.map((run) => run.id);
       const heldInput = runsWithStatus("queued", "cancelled");
       const steered = [...new Set(superseded.map((attempt) => String(attempt.runId)))].filter(
         (runId) => !stoppedRuns.has(runId) && !rolledBack.includes(runId),
@@ -10384,9 +10413,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               WHERE item.thread_id = ${threadId} AND item.type = 'run_interrupt_result'
                 AND item.run_id IN (SELECT value FROM json_each(${encodeIdList(steered)}))`,
       ]);
-      const hidden = [...rolledBackRows, ...conversationRows].filter(
+      const botRows =
+        botIds.length === 0
+          ? []
+          : yield* sql<HiddenCandidate>`
+         SELECT ${candidateColumns} FROM orchestration_v2_projection_turn_items item
+         WHERE item.thread_id=${threadId}
+         AND item.run_id IN (SELECT value FROM json_each(${encodeIdList(botIds)}))
+         AND (item.type <> 'run_interrupt_result' OR item.run_id NOT IN (SELECT value FROM json_each(${encodeIdList(steered)})))`;
+      const hidden = [...rolledBackRows, ...conversationRows, ...botRows].filter(
         (row) =>
           !isVisible({
+            id: TurnItemId.make(row.turn_item_id),
             type: row.type,
             runId: RunId.make(row.run_id),
             nodeId: row.node_id === null ? null : NodeId.make(row.node_id),
@@ -12114,6 +12152,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const quietShellRunTools = (alias: string) => {
       const run = sql.literal(alias);
       return sql`CASE
+        WHEN json_extract(${run}.payload_json,'$.marksUnread') = 0 THEN '[]'
+        WHEN json_extract(${run}.payload_json,'$.marksUnread') = 1 THEN NULL
         WHEN NOT (
           ${run}.status = 'completed'
           AND json_extract(${run}.payload_json, '$.output') IS NULL
@@ -12200,7 +12240,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND json_extract(message.payload_json, '$.scheduledTaskId') IS NULL`
             : sql``
         }
-        AND NOT ${isIdleCompactionMessage("message")}
+        AND json_extract(message.payload_json,'$.hidden') IS NOT 1 AND NOT ${isIdleCompactionMessage("message")}
       ORDER BY message.updated_at DESC, message.message_id DESC
       LIMIT 1
     )`;
@@ -12708,7 +12748,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 SELECT message.updated_at
                 FROM orchestration_v2_projection_messages message
                 WHERE message.thread_id = t.thread_id AND message.role = 'user'
-                  AND NOT ${isIdleCompactionMessage("message")}
+                  AND json_extract(message.payload_json,'$.hidden') IS NOT 1 AND NOT ${isIdleCompactionMessage("message")}
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
               ) AS latest_user_message_at,
@@ -12716,7 +12756,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 SELECT message.updated_at
                 FROM orchestration_v2_projection_messages message
                 WHERE message.thread_id = t.thread_id AND message.role = 'user'
-                  AND NOT ${isIdleCompactionMessage("message")}
+                  AND json_extract(message.payload_json,'$.hidden') IS NOT 1 AND NOT ${isIdleCompactionMessage("message")}
                   AND (
                     json_extract(message.payload_json, '$.createdBy') = 'user'
                     OR (
@@ -12815,7 +12855,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     WHERE message.thread_id = t.thread_id AND message.role = 'user'
                       AND json_extract(message.payload_json, '$.createdBy') = 'user'
                       AND json_extract(message.payload_json, '$.scheduledTaskId') IS NULL
-                      AND NOT ${isIdleCompactionMessage("message")}
+                      AND json_extract(message.payload_json,'$.hidden') IS NOT 1 AND NOT ${isIdleCompactionMessage("message")}
                       AND message.updated_at > COALESCE(
                         json_extract(link.payload_json, '$.startedAt'), link.updated_at
                       )

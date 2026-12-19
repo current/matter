@@ -1880,6 +1880,8 @@ const isToolRegistrationEnabled = (
 };
 
 const isBotOnlyTool = (name: string) =>
+  name.startsWith("matter_bot_scratchpad_") ||
+  name === "matter_bot_update" ||
   name === "matter_bot_assign" ||
   name === "matter_bot_assignment_status" ||
   name === "matter_bot_attach_file" ||

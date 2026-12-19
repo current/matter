@@ -1,3 +1,4 @@
+import { isDailyCheckIn } from "../matter/bots/turns/hiddenTurns.ts";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -698,12 +699,38 @@ export const layerWithOptions = (
                   Effect.orElseSucceed(() => null),
                 )
               : null;
+          const botRun =
+            bot?.mainThreadId === threadId
+              ? yield* projectionStore
+                  .getThreadRecords(threadId, ["runs"], {
+                    runStatuses: ["preparing", "starting", "running", "waiting"],
+                  })
+                  .pipe(
+                    Effect.map(({ runs }) => runs.at(-1)),
+                    Effect.orElseSucceed(() => undefined),
+                  )
+              : undefined;
+          const daily = botRun?.trigger === "routine" && isDailyCheckIn(botRun.userMessageId);
+          const limited = botRun?.trigger === "created" || daily;
           const botSystemPrompt =
             bot === null
               ? undefined
               : buildBotSystemPrompt({
                   bot,
-                  trigger: threadId.startsWith(MATTER_ROOM_THREAD_PREFIX) ? "discussion" : "user",
+                  trigger: threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)
+                    ? "discussion"
+                    : botRun?.trigger === "created" ||
+                        botRun?.trigger === "routine" ||
+                        botRun?.trigger === "webhook"
+                      ? botRun.trigger
+                      : "user",
+                  ...(limited
+                    ? {
+                        offeredTools: new Set(
+                          daily ? ["matter_bot_ask"] : ["matter_bot_ask", "matter_bot_update"],
+                        ),
+                      }
+                    : {}),
                 });
           if (Option.isNone(serverSettings))
             return {
@@ -746,7 +773,7 @@ export const layerWithOptions = (
             const userTools = yield* withEnvironmentReferences(threadId, enabled);
             const tools = !botScoped
               ? userTools
-              : Option.isNone(botConnections)
+              : limited || Option.isNone(botConnections)
                 ? agentTools([], userTools.disabledSkills, userTools.disabledAgentMcpServers)
                 : yield* botConnections.value.restrict({
                     threadId,

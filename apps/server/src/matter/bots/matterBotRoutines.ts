@@ -10,6 +10,16 @@ import * as Option from "effect/Option";
 import * as Service from "./MatterBotService.ts";
 import * as Registry from "../../provider/ProviderRegistry.ts";
 
+export function runHistoryReach(run: {
+  trigger: string;
+  routine?: Pick<ScheduledTask, "inChat"> | null;
+}) {
+  if (run.trigger === "created") return "none";
+  if (run.trigger !== "routine") return "all";
+  if (!run.routine) return "none";
+  return run.routine.inChat ? "all" : "recent";
+}
+
 export const makeRoutineAccess = Effect.gen(function* () {
   const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
   const bots = Option.getOrUndefined(yield* Effect.serviceOption(Service.MatterBotService));

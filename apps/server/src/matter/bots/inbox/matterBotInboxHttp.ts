@@ -55,7 +55,7 @@ export const latestReplies = (sql: SqlClient.SqlClient) => sql<{
       SELECT f.bot_id, r.run_id, r.thread_id, r.completed_at
       FROM matter_bot_finished_runs f
       CROSS JOIN orchestration_v2_projection_runs r ON r.run_id = f.run_id
-      WHERE f.upkeep = 0 AND r.status = 'completed' AND r.completed_at IS NOT NULL
+      WHERE f.upkeep = 0 AND json_extract(r.payload_json,'$.marksUnread') IS NOT 0 AND r.status = 'completed' AND r.completed_at IS NOT NULL
         AND (r.thread_id = 'matter-bot-' || f.bot_id OR r.thread_id LIKE 'matter-topic-%')
       ORDER BY r.completed_at DESC LIMIT ${REPLIES}
     )

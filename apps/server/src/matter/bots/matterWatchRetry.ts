@@ -164,6 +164,7 @@ export function makeWatchRetry({
                 threadId,
                 projectId: live.projectId,
                 scheduledTaskId: taskId,
+                ...WatchTurns.routineTurnFields(live),
                 modelSelection,
                 text: result.text,
                 attachments: [],

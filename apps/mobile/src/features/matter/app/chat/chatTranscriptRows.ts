@@ -1,3 +1,4 @@
+import { hideBotTurnItem } from "@t3tools/shared/orchestrationV2Timeline";
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-status";
 import type { ThreadHistoryRow } from "@t3tools/client-runtime/state/thread-history-merge";
@@ -343,6 +344,7 @@ export function buildChatTranscriptRows(
 
   for (const entry of entries) {
     const item = entry.item;
+    if (hideBotTurnItem(item)) continue;
     if (isWorkLogItem(item) && !(bot !== null && isMatterBotCardItem(item))) {
       run.push(entry);
       continue;

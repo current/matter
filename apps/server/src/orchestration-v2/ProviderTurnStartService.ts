@@ -1741,7 +1741,7 @@ export const layer: Layer.Layer<
         return;
       }
       const contextResult = yield* Effect.result(
-        matterBotTurnContext(projection.thread, run.id, providerMessage),
+        matterBotTurnContext(projection.thread, run.id, providerMessage, run),
       );
       if (contextResult._tag === "Failure") {
         yield* settleStartFailure({
@@ -2030,6 +2030,7 @@ export const layer: Layer.Layer<
       let scheduledContext = "";
       if (
         previous?.freshContext === true &&
+        !previous.hiddenPrompt &&
         previous.ordinal === firstSend.ordinal - 1 &&
         previous.status === "completed" &&
         previous.providerThreadId !== providerThread.id &&

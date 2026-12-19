@@ -13,7 +13,26 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Registry from "../../provider/ProviderRegistry.ts";
 import * as Service from "./MatterBotService.ts";
-import { makeRoutineAccess } from "./matterBotRoutines.ts";
+import { routineTurnFields } from "./matterWatchTurns.ts";
+import { makeRoutineAccess, runHistoryReach } from "./matterBotRoutines.ts";
+
+it("keeps watch and event sessions beside Main until the owner opts in", () => {
+  const watch = { title: "Check", schedule: { type: "interval", everyMs: 60000 } } as const;
+  expect(routineTurnFields(watch)).toEqual({
+    hiddenPrompt: true,
+    trigger: "routine",
+    routineLabel: "Check",
+    freshContext: true,
+  });
+  expect(routineTurnFields({ ...watch, inChat: true }).freshContext).toBe(false);
+  expect(routineTurnFields({ ...watch, schedule: { type: "webhook" } })).toMatchObject({
+    trigger: "webhook",
+    freshContext: true,
+  });
+  expect(runHistoryReach({ trigger: "created" })).toBe("none");
+  expect(runHistoryReach({ trigger: "routine" })).toBe("none");
+  expect(runHistoryReach({ trigger: "user" })).toBe("all");
+});
 
 it.effect(
   "binds the main thread and parks through the exhausted account's reset without borrowing another account",

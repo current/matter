@@ -158,3 +158,47 @@ it.effect(
       ).toBe(false);
     }),
 );
+it.effect("limits introductions and check-ins at discovery, direct calls and deferred calls", () =>
+  Effect.gen(function* () {
+    let restriction: "daily" | "created" | undefined = "daily";
+    const gate = yield* Grants.check.pipe(
+      Effect.provide(
+        Layer.mock(Service.MatterBotService)({
+          botTurnRestriction: () => Effect.succeed(restriction),
+        }),
+      ),
+    );
+    const scope = Invocation.McpInvocationContext.of({
+      environmentId: EnvironmentId.make("host"),
+      capabilities: new Set(["orchestration"]),
+      issuedAt: 0,
+      requestNamespace: "test",
+      client: undefined,
+      thread: {
+        threadId: ThreadId.make("matter-bot-scout"),
+        sessionProfile: "bot",
+        providerSessionId: "session",
+        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      },
+    });
+    const allowed = (target: string, method = "tools/call", nested?: string) =>
+      gate({
+        method,
+        target,
+        payload: { arguments: { name: nested } },
+        requestContext: {},
+      }).pipe(Effect.provideService(Invocation.McpInvocationContext, scope));
+    for (const method of ["tools/list", "tools/call"]) {
+      expect(yield* allowed("matter_bot_ask", method)).toBe(true);
+      expect(yield* allowed("matter_bot_update", method)).toBe(false);
+      expect(yield* allowed("matter_bot_scratchpad_add", method)).toBe(false);
+    }
+    expect(yield* allowed("tool_call", "tools/call", "matter_bot_update")).toBe(false);
+    restriction = "created";
+    expect(yield* allowed("matter_bot_update")).toBe(true);
+    expect(yield* allowed("matter_bot_ask")).toBe(true);
+    expect(yield* allowed("matter_bot_scratchpad_add")).toBe(false);
+    restriction = undefined;
+    expect(yield* allowed("matter_bot_scratchpad_add")).toBe(true);
+  }),
+);

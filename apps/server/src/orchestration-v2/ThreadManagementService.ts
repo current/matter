@@ -120,7 +120,13 @@ export function withCreationProvenance(
     }
     case "message.dispatch": {
       // Only the host starts a turn with nobody there to answer it.
-      const { unattended: _unattended, ...rest } = command;
+      const {
+        unattended: _unattended,
+        hiddenPrompt: _hidden,
+        trigger: _trigger,
+        routineLabel: _label,
+        ...rest
+      } = command;
       // Answers retried by the host use user/server attribution. A client cannot be that sender.
       if (reservedRoomThread(command.threadId) && provenance.creationSource === "server")
         return { ...rest, ...provenance, creationSource: "web" };
@@ -183,6 +189,9 @@ export interface ThreadManagementSendInput {
   readonly commandId: CommandId;
   readonly threadId: ThreadId;
   readonly messageId: MessageId;
+  readonly hiddenPrompt?: boolean;
+  readonly trigger?: OrchestrationV2Run["trigger"];
+  readonly routineLabel?: string;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender;
@@ -1127,6 +1136,9 @@ const make = Effect.gen(function* () {
       text: input.text,
       attachments: input.attachments,
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
+      ...(input.hiddenPrompt ? { hiddenPrompt: true } : {}),
+      ...(input.trigger ? { trigger: input.trigger } : {}),
+      ...(input.routineLabel ? { routineLabel: input.routineLabel } : {}),
       ...(input.freshContext ? { freshContext: true } : {}),
       ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
       dispatchMode,

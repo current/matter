@@ -20,6 +20,7 @@ const PROXY_DIRECT_TOOLS: ReadonlySet<string> = new Set([...DIRECT_TOOLS, TOOL_C
 /** Core bot tools listed directly for deferring clients (e.g. Antigravity) on `"bot"` sessions. */
 const BOT_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "matter_bot_ask",
+  "matter_bot_update",
   "matter_bot_show",
   "matter_bot_memory_search",
   "matter_bot_memory_read",

@@ -1024,7 +1024,17 @@ export const OrchestrationV2RunOutput = Schema.Struct({
 });
 export type OrchestrationV2RunOutput = typeof OrchestrationV2RunOutput.Type;
 
+const BotTurnFields = {
+  hiddenPrompt: Schema.optional(Schema.Boolean),
+  trigger: Schema.optional(
+    Schema.Literals(["user", "created", "routine", "webhook", "follow_up", "reaction", "call_end"]),
+  ),
+  routineLabel: Schema.optional(Schema.String),
+};
 export const OrchestrationV2Run = Schema.Struct({
+  ...BotTurnFields,
+  marksUnread: Schema.optional(Schema.Boolean),
+  reportedCardIds: Schema.optional(Schema.Array(TurnItemId)),
   id: RunId,
   threadId: ThreadId,
   ordinal: PositiveInt,
@@ -1814,6 +1824,7 @@ export type OrchestrationV2MessageMediaSizes = typeof OrchestrationV2MessageMedi
 export const OrchestrationV2ConversationMessage = Schema.Struct({
   notification: Schema.optional(OrchestrationV2Notification),
   ...OrchestrationV2CreationFields,
+  hidden: Schema.optional(Schema.Boolean),
   scheduledTaskId: Schema.optional(ScheduledTaskId),
   /** A message that named no model; it runs on the thread's selection at start. */
   followsThreadSelection: Schema.optional(Schema.Literal(true)),
@@ -2299,6 +2310,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       ...OrchestrationV2CreationFields,
       type: Schema.Literal("user_message"),
       messageId: MessageId,
+      hidden: Schema.optional(Schema.Boolean),
       scheduledTaskId: Schema.optional(ScheduledTaskId),
       senderThreadId: Schema.optional(ThreadId),
       linkedSender: Schema.optional(OrchestrationV2LinkedSender),
@@ -2318,6 +2330,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
     Schema.Struct({
       ...base,
       type: Schema.Literal("assistant_message"),
+      routineLabel: Schema.optional(Schema.String),
       phase: Schema.optional(AssistantMessagePhase),
       /** The provider sent this mid-turn, apart from the turn's answer. */
       delivery: Schema.optional(Schema.Literal("async")),
@@ -3985,6 +3998,7 @@ export const OrchestrationV2Command = Schema.Union([
     senderThreadId: Schema.optional(ThreadId),
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
+    ...BotTurnFields,
     /** Start a new provider session without the thread's earlier context. Never steers. */
     freshContext: Schema.optional(Schema.Boolean),
     /** Asks the run for a result as data matching this JSON Schema. Never steers. */

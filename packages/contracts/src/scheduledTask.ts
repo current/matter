@@ -301,6 +301,7 @@ export const ScheduledTask = Schema.Struct({
   schedule: ScheduledTaskSchedule,
   projectId: ProjectId,
   threadId: Schema.NullOr(ThreadId),
+  inChat: Schema.optionalKey(Schema.Boolean),
   botId: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   /** Matter: a watch, event or webhook option layered on the schedule. */
   matterTrigger: Schema.optionalKey(MatterRoutineTrigger),
@@ -376,6 +377,7 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   /** True with no `threadId`: the user cleared the thread, so the next run starts one. */
   unbindThread: Schema.optional(Schema.Boolean),
   /** Omitted preserves a bot binding on edit. Null detaches the routine from its bot. */
+  inChat: Schema.optionalKey(Schema.Boolean),
   botId: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   /** Matter: omitted keeps the stored trigger, null removes it. */
   matterTrigger: Schema.optionalKey(Schema.NullOr(MatterRoutineTriggerInput)),

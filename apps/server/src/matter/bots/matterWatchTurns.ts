@@ -10,7 +10,19 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import { runHistoryReach } from "./matterBotRoutines.ts";
 import { routineTarget } from "./MatterBotDatabase.ts";
+
+export const routineTurnFields = (
+  task: Pick<ScheduledTask, "inChat" | "title"> & {
+    schedule: Pick<ScheduledTask["schedule"], "type">;
+  },
+) => ({
+  hiddenPrompt: true,
+  trigger: task.schedule.type === "webhook" ? ("webhook" as const) : ("routine" as const),
+  routineLabel: task.title,
+  freshContext: runHistoryReach({ trigger: "routine", routine: task }) === "recent",
+});
 
 type Pending = {
   task_id: ScheduledTaskId;

@@ -38,6 +38,8 @@ Upstream's `AGENTS.md` and `docs/internals/` still apply to the code itself.
 
 The iMessage channel binds a bot to an explicitly enrolled Mac and allowed handles. The host pulls new text over its environment link. Only the Mac reads Messages or sends Apple events. An uncertain send stays recorded so a replay cannot send it twice.
 
+Bot routines default to a fresh provider conversation beside Main. The host keeps their hidden prompts for execution and retries. Only a report or card raises attention. Daily check-ins are opt-in and use the bot’s scratchpad for unfinished work.
+
 ## Cloud dev offload
 
 - Before starting parallel worktrees, heavy `vp run check:changed` runs, Chromium tests or server refactors, and whenever the Mac is under load, on battery or running hot, call `t3_environment_links`. Spread Linux-compatible work across reachable hosts with `delegate_task` (`target.environmentId` from the link, `isolation: "worktree"`). Use `t3_environment_read` to compare load.

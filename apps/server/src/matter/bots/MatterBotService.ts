@@ -1,3 +1,6 @@
+import { makeScratchpad, makeDailyCheckIn } from "./turns/dailyCheckIn.ts";
+import * as Schedule from "effect/Schedule";
+import { botIntroPrompt, dispatchHiddenBotTurn, isDailyCheckIn } from "./turns/hiddenTurns.ts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { SessionStore } from "../../auth/SessionStore.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
@@ -517,7 +520,26 @@ const make = Effect.gen(function* () {
     yield* launchMainThread(bot.id).pipe(
       Effect.tapError(() => store.remove(bot.id).pipe(Effect.ignore)),
     );
-    return yield* get(bot.id);
+    const created = yield* get(bot.id);
+    if (created.enabled)
+      yield* Effect.gen(function* () {
+        const shell = yield* mainThreadTarget(created);
+        if (shell.latestRunId || shell.activeRunId) return;
+        yield* dispatchHiddenBotTurn(threads, {
+          threadId: shell.id,
+          projectId: shell.projectId,
+          id: `matter-intro:${created.id}`,
+          trigger: "created",
+          text: botIntroPrompt({ userName: "", spaceName: null, disabledBuiltinTools: [] })
+            .replaceAll("ask_user", "matter_bot_ask")
+            .replaceAll("update_bot", "matter_bot_update"),
+        });
+      }).pipe(
+        Effect.catchCause(() =>
+          Effect.logWarning("Could not start bot introduction", { botId: bot.id }),
+        ),
+      );
+    return created;
   });
   const update = Effect.fn("MatterBotService.update")(function* (
     id: string,
@@ -927,6 +949,14 @@ const make = Effect.gen(function* () {
   const models = yield* makeTopicModels({ get, familyOf: conversationFamily, modelFor });
   const assignments = yield* Assignments.makeAssignments({ get, modelFor, attributedText });
   const reminders = yield* makeReminders(get);
+  const scratchpad = yield* makeScratchpad;
+  const reconcile = yield* makeDailyCheckIn;
+  yield* enabled.pipe(
+    Effect.flatMap((on) => (on ? store.list().pipe(Effect.flatMap(reconcile)) : Effect.void)),
+    Effect.ignoreCause({ log: true }),
+    Effect.repeat(Schedule.spaced("1 hour")),
+    Effect.forkScoped,
+  );
   const rooms = yield* Rooms.makeRooms({
     all: store.list(true),
     ensureMainThread,
@@ -937,6 +967,19 @@ const make = Effect.gen(function* () {
     rooms: Effect.succeed(rooms),
     assignments: Effect.succeed(assignments),
     reminders: Effect.succeed(reminders),
+    scratchpad: Effect.succeed(scratchpad),
+    botTurnRestriction: Effect.fn("MatterBotService.botTurnRestriction")(function* (
+      threadId: ThreadId,
+    ) {
+      const shell = yield* threads.getThreadShell(threadId);
+      if (!shell?.activeRunId) return;
+      const { runs } = yield* threads.getThreadRecords(threadId, ["runs"], {
+        runIds: [shell.activeRunId],
+      });
+      const run = runs.find((r) => r.id === shell.activeRunId);
+      if (run?.trigger === "created") return "created" as const;
+      if (run?.trigger === "routine" && isDailyCheckIn(run.userMessageId)) return "daily" as const;
+    }),
     newBotModel: Effect.succeed(newBotModel),
     fleetHealth: Effect.fn("MatterBotService.fleetHealth")(function* () {
       yield* requireEnabled;

@@ -23,12 +23,26 @@ export function withPreviousProviderTurnUsage(
 }
 
 type TimelineRun = Pick<OrchestrationV2Run, "id" | "status"> &
-  Partial<Pick<OrchestrationV2Run, "startedAt">>;
+  Partial<
+    Pick<OrchestrationV2Run, "startedAt" | "marksUnread" | "hiddenPrompt" | "reportedCardIds">
+  >;
 type TimelineRunAttempt = Pick<OrchestrationV2RunAttempt, "runId" | "rootNodeId" | "status">;
 type TimelineTurnItem = Pick<OrchestrationV2TurnItem, "type" | "runId" | "nodeId"> & {
   readonly status?: OrchestrationV2TurnItem["status"];
+  readonly id?: string;
+  readonly hidden?: boolean | undefined;
   readonly inputIntent?: OrchestrationV2UserMessageInputIntent;
 };
+
+// Keep tool activity for execution and audit. Only the final answer and its cards belong in chat.
+function hiddenBotItem(item: TimelineTurnItem, run: TimelineRun | undefined) {
+  if (item.type === "user_message" && (item.hidden || run?.hiddenPrompt)) return true;
+  if (run?.marksUnread === undefined) return false;
+  return (
+    !run.marksUnread ||
+    (item.type !== "assistant_message" && !run.reportedCardIds?.some((id) => id === item.id))
+  );
+}
 
 function isOrchestrationV2SupersededInterrupt(input: {
   readonly item: TimelineTurnItem;
@@ -74,6 +88,7 @@ export function isOrchestrationV2TurnItemVisible(input: {
   const { item } = input;
   // Runs are in ordinal order, so a streaming item's run is usually the last one.
   const run = item.runId === null ? undefined : input.runs.findLast(({ id }) => id === item.runId);
+  if (hiddenBotItem(item, run)) return false;
   if (run?.status === "rolled_back") return false;
 
   // A steer can return to the queue before delivery. Keep its retained item out
@@ -99,8 +114,10 @@ export function createOrchestrationV2TurnItemVisibility(input: {
   readonly attempts: ReadonlyArray<TimelineRunAttempt>;
   readonly items: ReadonlyArray<TimelineTurnItem>;
 }): (item: TimelineTurnItem) => boolean {
+  const botRuns = new Map<TimelineRun["id"], TimelineRun>();
   const statuses = new Map<TimelineRun["id"], TimelineRun["status"]>();
   for (const run of input.runs) {
+    if (run.hiddenPrompt || run.marksUnread !== undefined) botRuns.set(run.id, run);
     if (run.status === "rolled_back" || isHeldRun(run)) statuses.set(run.id, run.status);
     else statuses.delete(run.id);
   }
@@ -114,7 +131,8 @@ export function createOrchestrationV2TurnItemVisibility(input: {
     if (roots === undefined) supersededRoots.set(attempt.runId, (roots = new Set()));
     roots.add(attempt.rootNodeId);
   }
-  if (statuses.size === 0 && supersededRoots.size === 0) return () => true;
+  if (statuses.size === 0 && supersededRoots.size === 0 && botRuns.size === 0)
+    return (item) => !item.hidden;
   const interruptRuns = new Set<TimelineTurnItem["runId"]>();
   if (supersededRoots.size > 0) {
     for (const item of input.items) {
@@ -124,6 +142,8 @@ export function createOrchestrationV2TurnItemVisibility(input: {
     }
   }
   return (item) => {
+    if (hiddenBotItem(item, item.runId === null ? undefined : botRuns.get(item.runId)))
+      return false;
     const status = item.runId === null ? undefined : statuses.get(item.runId);
     if (status === "rolled_back") return false;
     if (
@@ -152,4 +172,30 @@ const ANSWER_OPENER_RE =
 export function looksLikeInterimNarration(text: string): boolean {
   const trimmed = text.trim();
   return INTERIM_NARRATION_START_RE.test(trimmed) && !ANSWER_OPENER_RE.test(trimmed);
+}
+
+/**
+ * True while text could still grow into the sentinel, so a live view can wait before showing
+ * it. Whitespace between repeats is ignored.
+ */
+export function couldBecomeNoResponse(text: string): boolean {
+  const rest = text.replace(/\s+/g, "").replace(/^(?:NO_RESPONSE)+/, "");
+  return "NO_RESPONSE".startsWith(rest);
+}
+
+export function hideBotTurnItem(
+  item: Pick<OrchestrationV2TurnItem, "type"> & {
+    readonly hidden?: boolean | undefined;
+    readonly streaming?: boolean | undefined;
+    readonly text?: string | undefined;
+    readonly threadId?: string | undefined;
+  },
+) {
+  return item.type === "user_message"
+    ? item.hidden === true
+    : item.type === "assistant_message" &&
+        item.streaming === true &&
+        (item.threadId?.startsWith("matter-bot-") === true ||
+          item.threadId?.startsWith("matter-topic-") === true) &&
+        couldBecomeNoResponse(item.text ?? "");
 }

@@ -80,7 +80,7 @@ const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
     FROM orchestration_v2_projection_messages m
     WHERE m.thread_id IN (${family}) AND m.streaming=0 AND m.role IN ('user','assistant')
     AND NOT EXISTS (SELECT 1 FROM matter_bot_sources s WHERE s.bot=${bot.id} AND s.source='message/' || m.message_id)
-    AND json_valid(m.payload_json) AND length(json_extract(m.payload_json,'$.text'))>0`;
+    AND json_valid(m.payload_json) AND json_extract(m.payload_json,'$.hidden') IS NOT 1 AND length(json_extract(m.payload_json,'$.text'))>0`;
   yield* sql`INSERT INTO matter_bot_passages(source_id,part,text)
     SELECT s.id,0,json_extract(m.payload_json,'$.text') FROM matter_bot_sources s
     JOIN orchestration_v2_projection_messages m ON m.message_id=substr(s.source,9) AND m.thread_id=s.thread

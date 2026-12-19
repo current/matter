@@ -1,3 +1,4 @@
+import { botReply } from "../matter/bots/turns/botReply.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -1451,6 +1452,7 @@ export const layer: Layer.Layer<
         // The turn and threshold whose background compaction trigger was last stored at once.
         let compactionTrigger: string | undefined;
         const assistantStreaming = makeAssistantStreamingFilter(responseStreamingMode);
+        const reply = botReply(input.run);
         // Set when ingestion ends or finalization settles the run's open items, which a later
         // streaming snapshot must not reopen.
         let idleFlushClosed = false;
@@ -1476,7 +1478,10 @@ export const layer: Layer.Layer<
                   ? yield* input.loadDroppedInlineHandoffs()
                   : undefined;
               return yield* writeFinalRunEvents({
-                run: input.run,
+                run:
+                  reply && settledTerminal.status === "completed"
+                    ? { ...input.run, ...reply.report() }
+                    : input.run,
                 rootNode: input.rootNode,
                 checkpointScope: input.checkpointScope,
                 providerThread,
@@ -2222,7 +2227,10 @@ export const layer: Layer.Layer<
           event: ProviderAdapter.ProviderAdapterEvent;
           accepted: boolean;
         }) {
-          if (!accepted) return;
+          if (!accepted || reply?.hold(event)) return;
+          if (reply && event.type === "turn.terminal" && event.status === "completed") {
+            for (const final of reply.finish()) yield* ingestDelivered(final, final);
+          }
           const now = DateTime.toEpochMillis(yield* DateTime.now);
           if (event.type === "turn.terminal") {
             yield* Ref.set(terminalEvent, event);

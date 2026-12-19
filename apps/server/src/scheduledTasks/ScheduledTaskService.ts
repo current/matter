@@ -262,6 +262,7 @@ interface ScheduledTaskRow extends MatterBotDatabase.RoutineColumns {
   readonly schedule_json: string;
   readonly project_id: string;
   readonly thread_id: string | null;
+  readonly matter_in_chat: number | null;
   readonly matter_bot_id: string | null;
   readonly matter_incident_json?: string | null;
   readonly thread_mode: string;
@@ -496,7 +497,7 @@ const decodeRow = Effect.fnUntraced(
       schedule,
       projectId: row.project_id,
       threadId: row.thread_id,
-      ...(row.matter_bot_id ? { botId: row.matter_bot_id } : {}),
+      ...(row.matter_bot_id ? { botId: row.matter_bot_id, inChat: row.matter_in_chat === 1 } : {}),
       ...MatterBotDatabase.decodeRoutineColumns(row),
       ...(incident && { matterIncident: incident }),
       threadMode: row.thread_mode,
@@ -1719,7 +1720,8 @@ export const layer = Layer.effect(
             ...(botModelSelection && { modelSelection: botModelSelection }),
             text: prompt,
             attachments: [],
-            mode: boundMode,
+            mode: botTurn ? "queue" : boundMode,
+            ...(botTurn ? WatchTurns.routineTurnFields(active) : {}),
             ...(threadMode === "fresh_session" ? { freshContext: true } : {}),
             createdBy: active.createdBy,
             creationSource: active.creationSource,
@@ -2446,7 +2448,13 @@ export const layer = Layer.effect(
         projectId: input.projectId,
         threadId,
         threadMode,
-        ...(botId ? { botId } : {}),
+        ...(botId
+          ? {
+              botId,
+              inChat:
+                input.inChat ?? (existingTask?.botId === botId && existingTask.inChat === true),
+            }
+          : {}),
         ...(matter.trigger ? { matterTrigger: matter.trigger } : {}),
         ...(selection
           ? {

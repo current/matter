@@ -202,6 +202,7 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
   Effect.gen(function* () {
     const projectId = ProjectId.make("scratch");
     const launches: Launch.ThreadLaunchInput[] = [];
+    const intros: Threads.ThreadManagementSendInput[] = [];
     const shells = new Map<ThreadId, OrchestrationV2ThreadShell>();
     let requestReads = 0;
     let replay: OrchestrationV2ThreadShell | undefined;
@@ -247,6 +248,11 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
             }),
         }),
         Layer.mock(Threads.ThreadManagementService)({
+          sendToThread: (input) =>
+            Effect.sync(() => {
+              intros.push(input);
+              return { delivery: "started" } as Threads.ThreadManagementSendResult;
+            }),
           getThreadShell: (id) => Effect.succeed(shells.get(id) ?? null),
           readShellSnapshot: () =>
             Effect.succeed(
@@ -281,6 +287,14 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       };
       const bot = yield* bots.create(input);
       const mainId = bot.mainThreadId!;
+      expect(intros).toHaveLength(1);
+      expect(intros[0]).toMatchObject({
+        threadId: mainId,
+        trigger: "created",
+        hiddenPrompt: true,
+        mode: "queue",
+      });
+      expect(intros[0]?.text).toContain("matter_bot_ask");
       const toolOverrides = { skills: { publish: false } };
       shells.set(mainId, { ...shells.get(mainId)!, toolOverrides, settledOverride: "settled" });
       const path = bot.id + "/topics";

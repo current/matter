@@ -1,3 +1,4 @@
+import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
 import { vault } from "../connectors/connectorVault.ts";
 import { apiPrefix, apiInstall } from "../connectors/httpApiConnector.ts";
 import { GoogleConnector, googlePrefix } from "../connectors/googleOAuthConnector.ts";
@@ -58,6 +59,15 @@ const base = "/api/mattr/native-bots/:id/connections";
 /** A bot's connected apps: which of the user's MCP servers its sessions get, and each tool's rule. */
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
+    const cards = yield* MatterBotCardService;
+    const connected = (bot: MatterBot, server: string) =>
+      cards
+        .settleConnect(bot.id, server.trim().toLowerCase(), server)
+        .pipe(
+          Effect.catch(() =>
+            Effect.logWarning("Could not resolve bot connection card", { botId: bot.id }),
+          ),
+        );
     const secrets = yield* vault;
     const google = yield* GoogleConnector;
     const store = yield* Store.MatterBotStore;
@@ -223,6 +233,10 @@ export const layer = Layer.unwrap(
           })),
         }))
         .pipe(Effect.mapError(storage));
+      yield* connected(bot, server);
+      // Before OAuth, a card can only name the app. The account-specific server name arrives here.
+      const service = server.slice(googlePrefix.length).split("/")[0];
+      if (service === "gmail" || service === "calendar") yield* connected(bot, service);
       return json({ connection });
     });
     return Layer.mergeAll(
@@ -271,6 +285,7 @@ export const layer = Layer.unwrap(
           yield* secrets.save(secrets.file(bot.id, server), input).pipe(Effect.mapError(storage));
           const connection = { server, tools, listError: null, updatedAt };
           yield* connections.save(bot.id, connection).pipe(Effect.mapError(storage));
+          yield* connected(bot, server);
           return json({ connection });
         }),
       ),
@@ -296,12 +311,18 @@ export const layer = Layer.unwrap(
       route("POST", `${base}/:server`, (bot, server) =>
         connections.discover(bot, server, "add").pipe(
           Effect.flatMap(({ connection, before }) => saved(bot, connection, before)),
+          Effect.tap(({ connection }) =>
+            connection.listError === null ? connected(bot, server) : Effect.void,
+          ),
           Effect.map((answer) => json(answer, 201)),
         ),
       ),
       route("POST", `${base}/:server/refresh`, (bot, server) =>
         connections.discover(bot, server, "refresh").pipe(
           Effect.flatMap(({ connection, before }) => saved(bot, connection, before)),
+          Effect.tap(({ connection }) =>
+            connection.listError === null ? connected(bot, server) : Effect.void,
+          ),
           Effect.map(json),
         ),
       ),

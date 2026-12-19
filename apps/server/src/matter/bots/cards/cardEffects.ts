@@ -60,6 +60,7 @@ export const layer = Layer.effectDiscard(
             prompt: request.prompt,
             enabled: true,
             schedule: request.schedule,
+            ...(request.inChat === undefined ? {} : { inChat: request.inChat }),
             projectId: shell.projectId,
             botId: bot.id,
             ...(request.matterTrigger ? { matterTrigger: request.matterTrigger } : {}),

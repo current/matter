@@ -1,3 +1,4 @@
+import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
 import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
@@ -36,6 +37,7 @@ const base = "/api/mattr/bot-gmail";
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const mail = yield* Gmail.MatterBotGmailService;
+    const cards = yield* MatterBotCardService;
     const route = <R>(
       method: "GET" | "POST",
       path: string,
@@ -79,7 +81,17 @@ export const layer = Layer.unwrap(
         "/access",
         Effect.gen(function* () {
           const input = yield* readJson(decodeAccess);
-          return input ? json(yield* mail.access(input)) : INVALID_REQUEST;
+          if (!input) return INVALID_REQUEST;
+          const state = yield* mail.access(input);
+          if (input.mode !== "off")
+            yield* cards
+              .settleConnect(input.botId, "gmail", "Gmail")
+              .pipe(
+                Effect.catch(() =>
+                  Effect.logWarning("Could not close a Gmail connect card", { botId: input.botId }),
+                ),
+              );
+          return json(state);
         }),
       ),
     );

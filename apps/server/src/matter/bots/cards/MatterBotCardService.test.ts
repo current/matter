@@ -47,8 +47,12 @@ const harness = (options: {
   post?: () => Effect.Effect<unknown, MatterBotSlackError>;
   participants?: string[];
 }) => {
-  const receipts: Array<Pick<Threads.ThreadManagementSendInput, "messageId" | "text" | "mode">> =
-    [];
+  const receipts: Array<
+    Pick<
+      Threads.ThreadManagementSendInput,
+      "messageId" | "text" | "mode" | "trigger" | "hiddenPrompt"
+    >
+  > = [];
   const posts: string[] = [];
   const forgotten: string[] = [];
   const restored: string[] = [];
@@ -78,7 +82,12 @@ const harness = (options: {
             } as never),
           sendToThread: (input) =>
             Effect.sync(() => {
-              receipts.push({ messageId: input.messageId, text: input.text, mode: input.mode });
+              receipts.push({
+                messageId: input.messageId,
+                text: input.text,
+                mode: input.mode,
+                ...(input.hiddenPrompt ? { hiddenPrompt: true, trigger: input.trigger } : {}),
+              });
               return {} as never;
             }),
         }),
@@ -557,5 +566,30 @@ it.effect("adds a bound event only on Add, once, and never offers it again when 
     );
     expect(failed.card).toMatchObject({ state: "failed", result: { error: { uncertain: true } } });
     expect(matterBotCardActions(failed.card)).toEqual(["dismiss"]);
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("resumes only the matching connect card with one hidden follow-up", () => {
+  const h = harness({});
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const card = yield* cards.create({
+      bot,
+      threadId,
+      content: { kind: "connect", payload: { server: "MailBox", reason: "read mail" } },
+      title: null,
+    });
+    yield* cards.settleConnect(botId, "other", "unrelated");
+    expect(h.receipts).toEqual([]);
+    yield* cards.settleConnect(botId, "mailbox", "ready");
+    yield* cards.settleConnect(botId, "mailbox", "ready");
+    expect(h.receipts).toHaveLength(1);
+    expect(h.receipts[0]).toMatchObject({
+      hiddenPrompt: true,
+      trigger: "follow_up",
+      mode: "queue",
+    });
+    expect(h.receipts[0]?.text).toContain("MailBox");
+    expect((yield* cards.get(botId, card.id)).state).toBe("done");
   }).pipe(Effect.provide(h.layer));
 });

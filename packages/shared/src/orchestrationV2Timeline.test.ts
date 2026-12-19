@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createOrchestrationV2TurnItemVisibility,
   isOrchestrationV2TurnItemVisible,
+  hideBotTurnItem,
   looksLikeInterimNarration,
 } from "./orchestrationV2Timeline.ts";
 
@@ -13,6 +14,21 @@ const nodeId = NodeId.make("node:timeline-visibility");
 const otherRunId = RunId.make("run:timeline-visibility:other");
 const otherNodeId = NodeId.make("node:timeline-visibility:other");
 type VisibilityInput = Parameters<typeof createOrchestrationV2TurnItemVisibility>[0];
+
+it("holds sentinel prefixes only while a bot answer streams", () => {
+  const item = {
+    type: "assistant_message",
+    text: "NO_RES",
+    streaming: true,
+    threadId: "matter-bot-scout",
+  } as const;
+  expect(hideBotTurnItem(item)).toBe(true);
+  expect(hideBotTurnItem({ ...item, threadId: "matter-topic-one" })).toBe(true);
+  expect(hideBotTurnItem({ ...item, threadId: "ordinary" })).toBe(false);
+  expect(hideBotTurnItem({ ...item, streaming: false })).toBe(false);
+  expect(hideBotTurnItem({ ...item, text: "NO_RESPONSE_POLICY" })).toBe(false);
+  expect(hideBotTurnItem({ type: "user_message", hidden: true })).toBe(true);
+});
 
 const ordinaryStatuses = [
   "preparing",
