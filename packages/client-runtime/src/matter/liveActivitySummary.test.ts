@@ -431,6 +431,22 @@ describe("live activity phrases", () => {
       {
         name: "active subagent with command progress",
         items: [{ ...childBase, progress: "Running git diff --stat" }],
+        expectedIntent: false,
+      },
+      {
+        name: "active subagent with command progress matching title",
+        items: [{ ...childBase, title: "Git status", progress: "Running git status" }],
+        expectedIntent: false,
+      },
+      {
+        name: "active subagent with command progress followed by intent line",
+        items: [
+          {
+            ...childBase,
+            title: "Git status",
+            progress: "Running git status\nChecking contract drift",
+          },
+        ],
         expectedIntent: true,
       },
       {
@@ -549,5 +565,16 @@ describe("live activity phrases", () => {
       expect(serverIntent, `${testCase.name} (server)`).toBe(testCase.expectedIntent);
       expect(serverIntent, `${testCase.name} (parity)`).toBe(clientIntent);
     }
+
+    const gitStatusSubagent: Item = {
+      ...childBase,
+      title: "Git status",
+      progress: "Running git status",
+    };
+    const gitStatusSummary = deriveLiveActivitySummary(projection([gitStatusSubagent]));
+    expect(gitStatusSummary).toEqual({ phrase: "Checking git status", quality: "tool" });
+    expect(resolveLiveActivityPhrase(gitStatusSummary, "Checking PR #59890 contract")).toBe(
+      "Checking PR #59890 contract",
+    );
   });
 });

@@ -156,6 +156,49 @@ describe("liveStatusDigest", () => {
     assert.include(digest, "PR #59890");
   });
 
+  it("redacts unformatted 10-digit phones, sentence-ending IPv4s, and home paths with spaces while keeping non-PII numbers", () => {
+    const tools: Item[] = [
+      {
+        ...base,
+        id: TurnItemId.make("e1"),
+        type: "command_execution",
+        input: String.raw`type C:\Users\Jane Smith\app\index.ts`,
+      },
+      {
+        ...base,
+        id: TurnItemId.make("e2"),
+        type: "command_execution",
+        input: "cat /Users/Jane Smith/app /home/Jane Smith/app",
+      },
+      {
+        ...base,
+        id: TurnItemId.make("e3"),
+        type: "command_execution",
+        input: "git show 2d57d827f49809f18f3c58e71e5f7e65523c14d7",
+      },
+    ];
+
+    const digest = buildLiveStatusDigest({
+      title: "Check 2025550198 and 192.0.2.1.",
+      lastUserPrompt:
+        "Host 192.0.2.1. failed on localhost:8080 app.ts:1234 PR #59890 count 1234567 call 2025550198",
+      toolItems: tools,
+    });
+
+    assert.isNotNull(digest);
+    assert.notInclude(digest, "2025550198");
+    assert.notInclude(digest, "192.0.2.1");
+    assert.notInclude(digest, "Jane");
+    assert.notInclude(digest, "Smith");
+    assert.include(digest, String.raw`~\app\index.ts`);
+    assert.include(digest, "~/app ~/app");
+    assert.include(digest, "localhost:8080");
+    assert.include(digest, "app.ts:1234");
+    assert.include(digest, "PR #59890");
+    assert.include(digest, "1234567");
+    assert.include(digest, "2d57d827f49809f18f3c58e71e5f7e65523c14d7");
+  });
+
   it("keeps full combined Claude and Codex model input strictly <= 700 chars on max-size fixture", () => {
     const tools: Item[] = Array.from({ length: 6 }, (_, index) => ({
       ...base,

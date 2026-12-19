@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import * as matterApi from "../addons/matterApi";
 import { lookupIslandLiveStatus } from "../island/islandThreadActivity";
 import {
+  getMatterLiveStatusPendingTouchCount,
   getMatterLiveStatusSnapshot,
   reconcileLiveStatusSnapshot,
   retainMatterLiveStatus,
@@ -131,6 +132,8 @@ describe("matterLiveStatusStore", () => {
             ?.phrase,
         ).toBe("Tracing island SSE");
       });
+      // While the initial snapshot is still in flight, SSE touches are recorded for reconciliation.
+      expect(getMatterLiveStatusPendingTouchCount(envId)).toBe(3);
 
       // Now resolve the delayed initial snapshot containing stale t1, already-cleared t2,
       // an existing untouched t4, and missing t3.
@@ -154,6 +157,8 @@ describe("matterLiveStatusStore", () => {
           })?.phrase,
         ).toBe("Hydrated from snapshot");
       });
+      // Once reconciled, pending touches are cleared and do not grow on subsequent SSE events.
+      expect(getMatterLiveStatusPendingTouchCount(envId)).toBe(0);
 
       const snap = getMatterLiveStatusSnapshot();
       expect(lookupIslandLiveStatus(snap, { environmentId: envId, threadId: t1 })?.phrase).toBe(
@@ -163,6 +168,30 @@ describe("matterLiveStatusStore", () => {
       expect(lookupIslandLiveStatus(snap, { environmentId: envId, threadId: t3 })?.phrase).toBe(
         "Tracing island SSE",
       );
+
+      const t5 = ThreadId.make("thread:5");
+      sseRef.current!.enqueue(
+        encodeSse({
+          type: "upsert",
+          entry: makeEntry(t5, run1, "Post-reconciliation update", "2026-12-18T12:00:10.000Z"),
+        }),
+      );
+      sseRef.current!.enqueue(encodeSse({ type: "clear", threadId: t1 }));
+      await vi.waitFor(() => {
+        expect(
+          lookupIslandLiveStatus(getMatterLiveStatusSnapshot(), {
+            environmentId: envId,
+            threadId: t5,
+          })?.phrase,
+        ).toBe("Post-reconciliation update");
+      });
+      expect(
+        lookupIslandLiveStatus(getMatterLiveStatusSnapshot(), {
+          environmentId: envId,
+          threadId: t1,
+        }),
+      ).toBeNull();
+      expect(getMatterLiveStatusPendingTouchCount(envId)).toBe(0);
     } finally {
       sseRef.current?.close();
       release();

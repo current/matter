@@ -7,6 +7,7 @@ import {
   extractShellFileAction,
   GENERIC_COMMAND_PROGRAMS,
   gerundizePhrase,
+  PROGRESS_KNOWN_COMMAND,
   toolInputObject,
   unwrapShellWrapper,
 } from "@t3tools/shared/matterLiveIntent";
@@ -30,37 +31,50 @@ export interface LiveActivitySummary {
   readonly quality: LiveActivityQuality;
 }
 
-export function liveProgressPhrase(
+function liveProgressSummary(
   text: string | null | undefined,
   title?: string,
   m: M = mSource,
-): string | null {
+): LiveActivitySummary | null {
   if (!text) return null;
+  let commandFallback: string | null = null;
   for (const raw of text.split(/\r?\n/)) {
     const command = raw.trim().replace(/^(?:Running|Executing)\s+/i, "");
-    if (
-      /^(?:git|vp|npm|pnpm|yarn|rg|grep|npx|xcrun|agent-device|playwright|vitest|pytest)\s/i.test(
-        command,
-      )
-    ) {
-      const summary = commandPhrase(command, m).phrase;
-      if (matterSubagentDetail(summary, title)) return conciseLivePhrase(summary);
+    if (PROGRESS_KNOWN_COMMAND.test(command)) {
+      if (commandFallback === null) {
+        const summary = commandPhrase(command, m).phrase;
+        if (matterSubagentDetail(summary, title)) {
+          commandFallback = conciseLivePhrase(summary);
+        }
+      }
       continue;
     }
     const line = cleanIntentLabel(matterSubagentDetail(raw, title));
     if (!line) continue;
     const phrase = gerundizePhrase(line);
-    return conciseLivePhrase(
-      /^Running\s/i.test(raw) && !/^\w+ing\b/i.test(phrase) ? "Running " + phrase : phrase,
-    );
+    return {
+      phrase: conciseLivePhrase(
+        /^Running\s/i.test(raw) && !/^\w+ing\b/i.test(phrase) ? "Running " + phrase : phrase,
+      ),
+      quality: "intent",
+    };
   }
-  return null;
+  return commandFallback !== null ? { phrase: commandFallback, quality: "tool" } : null;
+}
+
+export function liveProgressPhrase(
+  text: string | null | undefined,
+  title?: string,
+  m: M = mSource,
+): string | null {
+  return liveProgressSummary(text, title, m)?.phrase ?? null;
 }
 
 function reasoningHeading(text: string, title: string | undefined, m: M): string | null {
   const line = extractReasoningIntentLine(text);
   if (!line) return null;
-  return liveProgressPhrase(line, title, m);
+  const live = liveProgressSummary(line, title, m);
+  return live?.quality === "intent" ? live.phrase : null;
 }
 
 function filePhrase(path: string | undefined, edit: boolean, m: M, count = 1): string {
@@ -210,8 +224,8 @@ function delegation(
   title: string | null | undefined,
   m: M,
 ): LiveActivitySummary {
-  const live = liveProgressPhrase(progress, title ?? undefined, m);
-  if (live) return { phrase: live, quality: "intent" };
+  const live = liveProgressSummary(progress, title ?? undefined, m);
+  if (live) return live;
   const role = cleanIntentLabel(title);
   return {
     phrase: role ? m(msg`Delegating ${{ role }}`) : m(msg("Running subagent")),
@@ -356,7 +370,17 @@ export function deriveLiveActivitySummary(
       item.status === "running" || item.status === "pending" || item.status === "waiting";
 
     if (item.type === "todo_list" && todoStep === undefined) {
-      todoStep = liveProgressPhrase(item.steps.find((s) => s.status === "running")?.text, title, m);
+      const liveTodo = liveProgressSummary(
+        item.steps.find((s) => s.status === "running")?.text,
+        title,
+        m,
+      );
+      if (liveTodo?.quality === "intent") {
+        todoStep = liveTodo.phrase;
+      } else {
+        todoStep = null;
+        if (liveTodo !== null) activeSpecificTool ??= liveTodo.phrase;
+      }
       continue;
     }
 

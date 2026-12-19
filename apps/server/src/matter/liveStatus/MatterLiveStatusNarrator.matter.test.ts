@@ -659,6 +659,48 @@ describe("MatterLiveStatusNarrator", () => {
     ).pipe(Effect.provide(layerFor(harness)));
   });
 
+  it.effect(
+    "makes zero wasted LLM calls for command-based subagent progress matching its title",
+    () => {
+      const harness = makeHarness([t1]);
+      return Effect.scoped(
+        Effect.gen(function* () {
+          yield* viewThreads([t1]);
+          yield* emitRun(t1, "running", 0);
+          const at = DateTime.makeUnsafe(0);
+          yield* emitItem(harness, {
+            id: TurnItemId.make("sub:git-status"),
+            threadId: t1,
+            runId: RunId.make("run:1"),
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 1,
+            status: "running",
+            title: "Git status",
+            startedAt: at,
+            completedAt: null,
+            updatedAt: at,
+            type: "subagent",
+            subagentId: NodeId.make("child:git-status"),
+            origin: "app_owned",
+            driver: ProviderDriverKind.make("codex"),
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            childThreadId: null,
+            prompt: "check git status",
+            progress: "Running git status",
+            result: null,
+          });
+          yield* TestClock.adjust("10 seconds");
+          yield* settle;
+          assert.strictEqual(harness.calls, 0);
+        }),
+      ).pipe(Effect.provide(layerFor(harness)));
+    },
+  );
+
   it("prunes stale attempt entries past cooldown and bounds map size to cap", () => {
     const attempts = new Map<ThreadId, number>();
     for (let i = 0; i < 550; i += 1) {

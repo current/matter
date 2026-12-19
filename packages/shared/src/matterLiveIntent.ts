@@ -214,7 +214,7 @@ const PROGRESS_ABSOLUTE_PATH = /(?<![\w:/.~])~?\/(?:[^\s/`'"()<>[\]]+\/)+([^\s/`
 const PROGRESS_TABLE_ROW = /^\s*\|.*\|\s*$/;
 const PROGRESS_TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 const PROGRESS_CHILD_TASK_ENDED = /^Child task ended with status\b/i;
-const PROGRESS_KNOWN_COMMAND =
+export const PROGRESS_KNOWN_COMMAND =
   /^(?:git|vp|npm|pnpm|yarn|rg|grep|npx|xcrun|agent-device|playwright|vitest|pytest)\s/i;
 
 function progressContentWords(text: string): ReadonlyArray<string> {
@@ -282,11 +282,8 @@ export function extractProgressIntentLine(
   if (!text) return null;
   for (const raw of text.split(/\r?\n/)) {
     const command = raw.trim().replace(/^(?:Running|Executing)\s+/i, "");
-    if (PROGRESS_KNOWN_COMMAND.test(command)) {
-      const cleanedCommand = cleanProgressDetailLine(command, title);
-      if (cleanedCommand !== null) return conciseLivePhrase(cleanedCommand);
-      continue;
-    }
+    // Known CLI commands are low-level tool mechanics, not model-authored intent.
+    if (PROGRESS_KNOWN_COMMAND.test(command)) continue;
     const line = cleanIntentLabel(cleanProgressDetailLine(raw, title));
     if (!line) continue;
     const phrase = gerundizePhrase(line);

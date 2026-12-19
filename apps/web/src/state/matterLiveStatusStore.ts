@@ -67,6 +67,7 @@ interface HostConnection {
   outdated: boolean;
   controller: AbortController | null;
   streamEpoch: number;
+  snapshotPending: boolean;
   readonly streamTouchedThreads: Map<ThreadId, LiveStatusStreamTouch>;
 }
 
@@ -100,6 +101,8 @@ function applySnapshot(
 ) {
   if (host.streamEpoch !== streamEpoch) return;
   const reconciled = reconcileLiveStatusSnapshot(nextEntries, host.streamTouchedThreads);
+  host.snapshotPending = false;
+  host.streamTouchedThreads.clear();
   if (reconciled.size === 0) {
     entriesByHost.delete(host.environmentId);
   } else {
@@ -111,7 +114,9 @@ function applySnapshot(
 function applyEvent(host: HostConnection, streamEpoch: number, event: MatterLiveStatusEvent) {
   if (host.streamEpoch !== streamEpoch) return;
   if (event.type === "clear") {
-    host.streamTouchedThreads.set(event.threadId, { kind: "clear" });
+    if (host.snapshotPending) {
+      host.streamTouchedThreads.set(event.threadId, { kind: "clear" });
+    }
     const hostEntries = entriesByHost.get(host.environmentId);
     if (hostEntries?.delete(event.threadId)) {
       if (hostEntries.size === 0) entriesByHost.delete(host.environmentId);
@@ -119,7 +124,9 @@ function applyEvent(host: HostConnection, streamEpoch: number, event: MatterLive
     }
     return;
   }
-  host.streamTouchedThreads.set(event.entry.threadId, { kind: "upsert", entry: event.entry });
+  if (host.snapshotPending) {
+    host.streamTouchedThreads.set(event.entry.threadId, { kind: "upsert", entry: event.entry });
+  }
   let hostEntries = entriesByHost.get(host.environmentId);
   if (hostEntries === undefined) {
     hostEntries = new Map();
@@ -130,19 +137,26 @@ function applyEvent(host: HostConnection, streamEpoch: number, event: MatterLive
 }
 
 async function readSnapshot(host: HostConnection, streamEpoch: number, signal: AbortSignal) {
-  const response = await matterApiFetch(host.config, MATTER_LIVE_STATUS_PATH, {
-    answerWithinMs: ANSWER_MS,
-    signal,
-  });
-  if (response.status === 404) {
-    void response.body?.cancel().catch(() => {});
-    host.outdated = true;
-    return;
+  try {
+    const response = await matterApiFetch(host.config, MATTER_LIVE_STATUS_PATH, {
+      answerWithinMs: ANSWER_MS,
+      signal,
+    });
+    if (response.status === 404) {
+      void response.body?.cancel().catch(() => {});
+      host.outdated = true;
+      return;
+    }
+    if (!response.ok) return;
+    const decoded = decodeSnapshot(await response.json().catch(() => null));
+    if (signal.aborted || Option.isNone(decoded)) return;
+    applySnapshot(host, streamEpoch, decoded.value.entries);
+  } finally {
+    if (host.streamEpoch === streamEpoch) {
+      host.snapshotPending = false;
+      host.streamTouchedThreads.clear();
+    }
   }
-  if (!response.ok) return;
-  const decoded = decodeSnapshot(await response.json().catch(() => null));
-  if (signal.aborted || Option.isNone(decoded)) return;
-  applySnapshot(host, streamEpoch, decoded.value.entries);
 }
 
 async function followStream(host: HostConnection, signal: AbortSignal) {
@@ -161,6 +175,7 @@ async function followStream(host: HostConnection, signal: AbortSignal) {
     throw new Error(`live_status_events_${response.status}`);
   }
   const streamEpoch = ++host.streamEpoch;
+  host.snapshotPending = true;
   host.streamTouchedThreads.clear();
   // Hydrate anything already narrated before the stream connected.
   void readSnapshot(host, streamEpoch, signal).catch(() => {});
@@ -263,6 +278,7 @@ export function retainMatterLiveStatus(environmentId: EnvironmentId, config: Mat
       outdated: false,
       controller: null,
       streamEpoch: 0,
+      snapshotPending: false,
       streamTouchedThreads: new Map(),
     };
     hosts.set(environmentId, host);
@@ -292,6 +308,10 @@ function subscribe(listener: () => void) {
 
 export function getMatterLiveStatusSnapshot(): ReadonlyMap<string, MatterLiveStatusEntry> {
   return snapshot;
+}
+
+export function getMatterLiveStatusPendingTouchCount(environmentId: EnvironmentId): number {
+  return hosts.get(environmentId)?.streamTouchedThreads.size ?? 0;
 }
 
 export function useMatterLiveStatusSnapshot(): ReadonlyMap<string, MatterLiveStatusEntry> {
