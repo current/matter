@@ -22,8 +22,9 @@ function iconModule(root: string) {
   ];
   const bodies = new Map<string, string>();
   for (const [name, glyph] of Object.entries(HUGEICONS)) {
-    const body = typeof glyph === "string" ? icons[glyph]?.body : glyph.body;
-    if (!body) throw new Error(`Missing Hugeicons glyph for ${name}`);
+    const rawBody = typeof glyph === "string" ? icons[glyph]?.body : glyph.body;
+    if (!rawBody) throw new Error(`Missing Hugeicons glyph for ${name}`);
+    const body = rawBody.replace(/\s+fill="none"/g, "");
     let id = bodies.get(body);
     if (!id) {
       id = `svg${bodies.size}`;

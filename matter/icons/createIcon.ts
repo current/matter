@@ -1,6 +1,6 @@
 // The generated module supplies createElement because React resolves from apps/web.
-export function createIcon(
-  createElement: (type: string, props: Record<string, unknown>) => unknown,
+export function createIcon<T>(
+  createElement: (type: string, props: Record<string, unknown>) => T,
   name: string,
   body: string,
 ) {
@@ -8,16 +8,16 @@ export function createIcon(
     .replace(/Icon$/, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .toLowerCase()}`;
-  const markup = { __html: body };
+  const markup = { __html: body.replace(/\s+fill="none"/g, "") };
 
   function MatterIcon({
     size = 24,
     color = "currentColor",
+    fill = "none",
     className,
     children: _children,
     strokeWidth: _strokeWidth,
     absoluteStrokeWidth: _absoluteStrokeWidth,
-    fill: _fill,
     ...rest
   }: Record<string, unknown>) {
     return createElement("svg", {
@@ -27,6 +27,7 @@ export function createIcon(
       width: size,
       height: size,
       viewBox: "0 0 24 24",
+      fill,
       color,
       className: typeof className === "string" ? `${baseClassName} ${className}` : baseClassName,
       dangerouslySetInnerHTML: markup,
