@@ -1,3 +1,4 @@
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import {
   isListedThreadLineage,
   matterBotFamilyBotId,
@@ -80,12 +81,8 @@ function structuredOption(
     : { id: String(index), label: option.label, replyText };
 }
 
-export const structuredDecisions = Effect.fn("DecisionInbox.structured")(function* (
-  sql: SqlClient.SqlClient,
-  find: (id: ThreadId) => Effect.Effect<OrchestrationV2AppThread | null>,
-) {
-  // Do not select private request payloads. Only the secure timeline card can display their fields.
-  const rows = yield* sql<Row>`
+// Do not select private request payloads. Only the secure timeline card can display their fields.
+export const structuredQuery = (sql: SqlClient.SqlClient) => sql<Row>`
  SELECT q.thread_id,CASE WHEN q.kind='user_input' THEN 'user_input' ELSE 'approval' END kind,
  COALESCE(i.turn_item_id,q.runtime_request_id) anchor,q.created_at at,
  CASE WHEN i.type='user_input_request' THEN i.payload_json END detail,q.runtime_request_id request,
@@ -97,13 +94,15 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
  AND i.type IN ('user_input_request','approval_request') AND json_extract(i.payload_json,'$.requestId')=q.runtime_request_id
  WHERE q.status='pending' AND q.kind<>'auth_refresh'
  UNION ALL SELECT i.thread_id,i.type,i.turn_item_id,i.updated_at,NULL,NULL,0,NULL
- FROM orchestration_v2_projection_turn_items i JOIN orchestration_v2_projection_runs r USING(run_id)
+ FROM orchestration_v2_projection_threads active
+ CROSS JOIN orchestration_v2_projection_turn_items i ON i.thread_id=active.thread_id
+ CROSS JOIN orchestration_v2_projection_runs r ON r.run_id=i.run_id
  -- Keep the active-item partial index eligible on hosts with long histories.
- WHERE i.status IN ('pending','running','waiting') AND i.status='waiting' AND i.type IN ('secret_request','link_request')
+ WHERE active.archived_at IS NULL AND active.deleted_at IS NULL AND i.status IN ('pending','running','waiting') AND i.status='waiting' AND i.type IN ('secret_request','link_request')
  AND ((i.type='secret_request' AND r.status IN ('preparing','starting','running','waiting')) OR
  (i.type='link_request' AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_runs later WHERE later.thread_id=i.thread_id AND later.status='completed' AND later.requested_at>i.updated_at)))
  UNION ALL SELECT p.thread_id,'proposed_plan',i.turn_item_id,i.updated_at,NULL,NULL,0,NULL
- FROM orchestration_v2_projection_plans p JOIN orchestration_v2_projection_turn_items i ON i.run_id=p.run_id AND i.type='proposed_plan' AND json_extract(i.payload_json,'$.planId')=p.plan_id
+ FROM orchestration_v2_projection_plans p CROSS JOIN orchestration_v2_projection_turn_items i ON i.run_id=p.run_id AND i.type='proposed_plan' AND json_extract(i.payload_json,'$.planId')=p.plan_id
  WHERE p.status='active' AND p.kind='proposed_plan' AND i.status='completed'
  AND NOT EXISTS(SELECT 1 FROM orchestration_v2_projection_runs r WHERE r.thread_id=p.thread_id AND r.requested_at>i.updated_at)
  UNION ALL SELECT a.thread_id,'orchestrate_wait',a.message_id,a.updated_at,a.note,NULL,0,NULL FROM matter_orchestrator_asks a JOIN matter_orchestrator_threads o USING(thread_id) WHERE o.enabled=1 AND a.state='waiting_on_user'
@@ -113,10 +112,17 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
  WHERE t.deleted_at IS NULL AND t.archived_at IS NULL AND (CASE WHEN json_valid(t.payload_json) THEN json_type(t.payload_json,'$.pullRequests[0]') END) IS NOT NULL
  AND json_extract(link.value,'$.snapshot.state')='merged' AND json_extract(link.value,'$.source')!='stack-dismissed'
  AND julianday(COALESCE(json_extract(link.value,'$.snapshot.mergedAt'),json_extract(link.value,'$.snapshot.updatedAt'))) >= julianday('now','-3 days')
- UNION ALL SELECT t.thread_id,'failed_run',r.user_anchor,r.completed_at,NULL,NULL,0,NULL FROM orchestration_v2_projection_threads t
- JOIN (SELECT thread_id,ordinal,completed_at,json_extract(payload_json,'$.userMessageId') user_anchor FROM orchestration_v2_projection_runs WHERE status='failed') r USING(thread_id)
- WHERE t.archived_at IS NULL AND t.deleted_at IS NULL AND r.completed_at>COALESCE(json_extract(t.payload_json,'$.lastVisitedAt'),'')
- AND r.ordinal=(SELECT MAX(x.ordinal) FROM orchestration_v2_projection_runs x WHERE x.thread_id=t.thread_id)`;
+ UNION ALL SELECT t.thread_id,'failed_run',json_extract(r.payload_json,'$.userMessageId'),r.completed_at,NULL,NULL,0,NULL FROM orchestration_v2_projection_threads t
+ CROSS JOIN orchestration_v2_projection_runs r ON r.thread_id=t.thread_id
+ AND r.ordinal=(SELECT x.ordinal FROM orchestration_v2_projection_runs x WHERE x.thread_id=t.thread_id ORDER BY x.ordinal DESC LIMIT 1)
+ WHERE t.archived_at IS NULL AND t.deleted_at IS NULL AND r.status='failed'
+ AND r.completed_at>COALESCE(json_extract(t.payload_json,'$.lastVisitedAt'),'')`;
+
+export const structuredDecisions = Effect.fn("DecisionInbox.structured")(function* (
+  sql: SqlClient.SqlClient,
+  find: (id: ThreadId) => Effect.Effect<OrchestrationV2AppThread | null>,
+) {
+  const rows = yield* structuredQuery(sql).pipe(NodeSqliteClient.readOnly);
   const result: MatterDecision[] = [];
   for (const row of rows) {
     const thread = yield* find(ThreadId.make(row.thread_id));

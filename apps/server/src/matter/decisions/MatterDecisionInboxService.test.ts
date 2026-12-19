@@ -4,12 +4,17 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import { expect, it } from "@effect/vitest";
 import {
   AuthSessionId,
+  EventId,
+  type OrchestrationV2StoredEvent,
   MatterDecision,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import { makeThread } from "../../../testkit/PersistenceFixtures.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
@@ -18,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { fixtures } from "../../../../../evals/decision-inbox/cases.ts";
+import { layerReaderDatabase, traceSqlRouting } from "../../persistence/testkit/SqliteRouting.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import { EventSinkV2 } from "../../orchestration-v2/EventSink.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
@@ -30,7 +36,7 @@ import { decisionPassage } from "./decisionPolicy.ts";
 import { decisionTask, decisionText } from "./decisionText.ts";
 import { currentSource } from "./decisionGuard.ts";
 import { makeDecisionInbox, setup } from "./MatterDecisionInboxService.ts";
-import { structuredDecisions } from "./structuredDecisions.ts";
+import { structuredDecisions, structuredQuery } from "./structuredDecisions.ts";
 
 it("filters the entire answer before spending model quota", () => {
   for (const [id, text, expected] of fixtures) expect(!!decisionPassage(text), id).toBe(expected);
@@ -192,51 +198,116 @@ const seed = Effect.gen(function* () {
   yield* sql`INSERT INTO matter_decision_extractions VALUES('chat','run',${source.revision},1,${encoded})`;
   return { sql, item };
 });
+function hostDependencies(
+  sql: SqlClient.SqlClient,
+  stream: Stream.Stream<OrchestrationV2StoredEvent> = Stream.empty,
+) {
+  const sent: string[] = [];
+  let modelCalls = 0;
+  const deps = Layer.mergeAll(
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- simulate a restart at a newer watermark without delivering any historical events
+    Layer.mock(EventSinkV2)({
+      latestSequence: () => Effect.succeed(90),
+      stream: () => stream,
+    }),
+    projectionLayer.pipe(
+      Layer.provide(NodeCrypto.layerDigest),
+      Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+    ),
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the isolated SQLite fixture owns the ask tables and needs a silent ledger stream
+    Layer.mock(MatterOrchestratorService)({ changes: Stream.empty }),
+    settingsLayer({ decisionInboxProseExtractionEnabled: true }),
+    Layer.succeed(MatterPredictionRunner, {
+      routes: () =>
+        Effect.succeed([
+          {
+            kind: "claude",
+            instanceId: ProviderInstanceId.make("claudeAgent"),
+            model: "claude-sonnet-5-5",
+          },
+        ] as const),
+      run: () =>
+        Effect.sync(() => {
+          modelCalls++;
+          return null;
+        }),
+    }),
+    // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- simulate dispatch returning without a committed receipt across two host lifetimes
+    Layer.mock(OrchestratorV2)({
+      dispatch: (command) =>
+        Effect.sync(() => {
+          if (command.type === "message.dispatch") sent.push(command.text);
+          return { sequence: 1, storedEvents: [] };
+        }),
+    }),
+  );
+  return { deps, sent, modelCalls: () => modelCalls };
+}
+it.layer(layerReaderDatabase)("inbox load", (it) => {
+  it.effect("coalesces 50 visits without writing the cursor and shares one reader query", () =>
+    Effect.gen(function* () {
+      const { sql } = yield* seed;
+      const burst = yield* Deferred.make<void>();
+      const drained = yield* Deferred.make<void>();
+      const at = yield* DateTime.now;
+      const payload = makeThread(thread, at, { lastVisitedAt: at });
+      const visits = Array.from({ length: 50 }, (_, i): OrchestrationV2StoredEvent => ({
+        sequence: 18 + i,
+        commandId: null,
+        event: {
+          type: "thread.visited",
+          id: EventId.make(String(i)),
+          threadId: thread,
+          providerInstanceId: payload.providerInstanceId,
+          occurredAt: at,
+          payload,
+        },
+      }));
+      const { deps } = hostDependencies(
+        sql,
+        Stream.fromEffect(Deferred.await(burst)).pipe(
+          Stream.flatMap(() => Stream.fromIterable(visits)),
+          Stream.concat(Stream.drain(Stream.fromEffect(Deferred.succeed(drained, undefined)))),
+        ),
+      );
+      const inbox = yield* makeDecisionInbox.pipe(Effect.provide(deps));
+      const notices: number[] = [];
+      const listener = yield* inbox.changes.pipe(
+        Stream.drop(1),
+        Stream.runForEach((n) =>
+          Effect.sync(() => {
+            notices.push(n);
+          }),
+        ),
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      yield* Deferred.succeed(burst, undefined);
+      yield* Deferred.await(drained);
+      expect(notices).toEqual([]);
+      yield* TestClock.adjust(250);
+      expect(notices).toHaveLength(1);
+      yield* Fiber.interrupt(listener);
+      const routing = traceSqlRouting();
+      const snapshots = yield* routing.trace(
+        Effect.all([inbox.read, inbox.read], {
+          concurrency: "unbounded",
+        }),
+      );
+      expect(routing.queries.filter((q) => q.query.includes("UNION ALL"))).toHaveLength(1);
+      expect(routing.queries.map((q) => q.connection)).toEqual(expect.arrayContaining(["reader"]));
+      expect(routing.queries.map((q) => q.connection)).not.toContain("writer");
+      expect(snapshots[0]).toBe(snapshots[1]);
+      expect(yield* sql`SELECT sequence FROM matter_decision_cursor`).toEqual([{ sequence: 17 }]);
+    }),
+  );
+});
 it.layer(Sqlite.layerMemory)("host", (it) => {
   it.effect(
     "keeps the watermark and reservations through restart, arbitrates undo, rechecks freshness and restores failed drafts",
     () =>
       Effect.gen(function* () {
         const { sql, item } = yield* seed;
-        const sent: string[] = [];
-        let modelCalls = 0;
-        const deps = Layer.mergeAll(
-          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- simulate a restart at a newer watermark without delivering any historical events
-          Layer.mock(EventSinkV2)({
-            latestSequence: () => Effect.succeed(90),
-            stream: () => Stream.empty,
-          }),
-          projectionLayer.pipe(
-            Layer.provide(NodeCrypto.layerDigest),
-            Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-          ),
-          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the isolated SQLite fixture owns the ask tables and needs a silent ledger stream
-          Layer.mock(MatterOrchestratorService)({ changes: Stream.empty }),
-          settingsLayer({ decisionInboxProseExtractionEnabled: true }),
-          Layer.succeed(MatterPredictionRunner, {
-            routes: () =>
-              Effect.succeed([
-                {
-                  kind: "claude",
-                  instanceId: ProviderInstanceId.make("claudeAgent"),
-                  model: "claude-sonnet-5-5",
-                },
-              ] as const),
-            run: () =>
-              Effect.sync(() => {
-                modelCalls++;
-                return null;
-              }),
-          }),
-          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- simulate dispatch returning without a committed receipt across two host lifetimes
-          Layer.mock(OrchestratorV2)({
-            dispatch: (command) =>
-              Effect.sync(() => {
-                if (command.type === "message.dispatch") sent.push(command.text);
-                return { sequence: 1, storedEvents: [] };
-              }),
-          }),
-        );
+        const { deps, sent, modelCalls } = hostDependencies(sql);
         const start = Effect.all([makeDecisionInbox, ServerSettingsService]).pipe(
           Effect.provide(deps),
         );
@@ -363,7 +434,58 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
         yield* TestClock.adjust(5000);
         expect(sent).toHaveLength(2);
         expect((yield* inbox.read).decisions).toEqual([]);
-        expect(modelCalls).toBe(0);
+        expect(modelCalls()).toBe(0);
+      }),
+  );
+});
+
+it.layer(Sqlite.layerMemory)("structured query", (it) => {
+  it.effect(
+    "uses indexed item and run lookups across all six branches and ignores superseded failures",
+    () =>
+      Effect.gen(function* () {
+        const { sql } = yield* seed;
+        const plan = yield* sql<{ detail: string }>`EXPLAIN QUERY PLAN ${structuredQuery(sql)}`;
+        const details = plan.map((row) => row.detail);
+        expect(
+          details.filter((line) =>
+            /\bSCAN (?:i|r|later|x|orchestration_v2_projection_(?:turn_items|runs))\b/i.test(line),
+          ),
+        ).toEqual([]);
+        yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests(runtime_request_id,thread_id,node_id,kind,status,created_at,payload_json)
+        VALUES ('approval','chat','node','approval','pending','1','{}'),('question','chat','node','user_input','pending','1','{}')`;
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='waiting'`;
+        yield* sql`INSERT INTO orchestration_v2_projection_plans VALUES ('plan','chat','run','node','proposed_plan','active','{}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_turn_items(turn_item_id,thread_id,run_id,ordinal,type,status,updated_at,payload_json) VALUES
+        ('secret','chat','run',2,'secret_request','waiting','2','{}'),
+        ('link','chat','run',3,'link_request','waiting','2','{}'),
+        ('proposal','chat','run',4,'proposed_plan','completed','2','{"planId":"plan"}')`;
+        yield* sql`INSERT INTO matter_orchestrator_threads VALUES ('chat',1)`;
+        yield* sql`INSERT INTO matter_orchestrator_asks VALUES ('chat','ask','waiting_on_user','2','note')`;
+        yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json=json_object('pullRequests',json_array(json_object('number',42,'source','manual','snapshot',json_object('state','merged','mergedAt',datetime('now')))))`;
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
+        VALUES ('failure','chat',2,'codex','failed','2','3','{"userMessageId":"failed"}')`;
+        const fixture = makeThread(thread, yield* DateTime.now);
+        const read = structuredDecisions(sql, () => Effect.succeed(fixture));
+        expect((yield* read).map((d) => [d.source.kind, d.sourceAnchor]).sort()).toEqual([
+          ["approval", "approval"],
+          ["failed_run", "failed"],
+          ["link_request", "link"],
+          ["merge_settle", "42"],
+          ["orchestrate_wait", "ask"],
+          ["proposed_plan", "proposal"],
+          ["secret_request", "secret"],
+          ["user_input", "question"],
+        ]);
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,payload_json)
+        VALUES ('new','chat',3,'codex','completed','4','{}')`;
+        expect((yield* read).map((d) => d.source.kind).sort()).toEqual([
+          "approval",
+          "merge_settle",
+          "orchestrate_wait",
+          "secret_request",
+          "user_input",
+        ]);
       }),
   );
 });

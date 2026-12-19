@@ -1,3 +1,4 @@
+import { readOnly } from "@t3tools/shared/nodeSqliteClient";
 import {
   CommandId,
   MatterDecision,
@@ -115,7 +116,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
     }),
     Effect.forkScoped,
   );
-  const read = Effect.gen(function* () {
+  const load = Effect.gen(function* () {
     const start = revision;
     const items = yield* structuredDecisions(sql, find);
     const blocked = new Set(
@@ -147,6 +148,22 @@ export const makeDecisionInbox = Effect.gen(function* () {
       revision: start,
       decisions: items.map((item) => withState(item, byId.get(item.id + item.revision), now)),
     };
+  }).pipe(readOnly);
+  let flight: { revision: number; result: typeof load } | undefined;
+  const read = Effect.gen(function* () {
+    if (flight?.revision === revision) return yield* flight.result;
+    const start = revision;
+    const result = yield* Effect.cached(
+      load.pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (flight?.revision === start) flight = undefined;
+          }),
+        ),
+      ),
+    );
+    flight = { revision: start, result };
+    return yield* result;
   });
   const send = Effect.fn("DecisionInbox.send")(function* (pending: string) {
     const now = yield* Clock.currentTimeMillis;
@@ -156,7 +173,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
     const threadId = ThreadId.make(state.thread_id);
     const commandId = CommandId.make("decision:" + pending);
     const guard = { runId: state.run_id, revision: state.revision, commandId };
-    const source = yield* currentSource(sql, threadId, guard.runId);
+    const source = yield* readOnly(currentSource(sql, threadId, guard.runId));
     if (source?.revision === guard.revision) {
       yield* orchestrator
         .dispatch({
@@ -175,11 +192,13 @@ export const makeDecisionInbox = Effect.gen(function* () {
     }
     // The receipt, not a possibly interrupted RPC return, determines whether a retry is safe.
     const receipt =
-      yield* sql`SELECT 1 FROM orchestration_command_receipts WHERE command_id=${commandId} AND aggregate_id=${threadId} AND status='accepted' AND command_type='message.dispatch'`;
+      yield* sql`SELECT 1 FROM orchestration_command_receipts WHERE command_id=${commandId} AND aggregate_id=${threadId} AND status='accepted' AND command_type='message.dispatch'`.pipe(
+        readOnly,
+      );
     if (
       receipt.length ||
       source?.revision !== guard.revision ||
-      (yield* currentSource(sql, threadId, guard.runId))?.revision !== guard.revision
+      (yield* readOnly(currentSource(sql, threadId, guard.runId)))?.revision !== guard.revision
     )
       yield* sql`DELETE FROM matter_decision_state WHERE pending_id=${pending}`;
     else
@@ -205,15 +224,19 @@ export const makeDecisionInbox = Effect.gen(function* () {
     }).pipe(Effect.forkIn(scope));
   });
   yield* sql`UPDATE matter_decision_state SET claimed=0 WHERE claimed=1`;
-  for (const row of yield* sql<State>`SELECT * FROM matter_decision_state WHERE pending_id IS NOT NULL OR until_ms IS NOT NULL`) {
+  for (const row of yield* sql<State>`SELECT * FROM matter_decision_state WHERE pending_id IS NOT NULL OR until_ms IS NOT NULL`.pipe(
+    readOnly,
+  )) {
     const at = row.due ?? row.until_ms;
     if (at !== null) yield* schedule(at, row.pending_id);
   }
   const act = Effect.fn("DecisionInbox.act")(function* (id: string, a: MatterDecisionAction) {
-    const item = (yield* read).decisions.find((d) => d.id === id && d.revision === a.revision);
+    const item = (yield* load).decisions.find((d) => d.id === id && d.revision === a.revision);
     if (!item || !item.allowedActions.includes(a.action)) return false;
     const previous =
-      yield* sql`SELECT 1 FROM matter_decision_state WHERE id=${id} AND revision=${a.revision} AND action_id=${a.actionId}`;
+      yield* sql`SELECT 1 FROM matter_decision_state WHERE id=${id} AND revision=${a.revision} AND action_id=${a.actionId}`.pipe(
+        readOnly,
+      );
     if (previous.length) return false;
     const now = yield* Clock.currentTimeMillis;
     if (item.pendingDispatch) {
@@ -250,7 +273,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
       }),
     );
     if (!item) return;
-    const original = yield* currentSource(sql, id, runId);
+    const original = yield* readOnly(currentSource(sql, id, runId));
     if (!original || original.item !== item.id || original.text !== item.text) return;
     const key = original.revision;
     const inserted =
@@ -260,7 +283,9 @@ export const makeDecisionInbox = Effect.gen(function* () {
     const passage = decisionPassage(item.text);
     if (!passage) return;
     const family = yield* Effect.flatten(projections.readShellSnapshot({ familyOf: id }));
-    const requests = yield* readPendingRequests(sql, [...ownedThreadIds(id, family.threads)]);
+    const requests = yield* readOnly(
+      readPendingRequests(sql, [...ownedThreadIds(id, family.threads)]),
+    );
     if (requestWaitingIn(id, family.threads, { requests })) return;
     const [route] = yield* runner.routes({ threadInstanceId: thread.providerInstanceId });
     if (!route || !(yield* enabled)) return;
@@ -272,7 +297,11 @@ export const makeDecisionInbox = Effect.gen(function* () {
       .run({ route, threadId: id, task: decisionTask(passage) })
       .pipe(Effect.timeoutOption("10 seconds"));
     const result = decisionText(Option.getOrNull(response), passage);
-    if (!result || !(yield* enabled) || (yield* currentSource(sql, id, runId))?.revision !== key)
+    if (
+      !result ||
+      !(yield* enabled) ||
+      (yield* readOnly(currentSource(sql, id, runId)))?.revision !== key
+    )
       return;
     const decision = {
       ...card(
@@ -315,12 +344,30 @@ export const makeDecisionInbox = Effect.gen(function* () {
     thread_id: string;
     run_id: string;
     revision: string;
-  }>`SELECT * FROM matter_decision_extractions WHERE version=0`)
+  }>`SELECT * FROM matter_decision_extractions WHERE version=0`.pipe(readOnly))
     yield* enqueue(ThreadId.make(work.thread_id), RunId.make(work.run_id), work.revision);
+  let scheduled = false;
+  const notifySoon = Effect.suspend(() => {
+    if (scheduled) return Effect.void;
+    scheduled = true;
+    return Effect.sleep(200).pipe(
+      Effect.andThen(() => {
+        scheduled = false;
+        return notify;
+      }),
+      Effect.forkIn(scope),
+      Effect.asVoid,
+    );
+  });
+  yield* (ledger.changes ?? Stream.empty).pipe(
+    Stream.runForEach(() => notifySoon),
+    Effect.forkScoped,
+  );
   const follow = Effect.gen(function* () {
     const [cursor] = yield* sql<{
       sequence: number;
-    }>`SELECT sequence FROM matter_decision_cursor WHERE id=1`;
+    }>`SELECT sequence FROM matter_decision_cursor WHERE id=1`.pipe(readOnly);
+    let checkpointAt = (yield* Clock.currentTimeMillis) + 5000;
     yield* sink.stream({ afterSequence: cursor?.sequence ?? (yield* sink.latestSequence()) }).pipe(
       Stream.runForEach(({ event, sequence }) =>
         Effect.gen(function* () {
@@ -370,6 +417,15 @@ export const makeDecisionInbox = Effect.gen(function* () {
           }
           const token = String(sequence);
           const candidate = run && (yield* enabled) ? run : null;
+          const now = yield* Clock.currentTimeMillis;
+          if (!invalidate && !candidate) {
+            // A completion skipped while extraction is off must not replay after opt-in.
+            if (run || now >= checkpointAt) {
+              yield* sql`UPDATE matter_decision_cursor SET sequence=${sequence} WHERE id=1`;
+              checkpointAt = now + 5000;
+            }
+            return yield* notifySoon;
+          }
           yield* sql.withTransaction(
             Effect.gen(function* () {
               if (invalidate) {
@@ -397,8 +453,9 @@ export const makeDecisionInbox = Effect.gen(function* () {
               yield* sql`UPDATE matter_decision_cursor SET sequence=${sequence} WHERE id=1`;
             }),
           );
+          checkpointAt = now + 5000;
           if (candidate) yield* enqueue(id, candidate, token);
-          yield* notify;
+          yield* notifySoon;
         }),
       ),
     );
@@ -408,9 +465,6 @@ export const makeDecisionInbox = Effect.gen(function* () {
   return {
     read,
     act,
-    changes: Stream.merge(
-      Stream.fromPubSub(changed),
-      (ledger.changes ?? Stream.empty).pipe(Stream.map(() => ++revision)),
-    ).pipe((stream) => Stream.concat(Stream.succeed(0), stream)),
+    changes: Stream.concat(Stream.succeed(0), Stream.fromPubSub(changed)),
   };
 });
