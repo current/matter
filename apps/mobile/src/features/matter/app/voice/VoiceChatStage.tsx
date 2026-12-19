@@ -148,6 +148,7 @@ function StageBody(props: {
       <VoiceWorkTray
         items={snapshot.runtime.workItems}
         cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+        maxHeight={132}
       />
     </Animated.View>
   );

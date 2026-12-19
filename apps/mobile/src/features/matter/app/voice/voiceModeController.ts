@@ -506,7 +506,13 @@ export function createVoiceModeController<TConn extends { readonly environmentId
       expectedBotId: normalizeExpectedBotId(scope.expectedBotId),
     };
     if (snapshot.runtime.open && sameVoiceScope(snapshot.scope, normalizedScope)) {
-      if (snapshot.runtime.paused || snapshot.runtime.error !== null) resumeVoiceMode();
+      if (
+        isVoiceRuntimeTerminated(snapshot.runtime) ||
+        snapshot.runtime.paused ||
+        snapshot.runtime.error !== null
+      ) {
+        resumeVoiceMode();
+      }
       return;
     }
     if (snapshot.runtime.open) endVoiceMode();
@@ -529,10 +535,70 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     generation += 1;
     const epoch = generation;
     activityDismissedEpoch = null;
-    native.stop();
+    activitySent = null;
+    // Skip redundant async `native.stop()` when native already tore down so its async
+    // `VoiceActivityLink.dismiss()` never races after `presentActivity()` below.
+    if (!isVoiceRuntimeTerminated(snapshot.runtime) && !snapshot.runtime.paused) {
+      native.stop();
+    }
     commit(openVoiceRuntime(snapshot.runtime, now(), { epoch }));
     startIdleWatch();
     void connect(scope, epoch);
+  }
+
+  /**
+   * Handles a Control Center / Action button / Live Activity `start` intent.
+   * `StartVoiceModeIntent` presents a "Connecting…" Live Activity before posting `start`, so every
+   * branch either starts/restarts cleanly, resyncs an active session's Live Activity, or dismisses
+   * the placeholder Live Activity so it is never left stranded.
+   */
+  async function handleStartIntent(
+    resolveScope: () => Promise<VoiceModeScope> | VoiceModeScope,
+  ): Promise<void> {
+    if (!native) return;
+    const current = snapshot.runtime;
+    if (current.open) {
+      if (isVoiceRuntimeTerminated(current) || current.paused || current.error !== null) {
+        if (snapshot.scope && voiceScopeComplete(snapshot.scope)) {
+          resumeVoiceMode();
+          return;
+        }
+      } else {
+        activitySent = null;
+        syncActivity();
+        return;
+      }
+    }
+    let scope: VoiceModeScope;
+    try {
+      scope = await resolveScope();
+    } catch {
+      native.dismissActivity();
+      return;
+    }
+    const latest = snapshot.runtime;
+    if (latest.open) {
+      if (isVoiceRuntimeTerminated(latest) || latest.paused || latest.error !== null) {
+        if (snapshot.scope && voiceScopeComplete(snapshot.scope)) {
+          resumeVoiceMode();
+          return;
+        }
+        if (!voiceScopeComplete(scope)) {
+          native.dismissActivity();
+          return;
+        }
+        startVoiceMode(scope);
+        return;
+      }
+      activitySent = null;
+      syncActivity();
+      return;
+    }
+    if (!voiceScopeComplete(scope)) {
+      native.dismissActivity();
+      return;
+    }
+    startVoiceMode(scope);
   }
 
   function endVoiceMode() {
@@ -596,6 +662,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
   return {
     startVoiceMode,
     resumeVoiceMode,
+    handleStartIntent,
     endVoiceMode,
     toggleVoiceMute,
     stopVoiceSpeech,

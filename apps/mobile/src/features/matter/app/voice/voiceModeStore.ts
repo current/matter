@@ -1,10 +1,10 @@
-import { matterBotFamilyBotId, type EnvironmentId } from "@t3tools/contracts";
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import { mSource as m, msg } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import { readThreadShell } from "../../../../state/entities";
 import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
 import { parseStoredLastChat } from "../navigation/lastChatStore";
 import { linkToMatterPath } from "../navigation/matterLinking";
@@ -19,6 +19,7 @@ import {
   type VoiceModeSnapshot,
   type VoiceRuntimeNativeModule,
 } from "./voiceModeController";
+import { resolveVoiceModeScopeForLastChat } from "./voiceModeScope";
 import { currentVoiceOrbStyle } from "./voiceOrbStyleStore";
 import { saveVoiceTranscript, voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
 
@@ -113,24 +114,13 @@ AppState.addEventListener("change", (state) => {
 native?.addListener("onVoiceIntent", ({ action }) => {
   if (action === "toggle-mute") controller.toggleVoiceMute();
   else if (action === "end") controller.endVoiceMode();
-  else if (action === "start" && !controller.getSnapshot().runtime.open) void startFromLastChat();
+  else if (action === "start") void controller.handleStartIntent(resolveLastChatScope);
 });
 
 /** Control Center and the Action button: the chat last showing on this device, or none. */
-async function startFromLastChat() {
+async function resolveLastChatScope(): Promise<VoiceModeScope> {
   const chat = await readLastChat();
-  if (controller.getSnapshot().runtime.open) return;
-  const threadId = chat?.threadId ?? null;
-  const expectedBotId =
-    threadId !== null
-      ? matterBotFamilyBotId({ id: threadId, lineage: { rootThreadId: threadId } })
-      : null;
-  controller.startVoiceMode({
-    environmentId: (chat?.environmentId ?? null) as EnvironmentId | null,
-    threadId,
-    title: null,
-    expectedBotId,
-  });
+  return resolveVoiceModeScopeForLastChat(chat, readThreadShell);
 }
 
 async function readLastChat() {

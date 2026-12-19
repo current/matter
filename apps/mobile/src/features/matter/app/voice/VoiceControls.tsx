@@ -244,91 +244,103 @@ export function VoiceStateAction(props: { readonly snapshot: VoiceModeSnapshot }
 
 /**
  * Compact tray of active/recent background jobs with independent per-job cancellation (`taskId`)
- * and chat-open for approval/question cards. Exposes all up to 4 concurrent jobs cleanly.
+ * and chat-open for approval/question cards. Exposes all up to 4 concurrent jobs cleanly and
+ * scrolls within `maxHeight` when bounded so it never overlaps the orb or controls.
  */
 export function VoiceWorkTray(props: {
   readonly items: ReadonlyArray<VoiceRuntimeWorkItem>;
   readonly cancellingTaskIds?: ReadonlyArray<string>;
+  readonly maxHeight?: number;
 }) {
   const gt = useGT();
   if (props.items.length === 0) return null;
   const cancellingTaskIds = props.cancellingTaskIds ?? [];
   const visible = selectVisibleVoiceWorkItems(props.items, 4);
-  return (
-    <View style={styles.workTray}>
-      {visible.map((item) => {
-        const status = effectiveVoiceWorkStatus(item, cancellingTaskIds);
-        const canCancel = status === "queued" || status === "running";
-        const needsInput =
-          status === "needsInput" &&
-          item.runId.trim().length > 0 &&
-          typeof item.requestId === "string" &&
-          item.requestId.trim().length > 0;
-        const statusLabel =
-          status === "queued"
-            ? gt`Queued`
-            : status === "running"
-              ? gt`Running`
-              : status === "needsInput"
-                ? gt`Needs input`
-                : status === "cancelling"
-                  ? gt`Stopping…`
-                  : status === "cancelled"
-                    ? gt`Cancelled`
-                    : status === "completed"
-                      ? gt`Done`
-                      : gt`Failed`;
-        return (
-          <View key={item.taskId} style={styles.workRow}>
-            <View style={styles.workCopy}>
-              <MText variant="footnote" weight="600" color="label" numberOfLines={1}>
-                {statusLabel}
-              </MText>
-              {item.summary ? (
-                <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
-                  {item.summary}
-                </MText>
-              ) : null}
-            </View>
-            {needsInput ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Open chat`}
-                onPress={() => {
-                  tapHaptic();
-                  openVoiceApprovalChat({
-                    environmentId: item.environmentId,
-                    threadId: item.threadId,
-                    runId: item.runId,
-                    requestId: item.requestId,
-                  });
-                }}
-                style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <MText variant="footnote" weight="600" color="label">
-                  {gt`Open chat`}
-                </MText>
-              </Pressable>
-            ) : canCancel ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Cancel task`}
-                onPress={() => {
-                  tapHaptic();
-                  cancelVoiceWork(item.taskId);
-                }}
-                style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <MText variant="footnote" weight="600" color="label">
-                  {gt`Cancel`}
-                </MText>
-              </Pressable>
-            ) : null}
-          </View>
-        );
-      })}
-    </View>
-  );
+  const rows = visible.map((item) => {
+    const status = effectiveVoiceWorkStatus(item, cancellingTaskIds);
+    const canCancel = status === "queued" || status === "running";
+    const needsInput =
+      status === "needsInput" &&
+      item.runId.trim().length > 0 &&
+      typeof item.requestId === "string" &&
+      item.requestId.trim().length > 0;
+    const statusLabel =
+      status === "queued"
+        ? gt`Queued`
+        : status === "running"
+          ? gt`Running`
+          : status === "needsInput"
+            ? gt`Needs input`
+            : status === "cancelling"
+              ? gt`Stopping…`
+              : status === "cancelled"
+                ? gt`Cancelled`
+                : status === "completed"
+                  ? gt`Done`
+                  : gt`Failed`;
+    return (
+      <View key={item.taskId} style={styles.workRow}>
+        <View style={styles.workCopy}>
+          <MText variant="footnote" weight="600" color="label" numberOfLines={1}>
+            {statusLabel}
+          </MText>
+          {item.summary ? (
+            <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
+              {item.summary}
+            </MText>
+          ) : null}
+        </View>
+        {needsInput ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Open chat`}
+            onPress={() => {
+              tapHaptic();
+              openVoiceApprovalChat({
+                environmentId: item.environmentId,
+                threadId: item.threadId,
+                runId: item.runId,
+                requestId: item.requestId,
+              });
+            }}
+            style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <MText variant="footnote" weight="600" color="label">
+              {gt`Open chat`}
+            </MText>
+          </Pressable>
+        ) : canCancel ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Cancel task`}
+            onPress={() => {
+              tapHaptic();
+              cancelVoiceWork(item.taskId);
+            }}
+            style={({ pressed }) => [styles.workChip, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <MText variant="footnote" weight="600" color="label">
+              {gt`Cancel`}
+            </MText>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  });
+  if (props.maxHeight !== undefined) {
+    return (
+      <ScrollView
+        style={[styles.workTrayScroll, { maxHeight: props.maxHeight }]}
+        contentContainerStyle={styles.workTray}
+        showsVerticalScrollIndicator
+        nestedScrollEnabled
+        bounces={false}
+      >
+        {rows}
+      </ScrollView>
+    );
+  }
+  return <View style={styles.workTray}>{rows}</View>;
 }
 
 /** VoiceOver is on, read live, so Voice Mode can say in words what the orb shows. */
@@ -581,9 +593,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: MatterColors.fill,
   },
+  workTrayScroll: {
+    alignSelf: "stretch",
+  },
   workTray: {
     alignSelf: "stretch",
-    gap: 6,
+    gap: 5,
     paddingTop: 4,
   },
   workRow: {
@@ -592,7 +607,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: 12,
     backgroundColor: MatterColors.fill,
   },

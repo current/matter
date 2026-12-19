@@ -73,7 +73,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     var effectiveMode: String
     var processingActive = false
     var routeClass = "speaker"
-    var serverProcessingActive: Bool?
+    var handshakePolicy: VoicePolicySnapshot?
     var serverEffectiveMode: String?
     var reconnecting = false
     var reconnectAttempt = 0
@@ -387,29 +387,36 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
 
   /// Evaluates true hardware AEC state + route class and applies the Slice A echo policy
   /// immediately (`live` requires `processingActive && bargeIn`, otherwise `takeTurns`).
-  /// When a mid-session route change alters hardware processing or effective mode relative to
-  /// the server's negotiated policy, triggers a clean v2 session resume/renegotiation.
+  /// When a mid-session route change alters hardware processing or route class relative to
+  /// the last handshake, triggers a clean v2 session resume/renegotiation.
   private func refreshRoutePolicy(_ current: Session, host: VoiceAudioHost, allowRenegotiate: Bool = false) {
-    current.routeClass = currentRouteClass()
+    let rawRoute = currentRouteClass()
+    let normalizedRoute = rawRoute.isEmpty ? "speaker" : rawRoute
+    current.routeClass = normalizedRoute
     current.processingActive = current.options.inject != nil ? true : host.isVoiceProcessingActive
     let resolved = VoiceRoutePolicy.resolveEffectiveMode(
       requestedMode: current.options.voiceMode,
-      routeClass: current.routeClass,
+      routeClass: normalizedRoute,
       processingActive: current.processingActive,
       bargeIn: current.options.bargeIn)
-    current.effectiveMode = resolved
-    let isTakeTurns = resolved == "takeTurns"
+    // While the server's authoritative mode is stricter ("takeTurns"), never relax locally to
+    // "live" until a subsequent `ready` handshake confirms "live".
+    let effective =
+      (current.readyReceived && current.serverEffectiveMode == "takeTurns") ? "takeTurns" : resolved
+    current.effectiveMode = effective
+    let isTakeTurns = effective == "takeTurns"
     current.sink.takeTurns.store(isTakeTurns, ordering: .relaxed)
     current.sink.bargeInEnabled.store(current.options.bargeIn && !isTakeTurns, ordering: .relaxed)
     if isTakeTurns {
       clearBargeWatchdog(current, restoreGain: true)
     }
+    let localPolicy = VoicePolicySnapshot(
+      processingActive: current.processingActive,
+      routeClass: normalizedRoute)
     if allowRenegotiate,
       VoiceRoutePolicy.requiresRenegotiation(
-        serverProcessingActive: current.serverProcessingActive,
-        serverEffectiveMode: current.serverEffectiveMode,
-        localProcessingActive: current.processingActive,
-        localEffectiveMode: current.effectiveMode)
+        handshakePolicy: current.handshakePolicy,
+        localPolicy: localPolicy)
     {
       renegotiateSession(current, reason: "route-policy-changed")
     }
@@ -725,14 +732,18 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     if let host = current.host {
       refreshRoutePolicy(current, host: host)
     }
-    current.serverProcessingActive = current.processingActive
-    current.serverEffectiveMode = current.effectiveMode
+    let normalizedRoute = current.routeClass.isEmpty ? "speaker" : current.routeClass
+    current.routeClass = normalizedRoute
+    current.handshakePolicy = VoicePolicySnapshot(
+      processingActive: current.processingActive,
+      routeClass: normalizedRoute)
+    current.serverEffectiveMode = nil
     var voice: [String: Any] = [
       "version": 2,
       "mode": current.effectiveMode,
       "endpointPreset": current.options.endpointPreset,
       "bargeIn": current.options.bargeIn && current.effectiveMode != "takeTurns",
-      "routeClass": current.routeClass.isEmpty ? "speaker" : current.routeClass,
+      "routeClass": normalizedRoute,
       "processingActive": current.processingActive,
       "inputFormat": "pcm16_16000",
       "captureReady": current.captureVerified,
@@ -796,12 +807,12 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     current.socketOpen = false
     current.startSent = false
     current.readyReceived = false
-    current.serverProcessingActive = nil
+    current.handshakePolicy = nil
     current.serverEffectiveMode = nil
     current.statusTracker.markConnecting()
-    current.pendingPttEnds.clear()
     if muted {
       current.unackedMic.discardAll(resetNextSeqTo: current.unackedMic.ackedSeq)
+      current.pendingPttEnds.clear()
     }
     emitEpoch(
       current.epoch,
@@ -855,13 +866,14 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     current.socketOpen = false
     current.startSent = false
     current.readyReceived = false
-    current.serverProcessingActive = nil
+    current.handshakePolicy = nil
     current.serverEffectiveMode = nil
     current.statusTracker.markConnecting()
-    // Never replay expired commands across reconnects.
-    current.pendingPttEnds.clear()
+    // Keep queued PTT release boundaries paired with retained unacked mic frames across
+    // failed reconnects; discard both together only when muted (or torn down on end).
     if muted {
       current.unackedMic.discardAll(resetNextSeqTo: current.unackedMic.ackedSeq)
+      current.pendingPttEnds.clear()
     }
     emitEpoch(
       current.epoch,
@@ -1155,7 +1167,9 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
         playedSamples: vPlayedSamples)
       current.confirmedPlayedSamples = vPlayedSamples
       current.pendingPlayedSamples = vPlayedSamples
-      captureReady = (voice["captureReady"] as? Bool) ?? captureReady
+      captureReady = VoiceRoutePolicy.resolveCaptureReady(
+        localCaptureVerified: current.captureVerified,
+        serverCaptureReady: voice["captureReady"] as? Bool)
       recognitionReady = (voice["recognitionReady"] as? Bool) ?? true
       playbackReady = (voice["playbackReady"] as? Bool) ?? true
       serverMuted = (voice["muted"] as? Bool) ?? false
@@ -1238,22 +1252,25 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     // Explicitly settle listening status on `ready` (bypassing deduplication after reconnect).
     setStatus(current, "listening", force: true)
 
-    // If a route change shifted local policy while `start` was in flight, renegotiate immediately.
-    let localDesired = VoiceRoutePolicy.resolveEffectiveMode(
-      requestedMode: current.options.voiceMode,
-      routeClass: current.routeClass,
+    // If hardware/route policy shifted while `start` was in flight, renegotiate once.
+    // Never renegotiate merely because the server enforced a stricter `ready.voice.mode`.
+    let localPolicy = VoicePolicySnapshot(
       processingActive: current.processingActive,
-      bargeIn: current.options.bargeIn)
+      routeClass: current.routeClass.isEmpty ? "speaker" : current.routeClass)
     if VoiceRoutePolicy.requiresRenegotiation(
-      serverProcessingActive: current.serverProcessingActive,
-      serverEffectiveMode: current.serverEffectiveMode,
-      localProcessingActive: current.processingActive,
-      localEffectiveMode: localDesired)
+      handshakePolicy: current.handshakePolicy,
+      localPolicy: localPolicy)
     {
-      current.effectiveMode = localDesired
-      let takeTurns = localDesired == "takeTurns"
-      current.sink.takeTurns.store(takeTurns, ordering: .relaxed)
-      current.sink.bargeInEnabled.store(current.options.bargeIn && !takeTurns, ordering: .relaxed)
+      let localDesired = VoiceRoutePolicy.resolveEffectiveMode(
+        requestedMode: current.options.voiceMode,
+        routeClass: localPolicy.routeClass,
+        processingActive: localPolicy.processingActive,
+        bargeIn: current.options.bargeIn)
+      if localDesired == "takeTurns" {
+        current.effectiveMode = "takeTurns"
+        current.sink.takeTurns.store(true, ordering: .relaxed)
+        current.sink.bargeInEnabled.store(false, ordering: .relaxed)
+      }
       renegotiateSession(current, reason: "route-policy-changed")
     }
   }

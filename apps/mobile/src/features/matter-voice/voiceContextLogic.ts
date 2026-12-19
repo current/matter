@@ -13,6 +13,7 @@ export interface VoiceThreadScope {
   readonly environmentId: string;
   readonly threadId: string;
   readonly title?: string | undefined;
+  readonly expectedBotId?: string | undefined;
 }
 
 export interface VoiceContextProjectInput {

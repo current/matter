@@ -1,10 +1,14 @@
-import type { RuntimeRequestId } from "@t3tools/contracts";
+import type { RunId, RuntimeRequestId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 
 import {
   useQuietThreadStructure,
   useSelectedThreadPendingRequests,
 } from "../../../../../state/use-thread-detail";
+import {
+  matchesThreadRequestFocus,
+  resolveRuntimeRequestRunId,
+} from "../../../../threads/threadRequestFocus";
 import { ChatSwap } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
@@ -32,7 +36,7 @@ function ApprovalTurnItem(props: { readonly item: ApprovalItem }) {
   return (
     <ChatSwap swapKey={pending ? "pending" : "settled"}>
       {pending ? (
-        <PendingApproval requestId={props.item.requestId} />
+        <PendingApproval requestId={props.item.requestId} runId={props.item.runId} />
       ) : (
         <SettledApproval item={props.item} />
       )}
@@ -41,22 +45,29 @@ function ApprovalTurnItem(props: { readonly item: ApprovalItem }) {
 }
 
 /** Answers one of the chat's waiting approvals; the footer uses it for ones with no turn item. */
-export function PendingApproval(props: { readonly requestId: RuntimeRequestId }) {
+export function PendingApproval(props: {
+  readonly requestId: RuntimeRequestId;
+  readonly runId?: RunId | null;
+}) {
   const thread = useChatThread();
   const transcript = useChatTranscript();
   const access = useOperateAccess(thread.environmentId);
   const approval = useSelectedThreadPendingRequests()?.approvals.find(
     (entry) => entry.requestId === props.requestId,
   );
+  const structure = useQuietThreadStructure(
+    transcript.highlightedRequest && props.runId === undefined ? thread : null,
+  );
   const responder = useApprovalResponder(thread, props.requestId);
   if (!approval) return null;
+  const resolvedRunId =
+    props.runId ?? resolveRuntimeRequestRunId(structure?.projection, props.requestId);
+  const highlighted = matchesThreadRequestFocus(transcript.highlightedRequest, {
+    requestId: props.requestId,
+    runId: resolvedRunId,
+  });
   return (
-    <ApprovalPanel
-      approval={approval}
-      access={access}
-      highlighted={transcript.highlightedRequestId === props.requestId}
-      {...responder}
-    />
+    <ApprovalPanel approval={approval} access={access} highlighted={highlighted} {...responder} />
   );
 }
 

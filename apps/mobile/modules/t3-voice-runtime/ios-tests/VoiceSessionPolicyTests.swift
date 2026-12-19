@@ -93,27 +93,56 @@ private func testRoutePolicyAlignmentWithSliceA() {
       requestedMode: "takeTurns", routeClass: "headphones", processingActive: true, bargeIn: true) == "takeTurns",
     "requested takeTurns stays takeTurns")
 
-  // Mid-session route renegotiation detection.
+  // Mid-session route renegotiation detection (hardware/route policy changes only; never loops
+  // when the server enforces a stricter `ready.voice.mode` such as `takeTurns`).
+  let speakerLivePolicy = VoicePolicySnapshot(processingActive: true, routeClass: "speaker")
+  let speakerNoAecPolicy = VoicePolicySnapshot(processingActive: false, routeClass: "speaker")
+  let btLivePolicy = VoicePolicySnapshot(processingActive: true, routeClass: "bluetooth")
+
   check(
     !VoiceRoutePolicy.requiresRenegotiation(
-      serverProcessingActive: nil, serverEffectiveMode: nil,
-      localProcessingActive: false, localEffectiveMode: "takeTurns"),
-    "no renegotiation before server has negotiated")
+      handshakePolicy: nil,
+      localPolicy: speakerNoAecPolicy),
+    "no renegotiation before handshake sent")
   check(
     !VoiceRoutePolicy.requiresRenegotiation(
-      serverProcessingActive: true, serverEffectiveMode: "live",
-      localProcessingActive: true, localEffectiveMode: "live"),
-    "no renegotiation when policy unchanged")
+      handshakePolicy: speakerLivePolicy,
+      localPolicy: speakerLivePolicy),
+    "no renegotiation when hardware/route policy unchanged even if server enforced stricter takeTurns")
   check(
     VoiceRoutePolicy.requiresRenegotiation(
-      serverProcessingActive: true, serverEffectiveMode: "live",
-      localProcessingActive: false, localEffectiveMode: "takeTurns"),
+      handshakePolicy: speakerLivePolicy,
+      localPolicy: speakerNoAecPolicy),
     "renegotiates when processingActive drops mid-session")
   check(
     VoiceRoutePolicy.requiresRenegotiation(
-      serverProcessingActive: false, serverEffectiveMode: "takeTurns",
-      localProcessingActive: true, localEffectiveMode: "live"),
+      handshakePolicy: speakerNoAecPolicy,
+      localPolicy: speakerLivePolicy),
     "renegotiates when processingActive recovers mid-session")
+  check(
+    VoiceRoutePolicy.requiresRenegotiation(
+      handshakePolicy: speakerLivePolicy,
+      localPolicy: btLivePolicy),
+    "renegotiates when routeClass changes mid-session")
+  check(
+    !VoiceRoutePolicy.requiresRenegotiation(
+      handshakePolicy: btLivePolicy,
+      localPolicy: btLivePolicy),
+    "renegotiation guard is idempotent after handshake snapshots updated routeClass")
+
+  // Capture readiness merge: local verified capture must never be overwritten by stale startup false.
+  check(
+    VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: true, serverCaptureReady: false),
+    "verified local captureReady stays true despite stale server false echo")
+  check(
+    VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: true, serverCaptureReady: nil),
+    "verified local captureReady stays true when server omits captureReady")
+  check(
+    VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: false, serverCaptureReady: true),
+    "server captureReady true lifts unverified local state")
+  check(
+    !VoiceRoutePolicy.resolveCaptureReady(localCaptureVerified: false, serverCaptureReady: false),
+    "both false remains false")
 }
 
 private func testDisconnectDuringUnfinishedPlaybackRecovery() {
@@ -305,6 +334,46 @@ private func testQueuedPttReleaseBoundaries() {
     } else {
       check(false, "expected audio frame before remapped ptt-end")
     }
+  }
+
+  // Failed reconnect -> second retry still preserves queued PTT boundary paired with retained
+  // UnackedMicBuffer frames until replayed on `ready`, evicted past `serverMicSeq`, or muted.
+  do {
+    var retryBuf = UnackedMicBuffer(maxFrames: 400)
+    var retryPtt = PendingPttReleaseQueue()
+    for seq in UInt16(1)...UInt16(10) {
+      _ = retryBuf.append(pcm: makePcmFrame(tag: seq))
+    }
+    retryBuf.acknowledge(through: 10)
+
+    // Disconnect #1: capture frames 11..15 and queue PTT release at 15.
+    for seq in UInt16(11)...UInt16(15) {
+      _ = retryBuf.append(pcm: makePcmFrame(tag: seq))
+    }
+    retryPtt.enqueue(throughMicSeq: retryBuf.nextSeq, at: 5_000)
+
+    // Failed reconnect attempt #1 (not muted): neither unacked frames nor PTT boundary are cleared.
+    check(retryBuf.count == 5, "unacked frames 11..15 retained across failed reconnect")
+    check(!retryPtt.isEmpty, "queued PTT boundary preserved across failed reconnect")
+
+    // Frame 16 captured before reconnect retry #2 succeeds.
+    _ = retryBuf.append(pcm: makePcmFrame(tag: 16))
+
+    // Second retry `ready` arrives with serverMicSeq=10: replays 11..15, then pttEnd(15), then 16.
+    let retryReplay = retryBuf.prepareReplay(serverMicSeq: 10)
+    let retryActions = retryPtt.planReplay(
+      frames: retryReplay.frames, serverMicSeq: 10, shiftedBy: retryReplay.shiftedBy)
+    check(retryActions.count == 7, "6 replayed audio frames + 1 preserved ptt-end boundary")
+    check(retryActions[4] == .audio(seq: 15, data: retryReplay.frames[4].data), "frame 15 precedes ptt-end")
+    check(retryActions[5] == .pttEnd(throughMicSeq: 15, at: 5_000), "PTT boundary survives failed reconnect onto retry #2")
+    check(retryActions[6] == .audio(seq: 16, data: retryReplay.frames[5].data), "frame 16 follows preserved ptt-end")
+    check(retryPtt.isEmpty, "queue drained after replay on ready")
+
+    // Boundary evicted when serverMicSeq advances past it.
+    var evictedPtt = PendingPttReleaseQueue()
+    evictedPtt.enqueue(throughMicSeq: 15, at: 6_000)
+    let evictedActions = evictedPtt.planReplay(frames: [], serverMicSeq: 16, shiftedBy: 0)
+    check(evictedActions.isEmpty, "PTT boundary evicted when serverMicSeq advances past it")
   }
 }
 

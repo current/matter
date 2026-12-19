@@ -9,7 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
   finishThreadRequestFocus,
+  matchesThreadRequestFocus,
   pendingThreadRequestFocus,
+  requestThreadRequestFocus,
+  resolveRuntimeRequestRunId,
 } from "../../../threads/threadRequestFocus";
 import {
   buildVoiceApprovalChatHref,
@@ -376,13 +379,132 @@ describe("voiceModeController regression suite", () => {
     });
     expect(opened).toBe(true);
     expect(h.linkedPaths).toEqual(["/threads/env-mac/thread-1?runId=run-42&requestId=req-99"]);
-    expect(pendingThreadRequestFocus("env-mac:thread-1")).toEqual({
+    const snap1 = pendingThreadRequestFocus("env-mac:thread-1");
+    const snap2 = pendingThreadRequestFocus("env-mac:thread-1");
+    expect(snap1).toEqual({
       runId: "run-42",
       requestId: "req-99",
     });
+    // `useSyncExternalStore` requires `Object.is` referential stability when state has not mutated.
+    expect(Object.is(snap1, snap2)).toBe(true);
+    expect(
+      Object.is(
+        pendingThreadRequestFocus("env-mac:other"),
+        pendingThreadRequestFocus("env-mac:other"),
+      ),
+    ).toBe(true);
 
-    finishThreadRequestFocus("env-mac:thread-1", "req-99");
+    // Matching honors `runId` when present so a request from another run cannot false-match.
+    expect(matchesThreadRequestFocus(snap1, { requestId: "req-99", runId: "run-42" })).toBe(true);
+    expect(matchesThreadRequestFocus(snap1, { requestId: "req-99", runId: "run-other" })).toBe(
+      false,
+    );
+    expect(matchesThreadRequestFocus(snap1, { requestId: "req-other", runId: "run-42" })).toBe(
+      false,
+    );
+    expect(matchesThreadRequestFocus(snap1, { requestId: "req-99", runId: null })).toBe(true);
+
+    // Projection runId resolution checks turnItems first, then runtimeRequests -> execution nodes.
+    expect(
+      resolveRuntimeRequestRunId(
+        {
+          runtimeRequests: [{ id: "req-99", nodeId: "node-1" }],
+          nodes: [{ id: "node-1", runId: "run-from-node" }],
+          turnItems: [{ type: "approval_request", requestId: "req-99", runId: "run-from-item" }],
+        },
+        "req-99",
+      ),
+    ).toBe("run-from-item");
+    expect(
+      resolveRuntimeRequestRunId(
+        {
+          runtimeRequests: [{ id: "req-99", nodeId: "node-1" }],
+          nodes: [{ id: "node-1", runId: "run-from-node" }],
+          turnItems: [],
+        },
+        "req-99",
+      ),
+    ).toBe("run-from-node");
+
+    // Finishing with a mismatched runId keeps the pending focus intact.
+    finishThreadRequestFocus("env-mac:thread-1", "req-99", "run-other");
+    expect(Object.is(pendingThreadRequestFocus("env-mac:thread-1"), snap1)).toBe(true);
+
+    // Mutating to a new target replaces the cached snapshot reference stably.
+    requestThreadRequestFocus("env-mac:thread-1", { runId: "run-43", requestId: "req-100" });
+    const snap3 = pendingThreadRequestFocus("env-mac:thread-1");
+    const snap4 = pendingThreadRequestFocus("env-mac:thread-1");
+    expect(Object.is(snap1, snap3)).toBe(false);
+    expect(Object.is(snap3, snap4)).toBe(true);
+
+    finishThreadRequestFocus("env-mac:thread-1", "req-100", "run-43");
     expect(pendingThreadRequestFocus("env-mac:thread-1")).toBeNull();
+  });
+
+  it("handles Control Center start intent cleanly when a prior failed session is still open", async () => {
+    const h = makeHarness();
+    h.controller.startVoiceMode({ environmentId: ENV, threadId: "thread-1", title: "Chat" });
+    await flushMicrotasks();
+    const firstEpoch = h.controller.getSnapshot().runtime.epoch;
+
+    h.emit({
+      type: "error",
+      fatal: true,
+      message: "Voice Mode lost its connection.",
+      epoch: firstEpoch,
+    });
+    expect(h.controller.getSnapshot().runtime.open).toBe(true);
+    expect(h.controller.getSnapshot().runtime.status).toBe("idle");
+    h.clearActivityLog();
+
+    // Control Center / Live Activity `start` intent restarts cleanly instead of leaving a
+    // connecting Live Activity stranded behind an open failed session.
+    await h.controller.handleStartIntent(() => ({
+      environmentId: ENV,
+      threadId: "thread-1",
+      title: "Chat",
+    }));
+    await flushMicrotasks();
+
+    expect(h.controller.getSnapshot().runtime.epoch).toBe(firstEpoch + 1);
+    expect(h.controller.getSnapshot().runtime.status).toBe("connecting");
+    expect(h.startCalls).toHaveLength(2);
+    expect(h.presentedActivities).toHaveLength(1);
+    expect(h.dismissCount).toBe(0);
+
+    // While actively listening, a duplicate start intent resyncs the Live Activity without restarting.
+    h.emit({
+      type: "ready",
+      version: 2,
+      mode: "live",
+      processingActive: true,
+      routeClass: "speaker",
+      captureReady: true,
+      recognitionReady: true,
+      playbackReady: true,
+      muted: false,
+      epoch: firstEpoch + 1,
+    });
+    h.clearActivityLog();
+    await h.controller.handleStartIntent(() => ({
+      environmentId: ENV,
+      threadId: "thread-1",
+      title: "Chat",
+    }));
+    expect(h.startCalls).toHaveLength(2);
+    expect(h.presentedActivities).toHaveLength(1);
+    expect(h.presentedActivities[0]?.phase).toBe("listening");
+
+    // When closed and resolved scope is incomplete, the connecting placeholder is dismissed.
+    h.controller.endVoiceMode();
+    h.clearActivityLog();
+    await h.controller.handleStartIntent(() => ({
+      environmentId: null,
+      threadId: "thread-orphan",
+      title: null,
+    }));
+    expect(h.dismissCount).toBe(1);
+    expect(h.controller.getSnapshot().runtime.open).toBe(false);
   });
 
   it("refuses offline work cancellation and exposes all 4 concurrent jobs cleanly", async () => {

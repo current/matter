@@ -45,9 +45,11 @@ final class MatterVoiceActivityBridge: NSObject, VoiceActivityPresenting {
       captionIsYours: content["captionIsYours"] as? Bool ?? false,
       muted: content["muted"] as? Bool ?? false)
     let startedAt = (content["startedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+    let preserveIfActive = content["preserveIfActive"] as? Bool == true
     DispatchQueue.main.async {
       self.enqueue {
         if let activity = self.activity, activity.activityState == .active {
+          if preserveIfActive { return }
           await activity.update(ActivityContent(state: state, staleDate: nil))
           return
         }
@@ -94,6 +96,8 @@ enum VoiceIntentHandler {
 
   static func start() async throws {
     // An AudioRecordingIntent must show its Live Activity before it returns, or iOS stops it.
+    // Preserve an already-active session's Live Activity; if none is active (cold start or after a
+    // failed/terminated session dismissed it), show "Connecting…" until JS restarts or dismisses it.
     VoiceActivityLink.present([
       "phase": "connecting",
       "label": String(localized: "Connecting…"),
@@ -101,6 +105,7 @@ enum VoiceIntentHandler {
       "captionIsYours": false,
       "muted": false,
       "startedAt": Date.now.timeIntervalSince1970 * 1000,
+      "preserveIfActive": true,
     ])
     VoiceIntentInbox.post("start")
   }

@@ -11,6 +11,15 @@ const harness = vi.hoisted(() => ({
   readContextCalls: [] as Array<VoiceThreadScope | null>,
   pickConnectionCalls: [] as Array<string | null>,
   watchScopeCalls: [] as Array<VoiceThreadScope | null>,
+  threadShellsByKey: new Map<
+    string,
+    {
+      readonly environmentId: string;
+      readonly id: string;
+      readonly title: string;
+      readonly lineage?: { readonly rootThreadId: string };
+    }
+  >(),
 }));
 
 type Children = { children?: ReactNode };
@@ -76,6 +85,9 @@ vi.mock("../../components/ui/useAndroidControlSizing", () => ({
   useAndroidControlSizing: () => ({ scale: 1, smallIconSize: 16 }),
 }));
 vi.mock("../../state/entities", () => ({
+  readThreadShell: vi.fn((ref: { readonly environmentId: string; readonly threadId: string }) => {
+    return harness.threadShellsByKey.get(`${ref.environmentId}:${ref.threadId}`) ?? null;
+  }),
   useVisibleThreadShells: () => [
     {
       environmentId: "env-1",
@@ -165,6 +177,7 @@ beforeEach(() => {
   harness.readContextCalls = [];
   harness.pickConnectionCalls = [];
   harness.watchScopeCalls = [];
+  harness.threadShellsByKey.clear();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -274,5 +287,68 @@ describe("MatterVoiceModeScreen thread scoping", () => {
     expect(container.querySelector('button[aria-label="Switch to all workspace"]')).toBeNull();
     expect(harness.readContextCalls[0]).toBeNull();
     expect(harness.pickConnectionCalls[0]).toBeNull();
+  });
+
+  it("preserves explicit and lineage-resolved expectedBotId on the legacy thread scope", () => {
+    harness.threadShellsByKey.set("env-1:matter-topic-42", {
+      environmentId: "env-1",
+      id: "matter-topic-42",
+      title: "Roadmap topic",
+      lineage: { rootThreadId: "matter-bot-atlas" },
+    });
+
+    act(() => {
+      root.render(
+        <MatterVoiceModeScreen
+          route={{
+            params: {
+              environmentId: "env-1",
+              threadId: "matter-topic-42",
+              threadTitle: "Roadmap topic",
+            },
+          }}
+        />,
+      );
+    });
+
+    expect(harness.readContextCalls[0]).toEqual({
+      environmentId: "env-1",
+      threadId: "matter-topic-42",
+      title: "Roadmap topic",
+      expectedBotId: "atlas",
+    });
+    expect(harness.watchScopeCalls[0]).toEqual({
+      environmentId: "env-1",
+      threadId: "matter-topic-42",
+      title: "Roadmap topic",
+      expectedBotId: "atlas",
+    });
+
+    act(() => {
+      root.unmount();
+    });
+    harness.readContextCalls = [];
+    harness.watchScopeCalls = [];
+    root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <MatterVoiceModeScreen
+          route={{
+            params: {
+              environmentId: "env-1",
+              threadId: "thread-9",
+              expectedBotId: "nova",
+            },
+          }}
+        />,
+      );
+    });
+
+    expect(harness.readContextCalls[0]).toEqual({
+      environmentId: "env-1",
+      threadId: "thread-9",
+      expectedBotId: "nova",
+    });
   });
 });

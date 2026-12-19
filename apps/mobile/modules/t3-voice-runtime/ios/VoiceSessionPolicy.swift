@@ -1,5 +1,11 @@
 import Foundation
 
+/// Hardware and route policy sent to the server during the latest `start` handshake.
+struct VoicePolicySnapshot: Equatable, Sendable {
+  let processingActive: Bool
+  let routeClass: String
+}
+
 /// Pure route and echo-protection policy shared across startup and route changes.
 enum VoiceRoutePolicy {
   /// Headphones and Bluetooth headsets acoustically isolate playback from the mic.
@@ -20,16 +26,21 @@ enum VoiceRoutePolicy {
     return "live"
   }
 
-  /// True when a mid-session route change altered hardware processing or effective mode
-  /// relative to what the server currently negotiated.
+  /// True only when local hardware/route policy (`processingActive` or `routeClass`) changed
+  /// since the last handshake — never merely because the server enforced a stricter
+  /// `ready.voice.mode` (e.g. `takeTurns`) than the client's local preference.
   static func requiresRenegotiation(
-    serverProcessingActive: Bool?,
-    serverEffectiveMode: String?,
-    localProcessingActive: Bool,
-    localEffectiveMode: String
+    handshakePolicy: VoicePolicySnapshot?,
+    localPolicy: VoicePolicySnapshot
   ) -> Bool {
-    guard let serverProcessingActive, let serverEffectiveMode else { return false }
-    return serverProcessingActive != localProcessingActive || serverEffectiveMode != localEffectiveMode
+    guard let handshakePolicy else { return false }
+    return handshakePolicy != localPolicy
+  }
+
+  /// Local verified capture readiness is authoritative over a stale startup `false` echoed by
+  /// the server's `ready.voice.captureReady`.
+  static func resolveCaptureReady(localCaptureVerified: Bool, serverCaptureReady: Bool?) -> Bool {
+    localCaptureVerified || (serverCaptureReady == true)
   }
 }
 

@@ -4,6 +4,7 @@ import { createContext, use, type ComponentRef } from "react";
 import type { View } from "react-native";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
+import type { PendingThreadRequestFocus } from "../../../threads/threadRequestFocus";
 import type { MessageReactions } from "./useMessageReactions";
 import type { ChatTurnEntry } from "./chatTranscriptRows";
 import type {
@@ -50,7 +51,7 @@ export interface ChatTranscriptValue {
   /** Opens a message on a sheet where its text can be selected. */
   readonly onSelectText: (selection: ChatTextSelection) => void;
   /** Pending approval/question request highlighted when opened from Voice Mode. */
-  readonly highlightedRequestId?: string | null;
+  readonly highlightedRequest?: PendingThreadRequestFocus | null;
   /** Rows a chat outside the thread store reads (Aside's); null for a thread's own. */
   readonly externalEntries: Atom.Atom<ReadonlyArray<ChatTurnEntry>> | null;
 }

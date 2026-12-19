@@ -77,7 +77,10 @@ import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../native/NativeScrollViewMarker";
 import { useQuietThreadShell } from "../../../../state/entities";
-import { useSelectedThreadPendingRequests } from "../../../../state/use-thread-detail";
+import {
+  useQuietThreadStructure,
+  useSelectedThreadPendingRequests,
+} from "../../../../state/use-thread-detail";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
 import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
@@ -93,7 +96,9 @@ import {
 } from "../../../threads/threadMessageJump";
 import {
   finishThreadRequestFocus,
+  matchesThreadRequestFocus,
   pendingThreadRequestFocus,
+  resolveRuntimeRequestRunId,
   subscribeThreadRequestFocus,
   type PendingThreadRequestFocus,
 } from "../../../threads/threadRequestFocus";
@@ -571,6 +576,7 @@ export function ChatTranscript({
     pendingThreadRequestFocus(threadKey),
   );
   const activeRequestFocus = storeRequestFocus ?? props.focusRequest ?? null;
+  const focusStructure = useQuietThreadStructure(activeRequestFocus !== null ? detailRef : null);
   const focusRequestIndex =
     activeRequestFocus === null
       ? -1
@@ -579,19 +585,29 @@ export function ChatTranscript({
             row.kind === "card" &&
             (row.entry.item.type === "approval_request" ||
               row.entry.item.type === "user_input_request") &&
-            row.entry.item.requestId === activeRequestFocus.requestId &&
-            (row.entry.item.runId === null || row.entry.item.runId === activeRequestFocus.runId),
+            matchesThreadRequestFocus(activeRequestFocus, {
+              requestId: row.entry.item.requestId,
+              runId:
+                row.entry.item.runId ??
+                resolveRuntimeRequestRunId(focusStructure?.projection, row.entry.item.requestId),
+            }),
         );
   const pendingRequests = useSelectedThreadPendingRequests();
   const focusIsPendingFooter =
     activeRequestFocus !== null &&
     focusRequestIndex < 0 &&
-    ((pendingRequests?.approvals.some(
-      (approval) => approval.requestId === activeRequestFocus.requestId,
+    ((pendingRequests?.approvals.some((approval) =>
+      matchesThreadRequestFocus(activeRequestFocus, {
+        requestId: approval.requestId,
+        runId: resolveRuntimeRequestRunId(focusStructure?.projection, approval.requestId),
+      }),
     ) ??
       false) ||
-      (pendingRequests?.userInputs.some(
-        (input) => input.requestId === activeRequestFocus.requestId,
+      (pendingRequests?.userInputs.some((input) =>
+        matchesThreadRequestFocus(activeRequestFocus, {
+          requestId: input.requestId,
+          runId: resolveRuntimeRequestRunId(focusStructure?.projection, input.requestId),
+        }),
       ) ??
         false));
   const [dismissedHighlightKey, setDismissedHighlightKey] = useState<string | null>(null);
@@ -600,9 +616,9 @@ export function ChatTranscript({
     activeRequestFocus === null
       ? null
       : `${activeRequestFocus.runId}:${activeRequestFocus.requestId}`;
-  const highlightedRequestId =
+  const highlightedRequest =
     activeRequestFocus !== null && focusRequestKey !== dismissedHighlightKey
-      ? activeRequestFocus.requestId
+      ? activeRequestFocus
       : null;
   // A reply's target or focused approval/question above the window joins it first.
   const targetRevealIndex =
@@ -756,7 +772,7 @@ export function ChatTranscript({
       return true;
     },
     onSelectText: setSelecting,
-    highlightedRequestId,
+    highlightedRequest,
     externalEntries: source?.entries ?? null,
   };
   const liveGroup = built.live;
@@ -829,7 +845,7 @@ export function ChatTranscript({
         const content = listRef.current?.getInnerViewRef();
         if (view === undefined || content === undefined || content === null) return;
         handledRequestFocusRef.current = focusKey;
-        finishThreadRequestFocus(threadKey, target.requestId);
+        finishThreadRequestFocus(threadKey, target.requestId, target.runId);
         view.measureLayout(content, (_x, y, _width, height) => {
           const visible = viewport.height - topClearance - COMPOSER_COLLAPSED_CHROME;
           const lead = height < visible * 0.6 ? visible * 0.25 : JUMP_CLEARANCE;
@@ -846,7 +862,7 @@ export function ChatTranscript({
       }
       if (inFooter) {
         handledRequestFocusRef.current = focusKey;
-        finishThreadRequestFocus(threadKey, target.requestId);
+        finishThreadRequestFocus(threadKey, target.requestId, target.runId);
         listRef.current?.scrollToEnd({ animated: true });
       }
     },

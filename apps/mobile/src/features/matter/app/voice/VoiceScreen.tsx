@@ -1,5 +1,5 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { matterBotFamilyBotId, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { voiceOrbState } from "../../../../../../../matter/voice-assistant/voiceOrbState";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
+import { useQuietThreadShell } from "../../../../state/entities";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
@@ -23,7 +24,7 @@ import {
 } from "./VoiceControls";
 import { opticalTop, voiceLayout, voiceOrbSize } from "./voiceLayout";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
-import { sameVoiceScope } from "./voiceModeScope";
+import { resolveExpectedBotIdForThread, sameVoiceScope } from "./voiceModeScope";
 import { VoiceOrb } from "./VoiceOrb";
 import { useVoiceOrbStyle } from "./voiceOrbStyleStore";
 import {
@@ -54,12 +55,19 @@ export function VoiceScreen(props: StaticScreenProps<MatterVoiceModeRouteParams 
   const seenOpen = useRef(false);
   const params = props.route.params;
   const resolvedBot = useVoiceBotForChat(params?.environmentId ?? null, params?.threadId ?? null);
-  const expectedBotId =
-    params?.expectedBotId ??
-    resolvedBot?.bot.id ??
-    (params?.threadId
-      ? matterBotFamilyBotId({ id: params.threadId, lineage: { rootThreadId: params.threadId } })
-      : null);
+  const shell = useQuietThreadShell(
+    params?.environmentId && params?.threadId
+      ? {
+          environmentId: params.environmentId as EnvironmentId,
+          threadId: params.threadId as ThreadId,
+        }
+      : null,
+  );
+  const expectedBotId = resolveExpectedBotIdForThread({
+    threadId: params?.threadId ?? null,
+    lineageRootThreadId: shell?.lineage.rootThreadId ?? null,
+    explicitExpectedBotId: params?.expectedBotId ?? resolvedBot?.bot.id ?? null,
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening this screen starts the native audio session; leaving it ends that session
   useEffect(() => {
@@ -129,6 +137,14 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   const captionHeight = CAPTION_LINES * 25 * scale;
   const stateRoom = STATE_ROOM * scale;
   const pairRoom = CONTROL + 12 + ACTION_ROOM * scale;
+  const hasWork = snapshot.runtime.workItems.length > 0;
+  const visibleWorkCount = Math.min(snapshot.runtime.workItems.length, 4);
+  const desiredWorkTrayHeight = hasWork
+    ? Math.ceil(
+        (visibleWorkCount * WORK_TRAY_ROW + Math.max(0, visibleWorkCount - 1) * WORK_TRAY_GAP + 8) *
+          scale,
+      )
+    : 0;
   // Bot chats show the bot's own expressive face; ordinary sessions keep the native orb.
   const orb = (size: number) =>
     bot && bot.bot.avatar.kind === "mascot" ? (
@@ -146,13 +162,24 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
 
   if (posture === "tabletop" && fold) {
     // The upper half stands facing you with the orb and the words; the lower half lies on the
-    // table under your hands with the controls.
+    // table under your hands with the active work tray and controls.
     const upper = { width: frame.width - inset.left - inset.right, height: fold.start - inset.top };
     const size = voiceOrbSize(
       { width: upper.width, height: upper.height - stateRoom - captionHeight - 24 },
       0.85,
     );
     const group = size + stateRoom + captionHeight;
+    const lowerHeight = Math.max(0, frame.height - fold.end - inset.bottom);
+    const tabletopTrayMaxHeight = hasWork
+      ? Math.max(
+          WORK_TRAY_MIN,
+          Math.min(
+            Math.max(WORK_TRAY_MIN, Math.round(lowerHeight - pairRoom - 28)),
+            Math.ceil(160 * scale),
+            desiredWorkTrayHeight,
+          ),
+        )
+      : 0;
     return (
       <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
         <View
@@ -177,6 +204,15 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
             { top: fold.end, bottom: inset.bottom, left: inset.left, right: inset.right },
           ]}
         >
+          {hasWork ? (
+            <View style={styles.tabletopTray}>
+              <VoiceWorkTray
+                items={snapshot.runtime.workItems}
+                cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+                maxHeight={tabletopTrayMaxHeight}
+              />
+            </View>
+          ) : null}
           <PairedControls snapshot={snapshot} />
         </View>
       </View>
@@ -184,8 +220,8 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
   }
 
   if (posture === "book" && fold) {
-    // The orb and its controls on the leading page; the conversation on the other, newest at
-    // the bottom. Nothing sits in the crease.
+    // The orb and its controls on the leading page; the conversation and active work tray on the
+    // other, newest at the bottom. Nothing sits in the crease.
     const leading = {
       width: fold.start - inset.left,
       height: frame.height - inset.top - inset.bottom,
@@ -198,6 +234,18 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
     const top = inset.top + opticalTop(leading.height, group);
     // The conversation's last line ends level with the foot of Mute and End.
     const pairFoot = top + size + stateRoom + CONTROL;
+    const pageBottom = Math.max(inset.bottom, frame.height - pairFoot - FOOT_DESCENT);
+    const trailingHeight = Math.max(0, frame.height - inset.top - pageBottom);
+    const bookTrayMaxHeight = hasWork
+      ? Math.max(
+          WORK_TRAY_MIN,
+          Math.min(
+            Math.round(trailingHeight * 0.36),
+            Math.ceil(160 * scale),
+            desiredWorkTrayHeight,
+          ),
+        )
+      : 0;
     return (
       <View ref={ground} style={styles.ground} onLayout={onGroundLayout}>
         <View
@@ -221,11 +269,20 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
               left: fold.end,
               right: inset.right,
               top: inset.top,
-              bottom: Math.max(inset.bottom, frame.height - pairFoot - FOOT_DESCENT),
+              bottom: pageBottom,
             },
           ]}
         >
-          <VoiceTranscript snapshot={snapshot} />
+          <View style={styles.transcriptFill}>
+            <VoiceTranscript snapshot={snapshot} />
+          </View>
+          {hasWork ? (
+            <VoiceWorkTray
+              items={snapshot.runtime.workItems}
+              cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+              maxHeight={bookTrayMaxHeight}
+            />
+          ) : null}
         </View>
       </View>
     );
@@ -233,10 +290,20 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
 
   // An iPhone, the Duo closed or standing upright: the orb, the words and Mute and End paired
   // under them as one group a little above centre, as FaceTime keeps its controls together. The
-  // group's height is fixed, so the orb holds still while the words grow down under it.
+  // group's height accounts for a bounded scrollable work tray so 4 active rows never overlap or
+  // clip the orb or controls.
   const column = Math.min(frame.width - inset.left - inset.right, 440);
   const middle = frame.height - inset.top - inset.bottom;
-  const below = stateRoom + captionHeight + PAIR_GAP + pairRoom;
+  const baseBelow = stateRoom + captionHeight + PAIR_GAP + pairRoom;
+  const availableForTray = Math.max(WORK_TRAY_MIN, middle - 120 - baseBelow - 24);
+  const phoneTrayMaxHeight = hasWork
+    ? Math.max(
+        WORK_TRAY_MIN,
+        Math.min(availableForTray, Math.round(middle * 0.24), desiredWorkTrayHeight),
+      )
+    : 0;
+  const workRoom = hasWork ? phoneTrayMaxHeight + WORK_TRAY_MARGIN : 0;
+  const below = baseBelow + workRoom;
   // A little under the pages' share of the width, so the sphere leaves the words room to lead.
   const size = voiceOrbSize({ width: column * 0.88, height: middle - below - 48 }, 0.8);
   // Centred on what usually shows: the row under the pair (an action, the route) is often
@@ -255,11 +322,12 @@ function VoiceStage(props: { readonly snapshot: VoiceModeSnapshot }) {
         <View style={styles.caption}>
           <VoiceCaption view={snapshot.view} lines={CAPTION_LINES} />
         </View>
-        {snapshot.runtime.workItems.length > 0 ? (
-          <View style={styles.caption}>
+        {hasWork ? (
+          <View style={[styles.caption, styles.phoneTray]}>
             <VoiceWorkTray
               items={snapshot.runtime.workItems}
               cancellingTaskIds={snapshot.runtime.cancellingTaskIds}
+              maxHeight={phoneTrayMaxHeight}
             />
           </View>
         ) : null}
@@ -374,13 +442,27 @@ const FOOT_DESCENT = 8;
 const CAPTION_LINES = 3;
 /** The row under paired controls: an action capsule, or the route. */
 const ACTION_ROOM = 44;
+/** Compact work tray geometry used to reserve height without overlapping the orb or controls. */
+const WORK_TRAY_ROW = 44;
+const WORK_TRAY_GAP = 5;
+const WORK_TRAY_MARGIN = 10;
+const WORK_TRAY_MIN = 52;
 
 const styles = StyleSheet.create({
   ground: { flex: 1, backgroundColor: MatterColors.background },
-  region: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  region: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 14,
+    paddingHorizontal: 28,
+  },
   stack: { position: "absolute", alignItems: "center" },
   caption: { alignSelf: "stretch", paddingHorizontal: 28 },
-  page: { position: "absolute", paddingHorizontal: 28 },
+  phoneTray: { marginTop: WORK_TRAY_MARGIN },
+  tabletopTray: { alignSelf: "stretch", maxWidth: 440 },
+  page: { position: "absolute", paddingHorizontal: 28, gap: 12 },
+  transcriptFill: { flex: 1, alignSelf: "stretch" },
   paired: { alignItems: "center", gap: 12 },
   pair: { flexDirection: "row", gap: 28 },
   under: { justifyContent: "center", alignItems: "center" },

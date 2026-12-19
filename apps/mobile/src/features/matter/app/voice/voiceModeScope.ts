@@ -1,3 +1,5 @@
+import { matterBotFamilyBotId, ThreadId, type EnvironmentId } from "@t3tools/contracts";
+
 /**
  * Where Voice Mode may run. A session opened on a chat (an agent's or a bot's) belongs to that
  * chat's machine and thread only: it never falls back to another connected machine or to an
@@ -14,6 +16,58 @@ export function normalizeExpectedBotId(botId: string | null | undefined): string
   if (typeof botId !== "string") return null;
   const trimmed = botId.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Resolves the expected bot identity for a thread using its actual lineage root when known,
+ * so `matter-topic-*` threads preserve their parent bot's `expectedBotId`.
+ */
+export function resolveExpectedBotIdForThread(input: {
+  readonly threadId: string | null;
+  readonly lineageRootThreadId?: string | null;
+  readonly explicitExpectedBotId?: string | null;
+}): string | null {
+  const explicit = normalizeExpectedBotId(input.explicitExpectedBotId);
+  if (explicit !== null) return explicit;
+  const threadId = typeof input.threadId === "string" ? input.threadId.trim() : "";
+  if (!threadId) return null;
+  const rootThreadId =
+    typeof input.lineageRootThreadId === "string" && input.lineageRootThreadId.trim().length > 0
+      ? input.lineageRootThreadId.trim()
+      : threadId;
+  return matterBotFamilyBotId({
+    id: threadId,
+    lineage: { rootThreadId },
+  });
+}
+
+export function resolveVoiceModeScopeForLastChat(
+  chat: { readonly environmentId: string; readonly threadId: string } | null,
+  readShell: (ref: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId }) => {
+    readonly title?: string | null;
+    readonly lineage?: { readonly rootThreadId?: string | null } | null;
+  } | null,
+): {
+  readonly environmentId: EnvironmentId | null;
+  readonly threadId: string | null;
+  readonly title: string | null;
+  readonly expectedBotId: string | null;
+} {
+  const environmentId = (chat?.environmentId ?? null) as EnvironmentId | null;
+  const threadId = chat?.threadId ?? null;
+  const shell =
+    environmentId !== null && threadId !== null
+      ? readShell({ environmentId, threadId: ThreadId.make(threadId) })
+      : null;
+  return {
+    environmentId,
+    threadId,
+    title: shell?.title?.trim() || null,
+    expectedBotId: resolveExpectedBotIdForThread({
+      threadId,
+      lineageRootThreadId: shell?.lineage?.rootThreadId ?? null,
+    }),
+  };
 }
 
 /** True only when environment, thread, and bot identity all match (switching bots re-scopes). */

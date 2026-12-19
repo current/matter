@@ -10,10 +10,11 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  EnvironmentId,
   isMatterBotFamilyThread,
-  matterBotFamilyBotId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  ThreadId,
 } from "@t3tools/contracts";
 import {
   collectProviderUsageLimits,
@@ -46,7 +47,7 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../../../state/composer-attachment-uploads";
-import { useProject, useVisibleThreadShells } from "../../../../state/entities";
+import { readThreadShell, useProject, useVisibleThreadShells } from "../../../../state/entities";
 import { useMentionableEnvironments } from "../../../../state/environments";
 import { useLinkedEnvironments } from "../../../../state/peerLinks";
 import { saveMobilePreferences } from "../../../../state/preferences";
@@ -67,7 +68,11 @@ import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-set
 import { useComposerCommandMenu } from "../../../threads/use-composer-command-menu";
 import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
 import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice/voiceModeStore";
-import { composerVoiceTarget, showsVoiceBesideStop } from "../voice/voiceModeScope";
+import {
+  composerVoiceTarget,
+  resolveExpectedBotIdForThread,
+  showsVoiceBesideStop,
+} from "../voice/voiceModeScope";
 import { rawAudioChoiceAtom, useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
 import { attachVoiceRecording } from "../../../voice-input/rawAudio";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
@@ -680,14 +685,17 @@ export function useComposerController(input: {
       navigation.navigate(...(["MatterVoiceMode"] as never));
       return;
     }
-    const expectedBotId =
-      botPresentation?.id ??
-      (thread !== null
-        ? matterBotFamilyBotId(thread.shell)
-        : matterBotFamilyBotId({
-            id: voiceTarget.threadId,
-            lineage: { rootThreadId: voiceTarget.threadId },
-          }));
+    const shell =
+      thread?.shell ??
+      readThreadShell({
+        environmentId: EnvironmentId.make(voiceTarget.environmentId),
+        threadId: ThreadId.make(voiceTarget.threadId),
+      });
+    const expectedBotId = resolveExpectedBotIdForThread({
+      threadId: voiceTarget.threadId,
+      lineageRootThreadId: shell?.lineage?.rootThreadId ?? null,
+      explicitExpectedBotId: botPresentation?.id ?? null,
+    });
     // In a chat, Voice Mode runs in the chat's composer, beside whatever the turn is doing.
     if (voiceModeSupported && environmentId !== null) {
       startVoiceMode({

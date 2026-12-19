@@ -1,3 +1,4 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
@@ -20,9 +21,10 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { playMobileAudioCue } from "../../lib/matterAudioCues";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { useVisibleThreadShells } from "../../state/entities";
+import { readThreadShell, useVisibleThreadShells } from "../../state/entities";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
+import { resolveExpectedBotIdForThread } from "../matter/app/voice/voiceModeScope";
 import { NativeVoiceAudio } from "./nativeVoiceAudio";
 import {
   executeVoiceClientAction,
@@ -158,14 +160,21 @@ function RoundButton(props: {
 
 function initialThreadScope(
   params: MatterVoiceModeRouteParams | undefined,
+  lineageRootThreadId?: string | null,
 ): VoiceThreadScope | null {
   const environmentId = params?.environmentId?.trim();
   const threadId = params?.threadId?.trim();
   if (!environmentId || !threadId) return null;
+  const expectedBotId = resolveExpectedBotIdForThread({
+    threadId,
+    lineageRootThreadId: lineageRootThreadId ?? null,
+    explicitExpectedBotId: params?.expectedBotId ?? null,
+  });
   return {
     environmentId,
     threadId,
     ...(params?.threadTitle?.trim() ? { title: params.threadTitle.trim() } : {}),
+    ...(expectedBotId ? { expectedBotId } : {}),
   };
 }
 
@@ -187,9 +196,23 @@ export function MatterVoiceModeScreen(
   const openWorkspaceDetail = useOpenWorkspaceDetail();
   const insets = useSafeAreaInsets();
   const visibleShells = useVisibleThreadShells();
-  const [originScope] = useState<VoiceThreadScope | null>(() =>
-    initialThreadScope(props.route?.params),
-  );
+  const [originScope] = useState<VoiceThreadScope | null>(() => {
+    const params = props.route?.params;
+    const environmentId = params?.environmentId?.trim();
+    const threadId = params?.threadId?.trim();
+    const shell =
+      environmentId && threadId
+        ? (readThreadShell({
+            environmentId: EnvironmentId.make(environmentId),
+            threadId: ThreadId.make(threadId),
+          }) ??
+          visibleShells.find(
+            (candidate) => candidate.environmentId === environmentId && candidate.id === threadId,
+          ) ??
+          null)
+        : null;
+    return initialThreadScope(params, shell?.lineage?.rootThreadId ?? null);
+  });
   const [scopeBox] = useState(() => createScopeBox(originScope));
   const [scopedThread, setScopedThread] = useState<VoiceThreadScope | null>(originScope);
   const updateScopedThread = (next: VoiceThreadScope | null) => {

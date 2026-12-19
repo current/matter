@@ -1,4 +1,5 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
+import type { RunId } from "@t3tools/contracts";
 import { getQuestionAnswerText } from "@t3tools/shared/questionAnswers";
 import { part, plural, useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +14,14 @@ import {
 
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
 import { useSelectedThreadRequests } from "../../../../../state/use-selected-thread-requests";
-import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
+import {
+  useQuietThreadStructure,
+  useSelectedThreadPendingRequests,
+} from "../../../../../state/use-thread-detail";
+import {
+  matchesThreadRequestFocus,
+  resolveRuntimeRequestRunId,
+} from "../../../../threads/threadRequestFocus";
 import { sendRequestAnswer, useRequestResponse } from "./answeredRequests";
 import {
   deriveMatterQuestionProgress,
@@ -60,13 +68,17 @@ function QuestionTurnItem(props: { readonly item: QuestionItem }) {
   const pending = active?.requestId === props.item.requestId;
   return (
     <ChatSwap swapKey={pending ? "pending" : "settled"}>
-      {pending ? <PendingQuestions /> : <SettledQuestions item={props.item} />}
+      {pending ? (
+        <PendingQuestions runId={props.item.runId} />
+      ) : (
+        <SettledQuestions item={props.item} />
+      )}
     </ChatSwap>
   );
 }
 
 /** The chat's first waiting question set; the footer draws it when no turn item carries it. */
-export function PendingQuestions() {
+export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) {
   const gt = useGT();
   const scale = useMatterGlyphScale();
   // At accessibility sizes the letter sits above its answer, so long words keep the full width.
@@ -76,6 +88,9 @@ export function PendingQuestions() {
   const transcript = useChatTranscript();
   const requests = useSelectedThreadRequests();
   const access = useOperateAccess(transcript.environmentId);
+  const structure = useQuietThreadStructure(
+    transcript.highlightedRequest && props.runId === undefined ? thread : null,
+  );
   const input = requests.activePendingUserInput;
   const requestId = input?.requestId ?? null;
   const [step, setStep] = useState({ requestId, index: 0 });
@@ -182,14 +197,14 @@ export function PendingQuestions() {
   const topic = question && shouldShowQuestionTopicPill(question.header) ? question.header : null;
   const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
 
+  const resolvedRunId = props.runId ?? resolveRuntimeRequestRunId(structure?.projection, requestId);
+  const highlighted = matchesThreadRequestFocus(transcript.highlightedRequest, {
+    requestId,
+    runId: resolvedRunId,
+  });
+
   return (
-    <CardSurface
-      style={
-        transcript.highlightedRequestId === requestId
-          ? { borderWidth: 2, borderColor: tint }
-          : undefined
-      }
-    >
+    <CardSurface style={highlighted ? { borderWidth: 2, borderColor: tint } : undefined}>
       <CardHeader
         symbol="questionmark"
         tint={tint}

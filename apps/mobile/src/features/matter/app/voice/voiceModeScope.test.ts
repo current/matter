@@ -1,8 +1,11 @@
+import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   composerVoiceTarget,
   normalizeExpectedBotId,
+  resolveExpectedBotIdForThread,
+  resolveVoiceModeScopeForLastChat,
   sameVoiceScope,
   showsVoiceBesideStop,
   voiceConnectionForScope,
@@ -85,5 +88,57 @@ describe("voice mode scope", () => {
     expect(sameVoiceScope(botA, botB)).toBe(false);
     expect(sameVoiceScope(botA, coding)).toBe(false);
     expect(sameVoiceScope(null, coding)).toBe(false);
+  });
+
+  it("resolves the parent bot's expectedBotId for matter-topic-* threads from thread lineage", () => {
+    expect(
+      resolveExpectedBotIdForThread({
+        threadId: "matter-topic-9a8b7c",
+        lineageRootThreadId: "matter-bot-atlas",
+      }),
+    ).toBe("atlas");
+
+    // Without lineage root, a raw matter-topic-* id has no bot prefix on its own.
+    expect(
+      resolveExpectedBotIdForThread({
+        threadId: "matter-topic-9a8b7c",
+        lineageRootThreadId: null,
+      }),
+    ).toBeNull();
+
+    // Direct bot main threads still resolve even before the shell loads.
+    expect(
+      resolveExpectedBotIdForThread({
+        threadId: "matter-bot-nova",
+        lineageRootThreadId: null,
+      }),
+    ).toBe("nova");
+
+    // Ordinary coding threads resolve to null.
+    expect(
+      resolveExpectedBotIdForThread({
+        threadId: "thread-coding-42",
+        lineageRootThreadId: "thread-coding-42",
+      }),
+    ).toBeNull();
+
+    // Store-started / Control Center last-chat scope reads actual shell lineage root.
+    const envId = EnvironmentId.make("env-mac");
+    const topicScope = resolveVoiceModeScopeForLastChat(
+      { environmentId: envId, threadId: "matter-topic-sprint-plan" },
+      (ref) =>
+        ref.environmentId === envId && ref.threadId === "matter-topic-sprint-plan"
+          ? {
+              title: "Sprint plan",
+              lineage: { rootThreadId: "matter-bot-atlas" },
+            }
+          : null,
+    );
+    expect(topicScope).toEqual({
+      environmentId: envId,
+      threadId: "matter-topic-sprint-plan",
+      title: "Sprint plan",
+      expectedBotId: "atlas",
+    });
   });
 });
