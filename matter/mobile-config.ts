@@ -22,6 +22,8 @@ const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 
 const MATTER_APP_ICON = fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng);
 const MATTER_IOS_ICON = fromRepoRoot("assets/matter/MatterDark.icon");
+const MATTER_SPLASH_LIGHT = fromRepoRoot("assets/matter/splash-light.png");
+const MATTER_SPLASH_DARK = fromRepoRoot("assets/matter/splash-dark.png");
 
 // Chris's free Apple ID Personal Team OU; `T3CODE_IOS_APPLE_TEAM_ID` signs with another one.
 const MATTER_PERSONAL_TEAM_ID = "5PS35RR9RY";
@@ -151,7 +153,21 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
                     "Allow Matter to use your camera to scan pairing QR codes and capture photos and videos for your messages.",
                 },
               ]
-            : plugin,
+            : plugin[0] === "expo-splash-screen"
+              ? [
+                  plugin[0],
+                  {
+                    backgroundColor: "#ffffff",
+                    image: MATTER_SPLASH_LIGHT,
+                    imageWidth: 120,
+                    resizeMode: "contain",
+                    dark: {
+                      backgroundColor: "#000000",
+                      image: MATTER_SPLASH_DARK,
+                    },
+                  },
+                ]
+              : plugin,
   );
   // The Live Activity and widget extension. First in the list, its Xcode mod runs after every other
   // (expo-widgets' embed phase included). Every build includes it; `T3CODE_IOS_VOICE_ACTIVITY=0`
