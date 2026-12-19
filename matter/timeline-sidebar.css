@@ -878,7 +878,7 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   color: var(--mts-ink);
 }
 
-/* An active subagent under its thread: a curved 6px elbow from the parent's provider mark. */
+/* An active subagent under its thread: the trunk lines up with the parent's provider mark. */
 .mts .mts-sub {
   position: relative;
   display: flex;
@@ -906,14 +906,12 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   color: var(--mts-ink);
 }
 
-/*
- * Integer-aligned single-path SVG connector (1px trunk at x=14..15, 6px curved elbow). Each row
- * spans the 2px sibling margin above it (first child clips the top 1px so it meets the parent row
- * without overlapping its active pill); CSS switches T-branch vs L-elbow on :last-child.
- */
+/* Span the 2px sibling margin. The first row starts 1px below its parent, so trim
+   the extension plus 1px to leave a 2px gap. */
 .mts .mts-sub > .mts-conn {
   position: absolute;
-  top: -2px;
+  --connector-top: -2px;
+  top: var(--connector-top);
   left: 14px;
   width: 12px;
   height: 30px;
@@ -923,12 +921,13 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 
 @media (resolution: 2dppx) {
   .mts .mts-sub > .mts-conn {
+    --connector-top: -1.5px;
     left: 14.5px;
   }
 }
 
 .mts .mts-sub:first-child > .mts-conn {
-  clip-path: inset(1px 0 0 0);
+  clip-path: inset(calc(1px - var(--connector-top)) 0 0);
 }
 
 .mts .mts-sub:last-child > .mts-conn [data-conn="branch"],

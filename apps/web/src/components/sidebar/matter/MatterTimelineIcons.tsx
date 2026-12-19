@@ -238,19 +238,11 @@ export const CloudGlyph = (props: IconProps) => (
 );
 
 /**
- * Single-path filled tree connectors aligned on integer CSS pixels (1px trunk at x=0..1, 6px
- * curved elbow at y=15..16) so translucent strokes never double-blend at the T-junction or jog
- * across Retina device pixels. CSS toggles branch vs elbow via :last-child.
+ * One filled silhouette per row keeps the translucent trunk and tick from blending twice.
  */
 export const SubagentConnectorGlyph = (props: IconProps) => (
   <svg width="12" height="30" viewBox="0 0 12 30" fill="currentColor" aria-hidden {...props}>
-    <path
-      data-conn="branch"
-      d="M0 0V30H1V12.9641A6.5 6.5 0 0 0 6.5 16H11A0.5 0.5 0 0 0 11 15H6.5A5.5 5.5 0 0 1 1 9.5V0Z"
-    />
-    <path
-      data-conn="elbow"
-      d="M0 0V9.5A6.5 6.5 0 0 0 6.5 16H11A0.5 0.5 0 0 0 11 15H6.5A5.5 5.5 0 0 1 1 9.5V0Z"
-    />
+    <path data-conn="branch" d="M0 0V30H1V16H9V15H1V0Z" />
+    <path data-conn="elbow" d="M0 0V11A5 5 0 0 0 5 16H9V15H5A4 4 0 0 1 1 11V0Z" />
   </svg>
 );

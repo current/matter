@@ -257,6 +257,14 @@ const renderTimeline = (current: MatterSidebarModel = model()) =>
 const row = (container: HTMLElement, item: { key: string }) =>
   container.querySelector<HTMLElement>(`[data-matter-timeline-row="${item.key}"]`);
 
+function visibleConnector(sub: HTMLElement) {
+  const paths = [...sub.querySelectorAll<SVGPathElement>(".mts-conn path")].filter(
+    (path) => getComputedStyle(path).display !== "none",
+  );
+  expect(paths).toHaveLength(1);
+  return paths[0]!;
+}
+
 const sectionIds = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>("[data-matter-timeline-section]")].map((section) =>
     section.getAttribute("data-matter-timeline-section"),
@@ -480,6 +488,7 @@ describe("MatterTimelineSidebar", () => {
     const moreChevron = moreRow.querySelector<SVGSVGElement>(".mts-cr")!;
     const expectChevronAligned = async (expectedRotate: string) => {
       await vi.waitFor(() => {
+        expect(visibleConnector(moreRow).dataset.conn).toBe("elbow");
         const style = getComputedStyle(moreChevron);
         expect(style.transformOrigin).toBe("7px 7px");
         expect(style.flex).toBe("0 0 auto");
@@ -538,28 +547,32 @@ describe("MatterTimelineSidebar", () => {
     ]);
 
     const parentBottom = row(screen.container, working)!.getBoundingClientRect().bottom;
-    const connectors = subRows.map((sub) => {
-      const svg = sub.querySelector<SVGSVGElement>("svg.mts-conn")!;
-      const rect = svg.getBoundingClientRect();
-      return {
-        left: rect.left,
-        top: rect.top,
-        bottom: rect.bottom,
-        branchShown:
-          getComputedStyle(svg.querySelector('[data-conn="branch"]')!).display !== "none",
-        elbowShown: getComputedStyle(svg.querySelector('[data-conn="elbow"]')!).display !== "none",
-      };
+    const connectors = subRows.map((sub, index) => {
+      const path = visibleConnector(sub);
+      const svg = path.ownerSVGElement!;
+      const rect = path.getBoundingClientRect();
+      const rowRect = sub.getBoundingClientRect();
+      const filled = (x: number, y: number) => path.isPointInFill(new DOMPoint(x, y));
+      expect(Math.abs(rect.top + 15.5 - (rowRect.top + rowRect.height / 2))).toBeLessThanOrEqual(
+        0.5,
+      );
+      expect(filled(8, 15.5)).toBe(true);
+      expect(filled(8, 14.9)).toBe(false);
+      expect(filled(8, 16.1)).toBe(false);
+      // The last row bends away from the trunk. All earlier junctions are square.
+      const last = index === subRows.length - 1;
+      expect(filled(1.5, 14)).toBe(last);
+      expect(filled(0.5, 15.5)).toBe(!last);
+      expect(filled(0.5, 29.5)).toBe(!last);
+      if (index === 0) {
+        const inset = getComputedStyle(svg).clipPath.match(/^inset\(([\d.]+)px/);
+        expect(rect.top + Number(inset?.[1])).toBeCloseTo(parentBottom + 2, 1);
+      }
+      return rect;
     });
-    // Every connector shares the exact same vertical trunk x-axis and meets seamlessly end-to-end.
     expect(new Set(connectors.map((conn) => conn.left)).size).toBe(1);
-    expect(connectors[0]!.top + 1).toBeCloseTo(parentBottom, 1);
     expect(connectors[1]!.top).toBeCloseTo(connectors[0]!.bottom, 1);
     expect(connectors[2]!.top).toBeCloseTo(connectors[1]!.bottom, 1);
-    expect(connectors.map((conn) => [conn.branchShown, conn.elbowShown])).toEqual([
-      [true, false],
-      [true, false],
-      [false, true],
-    ]);
   });
 
   it("gives an open finished subagent its own row, unless subagents are off", async () => {
@@ -572,6 +585,7 @@ describe("MatterTimelineSidebar", () => {
       await expect
         .element(page.getByRole("button", { name: "Agent done" }))
         .toHaveAttribute("aria-current", "page");
+      expect(visibleConnector(screen.container).dataset.conn).toBe("elbow");
       expect(row(screen.container, working)!.hasAttribute("data-active")).toBe(false);
     }
     {
