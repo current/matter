@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds and signs Matter like the nightly workflow, without GitHub; --install swaps it into /Applications.
-// Default: the unpacked .app, signed in place. --dmg adds CI's DMG, zip and manifest; --no-upstream skips the merge.
-// Usage: node matter/ship-local.mjs [--install] [--ref main] [--no-upstream] [--dmg] [--no-reuse] [--build-root <dir>]
+// Default: the unpacked .app, signed in place with a local Apple Developer identity when present (falling back to ~/.antimatter-signing).
+// --dmg adds CI's DMG, zip and manifest; --no-upstream skips the merge; --self-signed forces ~/.antimatter-signing.
+// Usage: node matter/ship-local.mjs [--install] [--ref main] [--no-upstream] [--dmg] [--no-reuse] [--self-signed] [--build-root <dir>]
 
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
@@ -22,6 +23,7 @@ const { values } = NodeUtil.parseArgs({
     // --no-reuse rebuilds even when the last build had the same inputs.
     reuse: { type: "boolean", default: true },
     dmg: { type: "boolean", default: false },
+    "self-signed": { type: "boolean", default: false },
     "build-root": { type: "string" },
     // Seconds between handing off and quitting the live app, so the caller can finish first.
     "quit-delay": { type: "string", default: "20" },
@@ -154,9 +156,62 @@ if (values.upstream) {
     );
   }
 }
+function findLocalAppleSigningIdentity() {
+  let output;
+  try {
+    output = read("security", ["find-identity", "-v", "-p", "codesigning"]);
+  } catch {
+    return undefined;
+  }
+  const identities = [];
+  const seen = new Set();
+  for (const line of output.split("\n")) {
+    const match = /^\s*\d+\)\s+([0-9A-F]{40})\s+"([^"]+)"/.exec(line);
+    if (!match) continue;
+    const [, sha1, name] = match;
+    if (seen.has(sha1)) continue;
+    seen.add(sha1);
+    identities.push({ sha1, name });
+  }
+  return (
+    identities.find(({ name }) => name.startsWith("Developer ID Application:")) ??
+    identities.find(({ name }) => name.startsWith("Apple Development:"))
+  );
+}
+
+// Local builds prefer an Apple-anchored login-keychain identity so macOS Keychain honors
+// "Always Allow" across CDHash changes on rebuild; CI and --self-signed use ~/.antimatter-signing.
+function resolveSigningTarget() {
+  if (values["self-signed"]) {
+    return {
+      kind: "self-signed",
+      reason: "forced by --self-signed",
+    };
+  }
+  const appleIdentity = findLocalAppleSigningIdentity();
+  if (appleIdentity) {
+    return {
+      kind: "apple",
+      sha1: appleIdentity.sha1,
+      name: appleIdentity.name,
+    };
+  }
+  return {
+    kind: "self-signed",
+    reason:
+      "no valid Developer ID Application or Apple Development identity found in login keychain",
+  };
+}
+
 const version = resolveVersion(upstreamTag);
+const signingTarget = resolveSigningTarget();
 console.log(
   `${values.upstream ? `${upstreamTag} + ` : ""}${values.ref} ${mainSha.slice(0, 12)} → Matter ${version}${values.upstream ? "" : ` (no upstream merge; based on ${upstreamTag})`}`,
+);
+console.log(
+  signingTarget.kind === "apple"
+    ? `Signing identity: ${signingTarget.name} (${signingTarget.sha1}, login keychain)`
+    : `Signing identity: ~/.antimatter-signing (self-signed; ${signingTarget.reason})`,
 );
 
 // The build checkout is reset and cleaned, so never point it at a checkout someone works in.
@@ -235,6 +290,7 @@ const buildKey = NodeCrypto.createHash("sha256")
       installKey,
       read("git", ["rev-parse", "HEAD^{tree}"], { cwd: buildRoot }),
       BUILD_ENV,
+      signingTarget.kind === "apple" ? ["apple", signingTarget.sha1] : ["self-signed"],
       Object.entries(process.env)
         .filter(([key]) => /^(T3CODE_|VITE_|CSC_|APPLE_)/.test(key))
         .sort(),
@@ -242,7 +298,9 @@ const buildKey = NodeCrypto.createHash("sha256")
         NodePath.join(buildRoot, ".env"),
         NodePath.join(buildRoot, ".env.local"),
         import.meta.filename,
-        NodePath.join(signingDir, "antimatter-signing.p12"),
+        ...(signingTarget.kind === "self-signed"
+          ? [NodePath.join(signingDir, "antimatter-signing.p12")]
+          : []),
       ].map((file) =>
         NodeFS.existsSync(file)
           ? NodeCrypto.createHash("sha256").update(NodeFS.readFileSync(file)).digest("hex")
@@ -317,7 +375,22 @@ function buildAndSign() {
     );
   }
 
-  step("Signing with the Matter certificate");
+  if (signingTarget.kind === "apple") {
+    step(`Signing with ${signingTarget.name} (${signingTarget.sha1})`);
+    run(
+      "node",
+      [
+        NodePath.join(buildRoot, "matter/sign-mac-release.mjs"),
+        ...(builtApp ? ["--app-path", builtApp] : ["--release-dir", releaseDir]),
+        "--identity",
+        signingTarget.sha1,
+      ],
+      { cwd: buildRoot },
+    );
+    return builtApp;
+  }
+
+  step("Signing with the Matter self-signed certificate (~/.antimatter-signing)");
   const keychain = NodePath.join(NodeOS.tmpdir(), `matter-ship-${process.pid}.keychain-db`);
   const keychainPassword = NodeCrypto.randomBytes(16).toString("hex");
   const searchList = read("security", ["list-keychains", "-d", "user"])

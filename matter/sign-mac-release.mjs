@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Signs a built macOS app with Matter's self-signed certificate; with --package-dir or
+// Signs a built macOS app with the given signing identity; with --package-dir or
 // --release-dir it also builds the zip, DMG, blockmaps and *-mac.yml in parallel.
 // Usage: node matter/sign-mac-release.mjs (--release-dir <dir> | --app-path <app> [--package-dir <dir> --version <ver> [--arch arm64] [--update-repo owner/repo]]) --identity <sha1> [--keychain <path>]
 
@@ -107,8 +107,8 @@ async function signApp(appPath) {
     identityValidation: false,
     ...(values.keychain ? { keychain: values.keychain } : {}),
     platform: "darwin",
-    // No hardened runtime: it exists for notarization, which needs an Apple
-    // Developer ID, and its library validation rejects self-signed code.
+    // No hardened runtime: it exists for notarization (which needs a notarized Developer ID
+    // build with entitlements) and its library validation rejects self-signed code and native addons.
     optionsForFile: () => ({ hardenedRuntime: false, timestamp: "none" }),
   });
   run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", appPath]);
