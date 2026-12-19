@@ -92,7 +92,7 @@ import type { RunStopPresentation } from "@t3tools/client-runtime/state/thread-e
 import { Atom } from "effect/reactivity";
 import { environmentThreadDetails } from "../../state/threads";
 import { type SideThreadOpenIntent, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
-import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
+import { isSubagentTarget, openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 
@@ -531,7 +531,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     // A subagent or side chat opens beside this thread or in its place; its own parent, like any
     // other thread, only in its place.
     if (
-      (intent !== undefined || sideThreadKindOf(shell) !== null) &&
+      (intent !== undefined ||
+        sideThreadKindOf(shell) !== null ||
+        isSubagentTarget(threadRef, shell)) &&
       activeThread?.lineage?.parentThreadId !== threadId
     ) {
       openSideThread({

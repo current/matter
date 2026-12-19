@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ThreadContextRecord, ProjectId } from "@t3tools/contracts";
+import type { ThreadContextRecord, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
 import { useGT } from "gt-react";
@@ -10,7 +10,7 @@ import { useGT } from "gt-react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useProjectIconFallbacks } from "~/state/projects";
 import { useOwnerWindow } from "~/lib/ownerWindow";
-import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
+import { handleSubagentLinkClick, resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { readThreadShell, useProject } from "~/state/entities";
@@ -30,6 +30,7 @@ const selectShellProjectId = (shell: EnvironmentThreadShell | null) =>
 
 export function ThreadContextChip(props: {
   record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title">;
+  panelRef?: ScopedThreadRef | null;
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
@@ -68,9 +69,13 @@ export function ThreadContextChip(props: {
                 to="/$environmentId/$threadId"
                 params={{ environmentId, threadId }}
                 onClick={(event) => {
-                  const shell = readThreadShell(threadRef);
-                  if (shell?.lineage.sideChat !== true || event.button !== 0) return;
+                  if (event.button !== 0) return;
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  const shell = readThreadShell(threadRef);
+                  if (shell?.lineage.sideChat !== true) {
+                    handleSubagentLinkClick(event, props.panelRef ?? null, threadRef, shell);
+                    return;
+                  }
                   // A side chat opens as a tab beside its parent, not as its own page.
                   event.preventDefault();
                   void navigate({

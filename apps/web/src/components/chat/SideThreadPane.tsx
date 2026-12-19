@@ -394,7 +394,7 @@ export default function SideThreadPane(props: {
         <SubagentPaneHeader
           title={title}
           onBackToSubagents={props.onBackToSubagents}
-          onOpenInMainView={thread !== null ? props.onOpenInMainView : undefined}
+          onOpenInMainView={props.onOpenInMainView}
           onClose={props.onClose}
           leading={
             <ThreadRelationshipIcon

@@ -97,6 +97,7 @@ import { rebrandTimelineServerText } from "./matterRebrandTimelineText";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { workEntryDurationMs } from "./matterWorkDuration.matter";
 import { useApprovalDecisionArrival, useMatterDisclosure } from "./matterWorklog.matter";
+import { handleSubagentLinkClick } from "../../lib/sideChatPane";
 import { MatterToolImagesContext } from "./matterToolImages.matter";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
@@ -209,6 +210,7 @@ export function ThreadReadLabel({
   label: NonNullable<ReturnType<typeof threadReadLabel>>;
   linked: boolean;
 }) {
+  const { threadRef } = use(TimelineRowCtx);
   const links = useLinkedEnvironments(
     linked && label.checkLinkedRoute ? label.sourceEnvironmentId : null,
     linked && label.checkLinkedRoute ? label.environmentId : undefined,
@@ -243,6 +245,10 @@ export function ThreadReadLabel({
       {...linkProps}
       to="/$environmentId/$threadId"
       params={{ environmentId: label.environmentId, threadId: label.threadId }}
+      onClick={(event) => {
+        stopRowToggle(event);
+        handleSubagentLinkClick(event, threadRef, label);
+      }}
     />
   );
   return (

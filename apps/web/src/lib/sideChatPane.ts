@@ -13,6 +13,9 @@ import type { ToolCallDiffTarget } from "../diffPanelStore";
 import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import type { useNavigate } from "@tanstack/react-router";
 
+import type { MouseEvent } from "react";
+import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
+import { readThreadShell } from "../state/entities";
 import { getClientSettings } from "../hooks/useSettings";
 import { linkedThreadRouteParams } from "../linkedThreadSurface";
 import { isElementOfAnyWindow } from "./ownerWindow";
@@ -71,8 +74,35 @@ function canOpenThreadInPanel(
   return (
     host.environmentId === threadRef.environmentId &&
     host.threadId !== threadRef.threadId &&
-    !isThreadPoppedOut(host)
+    !isThreadPoppedOut(host) &&
+    !globalThis.matchMedia?.(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches
   );
+}
+
+export function isSubagentTarget(
+  ref: ScopedThreadRef,
+  shell: Pick<OrchestrationV2ThreadShell, "lineage"> | null,
+) {
+  // Idle children can be absent from the environment shell.
+  return (
+    shell?.lineage.relationshipToParent === "subagent" ||
+    ref.threadId.startsWith("thread:delegated-task:") ||
+    ref.threadId.startsWith("thread:subagent:")
+  );
+}
+
+/** Leave modified clicks and main-view navigation to the router link. */
+export function handleSubagentLinkClick(
+  event: MouseEvent,
+  panelRef: ScopedThreadRef | null,
+  threadRef: ScopedThreadRef,
+  shell = readThreadShell(threadRef),
+) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+    return;
+  if (!panelRef || !isSubagentTarget(threadRef, shell)) return;
+  const target = openSideThread({ threadRef, panelRef, intent: "primary", navigate: null });
+  if (target === "panel") event.preventDefault();
 }
 
 /**
@@ -83,7 +113,8 @@ export function openSideThread(input: {
   readonly threadRef: ScopedThreadRef;
   readonly panelRef: ScopedThreadRef | null;
   readonly intent: SideThreadOpenIntent;
-  readonly navigate: (threadRef: ScopedThreadRef) => void;
+  /** A router link handles main-view navigation itself. */
+  readonly navigate: ((threadRef: ScopedThreadRef) => void) | null;
 }): SideThreadOpenTarget {
   const { threadRef, panelRef } = input;
   const target = resolveSideThreadOpenTarget({
@@ -94,7 +125,7 @@ export function openSideThread(input: {
   if (target === "panel" && panelRef !== null) {
     useRightPanelStore.getState().openThread(panelRef, threadRef.threadId);
   } else {
-    input.navigate(threadRef);
+    input.navigate?.(threadRef);
   }
   return target;
 }
