@@ -15,7 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
-import { BOT_CONNECTIONS_CLAUSE, formatCurrentTimeInstruction } from "./botSystemPrompt.ts";
+import { formatCurrentTimeInstruction } from "./botSystemPrompt.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botIdForThread } from "./connections/botConnectionPolicy.ts";
 import { searchRecall } from "./matterBotRecall.ts";
@@ -32,14 +32,12 @@ const clip = (text: string, bytes: number, tail = false) => {
   return buf.subarray(start, end).toString();
 };
 
-export const MATTER_BOT_CONNECTIONS_NOTE = BOT_CONNECTIONS_CLAUSE;
-
 /** The role, then notes a long role must not crowd out. */
 export const roleSections = (bot: {
   readonly name: string;
   readonly handle: string;
   readonly rolePrompt: string;
-}) => [clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 2200), MATTER_BOT_CONNECTIONS_NOTE];
+}) => [clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 2200)];
 
 export function guidanceEntries(key: string, sections: readonly string[]) {
   const wrap = (text: string) => `<matter_bot>\n${text}\n</matter_bot>`;

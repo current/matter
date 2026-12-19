@@ -5,7 +5,6 @@ import {
   confineClaudeUpkeepQuery,
   UPKEEP_REFUSAL,
 } from "../../matter/bots/claudeUpkeepGuard.ts";
-import { claudeGmailConnectors } from "../../matter/bots/gmail/claudeGmailConnectors.ts";
 import { claudeMcpStartupEnvironment, claudeToolSearchOff } from "../../matter/claudeMcpStartup.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
@@ -17783,19 +17782,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           steerTurn,
           answerAside,
           mcpApps: {
-            listClaudeGmailConnectors: Effect.fn("ClaudeAdapter.listClaudeGmailConnectors")(
-              function* ({ providerThread }) {
-                const { liveQuery, statuses } = yield* mcpAppServerStatuses(providerThread);
-                const connectors = claudeGmailConnectors(statuses);
-                if (!connectors.length) return [];
-                const rules = yield* liveQuery.query.listPermissionRules.pipe(
-                  Effect.orElseSucceed(() => null),
-                );
-                return rules && !claudeRulesMayCoverMcpTools(rules, ["ask", "deny"])
-                  ? connectors
-                  : [];
-              },
-            ),
             listTools: Effect.fn("ClaudeAdapter.listMcpTools")(function* ({
               providerThread,
               server,
@@ -17812,21 +17798,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 call.providerThread,
                 call.server,
               );
-              const connectorId = call.expectedClaudeGmailConnectorId;
-              if (
-                connectorId !== undefined &&
-                !claudeGmailConnectors(statuses).some(
-                  (connector) =>
-                    connector.id === connectorId &&
-                    connector.server === call.server &&
-                    connector.tools.includes(call.tool),
-                )
-              ) {
-                return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                  driver: CLAUDE_PROVIDER,
-                  detail: "The selected Claude Gmail connector or tool is no longer available.",
-                });
-              }
               const tool = claudeMcpToolName(call.server, call.tool);
               const sameName = (
                 statuses.find((status) => status.name === call.server)?.tools ?? []
@@ -17849,12 +17820,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     }),
                 ),
               );
-              if (
-                claudeRulesMayCoverMcpTools(
-                  rules,
-                  connectorId === undefined ? ["deny"] : ["ask", "deny"],
-                )
-              ) {
+              if (claudeRulesMayCoverMcpTools(rules, ["deny"])) {
                 return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                   driver: CLAUDE_PROVIDER,
                   detail: `A Claude permission rule may cover ${tool}, so it was not called.`,

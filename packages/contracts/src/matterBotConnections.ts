@@ -23,6 +23,7 @@ const ToolName = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
 /** A tool as the server listed it when the connection was added or refreshed. */
 export const MatterBotConnectionTool = Schema.Struct({
   name: ToolName,
+  inputSchema: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
   title: Schema.optionalKey(Schema.String),
   description: Schema.optionalKey(Schema.String),
   /** The server annotated it read-only (`readOnlyHint`). */
@@ -77,6 +78,7 @@ export const MatterBotConnectionServer = Schema.Struct({
 export type MatterBotConnectionServer = typeof MatterBotConnectionServer.Type;
 
 export const MatterBotConnectionsState = Schema.Struct({
+  googleConfigured: Schema.optionalKey(Schema.Boolean),
   connections: Schema.Array(MatterBotConnection),
   servers: Schema.Array(MatterBotConnectionServer),
   /**
@@ -112,3 +114,23 @@ export const MatterBotConnectionSaved = Schema.Struct({
   serversOnOlderRules: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type MatterBotConnectionSaved = typeof MatterBotConnectionSaved.Type;
+
+export const MatterBotGoogleGrant = Schema.Struct({
+  service: Schema.Literals(["gmail", "calendar"]),
+  access: Schema.Literals(["read", "write"]),
+});
+export type MatterBotGoogleGrant = typeof MatterBotGoogleGrant.Type;
+export const MatterBotGoogleCallback = Schema.Struct({
+  state: TrimmedNonEmptyString,
+  code: TrimmedNonEmptyString,
+});
+
+export const MatterBotApiInstall = Schema.Struct({
+  url: TrimmedNonEmptyString,
+  format: Schema.Literals(["rest", "openapi", "graphql"]),
+  document: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1000000))),
+  auth: Schema.Literals(["none", "bearer", "header", "query"]),
+  name: Schema.optionalKey(TrimmedNonEmptyString),
+  credential: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type MatterBotApiInstall = typeof MatterBotApiInstall.Type;

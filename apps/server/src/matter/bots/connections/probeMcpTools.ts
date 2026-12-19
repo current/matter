@@ -73,6 +73,7 @@ function toListed(name: string, tool: Record<string, unknown>): ListedTool {
       ? { description: tool.description.slice(0, 600) }
       : {}),
     readOnly: annotations.readOnlyHint === true,
+    ...(tool.inputSchema ? { inputSchema: record(tool.inputSchema) } : {}),
   };
 }
 
@@ -353,9 +354,8 @@ const probe = (transport: McpServerTransport) =>
   });
 
 /** Explicit discovery has no provider session. Use the same expanded address and sign-in as its gateway route. */
-export const discoverConnectionTools = Effect.fn("MatterBotConnections.discoverTools")(function* (
+export const resolveTransport = Effect.fn("MatterBotConnections.resolveTransport")(function* (
   configured: ResolvedMcpServer,
-  gatewayEnabled: boolean,
 ) {
   const environment = yield* HostProcess.Environment;
   const unset = environmentReferenceNames([configured]).filter(
@@ -378,6 +378,14 @@ export const discoverConnectionTools = Effect.fn("MatterBotConnections.discoverT
       message: "A required environment variable is missing.",
     });
   const { transport } = server;
+  return transport;
+});
+export const discoverConnectionTools = Effect.fn("MatterBotConnections.discoverTools")(function* (
+  configured: ResolvedMcpServer,
+  gatewayEnabled: boolean,
+) {
+  const transport = yield* resolveTransport(configured);
+  const server = { name: configured.name, transport };
   if (!gatewayEnabled || transport.type !== "http" || !parseCredentialDestination(transport.url))
     return yield* probe(transport);
   const oauth = yield* McpClientOAuth.McpClientOAuth;

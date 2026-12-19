@@ -1,15 +1,8 @@
-import {
-  ProviderInstanceId,
-  resolveProjectProviderInstanceEnabled,
-  type MatterBot,
-  type McpServerConfig,
-} from "@t3tools/contracts";
+import { type MatterBot, type McpServerConfig } from "@t3tools/contracts";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { McpClientOAuth } from "../../../mcp/McpClientOAuth.ts";
@@ -18,10 +11,8 @@ import { ServerSettingsService } from "../../../serverSettings.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
 import { toolModeFor } from "../connections/botConnectionPolicy.ts";
 import { withConnectorSession } from "../connections/probeMcpTools.ts";
-import { withClaudeCalendars } from "./claudeCalendar.ts";
 import { calendarError, type CalendarMcpClient } from "./calendarTypes.ts";
 
-/** A connector's clients: one for an MCP server, one per signed-in account for Claude Code. */
 export type CalendarClient = CalendarMcpClient & { readonly linkId?: string };
 export type UseCalendars = <A>(
   signal: AbortSignal,
@@ -129,49 +120,4 @@ export class CalendarSources extends Context.Service<
   CalendarSources,
   Effect.Success<typeof make>
 >()("t3/matter/bots/calendar/calendarSources") {}
-
-/** Host MCP servers, plus the signed-in Claude Code on this computer when it is installed. */
-export const layer = Layer.effect(
-  CalendarSources,
-  Effect.gen(function* () {
-    const sources = yield* make;
-    const fs = yield* FileSystem.FileSystem;
-    const home = yield* HostProcess.HomeDirectory;
-    const platform = yield* HostProcess.Platform;
-    if (platform !== "darwin" && platform !== "linux") return sources;
-    const binary = yield* Effect.findFirst(
-      ["/opt/homebrew/bin/claude", "/usr/local/bin/claude", home + "/.local/bin/claude"],
-      (path) => fs.exists(path).pipe(Effect.orElseSucceed(() => false)),
-    );
-    if (Option.isNone(binary)) return sources;
-    const settings = yield* ServerSettingsService;
-    const enabled = Effect.fn("Calendar.claudeEnabled")(function* (bot?: MatterBot) {
-      const current = yield* settings.getSettings.pipe(
-        Effect.mapError(() => calendarError("unavailable")),
-      );
-      return resolveProjectProviderInstanceEnabled(
-        current,
-        bot?.projectId ?? null,
-        ProviderInstanceId.make("claudeAgent"),
-      );
-    });
-    const desktop: CalendarSource = {
-      connector: "Claude Code",
-      source: hashToolInput({ profile: "claude-code-user", home, binary: binary.value }),
-      open: Effect.fn("Calendar.claudeCode")(function* (bot?: MatterBot) {
-        if (!(yield* enabled(bot))) return yield* calendarError("forbidden");
-        const use: UseCalendars = (signal, operation) =>
-          withClaudeCalendars(binary.value, home, signal, (clients) =>
-            operation(clients.map((client) => ({ ...client, linkId: client.id }))),
-          );
-        return use;
-      }),
-    };
-    return {
-      list: Effect.fn("Calendar.allSources")(function* () {
-        const entries = yield* sources.list();
-        return (yield* enabled()) ? [...entries, desktop] : entries;
-      }),
-    };
-  }),
-);
+export const layer = Layer.effect(CalendarSources, make);

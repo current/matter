@@ -2937,11 +2937,11 @@ it.effect(
         yield* open;
         assert.equal((yield* Ref.get(state)).openCount, 2);
         assert.equal((yield* Ref.get(state)).closeCount, 1);
-        assert.isTrue(yield* routing.routes(threadId, "executor"));
+        assert.isFalse(yield* routing.routes(threadId, "executor"));
         assert.isFalse(yield* routing.routes(threadId, "other"));
         assert.deepStrictEqual(
           (yield* sessions.read(threadId))?.tools?.servers.map((s) => [s.name, s.toolModes]),
-          [["executor", { execute: "off" }]],
+          [],
         );
         yield* open;
         assert.equal((yield* Ref.get(state)).openCount, 2);

@@ -1,7 +1,14 @@
+import { vault } from "../connectors/connectorVault.ts";
+import { apiPrefix, apiInstall } from "../connectors/httpApiConnector.ts";
+import { GoogleConnector, googlePrefix } from "../connectors/googleOAuthConnector.ts";
 import {
+  AuthSettingsWriteScope,
+  MatterBotApiInstall,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   mcpServerTransportSummary,
+  MatterBotGoogleCallback,
+  MatterBotGoogleGrant,
   MatterBotConnectionUpdate,
   type MatterBot,
   type MatterBotConnection,
@@ -14,7 +21,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { HttpRouter, type HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import {
   authenticate,
@@ -27,7 +34,7 @@ import * as ProviderSessionManager from "../../../orchestration-v2/ProviderSessi
 import * as ServerSettings from "../../../serverSettings.ts";
 import { mainThreadIdFor } from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
-import { supportsPerToolModes, unlistedToolsAsk } from "./botConnectionPolicy.ts";
+
 import { accessKey, makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
 
@@ -51,6 +58,8 @@ const base = "/api/mattr/native-bots/:id/connections";
 /** A bot's connected apps: which of the user's MCP servers its sessions get, and each tool's rule. */
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
+    const secrets = yield* vault;
+    const google = yield* GoogleConnector;
     const store = yield* Store.MatterBotStore;
     const addons = yield* Addons.AddonConfigService;
     const settingsService = yield* ServerSettings.ServerSettingsService;
@@ -123,20 +132,26 @@ export const layer = Layer.unwrap(
         Effect.mapError(storage),
       );
     const state = Effect.fn("MatterBotConnectionsHttp.state")(function* (bot: MatterBot) {
-      const { settings, servers } = yield* projectServers(bot);
-      const driver = settings.providerInstances[bot.providerInstanceId]?.driver;
+      const { servers } = yield* projectServers(bot);
+      const savedConnections = yield* connections.list(bot.id).pipe(Effect.mapError(storage));
       return {
-        connections: yield* connections.list(bot.id).pipe(Effect.mapError(storage)),
+        googleConfigured: google.configured,
+        connections: savedConnections,
         servers: Object.entries(servers)
           .map(([name, server]) => ({
             name,
             summary: mcpServerTransportSummary(server.transport),
             enabled: server.enabled,
           }))
+          .concat(
+            savedConnections
+              .filter((c) => c.server.startsWith(googlePrefix) || c.server.startsWith(apiPrefix))
+              .map((c) => ({ name: c.server, enabled: true, summary: c.server })),
+          )
           .toSorted((left, right) => left.name.localeCompare(right.name)),
         canPreviewTools: bot.enabled,
-        perTool: supportsPerToolModes(driver ?? bot.providerInstanceId),
-        unlistedToolsAsk: unlistedToolsAsk(driver ?? bot.providerInstanceId),
+        perTool: true,
+        unlistedToolsAsk: false,
         ...(yield* olderRules(bot, yield* older.pending(bot.id))),
       } satisfies MatterBotConnectionsState;
     });
@@ -173,9 +188,8 @@ export const layer = Layer.unwrap(
         path,
         Effect.gen(function* () {
           if (!(yield* addons.isEnabled("matter-bots"))) return json({ error: "disabled" }, 404);
-          yield* authenticate(
-            method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
-          );
+          if (method === "GET") yield* authenticate(AuthOrchestrationReadScope);
+          else yield* authenticate(AuthOrchestrationOperateScope, AuthSettingsWriteScope);
           const params = yield* HttpRouter.params;
           return yield* store.get(params.id ?? "").pipe(
             Effect.flatMap((bot) => handler(bot, decodeURIComponent(params.server ?? ""))),
@@ -186,7 +200,94 @@ export const layer = Layer.unwrap(
         }).pipe(catchAuthErrors),
       );
 
+    const finishGoogle = Effect.fn("MatterBotConnectionsHttp.finishGoogle")(function* (
+      bot: MatterBot,
+      input: typeof MatterBotGoogleCallback.Type,
+    ) {
+      const { server, tools } = yield* google
+        .finish(bot.id, input.state, input.code)
+        .pipe(
+          Effect.mapError(
+            (cause) => new Store.MatterBotError({ reason: "invalid_request", cause }),
+          ),
+        );
+      const updatedAt = DateTime.formatIso(yield* DateTime.now);
+      const connection = yield* connections
+        .update(bot.id, server, (previous) => ({
+          server,
+          listError: null,
+          updatedAt,
+          tools: tools.map((tool) => ({
+            ...tool,
+            mode: previous?.tools.find((t) => t.name === tool.name)?.mode ?? tool.mode,
+          })),
+        }))
+        .pipe(Effect.mapError(storage));
+      return json({ connection });
+    });
     return Layer.mergeAll(
+      // The browser redirect has no Matter bearer. Its one-time state binds the operator's bot and grant.
+      HttpRouter.add(
+        "GET",
+        "/api/mattr/native-bots/google/callback",
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const params = new URL(request.url, "http://local").searchParams;
+          const state = params.get("state"),
+            code = params.get("code");
+          if (!state || !code || !google.configured || !(yield* addons.isEnabled("matter-bots")))
+            return INVALID_REQUEST;
+          const owner = google.owner(state);
+          if (!owner) return INVALID_REQUEST;
+          const bot = yield* store.get(owner);
+          if (!bot.enabled || bot.archivedAt) return INVALID_REQUEST;
+          yield* finishGoogle(bot, { state, code });
+          return json({ connected: true });
+        }).pipe(Effect.orElseSucceed(() => INVALID_REQUEST)),
+      ),
+      route("POST", `${base}/:server/health`, (bot, server) =>
+        Effect.gen(function* () {
+          const grants = yield* connections.list(bot.id).pipe(Effect.mapError(storage));
+          const connection = grants.find((g) => g.server === server);
+          if (!connection) return json({ error: "not_found" }, 404);
+          const ready = server.startsWith(googlePrefix)
+            ? yield* Effect.isSuccess(google.access(bot.id, server))
+            : server.startsWith(apiPrefix)
+              ? yield* Effect.isSuccess(secrets.read(secrets.file(bot.id, server)))
+              : connection.listError === null &&
+                (yield* projectServers(bot)).servers[server]?.enabled === true;
+          return json({ ready });
+        }),
+      ),
+      route("POST", `${base}/api/install`, (bot) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(Schema.decodeUnknownEffect(MatterBotApiInstall));
+          if (!input || !bot.enabled) return INVALID_REQUEST;
+          const { server, tools } = yield* Effect.try({
+            try: () => apiInstall(input),
+            catch: (cause) => new Store.MatterBotError({ reason: "invalid_request", cause }),
+          });
+          const updatedAt = DateTime.formatIso(yield* DateTime.now);
+          yield* secrets.save(secrets.file(bot.id, server), input).pipe(Effect.mapError(storage));
+          const connection = { server, tools, listError: null, updatedAt };
+          yield* connections.save(bot.id, connection).pipe(Effect.mapError(storage));
+          return json({ connection });
+        }),
+      ),
+      route("POST", `${base}/google/start`, (bot) =>
+        Effect.gen(function* () {
+          const grant = yield* readJson(Schema.decodeUnknownEffect(MatterBotGoogleGrant));
+          if (!grant || !google.configured || !bot.enabled) return INVALID_REQUEST;
+          return json({ url: yield* google.start(bot.id, grant) });
+        }),
+      ),
+      route("POST", `${base}/google/finish`, (bot) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(Schema.decodeUnknownEffect(MatterBotGoogleCallback));
+          if (!input || !google.configured || !bot.enabled) return INVALID_REQUEST;
+          return yield* finishGoogle(bot, input);
+        }),
+      ),
       route("GET", base, (bot) => state(bot).pipe(Effect.map(json))),
       route("POST", `${base}/:server/preview`, (bot, server) =>
         connections.preview(bot, server).pipe(Effect.map(json)),
@@ -242,6 +343,16 @@ export const layer = Layer.unwrap(
       route("DELETE", `${base}/:server`, (bot, server) =>
         connections.remove(bot.id, server).pipe(
           Effect.mapError(storage),
+          Effect.andThen(
+            server.startsWith(googlePrefix)
+              ? google.disconnect(bot.id, server).pipe(Effect.mapError(storage))
+              : Effect.void,
+          ),
+          Effect.andThen(
+            server.startsWith(apiPrefix)
+              ? secrets.remove(secrets.file(bot.id, server)).pipe(Effect.mapError(storage))
+              : Effect.void,
+          ),
           Effect.andThen(rulesChanged(bot, server, null)),
           Effect.flatMap((still) => olderRules(bot, still)),
           Effect.map((olderRules) => json({ ok: true, ...olderRules })),

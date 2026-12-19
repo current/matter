@@ -1,3 +1,4 @@
+import { googleLayer } from "./matter/bots/connectors/googleOAuthConnector.ts";
 import { layerMatterDecisions } from "./matter/decisions/matterDecisionsHttp.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
@@ -1070,6 +1071,7 @@ const layerMakeRoutes = Layer.mergeAll(
     MatterBotCalendarHttp.layer,
     MatterPhoneHttp.layer.pipe(Layer.provide(PhoneCallService.layerLive)),
     MatterBotConnectionsHttp.layer.pipe(
+      Layer.provide(googleLayer),
       Layer.provide(
         Layer.mergeAll(
           MatterBotStore.layer,
@@ -1107,6 +1109,8 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   McpHttpServer.layer.pipe(
+    Layer.provide(MatterBotConnections.layer),
+    Layer.provide(googleLayer),
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),

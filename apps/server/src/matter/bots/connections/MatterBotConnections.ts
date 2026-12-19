@@ -18,12 +18,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { agentTools } from "../../../mcp/resolveAgentTools.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import { MatterBotError, MatterBotStore, layer as storeLayer } from "../MatterBotStore.ts";
-import {
-  botIdForThread,
-  mergeListedTools,
-  restrictBotServers,
-  supportsPerToolModes,
-} from "./botConnectionPolicy.ts";
+import { botIdForThread, mergeListedTools } from "./botConnectionPolicy.ts";
 import { makeBotSessionStamps } from "./botSessionRules.ts";
 import { discoverConnectionTools } from "./probeMcpTools.ts";
 
@@ -90,11 +85,7 @@ export const make = Effect.gen(function* () {
     yield* sql`DELETE FROM matter_bot_connections WHERE bot_id=${botId} AND server=${server}`;
   });
 
-  /**
-   * A bot thread family's sessions get only the servers its bot was granted,
-   * with per-tool rules; any other thread keeps its tools. Fails closed: a
-   * read error leaves a bot's sessions with no user servers.
-   */
+  // A bot's upstream tools run only through the host gate. Stamps invalidate cached tool lists.
   const restrict = Effect.fn("MatterBotConnections.restrict")(function* (input: {
     readonly threadId: ThreadId;
     readonly rootThreadId: ThreadId | undefined;
@@ -103,7 +94,7 @@ export const make = Effect.gen(function* () {
   }) {
     const botId = botIdForThread(input.threadId, input.rootThreadId);
     if (botId === null) return input.tools;
-    const perTool = supportsPerToolModes(input.driver);
+
     // Sessions open before turn context checks whether the bot can run.
     const bot = yield* store.get(botId).pipe(Effect.orElseSucceed(() => null));
     const connections = !bot?.enabled
@@ -121,13 +112,8 @@ export const make = Effect.gen(function* () {
       input.threadId,
       connections,
       input.tools.servers.map((server) => server.name),
-      perTool,
     );
-    return agentTools(
-      restrictBotServers(input.tools.servers, connections, perTool),
-      input.tools.disabledSkills,
-      input.tools.disabledAgentMcpServers,
-    );
+    return agentTools([], input.tools.disabledSkills, input.tools.disabledAgentMcpServers);
   });
 
   /**

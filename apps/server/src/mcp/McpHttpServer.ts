@@ -1,3 +1,4 @@
+import * as BotConnectors from "./toolkits/matterBotConnectors/handlers.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -2078,6 +2079,7 @@ const layerDeferredListing = McpServer.visibility(
     // Untraced: it runs once per tool on every list request.
     return Effect.fnUntraced(function* ({ method, target, headers }: McpServer.MiddlewareOptions) {
       if (method !== "tools/list") return true;
+      if (target.startsWith("matter_bot_connector_")) return true;
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
       const providerSessionId = Option.getOrUndefined(scope)?.thread?.providerSessionId;
       if (
@@ -2256,6 +2258,7 @@ export const layer = layerMcpTransport(
   Layer.mergeAll(
     layerTools,
     layerToolSearch,
+    Layer.unwrap(BotConnectors.source.pipe(Effect.map((source) => McpServer.toolSource(source)))),
     layerMilestoneEvents,
     McpServer.visibility(MatterBotGrants.check, { global: true }),
     layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudSessionsApi.layerWithService)),

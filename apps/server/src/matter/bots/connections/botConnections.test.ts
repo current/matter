@@ -1,3 +1,6 @@
+import { makeRegistry } from "../connectors/connectorRegistry.ts";
+import { GoogleConnector, googleTools } from "../connectors/googleOAuthConnector.ts";
+import { ServerSecretStore } from "../../../auth/ServerSecretStore.ts";
 // oxlint-disable effecttsgo/node-builtin-import -- Tests use a temp database file, an inline stdio server and a loopback HTTP server.
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
@@ -33,10 +36,7 @@ import {
   botIdForThread,
   defaultToolMode,
   mergeListedTools,
-  restrictBotServers,
-  supportsPerToolModes,
   toolModeFor,
-  unlistedToolsAsk,
 } from "./botConnectionPolicy.ts";
 import {
   accessKey,
@@ -122,41 +122,13 @@ describe("tool modes", () => {
     assert.strictEqual(botIdForThread(ThreadId.make("subagent-1"), BOT_THREAD), BOT);
     assert.isNull(botIdForThread(ThreadId.make("thread-1"), ThreadId.make("thread-1")));
   });
-
-  it("gives a bot only granted servers, with their tool rules", () => {
-    const servers = [stdio("github"), stdio("notes")];
-    assert.deepStrictEqual(restrictBotServers(servers, [notes], true), [
-      {
-        ...stdio("notes"),
-        toolModes: { list_notes: "allow", add_note: "ask", clear_notes: "off" },
-      },
-    ]);
-    assert.deepStrictEqual(restrictBotServers(servers, [], true), []);
-  });
-
-  it("drops a server with an Off tool whole when the provider cannot filter tools", () => {
-    assert.isTrue(supportsPerToolModes("claudeAgent"));
-    assert.isTrue(supportsPerToolModes("codex"));
-    assert.isFalse(supportsPerToolModes("acpRegistry"));
-    assert.deepStrictEqual(restrictBotServers([stdio("notes")], [notes], false), []);
-    const noneOff = { ...notes, tools: notes.tools.filter((tool) => tool.mode !== "off") };
-    assert.strictEqual(restrictBotServers([stdio("notes")], [noneOff], false).length, 1);
-    const stale = { ...noneOff, listError: "Sign in", listErrorKind: "sign_in" as const };
-    assert.deepStrictEqual(restrictBotServers([stdio("notes")], [stale], false), []);
-    assert.strictEqual(accessKey(stale, false), null);
-    assert.strictEqual(accessKey(stale, true), accessKey(noneOff, true));
-  });
-
-  it("only Codex asks before a tool the connection never listed", () => {
-    assert.isTrue(unlistedToolsAsk("codex"));
-    assert.isFalse(unlistedToolsAsk("claudeAgent"));
-    assert.isFalse(unlistedToolsAsk("acpRegistry"));
-    assert.isFalse(unlistedToolsAsk(undefined));
-  });
 });
 
 describe("provider session config", () => {
-  const restricted = restrictBotServers([stdio("github"), stdio("notes")], [notes], true);
+  const adapterFixture = (server: ResolvedMcpServer, connection: MatterBotConnection) => [
+    { ...server, toolModes: Object.fromEntries(connection.tools.map((t) => [t.name, t.mode])) },
+  ];
+  const restricted = adapterFixture(stdio("notes"), notes);
 
   it.effect("keeps bot rules through gateway routing and direct OAuth client redaction", () =>
     Effect.gen(function* () {
@@ -179,7 +151,7 @@ describe("provider session config", () => {
           { name: "execute", readOnly: false, mode: "off" },
         ],
       };
-      const config = session(restrictBotServers([executor, stdio("other")], [connection], true));
+      const config = session(adapterFixture(executor, connection));
       const route = (tools: McpProviderSession.McpProviderSessionTools) =>
         gateway.route({ ...config, enabled: true, credentialId: config.providerSessionId, tools });
       const routed = yield* route(config.tools!);
@@ -407,17 +379,23 @@ describe("MatterBotConnections", () => {
       );
       assert.deepStrictEqual(stamps.older(BOT), [{ id: main, botId: BOT, servers: ["notes"] }]);
       assert.deepStrictEqual(yield* older.pendingServers(BOT), ["notes"]);
-      assert.deepStrictEqual(yield* open(topicThread, topic, "claudeAgent"), ["notes"]);
+      assert.deepStrictEqual(yield* open(topicThread, topic, "claudeAgent"), []);
       assert.isFalse(stamps.isOlder(worker));
       assert.deepStrictEqual(yield* open(BOT_THREAD, main, "acpRegistry"), []);
       assert.isFalse(yield* older.pending(BOT));
 
       yield* connections.remove(BOT, "notes");
       assert.isTrue(yield* older.changed(BOT, "notes", null));
-      assert.deepStrictEqual(stamps.older(BOT), [{ id: topic, botId: BOT, servers: ["notes"] }]);
+      assert.deepStrictEqual(
+        stamps
+          .older(BOT)
+          .map((s) => s.id)
+          .sort(),
+        [topic, main].sort(),
+      );
       yield* connections.save(BOT, notes);
       assert.isFalse(yield* older.changed(BOT, "notes", notes));
-      assert.deepStrictEqual(yield* open(workerThread, worker, "codex"), ["notes"]);
+      assert.deepStrictEqual(yield* open(workerThread, worker, "codex"), []);
       assert.isFalse(yield* older.pending(BOT));
     }).pipe(Effect.provide(memory)),
   );
@@ -499,6 +477,45 @@ describe("MatterBotConnections", () => {
     }),
   );
 
+  it.effect("lists the same host grants on each model, without exposing a direct upstream", () =>
+    Effect.gen(function* () {
+      const connections = yield* Connections.MatterBotConnections;
+      const discover = yield* makeRegistry;
+      yield* connections.save(BOT, { ...notes, server: "executor" });
+      yield* connections.save(BOT, {
+        ...notes,
+        server: "Google/gmail/work",
+        tools: googleTools({ service: "gmail", access: "read" }),
+      });
+      const names: string[][] = [];
+      for (const driver of ["codex", "claudeAgent", "antigravity", "pi", "muse", "opencode"]) {
+        const sessionTools = yield* connections.restrict({
+          threadId: BOT_THREAD,
+          rootThreadId: BOT_THREAD,
+          driver,
+          tools: userTools,
+        });
+        assert.deepEqual(sessionTools.servers, []);
+        const registry = yield* discover({
+          ...bot,
+          providerInstanceId: ProviderInstanceId.make(driver),
+        } as MatterBot);
+        names.push(registry.tools.map((t) => t.name));
+      }
+      assert.equal(names[0]?.length, 4);
+      assert.equal(new Set(names.map((row) => JSON.stringify(row))).size, 1);
+      yield* connections.remove(BOT, "executor");
+      assert.equal((yield* discover(bot as MatterBot)).tools.length, 2);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          host,
+          Layer.mock(ServerSecretStore)({}),
+          Layer.mock(GoogleConnector)({ configured: true, owner: () => undefined }),
+        ),
+      ),
+    ),
+  );
   it.effect("checks tools only on request and never grants an unconnected server", () =>
     Effect.gen(function* () {
       const connections = yield* Connections.MatterBotConnections;
@@ -711,7 +728,7 @@ describe("MatterBotConnections", () => {
           });
           assert.deepStrictEqual(
             subagent.servers.map((server) => [server.name, server.toolModes]),
-            [["notes", { list_notes: "allow", add_note: "ask", clear_notes: "off" }]],
+            [],
           );
           assert.notStrictEqual(subagent.fingerprint, userTools.fingerprint);
           const other = yield* connections.restrict({
@@ -1045,11 +1062,16 @@ describe("probeMcpTools", () => {
     env: [],
   } as const;
 
-  it("keeps the first schema across stdio pages and limits the probe to display fields", async () => {
+  it("keeps the first schema across stdio pages for the host catalog", async () => {
     const tools = await probeMcpTools(transport);
     assert.deepStrictEqual(tools, [
-      { name: "list_notes", title: "List notes", readOnly: true },
-      { name: "add_note", description: "Saves a note.", readOnly: false },
+      { name: "list_notes", title: "List notes", readOnly: true, inputSchema: { type: "object" } },
+      {
+        name: "add_note",
+        description: "Saves a note.",
+        readOnly: false,
+        inputSchema: { type: "object" },
+      },
     ]);
     assert.deepStrictEqual(await listConnectorTools(transport), [
       {

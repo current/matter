@@ -1,23 +1,9 @@
 import {
-  MATTER_BOT_PER_TOOL_DRIVERS,
   type MatterBotConnection,
   type MatterBotConnectionTool,
   type MatterBotToolMode,
-  type ResolvedMcpServer,
   type ThreadId,
 } from "@t3tools/contracts";
-
-const PER_TOOL_DRIVERS: ReadonlySet<string> = new Set(MATTER_BOT_PER_TOOL_DRIVERS);
-
-export const supportsPerToolModes = (driver: string | undefined) =>
-  driver !== undefined && PER_TOOL_DRIVERS.has(driver);
-
-/**
- * A tool the connection never listed has no rule. Codex prompts for every tool without one
- * (`default_tools_approval_mode`); Claude and whole-server drivers give it the session's
- * permission mode.
- */
-export const unlistedToolsAsk = (driver: string | undefined) => driver === "codex";
 
 /** A whole-server driver can neither sign in from chat nor enforce an Off rule. */
 export const leftOutWhole = (connection: MatterBotConnection) =>
@@ -50,27 +36,4 @@ export function mergeListedTools(
 ): MatterBotConnectionTool[] {
   const modes = new Map(previous.map((tool) => [tool.name, tool.mode]));
   return listed.map((tool) => ({ ...tool, mode: modes.get(tool.name) ?? defaultToolMode(tool) }));
-}
-
-/**
- * A bot's sessions get only the servers it was granted, with its tool rules.
- * Without per-tool support a granted server with any tool Off is left out whole.
- */
-export function restrictBotServers(
-  servers: ReadonlyArray<ResolvedMcpServer>,
-  connections: ReadonlyArray<MatterBotConnection>,
-  perTool: boolean,
-): ResolvedMcpServer[] {
-  const granted = new Map(connections.map((connection) => [connection.server, connection]));
-  return servers.flatMap((server) => {
-    const connection = granted.get(server.name);
-    if (connection === undefined) return [];
-    if (!perTool && leftOutWhole(connection)) return [];
-    return [
-      {
-        ...server,
-        toolModes: Object.fromEntries(connection.tools.map((tool) => [tool.name, tool.mode])),
-      },
-    ];
-  });
 }

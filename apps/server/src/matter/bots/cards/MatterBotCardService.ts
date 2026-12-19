@@ -222,7 +222,12 @@ const make = Effect.gen(function* () {
         ? yield* originOf(input.threadId)
         : { runId: input.hostRunId, routine: false };
     const expiresAt = routine
-      ? DateTime.formatIso(DateTime.makeUnsafe(Date.parse(at) + ROUTINE_CARD_TTL_MS))
+      ? DateTime.formatIso(
+          DateTime.makeUnsafe(
+            Date.parse(at) +
+              (input.effect?.type === "connector" ? 30 * 60 * 1000 : ROUTINE_CARD_TTL_MS),
+          ),
+        )
       : null;
     const card = {
       id,
