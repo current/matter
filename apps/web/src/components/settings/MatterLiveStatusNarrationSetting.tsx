@@ -26,7 +26,7 @@ function ScopedMatterLiveStatusNarrationSetting() {
       {...setting("matter-live-status-narration")}
       settingKeys={["matterLiveStatusNarrationEnabled"]}
       mixed={mixed}
-      description={gt`Summarize what a running agent is trying to do when it has no reasoning heading or plan step yet. Uses one tiny fast-model request after 6 seconds on an eligible non-excluded account, at most once every 20 seconds and capped daily.`}
+      description={gt`On the selected environment, sends a redacted thread title and activity snippet to a fast account to summarize running agents (up to 60/day).`}
       resetAction={
         mixed || enabled !== defaultEnabled ? (
           <SettingResetButton
@@ -49,7 +49,7 @@ function ScopedMatterLiveStatusNarrationSetting() {
   );
 }
 
-/** Settings → Appearance: opt-in server-side Tier 2 intent narration for active threads. */
+/** Settings → Threads → Text generation: opt-in server-side Tier 2 intent narration for active threads. */
 export function MatterLiveStatusNarrationSetting() {
   const scope = useOptionalSettingsScope();
   if (scope === null || scope.scope.kind === "project" || scope.scope.kind === "checkout") {

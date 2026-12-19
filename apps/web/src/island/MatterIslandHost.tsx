@@ -37,8 +37,11 @@ import { msg, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { useMatterApiConfig } from "../addons/matterApi";
-import { useMatterLiveStatusSnapshot } from "../state/matterLiveStatusStore";
+import { matterApiConfigFor, useMatterApiConfig, type MatterApiConfig } from "../addons/matterApi";
+import {
+  retainMatterLiveStatus,
+  useMatterLiveStatusSnapshot,
+} from "../state/matterLiveStatusStore";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { approveMatterPlan } from "../components/chat/useMatterPlanApproval.matter";
 import { createMatterTasksActions } from "../components/tasks/matterTasksStore";
@@ -65,8 +68,8 @@ import { useProjects } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentSummaries } from "../state/presentation";
-import { primaryServerProvidersAtom } from "../state/server";
-import { usePreparedConnection } from "../state/session";
+import { primaryServerProvidersAtom, serverEnvironment } from "../state/server";
+import { environmentSession, usePreparedConnection } from "../state/session";
 import { environmentShell } from "../state/shell";
 import {
   environmentThreadDetails,
@@ -91,6 +94,7 @@ import {
   deriveIslandThreadActivity,
   isIslandMainThread,
   islandShellState,
+  lookupIslandLiveStatus,
   orderIslandThreads,
   type IslandShellState,
 } from "./islandThreadActivity";
@@ -168,7 +172,7 @@ function coalesce(run: () => void, intervalMs: number) {
 /** Watch entries name what the host subscribes to: `<kind>\u0002<key>`, joined by \u0001. */
 const WATCH_SEPARATOR = "\u0001";
 const WATCH_KIND_SEPARATOR = "\u0002";
-type WatchKind = "detail" | "requests" | "children" | "favicon";
+type WatchKind = "detail" | "requests" | "children" | "favicon" | "live-status";
 
 function watchEntry(kind: WatchKind, key: string): string {
   return `${kind}${WATCH_KIND_SEPARATOR}${key}`;
@@ -545,7 +549,8 @@ function readIslandThreads(input: IslandThreadsInput): IslandThreadsView {
       let detail: string | null = null;
       let plan: IslandPlanProgress | null = null;
       if (status === "needs-you" || status === "running") {
-        const narratedStatus = input.liveStatusEntries.get(record.key) ?? null;
+        wanted.add(watchEntry("live-status", shell.environmentId));
+        const narratedStatus = lookupIslandLiveStatus(input.liveStatusEntries, record.ref);
         const activityInput = {
           title: shell.title,
           awaitingUser: status === "needs-you",
@@ -667,6 +672,44 @@ function subscribeWatchEntry(entry: string, onChange: () => void): () => void {
         onChange,
         options,
       );
+    }
+    case "live-status": {
+      const environmentId = EnvironmentId.make(key);
+      let releaseStream: (() => void) | null = null;
+      let activeConfig: MatterApiConfig | null = null;
+      const sync = () => {
+        const enabled =
+          appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId))
+            ?.matterLiveStatusNarrationEnabled === true;
+        const prepared = Option.getOrNull(
+          appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
+        );
+        const nextConfig = enabled && prepared ? matterApiConfigFor(prepared) : null;
+        if (nextConfig === activeConfig) return;
+        releaseStream?.();
+        releaseStream = null;
+        activeConfig = nextConfig;
+        if (nextConfig !== null) {
+          releaseStream = retainMatterLiveStatus(environmentId, nextConfig);
+        }
+      };
+      const stopSettings = appAtomRegistry.subscribe(
+        serverEnvironment.settingsValueAtom(environmentId),
+        sync,
+        options,
+      );
+      const stopConnection = appAtomRegistry.subscribe(
+        environmentSession.preparedConnectionValueAtom(environmentId),
+        sync,
+        options,
+      );
+      return () => {
+        stopSettings();
+        stopConnection();
+        releaseStream?.();
+        releaseStream = null;
+        activeConfig = null;
+      };
     }
   }
 }

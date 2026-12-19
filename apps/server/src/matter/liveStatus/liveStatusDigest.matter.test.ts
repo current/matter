@@ -10,6 +10,7 @@ import * as DateTime from "effect/DateTime";
 import {
   buildLiveStatusDigest,
   LIVE_STATUS_MAX_DIGEST_CHARS,
+  LIVE_STATUS_MAX_INPUT_CHARS,
   liveStatusTask,
   sanitizeLiveStatusPhrase,
 } from "./liveStatusDigest.ts";
@@ -97,8 +98,82 @@ describe("liveStatusDigest", () => {
     assert.include(digest, "edit: Drawer.tsx");
     assert.include(digest, "Drawer.test.tsx");
     const task = liveStatusTask(digest);
-    assert.isAtMost(task.prompt.length, LIVE_STATUS_MAX_DIGEST_CHARS + 32);
+    assert.isAtMost(task.systemPrompt.length + task.prompt.length, LIVE_STATUS_MAX_INPUT_CHARS);
+    assert.isAtMost(task.codexPrompt.length, LIVE_STATUS_MAX_INPUT_CHARS);
     assert.include(task.jsonSchema, '"maxLength":48');
+  });
+
+  it("redacts emails, phone numbers, IPv4/IPv6 addresses, and home-directory usernames", () => {
+    const tools: Item[] = [
+      {
+        ...base,
+        id: TurnItemId.make("p1"),
+        type: "command_execution",
+        input: "cat /Users/alice/projects/app.ts /home/bob/config.toml",
+      },
+      {
+        ...base,
+        id: TurnItemId.make("p2"),
+        type: "command_execution",
+        input: "curl http://192.168.1.42:8080/health http://[fe80::1ff:fe23:4567:890a]/ping",
+      },
+      {
+        ...base,
+        id: TurnItemId.make("p3"),
+        type: "file_change",
+        fileName: "/Users/alice",
+      },
+      {
+        ...base,
+        id: TurnItemId.make("p4"),
+        type: "command_execution",
+        input: "echo 2001:0db8:85a3:0000:0000:8a2e:0370:7334 ::ffff:192.0.2.1",
+      },
+    ];
+
+    const digest = buildLiveStatusDigest({
+      title: "Fix login for alice.smith@example.com in /Users/alice/app",
+      lastUserPrompt:
+        "Reach me at +1 (612) 555-0199 or +44 20 7946 0958 or bob@corp.io about PR #59890 on 10.0.0.5",
+      toolItems: tools,
+    });
+
+    assert.isNotNull(digest);
+    assert.notInclude(digest, "alice.smith@example.com");
+    assert.notInclude(digest, "bob@corp.io");
+    assert.notInclude(digest, "612");
+    assert.notInclude(digest, "555-0199");
+    assert.notInclude(digest, "7946");
+    assert.notInclude(digest, "192.168.1.42");
+    assert.notInclude(digest, "10.0.0.5");
+    assert.notInclude(digest, "fe80::1ff");
+    assert.notInclude(digest, "2001:0db8");
+    assert.notInclude(digest, "192.0.2.1");
+    assert.notInclude(digest, "/Users/alice");
+    assert.notInclude(digest, "/home/bob");
+    assert.notInclude(digest, "edit: alice");
+    assert.include(digest, "~/projects/app.ts");
+    assert.include(digest, "PR #59890");
+  });
+
+  it("keeps full combined Claude and Codex model input strictly <= 700 chars on max-size fixture", () => {
+    const tools: Item[] = Array.from({ length: 6 }, (_, index) => ({
+      ...base,
+      id: TurnItemId.make(`max:${index}`),
+      type: "command_execution",
+      input: `node scripts/very-long-command-name-${index}.mjs --flag ${"a".repeat(200)}`,
+    }));
+
+    const digest = buildLiveStatusDigest({
+      title: "Long thread title ".repeat(20),
+      lastUserPrompt: "Very detailed user prompt describing a large change ".repeat(20),
+      toolItems: tools,
+    });
+
+    assert.isNotNull(digest);
+    const task = liveStatusTask(digest);
+    assert.isAtMost(task.systemPrompt.length + task.prompt.length, 700);
+    assert.isAtMost(task.codexPrompt.length, 700);
   });
 
   it("sanitizes LLM phrases cleanly and rejects generic or noisy output", () => {

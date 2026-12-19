@@ -1,8 +1,14 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   deriveMatterAiStatusPhaseFrom,
   type MatterAiStatusRow,
 } from "@t3tools/client-runtime/matter/ai-status";
-import type { OrchestrationV2AppThreadLineage, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type {
+  MatterLiveStatusEntry,
+  OrchestrationV2AppThreadLineage,
+  OrchestrationV2TurnItem,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -166,6 +172,14 @@ const activityCache = new WeakMap<
   LiveActivityProjection,
   { readonly input: IslandThreadActivityInput; readonly activity: IslandThreadActivity }
 >();
+
+/** Looks up a thread's Tier 2 narrated status using the canonical `scopedThreadKey(ref)`. */
+export function lookupIslandLiveStatus(
+  entries: ReadonlyMap<string, MatterLiveStatusEntry>,
+  ref: ScopedThreadRef,
+): MatterLiveStatusEntry | null {
+  return entries.get(scopedThreadKey(ref)) ?? null;
+}
 
 /** The live phase, what it is about and the newest plan's progress, read from the current run. */
 export function deriveIslandThreadActivity(

@@ -1,7 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   MessageId,
+  NodeId,
   PlanId,
+  ProviderDriverKind,
   ProviderInstanceId,
   RunId,
   ScheduledTaskId,
@@ -13,9 +15,12 @@ import {
   type OrchestrationV2TurnItem as Item,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -43,6 +48,13 @@ interface Harness {
     readonly instanceId: ProviderInstanceId;
     readonly model: string;
   }>;
+  routesEffect?: Effect.Effect<
+    ReadonlyArray<{
+      readonly kind: "claude" | "codex";
+      readonly instanceId: ProviderInstanceId;
+      readonly model: string;
+    }>
+  >;
   calls: number;
   interrupted: number;
   answer: Effect.Effect<unknown, MatterPredictionRunner.MatterPredictionRunError>;
@@ -119,9 +131,9 @@ const layerFor = (
   } as unknown as ProjectionStore.ProjectionStoreV2["Service"]);
   const runnerLayer = Layer.succeed(MatterPredictionRunner.MatterPredictionRunner, {
     routes: (input) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         harness.routeCalls.push({ tier: input.tier });
-        return harness.routes;
+        return harness.routesEffect ?? Effect.succeed(harness.routes);
       }),
     run: () =>
       Effect.suspend(() => {
@@ -486,4 +498,185 @@ describe("MatterLiveStatusNarrator", () => {
       ).pipe(Effect.provide(layerFor(harness, { dailyCap: 2 })));
     },
   );
+
+  it.effect(
+    "makes zero model calls and publishes nothing if disabled during route selection",
+    () => {
+      const harness = makeHarness([t1]);
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const routeStarted = yield* Deferred.make<void>();
+          const releaseRoute = yield* Deferred.make<void>();
+          harness.routesEffect = Deferred.succeed(routeStarted, undefined).pipe(
+            Effect.andThen(Deferred.await(releaseRoute)),
+            Effect.as(harness.routes),
+          );
+
+          const narrator = yield* MatterLiveStatusNarrator.MatterLiveStatusNarrator;
+          const settings = yield* ServerSettings.ServerSettingsService;
+          yield* viewThreads([t1]);
+          yield* emitRun(t1, "running", 0);
+          yield* emitItem(
+            harness,
+            makeCmdItem(t1, "c1", "node -e '1+1'", 0, { status: "completed" }),
+          );
+          yield* emitItem(harness, makeCmdItem(t1, "c2", "node -e '2+2'", 100));
+
+          yield* TestClock.adjust("6 seconds");
+          yield* Deferred.await(routeStarted);
+
+          // User disables narration while route selection is in flight.
+          yield* settings.updateSettings({ matterLiveStatusNarrationEnabled: false });
+          yield* Deferred.succeed(releaseRoute, undefined);
+          yield* settle;
+
+          assert.strictEqual(harness.calls, 0);
+          assert.deepStrictEqual(yield* narrator.list(), []);
+        }),
+      ).pipe(Effect.provide(layerFor(harness)));
+    },
+  );
+
+  it.effect(
+    "makes zero model calls and publishes nothing if last watcher disconnects during route selection",
+    () => {
+      const harness = makeHarness([t1]);
+      return Effect.gen(function* () {
+        const routeStarted = yield* Deferred.make<void>();
+        const releaseRoute = yield* Deferred.make<void>();
+        harness.routesEffect = Deferred.succeed(routeStarted, undefined).pipe(
+          Effect.andThen(Deferred.await(releaseRoute)),
+          Effect.as(harness.routes),
+        );
+
+        const narrator = yield* MatterLiveStatusNarrator.MatterLiveStatusNarrator;
+        const viewers = yield* ThreadViewers.ThreadViewers;
+        const viewerScope = yield* Scope.make();
+        yield* Scope.provide(viewers.view(t1), viewerScope);
+
+        yield* emitRun(t1, "running", 0);
+        yield* emitItem(
+          harness,
+          makeCmdItem(t1, "c1", "node -e '1+1'", 0, { status: "completed" }),
+        );
+        yield* emitItem(harness, makeCmdItem(t1, "c2", "node -e '2+2'", 100));
+
+        yield* TestClock.adjust("6 seconds");
+        yield* Deferred.await(routeStarted);
+
+        // Last watcher disconnects while route selection is in flight.
+        yield* Scope.close(viewerScope, Exit.void);
+        yield* Deferred.succeed(releaseRoute, undefined);
+        yield* settle;
+
+        assert.strictEqual(harness.calls, 0);
+        assert.deepStrictEqual(yield* narrator.list(), []);
+      }).pipe(Effect.provide(layerFor(harness)));
+    },
+  );
+
+  it.effect(
+    "discards returned phrase if disabled or unwatched while the model call is in flight",
+    () => {
+      const harness = makeHarness([t1]);
+      return Effect.gen(function* () {
+        const callStarted = yield* Deferred.make<void>();
+        const releaseCall = yield* Deferred.make<void>();
+        harness.answer = Deferred.succeed(callStarted, undefined).pipe(
+          Effect.andThen(Deferred.await(releaseCall)),
+          Effect.as({ status: "Checking PR #59890 contract" }),
+        );
+
+        const narrator = yield* MatterLiveStatusNarrator.MatterLiveStatusNarrator;
+        const settings = yield* ServerSettings.ServerSettingsService;
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            yield* viewThreads([t1]);
+            yield* emitRun(t1, "running", 0);
+            yield* emitItem(
+              harness,
+              makeCmdItem(t1, "c1", "node -e '1+1'", 0, { status: "completed" }),
+            );
+            yield* emitItem(harness, makeCmdItem(t1, "c2", "node -e '2+2'", 100));
+
+            yield* TestClock.adjust("6 seconds");
+            yield* Deferred.await(callStarted);
+
+            // Disable narration while model call is already running.
+            yield* settings.updateSettings({ matterLiveStatusNarrationEnabled: false });
+            yield* Deferred.succeed(releaseCall, undefined);
+            yield* settle;
+
+            assert.strictEqual(harness.calls, 1);
+            assert.deepStrictEqual(yield* narrator.list(), []);
+          }),
+        );
+      }).pipe(Effect.provide(layerFor(harness)));
+    },
+  );
+
+  it.effect("makes zero LLM calls when an active subagent already provides progress intent", () => {
+    const harness = makeHarness([t1]);
+    return Effect.scoped(
+      Effect.gen(function* () {
+        yield* viewThreads([t1]);
+        yield* emitRun(t1, "running", 0);
+        const at = DateTime.makeUnsafe(0);
+        yield* emitItem(harness, {
+          id: TurnItemId.make("sub:1"),
+          threadId: t1,
+          runId: RunId.make("run:1"),
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status: "running",
+          title: "SDK Reviewer",
+          startedAt: at,
+          completedAt: null,
+          updatedAt: at,
+          type: "subagent",
+          subagentId: NodeId.make("child:1"),
+          origin: "app_owned",
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          childThreadId: null,
+          prompt: "review sdk",
+          progress: "Reviewing SDK configuration",
+          result: null,
+        });
+        yield* emitItem(
+          harness,
+          makeCmdItem(t1, "c1", "node -e '1+1'", 100, { status: "completed" }),
+        );
+        yield* emitItem(harness, makeCmdItem(t1, "c2", "node -e '2+2'", 200));
+        yield* TestClock.adjust("10 seconds");
+        yield* settle;
+        assert.strictEqual(harness.calls, 0);
+      }),
+    ).pipe(Effect.provide(layerFor(harness)));
+  });
+
+  it("prunes stale attempt entries past cooldown and bounds map size to cap", () => {
+    const attempts = new Map<ThreadId, number>();
+    for (let i = 0; i < 550; i += 1) {
+      attempts.set(ThreadId.make(`thread:${i}`), i < 100 ? 0 : 19_000 + i);
+    }
+    MatterLiveStatusNarrator.pruneLastAttemptMap(attempts, 20_000, 20_000, 500);
+    // All 100 stale entries (age >= 20_000ms) are removed.
+    assert.strictEqual(attempts.has(ThreadId.make("thread:0")), false);
+    assert.strictEqual(attempts.has(ThreadId.make("thread:99")), false);
+    assert.strictEqual(attempts.size, 450);
+
+    // Adding more fresh entries caps total size at maxEntries by evicting oldest.
+    for (let i = 550; i < 700; i += 1) {
+      attempts.set(ThreadId.make(`thread:${i}`), 20_000);
+    }
+    MatterLiveStatusNarrator.pruneLastAttemptMap(attempts, 20_000, 20_000, 500);
+    assert.strictEqual(attempts.size, 500);
+    assert.strictEqual(attempts.has(ThreadId.make("thread:100")), false);
+    assert.strictEqual(attempts.has(ThreadId.make("thread:699")), true);
+  });
 });

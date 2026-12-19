@@ -1,3 +1,4 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   MATTER_LIVE_STATUS_EVENTS_PATH,
   MATTER_LIVE_STATUS_PATH,
@@ -6,6 +7,7 @@ import {
   type EnvironmentId,
   type MatterLiveStatusEntry,
   type ScopedThreadRef,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -19,8 +21,44 @@ const SILENCE_MS = 60_000;
 const decodeSnapshot = Schema.decodeUnknownOption(MatterLiveStatusSnapshot);
 const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(MatterLiveStatusEvent));
 
-const statusKey = (environmentId: EnvironmentId, threadId: string) =>
-  `${environmentId}:${threadId}`;
+export type LiveStatusStreamTouch =
+  | { readonly kind: "upsert"; readonly entry: MatterLiveStatusEntry }
+  | { readonly kind: "clear" };
+
+/**
+ * Reconciles a delayed initial snapshot against SSE events already received on the same stream:
+ * newer SSE upserts are preserved and SSE clears are never resurrected.
+ */
+export function reconcileLiveStatusSnapshot(
+  snapshotEntries: ReadonlyArray<MatterLiveStatusEntry>,
+  touchedDuringStream: ReadonlyMap<ThreadId, LiveStatusStreamTouch>,
+): Map<ThreadId, MatterLiveStatusEntry> {
+  const next = new Map<ThreadId, MatterLiveStatusEntry>();
+  for (const entry of snapshotEntries) {
+    next.set(entry.threadId, entry);
+  }
+  for (const [threadId, touch] of touchedDuringStream) {
+    if (touch.kind === "clear") {
+      next.delete(threadId);
+      continue;
+    }
+    const existing = next.get(threadId);
+    if (existing === undefined) {
+      next.set(threadId, touch.entry);
+      continue;
+    }
+    const snapshotTime = Date.parse(existing.updatedAt);
+    const eventTime = Date.parse(touch.entry.updatedAt);
+    if (
+      !Number.isFinite(snapshotTime) ||
+      !Number.isFinite(eventTime) ||
+      eventTime >= snapshotTime
+    ) {
+      next.set(threadId, touch.entry);
+    }
+  }
+  return next;
+}
 
 interface HostConnection {
   readonly environmentId: EnvironmentId;
@@ -28,51 +66,70 @@ interface HostConnection {
   retainers: number;
   outdated: boolean;
   controller: AbortController | null;
+  streamEpoch: number;
+  readonly streamTouchedThreads: Map<ThreadId, LiveStatusStreamTouch>;
 }
 
 const hosts = new Map<EnvironmentId, HostConnection>();
-const entries = new Map<string, MatterLiveStatusEntry>();
+const entriesByHost = new Map<EnvironmentId, Map<ThreadId, MatterLiveStatusEntry>>();
 const listeners = new Set<() => void>();
 let snapshot: ReadonlyMap<string, MatterLiveStatusEntry> = new Map();
 
 function publish() {
-  snapshot = new Map(entries);
+  const next = new Map<string, MatterLiveStatusEntry>();
+  for (const [environmentId, hostEntries] of entriesByHost) {
+    for (const [threadId, entry] of hostEntries) {
+      next.set(scopedThreadKey({ environmentId, threadId }), entry);
+    }
+  }
+  snapshot = next;
   for (const listener of listeners) listener();
 }
 
 function clearHostEntries(environmentId: EnvironmentId) {
-  const prefix = `${environmentId}:`;
-  let changed = false;
-  for (const key of entries.keys()) {
-    if (key.startsWith(prefix)) {
-      entries.delete(key);
-      changed = true;
-    }
-  }
-  if (changed) publish();
+  const existing = entriesByHost.get(environmentId);
+  if (existing === undefined) return;
+  entriesByHost.delete(environmentId);
+  if (existing.size > 0) publish();
 }
 
-function applySnapshot(environmentId: EnvironmentId, next: ReadonlyArray<MatterLiveStatusEntry>) {
-  const prefix = `${environmentId}:`;
-  for (const key of entries.keys()) {
-    if (key.startsWith(prefix)) entries.delete(key);
-  }
-  for (const entry of next) {
-    entries.set(statusKey(environmentId, entry.threadId), entry);
+function applySnapshot(
+  host: HostConnection,
+  streamEpoch: number,
+  nextEntries: ReadonlyArray<MatterLiveStatusEntry>,
+) {
+  if (host.streamEpoch !== streamEpoch) return;
+  const reconciled = reconcileLiveStatusSnapshot(nextEntries, host.streamTouchedThreads);
+  if (reconciled.size === 0) {
+    entriesByHost.delete(host.environmentId);
+  } else {
+    entriesByHost.set(host.environmentId, reconciled);
   }
   publish();
 }
 
-function applyEvent(environmentId: EnvironmentId, event: MatterLiveStatusEvent) {
+function applyEvent(host: HostConnection, streamEpoch: number, event: MatterLiveStatusEvent) {
+  if (host.streamEpoch !== streamEpoch) return;
   if (event.type === "clear") {
-    if (entries.delete(statusKey(environmentId, event.threadId))) publish();
+    host.streamTouchedThreads.set(event.threadId, { kind: "clear" });
+    const hostEntries = entriesByHost.get(host.environmentId);
+    if (hostEntries?.delete(event.threadId)) {
+      if (hostEntries.size === 0) entriesByHost.delete(host.environmentId);
+      publish();
+    }
     return;
   }
-  entries.set(statusKey(environmentId, event.entry.threadId), event.entry);
+  host.streamTouchedThreads.set(event.entry.threadId, { kind: "upsert", entry: event.entry });
+  let hostEntries = entriesByHost.get(host.environmentId);
+  if (hostEntries === undefined) {
+    hostEntries = new Map();
+    entriesByHost.set(host.environmentId, hostEntries);
+  }
+  hostEntries.set(event.entry.threadId, event.entry);
   publish();
 }
 
-async function readSnapshot(host: HostConnection, signal: AbortSignal) {
+async function readSnapshot(host: HostConnection, streamEpoch: number, signal: AbortSignal) {
   const response = await matterApiFetch(host.config, MATTER_LIVE_STATUS_PATH, {
     answerWithinMs: ANSWER_MS,
     signal,
@@ -85,7 +142,7 @@ async function readSnapshot(host: HostConnection, signal: AbortSignal) {
   if (!response.ok) return;
   const decoded = decodeSnapshot(await response.json().catch(() => null));
   if (signal.aborted || Option.isNone(decoded)) return;
-  applySnapshot(host.environmentId, decoded.value.entries);
+  applySnapshot(host, streamEpoch, decoded.value.entries);
 }
 
 async function followStream(host: HostConnection, signal: AbortSignal) {
@@ -103,8 +160,10 @@ async function followStream(host: HostConnection, signal: AbortSignal) {
     void response.body?.cancel().catch(() => {});
     throw new Error(`live_status_events_${response.status}`);
   }
+  const streamEpoch = ++host.streamEpoch;
+  host.streamTouchedThreads.clear();
   // Hydrate anything already narrated before the stream connected.
-  void readSnapshot(host, signal).catch(() => {});
+  void readSnapshot(host, streamEpoch, signal).catch(() => {});
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   try {
@@ -122,7 +181,7 @@ async function followStream(host: HostConnection, signal: AbortSignal) {
           if (!line.startsWith("data:")) continue;
           const decoded = decodeEvent(line.slice(5).trim());
           if (Option.isSome(decoded)) {
-            applyEvent(host.environmentId, decoded.value);
+            applyEvent(host, streamEpoch, decoded.value);
           }
         }
       }
@@ -188,7 +247,7 @@ async function syncHost(host: HostConnection, signal: AbortSignal) {
 }
 
 /** Holds an environment's live-status SSE stream open while active threads want Tier 2 narration. */
-function retainMatterLiveStatus(environmentId: EnvironmentId, config: MatterApiConfig) {
+export function retainMatterLiveStatus(environmentId: EnvironmentId, config: MatterApiConfig) {
   let host = hosts.get(environmentId);
   if (host && host.config !== config) {
     host.controller?.abort();
@@ -197,7 +256,15 @@ function retainMatterLiveStatus(environmentId: EnvironmentId, config: MatterApiC
     host = undefined;
   }
   if (!host) {
-    host = { environmentId, config, retainers: 0, outdated: false, controller: null };
+    host = {
+      environmentId,
+      config,
+      retainers: 0,
+      outdated: false,
+      controller: null,
+      streamEpoch: 0,
+      streamTouchedThreads: new Map(),
+    };
     hosts.set(environmentId, host);
   }
   const held = host;
@@ -223,6 +290,10 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+export function getMatterLiveStatusSnapshot(): ReadonlyMap<string, MatterLiveStatusEntry> {
+  return snapshot;
+}
+
 export function useMatterLiveStatusSnapshot(): ReadonlyMap<string, MatterLiveStatusEntry> {
   return useSyncExternalStore(subscribe, () => snapshot);
 }
@@ -245,6 +316,6 @@ export function useMatterLiveStatusEntry(
     return retainMatterLiveStatus(environmentId, activeConfig);
   }, [environmentId, activeConfig]);
 
-  const key = ref !== null && enabled ? statusKey(ref.environmentId, ref.threadId) : null;
+  const key = ref !== null && enabled ? scopedThreadKey(ref) : null;
   return useSyncExternalStore(subscribe, () => (key === null ? null : (snapshot.get(key) ?? null)));
 }

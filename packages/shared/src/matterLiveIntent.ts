@@ -62,6 +62,241 @@ const LIVE_ACTIVITY_GERUNDS: Readonly<Record<string, string>> = {
   write: "Writing",
 };
 
+const STANDALONE_ACTION_GERUNDS: ReadonlySet<string> = new Set([
+  ...Object.values(LIVE_ACTIVITY_GERUNDS)
+    .map((form) => form.toLowerCase())
+    .filter((form) => form !== "getting" && form !== "looking"),
+  "applying",
+  "benchmarking",
+  "browsing",
+  "bundling",
+  "calculating",
+  "calling",
+  "cloning",
+  "collecting",
+  "compiling",
+  "computing",
+  "configuring",
+  "confirming",
+  "connecting",
+  "converting",
+  "copying",
+  "counting",
+  "decoding",
+  "decomposing",
+  "delegating",
+  "deleting",
+  "deploying",
+  "deriving",
+  "detecting",
+  "diffing",
+  "discovering",
+  "documenting",
+  "downloading",
+  "encoding",
+  "enforcing",
+  "evaluating",
+  "executing",
+  "expanding",
+  "exporting",
+  "fetching",
+  "filtering",
+  "formatting",
+  "generating",
+  "grepping",
+  "hardening",
+  "identifying",
+  "importing",
+  "indexing",
+  "initializing",
+  "injecting",
+  "inlining",
+  "instrumenting",
+  "integrating",
+  "isolating",
+  "launching",
+  "linting",
+  "locating",
+  "logging",
+  "matching",
+  "merging",
+  "mocking",
+  "modifying",
+  "monitoring",
+  "moving",
+  "navigating",
+  "normalizing",
+  "optimizing",
+  "ordering",
+  "packaging",
+  "patching",
+  "porting",
+  "preparing",
+  "probing",
+  "provisioning",
+  "publishing",
+  "pulling",
+  "pushing",
+  "querying",
+  "rebasing",
+  "rebuilding",
+  "reconciling",
+  "recording",
+  "recovering",
+  "redacting",
+  "refreshing",
+  "registering",
+  "renaming",
+  "reordering",
+  "repairing",
+  "replacing",
+  "reproducing",
+  "replaying",
+  "requesting",
+  "rerunning",
+  "resetting",
+  "restarting",
+  "restoring",
+  "retrying",
+  "rewriting",
+  "routing",
+  "sanitizing",
+  "saving",
+  "scaffolding",
+  "scanning",
+  "scheduling",
+  "scoping",
+  "seeding",
+  "selecting",
+  "sending",
+  "serializing",
+  "serving",
+  "setting",
+  "shipping",
+  "skipping",
+  "sorting",
+  "splitting",
+  "staging",
+  "streaming",
+  "stripping",
+  "stubbing",
+  "submitting",
+  "summarizing",
+  "swapping",
+  "switching",
+  "tagging",
+  "tightening",
+  "tracking",
+  "transforming",
+  "translating",
+  "troubleshooting",
+  "typechecking",
+  "unifying",
+  "uninstalling",
+  "unlinking",
+  "unpacking",
+  "unwrapping",
+  "upgrading",
+  "uploading",
+  "viewing",
+  "watching",
+  "wrapping",
+]);
+
+function startsWithActionGerund(phrase: string): boolean {
+  const match = /^([A-Za-z]+ing)\s+\S/.exec(phrase);
+  return match !== null && STANDALONE_ACTION_GERUNDS.has(match[1]!.toLowerCase());
+}
+
+const PROGRESS_FILLER_WORDS = new Set(["a", "an", "and", "for", "of", "the", "then", "to"]);
+const PROGRESS_TIME_UNIT = /^(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)$/;
+const PROGRESS_ABSOLUTE_PATH = /(?<![\w:/.~])~?\/(?:[^\s/`'"()<>[\]]+\/)+([^\s/`'"()<>[\]]+)/g;
+const PROGRESS_TABLE_ROW = /^\s*\|.*\|\s*$/;
+const PROGRESS_TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+const PROGRESS_CHILD_TASK_ENDED = /^Child task ended with status\b/i;
+const PROGRESS_KNOWN_COMMAND =
+  /^(?:git|vp|npm|pnpm|yarn|rg|grep|npx|xcrun|agent-device|playwright|vitest|pytest)\s/i;
+
+function progressContentWords(text: string): ReadonlyArray<string> {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((word) => word.replace(/^(\d+)[a-z]+$/, "$1"))
+    .filter(
+      (word) => word !== "" && !PROGRESS_FILLER_WORDS.has(word) && !PROGRESS_TIME_UNIT.test(word),
+    );
+}
+
+function stripProgressMarkdown(markdown: string): string {
+  if (!/[[#*`_-]/.test(markdown)) return markdown;
+  return markdown
+    .replace(/!?\[([^\]]+)\]\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)/g, "$1")
+    .replace(/^[ \t]*[-*][ \t]+/gm, "")
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+(?=\S)/gm, "")
+    .split(/(`[^`\n]+`)/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part.slice(1, -1)
+        : part
+            .replace(/`/g, "")
+            .replace(/(?<![\w*\\/])(\*{2,3})(?=[^\s*/])([^\n]+?)(?<=[^\s*/])\1(?![\w*/])/g, "$2")
+            .replace(
+              /(?<![\w*\\/])([*_])(?=[\p{L}\p{N}"'(])([^*_\n]+?)(?<=[^\s*_/])\1(?![\w*/])/gu,
+              "$2",
+            ),
+    )
+    .join("");
+}
+
+function cleanProgressDetailLine(
+  detail: string | null | undefined,
+  title?: string | null,
+): string | null {
+  if (!detail) return null;
+  const plain = detail
+    .split(/\r?\n/)
+    .filter((line) => !PROGRESS_TABLE_ROW.test(line) && !PROGRESS_TABLE_RULE.test(line))
+    .map((line) => line.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\s*>\s?/, ""))
+    .join("\n")
+    .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "$2")
+    .replace(/(^|[\s(])([*_])(?=\S)([^*_\n]*?\S)\2(?=[\s).,;:!?]|$)/gm, "$1$3")
+    .replace(/~~(?=\S)([\s\S]*?\S)~~/g, "$1")
+    .replace(PROGRESS_ABSOLUTE_PATH, "$1");
+  const withoutRunning = plain.replace(/^\s*Running\s+(?=\S)/, "");
+  if (!withoutRunning || PROGRESS_CHILD_TASK_ENDED.test(withoutRunning)) return null;
+  const line = stripProgressMarkdown(withoutRunning).replace(/\s+/g, " ").trim() || null;
+  if (line === null || title === undefined || title === null) return line;
+  const titleWords = new Set(progressContentWords(title));
+  const lineWords = progressContentWords(line);
+  return lineWords.every((word) => titleWords.has(word)) ? null : line;
+}
+
+/**
+ * Extracts a meaningful intent line from subagent/todo progress text, matching client
+ * `liveProgressPhrase` so Tier 1 and server `hasStrongIntent` stay in parity.
+ */
+export function extractProgressIntentLine(
+  text: string | null | undefined,
+  title?: string | null,
+): string | null {
+  if (!text) return null;
+  for (const raw of text.split(/\r?\n/)) {
+    const command = raw.trim().replace(/^(?:Running|Executing)\s+/i, "");
+    if (PROGRESS_KNOWN_COMMAND.test(command)) {
+      const cleanedCommand = cleanProgressDetailLine(command, title);
+      if (cleanedCommand !== null) return conciseLivePhrase(cleanedCommand);
+      continue;
+    }
+    const line = cleanIntentLabel(cleanProgressDetailLine(raw, title));
+    if (!line) continue;
+    const phrase = gerundizePhrase(line);
+    return conciseLivePhrase(
+      /^Running\s/i.test(raw) && !/^\w+ing\b/i.test(phrase) ? "Running " + phrase : phrase,
+    );
+  }
+  return null;
+}
+
 const SHELL_SYNTAX =
   /[$|;=<>\r\n]|&&|(?:^|\s)--?\w|^(?:cd|env|export|sudo|bash|sh|zsh)\b|\bmcp[_.-]/i;
 const GENERIC_ACTIVITY =
@@ -138,7 +373,7 @@ export function extractReasoningIntentLine(text: string): string | null {
   const cleaned = cleanIntentLabel(stripped);
   if (!isUsableHeading(cleaned, 56)) return null;
   const phrase = gerundizePhrase(cleaned);
-  if (!/^[A-Za-z]+ing\s+\S/.test(phrase)) return null;
+  if (!startsWithActionGerund(phrase)) return null;
   if (BARE_PRONOUN_INTENT.test(phrase) || RAW_TOOL_EXECUTION.test(phrase)) return null;
   const words = phrase.split(/\s+/);
   if (words.length < 2 || words.length > 8) return null;
@@ -190,6 +425,10 @@ export function extractModelToolSummary(item: Item): string | null {
     return null;
   }
 
+  if (item.type === "subagent") {
+    return extractProgressIntentLine(item.progress, item.title);
+  }
+
   if (item.type === "dynamic_tool") {
     const args = toolInputObject(item.input);
     const rawCmd =
@@ -200,6 +439,18 @@ export function extractModelToolSummary(item: Item): string | null {
     if (explicitSummary !== undefined) {
       const normalized = normalizeModelSummary(explicitSummary, rawCmd, true, rawTool);
       if (normalized !== null) return normalized;
+    }
+    const normalizedTool = rawTool
+      .replace(/([a-z])([A-Z])/g, "$1_$2")
+      .toLowerCase()
+      .replace(/^mcp__(?:.+?)__|^mcp_t3[-_]code_|^mcp_/, "")
+      .replace(/[-. ]+/g, "_");
+    if (/^(?:subagent|delegate_task|invoke_subagent)$/.test(normalizedTool)) {
+      const progress = firstStringField(args, "progress");
+      if (progress !== undefined) {
+        const subagentTitle = firstStringField(args, "title", "Role", "role") ?? item.title;
+        return extractProgressIntentLine(progress, subagentTitle);
+      }
     }
     if (
       item.title &&
@@ -225,7 +476,7 @@ function normalizeModelSummary(
   if (rawToolName.length > 0 && line.toLowerCase() === rawToolName.toLowerCase()) return null;
   const phrase = gerundizePhrase(line);
   if (RAW_TOOL_EXECUTION.test(phrase) || BARE_PRONOUN_INTENT.test(phrase)) return null;
-  if (/^[A-Za-z]+ing\s+\S/.test(phrase)) return phrase;
+  if (startsWithActionGerund(phrase)) return phrase;
   if (!explicitField) return null;
   // Explicit `toolSummary` / `description` fields often use concise noun phrases ("Git status check").
   const words = phrase.split(/\s+/);
@@ -310,7 +561,26 @@ export type ShellFileAction =
   | { readonly kind: "inspect_dir"; readonly target: string | null };
 
 const SIMPLE_FILE_READERS = new Set(["nl", "cat", "head", "tail", "bat", "less", "more", "wc"]);
-const FILE_READER_VALUE_FLAGS = new Set(["-n", "-c", "-b", "-v", "-w", "-s", "-i", "-l", "-d"]);
+const FILE_READER_VALUE_FLAGS_BY_PROGRAM: Readonly<Record<string, ReadonlySet<string>>> = {
+  cat: new Set(),
+  wc: new Set(["--files0-from"]),
+  head: new Set(["-n", "-c", "--lines", "--bytes"]),
+  tail: new Set(["-n", "-c", "-s", "--lines", "--bytes", "--sleep-interval", "--pid"]),
+  nl: new Set(["-b", "-d", "-f", "-h", "-i", "-l", "-n", "-s", "-v", "-w"]),
+  bat: new Set([
+    "-r",
+    "-l",
+    "-H",
+    "-t",
+    "--line-range",
+    "--language",
+    "--theme",
+    "--style",
+    "--color",
+  ]),
+  less: new Set(["-p", "-P", "-x", "-j", "-z", "-h"]),
+  more: new Set(["-n", "-p"]),
+};
 const DIR_INSPECTORS = new Set(["ls", "ll", "tree", "exa", "eza"]);
 const DIR_INSPECTOR_VALUE_FLAGS = new Set(["-L", "-I", "-P", "-T", "-w"]);
 
@@ -322,9 +592,8 @@ const DIR_INSPECTOR_VALUE_FLAGS = new Set(["-L", "-I", "-P", "-T", "-w"]);
 export function extractShellFileAction(input: string): ShellFileAction | null {
   const unwrapped = stripLeadingShellSetup(unwrapShellWrapper(input.slice(0, 4096)));
   if (!unwrapped) return null;
-  // Inspect the leading command segment before any pipe or chained command.
-  const firstSegment = unwrapped.split(/\s*(?:\|\||&&|\||;)\s*/)[0]?.trim() ?? "";
-  const tokens = splitSimpleArgs(firstSegment);
+  // splitSimpleArgs stops at unquoted |, ;, &, >, < while keeping quoted expressions intact.
+  const tokens = splitSimpleArgs(unwrapped);
   const rawProgram = tokens[0];
   if (!rawProgram) return null;
   const program = rawProgram.includes("/")
@@ -396,13 +665,14 @@ export function extractShellFileAction(input: string): ShellFileAction | null {
   }
 
   if (SIMPLE_FILE_READERS.has(program)) {
+    const valueFlags = FILE_READER_VALUE_FLAGS_BY_PROGRAM[program];
     for (let i = 1; i < tokens.length; i += 1) {
       const tok = tokens[i]!;
       if (tok === "--") {
         const next = tokens[i + 1];
         return next && looksLikePathTarget(next) ? { kind: "read", target: next } : null;
       }
-      if (FILE_READER_VALUE_FLAGS.has(tok)) {
+      if (valueFlags?.has(tok)) {
         i += 1;
         continue;
       }
@@ -526,12 +796,16 @@ export interface CurrentRunIntentAnalysis {
 export function analyzeCurrentRunIntent(input: {
   readonly items: ReadonlyArray<Item>;
   readonly runId: string | null;
+  readonly title?: string | null;
 }): CurrentRunIntentAnalysis {
-  const { items, runId } = input;
-  let hasActiveReply = false;
+  const { items, runId, title } = input;
+  let hasFinalReply = false;
+  let hasCommentaryReply = false;
   let hasActiveTodo = false;
   let seenTodo = false;
   let hasActiveModelToolSummary = false;
+  let hasActiveNonIntentTool = false;
+  let hasRecentCompletedTool = false;
   let hasReasoningHeading = false;
   let lowLevelToolCount = 0;
   let hasActiveLowLevelTool = false;
@@ -558,22 +832,29 @@ export function analyzeCurrentRunIntent(input: {
     if (item.type === "todo_list" && !seenTodo) {
       seenTodo = true;
       const runningStep = item.steps.find((s) => s.status === "running");
-      if (runningStep && cleanIntentLabel(runningStep.text) !== null) {
+      if (runningStep && extractProgressIntentLine(runningStep.text, title) !== null) {
         hasActiveTodo = true;
       }
       continue;
     }
 
     if (item.type === "reasoning") {
-      if (!hasReasoningHeading && extractReasoningIntentLine(item.text) !== null) {
-        hasReasoningHeading = true;
+      if (!hasReasoningHeading) {
+        const extracted = extractReasoningIntentLine(item.text);
+        if (extracted !== null && extractProgressIntentLine(extracted, title) !== null) {
+          hasReasoningHeading = true;
+        }
       }
       continue;
     }
 
     if (item.type === "assistant_message" || item.type === "proposed_plan") {
       if (active || item.streaming) {
-        hasActiveReply = true;
+        if (item.type === "assistant_message" && item.phase === "commentary") {
+          hasCommentaryReply = true;
+        } else {
+          hasFinalReply = true;
+        }
       }
       continue;
     }
@@ -582,17 +863,33 @@ export function analyzeCurrentRunIntent(input: {
       toolItemsReversed.push(item);
       const modelSummary = extractModelToolSummary(item);
       if (active && modelSummary !== null) {
-        hasActiveModelToolSummary = true;
+        if (
+          title === undefined ||
+          title === null ||
+          cleanProgressDetailLine(modelSummary, title) !== null
+        ) {
+          hasActiveModelToolSummary = true;
+        }
       } else if (modelSummary === null) {
         lowLevelToolCount += 1;
-        if (active && (item.type === "command_execution" || item.type === "dynamic_tool")) {
-          hasActiveLowLevelTool = true;
-          const startedAt = item.startedAt ?? item.updatedAt;
-          const startedMs = DateTime.toEpochMillis(startedAt);
-          if (activeLowLevelToolStartedAtMs === null || startedMs < activeLowLevelToolStartedAtMs) {
-            activeLowLevelToolStartedAtMs = startedMs;
+        if (active) {
+          hasActiveNonIntentTool = true;
+          if (item.type === "command_execution" || item.type === "dynamic_tool") {
+            hasActiveLowLevelTool = true;
+            const startedAt = item.startedAt ?? item.updatedAt;
+            const startedMs = DateTime.toEpochMillis(startedAt);
+            if (
+              activeLowLevelToolStartedAtMs === null ||
+              startedMs < activeLowLevelToolStartedAtMs
+            ) {
+              activeLowLevelToolStartedAtMs = startedMs;
+            }
           }
+        } else if (i >= items.length - 3 && item.status === "completed") {
+          hasRecentCompletedTool = true;
         }
+      } else if (!active && i >= items.length - 3 && item.status === "completed") {
+        hasRecentCompletedTool = true;
       }
     }
   }
@@ -603,9 +900,15 @@ export function analyzeCurrentRunIntent(input: {
     .map((item) => `${item.id}:${item.type}:${item.status}`)
     .join("|");
 
+  const hasStrongIntent =
+    hasActiveTodo ||
+    hasActiveModelToolSummary ||
+    hasReasoningHeading ||
+    (hasFinalReply && !hasActiveNonIntentTool) ||
+    (hasCommentaryReply && !hasActiveNonIntentTool && !hasRecentCompletedTool);
+
   return {
-    hasStrongIntent:
-      hasActiveReply || hasActiveTodo || hasActiveModelToolSummary || hasReasoningHeading,
+    hasStrongIntent,
     lowLevelToolCount,
     hasActiveLowLevelTool,
     activeLowLevelToolStartedAtMs,

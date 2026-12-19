@@ -9,8 +9,8 @@ import type {
 } from "@t3tools/contracts";
 import {
   analyzeCurrentRunIntent,
-  cleanIntentLabel,
   extractModelToolSummary,
+  extractProgressIntentLine,
   extractReasoningIntentLine,
 } from "@t3tools/shared/matterLiveIntent";
 import * as Cause from "effect/Cause";
@@ -47,6 +47,25 @@ const CALL_TIMEOUT = Duration.seconds(12);
 const SNAPSHOT_ROW_LIMIT = 80;
 const SNAPSHOT_USER_TURN_LIMIT = 2;
 const MAX_STORED_ENTRIES = 128;
+const MAX_ACTIVE_LOW_LEVEL_TOOLS = 64;
+const LIVE_STATUS_MAX_LAST_ATTEMPT_ENTRIES = 500;
+
+export function pruneLastAttemptMap(
+  map: Map<ThreadId, number>,
+  nowMs: number,
+  cooldownMs = LIVE_STATUS_COOLDOWN_MS,
+  maxEntries = LIVE_STATUS_MAX_LAST_ATTEMPT_ENTRIES,
+): void {
+  for (const [key, attemptedAt] of map) {
+    if (nowMs - attemptedAt >= cooldownMs) {
+      map.delete(key);
+    }
+  }
+  for (const key of map.keys()) {
+    if (map.size <= maxEntries) break;
+    map.delete(key);
+  }
+}
 
 interface ActiveRunTrack {
   readonly runId: RunId;
@@ -65,6 +84,7 @@ interface PendingWork {
 
 export interface MatterLiveStatusNarratorOptions {
   readonly dailyCap?: number | undefined;
+  readonly maxLastAttemptEntries?: number | undefined;
 }
 
 /**
@@ -98,6 +118,10 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
   const pubsub = yield* PubSub.unbounded<MatterLiveStatusEvent>();
 
   const dailyCap = clampDailyCap(options.dailyCap);
+  const maxLastAttemptEntries = Math.max(
+    1,
+    Math.floor(options.maxLastAttemptEntries ?? LIVE_STATUS_MAX_LAST_ATTEMPT_ENTRIES),
+  );
   let dailyWindow = { day: "", count: 0 };
   let hostInFlight = 0;
   let sseWatchers = 0;
@@ -111,6 +135,26 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
     ThreadId,
     { readonly runId: RunId; readonly fingerprint: string }
   >();
+
+  const recordLastAttempt = (threadId: ThreadId, nowMs: number) => {
+    lastAttemptAtByThread.delete(threadId);
+    lastAttemptAtByThread.set(threadId, nowMs);
+    pruneLastAttemptMap(
+      lastAttemptAtByThread,
+      nowMs,
+      LIVE_STATUS_COOLDOWN_MS,
+      maxLastAttemptEntries,
+    );
+  };
+
+  const recordNarratedFingerprint = (threadId: ThreadId, runId: RunId, fingerprint: string) => {
+    lastNarratedFingerprintByThread.delete(threadId);
+    lastNarratedFingerprintByThread.set(threadId, { runId, fingerprint });
+    for (const key of lastNarratedFingerprintByThread.keys()) {
+      if (lastNarratedFingerprintByThread.size <= MAX_STORED_ENTRIES) break;
+      lastNarratedFingerprintByThread.delete(key);
+    }
+  };
 
   const nowMillis = DateTime.now.pipe(Effect.map(DateTime.toEpochMillis));
 
@@ -176,11 +220,63 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
 
   // Untraced helper shared by observe and evaluateAndNarrate.
   const stopAndClear = Effect.fnUntraced(function* (threadId: ThreadId) {
+    const existing = activeRuns.get(threadId);
+    if (existing !== undefined) {
+      existing.lowLevelToolIds.clear();
+      existing.activeLowLevelTools.clear();
+    }
     activeRuns.delete(threadId);
     lastNarratedFingerprintByThread.delete(threadId);
     yield* cancelTimer(threadId);
     yield* cancelInFlight(threadId);
     yield* publishClear(threadId);
+  });
+
+  // Re-verifies enabled flag, active watchers, run liveness, and Tier 1 intent across async hops.
+  const recheckNarrationEligibility = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    runId: RunId,
+  ): Effect.fn.Return<boolean> {
+    if (!(yield* isEnabled)) return false;
+    if (!isWatched(threadId)) return false;
+    const current = activeRuns.get(threadId);
+    if (current === undefined || current.runId !== runId || current.hasStickyHeading) return false;
+
+    const freshSnapshot = yield* projectionStore
+      .getThreadSnapshotWindow(threadId, {
+        rowLimit: SNAPSHOT_ROW_LIMIT,
+        userTurnLimit: SNAPSHOT_USER_TURN_LIMIT,
+        deferWork: false,
+      })
+      .pipe(Effect.option);
+    if (Option.isNone(freshSnapshot)) return false;
+    const freshProjection = freshSnapshot.value.projection;
+    if (freshProjection.thread.deletedAt !== null || freshProjection.thread.archivedAt !== null) {
+      yield* publishClear(threadId);
+      return false;
+    }
+    const freshRun = freshProjection.runs.find((candidate) => candidate.id === runId);
+    if (freshRun === undefined || freshRun.status !== "running") {
+      yield* publishClear(threadId);
+      return false;
+    }
+    if (freshProjection.runtimeRequests.some((request) => request.status === "pending")) {
+      return false;
+    }
+    const freshAnalysis = analyzeCurrentRunIntent({
+      items: freshProjection.turnItems,
+      runId,
+      title: freshProjection.thread.title,
+    });
+    if (freshAnalysis.isUnattendedRun && !threadViewers.isViewed(threadId)) return false;
+    if (freshAnalysis.hasStrongIntent) {
+      yield* publishClear(threadId);
+      return false;
+    }
+    if (!(yield* isEnabled)) return false;
+    if (!isWatched(threadId)) return false;
+    const latest = activeRuns.get(threadId);
+    return latest !== undefined && latest.runId === runId && !latest.hasStickyHeading;
   });
 
   const evaluateAndNarrate = Effect.fn("MatterLiveStatusNarrator.narrate")(function* (
@@ -228,6 +324,7 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
     const analysis = analyzeCurrentRunIntent({
       items: projection.turnItems,
       runId,
+      title: projection.thread.title,
     });
 
     // Unattended cron/scheduled/compaction/workflow runs spend zero tokens unless explicitly viewed.
@@ -288,8 +385,14 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
       return yield* Effect.annotateCurrentSpan("matter.live_status.outcome", "no-route");
     }
 
+    // Re-check enabled, watcher presence, and Tier 1 intent strictly right before launching the model call.
+    if (!(yield* recheckNarrationEligibility(threadId, runId))) {
+      return yield* Effect.annotateCurrentSpan("matter.live_status.outcome", "stale-before-call");
+    }
+
     // Final synchronous slot + cap check right before launching the one-shot call.
     if (
+      !isWatched(threadId) ||
       inFlightByThread.has(threadId) ||
       hostInFlight >= LIVE_STATUS_MAX_CONCURRENT_HOST ||
       activeRuns.get(threadId)?.runId !== runId ||
@@ -302,11 +405,8 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
       return yield* Effect.annotateCurrentSpan("matter.live_status.outcome", "daily-cap");
     }
 
-    lastAttemptAtByThread.set(threadId, callNowMs);
-    lastNarratedFingerprintByThread.set(threadId, {
-      runId,
-      fingerprint: analysis.toolFingerprint,
-    });
+    recordLastAttempt(threadId, callNowMs);
+    recordNarratedFingerprint(threadId, runId, analysis.toolFingerprint);
 
     const work: PendingWork = { runId };
     inFlightByThread.set(threadId, work);
@@ -317,25 +417,22 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
       .pipe(
         Effect.timeoutOption(CALL_TIMEOUT),
         Effect.option,
-        Effect.flatMap((result) => {
-          const raw = Option.isSome(result) ? Option.getOrNull(result.value) : null;
-          const phrase = sanitizeLiveStatusPhrase(raw);
-          if (phrase === null) return Effect.void;
-          const current = activeRuns.get(threadId);
-          if (current === undefined || current.runId !== runId || current.hasStickyHeading) {
-            return Effect.void;
-          }
-          return DateTime.now.pipe(
-            Effect.flatMap((now) =>
-              publishUpsert({
-                threadId,
-                runId,
-                phrase,
-                updatedAt: DateTime.formatIso(now),
-              }),
-            ),
-          );
-        }),
+        Effect.flatMap((result) =>
+          Effect.gen(function* () {
+            const raw = Option.isSome(result) ? Option.getOrNull(result.value) : null;
+            const phrase = sanitizeLiveStatusPhrase(raw);
+            if (phrase === null) return;
+            // Discard returned phrase if disabled, unwatched, run ended, or Tier 1 intent arrived in flight.
+            if (!(yield* recheckNarrationEligibility(threadId, runId))) return;
+            const now = yield* DateTime.now;
+            yield* publishUpsert({
+              threadId,
+              runId,
+              phrase,
+              updatedAt: DateTime.formatIso(now),
+            });
+          }),
+        ),
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.void
@@ -471,7 +568,7 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
 
         if (item.type === "todo_list") {
           const runningStep = item.steps.find((step) => step.status === "running");
-          if (runningStep && cleanIntentLabel(runningStep.text) !== null) {
+          if (runningStep && extractProgressIntentLine(runningStep.text) !== null) {
             yield* cancelTimer(item.threadId);
             yield* cancelInFlight(item.threadId);
             yield* publishClear(item.threadId);
@@ -493,7 +590,8 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
           item.type === "dynamic_tool" ||
           item.type === "file_change" ||
           item.type === "file_search" ||
-          item.type === "web_search"
+          item.type === "web_search" ||
+          item.type === "subagent"
         ) {
           const modelSummary = extractModelToolSummary(item);
           if (active && modelSummary !== null) {
@@ -503,12 +601,17 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
             return;
           }
           if (modelSummary === null) {
-            track.lowLevelToolIds.add(item.id);
+            if (track.lowLevelToolIds.size < LIVE_STATUS_MIN_LOW_LEVEL_TOOLS) {
+              track.lowLevelToolIds.add(item.id);
+            }
             const nowMs = yield* nowMillis;
             if (item.type === "command_execution" || item.type === "dynamic_tool") {
               if (active) {
                 const startedMs = DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
-                if (!track.activeLowLevelTools.has(item.id)) {
+                if (
+                  !track.activeLowLevelTools.has(item.id) &&
+                  track.activeLowLevelTools.size < MAX_ACTIVE_LOW_LEVEL_TOOLS
+                ) {
                   track.activeLowLevelTools.set(item.id, startedMs);
                 }
               } else {
@@ -549,8 +652,16 @@ const makeNarrator = Effect.fn("MatterLiveStatusNarrator.make")(function* (
           }
         }),
         () =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             sseWatchers = Math.max(0, sseWatchers - 1);
+            if (sseWatchers === 0) {
+              for (const threadId of activeRuns.keys()) {
+                if (!isWatched(threadId)) {
+                  yield* cancelTimer(threadId);
+                  yield* cancelInFlight(threadId);
+                }
+              }
+            }
           }),
       ).pipe(Effect.as(Stream.fromPubSub(pubsub))),
     );

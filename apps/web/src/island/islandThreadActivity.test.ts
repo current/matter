@@ -1,3 +1,5 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
 import {
   BearerConnectionTarget,
   type PreparedConnection,
@@ -7,6 +9,7 @@ import {
   matterBotMainThreadId,
   matterBotTopicThreadId,
   type MatterBotRoom,
+  type MatterLiveStatusEntry,
   MessageId,
   PlanId,
   ProjectId,
@@ -31,6 +34,7 @@ import {
   deriveIslandThreadActivity,
   isIslandMainThread,
   islandShellState,
+  lookupIslandLiveStatus,
   orderIslandThreads,
 } from "./islandThreadActivity";
 
@@ -202,6 +206,38 @@ describe("deriveIslandThreadActivity", () => {
     expect(
       deriveIslandThreadActivity(null, { awaitingUser: false, preparingWorktree: true }).phase,
     ).toBe("setup");
+  });
+
+  it("reads Tier 2 narrated phrases via canonical scopedThreadKey (not NUL-delimited threadKey)", () => {
+    const ref = {
+      environmentId: EnvironmentId.make("env:remote"),
+      threadId: ThreadId.make("thread:42"),
+    };
+    const entry: MatterLiveStatusEntry = {
+      threadId: ref.threadId,
+      runId,
+      phrase: "Auditing SDK reconnect path",
+      updatedAt: "2026-12-18T12:00:00.000Z",
+    };
+    const entries = new Map<string, MatterLiveStatusEntry>([[scopedThreadKey(ref), entry]]);
+    expect(scopedThreadKey(ref)).not.toBe(threadKey(ref));
+    const narratedStatus = lookupIslandLiveStatus(entries, ref);
+    expect(narratedStatus).toEqual(entry);
+
+    const genericRun = projection([
+      {
+        ...base("cmd", runId, 1),
+        type: "command_execution",
+        status: "running",
+        input: "node -e '1+1'",
+      },
+    ]);
+    expect(
+      deriveIslandThreadActivity(genericRun, {
+        ...idle,
+        narratedStatus,
+      }).detail,
+    ).toBe("Auditing SDK reconnect path");
   });
 });
 

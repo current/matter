@@ -9,6 +9,10 @@ import {
   TurnItemId,
   type OrchestrationV2TurnItem as Item,
 } from "@t3tools/contracts";
+import {
+  analyzeCurrentRunIntent,
+  extractReasoningIntentLine,
+} from "@t3tools/shared/matterLiveIntent";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -149,6 +153,11 @@ describe("live activity phrases", () => {
     expect(
       phrase([command(`bash -lc "nl -ba packages/contracts/src/settings.ts | sed -n '1,40p'"`)]),
     ).toBe("Reading settings.ts");
+    expect(phrase([command(`cat -n apps/server/src/lint.ts`)])).toBe("Reading lint.ts");
+    expect(phrase([command(`wc -l apps/server/src/lint.ts`)])).toBe("Reading lint.ts");
+    expect(
+      phrase([command(`sed -n '1,20p; 30,40p' apps/web/src/hooks/useMatterLiveActivity.ts`)]),
+    ).toBe("Reading useMatterLiveActivity.ts");
     expect(phrase([command(`/bin/zsh -lc 'cat apps/server/src/lint.ts'`)])).toBe("Reading lint.ts");
     expect(phrase([command(`head -n 30 README.md`)])).toBe("Reading README.md");
     expect(phrase([command(`tail -n 50 apps/server/src/server.ts`)])).toBe("Reading server.ts");
@@ -266,6 +275,26 @@ describe("live activity phrases", () => {
         command(`/bin/zsh -lc 'node -e "1+1"'`),
       ]),
     ).toBe("Running node");
+
+    // Non-action words ending in -ing must never qualify as standalone sticky intent headings.
+    for (const nonAction of [
+      "Something is wrong here.",
+      "Nothing else needs to change.",
+      "Everything looks fine now.",
+      "Anything else to consider.",
+      "Morning check on builds.",
+      "Evening sync notes.",
+      "During the build phase.",
+      "Having trouble reproducing this.",
+      "Being careful with types.",
+      "Going through the options.",
+      "Using a different approach.",
+    ]) {
+      expect(extractReasoningIntentLine(nonAction)).toBeNull();
+      expect(
+        phrase([thought(nonAction, "completed"), command(`/bin/zsh -lc 'node -e "1+1"'`)]),
+      ).toBe("Running node");
+    }
   });
 
   it("reports strong intent accurately and merges Tier 2 narration without overriding Tier 1 intent", () => {
@@ -368,5 +397,157 @@ describe("live activity phrases", () => {
     expect(phrase([{ ...child, progress: "Running git diff --stat" }])).toBe(
       "Inspecting git changes",
     );
+  });
+
+  it("keeps client quality === 'intent' in strict parity with server analyzeCurrentRunIntent.hasStrongIntent", () => {
+    const childBase = {
+      ...base,
+      type: "subagent",
+      subagentId: NodeId.make("child"),
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      childThreadId: null,
+      title: "SDK Reviewer",
+      prompt: "review sdk",
+      result: null,
+    } as const;
+
+    const cases: ReadonlyArray<{
+      readonly name: string;
+      readonly items: Item[];
+      readonly expectedIntent: boolean;
+    }> = [
+      {
+        name: "active subagent with meaningful progress",
+        items: [{ ...childBase, progress: "Reviewing SDK configuration" }],
+        expectedIntent: true,
+      },
+      {
+        name: "active subagent with multi-line progress after title",
+        items: [{ ...childBase, progress: "SDK Reviewer\n**Checking token refresh**" }],
+        expectedIntent: true,
+      },
+      {
+        name: "active subagent with command progress",
+        items: [{ ...childBase, progress: "Running git diff --stat" }],
+        expectedIntent: true,
+      },
+      {
+        name: "active subagent without progress",
+        items: [childBase],
+        expectedIntent: false,
+      },
+      {
+        name: "active subagent whose progress only repeats its title",
+        items: [{ ...childBase, progress: "SDK Reviewer" }],
+        expectedIntent: false,
+      },
+      {
+        name: "completed subagent with progress",
+        items: [{ ...childBase, status: "completed", progress: "Reviewing SDK configuration" }],
+        expectedIntent: false,
+      },
+      {
+        name: "active delegate_task tool with progress",
+        items: [
+          tool("delegate_task", { role: "SDK Reviewer", progress: "Reviewing SDK configuration" }),
+        ],
+        expectedIntent: true,
+      },
+      {
+        name: "active delegate_task tool without progress",
+        items: [tool("delegate_task", { role: "SDK Reviewer" })],
+        expectedIntent: false,
+      },
+      {
+        name: "active todo_list step",
+        items: [plan("Wiring live status narrator")],
+        expectedIntent: true,
+      },
+      {
+        name: "completed reasoning heading",
+        items: [thought("**Checking contract drift**", "completed"), command("node -e '1'")],
+        expectedIntent: true,
+      },
+      {
+        name: "false-positive non-action reasoning line",
+        items: [thought("Something is wrong here.", "completed"), command("node -e '1'")],
+        expectedIntent: false,
+      },
+      {
+        name: "streaming assistant message",
+        items: [
+          {
+            ...base,
+            type: "assistant_message",
+            messageId: MessageId.make("m1"),
+            streaming: true,
+            text: "Here is",
+          },
+        ],
+        expectedIntent: true,
+      },
+      {
+        name: "streaming proposed plan",
+        items: [
+          {
+            ...base,
+            type: "proposed_plan",
+            planId: PlanId.make("p1"),
+            streaming: true,
+            markdown: "# Plan",
+          },
+        ],
+        expectedIntent: true,
+      },
+      {
+        name: "command_execution with explicit description",
+        items: [command("vp test", null, "Verify live status parity")],
+        expectedIntent: true,
+      },
+      {
+        name: "command_execution without model summary",
+        items: [command("cat -n apps/server/src/lint.ts")],
+        expectedIntent: false,
+      },
+      {
+        name: "dynamic_tool with toolSummary",
+        items: [tool("mcp_t3-code_tool_call", { toolSummary: "Checking CI failures" })],
+        expectedIntent: true,
+      },
+      {
+        name: "dynamic_tool read_file",
+        items: [tool("read_file", { path: "/repo/a.ts" })],
+        expectedIntent: false,
+      },
+      {
+        name: "file_change",
+        items: [{ ...base, type: "file_change", fileName: "/repo/a.ts" }],
+        expectedIntent: false,
+      },
+      {
+        name: "file_search",
+        items: [{ ...base, type: "file_search", pattern: "foo" }],
+        expectedIntent: false,
+      },
+      {
+        name: "web_search",
+        items: [{ ...base, type: "web_search", patterns: ["vitest"] }],
+        expectedIntent: false,
+      },
+    ];
+
+    for (const testCase of cases) {
+      const clientIntent =
+        deriveLiveActivitySummary(projection(testCase.items))?.quality === "intent";
+      const serverIntent = analyzeCurrentRunIntent({
+        items: testCase.items,
+        runId,
+      }).hasStrongIntent;
+      expect(clientIntent, `${testCase.name} (client)`).toBe(testCase.expectedIntent);
+      expect(serverIntent, `${testCase.name} (server)`).toBe(testCase.expectedIntent);
+      expect(serverIntent, `${testCase.name} (parity)`).toBe(clientIntent);
+    }
   });
 });

@@ -9005,7 +9005,7 @@
   "4de003568e8815a2": "Checking machine resources",
   "4de11659532e840c": "Failed",
   "4de13821c4acb181": "How many run at once on each account. More wait in a queue.",
-  "c54829bd11c77319": "Summarize what a running agent is trying to do when it has no reasoning heading or plan step yet. Uses one tiny fast-model request after 6 seconds on an eligible non-excluded account, at most once every 20 seconds and capped daily.",
+  "259efb7e57a263b2": "On the selected environment, sends a redacted thread title and activity snippet to a fast account to summarize running agents (up to 60/day).",
   "86bd633979624fdf": "Reset AI live status narration to default",
   "4844a59da6fcbdae": "AI live status narration",
   "4de86ef104523c56": [["duration"], " so far"],
