@@ -176,7 +176,11 @@ export const makeDecisionInbox = Effect.gen(function* () {
     // The receipt, not a possibly interrupted RPC return, determines whether a retry is safe.
     const receipt =
       yield* sql`SELECT 1 FROM orchestration_command_receipts WHERE command_id=${commandId} AND aggregate_id=${threadId} AND status='accepted' AND command_type='message.dispatch'`;
-    if (receipt.length || source?.revision !== guard.revision)
+    if (
+      receipt.length ||
+      source?.revision !== guard.revision ||
+      (yield* currentSource(sql, threadId, guard.runId))?.revision !== guard.revision
+    )
       yield* sql`DELETE FROM matter_decision_state WHERE pending_id=${pending}`;
     else
       yield* sql`UPDATE matter_decision_state SET failed=1,pending_id=NULL,due=NULL,claimed=0 WHERE pending_id=${pending}`;

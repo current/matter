@@ -44,6 +44,7 @@ export interface MatterThreadItem {
   readonly needsKind: MatterNeedsKind | null;
   readonly failed: boolean;
   readonly unread: boolean;
+  readonly suppressUnreadAttention?: boolean;
   readonly pinned: boolean;
   /** Upstream's pinned order, which a drag in the Pinned section rewrites. */
   readonly pinOrderKey?: string | null;
@@ -462,7 +463,9 @@ export function timelineRaisesHand(
 ): boolean {
   if (item.attention === "needs" || needsChildParents.has(item.key)) return true;
   if ((item.decisions ?? 0) > 0) return true;
-  return item.failed && item.unread && !item.settled && !item.snoozed;
+  return (
+    item.failed && item.unread && !item.suppressUnreadAttention && !item.settled && !item.snoozed
+  );
 }
 
 function startOfLocalDay(nowMs: number, daysBack = 0): number {
@@ -608,7 +611,13 @@ export function matterAttentionQueue(
   const unseen: MatterThreadItem[] = [];
   for (const item of items) {
     if (timelineRaisesHand(item, options.needsChildParents)) needs.push(item);
-    else if (item.attention === "review" && item.unread && !item.settled && !item.snoozed) {
+    else if (
+      item.attention === "review" &&
+      item.unread &&
+      !item.suppressUnreadAttention &&
+      !item.settled &&
+      !item.snoozed
+    ) {
       unseen.push(item);
     }
   }
@@ -859,7 +868,7 @@ export function withInboxDecisions<T extends MatterThreadItem>(
             item.attention === "review" &&
             (d.source.kind === "prose_decision" || d.source.kind === "merge_settle")),
       )
-        ? { unread: false }
+        ? { suppressUnreadAttention: true }
         : {}),
     };
   });

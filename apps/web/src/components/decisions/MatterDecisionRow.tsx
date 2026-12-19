@@ -284,7 +284,7 @@ export function MatterDecisionRow({
                       <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary dark:bg-primary/20 dark:text-foreground">{gt`Recommended`}</span>
                     ) : null}
                   </TooltipTrigger>
-                  <TooltipPopup role="tooltip">
+                  <TooltipPopup role="tooltip" side="bottom">
                     <span className="whitespace-pre-wrap wrap-anywhere">{o.replyText}</span>
                   </TooltipPopup>
                 </Tooltip>
@@ -302,7 +302,7 @@ export function MatterDecisionRow({
         <div
           className={
             canReply && (custom || picking)
-              ? "flex flex-wrap items-center"
+              ? "-ms-2 flex flex-wrap items-center"
               : "ml-auto flex flex-wrap items-center"
           }
         >

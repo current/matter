@@ -82,6 +82,7 @@ describe("buildTimelineSections", () => {
     ]) {
       const rows = withInboxDecisions([chat], new Map([[chat.key, [prose, merge, ...extra]]]));
       const raises = extra[0] === blocking;
+      expect(rows[0]?.unread).toBe(true);
       expect(rows[0]?.decisions).toBe(Number(raises));
       expect(timelineRaisesHand(rows[0]!, new Set())).toBe(raises);
       expect(matterAttentionQueue(rows, { needsChildParents: new Set(), sort: "updated" })).toEqual(
