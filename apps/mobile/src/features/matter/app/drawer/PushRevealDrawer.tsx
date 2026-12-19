@@ -350,12 +350,7 @@ export function PushRevealDrawer(props: {
   const waitOn = typeof foldStart === "object" ? foldStart.chat : null;
   const waits = moving && waitOn !== null && folded;
   const hasSidebarTransition = SidebarTransition !== null;
-  const stage =
-    hasSidebarTransition &&
-    moving &&
-    dragsOn &&
-    (foldStart === "tap" || waits) &&
-    held.from !== null;
+  const stage = hasSidebarTransition && moving && dragsOn && waits && held.from !== null;
   const shut = useDerivedValue(() => folded);
   const openAt = useDerivedValue(() => split?.sidebar ?? 0);
   const splitDragFrom = split?.drags ?? "none";
@@ -411,7 +406,6 @@ export function PushRevealDrawer(props: {
       if (dragging.get()) return;
       const width = openAt.get();
       if (width <= 0) return;
-      const currentHeading = heading.get();
       const to = nextOpen ? width : 0;
       const token = uiToken.get() + 1;
       uiToken.set(token);
@@ -426,34 +420,7 @@ export function PushRevealDrawer(props: {
         runOnJS(requestFold)(nextOpen, "tap", token);
         return;
       }
-      const atRest =
-        !Number.isNaN(currentHeading) &&
-        settledAt.get() === currentHeading &&
-        Math.abs(edge.get() - currentHeading) < 0.5;
-      if (atRest && hasSidebarTransition) {
-        // Clean tap from rest: stage behind the pre-tap snapshot so transcript relayout never
-        // flashes vertically, then begin sliding on the commit's first refresh (with a short
-        // UI-thread watchdog so a busy JS thread can never stall it).
-        heading.set(to);
-        stageToken.set(token);
-        runOnJS(requestFold)(nextOpen, "tap", token);
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                  if (uiToken.get() === token && settledAt.get() === currentHeading) {
-                    slideTo(to, 0);
-                  }
-                });
-              });
-            });
-          });
-        });
-        return;
-      }
-      // Mid-flight or rapid reversal: start sliding immediately on the UI thread with zero delay,
-      // continuous spring velocity, and no snapshot overlay.
+      // Start on release, before JS commits the fold, including on a reversal.
       slideTo(to, 0);
       runOnJS(requestFold)(nextOpen, "gesture", token);
     };
@@ -475,20 +442,7 @@ export function PushRevealDrawer(props: {
         }
         if (startedToken.get() === commitUiToken) return;
         startedToken.set(commitUiToken);
-        if (stageToken.get() !== commitUiToken) {
-          if (heading.get() !== to) slideTo(to, 0);
-          return;
-        }
-        const from = settledAt.get();
-        if (!stage || Number.isNaN(from)) {
-          slideTo(to, 0);
-          return;
-        }
-        requestAnimationFrame(() => {
-          if (uiToken.get() === commitUiToken && settledAt.get() === from) {
-            slideTo(to, 0);
-          }
-        });
+        if (heading.get() !== to) slideTo(to, 0);
         return;
       }
       if (commitJsVersion > 0 && commitJsVersion <= lastJsVersion.get()) {
@@ -512,16 +466,7 @@ export function PushRevealDrawer(props: {
         pendingToken.set(token);
         return;
       }
-      const from = settledAt.get();
-      if (!stage || Number.isNaN(from)) {
-        slideTo(to, 0);
-        return;
-      }
-      heading.set(to);
-      stageToken.set(token);
-      requestAnimationFrame(() => {
-        if (uiToken.get() === token && settledAt.get() === from) slideTo(to, 0);
-      });
+      slideTo(to, 0);
     };
     /** The chat the slide waited for has drawn its rows, and UIKit has mounted them. */
     const release = (to: number) => {
@@ -819,18 +764,16 @@ export function PushRevealDrawer(props: {
   const stackWidth = shellWidth - (anchored ? 0 : narrowest) - pageFold + under;
   const visible = useDerivedValue(() => shellWidth - edge.get() - pageFold);
   const pageContent =
-    splitting && (held.known || anchored)
+    splitting && (held.known || dragsOn)
       ? {
           width: shellWidth - target - pageFold,
+          shellWidth: shellWidth - pageFold,
+          openPaneWidth: dragsOn ? Math.max(0, shellWidth - split.sidebar - pageFold) : null,
           sliding: moving,
           narrowest: shellWidth - widest - pageFold,
           visible,
           contentEdge: anchored ? edge : null,
           pickEdge: waits ? edge : null,
-          reflow:
-            dragsOn && !reducedMotion && !waits
-              ? { edge, width: split.sidebar, open: !folded }
-              : null,
         }
       : null;
   const barTrailingReserve = pageContent?.sliding && props.rail === null ? target - narrowest : 0;

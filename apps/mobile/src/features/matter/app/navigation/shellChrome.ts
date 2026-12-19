@@ -95,17 +95,14 @@ export const PageHomeContext = createContext(true);
 export interface PageContentWidth {
   /** The width the page has once its edge settles, from the render that starts the slide. */
   readonly width: number;
+  /** Stable reading width on the flat Duo, independent of the fold target. */
+  readonly shellWidth: number;
+  readonly openPaneWidth: number | null;
   readonly sliding: boolean;
   /** Beside the system bar, the stack stays put and only its contents move. */
   readonly contentEdge: SharedValue<number> | null;
   /** A chat mounting under Home at the width it will have when the sidebar shuts. */
   readonly pickEdge: SharedValue<number> | null;
-  /** The flat Duo sidebar beside a page already on screen, including the start of a drag. */
-  readonly reflow: {
-    readonly edge: SharedValue<number>;
-    readonly width: number;
-    readonly open: boolean;
-  } | null;
   /** The narrower of its widths before and after the slide, which its bar lays out for meanwhile. */
   readonly narrowest: number;
   /** The width left of the bar, frame by frame, which centred content stays centred in. */

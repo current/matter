@@ -11,5 +11,5 @@ export function ComposerSurface(props: {
   readonly clip?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }) {
-  return <GlassLayer {...props} />;
+  return <GlassLayer {...props} lightTint={0.32} />;
 }

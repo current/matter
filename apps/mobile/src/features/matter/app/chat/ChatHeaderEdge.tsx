@@ -15,6 +15,7 @@ import Animated, {
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -31,14 +32,13 @@ import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { ChatTile } from "../drawer/DrawerRows";
 import { MSymbol } from "../ui/MSymbol";
-import { useLayoutMargin, useUnderBarReach } from "../ui/tokens";
+import { useLayoutMargin } from "../ui/tokens";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { useBarInset } from "../../../../components/ui/useBarInset";
 import { PIN_RISING, type SendPinState } from "./chatSendToTop";
 import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
-import { usePageSlideShift } from "../navigation/PageSlideLayout";
 import { useHomeNavigation } from "../navigation/homeNavigation";
 
 interface NativeTopEdgeBlurProps extends ViewProps {
@@ -91,7 +91,9 @@ export function RailChatTitle(props: {
   const top = railTitleTop(useBarInset());
   const split = use(ShellChromeContext)?.sidebarFold != null;
   const slide = use(PageContentWidthContext);
-  const shift = usePageSlideShift(0);
+  // Keep the title's layout origin fixed through React commits, including rapid reversals.
+  const edge = slide?.contentEdge;
+  const sidebarWidth = slide?.openPaneWidth == null ? 0 : slide.shellWidth - slide.openPaneWidth;
   const centred = useHomeNavigation() || split;
   useAnimatedReaction(
     () => ({
@@ -120,15 +122,17 @@ export function RailChatTitle(props: {
       if (Math.abs(moved) >= 8) hidden.set(moved > 0);
     },
   );
-  const motion = useAnimatedStyle(() => {
+  // Keep timing out of the transform array so it cannot defer the horizontal update.
+  const lift = useDerivedValue(() => {
     const hide = !reader && hidden.get();
-    return {
-      transform: [
-        { translateX: split ? shift.get() : 0 },
-        { translateY: withTiming(hide ? -top - 64 : 0, { duration: hide ? 145 : 185 }) },
-      ],
-    };
+    return withTiming(hide ? -top - 64 : 0, { duration: hide ? 145 : 185 });
   });
+  const motion = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: split && edge ? (sidebarWidth - edge.get()) / 2 : 0 },
+      { translateY: lift.get() },
+    ],
+  }));
   if (!shell?.title) return <ChatHeaderEdge height={top + TITLE_HEIGHT} />;
   return (
     <>
@@ -138,7 +142,11 @@ export function RailChatTitle(props: {
         onLayout={(event) => props.onHeight(Math.ceil(event.nativeEvent.layout.height))}
         style={[
           centred ? styles.centred : styles.title,
-          centred ? { top, left: margin, right: margin } : { top, left: margin },
+          split && edge && slide?.openPaneWidth != null
+            ? { top, width: slide.openPaneWidth, left: 0 }
+            : centred
+              ? { top, left: margin, right: margin }
+              : { top, left: margin },
           motion,
         ]}
       >
@@ -147,8 +155,8 @@ export function RailChatTitle(props: {
           accessibilityLabel={shell.title}
           hitSlop={4}
           style={
-            split && slide?.sliding
-              ? { maxWidth: slide.narrowest * 0.7 }
+            split && slide?.openPaneWidth != null
+              ? { maxWidth: slide.openPaneWidth * 0.7 }
               : centred
                 ? styles.centredTitle
                 : undefined
@@ -163,7 +171,7 @@ export function RailChatTitle(props: {
             );
           }}
         >
-          <GlassLayer radius={22}>
+          <GlassLayer radius={22} lightTint={0.62}>
             <View style={styles.row}>
               <ChatTile project={project ?? undefined} size={25} round={centred} />
               <MText
@@ -198,18 +206,10 @@ export function ChatHeaderEdge(props: {
   const appearance = useColorScheme() === "dark" ? "dark" : "light";
   const bar = useBarInset();
   const slide = use(PageContentWidthContext);
-  const reach = useUnderBarReach();
   const totalHeight = resolveChatHeaderEdgeHeight(props.height ?? bar);
   if (totalHeight <= 0) return null;
-  // PageSlideLayout shrinks the pane to its target width on open while the visible pane still
-  // spans the full width (plus the vertical bar bleed). Extend trailing reach so the progressive
-  // top blur stays full-width across open, close, and mid-flight reversals.
-  const extra = slide?.sliding
-    ? Math.max(
-        0,
-        (slide.reflow?.open ? slide.reflow.width : 0) + Math.max(0, -reach.frame.marginRight),
-      )
-    : 0;
+  // A gesture may move the edge before React commits a new page width.
+  const extra = slide?.openPaneWidth != null ? slide.shellWidth - slide.width : 0;
   const edgeStyle = [styles.edge, { height: totalHeight }, extra > 0 ? { right: -extra } : null];
   if (NativeTopEdgeBlur !== null) {
     return (

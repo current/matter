@@ -108,12 +108,10 @@ import {
   listChatEnd,
   makeShellMotion,
   takeChatRelayout,
-  useChatReflow,
   releaseRoom,
   snapShell,
   type ChatEndState,
   type ChatShellMotion,
-  type ReflowRow,
 } from "./ChatMotionHeight";
 import { resolveChatTranscriptOpening, useChatCreationDetail } from "./chatCreation";
 import {
@@ -164,7 +162,6 @@ import {
   type ChatTurnEntry,
 } from "./chatTranscriptRows";
 import { useMessageReactions } from "./useMessageReactions";
-import { usePageSlideTrailing } from "../navigation/PageSlideLayout";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { useShellLayout } from "../navigation/useShellLayout";
 import { useMatterNavigation } from "../navigation/matterRoutes";
@@ -386,11 +383,11 @@ export function ChatTranscript({
       height: Math.round(window.height),
     };
   });
-  // Beside the Duo's sidebar the page sets its rows' width in the render that folds or unfolds it,
-  // a layout event before the transcript measures it, so they rewrap in that same commit.
+  // Keep the scroll view and both message directions on one reading column. Only the
+  // surrounding page moves, so Yoga never remeasures markdown during a sidebar gesture.
   const pageSlide = use(PageContentWidthContext);
-  const pageWidth = pageSlide?.width ?? null;
-  const pageSliding = pageSlide?.sliding === true;
+  const readingWidth = pageSlide?.openPaneWidth;
+  const pageWidth = readingWidth ?? pageSlide?.width ?? null;
   const picking = pageSlide?.pickEdge != null;
   // The list stands on the page's bottom at a height no page reaches, its top clipped: a page that
   // grows or shrinks (the device folding or turning) moves only the clip, so the end stays put in
@@ -407,12 +404,10 @@ export function ChatTranscript({
   const [opened, setOpened] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const [composerRoom] = useState(() => makeShellMotion(props.openingComposerHeight));
-  const [tails, setTails] = useState<
-    ReadonlyArray<{ id: number; motion: ChatShellMotion; row: ReflowRow | undefined }>
-  >([]);
-  const [registerTail] = useState(() => (motion: ChatShellMotion, row?: ReflowRow) => {
+  const [tails, setTails] = useState<ReadonlyArray<{ id: number; motion: ChatShellMotion }>>([]);
+  const [registerTail] = useState(() => (motion: ChatShellMotion) => {
     const id = nextTailId();
-    setTails((current) => [...current, { id, motion, row }]);
+    setTails((current) => [...current, { id, motion }]);
     return () => setTails((current) => current.filter((tail) => tail.id !== id));
   });
 
@@ -509,23 +504,18 @@ export function ChatTranscript({
   }
 
   const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, useChatColumn()));
-  // Sent messages ride the window edge with their clips, or the narrower clip cuts them off.
-  const trailing = usePageSlideTrailing();
   const [laidWidth, setLaidWidth] = useState(columnWidth);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists the end so the sidebar's fold can free its shells before the render that gives it a new width
   useEffect(() => listChatEnd(end), [end]);
   // Rows still opening (laid out free) or already freed take a new width at once.
   const freeRows = !opened || isRelaying(end);
-  const reflow = !freeRows && pageSliding ? (pageSlide?.reflow ?? null) : null;
-  if (laidWidth !== columnWidth && (takeChatRelayout(end) || freeRows || reflow !== null)) {
+  if (laidWidth !== columnWidth && (takeChatRelayout(end) || freeRows)) {
     setLaidWidth(columnWidth);
   }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- frees the shells' native heights on the UI thread before the rows take the new width
   useLayoutEffect(() => {
     if (laidWidth === columnWidth) {
-      // Holding the rows' heights again lays every shell out on the UI thread: while the sidebar's
-      // width slides, that waits for the slide to end, or it drops frames from the slide.
-      if (isRelaying(end)) keepRelaying(end, pageSliding ? "slide" : undefined);
+      if (isRelaying(end)) keepRelaying(end);
       return;
     }
     beginChatRelayout(end);
@@ -533,7 +523,7 @@ export function ChatTranscript({
       "worklet";
       requestAnimationFrame(() => runOnJS(setLaidWidth)(next));
     })(columnWidth);
-  }, [columnWidth, laidWidth, end, pageSliding]);
+  }, [columnWidth, laidWidth, end]);
   // The chat opens on the newest rows that fill its first page, set in the render that first has
   // rows (any earlier row would mount only to leave). Once that page has drawn, the window grows a
   // few rows at a time to WINDOW_ROWS; earlier ones join as the reader asks for them.
@@ -872,9 +862,6 @@ export function ChatTranscript({
     const { width, height } = event.nativeEvent.layout;
     const previous = listSize.current;
     listSize.current = { width, height };
-    // The slide already follows the end marker. A queued scrollToEnd on a reversal can
-    // reach UIKit before the temporary space below that marker is removed.
-    if (reflow !== null) return;
     const resized =
       previous !== null &&
       (Math.abs(previous.height - height) > 1 || Math.abs(previous.width - width) > 1);
@@ -1464,35 +1451,20 @@ export function ChatTranscript({
   // A pinned turn holds its message still, wherever the reader is.
   const anchorIndex =
     pin.phase !== PIN_NONE && pinIndex >= 0 ? pinIndex + 1 : pinned ? endIndex : 1;
-  const followBottom = reflow !== null && pinned && pin.phase === PIN_NONE;
-  const remaining = useChatReflow(
-    end,
-    freeRows ? null : pageSlide,
-    tails,
-    scrollRef,
-    topClearance,
-    viewport.height,
-    pinned || pin.phase !== PIN_NONE ? anchorIndex - 1 : null,
-    followBottom ? { head: headRef, marker: markerRef } : null,
-  );
   const relayoutTailStyle = useAnimatedStyle(() => ({ height: end.relayoutTail.get() }));
-  // A sent bubble can trail beyond the narrower page during the push. Let the scroll
-  // view reach the window edge while its content keeps the measured column width.
-  const extra = pageSliding && pageSlide?.reflow?.open ? pageSlide.reflow.width : 0;
   const column = { width: laidWidth, alignSelf: "center" as const };
   return (
     <ChatThreadContext value={thread}>
       <ChatTranscriptContext value={value}>
         <ChatEndContext value={end}>
-          <ChatTailsContext value={{ register: registerTail, remaining }}>
+          <ChatTailsContext value={{ register: registerTail }}>
             <ChatScrollRefContext value={scrollRef}>
               <View style={styles.flex} onLayout={handleLayout}>
                 <Animated.View
                   style={[
                     styles.flex,
                     styles.clip,
-                    reach.frame,
-                    extra > 0 ? { marginRight: reach.frame.marginRight - extra } : null,
+                    readingWidth == null ? reach.frame : { width: readingWidth },
                     sendToTop ? fadeStyle : null,
                   ]}
                 >
@@ -1518,12 +1490,12 @@ export function ChatTranscript({
                     maintainVisibleContentPosition={{ minIndexForVisible: anchorIndex }}
                     contentContainerStyle={[
                       styles.content,
-                      reach.content,
+                      readingWidth == null ? reach.content : null,
                       { paddingTop: above + topClearance },
-                      lead > 0 || extra > 0
+                      readingWidth == null && lead > 0
                         ? {
                             paddingLeft: reach.content.paddingLeft - barReach.left,
-                            paddingRight: reach.content.paddingRight - barReach.right + extra,
+                            paddingRight: reach.content.paddingRight - barReach.right,
                           }
                         : null,
                       onScreen ? null : styles.opening,
@@ -1537,7 +1509,6 @@ export function ChatTranscript({
                     {shown.map(({ row, leaving }) => (
                       <ChatShell
                         key={row.key}
-                        style={row.kind === "user" || row.kind === "pending" ? trailing : null}
                         appear={arrival.arrived.has(row.key)}
                         // Cards, and steps of a group the reader hasn't folded, leave their room
                         // for the turn's next rows as they shut or shrink; steps folding for a

@@ -23,14 +23,11 @@ import Animated, {
   measure,
   ReduceMotion,
   runOnJS,
-  scrollTo,
-  type AnimatedRef,
   runOnUI,
   defineAnimation,
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedStyle,
-  useDerivedValue,
   useSharedValue,
   withDelay,
   withSpring,
@@ -42,7 +39,6 @@ import Animated, {
 
 import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
-import type { PageContentWidth } from "../navigation/shellChrome";
 import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
 import { useChatGround } from "./chatColors";
 import { swapFadeFrame, type SwapFadeState } from "./chatSwapFade";
@@ -254,120 +250,6 @@ function startRelayout(end: ChatEndState) {
   end.relayoutTail.value = RELAYOUT_TAIL;
 }
 
-interface RowShift {
-  readonly y: number;
-  readonly hidden: number;
-}
-
-export type ReflowRow = () => {
-  readonly top: number;
-  readonly from: number;
-  readonly delta: number;
-  readonly shift: SharedValue<RowShift>;
-} | null;
-
-// UIKit anchors the new layout once. Translate each row back by the part of its move still
-// ahead of the edge. Running Yoga and the scroll anchor every frame missed display links.
-function reflowRows(
-  rows: readonly ReflowRow[],
-  anchorIndex: number | null,
-  top: number,
-  height: number,
-) {
-  "worklet";
-  const boxes = rows
-    .map((row) => row())
-    .filter((box) => box !== null)
-    .sort((a, b) => a.top - b.top);
-  // The marker follows every row, a pinned message only those before it. Otherwise keep
-  // the first row below the bar. The order of registration need not be the order on screen.
-  let scroll = 0;
-  for (const [index, box] of boxes.entries()) {
-    if (anchorIndex === null ? box.top + box.from > top : index >= anchorIndex) break;
-    scroll += box.delta;
-  }
-  let anchor = scroll;
-  for (const box of boxes) {
-    const bottom = box.top + box.from;
-    const visible =
-      Math.max(bottom, bottom - anchor + box.delta) > -100 &&
-      Math.min(box.top, box.top - anchor) < height + 100;
-    box.shift.set(visible ? { y: anchor, hidden: Math.max(0, box.delta) } : { y: 0, hidden: 0 });
-    anchor -= box.delta;
-  }
-  return scroll;
-}
-
-export function useChatReflow(
-  end: ChatEndState,
-  page: PageContentWidth | null,
-  tails: readonly { readonly row: ReflowRow | undefined }[],
-  scrollRef: AnimatedRef<Animated.ScrollView>,
-  top: number,
-  height: number,
-  anchorIndex: number | null,
-  bottom: { head: AnimatedRef<View>; marker: AnimatedRef<View> } | null,
-) {
-  const reflow = page?.reflow;
-  const opening = page?.sliding ? (reflow?.open ?? null) : null;
-  const rows = tails.flatMap((tail) => (tail.row ? [tail.row] : []));
-  const moving = useSharedValue<boolean | null>(null);
-  const measuredOpen = useSharedValue<boolean | null>(null);
-  useAnimatedReaction(
-    () => opening,
-    (next, before) => {
-      if (next === before) return;
-      moving.set(next);
-      if (next !== null) {
-        // A short transcript rests against the bottom via flex-end. Extra scroll space
-        // would push it to the top even though there is no offset for UIKit to clamp.
-        if (!bottom) end.relayoutTail.set(RELAYOUT_TAIL);
-        const delta = reflowRows(rows, anchorIndex, top, height);
-        measuredOpen.set(next);
-        // UIKit can clamp a shrinking list and then apply the marker's move a second time.
-        // Read the new extent once, independent of the scroll offset and flex-end spacing.
-        if (bottom) {
-          const placeEnd = () => {
-            "worklet";
-            if (moving.get() !== next || end.dragging.get()) return;
-            const head = measure(bottom.head);
-            const marker = measure(bottom.marker);
-            if (!head || !marker) return;
-            const offset = top + marker.pageY - head.pageY - height;
-            scrollTo(scrollRef, 0, Math.max(0, offset) + end.insetBottom.get(), false);
-          };
-          // The native anchor runs during the commit. Both display links precede the
-          // staged spring, and the second also catches a late anchor adjustment.
-          requestAnimationFrame(() => {
-            placeEnd();
-            requestAnimationFrame(placeEnd);
-          });
-        }
-        // The first row of the oversized list can be well above the screen. Keep the first
-        // row the reader actually sees, once UIKit has applied its own anchor adjustment.
-        if (anchorIndex === null) {
-          const y = Math.max(0, end.scrollY.get() + delta);
-          requestAnimationFrame(() => {
-            if (moving.get() === next && !end.dragging.get()) scrollTo(scrollRef, 0, y, false);
-          });
-        }
-      } else {
-        requestAnimationFrame(() => {
-          if (moving.get() === null && end.settled.get()) end.relayoutTail.set(0);
-        });
-      }
-    },
-  );
-  // A drag moves the edge before React commits the opposite width. Keep using the
-  // last measurements until the new offsets and their direction are ready together.
-  return useDerivedValue(() => {
-    const open = measuredOpen.get();
-    if (reflow == null || (open !== reflow.open && opening === null) || open === null) return 0;
-    const p = Math.min(1, Math.max(0, reflow.edge.get() / reflow.width));
-    return open ? 1 - p : p;
-  });
-}
-
 function endRelayout(end: ChatEndState) {
   "worklet";
   end.settled.value = true;
@@ -379,8 +261,6 @@ const RELAYOUT_MS = 500;
 /** How long a fold's render may take to bring the width its chats were freed for. */
 const RELAYOUT_WAIT_MS = 1200;
 const COVERED_RELAYOUT_MS = 150;
-/** Longer than any sidebar slide, which ends by re-arming the relayout's usual wait. */
-const SLIDE_RELAYOUT_MS = 2000;
 // Kept per end, not per transcript: a chat that mounts again mid-relayout still settles.
 const relaying = new Map<ChatEndState, ReturnType<typeof setTimeout>>();
 // Rows rewrapping at a new width hold the posture cover until they hold their heights again.
@@ -391,15 +271,12 @@ export function isRelaying(end: ChatEndState): boolean {
   return relaying.has(end);
 }
 
-/** A settled posture can shorten the wait for a rewrap, but never for a sidebar slide. */
-export function keepRelaying(end: ChatEndState, wait: number | "slide" = RELAYOUT_MS) {
+/** A settled posture can shorten the wait for a rewrap. */
+export function keepRelaying(end: ChatEndState, wait: number = RELAYOUT_MS) {
   clearTimeout(relaying.get(end));
-  const ms =
-    wait === "slide"
-      ? SLIDE_RELAYOUT_MS
-      : settledUnderPostureCover(currentNativeLayoutMetrics())
-        ? Math.min(wait, COVERED_RELAYOUT_MS)
-        : wait;
+  const ms = settledUnderPostureCover(currentNativeLayoutMetrics())
+    ? Math.min(wait, COVERED_RELAYOUT_MS)
+    : wait;
   relayHold ??= holdPostureCover();
   relaying.set(
     end,
@@ -452,7 +329,7 @@ export function listChatEnd(end: ChatEndState): () => void {
 }
 
 /**
- * Called before a render that gives the chats a new width (the pinned sidebar folding): their
+ * Called before a render that gives the chats a new width: their
  * shells let go on the UI thread before that render commits, so it rewraps in one step.
  */
 export function prepareChatRelayout() {
@@ -472,8 +349,7 @@ export function takeChatRelayout(end: ChatEndState): boolean {
  * the unlisting.
  */
 export const ChatTailsContext = createContext<{
-  register: (motion: ChatShellMotion, row?: ReflowRow) => () => void;
-  remaining: Readonly<SharedValue<number>>;
+  register: (motion: ChatShellMotion) => () => void;
 } | null>(null);
 
 /**
@@ -684,29 +560,8 @@ export function ChatShell(props: {
   const queuedClaim = useSharedValue(0);
   const springs = useSharedValue(0);
   const firstLayout = useRef(true);
-  const shift = useSharedValue<RowShift>({ y: 0, hidden: 0 });
-  const [reflowRow] = useState<ReflowRow>(() => () => {
-    "worklet";
-    const from = motion.height.get();
-    if (target.get() === 0 || from === NOT_MEASURED || shown.get() === 0) return null;
-    const box = measure(contentRef);
-    if (box === null) return null;
-    const to = pixelCeil(box.height);
-    if (from !== to || goal.get() !== to) {
-      generation.set(generation.get() + 1);
-      if (end !== null) {
-        end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
-        releaseHold(motion, end);
-      }
-      queuedClaim.set(0);
-    }
-    content.set(to);
-    goal.set(to);
-    motion.height.set(to);
-    return { top: box.pageY, delta: to - from, from, shift };
-  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists this shell's hold with the transcript, which draws it after the end marker
-  useEffect(() => register?.(motion, reflowRow), [register, motion, reflowRow]);
+  useEffect(() => register?.(motion), [register, motion]);
   const chatSettled = end?.settled;
   const relayout = end?.relayout;
   // Once the chat has settled, a row that laid out free holds its height, so its changes spring.
@@ -748,14 +603,6 @@ export function ChatShell(props: {
       motion.height.set(NOT_MEASURED);
     },
   );
-
-  // The clip bottom follows the interpolated height. Counter-translate its contents by
-  // the hidden portion so the first line stays on the row and the glyphs never scale.
-  const slide = tails?.remaining;
-  const hiddenBySlide = useDerivedValue(() => shift.get().hidden * (slide?.get() ?? 0));
-  const rise = useDerivedValue(() => (shift.get().y - shift.get().hidden) * (slide?.get() ?? 0));
-  const move = useAnimatedStyle(() => ({ transform: [{ translateY: rise.get() }] }));
-  const reveal = useAnimatedStyle(() => ({ transform: [{ translateY: hiddenBySlide.get() }] }));
 
   const settle = (natural: number, isOpen: boolean) => {
     "worklet";
@@ -907,7 +754,7 @@ export function ChatShell(props: {
   });
   const edge = useAnimatedStyle(() => {
     const height = motion.height.get();
-    const hidden = height === NOT_MEASURED ? 0 : content.get() - height + hiddenBySlide.get();
+    const hidden = height === NOT_MEASURED ? 0 : content.get() - height;
     return { opacity: Math.min(1, Math.max(0, hidden / SOFT_EDGE)) };
   });
   const page = useChatGround().rgb;
@@ -920,8 +767,8 @@ export function ChatShell(props: {
   );
   return (
     <Animated.View collapsable={false} style={props.style}>
-      <Animated.View collapsable={false} style={[styles.clip, clip, move]}>
-        <Animated.View ref={contentRef} style={[free, reveal]} onLayout={handleLayout}>
+      <Animated.View collapsable={false} style={[styles.clip, clip]}>
+        <Animated.View ref={contentRef} style={free} onLayout={handleLayout}>
           <ChatShellSwapContext value={{ remeasure, springs }}>
             {props.children}
           </ChatShellSwapContext>

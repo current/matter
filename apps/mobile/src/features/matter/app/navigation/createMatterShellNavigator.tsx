@@ -281,7 +281,6 @@ function MatterShellNavigator({
   const foldReduced = drawer.reducedMotion;
   const fold = (next: boolean) => {
     if (next === folds.get(foldPosture)) return;
-    if (!foldReduced) prepareSidebarTransition();
     // On the flat Duo the sidebar slides over the page, which the keyboard would cover it with.
     if (!next && KeyboardController.isVisible()) void KeyboardController.dismiss();
     if (foldReduced) prepareChatRelayout();
@@ -309,7 +308,6 @@ function MatterShellNavigator({
     }
     const current = currentFold.current;
     if (open !== folds.get(current.foldPosture)) return;
-    if (start === "tap" && !current.foldReduced) prepareSidebarTransition();
     if (open && KeyboardController.isVisible()) void KeyboardController.dismiss();
     if (current.foldReduced) prepareChatRelayout();
     folds.set(current.foldPosture, !open, start, uiToken);

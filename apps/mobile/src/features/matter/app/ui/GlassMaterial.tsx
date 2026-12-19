@@ -25,11 +25,13 @@ export function useGlassPlatter(): string {
 export function GlassLayer(props: {
   readonly children?: ReactNode;
   readonly radius: number;
+  readonly lightTint?: number;
   /** Clips the content to the corners; the shadow stays outside. */
   readonly clip?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const glass = useGlassEffect();
+  const light = useColorScheme() === "light";
   return (
     <View style={props.style}>
       <View
@@ -39,6 +41,18 @@ export function GlassLayer(props: {
         style={StyleSheet.absoluteFill}
       >
         <GlassSurface radius={props.radius} style={StyleSheet.absoluteFill} />
+        {light && props.lightTint && glass.ready ? (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                borderRadius: props.radius,
+                borderCurve: "continuous",
+                backgroundColor: `rgba(255, 255, 255, ${props.lightTint})`,
+              },
+            ]}
+          />
+        ) : null}
       </View>
       {props.clip ? (
         // Shrinks with a layer given less height than its content, so a list inside scrolls.

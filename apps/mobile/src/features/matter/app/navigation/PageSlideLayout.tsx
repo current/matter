@@ -8,8 +8,7 @@ import { PageContentWidthContext } from "./shellChrome";
 /**
  * Every page beside the pinned sidebar, as its stack's `screenLayout`. While the sidebar's width
  * slides, the page's content takes its new width as the slide starts, so it lays out once, and its
- * leading edge rides the sidebar's both ways, as Grok's page does; what trails (a sent message,
- * `usePageSlideTrailing`) keeps its end on the window's, so nothing jumps when the slide ends.
+ * leading edge rides the sidebar. The transcript owns a separate fixed reading width.
  */
 export function pageSlideLayout({ children }: { readonly children: ReactElement }) {
   return <PageSlideLayout>{children}</PageSlideLayout>;
@@ -22,7 +21,9 @@ function PageSlideLayout({ children }: { readonly children: ReactElement }) {
     transform: [{ translateX: edge?.get() ?? 0 }],
   }));
   return (
-    <Animated.View style={[styles.fill, edge ? styles.clip : null]}>
+    <Animated.View
+      style={[styles.fill, edge && slide ? [styles.clip, { width: slide.shellWidth }] : null]}
+    >
       <Animated.View
         style={[
           styles.fill,
@@ -53,20 +54,6 @@ export function usePageSlideShift(maxWidth: number) {
     if (element >= width) return 0;
     return Math.max((visible.get() - width) / 2, -(width - element) / 2);
   });
-}
-
-/**
- * The shift that keeps a trailing element (a sent message) on the window's end while the sidebar's
- * width slides and the rest of the content rides its edge.
- */
-export function usePageSlideTrailing() {
-  const slide = use(PageContentWidthContext);
-  const sliding = slide?.sliding === true;
-  const width = slide?.width ?? 0;
-  const visible = slide?.visible;
-  return useAnimatedStyle(() => ({
-    transform: [{ translateX: sliding && visible !== undefined ? visible.get() - width : 0 }],
-  }));
 }
 
 /**
