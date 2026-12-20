@@ -275,7 +275,13 @@ it.effect(
           runId: RunId.make("active"),
           revision: 1,
         };
-        expect(yield* confirm!(created[2]?.effect?.input, reviewed, bot)).toBe("Memory saved.");
+        expect(
+          yield* confirm!(created[2]?.effect?.input, reviewed, bot, {
+            action: "confirm",
+            expectedRevision: reviewed.revision,
+            actionId: "save-memory",
+          }),
+        ).toBe("Memory saved.");
         expect((yield* store.readMemory(bot.id, "MEMORY.md")).content).toContain("outside claim");
         enabled = false;
         expect(yield* read).toMatchObject({ code: "provider_unavailable" });

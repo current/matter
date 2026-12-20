@@ -175,11 +175,22 @@ function offeredToolClauses(
     trigger !== "created" &&
     (hasPrefix(offered, "matter_bot_gmail_") ||
       hasPrefix(offered, "matter_bot_email_") ||
-      hasPrefix(offered, "matter_bot_calendar_"))
+      hasPrefix(offered, "matter_bot_calendar_") ||
+      hasPrefix(offered, "matter_bot_connector_"))
   ) {
     clauses.push(BOT_CONNECTIONS_CLAUSE);
     if (offered.has("matter_bot_gmail_accounts"))
       clauses.push("Check matter_bot_gmail_accounts for Gmail.");
+    if (offered.has("matter_bot_calendar_list"))
+      clauses.push("Check matter_bot_calendar_list for shared calendars and their IDs.");
+    clauses.push(
+      "Use the granted account tools first. If a tool returns an approval or draft card, end the turn and wait for the card result. Never retry through another connector or claim the action succeeded.",
+    );
+  }
+  if (offered.has("matter_bot_secret_request")) {
+    clauses.push(
+      "For an API connection credential, use matter_bot_secret_request with the destination and action only. The owner enters the credential on the card. Never ask for it in chat.",
+    );
   }
 
   const outboundChannels: Array<string> = [];

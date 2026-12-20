@@ -1542,7 +1542,7 @@ export const buildMessages = (sample: Sample) => {
   // ClaudeAdapterV2 sends a turn's app context as blocks ahead of the prompt.
   const bot = testCase.setup.matterBotTurn;
   if (bot) {
-    for (const entry of guidanceEntries("matter_bot_eval", roleSections(bot)))
+    for (const entry of guidanceEntries("matter_bot_eval", roleSections(bot).join("\n"), []))
       push("user", text(`<external_${entry.key}>${entry.text}</external_${entry.key}>`));
   }
   if (testCase.prompt !== "")

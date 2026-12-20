@@ -16,7 +16,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { vi } from "vite-plus/test";
 import { ServerSecretStore } from "../../../auth/ServerSecretStore.ts";
-import { decision, makeGate } from "./botToolGate.ts";
+import { decision, makeGate, makeRunProvenance } from "./botToolGate.ts";
 import { googleTools, googleCall, makeGoogle } from "./googleOAuthConnector.ts";
 import { catalog, scopeTool, prefix } from "./lazyToolCatalog.ts";
 
@@ -82,6 +82,10 @@ it.effect(
         concurrency: "unbounded",
       });
       assert.equal(claims.filter(Boolean).length, 1);
+      const provenance = yield* makeRunProvenance;
+      yield* provenance.taint("guest");
+      assert.equal((yield* gate.policy({ ...call, run: "guest" })).action, "ask");
+      assert.equal((yield* gate.lookup(second))?.state, "executing");
       const restarted = yield* makeGate;
       assert.equal((yield* restarted.lookup(second))?.state, "uncertain");
       assert.isTrue(yield* Effect.isFailure(restarted.execute(call, second, invoke, never)));

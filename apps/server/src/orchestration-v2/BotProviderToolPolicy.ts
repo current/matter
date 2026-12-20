@@ -124,6 +124,7 @@ export function resolveBotProviderToolPolicy(
         "matter_bot_routine_create",
         "matter_bot_card_read",
         "matter_bot_card_update",
+        "matter_bot_secret_request",
         "request_secret",
         "schedule_task",
         "list_scheduled_tasks",

@@ -19,7 +19,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
-import { makeGate } from "./connectors/botToolGate.ts";
+import { makeRunProvenance } from "./connectors/botToolGate.ts";
 import { outsideChannel } from "../../orchestration-v2/BotProviderToolPolicy.ts";
 import { botIdentityInstruction, buildBotTurnTail } from "./botSystemPrompt.ts";
 import * as Store from "./MatterBotStore.ts";
@@ -46,7 +46,7 @@ export const roleSections = (bot: {
   readonly description?: string;
 }) => [clip(botIdentityInstruction(bot), 2200)];
 
-function guidanceEntries(key: string, prefix: string, sections: readonly string[]) {
+export function guidanceEntries(key: string, prefix: string, sections: readonly string[]) {
   const wrap = (text: string) => `<matter_bot>\n${text}\n</matter_bot>`;
   const limit = CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES - Buffer.byteLength(wrap(""));
   // Changing the size of the tail must never repack the stable prefix.
@@ -210,9 +210,9 @@ export const makeTurnContext = Effect.gen(function* () {
     const outside = outsideChannel(origin);
     const personal = !binding.discussion && !outside;
     if (sql && (outside || run?.outsideInput || run?.trigger === "webhook" || run?.botPeer)) {
-      yield* makeGate.pipe(
+      yield* makeRunProvenance.pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
-        Effect.flatMap((gate) => gate.taint(runId)),
+        Effect.flatMap((provenance) => provenance.taint(runId)),
         Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })),
       );
     }

@@ -114,9 +114,8 @@ export const toolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_gmail_send", {
     ...shared,
-    description: `Put a Gmail email in front of the user when they ask you to write or send one, including when they want to see or approve it first: it posts the email as a draft card in your chat and sends nothing. The user edits it if they like and sends it from the card.${NO_CONFIRM} End your turn after calling it. ${reply}`,
+    description: `Put a Gmail email in front of the user when they ask you to write or send one, including when they want to see or approve it first. The host normally posts an editable draft card. A saved permission can send immediately. Check the returned status.${NO_CONFIRM} End your turn after calling it. ${reply}`,
     parameters: message,
-    // `draft_card` is the answer now; the other statuses are from older hosts.
     success: Schema.Struct({
       status: Schema.Literals([
         "pending",

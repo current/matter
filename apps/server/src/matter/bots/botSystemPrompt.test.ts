@@ -1,3 +1,4 @@
+import { botToolDisposition } from "@t3tools/provider-core/server/botPolicy";
 import { resolveBotProviderToolPolicy } from "../../orchestration-v2/BotProviderToolPolicy.ts";
 import { ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -54,7 +55,20 @@ describe("botSystemPrompt", () => {
             mode === "created" ? ["matter_bot_ask", "matter_bot_update"] : ["matter_bot_ask"],
         });
       }
+      const normal = resolveBotProviderToolPolicy(bot, "normal");
+      expect(
+        botToolDisposition(
+          { sessionProfile: "bot", botToolPolicy: normal },
+          "matter_bot_secret_request",
+        ),
+      ).toBe("allow");
       const room = resolveBotProviderToolPolicy(bot, "discussion", ["matter_bot_connector_read"]);
+      expect(
+        botToolDisposition(
+          { sessionProfile: "bot", botToolPolicy: room },
+          "matter_bot_secret_request",
+        ),
+      ).toBe("deny");
       expect(room.nativeCodingTools).toBe(false);
       expect(
         room.matterTools.some((name) =>
@@ -119,6 +133,10 @@ describe("botSystemPrompt", () => {
     const prompt = buildBotSystemPrompt({ bot: fullBot, rememberOffered: true });
     expect(prompt).toContain("matter_bot_remember");
     expect(prompt).toContain("matter_bot_desktop");
+    expect(prompt).toContain("matter_bot_gmail_accounts");
+    expect(prompt).toContain("matter_bot_calendar_list");
+    expect(prompt).toContain("wait for the card result");
+    expect(prompt).toContain("matter_bot_secret_request");
     expect(prompt).toContain("Granted external channels: Bot Email, Slack, and phone calls.");
     expect(prompt).toContain("matter_room_*");
     expect(prompt).toContain("A bot and a subagent are different.");
@@ -134,6 +152,7 @@ describe("botSystemPrompt", () => {
     expect(discussionPrompt).not.toContain("matter_bot_memory_search");
     const projectRoom = buildBotSystemPrompt({ bot: fullBot, trigger: "discussion" });
     expect(projectRoom).toContain("matter_room_");
+    expect(projectRoom).not.toContain("matter_bot_secret_request");
     expect(projectRoom).not.toMatch(/matter_bot_(ask|show|artifact|remember)|subagent|AGENTS.md/);
 
     const createdPrompt = buildBotSystemPrompt({ bot: baseBot, trigger: "created" });

@@ -86,6 +86,7 @@ it.effect(
         "t3_worktree_list",
         "matter_bot_ask",
         "matter_bot_show",
+        "matter_bot_secret_request",
         "matter_bot_artifact_update",
         "matter_bot_memory_search",
         "matter_bot_attach_file",
@@ -199,7 +200,14 @@ it.effect("limits introductions and check-ins at discovery, direct calls and def
       browserToolsAvailable: false,
       botToolPolicy: {
         nativeCodingTools: false,
-        matterTools: ["matter_bot_ask", "matter_bot_update", "matter_bot_scratchpad_add"],
+        matterTools: [
+          "matter_bot_ask",
+          "matter_bot_update",
+          "matter_bot_scratchpad_add",
+          "matter_bot_secret_request",
+          "matter_bot_gmail_search",
+          "matter_bot_calendar_list",
+        ],
       },
     };
     yield* sessions.set(config);
@@ -214,13 +222,18 @@ it.effect("limits introductions and check-ins at discovery, direct calls and def
       expect(yield* allowed("matter_bot_ask", method)).toBe(true);
       expect(yield* allowed("matter_bot_update", method)).toBe(false);
       expect(yield* allowed("matter_bot_scratchpad_add", method)).toBe(false);
+      expect(yield* allowed("matter_bot_secret_request", method)).toBe(false);
     }
     expect(yield* allowed("tool_call", "tools/call", "matter_bot_update")).toBe(false);
     restriction = "created";
     expect(yield* allowed("matter_bot_update")).toBe(true);
     expect(yield* allowed("matter_bot_ask")).toBe(true);
     expect(yield* allowed("matter_bot_scratchpad_add")).toBe(false);
+    expect(yield* allowed("matter_bot_secret_request")).toBe(false);
     restriction = undefined;
+    expect(yield* allowed("matter_bot_secret_request")).toBe(true);
+    expect(yield* allowed("matter_bot_gmail_search")).toBe(true);
+    expect(yield* allowed("tool_call", "tools/call", "matter_bot_calendar_list")).toBe(true);
     expect(yield* allowed("matter_bot_scratchpad_add")).toBe(true);
     for (const method of ["tools/list", "tools/call"]) {
       expect(yield* allowed("matter_bot_show", method)).toBe(false);

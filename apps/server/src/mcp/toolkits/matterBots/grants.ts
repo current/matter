@@ -181,11 +181,10 @@ export const check = Effect.gen(function* () {
       return discussionAllows(scope, bot, name);
     }
     if (method !== "tools/call") return true;
+    // Gmail and Calendar mark outside results in the connector gate after the read succeeds.
     if (
       thread.sessionProfile === "bot" &&
-      /^(?:preview_|matter_bot_(?:gmail_|calendar_|email_|desktop|assignment_status)|matter_room_read)/.test(
-        name,
-      )
+      /^(?:preview_|matter_bot_(?:email_|desktop|assignment_status)|matter_room_read)/.test(name)
     ) {
       if (yield* bots.outsideContent(thread.threadId).pipe(Effect.isFailure)) return false;
     }

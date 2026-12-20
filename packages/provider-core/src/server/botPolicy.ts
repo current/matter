@@ -24,7 +24,7 @@ export function botPrompt(policy: BotProfile, session?: BotProfile): string | un
 
 // Only apply this to the authenticated host server. Pi embeds the same expression in its extension.
 export const HOST_MANAGED_BOT_TOOL =
-  /^matter_(?:bot_(?:remember|memory_(?:search|read)|scratchpad_(?:list|add|update|remove)|ask|show|update|connector_[\w-]+|artifact_\w+)|artifact_\w+)$/;
+  /^matter_(?:bot_(?:remember|memory_(?:search|read)|scratchpad_(?:list|add|update|remove)|ask|show|update|secret_request|connector_[\w-]+|artifact_\w+)|artifact_\w+)$/;
 
 export function hostManagedBotTool(name: string): boolean {
   return HOST_MANAGED_BOT_TOOL.test(name);

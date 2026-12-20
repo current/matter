@@ -1,5 +1,5 @@
 import { outsideChannel } from "../../orchestration-v2/BotProviderToolPolicy.ts";
-import { makeGate } from "./connectors/botToolGate.ts";
+import { makeRunProvenance } from "./connectors/botToolGate.ts";
 import { makeScratchpad, makeDailyCheckIn } from "./turns/dailyCheckIn.ts";
 import * as Schedule from "effect/Schedule";
 import { botIntroPrompt, dispatchHiddenBotTurn, isDailyCheckIn } from "./turns/hiddenTurns.ts";
@@ -166,7 +166,7 @@ const make = Effect.gen(function* () {
   const events = yield* EventSink.EventSinkV2;
   const folders = yield* Folders.ManagedProjectFolders;
   const sql = yield* SqlClient.SqlClient;
-  const toolGate = yield* makeGate.pipe(Effect.orDie);
+  const provenance = yield* makeRunProvenance.pipe(Effect.orDie);
   const mainLock = yield* Semaphore.make(1);
   const enabled = addons.isEnabled("matter-bots");
   const requireEnabled = enabled.pipe(
@@ -961,10 +961,10 @@ const make = Effect.gen(function* () {
     assignments: Effect.succeed(assignments),
     reminders: Effect.succeed(reminders),
     scratchpad: Effect.succeed(scratchpad),
-    hasOutsideContent: toolGate.tainted,
+    hasOutsideContent: provenance.tainted,
     outsideContent: Effect.fn("MatterBotService.outsideContent")(function* (threadId: ThreadId) {
       const shell = yield* threads.getThreadShell(threadId);
-      if (shell?.activeRunId) yield* toolGate.taint(shell.activeRunId);
+      if (shell?.activeRunId) yield* provenance.taint(shell.activeRunId);
     }),
     botTurnRestriction: Effect.fn("MatterBotService.botTurnRestriction")(function* (
       threadId: ThreadId,

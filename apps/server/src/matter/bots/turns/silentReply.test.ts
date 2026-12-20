@@ -1,6 +1,7 @@
 import { ProviderDriverKind, RunId, ThreadId } from "@t3tools/contracts";
 import type { ProviderAdapterEvent } from "@t3tools/provider-core/server/ProviderAdapter";
 import { describe, expect, it } from "@effect/vitest";
+import { botReply } from "./botReply.ts";
 import {
   streamingBotReply,
   emptyBotReply,
@@ -291,6 +292,33 @@ it("strips ordinary replies on both provider paths and preserves visible work", 
       } as ProviderAdapterEvent);
     expect(turn.finish()).toEqual(tool ? [] : [event("Nothing new to add.")]);
   }
+});
+it("keeps a connector approval visible when the bot ends with NO_RESPONSE", () => {
+  const id = RunId.make("run");
+  const card = {
+    type: "turn_item.updated",
+    turnItem: {
+      id: "approval",
+      type: "dynamic_tool",
+      status: "completed",
+      runId: id,
+      toolName: "mcp__t3-code__matter_bot_connector_search-Notes__abc123",
+      output: { matterCard: { kind: "confirm", cardId: "mbc_123456789abc", revision: 1 } },
+    },
+  } as ProviderAdapterEvent;
+  const silent = {
+    type: "turn_item.updated",
+    turnItem: { type: "assistant_message", runId: id, text: NO_RESPONSE, streaming: false },
+  } as ProviderAdapterEvent;
+  const routine = botReply({ id, trigger: "routine" })!;
+  expect(routine.hold(card)).toBe(false);
+  expect(routine.hold(silent)).toBe(true);
+  expect(routine.finish()).toEqual([]);
+  expect(routine.report()).toEqual({ marksUnread: true, reportedCardIds: ["approval"] });
+  const chat = streamingBotReply({ id });
+  expect(chat.accept(card)).toBe(card);
+  expect(chat.accept(silent)).toBeUndefined();
+  expect(chat.finish()).toEqual([]);
 });
 it("requires an answer to directed asks and allows only confirmed peer updates to pass in messages mode", () => {
   const id = RunId.make("run");

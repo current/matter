@@ -85,9 +85,23 @@ const pendingResult = (card: MatterBotCard) => ({
   matterCard: { cardId: card.id, kind: card.kind, revision: card.revision },
 });
 const denied = () => new MatterBotError({ reason: "forbidden" });
-export const makeGate = Effect.gen(function* () {
+export const makeRunProvenance = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_effects (key TEXT PRIMARY KEY)`;
+  const mark = (key: string) => sql`INSERT OR IGNORE INTO matter_bot_effects(key) VALUES(${key})`;
+  const has = (key: string) =>
+    sql`SELECT 1 FROM matter_bot_effects WHERE key=${key}`.pipe(
+      Effect.map((rows) => !!rows.length),
+    );
+  const tainted = (run: string) => has("external:" + run);
+  const taint = (run: string) => mark("external:" + run);
+  return { mark, has, taint, tainted };
+});
+
+// Recovery belongs to the card service's single gate, never to per-turn provenance writes.
+export const makeGate = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const { mark, has, taint, tainted } = yield* makeRunProvenance;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connector_effects (key TEXT PRIMARY KEY,state TEXT NOT NULL,card_id TEXT UNIQUE,result TEXT)`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connector_rules (bot TEXT,server TEXT,tool TEXT,site TEXT,binding TEXT,policy TEXT NOT NULL,PRIMARY KEY(bot,server,tool,site,binding))`;
   yield* sql`UPDATE matter_bot_connector_effects SET state='uncertain' WHERE state='executing'`;
@@ -103,12 +117,6 @@ export const makeGate = Effect.gen(function* () {
     current.counts.set(base, index + 1);
     return index ? hashToolInput({ base, index }) : base;
   }
-  const mark = (key: string) => sql`INSERT OR IGNORE INTO matter_bot_effects(key) VALUES(${key})`;
-  const has = (key: string) =>
-    sql`SELECT 1 FROM matter_bot_effects WHERE key=${key}`.pipe(
-      Effect.map((rows) => !!rows.length),
-    );
-  const tainted = (run: string) => has("external:" + run);
   const saveRule = (
     bot: string,
     server: string,
@@ -211,7 +219,7 @@ export const makeGate = Effect.gen(function* () {
     yield* sql.withTransaction(
       Effect.gen(function* () {
         if (!failed) yield* mark(trust);
-        if (outsideResult(entry, response)) yield* mark("external:" + run);
+        if (outsideResult(entry, response)) yield* taint(run);
         if (tracked) yield* finish(key, failed ? "failed" : "completed", response);
       }),
     );
