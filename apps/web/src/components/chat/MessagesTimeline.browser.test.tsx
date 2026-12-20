@@ -38,6 +38,7 @@ import "~/index.css";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
+import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { observeResize } from "~/lib/observeResize";
 import { findAssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
@@ -617,7 +618,7 @@ describe("MessagesTimeline work rows", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it.each(["delegated", "legacy", "missing"] as const)(
+  it.each(["delegated", "remote", "legacy", "missing", "batch"] as const)(
     "uses the reported task for %s completion notifications",
     async (source) => {
       setup();
@@ -648,9 +649,15 @@ describe("MessagesTimeline work rows", () => {
         completedAt: now,
         updatedAt: now,
       });
+      const remoteChild = {
+        environmentId: EnvironmentId.make("cloud-1"),
+        threadId: ThreadId.make("remote-child"),
+        label: "Cloud 1",
+      };
       const tasks = [
         task("original", "interrupted", "Old interrupted progress"),
         task("continued", "completed", "Final implementation report"),
+        { ...task("remote", "completed", "Remote report"), childThreadId: null, remoteChild },
         task(
           "follow-up",
           "completed",
@@ -662,6 +669,15 @@ describe("MessagesTimeline work rows", () => {
           projection: { ...makeThreadProjectionFixture(), subagents: tasks },
         }) as never,
       );
+      if (source === "remote") {
+        const { innerWidth, innerHeight } = window;
+        const previous = useRightPanelStore.getState();
+        onTestFinished(() => {
+          useRightPanelStore.setState(previous);
+          return page.viewport(innerWidth, innerHeight);
+        });
+        await page.viewport(1280, 800);
+      }
       const onOpenThread = vi.fn();
       await using screen = await renderTimeline(
         (source === "delegated" ? ["continued", "follow-up"] : [source]).map((id) =>
@@ -674,7 +690,16 @@ describe("MessagesTimeline work rows", () => {
               source:
                 source === "legacy"
                   ? { kind: "subagent", childThreadId }
-                  : { kind: "delegated_task", childThreadId, taskIds: [NodeId.make(id)] },
+                  : {
+                      kind: "delegated_task",
+                      ...(source === "remote" || source === "batch" || id === "continued"
+                        ? {}
+                        : { childThreadId }),
+                      taskIds:
+                        source === "batch"
+                          ? [NodeId.make("continued"), NodeId.make("remote")]
+                          : [NodeId.make(id)],
+                    },
               outcome: "completed",
               summary: "Notification fallback",
             }),
@@ -690,6 +715,25 @@ describe("MessagesTimeline work rows", () => {
         await click(screen.buttons("Open Simplify delivery")[0]!);
         // A subagent's card says how it was clicked, so it opens beside the thread or in its place.
         expect(onOpenThread).toHaveBeenCalledWith(childThreadId, undefined, "primary");
+        await act(async () => {
+          screen
+            .buttons("Open Simplify delivery")[0]!
+            .dispatchEvent(new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+        });
+        expect(onOpenThread).toHaveBeenLastCalledWith(childThreadId, undefined, "alternate");
+      } else if (source === "remote") {
+        await click(screen.buttons("Open Simplify delivery")[0]!);
+        expect(
+          selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, {
+            environmentId: ENVIRONMENT_ID,
+            threadId: ThreadId.make("thread-1"),
+          }),
+        ).toMatchObject({
+          kind: "linked-thread",
+          ...remoteChild,
+          viaEnvironmentId: ENVIRONMENT_ID,
+        });
+        expect(onOpenThread).not.toHaveBeenCalled();
       } else if (source === "legacy") {
         expect(screen.text()).toContain("Old interrupted progress");
       } else {

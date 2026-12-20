@@ -1,3 +1,7 @@
+import {
+  notificationSubagent,
+  notificationChildThreadId,
+} from "@t3tools/client-runtime/state/thread-execution";
 import { matterSubagentDriver } from "./matterThreadRibbon.logic";
 import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
 import { textDirection } from "~/textDirection";
@@ -408,8 +412,7 @@ const NOTIFICATION_OUTCOME_LABEL: Record<OrchestrationV2Notification["outcome"],
 
 export function SubagentNotificationLink(props: {
   readonly parentRef: ScopedThreadRef;
-  readonly childThreadId: ThreadId;
-  readonly taskIds?: ReadonlyArray<NodeId> | undefined;
+  readonly source: OrchestrationV2Notification["source"];
   readonly outcome: OrchestrationV2Notification["outcome"];
   readonly createdAt: string;
   readonly timestampFormat: TimestampFormat;
@@ -422,17 +425,13 @@ export function SubagentNotificationLink(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  // Follow-up tasks share a child conversation; this notice reports a particular task result.
   const agent = useAtomValue(
     environmentThreadDetails.threadAtom(props.parentRef),
-    (thread) =>
-      thread?.projection.subagents.find((agent) =>
-        props.taskIds === undefined
-          ? agent.childThreadId === props.childThreadId
-          : props.taskIds.includes(agent.id),
-      ) ?? null,
+    (thread) => thread && notificationSubagent(props.source, thread.projection.subagents),
   );
-  if (agent === null) return props.fallback;
+  if (!agent) return props.fallback;
+  const childThreadId = agent.childThreadId ?? notificationChildThreadId(props.source) ?? null;
+  if (childThreadId === null && !agent.remoteChild) return props.fallback;
   const resumed =
     NOTIFICATION_OUTCOME_STATUS[props.outcome] !== null &&
     subagentResumedSince(agent, props.createdAt);
@@ -449,7 +448,8 @@ export function SubagentNotificationLink(props: {
       progress={agent.progress}
       startedAt={agent.startedAt}
       completedAt={agent.completedAt}
-      threadId={props.childThreadId}
+      threadId={childThreadId}
+      remote={agent.remoteChild}
       onOpenThread={props.onOpenThread}
       {...(resumed
         ? {}

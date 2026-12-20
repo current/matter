@@ -1214,6 +1214,20 @@ export function presentProviderGoal(
   };
 }
 
+// Follow-ups can share a child thread. Match the reported task, never an arbitrary member of a batch.
+export function notificationSubagent(
+  source: OrchestrationV2NotificationSource,
+  agents: OrchestrationV2ThreadProjection["subagents"],
+) {
+  if (source.kind === "delegated_task" && source.taskIds.length === 1) {
+    return agents.find((agent) => agent.id === source.taskIds[0]);
+  }
+  if (source.kind === "subagent" && source.childThreadId !== undefined) {
+    return agents.find((agent) => agent.childThreadId === source.childThreadId);
+  }
+  return undefined;
+}
+
 export function notificationChildThreadId(
   source: OrchestrationV2NotificationSource,
 ): ThreadId | undefined {

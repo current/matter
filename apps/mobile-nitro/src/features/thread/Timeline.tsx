@@ -8,7 +8,10 @@ import {
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
 import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
-import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
+import {
+  notificationChildThreadId,
+  notificationSubagent,
+} from "@t3tools/client-runtime/state/thread-execution";
 import {
   type SubagentThreadTarget,
   subagentThreadTarget,
@@ -871,6 +874,7 @@ const UserMessage = memo(function UserMessage(props: {
   );
 });
 
+const noNotificationThread = Atom.make(null);
 const noStreamingText = Atom.make<string | null>(null);
 
 const AssistantMessage = memo(function AssistantMessage(props: {
@@ -1526,6 +1530,16 @@ const WorkRow = memo(function WorkRow(props: {
   );
   const mcpSignIn = useMcpSignIn(threadRef.environmentId, item);
   const openAgentThread = useOpenAgentThread();
+  const agent = useAtomValue(
+    item.type === "notification" && item.source.kind === "delegated_task"
+      ? environmentThreadDetails.threadAtom(threadRef)
+      : noNotificationThread,
+    (thread) =>
+      thread && item.type === "notification"
+        ? notificationSubagent(item.source, thread.projection.subagents)
+        : undefined,
+  );
+  const reach = useLinkedThreadReach(threadRef.environmentId, agent ? [agent] : []);
   if (item.type === "error" && item.status === "failed") return <ErrorRow row={row} />;
   const workEntry =
     liveReasoningText !== null && liveReasoningText !== row.workEntry.detail
@@ -1542,6 +1556,11 @@ const WorkRow = memo(function WorkRow(props: {
   // A finished agent's notice opens that agent's thread instead of expanding.
   const notifiedThreadId =
     item.type === "notification" ? notificationChildThreadId(item.source) : undefined;
+  const notifiedTarget = agent
+    ? subagentThreadTarget(agent, threadRef.environmentId, reach.ownConnection, reach.isLinked)
+    : notifiedThreadId === undefined
+      ? null
+      : { environmentId: threadRef.environmentId, threadId: notifiedThreadId };
   const answer = workEntry.questionAnswer;
   const answerPreview = answer
     ? getQuestionAnswerHistory(answer, userInputRequestQuestions(item), m).preview
@@ -1563,15 +1582,16 @@ const WorkRow = memo(function WorkRow(props: {
   const tone = usageLimit ? theme.warningForeground : destructive ? theme.closed : undefined;
   // A sign-in notice opens its sheet instead; signed in or turned off, it is an ordinary row again.
   const opensMcpSignIn = mcpSignIn !== null && !mcpSignIn.signedIn && !mcpSignIn.turnedOff;
-  const canExpand = row.canExpand && notifiedThreadId === undefined && !opensMcpSignIn;
+  const canExpand = row.canExpand && notifiedTarget === null && !opensMcpSignIn;
   const header = (
     <Pressable
       onPress={() => {
-        if (notifiedThreadId !== undefined) {
-          const target = { environmentId: threadRef.environmentId, threadId: notifiedThreadId };
+        if (notifiedTarget) {
           openAgentThread(
-            target,
-            appAtomRegistry.get(environmentThreadShells.threadShellAtom(target))?.title ?? "",
+            notifiedTarget,
+            appAtomRegistry.get(environmentThreadShells.threadShellAtom(notifiedTarget))?.title ??
+              agent?.title ??
+              "",
           );
         } else if (opensMcpSignIn) mcpSignIn.open();
         else if (canExpand) toggleRow(row.id, row.groupStandIn?.groupId);
