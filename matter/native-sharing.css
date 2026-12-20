@@ -266,7 +266,7 @@ html[data-matter-native] [data-matter-guest-access-option]:has([data-slot="radio
 }
 html[data-matter-native]
   [data-matter-guest-access-option]:has([data-slot="radio"][data-disabled])
-  span:not([data-matter-guest-plan-warning]) {
+  span {
   color: inherit;
 }
 html[data-matter-native] [data-matter-guest-access-option]:has([data-slot="radio"]:focus-visible) {

@@ -143,9 +143,10 @@
       "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
     },
     "apps/mobile-nitro": {
+      // Nitro UI loads these bundler plugins by path from app.json.
+      "entry": ["src/index.tsx!", "bundler/matterRebrand.ts", "bundler/stripImportMetaEnv.ts"],
       // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
-      // Nitro UI loads the bundler plugin by its path in app.json.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
+      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx"],
     },
     "apps/mobile": {
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.

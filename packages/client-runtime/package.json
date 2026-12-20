@@ -416,10 +416,6 @@
       "types": "./src/matter/delegationSettings.ts",
       "default": "./src/matter/delegationSettings.ts"
     },
-    "./matter/guest-plan-warning": {
-      "types": "./src/matter/guestPlanWarning.ts",
-      "default": "./src/matter/guestPlanWarning.ts"
-    },
     "./matter/limit-band": {
       "types": "./src/matter/limitBand.ts",
       "default": "./src/matter/limitBand.ts"
