@@ -216,6 +216,7 @@ function parseHostedThreadLinkPath(path: string): ThreadLink | null {
 
 // First path segments the web app or its server serve as something other than `/$env/$thread`.
 const NON_THREAD_SEGMENTS = new Set([
+  "a",
   "api",
   "assets",
   "attachments",

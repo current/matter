@@ -423,7 +423,9 @@ export function openVoiceRuntime(
     pendingLaunchId: null,
     launchLine: null,
     cancellingTaskIds: [],
-    pendingApproval: derivePendingApproval(state.workItems),
+    // The server replays the attached lease's jobs after ready, including recovered work.
+    workItems: [],
+    pendingApproval: null,
     lastActivityAt: nowMs,
   };
 }

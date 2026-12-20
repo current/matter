@@ -3,7 +3,6 @@ import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-
 import {
   isPhoneCallBehind,
   MATTER_PHONE_ADDON_ID,
-  type AddonListResponse,
   type EnvironmentId,
   type PhoneCall,
   type PhoneCallEvent,
@@ -32,7 +31,7 @@ import {
 } from "../phone/phoneCalls";
 import { isFixtureCall, watchPhoneCallFixture } from "../phone/phoneCallFixture";
 import { matterBotsRequest } from "./matterBots";
-import { useMachinesJson } from "./matterHttp";
+import type { useAddonMachines } from "./matterHttp";
 
 /**
  * Phone calls an agent places from a machine (the Phone Calls add-on): the machine's calls and
@@ -318,29 +317,15 @@ export const matterPhoneActions = {
 };
 
 /**
- * Connected machines' answer to `/api/mattr/addons`: which have the Phone Calls add-on on, which
- * have answered at all, and whether the question is still out.
- */
-export function useMatterPhoneMachines(reloadKey = 0) {
-  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
-  return {
-    loading,
-    answered: machines.map((machine) => machine.environmentId),
-    on: machines
-      .filter((machine) =>
-        machine.value.addons.some(
-          (addon) => addon.manifest.id === MATTER_PHONE_ADDON_ID && addon.state.enabled,
-        ),
-      )
-      .map((machine) => machine.environmentId),
-  };
-}
-
-/**
  * Keeps the calls store on the machines that place calls, while the app is in front. The shell
  * mounts it once, so every chat's call row, the live-call pill and a bot's Calls read one store.
  */
-export function useLoadMatterPhone(addons: ReturnType<typeof useMatterPhoneMachines>) {
+export function useLoadMatterPhone(manifests: ReturnType<typeof useAddonMachines>) {
+  const addons = {
+    loading: manifests.loading,
+    answered: manifests.machines.map((machine) => machine.environmentId),
+    on: manifests.enabled(MATTER_PHONE_ADDON_ID).machines.map((machine) => machine.environmentId),
+  };
   const key = addons.on.join(",");
   const current = useEffectEvent(() => addons.on);
   const answeredKey = addons.answered.join(",");

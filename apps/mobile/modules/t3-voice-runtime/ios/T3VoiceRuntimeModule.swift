@@ -47,6 +47,7 @@ public class T3VoiceRuntimeModule: Module {
           expectedBotId: expectedBotId,
           muted: options["muted"] as? Bool == true,
           epoch: epoch,
+          sessionId: options["sessionId"] as? String,
           inject: inject,
           silentOutput: options["silent"] as? Bool == true))
     }

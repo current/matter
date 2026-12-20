@@ -8,6 +8,8 @@ import {
   resolveVoiceModeScopeForLastChat,
   sameVoiceScope,
   showsVoiceBesideStop,
+  voiceChatCovered,
+  voiceChatKey,
   voiceConnectionForScope,
   voiceScopeComplete,
 } from "./voiceModeScope";
@@ -15,6 +17,17 @@ import {
 const connection = (environmentId: string) => ({ environmentId });
 
 describe("voice mode scope", () => {
+  it("distinguishes voice stages for the same thread on different machines", () => {
+    const original = { environmentId: "mac", threadId: "copy" };
+    const key = voiceChatKey(original)!;
+    const route = { name: "Chat", key: "pushed", params: original };
+    expect(voiceChatCovered(key, route)).toBe(false);
+    expect(
+      voiceChatCovered(key, { ...route, params: { ...original, environmentId: "cloud" } }),
+    ).toBe(true);
+    expect(voiceChatCovered(key, { name: "Settings", key: "sheet" })).toBe(false);
+  });
+
   it("connects a chat's session only to that chat's machine", () => {
     const fallsBack = (preferred: string | null) => connection(preferred === "a" ? "b" : "c");
     expect(voiceConnectionForScope({ environmentId: "a", threadId: "t" }, fallsBack)).toBeNull();

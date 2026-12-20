@@ -121,12 +121,17 @@ function BotSettingsForm(props: {
   const [role, setRole] = useState(bot.rolePrompt);
   // What the fields started from: only text changed here is sent, so closing the sheet never
   // writes back a name or role an agent changed meanwhile.
-  const seen = useRef({ name: bot.name, role: bot.rolePrompt });
+  const acknowledged = useRef({ name: bot.name, role: bot.rolePrompt });
+  const textWrites = useRef(Promise.resolve());
   const [saving, setSaving] = useState(0);
   const save = (patch: MatterBotUpdateRequest) => {
     setSaving((n) => n + 1);
     return matterBotsActions
       .update(environmentId, bot.id, patch)
+      .then((saved) => {
+        if (patch.name !== undefined) acknowledged.current.name = saved.name;
+        if (patch.rolePrompt !== undefined) acknowledged.current.role = saved.rolePrompt;
+      })
       .catch((error: unknown) => {
         errorHaptic();
         Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt));
@@ -188,13 +193,14 @@ function BotSettingsForm(props: {
   const commitText = useStableCallback(() => {
     const nextName = name.trim();
     const nextRole = role.trim();
-    const patch: MatterBotUpdateRequest = {
-      ...(nextName.length > 0 && nextName !== seen.current.name ? { name: nextName } : {}),
-      ...(nextRole.length > 0 && nextRole !== seen.current.role ? { rolePrompt: nextRole } : {}),
-    };
-    if (Object.keys(patch).length === 0) return;
-    seen.current = { name: nextName || seen.current.name, role: nextRole || seen.current.role };
-    void save(patch);
+    textWrites.current = textWrites.current.then(async () => {
+      const last = acknowledged.current;
+      const patch: MatterBotUpdateRequest = {
+        ...(nextName && nextName !== last.name ? { name: nextName } : {}),
+        ...(nextRole && nextRole !== last.role ? { rolePrompt: nextRole } : {}),
+      };
+      if (Object.keys(patch).length) await save(patch);
+    });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a swipe down closes the sheet without blurring its fields, so typed text saves as the sheet leaves
   useEffect(

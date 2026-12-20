@@ -22,6 +22,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     let muted: Bool
     /// Monotonic client session epoch supplied by JS; every callback and event is bound to it.
     let epoch: Int
+    let sessionId: String?
     /// Development only: a 16 kHz mono WAV read in place of the mic.
     let inject: String?
     /// Development only: replies play at zero volume.
@@ -49,6 +50,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
   private var generation = 0
   /// Epoch of a session paused by a system interruption, so `.ended` stamps the matching epoch.
   private var interruptedEpoch: Int?
+  private var interruptedLease: (sessionId: String, deadline: Double, resume: VoiceResumeState)?
 
   private final class Session {
     let options: StartOptions
@@ -184,6 +186,7 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     queue.async {
       self.generation += 1
       self.interruptedEpoch = nil
+      self.interruptedLease = nil
       if self.session == nil {
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         VoiceActivityLink.dismiss()
@@ -298,6 +301,20 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       }
     }
     let current = Session(options: options, requestedAt: Clock.epochMs())
+    if let lease = interruptedLease, lease.sessionId == options.sessionId,
+      current.requestedAt < lease.deadline
+    {
+      current.protocolVersion = 2
+      current.reconnecting = true
+      current.reconnectDeadlineMs = lease.deadline
+      armReconnectDeadlineTimer(current)
+      current.resumeState = lease.resume
+      current.unackedMic.discardAll(resetNextSeqTo: UInt32(lease.resume.micSeq))
+      _ = current.seqGate.accept(epoch: lease.resume.epoch, eventSeq: lease.resume.eventSeq)
+      current.confirmedPlayedSamples = lease.resume.playedSamples
+      current.pendingPlayedSamples = lease.resume.playedSamples
+    }
+    interruptedLease = nil
     session = current
     current.sink.muted.store(muted, ordering: .relaxed)
     current.sink.takeTurns.store(current.effectiveMode == "takeTurns", ordering: .relaxed)
@@ -632,6 +649,14 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
       guard let current = session else { return }
       let epoch = current.epoch
       interruptedEpoch = epoch
+      if let id = current.options.sessionId, var resume = current.resumeState {
+        resume.micSeq = Int(current.unackedMic.ackedSeq)
+        resume.eventSeq = current.seqGate.lastEventSeq
+        resume.playedSamples = current.confirmedPlayedSamples
+        let deadline = current.reconnecting
+          ? current.reconnectDeadlineMs : Clock.epochMs() + Self.reconnectLeaseMs
+        interruptedLease = (id, deadline, resume)
+      }
       stopLocked(reason: "interrupted", sendEndCall: false)
       emitEpoch(epoch, ["type": "system", "kind": "interrupted"])
     case .ended:
@@ -906,7 +931,8 @@ final class VoiceRuntime: NSObject, VoiceCaptureOutput, URLSessionWebSocketDeleg
     current.reconnectTimer?.cancel()
     let epoch = current.epoch
     let timer = DispatchSource.makeTimerSource(queue: queue)
-    timer.schedule(deadline: .now() + .milliseconds(Int(Self.reconnectLeaseMs)))
+    let remaining = max(0, current.reconnectDeadlineMs - Clock.epochMs())
+    timer.schedule(deadline: .now() + .milliseconds(Int(remaining)))
     timer.setEventHandler { [weak self] in
       guard let self, self.session === current, current.epoch == epoch, current.reconnecting else { return }
       self.stopLocked(reason: "expired", sendEndCall: false)

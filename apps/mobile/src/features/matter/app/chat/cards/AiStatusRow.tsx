@@ -1,6 +1,4 @@
 import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
-import { useAppActive } from "../../../../../lib/appState";
-import { useIsFocused } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/ai-status";
@@ -15,17 +13,13 @@ import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, type ColorValue } from "react-native";
 import Animated, {
-  cancelAnimation,
   Easing,
   FadeIn,
   FadeOut,
   LayoutAnimationConfig,
   LinearTransition,
   ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
   withDelay,
-  withRepeat,
   withTiming,
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
@@ -108,7 +102,6 @@ const TIME_SLIDE = LinearTransition.springify()
 const REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const GLYPH_TINT: ColorValue = MatterColors.secondaryLabel;
-// Most phases pulse once. Working rotates while the focused chat is active.
 const PULSE = { effect: { type: "pulse" }, repeating: false } as const;
 
 // The thread's request waits, kept by reference while they don't change, so the row renders on a
@@ -350,8 +343,6 @@ function LiveStatus(props: {
           <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
             {phase === "input" ? (
               <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
-            ) : phase === "working" && !props.waitingForAccount && !reduced && !props.settling ? (
-              <WorkingRays size={glyph} />
             ) : (
               <SymbolView
                 name={props.waitingForAccount ? "clock" : PHASE_GLYPHS[phase]}
@@ -396,48 +387,6 @@ function LiveStatus(props: {
         {steps === null ? null : <DisclosureChevron open={steps.open} />}
       </Pressable>
     </LayoutAnimationConfig>
-  );
-}
-
-function WorkingRays({ size }: { readonly size: number }) {
-  const active = useAppActive();
-  const focused = useIsFocused();
-  const { reduced } = useMatterMotion();
-  const angle = useSharedValue(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop the UI-thread rotation while the chat is offscreen or Reduce Motion is active.
-  useEffect(() => {
-    if (!active || !focused || reduced) {
-      cancelAnimation(angle);
-      return;
-    }
-    const start = angle.get() % 360;
-    angle.set(start);
-    angle.set(
-      withRepeat(
-        withTiming(start + 360, {
-          duration: 4200,
-          easing: Easing.linear,
-          reduceMotion: ReduceMotion.Never,
-        }),
-        -1,
-        false,
-      ),
-    );
-    return () => cancelAnimation(angle);
-  }, [active, focused, reduced, angle]);
-  const spin = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${angle.get()}deg` }],
-  }));
-  return (
-    <Animated.View style={[{ width: size, height: size }, spin]}>
-      <SymbolView
-        name={PHASE_GLYPHS.working}
-        size={size}
-        weight={WORK_GLYPH_WEIGHT}
-        tintColor={GLYPH_TINT as string}
-        style={{ width: size, height: size }}
-      />
-    </Animated.View>
   );
 }
 

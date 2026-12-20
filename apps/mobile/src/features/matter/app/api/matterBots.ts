@@ -16,7 +16,6 @@ import {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import type {
-  AddonListResponse,
   EnvironmentId,
   MatterBot,
   MatterBotActivity,
@@ -60,7 +59,6 @@ import {
   topicModelRequest,
 } from "./matterBotTopicModels";
 import { newBotRequests, type NewBotRequest } from "./matterNewBotModel";
-import { useMachinesJson, type MachineValue } from "./matterHttp";
 
 export const MATTER_BOTS_ADDON_ID = "matter-bots";
 const BOTS_PATH = "/api/mattr/native-bots";
@@ -328,13 +326,18 @@ function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
   const existing = state.bots.find(
     (entry) => entry.environmentId === environmentId && entry.bot.id === bot.id,
   )?.bot;
-  const next = {
+  if (!state.machines.some((machine) => machine.environmentId === environmentId)) return;
+  const next: MatterBotWithActivity = {
     ...bot,
+    ...(existing?.primary ? { primary: true } : {}),
     ...(existing?.topicsSupported === true ? { topicsSupported: true } : {}),
     ...(existing?.topicModelsSupported === true ? { topicModelsSupported: true } : {}),
-    activity: existing?.activity ?? ("idle" as const),
+    activity: !bot.enabled ? "offline" : existing?.enabled ? existing.activity : "idle",
     ...(bot.enabled && bot.grants.browser && existing?.signInSite
-      ? { signInSite: existing.signInSite }
+      ? {
+          signInSite: existing.signInSite,
+          ...(existing.signInAt ? { signInAt: existing.signInAt } : {}),
+        }
       : {}),
   };
   const machineLabel =
@@ -525,6 +528,7 @@ export const matterBotsActions = {
       body: patch,
     });
     replaceBot(environmentId, bot);
+    void refreshBot(environmentId, bot.id).catch(() => undefined);
     return bot;
   },
   health: (env: EnvironmentId) =>
@@ -643,19 +647,6 @@ export const matterBotsActions = {
     return { status, messages };
   },
 };
-
-/** Connected machines with the Matter Bots add-on on, from `/api/mattr/addons`. */
-export function useMatterBotsMachines(reloadKey = 0) {
-  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
-  return {
-    loading,
-    machines: machines.filter((machine: MachineValue<AddonListResponse>) =>
-      machine.value.addons.some(
-        (addon) => addon.manifest.id === MATTER_BOTS_ADDON_ID && addon.state.enabled,
-      ),
-    ),
-  };
-}
 
 /**
  * Keeps the bots store on the machines that host bots. The shell mounts it once, so the Bots

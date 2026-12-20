@@ -18,6 +18,7 @@ import {
   buildVoiceApprovalChatHref,
   createVoiceModeController,
   type VoiceRuntimeNativeModule,
+  type VoiceTranscriptSaveMessage,
 } from "./voiceModeController";
 
 const ENV = EnvironmentId.make("env-mac");
@@ -87,17 +88,28 @@ function makeHarness() {
   };
 
   let clockMs = START_MS;
+  const pickConnection = vi.fn((preferred: string | null): { environmentId: string } | null => ({
+    environmentId: preferred ?? "env-mac",
+  }));
+  const saveTranscript = vi.fn(
+    async (
+      _host: { environmentId: string },
+      _thread: string,
+      _message: VoiceTranscriptSaveMessage,
+    ) => {},
+  );
+  const activityLabel = vi.fn(({ phase }: { phase: string }): string | Promise<string> => phase);
   const controller = createVoiceModeController({
     native,
-    pickConnection: (preferred) => ({ environmentId: preferred ?? "env-mac" }),
+    pickConnection,
     fetchSocketUrl: (prepared, signal) => fetchSocketUrlImpl(prepared, signal),
-    saveTranscript: async () => undefined,
+    saveTranscript,
     currentOrbStyle: () => "sphere",
     playHaptic: () => undefined,
     linkToPath: (href) => {
       linkedPaths.push(href);
     },
-    activityLabel: ({ phase }) => phase,
+    activityLabel,
     messages: {
       connectToMachine: () => "Connect to a machine to use Voice Mode.",
       connectToChatMachine: () => "Connect to this chat's machine to use Voice Mode.",
@@ -108,6 +120,9 @@ function makeHarness() {
 
   return {
     controller,
+    activityLabel,
+    pickConnection,
+    saveTranscript,
     startCalls,
     reconnectCalls,
     cancelWorkCalls,
@@ -471,6 +486,179 @@ describe("voiceModeController regression suite", () => {
 
     finishThreadRequestFocus("env-mac:thread-1", "req-100", "run-43");
     expect(pendingThreadRequestFocus("env-mac:thread-1")).toBeNull();
+  });
+
+  it("End cancels pending Control Center reads, including failures after another start", async () => {
+    const h = makeHarness();
+    const chat = { environmentId: ENV, threadId: "thread-1", title: "Chat" };
+    const first = deferred<typeof chat>();
+    const start = h.controller.handleStartIntent(() => first.promise);
+    h.controller.endVoiceMode();
+    first.resolve(chat);
+    await start;
+    await flushMicrotasks();
+    expect(h.dismissCount).toBe(1);
+    expect(h.startCalls).toHaveLength(0);
+    expect(h.controller.getSnapshot().runtime.open).toBe(false);
+
+    const second = deferred<typeof chat>();
+    const stale = h.controller.handleStartIntent(() => second.promise);
+    h.controller.endVoiceMode();
+    h.controller.startVoiceMode(chat);
+    second.reject(new Error("read failed"));
+    await stale;
+    expect(h.dismissCount).toBe(2);
+    expect(h.startCalls).toHaveLength(1);
+    h.controller.endVoiceMode();
+  });
+
+  it("pins standalone reconnects to the original host and releases it on End", async () => {
+    const h = makeHarness();
+    const hosts: string[] = [];
+    h.setFetchSocketUrl(async ({ environmentId }) => {
+      hosts.push(environmentId);
+      return "wss://host/voice";
+    });
+    const standalone = { environmentId: null, threadId: null, title: null };
+    h.controller.startVoiceMode(standalone);
+    await flushMicrotasks();
+    h.pickConnection.mockReturnValueOnce({ environmentId: "other" });
+    h.emit({ type: "reconnecting", attempt: 1, deadlineAt: START_MS + 30_000, reason: "network" });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(hosts).toEqual([ENV, ENV]);
+    h.controller.endVoiceMode();
+    h.pickConnection.mockReturnValue({ environmentId: "other" });
+    h.controller.startVoiceMode(standalone);
+    await flushMicrotasks();
+    expect(hosts).toEqual([ENV, ENV, "other"]);
+    h.controller.endVoiceMode();
+  });
+
+  it("retains a final turn while offline and flushes a failed retry on End", async () => {
+    const h = makeHarness();
+    h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
+    await flushMicrotasks();
+    h.pickConnection.mockReturnValueOnce(null);
+    h.emit({ type: "transcript", text: "Remember this", final: true });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(h.saveTranscript).not.toHaveBeenCalled();
+    h.saveTranscript.mockRejectedValueOnce(new Error("offline"));
+    h.emit({
+      type: "ready",
+      version: 2,
+      mode: "live",
+      processingActive: true,
+      captureReady: true,
+      recognitionReady: true,
+      playbackReady: true,
+      muted: false,
+    });
+    await flushMicrotasks();
+    expect(h.saveTranscript).toHaveBeenCalledTimes(1);
+    h.controller.endVoiceMode();
+    expect(h.saveTranscript).toHaveBeenCalledTimes(2);
+    expect(h.saveTranscript.mock.calls[1]).toEqual(h.saveTranscript.mock.calls[0]);
+    expect(h.saveTranscript).toHaveBeenCalledWith(
+      { environmentId: ENV },
+      "chat",
+      expect.objectContaining({ text: "Remember this" }),
+    );
+  });
+
+  it("retries a final turn on host recovery even after the call ended offline", async () => {
+    const h = makeHarness();
+    h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
+    await flushMicrotasks();
+    h.pickConnection.mockReturnValueOnce(null);
+    h.emit({ type: "transcript", text: "Last words", final: true });
+    h.controller.endVoiceMode();
+    expect(h.saveTranscript).not.toHaveBeenCalled();
+    h.controller.retryTranscriptSaves();
+    await flushMicrotasks();
+    h.controller.retryTranscriptSaves();
+    expect(h.saveTranscript).toHaveBeenCalledTimes(1);
+    expect(h.saveTranscript).toHaveBeenCalledWith(
+      { environmentId: ENV },
+      "chat",
+      expect.objectContaining({ text: "Last words" }),
+    );
+  });
+
+  it("saves the latest reply after an overlapping write even when another chat opens", async () => {
+    const h = makeHarness();
+    const first = deferred<void>();
+    h.saveTranscript.mockReturnValueOnce(first.promise);
+    h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
+    h.emit({ type: "reply", text: "Part" });
+    await vi.advanceTimersByTimeAsync(800);
+    h.emit({ type: "reply", text: "Part two" });
+    h.emit({ type: "interrupted" });
+    h.controller.startVoiceMode({
+      environmentId: EnvironmentId.make("other"),
+      threadId: "chat",
+      title: null,
+    });
+    expect(h.saveTranscript).toHaveBeenCalledTimes(1);
+    first.resolve();
+    await flushMicrotasks();
+    expect(h.saveTranscript).toHaveBeenCalledTimes(2);
+    expect(h.saveTranscript).toHaveBeenLastCalledWith({ environmentId: ENV }, "chat", {
+      ...h.saveTranscript.mock.calls[0]![2],
+      text: "Part two",
+      cut: true,
+    });
+    h.controller.endVoiceMode();
+  });
+
+  it("refreshes an unchanged activity on locale change and ignores late label resolutions", async () => {
+    const h = makeHarness();
+    const stale = deferred<string>();
+    h.activityLabel.mockReturnValueOnce(stale.promise);
+    h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
+    h.activityLabel.mockResolvedValueOnce("Verbinden…");
+    h.controller.refreshActivityLabel();
+    await flushMicrotasks();
+    expect(h.presentedActivities.map((activity) => activity.label)).toEqual(["Verbinden…"]);
+    h.controller.endVoiceMode();
+    stale.resolve("Connecting…");
+    await flushMicrotasks();
+    expect(h.presentedActivities).toHaveLength(1);
+  });
+
+  it("resumes the interrupted call and waits for its job replay before showing controls", async () => {
+    const h = makeHarness();
+    h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
+    await flushMicrotasks();
+    const work: VoiceRuntimeWorkItem = {
+      taskId: "task",
+      turnId: 1,
+      environmentId: ENV,
+      threadId: "chat",
+      runId: "run",
+      revision: 1,
+      status: "running",
+      summary: "Job",
+    };
+    h.emit({ type: "work", work });
+    h.emit({ type: "system", kind: "interrupted" });
+    h.controller.resumeVoiceMode();
+    await flushMicrotasks();
+    expect(h.startCalls[1]?.sessionId).toBe(h.startCalls[0]!.sessionId);
+    h.emit({
+      type: "ready",
+      version: 2,
+      mode: "live",
+      processingActive: true,
+      captureReady: true,
+      recognitionReady: true,
+      playbackReady: true,
+      muted: false,
+    });
+    expect(h.controller.getSnapshot().runtime.workItems).toEqual([]);
+    h.emit({ type: "work", work });
+    h.controller.cancelVoiceWork("task");
+    expect(h.cancelWorkCalls).toEqual(["task"]);
+    h.controller.endVoiceMode();
   });
 
   it("handles Control Center start intent cleanly when a prior failed session is still open", async () => {

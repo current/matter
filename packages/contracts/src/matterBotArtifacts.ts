@@ -7,7 +7,20 @@ export const MATTER_BOT_MAX_ARTIFACT_VERSIONS = 1024;
 
 const title = TrimmedNonEmptyString.check(Schema.isMaxLength(160));
 const kind = Schema.Literals(["doc", "html", "react"]);
-const content = Schema.String.check(Schema.isMaxLength(262144));
+export const MATTER_ARTIFACT_MAX_BYTES = 256 * 1024;
+const encoder = new TextEncoder();
+export function exceedsMatterArtifactLimit(value: string) {
+  return (
+    value.length > MATTER_ARTIFACT_MAX_BYTES ||
+    (value.length * 3 > MATTER_ARTIFACT_MAX_BYTES &&
+      encoder.encode(value).byteLength > MATTER_ARTIFACT_MAX_BYTES)
+  );
+}
+
+const content = Schema.String.check(
+  Schema.isMaxLength(MATTER_ARTIFACT_MAX_BYTES),
+  Schema.makeFilter((value) => !exceedsMatterArtifactLimit(value)),
+);
 
 export const MatterBotArtifactTurn = Schema.Struct({
   runId: Schema.String,

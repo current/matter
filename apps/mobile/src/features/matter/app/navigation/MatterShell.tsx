@@ -10,14 +10,15 @@ import {
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
-import { useMatterDesignMachines } from "../api/matterDesign";
+import { ASIDE_ADDON_ID } from "@t3tools/contracts";
+import { useAddonMachines } from "../api/matterHttp";
+import { MATTER_DESIGN_ADDON_ID } from "../api/matterDesign";
 import { archivePages, MatterArchivedTab } from "../archive/routes";
-import { useLoadMatterBots, useMatterBotsMachines } from "../api/matterBots";
-import { useLoadMatterPhone, useMatterPhoneMachines } from "../api/matterPhone";
+import { useLoadMatterBots, MATTER_BOTS_ADDON_ID } from "../api/matterBots";
+import { useLoadMatterPhone } from "../api/matterPhone";
 import { useCallAnnouncements } from "../phone/useCallAnnouncements";
 import { useMatterWidgetFeed } from "../widgets/widgetFeed";
 import { useLoadMatterOrchestrator } from "../orchestrate/orchestratorStore";
-import { useAsideAddonMachines } from "../aside/asideApi";
 import { useLoadAsideMachines } from "../aside/asideStore";
 import { asidePage, MatterAsideTab } from "../aside/routes";
 import { AppBar } from "../barnav/AppBar";
@@ -187,12 +188,13 @@ function ShellSafeArea(props: { readonly children: ReactNode }) {
  */
 export function MatterShell() {
   const gt = useGT();
-  const design = useMatterDesignMachines();
-  const bots = useMatterBotsMachines();
+  const manifests = useAddonMachines();
+  const design = manifests.enabled(MATTER_DESIGN_ADDON_ID);
+  const bots = manifests.enabled(MATTER_BOTS_ADDON_ID);
   useLoadMatterBots(bots.machines);
-  const aside = useAsideAddonMachines();
+  const aside = manifests.enabled(ASIDE_ADDON_ID);
   useLoadAsideMachines(aside.machines);
-  useLoadMatterPhone(useMatterPhoneMachines());
+  useLoadMatterPhone(manifests);
   useCallAnnouncements();
   useMatterWidgetFeed();
   useLoadMatterOrchestrator();

@@ -98,7 +98,7 @@ export interface TransferAdapters<C> {
     ReturnType<typeof createTransferDocuments<C>>,
     "checkMoveDocuments" | "transferDocuments"
   >;
-  readonly scratchpad?: {
+  readonly scratchpad: {
     list(
       config: C,
       botId: string,
@@ -220,27 +220,16 @@ function sameFiles(
   return expected.size === b.length && b.every((file) => expected.get(file.path) === file.sha256);
 }
 
-function scratchpadKey(item: Pick<MatterBotScratchpadItem, "title" | "notes">) {
-  return JSON.stringify([item.title, item.notes]);
-}
-
 function sameScratchpad(
-  expected: readonly Pick<MatterBotScratchpadItem, "title" | "notes">[],
-  actual: readonly Pick<MatterBotScratchpadItem, "title" | "notes">[],
+  expected: readonly MatterBotScratchpadItem[],
+  actual: readonly MatterBotScratchpadItem[],
 ) {
-  if (expected.length !== actual.length) return false;
-  const counts = new Map<string, number>();
-  for (const item of expected) {
-    const key = scratchpadKey(item);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  for (const item of actual) {
-    const key = scratchpadKey(item);
-    const next = (counts.get(key) ?? 0) - 1;
-    if (next < 0) return false;
-    counts.set(key, next);
-  }
-  return true;
+  return (
+    expected.length === actual.length &&
+    expected.every(
+      (item, index) => item.title === actual[index]!.title && item.notes === actual[index]!.notes,
+    )
+  );
 }
 
 function sameAccess(a: MatterBotArtifact, b: MatterBotArtifact) {
@@ -739,30 +728,20 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
       resume,
     );
     if (resume) await remember();
-    const sourceScratchpad = scratchpadApi
-      ? await scratchpadApi.list(from, bot.id, "open", signal)
-      : [];
-    if (scratchpadApi && sourceScratchpad.length) {
+    ensureActive(signal);
+    const [sourceScratchpad, stagedScratchpad] = await Promise.all([
+      scratchpadApi.list(from, bot.id, "open", signal),
+      scratchpadApi.list(to, target.id, "open", signal),
+    ]);
+    // Hosts list newest first. Only an exact suffix can be a partially completed copy.
+    const missing = sourceScratchpad.length - stagedScratchpad.length;
+    check(missing >= 0 && sameScratchpad(sourceScratchpad.slice(missing), stagedScratchpad));
+    for (const item of sourceScratchpad.slice(0, missing).reverse()) {
       ensureActive(signal);
-      const existingScratchpad = await scratchpadApi.list(to, target.id, "open", signal);
-      const existingCounts = new Map<string, number>();
-      for (const item of existingScratchpad) {
-        const key = scratchpadKey(item);
-        existingCounts.set(key, (existingCounts.get(key) ?? 0) + 1);
-      }
-      for (const item of sourceScratchpad) {
-        const key = scratchpadKey(item);
-        const have = existingCounts.get(key) ?? 0;
-        if (have > 0) {
-          existingCounts.set(key, have - 1);
-          continue;
-        }
-        ensureActive(signal);
-        await scratchpadApi.add(to, target.id, {
-          title: item.title,
-          ...(item.notes ? { notes: item.notes } : {}),
-        });
-      }
+      await scratchpadApi.add(to, target.id, {
+        title: item.title,
+        ...(item.notes ? { notes: item.notes } : {}),
+      });
     }
     step("artifacts");
     const copied = new Map<string, MatterBotArtifact>();
@@ -855,13 +834,12 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
       if (documents.length)
         await transferDocuments(from, to, bot.id, target.id, documents, "verify", onDocument);
       ensureActive(signal);
-      const [copy, stored, latest, copiedScratchpad] = await Promise.all([
+      const [copy, stored, latest, currentScratchpad, copiedScratchpad] = await Promise.all([
         bots.get(to, target.id, signal),
         transferInventory(to, target.id, signal),
         transferInventory(from, bot.id, signal),
-        scratchpadApi && sourceScratchpad.length
-          ? scratchpadApi.list(to, target.id, "open", signal)
-          : Promise.resolve(null),
+        scratchpadApi.list(from, bot.id, "open", signal),
+        scratchpadApi.list(to, target.id, "open", signal),
       ]);
       verifyProfile(copy);
       checkRoutines(true);
@@ -871,7 +849,8 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
           sameFiles(files, stored.files, untouchedDestinationSeeds) &&
           sameInventory(inventory, latest) &&
           sameArtifactCopies(stored, copied) &&
-          (copiedScratchpad === null || sameScratchpad(sourceScratchpad, copiedScratchpad)),
+          sameScratchpad(sourceScratchpad, currentScratchpad) &&
+          sameScratchpad(sourceScratchpad, copiedScratchpad),
       );
     };
     await verifyTransfer();

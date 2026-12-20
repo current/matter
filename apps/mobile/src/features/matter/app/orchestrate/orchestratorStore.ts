@@ -18,6 +18,7 @@ import { AppState } from "react-native";
 
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { steadyNavigationThreadShellsAtom } from "../../../../state/threads";
+import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { matterBotsRequest } from "../api/matterBots";
 import { useMachinesJson } from "../api/matterHttp";
 
@@ -42,8 +43,47 @@ export const matterOrchestratorSummariesAtom = Atom.make(EMPTY).pipe(
   Atom.withLabel("matter:orchestrator-summaries"),
 );
 
-const threads = new Map<string, MatterOrchestratorThreadState>();
-const inFlight = new Map<string, { readonly reason: string; readonly read: Promise<void> }>();
+interface Ledger {
+  readonly ref: ScopedThreadRef;
+  state: MatterOrchestratorThreadState | null;
+  updatedAt: number;
+  readers: number;
+  eviction: ReturnType<typeof setTimeout> | null;
+  loading: { reason: string; read: Promise<void> } | null;
+  writing: Promise<void> | null;
+}
+const threads = new Map<string, Ledger>();
+const appliedLists = new WeakSet<MatterOrchestratorThreadsResponse>();
+
+function ledgerFor(ref: ScopedThreadRef): Ledger {
+  const key = keyOf(ref);
+  const current = threads.get(key);
+  if (current) return current;
+  const ledger: Ledger = {
+    ref,
+    state: null,
+    updatedAt: 0,
+    readers: 0,
+    eviction: null,
+    loading: null,
+    writing: null,
+  };
+  threads.set(key, ledger);
+  return ledger;
+}
+
+function current(ledger: Ledger) {
+  return threads.get(keyOf(ledger.ref)) === ledger;
+}
+
+function release(ledger: Ledger) {
+  if (ledger.readers || ledger.writing || !current(ledger)) return;
+  if (ledger.eviction) clearTimeout(ledger.eviction);
+  ledger.eviction = setTimeout(() => {
+    if (current(ledger)) threads.delete(keyOf(ledger.ref));
+  }, 30_000);
+}
+
 const listeners = new Set<() => void>();
 /** Each machine's last list answer; a thread read or a toggle corrects its own entry. */
 let byMachine = new Map<EnvironmentId, ReadonlyMap<ThreadId, MatterOrchestratorRowSummary>>();
@@ -90,71 +130,81 @@ function setSummary(environmentId: EnvironmentId, state: MatterOrchestratorThrea
   publishSummaries();
 }
 
-function store(ref: ScopedThreadRef, state: MatterOrchestratorThreadState) {
-  threads.set(keyOf(ref), state);
-  setSummary(ref.environmentId, state);
+function store(ledger: Ledger, state: MatterOrchestratorThreadState) {
+  ledger.state = state;
+  ledger.updatedAt = performance.now();
+  setSummary(ledger.ref.environmentId, state);
   emit();
 }
 
-/**
- * One read per thread at a time; a read asked for a newer reason runs after the one in flight.
- * A machine without the routes simply has no Orchestrate threads.
- */
-function loadThread(ref: ScopedThreadRef, reason = ""): Promise<void> {
-  const key = keyOf(ref);
-  const running = inFlight.get(key);
-  if (running !== undefined) {
-    return running.reason === reason
-      ? running.read
-      : running.read.then(() => loadThread(ref, reason));
+async function loadThread(ledger: Ledger, reason: string): Promise<void> {
+  if (!current(ledger) || ledger.writing) return;
+  const running = ledger.loading;
+  if (running) {
+    await running.read;
+    if (running.reason !== reason && ledger.readers) return loadThread(ledger, reason);
+    return;
   }
+  const { ref } = ledger;
   const read = matterBotsRequest<MatterOrchestratorThreadState>(ref.environmentId, {
     method: "GET",
     path: threadPath(ref.threadId),
   })
-    .then((state) => store(ref, state))
+    .then((state) => {
+      if (current(ledger) && ledger.loading?.read === read) store(ledger, state);
+    })
     .catch(() => undefined)
-    .finally(() => inFlight.delete(key));
-  inFlight.set(key, { reason, read });
+    .finally(() => {
+      if (ledger.loading?.read === read) ledger.loading = null;
+    });
+  ledger.loading = { reason, read };
   return read;
 }
 
-/**
- * Turns Orchestrate on or off at once, then keeps what the machine answers, or puts it back and
- * rejects.
- */
 export async function setMatterOrchestratorEnabled(
   ref: ScopedThreadRef,
   enabled: boolean,
 ): Promise<void> {
-  const before = threads.get(keyOf(ref));
-  store(ref, {
+  const ledger = ledgerFor(ref);
+  while (ledger.writing) await ledger.writing.catch(() => undefined);
+  if (ledger.eviction) clearTimeout(ledger.eviction);
+  if (!current(ledger)) throw new Error("Machine removed");
+  ledger.loading = null;
+  const before = ledger.state;
+  const summary = byMachine.get(ref.environmentId)?.get(ref.threadId);
+  const write = matterBotsRequest<MatterOrchestratorThreadState>(ref.environmentId, {
+    method: "POST",
+    allowed: () => current(ledger),
+    path: threadPath(ref.threadId),
+    body: { enabled },
+  }).then((state) => {
+    if (!current(ledger)) throw new Error("Machine removed");
+    store(ledger, state);
+  });
+  ledger.writing = write;
+  store(ledger, {
     threadId: ref.threadId,
     enabled,
     since: before?.since ?? null,
     asks: before?.asks ?? [],
   });
   try {
-    store(
-      ref,
-      await matterBotsRequest<MatterOrchestratorThreadState>(ref.environmentId, {
-        method: "POST",
-        path: threadPath(ref.threadId),
-        body: { enabled },
-      }),
-    );
+    await write;
   } catch (error) {
-    if (before === undefined) {
-      threads.delete(keyOf(ref));
-      setSummary(ref.environmentId, {
-        threadId: ref.threadId,
-        enabled: !enabled,
-        since: null,
-        asks: [],
-      });
+    if (current(ledger)) {
+      ledger.state = before;
+      ledger.updatedAt = performance.now();
+      const updated = new Map(byMachine.get(ref.environmentId));
+      if (summary) updated.set(ref.threadId, summary);
+      else updated.delete(ref.threadId);
+      byMachine.set(ref.environmentId, updated);
+      publishSummaries();
       emit();
-    } else store(ref, before);
+    }
     throw error;
+  } finally {
+    ledger.writing = null;
+    release(ledger);
   }
 }
 
@@ -174,14 +224,21 @@ export function useMatterOrchestratorThread(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the ledger from the thread's machine, again on each run change and while a turn runs
   useEffect(() => {
     if (environmentId === null || threadId === null) return;
-    const target = { environmentId, threadId };
-    void loadThread(target, refreshKey);
-    if (!live) return;
-    const timer = setInterval(() => void loadThread(target, refreshKey), LIVE_POLL_MS);
-    return () => clearInterval(timer);
+    const ledger = ledgerFor({ environmentId, threadId });
+    ledger.readers += 1;
+    if (ledger.eviction) clearTimeout(ledger.eviction);
+    void loadThread(ledger, refreshKey);
+    const timer = live
+      ? setInterval(() => void loadThread(ledger, refreshKey), LIVE_POLL_MS)
+      : null;
+    return () => {
+      if (timer) clearInterval(timer);
+      ledger.readers -= 1;
+      release(ledger);
+    };
   }, [environmentId, threadId, live, refreshKey]);
   return useSyncExternalStore(subscribe, () =>
-    ref === null ? null : (threads.get(keyOf(ref)) ?? null),
+    ref === null ? null : (threads.get(keyOf(ref))?.state ?? null),
   );
 }
 
@@ -223,20 +280,53 @@ export function useLoadMatterOrchestrator() {
   const runsKey = useAtomValue(orchestratorRunsKeyAtom);
   const reloadKey = useMemo(() => hashKey(`${tick}\n${runsKey}`), [tick, runsKey]);
   const { loading, machines } = useMachinesJson<MatterOrchestratorThreadsResponse>(BASE, reloadKey);
+  const environments = useWorkspaceEnvironments();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidate removed hosts even when the readable set stays the same
+  useEffect(() => {
+    const saved = new Set(environments.map((environment) => environment.environmentId));
+    let removed = false;
+    for (const [key, ledger] of threads) {
+      if (saved.has(ledger.ref.environmentId)) continue;
+      if (ledger.eviction) clearTimeout(ledger.eviction);
+      threads.delete(key);
+      removed = true;
+    }
+    if (removed) emit();
+    for (const id of byMachine.keys()) {
+      if (!saved.has(id)) {
+        byMachine.delete(id);
+        removed = true;
+      }
+    }
+    if (removed) publishSummaries();
+  }, [environments]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the machines' answers to the atom every chat list reads
   useEffect(() => {
     if (loading) return;
-    byMachine = new Map(
-      machines.map((machine) => [
-        machine.environmentId,
-        new Map(
-          matterOrchestratorSummaries(machine.value).map(({ threadId, ...counts }) => [
-            threadId,
-            counts,
-          ]),
-        ),
-      ]),
-    );
+    for (const machine of machines) {
+      // Reusing another machine's cached list must not replay it over a newer toggle.
+      if (appliedLists.has(machine.value)) continue;
+      appliedLists.add(machine.value);
+      const summaries = new Map(
+        matterOrchestratorSummaries(machine.value).map(({ threadId, ...counts }) => [
+          threadId,
+          counts,
+        ]),
+      );
+      for (const ledger of threads.values()) {
+        if (
+          ledger.ref.environmentId !== machine.environmentId ||
+          (!ledger.writing && ledger.updatedAt < machine.startedAt)
+        )
+          continue;
+        const { threadId } = ledger.ref;
+        const newer = byMachine.get(machine.environmentId)?.get(threadId);
+        if (newer) summaries.set(threadId, newer);
+        else summaries.delete(threadId);
+      }
+      byMachine.set(machine.environmentId, summaries);
+    }
     publishSummaries();
   }, [loading, machines]);
 }

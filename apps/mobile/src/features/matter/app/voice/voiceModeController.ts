@@ -54,6 +54,7 @@ export interface VoiceRuntimeNativeModule {
     readonly voiceId?: string;
     readonly muted: boolean;
     readonly epoch: number;
+    readonly sessionId: string;
     readonly inject?: string;
     readonly silent?: boolean;
   }): void;
@@ -127,7 +128,7 @@ export interface VoiceModeControllerDeps<TConn extends { readonly environmentId:
     readonly muted: boolean;
     readonly reconnecting: boolean;
     readonly hasPendingApproval: boolean;
-  }) => string;
+  }) => string | Promise<string>;
   readonly messages: {
     readonly connectToMachine: () => string;
     readonly connectToChatMachine: () => string;
@@ -181,13 +182,22 @@ export function createVoiceModeController<TConn extends { readonly environmentId
   /** Monotonic client epoch; bumped on every Start, Resume and End to reject stale tickets/events. */
   let generation = 0;
   let sessionId = "";
+  let sessionHost: string | null = null;
+  let pendingIntent: symbol | null = null;
   let answerTimer: ReturnType<typeof setTimeout> | null = null;
   let idleTimer: ReturnType<typeof setInterval> | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let initialConnectAbort: AbortController | null = null;
   let reconnectAbort: AbortController | null = null;
-  const transcriptTimers = new Map<number, ReturnType<typeof setTimeout>>();
-  const savedTurnText = new Map<number, string>();
+  interface DirtyTurn {
+    readonly scope: VoiceModeScope;
+    readonly threadId: string;
+    message: VoiceTranscriptSaveMessage;
+    timer: ReturnType<typeof setTimeout> | null;
+    sending: boolean;
+    retry: boolean;
+  }
+  const dirtyTurns = new Map<string, DirtyTurn>();
 
   let activitySent: VoiceActivityContent | null = null;
   let activityDismissedEpoch: number | null = null;
@@ -200,7 +210,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     snapshot = { runtime, scope, view };
     const haptic = voiceHapticFor(previous, snapshot);
     if (haptic) deps.playHaptic(haptic);
-    if (runtime.turns !== previous.runtime.turns) scheduleTranscriptSaves();
+    if (runtime.turns !== previous.runtime.turns) scheduleTranscriptSaves(previous.runtime.turns);
     // Preserve/rearm the idle watchdog across transient recoverable errors; stop only on close,
     // pause, or terminal idle teardown.
     if (!runtime.open || runtime.paused || runtime.status === "idle") clearIdleWatch();
@@ -217,16 +227,25 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     const content = voiceActivityContent(snapshot.runtime, snapshot.view);
     if (activitySent && JSON.stringify(activitySent) === JSON.stringify(content)) return;
     activitySent = content;
-    native.presentActivity({
-      ...content,
-      label: deps.activityLabel({
-        phase: content.phase,
-        muted: content.muted,
-        reconnecting: snapshot.runtime.reconnecting,
-        hasPendingApproval: snapshot.runtime.pendingApproval !== null,
-      }),
-      startedAt: activityStartedAt,
+    const label = deps.activityLabel({
+      phase: content.phase,
+      muted: content.muted,
+      reconnecting: snapshot.runtime.reconnecting,
+      hasPendingApproval: snapshot.runtime.pendingApproval !== null,
     });
+    const present = (text: string) => {
+      if (activitySent === content)
+        native.presentActivity({ ...content, label: text, startedAt: activityStartedAt });
+    };
+    if (typeof label === "string") present(label);
+    else void label.then(present);
+  }
+
+  function refreshActivityLabel() {
+    if (!activitySent) return;
+    if (activityTimer) clearTimeout(activityTimer);
+    activitySent = null;
+    sendActivity();
   }
 
   function syncActivity() {
@@ -313,6 +332,12 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     }, delay);
   }
 
+  function sessionConnection(scope: VoiceModeScope) {
+    if (sessionHost === null) return voiceConnectionForScope(scope, deps.pickConnection);
+    const prepared = deps.pickConnection(sessionHost);
+    return prepared?.environmentId === sessionHost ? prepared : null;
+  }
+
   async function attemptReconnect(epoch: number, attempt: number, deadlineAt: number) {
     const scope = snapshot.scope;
     if (
@@ -340,7 +365,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
       native?.reconnect({ url: devRuntimeUrl, epoch });
       return;
     }
-    const prepared = voiceConnectionForScope(scope, deps.pickConnection);
+    const prepared = sessionConnection(scope);
     if (!prepared) {
       scheduleReconnect(epoch, attempt + 1, deadlineAt);
       return;
@@ -379,6 +404,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     const voiceId = normalizeVoiceText(scope.botVoice);
     native?.start({
       url,
+      sessionId,
       mode: "handsfree",
       voiceMode: "live",
       endpointPreset: snapshot.runtime.endpointPreset,
@@ -396,7 +422,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
 
   async function connect(scope: VoiceModeScope, epoch: number) {
     if (devRuntimeUrl) return startNative(devRuntimeUrl, scope, epoch);
-    const prepared = voiceConnectionForScope(scope, deps.pickConnection);
+    const prepared = sessionConnection(scope);
     if (!prepared) {
       if (epoch === generation) {
         commit(
@@ -423,6 +449,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     try {
       const url = await deps.fetchSocketUrl(prepared, controller.signal);
       if (epoch !== generation || !snapshot.runtime.open) return;
+      sessionHost = prepared.environmentId;
       startNative(url, scope, epoch);
     } catch (error) {
       if (epoch !== generation || !snapshot.runtime.open) return;
@@ -453,40 +480,60 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     };
   }
 
-  function saveTurn(turn: VoiceRuntimeTurn) {
-    const scope = snapshot.scope;
-    const text = `${turn.text}\u0000${turn.cut ? "cut" : ""}`;
-    if (!scope?.threadId || savedTurnText.get(turn.id) === text || !turn.text.trim()) return;
-    const prepared = voiceConnectionForScope(scope, deps.pickConnection);
+  async function saveTurn(entry: DirtyTurn) {
+    if (entry.timer !== null) clearTimeout(entry.timer);
+    entry.timer = null;
+    if (entry.sending) {
+      entry.retry = true;
+      return;
+    }
+    const prepared = voiceConnectionForScope(entry.scope, deps.pickConnection);
     if (!prepared) return;
-    savedTurnText.set(turn.id, text);
-    void deps.saveTranscript(prepared, scope.threadId, transcriptMessage(turn)).catch(() => {
-      savedTurnText.delete(turn.id);
-    });
+    const message = entry.message;
+    entry.sending = true;
+    try {
+      await deps.saveTranscript(prepared, entry.threadId, message);
+      if (message === entry.message) dirtyTurns.delete(message.id);
+    } catch {
+      // Keep this revision for the next ready event or End.
+    } finally {
+      entry.sending = false;
+      if (entry.retry && dirtyTurns.has(message.id)) {
+        entry.retry = false;
+        void saveTurn(entry);
+      }
+    }
   }
 
-  function scheduleTranscriptSaves() {
+  function scheduleTranscriptSaves(previous: readonly VoiceRuntimeTurn[]) {
+    const scope = snapshot.scope;
+    if (!scope?.threadId) return;
     for (const turn of snapshot.runtime.turns.slice(-3)) {
-      const pending = transcriptTimers.get(turn.id);
-      if (pending) clearTimeout(pending);
-      transcriptTimers.set(
-        turn.id,
-        setTimeout(() => {
-          transcriptTimers.delete(turn.id);
-          const latest = snapshot.runtime.turns.find((item) => item.id === turn.id) ?? turn;
-          saveTurn(latest);
-        }, TRANSCRIPT_SAVE_DELAY_MS),
-      );
+      if (previous.includes(turn) || !turn.text.trim()) continue;
+      const message = transcriptMessage(turn);
+      const entry: DirtyTurn = dirtyTurns.get(message.id) ?? {
+        scope,
+        threadId: scope.threadId,
+        message,
+        timer: null,
+        sending: false,
+        retry: false,
+      };
+      entry.message = message;
+      dirtyTurns.set(message.id, entry);
+      if (entry.timer !== null) clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => void saveTurn(entry), TRANSCRIPT_SAVE_DELAY_MS);
     }
   }
 
   function flushTranscriptSaves() {
-    for (const [id, timer] of transcriptTimers) {
-      clearTimeout(timer);
-      const turn = snapshot.runtime.turns.find((item) => item.id === id);
-      if (turn) saveTurn(turn);
+    for (const entry of dirtyTurns.values()) void saveTurn(entry);
+  }
+
+  function retryTranscriptSaves() {
+    for (const entry of dirtyTurns.values()) {
+      if (entry.timer === null) void saveTurn(entry);
     }
-    transcriptTimers.clear();
   }
 
   function onRuntimeEvent(event: VoiceRuntimeEvent) {
@@ -501,6 +548,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
       }, VOICE_ANSWER_SETTLE_MS);
     }
     commit(next);
+    if (event.type === "ready" || event.type === "reconnected") retryTranscriptSaves();
     if (event.type === "reconnecting" && next.reconnecting && next.reconnectDeadlineAt !== null) {
       scheduleReconnect(next.epoch, next.reconnectAttempt, next.reconnectDeadlineAt, event.reason);
     }
@@ -508,6 +556,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
 
   function startVoiceMode(scope: VoiceModeScope) {
     if (!native || !voiceScopeComplete(scope)) return;
+    pendingIntent = null;
     const normalizedScope: VoiceModeScope = {
       environmentId: scope.environmentId,
       threadId: scope.threadId,
@@ -532,7 +581,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     const epoch = generation;
     activityDismissedEpoch = null;
     sessionId = `${now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    savedTurnText.clear();
+    sessionHost = null;
     commit(openVoiceRuntime(VOICE_RUNTIME_CLOSED, now(), { epoch }), normalizedScope);
     startIdleWatch();
     void connect(normalizedScope, epoch);
@@ -580,31 +629,20 @@ export function createVoiceModeController<TConn extends { readonly environmentId
         return;
       }
     }
+    const intent = Symbol();
+    pendingIntent = intent;
     let scope: VoiceModeScope;
     try {
       scope = await resolveScope();
     } catch {
-      native.dismissActivity();
-      return;
-    }
-    const latest = snapshot.runtime;
-    if (latest.open) {
-      if (isVoiceRuntimeTerminated(latest) || latest.paused || latest.error !== null) {
-        if (snapshot.scope && voiceScopeComplete(snapshot.scope)) {
-          resumeVoiceMode();
-          return;
-        }
-        if (!voiceScopeComplete(scope)) {
-          native.dismissActivity();
-          return;
-        }
-        startVoiceMode(scope);
-        return;
+      if (pendingIntent === intent) {
+        pendingIntent = null;
+        native.dismissActivity();
       }
-      activitySent = null;
-      syncActivity();
       return;
     }
+    if (pendingIntent !== intent) return;
+    pendingIntent = null;
     if (!voiceScopeComplete(scope)) {
       native.dismissActivity();
       return;
@@ -613,7 +651,11 @@ export function createVoiceModeController<TConn extends { readonly environmentId
   }
 
   function endVoiceMode() {
-    if (!snapshot.runtime.open) return;
+    pendingIntent = null;
+    if (!snapshot.runtime.open) {
+      native?.dismissActivity();
+      return;
+    }
     generation += 1;
     clearTimers();
     native?.stop();
@@ -674,6 +716,8 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     startVoiceMode,
     resumeVoiceMode,
     handleStartIntent,
+    refreshActivityLabel,
+    retryTranscriptSaves,
     endVoiceMode,
     toggleVoiceMute,
     stopVoiceSpeech,

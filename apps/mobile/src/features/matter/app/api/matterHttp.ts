@@ -1,6 +1,10 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
-import { AuthOrchestrationReadScope, type EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationReadScope,
+  type AddonListResponse,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Option from "effect/Option";
@@ -8,7 +12,7 @@ import * as Schema from "effect/Schema";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { fetch as expoFetch } from "expo/fetch";
 import { useAtomValue } from "@effect/atom-react";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { connectionAtomRuntime } from "../../../../connection/runtime";
 import { appAtomRegistry } from "../../../../state/atom-registry";
@@ -95,6 +99,7 @@ export interface MachineValue<T> {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly value: T;
+  readonly startedAt: number;
 }
 
 /**
@@ -130,7 +135,8 @@ export function useMachinesJson<T>(path: string, reloadKey: number) {
     [connectedKey],
   );
   const readableKey = useAtomValue(readableAtom);
-  const requestKey = `${path}\n${reloadKey}\n${readableKey}`;
+  const savedKey = environments.map((environment) => environment.environmentId).join(",");
+  const requestKey = JSON.stringify([path, reloadKey, readableKey, savedKey]);
   const savedIds = useEffectEvent(
     () => new Set(environments.map((environment) => environment.environmentId)),
   );
@@ -152,18 +158,57 @@ export function useMachinesJson<T>(path: string, reloadKey: number) {
     }),
   );
 
+  const requests = useRef(
+    new Map<
+      EnvironmentId,
+      {
+        path: string;
+        reloadKey: number;
+        abort: AbortController;
+        value: Promise<T>;
+        startedAt: number;
+      }
+    >(),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release outstanding host reads when this consumer leaves
+  useEffect(() => {
+    const active = requests.current;
+    return () => {
+      for (const request of active.values()) request.abort.abort();
+      active.clear();
+    };
+  }, []);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the machines' fork-only HTTP routes
   useEffect(() => {
-    const abort = new AbortController();
+    let cancelled = false;
     const machines = readableMachines();
+    const active = requests.current;
+    const readable = new Set(machines.map((machine) => machine.environmentId));
+    for (const [id, request] of active) {
+      if (!readable.has(id) || request.path !== path || request.reloadKey !== reloadKey) {
+        request.abort.abort();
+        active.delete(id);
+      }
+    }
     void Promise.allSettled(
-      machines.map(async (machine) => ({
-        environmentId: machine.environmentId,
-        label: machine.label,
-        value: await fetchMatterJson<T>(machine.prepared, path, abort.signal),
-      })),
+      machines.map(async ({ environmentId, label, prepared }) => {
+        let request = active.get(environmentId);
+        if (!request) {
+          const abort = new AbortController();
+          request = {
+            path,
+            reloadKey,
+            abort,
+            startedAt: performance.now(),
+            value: fetchMatterJson<T>(prepared, path, abort.signal),
+          };
+          active.set(environmentId, request);
+        }
+        return { environmentId, label, startedAt: request.startedAt, value: await request.value };
+      }),
     ).then((results) => {
-      if (abort.signal.aborted) return;
+      if (cancelled) return;
       const read = results.flatMap((result) =>
         result.status === "fulfilled" ? [result.value] : [],
       );
@@ -182,13 +227,32 @@ export function useMachinesJson<T>(path: string, reloadKey: number) {
         ),
       }));
     });
-    return () => abort.abort();
-  }, [path, requestKey]);
+    return () => {
+      cancelled = true;
+    };
+  }, [path, reloadKey, requestKey]);
 
   // The previous answer stays on screen while a new one loads.
   return {
     loading: result?.key !== requestKey,
-    machines: result?.machines ?? [],
+    machines: useMemo(() => {
+      const saved = new Set(savedKey.split(","));
+      return result?.machines.filter((machine) => saved.has(machine.environmentId)) ?? [];
+    }, [result, savedKey]),
     failed: result?.failed ?? [],
+  };
+}
+
+export function useAddonMachines(reloadKey = 0) {
+  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
+  return {
+    loading,
+    machines,
+    enabled: (id: string) => ({
+      loading,
+      machines: machines.filter((machine) =>
+        machine.value.addons.some((addon) => addon.manifest.id === id && addon.state.enabled),
+      ),
+    }),
   };
 }

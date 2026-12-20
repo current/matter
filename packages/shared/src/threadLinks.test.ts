@@ -311,7 +311,13 @@ describe("hosted thread links", () => {
       expect(parseThreadLinkHref(`https://t3.example.com:9443${path}`, origins)).toBeNull();
       expect(parseThreadLinkHref(`https://t3.example.com:8443${path}?x=1`, origins)).toBeNull();
     }
-    for (const path of ["/api/environment", "/settings/about", "/draft/draft-1", "/a/b/c"]) {
+    for (const path of [
+      "/api/environment",
+      "/settings/about",
+      "/draft/draft-1",
+      "/a/roadmap",
+      "/a/b/c",
+    ]) {
       expect(parseThreadLinkHref(`https://t3.example.com:8443${path}`, origins)).toBeNull();
     }
   });

@@ -1,9 +1,11 @@
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
-import { mSource as m, msg } from "gt-react-native";
+import { getMessages, mSource, msg, onLocaleChange } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import { appAtomRegistry } from "../../../../state/atom-registry";
+import { connectedEnvironmentIdsAtom } from "../../../../state/presentation";
 import { readThreadShell } from "../../../../state/entities";
 import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
 import { parseStoredLastChat } from "../navigation/lastChatStore";
@@ -57,12 +59,13 @@ function playVoiceHaptic(haptic: VoiceHaptic) {
   }
 }
 
-function activityLabel(input: {
+async function activityLabel(input: {
   readonly phase: VoiceActivityPhase;
   readonly muted: boolean;
   readonly reconnecting: boolean;
   readonly hasPendingApproval: boolean;
-}): string {
+}): Promise<string> {
+  const m = await getMessages().catch(() => mSource);
   if (input.reconnecting) return m(msg("Reconnecting…"));
   if (input.hasPendingApproval) return m(msg("Needs your input"));
   if (input.muted && input.phase !== "paused" && input.phase !== "error") return m(msg("Muted"));
@@ -95,14 +98,22 @@ const controller = createVoiceModeController({
   linkToPath: linkToMatterPath,
   activityLabel,
   messages: {
-    connectToMachine: () => m(msg("Connect to a machine to use Voice Mode.")),
-    connectToChatMachine: () => m(msg("Connect to this chat's machine to use Voice Mode.")),
-    couldntConnectPrefix: () => m(msg("Voice Mode couldn't connect:")),
+    connectToMachine: () => mSource(msg("Connect to a machine to use Voice Mode.")),
+    connectToChatMachine: () => mSource(msg("Connect to this chat's machine to use Voice Mode.")),
+    couldntConnectPrefix: () => mSource(msg("Voice Mode couldn't connect:")),
   },
   devRuntimeUrl: DEV_RUNTIME_URL,
   devInject: DEV_INJECT,
   devSilent: DEV_SILENT,
 });
+
+if (native) {
+  onLocaleChange(controller.refreshActivityLabel);
+  // The chat host can come back after the call has ended.
+  appAtomRegistry.subscribe(connectedEnvironmentIdsAtom, controller.retryTranscriptSaves, {
+    immediate: false,
+  });
+}
 
 // Back from Settings with the microphone allowed: the session tries again by itself.
 AppState.addEventListener("change", (state) => {

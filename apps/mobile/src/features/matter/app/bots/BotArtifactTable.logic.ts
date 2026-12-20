@@ -2,11 +2,7 @@ import { tableCsv, type ArtifactTable } from "@t3tools/shared/matterArtifactTabl
 
 import { artifactFile } from "../api/artifactSharing";
 
-const MAX_BYTES = 256 * 1024;
-
-export function exceedsArtifactLimit(content: string) {
-  return content.length * 3 > MAX_BYTES && new TextEncoder().encode(content).length > MAX_BYTES;
-}
+export { exceedsMatterArtifactLimit as exceedsArtifactLimit } from "@t3tools/contracts";
 
 export type TableFormat = "csv" | "xlsx";
 

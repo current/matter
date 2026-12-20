@@ -35,6 +35,8 @@ public final class VoiceIntentInbox {
   public static func post(_ action: String) {
     lock.lock()
     guard let deliver else {
+      // Never dispatch a cold-start recording request that was already cancelled.
+      if action == "end" { pending.removeAll() }
       pending.append(action)
       lock.unlock()
       return

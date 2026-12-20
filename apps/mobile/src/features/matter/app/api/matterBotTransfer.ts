@@ -345,13 +345,13 @@ export const transferAdapters = {
           signal,
         },
         (reply) => {
-          check(isScratchpadList(reply));
+          check(
+            isScratchpadList(reply) &&
+              reply.items.every((item) => item.botId === botId && item.status === status),
+          );
           return reply.items;
         },
-      ).catch((error: unknown) => {
-        if (isMatterBotsRequestError(error) && error.status === 404) return [];
-        throw error;
-      });
+      );
     },
     add(host, botId, input) {
       return request(

@@ -7,11 +7,9 @@ import {
 } from "@t3tools/client-runtime/matter/aside";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import {
-  ASIDE_ADDON_ID,
   ASIDE_HTTP_ROUTES,
   AsideOptionsResponse,
   AsideTranscriptResponse,
-  type AddonListResponse,
   type AsideLaunchRequest,
   type AsideLaunchResponse,
   type AsideSendRequest,
@@ -31,25 +29,11 @@ import { connectionAtomRuntime } from "../../../../connection/runtime";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentSession } from "../../../../state/session";
 import { isMatterBotsRequestError, matterBotsRequest } from "../api/matterBots";
-import { useMachinesJson, type MachineValue } from "../api/matterHttp";
 
 /** The path of a contract route, `"GET /api/x/:id?q=<v>"` → `/api/x/<id>`. */
 function routePath(route: keyof typeof ASIDE_HTTP_ROUTES, id?: string): string {
   const path = ASIDE_HTTP_ROUTES[route].split(" ")[1]!.split("?")[0]!;
   return id === undefined ? path : path.replace(":id", encodeURIComponent(id));
-}
-
-/** Connected machines with the Aside add-on on, from `/api/mattr/addons`. */
-export function useAsideAddonMachines(reloadKey = 0) {
-  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
-  return {
-    loading,
-    machines: machines.filter((machine: MachineValue<AddonListResponse>) =>
-      machine.value.addons.some(
-        (addon) => addon.manifest.id === ASIDE_ADDON_ID && addon.state.enabled,
-      ),
-    ),
-  };
 }
 
 export const fetchAsideSessions = (environmentId: EnvironmentId) =>

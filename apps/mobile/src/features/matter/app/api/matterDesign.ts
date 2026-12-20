@@ -9,7 +9,6 @@ import {
   DESIGN_CANVAS_DISABLED_CODE,
   EnvironmentId,
   MATTER_DESIGN_WS_METHODS,
-  type AddonListResponse,
   type CanvasAssetData,
   type CanvasCommentChangeInput,
   type CanvasTurnActivity,
@@ -24,25 +23,9 @@ import { connectionAtomRuntime } from "../../../../connection/runtime";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
 import type { LoadedDesignAsset } from "../canvas/designFrameHtml";
-import { useMachinesJson } from "./matterHttp";
+import { useAddonMachines } from "./matterHttp";
 
-const MATTER_DESIGN_ADDON_ID = "matter-design";
-
-/**
- * Connected machines with the Matter Design add-on on, read from `/api/mattr/addons`. The Canvas
- * tab shows only while one has it. Reads again when `reloadKey` or the connected set changes.
- */
-export function useMatterDesignMachines(reloadKey = 0) {
-  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
-  return {
-    loading,
-    machines: machines.filter((machine) =>
-      machine.value.addons.some(
-        (addon) => addon.manifest.id === MATTER_DESIGN_ADDON_ID && addon.state.enabled,
-      ),
-    ),
-  };
-}
+export const MATTER_DESIGN_ADDON_ID = "matter-design";
 
 // The phone never subscribes to `matterDesign.subscribe`: the server counts every subscriber as
 // a window that can render screenshots for agents, and a phone can't answer those. It reads
@@ -111,7 +94,7 @@ export interface DesignMachineWorks {
  * A machine keeps its last list while a read fails.
  */
 export function useDesignLibrary(reloadKey: number) {
-  const design = useMatterDesignMachines(reloadKey);
+  const design = useAddonMachines(reloadKey).enabled(MATTER_DESIGN_ADDON_ID);
   const machineKey = design.machines.map((machine) => machine.environmentId).join(",");
   const [state, setState] = useState<{
     readonly key: string;

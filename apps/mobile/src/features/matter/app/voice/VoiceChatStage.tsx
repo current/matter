@@ -22,6 +22,7 @@ import {
 } from "./VoiceControls";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import { VoiceBotAvatar, useVoiceBotForChat } from "./VoiceBotAvatar";
+import { voiceChatCovered, voiceChatKey } from "./voiceModeScope";
 import { VoiceOrb } from "./VoiceOrb";
 import { useVoiceOrbStyle } from "./voiceOrbStyleStore";
 import {
@@ -55,43 +56,36 @@ export function VoiceChatStage(props: {
 }
 
 /** Chats hosting the session's stage right now; leaving the last one ends the session. */
-let hosts = 0;
+const hosts = new Map<string, number>();
 
 function Stage(props: { readonly environmentId: string | null; readonly threadId: string | null }) {
+  const key = voiceChatKey(props);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the chat must close the mic, or it would listen with nothing on screen to end it
   useEffect(() => {
-    hosts += 1;
+    if (!key) return;
+    hosts.set(key, (hosts.get(key) ?? 0) + 1);
     return () => {
-      hosts -= 1;
+      const remaining = (hosts.get(key) ?? 1) - 1;
+      if (remaining) hosts.set(key, remaining);
+      else hosts.delete(key);
       // A tick later, so a remount (or the same chat moving to another layout) keeps it.
       setTimeout(() => {
         const { runtime, scope } = getVoiceModeSnapshot();
-        if (hosts === 0 && runtime.open && scope?.threadId === props.threadId) endVoiceMode();
+        if (!hosts.has(key) && runtime.open && voiceChatKey(scope) === key) endVoiceMode();
       }, 0);
     };
-  }, [props.threadId]);
+  }, [key]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat pushed over this one, or a drawer section in Home's place, keeps it mounted underneath, so the mic would listen with nothing of the session on screen
   useEffect(
     () =>
       matterNavigationRef.addListener("state", () => {
-        if (!chatCovered(props.threadId)) return;
-        if (getVoiceModeSnapshot().scope?.threadId === props.threadId) endVoiceMode();
+        const root = matterNavigationRef.getRootState();
+        if (!key || !voiceChatCovered(key, root?.routes[root.index])) return;
+        if (voiceChatKey(getVoiceModeSnapshot().scope) === key) endVoiceMode();
       }),
-    [props.threadId],
+    [key],
   );
   return <StageBody environmentId={props.environmentId} threadId={props.threadId} />;
-}
-
-/** Another chat, or a shell section other than Home, now fills the screen; sheets don't count. */
-function chatCovered(threadId: string | null): boolean {
-  const root = matterNavigationRef.getRootState();
-  const top = root?.routes[root.index];
-  if (top?.name === "Chat") {
-    return (top.params as { readonly threadId?: string } | undefined)?.threadId !== threadId;
-  }
-  if (top?.name !== "Main" || !top.state) return false;
-  const section = top.state.routes[top.state.index ?? 0];
-  return section !== undefined && section.name !== "HomeTab";
 }
 
 function StageBody(props: {

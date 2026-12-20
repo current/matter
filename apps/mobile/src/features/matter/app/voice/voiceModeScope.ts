@@ -1,3 +1,4 @@
+import type { NavigationState } from "@react-navigation/native";
 import { matterBotFamilyBotId, ThreadId, type EnvironmentId } from "@t3tools/contracts";
 
 /**
@@ -74,6 +75,28 @@ export function resolveVoiceModeScopeForLastChat(
       lineageRootThreadId: shell?.lineage?.rootThreadId ?? null,
     }),
   };
+}
+
+export function voiceChatKey(
+  chat:
+    | {
+        readonly environmentId?: string | null;
+        readonly threadId?: string | null;
+      }
+    | null
+    | undefined,
+): string | null {
+  return chat?.environmentId && chat.threadId
+    ? JSON.stringify([chat.environmentId, chat.threadId])
+    : null;
+}
+
+/** Pushed chats and shell sections cover the stage. Sheets leave the call in place. */
+export function voiceChatCovered(key: string, top: NavigationState["routes"][number] | undefined) {
+  if (top?.name === "Chat") return voiceChatKey(top.params as VoiceScopeInput | undefined) !== key;
+  if (top?.name !== "Main" || !top.state) return false;
+  const section = top.state.routes[top.state.index ?? 0];
+  return section !== undefined && section.name !== "HomeTab";
 }
 
 /** True only when environment, thread, bot identity, and configured bot voice all match. */
