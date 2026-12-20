@@ -1,6 +1,6 @@
 import { render } from "../../../test/render";
 import type { BotIdentity } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
@@ -36,6 +36,37 @@ describe("BotAvatar", () => {
     await expect
       .element(page.getByRole("img", { name: "Alpha (needs attention)" }))
       .toHaveAttribute("data-activity-state", "attention");
+  });
+
+  it("straightens only the Matter avatar in the hovered Crew row", async () => {
+    const bot = { ...grokBot, providerId: "matter", metadata: {} };
+    await using screen = await render(
+      <>
+        {["Alpha", "Beta"].map((name) => (
+          <button key={name} type="button" data-matter-bot-row="">
+            <BotAvatar bot={{ ...bot, remoteBotId: name, name }} size={26} activity="idle" />
+            {name}
+          </button>
+        ))}
+        <button type="button">Outside</button>
+      </>,
+    );
+    const outside = page.getByRole("button", { name: "Outside" });
+    await outside.hover();
+    const selector = "[data-matter-bot-avatar]:not([data-paused])";
+    await vi.waitFor(() => expect(screen.container.querySelectorAll(selector)).toHaveLength(2));
+    const avatars = screen.container.querySelectorAll(selector);
+    const first = avatars[0]!;
+    const second = avatars[1]!;
+    const rest = first.innerHTML;
+    const other = second.innerHTML;
+    await page.getByRole("button", { name: "Alpha" }).hover();
+    await expect.element(first).toHaveAttribute("data-attentive");
+    await vi.waitFor(() => expect(first.innerHTML).not.toBe(rest));
+    expect(second.innerHTML).toBe(other);
+    expect(second.hasAttribute("data-attentive")).toBe(false);
+    await outside.hover();
+    await expect.element(first).not.toHaveAttribute("data-attentive");
   });
 
   it("keeps other providers on the neutral avatar", async () => {

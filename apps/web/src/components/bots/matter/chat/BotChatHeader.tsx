@@ -5,8 +5,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
-import { ActivityIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ActivityIcon, ChevronRightIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
 
 import { useNowAfter } from "../../../../hooks/useDeadline";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
@@ -15,7 +14,6 @@ import { environmentThreadDetails } from "../../../../state/threads";
 import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
 import { Button } from "../../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
-import { WorkspaceBreadcrumbText } from "../../../WorkspaceBreadcrumb";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import type { BotStageSegment } from "./botStageState";
 
@@ -81,7 +79,7 @@ export function useBotStatusLine({
   };
 }
 
-/** The floating glass identity pill: the bot's face, name, active state and topic switcher. */
+/** The floating identity pill toggles the bot's stage. */
 export function BotChatHeaderLead({
   bot,
   name,
@@ -89,9 +87,9 @@ export function BotChatHeaderLead({
   run = null,
   threadRef = null,
   status,
-  topicTitle,
   meta,
-  switcher,
+  stageOpen,
+  onToggleStage,
 }: {
   bot: Pick<MatterBot, "id" | "avatar"> | null;
   name: string;
@@ -99,11 +97,10 @@ export function BotChatHeaderLead({
   run?: EnvironmentThreadShell["latestRun"];
   threadRef?: ScopedThreadRef | null;
   status: BotStatusLine | null;
-  /** The open chat's title, shown where the switcher has no room for it. */
-  topicTitle: string | null;
   /** Handle, computer and model: kept out of the row, shown on hover. */
   meta: string;
-  switcher: ReactNode;
+  stageOpen: boolean;
+  onToggleStage: () => void;
 }) {
   const phase = useAtomValue(
     threadRef && activity === "working"
@@ -136,67 +133,45 @@ export function BotChatHeaderLead({
         )
       : matterBotAvatarState(activity, phase);
   const showInlineStatus = status !== null && !status.quiet;
-  const tooltipText = [status?.quiet ? status.text : null, meta || null]
-    .filter(Boolean)
-    .join(" · ");
+  const tooltipText = [status?.text, meta].filter(Boolean).join(" · ");
   return (
-    <div className="flex min-w-0 items-center" data-matter-bot-header="" data-matter-bot-pill="">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <div
-              className="flex min-w-0 items-center gap-2"
-              data-matter-bot-identity=""
-              data-matter-bot-title=""
-            />
-          }
-        >
-          {bot ? (
-            <MatterBotAvatar avatar={bot.avatar} identity={bot.id} state={state} size={22} />
-          ) : null}
-          {status ? (
-            <span className="block truncate font-medium" data-matter-bot-name="">
-              {name}
-            </span>
-          ) : (
-            <WorkspaceBreadcrumbText className="font-medium">{name}</WorkspaceBreadcrumbText>
-          )}
-          {showInlineStatus ? (
-            <span
-              className="flex min-w-0 items-center gap-1.5 truncate"
-              data-matter-bot-status=""
-              data-tone={status.tone}
-              data-matter-bot-state={state}
-              aria-live="polite"
-            >
-              <span data-matter-bot-status-dot="" aria-hidden="true" />
-              <span className="truncate">
-                {topicTitle ? (
-                  <span className="hidden @max-[22rem]/bot-toolbar:inline">{topicTitle} · </span>
-                ) : null}
-                {status.text}
-              </span>
-            </span>
-          ) : status ? (
-            <span
-              className="sr-only"
-              data-matter-bot-status=""
-              data-matter-bot-state={state}
-              aria-live="polite"
-            >
-              {status.text}
-            </span>
-          ) : null}
-        </TooltipTrigger>
-        {tooltipText ? <TooltipPopup side="bottom">{tooltipText}</TooltipPopup> : null}
-      </Tooltip>
-      {switcher ? (
-        <>
-          <span data-matter-bot-pill-divider="" aria-hidden="true" />
-          {switcher}
-        </>
-      ) : null}
-    </div>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            data-matter-bot-header=""
+            data-matter-bot-pill=""
+            aria-expanded={stageOpen}
+            disabled={!bot}
+            onClick={onToggleStage}
+          />
+        }
+      >
+        {bot ? (
+          <MatterBotAvatar avatar={bot.avatar} identity={bot.id} state={state} size={24} />
+        ) : null}
+        <span className="truncate" data-matter-bot-name="">
+          {name}
+        </span>
+        {status ? (
+          <span
+            className={showInlineStatus ? "flex min-w-0 items-center gap-1.5" : "sr-only"}
+            data-matter-bot-status=""
+            data-tone={status.tone}
+            data-matter-bot-state={state}
+            aria-live="polite"
+          >
+            {showInlineStatus ? <span data-matter-bot-status-dot="" aria-hidden="true" /> : null}
+            <span className="truncate @max-[32rem]/bot-toolbar:sr-only">{status.text}</span>
+          </span>
+        ) : null}
+        <span data-matter-bot-chevron="" aria-hidden="true">
+          <ChevronRightIcon size={15} />
+        </span>
+      </TooltipTrigger>
+      {tooltipText ? <TooltipPopup side="bottom">{tooltipText}</TooltipPopup> : null}
+    </Tooltip>
   );
 }
 

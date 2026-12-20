@@ -39,7 +39,7 @@ export function MatterBotAvatar({
   spinSignal = 0,
   celebrateSignal = 0,
   poke = "bounce",
-  gazeStyle = "smooth",
+  gazeStyle = "spring",
 }: MatterBotAvatarProps) {
   const id = useId();
   const host = useRef<HTMLSpanElement>(null);

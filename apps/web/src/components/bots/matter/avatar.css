@@ -33,9 +33,6 @@
   animation-delay: -1600ms;
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-matter-bot-avatar]:not([data-paused]) {
-    animation: bot-enter 420ms;
-  }
   [data-matter-bot-avatar][data-state="failed"]:not([data-paused]) {
     animation: bot-error 2400ms;
   }
@@ -47,17 +44,6 @@
     animation-duration: 2400ms;
     animation-timing-function: steps(24);
     animation-iteration-count: infinite;
-  }
-}
-@keyframes bot-enter {
-  from {
-    transform: rotate(-7deg);
-  }
-  65% {
-    transform: rotate(2deg);
-  }
-  to {
-    transform: rotate(0);
   }
 }
 @keyframes bot-error {

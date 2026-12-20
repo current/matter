@@ -50,14 +50,9 @@ it("parks hidden avatars and resumes an interrupted sleep and approval cycle", (
   using _timers = fakeTimers();
   vi.stubGlobal("requestAnimationFrame", () => 1);
   const parent = document.createElement("div");
-  parent.dataset.matterBotHeader = "";
   const host = document.createElement("span");
   const canvas = document.createElement("span");
-  const form = document.createElement("form");
-  form.dataset.chatComposerForm = "true";
-  const input = document.createElement("input");
-  form.append(input);
-  parent.append(host, form);
+  parent.append(host);
   host.append(canvas);
   document.body.append(parent);
   let intersect: (visible: boolean) => void = () => {};
@@ -89,9 +84,6 @@ it("parks hidden avatars and resumes an interrupted sleep and approval cycle", (
     expect(host.hasAttribute("data-paused")).toBe(false);
     host.dispatchEvent(new PointerEvent("pointerenter"));
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 20, clientY: 50 }));
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-    form.dispatchEvent(new Event("submit", { bubbles: true }));
     host.click();
     driver.update({ ...face, spinSignal: 1, celebrateSignal: 1 });
     vi.advanceTimersByTime(2199);
@@ -119,10 +111,9 @@ it("parks hidden avatars and resumes an interrupted sleep and approval cycle", (
   }
 });
 
-it("wakes a settled idle avatar on pointer gaze, row hover, and click, then settles to zero rAF", () => {
+it("only wakes a resting avatar for its own row and cancels pending gaze on leave", () => {
   using _timers = fakeTimers();
   const frames = createFrameHarness();
-  vi.spyOn(Math, "random").mockReturnValue(0.99);
   const row = document.createElement("a");
   row.dataset.matterBotRow = "";
   const host = document.createElement("span");
@@ -158,47 +149,36 @@ it("wakes a settled idle avatar on pointer gaze, row hover, and click, then sett
   const driver = registerAvatar(host, canvas, "sidebar-avatar", "bot-1", "smooth", face);
   try {
     intersect(true);
-    // Idle avatar settles with zero rAF burn when untouched for >2s.
-    frames.step(55, 40);
+    row.dispatchEvent(new PointerEvent("pointerleave"));
+    frames.step(55);
     expect(frames.pending).toBe(0);
     const restSvg = svgSignature(canvas);
     expect(restSvg.length).toBeGreaterThan(20);
-
-    // Pointer movement wakes the settled idle avatar and turns its 3D gaze toward the cursor.
+    const scheduled = frames.totalScheduled;
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 400, clientY: 10 }));
-    expect(frames.pending).toBeGreaterThan(0);
-    frames.step(12, 40);
-    const gazeRightSvg = svgSignature(canvas);
-    expect(gazeRightSvg).not.toBe(restSvg);
-
-    // Moving the pointer to the opposite side updates gaze smoothly.
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: -300, clientY: 360 }));
-    frames.step(12, 40);
-    const gazeLeftSvg = svgSignature(canvas);
-    expect(gazeLeftSvg).not.toBe(gazeRightSvg);
-    expect(gazeLeftSvg).not.toBe(restSvg);
-
-    // Leaving the pointer untouched for >2s relaxes gaze back to rest with zero pending rAF.
-    frames.step(90, 40);
-    expect(frames.pending).toBe(0);
+    frames.step(200);
+    expect(frames.totalScheduled).toBe(scheduled);
     expect(svgSignature(canvas)).toBe(restSvg);
 
-    // Hovering anywhere on the enclosing [data-matter-bot-row] perks (surprised) and bounces the bot.
     row.dispatchEvent(new PointerEvent("pointerenter"));
-    expect(frames.pending).toBeGreaterThan(0);
-    frames.step(5, 40);
-    const hoveredBounceSvg = svgSignature(canvas);
-    expect(hoveredBounceSvg).not.toBe(restSvg);
-    // After the bounce settles, the hovered bot stays surprised with zero idle rAF burn.
-    frames.step(30, 40);
+    expect(host.hasAttribute("data-attentive")).toBe(true);
+    frames.step(35);
     expect(frames.pending).toBe(0);
-    const hoveredHeldSvg = svgSignature(canvas);
-    expect(hoveredHeldSvg).not.toBe(restSvg);
+    const centered = svgSignature(canvas);
+    expect(centered).not.toBe(restSvg);
 
-    // Leaving the row smoothly relaxes back to neutral and zero rAF.
+    row.dispatchEvent(new PointerEvent("pointermove", { clientX: 140, clientY: 10 }));
+    frames.step(12);
+    const right = svgSignature(canvas);
+    expect(right).not.toBe(centered);
+    host.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 2, clientY: 20 }));
+    frames.step(12);
+    expect(svgSignature(canvas)).not.toBe(right);
+
+    row.dispatchEvent(new PointerEvent("pointermove", { clientX: 140, clientY: 10 }));
     row.dispatchEvent(new PointerEvent("pointerleave"));
-    expect(frames.pending).toBeGreaterThan(0);
-    frames.step(25, 40);
+    expect(host.hasAttribute("data-attentive")).toBe(false);
+    frames.step(50);
     expect(frames.pending).toBe(0);
     expect(svgSignature(canvas)).toBe(restSvg);
 
@@ -262,6 +242,8 @@ it("keeps avatars static under prefers-reduced-motion: reduce", () => {
     const staticSvg = svgSignature(canvas);
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 300, clientY: 40 }));
     row.dispatchEvent(new PointerEvent("pointerenter"));
+    row.dispatchEvent(new PointerEvent("pointermove", { clientX: 100, clientY: 20 }));
+    expect(host.hasAttribute("data-attentive")).toBe(false);
     row.click();
     frames.step(40, 40);
     expect(frames.totalScheduled).toBe(0);

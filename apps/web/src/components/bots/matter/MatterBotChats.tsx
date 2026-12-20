@@ -16,7 +16,6 @@ import { T, useGT } from "gt-react";
 import {
   ArchiveIcon,
   CheckIcon,
-  ChevronDownIcon,
   MessagesSquareIcon,
   SlidersHorizontalIcon,
   PlusIcon,
@@ -204,7 +203,7 @@ export function MatterBotChats(props: ChatsProps) {
           render={
             <Button
               variant="ghost"
-              size="compact"
+              size={topic === undefined ? "icon-sm" : "compact"}
               data-matter-bot-topic-trigger=""
               aria-label={hint}
               title={hint}
@@ -212,10 +211,9 @@ export function MatterBotChats(props: ChatsProps) {
           }
         >
           <MessagesSquareIcon />
-          <span className="max-w-36 truncate @max-[46rem]/bot-toolbar:max-w-24 @max-[22rem]/bot-toolbar:hidden">
-            {title}
-          </span>
-          <ChevronDownIcon className="@max-[20rem]/bot-toolbar:hidden" />
+          {topic !== undefined ? (
+            <span className="max-w-24 truncate @max-[52rem]/bot-toolbar:hidden">{title}</span>
+          ) : null}
         </PopoverTrigger>
         <PopoverPopup align="start" width="md" padding="compact" touchBackdrop>
           {chats.open && (

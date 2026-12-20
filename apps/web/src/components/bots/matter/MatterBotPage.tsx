@@ -415,14 +415,15 @@ export function MatterBotPage({
       activity={paused || unavailable ? "offline" : activity}
       run={chats.shell?.latestRun ?? null}
       status={bot ? status : null}
-      topicTitle={chats.selected ? chats.shell?.title || chats.selected.title : null}
       meta={meta}
-      switcher={switcher}
+      stageOpen={stageOpen}
+      onToggleStage={stageOpen ? closeStage : () => openStage("activity")}
     />
   );
   const actions = (
     <>
       {bot && talk ? <MatterBotTalkButton talk={talk} onStart={() => undefined} /> : null}
+      {switcher}
       {bot && computerAvailable ? (
         <BotStageButton
           segment="computer"

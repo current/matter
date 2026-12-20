@@ -215,7 +215,10 @@ export function MatterBotFirstMessage({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8">
       <div className="my-auto flex flex-col items-center gap-5">
-        <div className="flex max-w-md flex-col items-center gap-2 text-center">
+        <div
+          data-matter-bot-row=""
+          className="flex max-w-md flex-col items-center gap-2 text-center"
+        >
           <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={72} />
           <h2 className="text-lg font-semibold wrap-anywhere">{bot.name}</h2>
           <p className="line-clamp-3 text-sm text-muted-foreground wrap-anywhere">

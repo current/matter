@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, MessagesSquareIcon } from "lucide-react";
+import { MessagesSquareIcon } from "lucide-react";
 import { createRef, useState } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -457,26 +457,23 @@ describe("Matter 1:1 Bot Chat presentation", () => {
                 name="School"
                 activity="idle"
                 status={{ text: "Last active 12d ago", quiet: true }}
-                topicTitle={null}
                 meta="@school · Local · Claude Sonnet"
-                switcher={
-                  <Button
-                    variant="ghost"
-                    size="compact"
-                    data-matter-bot-topic-trigger=""
-                    aria-label="Chats · Main"
-                    onClick={() => toggled.push("topics")}
-                  >
-                    <MessagesSquareIcon />
-                    <span>Main</span>
-                    <ChevronDownIcon />
-                  </Button>
-                }
+                stageOpen={activeSegment !== null}
+                onToggleStage={() => setActiveSegment((cur) => (cur ? null : "activity"))}
               />
             }
             actions={
               <>
                 <MatterBotTalkButton talk={talk} onStart={() => toggled.push("talk")} />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  data-matter-bot-topic-trigger=""
+                  aria-label="Chats · Main"
+                  onClick={() => toggled.push("topics")}
+                >
+                  <MessagesSquareIcon />
+                </Button>
                 {(["computer", "activity", "library"] as const).map((segment) => (
                   <BotStageButton
                     key={segment}
@@ -557,6 +554,18 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(screen.container.querySelector("[data-matter-floating-fade]")).not.toBeNull();
     expect(screen.container.querySelector("[data-matter-bot-pill]")).not.toBeNull();
     expect(screen.container.querySelector("[data-matter-floating-actions]")).not.toBeNull();
+
+    const pill = page.getByRole("button", { name: /^School/ });
+    expect(pill.element().querySelector("[data-matter-bot-topic-trigger]")).toBeNull();
+    await pill.hover();
+    await expect.element(pill).toHaveAttribute("aria-expanded", "false");
+    await pill.click();
+    await expect.element(pill).toHaveAttribute("aria-expanded", "true");
+    await expect
+      .element(page.getByRole("button", { name: "Activity" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await pill.click();
+    await expect.element(pill).toHaveAttribute("aria-expanded", "false");
 
     // All Matter Bot controls stay 1-click accessible.
     await page.getByRole("button", { name: "Chats · Main" }).click();
