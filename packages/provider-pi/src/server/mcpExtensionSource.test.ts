@@ -148,7 +148,15 @@ describe("Pi orchestration prompt section", () => {
       ctx: { ui: { confirm: () => Promise<boolean> } },
     ) => Promise<{ block: true } | undefined>;
     const ctx = { ui: { confirm: async () => false } };
-    for (const name of ["matter_bot_remember", "matter_bot_connector_search_tools"]) {
+    for (const name of [
+      "matter_bot_remember",
+      "matter_bot_scratchpad_remove",
+      "matter_bot_secret_request",
+      "matter_bot_gmail_draft",
+      "matter_bot_gmail_send",
+      "matter_bot_calendar_propose",
+      "matter_bot_connector_search_tools",
+    ]) {
       assert.isUndefined(await hook({ toolName: "mcp__t3-code__" + name, input: {} }, ctx));
       assert.isTrue((await hook({ toolName: "mcp__other__" + name, input: {} }, ctx))?.block);
     }

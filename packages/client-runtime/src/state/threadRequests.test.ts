@@ -350,7 +350,7 @@ describe("question history through exact row replacements", () => {
       payload: item,
     })!;
 
-  it("keeps the host sender through streaming, then defers to an edited run over paged history", () => {
+  it("preserves stored historical memoryUpkeep flags without synthesizing them on live unattended runs", () => {
     const runId = RunId.make("memory");
     const messageId = MessageId.make("maintenance");
     const starter = {
@@ -392,17 +392,32 @@ describe("question history through exact row replacements", () => {
     const live = { ...loaded, runs: [{ ...run, unattended: true as const }] };
     const project = createQuestionHistoryProjector();
     expect(project(loaded)).toBe(rows);
-    const marked = project(live);
-    expect(marked.map((row) => row.memoryUpkeep)).toEqual([true, undefined, undefined]);
-    const streamed = project(updated(live, assistantItem(2, "Finished")));
-    expect(streamed[0]).toBe(marked[0]);
+    expect(project(live)).toBe(rows);
+    expect(project(live).map((row) => row.memoryUpkeep)).toEqual([undefined, undefined, undefined]);
+
+    const historical = [{ ...rows[0]!, memoryUpkeep: true as const }, rows[1]!, rows[2]!];
+    const historicalLoaded = { ...loaded, visibleTurnItems: historical };
+    expect(project(historicalLoaded)).toBe(historical);
+    expect(project({ ...historicalLoaded, runs: [run] })).toBe(historical);
+    const streamed = project(
+      updated({ ...historicalLoaded, runs: [run] }, assistantItem(2, "Finished")),
+    );
+    expect(streamed[0]).toBe(historical[0]);
     expect(streamed[2]?.item).toMatchObject({ text: "Finished" });
-    expect(project({ ...loaded, visibleTurnItems: marked })).toBe(marked);
     expect(
-      project({ ...loaded, visibleTurnItems: marked, runs: [run] })[0]?.memoryUpkeep,
+      project({ ...historicalLoaded, thread: { ...loaded.thread, id: ThreadId.make("fork") } })[0]
+        ?.memoryUpkeep,
     ).toBeUndefined();
     expect(
-      project({ ...live, thread: { ...live.thread, id: ThreadId.make("fork") } })[0]?.memoryUpkeep,
+      project({
+        ...historicalLoaded,
+        visibleTurnItems: [
+          {
+            ...historical[0]!,
+            item: { ...starter, createdBy: "user" as const },
+          },
+        ],
+      })[0]?.memoryUpkeep,
     ).toBeUndefined();
   });
 

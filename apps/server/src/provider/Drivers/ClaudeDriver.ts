@@ -202,6 +202,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
       driver: DRIVER_KIND,
+      botNativeToolIsolation: "disabled",
       hasNeedsOwnTurn: true,
       getCapabilities: () => Effect.succeed(ClaudeProviderCapabilities),
       planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),

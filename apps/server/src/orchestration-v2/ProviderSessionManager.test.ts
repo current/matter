@@ -439,6 +439,7 @@ function unimplemented(detail: string) {
 const makeProviderAdapter = Effect.fnUntraced(function* (
   state: Ref.Ref<TestProviderRuntimeState>,
   options: {
+    readonly botNativeToolIsolation?: ProviderAdapter.BotNativeToolIsolation | undefined;
     readonly failEventStream?: boolean;
     readonly normalizeThreadLoadModelSelection?: (selection: ModelSelection) => ModelSelection;
     readonly capabilities?: OrchestrationV2ProviderCapabilities;
@@ -500,6 +501,8 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: ProviderInstanceId.make("codex"),
     driver: CODEX_DRIVER,
+    botNativeToolIsolation:
+      "botNativeToolIsolation" in options ? options.botNativeToolIsolation : "permission-requests",
     viewedIdlePolicy: codexViewedIdlePolicy,
     requiresInstallationWhileRunning: true,
     getCapabilities: () => Effect.succeed(options.capabilities ?? CodexCapabilities),
@@ -677,6 +680,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
 
 function layerTest(input: {
   readonly state: Ref.Ref<TestProviderRuntimeState>;
+  readonly botNativeToolIsolation?: ProviderAdapter.BotNativeToolIsolation | undefined;
   readonly idleTimeoutMs?: number;
   readonly maxIdlePinMs?: number;
   readonly failEventStream?: boolean;
@@ -749,6 +753,9 @@ function layerTest(input: {
                 : layerTestEventSink;
   const layerRegistry = Layer.unwrap(
     makeProviderAdapter(input.state, {
+      ...("botNativeToolIsolation" in input
+        ? { botNativeToolIsolation: input.botNativeToolIsolation }
+        : {}),
       failEventStream: input.failEventStream ?? false,
       ...(input.normalizeThreadLoadModelSelection === undefined
         ? {}
@@ -3474,5 +3481,120 @@ it.effect(
           [],
         );
       }).pipe(Effect.provide(layerTest({ state })), Effect.scoped);
+    }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 enforces botNativeToolIsolation before opening or reusing restricted bot sessions",
+  () =>
+    Effect.gen(function* () {
+      const restrictedPolicy: ProviderAdapter.ProviderAdapterRuntimePolicy = {
+        ...runtimePolicy,
+        sessionProfile: "bot",
+        botToolPolicy: { nativeCodingTools: false, matterTools: ["matter_bot_ask"] },
+      };
+      const projectBotPolicy: ProviderAdapter.ProviderAdapterRuntimePolicy = {
+        ...runtimePolicy,
+        sessionProfile: "bot",
+        botToolPolicy: { nativeCodingTools: true, matterTools: ["matter_bot_ask"] },
+      };
+
+      for (const isolation of ["none", undefined] as const) {
+        const state = yield* Ref.make(emptyState);
+        yield* Effect.gen(function* () {
+          const eventSink = yield* EventSink.EventSinkV2;
+          const idAllocator = yield* IdAllocator.IdAllocatorV2;
+          const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+          const now = yield* DateTime.now;
+          const threadId = ThreadId.make(`thread-bot-isolation-reject-${isolation ?? "missing"}`);
+          const providerSessionId = yield* idAllocator.allocate.providerSession({
+            providerInstanceId: modelSelection.instanceId,
+            threadId,
+          });
+          yield* eventSink.write({
+            events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+          });
+
+          const exit = yield* Effect.exit(
+            manager.open({
+              threadId,
+              providerSessionId,
+              modelSelection,
+              runtimePolicy: restrictedPolicy,
+            }),
+          );
+          if (!Exit.isFailure(exit)) assert.fail("expected restricted bot session open to fail");
+          const error = Cause.squash(exit.cause);
+          assert.instanceOf(error, ProviderSessionManager.ProviderBotIsolationUnsupportedError);
+          assert.equal(error.driver, CODEX_DRIVER);
+          assert.equal(error.isolation, isolation);
+          assert.equal((yield* Ref.get(state)).openCount, 0);
+
+          // Project-backed bot turns with nativeCodingTools: true remain allowed on the same adapter.
+          yield* manager.open({
+            threadId,
+            providerSessionId,
+            modelSelection,
+            runtimePolicy: projectBotPolicy,
+          });
+          assert.equal((yield* Ref.get(state)).openCount, 1);
+
+          // Reusing that live shared session for a restricted bot turn is still refused.
+          const restrictedThreadId = ThreadId.make(
+            `thread-bot-isolation-reuse-${isolation ?? "missing"}`,
+          );
+          yield* eventSink.write({
+            events: [
+              yield* makeThreadCreatedEvent({ idAllocator, threadId: restrictedThreadId, now }),
+            ],
+          });
+          const reuseExit = yield* Effect.exit(
+            manager.open({
+              threadId: restrictedThreadId,
+              providerSessionId,
+              modelSelection,
+              runtimePolicy: restrictedPolicy,
+            }),
+          );
+          if (!Exit.isFailure(reuseExit))
+            assert.fail("expected restricted bot session reuse to fail");
+          assert.instanceOf(
+            Cause.squash(reuseExit.cause),
+            ProviderSessionManager.ProviderBotIsolationUnsupportedError,
+          );
+        }).pipe(
+          Effect.provide(layerTest({ state, botNativeToolIsolation: isolation })),
+          Effect.scoped,
+        );
+      }
+
+      for (const isolation of ["disabled", "permission-requests"] as const) {
+        const state = yield* Ref.make(emptyState);
+        yield* Effect.gen(function* () {
+          const eventSink = yield* EventSink.EventSinkV2;
+          const idAllocator = yield* IdAllocator.IdAllocatorV2;
+          const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+          const now = yield* DateTime.now;
+          const threadId = ThreadId.make(`thread-bot-isolation-allow-${isolation}`);
+          const providerSessionId = yield* idAllocator.allocate.providerSession({
+            providerInstanceId: modelSelection.instanceId,
+            threadId,
+          });
+          yield* eventSink.write({
+            events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+          });
+
+          yield* manager.open({
+            threadId,
+            providerSessionId,
+            modelSelection,
+            runtimePolicy: restrictedPolicy,
+          });
+          assert.equal((yield* Ref.get(state)).openCount, 1);
+        }).pipe(
+          Effect.provide(layerTest({ state, botNativeToolIsolation: isolation })),
+          Effect.scoped,
+        );
+      }
     }),
 );

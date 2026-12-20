@@ -603,8 +603,6 @@ export function createQuestionHistoryProjector<
   type Runs = OrchestrationV2ThreadProjection["runs"];
   let previousRows: Rows | undefined;
   let previousThread: ThreadId | undefined;
-  let previousRuns: Runs | undefined;
-  let runIndex: ReadonlyMap<Runs[number]["id"], Runs[number]> | undefined;
   const upkeepRows = new WeakMap<Row, Row>();
   let previousRequests: Requests | undefined;
   let previousResult: Rows | undefined;
@@ -612,23 +610,16 @@ export function createQuestionHistoryProjector<
   const cache = new WeakMap<Row, { request: Requests[number]; row: Row }>();
   const projectRow = (row: Row): Row => {
     const item = row.item;
-    if (item.type === "user_message" && (item.createdBy === "system" || row.memoryUpkeep)) {
-      runIndex ??= new Map(previousRuns?.map((run) => [run.id, run]));
-      const run = item.runId === null ? undefined : runIndex.get(item.runId);
-      // Paged history can lack the run. An edit or restart with a current run overrides the hint.
+    if (item.type === "user_message" && row.memoryUpkeep) {
+      // Preserve explicitly stored historical memoryUpkeep flags for matching local system rows only.
       const upkeep =
         row.visibility === "local" &&
         row.sourceThreadId === previousThread &&
         item.threadId === previousThread &&
         item.createdBy === "system" &&
-        item.runId !== null &&
-        (run === undefined
-          ? row.memoryUpkeep === true
-          : run.unattended === true &&
-            run.threadId === previousThread &&
-            run.userMessageId === item.messageId);
-      if (upkeep === Boolean(row.memoryUpkeep)) return row;
-      const next = upkeepRows.get(row) ?? { ...row, memoryUpkeep: upkeep || undefined };
+        item.runId !== null;
+      if (upkeep) return row;
+      const next = upkeepRows.get(row) ?? { ...row, memoryUpkeep: undefined };
       upkeepRows.set(row, next);
       return next;
     }
@@ -669,15 +660,13 @@ export function createQuestionHistoryProjector<
     readonly visibleTurnItems: Rows;
     readonly runtimeRequests: Requests;
     readonly thread: { readonly id: ThreadId };
-    readonly runs: Runs;
+    readonly runs?: Runs;
   }): Rows => {
-    const { visibleTurnItems: rows, runtimeRequests: requests, thread, runs } = projection;
+    const { visibleTurnItems: rows, runtimeRequests: requests, thread } = projection;
     const sameRequests = requests === previousRequests;
-    const sameSources = sameRequests && thread.id === previousThread && runs === previousRuns;
+    const sameSources = sameRequests && thread.id === previousThread;
     if (rows === previousRows && sameSources && previousResult) return previousResult;
-    if (runs !== previousRuns) runIndex = undefined;
     previousThread = thread.id;
-    previousRuns = runs;
     if (!sameRequests) byId = new Map(requests.map((request) => [request.id, request]));
     // Re-project only the replaced row and pass the hint on, so streaming past an answered
     // question does not rescan the timeline downstream.

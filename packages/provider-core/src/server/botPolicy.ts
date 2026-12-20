@@ -1,4 +1,4 @@
-import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
+import type { BotNativeToolIsolation, ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
 export type BotToolPolicy = NonNullable<ProviderAdapterRuntimePolicy["botToolPolicy"]>;
 
@@ -17,6 +17,12 @@ export function restrictNativeTools(profile: BotProfile | undefined) {
   return isBotSession(profile) && profile?.botToolPolicy?.nativeCodingTools !== true;
 }
 
+export function supportsBotNativeToolIsolation(
+  isolation: BotNativeToolIsolation | undefined,
+): boolean {
+  return isolation === "disabled" || isolation === "permission-requests";
+}
+
 export function botPrompt(policy: BotProfile, session?: BotProfile): string | undefined {
   if (!isBotSession(policy) && !isBotSession(session)) return undefined;
   return policy.botSystemPrompt || session?.botSystemPrompt || "You run on Matter.";
@@ -24,7 +30,7 @@ export function botPrompt(policy: BotProfile, session?: BotProfile): string | un
 
 // Only apply this to the authenticated host server. Pi embeds the same expression in its extension.
 export const HOST_MANAGED_BOT_TOOL =
-  /^matter_(?:bot_(?:remember|memory_(?:search|read)|scratchpad_(?:list|add|update|remove)|ask|show|update|secret_request|connector_[\w-]+|artifact_\w+)|artifact_\w+)$/;
+  /^matter_(?:bot_(?:remember|memory_(?:search|read)|scratchpad_(?:list|add|update|remove)|ask|show|update|secret_request|gmail_(?:accounts|search|read|draft|send)|calendar_(?:list|find_free|propose)|connector_[\w-]+|artifact_\w+)|artifact_\w+)$/;
 
 export function hostManagedBotTool(name: string): boolean {
   return HOST_MANAGED_BOT_TOOL.test(name);

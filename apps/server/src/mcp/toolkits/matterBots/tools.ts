@@ -264,7 +264,7 @@ export const MatterBotsToolkit = Toolkit.make(
     ...shared,
     dependencies: [...shared.dependencies, Cards.MatterBotCardService],
     description:
-      "Save lasting facts before replying. Write one short fact per entry. Replace or remove by quoting old_text. Set until to the last day a fact holds or the event that ends it. Default MEMORY.md (16000 bytes), USER.md (4000 bytes), or an existing topic or playbook. Set shared only for facts every bot should know. Operations apply all or none and only the result counts toward the limit. Make room in the same call by merging duplicates or removing outdated facts. Keep exact wording. Never save credentials.",
+      "Save lasting facts before replying. Write one short fact per entry. Replace or remove by quoting old_text. Set until to the last day a fact holds or the event that ends it. Default MEMORY.md, USER.md, or an existing topic or playbook (16,000 characters each). Set shared only for facts every bot should know. Operations apply all or none and only the result counts toward the limit. Make room in the same call by merging duplicates or removing outdated facts. Keep exact wording. Never save credentials.",
     parameters: MatterBotRememberRequest,
     success: Schema.Union([MatterBotRememberResult, Schema.Struct(ProposalCardFields)]),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

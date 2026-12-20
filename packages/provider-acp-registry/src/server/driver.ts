@@ -712,6 +712,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
     const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
       driver: DRIVER_KIND,
+      botNativeToolIsolation: "permission-requests",
       planSelectionTransition: (transition) => Effect.succeed(acpSelectionTransition(transition)),
       loadModule: () => import("./adapter.ts"),
       create: ({ AcpRegistryAdapterDriver }) =>

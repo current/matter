@@ -298,6 +298,7 @@ export const CodexDriver: ProviderDriver<
     const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
       driver: DRIVER_KIND,
+      botNativeToolIsolation: "permission-requests",
       checksVersionAtHandshake: true,
       requiresInstallationWhileRunning: true,
       viewedIdlePolicy: () => codexViewedIdlePolicy(Deferred.await(login.changed)),

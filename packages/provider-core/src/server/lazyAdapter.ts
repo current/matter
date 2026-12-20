@@ -47,6 +47,7 @@ const failOnDefect = Effect.catchDefect((cause) =>
 export interface LazyProviderAdapterOptions<Module, E, R> {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind;
+  readonly botNativeToolIsolation?: ProviderAdapter["Service"]["botNativeToolIsolation"];
   readonly checksVersionAtHandshake?: boolean;
   readonly requiresInstallationWhileRunning?: boolean;
   readonly viewedIdlePolicy?: NonNullable<ProviderAdapter["Service"]["viewedIdlePolicy"]>;
@@ -126,7 +127,7 @@ export const makeLazyProviderAdapter = Effect.fn("ProviderAdapter.makeLazy")(fun
     preload,
     driver: options.driver,
     get botNativeToolIsolation() {
-      return loaded?.botNativeToolIsolation;
+      return loaded?.botNativeToolIsolation ?? options.botNativeToolIsolation;
     },
     ...(options.checksVersionAtHandshake === undefined
       ? {}

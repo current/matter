@@ -1137,6 +1137,8 @@ export interface ViewedIdlePolicy {
   readonly invalidated: Effect.Effect<void>;
 }
 
+export type BotNativeToolIsolation = "disabled" | "permission-requests" | "none";
+
 export class ProviderAdapter extends Context.Service<
   ProviderAdapter,
   {
@@ -1148,7 +1150,7 @@ export class ProviderAdapter extends Context.Service<
      */
     readonly checksVersionAtHandshake?: boolean;
     /** Permission callbacks cannot control operations a third-party CLI performs without asking. */
-    readonly botNativeToolIsolation?: "disabled" | "permission-requests" | undefined;
+    readonly botNativeToolIsolation?: BotNativeToolIsolation | undefined;
     /**
      * Completes once the provider instance behind this adapter is torn down (settings change,
      * disable, removal). Sessions it opened are dead from then on and must not be reused.

@@ -83,6 +83,11 @@ export async function loadMcpBridge(
       ? [
           { name: "matter_bot_connector_search_tools", description: "Search" },
           { name: "matter_bot_remember", description: "Remember" },
+          { name: "matter_bot_scratchpad_remove", description: "Remove scratchpad item" },
+          { name: "matter_bot_secret_request", description: "Request secret" },
+          { name: "matter_bot_gmail_draft", description: "Draft Gmail message" },
+          { name: "matter_bot_gmail_send", description: "Send Gmail message" },
+          { name: "matter_bot_calendar_propose", description: "Propose calendar event" },
         ]
       : []),
     {

@@ -56,19 +56,32 @@ describe("botSystemPrompt", () => {
         });
       }
       const normal = resolveBotProviderToolPolicy(bot, "normal");
-      expect(
-        botToolDisposition(
-          { sessionProfile: "bot", botToolPolicy: normal },
-          "matter_bot_secret_request",
-        ),
-      ).toBe("allow");
+      for (const tool of [
+        "matter_bot_secret_request",
+        "matter_bot_scratchpad_remove",
+        "matter_bot_gmail_draft",
+        "matter_bot_gmail_send",
+        "matter_bot_calendar_propose",
+      ]) {
+        expect(botToolDisposition({ sessionProfile: "bot", botToolPolicy: normal }, tool)).toBe(
+          "allow",
+        );
+      }
       const room = resolveBotProviderToolPolicy(bot, "discussion", ["matter_bot_connector_read"]);
-      expect(
-        botToolDisposition(
-          { sessionProfile: "bot", botToolPolicy: room },
-          "matter_bot_secret_request",
-        ),
-      ).toBe("deny");
+      for (const tool of ["matter_bot_secret_request", "matter_bot_scratchpad_remove"]) {
+        expect(botToolDisposition({ sessionProfile: "bot", botToolPolicy: room }, tool)).toBe(
+          "deny",
+        );
+      }
+      for (const tool of [
+        "matter_bot_gmail_draft",
+        "matter_bot_gmail_send",
+        "matter_bot_calendar_propose",
+      ]) {
+        expect(botToolDisposition({ sessionProfile: "bot", botToolPolicy: room }, tool)).toBe(
+          "allow",
+        );
+      }
       expect(room.nativeCodingTools).toBe(false);
       expect(
         room.matterTools.some((name) =>

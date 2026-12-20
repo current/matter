@@ -1261,6 +1261,7 @@ export const AntigravityDriver: ProviderDriver<
     const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
       driver: DRIVER,
+      botNativeToolIsolation: "permission-requests",
       checksVersionAtHandshake: true,
       getCapabilities: () =>
         supportsNativeGoals.pipe(

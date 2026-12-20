@@ -1,5 +1,9 @@
 import * as Equal from "effect/Equal";
-import type { BotToolPolicy } from "@t3tools/provider-core/server/botPolicy";
+import {
+  restrictNativeTools,
+  supportsBotNativeToolIsolation,
+  type BotToolPolicy,
+} from "@t3tools/provider-core/server/botPolicy";
 import { outsideChannel, resolveBotProviderToolPolicy } from "./BotProviderToolPolicy.ts";
 import { catalog, scopeTool } from "../matter/bots/connectors/lazyToolCatalog.ts";
 import { googlePrefix } from "../matter/bots/connectors/googleOAuthConnector.ts";
@@ -278,9 +282,24 @@ export class ProviderSessionActivityError extends Schema.TaggedError<ProviderSes
   }
 }
 
+export class ProviderBotIsolationUnsupportedError extends Schema.TaggedError<ProviderBotIsolationUnsupportedError>()(
+  "ProviderBotIsolationUnsupportedError",
+  {
+    instanceId: ProviderInstanceId,
+    driver: ProviderDriverKind,
+    providerSessionId: ProviderSessionId,
+    isolation: Schema.optional(Schema.Literals(["none"])),
+  },
+) {
+  override get message(): string {
+    return `Provider ${this.driver} (${this.instanceId}) does not support isolating native coding tools for restricted bot turns.`;
+  }
+}
+
 export const ProviderSessionManagerV2Error = Schema.Union([
   ProviderSessionOpenError,
   ProviderWorkspaceMissingError,
+  ProviderBotIsolationUnsupportedError,
   ProviderSessionLookupError,
   ProviderSessionCloseError,
   ProviderSessionReleaseError,
@@ -438,6 +457,7 @@ interface LiveSessionEntry {
   /** Scope revocation to recorded credential ids so superseded sessions cannot revoke replacements opened before detach. */
   readonly mcpCredentialIdByThread: ReadonlyMap<ThreadId, string>;
   readonly supportsMultipleProviderThreads: boolean;
+  readonly botNativeToolIsolation: ProviderAdapter.BotNativeToolIsolation | undefined;
   readonly viewedIdlePolicy: ProviderAdapter.ViewedIdlePolicy | undefined;
   readonly runtime: ProviderAdapter.ProviderAdapterSessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterSessionRuntime;
@@ -4264,6 +4284,36 @@ export const layerWithOptions = (
                 "This thread belongs to a different provider integration. Choose another provider to continue.",
             })
           : Effect.void;
+      const checkBotNativeToolIsolation = (input: {
+        readonly threadId: ThreadId;
+        readonly instanceId: ProviderInstanceId;
+        readonly driver: ProviderDriverKind;
+        readonly providerSessionId: ProviderSessionId;
+        readonly isolation: ProviderAdapter.BotNativeToolIsolation | undefined;
+        readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
+      }) => {
+        if (supportsBotNativeToolIsolation(input.isolation)) return Effect.void;
+        return Effect.gen(function* () {
+          const access = yield* agentAccessSettings(input.threadId, input.driver);
+          const effectivePolicy =
+            access.sessionProfile === "bot"
+              ? {
+                  ...input.runtimePolicy,
+                  sessionProfile: "bot" as const,
+                  botToolPolicy: access.botToolPolicy,
+                  botSystemPrompt: access.botSystemPrompt,
+                }
+              : input.runtimePolicy;
+          if (restrictNativeTools(effectivePolicy)) {
+            return yield* new ProviderBotIsolationUnsupportedError({
+              instanceId: input.instanceId,
+              driver: input.driver,
+              providerSessionId: input.providerSessionId,
+              ...(input.isolation === "none" ? { isolation: "none" as const } : {}),
+            });
+          }
+        });
+      };
       const lookupAdapter = (input: {
         readonly providerSessionId: ProviderSessionId;
         readonly instanceId: ProviderInstanceId;
@@ -4353,6 +4403,14 @@ export const layerWithOptions = (
               };
               if (existing !== undefined) {
                 yield* checkDriver(target, existing.runtime.driver);
+                yield* checkBotNativeToolIsolation({
+                  threadId: input.threadId,
+                  instanceId: input.modelSelection.instanceId,
+                  driver: existing.runtime.driver,
+                  providerSessionId: input.providerSessionId,
+                  isolation: existing.botNativeToolIsolation,
+                  runtimePolicy: input.runtimePolicy,
+                });
                 const attached = existing.attachedThreadIds.has(input.threadId);
                 if (!attached && !existing.supportsMultipleProviderThreads) {
                   return yield* new ProviderSessionOpenError({
@@ -4373,6 +4431,14 @@ export const layerWithOptions = (
 
               const adapter = yield* lookupAdapter(target);
               yield* checkDriver(target, adapter.driver);
+              yield* checkBotNativeToolIsolation({
+                threadId: input.threadId,
+                instanceId: input.modelSelection.instanceId,
+                driver: adapter.driver,
+                providerSessionId: input.providerSessionId,
+                isolation: adapter.botNativeToolIsolation,
+                runtimePolicy: input.runtimePolicy,
+              });
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
@@ -4507,6 +4573,7 @@ export const layerWithOptions = (
                     ? new Map()
                     : new Map([[input.threadId, mcpCredentialId]]),
                 supportsMultipleProviderThreads: shared,
+                botNativeToolIsolation: adapter.botNativeToolIsolation,
                 viewedIdlePolicy: shared ? viewedIdlePolicy : undefined,
                 runtime,
                 exposedRuntime,

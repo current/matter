@@ -464,6 +464,9 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
       ...created,
       orchestrationAdapter: {
         ...created.orchestrationAdapter,
+        get botNativeToolIsolation() {
+          return created.orchestrationAdapter.botNativeToolIsolation;
+        },
         retired: Deferred.await(retired),
         superseded: Deferred.await(superseded),
         openSession: Effect.fn("ProviderInstanceRegistry.openSession")(function* (

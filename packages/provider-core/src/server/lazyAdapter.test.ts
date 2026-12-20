@@ -155,6 +155,7 @@ it.effect("shares a pending preload with a send, retries failed loads, and clean
     const adapter = yield* makeLazyProviderAdapter({
       instanceId: INSTANCE_ID,
       driver: DRIVER,
+      botNativeToolIsolation: "disabled",
       hasNeedsOwnTurn: true,
       getCapabilities: () => Effect.succeed(CAPABILITIES),
       planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
@@ -176,6 +177,7 @@ it.effect("shares a pending preload with a send, retries failed loads, and clean
           return ProviderAdapter.of({
             instanceId: INSTANCE_ID,
             driver: DRIVER,
+            botNativeToolIsolation: "disabled",
             getCapabilities: () => Effect.succeed(CAPABILITIES),
             planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
             needsOwnTurn: ({ text }) => Effect.succeed(text.startsWith("/skill")),
@@ -191,6 +193,7 @@ it.effect("shares a pending preload with a send, retries failed loads, and clean
       Scope.provide(ownerScope),
     );
 
+    assert.strictEqual(adapter.botNativeToolIsolation, "disabled");
     assert.deepStrictEqual(yield* adapter.getCapabilities(), CAPABILITIES);
     assert.deepStrictEqual(
       yield* adapter.planSelectionTransition({
