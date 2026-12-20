@@ -266,6 +266,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   /* The frame sits apart from the card. Light themes already have a darker sidebar; dark ones
      use a fixed toolbar gray and lift the card toward the card tone. */
   [data-slot="sidebar-wrapper"] {
+    overflow: clip;
     --matter-shell-gap: 8px;
     --matter-closed-margin: var(--matter-rail-width, var(--matter-shell-gap));
     /* The brand probe includes the traffic lights, toggle and history buttons. Reserve
@@ -451,6 +452,7 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     --workspace-controls-right: calc(var(--matter-shell-gap) + 0.25rem);
     --background: var(--matter-canvas);
     align-self: stretch;
+    overflow: visible;
     height: auto;
     min-height: 0;
     margin: 0 var(--matter-shell-gap) var(--matter-shell-gap) 0;
@@ -480,6 +482,19 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     background-color: transparent;
     background-image: none;
     border-inline-start-width: 0;
+  }
+
+  /* The card clips its contents. Its shadow needs to paint through the layout wrappers. */
+  [data-slot="sidebar-inset"] > div,
+  [data-slot="sidebar-inset"] [data-chat-column],
+  [data-slot="sidebar-inset"] div[data-workspace-page-header-host] {
+    overflow: visible;
+  }
+
+  /* Maximized panels leave the other column mounted at zero width. */
+  [data-slot="sidebar-inset"] [data-chat-column-maximized-away="true"],
+  [data-slot="sidebar-inset"] div[data-workspace-page-header-host][inert] {
+    overflow: hidden;
   }
 
   [data-slot="sidebar-inset"] [data-chat-header],
@@ -517,6 +532,14 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
   /* Split-card gap when an inline right panel (diffs, preview, browser) is open beside chat. */
   [data-slot="sidebar-inset"] [data-preview-panel-mode="inline"] {
     margin-inline-start: var(--matter-shell-gap);
+  }
+
+  /* Keep the right-pinned panel masked during its width slide, with room for the shadow
+     in the split gap. A closed panel must clip flush at zero width. */
+  [data-slot="sidebar-inset"]
+    [data-preview-panel-mode="inline"]:not([data-preview-panel-expanded="false"])
+    > .overflow-clip {
+    overflow-clip-margin: var(--matter-shell-gap);
   }
 
   [data-slot="sidebar-inset"]
