@@ -211,6 +211,7 @@ export type ScheduledTaskDraft = {
   readonly baseRef: string;
   readonly checkoutPath: string;
   readonly enabled: boolean;
+  readonly inChat: boolean;
   readonly startFromOrigin: boolean;
   readonly runtimeMode: RuntimeMode;
   readonly sendMode: ScheduledTaskSendMode;
@@ -243,6 +244,7 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.baseRef,
     draft.checkoutPath,
     draft.enabled,
+    draft.inChat,
     draft.startFromOrigin,
     draft.runtimeMode,
     draft.sendMode,
@@ -315,6 +317,7 @@ export function createDraft(
     baseRef: "",
     checkoutPath: "",
     enabled: true,
+    inChat: false,
     startFromOrigin: true,
     runtimeMode: "full-access",
     sendMode: "queue",
@@ -335,6 +338,7 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
     threadMode: scheduledTaskThreadMode(task),
     ...workspaceDraft(task.workspaceStrategy),
     enabled: task.enabled,
+    inChat: task.inChat === true,
     runtimeMode: task.runtimeMode,
     sendMode: task.sendMode,
     gateScript: task.gateScript ?? "",

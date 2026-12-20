@@ -2345,6 +2345,7 @@
   "15965919bf4d3ee2": "Readable",
   "159a22a3fe191ef2": "Kunde inte kopiera versionen",
   "159d1099c4120790": "Det gick inte att läsa in anslutningarna.",
+  "8d5668e9bda5096e": "No connections yet",
   "159ddd0d146a0f22": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter. Klicka för att sluta.",
   "15a10219aff982fb": "Godkänd",
   "15a560968264b0ed": "Öppna",
@@ -2660,8 +2661,17 @@
   "184c28e16922152d": "Det här är T3 Code. Agentens svar är redo att läsas upp.",
   "184c4c2973aeaa3e": "Webbläsaren för förhandsvisning är inte tillgänglig här",
   "185101ac74d52708": "Publicerar i Discord från utkast som du skickar. Svar publiceras av sig själva bara i konversationer under ”Skickas utan att fråga”.",
+  "3f0cc57c7f72f893": [["provider"], " uses Matter’s host connector runtime with per-tool rules."],
   "1855d5d0f7f62b9e": "Varje körning startar en ny tråd med arbetsytan och modellen nedan.",
   "185661458654035f": ["Anslut en app till ", ["name"]],
+  "3b911f17e1337fd8": [
+    "Attach an MCP server, sign in with Google, or install an HTTPS API connector on ",
+    ["host"],
+    "."
+  ],
+  "b4954cddb49bfa0f": "Connection type",
+  "cdf7da8453321528": "Google",
+  "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Webbläsarelement, ", ["label"]],
   "185914dc0e22dbfb": "Avbryt Matter direkt när du börjar tala i röstläget.",
   "18592efd7024bc8e": [
@@ -3842,7 +3852,6 @@
   "234f95bd63b6ac4c": "Webbplatsbevakning",
   "234faf7d865dd9e7": "Kunde inte söka i trådmeddelanden",
   "2354a8fa6832f30f": ["Slå på ", ["server"], " igen för agenter i T3 Code"],
-  "235516eac6b67e8f": ["Inga MCP-servrar på ", ["host"], " är anslutna till ", ["name"], "."],
   "23556f5bd5185c9e": "Ta en skärmbild av enheten",
   "2356c8d5dd6540f1": [
     [
@@ -4962,6 +4971,15 @@
   ],
   "2d5c2ae988aab0e2": "Temafilen är ogiltig.",
   "2d60001e62f49390": "Markerat som skrivskyddat",
+  "0dd592173ed00f50": "Enter the API’s HTTPS URL.",
+  "f33b21b20da94f60": "Use an https:// URL.",
+  "ff84c81ed5e52620": "Use a public HTTPS URL without ports, credentials, query strings, or fragments.",
+  "2cff27ea6d132441": "Paste the OpenAPI YAML or JSON specification.",
+  "ad4559d0ccbd830e": "The OpenAPI specification exceeds the 1 MB limit.",
+  "d31ae89d4b3de0da": "Enter the header or query parameter name.",
+  "61490c93d5478e57": "Use a valid non-reserved header or parameter name (letters, numbers, hyphens, underscores).",
+  "df668c5fc85d2c72": "Enter the authentication credential.",
+  "815dab3dbec323b9": "Credentials can’t contain line breaks.",
   "2d6107cb78382d08": "Arbetsflöden",
   "2d656102f51076b2": [
     "Kontrollerades ",
@@ -5383,6 +5401,34 @@
     ["host"],
     ". Du behöver behörighet att hantera leverantörer och inställningar."
   ],
+  "9bd884c6e0e41656": [
+    "Google OAuth isn’t configured on ",
+    ["host"],
+    " yet. Set the Google OAuth client credentials on the host to connect Gmail or Google Calendar directly."
+  ],
+  "1608c6664437c9cd": "Google service",
+  "71e5ad3449d0d518": "Google Calendar",
+  "5bc262fa271c721b": "Access level",
+  "9694adba19be7f42": "Read and write",
+  "f173c9a8c35f2c04": "Read-only tools run freely by default. Write tools won’t be attached.",
+  "455b74ddb1db959e": "Read tools run freely by default. Sending mail or creating calendar events asks for approval first.",
+  "8be8bc5a273de7c8": "Opening Google…",
+  "c9344fcc55b11374": "I finished signing in",
+  "48562ec3dc94861e": "Finish manually with callback URL (optional)",
+  "a4f09d9c1db76d93": "If Google redirected to a page this device couldn’t reach, paste the full callback URL below to complete setup.",
+  "a9e031c872daac6b": "Finishing…",
+  "958b3266afb45674": "Complete",
+  "c26cf041716e5976": "API format",
+  "152e551e5fb54366": "REST",
+  "0b5bd66e60b4ce8b": "OpenAPI",
+  "1c1048c772c5d8c9": "GraphQL",
+  "f5b1b8a844c0bd76": "Endpoint URL",
+  "dc8527e52b6b878e": "OpenAPI spec (YAML or JSON)",
+  "53df35ba1dd6f238": "Authentication",
+  "564a426f04d9b910": "Query parameter name",
+  "ce15754fac97f851": "Credential",
+  "90c3cd5fdb5e7e2d": ["Credentials are encrypted on ", ["host"], " and never sent to the model."],
+  "17a398d8b28b1e41": "Install API connector",
   "3061e50bc3dcb4ed": "Uppgiften har tagits bort eller tillhör ett annat projekt. Kontrollera projektfiltret.",
   "306462f7543ee037": "Inmatningsfält: skicka och starta ny tråd",
   "3067f0998a85baff": ["Öppna profilen för ", ["login"]],
@@ -5716,6 +5762,11 @@
   "33db9717f03232b4": "Oläst",
   "33de3826e1268c6a": "Tryck på ditt kortkommando. Esc avbryter.",
   "33e32de1ca11997e": "Försätt datorn i vila innan du byter rutt för webbläsaren.",
+  "1896e71c57d3d5a8": "Paste the full redirect URL (or state and code parameters) from Google.",
+  "d6f4330edc4f7163": "No authentication",
+  "47690dd20fdb87b9": "Bearer token",
+  "4dfac9bdeb094779": "API key header",
+  "6b411f5781989abb": "Query parameter",
   "33e46d95a6e43975": "Jag har avslutat den",
   "33e5bc3860f0adaf": "Skrivmodellen sparades inte",
   "33ed350d869fec3a": "Återställ talhastigheten till standardvärdet",
@@ -6376,6 +6427,13 @@
   "38aa4237e3bb323e": [
     ["name"],
     " arbetar just nu. Ändringar här gäller från nästa meddelande efter att det här arbetet är klart."
+  ],
+  "da3ab01e77b37eb2": [
+    "No MCP servers, Google accounts, or HTTP API connectors on ",
+    ["host"],
+    " are attached to ",
+    ["name"],
+    "."
   ],
   "38ab9296e1a7e849": "Arena",
   "38b344bfa7d50343": "Alias",
@@ -7361,6 +7419,7 @@
   "3f8d665962f5a2a4": "Inte tillagd",
   "3f9563182b529c14": "Kunde inte signera DPoP-beviset.",
   "3f97b5d4d55f081f": "Den här leverantören kan bara använda hela servrar. Om du väljer Av för ett enda verktyg blockeras servern. Tillåt och Fråga har ingen effekt.",
+  "fd5aa7bcff39938a": "For Gmail OAuth, switch to the Google tab above, or use Gmail in this bot’s settings.",
   "3f9d11c226deb3e7": "Exportera",
   "3f9d4ab9bd078285": "Ta med text och kontroller när appen gör dem tillgängliga.",
   "3fa51936e068fcb4": "Samma på alla datorer",
@@ -10215,6 +10274,8 @@
     ["tools"],
     "."
   ],
+  "0bc94dfa7bd5e1f7": "Check health",
+  "ffa513207e237f27": ["Check health for ", ["server"]],
   "56b08973f1be2a25": "Feedback skickad till OpenAI",
   "56bab551ae5ae8fa": "Stäng uppgiften",
   "56bee13ecd65205d": "Lagras säkert, visas aldrig för agenten",
@@ -12102,7 +12163,6 @@
   "680bde70f0afbbaa": "Vald",
   "68175de4e6df4d1d": ["Ta bort ", ["server"], "?"],
   "681af2dd1cd374a9": "Svar per skickat meddelande",
-  "681fab3532db7bb6": "Hantera behörigheter för Gmail-inkorgen under Gmail i bottens inställningar. Åtkomst till MCP-servrar hanteras separat.",
   "68206c6ffccd6fba": "Kunde inte kontrollera den ursprungliga bottens dator. Återanslut till den ursprungliga värden eller uppdatera Matter på den och försök igen.",
   "6823f9942409b300": [
     [
@@ -13369,6 +13429,8 @@
   "723d88a5fa7e2fdd": "Inga matchande filer.",
   "72459557623bb3a4": "Återställ typsnittsutjämning till standard",
   "72477bfbbcaf558f": "Inga schemalagda rutiner",
+  "4543f8307b088b69": "Runs in chat",
+  "88e4310fba031bdd": "Isolated beside Main",
   "72491b85d8c52fe9": ["Kunde inte spara aviseringar för ", ["name"]],
   "724c25945d4c04d5": ["Den konfigurerade binärfilen för ", ["name"], " är inte tillgänglig."],
   "724d858915fac684": "Granskning",
@@ -14226,6 +14288,12 @@
     ]
   ],
   "78d708c57fe53bfb": "Så här låter botten när du pratar med den.",
+  "67500ac0ae0033a2": "Reply mode",
+  "c2893963653aa8d4": "Replies in short, conversational updates instead of long messages.",
+  "40f319722a171d21": "Writes full replies in a single message.",
+  "84173d68900b5a55": "Messages",
+  "60d163a428e65424": "Daily check-ins",
+  "1bc771cb9ff62d17": "Check in once a day on unfinished work in this bot’s scratchpad.",
   "78d84dfb70888176": "Miljöbegäran misslyckades.",
   "78d86f4bd24cd00d": "Ändra storlek på panelen",
   "78dd698804a59bd5": "Ta bort profil och data",
@@ -18635,6 +18703,11 @@
   "9fb98cdaf4b1fde3": "Läser in video",
   "9fc2ea8b30c55ea4": "Ange källkod för React…",
   "9fc41f252e3352de": ["Det gick inte att uppdatera ", ["server"]],
+  "908ca79dd21ee7a2": ["Could not check ", ["server"]],
+  "50c1fff35ccae39a": "Connection ready",
+  "1b9a6318cd78bb0f": "Connection needs attention",
+  "16a59375f4642519": [["server"], " passed its health check."],
+  "56c04025c11524bc": [["server"], " isn’t ready. Reconnect or check its credentials."],
   "9fc74d4e879282e0": ["Flyttas till ", ["machine"], "…"],
   "9fc94d8a0a6b2c4d": "Återanslutningar behåller nu kön. Ändringen i sessionslagret:",
   "9fc9c45ad6a9bd17": "Trådåtgärden är inte tillgänglig",
@@ -20071,6 +20144,8 @@
   "aa1e798abc8cc7a3": "Viloläge",
   "aa21e6ecb4091169": "Ladda ner fil",
   "aa24dd138649e8a9": "Välj kalendrar",
+  "91c27faba03abed1": "Connect Google Calendar",
+  "baac030c9501b352": "Add API connector",
   "aa29c71edce83e21": [
     [
       "count",
@@ -20297,6 +20372,8 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "Du väljer vilka kalendrar den kan se. Inget hamnar i din kalender förrän du klickar på Lägg till.",
+  "77b70716cb8bb779": "Sign in with Google in Connections to grant access and review each tool’s rule.",
+  "94c6104fa24f5093": "Configure this HTTP API connector in Connections and review each tool’s rule.",
   "aca49af80df5d1da": ["Behörigheter: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
     [
@@ -21620,6 +21697,7 @@
   "b74bbfc9600eb015": "Alloy (neutral)",
   "b75105bef8f564a4": "Visar de första 1 024 kolumnerna. Källa och Spara behåller alla kolumner.",
   "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
+  "00ab02be72bd1124": "Run in chat",
   "b75286c98099750d": [
     [
       "status",
@@ -26985,7 +27063,6 @@
   "e53a08b8508be90d": "Välj en maskin för att hantera den.",
   "e53f04e0866e0e29": "Ämnen",
   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
-  "e54293d5d578899d": "Inga MCP-anslutningar än",
   "e544353b2d8a5979": "Öppnar…",
   "e5463739226a8465": "Bara fjärrgren",
   "e54f6898b39074e5": "användning kvot hastighetsgräns kvarvarande delegera underagent MCP",
@@ -28162,11 +28239,6 @@
   "edeee12c4f26b552": ["Sidläge (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Ta bort instansen ", ["instanceId"]],
   "edf393ff951b533a": "Välkommen till T3 Code",
-  "edf3a16bbfcd128a": [
-    "MCP-servrar som konfigurerats på ",
-    ["host"],
-    ". Behörigheterna finns kvar även om verktygslistan inte kan läsas in."
-  ],
   "edf6969e56e3b571": "Det gick inte att koppla från.",
   "edfb4e1dda239c75": [
     "Den här sessionen kan visa leverantörerna för ",
@@ -29398,6 +29470,16 @@
   "f8df23da823ee450": "Kunde inte hämta bevis för miljölänken.",
   "f8dffda1d3226be0": "T3 Connect är inte tillgängligt. Försök igen.",
   "f8e5edbd1c3f5976": ["Senaste listan: ", ["rules"]],
+  "435a72fd320f7ef0": [
+    "Google sign-in expired or needs attention for ",
+    ["label"],
+    ". Reconnect or refresh to check again."
+  ],
+  "dbb1a788b84e0d01": [
+    "Stored credentials for ",
+    ["label"],
+    " couldn’t be verified. Reinstall the connector or try again."
+  ],
   "f8eb9982a2ef2897": "Öppna en yta",
   "f8eddc4f38cb578f": "Filtrerad",
   "f8f130170615e5c1": [
@@ -29883,6 +29965,8 @@
     ]
   ],
   "fd57ce952a2aa416": "valfritt",
+  "6529a9dc3df1224c": "Runs directly in the bot’s main chat with full conversation history.",
+  "d5ed50ad7f232146": "Runs in an isolated session beside Main so routine work stays out of the conversation until it reports.",
   "fd5f074fc5d023d4": [
     ["count"],
     " pågående samtal, varav ",

@@ -907,6 +907,7 @@ function TaskForm(props: {
       creationSource: current.task?.creationSource ?? "mobile",
       ...(isBotRoutine
         ? {
+            inChat: triggerKind === "watch" || triggerKind === "gmail" ? false : current.inChat,
             matterTrigger: matterTriggerFromDraft(
               props.trigger,
               current.schedule.mode,
@@ -1273,6 +1274,22 @@ function TaskForm(props: {
             </MSection>
           ) : null}
           {isBotRoutine ? starts : null}
+          {isBotRoutine && triggerKind !== "watch" && triggerKind !== "gmail" ? (
+            <MSection
+              footer={
+                draft.inChat
+                  ? gt`Runs directly in the bot’s main chat with full conversation history.`
+                  : gt`Runs in an isolated session beside Main so routine work stays out of the conversation until it reports.`
+              }
+            >
+              <MSwitchRow
+                title={gt`Run in Chat`}
+                value={draft.inChat}
+                disabled={saving}
+                onValueChange={(inChat) => setDraft((current) => ({ ...current, inChat }))}
+              />
+            </MSection>
+          ) : null}
           {isBotRoutine ? (
             <MSection
               footer={

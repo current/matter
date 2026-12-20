@@ -1071,7 +1071,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     speechStreamRouteLayer,
     ServerHttp.layerVoiceAssistantRoutes.pipe(
-      Layer.provide(VoiceAssistantService.layer),
+      Layer.provide(VoiceAssistantService.layer.pipe(Layer.provide(MatterBotStore.layer))),
       Layer.provide(VoiceTtsService.layer),
     ),
     layerMatterAddonsAndBots.pipe(Layer.provide(MatterBotStore.layer)),

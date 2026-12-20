@@ -179,13 +179,14 @@ export const layer = Layer.unwrap(
         }).pipe(Effect.catchTags({ MatterBotError: () => Effect.succeed(unavailable) })),
       ),
       route("GET", share, (botId, id) =>
-        shares
-          .status(botId, id)
-          .pipe(
-            Effect.map((share) =>
-              json({ share, canFollowLatest: true } satisfies MatterBotArtifactShareStatus),
-            ),
-          ),
+        Effect.gen(function* () {
+          const active = yield* shares.status(botId, id);
+          const urls = active?.slug ? yield* shareUrls(`/a/${active.slug}`, active.slug) : {};
+          return json({
+            share: active ? { ...active, ...urls } : null,
+            canFollowLatest: true,
+          } satisfies MatterBotArtifactShareStatus);
+        }),
       ),
       route("POST", share, (botId, id) =>
         Effect.gen(function* () {

@@ -51,7 +51,7 @@ export function makeThreadAction(
   projects: ProjectService["Service"],
   environment: Effect.Effect<string>,
   launch: Launch,
-  scoped?: { botId: string | null; queue: boolean },
+  scoped?: { botId: string | null; queue: boolean; botName?: string },
 ) {
   const execute = Effect.fn("VoiceAssistantService.executeThreadAction")(function* (
     request: Request,
@@ -162,14 +162,16 @@ export function makeThreadAction(
       !(yield* projectAvailable(shell.projectId))
     )
       return failed("That thread changed or is unavailable.");
-    if (phase === "resolve" || operation === "thread_status")
+    if (phase === "resolve" || operation === "thread_status") {
+      const label = scoped?.botName?.trim() || shell.title;
       return {
         ...reply(
           "ok",
-          `${shell.title} is ${shell.pendingRuntimeRequest ? "waiting for input" : shell.status}.`,
+          `${label} is ${shell.pendingRuntimeRequest ? "waiting for input" : shell.status}.`,
         ),
-        candidates: [{ ...d, projectId: shell.projectId }],
+        candidates: [{ ...d, displayName: label, projectId: shell.projectId }],
       };
+    }
     if (!text || unsafeVoiceTask(text)) return failed("Please handle that in chat.");
     const waiting = "A request needs your attention in chat.";
     const offline = "I couldn't check requests on a linked machine.";
@@ -231,8 +233,10 @@ export function makeThreadAction(
           delivery = settled.value;
         }
         if (delivery === "restarted") return unknown();
+        const displayName = scoped?.botName?.trim() || d.displayName;
         return reply("ok", delivery, {
           ...d,
+          displayName,
           projectId: shell.projectId,
           delivery,
           messageId,

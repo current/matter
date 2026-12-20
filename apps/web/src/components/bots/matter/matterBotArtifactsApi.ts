@@ -18,6 +18,7 @@ import {
 } from "@t3tools/shared/matterArtifactComparison";
 import * as Schema from "effect/Schema";
 
+import { resolveCanonicalArtifactShareUrl } from "@t3tools/shared/matterArtifactLinks";
 import { artifactLink } from "../../artifacts/artifactLinks";
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 
@@ -36,8 +37,22 @@ export const isArtifactDetail = Schema.is(MatterBotArtifactDetail);
 const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
 const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
 
-function shareDetails({ version, expiresAt, followLatest, slug }: MatterBotArtifactShare) {
-  return { version, expiresAt, slug, followLatest: followLatest === true };
+function shareDetails({
+  version,
+  expiresAt,
+  followLatest,
+  slug,
+  url,
+  fallbackUrl,
+}: MatterBotArtifactShare) {
+  return {
+    version,
+    expiresAt,
+    slug,
+    ...(url ? { url } : {}),
+    ...(fallbackUrl ? { fallbackUrl } : {}),
+    followLatest: followLatest === true,
+  };
 }
 
 export function artifactShareOrigin(baseUrl: string) {
@@ -222,9 +237,17 @@ export const matterBotArtifactsApi = {
     ) {
       throw new Error("Invalid artifact share");
     }
+    const canonical =
+      resolveCanonicalArtifactShareUrl({
+        url: result.url,
+        path: result.path,
+        slug,
+        origin: artifactShareOrigin(config.baseUrl),
+        customDomain: domain,
+      }) ?? (slug ? artifactLink(origin, domain, slug) : new URL(result.path, origin).href);
     return {
       share: shareDetails(result),
-      url: slug ? artifactLink(origin, domain, slug) : new URL(result.path, origin).href,
+      url: canonical,
     };
   },
   async stopSharing(config: MatterApiConfig, botId: string, id: string) {

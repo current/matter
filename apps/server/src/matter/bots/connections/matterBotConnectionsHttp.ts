@@ -101,6 +101,9 @@ export const layer = Layer.unwrap(
     // sweep gets there closes it itself (ProviderSessionManager.open).
     yield* older.sweep.pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
 
+    const isHostManaged = (server: string) =>
+      server.startsWith(googlePrefix) || server.startsWith(apiPrefix);
+
     /**
      * A connection's rules changed (`connection` null: it was removed): closes the bot's idle
      * sessions, so its next message opens one with the new rules. Succeeds with whether a
@@ -110,14 +113,16 @@ export const layer = Layer.unwrap(
       // A server that is off or gone gives a session nothing, whatever rules are saved for it.
       (connection === null
         ? Effect.succeed(null)
-        : settingsService.getSettings.pipe(
-            Effect.map((settings) =>
-              resolveProjectSettings(settings, bot.projectId).settings.mcpServers[server]?.enabled
-                ? connection
-                : null,
-            ),
-            Effect.orElseSucceed(() => null),
-          )
+        : isHostManaged(server)
+          ? Effect.succeed(connection)
+          : settingsService.getSettings.pipe(
+              Effect.map((settings) =>
+                resolveProjectSettings(settings, bot.projectId).settings.mcpServers[server]?.enabled
+                  ? connection
+                  : null,
+              ),
+              Effect.orElseSucceed(() => null),
+            )
       ).pipe(
         Effect.flatMap((current) => older.changed(bot.id, server, current)),
         Effect.catchCause((cause) =>
@@ -146,6 +151,7 @@ export const layer = Layer.unwrap(
       const savedConnections = yield* connections.list(bot.id).pipe(Effect.mapError(storage));
       return {
         googleConfigured: google.configured,
+        hostManagedConnectors: true,
         connections: savedConnections,
         servers: Object.entries(servers)
           .map(([name, server]) => ({
@@ -212,7 +218,7 @@ export const layer = Layer.unwrap(
 
     const finishGoogle = Effect.fn("MatterBotConnectionsHttp.finishGoogle")(function* (
       bot: MatterBot,
-      input: typeof MatterBotGoogleCallback.Type,
+      input: MatterBotGoogleCallback,
     ) {
       const { server, tools } = yield* google
         .finish(bot.id, input.state, input.code)
@@ -221,23 +227,28 @@ export const layer = Layer.unwrap(
             (cause) => new Store.MatterBotError({ reason: "invalid_request", cause }),
           ),
         );
+      let before: MatterBotConnection | undefined;
       const updatedAt = DateTime.formatIso(yield* DateTime.now);
       const connection = yield* connections
-        .update(bot.id, server, (previous) => ({
-          server,
-          listError: null,
-          updatedAt,
-          tools: tools.map((tool) => ({
-            ...tool,
-            mode: previous?.tools.find((t) => t.name === tool.name)?.mode ?? tool.mode,
-          })),
-        }))
+        .update(bot.id, server, (previous) => {
+          before = previous;
+          return {
+            server,
+            listError: null,
+            updatedAt,
+            tools: tools.map((tool) => ({
+              ...tool,
+              mode: previous?.tools.find((t) => t.name === tool.name)?.mode ?? tool.mode,
+            })),
+          };
+        })
         .pipe(Effect.mapError(storage));
+      if (!connection) return INVALID_REQUEST;
       yield* connected(bot, server);
       // Before OAuth, a card can only name the app. The account-specific server name arrives here.
       const service = server.slice(googlePrefix.length).split("/")[0];
       if (service === "gmail" || service === "calendar") yield* connected(bot, service);
-      return json({ connection });
+      return json(yield* saved(bot, connection, before));
     });
     return Layer.mergeAll(
       // The browser redirect has no Matter bearer. Its one-time state binds the operator's bot and grant.
@@ -282,11 +293,22 @@ export const layer = Layer.unwrap(
             catch: (cause) => new Store.MatterBotError({ reason: "invalid_request", cause }),
           });
           const updatedAt = DateTime.formatIso(yield* DateTime.now);
+          const before = (yield* connections.list(bot.id).pipe(Effect.mapError(storage))).find(
+            (entry) => entry.server === server,
+          );
           yield* secrets.save(secrets.file(bot.id, server), input).pipe(Effect.mapError(storage));
-          const connection = { server, tools, listError: null, updatedAt };
+          const connection: MatterBotConnection = {
+            server,
+            tools: tools.map((tool) => ({
+              ...tool,
+              mode: before?.tools.find((entry) => entry.name === tool.name)?.mode ?? tool.mode,
+            })),
+            listError: null,
+            updatedAt,
+          };
           yield* connections.save(bot.id, connection).pipe(Effect.mapError(storage));
           yield* connected(bot, server);
-          return json({ connection });
+          return json(yield* saved(bot, connection, before), 201);
         }),
       ),
       route("POST", `${base}/google/start`, (bot) =>
@@ -318,13 +340,45 @@ export const layer = Layer.unwrap(
         ),
       ),
       route("POST", `${base}/:server/refresh`, (bot, server) =>
-        connections.discover(bot, server, "refresh").pipe(
-          Effect.flatMap(({ connection, before }) => saved(bot, connection, before)),
-          Effect.tap(({ connection }) =>
-            connection.listError === null ? connected(bot, server) : Effect.void,
-          ),
-          Effect.map(json),
-        ),
+        isHostManaged(server)
+          ? Effect.gen(function* () {
+              const ready = server.startsWith(googlePrefix)
+                ? yield* Effect.isSuccess(google.access(bot.id, server))
+                : yield* Effect.isSuccess(secrets.read(secrets.file(bot.id, server)));
+              const updatedAt = DateTime.formatIso(yield* DateTime.now);
+              let before: MatterBotConnection | undefined;
+              const connection = yield* connections
+                .update(bot.id, server, (current) => {
+                  before = current;
+                  if (current === undefined) return null;
+                  return {
+                    ...current,
+                    updatedAt,
+                    listError: ready
+                      ? null
+                      : server.startsWith(googlePrefix)
+                        ? "Google sign-in expired or revoked."
+                        : "Stored API credentials could not be read.",
+                    ...(ready
+                      ? {}
+                      : {
+                          listErrorKind: server.startsWith(googlePrefix)
+                            ? ("sign_in" as const)
+                            : ("failed" as const),
+                        }),
+                  };
+                })
+                .pipe(Effect.mapError(storage));
+              if (connection === null) return json({ error: "not_found" }, 404);
+              return json(yield* saved(bot, connection, before));
+            })
+          : connections.discover(bot, server, "refresh").pipe(
+              Effect.flatMap(({ connection, before }) => saved(bot, connection, before)),
+              Effect.tap(({ connection }) =>
+                connection.listError === null ? connected(bot, server) : Effect.void,
+              ),
+              Effect.map(json),
+            ),
       ),
       route("PATCH", `${base}/:server`, (bot, server) =>
         Effect.gen(function* () {

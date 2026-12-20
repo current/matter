@@ -2343,6 +2343,7 @@
   "15965919bf4d3ee2": "Readable",
   "159a22a3fe191ef2": "Could not copy version",
   "159d1099c4120790": "Couldn't load connections.",
+  "8d5668e9bda5096e": "No connections yet",
   "159ddd0d146a0f22": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts. Click to stop.",
   "15a10219aff982fb": "Passed",
   "15a560968264b0ed": "Open",
@@ -2659,8 +2660,17 @@
   "184c28e16922152d": "This is T3 Code. Your agent’s response is ready to read aloud.",
   "184c4c2973aeaa3e": "The preview browser is unavailable here",
   "185101ac74d52708": "Post in Discord from drafts you send. Replies post by themselves only in conversations under Sends without asking.",
+  "3f0cc57c7f72f893": [["provider"], " uses Matter’s host connector runtime with per-tool rules."],
   "1855d5d0f7f62b9e": "Each run starts a new thread with the workspace and model below.",
   "185661458654035f": ["Connect an app to ", ["name"]],
+  "3b911f17e1337fd8": [
+    "Attach an MCP server, sign in with Google, or install an HTTPS API connector on ",
+    ["host"],
+    "."
+  ],
+  "b4954cddb49bfa0f": "Connection type",
+  "cdf7da8453321528": "Google",
+  "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Browser element, ", ["label"]],
   "185914dc0e22dbfb": "Immediately stop Matter from speaking when you start talking in Voice Mode.",
   "18592efd7024bc8e": [
@@ -3830,7 +3840,6 @@
   "234f95bd63b6ac4c": "Website watch",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "2354a8fa6832f30f": ["Turn ", ["server"], " back on for agents in T3 Code"],
-  "235516eac6b67e8f": ["No MCP servers on ", ["host"], " are attached to ", ["name"], "."],
   "23556f5bd5185c9e": "Take a screenshot of the device",
   "2356c8d5dd6540f1": [
     [
@@ -4936,6 +4945,15 @@
   ],
   "2d5c2ae988aab0e2": "That theme file is invalid.",
   "2d60001e62f49390": "Marked read-only",
+  "0dd592173ed00f50": "Enter the API’s HTTPS URL.",
+  "f33b21b20da94f60": "Use an https:// URL.",
+  "ff84c81ed5e52620": "Use a public HTTPS URL without ports, credentials, query strings, or fragments.",
+  "2cff27ea6d132441": "Paste the OpenAPI YAML or JSON specification.",
+  "ad4559d0ccbd830e": "The OpenAPI specification exceeds the 1 MB limit.",
+  "d31ae89d4b3de0da": "Enter the header or query parameter name.",
+  "61490c93d5478e57": "Use a valid non-reserved header or parameter name (letters, numbers, hyphens, underscores).",
+  "df668c5fc85d2c72": "Enter the authentication credential.",
+  "815dab3dbec323b9": "Credentials can’t contain line breaks.",
   "2d6107cb78382d08": "Workflows",
   "2d656102f51076b2": [
     "Checked ",
@@ -5355,6 +5373,34 @@
     ["host"],
     " with permission to manage providers and settings."
   ],
+  "9bd884c6e0e41656": [
+    "Google OAuth isn’t configured on ",
+    ["host"],
+    " yet. Set the Google OAuth client credentials on the host to connect Gmail or Google Calendar directly."
+  ],
+  "1608c6664437c9cd": "Google service",
+  "71e5ad3449d0d518": "Google Calendar",
+  "5bc262fa271c721b": "Access level",
+  "9694adba19be7f42": "Read and write",
+  "f173c9a8c35f2c04": "Read-only tools run freely by default. Write tools won’t be attached.",
+  "455b74ddb1db959e": "Read tools run freely by default. Sending mail or creating calendar events asks for approval first.",
+  "8be8bc5a273de7c8": "Opening Google…",
+  "c9344fcc55b11374": "I finished signing in",
+  "48562ec3dc94861e": "Finish manually with callback URL (optional)",
+  "a4f09d9c1db76d93": "If Google redirected to a page this device couldn’t reach, paste the full callback URL below to complete setup.",
+  "a9e031c872daac6b": "Finishing…",
+  "958b3266afb45674": "Complete",
+  "c26cf041716e5976": "API format",
+  "152e551e5fb54366": "REST",
+  "0b5bd66e60b4ce8b": "OpenAPI",
+  "1c1048c772c5d8c9": "GraphQL",
+  "f5b1b8a844c0bd76": "Endpoint URL",
+  "dc8527e52b6b878e": "OpenAPI spec (YAML or JSON)",
+  "53df35ba1dd6f238": "Authentication",
+  "564a426f04d9b910": "Query parameter name",
+  "ce15754fac97f851": "Credential",
+  "90c3cd5fdb5e7e2d": ["Credentials are encrypted on ", ["host"], " and never sent to the model."],
+  "17a398d8b28b1e41": "Install API connector",
   "3061e50bc3dcb4ed": "This task was deleted or belongs to a different project. Check your project filter.",
   "306462f7543ee037": "Composer: Send and Start New Thread",
   "3067f0998a85baff": ["Open ", ["login"], "'s profile"],
@@ -5688,6 +5734,11 @@
   "33db9717f03232b4": "Unread",
   "33de3826e1268c6a": "Press your shortcut. Esc cancels.",
   "33e32de1ca11997e": "Put the computer to sleep before changing the browser route.",
+  "1896e71c57d3d5a8": "Paste the full redirect URL (or state and code parameters) from Google.",
+  "d6f4330edc4f7163": "No authentication",
+  "47690dd20fdb87b9": "Bearer token",
+  "4dfac9bdeb094779": "API key header",
+  "6b411f5781989abb": "Query parameter",
   "33e46d95a6e43975": "I’ve quit it",
   "33e5bc3860f0adaf": "Writer model not saved",
   "33ed350d869fec3a": "Reset voice speed to default",
@@ -6342,6 +6393,13 @@
   "38aa4237e3bb323e": [
     ["name"],
     " is working now. Changes here apply from its next message after this work ends."
+  ],
+  "da3ab01e77b37eb2": [
+    "No MCP servers, Google accounts, or HTTP API connectors on ",
+    ["host"],
+    " are attached to ",
+    ["name"],
+    "."
   ],
   "38ab9296e1a7e849": "Venue",
   "38b344bfa7d50343": "Alias",
@@ -7329,6 +7387,7 @@
   "3f8d665962f5a2a4": "Not added",
   "3f9563182b529c14": "Could not sign DPoP proof.",
   "3f97b5d4d55f081f": "This provider can use only whole servers. Turning one tool Off blocks the server. Allow and Ask don’t apply.",
+  "fd5aa7bcff39938a": "For Gmail OAuth, switch to the Google tab above, or use Gmail in this bot’s settings.",
   "3f9d11c226deb3e7": "Export",
   "3f9d4ab9bd078285": "Include text and controls when the app makes them available.",
   "3fa51936e068fcb4": "Same on all machines",
@@ -10160,6 +10219,8 @@
     ["tools"],
     "."
   ],
+  "0bc94dfa7bd5e1f7": "Check health",
+  "ffa513207e237f27": ["Check health for ", ["server"]],
   "56b08973f1be2a25": "Feedback sent to OpenAI",
   "56bab551ae5ae8fa": "Close task",
   "56bee13ecd65205d": "Stored securely, never shown to the agent",
@@ -12023,7 +12084,6 @@
   "680bde70f0afbbaa": "Picked",
   "68175de4e6df4d1d": ["Remove ", ["server"], "?"],
   "681af2dd1cd374a9": "Replies per send",
-  "681fab3532db7bb6": "For Gmail inbox permissions, use Gmail in this bot’s settings. MCP servers have separate access.",
   "68206c6ffccd6fba": "Couldn’t check the original bot’s Computer. Reconnect or update Matter on the original host and try again.",
   "6823f9942409b300": [
     [
@@ -13279,6 +13339,8 @@
   "723d88a5fa7e2fdd": "No matching files.",
   "72459557623bb3a4": "Reset font smoothing to default",
   "72477bfbbcaf558f": "No scheduled routines",
+  "4543f8307b088b69": "Runs in chat",
+  "88e4310fba031bdd": "Isolated beside Main",
   "72491b85d8c52fe9": ["Could not save ", ["name"], "'s notifications"],
   "724c25945d4c04d5": ["The configured ", ["name"], " binary is unavailable."],
   "724d858915fac684": "Review",
@@ -14130,6 +14192,12 @@
     ]
   ],
   "78d708c57fe53bfb": "What it sounds like when you talk to it.",
+  "67500ac0ae0033a2": "Reply mode",
+  "c2893963653aa8d4": "Replies in short, conversational updates instead of long messages.",
+  "40f319722a171d21": "Writes full replies in a single message.",
+  "84173d68900b5a55": "Messages",
+  "60d163a428e65424": "Daily check-ins",
+  "1bc771cb9ff62d17": "Check in once a day on unfinished work in this bot’s scratchpad.",
   "78d84dfb70888176": "The environment request failed.",
   "78d86f4bd24cd00d": "Resize the panel",
   "78dd698804a59bd5": "Remove profile and data",
@@ -18500,6 +18568,11 @@
   "9fb98cdaf4b1fde3": "Loading video",
   "9fc2ea8b30c55ea4": "Enter React source…",
   "9fc41f252e3352de": ["Could not refresh ", ["server"]],
+  "908ca79dd21ee7a2": ["Could not check ", ["server"]],
+  "50c1fff35ccae39a": "Connection ready",
+  "1b9a6318cd78bb0f": "Connection needs attention",
+  "16a59375f4642519": [["server"], " passed its health check."],
+  "56c04025c11524bc": [["server"], " isn’t ready. Reconnect or check its credentials."],
   "9fc74d4e879282e0": ["Moving to ", ["machine"], "…"],
   "9fc94d8a0a6b2c4d": "Reconnects now keep their queue. The change in the session store:",
   "9fc9c45ad6a9bd17": "Thread action unavailable",
@@ -19937,6 +20010,8 @@
   "aa1e798abc8cc7a3": "Asleep",
   "aa21e6ecb4091169": "Download file",
   "aa24dd138649e8a9": "Choose calendars",
+  "91c27faba03abed1": "Connect Google Calendar",
+  "baac030c9501b352": "Add API connector",
   "aa29c71edce83e21": [
     [
       "count",
@@ -20172,6 +20247,8 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "You choose which calendars it can see. Nothing goes on your calendar until you click Add.",
+  "77b70716cb8bb779": "Sign in with Google in Connections to grant access and review each tool’s rule.",
+  "94c6104fa24f5093": "Configure this HTTP API connector in Connections and review each tool’s rule.",
   "aca49af80df5d1da": ["Permissions: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
     [
@@ -21459,6 +21536,7 @@
   "b74bbfc9600eb015": "Alloy (neutral)",
   "b75105bef8f564a4": "Showing the first 1,024 columns. Source and Save retain every column.",
   "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
+  "00ab02be72bd1124": "Run in chat",
   "b75286c98099750d": [
     [
       "status",
@@ -26772,7 +26850,6 @@
   "e53a08b8508be90d": "Select a machine to manage it.",
   "e53f04e0866e0e29": "Topics",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
-  "e54293d5d578899d": "No MCP connections yet",
   "e544353b2d8a5979": "Opening…",
   "e5463739226a8465": "Remote only",
   "e54f6898b39074e5": "usage quota rate limit remaining delegate subagent mcp",
@@ -27955,11 +28032,6 @@
   "edeee12c4f26b552": ["Page mode (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Delete instance ", ["instanceId"]],
   "edf393ff951b533a": "Welcome to T3 Code",
-  "edf3a16bbfcd128a": [
-    "MCP servers configured on ",
-    ["host"],
-    ". Grants stay saved even if the tool list fails to load."
-  ],
   "edf6969e56e3b571": "Failed to disconnect.",
   "edfb4e1dda239c75": [
     "This session can view ",
@@ -29173,6 +29245,16 @@
   "f8df23da823ee450": "Could not obtain environment link proof.",
   "f8dffda1d3226be0": "T3 Connect is unavailable. Try again.",
   "f8e5edbd1c3f5976": ["Last list: ", ["rules"]],
+  "435a72fd320f7ef0": [
+    "Google sign-in expired or needs attention for ",
+    ["label"],
+    ". Reconnect or refresh to check again."
+  ],
+  "dbb1a788b84e0d01": [
+    "Stored credentials for ",
+    ["label"],
+    " couldn’t be verified. Reinstall the connector or try again."
+  ],
   "f8eb9982a2ef2897": "Open a surface",
   "f8eddc4f38cb578f": "Filtered",
   "f8f130170615e5c1": [
@@ -29657,6 +29739,8 @@
     ]
   ],
   "fd57ce952a2aa416": "optional",
+  "6529a9dc3df1224c": "Runs directly in the bot’s main chat with full conversation history.",
+  "d5ed50ad7f232146": "Runs in an isolated session beside Main so routine work stays out of the conversation until it reports.",
   "fd5f074fc5d023d4": [["count"], " calls live, ", ["asking"], " asking you something. Show them"],
   "fd6067f47eb07046": "Action",
   "fd663c5f13eb1f56": "Offline preview",

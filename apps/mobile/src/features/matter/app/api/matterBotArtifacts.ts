@@ -24,7 +24,7 @@ import {
   prepareArtifactReview,
   saveArtifactReview,
 } from "@t3tools/shared/matterArtifactComparison";
-import { artifactShareOrigin, artifactShareUrl } from "./artifactSharing";
+import { artifactShareOrigin, resolveCanonicalArtifactShareUrl } from "./artifactSharing";
 import {
   botComputerOrigin,
   isMatterBotsRequestError,
@@ -225,6 +225,9 @@ export const botArtifacts = {
         version: active.version,
         expiresAt: active.expiresAt,
         followLatest: active.followLatest === true,
+        ...(active.slug ? { slug: active.slug } : {}),
+        ...(active.url ? { url: active.url } : {}),
+        ...(active.fallbackUrl ? { fallbackUrl: active.fallbackUrl } : {}),
       },
     };
   },
@@ -234,13 +237,22 @@ export const botArtifacts = {
     expectedVersion: number,
     origin: string | null,
     followLatest = false,
+    options?: { readonly slug?: string | undefined; readonly customDomain?: string | null },
   ) {
-    if (!origin || artifactShareOrigin(botComputerOrigin(owner.environmentId)) !== origin) {
+    const customDomain = options?.customDomain ?? null;
+    const effectiveOrigin = customDomain ?? origin;
+    if (!effectiveOrigin) {
       throw new Error("Artifact host changed");
     }
-    const body: MatterBotArtifactShareRequest = followLatest
-      ? { expectedVersion, followLatest }
-      : { expectedVersion };
+    if (!customDomain && artifactShareOrigin(botComputerOrigin(owner.environmentId)) !== origin) {
+      throw new Error("Artifact host changed");
+    }
+    const slug = options?.slug;
+    const body: MatterBotArtifactShareRequest = {
+      expectedVersion,
+      ...(followLatest ? { followLatest } : {}),
+      ...(slug ? { slug } : {}),
+    };
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "POST",
       path: sharePath(owner, id),
@@ -250,13 +262,27 @@ export const botArtifacts = {
       !isCreatedShare(reply) ||
       !Number.isFinite(Date.parse(reply.expiresAt)) ||
       reply.version !== expectedVersion ||
-      (reply.followLatest ?? false) !== followLatest
+      (reply.followLatest ?? false) !== followLatest ||
+      reply.slug !== slug
     ) {
       throw new ArtifactsUnavailable();
     }
-    const url = artifactShareUrl(origin, reply.path);
+    const url = resolveCanonicalArtifactShareUrl({
+      url: reply.url,
+      path: reply.path,
+      slug: reply.slug,
+      origin,
+      customDomain,
+    });
     if (!url) throw new ArtifactsUnavailable();
-    return { url, version: reply.version, expiresAt: reply.expiresAt, followLatest };
+    return {
+      url,
+      ...(reply.fallbackUrl ? { fallbackUrl: reply.fallbackUrl } : {}),
+      ...(reply.slug ? { slug: reply.slug } : {}),
+      version: reply.version,
+      expiresAt: reply.expiresAt,
+      followLatest,
+    };
   },
   async revokeShare(owner: ArtifactOwner, id: string) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {

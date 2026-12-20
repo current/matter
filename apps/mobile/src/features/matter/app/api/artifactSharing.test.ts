@@ -372,4 +372,62 @@ describe("artifact sharing", () => {
     expect(file.name).not.toMatch(/[/\u202e]/);
     expect(new TextEncoder().encode(file.name).length).toBeLessThanOrEqual(255);
   });
+
+  it("publishes custom slugs and preserves the server canonical share URL including custom domains", async () => {
+    const send = vi.mocked(matterBotsRequest).mockClear();
+    const shareOwner = { environmentId: EnvironmentId.make("host"), botId: "notes" };
+    const customDomain = "https://docs.example.com";
+    const canonicalUrl = "https://docs.example.com/q3-roadmap";
+    const expiresAt = "2030-01-01T00:00:00Z";
+
+    send.mockResolvedValueOnce({
+      canFollowLatest: true,
+      share: {
+        version: 4,
+        expiresAt,
+        followLatest: true,
+        slug: "q3-roadmap",
+        url: canonicalUrl,
+        fallbackUrl: "https://machine.ts.net/a/q3-roadmap",
+      },
+    });
+    await expect(botArtifacts.shareStatus(shareOwner, "doc")).resolves.toEqual({
+      canFollowLatest: true,
+      share: {
+        version: 4,
+        expiresAt,
+        followLatest: true,
+        slug: "q3-roadmap",
+        url: canonicalUrl,
+        fallbackUrl: "https://machine.ts.net/a/q3-roadmap",
+      },
+    });
+
+    send.mockResolvedValueOnce({
+      path: "/a/q3-roadmap",
+      url: canonicalUrl,
+      fallbackUrl: "https://machine.ts.net/a/q3-roadmap",
+      slug: "q3-roadmap",
+      version: 4,
+      expiresAt,
+      followLatest: true,
+    });
+    const created = await botArtifacts.createShare(shareOwner, "doc", 4, null, true, {
+      slug: "q3-roadmap",
+      customDomain,
+    });
+    expect(created).toEqual({
+      url: canonicalUrl,
+      fallbackUrl: "https://machine.ts.net/a/q3-roadmap",
+      slug: "q3-roadmap",
+      version: 4,
+      expiresAt,
+      followLatest: true,
+    });
+    expect(send).toHaveBeenLastCalledWith(shareOwner.environmentId, {
+      method: "POST",
+      path: "/api/mattr/native-bots/notes/artifacts/doc/share",
+      body: { expectedVersion: 4, followLatest: true, slug: "q3-roadmap" },
+    });
+  });
 });

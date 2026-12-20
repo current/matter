@@ -582,6 +582,14 @@
       "types": "./src/matterBotGrantsCopy.ts",
       "import": "./src/matterBotGrantsCopy.ts"
     },
+    "./matterBotConnections": {
+      "types": "./src/matterBotConnections.ts",
+      "import": "./src/matterBotConnections.ts"
+    },
+    "./matterArtifactLinks": {
+      "types": "./src/matterArtifactLinks.ts",
+      "import": "./src/matterArtifactLinks.ts"
+    },
     "./matterMark": {
       "types": "./src/matterMark.ts",
       "import": "./src/matterMark.ts"

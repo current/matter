@@ -27,22 +27,44 @@ const connections: MatterBotConnectionsState = {
 };
 
 describe("bot model switch preview", () => {
-  it("keeps Pi and Muse grants without suggesting any host servers or unlisted tools reach them", () => {
+  it("reflects active host-managed connector execution for Pi and Muse and preserves saved-only copy on legacy hosts", () => {
     for (const driver of ["pi", "muse"]) {
       const input = {
         driver,
         hasMainChat: true,
         gmail: [{ mode: "read" as const, sessionOnly: true }],
       };
-      expect(botMcpProviderInfo(driver).savedOnly).toBe(true);
-      const preview = botModelChangePreview({ ...input, connections }).lines.join(" ");
-      expect(preview).toContain("doesn’t receive host MCP servers");
-      expect(preview).not.toMatch(/whole MCP servers|docs, tasks|Unlisted tools/);
-      expect(preview).toContain("original account");
+      expect(botMcpProviderInfo(driver).savedOnly).toBe(false);
+      expect(
+        botMcpProviderInfo(driver, undefined, { ...connections, hostManagedConnectors: true })
+          .savedOnly,
+      ).toBe(false);
+      const activePreview = botModelChangePreview({
+        ...input,
+        connections: { ...connections, hostManagedConnectors: true },
+      }).lines.join(" ");
+      expect(activePreview).toContain("host connector runtime");
+      expect(activePreview).toContain("per-tool");
+      expect(activePreview).not.toContain("doesn’t receive host MCP servers");
+      expect(activePreview).toContain("original account");
+
+      const legacyConnections: MatterBotConnectionsState = {
+        ...connections,
+        perTool: false,
+        hostManagedConnectors: false,
+      };
+      expect(botMcpProviderInfo(driver, undefined, legacyConnections).savedOnly).toBe(true);
+      const legacyPreview = botModelChangePreview({
+        ...input,
+        connections: legacyConnections,
+      }).lines.join(" ");
+      expect(legacyPreview).toContain("doesn’t receive host MCP servers");
+      expect(legacyPreview).not.toMatch(/whole MCP servers|docs, tasks|Unlisted tools/);
       const unknown = botModelChangePreview({ ...input, connections: null }).lines.join(" ");
-      expect(unknown).toContain("Saved MCP grants are unknown");
-      expect(unknown).toContain("doesn’t receive host MCP servers");
+      expect(unknown).toContain("per-tool rules");
+      expect(unknown).toContain("host connector runtime");
     }
+    expect(botMcpProviderInfo("grok").savedOnly).toBe(true);
   });
 
   it("preserves whole-server exclusions alongside transport and version limits", () => {

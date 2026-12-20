@@ -195,6 +195,38 @@ describe("voiceModeController regression suite", () => {
     await flushMicrotasks();
     expect(h.startCalls).toHaveLength(3);
     expect("expectedBotId" in h.startCalls[2]!).toBe(false);
+
+    // Bot persona name and configured voice propagate to native.start and re-scope when voice changes.
+    h.controller.startVoiceMode({
+      environmentId: ENV,
+      threadId: "matter-bot-atlas",
+      title: "Atlas",
+      expectedBotId: "atlas",
+      botName: "Atlas",
+      botVoice: "voice-123",
+    });
+    await flushMicrotasks();
+    expect(h.startCalls[3]).toMatchObject({
+      expectedBotId: "atlas",
+      botName: "Atlas",
+      voiceId: "voice-123",
+    });
+
+    h.controller.startVoiceMode({
+      environmentId: ENV,
+      threadId: "matter-bot-atlas",
+      title: "Atlas",
+      expectedBotId: "atlas",
+      botName: "Atlas",
+      botVoice: "voice-456",
+    });
+    await flushMicrotasks();
+    expect(h.startCalls).toHaveLength(5);
+    expect(h.startCalls[4]).toMatchObject({
+      expectedBotId: "atlas",
+      botName: "Atlas",
+      voiceId: "voice-456",
+    });
     h.controller.endVoiceMode();
   });
 

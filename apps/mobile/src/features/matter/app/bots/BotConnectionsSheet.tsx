@@ -2,16 +2,27 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  isHostManagedBotConnection,
+  type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionPreview,
   type MatterBotConnectionsState,
+  type MatterBotGoogleCallback,
+  type MatterBotGoogleGrant,
   type MatterBotToolMode,
 } from "@t3tools/contracts";
 import { isGmailSearch, type BotAppMatch } from "@t3tools/client-runtime/matter/bot-app-search";
+import {
+  connectCardTarget,
+  describeBotConnection,
+  parseGoogleCallbackInput,
+  validateApiConnectorDraft,
+  type ApiConnectorValidationError,
+} from "@t3tools/shared/matterBotConnections";
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, useEffect, useRef } from "react";
-import { Keyboard } from "react-native";
+import { Keyboard, Linking } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
@@ -43,11 +54,18 @@ import {
 } from "../settings/kit/MSettingsRows";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
+import { MatterColors } from "../ui/tokens";
 import { BotConnectionsStatus, useConnectionResource } from "./BotConnectionsResource";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import { BotConnectionsGmail, useBotGmail } from "./BotConnectionsGmail";
+import { describeBotError } from "./botErrors";
 
-type ConnectionPages = { Connections: undefined; Server: { server: string } };
+type ConnectionPages = {
+  Connections: undefined;
+  Server: { server: string };
+  GoogleSetup: { service?: "gmail" | "calendar" } | undefined;
+  ApiSetup: undefined;
+};
 type McpProviderInfo = ReturnType<typeof botMcpProviderInfo>;
 const Stack = createV5StackNavigator<ConnectionPages>();
 
@@ -98,6 +116,7 @@ export function BotConnectionsSheet() {
       entry={entry}
       operate={operate}
       settings={settings}
+      initialServer={params.server}
     />
   );
 }
@@ -106,22 +125,25 @@ function ConnectionStack({
   entry,
   operate,
   settings,
+  initialServer,
 }: {
   readonly entry: MachineBot;
   readonly operate: boolean;
   readonly settings: boolean;
+  readonly initialServer?: string | undefined;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const navigation = useMatterNavigation();
   const { environmentId, bot, machineLabel } = entry;
   const config = useEnvironmentServerConfig(environmentId);
   const driver =
     config?.providers.find((entry) => entry.instanceId === bot.providerInstanceId)?.driver ??
     config?.settings?.providerInstances[bot.providerInstanceId]?.driver;
-  const provider = botMcpProviderInfo(driver, useMessages());
   const owner: ConnectionOwner = { environmentId, botId: bot.id };
   const mcp = useConnectionResource(() => botConnections.read(owner));
   const state = mcp.value;
+  const provider = botMcpProviderInfo(driver, messages, state);
   const gmail = useBotGmail(owner, settings, !bot.enabled);
   const reload = () => {
     mcp.reload();
@@ -131,7 +153,18 @@ function ConnectionStack({
     if (!state || !operate || mcp.busy) return;
     void mcp.save(() => botConnections.change(owner, state, server, action));
   };
-  const unavailable = <BotConnectionsStatus {...mcp} header={gt`MCP Servers`} />;
+  const finishGoogle = async (callback: MatterBotGoogleCallback) => {
+    if (!state || !operate || mcp.busy) return false;
+    await mcp.save(() => botConnections.googleFinish(owner, state, callback));
+    return true;
+  };
+  const installApi = async (input: MatterBotApiInstall) => {
+    if (!state || !operate || mcp.busy) return false;
+    await mcp.save(() => botConnections.installApi(owner, state, input));
+    return true;
+  };
+  const initialTarget = initialServer ? connectCardTarget(initialServer) : null;
+  const unavailable = <BotConnectionsStatus {...mcp} header={gt`Connections`} />;
   return (
     <ShellBarItemsContext value={null}>
       <Stack.Navigator>
@@ -181,8 +214,8 @@ function ConnectionStack({
                 ) : null}
                 {!operate ? (
                   <MRow
-                    title={gt`Read-Only MCP Access`}
-                    subtitle={gt`This device can view servers but can’t change them.`}
+                    title={gt`Read-Only Connections Access`}
+                    subtitle={gt`This device can view connections but can’t change them.`}
                   />
                 ) : null}
                 {state?.sessionOnOlderRules ? (
@@ -192,6 +225,46 @@ function ConnectionStack({
                   />
                 ) : null}
               </MSection>
+              {state && operate && bot.enabled ? (
+                <MSection
+                  header={gt`Add Connector`}
+                  footer={
+                    initialTarget?.kind === "google"
+                      ? gt`Requested from chat: connect Google below.`
+                      : initialTarget?.kind === "api"
+                        ? gt`Requested from chat: add an HTTP / API connector below.`
+                        : undefined
+                  }
+                >
+                  <MRow
+                    title={gt`Connect Google`}
+                    subtitle={
+                      state.googleConfigured
+                        ? gt`Gmail or Google Calendar via OAuth`
+                        : gt`Google OAuth isn’t configured on this machine`
+                    }
+                    icon={{ name: "envelope.fill", tile: MatterColors.blue }}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      stack.push(
+                        "GoogleSetup",
+                        initialTarget?.kind === "google"
+                          ? { service: initialTarget.service }
+                          : undefined,
+                      );
+                    }}
+                  />
+                  <MRow
+                    title={gt`Add HTTP / API Connector`}
+                    subtitle={gt`REST, OpenAPI, or GraphQL with encrypted credentials`}
+                    icon={{ name: "globe", tile: MatterColors.indigo }}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      stack.push("ApiSetup");
+                    }}
+                  />
+                </MSection>
+              ) : null}
               {settings ? (
                 <BotConnectionsGmail
                   host={machineLabel}
@@ -223,8 +296,11 @@ function ConnectionStack({
             </MGroupedScreen>
           )}
         </Stack.Screen>
-        <Stack.Screen name="Server" options={({ route }) => pageOptions(route.params.server)}>
-          {({ route }) => (
+        <Stack.Screen
+          name="Server"
+          options={({ route }) => pageOptions(describeBotConnection(route.params.server).label)}
+        >
+          {({ route, navigation: stack }) => (
             <MGroupedScreen
               keyboard
               refreshControl={<RefreshControl refreshing={mcp.refreshing} onRefresh={mcp.reload} />}
@@ -240,10 +316,59 @@ function ConnectionStack({
                   operate={operate}
                   busy={mcp.busy}
                   change={(action) => change(route.params.server, action)}
+                  reconnect={
+                    isHostManagedBotConnection(route.params.server)
+                      ? () => {
+                          const info = describeBotConnection(route.params.server);
+                          if (info.kind === "google") {
+                            stack.push("GoogleSetup", {
+                              service: info.googleService ?? "gmail",
+                            });
+                          } else if (info.kind === "api") {
+                            stack.push("ApiSetup");
+                          }
+                        }
+                      : undefined
+                  }
                 />
               ) : (
                 unavailable
               )}
+            </MGroupedScreen>
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="GoogleSetup" options={pageOptions(gt`Connect Google`)}>
+          {({ route, navigation: stack }) => (
+            <MGroupedScreen keyboard>
+              <GoogleSetupScreen
+                owner={owner}
+                host={machineLabel}
+                configured={state?.googleConfigured === true}
+                initialService={route.params?.service ?? "gmail"}
+                busy={mcp.busy}
+                onFinish={async (callback) => {
+                  const ok = await finishGoogle(callback);
+                  if (ok) stack.goBack();
+                }}
+                onReload={() => {
+                  mcp.reload();
+                  stack.goBack();
+                }}
+              />
+            </MGroupedScreen>
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="ApiSetup" options={pageOptions(gt`HTTP / API Connector`)}>
+          {({ navigation: stack }) => (
+            <MGroupedScreen keyboard>
+              <ApiSetupScreen
+                host={machineLabel}
+                busy={mcp.busy}
+                onInstall={async (input) => {
+                  const ok = await installApi(input);
+                  if (ok) stack.goBack();
+                }}
+              />
             </MGroupedScreen>
           )}
         </Stack.Screen>
@@ -344,6 +469,7 @@ function ServerList({
           ) : null}
           {attached.map((connection) => {
             const server = connection.server;
+            const info = describeBotConnection(server);
             const access = serverAccess(state, connection);
             const issue =
               connection.listError !== null &&
@@ -353,13 +479,16 @@ function ServerList({
             return (
               <MRow
                 key={server}
-                title={server}
+                title={info.label}
                 subtitle={[
+                  info.detail,
                   accessText(gt, state, connection, provider),
                   hint(evidence.get(server)),
                   issue
                     ? connection.listErrorKind === "sign_in"
-                      ? gt`Sign in to list tools`
+                      ? info.kind === "google"
+                        ? gt`Reconnect Google account`
+                        : gt`Sign in to list tools`
                       : gt`Couldn’t refresh tools`
                     : null,
                 ]
@@ -418,6 +547,7 @@ function ServerDetail({
   operate,
   busy,
   change,
+  reconnect,
 }: {
   readonly state: MatterBotConnectionsState;
   readonly provider: McpProviderInfo;
@@ -428,13 +558,28 @@ function ServerDetail({
   readonly operate: boolean;
   readonly busy: boolean;
   readonly change: (action: ConnectionChange) => void;
+  readonly reconnect?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(TOOL_PAGE_SIZE);
   const [filter, setFilter] = useState<MatterBotToolMode | "all">("all");
+  const [health, setHealth] = useState<"checking" | boolean | null>(null);
+  const info = describeBotConnection(server);
+  const hostManaged = info.kind !== "mcp";
   const connection = state.connections.find((item) => item.server === server);
   const enabled = state.servers.find((item) => item.name === server)?.enabled;
+  const checkHealth = async () => {
+    if (!operate || paused || busy || health === "checking") return;
+    setHealth("checking");
+    try {
+      const { ready } = await botConnections.health(owner, server);
+      setHealth(ready);
+    } catch (error) {
+      setHealth(null);
+      Dialog.alert(gt`Couldn’t Check Health`, describeBotError(error, gt));
+    }
+  };
   const unlisted = state.unlistedToolsAsk
     ? gt`Unlisted tools ask first.`
     : gt`Unlisted tools follow the bot’s approval mode.`;
@@ -461,7 +606,7 @@ function ServerDetail({
     },
     [state],
   );
-  const canCheck = canList && state.canPreviewTools === true && !connection;
+  const canCheck = canList && !hostManaged && state.canPreviewTools === true && !connection;
   const checked = canCheck && preview?.base === state ? preview.value : undefined;
   const checking = checked === "loading";
   const inspect = async () => {
@@ -544,6 +689,32 @@ function ServerDetail({
             onPress={() => void inspect()}
           />
         ) : null}
+        {connection && operate && !paused ? (
+          <MRow
+            action
+            title={
+              health === "checking"
+                ? gt`Checking Health…`
+                : health === true
+                  ? gt`Connection Ready · Check Again`
+                  : health === false
+                    ? gt`Needs Attention · Check Again`
+                    : gt`Check Health`
+            }
+            disabled={busy || health === "checking"}
+            accessory={health === "checking" ? "spinner" : "none"}
+            onPress={() => void checkHealth()}
+          />
+        ) : null}
+        {reconnect && operate && !paused ? (
+          <MRow
+            action
+            title={info.kind === "google" ? gt`Reconnect Google` : gt`Reinstall API Connector`}
+            disabled={busy}
+            accessory="chevron"
+            onPress={reconnect}
+          />
+        ) : null}
         {canList ? (
           <MRow
             action
@@ -554,8 +725,8 @@ function ServerDetail({
               if (connection && state.perTool) return change({ kind: "refresh" });
               Dialog.confirm({
                 title: connection
-                  ? gt`Refresh tools for ${{ server }}?`
-                  : gt`Attach ${{ server }} to ${{ name }}?`,
+                  ? gt`Refresh tools for ${{ server: info.label }}?`
+                  : gt`Attach ${{ server: info.label }} to ${{ name }}?`,
                 message: [
                   guidance,
                   connection
@@ -573,12 +744,12 @@ function ServerDetail({
             destructive
             disabled={busy}
             accessory="none"
-            title={gt`Detach Server`}
+            title={hostManaged ? gt`Remove Connection` : gt`Detach Server`}
             onPress={() =>
               Dialog.confirm({
-                title: gt`Detach ${{ server }} from ${{ name }}?`,
-                message: gt`This removes this bot’s saved tool rules. A running session may keep access until it finishes.`,
-                confirmText: gt`Detach Server`,
+                title: gt`Remove ${{ server: info.label }} from ${{ name }}?`,
+                message: gt`This removes this bot’s saved grant and tool rules. A running session may keep access until it finishes.`,
+                confirmText: hostManaged ? gt`Remove Connection` : gt`Detach Server`,
                 destructive: true,
                 onConfirm: () => change({ kind: "detach" }),
               })
@@ -723,5 +894,288 @@ function PreviewTools({ result }: { readonly result: MatterBotConnectionPreview 
         />
       ) : null}
     </MSection>
+  );
+}
+
+function apiValidationMessage(
+  gt: ReturnType<typeof useGT>,
+  error: ApiConnectorValidationError,
+): string {
+  switch (error) {
+    case "url_required":
+      return gt`Enter the API’s HTTPS URL.`;
+    case "url_https":
+      return gt`Use an https:// URL.`;
+    case "url_invalid":
+      return gt`Use a public HTTPS URL without ports, credentials, query strings, or fragments.`;
+    case "document_required":
+      return gt`Paste the OpenAPI YAML or JSON specification.`;
+    case "document_too_large":
+      return gt`The OpenAPI specification exceeds the 1 MB limit.`;
+    case "auth_name_required":
+      return gt`Enter the header or query parameter name.`;
+    case "auth_name_invalid":
+      return gt`Use a valid non-reserved header or parameter name.`;
+    case "credential_required":
+      return gt`Enter the authentication credential.`;
+    case "credential_invalid":
+      return gt`Credentials can’t contain line breaks.`;
+  }
+}
+
+function GoogleSetupScreen({
+  owner,
+  host,
+  configured,
+  initialService,
+  busy,
+  onFinish,
+  onReload,
+}: {
+  readonly owner: ConnectionOwner;
+  readonly host: string;
+  readonly configured: boolean;
+  readonly initialService: "gmail" | "calendar";
+  readonly busy: boolean;
+  readonly onFinish: (callback: MatterBotGoogleCallback) => Promise<void>;
+  readonly onReload: () => void;
+}) {
+  const gt = useGT();
+  const [service, setService] = useState<"gmail" | "calendar">(initialService);
+  const [access, setAccess] = useState<"read" | "write">("read");
+  const [authUrl, setAuthUrl] = useState<string | null>(null);
+  const [callbackText, setCallbackText] = useState("");
+  const [starting, setStarting] = useState(false);
+
+  const start = async () => {
+    if (starting || busy) return;
+    setStarting(true);
+    try {
+      const grant: MatterBotGoogleGrant = { service, access };
+      const { url } = await botConnections.googleStart(owner, grant);
+      setAuthUrl(url);
+      await Linking.openURL(url);
+    } catch (error) {
+      Dialog.alert(gt`Couldn’t Start Google Sign-In`, describeBotError(error, gt));
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const complete = async () => {
+    const parsed = parseGoogleCallbackInput(callbackText);
+    if (!parsed) {
+      Dialog.alert(
+        gt`Invalid Callback URL`,
+        gt`Paste the full redirect URL (or state and code parameters) from Google.`,
+      );
+      return;
+    }
+    try {
+      await onFinish(parsed);
+    } catch (error) {
+      Dialog.alert(gt`Couldn’t Finish Google Sign-In`, describeBotError(error, gt));
+    }
+  };
+
+  if (!configured) {
+    return (
+      <MSection>
+        <MRow
+          title={gt`Google OAuth Unavailable`}
+          subtitle={gt`Set the Google OAuth client credentials on ${{ host }} to connect Gmail or Google Calendar directly.`}
+        />
+      </MSection>
+    );
+  }
+
+  return (
+    <>
+      <MSection
+        header={gt`Google Service`}
+        footer={
+          access === "read"
+            ? gt`Read-only tools run freely by default. Write tools aren’t attached.`
+            : gt`Read tools run freely by default. Write tools ask for approval first.`
+        }
+      >
+        <MSegmentedRow
+          choices={[
+            { value: "gmail" as const, label: gt`Gmail` },
+            { value: "calendar" as const, label: gt`Calendar` },
+          ]}
+          selected={service}
+          disabled={starting || busy}
+          onSelect={setService}
+        />
+        <MSegmentedRow
+          choices={[
+            { value: "read" as const, label: gt`Read Only` },
+            { value: "write" as const, label: gt`Read & Write` },
+          ]}
+          selected={access}
+          disabled={starting || busy}
+          onSelect={setAccess}
+        />
+        <MRow
+          action
+          title={starting ? gt`Opening Google…` : gt`Sign In with Google`}
+          disabled={starting || busy}
+          accessory={starting ? "spinner" : "none"}
+          onPress={() => void start()}
+        />
+        {authUrl ? (
+          <MRow
+            action
+            title={gt`I Finished Signing In`}
+            disabled={busy}
+            accessory="none"
+            onPress={onReload}
+          />
+        ) : null}
+      </MSection>
+      {authUrl ? (
+        <MSection
+          header={gt`Manual Callback (Optional)`}
+          footer={gt`If Google redirected to a URL your phone couldn’t open, paste the full redirect URL below to finish setup.`}
+        >
+          <MTextFieldRow
+            title={gt`Callback`}
+            value={callbackText}
+            placeholder="https://…/callback?state=…&code=…"
+            disabled={busy}
+            onChangeText={setCallbackText}
+          />
+          <MRow
+            action
+            title={gt`Complete Sign-In`}
+            disabled={busy || !callbackText.trim()}
+            accessory={busy ? "spinner" : "none"}
+            onPress={() => void complete()}
+          />
+        </MSection>
+      ) : null}
+    </>
+  );
+}
+
+function ApiSetupScreen({
+  host,
+  busy,
+  onInstall,
+}: {
+  readonly host: string;
+  readonly busy: boolean;
+  readonly onInstall: (input: MatterBotApiInstall) => Promise<void>;
+}) {
+  const gt = useGT();
+  const [format, setFormat] = useState<MatterBotApiInstall["format"]>("rest");
+  const [url, setUrl] = useState("");
+  const [document, setDocument] = useState("");
+  const [auth, setAuth] = useState<MatterBotApiInstall["auth"]>("bearer");
+  const [authName, setAuthName] = useState("x-api-key");
+  const [credential, setCredential] = useState("");
+
+  const submit = async () => {
+    if (busy) return;
+    const validated = validateApiConnectorDraft({
+      url,
+      format,
+      document,
+      auth,
+      name: authName,
+      credential,
+    });
+    if (!validated.ok) {
+      Dialog.alert(gt`Check API Settings`, apiValidationMessage(gt, validated.error));
+      return;
+    }
+    try {
+      await onInstall(validated.value);
+    } catch (error) {
+      Dialog.alert(gt`Couldn’t Install Connector`, describeBotError(error, gt));
+    }
+  };
+
+  return (
+    <>
+      <MSection header={gt`Endpoint`}>
+        <MSegmentedRow
+          choices={[
+            { value: "rest" as const, label: gt`REST` },
+            { value: "openapi" as const, label: gt`OpenAPI` },
+            { value: "graphql" as const, label: gt`GraphQL` },
+          ]}
+          selected={format}
+          disabled={busy}
+          onSelect={setFormat}
+        />
+        <MTextFieldRow
+          title={gt`URL`}
+          value={url}
+          placeholder={
+            format === "graphql" ? "https://api.example.com/graphql" : "https://api.example.com"
+          }
+          keyboardType="url"
+          disabled={busy}
+          onChangeText={setUrl}
+        />
+        {format === "openapi" ? (
+          <MTextFieldRow
+            multiline
+            title={gt`OpenAPI`}
+            value={document}
+            placeholder={gt`Paste OpenAPI YAML or JSON`}
+            disabled={busy}
+            onChangeText={setDocument}
+          />
+        ) : null}
+      </MSection>
+      <MSection
+        header={gt`Authentication`}
+        footer={gt`Credentials are encrypted on ${{ host }} and never sent to the model.`}
+      >
+        <MMenuRow
+          title={gt`Auth`}
+          selected={auth}
+          disabled={busy}
+          choices={[
+            { value: "none", label: gt`None` },
+            { value: "bearer", label: gt`Bearer Token` },
+            { value: "header", label: gt`API Key Header` },
+            { value: "query", label: gt`Query Parameter` },
+          ]}
+          onSelect={setAuth}
+        />
+        {auth === "header" || auth === "query" ? (
+          <MTextFieldRow
+            title={auth === "header" ? gt`Header` : gt`Param`}
+            value={authName}
+            placeholder={auth === "header" ? "x-api-key" : "api_key"}
+            disabled={busy}
+            onChangeText={setAuthName}
+          />
+        ) : null}
+        {auth !== "none" ? (
+          <MTextFieldRow
+            secure
+            title={auth === "bearer" ? gt`Token` : gt`Secret`}
+            value={credential}
+            placeholder={gt`Enter credential`}
+            disabled={busy}
+            onChangeText={setCredential}
+          />
+        ) : null}
+      </MSection>
+      <MSection>
+        <MRow
+          action
+          title={busy ? gt`Installing…` : gt`Install API Connector`}
+          disabled={busy}
+          accessory={busy ? "spinner" : "none"}
+          onPress={() => void submit()}
+        />
+      </MSection>
+    </>
   );
 }

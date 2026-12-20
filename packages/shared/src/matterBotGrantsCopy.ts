@@ -88,11 +88,50 @@ export function visibleBotGrants(
   });
 }
 
+export type BotConnectorHostContract = Pick<
+  MatterBotConnectionsState,
+  "perTool" | "hostManagedConnectors" | "googleConfigured"
+>;
+
+/**
+ * Host-managed connector execution routes MCP, Google, and HTTP/API tools through Matter's
+ * host connector runtime with per-tool enforcement, including for Pi and Muse Code.
+ */
+export function hasHostManagedConnectors(
+  contract: BotConnectorHostContract | null | undefined,
+): boolean {
+  if (contract?.hostManagedConnectors === false) return false;
+  if (
+    contract?.hostManagedConnectors === true ||
+    contract?.perTool === true ||
+    contract?.googleConfigured !== undefined
+  ) {
+    return true;
+  }
+  // Absent contract (before state loads or default host) assumes current host-managed execution;
+  // an explicit legacy contract (`perTool: false` without `hostManagedConnectors`/`googleConfigured`)
+  // keeps whole-server / saved-only semantics.
+  return contract === undefined || contract === null;
+}
+
 /** The host reports rule support separately. It can't tell us which servers a client loaded. */
-export function botMcpProviderInfo(driver: string | undefined, resolve: M = mSource) {
+export function botMcpProviderInfo(
+  driver: string | undefined,
+  resolve: M = mSource,
+  contract?: BotConnectorHostContract | null,
+) {
+  const hostManaged = hasHostManagedConnectors(contract);
   switch (driver) {
     case "pi":
     case "muse":
+      if (hostManaged) {
+        return {
+          savedOnly: false,
+          note: resolve(
+            msg`${{ provider: driver === "pi" ? "Pi" : "Muse Code" }} uses Matter’s host connector runtime with per-tool rules.`,
+          ),
+        };
+      }
       return {
         savedOnly: true,
         note: resolve(
@@ -162,8 +201,12 @@ export function botModelChangePreview(
       : resolve(msg`New chats use this model.`),
   ];
   if (waiting) lines.push(resolve(msg`Wait for the main chat’s turn to finish before switching.`));
-  const perTool = MATTER_BOT_PER_TOOL_DRIVERS.some((kind) => kind === driver);
-  const provider = botMcpProviderInfo(driver, resolve);
+  const hostManaged = connections?.hostManagedConnectors === true;
+  const perTool =
+    hostManaged ||
+    ((driver === "pi" || driver === "muse") && hasHostManagedConnectors(connections)) ||
+    MATTER_BOT_PER_TOOL_DRIVERS.some((kind) => kind === driver);
+  const provider = botMcpProviderInfo(driver, resolve, connections);
   if (!driver) {
     lines.push(resolve(msg`MCP access is unknown.`));
   } else if (provider.savedOnly && !connections) {

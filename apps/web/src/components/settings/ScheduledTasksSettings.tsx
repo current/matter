@@ -266,6 +266,7 @@ const EMPTY_DRAFT: DraftState = {
   savedThreadId: "",
   threadMode: "new_thread",
   sendMode: "queue",
+  inChat: false,
   workspaceMode: "worktree",
   baseRef: "",
   startFromOrigin: true,
@@ -2219,6 +2220,7 @@ function ScheduledTaskEditorForm({
       ...(bot
         ? {
             botId: bot.id,
+            inChat: matter.kind === "watch" || matter.kind === "gmail" ? false : draft.inChat,
             matterTrigger: routineTriggerToSave(task, matter, schedule, bot.projectId),
           }
         : {}),
@@ -3102,6 +3104,30 @@ function ScheduledTaskEditorForm({
               <p className="text-xs text-muted-foreground">
                 <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
               </p>
+            </div>
+          ) : null}
+
+          {isRoutine && matter.kind !== "watch" && matter.kind !== "gmail" ? (
+            <div data-mns-form-check="" className="flex items-center justify-between gap-4">
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="scheduled-task-in-chat">
+                  <T>Run in chat</T>
+                </Label>
+                <p
+                  id="scheduled-task-in-chat-description"
+                  className="text-sm text-muted-foreground"
+                >
+                  {draft.inChat
+                    ? gt`Runs directly in the bot’s main chat with full conversation history.`
+                    : gt`Runs in an isolated session beside Main so routine work stays out of the conversation until it reports.`}
+                </p>
+              </div>
+              <Switch
+                id="scheduled-task-in-chat"
+                aria-describedby="scheduled-task-in-chat-description"
+                checked={draft.inChat}
+                onCheckedChange={(inChat) => setDraft((current) => ({ ...current, inChat }))}
+              />
             </div>
           ) : null}
 

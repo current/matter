@@ -486,11 +486,19 @@ export function BotRoutinesSheet() {
           )
           .join("\n")
       : watch.summary;
+    const contextLabel =
+      task.matterTrigger?.type !== "watch" && task.matterTrigger?.type !== "gmail"
+        ? task.inChat
+          ? gt`Runs in chat`
+          : gt`Isolated`
+        : null;
     return (
       <MRow
         key={task.id}
         title={task.title}
-        subtitle={[status, next, schedule].filter(Boolean).join("\n")}
+        subtitle={[status, next, [schedule, contextLabel].filter(Boolean).join(" · ")]
+          .filter(Boolean)
+          .join("\n")}
         detailColor="secondaryInk"
         icon={
           needsReview || watch.failed

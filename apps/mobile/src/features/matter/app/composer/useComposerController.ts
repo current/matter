@@ -78,6 +78,7 @@ import { attachVoiceRecording } from "../../../voice-input/rawAudio";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
 import { hasEnvironmentVoiceCapture } from "../../../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
+import { useMachineBot } from "../api/matterBots";
 import { useBotChat } from "../chat/bot/BotChatContext";
 import { usePublishBotModelMenu } from "../chat/bot/botModelMenuStore";
 import { openChatAction } from "../navigation/chatPlacement";
@@ -452,6 +453,7 @@ export function useComposerController(input: {
   // A bot's chat is a conversation: its model and effort live in the bot's menu, and the +
   // menu keeps to attachments. A Plan or Goal mode still shows, so the reader can leave it.
   const botPresentation = useBotChat();
+  const machineBot = useMachineBot(environmentId ?? "", botPresentation?.id ?? "");
   const botChat =
     thread !== null && (botPresentation !== null || isMatterBotFamilyThread(thread.shell));
   // A bot's chat is the bot's to run; Orchestrate is for agent chats.
@@ -703,6 +705,8 @@ export function useComposerController(input: {
         threadId: voiceTarget.threadId,
         title: source.title,
         expectedBotId,
+        botName: machineBot?.bot.name ?? botPresentation?.name ?? null,
+        botVoice: machineBot?.bot.voice ?? null,
       });
       return;
     }

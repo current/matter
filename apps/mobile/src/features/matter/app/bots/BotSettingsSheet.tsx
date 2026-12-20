@@ -7,6 +7,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  type MatterBotReplyMode,
   type MatterBotUpdateRequest,
   type ModelSelection,
 } from "@t3tools/contracts";
@@ -37,6 +38,7 @@ import { errorHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
+import { MSegmentedRow } from "../settings/kit/MSettingsRows";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
 import {
   BotAvatarSection,
@@ -270,6 +272,33 @@ function BotSettingsForm(props: {
         canOperate={canOperate && focused}
         save={save}
       />
+      <MSection
+        header={gt`Reply Mode`}
+        footer={
+          (bot.replyMode ?? "chat") === "messages"
+            ? gt`Replies in short, conversational updates instead of long messages.`
+            : gt`Writes full replies in a single message.`
+        }
+      >
+        <MSegmentedRow<MatterBotReplyMode>
+          choices={[
+            { value: "chat", label: gt`Chat` },
+            { value: "messages", label: gt`Messages` },
+          ]}
+          selected={bot.replyMode ?? "chat"}
+          disabled={!canOperate || saving > 0 || bot.archivedAt !== null}
+          onSelect={(replyMode) => void save({ replyMode })}
+        />
+      </MSection>
+      <MSection footer={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}>
+        <MSwitchRow
+          title={gt`Daily Check-Ins`}
+          icon={{ name: "checkmark.circle.fill", tile: MatterColors.blue }}
+          value={bot.dailyCheckIns === true}
+          disabled={!canOperate || saving > 0 || bot.archivedAt !== null}
+          onValueChange={(dailyCheckIns) => void save({ dailyCheckIns })}
+        />
+      </MSection>
       <MSection
         footer={gt`A paused bot keeps its chat and memory but runs no routines and takes no messages.`}
       >

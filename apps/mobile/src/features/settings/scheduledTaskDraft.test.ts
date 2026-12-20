@@ -11,6 +11,7 @@ import {
 import {
   changeDraftProject,
   editDraft,
+  hasScheduledTaskDraftChanges,
   scheduledTaskDefaultModel,
   DEFAULT_SCHEDULE,
   scheduleDraftForTask,
@@ -203,5 +204,15 @@ describe("scheduled task worktree base", () => {
     const moved = changeDraftProject(bound, other);
     expect(moved.threadId).toBeNull();
     expect(changeDraftProject(moved, rootTask.projectId).threadId).toBe("thread-bound");
+  });
+
+  it("round-trips routine inChat mode and tracks draft changes when toggled", () => {
+    const isolated = editDraft(rootTask);
+    expect(isolated.inChat).toBe(false);
+    expect(hasScheduledTaskDraftChanges(isolated, { ...isolated, inChat: true })).toBe(true);
+
+    const inChat = editDraft({ ...rootTask, inChat: true });
+    expect(inChat.inChat).toBe(true);
+    expect(hasScheduledTaskDraftChanges(inChat, { ...inChat, inChat: false })).toBe(true);
   });
 });

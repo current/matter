@@ -2283,6 +2283,7 @@
   "15965919bf4d3ee2": "Readable",
   "159a22a3fe191ef2": "버전을 복사할 수 없습니다",
   "159d1099c4120790": "연결을 불러오지 못했습니다.",
+  "8d5668e9bda5096e": "No connections yet",
   "159ddd0d146a0f22": "지켜보는 중: 검사가 끝나거나, 누군가 댓글을 달거나, 브랜치가 충돌하면 에이전트가 깨어납니다. 클릭하여 중지하세요.",
   "15a10219aff982fb": "통과",
   "15a560968264b0ed": "열기",
@@ -2592,8 +2593,17 @@
   "184c28e16922152d": "T3 Code입니다. 에이전트의 응답을 소리 내어 읽을 준비가 되었습니다.",
   "184c4c2973aeaa3e": "여기서는 미리보기 브라우저를 사용할 수 없습니다",
   "185101ac74d52708": "직접 보낸 초안으로 Discord에 게시합니다. 답장은 '묻지 않고 보내기'에 있는 대화에서만 자동으로 게시됩니다.",
+  "3f0cc57c7f72f893": [["provider"], " uses Matter’s host connector runtime with per-tool rules."],
   "1855d5d0f7f62b9e": "실행할 때마다 아래 작업 영역과 모델로 새 스레드를 시작합니다.",
   "185661458654035f": [["name"], "에 앱 연결"],
+  "3b911f17e1337fd8": [
+    "Attach an MCP server, sign in with Google, or install an HTTPS API connector on ",
+    ["host"],
+    "."
+  ],
+  "b4954cddb49bfa0f": "Connection type",
+  "cdf7da8453321528": "Google",
+  "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["브라우저 요소, ", ["label"]],
   "185914dc0e22dbfb": "음성 모드에서 말을 시작하면 Matter가 즉시 읽기를 멈춥니다.",
   "18592efd7024bc8e": [
@@ -3731,7 +3741,6 @@
   "234f95bd63b6ac4c": "웹사이트 모니터링",
   "234faf7d865dd9e7": "스레드 메시지를 검색할 수 없습니다",
   "2354a8fa6832f30f": ["T3 Code 에이전트에서 ", ["server"], " 다시 켜기"],
-  "235516eac6b67e8f": [["host"], "에서 ", ["name"], "에 연결된 MCP 서버가 없습니다."],
   "23556f5bd5185c9e": "기기 스크린샷 찍기",
   "2356c8d5dd6540f1": [
     [
@@ -4813,6 +4822,15 @@
   ],
   "2d5c2ae988aab0e2": "테마 파일이 잘못되었습니다.",
   "2d60001e62f49390": "읽기 전용으로 표시됨",
+  "0dd592173ed00f50": "Enter the API’s HTTPS URL.",
+  "f33b21b20da94f60": "Use an https:// URL.",
+  "ff84c81ed5e52620": "Use a public HTTPS URL without ports, credentials, query strings, or fragments.",
+  "2cff27ea6d132441": "Paste the OpenAPI YAML or JSON specification.",
+  "ad4559d0ccbd830e": "The OpenAPI specification exceeds the 1 MB limit.",
+  "d31ae89d4b3de0da": "Enter the header or query parameter name.",
+  "61490c93d5478e57": "Use a valid non-reserved header or parameter name (letters, numbers, hyphens, underscores).",
+  "df668c5fc85d2c72": "Enter the authentication credential.",
+  "815dab3dbec323b9": "Credentials can’t contain line breaks.",
   "2d6107cb78382d08": "워크플로",
   "2d656102f51076b2": [
     "확인: ",
@@ -5226,6 +5244,34 @@
     ["host"],
     "에서 제공자와 설정을 관리할 권한이 필요합니다. 설정 → 도구를 여세요."
   ],
+  "9bd884c6e0e41656": [
+    "Google OAuth isn’t configured on ",
+    ["host"],
+    " yet. Set the Google OAuth client credentials on the host to connect Gmail or Google Calendar directly."
+  ],
+  "1608c6664437c9cd": "Google service",
+  "71e5ad3449d0d518": "Google Calendar",
+  "5bc262fa271c721b": "Access level",
+  "9694adba19be7f42": "Read and write",
+  "f173c9a8c35f2c04": "Read-only tools run freely by default. Write tools won’t be attached.",
+  "455b74ddb1db959e": "Read tools run freely by default. Sending mail or creating calendar events asks for approval first.",
+  "8be8bc5a273de7c8": "Opening Google…",
+  "c9344fcc55b11374": "I finished signing in",
+  "48562ec3dc94861e": "Finish manually with callback URL (optional)",
+  "a4f09d9c1db76d93": "If Google redirected to a page this device couldn’t reach, paste the full callback URL below to complete setup.",
+  "a9e031c872daac6b": "Finishing…",
+  "958b3266afb45674": "Complete",
+  "c26cf041716e5976": "API format",
+  "152e551e5fb54366": "REST",
+  "0b5bd66e60b4ce8b": "OpenAPI",
+  "1c1048c772c5d8c9": "GraphQL",
+  "f5b1b8a844c0bd76": "Endpoint URL",
+  "dc8527e52b6b878e": "OpenAPI spec (YAML or JSON)",
+  "53df35ba1dd6f238": "Authentication",
+  "564a426f04d9b910": "Query parameter name",
+  "ce15754fac97f851": "Credential",
+  "90c3cd5fdb5e7e2d": ["Credentials are encrypted on ", ["host"], " and never sent to the model."],
+  "17a398d8b28b1e41": "Install API connector",
   "3061e50bc3dcb4ed": "이 작업은 삭제되었거나 다른 프로젝트에 속해 있습니다. 프로젝트 필터를 확인하세요.",
   "306462f7543ee037": "입력창: 보내고 새 스레드 시작",
   "3067f0998a85baff": [["login"], "의 프로필 열기"],
@@ -5550,6 +5596,11 @@
   "33db9717f03232b4": "읽지 않음",
   "33de3826e1268c6a": "단축키를 누르세요. Esc로 취소합니다.",
   "33e32de1ca11997e": "브라우저 경로를 변경하기 전에 컴퓨터를 잠자기 상태로 전환하세요.",
+  "1896e71c57d3d5a8": "Paste the full redirect URL (or state and code parameters) from Google.",
+  "d6f4330edc4f7163": "No authentication",
+  "47690dd20fdb87b9": "Bearer token",
+  "4dfac9bdeb094779": "API key header",
+  "6b411f5781989abb": "Query parameter",
   "33e46d95a6e43975": "종료했습니다",
   "33e5bc3860f0adaf": "작성 모델이 저장되지 않았습니다",
   "33ed350d869fec3a": "읽기 속도를 기본값으로 재설정",
@@ -6186,6 +6237,13 @@
   "38aa4237e3bb323e": [
     ["name"],
     "이(가) 지금 작업 중입니다. 여기서 변경한 내용은 이 작업이 끝난 뒤 다음 메시지부터 적용됩니다."
+  ],
+  "da3ab01e77b37eb2": [
+    "No MCP servers, Google accounts, or HTTP API connectors on ",
+    ["host"],
+    " are attached to ",
+    ["name"],
+    "."
   ],
   "38ab9296e1a7e849": "경기장",
   "38b344bfa7d50343": "별칭",
@@ -7121,6 +7179,7 @@
   "3f8d665962f5a2a4": "추가되지 않음",
   "3f9563182b529c14": "DPoP 증명에 서명할 수 없습니다.",
   "3f97b5d4d55f081f": "이 제공자는 서버 전체만 사용할 수 있습니다. 도구 하나라도 ‘끔’으로 설정하면 서버 전체가 차단됩니다. ‘허용’과 ‘확인’은 적용되지 않습니다.",
+  "fd5aa7bcff39938a": "For Gmail OAuth, switch to the Google tab above, or use Gmail in this bot’s settings.",
   "3f9d11c226deb3e7": "내보내기",
   "3f9d4ab9bd078285": "앱에서 제공하는 경우 텍스트와 컨트롤을 포함합니다.",
   "3fa51936e068fcb4": "모든 머신에서 동일",
@@ -9840,6 +9899,8 @@
     ["title"],
     " 서버를 제외합니다."
   ],
+  "0bc94dfa7bd5e1f7": "Check health",
+  "ffa513207e237f27": ["Check health for ", ["server"]],
   "56b08973f1be2a25": "OpenAI에 피드백을 보냈습니다",
   "56bab551ae5ae8fa": "작업 닫기",
   "56bee13ecd65205d": "안전하게 저장되며 에이전트에게 표시되지 않습니다",
@@ -11646,7 +11707,6 @@
   "680bde70f0afbbaa": "선택됨",
   "68175de4e6df4d1d": [["server"], "을(를) 삭제할까요?"],
   "681af2dd1cd374a9": "전송당 답변 수",
-  "681fab3532db7bb6": "Gmail 받은편지함 권한은 이 봇의 설정에 있는 Gmail에서 관리하세요. MCP 서버 접근 권한은 별도로 설정합니다.",
   "68206c6ffccd6fba": "원본 봇의 컴퓨터를 확인하지 못했습니다. 원래 호스트에 다시 연결하거나 해당 호스트의 Matter를 업데이트한 뒤 다시 시도하세요.",
   "6823f9942409b300": [
     [
@@ -12838,6 +12898,8 @@
   "723d88a5fa7e2fdd": "일치하는 파일이 없습니다.",
   "72459557623bb3a4": "글꼴 다듬기 기본값으로 재설정",
   "72477bfbbcaf558f": "예약된 루틴이 없습니다",
+  "4543f8307b088b69": "Runs in chat",
+  "88e4310fba031bdd": "Isolated beside Main",
   "72491b85d8c52fe9": [["name"], "의 알림을 저장하지 못했습니다"],
   "724c25945d4c04d5": ["구성된 ", ["name"], " 바이너리를 사용할 수 없습니다."],
   "724d858915fac684": "검토",
@@ -13677,6 +13739,12 @@
     ]
   ],
   "78d708c57fe53bfb": "대화할 때 들리는 음성입니다.",
+  "67500ac0ae0033a2": "Reply mode",
+  "c2893963653aa8d4": "Replies in short, conversational updates instead of long messages.",
+  "40f319722a171d21": "Writes full replies in a single message.",
+  "84173d68900b5a55": "Messages",
+  "60d163a428e65424": "Daily check-ins",
+  "1bc771cb9ff62d17": "Check in once a day on unfinished work in this bot’s scratchpad.",
   "78d84dfb70888176": "환경 요청에 실패했습니다.",
   "78d86f4bd24cd00d": "패널 크기 조절",
   "78dd698804a59bd5": "프로필 및 데이터 제거",
@@ -17976,6 +18044,11 @@
   "9fb98cdaf4b1fde3": "동영상 불러오는 중",
   "9fc2ea8b30c55ea4": "React 소스 코드 입력…",
   "9fc41f252e3352de": [["server"], "을(를) 새로 고치지 못했습니다"],
+  "908ca79dd21ee7a2": ["Could not check ", ["server"]],
+  "50c1fff35ccae39a": "Connection ready",
+  "1b9a6318cd78bb0f": "Connection needs attention",
+  "16a59375f4642519": [["server"], " passed its health check."],
+  "56c04025c11524bc": [["server"], " isn’t ready. Reconnect or check its credentials."],
   "9fc74d4e879282e0": [["machine"], "(으)로 이동 중…"],
   "9fc94d8a0a6b2c4d": "다시 연결해도 대기열이 유지됩니다. 세션 저장소 변경 사항:",
   "9fc9c45ad6a9bd17": "스레드 작업을 사용할 수 없음",
@@ -19358,6 +19431,8 @@
   "aa1e798abc8cc7a3": "잠자기",
   "aa21e6ecb4091169": "파일 다운로드",
   "aa24dd138649e8a9": "캘린더 선택",
+  "91c27faba03abed1": "Connect Google Calendar",
+  "baac030c9501b352": "Add API connector",
   "aa29c71edce83e21": [
     [
       "count",
@@ -19578,6 +19653,8 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "볼 수 있는 캘린더는 직접 고릅니다. 추가를 클릭하기 전에는 캘린더에 아무것도 들어가지 않습니다.",
+  "77b70716cb8bb779": "Sign in with Google in Connections to grant access and review each tool’s rule.",
+  "94c6104fa24f5093": "Configure this HTTP API connector in Connections and review each tool’s rule.",
   "aca49af80df5d1da": ["권한: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
     [
@@ -20800,6 +20877,7 @@
   "b74bbfc9600eb015": "Alloy(중립적)",
   "b75105bef8f564a4": "처음 1,024열을 표시합니다. 소스와 저장에는 모든 열이 유지됩니다.",
   "b751a2090c6d9411": "예약된 각 실행 전에 실행됩니다. 종료 코드가 0일 때만 에이전트가 시작됩니다.",
+  "00ab02be72bd1124": "Run in chat",
   "b75286c98099750d": [
     [
       "status",
@@ -25933,7 +26011,6 @@
   "e53a08b8508be90d": "머신을 선택해 관리하세요.",
   "e53f04e0866e0e29": "주제",
   "e53f6cbec5550e10": "재개 실행 중 활성 중단된 작업 다시 시작 재부팅 머신 충돌 데스크톱 업데이트 자동",
-  "e54293d5d578899d": "아직 MCP 연결이 없습니다",
   "e544353b2d8a5979": "여는 중…",
   "e5463739226a8465": "원격만",
   "e54f6898b39074e5": "사용량 할당량 요청 제한 남은 양 위임 하위 에이전트 MCP",
@@ -27071,10 +27148,6 @@
   "edeee12c4f26b552": ["페이지 모드(", ["mode"], ")"],
   "edf15df3ca3a5494": ["인스턴스 ", ["instanceId"], " 삭제"],
   "edf393ff951b533a": "T3 Code에 오신 것을 환영합니다",
-  "edf3a16bbfcd128a": [
-    ["host"],
-    "에 구성된 MCP 서버입니다. 도구 목록을 불러오지 못해도 저장된 접근 권한은 유지됩니다."
-  ],
   "edf6969e56e3b571": "연결을 끊지 못했습니다.",
   "edfb4e1dda239c75": [
     "이 세션은 ",
@@ -28281,6 +28354,16 @@
   "f8df23da823ee450": "환경 연결 증명을 얻을 수 없습니다.",
   "f8dffda1d3226be0": "T3 Connect를 사용할 수 없습니다. 다시 시도하세요.",
   "f8e5edbd1c3f5976": ["마지막 목록: ", ["rules"]],
+  "435a72fd320f7ef0": [
+    "Google sign-in expired or needs attention for ",
+    ["label"],
+    ". Reconnect or refresh to check again."
+  ],
+  "dbb1a788b84e0d01": [
+    "Stored credentials for ",
+    ["label"],
+    " couldn’t be verified. Reinstall the connector or try again."
+  ],
   "f8eb9982a2ef2897": "화면 열기",
   "f8eddc4f38cb578f": "필터링됨",
   "f8f130170615e5c1": [
@@ -28761,6 +28844,8 @@
     ]
   ],
   "fd57ce952a2aa416": "선택 사항",
+  "6529a9dc3df1224c": "Runs directly in the bot’s main chat with full conversation history.",
+  "d5ed50ad7f232146": "Runs in an isolated session beside Main so routine work stays out of the conversation until it reports.",
   "fd5f074fc5d023d4": ["통화 ", ["count"], " 건 진행 중, 질문 ", ["asking"], " 건. 통화 보기"],
   "fd6067f47eb07046": "작업",
   "fd663c5f13eb1f56": "오프라인 미리 보기",

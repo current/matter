@@ -77,8 +77,47 @@ export const MatterBotConnectionServer = Schema.Struct({
 });
 export type MatterBotConnectionServer = typeof MatterBotConnectionServer.Type;
 
+export const MATTER_BOT_GOOGLE_CONNECTION_PREFIX = "Google/";
+export const MATTER_BOT_API_CONNECTION_PREFIX = "API/";
+
+export function isGoogleBotConnection(server: string): boolean {
+  return server.startsWith(MATTER_BOT_GOOGLE_CONNECTION_PREFIX);
+}
+
+export function isApiBotConnection(server: string): boolean {
+  return server.startsWith(MATTER_BOT_API_CONNECTION_PREFIX);
+}
+
+export function isHostManagedBotConnection(server: string): boolean {
+  return isGoogleBotConnection(server) || isApiBotConnection(server);
+}
+
+export function parseGoogleBotConnection(server: string): {
+  readonly service: "gmail" | "calendar";
+  readonly email: string;
+  readonly subject: string;
+} | null {
+  if (!isGoogleBotConnection(server)) return null;
+  const parts = server.slice(MATTER_BOT_GOOGLE_CONNECTION_PREFIX.length).split("/");
+  const [service, email, ...rest] = parts;
+  const subject = rest.join("/");
+  if ((service !== "gmail" && service !== "calendar") || !email) return null;
+  return { service, email, subject };
+}
+
+export function parseApiBotConnection(
+  server: string,
+): { readonly host: string; readonly id: string } | null {
+  if (!isApiBotConnection(server)) return null;
+  const parts = server.slice(MATTER_BOT_API_CONNECTION_PREFIX.length).split("/");
+  const [host, id] = parts;
+  if (!host || !id || parts.length !== 2) return null;
+  return { host, id };
+}
+
 export const MatterBotConnectionsState = Schema.Struct({
   googleConfigured: Schema.optionalKey(Schema.Boolean),
+  hostManagedConnectors: Schema.optionalKey(Schema.Boolean),
   connections: Schema.Array(MatterBotConnection),
   servers: Schema.Array(MatterBotConnectionServer),
   /**
@@ -115,15 +154,27 @@ export const MatterBotConnectionSaved = Schema.Struct({
 });
 export type MatterBotConnectionSaved = typeof MatterBotConnectionSaved.Type;
 
+export const MatterBotConnectionHealth = Schema.Struct({
+  ready: Schema.Boolean,
+});
+export type MatterBotConnectionHealth = typeof MatterBotConnectionHealth.Type;
+
 export const MatterBotGoogleGrant = Schema.Struct({
   service: Schema.Literals(["gmail", "calendar"]),
   access: Schema.Literals(["read", "write"]),
 });
 export type MatterBotGoogleGrant = typeof MatterBotGoogleGrant.Type;
+
+export const MatterBotGoogleStartResult = Schema.Struct({
+  url: TrimmedNonEmptyString,
+});
+export type MatterBotGoogleStartResult = typeof MatterBotGoogleStartResult.Type;
+
 export const MatterBotGoogleCallback = Schema.Struct({
   state: TrimmedNonEmptyString,
   code: TrimmedNonEmptyString,
 });
+export type MatterBotGoogleCallback = typeof MatterBotGoogleCallback.Type;
 
 export const MatterBotApiInstall = Schema.Struct({
   url: TrimmedNonEmptyString,

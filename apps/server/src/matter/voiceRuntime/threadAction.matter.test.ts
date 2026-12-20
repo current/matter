@@ -160,7 +160,7 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
   }),
 );
 
-import { VoiceWork } from "./voiceWork.ts";
+import { formatVoiceAnswerForSpeech, VoiceWork } from "./voiceWork.ts";
 import type { MatterVoiceWork } from "@t3tools/contracts";
 it("tracks four independent results in reverse order and cancels only the requested run", async () => {
   const jobs = new VoiceWork();
@@ -197,4 +197,36 @@ it("tracks four independent results in reverse order and cancels only the reques
     ["2"],
   );
   assert.isTrue(jobs.canStart("5"));
+});
+
+it("distinguishes short status updates from long completed bot answers without canned fallback", async () => {
+  const jobs = new VoiceWork();
+  const events: MatterVoiceWork[] = [];
+  jobs.attach((event) => events.push(event));
+  jobs.track(
+    { taskId: "bot-1", turnId: 1, environmentId: "mac", threadId: "matter-bot-atlas", runId: "r1" },
+    0,
+  );
+  await jobs.refresh(8000, async () => ({ status: "running" }));
+  assert.deepEqual(jobs.takeSpeech(), { text: "The task is running.", kind: "status" });
+
+  const longReply =
+    "Here is your morning summary from **Atlas**. First, the release pipeline finished green across all three platforms and deployed to staging. Second, Sarah replied to your email about the Q3 design review and proposed moving it to Thursday afternoon at two PM. Third, your build cache cleanup saved twelve gigabytes on the Linux runner, and no blockers remain on the open pull requests. Here is a reference link [Status](https://example.com/status) and extra detail about every single check that completed overnight in the cluster so this reply clearly exceeds the old three hundred character threshold and still gets spoken back naturally.";
+  await jobs.refresh(9000, async () => ({
+    status: "completed",
+    summary: longReply,
+    isAnswer: true,
+  }));
+  const answer = jobs.takeSpeech();
+  assert.equal(answer?.kind, "answer");
+  assert.isDefined(answer?.text);
+  assert.notEqual(answer?.text, "The task finished. See the result in chat.");
+  assert.include(answer!.text, "Here is your morning summary from Atlas.");
+  assert.notInclude(answer!.text, "https://example.com/status");
+  assert.notInclude(answer!.text, "**");
+
+  const veryLong = "Sentence one explains the exact outcome in plain words. ".repeat(20);
+  const trimmed = formatVoiceAnswerForSpeech(veryLong, 300);
+  assert.include(trimmed, "The rest is in the chat.");
+  assert.isAtMost(trimmed.length, 305);
 });

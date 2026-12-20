@@ -69,6 +69,9 @@ export function VoiceScreen(props: StaticScreenProps<MatterVoiceModeRouteParams 
     explicitExpectedBotId: params?.expectedBotId ?? resolvedBot?.bot.id ?? null,
   });
 
+  const botName = resolvedBot?.bot.name ?? null;
+  const botVoice = resolvedBot?.bot.voice ?? null;
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening this screen starts the native audio session; leaving it ends that session
   useEffect(() => {
     if (pendingEnd !== null) clearTimeout(pendingEnd);
@@ -78,6 +81,8 @@ export function VoiceScreen(props: StaticScreenProps<MatterVoiceModeRouteParams 
       threadId: params?.threadId ?? null,
       title: params?.threadTitle ?? null,
       expectedBotId,
+      botName,
+      botVoice,
     };
     startVoiceMode(scope);
     return () => {
@@ -89,7 +94,14 @@ export function VoiceScreen(props: StaticScreenProps<MatterVoiceModeRouteParams 
         if (sameVoiceScope(getVoiceModeSnapshot().scope, scope)) endVoiceMode();
       }, 0);
     };
-  }, [params?.environmentId, params?.threadId, params?.threadTitle, expectedBotId]);
+  }, [
+    params?.environmentId,
+    params?.threadId,
+    params?.threadTitle,
+    expectedBotId,
+    botName,
+    botVoice,
+  ]);
 
   // End closes the screen.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the session closing (End, or ended elsewhere) pops this route

@@ -3,7 +3,17 @@ import { voiceSpeech } from "./voiceSpeech.ts";
 
 type Status = MatterVoiceWork["status"];
 type Receipt = Pick<MatterVoiceWork, "taskId" | "turnId" | "environmentId" | "threadId" | "runId">;
-export type WorkSnapshot = { status: Status; summary?: string; requestId?: string };
+export type WorkSnapshot = {
+  status: Status;
+  summary?: string;
+  requestId?: string;
+  /** True when `summary` is the bot's actual reply rather than a short status update. */
+  isAnswer?: boolean;
+};
+export type VoiceWorkSpeech = {
+  readonly text: string;
+  readonly kind: "answer" | "status";
+};
 const terminal = (status: Status) => ["completed", "failed", "cancelled"].includes(status);
 const lines: Record<Status, string> = {
   queued: "The task is queued.",
@@ -14,7 +24,53 @@ const lines: Record<Status, string> = {
   completed: "The task finished. See the result in chat.",
   failed: "The task failed. See chat for details.",
 };
+
+const ANSWER_SPEECH_MAX_CHARS = 650;
+const REST_IN_CHAT = "The rest is in the chat.";
+
+/**
+ * Prepares a completed assistant reply for spoken playback without discarding replies longer than
+ * 300 characters or aborting on inline links/code: cleans markdown into natural speech and trims
+ * long answers at a sentence or word boundary with a short "The rest is in the chat." tail.
+ */
+export function formatVoiceAnswerForSpeech(
+  raw: string,
+  maxChars = ANSWER_SPEECH_MAX_CHARS,
+): string {
+  const withoutFences = raw.replace(/```[\s\S]*?```/g, " ");
+  const cleaned = withoutFences
+    // Preserve link labels, drop raw URLs.
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^)]+\)/g, "$1")
+    .replace(/https?:\/\/\S+|www\.\S+/g, "")
+    // Strip markdown punctuation while keeping readable prose.
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*+•]\s+/gm, "")
+    .replace(/^\s*\d+\.\s+/gm, "")
+    .replace(/[`*_~>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) {
+    return raw.trim() ? "I posted the details in the chat." : "";
+  }
+  if (cleaned.length <= maxChars) return cleaned;
+  const budget = Math.max(80, maxChars - REST_IN_CHAT.length - 1);
+  const head = cleaned.slice(0, budget);
+  const sentenceEnd = Math.max(
+    head.lastIndexOf(". "),
+    head.lastIndexOf("! "),
+    head.lastIndexOf("? "),
+  );
+  if (sentenceEnd >= Math.floor(budget * 0.45)) {
+    return `${head.slice(0, sentenceEnd + 1).trim()} ${REST_IN_CHAT}`;
+  }
+  const wordEnd = head.lastIndexOf(" ");
+  const clipped = (wordEnd >= 40 ? head.slice(0, wordEnd) : head).replace(/[,;:\s]+$/, "");
+  const punctuated = /[.!?]$/.test(clipped) ? clipped : `${clipped}.`;
+  return `${punctuated} ${REST_IN_CHAT}`;
+}
+
 type Job = { event: MatterVoiceWork; next: number; busy: boolean };
+type QueuedSpeech = { readonly event: MatterVoiceWork; readonly kind: "answer" | "status" };
 
 export class VoiceWork {
   private launching = 0;
@@ -27,7 +83,7 @@ export class VoiceWork {
   }
   private readonly jobs = new Map<string, Job>();
   private readonly stopping = new Set<string>();
-  private readonly speech = new Map<string, MatterVoiceWork>();
+  private readonly speech = new Map<string, QueuedSpeech>();
   private emit: (event: MatterVoiceWork) => void = () => undefined;
   outstanding() {
     return [...this.jobs.values()]
@@ -88,8 +144,20 @@ export class VoiceWork {
     if (previous.status === "cancelling" && !terminal(status)) return;
     const changed = previous.status !== status || previous.requestId !== requestId;
     if (!changed && (now < job.next || status === "needsInput")) return;
-    const spoken = voiceSpeech("")(snapshot.summary ?? "");
-    const summary = spoken && spoken.length <= 300 ? spoken : lines[status];
+    let summary: string;
+    let kind: "answer" | "status" = "status";
+    if (status === "completed" && snapshot.summary?.trim()) {
+      const spokenAnswer = formatVoiceAnswerForSpeech(snapshot.summary);
+      if (spokenAnswer) {
+        summary = spokenAnswer;
+        kind = "answer";
+      } else {
+        summary = lines.completed;
+      }
+    } else {
+      const spoken = voiceSpeech("")(snapshot.summary ?? "");
+      summary = spoken && spoken.length <= 300 ? spoken : lines[status];
+    }
     const event: MatterVoiceWork = {
       ...previous,
       status,
@@ -101,7 +169,7 @@ export class VoiceWork {
     job.event = event;
     if (now >= job.next) job.next = now + 30000;
     this.emit(event);
-    this.speech.set(event.taskId, event);
+    this.speech.set(event.taskId, { event, kind });
   }
   async refresh(now: number, read: (event: MatterVoiceWork) => Promise<WorkSnapshot | null>) {
     await Promise.all(
@@ -136,11 +204,14 @@ export class VoiceWork {
     this.update(job, snapshot, now);
     return true;
   }
-  take() {
-    const rank = (event: MatterVoiceWork) =>
-      event.status === "needsInput" ? 0 : terminal(event.status) ? 1 : 2;
+  takeSpeech(): VoiceWorkSpeech | undefined {
+    const rank = (entry: QueuedSpeech) =>
+      entry.event.status === "needsInput" ? 0 : terminal(entry.event.status) ? 1 : 2;
     const next = [...this.speech.values()].sort((a, b) => rank(a) - rank(b))[0];
-    if (next) this.speech.delete(next.taskId);
-    return next?.summary;
+    if (next) this.speech.delete(next.event.taskId);
+    return next ? { text: next.event.summary, kind: next.kind } : undefined;
+  }
+  take() {
+    return this.takeSpeech()?.text;
   }
 }

@@ -332,4 +332,91 @@ describe("bot connections on a paired host", () => {
     expect(filterTools(missing.tools, "document drop", "off")).toEqual([blocked]);
     expect(filterTools(missing.tools, "document", "allow")).toEqual([]);
   });
+
+  it("supports Google OAuth start/finish, HTTP API install, health checks, and host-managed connector rules", async () => {
+    const send = vi.mocked(matterBotsRequest).mockReset();
+    const base = "/api/mattr/native-bots/worker/connections";
+    const googleServer = "Google/gmail/ada@example.com/sub-1";
+    const apiServer = "API/api.example.com/0123456789abcdef";
+    const baseState: MatterBotConnectionsState = {
+      googleConfigured: true,
+      hostManagedConnectors: true,
+      perTool: true,
+      servers: [],
+      connections: [],
+    };
+
+    send.mockResolvedValueOnce({ url: "https://accounts.google.com/o/oauth2/v2/auth?state=s1" });
+    expect(await botConnections.googleStart(owner, { service: "gmail", access: "write" })).toEqual({
+      url: "https://accounts.google.com/o/oauth2/v2/auth?state=s1",
+    });
+    expect(send).toHaveBeenLastCalledWith(owner.environmentId, {
+      method: "POST",
+      path: `${base}/google/start`,
+      body: { service: "gmail", access: "write" },
+    });
+
+    const googleConnection: MatterBotConnection = {
+      server: googleServer,
+      tools: [{ name: "gmail_search_messages", readOnly: true, mode: "allow" }],
+      listError: null,
+      updatedAt: "2026-12-20T00:00:00Z",
+    };
+    send.mockResolvedValueOnce({ connection: googleConnection });
+    const withGoogle = await botConnections.googleFinish(owner, baseState, {
+      state: "s1",
+      code: "c1",
+    });
+    expect(withGoogle.connections).toEqual([googleConnection]);
+    expect(withGoogle.servers).toContainEqual({
+      name: googleServer,
+      enabled: true,
+      summary: googleServer,
+    });
+    expect(withGoogle.googleConfigured).toBe(true);
+    expect(withGoogle.hostManagedConnectors).toBe(true);
+
+    const apiConnection: MatterBotConnection = {
+      server: apiServer,
+      tools: [{ name: "graphql", readOnly: false, mode: "ask" }],
+      listError: null,
+      updatedAt: "2026-12-20T00:01:00Z",
+    };
+    send.mockResolvedValueOnce({ connection: apiConnection });
+    const withApi = await botConnections.installApi(owner, withGoogle, {
+      url: "https://api.example.com/graphql",
+      format: "graphql",
+      auth: "bearer",
+      credential: "tok_123",
+    });
+    expect(withApi.connections).toHaveLength(2);
+
+    send.mockResolvedValueOnce({ ready: true });
+    expect(await botConnections.health(owner, googleServer)).toEqual({ ready: true });
+    expect(send).toHaveBeenLastCalledWith(owner.environmentId, {
+      method: "POST",
+      path: `${base}/${encodeURIComponent(googleServer)}/health`,
+      body: {},
+      timeoutMs: 20_000,
+    });
+
+    const updatedApi: MatterBotConnection = {
+      ...apiConnection,
+      tools: [{ name: "graphql", readOnly: false, mode: "allow" }],
+    };
+    send.mockResolvedValueOnce({ connection: updatedApi });
+    const ruled = await botConnections.change(owner, withApi, apiServer, {
+      kind: "rule",
+      tool: "graphql",
+      mode: "allow",
+    });
+    expect(ruled.connections.find((item) => item.server === apiServer)?.tools[0]?.mode).toBe(
+      "allow",
+    );
+
+    send.mockResolvedValueOnce({ ok: true });
+    const removed = await botConnections.change(owner, ruled, googleServer, { kind: "detach" });
+    expect(removed.connections.map((item) => item.server)).toEqual([apiServer]);
+    expect(removed.servers.map((item) => item.name)).toEqual([apiServer]);
+  });
 });

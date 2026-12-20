@@ -522,6 +522,8 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     readonly global?: MatterGlobalVoiceStart;
     readonly voice?: MatterVoiceStart;
     readonly steer?: VoiceRuntimeDeps["steer"];
+    readonly work?: VoiceWork;
+    readonly botPersona?: VoiceRuntimeDeps["botPersona"];
     readonly mode?: "handsfree" | "ptt";
     readonly activeThreadId?: string | null;
     readonly apps?: ReadonlyArray<string>;
@@ -545,8 +547,11 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       requestedDriver: string | null;
     }> = [];
 
+    const work = options.work ?? (options.steer ? new VoiceWork() : undefined);
     const deps: VoiceRuntimeDeps = {
-      ...(options.steer ? { steer: options.steer, work: new VoiceWork() } : {}),
+      ...(options.steer ? { steer: options.steer } : {}),
+      ...(work ? { work } : {}),
+      ...(options.botPersona ? { botPersona: options.botPersona } : {}),
       deepgramKey: "test-dg",
       elevenLabsKey: "test-el",
       voiceId: "test-voice",
@@ -740,6 +745,59 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       }
     },
   );
+
+  it("carries bot persona into voice prompts and plays back multi-sentence completed bot answers", async () => {
+    const work = new VoiceWork();
+    const h = createHarness({
+      mode: "ptt",
+      activeThreadId: "matter-bot-atlas",
+      work,
+      botPersona: {
+        id: "atlas",
+        name: "Atlas",
+        rolePrompt: "You are a concise chief of staff for daily planning.",
+        voice: "atlas-voice-id",
+      },
+      snapshots: ["Atlas is idle."],
+      replies: [{ text: "All clear for today." }],
+    });
+    try {
+      h.session.onClientMessage({ type: "ptt-end", throughMicSeq: 1, at: h.now() });
+      h.flux("EndOfTurn", "What is on my schedule?");
+      await h.flushMicrotasks();
+      assert.lengthOf(h.llmCalls, 1);
+      const systemPrompt = h.llmCalls[0]?.messages[0]?.content ?? "";
+      assert.include(systemPrompt, "You are Atlas");
+      assert.include(systemPrompt, "concise chief of staff for daily planning");
+
+      // Finish the active turn so tick() can play back a completed multi-sentence bot answer.
+      h.session.onClientMessage({ type: "stop-speech" });
+      h.advance(2_000);
+      work.track(
+        {
+          taskId: "ans-1",
+          turnId: 1,
+          environmentId: "mac",
+          threadId: "matter-bot-atlas",
+          runId: "r1",
+        },
+        h.now(),
+      );
+      await work.refresh(h.now() + 1000, async () => ({
+        status: "completed",
+        isAnswer: true,
+        summary:
+          "First, your design review moved to 2 PM. Second, the staging deploy passed every check. Third, Sarah confirmed the timeline for Thursday.",
+      }));
+      h.session.tick();
+      await h.flushMicrotasks();
+      const spoken = h.sent.filter((m) => m.type === "reply").at(-1)?.text ?? "";
+      assert.include(spoken, "First, your design review moved to 2 PM.");
+      assert.include(spoken, "Third, Sarah confirmed the timeline for Thursday.");
+    } finally {
+      h.session.close();
+    }
+  });
   it("resolves noise once and consumes a delayed acknowledgement", async () => {
     vi.useFakeTimers();
     const h = createHarness({});

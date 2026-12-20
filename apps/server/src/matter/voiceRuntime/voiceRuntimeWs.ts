@@ -28,7 +28,7 @@ import { authenticateMediaRequest } from "../../auth/http.ts";
 import type * as VoiceAssistantService from "../../voiceAssistant/VoiceAssistantService.ts";
 import type * as VoiceTtsService from "../../voiceAssistant/VoiceTtsService.ts";
 import { checkVoiceLlmRoutes, VOICE_LLM_ROUTES, type VoiceLlmKeys } from "./voiceLlm.ts";
-import { VoiceRuntimeSession } from "./VoiceRuntimeSession.ts";
+import { VoiceRuntimeSession, type VoiceBotPersona } from "./VoiceRuntimeSession.ts";
 import {
   voiceThreadStatus,
   voiceWorkspaceKeyterms,
@@ -250,7 +250,25 @@ export function makeVoiceRuntimeRoute(
                 )
               : Promise.resolve(null);
 
-          const startSession = (start: Extract<VoiceRuntimeClientMessage, { type: "start" }>) => {
+          const resolveBotPersona = (
+            start: Extract<VoiceRuntimeClientMessage, { type: "start" }>,
+          ): Effect.Effect<VoiceBotPersona | null> => {
+            const botId =
+              start.voice?.expectedBotId ??
+              (start.origin === "global" && start.target.kind === "primary_bot"
+                ? start.target.expectedBotId
+                : null);
+            if (!botId || !assistant.runtime.botPersona) return Effect.succeed(null);
+            return assistant.runtime.botPersona(botId).pipe(
+              Effect.timeout("1 second"),
+              Effect.orElseSucceed(() => null),
+            );
+          };
+
+          const startSession = (
+            start: Extract<VoiceRuntimeClientMessage, { type: "start" }>,
+            botPersona: VoiceBotPersona | null,
+          ) => {
             const voice = start.voice;
             if (voice) {
               if (
@@ -265,6 +283,7 @@ export function makeVoiceRuntimeRoute(
                 start.activeThreadId ?? null,
                 start.mode,
                 voice.expectedBotId ?? null,
+                botPersona?.voice ?? null,
                 start.origin === "global" ? [start.sessionId, start.target] : null,
               ]);
               lease = leases.open(
@@ -279,7 +298,10 @@ export function makeVoiceRuntimeRoute(
               lastActivity = lease.lastActivity;
               lastRelease = lease.key.micSeq;
             }
-            const projectNames = start.activeThreadId == null ? (cachedProjectNames ?? []) : [];
+            const projectNames = [
+              ...(botPersona?.name ? [botPersona.name] : []),
+              ...(start.activeThreadId == null ? (cachedProjectNames ?? []) : []),
+            ];
             const workspace = () =>
               new Promise<{ prompt: string; projectNames: ReadonlyArray<string> }>(
                 (resolve, reject) =>
@@ -312,11 +334,16 @@ export function makeVoiceRuntimeRoute(
                     : reject(new Error("voice runtime call failed")),
                 ),
               );
+            const configuredVoiceId =
+              botPersona?.voice?.trim() ||
+              preferences.customVoiceId?.trim() ||
+              preferences.elevenlabsVoice;
             session = new VoiceRuntimeSession(
               {
                 deepgramKey,
                 elevenLabsKey,
-                voiceId: preferences.customVoiceId?.trim() || preferences.elevenlabsVoice,
+                voiceId: configuredVoiceId,
+                botPersona,
                 llmKeys,
                 availableRoutes: available,
                 extraKeyterms: projectNames,
@@ -358,7 +385,11 @@ export function makeVoiceRuntimeRoute(
                   if (!lease || !linked || !action || !start.activeThreadId) return null;
                   const taskId = await runPromise(random.uuidV4());
                   const result = await runPromise(
-                    action(voice?.expectedBotId ?? null, queue)(
+                    action(
+                      voice?.expectedBotId ?? null,
+                      queue,
+                      botPersona?.name,
+                    )(
                       {
                         type: "global-action",
                         operation: "send_to_thread",
@@ -371,7 +402,7 @@ export function makeVoiceRuntimeRoute(
                         destination: {
                           threadId: start.activeThreadId,
                           environmentId,
-                          displayName: "Selected chat",
+                          displayName: botPersona?.name || "Selected chat",
                         },
                         text,
                       },
@@ -392,6 +423,9 @@ export function makeVoiceRuntimeRoute(
                     performance.timeOrigin + performance.now(),
                     receipt.delivery === "queued",
                   );
+                  if (botPersona) {
+                    return receipt.delivery === "queued" ? "Queued." : "On it.";
+                  }
                   return receipt.delivery === "queued"
                     ? "Queued in chat."
                     : receipt.delivery === "steered"
@@ -493,7 +527,8 @@ export function makeVoiceRuntimeRoute(
                 const message = parseClientMessage(frame);
                 if (message === null) continue;
                 if (message.type === "start") {
-                  if (session || !startSession(message)) {
+                  const botPersona = session ? null : yield* resolveBotPersona(message);
+                  if (session || !startSession(message, botPersona)) {
                     yield* write.write(
                       encodeServerMessage({
                         type: "error",

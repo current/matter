@@ -1,4 +1,6 @@
 import { makeThreadAction } from "../matter/voiceRuntime/threadAction.ts";
+import type { VoiceBotPersona } from "../matter/voiceRuntime/VoiceRuntimeSession.ts";
+import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as Clock from "effect/Clock";
 import {
   CommandId,
@@ -278,9 +280,11 @@ export class VoiceAssistantService extends Context.Service<
 
 export interface VoiceRuntimeWorkspaceHooks {
   readonly environmentId?: Effect.Effect<string>;
+  readonly botPersona?: (botId: string) => Effect.Effect<VoiceBotPersona | null>;
   readonly scopedAction?: (
     botId: string | null,
     queue: boolean,
+    botName?: string,
   ) => ReturnType<typeof makeThreadAction>;
   readonly work?: (
     event: MatterVoiceWork,
@@ -3192,8 +3196,24 @@ const make = Effect.gen(function* () {
   const providerLabel = (driver: string | undefined) =>
     driver === "codex" ? "Codex" : driver === "claudeAgent" ? "Claude" : (driver ?? "agent");
 
+  const botStore = Option.getOrUndefined(
+    yield* Effect.serviceOption(MatterBotStore.MatterBotStore),
+  );
+  const botPersona = Effect.fn("VoiceAssistantService.botPersona")(function* (botId: string) {
+    if (!botStore) return null;
+    const bot = yield* botStore.get(botId).pipe(Effect.orElseSucceed(() => null));
+    if (!bot || bot.archivedAt !== null) return null;
+    return {
+      id: bot.id,
+      name: bot.name,
+      rolePrompt: bot.rolePrompt,
+      voice: bot.voice ?? null,
+    } satisfies VoiceBotPersona;
+  });
+
   const runtime = {
     environmentId: serverEnvironment.getEnvironmentId,
+    botPersona,
     work: Effect.fn("VoiceAssistantService.voiceWork")(
       function* (event: MatterVoiceWork, cancel: boolean) {
         if (event.environmentId !== (yield* serverEnvironment.getEnvironmentId)) return null;
@@ -3206,7 +3226,7 @@ const make = Effect.gen(function* () {
           const message = projection.messages.findLast(
             (m) => m.role === "assistant" && m.runId === run.id && !m.streaming,
           );
-          return { status, summary: message?.text ?? "" } as const;
+          return { status, summary: message?.text ?? "", isAnswer: true } as const;
         }
         if (status === "failed" || status === "rolled_back") return { status: "failed" } as const;
         if (status === "cancelled" || status === "interrupted")
@@ -3437,13 +3457,13 @@ const make = Effect.gen(function* () {
     generateBriefing,
     runtime: {
       ...runtime,
-      scopedAction: (botId, queue) =>
+      scopedAction: (botId, queue, botName) =>
         makeThreadAction(
           threadManagement,
           projectService,
           serverEnvironment.getEnvironmentId,
           runtime.launchThread,
-          { botId, queue },
+          { botId, queue, ...(botName ? { botName } : {}) },
         ),
     },
     threadAction: makeThreadAction(

@@ -9,6 +9,7 @@ import {
   type AddonId,
   type AddonListResponse,
   type EnvironmentId,
+  type MatterBotReplyMode,
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
   type ModelSelection,
@@ -42,6 +43,7 @@ import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
+import { Toggle, ToggleGroup } from "../../ui/toggle-group";
 import { toastManager } from "../../ui/toast";
 import { parseTurnCap, turnCapDay, turnCapState } from "./botTurnCap";
 import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
@@ -248,6 +250,40 @@ export function MatterBotSettings({
                   value={bot.voice ?? null}
                   disabled={saving}
                   onChange={(voice) => void patch({ voice })}
+                />
+              }
+            />
+            <SettingsRow
+              title={gt`Reply mode`}
+              description={
+                (bot.replyMode ?? "chat") === "messages"
+                  ? gt`Replies in short, conversational updates instead of long messages.`
+                  : gt`Writes full replies in a single message.`
+              }
+              control={
+                <ToggleGroup
+                  aria-label={gt`Reply mode`}
+                  value={[bot.replyMode ?? "chat"]}
+                  disabled={saving || !canOperate || bot.archivedAt !== null}
+                  onValueChange={(values) => {
+                    const next = values[0] as MatterBotReplyMode | undefined;
+                    if (next === "chat" || next === "messages") void patch({ replyMode: next });
+                  }}
+                >
+                  <Toggle value="chat">{gt`Chat`}</Toggle>
+                  <Toggle value="messages">{gt`Messages`}</Toggle>
+                </ToggleGroup>
+              }
+            />
+            <SettingsRow
+              title={gt`Daily check-ins`}
+              description={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}
+              control={
+                <Switch
+                  checked={bot.dailyCheckIns === true}
+                  disabled={saving || !canOperate || bot.archivedAt !== null}
+                  aria-label={gt`Daily check-ins`}
+                  onCheckedChange={(dailyCheckIns) => void patch({ dailyCheckIns })}
                 />
               }
             />

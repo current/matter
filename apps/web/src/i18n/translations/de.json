@@ -2360,6 +2360,7 @@
   "15965919bf4d3ee2": "Readable",
   "159a22a3fe191ef2": "Version konnte nicht kopiert werden",
   "159d1099c4120790": "Verbindungen konnten nicht geladen werden.",
+  "8d5668e9bda5096e": "No connections yet",
   "159ddd0d146a0f22": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat. Klicke zum Beenden.",
   "15a10219aff982fb": "Bestanden",
   "15a560968264b0ed": "Öffnen",
@@ -2680,8 +2681,17 @@
   "184c28e16922152d": "Das ist T3 Code. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
   "184c4c2973aeaa3e": "Der Vorschaubrowser ist hier nicht verfügbar",
   "185101ac74d52708": "Postet in Discord aus Entwürfen, die du sendest. Antworten erscheinen nur in Unterhaltungen unter „Ohne Nachfrage senden“ von selbst.",
+  "3f0cc57c7f72f893": [["provider"], " uses Matter’s host connector runtime with per-tool rules."],
   "1855d5d0f7f62b9e": "Jede Ausführung startet einen neuen Thread mit dem Arbeitsbereich und Modell unten.",
   "185661458654035f": ["Eine App mit ", ["name"], " verbinden"],
+  "3b911f17e1337fd8": [
+    "Attach an MCP server, sign in with Google, or install an HTTPS API connector on ",
+    ["host"],
+    "."
+  ],
+  "b4954cddb49bfa0f": "Connection type",
+  "cdf7da8453321528": "Google",
+  "4d2d9b944f972c24": "HTTP / API",
   "1856db128592c098": ["Browser-Element, ", ["label"]],
   "185914dc0e22dbfb": "Matter unterbrechen, sobald Sie im Sprachmodus zu sprechen beginnen.",
   "18592efd7024bc8e": [
@@ -3863,7 +3873,6 @@
   "234f95bd63b6ac4c": "Website-Überwachung",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
   "2354a8fa6832f30f": [["server"], " für Agenten in T3 Code wieder aktivieren"],
-  "235516eac6b67e8f": ["Auf ", ["host"], " sind keine MCP-Server mit ", ["name"], " verbunden."],
   "23556f5bd5185c9e": "Bildschirmfoto des Geräts erstellen",
   "2356c8d5dd6540f1": [
     [
@@ -4974,6 +4983,15 @@
   ],
   "2d5c2ae988aab0e2": "Diese Design-Datei ist ungültig.",
   "2d60001e62f49390": "Als schreibgeschützt gekennzeichnet",
+  "0dd592173ed00f50": "Enter the API’s HTTPS URL.",
+  "f33b21b20da94f60": "Use an https:// URL.",
+  "ff84c81ed5e52620": "Use a public HTTPS URL without ports, credentials, query strings, or fragments.",
+  "2cff27ea6d132441": "Paste the OpenAPI YAML or JSON specification.",
+  "ad4559d0ccbd830e": "The OpenAPI specification exceeds the 1 MB limit.",
+  "d31ae89d4b3de0da": "Enter the header or query parameter name.",
+  "61490c93d5478e57": "Use a valid non-reserved header or parameter name (letters, numbers, hyphens, underscores).",
+  "df668c5fc85d2c72": "Enter the authentication credential.",
+  "815dab3dbec323b9": "Credentials can’t contain line breaks.",
   "2d6107cb78382d08": "Workflows",
   "2d656102f51076b2": [
     "Geprüft ",
@@ -5398,6 +5416,34 @@
     ["host"],
     " „Einstellungen → Werkzeuge“, um einen Server hinzuzufügen oder dich anzumelden. Dazu brauchst du die Berechtigung, Anbieter und Einstellungen zu verwalten."
   ],
+  "9bd884c6e0e41656": [
+    "Google OAuth isn’t configured on ",
+    ["host"],
+    " yet. Set the Google OAuth client credentials on the host to connect Gmail or Google Calendar directly."
+  ],
+  "1608c6664437c9cd": "Google service",
+  "71e5ad3449d0d518": "Google Calendar",
+  "5bc262fa271c721b": "Access level",
+  "9694adba19be7f42": "Read and write",
+  "f173c9a8c35f2c04": "Read-only tools run freely by default. Write tools won’t be attached.",
+  "455b74ddb1db959e": "Read tools run freely by default. Sending mail or creating calendar events asks for approval first.",
+  "8be8bc5a273de7c8": "Opening Google…",
+  "c9344fcc55b11374": "I finished signing in",
+  "48562ec3dc94861e": "Finish manually with callback URL (optional)",
+  "a4f09d9c1db76d93": "If Google redirected to a page this device couldn’t reach, paste the full callback URL below to complete setup.",
+  "a9e031c872daac6b": "Finishing…",
+  "958b3266afb45674": "Complete",
+  "c26cf041716e5976": "API format",
+  "152e551e5fb54366": "REST",
+  "0b5bd66e60b4ce8b": "OpenAPI",
+  "1c1048c772c5d8c9": "GraphQL",
+  "f5b1b8a844c0bd76": "Endpoint URL",
+  "dc8527e52b6b878e": "OpenAPI spec (YAML or JSON)",
+  "53df35ba1dd6f238": "Authentication",
+  "564a426f04d9b910": "Query parameter name",
+  "ce15754fac97f851": "Credential",
+  "90c3cd5fdb5e7e2d": ["Credentials are encrypted on ", ["host"], " and never sent to the model."],
+  "17a398d8b28b1e41": "Install API connector",
   "3061e50bc3dcb4ed": "Diese Aufgabe wurde gelöscht oder gehört zu einem anderen Projekt. Prüfe deinen Projektfilter.",
   "306462f7543ee037": "Eingabefeld: Senden und neuen Thread starten",
   "3067f0998a85baff": ["Profil von ", ["login"], " öffnen"],
@@ -5733,6 +5779,11 @@
   "33db9717f03232b4": "Ungelesen",
   "33de3826e1268c6a": "Drücke dein Tastenkürzel. Esc bricht ab.",
   "33e32de1ca11997e": "Versetze den Computer in den Ruhezustand, bevor du die Browserroute änderst.",
+  "1896e71c57d3d5a8": "Paste the full redirect URL (or state and code parameters) from Google.",
+  "d6f4330edc4f7163": "No authentication",
+  "47690dd20fdb87b9": "Bearer token",
+  "4dfac9bdeb094779": "API key header",
+  "6b411f5781989abb": "Query parameter",
   "33e46d95a6e43975": "Ich habe es beendet",
   "33e5bc3860f0adaf": "Schreibmodell nicht gespeichert",
   "33ed350d869fec3a": "Sprechtempo auf Standard zurücksetzen",
@@ -6401,6 +6452,13 @@
   "38aa4237e3bb323e": [
     ["name"],
     " arbeitet gerade. Änderungen hier gelten ab der nächsten Nachricht, sobald diese Arbeit beendet ist."
+  ],
+  "da3ab01e77b37eb2": [
+    "No MCP servers, Google accounts, or HTTP API connectors on ",
+    ["host"],
+    " are attached to ",
+    ["name"],
+    "."
   ],
   "38ab9296e1a7e849": "Spielort",
   "38b344bfa7d50343": "Alias",
@@ -7420,6 +7478,7 @@
   "3f8d665962f5a2a4": "Nicht hinzugefügt",
   "3f9563182b529c14": "Der DPoP-Nachweis konnte nicht signiert werden.",
   "3f97b5d4d55f081f": "Dieser Anbieter kann nur ganze Server nutzen. Steht ein Werkzeug auf „Aus“, ist der Server gesperrt. „Erlauben“ und „Fragen“ haben keine Wirkung.",
+  "fd5aa7bcff39938a": "For Gmail OAuth, switch to the Google tab above, or use Gmail in this bot’s settings.",
   "3f9d11c226deb3e7": "Exportieren",
   "3f9d4ab9bd078285": "Text und Bedienelemente einbeziehen, wenn die App sie bereitstellt.",
   "3fa51936e068fcb4": "Auf allen Rechnern gleich",
@@ -10292,6 +10351,8 @@
     ["tools"],
     "."
   ],
+  "0bc94dfa7bd5e1f7": "Check health",
+  "ffa513207e237f27": ["Check health for ", ["server"]],
   "56b08973f1be2a25": "Feedback an OpenAI gesendet",
   "56bab551ae5ae8fa": "Aufgabe schließen",
   "56bee13ecd65205d": "Sicher gespeichert, dem Agenten nie angezeigt",
@@ -12175,7 +12236,6 @@
   "680bde70f0afbbaa": "Ausgewählt",
   "68175de4e6df4d1d": [["server"], " entfernen?"],
   "681af2dd1cd374a9": "Antworten pro Nachricht",
-  "681fab3532db7bb6": "Lege die Berechtigungen für den Gmail-Posteingang in den Einstellungen dieses Bots unter „Gmail“ fest. Für MCP-Server gelten separate Zugriffsrechte.",
   "68206c6ffccd6fba": "Der Computer des ursprünglichen Bots konnte nicht geprüft werden. Stelle die Verbindung wieder her oder aktualisiere Matter auf dem ursprünglichen Host und versuche es erneut.",
   "6823f9942409b300": [
     [
@@ -13476,6 +13536,8 @@
   "723d88a5fa7e2fdd": "Keine passenden Dateien.",
   "72459557623bb3a4": "Schriftglättung auf Standard zurücksetzen",
   "72477bfbbcaf558f": "Keine geplanten Routinen",
+  "4543f8307b088b69": "Runs in chat",
+  "88e4310fba031bdd": "Isolated beside Main",
   "72491b85d8c52fe9": ["Benachrichtigungen von ", ["name"], " konnten nicht gespeichert werden"],
   "724c25945d4c04d5": ["Die konfigurierte ", ["name"], "-Binärdatei ist nicht verfügbar."],
   "724d858915fac684": "Review",
@@ -14342,6 +14404,12 @@
     ]
   ],
   "78d708c57fe53bfb": "So klingt der Bot, wenn Sie mit ihm sprechen.",
+  "67500ac0ae0033a2": "Reply mode",
+  "c2893963653aa8d4": "Replies in short, conversational updates instead of long messages.",
+  "40f319722a171d21": "Writes full replies in a single message.",
+  "84173d68900b5a55": "Messages",
+  "60d163a428e65424": "Daily check-ins",
+  "1bc771cb9ff62d17": "Check in once a day on unfinished work in this bot’s scratchpad.",
   "78d84dfb70888176": "Die Anfrage an die Umgebung ist fehlgeschlagen.",
   "78d86f4bd24cd00d": "Größe des Bereichs ändern",
   "78dd698804a59bd5": "Profil und Daten entfernen",
@@ -18779,6 +18847,11 @@
   "9fb98cdaf4b1fde3": "Video wird geladen",
   "9fc2ea8b30c55ea4": "React-Quellcode eingeben…",
   "9fc41f252e3352de": [["server"], " konnte nicht aktualisiert werden"],
+  "908ca79dd21ee7a2": ["Could not check ", ["server"]],
+  "50c1fff35ccae39a": "Connection ready",
+  "1b9a6318cd78bb0f": "Connection needs attention",
+  "16a59375f4642519": [["server"], " passed its health check."],
+  "56c04025c11524bc": [["server"], " isn’t ready. Reconnect or check its credentials."],
   "9fc74d4e879282e0": ["Wird nach ", ["machine"], " verschoben…"],
   "9fc94d8a0a6b2c4d": "Bei einer erneuten Verbindung bleibt die Warteschlange erhalten. Die Änderung im Sitzungsspeicher:",
   "9fc9c45ad6a9bd17": "Thread-Aktion nicht verfügbar",
@@ -20233,6 +20306,8 @@
   "aa1e798abc8cc7a3": "Ruhezustand",
   "aa21e6ecb4091169": "Datei herunterladen",
   "aa24dd138649e8a9": "Kalender auswählen",
+  "91c27faba03abed1": "Connect Google Calendar",
+  "baac030c9501b352": "Add API connector",
   "aa29c71edce83e21": [
     [
       "count",
@@ -20468,6 +20543,8 @@
     ]
   ],
   "ac9cb8e08c6b8e46": "Du wählst, welche Kalender er sehen kann. Nichts landet in deinem Kalender, bevor du auf Hinzufügen klickst.",
+  "77b70716cb8bb779": "Sign in with Google in Connections to grant access and review each tool’s rule.",
+  "94c6104fa24f5093": "Configure this HTTP API connector in Connections and review each tool’s rule.",
   "aca49af80df5d1da": ["Berechtigungen: ", ["mode"], ". ", ["description"]],
   "aca4c889e5db3cb9": [
     [
@@ -21807,6 +21884,7 @@
   "b74bbfc9600eb015": "Alloy (neutral)",
   "b75105bef8f564a4": "Die ersten 1.024 Spalten werden angezeigt. Quelltext und Speichern behalten alle Spalten.",
   "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
+  "00ab02be72bd1124": "Run in chat",
   "b75286c98099750d": [
     [
       "status",
@@ -27256,7 +27334,6 @@
   "e53a08b8508be90d": "Wähle einen Rechner aus, um ihn zu verwalten.",
   "e53f04e0866e0e29": "Themen",
   "e53f6cbec5550e10": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
-  "e54293d5d578899d": "Noch keine MCP-Verbindungen",
   "e544353b2d8a5979": "Wird geöffnet…",
   "e5463739226a8465": "Nur Remote",
   "e54f6898b39074e5": "Nutzung Kontingent Ratenlimit verbleibend delegieren Subagent MCP",
@@ -28435,11 +28512,6 @@
   "edeee12c4f26b552": ["Seitenmodus (", ["mode"], ")"],
   "edf15df3ca3a5494": ["Instanz ", ["instanceId"], " löschen"],
   "edf393ff951b533a": "Willkommen bei T3 Code",
-  "edf3a16bbfcd128a": [
-    "Auf ",
-    ["host"],
-    " eingerichtete MCP-Server. Berechtigungen bleiben gespeichert, auch wenn die Werkzeugliste nicht geladen werden kann."
-  ],
   "edf6969e56e3b571": "Trennen fehlgeschlagen.",
   "edfb4e1dda239c75": [
     "Diese Sitzung kann die Anbieter von ",
@@ -29695,6 +29767,16 @@
   "f8df23da823ee450": "Der Nachweis für die Umgebungsverknüpfung konnte nicht abgerufen werden.",
   "f8dffda1d3226be0": "T3 Connect ist nicht verfügbar. Versuche es erneut.",
   "f8e5edbd1c3f5976": ["Letzte Liste: ", ["rules"]],
+  "435a72fd320f7ef0": [
+    "Google sign-in expired or needs attention for ",
+    ["label"],
+    ". Reconnect or refresh to check again."
+  ],
+  "dbb1a788b84e0d01": [
+    "Stored credentials for ",
+    ["label"],
+    " couldn’t be verified. Reinstall the connector or try again."
+  ],
   "f8eb9982a2ef2897": "Eine Ansicht öffnen",
   "f8eddc4f38cb578f": "Gefiltert",
   "f8f130170615e5c1": [
@@ -30184,6 +30266,8 @@
     ]
   ],
   "fd57ce952a2aa416": "optional",
+  "6529a9dc3df1224c": "Runs directly in the bot’s main chat with full conversation history.",
+  "d5ed50ad7f232146": "Runs in an isolated session beside Main so routine work stays out of the conversation until it reports.",
   "fd5f074fc5d023d4": [
     ["count"],
     " laufende Anrufe, davon ",

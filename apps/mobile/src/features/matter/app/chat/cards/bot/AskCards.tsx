@@ -13,6 +13,7 @@ import type {
   MatterBotEventPayload,
   MatterBotFormField,
 } from "@t3tools/contracts";
+import { connectCardTarget } from "@t3tools/shared/matterBotConnections";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StyleSheet, Switch, TextInput, View } from "react-native";
@@ -780,7 +781,7 @@ export function TimeSlotsCard({ card, actions, busy, act }: BotCardViewProps<"ti
   );
 }
 
-/** The bot needs one of the user's MCP servers; access is granted in its Connections. */
+/** The bot needs a connection (MCP server, Google OAuth, or HTTP API connector). */
 export function ConnectCard({
   card,
   actions,
@@ -791,10 +792,25 @@ export function ConnectCard({
   const gt = useGT();
   const root = useMatterRootNavigation();
   const { server, reason } = card.payload;
+  const target = connectCardTarget(server);
+  const openLabel =
+    target.kind === "google"
+      ? target.service === "calendar"
+        ? gt`Connect Google Calendar`
+        : gt`Connect Gmail`
+      : target.kind === "api"
+        ? gt`Add API Connector`
+        : gt`Open Connections`;
+  const metaText =
+    target.kind === "google"
+      ? gt`Sign in with Google in Connections to grant access and review each tool’s rule.`
+      : target.kind === "api"
+        ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
+        : gt`Allowing ${{ server }} in Connections lets the bot use its tools from its next session.`;
   return (
     <>
       <MText variant="body">{reason}</MText>
-      <CardMeta>{gt`Allowing ${{ server }} in Connections lets the bot use its tools from its next session.`}</CardMeta>
+      <CardMeta>{metaText}</CardMeta>
       {card.state === "open" ? (
         <CardButtons
           buttons={[
@@ -808,9 +824,10 @@ export function ConnectCard({
             },
             {
               key: "open",
-              title: gt`Open Connections`,
+              title: openLabel,
               variant: "filled",
-              onPress: () => root.navigate("BotConnections", { environmentId, botId: card.botId }),
+              onPress: () =>
+                root.navigate("BotConnections", { environmentId, botId: card.botId, server }),
             },
           ]}
         />

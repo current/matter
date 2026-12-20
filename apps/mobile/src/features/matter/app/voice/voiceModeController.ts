@@ -35,6 +35,7 @@ import {
 import { voiceHapticFor, type VoiceHaptic } from "./voiceHaptics";
 import {
   normalizeExpectedBotId,
+  normalizeVoiceText,
   sameVoiceScope,
   voiceConnectionForScope,
   voiceScopeComplete,
@@ -49,6 +50,8 @@ export interface VoiceRuntimeNativeModule {
     readonly bargeIn?: boolean;
     readonly activeThreadId: string | null;
     readonly expectedBotId?: string;
+    readonly botName?: string;
+    readonly voiceId?: string;
     readonly muted: boolean;
     readonly epoch: number;
     readonly inject?: string;
@@ -82,6 +85,8 @@ export interface VoiceModeScope {
   readonly threadId: string | null;
   readonly title: string | null;
   readonly expectedBotId?: string | null;
+  readonly botName?: string | null;
+  readonly botVoice?: string | null;
 }
 
 export interface VoiceModeSnapshot {
@@ -370,6 +375,8 @@ export function createVoiceModeController<TConn extends { readonly environmentId
 
   function startNative(url: string, scope: VoiceModeScope, epoch: number) {
     const expectedBotId = normalizeExpectedBotId(scope.expectedBotId);
+    const botName = normalizeVoiceText(scope.botName);
+    const voiceId = normalizeVoiceText(scope.botVoice);
     native?.start({
       url,
       mode: "handsfree",
@@ -378,6 +385,8 @@ export function createVoiceModeController<TConn extends { readonly environmentId
       bargeIn: true,
       activeThreadId: scope.threadId,
       ...(expectedBotId ? { expectedBotId } : {}),
+      ...(botName ? { botName } : {}),
+      ...(voiceId ? { voiceId } : {}),
       muted: snapshot.runtime.muted,
       epoch,
       ...(devInject ? { inject: devInject } : {}),
@@ -504,6 +513,8 @@ export function createVoiceModeController<TConn extends { readonly environmentId
       threadId: scope.threadId,
       title: scope.title,
       expectedBotId: normalizeExpectedBotId(scope.expectedBotId),
+      botName: normalizeVoiceText(scope.botName),
+      botVoice: normalizeVoiceText(scope.botVoice),
     };
     if (snapshot.runtime.open && sameVoiceScope(snapshot.scope, normalizedScope)) {
       if (

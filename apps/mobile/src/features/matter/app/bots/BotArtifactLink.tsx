@@ -4,16 +4,23 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
 } from "@t3tools/contracts";
+import * as Clipboard from "expo-clipboard";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Share } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
+import { useEnvironmentServerConfig } from "../../../../state/entities";
 import { useEnvironmentScope, usePreparedConnection } from "../../../../state/session";
-import { artifactShareOrigin } from "../api/artifactSharing";
+import {
+  artifactShareOrigin,
+  parseArtifactSlug,
+  resolveCanonicalArtifactShareUrl,
+} from "../api/artifactSharing";
 import { botArtifacts, isArtifactsUnavailable } from "../api/matterBotArtifacts";
 import { isMatterBotsRequestError } from "../api/matterBots";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
+import { MTextFieldRow } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -35,18 +42,24 @@ export function BotArtifactLink() {
   const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const grant = useEnvironmentScope(environmentId, AuthAccessWriteScope);
   const connection = usePreparedConnection(environmentId);
-  const origin =
+  const serverConfig = useEnvironmentServerConfig(environmentId);
+  const customDomain = serverConfig?.settings.customShareDomain ?? null;
+  const remoteOrigin =
     connection._tag === "Some" ? artifactShareOrigin(connection.value.httpBaseUrl) : null;
+  const origin = customDomain ? (artifactShareOrigin(customDomain) ?? remoteOrigin) : remoteOrigin;
   const [generation, setGeneration] = useState(0);
   const status = useBotRequest(
     () => botArtifacts.shareStatus(owner, id),
     operate,
-    JSON.stringify([environmentId, owner.botId, id, origin, generation]),
+    JSON.stringify([environmentId, owner.botId, id, origin, customDomain, generation]),
   );
-  // The server keeps only a hash. The newly issued URL lives just until this page closes.
+  // Token-only links are hashed on the host and live until this screen closes; slug links persist.
   const [issued, setIssued] = useState<Awaited<ReturnType<typeof botArtifacts.createShare>> | null>(
     null,
   );
+  const [slugDraft, setSlugDraft] = useState<string | null>(null);
+  const [slugConflict, setSlugConflict] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [includeEdits, setIncludeEdits] = useState(false);
   const [busy, setBusy] = useState<"create" | "revoke" | null>(null);
   const pending = useRef(false);
@@ -54,6 +67,9 @@ export function BotArtifactLink() {
 
   const active = status.value?.share;
   const followLatest = status.value?.canFollowLatest === true && includeEdits;
+  const slugValue = slugDraft ?? active?.slug ?? "";
+  const parsedSlug = parseArtifactSlug(slugValue);
+  const slugInvalid = parsedSlug === null;
   const shareLink = async (url: string) => {
     try {
       await Share.share({ url });
@@ -64,23 +80,56 @@ export function BotArtifactLink() {
       );
     }
   };
+  const copyLink = async (url: string) => {
+    try {
+      await Clipboard.setStringAsync(url);
+      setCopiedUrl(url);
+      successHaptic();
+    } catch {
+      errorHaptic();
+    }
+  };
   const update = async (action: "create" | "revoke") => {
     if (pending.current || !operate || !status.value) return;
-    if (action === "create" && (!origin || !grant || !read)) return;
+    if (action === "create" && (!origin || !grant || !read || slugInvalid)) return;
     pending.current = true;
     setBusy(action);
+    setSlugConflict(false);
     try {
       if (action === "create") {
-        const result = await botArtifacts.createShare(owner, id, version, origin, followLatest);
+        const result = await botArtifacts.createShare(
+          owner,
+          id,
+          version,
+          remoteOrigin,
+          followLatest,
+          { slug: parsedSlug ?? undefined, customDomain },
+        );
         setIssued(result);
+        setSlugDraft(null);
+        setCopiedUrl(null);
         successHaptic();
         if (navigation.isFocused()) void shareLink(result.url);
       } else {
         await botArtifacts.revokeShare(owner, id);
         setIssued(null);
+        setSlugDraft(null);
+        setCopiedUrl(null);
         successHaptic();
       }
     } catch (error) {
+      if (
+        action === "create" &&
+        isMatterBotsRequestError(error) &&
+        error.status === 409 &&
+        parsedSlug
+      ) {
+        setSlugConflict(true);
+        errorHaptic();
+        pending.current = false;
+        setBusy(null);
+        return;
+      }
       setIssued(null);
       errorHaptic();
       Dialog.alert(
@@ -138,16 +187,24 @@ export function BotArtifactLink() {
   }
 
   const canCreate = grant && read && origin !== null;
+  const canonicalActiveUrl = active
+    ? resolveCanonicalArtifactShareUrl({
+        url: active.url ?? (issued?.expiresAt === active.expiresAt ? issued.url : null),
+        slug: active.slug,
+        origin: remoteOrigin,
+        customDomain,
+      })
+    : null;
   const availableLink =
-    issued &&
+    canonicalActiveUrl ??
+    (issued &&
     active &&
     issued.expiresAt === active.expiresAt &&
     issued.followLatest === active.followLatest &&
     (issued.followLatest ? active.version >= issued.version : active.version === issued.version) &&
-    canCreate &&
-    artifactShareOrigin(issued.url) === origin
+    canCreate
       ? issued.url
-      : null;
+      : null);
   const createLabel = active ? gt`Replace Link` : gt`Create Link`;
   const availability =
     !grant || !read
@@ -157,17 +214,30 @@ export function BotArtifactLink() {
         : followLatest
           ? gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} and every new version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you revoke the link.`
           : gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} for 7 days. This link won’t include later edits.`;
+  const slugFooter = slugConflict
+    ? gt`That custom slug is already in use. Choose another name.`
+    : slugInvalid
+      ? gt`Use 3–64 letters, numbers, or hyphens, starting and ending with a letter or number.`
+      : parsedSlug && origin
+        ? (resolveCanonicalArtifactShareUrl({
+            slug: parsedSlug,
+            origin: remoteOrigin,
+            customDomain,
+          }) ?? undefined)
+        : gt`Optional custom address instead of a random token link.`;
   return (
-    <MGroupedScreen>
+    <MGroupedScreen keyboard>
       {active ? (
         <MSection
           header={gt`Active Link`}
           captionInk={MatterColors.secondaryInk}
           footer={
             availableLink
-              ? gt`You can share this link again until you leave this screen.`
+              ? active.slug
+                ? gt`Custom links stay viewable here until revoked or expired.`
+                : gt`You can share or copy this link again until you leave this screen.`
               : canCreate
-                ? gt`Matter doesn’t keep a copy of the link. To share again, replace it.`
+                ? gt`Matter doesn’t keep a copy of a random token link. To share again, replace it.`
                 : undefined
           }
         >
@@ -177,9 +247,23 @@ export function BotArtifactLink() {
                 ? gt`Includes Future Edits`
                 : gt`Version ${{ version: active.version }} Only`
             }
-            subtitle={gt`Expires ${{ date: new Date(active.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }}`}
+            subtitle={[
+              availableLink,
+              gt`Expires ${{ date: new Date(active.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }}`,
+            ]
+              .filter(Boolean)
+              .join("\n")}
             detailColor="secondaryInk"
           />
+          {availableLink ? (
+            <MRow
+              title={copiedUrl === availableLink ? gt`Copied Link` : gt`Copy Link`}
+              disabled={busy !== null}
+              action
+              accessory="none"
+              onPress={() => void copyLink(availableLink)}
+            />
+          ) : null}
           {availableLink ? (
             <MRow
               title={gt`Share Link`}
@@ -209,7 +293,7 @@ export function BotArtifactLink() {
       <MSection
         header={active ? gt`Replacement Link` : gt`New Link`}
         captionInk={MatterColors.secondaryInk}
-        footer={availability}
+        footer={[slugFooter, availability].filter(Boolean).join("\n\n")}
       >
         <MRow
           title={title}
@@ -217,6 +301,18 @@ export function BotArtifactLink() {
           detailColor="secondaryInk"
           icon={{ name: "doc.fill", tile: MatterColors.indigo }}
         />
+        {canCreate ? (
+          <MTextFieldRow
+            title={gt`Custom Slug`}
+            value={slugValue}
+            placeholder={gt`Optional (e.g. q3-roadmap)`}
+            disabled={busy !== null}
+            onChangeText={(next) => {
+              setSlugConflict(false);
+              setSlugDraft(next);
+            }}
+          />
+        ) : null}
         {canCreate && status.value.canFollowLatest ? (
           <MSwitchRow
             title={gt`Include Future Edits`}
@@ -229,7 +325,7 @@ export function BotArtifactLink() {
           <MRow
             action
             title={createLabel}
-            disabled={busy !== null}
+            disabled={busy !== null || slugInvalid}
             accessory={busy === "create" ? "spinner" : "none"}
             onPress={() =>
               Dialog.confirm({

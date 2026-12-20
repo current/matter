@@ -1,14 +1,14 @@
-import { MATTER_BOT_CALENDAR_CONNECT_SERVER } from "@t3tools/contracts";
+import { connectCardTarget } from "@t3tools/shared/matterBotConnections";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
 import { CALENDAR_TARGET } from "../matterBotCalendarApi";
-import { CONNECTIONS_TARGET } from "../matterBotConnectionNavigation";
+import { CONNECTIONS_TARGET, type ConnectionIntent } from "../matterBotConnectionNavigation";
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
 
 /**
- * The bot needs a connection. A calendar opens the bot's Calendar access; any other server opens
- * the bot's Connections, whose picker also leads to Settings → Tools.
+ * The bot needs a connection. Legacy calendar requests open Calendar access; Google OAuth,
+ * HTTP/API, and MCP server requests open Connections with the matching setup flow selected.
  */
 export function ConnectCard({
   card,
@@ -21,20 +21,39 @@ export function ConnectCard({
   const gt = useGT();
   const { server, reason } = card.payload;
   const open = card.state === "open";
-  const calendar = server.trim().toLowerCase() === MATTER_BOT_CALENDAR_CONNECT_SERVER;
+  const target = connectCardTarget(server);
+  const calendar = target.kind === "calendar";
+  const intent: ConnectionIntent | undefined =
+    target.kind === "google"
+      ? { kind: "google", googleService: target.service, server }
+      : target.kind === "api"
+        ? { kind: "api", server }
+        : target.kind === "mcp"
+          ? { kind: "mcp", server }
+          : undefined;
+  const actionLabel = calendar
+    ? gt`Choose calendars`
+    : target.kind === "google"
+      ? target.service === "calendar"
+        ? gt`Connect Google Calendar`
+        : gt`Connect Gmail`
+      : target.kind === "api"
+        ? gt`Add API connector`
+        : gt`Open connections`;
+  const metaText = calendar
+    ? gt`You choose which calendars it can see. Nothing goes on your calendar until you click Add.`
+    : target.kind === "google"
+      ? gt`Sign in with Google in Connections to grant access and review each tool’s rule.`
+      : target.kind === "api"
+        ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
+        : gt`The bot asks for access to ${{ server }}.`;
   return (
     <>
       <div data-mbc-body="">
         <div data-mbc-text="" dir="auto">
           {reason}
         </div>
-        {open ? (
-          <p data-mbc-meta="">
-            {calendar
-              ? gt`You choose which calendars it can see. Nothing goes on your calendar until you click Add.`
-              : gt`The bot asks for access to ${{ server }}.`}
-          </p>
-        ) : null}
+        {open ? <p data-mbc-meta="">{metaText}</p> : null}
       </div>
       {open ? (
         <CardFooter
@@ -57,8 +76,9 @@ export function ConnectCard({
             params={{ botId }}
             search={{ environmentId, tab: "settings" }}
             hash={calendar ? CALENDAR_TARGET : CONNECTIONS_TARGET}
+            {...(intent ? { state: { matterBotConnectionIntent: intent } } : {})}
           >
-            {calendar ? gt`Choose calendars` : gt`Open connections`}
+            {actionLabel}
           </Link>
         </CardFooter>
       ) : null}

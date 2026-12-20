@@ -10,12 +10,18 @@ export interface VoiceScopeInput {
   readonly environmentId: string | null;
   readonly threadId: string | null;
   readonly expectedBotId?: string | null;
+  readonly botName?: string | null;
+  readonly botVoice?: string | null;
+}
+
+export function normalizeVoiceText(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 export function normalizeExpectedBotId(botId: string | null | undefined): string | null {
-  if (typeof botId !== "string") return null;
-  const trimmed = botId.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return normalizeVoiceText(botId);
 }
 
 /**
@@ -70,13 +76,14 @@ export function resolveVoiceModeScopeForLastChat(
   };
 }
 
-/** True only when environment, thread, and bot identity all match (switching bots re-scopes). */
+/** True only when environment, thread, bot identity, and configured bot voice all match. */
 export function sameVoiceScope(a: VoiceScopeInput | null, b: VoiceScopeInput | null): boolean {
   if (a === null || b === null) return false;
   return (
     a.environmentId === b.environmentId &&
     a.threadId === b.threadId &&
-    normalizeExpectedBotId(a.expectedBotId) === normalizeExpectedBotId(b.expectedBotId)
+    normalizeExpectedBotId(a.expectedBotId) === normalizeExpectedBotId(b.expectedBotId) &&
+    normalizeVoiceText(a.botVoice) === normalizeVoiceText(b.botVoice)
   );
 }
 

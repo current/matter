@@ -212,21 +212,33 @@ function BotRoutineList({
                     onEdit={() => setEditing(task)}
                   />
                 );
-                if (!watch) return row;
+                const contextBadge =
+                  !watch && task.matterTrigger?.type !== "gmail"
+                    ? task.inChat
+                      ? gt`Runs in chat`
+                      : gt`Isolated beside Main`
+                    : null;
+                if (!watch && !contextBadge) return row;
                 return (
                   <div key={task.id}>
                     {row}
                     <div className="flex flex-wrap items-center gap-2 px-3 pb-3 text-xs text-muted-foreground sm:px-4">
-                      <span className="min-w-0 flex-1 basis-52 wrap-anywhere">
-                        <span
-                          className={
-                            watch.failed && !allReviewed ? "text-destructive" : "text-foreground"
-                          }
-                        >
-                          {watch.label}
+                      {watch ? (
+                        <span className="min-w-0 flex-1 basis-52 wrap-anywhere">
+                          <span
+                            className={
+                              watch.failed && !allReviewed ? "text-destructive" : "text-foreground"
+                            }
+                          >
+                            {watch.label}
+                          </span>
+                          {watch.details ? ` · ${watch.details}` : null}
                         </span>
-                        {watch.details ? ` · ${watch.details}` : null}
-                      </span>
+                      ) : (
+                        <span className="min-w-0 flex-1 basis-52 wrap-anywhere">
+                          {contextBadge}
+                        </span>
+                      )}
                       {issues.length ? (
                         <Button
                           variant="outline"

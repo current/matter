@@ -5,25 +5,34 @@ import {
   AuthOrchestrationReadScope,
   MATTER_BOT_PER_TOOL_DRIVERS,
   PROVIDER_DISPLAY_NAMES,
+  isHostManagedBotConnection,
+  type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionSaved,
   type MatterBotConnectionServer,
   type MatterBotConnectionTool,
+  type MatterBotGoogleCallback,
+  type MatterBotGoogleGrant,
   type MatterBotToolMode,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
+import { describeBotConnection } from "@t3tools/shared/matterBotConnections";
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import {
+  CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
   ClockIcon,
+  GlobeIcon,
   InfoIcon,
   LoaderCircleIcon,
+  MailIcon,
   PlugIcon,
   RotateCwIcon,
   SearchIcon,
+  ShieldCheckIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
@@ -48,12 +57,13 @@ import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { toastManager } from "../../ui/toast";
 import { Toggle, ToggleGroup } from "../../ui/toggle-group";
 import {
+  botConnectionIntent,
   botConnectionReview,
   CONNECTIONS_TARGET,
   finishBotConnectionReview,
   type ConnectionSetup,
 } from "./matterBotConnectionNavigation";
-import { ConnectionPicker, HostToolsLink } from "./MatterBotConnectionSetup";
+import { ConnectionPicker, HostToolsLink, type PickerSection } from "./MatterBotConnectionSetup";
 import {
   connectionAccess,
   excludedOnWholeServer,
@@ -80,7 +90,7 @@ import {
   useMatterBotsQuery,
 } from "./matterBotsApi";
 
-type Pending = "add" | "refresh" | "remove";
+type Pending = "add" | "refresh" | "remove" | "health";
 /** How long a plain "Saved" stays beside a tool. */
 const SAVED_NOTE_MS = 4000;
 const OLDER_RULES_POLL_MS = 5000;
@@ -159,13 +169,13 @@ function HostConnections({
 }) {
   const gt = useGT();
   const name = bot.name;
+  const messages = useMessages();
   const driver = useAtomValue(
     serverEnvironment.configValueAtom(host.environmentId),
     (config) =>
       config?.providers.find((entry) => entry.instanceId === bot.providerInstanceId)?.driver ??
       config?.settings?.providerInstances[bot.providerInstanceId]?.driver,
   );
-  const provider = botMcpProviderInfo(driver, useMessages());
   const { topic, environmentId } = useSearch({ from: "/_chat/bots/matter/$botId" });
   const setup = { environmentId: host.environmentId, botId: bot.id, name, topic };
   const navigate = useNavigate();
@@ -173,7 +183,18 @@ function HostConnections({
     select: (location) =>
       environmentId === host.environmentId ? botConnectionReview(location, setup) : null,
   });
-  const [pickerOpen, setPickerOpen] = useState(review !== null && !review.server);
+  const intent = useLocation({
+    select: (location) =>
+      environmentId === host.environmentId ? botConnectionIntent(location) : null,
+  });
+  const [pickerOpen, setPickerOpen] = useState(
+    (review !== null && !review.server) || intent !== null,
+  );
+  const [pickerSection, setPickerSection] = useState<PickerSection>(intent?.kind ?? "mcp");
+  const [pickerGoogleService, setPickerGoogleService] = useState<"gmail" | "calendar">(
+    intent?.googleService ?? "gmail",
+  );
+  const [healthStatus, setHealthStatus] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [reloads, setReloads] = useState(0);
   // Keyed on the model's instance: whether it can enforce single-tool rules depends on it.
   const loaded = useMatterBotsQuery(
@@ -201,6 +222,7 @@ function HostConnections({
   const [offRules, setOffRules] = useState<ReadonlyMap<string, number>>(new Map());
   const addButton = useRef<HTMLButtonElement>(null);
   const state = loaded.data;
+  const provider = botMcpProviderInfo(driver, messages, state);
   const connections =
     local !== null && local.base === state ? local.connections : [...(state?.connections ?? [])];
   const servers = state?.servers ?? [];
@@ -223,12 +245,12 @@ function HostConnections({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the return entry once, after the host has supplied the connection rows
   useLayoutEffect(() => {
-    if (!review || loaded.loading) return;
+    if ((!review && !intent) || loaded.loading) return;
     if (!scrollToSettingsTarget("bot-connection-review", { highlight: false })) {
       scrollToSettingsTarget(CONNECTIONS_TARGET, { highlight: false });
     }
     void navigate(finishBotConnectionReview);
-  }, [review, loaded.loading, navigate]);
+  }, [review, intent, loaded.loading, navigate]);
 
   const heard = (answer: {
     readonly sessionOnOlderRules?: boolean;
@@ -306,7 +328,53 @@ function HostConnections({
   const refresh = (server: string) =>
     run(server, "refresh", gt`Could not refresh ${{ server }}`, async () => {
       stored(server, await matterBotConnectionsApi.refresh(config, bot.id, server));
+      setHealthStatus((current) => {
+        const next = new Map(current);
+        next.delete(server);
+        return next;
+      });
     });
+  const checkHealth = (server: string) =>
+    run(server, "health", gt`Could not check ${{ server }}`, async () => {
+      const { ready } = await matterBotConnectionsApi.health(config, bot.id, server);
+      setHealthStatus((current) => new Map(current).set(server, ready));
+      toastManager.add({
+        type: ready ? "success" : "warning",
+        title: ready ? gt`Connection ready` : gt`Connection needs attention`,
+        description: ready
+          ? gt`${{ server: describeBotConnection(server).label }} passed its health check.`
+          : gt`${{ server: describeBotConnection(server).label }} isn’t ready. Reconnect or check its credentials.`,
+      });
+    });
+  const reconnect = (server: string) => {
+    const info = describeBotConnection(server);
+    if (info.kind === "google") {
+      setPickerSection("google");
+      setPickerGoogleService(info.googleService ?? "gmail");
+      setPickerOpen(true);
+    } else if (info.kind === "api") {
+      setPickerSection("api");
+      setPickerOpen(true);
+    }
+  };
+  const googleStart = async (grant: MatterBotGoogleGrant) => {
+    const { url } = await matterBotConnectionsApi.googleStart(config, bot.id, grant);
+    return url;
+  };
+  const googleFinish = async (callback: MatterBotGoogleCallback) => {
+    const answer = await matterBotConnectionsApi.googleFinish(config, bot.id, callback);
+    stored(answer.connection.server, answer);
+    setOpen((current) => new Set(current).add(answer.connection.server));
+    setReloads((count) => count + 1);
+    return true;
+  };
+  const installApi = async (input: MatterBotApiInstall) => {
+    const answer = await matterBotConnectionsApi.installApi(config, bot.id, input);
+    stored(answer.connection.server, answer);
+    setOpen((current) => new Set(current).add(answer.connection.server));
+    setReloads((count) => count + 1);
+    return true;
+  };
   const remove = async (server: string) => {
     const message = `${gt`Remove ${{ server }} from ${{ name }}?`}\n${gt`This removes the saved grant and tool rules. A running session may keep access until it finishes.`}`;
     const confirmed =
@@ -430,6 +498,9 @@ function HostConnections({
       disabled={!writable}
       writing={writing}
       paused={!bot.enabled}
+      googleConfigured={state?.googleConfigured === true}
+      initialSection={pickerSection}
+      initialGoogleService={pickerGoogleService}
       onPreview={
         state?.canPreviewTools && bot.enabled
           ? (server, signal) => matterBotConnectionsApi.preview(config, bot.id, server, signal)
@@ -439,13 +510,19 @@ function HostConnections({
       host={host}
       setup={setup}
       open={pickerOpen && state !== null}
-      onOpenChange={setPickerOpen}
+      onOpenChange={(next) => {
+        setPickerOpen(next);
+        if (!next) setPickerSection("mcp");
+      }}
       servers={servers}
       connections={connections}
       provider={provider}
       perTool={perTool}
       unlistedAsk={unlistedAsk}
       onAdd={(server) => void add(server)}
+      onGoogleStart={googleStart}
+      onGoogleFinish={googleFinish}
+      onInstallApi={installApi}
     />
   );
 
@@ -510,10 +587,10 @@ function HostConnections({
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-medium">
-              <T>No MCP connections yet</T>
+              <T>No connections yet</T>
             </h3>
             <p className="mbc-copy mt-0.5">
-              {gt`No MCP servers on ${{ host: host.label }} are attached to ${{ name }}.`}
+              {gt`No MCP servers, Google accounts, or HTTP API connectors on ${{ host: host.label }} are attached to ${{ name }}.`}
             </p>
             {canEdit ? (
               <div className="mt-2.5">{addButtonFor(gt`Add connection`, "default")}</div>
@@ -536,11 +613,18 @@ function HostConnections({
           open={open.has(connection.server)}
           offRules={offRules.get(connection.server) ?? 0}
           pending={pending.get(connection.server)}
+          health={healthStatus.get(connection.server)}
           saves={saves}
           sessionOnOlderRules={sessionOnOlderRules && older.servers.includes(connection.server)}
           onToggle={() => toggle(connection.server)}
           onShowOffRules={() => showOffRules(connection.server)}
           onRefresh={bot.enabled ? () => void refresh(connection.server) : undefined}
+          onHealth={bot.enabled ? () => void checkHealth(connection.server) : undefined}
+          onReconnect={
+            bot.enabled && isHostManagedBotConnection(connection.server)
+              ? () => reconnect(connection.server)
+              : undefined
+          }
           onRemove={() => void remove(connection.server)}
           onMode={(tool, mode) => setMode(connection.server, tool, mode)}
         />
@@ -614,11 +698,14 @@ function ConnectionRow({
   open,
   offRules,
   pending,
+  health,
   saves,
   sessionOnOlderRules,
   onToggle,
   onShowOffRules,
   onRefresh,
+  onHealth,
+  onReconnect,
   onRemove,
   onMode,
 }: {
@@ -636,12 +723,15 @@ function ConnectionRow({
   /** How often "Show Off rules" was chosen; each time reopens the tool list on that filter. */
   offRules: number;
   pending: Pending | undefined;
+  health: boolean | undefined;
   saves: ReadonlyMap<string, ToolSave>;
   /** A session that is still working has not seen this connection's last change. */
   sessionOnOlderRules: boolean;
   onToggle: () => void;
   onShowOffRules: () => void;
   onRefresh: (() => void) | undefined;
+  onHealth: (() => void) | undefined;
+  onReconnect: (() => void) | undefined;
   onRemove: () => void;
   onMode: (tool: string, mode: MatterBotToolMode) => void;
 }) {
@@ -650,6 +740,8 @@ function ConnectionRow({
   const panelId = useId();
   const { name } = setup;
   const title = connection.server;
+  const info = describeBotConnection(title);
+  const hostManaged = info.kind !== "mcp";
   // What the controls show: the rule being sent, else the last one the server confirmed.
   const shown: MatterBotConnection = {
     ...connection,
@@ -703,9 +795,20 @@ function ConnectionRow({
     retry?: boolean;
     offRules?: boolean;
     setup?: boolean;
+    reconnect?: boolean;
   }
   const listFix = ((): Fix | null => {
     if (connection.listError === null) return null;
+    if (hostManaged) {
+      return {
+        text:
+          info.kind === "google"
+            ? gt`Google sign-in expired or needs attention for ${{ label: info.label }}. Reconnect or refresh to check again.`
+            : gt`Stored credentials for ${{ label: info.label }} couldn’t be verified. Reinstall the connector or try again.`,
+        retry: true,
+        reconnect: true,
+      };
+    }
     const where = server?.summary;
     const stale = connection.tools.length > 0 ? ` ${gt`Showing the last list.`}` : "";
     const unlisted =
@@ -789,17 +892,37 @@ function ConnectionRow({
           onClick={onToggle}
         >
           <span className="mbc-tile" aria-hidden>
-            <PlugIcon />
+            {info.kind === "google" ? (
+              info.googleService === "calendar" ? (
+                <CalendarIcon />
+              ) : (
+                <MailIcon />
+              )
+            ) : info.kind === "api" ? (
+              <GlobeIcon />
+            ) : (
+              <PlugIcon />
+            )}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{title}</span>
+            <span className="block truncate text-sm font-medium">{info.label}</span>
             <span className="mbc-counts flex min-w-0 items-center gap-1.5">
-              {summary.state === null ? null : (
+              {health === false ? (
+                <span className="mk-pill" data-dot="" data-tone="warning">
+                  {gt`Needs attention`}
+                </span>
+              ) : health === true ? (
+                <span className="mk-pill" data-dot="" data-tone="success">
+                  {gt`Ready`}
+                </span>
+              ) : summary.state === null ? null : (
                 <span className="mk-pill" data-dot="" data-tone="warning">
                   {summary.state}
                 </span>
               )}
-              <span className="truncate">{summary.detail}</span>
+              <span className="truncate">
+                {info.detail ? `${info.detail} · ${summary.detail}` : summary.detail}
+              </span>
             </span>
           </span>
           <ChevronRightIcon
@@ -810,7 +933,34 @@ function ConnectionRow({
             )}
           />
         </button>
-        <div className="mbc-actions flex shrink-0 items-center gap-3">
+        <div className="mbc-actions flex shrink-0 items-center gap-2">
+          {!onHealth || access.kind === "missing" || access.kind === "disabled" ? null : (
+            <SharedTooltipTrigger
+              label={gt`Check health`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Check health for ${{ server: info.label }}`}
+                  aria-busy={pending === "health" || undefined}
+                  disabled={!writable || pending !== undefined}
+                  onClick={onHealth}
+                >
+                  <ShieldCheckIcon />
+                </Button>
+              }
+            />
+          )}
+          {onReconnect ? (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!writable || pending !== undefined}
+              onClick={onReconnect}
+            >
+              {gt`Reconnect`}
+            </Button>
+          ) : null}
           {!onRefresh || access.kind === "missing" || access.kind === "disabled" ? null : (
             <SharedTooltipTrigger
               label={gt`Refresh tools`}
@@ -818,7 +968,7 @@ function ConnectionRow({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={gt`Refresh tools for ${{ server: title }}`}
+                  aria-label={gt`Refresh tools for ${{ server: info.label }}`}
                   aria-busy={pending === "refresh" || undefined}
                   disabled={!writable || pending !== undefined}
                   onClick={onRefresh}
@@ -831,7 +981,7 @@ function ConnectionRow({
           <Button
             size="xs"
             variant="destructive-outline"
-            aria-label={gt`Remove ${{ server: title }}`}
+            aria-label={gt`Remove ${{ server: info.label }}`}
             disabled={!writable || pending !== undefined}
             onClick={onRemove}
           >
@@ -845,8 +995,18 @@ function ConnectionRow({
           <div className="min-w-0 flex-1">
             <p>{fix.text}</p>
             {fix.where ? <code className="mbc-where">{fix.where}</code> : null}
-            {fix.retry || fix.offRules || fix.setup ? (
+            {fix.retry || fix.offRules || fix.setup || fix.reconnect ? (
               <div ref={handFocusToRow} className="mt-1.5 flex flex-wrap gap-1.5">
+                {fix.reconnect && onReconnect && writable ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={!writable || pending !== undefined}
+                    onClick={onReconnect}
+                  >
+                    {gt`Reconnect`}
+                  </Button>
+                ) : null}
                 {fix.setup && writable ? (
                   <HostToolsLink
                     environmentId={host.environmentId}

@@ -1,8 +1,11 @@
 import { botAppMatcher, type BotAppMatch } from "@t3tools/client-runtime/matter/bot-app-search";
 import {
+  isHostManagedBotConnection,
   type EnvironmentId,
+  type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionTool,
+  MatterBotConnectionHealth,
   MatterBotConnectionSaved,
   MatterBotConnectionsState,
   MatterBotConnectionPreview,
@@ -10,9 +13,12 @@ import {
   MatterBotGmailConnect,
   MatterBotGmailDiscovery,
   MatterBotGmailState,
-  McpServerName,
+  type MatterBotGoogleCallback,
+  type MatterBotGoogleGrant,
+  MatterBotGoogleStartResult,
   type MatterBotToolMode,
 } from "@t3tools/contracts";
+import { isValidBotConnectionServer } from "@t3tools/shared/matterBotConnections";
 import * as Schema from "effect/Schema";
 
 import { matterBotsRequest } from "./matterBots";
@@ -22,10 +28,11 @@ export type ConnectionChange =
   | { readonly kind: "attach" | "refresh" | "detach" }
   | { readonly kind: "rule"; readonly tool: string; readonly mode: MatterBotToolMode };
 
-const isServerName = Schema.is(McpServerName);
 const isPreview = Schema.is(MatterBotConnectionPreview);
 const isState = Schema.is(MatterBotConnectionsState);
 const isSaved = Schema.is(MatterBotConnectionSaved);
+const isGoogleStart = Schema.is(MatterBotGoogleStartResult);
+const isHealth = Schema.is(MatterBotConnectionHealth);
 const isRemoved = Schema.is(
   Schema.Struct({
     ok: Schema.Literal(true),
@@ -105,9 +112,24 @@ function withConnections(
   state: MatterBotConnectionsState,
   connections: readonly MatterBotConnection[],
   reply: Pick<MatterBotConnectionSaved, "sessionOnOlderRules" | "serversOnOlderRules">,
+  addedServer?: string,
 ): MatterBotConnectionsState {
+  const servers =
+    addedServer && !state.servers.some((entry) => entry.name === addedServer)
+      ? [...state.servers, { name: addedServer, enabled: true, summary: addedServer }].sort(
+          (a, b) => a.name.localeCompare(b.name),
+        )
+      : state.servers.filter(
+          (entry) =>
+            !isHostManagedBotConnection(entry.name) ||
+            connections.some((connection) => connection.server === entry.name),
+        );
   return {
-    servers: state.servers,
+    ...(state.googleConfigured === undefined ? {} : { googleConfigured: state.googleConfigured }),
+    ...(state.hostManagedConnectors === undefined
+      ? {}
+      : { hostManagedConnectors: state.hostManagedConnectors }),
+    servers,
     perTool: state.perTool,
     ...(state.canPreviewTools === undefined ? {} : { canPreviewTools: state.canPreviewTools }),
     unlistedToolsAsk: state.unlistedToolsAsk === true,
@@ -128,7 +150,7 @@ export const botConnections = {
   },
 
   async preview(owner: ConnectionOwner, server: string, signal?: AbortSignal) {
-    if (!isServerName(server)) throw new UnsupportedConnections();
+    if (!isValidBotConnectionServer(server)) throw new UnsupportedConnections();
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "POST",
       path: `${path(owner)}/${encodeURIComponent(server)}/preview`,
@@ -141,13 +163,77 @@ export const botConnections = {
     return reply;
   },
 
+  async health(owner: ConnectionOwner, server: string) {
+    if (!isValidBotConnectionServer(server)) throw new UnsupportedConnections();
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: `${path(owner)}/${encodeURIComponent(server)}/health`,
+      body: {},
+      timeoutMs: 20_000,
+    });
+    if (!isHealth(reply)) throw new UnsupportedConnections();
+    return reply;
+  },
+
+  async googleStart(owner: ConnectionOwner, grant: MatterBotGoogleGrant) {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: `${path(owner)}/google/start`,
+      body: grant,
+    });
+    if (!isGoogleStart(reply)) throw new UnsupportedConnections();
+    return reply;
+  },
+
+  async googleFinish(
+    owner: ConnectionOwner,
+    state: MatterBotConnectionsState,
+    callback: MatterBotGoogleCallback,
+  ): Promise<MatterBotConnectionsState> {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: `${path(owner)}/google/finish`,
+      body: callback,
+      timeoutMs: 30_000,
+    });
+    if (!isSaved(reply)) throw new UnsupportedConnections();
+    const rest = state.connections.filter((item) => item.server !== reply.connection.server);
+    return withConnections(
+      state,
+      [...rest, reply.connection].sort((a, b) => a.server.localeCompare(b.server)),
+      reply,
+      reply.connection.server,
+    );
+  },
+
+  async installApi(
+    owner: ConnectionOwner,
+    state: MatterBotConnectionsState,
+    input: MatterBotApiInstall,
+  ): Promise<MatterBotConnectionsState> {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: `${path(owner)}/api/install`,
+      body: input,
+      timeoutMs: 30_000,
+    });
+    if (!isSaved(reply)) throw new UnsupportedConnections();
+    const rest = state.connections.filter((item) => item.server !== reply.connection.server);
+    return withConnections(
+      state,
+      [...rest, reply.connection].sort((a, b) => a.server.localeCompare(b.server)),
+      reply,
+      reply.connection.server,
+    );
+  },
+
   async change(
     owner: ConnectionOwner,
     state: MatterBotConnectionsState,
     server: string,
     change: ConnectionChange,
   ): Promise<MatterBotConnectionsState> {
-    if (!isServerName(server)) throw new UnsupportedConnections();
+    if (!isValidBotConnectionServer(server)) throw new UnsupportedConnections();
     const target = `${path(owner)}/${encodeURIComponent(server)}`;
     const rest = state.connections.filter((item) => item.server !== server);
     if (change.kind === "detach") {
