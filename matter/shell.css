@@ -561,11 +561,10 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     width: fit-content;
   }
 
-  /* The titlebar row reads as three groups, in visible gaps: traffic lights, 18pt (the inset in
-     apps/desktop/src/preload.ts), toggle + wordmark 12pt apart, 16pt, then the history chevrons as
-     a pair of 24px non-overlapping hit targets. */
+  /* The titlebar row reads as three groups: traffic lights, toggle + history chevrons (a pair of
+     24px non-overlapping hit targets sitting 6px past the toggle), then the collapsed wordmark. */
   [data-matter-history-controls] {
-    margin-inline-start: 2.5px;
+    margin-inline-start: 2px;
   }
 
   [data-matter-history-controls] > button {

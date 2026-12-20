@@ -413,6 +413,14 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     const history = historyRects();
     expect(history).toHaveLength(2);
     expect(titles).toHaveLength(3);
+    // Expanded header hides its duplicate wordmark with display: none so history buttons sit right
+    // beside the sidebar toggle (89px controls-left + 28px toggle + 4px control gap + 2px margin).
+    expect(history[0]!.left).toBeCloseTo(123, 0);
+    const expandedBrand = wrapper.querySelector<HTMLAnchorElement>(
+      '[data-matter-sidebar-layout] [data-matter-chrome-header] a[href="/"]',
+    )!;
+    expect(getComputedStyle(expandedBrand).display).toBe("none");
+    expect(expandedBrand.getBoundingClientRect().width).toBe(0);
 
     const positions = () => titles.map((title) => title.getBoundingClientRect().left);
     const expanded = positions();
@@ -425,6 +433,15 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     finishAllAnimations(wrapper);
     await flushMicrotasks();
     const collapsed = positions();
+    const collapsedBrand = wrapper.querySelector<HTMLAnchorElement>(
+      '[data-matter-collapsed-header] a[href="/"]',
+    )!;
+    const collapsedBrandRect = collapsedBrand.getBoundingClientRect();
+    expect(collapsedBrandRect.width).toBeGreaterThan(0);
+    expect(collapsedBrandRect.left - history[1]!.right).toBeCloseTo(8, 0);
+    for (const left of collapsed) {
+      expect(left).toBeGreaterThan(collapsedBrandRect.right);
+    }
 
     const glide = async (open: boolean, until = 260) => {
       const start = positions();

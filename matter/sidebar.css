@@ -96,14 +96,9 @@ html[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mfs 
   flex: none;
 }
 
-/* Timeline has its own brand menu. In Electron keep the hidden wordmark's width so both
-   copies of the titlebar put the history buttons in exactly the same place. */
-[data-matter-sidebar-layout] > :first-child:not(.drag-region) :is(a[href="/"], a[href$="#/"]) {
+/* Timeline has its own brand menu; history buttons precede the wordmark so hiding it never shifts them. */
+[data-matter-sidebar-layout] > :first-child :is(a[href="/"], a[href$="#/"]) {
   display: none !important;
-}
-
-[data-matter-sidebar-layout] > .drag-region :is(a[href="/"], a[href$="#/"]) {
-  visibility: hidden;
 }
 
 .mfs-wn {
