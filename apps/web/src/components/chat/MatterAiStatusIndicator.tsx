@@ -39,9 +39,14 @@ import { ThinkingTimelineRow, WorkingTimelineRow } from "./TimelineWorkGroupRows
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import {
   MatterBotChatPresentationCtx,
+  MatterBotLiveActivityCtx,
   MatterBotLiveHostCtx,
 } from "../bots/matter/chat/botChatPresentation";
-import { botChatSourceRows, workEntryHost } from "../bots/matter/chat/botChatRows";
+import {
+  botChatSourceRows,
+  liveBotActivityFromRows,
+  workEntryHost,
+} from "../bots/matter/chat/botChatRows";
 import { BotTypingRow } from "../bots/matter/chat/BotTypingRow";
 
 const AIS = {
@@ -70,6 +75,7 @@ export function MatterTimelineActivityProvider({
   readonly children: ReactNode;
 }) {
   // A bot chat folds its work rows away; the phase still reads them.
+  const m = useMessages();
   const sourceRows = botChatSourceRows(rows);
   const botChat = use(MatterBotChatPresentationCtx) !== null;
   const phase =
@@ -96,18 +102,23 @@ export function MatterTimelineActivityProvider({
       !value.isPreparingWorktree &&
       !value.waitingForAccount &&
       !value.providerStarting &&
-      !value.providerStartingLabel &&
-      !botChat
+      !value.providerStartingLabel
       ? threadRef
       : null,
   );
+  const botLiveActivity =
+    botChat && value.isWorking && !value.awaitingUser && !value.isCompacting
+      ? (phrase ?? liveBotActivityFromRows(sourceRows, m))
+      : null;
   const liveHost = botChat && phase === "browsing" ? liveBrowserHost(sourceRows) : null;
   return (
     <TimelineRowActivityCtx value={value}>
       <MatterAiStatusPhaseCtx value={phase}>
         <MatterThinkingCoordinationCtx value={thinkingCoordination}>
           <LivePhraseCtx value={phrase}>
-            <MatterBotLiveHostCtx value={liveHost}>{children}</MatterBotLiveHostCtx>
+            <MatterBotLiveActivityCtx value={botLiveActivity}>
+              <MatterBotLiveHostCtx value={liveHost}>{children}</MatterBotLiveHostCtx>
+            </MatterBotLiveActivityCtx>
           </LivePhraseCtx>
         </MatterThinkingCoordinationCtx>
       </MatterAiStatusPhaseCtx>

@@ -104,6 +104,11 @@ describe("live activity phrases", () => {
     ["pull_request_create", {}, "Reviewing pull request"],
     ["ci_logs", {}, "Checking CI logs"],
     ["t3_thread_read", {}, "Checking thread"],
+    ["mcp__gmail__list_messages", {}, "Checking Gmail"],
+    ["mcp__gmail__send_message", {}, "Sending email"],
+    ["mcp__google__calendar_events", {}, "Checking calendar"],
+    ["mcp__slack__read_channel", {}, "Checking Slack"],
+    ["mcp__t3__matter_bot_memory_read", {}, "Checking memory"],
     ["mcp_t3-code_tool_call", {}, "Using tool"],
     [
       "mcp_t3-code_tool_call",

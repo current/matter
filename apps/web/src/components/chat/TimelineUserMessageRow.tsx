@@ -131,6 +131,7 @@ import { extractLeadingReplyReference } from "./matterMessageReply.matter";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { MatterPhoneResultLink } from "./MatterPhoneResultLink.matter";
 import { isSteerNotDelivered, MatterSteerReceipt } from "./MatterSteerReceipt.matter";
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -765,6 +766,7 @@ function UserTimelineRow({
   note: ReactNode;
 }) {
   const ctx = use(TimelineRowCtx);
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
   const gt = useGT();
   const m = useMessages();
   const { onImageExpand, onFileOpen } = ctx;
@@ -1191,7 +1193,8 @@ function UserTimelineRow({
 
   // Touch shows actions all the time, and narrow lanes have no room beside the
   // bubble, so both keep the actions on their own line.
-  const floatActions = row.groupedWithNext === true && !coarsePointer;
+  const floatActions =
+    (row.groupedWithNext === true || (botChat && (!folded || expanded))) && !coarsePointer;
   const messageActions = (
     <div
       className={cn(

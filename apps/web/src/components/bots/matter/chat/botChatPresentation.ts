@@ -34,8 +34,11 @@ export const MatterBotChatPresentationCtx = createContext<MatterBotChatPresentat
 /** A live picture of the bot's computer, drawn under the typing row while a run uses it. */
 export const MatterBotLiveComputerCtx = createContext<ReactNode>(null);
 
-/** The site the bot's browser is on during the live run, for "Rex is browsing acme.com…". */
+/** The site the bot's browser is on during the live run, for "Browsing acme.com". */
 export const MatterBotLiveHostCtx = createContext<string | null>(null);
+
+/** Specific live step phrase for the active bot run (e.g., "Searching X for prompts"). */
+export const MatterBotLiveActivityCtx = createContext<string | null>(null);
 
 /** The composer's prompt in a bot chat: "Message Rex". */
 export function botChatPlaceholder(

@@ -125,7 +125,11 @@ export function DirectReaction({
   if (!picker && !standalone && !context.reactions.byMessage.has(messageId)) return null;
   if (standalone && context.reactions.toggle)
     return (
-      <div className="flex items-center gap-1" data-matter-assistant-meta="">
+      <div
+        className="flex items-center gap-1"
+        data-matter-assistant-meta=""
+        data-matter-reaction-standalone=""
+      >
         <ReactionChips reactions={context.reactions} messageId={messageId} />
         <ReactionPicker reactions={context.reactions} messageId={messageId} />
       </div>

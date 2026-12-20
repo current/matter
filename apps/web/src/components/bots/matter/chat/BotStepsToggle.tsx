@@ -1,3 +1,4 @@
+/* oxlint-disable shadcn/no-unknown-classes -- mbc-typing-steps comes from matter/bot-chat.css outside Tailwind. */
 import { useGT } from "gt-react";
 import { WrenchIcon } from "lucide-react";
 import { use, type KeyboardEvent, type MouseEvent } from "react";
@@ -55,6 +56,31 @@ export function BotShowStepsButton({ message }: { message: object }) {
       label={label}
     >
       <WrenchIcon className="size-3" />
+    </SharedTooltipTrigger>
+  );
+}
+
+/** Quiet steps toggle inside the live typing row, shown only on hover or when expanded. */
+export function BotTypingStepsToggle({ row }: { row: object }) {
+  const gt = useGT();
+  const steps = useBotSteps(botStepsTarget(row));
+  if (!steps) return null;
+  const label = steps.shown ? gt`Hide tool calls` : gt`Show tool calls`;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <button
+          type="button"
+          className="mbc-typing-steps"
+          aria-label={label}
+          aria-expanded={steps.shown}
+          data-matter-bot-steps-toggle=""
+          onClick={(event) => steps.toggle(event.currentTarget)}
+        />
+      }
+      label={label}
+    >
+      <WrenchIcon className="size-3" aria-hidden="true" />
     </SharedTooltipTrigger>
   );
 }

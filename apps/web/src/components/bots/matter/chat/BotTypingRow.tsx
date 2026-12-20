@@ -1,72 +1,62 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` classes come from the fork stylesheet matter/bot-chat.css, which loads outside Tailwind. */
 import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
-import { useGT, useMessages } from "gt-react";
+import { useGT } from "gt-react";
 import { use } from "react";
 
-import { tickTextContent } from "../../../../lib/tickTextContent";
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
-import {
-  TimelineRowActivityCtx,
-  TimelineRowCtx,
-  type TimelineRow,
-} from "../../../chat/timelineRowContext";
-import { formatWorkingTimerNow } from "../../../chat/TimelineWorkGroupRows.logic";
+import { TimelineRowActivityCtx, type TimelineRow } from "../../../chat/timelineRowContext";
 import { MatterLiveText } from "../../../matter/MatterLiveText";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import {
   MatterBotChatPresentationCtx,
+  MatterBotLiveActivityCtx,
   MatterBotLiveComputerCtx,
   MatterBotLiveHostCtx,
 } from "./botChatPresentation";
+import { BotTypingStepsToggle } from "./BotStepsToggle";
 
 type GT = ReturnType<typeof useGT>;
 
-/** What the bot is doing, as a person would say it: "Rex is browsing acme.com…". */
-function botPresenceLine(
-  phase: MatterAiStatusPhase,
-  name: string,
-  host: string | null,
-  gt: GT,
-): string {
+/** Clean human-phrased fallback when the active run has no specific live step detail yet. */
+function botPhaseFallback(phase: MatterAiStatusPhase, host: string | null, gt: GT): string {
   switch (phase) {
     case "input":
-      return gt`${{ name }} needs you`;
+      return gt({ context: "bot live status" })`Needs you`;
     case "searching":
-      return gt`${{ name }} is searching…`;
+      return gt({ context: "bot live status" })`Searching`;
     case "reading":
-      return gt`${{ name }} is reading…`;
+      return gt({ context: "bot live status" })`Reading files`;
     case "browsing":
-      return host ? gt`${{ name }} is browsing ${{ host }}…` : gt`${{ name }} is browsing…`;
+      return host ? gt`Browsing ${{ host }}` : gt({ context: "bot live status" })`Browsing`;
     case "editing":
-      return gt`${{ name }} is editing…`;
+      return gt({ context: "bot live status" })`Editing files`;
     case "delegating":
-      return gt`${{ name }} is asking a helper…`;
+      return gt({ context: "bot live status" })`Asking a helper`;
     case "writing":
-      return gt`${{ name }} is typing…`;
+      return gt({ context: "bot live status" })`Writing`;
     case "compacting":
-      return gt`${{ name }} is catching up…`;
+      return gt({ context: "bot live status" })`Catching up`;
     case "setup":
-      return gt`${{ name }} is getting ready…`;
+      return gt({ context: "bot live status" })`Getting ready`;
     case "running":
     case "working":
-      return gt`${{ name }} is working…`;
+      return gt({ context: "bot live status" })`Working`;
     case "thinking":
-      return gt`${{ name }} is thinking…`;
+      return gt({ context: "bot live status" })`Thinking`;
   }
 }
 
 /**
- * The live run in a bot chat: the bot's face, a typing bubble and what it is doing. Its steps
- * open from the run's activity line above. Replaces the coding chat's working row.
+ * The live run in a 1:1 bot chat: expressive 28px bot avatar beside the specific live step
+ * ("Searching X for prompts", "Checking Gmail", "Thinking") with a horizontal shimmer and no timer.
  */
 export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
   const gt = useGT();
-  const m = useMessages();
   const presentation = use(MatterBotChatPresentationCtx);
   const phase = use(MatterAiStatusPhaseCtx);
+  const liveActivity = use(MatterBotLiveActivityCtx);
   const host = use(MatterBotLiveHostCtx);
   const computer = use(MatterBotLiveComputerCtx);
-  const { activeThreadEnvironmentId } = use(TimelineRowCtx);
   const { awaitingUser } = use(TimelineRowActivityCtx);
   if (!presentation) return null;
   const { bot } = presentation;
@@ -75,8 +65,11 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
     : row.compacting
       ? "compacting"
       : phase;
-  const { createdAt } = row;
   const needsYou = shownPhase === "input";
+  const statusText =
+    needsYou || shownPhase === "compacting"
+      ? botPhaseFallback(shownPhase, host, gt)
+      : (liveActivity ?? botPhaseFallback(shownPhase, host, gt));
   return (
     <div className="mbc-typing" data-matter-bot-typing={needsYou ? "needs-you" : ""}>
       <span className="mbc-typing-face" aria-hidden="true">
@@ -84,7 +77,7 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
           avatar={bot.avatar}
           identity={bot.id}
           state={matterBotAvatarState(needsYou ? "needs-you" : "working", shownPhase)}
-          size={22}
+          size={28}
         />
       </span>
       <div className="mbc-typing-body">
@@ -92,18 +85,10 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
         <MatterLiveText
           className="mbc-typing-text"
           role="status"
-          text={botPresenceLine(shownPhase, bot.name, host, gt)}
+          text={statusText}
           live={!needsYou}
         />
-        {createdAt && !needsYou ? (
-          <span
-            className="mbc-typing-timer"
-            ref={tickTextContent(
-              () => formatWorkingTimerNow(createdAt, activeThreadEnvironmentId, m),
-              true,
-            )}
-          />
-        ) : null}
+        {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
         {computer && !needsYou ? <div className="basis-full pt-1.5">{computer}</div> : null}
       </div>
     </div>

@@ -1,5 +1,11 @@
+import { deriveLiveActivitySummary } from "@t3tools/client-runtime/matter/live-activity-summary";
 import { toolGroupAction } from "@t3tools/client-runtime/work-log/presentation";
-import type { RunId } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem, RunId } from "@t3tools/contracts";
+import {
+  cleanIntentLabel,
+  conciseLivePhrase,
+  gerundizePhrase,
+} from "@t3tools/shared/matterLiveIntent";
 
 import type { TimelineEntry, WorkLogEntry } from "../../../../session-logic";
 import type { MessagesTimelineRow } from "../../../chat/MessagesTimeline.logic";
@@ -414,9 +420,14 @@ export function presentBotChatRows(
   let typing: Row | null = null;
   const flushTyping = () => {
     if (!typing) return;
+    const segment = segmentOf(key);
+    const target = targetOf(key, segment);
+    const drawn = carrierRow(cache, typing, target ? key : "");
     // Its face stands only when nothing of the bot's shows above it in this turn.
-    setInfo(typing, { segmentKey: key, leadsGroup: botAt === null });
-    out.push(typing);
+    setInfo(drawn, { segmentKey: key, leadsGroup: botAt === null });
+    if (target) STEPS_TARGET.set(drawn, target);
+    else STEPS_TARGET.delete(drawn);
+    out.push(drawn);
     typing = null;
   };
   // A row that can reveal its turn's steps knows which turn, by itself and by its message.
@@ -581,4 +592,51 @@ function syntheticFold(
     ...(timeDividerAt ? { timeDividerAt } : {}),
   });
   return row;
+}
+
+/**
+ * Derives a specific, human-readable live activity phrase from the current turn's unfiltered
+ * timeline rows when the thread projection atom has not produced one (e.g., fresh work rows or
+ * isolated timeline harnesses).
+ */
+export function liveBotActivityFromRows(
+  rows: ReadonlyArray<Row>,
+  m: Parameters<typeof deriveLiveActivitySummary>[2],
+): string | null {
+  const items: OrchestrationV2TurnItem[] = [];
+  let fallbackEntry: WorkLogEntry | null = null;
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!;
+    if (row.kind === "message" && row.message.role === "user") break;
+    if (row.kind === "work-live") {
+      const item = row.entry.projectedItem?.item ?? row.entry.structuredPayload;
+      if (item) items.push(item);
+      else fallbackEntry ??= row.entry;
+    } else if (row.kind === "work") {
+      for (let at = row.groupedEntries.length - 1; at >= 0; at -= 1) {
+        const entry = row.groupedEntries[at]!;
+        const item = entry.projectedItem?.item ?? entry.structuredPayload;
+        if (item) items.push(item);
+        else fallbackEntry ??= entry;
+      }
+    } else if (row.kind === "thinking" && row.label) {
+      const cleaned = cleanIntentLabel(row.label);
+      if (cleaned) return conciseLivePhrase(gerundizePhrase(cleaned));
+    }
+  }
+  if (items.length > 0) {
+    items.reverse();
+    const summary = deriveLiveActivitySummary(
+      { runs: [], visibleTurnItems: items.map((item) => ({ item })) },
+      undefined,
+      m,
+    );
+    if (summary?.phrase) return summary.phrase;
+  }
+  if (fallbackEntry) {
+    const raw = fallbackEntry.detail || fallbackEntry.toolTitle || fallbackEntry.label;
+    const cleaned = cleanIntentLabel(raw);
+    if (cleaned) return conciseLivePhrase(gerundizePhrase(cleaned));
+  }
+  return null;
 }

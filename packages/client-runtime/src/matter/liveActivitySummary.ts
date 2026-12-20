@@ -101,7 +101,7 @@ function searchPhrase(pattern: string | undefined, web: boolean, m: M): string {
   return web ? m(msg("Searching the web")) : m(msg("Searching codebase"));
 }
 
-function familyPhrase(name: string, m: M): string | null {
+function familyPhrase(name: string, rawName: string, m: M): string | null {
   if (/^device_(?:screenshot|capture)/.test(name)) return m(msg("Capturing screenshot"));
   if (name.startsWith("device_")) return m(msg("Testing on simulator"));
   if (name.startsWith("preview_")) return m(msg("Verifying in browser"));
@@ -110,6 +110,30 @@ function familyPhrase(name: string, m: M): string | null {
   if (name === "ci_logs") return m(msg("Checking CI logs"));
   if (name.startsWith("ci_")) return m(msg("Checking CI"));
   if (name.startsWith("t3_thread_")) return m(msg("Checking thread"));
+  const full = rawName.replace(/[-. ]+/g, "_");
+  const words = name.replace(/_/g, " ");
+  if (full.includes("gmail")) {
+    return /\b(?:send|reply|forward)\b/.test(words)
+      ? m(msg("Sending email"))
+      : m(msg("Checking Gmail"));
+  }
+  if (full.includes("email") || /\bmail\b/.test(full.replace(/_/g, " "))) {
+    return /\b(?:send|reply|forward)\b/.test(words)
+      ? m(msg("Sending email"))
+      : m(msg("Checking email"));
+  }
+  if (full.includes("calendar")) return m(msg("Checking calendar"));
+  if (full.includes("slack")) {
+    return /\b(?:send|post|reply)\b/.test(words)
+      ? m(msg("Messaging on Slack"))
+      : m(msg("Checking Slack"));
+  }
+  if (full.includes("imessage")) {
+    return /\b(?:send|reply)\b/.test(words)
+      ? m(msg("Sending message"))
+      : m(msg("Checking Messages"));
+  }
+  if (full.includes("memory") || full.includes("recall")) return m(msg("Checking memory"));
   return null;
 }
 
@@ -247,9 +271,10 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
     }
     return undefined;
   };
-  const name = (resolveT3McpToolId(item.toolName) ?? item.toolName ?? "")
+  const rawName = (resolveT3McpToolId(item.toolName) ?? item.toolName ?? "")
     .replace(/([a-z])([A-Z])/g, "$1_$2")
-    .toLowerCase()
+    .toLowerCase();
+  const name = rawName
     .replace(/^mcp__(?:.+?)__|^mcp_t3[-_]code_|^mcp_/, "")
     .replace(/[-. ]+/g, "_");
   const paths = collectToolFilePaths(args);
@@ -300,7 +325,7 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
   if (/^(?:subagent|delegate_task|invoke_subagent)$/.test(name)) {
     return delegation(field("progress"), field("title", "Role", "role") ?? item.title, m);
   }
-  const known = familyPhrase(name, m);
+  const known = familyPhrase(name, rawName, m);
   if (known) return { phrase: known, quality: "tool" };
   const tool = name.replace(/_+/g, " ").trim();
   if (!tool || tool === "tool call" || !/^[\w ]+$/.test(tool)) {

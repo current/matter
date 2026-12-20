@@ -8,8 +8,10 @@ import {
   MessageId,
   RunId,
   ThreadId,
+  TurnItemId,
   type MatterBotAvatar as MatterBotAvatarValue,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useGT } from "gt-react";
 import { MessagesSquareIcon } from "lucide-react";
@@ -213,160 +215,249 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(slackRow).not.toBeNull();
     expect(slackRow?.textContent).toContain("Chris");
     expect(slackRow?.textContent).toContain("on Slack · a direct message");
-  });
 
-  it.each(["assistant", "user"])("keeps %s actions clear on hover", async (role) => {
-    await page.viewport(1280, 860);
-
-    const entries: TimelineEntry[] = [
-      makeMessage("h-0", "user", "Quick status check?", "2026-06-19T17:58:00.000Z"),
-      makeMessage(
-        "h-1",
-        "assistant",
-        "First reply from School.",
-        "2026-06-19T17:58:30.000Z",
-        RunId.make("run-h1"),
-      ),
-      makeMessage("h-2", "user", "Anything else?", "2026-06-19T17:59:00.000Z"),
-      makeMessage(
-        "h-3",
-        "assistant",
-        "Second reply directly beneath.",
-        "2026-06-19T17:59:30.000Z",
-        RunId.make("run-h2"),
-      ),
-    ];
-
-    if (role === "user")
-      entries.push(makeMessage("h-4", "user", "Thanks!", "2026-06-19T17:59:45.000Z"));
-    const container = document.createElement("div");
-    container.style.cssText = "height: 270px; width: 550px; display: flex; flex-direction: column;";
-
-    await using screen = await render(
-      <div
-        className="relative flex min-h-0 flex-1 flex-col bg-background"
-        data-matter-bot-chat=""
-        data-matter-bot-presentation=""
-      >
-        <MatterBotChatPresentationCtx
-          value={{
-            bot: SCHOOL_BOT,
-            activity: "idle",
-            openSteps: new Set(),
-            toggleSteps: () => {},
-            showAllSteps: false,
-            talk: null,
-          }}
-        >
-          <MessagesTimeline
-            timelineEntries={entries}
-            isWorking={false}
-            listRef={createRef<LegendListRef | null>()}
-            latestRun={null}
-            turnDiffSummaries={[]}
-            runs={[]}
-            routeThreadKey="env-local:thread-hover"
-            onOpenThread={() => {}}
-            onReplyToResponse={() => true}
-            onForkFromRun={async () => {}}
-            supportsConversationRollback={false}
-            onRevertToTurnCount={() => {}}
-            isRevertingCheckpoint={false}
-            onImageExpand={() => {}}
-            activeThreadEnvironmentId={ENV_ID}
-            markdownCwd={undefined}
-            resolvedTheme="dark"
-            timestampFormat="12-hour"
-            workspaceRoot={undefined}
-            anchorMessageId={null}
-            onAnchorReady={() => {}}
-            onAnchorSizeChanged={() => {}}
-            contentInsetEndAdjustment={64}
-            emptyPlaceholderInset={0}
-            liveFollowEnabled={true}
-            onIsAtEndChange={() => {}}
-          />
-        </MatterBotChatPresentationCtx>
-        <div
-          data-chat-composer-overlay="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 pt-2"
-        >
-          <div className="pointer-events-auto h-12" data-chat-composer-surface="" />
-        </div>
-      </div>,
-      { container, router: false },
-    );
-
-    await expect.element(page.getByText("First reply from School.")).toBeVisible();
-    const rows = [
-      ...screen.container.querySelectorAll<HTMLElement>(
-        '[data-timeline-row-kind="message"][data-message-role="assistant"]',
-      ),
-    ];
-    expect(rows).toHaveLength(2);
-    const firstRow = rows[0]!;
-    const secondRow = rows[1]!;
-    const firstBubble = firstRow.querySelector<HTMLElement>("[data-thread-find-text]")!;
-    const secondBubble = secondRow.querySelector<HTMLElement>("[data-thread-find-text]")!;
-    const metaButton = firstRow.querySelector<HTMLElement>(
-      "[data-matter-assistant-meta] > button",
+    // Grok-Bot-grade bubble geometry & typography: subtle bottom tail tuck + 15.5px / 22.5px.
+    const botBubble = screen.container.querySelector<HTMLElement>(
+      '[data-message-role="assistant"] [data-thread-find-text]',
     )!;
+    const botStyle = getComputedStyle(botBubble);
+    expect(botStyle.borderTopLeftRadius).toBe("20px");
+    expect(botStyle.borderTopRightRadius).toBe("20px");
+    expect(botStyle.borderBottomRightRadius).toBe("20px");
+    expect(botStyle.borderBottomLeftRadius).toBe("6px");
+    expect(botStyle.fontSize).toBe("15.5px");
+    expect(botStyle.lineHeight).toBe("22.5px");
+    expect(botStyle.padding).toBe("9px 14px");
 
-    expect(Number.parseFloat(getComputedStyle(metaButton).opacity)).toBe(0);
-    firstBubble.scrollIntoView({ block: "center" });
-    const beforeFirst = firstBubble.getBoundingClientRect();
-    const beforeSecond = secondBubble.getBoundingClientRect();
-
-    await userEvent.hover(firstBubble);
-
-    await expect
-      .poll(() => Number.parseFloat(getComputedStyle(metaButton).opacity))
-      .toBeGreaterThan(0.9);
-    const midAction = metaButton.getBoundingClientRect();
-    expect(midAction.bottom).toBeLessThanOrEqual(firstRow.getBoundingClientRect().bottom);
-    const afterFirst = firstBubble.getBoundingClientRect();
-    const afterSecond = secondBubble.getBoundingClientRect();
-    expect(Math.abs(afterFirst.top - beforeFirst.top)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(afterSecond.top - beforeSecond.top)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(afterFirst.height - beforeFirst.height)).toBeLessThanOrEqual(0.5);
-
-    const scroll = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
-    expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
-    scroll.scrollTop = scroll.scrollHeight;
-    const overlay = screen.container.querySelector("[data-chat-composer-overlay]")!;
-    const last = [...screen.container.querySelectorAll<HTMLElement>("[data-message-role]")].at(-1)!;
-    expect(last.dataset.messageRole).toBe(role);
-    await userEvent.hover(last.querySelector<HTMLElement>("[data-thread-find-text]")!);
-    expect(scroll.scrollTop + scroll.clientHeight).toBe(scroll.scrollHeight);
-    const buttons = last.querySelectorAll<HTMLButtonElement>(
-      "[data-matter-assistant-meta] button, [data-matter-actions-below] button",
-    );
-    expect(buttons.length).toBeGreaterThan(0);
-    await expect
-      .poll(() => [...buttons].every((button) => Number(getComputedStyle(button).opacity) === 1))
-      .toBe(true);
-    for (const button of buttons) {
-      const rect = button.getBoundingClientRect();
-      expect(rect.bottom).toBeLessThanOrEqual(overlay.getBoundingClientRect().top);
-      const visible = await new Promise<IntersectionObserverEntry>((resolve) => {
-        const observer = new IntersectionObserver(([entry]) => {
-          observer.disconnect();
-          resolve(entry!);
-        });
-        observer.observe(button);
-      });
-      expect(visible.intersectionRatio).toBe(1);
-      expect(
-        button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 1)),
-      ).toBe(true);
-    }
+    const userBubble = screen.container.querySelector<HTMLElement>(
+      '[data-message-role="user"]:not(:has([data-matter-channel-delivery])) [data-user-message-bubble]',
+    )!;
+    const userStyle = getComputedStyle(userBubble);
+    expect(userStyle.borderTopLeftRadius).toBe("20px");
+    expect(userStyle.borderTopRightRadius).toBe("20px");
+    expect(userStyle.borderBottomRightRadius).toBe("6px");
+    expect(userStyle.borderBottomLeftRadius).toBe("20px");
+    expect(userStyle.fontSize).toBe("15.5px");
+    expect(userStyle.lineHeight).toBe("22.5px");
+    expect(userStyle.padding).toBe("9px 14px");
   });
 
-  it("renders a clean Grok-Bot-style live working row directly beneath the last message", async () => {
+  it.each(["assistant", "user"])(
+    "floats %s actions inline beside bubbles on hover",
+    async (role) => {
+      await page.viewport(1280, 860);
+
+      const entries: TimelineEntry[] = [
+        makeMessage("h-0", "user", "Quick status check?", "2026-06-19T17:58:00.000Z"),
+        makeMessage(
+          "h-1",
+          "assistant",
+          "First reply from School.",
+          "2026-06-19T17:58:30.000Z",
+          RunId.make("run-h1"),
+        ),
+        makeMessage("h-2", "user", "Anything else?", "2026-06-19T17:59:00.000Z"),
+        makeMessage(
+          "h-3",
+          "assistant",
+          "Second reply directly beneath.",
+          "2026-06-19T17:59:30.000Z",
+          RunId.make("run-h2"),
+        ),
+      ];
+
+      if (role === "user")
+        entries.push(makeMessage("h-4", "user", "Thanks!", "2026-06-19T17:59:45.000Z"));
+      const container = document.createElement("div");
+      container.style.cssText =
+        "height: 270px; width: 550px; display: flex; flex-direction: column;";
+
+      await using screen = await render(
+        <div
+          className="relative flex min-h-0 flex-1 flex-col bg-background"
+          data-matter-bot-chat=""
+          data-matter-bot-presentation=""
+        >
+          <MatterBotChatPresentationCtx
+            value={{
+              bot: SCHOOL_BOT,
+              activity: "idle",
+              openSteps: new Set(),
+              toggleSteps: () => {},
+              showAllSteps: false,
+              talk: null,
+            }}
+          >
+            <MessagesTimeline
+              timelineEntries={entries}
+              isWorking={false}
+              listRef={createRef<LegendListRef | null>()}
+              latestRun={null}
+              turnDiffSummaries={[]}
+              runs={[]}
+              routeThreadKey="env-local:thread-hover"
+              onOpenThread={() => {}}
+              onReplyToResponse={() => true}
+              onForkFromRun={async () => {}}
+              supportsConversationRollback={false}
+              onRevertToTurnCount={() => {}}
+              isRevertingCheckpoint={false}
+              onImageExpand={() => {}}
+              activeThreadEnvironmentId={ENV_ID}
+              markdownCwd={undefined}
+              resolvedTheme="dark"
+              timestampFormat="12-hour"
+              workspaceRoot={undefined}
+              anchorMessageId={null}
+              onAnchorReady={() => {}}
+              onAnchorSizeChanged={() => {}}
+              contentInsetEndAdjustment={64}
+              emptyPlaceholderInset={0}
+              liveFollowEnabled={true}
+              onIsAtEndChange={() => {}}
+            />
+          </MatterBotChatPresentationCtx>
+          <div
+            data-chat-composer-overlay="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 pt-2"
+          >
+            <div className="pointer-events-auto h-12" data-chat-composer-surface="" />
+          </div>
+        </div>,
+        { container, router: false },
+      );
+
+      await expect.element(page.getByText("First reply from School.")).toBeVisible();
+      const rows = [
+        ...screen.container.querySelectorAll<HTMLElement>(
+          '[data-timeline-row-kind="message"][data-message-role="assistant"]',
+        ),
+      ];
+      expect(rows).toHaveLength(2);
+      const firstRow = rows[0]!;
+      const secondRow = rows[1]!;
+      const firstBubble = firstRow.querySelector<HTMLElement>("[data-thread-find-text]")!;
+      const secondBubble = secondRow.querySelector<HTMLElement>("[data-thread-find-text]")!;
+      const metaButton = firstRow.querySelector<HTMLElement>(
+        "[data-matter-assistant-meta] > button",
+      )!;
+
+      expect(Number.parseFloat(getComputedStyle(metaButton).opacity)).toBe(0);
+      firstBubble.scrollIntoView({ block: "center" });
+      const beforeFirst = firstBubble.getBoundingClientRect();
+      const beforeSecond = secondBubble.getBoundingClientRect();
+
+      await userEvent.hover(firstBubble);
+
+      await expect
+        .poll(() => Number.parseFloat(getComputedStyle(metaButton).opacity))
+        .toBeGreaterThan(0.9);
+      const midAction = metaButton.getBoundingClientRect();
+      const afterFirst = firstBubble.getBoundingClientRect();
+      const afterSecond = secondBubble.getBoundingClientRect();
+      // Bot actions sit inline to the right of the bubble, vertically centered, with zero layout shift.
+      expect(midAction.left).toBeGreaterThanOrEqual(afterFirst.right + 8);
+      expect(
+        Math.abs((midAction.top + midAction.bottom) / 2 - (afterFirst.top + afterFirst.bottom) / 2),
+      ).toBeLessThanOrEqual(4);
+      expect(midAction.bottom).toBeLessThanOrEqual(firstRow.getBoundingClientRect().bottom);
+      expect(Math.abs(afterFirst.top - beforeFirst.top)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(afterSecond.top - beforeSecond.top)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(afterFirst.height - beforeFirst.height)).toBeLessThanOrEqual(0.5);
+
+      const scroll = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+      expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
+      scroll.scrollTop = scroll.scrollHeight;
+      const overlay = screen.container.querySelector("[data-chat-composer-overlay]")!;
+      const last = [...screen.container.querySelectorAll<HTMLElement>("[data-message-role]")].at(
+        -1,
+      )!;
+      expect(last.dataset.messageRole).toBe(role);
+      const lastBubble =
+        role === "user"
+          ? last.querySelector<HTMLElement>("[data-user-message-bubble]")!
+          : last.querySelector<HTMLElement>("[data-thread-find-text]")!;
+      await userEvent.hover(lastBubble);
+      expect(scroll.scrollTop + scroll.clientHeight).toBe(scroll.scrollHeight);
+
+      if (role === "user") {
+        const below = last.querySelector<HTMLElement>("[data-matter-actions-below]")!;
+        expect(getComputedStyle(below).display).toBe("none");
+      }
+
+      const buttons = last.querySelectorAll<HTMLButtonElement>(
+        role === "user"
+          ? "[data-matter-actions-overlay] button"
+          : "[data-matter-assistant-meta] button",
+      );
+      expect(buttons.length).toBeGreaterThan(0);
+      await expect
+        .poll(() => [...buttons].every((button) => Number(getComputedStyle(button).opacity) === 1))
+        .toBe(true);
+      const bubbleRect = lastBubble.getBoundingClientRect();
+      for (const button of buttons) {
+        const rect = button.getBoundingClientRect();
+        if (role === "user") {
+          expect(rect.right).toBeLessThanOrEqual(bubbleRect.left - 8);
+        } else {
+          expect(rect.left).toBeGreaterThanOrEqual(bubbleRect.right + 8);
+        }
+        expect(
+          Math.abs((rect.top + rect.bottom) / 2 - (bubbleRect.top + bubbleRect.bottom) / 2),
+        ).toBeLessThanOrEqual(4);
+        expect(rect.bottom).toBeLessThanOrEqual(overlay.getBoundingClientRect().top);
+        const visible = await new Promise<IntersectionObserverEntry>((resolve) => {
+          const observer = new IntersectionObserver(([entry]) => {
+            observer.disconnect();
+            resolve(entry!);
+          });
+          observer.observe(button);
+        });
+        expect(visible.intersectionRatio).toBe(1);
+        expect(
+          button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 1)),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it("renders a Grok-Bot-style live working row with 28px avatar, specific activity text, and no timer", async () => {
     await page.viewport(1280, 860);
     const startedAt = "2026-06-19T17:57:55.000Z";
-    const entries: TimelineEntry[] = [
-      makeMessage("w-1", "assistant", "Pulling new-chat screens now.", startedAt),
+    const activeEntries: TimelineEntry[] = [
+      makeMessage("w-0", "user", "Find prompt tips on X.", startedAt),
+      {
+        id: "work-live-search",
+        kind: "work",
+        createdAt: startedAt,
+        entry: {
+          id: "item-search-x",
+          createdAt: startedAt,
+          runId: RUN_ID,
+          label: "Web search",
+          tone: "tool",
+          itemType: "web_search",
+          toolLifecycleStatus: "inProgress",
+          structuredPayload: {
+            id: TurnItemId.make("item-search-x"),
+            threadId: THREAD_ID,
+            runId: RUN_ID,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 2,
+            status: "running",
+            title: null,
+            startedAt: DateTime.makeUnsafe(startedAt),
+            completedAt: null,
+            updatedAt: DateTime.makeUnsafe(startedAt),
+            type: "web_search",
+            patterns: ["X for prompts"],
+          },
+        },
+      },
     ];
 
     const container = document.createElement("div");
@@ -390,8 +481,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
         >
           <MatterAiStatusPhaseCtx value="searching">
             <MessagesTimeline
-              timelineEntries={entries}
+              timelineEntries={activeEntries}
               isWorking={true}
+              runningRunId={RUN_ID}
               activeTurnStartedAt={startedAt}
               listRef={createRef<LegendListRef | null>()}
               latestRun={null}
@@ -428,12 +520,90 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
       .not.toBeNull();
     const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
-    expect(typingRow.querySelector("[data-matter-bot-avatar]")).not.toBeNull();
+    const avatar = typingRow.querySelector<HTMLElement>("[data-matter-bot-avatar]")!;
+    expect(avatar).not.toBeNull();
+    expect(avatar.style.width).toBe("28px");
+    expect(avatar.style.height).toBe("28px");
     expect(typingRow.querySelector(".mbc-typing-dots")).toBeNull();
-    expect(typingRow.textContent).toContain("School is thinking…");
-    expect(
-      typingRow.querySelector(".mbc-typing-timer")?.textContent?.trim().length,
-    ).toBeGreaterThan(0);
+    expect(typingRow.querySelector(".mbc-typing-timer")).toBeNull();
+    expect(typingRow.textContent).toContain("Searching X for prompts");
+    expect(typingRow.textContent).not.toContain("School is");
+
+    const typingText = typingRow.querySelector<HTMLElement>(".mbc-typing-text")!;
+    expect(getComputedStyle(typingText).fontSize).toBe("15px");
+
+    // Quiet steps toggle stays hidden at rest and reveals on hover.
+    const stepsToggle = typingRow.querySelector<HTMLElement>(".mbc-typing-steps")!;
+    expect(stepsToggle).not.toBeNull();
+    expect(Number.parseFloat(getComputedStyle(stepsToggle).opacity)).toBe(0);
+  });
+
+  it("falls back to clean Thinking status without bot name or timer when no live step exists", async () => {
+    await page.viewport(1280, 860);
+    const startedAt = "2026-06-19T17:57:55.000Z";
+    const entries: TimelineEntry[] = [
+      makeMessage("w-1", "assistant", "Pulling new-chat screens now.", startedAt),
+    ];
+
+    const container = document.createElement("div");
+    container.style.cssText = "height: 500px; width: 900px; display: flex; flex-direction: column;";
+
+    await using screen = await render(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: SCHOOL_BOT,
+            activity: "working",
+            openSteps: new Set(),
+            toggleSteps: () => {},
+            showAllSteps: false,
+            talk: null,
+          }}
+        >
+          <MessagesTimeline
+            timelineEntries={entries}
+            isWorking={true}
+            activeTurnStartedAt={startedAt}
+            listRef={createRef<LegendListRef | null>()}
+            latestRun={null}
+            turnDiffSummaries={[]}
+            runs={[]}
+            routeThreadKey="env-local:thread-working-fallback"
+            onOpenThread={() => {}}
+            onReplyToResponse={() => true}
+            onForkFromRun={async () => {}}
+            supportsConversationRollback={false}
+            onRevertToTurnCount={() => {}}
+            isRevertingCheckpoint={false}
+            onImageExpand={() => {}}
+            activeThreadEnvironmentId={ENV_ID}
+            markdownCwd={undefined}
+            resolvedTheme="dark"
+            timestampFormat="12-hour"
+            workspaceRoot={undefined}
+            anchorMessageId={null}
+            onAnchorReady={() => {}}
+            onAnchorSizeChanged={() => {}}
+            contentInsetEndAdjustment={0}
+            emptyPlaceholderInset={0}
+            liveFollowEnabled={true}
+            onIsAtEndChange={() => {}}
+          />
+        </MatterBotChatPresentationCtx>
+      </div>,
+      { container, router: false },
+    );
+
+    await expect
+      .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
+      .not.toBeNull();
+    const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
+    expect(typingRow.textContent).toBe("Thinking");
+    expect(typingRow.querySelector(".mbc-typing-timer")).toBeNull();
   });
 
   it("renders floating glass bot pill, all 1-click controls, Message placeholder, voice-wave button, and preserves multi-bot room headers", async () => {
