@@ -445,6 +445,7 @@ export function PullRequestSection({
   openKey,
   defaultOpen = true,
   keepMounted = false,
+  stickyHeading = true,
   revealCount = 0,
   actions,
   children,
@@ -455,6 +456,7 @@ export function PullRequestSection({
   openKey?: string;
   defaultOpen?: boolean;
   keepMounted?: boolean;
+  stickyHeading?: boolean;
   /** Reopens the section each time a link reveals it. */
   revealCount?: number;
   actions?: ReactNode;
@@ -474,7 +476,7 @@ export function PullRequestSection({
   }
   const headingRef = useRef<HTMLDivElement>(null);
   const setOpenWithScrollAnchor = (nextOpen: boolean) => {
-    if (!nextOpen) {
+    if (!nextOpen && stickyHeading) {
       const heading = headingRef.current;
       const section = heading?.closest<HTMLElement>("[data-pull-request-summary-section]");
       const scroller = heading?.closest<HTMLElement>("[data-pull-request-summary-scroll]");
@@ -501,7 +503,11 @@ export function PullRequestSection({
     >
       <div
         ref={headingRef}
-        className="sticky top-0 z-10 flex w-full items-center bg-background pr-4"
+        data-sticky-heading={stickyHeading ? "" : undefined}
+        className={cn(
+          "flex w-full items-center pr-4",
+          stickyHeading && "sticky top-0 z-10 bg-background",
+        )}
       >
         <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
           <span>{title}</span>
@@ -769,10 +775,11 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     const heading = target.hasAttribute("data-pull-request-summary-section")
       ? null
       : target.closest("[data-pull-request-summary-section]")?.firstElementChild;
+    const stickyHeading = heading?.hasAttribute("data-sticky-heading") ? heading : null;
     stopHolding.current = holdLinkedNodeInView(
       target,
       root,
-      () => (heading?.getBoundingClientRect().height ?? 0) + (heading ? 8 : 0),
+      () => (stickyHeading?.getBoundingClientRect().height ?? 0) + (heading ? 8 : 0),
     );
     onRevealSettled?.(revealUrl);
   });
@@ -1124,9 +1131,10 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         openKey={`${viewKey}:description`}
         title={gt`Description`}
         keepMounted
+        stickyHeading={false}
         revealCount={descriptionReveals}
       >
-        <div className="group">
+        <div className="group pt-1">
           {editingDescription ? (
             <PullRequestMarkdownEditor
               allowEmpty
