@@ -100,11 +100,34 @@ function turnVisuals(items: readonly OrchestrationV2TurnItemJson[], root: string
   return { media, diffSummary };
 }
 
-export const enrichDecision = Effect.fn("DecisionInbox.enrich")(function* (
+const encodeTargets = Schema.encodeSync(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        thread: Schema.String,
+        anchor: Schema.String,
+        merge: Schema.Boolean,
+      }),
+    ),
+  ),
+);
+const encodeRuns = Schema.encodeSync(
+  Schema.fromJsonString(Schema.Array(Schema.Tuple([Schema.String, Schema.String]))),
+);
+const hasVisuals = (item: MatterDecision) =>
+  !["secret_request", "link_request", "merge_settle"].includes(item.source.kind);
+export const enrichDecisions = Effect.fn("DecisionInbox.enrich")(function* (
   sql: SqlClient.SqlClient,
-  item: MatterDecision,
+  items: readonly MatterDecision[],
 ) {
-  const [context] = yield* sql<{
+  if (!items.length) return [];
+  const targets = items.map((item) => ({
+    thread: item.targetThreadId,
+    anchor: item.sourceAnchor,
+    merge: item.source.kind === "merge_settle",
+  }));
+  const contexts = yield* sql<{
+    idx: number;
     title: string | null;
     root: string | null;
     branch: string | null;
@@ -114,62 +137,80 @@ export const enrichDecision = Effect.fn("DecisionInbox.enrich")(function* (
     deletions: number | null;
     files: number | null;
   }>`
-    SELECT p.title, COALESCE(json_extract(t.payload_json,'$.worktreePath'),p.workspace_root) root,
+    SELECT target.key idx,p.title, COALESCE(json_extract(t.payload_json,'$.worktreePath'),p.workspace_root) root,
       json_extract(t.payload_json,'$.branch') branch, COALESCE(r.provider,t.default_provider) provider,r.run_id,
       json_extract(link.value,'$.snapshot.additions') additions,json_extract(link.value,'$.snapshot.deletions') deletions,
       json_extract(link.value,'$.snapshot.changedFiles') files
-    FROM orchestration_v2_projection_threads t LEFT JOIN projection_projects p USING(project_id)
+    FROM json_each(${encodeTargets(targets)}) target
+    CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id=json_extract(target.value,'$.thread')
+    LEFT JOIN projection_projects p USING(project_id)
     LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id=t.thread_id AND r.run_id=COALESCE(
-      (SELECT run_id FROM orchestration_v2_projection_turn_items WHERE thread_id=t.thread_id AND turn_item_id=${item.sourceAnchor}),
+      (SELECT run_id FROM orchestration_v2_projection_turn_items WHERE thread_id=t.thread_id AND turn_item_id=json_extract(target.value,'$.anchor')),
       (SELECT run_id FROM orchestration_v2_projection_runs WHERE thread_id=t.thread_id ORDER BY ordinal DESC LIMIT 1))
-    LEFT JOIN json_each(t.payload_json,'$.pullRequests') link ON CAST(json_extract(link.value,'$.number') AS TEXT)=${item.source.kind === "merge_settle" ? item.sourceAnchor : null}
-    WHERE t.thread_id=${item.targetThreadId}`;
-  if (!context) return item;
-  const privateRequest =
-    item.source.kind === "secret_request" || item.source.kind === "link_request";
-  const rows =
-    privateRequest || item.source.kind === "merge_settle" || !context.run_id
-      ? []
-      : yield* sql<{ payload_json: string }>`
-    SELECT payload_json FROM orchestration_v2_projection_turn_items
-    WHERE thread_id=${item.targetThreadId} AND run_id=${context.run_id} AND status='completed'
+    LEFT JOIN json_each(t.payload_json,'$.pullRequests') link ON json_extract(target.value,'$.merge')
+      AND CAST(json_extract(link.value,'$.number') AS TEXT)=json_extract(target.value,'$.anchor')`;
+  const byIndex = new Map(contexts.map((c) => [c.idx, c]));
+  const runs = new Map<string, string>();
+  for (const context of contexts) {
+    const item = items[context.idx];
+    if (item && context.run_id && hasVisuals(item)) runs.set(context.run_id, item.targetThreadId);
+  }
+  const visualsByRun = new Map<string, ReturnType<typeof turnVisuals>>();
+  const rows = runs.size
+    ? yield* sql<{ run_id: string; payload_json: string }>`
+    SELECT i.run_id,i.payload_json FROM json_each(${encodeRuns([...runs])}) target
+    CROSS JOIN orchestration_v2_projection_turn_items i ON i.turn_item_id IN (
+    SELECT turn_item_id FROM orchestration_v2_projection_turn_items
+    WHERE thread_id=json_extract(target.value,'$[1]') AND run_id=json_extract(target.value,'$[0]') AND status='completed'
       AND (type='file_change' OR (type IN ('user_message','assistant_message') AND json_array_length(payload_json,'$.attachments')>0)
         OR (type='dynamic_tool' AND (json_extract(payload_json,'$.viewedImagePath') IS NOT NULL OR payload_json LIKE '%image/%')))
-    ORDER BY ordinal DESC LIMIT 48`;
-  const visuals = turnVisuals(
-    rows.flatMap((row) => {
-      const result = decode(row.payload_json);
-      return result._tag === "Some" ? [result.value] : [];
-    }),
-    context.root,
-  );
-  const diffSummary =
-    context.additions !== null && context.deletions !== null
-      ? {
-          files: [],
-          totalFiles: context.files ?? 0,
-          totalAdditions: context.additions,
-          totalDeletions: context.deletions,
-        }
-      : visuals.diffSummary;
-  const category = item.visualCategory ?? "question";
-  return {
-    ...item,
-    meta: {
-      projectName: context.title ?? item.projectId,
-      ...(context.branch ? { branch: context.branch } : {}),
-      providerDriver: context.provider,
-      waitingSinceMs: Date.parse(item.createdAt) || 0,
-    },
-    visualCategory:
-      category !== "question"
-        ? category
-        : visuals.media.length
-          ? "ui"
-          : diffSummary
-            ? "code"
-            : "question",
-    media: visuals.media,
-    ...(diffSummary ? { diffSummary } : {}),
-  } satisfies MatterDecision;
+    ORDER BY ordinal DESC LIMIT 48) ORDER BY i.ordinal DESC`
+    : [];
+  const byRun = new Map<string, OrchestrationV2TurnItemJson[]>();
+  for (const row of rows) {
+    const result = decode(row.payload_json);
+    if (result._tag !== "Some") continue;
+    const group = byRun.get(row.run_id) ?? [];
+    group.push(result.value);
+    byRun.set(row.run_id, group);
+  }
+  return items.map((item, index) => {
+    const context = byIndex.get(index);
+    if (!context) return item;
+    const run = context.run_id;
+    let visuals: ReturnType<typeof turnVisuals> = { media: [], diffSummary: undefined };
+    if (run && hasVisuals(item)) {
+      visuals = visualsByRun.get(run) ?? turnVisuals(byRun.get(run) ?? [], context.root);
+      visualsByRun.set(run, visuals);
+    }
+    const diffSummary =
+      context.additions !== null && context.deletions !== null
+        ? {
+            files: [],
+            totalFiles: context.files ?? 0,
+            totalAdditions: context.additions,
+            totalDeletions: context.deletions,
+          }
+        : visuals.diffSummary;
+    const category = item.visualCategory ?? "question";
+    return {
+      ...item,
+      meta: {
+        projectName: context.title ?? item.projectId,
+        ...(context.branch ? { branch: context.branch } : {}),
+        providerDriver: context.provider,
+        waitingSinceMs: Date.parse(item.createdAt) || 0,
+      },
+      visualCategory:
+        category !== "question"
+          ? category
+          : visuals.media.length
+            ? "ui"
+            : diffSummary
+              ? "code"
+              : "question",
+      media: visuals.media,
+      ...(diffSummary ? { diffSummary } : {}),
+    } satisfies MatterDecision;
+  });
 });

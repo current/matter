@@ -15,6 +15,7 @@ import { parse } from "tldts";
 
 import { parseCredentialDestination } from "./mcpUpstreamDestination.ts";
 
+const MAX_CACHED_ICONS = 128;
 /** Kept small: every icon travels with each listing. */
 const MAX_ICON_BYTES = 24 * 1024;
 const MAX_REDIRECTS = 2;
@@ -201,13 +202,17 @@ const make = Effect.gen(function* () {
       cached !== undefined &&
       now - cached.at < (cached.icon === undefined ? MISSING_TTL_MS : FOUND_TTL_MS)
     ) {
+      cache.delete(key);
+      cache.set(key, cached);
       return cached.icon;
     }
     // Only addresses T3 would contact for the server itself.
     const destination = parseCredentialDestination(url);
     if (destination === undefined) return undefined;
     const icon = yield* lookUp(destination, headers);
+    cache.delete(key);
     cache.set(key, { at: now, icon });
+    if (cache.size > MAX_CACHED_ICONS) cache.delete(cache.keys().next().value!);
     return icon;
   });
 

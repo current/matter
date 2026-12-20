@@ -17,6 +17,8 @@ import {
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Sqlite from "../persistence/Sqlite.ts";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -110,7 +112,9 @@ function makeTestHarness(options: {
     models: [{ slug: "claude-sonnet-4-6", name: "Claude Sonnet 4.6" }],
   } as unknown as ServerProvider;
 
+  const stops: string[] = [];
   const layer = VoiceAssistantService.layer.pipe(
+    Layer.provideMerge(Sqlite.layerMemory),
     Layer.provide(
       ServerSettings.layerTest({
         defaultModelSelection: {
@@ -237,6 +241,10 @@ function makeTestHarness(options: {
     ),
     Layer.provide(
       Layer.succeed(ThreadManagementService.ThreadManagementService, {
+        interruptThread: ({ commandId }: { commandId: string }) => {
+          stops.push(commandId);
+          return Effect.succeed({ type: "interrupt_requested" });
+        },
         dispatch: (command: OrchestrationV2ServerCommand) => {
           dispatchedCommands.push(command);
           if (options.onDispatch) {
@@ -310,13 +318,52 @@ function makeTestHarness(options: {
     Layer.provide(NodeServices.layer),
   );
 
-  return { layer, llmPrompts, launchedInputs, createdNames, dispatchedCommands };
+  return { layer, stops, llmPrompts, launchedInputs, createdNames, dispatchedCommands };
 }
 
 // Read once outside Effect code: a developer key in the shell changes the expected error.
 const DEEPGRAM_ENV_KEY = process.env.DEEPGRAM_API_KEY?.trim();
 
 describe("VoiceAssistantService", () => {
+  it.effect(
+    "reads only the voice run, scopes requests and answers, and retries stops by run across calls",
+    () => {
+      const { layer, stops } = makeTestHarness({});
+      return Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const work = (yield* VoiceAssistantService.VoiceAssistantService).runtime.work!;
+        const event = {
+          type: "work",
+          taskId: "delegate-1",
+          turnId: 1,
+          environmentId: LOCAL_ENV_ID,
+          threadId: "chat",
+          runId: "one",
+          status: "running",
+          summary: "",
+          revision: 1,
+        } as const;
+        yield* sql`INSERT INTO orchestration_v2_projection_threads(thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
+        VALUES ('chat','project','A','codex','default','default','1','1','{}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,payload_json)
+        VALUES ('one','chat',1,'codex','waiting','1','{"rootNodeId":"root"}'), ('two','chat',2,'codex','running','2','{"rootNodeId":"other"}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests(runtime_request_id,thread_id,node_id,kind,status,created_at,payload_json)
+        VALUES ('ask','chat','root','user_input','pending','1','{}')`;
+        assert.deepEqual(yield* work(event, false), { status: "needsInput", requestId: "ask" });
+        assert.deepEqual(yield* work({ ...event, runId: "two" }, false), { status: "running" });
+        for (const runId of ["one", "one", "two"]) yield* work({ ...event, runId }, true);
+        assert.deepEqual(stops, ["voice-stop:one", "voice-stop:one", "voice-stop:two"]);
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE run_id='one'`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+        VALUES ('a','chat','one','assistant',0,'2','2','{"text":"done"}'), ('b','chat','two','assistant',0,'3','3','{"text":"unrelated"}')`;
+        assert.deepEqual(yield* work(event, false), {
+          status: "completed",
+          summary: "done",
+          isAnswer: true,
+        });
+      }).pipe(Effect.provide(layer));
+    },
+  );
   it.effect("chains create_project into multiple launch_thread actions in one turn", () =>
     Effect.gen(function* () {
       const createdProjectId = ProjectId.make("project-placket-new");

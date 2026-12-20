@@ -1,4 +1,11 @@
-import type { MatterSessionPrewarmInput, ThreadId } from "@t3tools/contracts";
+import {
+  ProviderSessionId,
+  ProviderThreadId,
+  type MatterSessionPrewarmInput,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { readOnly } from "@t3tools/shared/nodeSqliteClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
@@ -30,6 +37,7 @@ export class SessionPrewarm extends Context.Service<
 >()("t3/matter/warmSessions/SessionPrewarm") {}
 
 const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
   const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
   const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
@@ -41,16 +49,40 @@ const make = Effect.gen(function* () {
 
   const warm = Effect.fn("SessionPrewarm.warm")(function* (request: MatterSessionPrewarmInput) {
     const threadId = request.threadId;
-    const records = yield* projectionStore.getThreadRecords(threadId, [
-      "runs",
-      "providerThreads",
-      "providerSessions",
-      "providerTurns",
-    ]);
+    const [binding] = yield* sql<{ provider_thread_id: string; provider_session_id: string }>`
+      SELECT p.provider_thread_id,p.provider_session_id FROM orchestration_v2_projection_threads t
+      JOIN orchestration_v2_projection_provider_threads p ON p.provider_thread_id=t.active_provider_thread_id
+      WHERE t.thread_id=${threadId} AND t.deleted_at IS NULL AND t.archived_at IS NULL
+        AND p.provider_session_id IS NOT NULL`.pipe(readOnly);
+    if (
+      !binding ||
+      (yield* providerSessions.isLive(ProviderSessionId.make(binding.provider_session_id)))
+    )
+      return;
+    const records = yield* projectionStore.getThreadRecords(
+      threadId,
+      ["providerThreads", "providerSessions"],
+      { providerThreadIds: [ProviderThreadId.make(binding.provider_thread_id)] },
+    );
+    const [history] = yield* sql<{
+      working: number;
+      latestStatus: string | null;
+      turnCount: number;
+      openTurn: number;
+    }>`
+      SELECT EXISTS(SELECT 1 FROM orchestration_v2_projection_runs WHERE thread_id=${threadId}
+        AND status IN ('preparing','queued','starting','running','waiting')) working,
+        (SELECT status FROM orchestration_v2_projection_runs WHERE thread_id=${threadId} ORDER BY ordinal DESC LIMIT 1) latestStatus,
+        count(*) turnCount, COALESCE(max(status IN ('pending','running')),0) openTurn
+        FROM orchestration_v2_projection_provider_turns
+        WHERE provider_thread_id=${binding.provider_thread_id} AND thread_id=${threadId}`.pipe(
+      readOnly,
+    );
+    if (!history) return;
     const providers = yield* providerRegistry.getProviders;
     const nowMs = yield* Clock.currentTimeMillis;
     const plan = planPrewarm({
-      records,
+      records: { ...records, ...history },
       request,
       accountUsable: (selection) => {
         const provider = providers.find(
@@ -65,7 +97,7 @@ const make = Effect.gen(function* () {
       },
     });
     if (plan.kind === "skip") return;
-    // A live session is warm already, or a turn is using it.
+    // Another request may have opened the session during the cold checks.
     if (yield* providerSessions.isLive(plan.providerSessionId)) return;
     const thread = { ...records.thread, interactionMode: plan.interactionMode };
     const policy = yield* runtimePolicy.resolve({ thread, modelSelection: plan.modelSelection });

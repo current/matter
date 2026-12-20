@@ -306,6 +306,7 @@ export const make = Effect.gen(function* () {
                 cause: Cause.pretty(result.cause),
               });
             }
+            if (input.skipped.size > 256) input.skipped.delete(input.skipped.keys().next().value!);
             return;
           }
           if (yield* compactions.finish(source, result.value, owner)) {
@@ -457,6 +458,9 @@ export const make = Effect.gen(function* () {
       if (event.type !== "provider-turn.updated") return;
       if (event.payload.status !== "running") {
         compacted.delete(event.payload.id);
+        const { providerThreadId, runAttemptId } = event.payload;
+        if (skipped.get(providerThreadId)?.attempt === runAttemptId)
+          skipped.delete(providerThreadId);
         return;
       }
       if (

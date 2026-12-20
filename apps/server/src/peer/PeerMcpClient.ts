@@ -11,7 +11,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as HttpBody from "effect/http/HttpBody";
@@ -159,7 +158,7 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   // One MCP session per peer and address, reused across calls. The peer keeps
   // sessions in memory, so a restart there answers 404 and we start a new one.
-  const sessions = yield* Ref.make<ReadonlyMap<string, string>>(new Map());
+  const sessions = new Map<EnvironmentId, { url: string; id?: string }>();
 
   const post = (url: string, token: string, body: unknown, headers: Record<string, string>) =>
     httpClient.execute(
@@ -275,7 +274,13 @@ const make = Effect.gen(function* () {
           `${PeerLinks.LINK_CLIENT_NAME_PREFIX}${(yield* environment.getDescriptor).label}`.toWellFormed(),
         ),
       };
-      const sessionKey = `${input.environmentId} ${resolved.url}`;
+      const cached = sessions.get(input.environmentId);
+      // A late handshake on a retired route can only update its own entry.
+      const route: { url: string; id?: string } =
+        cached?.url === resolved.url ? cached : { url: resolved.url };
+      sessions.delete(input.environmentId);
+      sessions.set(input.environmentId, route);
+      if (sessions.size > 128) sessions.delete(sessions.keys().next().value!);
       const callOnce = (sessionId: string) =>
         post(
           resolved.url,
@@ -297,16 +302,12 @@ const make = Effect.gen(function* () {
             "mcp-protocol-version": PROTOCOL_VERSION,
           },
         );
-      const existing = (yield* Ref.get(sessions)).get(sessionKey);
-      const sessionId = existing ?? (yield* openSession(resolved, limitHeader));
-      // The initialized session outlives a tool request, including a long wait or cancellation.
-      if (existing === undefined) {
-        yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, sessionId));
-      }
+      const sessionId = route.id ?? (yield* openSession(resolved, limitHeader));
+      route.id = sessionId;
       let response = yield* callOnce(sessionId);
       if (response.status === 404) {
         const renewed = yield* openSession(resolved, limitHeader);
-        yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, renewed));
+        route.id = renewed;
         response = yield* callOnce(renewed);
       }
       if (response.status === 401) {

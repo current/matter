@@ -1320,6 +1320,62 @@ describe("voice transport", () => {
     assert.instanceOf(out.take(), Uint8Array);
     assert.isUndefined(out.take());
   });
+  const receipt = {
+    taskId: "delegate-1",
+    runId: "one",
+    turnId: 1,
+    threadId: "first",
+    environmentId: "mac",
+  };
+  it("recovers a launch that settles after the last socket finished", () => {
+    const leases = new VoiceLeases();
+    const first = leases.open("mac", "owner", "thread", 0)!;
+    const release = first.work.reserve()!;
+    leases.finish(first);
+    release();
+    first.work.track(receipt, 1);
+    const next = leases.open("mac", "owner", "thread", 2)!;
+    assert.equal(next.work.outstanding()[0]?.runId, "one");
+    assert.equal(next.turnId, 1);
+  });
+  it("shares launch capacity and distinct tasks across overlapping calls and late receipts", () => {
+    const leases = new VoiceLeases();
+    const open = () => leases.open("mac", "owner", "thread", 0)!;
+    const a = open(),
+      b = open();
+    const release = a.work.reserve()!;
+    b.work.track(receipt, 0);
+    leases.finish(a);
+    release();
+    a.work.track({ ...receipt, runId: "two", threadId: "second" }, 1);
+    b.work.track({ ...receipt, taskId: "duplicate" }, 2);
+    leases.finish(b);
+    const c = open();
+    const events = c.work.outstanding();
+    assert.deepEqual(
+      events.map((event) => event.runId),
+      ["one", "two"],
+    );
+    assert.equal(new Set(events.map((event) => event.taskId)).size, 2);
+    const d = open();
+    assert.isFunction(c.work.reserve());
+    assert.isFunction(d.work.reserve());
+    assert.isNull(c.work.reserve());
+  });
+  it("backs off unchanged requests and resumes polling after input", async () => {
+    const work = new VoiceWork();
+    work.track(receipt, 0);
+    let reads = 0;
+    for (let i = 1; i <= 60; i++)
+      await work.refresh(i * 1000, async () => {
+        reads++;
+        return { status: "needsInput", requestId: "ask" };
+      });
+    assert.isAtMost(reads, 10);
+    await work.refresh(70000, async () => ({ status: "running" }));
+    await work.refresh(71000, async () => ({ status: "completed" }));
+    assert.isEmpty(work.outstanding());
+  });
   it("consumes one owner-bound lease exactly once within thirty seconds", () => {
     vi.useFakeTimers();
     try {

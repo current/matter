@@ -4,8 +4,6 @@ import type {
   OrchestrationV2AppThread,
   OrchestrationV2ProviderSession,
   OrchestrationV2ProviderThread,
-  OrchestrationV2ProviderTurn,
-  OrchestrationV2Run,
   ProviderDriverKind,
   ProviderInteractionMode,
   ProviderSessionId,
@@ -13,16 +11,8 @@ import type {
 
 import { WARM_DRIVERS } from "./warmSessionPolicy.ts";
 
-const WORKING_RUN_STATUSES: ReadonlySet<string> = new Set([
-  "preparing",
-  "queued",
-  "starting",
-  "running",
-  "waiting",
-]);
 // Turn start recovers these with a fresh session or an abandoned-turn repair; a prewarm must not.
 const RECOVERING_RUN_STATUSES: ReadonlySet<string> = new Set(["failed", "interrupted"]);
-const OPEN_TURN_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
 
 type PrewarmProviderThread = Pick<
   OrchestrationV2ProviderThread,
@@ -42,12 +32,12 @@ export interface PrewarmRecords<
     OrchestrationV2AppThread,
     "archivedAt" | "deletedAt" | "activeProviderThreadId" | "modelSelection" | "interactionMode"
   >;
-  readonly runs: ReadonlyArray<Pick<OrchestrationV2Run, "status" | "ordinal">>;
+  readonly working: number;
+  readonly latestStatus: string | null;
   readonly providerThreads: ReadonlyArray<PT>;
   readonly providerSessions: ReadonlyArray<S>;
-  readonly providerTurns: ReadonlyArray<
-    Pick<OrchestrationV2ProviderTurn, "providerThreadId" | "status">
-  >;
+  readonly turnCount: number;
+  readonly openTurn: number;
 }
 
 export type PrewarmPlan<PT, S> =
@@ -79,12 +69,8 @@ export function planPrewarm<
   const { records, request } = input;
   const { thread } = records;
   if (thread.archivedAt !== null || thread.deletedAt !== null) return skip("archived");
-  if (records.runs.some((run) => WORKING_RUN_STATUSES.has(run.status))) return skip("working");
-  const lastRun = records.runs.reduce<(typeof records.runs)[number] | undefined>(
-    (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
-    undefined,
-  );
-  if (lastRun !== undefined && RECOVERING_RUN_STATUSES.has(lastRun.status)) {
+  if (records.working) return skip("working");
+  if (records.latestStatus && RECOVERING_RUN_STATUSES.has(records.latestStatus)) {
     return skip("last-run-recovers");
   }
   const providerThread = records.providerThreads.find(
@@ -109,11 +95,8 @@ export function planPrewarm<
   const modelSelection = request.modelSelection ?? thread.modelSelection;
   if (modelSelection.instanceId !== providerThread.providerInstanceId) return skip("other-account");
   if (!input.accountUsable(modelSelection)) return skip("account-unusable");
-  const providerTurns = records.providerTurns.filter(
-    (turn) => turn.providerThreadId === providerThread.id,
-  );
-  if (providerTurns.length === 0) return skip("no-turns");
-  if (providerTurns.some((turn) => OPEN_TURN_STATUSES.has(turn.status))) {
+  if (records.turnCount === 0) return skip("no-turns");
+  if (records.openTurn) {
     return skip("abandoned-turn");
   }
   return {
@@ -127,6 +110,6 @@ export function planPrewarm<
     resumeFromSession: records.providerSessions.find(
       (session) => session.id === providerThread.providerSessionId,
     ),
-    providerTurnCount: providerTurns.length,
+    providerTurnCount: records.turnCount,
   };
 }

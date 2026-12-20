@@ -4,7 +4,8 @@ import * as NodeHttp from "node:http";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { FetchHttpClient } from "effect/http";
+import * as TestClock from "effect/testing/TestClock";
+import { HttpClient, HttpClientResponse, FetchHttpClient } from "effect/http";
 
 import * as McpServerIcons from "./McpServerIcons.ts";
 import { faviconCandidates, redirectAllowed } from "./McpServerIcons.ts";
@@ -49,6 +50,40 @@ it("follows a redirect only within the same origin", () => {
   // Another site's name could resolve to a private address.
   assert.isFalse(redirectAllowed(remote, new URL("https://cdn.example.net/icon.png")));
   assert.isFalse(redirectAllowed(remote, new URL("https://127.0.0.1/admin")));
+});
+
+it.effect("expires missing icons sooner and bounds retained addresses", () => {
+  let requests = 0;
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      requests++;
+      const missing = request.url.includes("localhost:3001");
+      return HttpClientResponse.fromWeb(
+        request,
+        new Response("ico", {
+          status: missing ? 404 : 200,
+          headers: { "content-type": "image/x-icon" },
+        }),
+      );
+    }),
+  );
+  return Effect.gen(function* () {
+    const icons = yield* McpServerIcons.McpServerIcons;
+    const lookup = (port: number) => icons.iconFor(`http://localhost:${port}/mcp`);
+    yield* lookup(3000);
+    yield* lookup(3001);
+    yield* TestClock.adjust("10 minutes");
+    yield* lookup(3000);
+    yield* lookup(3001);
+    assert.equal(requests, 3);
+    for (let port = 3002; port < 3130; port++) yield* lookup(port);
+    yield* lookup(3000);
+    assert.equal(requests, 132);
+  }).pipe(
+    Effect.provide(
+      McpServerIcons.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http))),
+    ),
+  );
 });
 
 const PIXEL =

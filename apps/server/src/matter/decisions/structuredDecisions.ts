@@ -5,8 +5,8 @@ import {
   OrchestrationV2TurnItemJson,
   RuntimeRequestId,
   PlanId,
-  ThreadId,
   type MatterDecision,
+  OrchestrationV2AppThreadJson,
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -143,14 +143,44 @@ export const structuredQuery = (sql: SqlClient.SqlClient) => sql<Row>`
  WHERE t.archived_at IS NULL AND t.deleted_at IS NULL AND r.status='failed'
  AND r.completed_at>COALESCE(json_extract(t.payload_json,'$.lastVisitedAt'),'')`;
 
+const decodeThread = Schema.decodeUnknownOption(
+  Schema.fromJsonString(OrchestrationV2AppThreadJson),
+);
+const encodeIds = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.String)));
+const decisionThreads = Effect.fn("DecisionInbox.threads")(function* (
+  sql: SqlClient.SqlClient,
+  ids: readonly string[],
+) {
+  const threads = new Map<string, OrchestrationV2AppThread>();
+  if (!ids.length) return threads;
+  const rows = yield* sql<{
+    payload_json: string;
+  }>`SELECT payload_json FROM orchestration_v2_projection_threads
+    WHERE thread_id IN (SELECT value FROM json_each(${encodeIds([...new Set(ids)])}))`;
+  for (const row of rows) {
+    const result = decodeThread(row.payload_json);
+    if (result._tag === "Some") threads.set(result.value.id, result.value);
+  }
+  return threads;
+});
+
 export const structuredDecisions = Effect.fn("DecisionInbox.structured")(function* (
   sql: SqlClient.SqlClient,
-  find: (id: ThreadId) => Effect.Effect<OrchestrationV2AppThread | null>,
+  find: (ids: readonly string[]) => ReturnType<typeof decisionThreads> = (ids) =>
+    decisionThreads(sql, ids),
 ) {
   const rows = yield* structuredQuery(sql).pipe(NodeSqliteClient.readOnly);
+  const threads = yield* find(rows.map((row) => row.thread_id));
+  const parents = yield* find(
+    [...threads.values()].flatMap(({ lineage }) =>
+      isListedThreadLineage(lineage) || threads.has(lineage.rootThreadId)
+        ? []
+        : [lineage.rootThreadId],
+    ),
+  );
   const result: MatterDecision[] = [];
   for (const row of rows) {
-    const thread = yield* find(ThreadId.make(row.thread_id));
+    const thread = threads.get(row.thread_id);
     if (
       !thread ||
       thread.deletedAt ||
@@ -168,7 +198,8 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
         !["preparing", "starting", "running", "waiting"].includes(row.run_status)
       )
         continue;
-      const parent = yield* find(thread.lineage.rootThreadId);
+      const parent =
+        threads.get(thread.lineage.rootThreadId) ?? parents.get(thread.lineage.rootThreadId);
       if (!parent || parent.archivedAt || parent.deletedAt || parent.settledOverride === "settled")
         continue;
     }

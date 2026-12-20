@@ -180,7 +180,9 @@ it.effect("isolates threads, snapshots, PDF revisions and trash", () =>
     expect(yield* Effect.promise(() => trash.json())).toMatchObject({
       artifacts: [{ id: doc.id, version: 2 }],
     });
+    expect((yield* request(path + "?purge=true&version=1", "DELETE")).status).toBe(409);
     expect((yield* artifact(yield* request(path + "/restore", "POST"))).version).toBe(2);
+    expect((yield* artifact(yield* request(path + "?version=1"))).content).toBe(first.content);
     expect((yield* open()).status).toBe(404);
     yield* request(path, "DELETE");
     expect((yield* request(path + "?purge=true", "DELETE")).status).toBe(200);

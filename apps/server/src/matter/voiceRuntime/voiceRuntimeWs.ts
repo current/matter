@@ -457,7 +457,7 @@ export function makeVoiceRuntimeRoute(
                         mode: voice.processingActive && voice.bargeIn ? voice.mode : "takeTurns",
                       },
                     });
-                    lease.work.attach(send);
+                    lease.unsubscribe = lease.work.attach(send);
                   } else send(message);
                 },
                 sendAudio: (turnId, pcm) => {

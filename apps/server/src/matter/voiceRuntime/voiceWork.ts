@@ -69,13 +69,13 @@ export function formatVoiceAnswerForSpeech(
   return `${punctuated} ${REST_IN_CHAT}`;
 }
 
-type Job = { event: MatterVoiceWork; next: number; busy: boolean };
+type Job = { event: MatterVoiceWork; next: number; busy: boolean; pollAfter: number };
 type QueuedSpeech = { readonly event: MatterVoiceWork; readonly kind: "answer" | "status" };
 
 export class VoiceWork {
   private launching = 0;
-  reserve() {
-    if (!this.canStart()) return null;
+  reserve(threadId?: string) {
+    if (!this.canStart(threadId)) return null;
     this.launching++;
     return () => {
       this.launching--;
@@ -84,18 +84,24 @@ export class VoiceWork {
   private readonly jobs = new Map<string, Job>();
   private readonly stopping = new Set<string>();
   private readonly speech = new Map<string, QueuedSpeech>();
-  private emit: (event: MatterVoiceWork) => void = () => undefined;
+  private readonly listeners = new Set<(event: MatterVoiceWork) => void>();
+  private emit(event: MatterVoiceWork) {
+    for (const send of this.listeners) send(event);
+  }
   outstanding() {
     return [...this.jobs.values()]
       .filter((job) => !terminal(job.event.status))
       .map((job) => job.event);
   }
-  recover(events: readonly MatterVoiceWork[]) {
-    for (const event of events) this.jobs.set(event.taskId, { event, next: 0, busy: false });
+  retire() {
+    for (const [id, job] of this.jobs) if (terminal(job.event.status)) this.jobs.delete(id);
+    this.speech.clear();
+    return this.launching > 0 || this.jobs.size > 0;
   }
   attach(send: (event: MatterVoiceWork) => void) {
-    this.emit = send;
+    this.listeners.add(send);
     for (const { event } of this.jobs.values()) send(event);
+    return () => this.listeners.delete(send);
   }
   dependsOn(threadId: string) {
     return [...this.jobs.values()].some(
@@ -110,16 +116,19 @@ export class VoiceWork {
   }
   track(receipt: Receipt, now: number, queued = false) {
     if (
-      this.jobs.has(receipt.taskId) ||
+      this.outstanding().length >= 4 ||
       [...this.jobs.values()].some(
         ({ event }) =>
           event.runId === receipt.runId && event.environmentId === receipt.environmentId,
       )
     )
       return;
+    let taskId = receipt.taskId;
+    for (let suffix = 2; this.jobs.has(taskId); suffix++) taskId = `${receipt.taskId}-${suffix}`;
     const status = queued ? "queued" : "running";
     const event: MatterVoiceWork = {
       ...receipt,
+      taskId,
       type: "work",
       status,
       summary: lines[status],
@@ -134,7 +143,7 @@ export class VoiceWork {
         }
       }
     }
-    this.jobs.set(event.taskId, { event, next: now + 8000, busy: false });
+    this.jobs.set(event.taskId, { event, next: now + 8000, busy: false, pollAfter: 0 });
     this.emit(event);
   }
   private update(job: Job, snapshot: WorkSnapshot, now: number) {
@@ -143,6 +152,7 @@ export class VoiceWork {
     if (terminal(previous.status)) return;
     if (previous.status === "cancelling" && !terminal(status)) return;
     const changed = previous.status !== status || previous.requestId !== requestId;
+    job.pollAfter = !changed && status === "needsInput" ? now + 8000 : 0;
     if (!changed && (now < job.next || status === "needsInput")) return;
     let summary: string;
     let kind: "answer" | "status" = "status";
@@ -174,7 +184,7 @@ export class VoiceWork {
   async refresh(now: number, read: (event: MatterVoiceWork) => Promise<WorkSnapshot | null>) {
     await Promise.all(
       [...this.jobs.values()].map(async (job) => {
-        if (job.busy || terminal(job.event.status)) return;
+        if (job.busy || now < job.pollAfter || terminal(job.event.status)) return;
         job.busy = true;
         const previous = job.event;
         try {

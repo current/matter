@@ -129,6 +129,7 @@ const deliveries = [
   "user steering",
   "user queue",
   "promoted queue",
+  "edited queue",
 ] as const;
 
 it.effect.each(deliveries)(
@@ -140,6 +141,8 @@ it.effect.each(deliveries)(
       const offers: SDKUserMessage[] = [];
       const nativeQueue: SDKUserMessage[] = [];
       const questions: string[] = [];
+      const asking = yield* Deferred.make<void>();
+      const lateAnswer = yield* Deferred.make<string>();
       // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- The fake SDK interrupts its batch independently of the test fiber.
       const batchAbort = new AbortController();
       const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
@@ -171,10 +174,14 @@ it.effect.each(deliveries)(
               renameSession: () => Effect.void,
               backgroundTasks: () => Effect.succeed(false),
               askSideQuestion: (question) =>
-                Effect.sync(() => {
-                  questions.push(question);
-                  return "The build is still running.";
-                }),
+                question.includes("Obsolete question")
+                  ? Deferred.succeed(asking, undefined).pipe(
+                      Effect.andThen(Deferred.await(lateAnswer)),
+                    )
+                  : Effect.sync(() => {
+                      questions.push(question);
+                      return "The build is still running.";
+                    }),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unexpected MCP resource read"),
               callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -343,6 +350,28 @@ it.effect.each(deliveries)(
             creationSource: "web",
           });
         } else {
+          if (delivery === "user queue") {
+            yield* orchestrator.dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make("queue-cancel"),
+              threadId,
+              messageId: MessageId.make("cancelled"),
+              text: "Obsolete question",
+              attachments: [],
+              dispatchMode: { type: "queue_after_active" },
+              createdBy: "user",
+              creationSource: "web",
+            });
+            yield* Deferred.await(asking);
+            const queued = (yield* orchestrator.getThreadProjection(threadId)).runs[1]!;
+            yield* orchestrator.dispatch({
+              type: "queued-run.cancel",
+              commandId: CommandId.make("cancel"),
+              threadId,
+              runId: queued.id,
+            });
+            yield* Deferred.succeed(lateAnswer, "Obsolete answer");
+          }
           const answered = yield* watch(
             (event) =>
               event.type === "turn-item.updated" &&
@@ -354,15 +383,26 @@ it.effect.each(deliveries)(
             commandId: CommandId.make("queue"),
             threadId,
             messageId,
-            text: "Change direction now.",
+            text: delivery === "edited queue" ? "Obsolete question" : "Change direction now.",
             attachments: [],
             dispatchMode: { type: "queue_after_active" },
             createdBy: "user",
             creationSource: "mobile",
           });
-          yield* Fiber.join(answered);
+          if (delivery === "edited queue") {
+            yield* Deferred.await(asking);
+            const queued = (yield* orchestrator.getThreadProjection(threadId)).runs[1]!;
+            yield* orchestrator.dispatch({
+              type: "queued-run.edit",
+              commandId: CommandId.make("edit"),
+              threadId,
+              runId: queued.id,
+              text: "Change direction now.",
+            });
+            yield* Deferred.succeed(lateAnswer, "Obsolete answer");
+          } else yield* Fiber.join(answered);
           assert.lengthOf(offers, 1);
-          if (delivery === "promoted queue") {
+          if (delivery === "promoted queue" || delivery === "edited queue") {
             const queuedRun = (yield* orchestrator.getThreadProjection(threadId)).runs[1]!;
             yield* orchestrator.dispatch({
               type: "queued-message.promote-to-steer",
@@ -371,6 +411,10 @@ it.effect.each(deliveries)(
               queuedRunId: queuedRun.id,
               targetRunId: parent.id,
             });
+            if (delivery === "edited queue") {
+              yield* worker.drain();
+              yield* Fiber.join(answered);
+            }
             const promoted = yield* orchestrator.getThreadProjection(threadId);
             assert.equal(promoted.runs.find((run) => run.id === queuedRun.id)?.status, "cancelled");
             assert.equal(
@@ -410,7 +454,7 @@ it.effect.each(deliveries)(
         yield* orchestrator.resumeQueuedRuns;
         yield* worker.drain();
         if (queuesBehindActiveTurn) {
-          const queued = (yield* orchestrator.getThreadProjection(threadId)).runs[1]!;
+          const queued = (yield* orchestrator.getThreadProjection(threadId)).runs.at(-1)!;
           const noticeFinished = yield* watch(
             (event) =>
               event.type === "run.updated" &&
@@ -422,6 +466,11 @@ it.effect.each(deliveries)(
           yield* worker.drain();
         }
         const after = yield* orchestrator.getThreadProjection(threadId);
+        assert.isFalse(
+          after.turnItems.some(
+            (item) => item.type === "assistant_message" && item.text.includes("Obsolete answer"),
+          ),
+        );
         const reads = after.turnItems.filter((item) =>
           statusIds.includes(item.nativeItemRef?.nativeId ?? ""),
         );
@@ -453,7 +502,7 @@ it.effect.each(deliveries)(
           );
           assert.equal(after.subagents[0]?.completionDelivery?.state, "delivered");
         } else if (queuesBehindActiveTurn) {
-          assert.lengthOf(after.runs, 2);
+          assert.lengthOf(after.runs, delivery === "user queue" ? 3 : 2);
           assert.equal(
             after.messages.filter((message) => message.scheduledTaskId !== undefined).length,
             delivery === "scheduled message" ? 1 : 0,
@@ -1555,15 +1604,16 @@ it.effect.each([
         yield* worker.drain();
       });
       yield* detach(first, "detach-first");
-      if (metadataOnly) {
-        const transcriptDir = path.join(configDir, "projects", "test-project");
-        yield* fs.makeDirectory(transcriptDir, { recursive: true });
-        yield* fs.writeFileString(
-          path.join(transcriptDir, "lost-session-1.jsonl"),
-          '{"type":"custom-title","customTitle":"Orchard discussion"}\n',
-        );
-        historyUnavailable = true;
-      }
+      // A missing file short-circuits resume before the fake SDK can reject the conversation.
+      const transcriptDir = path.join(configDir, "projects", "test-project");
+      yield* fs.makeDirectory(transcriptDir, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(transcriptDir, "lost-session-1.jsonl"),
+        metadataOnly
+          ? '{"type":"custom-title","customTitle":"Orchard discussion"}\n'
+          : '{"type":"user","message":{"content":"Remember the discussion about the orchard."}}\n',
+      );
+      historyUnavailable = metadataOnly;
       const second = yield* send(2, "Continue the discussion.");
       if (!recoveredOnSecond) {
         assert.equal(second.runs[1]?.status, "failed");

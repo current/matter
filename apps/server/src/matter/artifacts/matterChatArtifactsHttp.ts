@@ -228,7 +228,7 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const v = yield* version;
           if (v === null) return INVALID_REQUEST;
-          if ((yield* readQuery).get("purge") === "true") yield* artifacts.purge(t, id);
+          if ((yield* readQuery).get("purge") === "true") yield* artifacts.purge(t, id, v);
           else yield* artifacts.trash(t, id, v);
           return json({ ok: true });
         }),

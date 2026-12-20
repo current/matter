@@ -42,6 +42,7 @@ type Lease = {
   key: MatterVoiceResume;
   scope: string;
   work: VoiceWork;
+  unsubscribe?: () => void;
   history: import("./voiceLlm.ts").VoiceLlmMessage[];
   recoveryKey: string;
   muted: boolean;
@@ -49,7 +50,8 @@ type Lease = {
   lastActivity: number;
 };
 export class VoiceLeases {
-  private readonly unfinished = new Map<string, ReturnType<VoiceWork["outstanding"]>>();
+  private readonly active = new Map<string, { work: VoiceWork; calls: number }>();
+  private readonly unfinished = new Map<string, VoiceWork>();
   private readonly detached = new Map<
     string,
     { lease: Lease; expires: number; timer: ReturnType<typeof setTimeout> }
@@ -64,9 +66,14 @@ export class VoiceLeases {
   ): Lease | null {
     if (!resume) {
       const recoveryKey = JSON.stringify([environmentId, ownerId, scope]);
-      const work = new VoiceWork();
-      const outstanding = this.unfinished.get(recoveryKey) ?? [];
-      work.recover(outstanding);
+      // Keep the work object alive through launch receipts that arrive after the socket closes.
+      const entry = this.active.get(recoveryKey) ?? {
+        work: this.unfinished.get(recoveryKey) ?? new VoiceWork(),
+        calls: 0,
+      };
+      entry.calls++;
+      this.active.set(recoveryKey, entry);
+      const { work } = entry;
       this.unfinished.delete(recoveryKey);
       return {
         recoveryKey,
@@ -84,7 +91,7 @@ export class VoiceLeases {
         scope,
         work,
         muted: false,
-        turnId: Math.max(0, ...outstanding.map((event) => event.turnId)),
+        turnId: Math.max(0, ...work.outstanding().map((event) => event.turnId)),
         lastActivity: now,
       };
     }
@@ -111,14 +118,17 @@ export class VoiceLeases {
     return lease;
   }
   finish(lease: Lease) {
-    lease.work.attach(() => undefined);
-    const outstanding = lease.work.outstanding();
-    if (!outstanding.length) return;
+    lease.unsubscribe?.();
+    const entry = this.active.get(lease.recoveryKey);
+    if (!entry || entry.work !== lease.work || --entry.calls > 0) return;
+    this.active.delete(lease.recoveryKey);
+    if (!lease.work.retire()) return;
     if (this.unfinished.size >= 128) this.unfinished.delete(this.unfinished.keys().next().value!);
-    this.unfinished.set(lease.recoveryKey, outstanding);
+    this.unfinished.set(lease.recoveryKey, lease.work);
   }
   detach(lease: Lease, now: number) {
-    lease.work.attach(() => undefined);
+    lease.unsubscribe?.();
+    delete lease.unsubscribe;
     const handle = lease.key.resumeHandle;
     this.detached.set(handle, {
       lease,

@@ -219,6 +219,41 @@ it.effect("keeps the expiry the peer answers with, so a used link outlives its f
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("does not reuse a retired session when a peer returns to its earlier route", () =>
+  Effect.gen(function* () {
+    const peer = descriptorOf("environment-box", "Box");
+    const fixed = Context.get(yield* Layer.build(layerFixedPeerLink(peer)), PeerLinks.PeerLinks);
+    let url = "https://peer.example";
+    const initialized: string[] = [];
+    const http = HttpClient.make((request) =>
+      Effect.sync(() => {
+        if (!request.headers["mcp-session-id"]) initialized.push(request.url);
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response(probeResult, {
+            status: 200,
+            headers: { "mcp-session-id": String(initialized.length) },
+          }),
+        );
+      }),
+    );
+    const probe = yield* probeThrough(http, {
+      resolve: (id) => fixed.resolve(id).pipe(Effect.map((resolved) => ({ ...resolved, url }))),
+    });
+    yield* probe;
+    url = "https://replacement.example";
+    yield* probe;
+    url = "https://peer.example";
+    yield* probe;
+    yield* probe;
+    expect(initialized).toEqual([
+      "https://peer.example/mcp",
+      "https://replacement.example/mcp",
+      "https://peer.example/mcp",
+    ]);
+  }),
+);
+
 it.effect("renews a missing peer session once and reuses its replacement", () =>
   Effect.gen(function* () {
     const sessionHeaders: Array<string | undefined> = [];

@@ -742,6 +742,11 @@ export function resumeTurnInput(input: ProviderAdapterResumeTurnInput): Provider
   };
 }
 
+export interface QueuedAnswerGuard {
+  readonly isCurrent: Effect.Effect<boolean>;
+  readonly onInvalidate: (discard: () => void) => () => void;
+}
+
 export interface ProviderAdapterSteerInput {
   readonly threadId: ThreadId;
   readonly runId: RunId;
@@ -1052,7 +1057,10 @@ export interface ProviderAdapterSessionRuntime {
     input: ProviderAdapterSteerInput,
   ) => Effect.Effect<void, ProviderAdapterError>;
   /** Replies at once, beside the running turn, to a person's message queued behind it. */
-  readonly answerAside?: (input: ProviderAdapterSteerInput) => Effect.Effect<void>;
+  readonly answerAside?: (
+    input: ProviderAdapterSteerInput,
+    guard?: QueuedAnswerGuard,
+  ) => Effect.Effect<void>;
   /** Applies a thread's new selection to its running process where the provider can; otherwise it waits for the next turn. */
   readonly applyModelSelection?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;

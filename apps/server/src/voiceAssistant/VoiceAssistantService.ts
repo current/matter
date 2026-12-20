@@ -1,6 +1,8 @@
 import { makeThreadAction } from "../matter/voiceRuntime/threadAction.ts";
 import type { VoiceBotPersona } from "../matter/voiceRuntime/VoiceRuntimeSession.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
+import { readOnly } from "@t3tools/shared/nodeSqliteClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Clock from "effect/Clock";
 import {
   CommandId,
@@ -1286,6 +1288,7 @@ const make = Effect.gen(function* () {
   const projectService = yield* ProjectService.ProjectService;
   const managedProjectFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+  const sql = yield* SqlClient.SqlClient;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const git = yield* GitVcsDriver.GitVcsDriver;
@@ -3218,25 +3221,38 @@ const make = Effect.gen(function* () {
       function* (event: MatterVoiceWork, cancel: boolean) {
         if (event.environmentId !== (yield* serverEnvironment.getEnvironmentId)) return null;
         const threadId = ThreadId.make(event.threadId);
-        const projection = yield* threadManagement.getThreadProjection(threadId);
-        const run = projection.runs.find((r) => r.id === event.runId);
+        const [run] = yield* sql<{
+          project_id: string;
+          status: string;
+          request_id: string | null;
+          answer: string | null;
+        }>`SELECT t.project_id, r.status,
+          (SELECT q.runtime_request_id FROM orchestration_v2_projection_runtime_requests q
+            WHERE q.thread_id=r.thread_id AND q.status='pending'
+              AND q.node_id=json_extract(r.payload_json,'$.rootNodeId')
+            ORDER BY q.created_at, q.runtime_request_id LIMIT 1) request_id,
+          CASE WHEN r.status='completed' THEN
+            (SELECT json_extract(m.payload_json,'$.text') FROM orchestration_v2_projection_messages m
+              WHERE m.run_id=r.run_id AND m.thread_id=r.thread_id AND m.role='assistant' AND m.streaming=0
+              ORDER BY m.created_at DESC,m.message_id DESC LIMIT 1) END answer
+          FROM orchestration_v2_projection_runs r JOIN orchestration_v2_projection_threads t USING(thread_id)
+          WHERE r.thread_id=${threadId} AND r.run_id=${event.runId} AND t.deleted_at IS NULL`.pipe(
+          readOnly,
+        );
         if (!run) return null;
         const status = run.status;
         if (status === "completed") {
-          const message = projection.messages.findLast(
-            (m) => m.role === "assistant" && m.runId === run.id && !m.streaming,
-          );
-          return { status, summary: message?.text ?? "", isAnswer: true } as const;
+          return { status, summary: run.answer ?? "", isAnswer: true } as const;
         }
         if (status === "failed" || status === "rolled_back") return { status: "failed" } as const;
         if (status === "cancelled" || status === "interrupted")
           return { status: "cancelled" } as const;
         if (cancel) {
           const result = yield* threadManagement.interruptThread({
-            projectId: projection.thread.projectId,
+            projectId: ProjectId.make(run.project_id),
             threadId,
             runId: RunId.make(event.runId),
-            commandId: CommandId.make("voice-stop:" + event.taskId),
+            commandId: CommandId.make("voice-stop:" + event.runId),
           });
           if (result.type === "already_terminal") {
             return {
@@ -3250,10 +3266,7 @@ const make = Effect.gen(function* () {
           }
           return { status: "cancelling" } as const;
         }
-        const card = projection.runtimeRequests.find(
-          (r) => r.status === "pending" && r.nodeId === run.rootNodeId,
-        );
-        if (card) return { status: "needsInput", requestId: card.id } as const;
+        if (run.request_id) return { status: "needsInput", requestId: run.request_id } as const;
         return { status: status === "queued" ? "queued" : "running" } as const;
       },
       Effect.orElseSucceed(() => null),

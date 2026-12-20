@@ -568,7 +568,18 @@ const make = Effect.gen(function* () {
   const changesPubSub = yield* PubSub.unbounded<SessionCredentialChange>();
   // Newest session per DPoP key. A live socket moves to it at expiry, so a
   // client that renews its short-lived token keeps its socket.
-  const latestSessionByProofKey = new Map<string, AuthSessionId>();
+  const latestSessionByProofKey = new Map<
+    string,
+    { sessionId: AuthSessionId; expiresAt: number }
+  >();
+  const retireSession = (sessionId: AuthSessionId) => {
+    for (const [key, session] of latestSessionByProofKey) {
+      if (session.sessionId === sessionId) {
+        latestSessionByProofKey.delete(key);
+        break;
+      }
+    }
+  };
   const cookieInput = {
     mode: serverConfig.mode,
     port: serverConfig.port,
@@ -612,10 +623,13 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.asVoid);
 
   const emitRemoved = (sessionId: AuthSessionId) =>
-    PubSub.publish(changesPubSub, {
-      type: "clientRemoved",
-      sessionId,
-    }).pipe(Effect.asVoid);
+    Effect.suspend(() => {
+      retireSession(sessionId);
+      return PubSub.publish(changesPubSub, {
+        type: "clientRemoved",
+        sessionId,
+      }).pipe(Effect.asVoid);
+    });
 
   const loadActiveSession = Effect.fn("SessionStore.loadActiveSession")(function* (
     sessionId: AuthSessionId,
@@ -783,7 +797,16 @@ const make = Effect.gen(function* () {
             })
           : authSessions.create(sessionRecord).pipe(Effect.as([] as ReadonlyArray<AuthSessionId>))
       ).pipe(Effect.mapError((cause) => new SessionCredentialIssueError({ sessionId, cause })));
-      if (claims.jkt) latestSessionByProofKey.set(claims.jkt, sessionId);
+      if (claims.jkt) {
+        // Sessions that never opened a socket have no disconnect to retire them.
+        for (const [key, session] of latestSessionByProofKey) {
+          if (session.expiresAt <= issuedAt.epochMilliseconds) latestSessionByProofKey.delete(key);
+        }
+        latestSessionByProofKey.set(claims.jkt, {
+          sessionId,
+          expiresAt: sessionExpiresAt.epochMilliseconds,
+        });
+      }
       if (replacedSessionIds.length > 0) {
         yield* Ref.update(connectedSessionsRef, (current) => {
           const next = new Map(current);
@@ -951,6 +974,9 @@ const make = Effect.gen(function* () {
             DateTime.isGreaterThan(current, now),
         );
       }
+      for (const indexed of latestSessionByProofKey.values()) {
+        if (indexed.sessionId === sessionId) indexed.expiresAt = expiresAt.epochMilliseconds;
+      }
       const session = yield* loadActiveSession(sessionId);
       if (Option.isSome(session)) yield* emitUpsert(session.value);
       return Option.some(expiresAt);
@@ -1019,6 +1045,9 @@ const make = Effect.gen(function* () {
       if (!extended) {
         return yield* new SessionTokenNotRenewableError({ sessionId: claims.sid });
       }
+      const indexed = claims.jkt && latestSessionByProofKey.get(claims.jkt);
+      if (indexed && indexed.sessionId === claims.sid)
+        indexed.expiresAt = now.epochMilliseconds + Duration.toMillis(input.renewalWindow);
       const renewedToken = yield* signClaims({
         ...claims,
         iat: now.epochMilliseconds,
@@ -1316,9 +1345,13 @@ const make = Effect.gen(function* () {
             current = latest.value;
             continue;
           }
-          const successorId =
-            renewalKey === undefined ? undefined : latestSessionByProofKey.get(renewalKey);
-          if (successorId === undefined || successorId === current.sessionId) return;
+          if (renewalKey === undefined) return;
+          const successorId = latestSessionByProofKey.get(renewalKey)?.sessionId;
+          if (successorId === undefined) return;
+          if (successorId === current.sessionId) {
+            latestSessionByProofKey.delete(renewalKey);
+            return;
+          }
           const successor = yield* readRow(successorId);
           // The socket keeps its original scopes, so the renewal must still grant all of them.
           if (

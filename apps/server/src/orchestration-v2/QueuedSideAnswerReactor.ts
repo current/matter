@@ -1,4 +1,4 @@
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import type { MessageId, OrchestrationV2DomainEvent } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -33,7 +33,14 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
 
+  const pending = new Map<MessageId, { isCurrent: Effect.Effect<boolean>; discard: () => void }>();
   const handle: QueuedSideAnswerReactor["Service"]["handle"] = Effect.fnUntraced(function* (event) {
+    if (event.type === "message.updated" || event.type === "run.updated") {
+      const id = event.type === "message.updated" ? event.payload.id : event.payload.userMessageId;
+      const entry = pending.get(id);
+      if (entry && !(yield* entry.isCurrent) && pending.get(id) === entry) entry.discard();
+      return;
+    }
     if (event.type !== "run.created" || event.payload.status !== "queued") return;
     const queued = event.payload;
     if (queued.unattended || queued.queueHeld || queued.freshContext) return;
@@ -63,19 +70,55 @@ const make = Effect.gen(function* () {
     }
     const session = yield* sessions.get(providerThread.providerSessionId);
     if (Option.isNone(session) || session.value.answerAside === undefined) return;
-    yield* session.value.answerAside({
-      threadId: queued.threadId,
-      runId: run.id,
-      providerThread,
-      providerTurnId: providerTurn.id,
-      message: {
-        messageId: message.id,
-        text: message.text,
-        attachments: message.attachments,
-        createdBy: message.createdBy,
-        creationSource: message.creationSource,
+    const isCurrent = projections
+      .getThreadRecords(queued.threadId, ["runs", "messages"], {
+        runIds: [queued.id],
+        messageIds: [message.id],
+      })
+      .pipe(
+        Effect.map(({ runs, messages }) => {
+          const latest = messages[0];
+          if (
+            !latest ||
+            latest.text !== message.text ||
+            JSON.stringify(latest.attachments) !== JSON.stringify(message.attachments)
+          )
+            return false;
+          // Promotion cancels the queue slot and moves the same message into the running turn.
+          return (
+            latest.runId === run.id ||
+            (latest.runId === queued.id &&
+              latest.updatedAt.epochMilliseconds === message.updatedAt.epochMilliseconds &&
+              runs[0] !== undefined &&
+              ["queued", "preparing", "starting", "running", "waiting"].includes(runs[0].status))
+          );
+        }),
+        Effect.orElseSucceed(() => false),
+      );
+    yield* session.value.answerAside(
+      {
+        threadId: queued.threadId,
+        runId: run.id,
+        providerThread,
+        providerTurnId: providerTurn.id,
+        message: {
+          messageId: message.id,
+          text: message.text,
+          attachments: message.attachments,
+          createdBy: message.createdBy,
+          creationSource: message.creationSource,
+        },
       },
-    });
+      {
+        isCurrent,
+        onInvalidate: (discard) => {
+          pending.set(message.id, { isCurrent, discard });
+          return () => {
+            if (pending.get(message.id)?.discard === discard) pending.delete(message.id);
+          };
+        },
+      },
+    );
   });
 
   const start: QueuedSideAnswerReactor["Service"]["start"] = Effect.fn(

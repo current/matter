@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import {
   AuthSessionId,
   EventId,
+  OrchestrationV2AppThreadJson,
   type OrchestrationV2StoredEvent,
   MatterDecision,
   ProjectId,
@@ -158,6 +159,7 @@ it("grounds each reply and keeps every list item, including the fifth", () => {
 });
 const thread = ThreadId.make("chat");
 const prompt = "Should I retry?";
+const encodeThread = Schema.encodeEffect(Schema.fromJsonString(OrchestrationV2AppThreadJson));
 const encode = Schema.encodeEffect(Schema.fromJsonString(MatterDecision));
 const seed = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -244,7 +246,7 @@ function hostDependencies(
   return { deps, sent, modelCalls: () => modelCalls };
 }
 it.layer(layerReaderDatabase)("inbox load", (it) => {
-  it.effect("coalesces 50 visits without writing the cursor and shares one reader query", () =>
+  it.effect("coalesces 50 visits and batches 101 cards in one read-only refresh", () =>
     Effect.gen(function* () {
       const { sql } = yield* seed;
       const burst = yield* Deferred.make<void>();
@@ -287,6 +289,11 @@ it.layer(layerReaderDatabase)("inbox load", (it) => {
       yield* TestClock.adjust(250);
       expect(notices).toHaveLength(1);
       yield* Fiber.interrupt(listener);
+      const encoded = yield* encodeThread(payload);
+      yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json=${encoded}`;
+      yield* sql`INSERT INTO matter_orchestrator_threads VALUES ('chat',1)`;
+      yield* sql`WITH RECURSIVE cards(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM cards WHERE i<100)
+        INSERT INTO matter_orchestrator_asks SELECT 'chat','ask-'||i,'waiting_on_user','2','note' FROM cards`;
       const routing = traceSqlRouting();
       const snapshots = yield* routing.trace(
         Effect.all([inbox.read, inbox.read], {
@@ -297,8 +304,43 @@ it.layer(layerReaderDatabase)("inbox load", (it) => {
       expect(routing.queries.map((q) => q.connection)).toEqual(expect.arrayContaining(["reader"]));
       expect(routing.queries.map((q) => q.connection)).not.toContain("writer");
       expect(snapshots[0]).toBe(snapshots[1]);
+      expect(snapshots[0].decisions).toHaveLength(101);
+      expect(routing.queries.length).toBeLessThanOrEqual(8);
       expect(yield* sql`SELECT sequence FROM matter_decision_cursor`).toEqual([{ sequence: 17 }]);
     }),
+  );
+});
+it.layer(Sqlite.layerMemory)("reply recovery", (it) => {
+  it.effect(
+    "retries a blocked claim and reconciles a receipt after a failed settlement without redispatch",
+    () =>
+      Effect.gen(function* () {
+        const { sql, item } = yield* seed;
+        const { deps, sent } = hostDependencies(sql);
+        const inbox = yield* makeDecisionInbox.pipe(Effect.provide(deps));
+        yield* inbox.act(item.id, {
+          action: "reply",
+          text: "Custom",
+          actionId: "reply",
+          revision: item.revision,
+        });
+        yield* sql`CREATE TRIGGER block_claim BEFORE UPDATE OF claimed ON matter_decision_state
+        WHEN NEW.claimed=1 BEGIN SELECT RAISE(ABORT,'busy'); END`;
+        yield* TestClock.adjust(5000);
+        expect(sent).toEqual([]);
+        yield* sql`DROP TRIGGER block_claim`;
+        yield* sql`CREATE TRIGGER block_failure BEFORE UPDATE OF failed ON matter_decision_state
+        BEGIN SELECT RAISE(ABORT,'busy'); END`;
+        yield* TestClock.adjust(1000);
+        expect(sent).toEqual(["Custom"]);
+        expect(yield* sql`SELECT claimed FROM matter_decision_state`).toEqual([{ claimed: 1 }]);
+        yield* sql`DROP TRIGGER block_failure`;
+        yield* sql`INSERT INTO orchestration_command_receipts(command_id,aggregate_kind,aggregate_id,accepted_at,result_sequence,status,command_type)
+        SELECT 'decision:'||pending_id,'thread',thread_id,'1',1,'accepted','message.dispatch' FROM matter_decision_state`;
+        yield* TestClock.adjust(1000);
+        expect(sent).toEqual(["Custom"]);
+        expect(yield* sql`SELECT * FROM matter_decision_state`).toEqual([]);
+      }),
   );
 });
 it.layer(Sqlite.layerMemory)("host", (it) => {
@@ -459,6 +501,18 @@ it.layer(Sqlite.layerMemory)("host", (it) => {
         yield* TestClock.adjust(1);
         expect(sent).toEqual(["Retry once"]);
         expect((yield* inbox.read).decisions[0]?.failedDraft).toBe("Retry once");
+        for (const action of ["snooze", "unsnooze", "snooze"] as const) {
+          expect(
+            yield* inbox.act(item.id, { action, revision: item.revision, actionId: action }),
+          ).toBe(true);
+          if (action === "unsnooze")
+            expect((yield* inbox.read).decisions[0]?.failedDraft).toBe("Retry once");
+        }
+        yield* TestClock.adjust("1 hour");
+        expect((yield* inbox.read).decisions[0]?.failedDraft).toBe("Retry once");
+        expect(yield* sql`SELECT until_ms FROM matter_decision_state`).toEqual([
+          { until_ms: null },
+        ]);
         expect(yield* inbox.act(item.id, { ...reply, actionId: "4" })).toBe(true);
         const pendingId = (yield* inbox.read).decisions[0]!.pendingDispatch!.id;
         expect(
@@ -508,7 +562,7 @@ it.layer(Sqlite.layerMemory)("structured query", (it) => {
         yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
         VALUES ('failure','chat',2,'codex','failed','2','3','{"userMessageId":"failed"}')`;
         const fixture = makeThread(thread, yield* DateTime.now);
-        const read = structuredDecisions(sql, () => Effect.succeed(fixture));
+        const read = structuredDecisions(sql, () => Effect.succeed(new Map([[thread, fixture]])));
         expect((yield* read).map((d) => [d.source.kind, d.sourceAnchor]).sort()).toEqual([
           ["approval", "approval"],
           ["failed_run", "failed"],
@@ -593,7 +647,9 @@ it.layer(Sqlite.layerMemory)("structured user_input options", (it) => {
           settledOverride: null,
           lineage: { kind: "root", rootThreadId: thread },
         } as unknown as OrchestrationV2AppThread;
-        const decisions = yield* structuredDecisions(sql, () => Effect.succeed(stubThread));
+        const decisions = yield* structuredDecisions(sql, () =>
+          Effect.succeed(new Map([[thread, stubThread]])),
+        );
         expect(decisions).toHaveLength(1);
         expect(decisions[0]?.options).toEqual([
           {

@@ -44,10 +44,12 @@ const records = (
     modelSelection: { instanceId, model: "claude-opus-5-5" },
     interactionMode: "default",
   },
-  runs: [{ status: "completed", ordinal: 1 }],
+  latestStatus: "completed",
+  working: 0,
   providerThreads: [{ ...providerThread, ...thread }],
   providerSessions: [],
-  providerTurns: [{ providerThreadId, status: "completed" }],
+  turnCount: 1,
+  openTurn: 0,
   ...change,
 });
 const plan = (
@@ -70,11 +72,11 @@ describe("planPrewarm", () => {
 
   it("leaves recovery, running work and unusable accounts to turn start", () => {
     const reasons = [
-      plan(records({ runs: [{ status: "running", ordinal: 2 }] })),
-      plan(records({ runs: [{ status: "failed", ordinal: 2 }] })),
-      plan(records({ runs: [{ status: "interrupted", ordinal: 2 }] })),
-      plan(records({ providerTurns: [{ providerThreadId, status: "running" }] })),
-      plan(records({ providerTurns: [] })),
+      plan(records({ working: 1 })),
+      plan(records({ latestStatus: "failed" })),
+      plan(records({ latestStatus: "interrupted" })),
+      plan(records({ openTurn: 1 })),
+      plan(records({ turnCount: 0 })),
       plan(records({}, { status: "error" })),
       plan(records({}, { nativeMetadata: { claudeMissingConversationId: "native" } })),
       plan(

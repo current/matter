@@ -1258,8 +1258,8 @@ export class VoiceRuntimeSession {
         project: pending.project,
         requestedDriver: pending.requestedDriver,
       })
-      .catch(() => ({ ok: false, spoken: "I couldn't confirm that launch. Check chat." }))
-      .finally(release);
+      .catch(() => ({ ok: false, spoken: "I couldn't confirm that launch. Check chat." }));
+    release?.();
     if (
       result.ok &&
       "runId" in result &&

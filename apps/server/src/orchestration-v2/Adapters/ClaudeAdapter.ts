@@ -11290,7 +11290,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               message.type !== "result",
               true,
             );
-            sideAnswers.delete(steer.messageId);
+            discardSideAnswer(steer.messageId);
           }
           // Claude removed the steer before reading it. Its item stays pending, so the orchestrator
           // sends it as the next turn once this run ends.
@@ -16524,7 +16524,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             if (userMessage !== null && !turnInput.resume) {
               yield* attachTurn;
               yield* offerUserMessage;
-              for (const id of promptMessageIds) sideAnswers.delete(id);
+              for (const id of promptMessageIds) discardSideAnswer(id);
               return;
             }
             // Transcript reads suspend replay; hold SDK frames until the buffer is applied to preserve order.
@@ -16819,9 +16819,17 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         interface SideAnswer {
           readonly done: Deferred.Deferred<void>;
           readonly question: string;
+          unsubscribe?: () => void;
           reply?: string;
         }
         const sideAnswers = new Map<MessageId, SideAnswer>();
+        const discardSideAnswer = (id: MessageId) => {
+          const entry = sideAnswers.get(id);
+          if (!entry) return;
+          sideAnswers.delete(id);
+          entry.unsubscribe?.();
+          Deferred.doneUnsafe(entry.done, Effect.void);
+        };
         const withSideAnswerNote = (text: string, messageIds: ReadonlyArray<MessageId>) => {
           // Editing a queued prompt keeps its id. Only attach answers to questions still present.
           const answers = messageIds.flatMap((id) => {
@@ -16838,6 +16846,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           turn: ActiveClaudeTurnContext,
           message: ProviderAdapter.ProviderAdapterTurnMessage,
           delivery: "steer" | "queued",
+          guard?: ProviderAdapter.QueuedAnswerGuard,
         ) {
           if (
             message.createdBy !== "user" ||
@@ -16860,13 +16869,19 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           });
           if (!(yield* isCurrent)) return;
           const prior = sideAnswers.get(message.messageId);
-          if (prior !== undefined) return yield* Deferred.await(prior.done);
+          if (prior?.question === message.text.trim()) return yield* Deferred.await(prior.done);
+          if (prior) discardSideAnswer(message.messageId);
           const done = Deferred.makeUnsafe<void>();
           const entry: SideAnswer = {
             done,
             question: message.text.trim(),
           };
           sideAnswers.set(message.messageId, entry);
+          if (guard)
+            entry.unsubscribe = guard.onInvalidate(() => {
+              if (sideAnswers.get(message.messageId) === entry)
+                discardSideAnswer(message.messageId);
+            });
           yield* Effect.gen(function* () {
             const startedAt = yield* DateTime.now;
             const reply = yield* live.query
@@ -16876,7 +16891,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const text = reply.value;
             yield* sdkMessageLock.withPermits(1)(
               Effect.gen(function* () {
-                if (!(yield* isCurrent)) return;
+                if (guard && !(yield* guard.isCurrent)) return;
+                if (!(yield* isCurrent) || sideAnswers.get(message.messageId) !== entry) return;
                 const answeredAt = yield* DateTime.now;
                 yield* publishAssistantArtifacts({
                   context: turn,
@@ -16898,12 +16914,19 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 cause,
               }),
             ),
-            Effect.ensuring(Deferred.succeed(done, undefined)),
+            Effect.ensuring(
+              Effect.sync(() => {
+                if (entry.reply === undefined && sideAnswers.get(message.messageId) === entry)
+                  discardSideAnswer(message.messageId);
+                else Deferred.doneUnsafe(done, Effect.void);
+              }),
+            ),
           );
         });
 
         const answerAside = Effect.fn("ClaudeAdapter.answerAside")(function* (
           turnInput: ProviderAdapter.ProviderAdapterSteerInput,
+          guard?: ProviderAdapter.QueuedAnswerGuard,
         ) {
           const existing = yield* Ref.get(queryContext);
           const currentTurn = yield* Ref.get(activeTurn);
@@ -16915,7 +16938,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           ) {
             return;
           }
-          yield* answerBesideTurn(existing, currentTurn, turnInput.message, "queued").pipe(
+          yield* answerBesideTurn(existing, currentTurn, turnInput.message, "queued", guard).pipe(
             Effect.forkIn(sessionScope),
           );
         });
@@ -17159,7 +17182,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           }
           yield* Deferred.succeed(existing.closed, undefined);
         });
-        yield* Effect.addFinalizer(() => closeSession());
+        yield* Effect.addFinalizer(() => {
+          for (const id of sideAnswers.keys()) discardSideAnswer(id);
+          return closeSession();
+        });
 
         // Metadata-only transcripts cannot be resumed or recreated; fail resumeThread to trigger a fresh session and handoff.
         const claudeTranscriptState = Effect.fn("ClaudeAdapter.claudeTranscriptState")(function* (

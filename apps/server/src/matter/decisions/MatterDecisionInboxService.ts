@@ -25,10 +25,10 @@ import { ServerSettingsService } from "../../serverSettings.ts";
 import { MatterPredictionRunner } from "../composerPredictions/MatterPredictionRunner.ts";
 import { MatterOrchestratorService } from "../orchestrator/MatterOrchestratorService.ts";
 import { ownedThreadIds, readPendingRequests, requestWaitingIn } from "../requestWaiting.ts";
-import { currentSource, decisionGuard, digest } from "./decisionGuard.ts";
+import { currentSources, currentSource, decisionGuard, digest } from "./decisionGuard.ts";
 import { decisionPassage, eligibleThread, finalAnswer } from "./decisionPolicy.ts";
 import { decisionTask, decisionText } from "./decisionText.ts";
-import { enrichDecision } from "./decisionVisuals.ts";
+import { enrichDecisions } from "./decisionVisuals.ts";
 import { card, structuredDecisions } from "./structuredDecisions.ts";
 
 const version = 1;
@@ -136,7 +136,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
     const start = revision;
     if (!(yield* settings.getSettings).decisionInboxEnabled)
       return { revision: start, decisions: [] };
-    const items = yield* structuredDecisions(sql, find);
+    const items = yield* structuredDecisions(sql);
     const blocked = new Set(
       items
         .filter(
@@ -155,12 +155,17 @@ export const makeDecisionInbox = Effect.gen(function* () {
           result: string;
         }>`SELECT result FROM matter_decision_extractions WHERE version=${version} AND result IS NOT NULL`
       : [];
-    for (const row of cached) {
-      const item = decode(row.result);
-      if (item.source.kind !== "prose_decision" || blocked.has(item.rootThreadId)) continue;
-      const current = yield* currentSource(sql, item.targetThreadId, item.source.runId);
-      if (current?.revision === item.revision) items.push(item);
-    }
+    const prose = cached.map((row) => decode(row.result));
+    const sources = yield* currentSources(
+      sql,
+      prose.flatMap((item) =>
+        item.source.kind === "prose_decision" && !blocked.has(item.rootThreadId)
+          ? [{ thread: item.targetThreadId, run: item.source.runId }]
+          : [],
+      ),
+    );
+    const revisions = new Set(sources.map((source) => source.revision));
+    for (const item of prose) if (revisions.has(item.revision)) items.push(item);
     const now = yield* Clock.currentTimeMillis;
     return {
       revision: start,
@@ -169,9 +174,7 @@ export const makeDecisionInbox = Effect.gen(function* () {
   }).pipe(readOnly);
   const enriched = Effect.gen(function* () {
     const snapshot = yield* load;
-    const decisions = yield* Effect.forEach(snapshot.decisions, (item) =>
-      enrichDecision(sql, item),
-    );
+    const decisions = yield* enrichDecisions(sql, snapshot.decisions);
     return { ...snapshot, decisions };
   }).pipe(readOnly);
   let flight: { revision: number; result: typeof enriched } | undefined;
@@ -190,16 +193,31 @@ export const makeDecisionInbox = Effect.gen(function* () {
     flight = { revision: start, result };
     return yield* result;
   });
+  const retryStorage = <A, E>(work: Effect.Effect<A, E>) =>
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- durable replies must resume after storage recovers, until host shutdown
+    Effect.retry(work, Schedule.spaced("1 second"));
   const send = Effect.fn("DecisionInbox.send")(function* (pending: string) {
     const now = yield* Clock.currentTimeMillis;
     const [state] =
-      yield* sql<State>`UPDATE matter_decision_state SET claimed=1 WHERE pending_id=${pending} AND due<=${now} AND claimed=0 RETURNING *`;
+      yield* sql<State>`UPDATE matter_decision_state SET claimed=1 WHERE pending_id=${pending} AND due<=${now} AND claimed=0 RETURNING *`.pipe(
+        retryStorage,
+      );
     if (!state?.draft || !state.run_id) return;
     const threadId = ThreadId.make(state.thread_id);
     const commandId = CommandId.make("decision:" + pending);
     const guard = { runId: state.run_id, revision: state.revision, commandId };
-    const source = yield* readOnly(currentSource(sql, threadId, guard.runId));
-    if (source?.revision === guard.revision && (yield* enabled)) {
+    const accepted =
+      sql`SELECT 1 FROM orchestration_command_receipts WHERE command_id=${commandId} AND aggregate_id=${threadId} AND status='accepted' AND command_type='message.dispatch'`.pipe(
+        Effect.map((rows) => rows.length > 0),
+      );
+    const current = readOnly(currentSource(sql, threadId, guard.runId)).pipe(
+      Effect.map((source) => source?.revision === guard.revision),
+    );
+    if (
+      !(yield* accepted.pipe(retryStorage)) &&
+      (yield* current.pipe(retryStorage)) &&
+      (yield* enabled)
+    ) {
       yield* orchestrator
         .dispatch({
           type: "message.dispatch",
@@ -216,23 +234,18 @@ export const makeDecisionInbox = Effect.gen(function* () {
         .pipe(Effect.provideService(decisionGuard, guard), Effect.option);
     }
     // The receipt, not a possibly interrupted RPC return, determines whether a retry is safe.
-    const receipt =
-      yield* sql`SELECT 1 FROM orchestration_command_receipts WHERE command_id=${commandId} AND aggregate_id=${threadId} AND status='accepted' AND command_type='message.dispatch'`.pipe(
-        readOnly,
-      );
-    if (
-      receipt.length ||
-      source?.revision !== guard.revision ||
-      (yield* readOnly(currentSource(sql, threadId, guard.runId)))?.revision !== guard.revision
-    )
-      yield* sql`DELETE FROM matter_decision_state WHERE pending_id=${pending}`;
-    else
-      yield* sql`UPDATE matter_decision_state SET failed=1,pending_id=NULL,due=NULL,claimed=0 WHERE pending_id=${pending}`;
+    yield* Effect.gen(function* () {
+      if ((yield* accepted) || !(yield* current))
+        yield* sql`DELETE FROM matter_decision_state WHERE pending_id=${pending}`;
+      else
+        yield* sql`UPDATE matter_decision_state SET failed=1,pending_id=NULL,due=NULL,claimed=0 WHERE pending_id=${pending}`;
+    }).pipe(retryStorage);
     yield* notify;
   });
   const pruneSnoozes = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
-    yield* sql`DELETE FROM matter_decision_state WHERE until_ms<=${now} AND pending_id IS NULL`;
+    yield* sql`UPDATE matter_decision_state SET until_ms=NULL WHERE until_ms<=${now} AND draft IS NOT NULL`;
+    yield* sql`DELETE FROM matter_decision_state WHERE until_ms<=${now} AND pending_id IS NULL AND draft IS NULL`;
   });
   yield* pruneSnoozes;
   const schedule = Effect.fn("DecisionInbox.schedule")(function* (
@@ -279,7 +292,12 @@ export const makeDecisionInbox = Effect.gen(function* () {
       const until = a.action === "snooze" ? now + 3600000 : null;
       const pending = draft ? digest(id, a.revision, a.actionId) : null;
       const due = pending ? now + 5000 : null;
-      yield* sql`INSERT OR REPLACE INTO matter_decision_state(id,revision,thread_id,run_id,until_ms,dismissed,pending_id,due,draft,action_id)
+      if (a.action === "snooze" || a.action === "unsnooze") {
+        yield* sql`INSERT INTO matter_decision_state(id,revision,thread_id,run_id,until_ms,dismissed,action_id)
+          VALUES(${id},${a.revision},${item.targetThreadId},${run},${until},0,${a.actionId})
+          ON CONFLICT(id,revision) DO UPDATE SET until_ms=excluded.until_ms,action_id=excluded.action_id`;
+      } else
+        yield* sql`INSERT OR REPLACE INTO matter_decision_state(id,revision,thread_id,run_id,until_ms,dismissed,pending_id,due,draft,action_id)
  VALUES(${id},${a.revision},${item.targetThreadId},${run},${until},${a.action === "dismiss" ? 1 : 0},${pending},${due},${draft},${a.actionId})`;
       if (due || until) yield* schedule(due ?? until ?? 0, pending);
     }

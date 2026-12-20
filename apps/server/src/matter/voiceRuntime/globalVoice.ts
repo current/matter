@@ -222,14 +222,17 @@ export class GlobalVoice {
         .filter(Boolean)
         .join(" · "),
     );
-    if (
-      this.work &&
-      operation !== "thread_status" &&
-      operation !== "list_threads" &&
-      !this.work.canStart(d?.threadId)
-    )
-      return "Please wait for the current work to finish.";
-    const result = await this.ask(turnId, intent, "execute");
+    const release =
+      operation === "thread_status" || operation === "list_threads"
+        ? undefined
+        : this.work?.reserve(d?.threadId);
+    if (release === null) return "Please wait for the current work to finish.";
+    let result: Result | null;
+    try {
+      result = await this.ask(turnId, intent, "execute");
+    } finally {
+      release?.();
+    }
     if (!result || result.outcome === "unknown") return uncertain;
     const { receipt, summary } = result;
     if (result.outcome !== "ok") return summary || "The destination is unavailable.";

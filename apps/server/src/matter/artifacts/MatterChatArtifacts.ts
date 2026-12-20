@@ -158,13 +158,19 @@ const make = Effect.gen(function* () {
     sql.withTransaction,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
-  const purge = Effect.fn("MatterChatArtifacts.purge")(function* (threadId: string, id: string) {
-    const [row] =
-      yield* sql`DELETE FROM matter_chat_artifacts WHERE thread_id=${threadId} AND id=${id} AND trashed_at IS NOT NULL RETURNING id`.pipe(
-        Effect.mapError(storage),
-      );
-    if (!row) return yield* failure("not_found");
-  });
+  const purge = Effect.fn("MatterChatArtifacts.purge")(
+    function* (threadId: string, id: string, expectedVersion?: number) {
+      const [row] = yield* sql`DELETE FROM matter_chat_artifacts
+        WHERE thread_id=${threadId} AND id=${id} AND trashed_at IS NOT NULL
+        AND version=COALESCE(${expectedVersion ?? null},version) RETURNING id`;
+      if (row) return;
+      const [head] = yield* sql`SELECT 1 FROM matter_chat_artifacts
+        WHERE thread_id=${threadId} AND id=${id} AND trashed_at IS NOT NULL`;
+      return yield* failure(head ? "conflict" : "not_found");
+    },
+    sql.withTransaction,
+    Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
+  );
   return { create, update, list, listVersions, read, trash, restore, purge };
 });
 export class MatterChatArtifacts extends Context.Service<

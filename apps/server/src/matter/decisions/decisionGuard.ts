@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import type { ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 export const digest = (...parts: string[]) =>
@@ -16,24 +17,31 @@ export const decisionGuard = Context.Reference<DecisionGuard | null>("matter/dec
   defaultValue: () => null,
 });
 
-// Read on the writer inside commitCommand too. A visit/title change must not invalidate an answer.
-export const currentSource = Effect.fn("DecisionInbox.currentSource")(function* (
+const encodeTargets = Schema.encodeSync(
+  Schema.fromJsonString(Schema.Array(Schema.Struct({ thread: Schema.String, run: Schema.String }))),
+);
+type Target = { thread: ThreadId; run: string };
+export const currentSources = Effect.fn("DecisionInbox.currentSources")(function* (
   sql: SqlClient.SqlClient,
-  thread: ThreadId,
-  run: string,
+  targets: readonly Target[],
 ) {
-  const [row] = yield* sql<{
+  if (!targets.length) return [];
+  const rows = yield* sql<{
+    thread: string;
+    run: string;
     item: string;
     text: string;
     message: string;
     updated: string;
     last_user: string;
   }>`
- SELECT i.turn_item_id item,json_extract(i.payload_json,'$.text') text,json_extract(i.payload_json,'$.messageId') message,i.updated_at updated,
+ SELECT t.thread_id thread, r.run_id run, i.turn_item_id item,json_extract(i.payload_json,'$.text') text,json_extract(i.payload_json,'$.messageId') message,i.updated_at updated,
  (SELECT message_id FROM orchestration_v2_projection_messages WHERE thread_id=t.thread_id AND role='user' ORDER BY created_at DESC,message_id DESC LIMIT 1) last_user
- FROM orchestration_v2_projection_threads t JOIN orchestration_v2_projection_runs r USING(thread_id)
+ FROM json_each(${encodeTargets(targets)}) target
+ CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id=json_extract(target.value,'$.thread')
+ CROSS JOIN orchestration_v2_projection_runs r ON r.thread_id=t.thread_id AND r.run_id=json_extract(target.value,'$.run')
  JOIN orchestration_v2_projection_turn_items i ON i.run_id=r.run_id AND i.thread_id=t.thread_id
- WHERE t.thread_id=${thread} AND r.run_id=${run} AND t.deleted_at IS NULL AND t.archived_at IS NULL
+ WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
  AND json_extract(t.payload_json,'$.settledOverride') IS NOT 'settled'
  AND json_extract(t.payload_json,'$.lineage.parentThreadId') IS NULL
  AND r.status='completed' AND json_extract(r.payload_json,'$.unattended') IS NOT 1
@@ -46,11 +54,25 @@ export const currentSource = Effect.fn("DecisionInbox.currentSource")(function* 
  WHERE b.status IN ('pending','running','waiting') AND b.type IN ('secret_request','link_request')
  AND child.deleted_at IS NULL AND child.archived_at IS NULL
  AND (b.thread_id=t.thread_id OR json_extract(child.payload_json,'$.lineage.rootThreadId')=t.thread_id OR json_extract(child.payload_json,'$.lineage.parentThreadId')=t.thread_id))
- AND i.type='assistant_message' AND i.parent_item_id IS NULL AND json_extract(i.payload_json,'$.delivery') IS NULL
- AND COALESCE(json_extract(i.payload_json,'$.phase'),'final_answer')='final_answer'
- AND i.status='completed' AND json_extract(i.payload_json,'$.streaming')=0
- ORDER BY json_extract(i.payload_json,'$.phase') IS NOT NULL DESC,i.ordinal DESC LIMIT 1`;
-  return row?.text
-    ? { ...row, revision: digest(thread, run, row.item, row.text, row.last_user ?? "") }
-    : null;
+ AND i.turn_item_id=(SELECT a.turn_item_id FROM orchestration_v2_projection_turn_items a
+ WHERE a.run_id=r.run_id AND a.thread_id=t.thread_id
+ AND a.type='assistant_message' AND a.parent_item_id IS NULL AND json_extract(a.payload_json,'$.delivery') IS NULL
+ AND COALESCE(json_extract(a.payload_json,'$.phase'),'final_answer')='final_answer'
+ AND a.status='completed' AND json_extract(a.payload_json,'$.streaming')=0
+ ORDER BY json_extract(a.payload_json,'$.phase') IS NOT NULL DESC,a.ordinal DESC LIMIT 1)`;
+  return rows.flatMap((row) =>
+    row.text
+      ? [{ ...row, revision: digest(row.thread, row.run, row.item, row.text, row.last_user ?? "") }]
+      : [],
+  );
+});
+
+// Read on the writer inside commitCommand too. A visit/title change must not invalidate an answer.
+export const currentSource = Effect.fn("DecisionInbox.currentSource")(function* (
+  sql: SqlClient.SqlClient,
+  thread: ThreadId,
+  run: string,
+) {
+  const [row] = yield* currentSources(sql, [{ thread, run }]);
+  return row ?? null;
 });

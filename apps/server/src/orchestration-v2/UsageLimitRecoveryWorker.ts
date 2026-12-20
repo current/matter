@@ -125,7 +125,7 @@ const makeSweep = Effect.gen(function* () {
   const registry = yield* ProviderRegistry.ProviderRegistry;
   const limitedUntil = new Map<ProviderInstanceId, number>();
   // A rejected switch is not retried every tick; the thread falls back to waiting for the reset.
-  const attemptedSwitches = new Set<string>();
+  const attemptedSwitches = new Map<string, number>();
   const due = DueHint.make();
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
@@ -137,6 +137,8 @@ const makeSweep = Effect.gen(function* () {
   return Effect.fn("UsageLimitRecoveryWorker.sweep", { attributes: routineSpan })(function* () {
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
+    for (const [id, until] of attemptedSwitches) if (until < nowMs) attemptedSwitches.delete(id);
+    for (const [id, until] of limitedUntil) if (until <= nowMs) limitedUntil.delete(id);
     if (yield* due.isIdle(nowMs)) return;
     const readVersion = yield* due.version;
     const preferences = yield* settings.getSettings;
@@ -155,7 +157,11 @@ const makeSweep = Effect.gen(function* () {
         ? limitSwitchCommand(thread, { providers, settings: preferences, nowMs, limitedUntil })
         : null;
       if (switchCommand !== null && !attemptedSwitches.has(switchCommand.commandId)) {
-        attemptedSwitches.add(switchCommand.commandId);
+        attemptedSwitches.set(
+          switchCommand.commandId,
+          DateTime.toEpochMillis(thread.latestRunCompletedAt ?? thread.updatedAt) +
+            ACCOUNT_SWITCH_WINDOW_MS,
+        );
         acted = true;
         const resetMs = Date.parse(thread.usageLimitResetAt ?? "");
         yield* threads.dispatch(switchCommand).pipe(
@@ -214,7 +220,7 @@ const makeSweep = Effect.gen(function* () {
     if (acted) return;
     const wakeAt = yield* projections.getLimitRecoveryWakeAt(now);
     const accountWakeAt = preferences.fallbackToAvailableAccounts
-      ? Math.min(...Array.from(limitedUntil.values()).filter((expiry) => expiry > nowMs))
+      ? Math.min(...limitedUntil.values())
       : Infinity;
     yield* due.record(readVersion, Math.min(wakeAt ?? Infinity, accountWakeAt), nowMs);
   });
