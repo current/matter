@@ -1,15 +1,20 @@
-import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterChatArtifact } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { FileTextIcon, FolderOpenIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { AppWindowIcon, CodeXmlIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
+import { createContext, lazy, Suspense, use, useEffect, useRef, useState } from "react";
 import type { MatterApiConfig } from "../../addons/matterApi";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { cn } from "../../lib/utils";
 import { registerChatArtifactCommand } from "./chatArtifactCommand";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { Button } from "../ui/button";
 import { ChatArtifactShare } from "./ChatArtifactShare";
+import {
+  chatArtifactCardsByRun,
+  extractArtifactExcerpt,
+  type ChatArtifactTurnItemRow,
+} from "./chatArtifactTurns";
 import { chatArtifactsApi, type ChatArtifactsApi } from "./chatArtifactsApi";
 
 const Studio = lazy(() => import("./ChatArtifactStudio"));
@@ -19,6 +24,20 @@ export interface ArtifactWorkspace {
   domain: string | null;
   canShare: boolean;
 }
+
+export interface ChatArtifactTurnContextValue {
+  cardsByRun: ReadonlyMap<string, ReadonlyArray<MatterChatArtifact>>;
+  workspace: ArtifactWorkspace;
+  open: (id: string) => Promise<void>;
+}
+
+export const ChatArtifactTurnContext = createContext<ChatArtifactTurnContextValue | null>(null);
+
+const KIND_ICONS = {
+  doc: FileTextIcon,
+  html: CodeXmlIcon,
+  react: AppWindowIcon,
+};
 
 function Card({
   workspace,
@@ -30,18 +49,13 @@ function Card({
   open: () => void;
 }) {
   const gt = useGT();
-  const detail = useMatterBotsQuery(String(item.version), (signal) =>
+  const detail = useMatterBotsQuery(JSON.stringify([item.id, item.version]), (signal) =>
     workspace.api.read(item.id, signal, item.version),
   );
   const excerpt = detail.data
-    ? extractReplyExcerpt(
-        detail.data.content
-          .slice(0, 1024)
-          .replace(/<[^>]+>/g, " ")
-          .replace(/^#+\s*/gm, ""),
-        160,
-      )
+    ? extractArtifactExcerpt(detail.data.content, item.kind, item.title, 160)
     : "";
+  const Icon = KIND_ICONS[item.kind];
   return (
     <div className="flex min-w-0 max-w-xl items-center gap-1 rounded-xl border bg-card pe-2 text-card-foreground shadow-xs">
       <button
@@ -49,8 +63,15 @@ function Card({
         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-3 text-start hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         onClick={open}
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-current/10 text-(--mk-accent)">
-          <FileTextIcon className="size-5" />
+        <span
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-lg bg-current/10",
+            item.kind === "doc" && "text-(--mk-accent)",
+            item.kind === "html" && "text-(--mk-warning)",
+            item.kind === "react" && "text-(--mk-success)",
+          )}
+        >
+          <Icon className="size-5" aria-hidden="true" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-sm font-medium">{item.title}</span>
@@ -59,12 +80,30 @@ function Card({
               {item.kind === "doc" ? gt`Markdown` : item.kind === "html" ? gt`HTML` : gt`React`} ·{" "}
               {gt`v${{ version: item.version }}`}
             </span>
-            <span className="truncate">{excerpt}</span>
+            {excerpt ? <span className="truncate">{excerpt}</span> : null}
           </span>
         </span>
         <span className="text-xs font-medium text-(--mk-accent)">{gt`Open`}</span>
       </button>
       <ChatArtifactShare {...workspace} item={item} compact />
+    </div>
+  );
+}
+
+export function ChatArtifactTurnCards({ runId }: { runId: string | null | undefined }) {
+  const ctx = use(ChatArtifactTurnContext);
+  const cards = runId ? ctx?.cardsByRun.get(runId) : undefined;
+  if (!ctx || !cards?.length) return null;
+  return (
+    <div className="my-3 flex max-w-xl flex-col gap-2">
+      {cards.map((item) => (
+        <Card
+          key={JSON.stringify([item.id, item.version])}
+          workspace={ctx.workspace}
+          item={item}
+          open={() => void ctx.open(item.id)}
+        />
+      ))}
     </div>
   );
 }
@@ -76,6 +115,7 @@ interface Options {
   domain: string | null;
   canShare: boolean;
   revision: string;
+  visibleTurnItems: ReadonlyArray<ChatArtifactTurnItemRow>;
   panelOpen: boolean;
   closePanel: () => void;
 }
@@ -87,6 +127,7 @@ export function useChatArtifacts({
   domain,
   canShare,
   revision,
+  visibleTurnItems,
   panelOpen,
   closePanel,
 }: Options) {
@@ -144,35 +185,36 @@ export function useChatArtifacts({
   }, [enabled, threadKey, openLibrary]);
   if (!config || !threadId) return null;
   const workspace = { api: chatArtifactsApi(config, threadId), domain, canShare };
+  const cardsByRun = chatArtifactCardsByRun(visibleTurnItems, threadId, items);
+  const headerLabel = items.length > 0 ? `${gt`Artifacts`} (${items.length})` : gt`Artifacts`;
   return {
     header: enabled ? (
       <div className="shrink-0 [-webkit-app-region:no-drag]">
         <Button
-          size="icon-sm"
+          size={items.length > 0 ? "compact" : "icon-sm"}
           variant="ghost-muted"
           aria-busy={available && list.requestKey !== requestKey}
-          title={gt`Artifacts`}
-          aria-label={gt`Artifacts`}
+          title={headerLabel}
+          aria-label={headerLabel}
           onClick={openLibrary}
         >
-          <FolderOpenIcon />
+          <FolderOpenIcon aria-hidden="true" />
+          {items.length > 0 ? (
+            <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs leading-none font-medium tabular-nums text-foreground">
+              {items.length}
+            </span>
+          ) : null}
         </Button>
       </div>
     ) : null,
-    cards: items.length ? (
-      <div className="messages-timeline-row-frame">
-        <div className="chat-content-lane grid grid-cols-1 gap-2 py-3">
-          {items.slice(0, 3).map((item) => (
-            <Card
-              key={JSON.stringify([threadId, item.id])}
-              workspace={workspace}
-              item={item}
-              open={() => open(item.id)}
-            />
-          ))}
-        </div>
-      </div>
-    ) : null,
+    turnContext:
+      cardsByRun.size > 0
+        ? {
+            cardsByRun,
+            workspace,
+            open: (id: string) => open(id),
+          }
+        : null,
     pane: selected ? (
       <aside
         aria-label={gt`Artifacts`}

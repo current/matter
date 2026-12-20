@@ -195,6 +195,7 @@ import {
 } from "./MatterAiStatusIndicator";
 import { useMatterMessageReveal } from "./matterMessageReply.matter";
 import { MatterDesignTurnCards } from "../matterDesign/MatterDesignTurnCards";
+import { ChatArtifactTurnCards } from "../artifacts/ChatArtifacts";
 import { MatterArtifactTurnCards } from "../bots/matter/MatterArtifactTurnCards";
 import { useAtomValue } from "@effect/atom-react";
 import { serverEnvironment } from "../../state/server";
@@ -2370,7 +2371,10 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       <MatterDesignTurnCards row={row} placement="after" />
       {row.kind === "assistant-meta" ||
       (row.kind === "message" && row.message.role === "assistant" && row.showAssistantMeta) ? (
-        <MatterArtifactTurnCards runId={row.message.runId} />
+        <>
+          <MatterArtifactTurnCards runId={row.message.runId} />
+          <ChatArtifactTurnCards runId={row.message.runId} />
+        </>
       ) : null}
     </div>
   );
