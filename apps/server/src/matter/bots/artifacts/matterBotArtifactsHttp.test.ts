@@ -664,8 +664,8 @@ it.effect("only an operator with delegation and read access can publish a saved 
     const revised = yield* open(next.path);
     expect(revised.status).toBe(200);
     const revisedHtml = yield* Effect.promise(() => revised.text());
-    expect(revisedHtml).toContain('data-sandbox=""');
-    expect(revisedHtml).toContain("script-src 'none'");
+    expect(revisedHtml).toContain('class="is-preview"');
+    expect(revisedHtml).toContain('sandbox="allow-scripts"');
     expect(revisedHtml).not.toContain("throw 1");
     yield* request("DELETE", `${path}?version=2`);
     expect((yield* open(next.path)).status).toBe(404);
@@ -697,11 +697,11 @@ it.effect("serves only the latest revision on request without extending link exp
     const page = yield* open(link.path);
     const html = yield* Effect.promise(() => page.text());
     expect(html).toContain("Follows latest");
-    expect(html).toContain("Version 2");
+    expect(html).toContain("v2");
     expect(html).toContain(edit.title);
     expect(html).toContain(edit.content);
     expect(html).toContain(Buffer.from(edit.content).toString("base64"));
-    expect(html).toContain('data-sandbox=""');
+    expect(html).toContain('sandbox="allow-scripts"');
     expect(html).not.toContain("throw 1");
     expect(html).not.toContain(Buffer.from(first.content).toString("base64"));
     expect(html).not.toContain(artifact.id);
@@ -723,7 +723,7 @@ it.effect("keeps existing snapshots and replacements issued by older hosts pinne
     const upgraded = yield* setup;
     expect((yield* upgraded.request("PUT", path, edit)).status).toBe(200);
     const page = yield* upgraded.open(snapshot.path);
-    expect(yield* Effect.promise(() => page.text())).toContain("Version 1");
+    expect(yield* Effect.promise(() => page.text())).toContain("v1");
     const following = yield* upgraded.request(
       "POST",
       share,
@@ -752,7 +752,7 @@ function elements(node: DefaultTreeAdapterTypes.ParentNode): DefaultTreeAdapterT
 }
 
 it.effect(
-  "keeps shared JSX inert until opt-in and authorizes only the fixed controls in srcdoc",
+  "opens shared JSX in a full-viewport sandbox and authorizes only fixed scripts in srcdoc",
   () =>
     Effect.gen(function* () {
       const { request, open } = yield* setup;
@@ -782,29 +782,36 @@ it.effect(
       expect(policy).toContain("sandbox allow-scripts allow-downloads;");
       expect(policy).not.toMatch(/allow-same-origin|unsafe-|data:|blob:|https?:/);
       const outer = elements(parse(html));
-      expect(outer.some((node) => node.tagName === "iframe")).toBe(false);
-      const stage = outer.find((node) => node.attrs.some((attr) => attr.name === "data-preview"))!;
-      expect(stage.attrs).toContainEqual({ name: "data-sandbox", value: "allow-scripts" });
-      const frame = stage.attrs.find((attr) => attr.name === "data-preview")!.value;
+      const iframe = outer.find((node) => node.tagName === "iframe")!;
+      expect(iframe.attrs).toContainEqual({ name: "sandbox", value: "allow-scripts" });
+      expect(iframe.attrs).toContainEqual({ name: "referrerpolicy", value: "no-referrer" });
+      const frame = iframe.attrs.find((attr) => attr.name === "srcdoc")!.value;
       expect(frame).toContain('data-read="count"');
       expect(frame).toContain("color:teal");
       expect(frame).not.toMatch(/example\.invalid|<iframe|unsafe-|onClick|setCount/);
       const inner = elements(parse(frame));
       const text = (node: DefaultTreeAdapterTypes.Element) =>
         node.childNodes.map((child) => (tree.isTextNode(child) ? child.value : "")).join("");
-      expect(inner.filter((node) => node.tagName === "script").map(text)).toEqual([
-        artifactControls,
-      ]);
+      const innerScripts = inner.filter((node) => node.tagName === "script").map(text);
+      expect(innerScripts).toHaveLength(2);
+      expect(innerScripts[0]).toBe(artifactControls);
+      expect(innerScripts[1]).toContain("matter:s");
+      expect(innerScripts[1]).not.toContain("untrusted");
       for (const tag of ["script", "style"]) {
-        const hashes = [];
-        for (const node of [...outer, ...inner]) {
-          if (node.tagName !== tag) continue;
-          const bytes = new TextEncoder().encode(text(node));
-          const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes));
-          hashes.push(`'sha256-${Buffer.from(digest).toString("base64")}'`);
-        }
-        expect(policy.split(`${tag}-src `)[1]!.split(";")[0]).toBe(hashes.join(" "));
-        expect(frame).toContain(`${tag}-src ${hashes.at(-1)}`);
+        const hashNodes = (nodes: ReadonlyArray<DefaultTreeAdapterTypes.Element>) =>
+          Effect.forEach(
+            nodes.filter((node) => node.tagName === tag),
+            (node) =>
+              Effect.promise(() =>
+                crypto.subtle.digest("SHA-256", new TextEncoder().encode(text(node))),
+              ).pipe(Effect.map((d) => `'sha256-${Buffer.from(d).toString("base64")}'`)),
+          );
+        const outerHashes = yield* hashNodes(outer);
+        const innerHashes = yield* hashNodes(inner);
+        expect(policy.split(`${tag}-src `)[1]!.split(";")[0]).toBe(
+          [...outerHashes, ...innerHashes].join(" "),
+        );
+        expect(frame).toContain(`${tag}-src ${innerHashes.join(" ")}`);
       }
     }).pipe(Effect.provide(Sqlite.layerMemory)),
 );

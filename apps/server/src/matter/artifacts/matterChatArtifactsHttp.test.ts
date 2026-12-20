@@ -251,7 +251,9 @@ it.effect(
         expect(page.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
         expect(page.headers.get("referrer-policy")).toBe("no-referrer");
         expect(page.headers.get("x-content-type-options")).toBe("nosniff");
-        expect(yield* Effect.promise(() => page.text())).toContain("Version 2");
+        const html = yield* Effect.promise(() => page.text());
+        expect(html).toContain("v2");
+        expect(html).toContain(edit.content);
       }
       const rotated = yield* link(
         yield* request(path + "/share", "POST", {

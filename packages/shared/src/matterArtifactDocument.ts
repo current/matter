@@ -132,15 +132,17 @@ function frameDocument(
   source: { markup: string; css: string; interactive: boolean },
   permissions: string,
   nonce?: string,
+  bridge?: string,
 ): ArtifactDocument {
   const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; ${permissions}`;
   const sheet = source.css ? `<style>${source.css}</style>` : "";
   const controls = source.interactive
     ? `<script${nonce ? ` nonce="${nonce}"` : ""}>${artifactControls}</script>`
     : "";
+  const extra = bridge ? `<script>${bridge}</script>` : "";
   return {
-    sandbox: source.interactive ? "allow-scripts" : "",
-    srcDoc: `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">${sheet}${controls}${source.markup}`,
+    sandbox: source.interactive || bridge ? "allow-scripts" : "",
+    srcDoc: `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">${sheet}${controls}${extra}${source.markup}`,
   };
 }
 
@@ -165,11 +167,20 @@ const cspHash = (value: string) => `'sha256-${btoa(String.fromCharCode(...sha256
 
 // srcdoc inherits the reader's hash-only CSP. Fold style attributes and blocks into one
 // stylesheet so the header stays bounded without allowing arbitrary inline styles or images.
-export function buildReaderArtifactDocument(kind: "html" | "react", content: string) {
+export function buildReaderArtifactDocument(
+  kind: "html" | "react",
+  content: string,
+  options?: { readonly bridge?: string },
+) {
   const source = prepareArtifact(kind, content, "reader");
   if (!source) return null;
+  const bridge = options?.bridge || undefined;
   const styleHash = source.css ? cspHash(source.css) : null;
-  const scriptHash = source.interactive ? cspHash(artifactControls) : null;
+  const scriptHashes = [
+    ...(source.interactive ? [cspHash(artifactControls)] : []),
+    ...(bridge ? [cspHash(bridge)] : []),
+  ];
+  const scriptHash = scriptHashes.length ? scriptHashes.join(" ") : null;
   const policy = `style-src ${styleHash ?? "'none'"}; script-src ${scriptHash ?? "'none'"}`;
-  return { ...frameDocument(source, policy), styleHash, scriptHash };
+  return { ...frameDocument(source, policy, undefined, bridge), styleHash, scriptHash };
 }
