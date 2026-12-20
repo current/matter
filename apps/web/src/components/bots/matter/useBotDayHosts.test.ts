@@ -32,6 +32,12 @@ import {
 } from "./matterBotRoutineRetry.logic";
 import { botDayHost, currentBotDayHost } from "./useBotDayHosts";
 
+function parseJsonBody(body: matterApi.MatterApiFetchInit["body"]): unknown {
+  expect(typeof body).toBe("string");
+  if (typeof body !== "string") throw new Error("Expected JSON string body");
+  return JSON.parse(body);
+}
+
 function setupHost(stack: DisposableStack) {
   const id = EnvironmentId.make("host");
   const target = new BearerConnectionTarget({ environmentId: id, label: "Work", connectionId: id });
@@ -146,7 +152,7 @@ it("retires the brief, reminders and reactions when the session or computer chan
     expect(await requestReactions(registry, first, topic, signal, change)).toBeNull();
     transport.mockResolvedValueOnce(reply(updated));
     expect(await requestReactions(registry, first, topic, signal, change)).toEqual(updated);
-    expect(JSON.parse(transport.mock.calls.at(-1)![2]!.body!)).toEqual({
+    expect(parseJsonBody(transport.mock.calls.at(-1)?.[2]?.body)).toEqual({
       environmentId: id,
       threadId: topic.threadId,
       ...change,
@@ -242,7 +248,7 @@ it("binds watch retries to the reviewed message and the current authorized sessi
   const reviewed = await ask();
   expect(transport.mock.calls.at(-1)?.[1]).toBe("/api/mattr/native-bots/bot%2Fone/routines/retry");
   expect(reviewed).toEqual(ready);
-  expect(JSON.parse(transport.mock.calls.at(-1)![2]!.body!)).toEqual({
+  expect(parseJsonBody(transport.mock.calls.at(-1)?.[2]?.body)).toEqual({
     ...source,
     action: "review",
   });
@@ -258,7 +264,7 @@ it("binds watch retries to the reviewed message and the current authorized sessi
   if (typeof reviewed === "string" || reviewed.status !== "ready") throw new Error("No review");
   transport.mockResolvedValueOnce(reply(recorded));
   expect(await ask(reviewed)).toEqual(recorded);
-  expect(JSON.parse(transport.mock.calls.at(-1)![2]!.body!)).toEqual({
+  expect(parseJsonBody(transport.mock.calls.at(-1)?.[2]?.body)).toEqual({
     ...source,
     action: "retry",
     reviewKey: ready.reviewKey,

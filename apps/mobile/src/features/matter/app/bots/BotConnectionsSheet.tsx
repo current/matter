@@ -986,9 +986,8 @@ function GoogleSetupScreen({
       await Linking.openURL(url);
     } catch (error) {
       Dialog.alert(gt`Couldn’t Start Google Sign-In`, describeBotError(error, gt));
-    } finally {
-      setStarting(false);
     }
+    setStarting(false);
   };
 
   const complete = async () => {

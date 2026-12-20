@@ -96,6 +96,7 @@ export function BotArtifactLink() {
     pending.current = true;
     setBusy(action);
     setSlugConflict(false);
+    const slug = parsedSlug ?? undefined;
     try {
       if (action === "create") {
         const result = await botArtifacts.createShare(
@@ -104,7 +105,7 @@ export function BotArtifactLink() {
           version,
           remoteOrigin,
           followLatest,
-          { slug: parsedSlug ?? undefined, customDomain },
+          { slug, customDomain },
         );
         setIssued(result);
         setSlugDraft(null);

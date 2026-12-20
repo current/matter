@@ -234,9 +234,8 @@ function ConnectionForm({
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (error) {
       setGoogleError(matterBotErrorMessage(error));
-    } finally {
-      setGoogleBusy(null);
     }
+    setGoogleBusy(null);
   };
 
   const finishGoogle = async () => {
@@ -257,9 +256,8 @@ function ConnectionForm({
       }
     } catch (error) {
       setGoogleError(matterBotErrorMessage(error));
-    } finally {
-      setGoogleBusy(null);
     }
+    setGoogleBusy(null);
   };
 
   const submitApi = async () => {
@@ -288,9 +286,8 @@ function ConnectionForm({
       }
     } catch (error) {
       setApiError(matterBotErrorMessage(error));
-    } finally {
-      setApiBusy(false);
     }
+    setApiBusy(false);
   };
 
   const authLabels: Record<MatterBotApiInstall["auth"], string> = {
