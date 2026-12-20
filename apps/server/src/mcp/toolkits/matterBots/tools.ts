@@ -1,6 +1,8 @@
 import {
   MatterBot,
   MatterBotScratchpadItem,
+  MatterBotPeerIntent,
+  MatterBotUpdateRequest,
   MatterBotAssignment,
   MessageId,
   MatterBotDesktopAction,
@@ -140,8 +142,11 @@ export const MatterBotsToolkit = Toolkit.make(
   Tool.make("matter_bot_message", {
     ...shared,
     description:
-      "Send a message from this thread to a Matter Bot's main conversation. Get its ID with matter_bot_list.",
-    parameters: BotMessageInput,
+      "Send a message from this thread to a Matter Bot's main conversation. Get its ID with matter_bot_list. Set intent to question, request (default), status, fyi or result.",
+    parameters: Schema.Struct({
+      ...BotMessageInput.fields,
+      intent: Schema.optionalKey(MatterBotPeerIntent),
+    }),
     success: MatterBotMessageResult,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_assign", {
@@ -197,13 +202,25 @@ export const MatterBotsToolkit = Toolkit.make(
     }),
     success: MatterBotScratchpadItem,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_scratchpad_remove", {
+    ...shared,
+    description:
+      "Permanently remove a scratchpad item by its id. Mark completed work done to keep its history.",
+    parameters: Schema.Struct({ id: MatterBotScratchpadItem.fields.id }),
+    success: MatterBotScratchpadItem,
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_update", {
     ...shared,
     description: "Update your own bot profile from the user's answers about its purpose.",
     parameters: Schema.Struct({
-      name: Schema.optionalKey(MatterBot.fields.name),
-      description: MatterBot.fields.description,
-      rolePrompt: Schema.optionalKey(MatterBot.fields.rolePrompt),
+      name: MatterBotUpdateRequest.fields.name,
+      handle: MatterBotUpdateRequest.fields.handle,
+      description: MatterBotUpdateRequest.fields.description,
+      rolePrompt: MatterBotUpdateRequest.fields.rolePrompt,
+      avatar: MatterBotUpdateRequest.fields.avatar,
+      replyMode: MatterBotUpdateRequest.fields.replyMode,
+      dailyCheckIns: MatterBotUpdateRequest.fields.dailyCheckIns,
+      voice: MatterBotUpdateRequest.fields.voice,
     }),
     success: Schema.Struct({ name: MatterBot.fields.name }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
@@ -245,10 +262,11 @@ export const MatterBotsToolkit = Toolkit.make(
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_remember", {
     ...shared,
+    dependencies: [...shared.dependencies, Cards.MatterBotCardService],
     description:
       "Save lasting facts before replying. Write one short fact per entry. Replace or remove by quoting old_text. Set until to the last day a fact holds or the event that ends it. Default MEMORY.md (16000 bytes), USER.md (4000 bytes), or an existing topic or playbook. Set shared only for facts every bot should know. Operations apply all or none and only the result counts toward the limit. Make room in the same call by merging duplicates or removing outdated facts. Keep exact wording. Never save credentials.",
     parameters: MatterBotRememberRequest,
-    success: MatterBotRememberResult,
+    success: Schema.Union([MatterBotRememberResult, Schema.Struct(ProposalCardFields)]),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_artifact_create", {
     ...artifactTool,

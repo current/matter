@@ -575,6 +575,25 @@ it.effect(
         });
         expect(sent[1]).toEqual(sent[0]);
         expect(sent[0]).not.toHaveProperty("unattended");
+        const origin = {
+          kind: "telegram",
+          accountId: "42",
+          conversationId: "chat",
+          threadId: "topic",
+          senderName: "Ada",
+          senderId: "1",
+          group: true,
+          owner: false,
+          replyTo: "m",
+          addressed: true,
+        } as const;
+        yield* bots.message(bot.id, "outside", origin, "event");
+        expect(sent.pop()).toMatchObject({
+          channelOrigin: origin,
+          mode: "queue",
+          freshContext: true,
+          createdBy: "system",
+        });
         expect(yield* bots.retired()).toEqual([]);
         yield* bots.archive(bot.id);
         expect((yield* Effect.flip(bots.message(bot.id, "hi", "user"))).reason).toBe("not_found");

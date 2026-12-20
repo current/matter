@@ -301,6 +301,9 @@ it.effect(
       expect(sent).toHaveLength(3);
       yield* pad.update(id, { id: entry.id, status: "done" });
       expect(yield* pad.list(id, "open")).toEqual([]);
+      expect((yield* Effect.flip(pad.remove("other", entry.id))).reason).toBe("not_found");
+      expect((yield* pad.remove(id, entry.id)).title).toBe("Decide");
+      expect((yield* Effect.flip(pad.remove(id, entry.id))).reason).toBe("not_found");
     }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
 );
 
@@ -329,6 +332,18 @@ it.effect(
       expect(parts.at(-1)).toBe('["report 2","report 3"]');
       expect(yield* noteReplyElsewhere(sql, thread, run)).toContain("report 3");
       expect(yield* noteReplyElsewhere(sql, thread, { ...run, ordinal: 6 })).toBe("");
+      yield* sql`UPDATE orchestration_v2_projection_messages SET payload_json='{"text":"Ship Tuesday","createdBy":"user"}' WHERE message_id='input5'`;
+      for (let i = 6; i <= 22; i++) {
+        const id = "r" + i;
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
+          VALUES(${id},${thread},${i},'codex','completed','now','now','{"userMessageId":"input1"}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+          VALUES(${"reply" + i},${thread},${id},'assistant',0,${id},${id},json_object('text',${"report " + i}))`;
+      }
+      const crowded = (yield* routineContext(sql, thread, task, { ...run, ordinal: 23 })).join(" ");
+      expect(crowded.match(/Owner: Ship Tuesday/g)).toHaveLength(1);
+      expect(crowded.match(/report 22/g)).toHaveLength(1);
+      expect(crowded.match(/report 21/g)).toHaveLength(1);
       const text = recentChat(
         Array.from({ length: 12 }, (_, i) => ({
           role: i === 9 ? "user" : "assistant",

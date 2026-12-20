@@ -1,5 +1,9 @@
+import { ProviderDriverKind, RunId, ThreadId } from "@t3tools/contracts";
+import type { ProviderAdapterEvent } from "@t3tools/provider-core/server/ProviderAdapter";
 import { describe, expect, it } from "@effect/vitest";
 import {
+  streamingBotReply,
+  emptyBotReply,
   couldBecomeNoResponse,
   isNoResponseReply,
   isPlaceholderReply,
@@ -245,4 +249,65 @@ describe("isPlaceholderReply", () => {
       expect(isPlaceholderReply(text, [])).toBe(false);
     }
   });
+});
+
+it("strips ordinary replies on both provider paths and preserves visible work", () => {
+  const id = RunId.make("run");
+  const event = (text: string, attachments: readonly string[] = []) =>
+    ({
+      type: "message.updated",
+      driver: ProviderDriverKind.make("codex"),
+      message: { role: "assistant", text, runId: id, streaming: false, attachments },
+    }) as unknown as ProviderAdapterEvent;
+  const reply = streamingBotReply({ id });
+  expect(reply.accept(event("NO_RESPONSE answer NO_RESPONSE"))).toMatchObject({
+    message: { text: "answer" },
+  });
+  expect(
+    reply.accept({
+      type: "turn_item.updated",
+      turnItem: { type: "assistant_message", runId: id, text: "ok NO_RESPONSE", streaming: false },
+    } as ProviderAdapterEvent),
+  ).toMatchObject({ turnItem: { text: "ok" } });
+  const streamed = streamingBotReply({ id });
+  const snapshot = event(NO_RESPONSE);
+  if (snapshot.type !== "message.updated") throw new Error("Expected message");
+  expect(
+    streamed.accept({ ...snapshot, message: { ...snapshot.message, streaming: true } }),
+  ).toBeUndefined();
+  expect(streamed.finish()).toEqual([event("Nothing new to add.")]);
+  const file = streamingBotReply({ id });
+  expect(file.accept(event(NO_RESPONSE, ["attachment"]))).toMatchObject({
+    message: { text: "", attachments: ["attachment"] },
+  });
+  expect(file.finish()).toEqual([]);
+  for (const tool of [false, true]) {
+    const turn = streamingBotReply({ id });
+    expect(turn.accept(event(NO_RESPONSE))).toBeUndefined();
+    if (tool)
+      turn.accept({
+        type: "turn_item.updated",
+        turnItem: { type: "dynamic_tool", status: "completed", runId: id },
+      } as ProviderAdapterEvent);
+    expect(turn.finish()).toEqual(tool ? [] : [event("Nothing new to add.")]);
+  }
+});
+it("requires an answer to directed asks and allows only confirmed peer updates to pass in messages mode", () => {
+  const id = RunId.make("run");
+  const peer = {
+    sender: ThreadId.make("sender"),
+    intent: "status",
+    confirmedRequestReply: true,
+    messagesMode: true,
+  } as const;
+  expect(emptyBotReply({ id, groupReplyOptional: true }, true, false)).toBe("");
+  expect(emptyBotReply({ id, groupReplyOptional: false }, true, false)).not.toBe("");
+  expect(emptyBotReply({ id, botPeer: peer }, true, false)).toBe("");
+  for (const botPeer of [
+    { ...peer, intent: "request" as const },
+    { ...peer, intent: "question" as const },
+    { ...peer, messagesMode: false },
+    { ...peer, confirmedRequestReply: false },
+  ])
+    expect(emptyBotReply({ id, botPeer }, true, false)).toBe("Nothing new to add.");
 });

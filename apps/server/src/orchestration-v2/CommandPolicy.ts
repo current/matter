@@ -145,12 +145,12 @@ export function resolveMessageDispatchIntent(
   deliveryIntent?: "auto" | "steer" | "restart",
 ): MessageDispatchMode {
   const mode = resolveDeliveryIntent(projection, requestedMode, deliveryIntent);
-  // Memory upkeep's process may use only the memory tools: words neither steer nor restart it,
-  // and wait for a turn of their own.
+  // A private follow-up must never steer an external conversation or a hidden task.
   if (
     (mode.type === "steer_active" || mode.type === "restart_active") &&
     projection.runs.some(
-      (run) => run.id === mode.targetRunId && (run.unattended || run.hiddenPrompt),
+      (run) =>
+        run.id === mode.targetRunId && (run.unattended || run.hiddenPrompt || run.channelOrigin),
     )
   ) {
     return { type: "queue_after_active" };

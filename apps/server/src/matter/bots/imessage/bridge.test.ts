@@ -252,7 +252,11 @@ it.effect(
           get: () => Effect.succeed({ enabled: true, archivedAt: null } as MatterBot),
           ensureMainThread: () => Effect.succeed(thread),
           message: (_id, text, from, nonce) => {
-            expect(from).toBe("imessage");
+            expect(from).toMatchObject({
+              kind: "imessage",
+              owner: false,
+              replyTo: nonce?.slice(9),
+            });
             deliveries.push(nonce!);
             received = text;
             return deliveries.length === 1

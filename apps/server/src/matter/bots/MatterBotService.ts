@@ -1,3 +1,5 @@
+import { outsideChannel } from "../../orchestration-v2/BotProviderToolPolicy.ts";
+import { makeGate } from "./connectors/botToolGate.ts";
 import { makeScratchpad, makeDailyCheckIn } from "./turns/dailyCheckIn.ts";
 import * as Schedule from "effect/Schedule";
 import { botIntroPrompt, dispatchHiddenBotTurn, isDailyCheckIn } from "./turns/hiddenTurns.ts";
@@ -25,6 +27,8 @@ import {
   type OrchestrationV2AppThread,
   type ThreadId,
   type MatterBot,
+  type MatterBotChannelOrigin,
+  type OrchestrationV2Run,
   type MatterBotActivity,
   type MatterBotForgetRequest,
   type EnvironmentId,
@@ -162,6 +166,7 @@ const make = Effect.gen(function* () {
   const events = yield* EventSink.EventSinkV2;
   const folders = yield* Folders.ManagedProjectFolders;
   const sql = yield* SqlClient.SqlClient;
+  const toolGate = yield* makeGate.pipe(Effect.orDie);
   const mainLock = yield* Semaphore.make(1);
   const enabled = addons.isEnabled("matter-bots");
   const requireEnabled = enabled.pipe(
@@ -738,13 +743,13 @@ const make = Effect.gen(function* () {
     text: string,
     from:
       | "user"
-      | "email"
-      | "slack"
-      | "imessage"
-      | "telegram"
-      | "discord"
+      | MatterBotChannelOrigin
       | "computer"
-      | { threadId: ThreadId; label: string },
+      | {
+          threadId: ThreadId;
+          label: string;
+          peer?: Omit<NonNullable<OrchestrationV2Run["botPeer"]>, "messagesMode">;
+        },
     nonce?: string,
     /**
      * Set for words spoken in Talk, which are refused while the bot waits on a request.
@@ -788,6 +793,8 @@ const make = Effect.gen(function* () {
         return yield* new MatterBotError({ reason: "conflict" });
       yield* checkPrimary(threadId);
     }
+    const origin = typeof from === "object" && "kind" in from ? from : undefined;
+    const agent = typeof from === "object" && "label" in from ? from : undefined;
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({
@@ -806,30 +813,16 @@ const make = Effect.gen(function* () {
         modelSelection: modelFor(bot),
         commandId,
         messageId: MessageId.make(commandId),
-        text: typeof from === "object" ? attributedText(from.label, text) : text,
+        text: agent ? attributedText(agent.label, text) : text,
         attachments: [],
-        mode:
-          from === "email" ||
-          from === "slack" ||
-          from === "imessage" ||
-          from === "telegram" ||
-          from === "discord" ||
-          from === "computer"
-            ? "queue"
-            : "auto",
-        createdBy:
-          from === "user"
-            ? "user"
-            : from === "email" ||
-                from === "slack" ||
-                from === "imessage" ||
-                from === "telegram" ||
-                from === "discord" ||
-                from === "computer"
-              ? "system"
-              : "agent",
+        mode: origin || agent?.peer || from === "computer" ? "queue" : "auto",
+        createdBy: from === "user" ? "user" : agent ? "agent" : "system",
         creationSource: from === "user" ? "server" : "mcp",
-        ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
+        ...(agent ? { senderThreadId: agent.threadId } : {}),
+        ...(agent?.peer
+          ? { botPeer: { ...agent.peer, messagesMode: bot.replyMode === "messages" } }
+          : {}),
+        ...(origin ? { channelOrigin: origin, freshContext: true } : {}),
       })
       .pipe(Effect.mapError(refusedAtCommit));
     let delivery = sent.delivery;
@@ -968,6 +961,11 @@ const make = Effect.gen(function* () {
     assignments: Effect.succeed(assignments),
     reminders: Effect.succeed(reminders),
     scratchpad: Effect.succeed(scratchpad),
+    hasOutsideContent: toolGate.tainted,
+    outsideContent: Effect.fn("MatterBotService.outsideContent")(function* (threadId: ThreadId) {
+      const shell = yield* threads.getThreadShell(threadId);
+      if (shell?.activeRunId) yield* toolGate.taint(shell.activeRunId);
+    }),
     botTurnRestriction: Effect.fn("MatterBotService.botTurnRestriction")(function* (
       threadId: ThreadId,
     ) {
@@ -977,6 +975,8 @@ const make = Effect.gen(function* () {
         runIds: [shell.activeRunId],
       });
       const run = runs.find((r) => r.id === shell.activeRunId);
+      const channel = outsideChannel(run?.channelOrigin);
+      if (channel) return channel;
       if (run?.trigger === "created") return "created" as const;
       if (run?.trigger === "routine" && isDailyCheckIn(run.userMessageId)) return "daily" as const;
     }),

@@ -477,7 +477,18 @@ export const make = Effect.gen(function* () {
         .message(
           bot.id,
           emailDeliveryText(row.address, message, bot.grants.email === true),
-          "email",
+          {
+            kind: "email",
+            accountId: inboxId,
+            conversationId: message.threadId,
+            threadId: message.threadId,
+            senderId: message.from.match(/<([^<>]+)>$/)?.[1] ?? message.from,
+            senderName: message.from,
+            owner: false,
+            group: message.to.length + message.cc.length > 1,
+            addressed: true,
+            replyTo: messageId,
+          },
           deliveryNonce(messageId),
         )
         .pipe(Effect.mapError(botError));

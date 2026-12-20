@@ -59,6 +59,7 @@ const refreshFiles = Effect.fn("MatterBotRecall.refreshFiles")(function* (
   }>`SELECT source,version FROM matter_bot_sources WHERE bot=${owner} AND thread IS NULL`;
   const versions = new Map(previous.map((row) => [row.source, row.version]));
   for (const { path, version } of files) {
+    if (path === "IDENTITY.md") continue;
     if (versions.get(path) !== version) {
       // Mask credentials on whole document before splitting lines so FTS never indexes or reveals secrets.
       const masked = maskMemoryCredentials(yield* readContent(path));
@@ -91,16 +92,18 @@ const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
     store.readSharedMemory(path).pipe(Effect.map((result) => result.content)),
   );
   // Health covers the entire family. Personal recall excludes even malformed or archived discussions.
+  const personal = sql`NOT EXISTS (SELECT 1 FROM orchestration_v2_projection_runs r
+    WHERE r.run_id=m.run_id AND json_extract(r.payload_json,'$.channelOrigin') IS NOT NULL)`;
   const family = sql`${ownedThreads(sql, bot.mainThreadId)} AND thread_id NOT GLOB ${discussionThreads}`;
   // A message may be edited, removed or moved outside this family during projection recovery.
   yield* sql`DELETE FROM matter_bot_sources AS s WHERE bot=${bot.id} AND thread IS NOT NULL AND forgotten=0 AND NOT EXISTS (
     SELECT 1 FROM orchestration_v2_projection_messages m WHERE m.message_id=substr(s.source,9)
     AND m.thread_id=s.thread AND m.thread_id IN (${family})
-    AND m.streaming=0 AND m.role IN ('user','assistant') AND m.updated_at=s.version)`;
+    AND m.streaming=0 AND m.role IN ('user','assistant') AND m.updated_at=s.version AND ${personal})`;
   yield* sql`INSERT INTO matter_bot_sources(bot,source,version,thread)
     SELECT ${bot.id},'message/' || m.message_id,m.updated_at,m.thread_id
     FROM orchestration_v2_projection_messages m
-    WHERE m.thread_id IN (${family}) AND m.streaming=0 AND m.role IN ('user','assistant')
+    WHERE m.thread_id IN (${family}) AND ${personal} AND m.streaming=0 AND m.role IN ('user','assistant')
     AND NOT EXISTS (SELECT 1 FROM matter_bot_sources s WHERE s.bot=${bot.id} AND s.source='message/' || m.message_id)
     AND json_valid(m.payload_json) AND json_extract(m.payload_json,'$.hidden') IS NOT 1 AND length(json_extract(m.payload_json,'$.text'))>0`;
   yield* sql`INSERT INTO matter_bot_passages(source_id,part,text)

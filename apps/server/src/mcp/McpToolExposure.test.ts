@@ -36,6 +36,7 @@ it("lists bot core tools instead of coding delegation tools for bot sessions", (
     "matter_bot_scratchpad_list",
     "matter_bot_scratchpad_add",
     "matter_bot_scratchpad_update",
+    "matter_bot_scratchpad_remove",
     "matter_bot_gmail_accounts",
     "matter_bot_calendar_list",
     McpToolExposure.TOOL_SEARCH,

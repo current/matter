@@ -46,6 +46,27 @@ function run(
 }
 
 describe("contextBoundaryOrdinal", () => {
+  it("keeps an external provider session separate without clearing Main", () => {
+    const channelOrigin = {
+      kind: "discord",
+      accountId: "a",
+      conversationId: "c",
+      threadId: null,
+      replyTo: "m",
+      senderId: "s",
+      senderName: "S",
+      owner: false,
+      group: true,
+      addressed: true,
+    } as const;
+    assert.strictEqual(
+      contextBoundaryOrdinal({
+        runs: [run(1, "completed"), { ...run(2, "completed", true), channelOrigin }],
+        turnItems: [],
+      }),
+      0,
+    );
+  });
   it("ignores a /clear run that Edit from here rolled back", () => {
     const projection = {
       runs: [run(1, "rolled_back"), run(2, "rolled_back", true), run(3, "running")],

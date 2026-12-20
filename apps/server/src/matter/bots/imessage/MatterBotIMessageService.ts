@@ -191,7 +191,23 @@ export const make = Effect.gen(function* () {
         yield* sql`INSERT OR IGNORE INTO matter_imessage_inbound VALUES(${receipt},${id},${b.generation},${thread},${m.sender},${m.chat},${m.row},${yield* encodeHandles(m.participants)})`;
         const text = `iMessage from ${m.sender}. To answer in this chat, call matter_bot_imessage_send with replyTo "${receipt}".\n\n${m.text}`;
         yield* bots
-          .message(id, text, "imessage", "imessage:" + receipt)
+          .message(
+            id,
+            text,
+            {
+              kind: "imessage",
+              accountId: b.generation,
+              conversationId: m.chat,
+              threadId: null,
+              senderId: m.sender,
+              senderName: m.sender,
+              owner: false,
+              group: m.participants.length > 1,
+              addressed: m.participants.length === 1,
+              replyTo: receipt,
+            },
+            "imessage:" + receipt,
+          )
           .pipe(
             Effect.mapError(() =>
               fail("The bot could not receive an iMessage. Matter will retry."),

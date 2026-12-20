@@ -1,3 +1,6 @@
+import { outsideChannel } from "../../../orchestration-v2/BotProviderToolPolicy.ts";
+import { CardSendFailed } from "../../../matter/bots/cards/cardActions.ts";
+import * as Layer from "effect/Layer";
 import { readMemoryArchiveEntries } from "../../../matter/bots/memory/memoryEdit.ts";
 import { maskMemoryCredentials } from "../../../matter/bots/memory/credentials.ts";
 import { searchMemoryNotes } from "../../../matter/bots/memory/memoryQuery.ts";
@@ -8,6 +11,7 @@ import {
   MATTER_ROOM_THREAD_PREFIX,
   type MatterBot,
   MatterBotCreateRequest,
+  MatterBotRememberRequest,
   type MatterBotMemoryLine,
   type MatterBotRecallHit,
   type ThreadId,
@@ -36,6 +40,8 @@ import {
   type RoomReplyFileInput,
 } from "./tools.ts";
 
+const decodeMemoryChange = Schema.decodeUnknownEffect(MatterBotRememberRequest);
+const encodeMemoryChange = Schema.encodeSync(Schema.fromJsonString(MatterBotRememberRequest));
 const encodeBotRequest = Schema.encodeEffect(MatterBotCreateRequest);
 const encodeRoutineRequest = Schema.encodeEffect(MatterBotRoutineCreateRequest);
 const encodeRoutineProposal = Schema.encodeEffect(
@@ -421,6 +427,35 @@ const roomHandlers = {
     }),
   ),
 };
+export const memoryReview = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const cards = yield* CardService.MatterBotCardService;
+    const store = yield* Store.MatterBotStore;
+    yield* cards.registerEffect("memory_write", (raw, card, bot) =>
+      Effect.gen(function* () {
+        if (!bot.enabled || bot.archivedAt || bot.id !== card.botId || card.revision !== 1)
+          return yield* deny("Memory review is no longer available.");
+        const input = yield* decodeMemoryChange(raw);
+        const result = yield* store.remember(bot.id, input, {
+          threadId: card.threadId,
+          runId: card.runId ?? undefined,
+        });
+        if ("error" in result) return yield* deny(result.error);
+        return "Memory saved.";
+      }).pipe(
+        Effect.mapError(
+          (cause) =>
+            new CardSendFailed({
+              cause,
+              message: "Could not save the reviewed memory.",
+              uncertain: false,
+            }),
+        ),
+      ),
+    );
+  }),
+);
+
 export const layer = Access.toLayer(MatterBotsToolkit, {
   ...roomHandlers,
   matter_bot_list: Access.reads(() =>
@@ -442,16 +477,27 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_message: Access.writesThreads(
     ({ botId }) => [Service.mainThreadIdFor(botId)],
-    ({ botId, text }) =>
+    ({ botId, text, intent = "request" }) =>
       Effect.gen(function* () {
         yield* outsideDiscussion;
         const { bot, thread, service } = yield* caller;
         if (bot && !bot.grants.messageBots)
           return yield* deny("This bot needs the messageBots grant.");
-        if (bot) yield* checkOutboundMessage(service);
+        const previous = bot ? (yield* checkOutboundMessage(service))?.botPeer : undefined;
         return yield* service
           .message(botId, text, {
             threadId: thread.threadId,
+            ...(bot
+              ? {
+                  peer: {
+                    intent,
+                    sender: thread.threadId,
+                    confirmedRequestReply:
+                      previous?.sender === Service.mainThreadIdFor(botId) &&
+                      (previous.intent === "request" || previous.intent === "question"),
+                  },
+                }
+              : {}),
             label: bot ? `@${bot.handle}` : `thread ${thread.threadId}`,
           })
           .pipe(Effect.mapError(failure));
@@ -507,6 +553,12 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
         .pipe(Effect.mapError(failure));
     }),
   ),
+  matter_bot_scratchpad_remove: Access.actsAsCaller(({ id }) =>
+    Effect.gen(function* () {
+      const { bot, service } = yield* personalBot;
+      return yield* (yield* service.scratchpad).remove(bot.id, id).pipe(Effect.mapError(failure));
+    }),
+  ),
   matter_bot_update: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
       const { bot, service } = yield* personalBot;
@@ -557,12 +609,39 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_remember: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot, thread } = yield* personalBot;
-      const { caller } = yield* loadCaller();
+      const { bot, thread, service } = yield* personalBot;
+      const context = yield* loadCaller();
+      const { caller } = context;
+      if (!caller) return yield* deny("Memory requires a bot chat.");
+      if (caller.activeRunId) {
+        const run = yield* readActiveRun(context);
+        const origin = run?.channelOrigin;
+        if (
+          outsideChannel(origin) ||
+          (caller.runtimeMode === "auto" &&
+            (yield* service
+              .hasOutsideContent(caller.activeRunId)
+              .pipe(Effect.orElseSucceed(() => true))))
+        ) {
+          const body = encodeMemoryChange(input);
+          if (body.length > 7900)
+            return yield* deny("Shorten this memory change so it can be reviewed.");
+          const { card, result } = yield* Cards.post(
+            {
+              kind: "confirm",
+              payload: { body, confirmLabel: "Save", cancelLabel: "Skip", tone: "default" },
+            },
+            "Save this memory after reading outside content?",
+            "Memory awaits approval. End this turn without retrying.",
+            { type: "memory_write", input },
+          );
+          return { status: "confirm_card" as const, cardId: card.id, ...result };
+        }
+      }
       return yield* (yield* Store.MatterBotStore)
         .remember(bot.id, input, {
           threadId: thread.threadId,
-          runId: caller?.activeRunId ?? undefined,
+          runId: caller.activeRunId ?? undefined,
         })
         .pipe(Effect.mapError(failure));
     }),

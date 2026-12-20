@@ -2266,6 +2266,7 @@ export const layer = layerMcpTransport(
     Layer.unwrap(BotConnectors.source.pipe(Effect.map((source) => McpServer.toolSource(source)))),
     layerMilestoneEvents,
     McpServer.visibility(MatterBotGrants.check, { global: true }),
+    MatterBotsHandlers.memoryReview.pipe(Layer.provide(MatterBotStore.layer)),
     layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudSessionsApi.layerWithService)),
     layerMatterDesignToolkit.pipe(Layer.provide(MatterDesignService.layer)),
     toolkitRegistration(MatterArtifactsToolkit, ChatArtifactHandlers.layer).pipe(

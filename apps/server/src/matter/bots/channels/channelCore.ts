@@ -62,6 +62,8 @@ export interface ChannelInbound {
   readonly senderTag: string | null;
   readonly senderName: string;
   readonly senderIsBot: boolean;
+  readonly group?: boolean;
+  readonly addressed?: boolean;
   readonly conversationId: string;
   readonly conversationLabel: string;
   readonly text: string;
@@ -136,6 +138,9 @@ interface EventRow {
   event_id: string;
   bot_id: string;
   external_account_id: string | null;
+  external_message_id: string;
+  is_group: number;
+  addressed: number;
   sender_id: string;
   sender_name: string;
   conversation_id: string;
@@ -246,6 +251,11 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
 
     yield* sql`CREATE TABLE IF NOT EXISTS ${settingsTable} (bot_id TEXT PRIMARY KEY, allowlist TEXT NOT NULL, webhook_url TEXT, account_id TEXT, account_username TEXT, account_name TEXT, updated_at TEXT NOT NULL)`;
     yield* sql`CREATE TABLE IF NOT EXISTS ${eventsTable} (event_id TEXT PRIMARY KEY, message_key TEXT NOT NULL UNIQUE, bot_id TEXT NOT NULL, external_account_id TEXT, sender_id TEXT NOT NULL, sender_name TEXT NOT NULL, conversation_id TEXT NOT NULL, conversation_label TEXT NOT NULL, external_message_id TEXT NOT NULL, text TEXT NOT NULL, reply_to_message_id TEXT, message_thread_id TEXT, thread_id TEXT, message_id TEXT NOT NULL, state TEXT NOT NULL, run_id TEXT, reply_external_id TEXT, reply_attempts INTEGER NOT NULL DEFAULT 0, received_at TEXT NOT NULL)`;
+    const columns = yield* sql<{ name: string }>`PRAGMA table_info(${eventsTable})`;
+    if (!columns.some((c) => c.name === "is_group"))
+      yield* sql`ALTER TABLE ${eventsTable} ADD COLUMN is_group INTEGER NOT NULL DEFAULT 1`;
+    if (!columns.some((c) => c.name === "addressed"))
+      yield* sql`ALTER TABLE ${eventsTable} ADD COLUMN addressed INTEGER NOT NULL DEFAULT 1`;
     yield* sql`CREATE INDEX IF NOT EXISTS ${sql.literal(`${config.tablePrefix}_events_by_state`)} ON ${eventsTable}(state)`;
     yield* sql`CREATE INDEX IF NOT EXISTS ${sql.literal(`${config.tablePrefix}_events_by_message`)} ON ${eventsTable}(message_id)`;
     yield* sql`CREATE TABLE IF NOT EXISTS ${conversationsTable} (bot_id TEXT NOT NULL, conversation_id TEXT NOT NULL, label TEXT NOT NULL, sender_id TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(bot_id,conversation_id))`;
@@ -523,8 +533,8 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
           Effect.gen(function* () {
             const rows = yield* sql<{
               event_id: string;
-            }>`INSERT OR IGNORE INTO ${eventsTable}(event_id,message_key,bot_id,external_account_id,sender_id,sender_name,conversation_id,conversation_label,external_message_id,text,reply_to_message_id,message_thread_id,thread_id,message_id,state,received_at)
-            VALUES (${`${botId}:${inbound.eventId}`},${`${botId}:${inbound.conversationId}:${inbound.messageId}`},${botId},${account?.id ?? row?.account_id ?? ""},${inbound.senderId},${inbound.senderName},${inbound.conversationId},${inbound.conversationLabel},${inbound.messageId},${inbound.text},${inbound.replyToMessageId ?? null},${inbound.messageThreadId ?? null},${bot.mainThreadId},${Service.botCommandId(botId, deliveryNonce(config.channel, `${botId}:${inbound.eventId}`))},'pending',${new Date().toISOString()}) RETURNING event_id`;
+            }>`INSERT OR IGNORE INTO ${eventsTable}(event_id,message_key,bot_id,external_account_id,sender_id,sender_name,conversation_id,conversation_label,external_message_id,text,reply_to_message_id,message_thread_id,thread_id,message_id,state,received_at,is_group,addressed)
+            VALUES (${`${botId}:${inbound.eventId}`},${`${botId}:${inbound.conversationId}:${inbound.messageId}`},${botId},${account?.id ?? row?.account_id ?? ""},${inbound.senderId},${inbound.senderName},${inbound.conversationId},${inbound.conversationLabel},${inbound.messageId},${inbound.text},${inbound.replyToMessageId ?? null},${inbound.messageThreadId ?? null},${bot.mainThreadId},${Service.botCommandId(botId, deliveryNonce(config.channel, `${botId}:${inbound.eventId}`))},'pending',${new Date().toISOString()},${inbound.group === false ? 0 : 1},${inbound.addressed === false ? 0 : 1}) RETURNING event_id`;
             if (rows.length)
               yield* sql`INSERT INTO ${conversationsTable}(bot_id,conversation_id,label,sender_id,updated_at) VALUES (${botId},${inbound.conversationId},${inbound.conversationLabel},${inbound.senderId},${new Date().toISOString()}) ON CONFLICT(bot_id,conversation_id) DO UPDATE SET label=excluded.label, sender_id=excluded.sender_id, updated_at=excluded.updated_at`;
             return rows.length > 0;
@@ -565,7 +575,23 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
             ? row.message_id.slice(`matter-bot:${row.bot_id}:`.length)
             : deliveryNonce(config.channel, row.event_id);
           const sent = yield* bots
-            .message(bot.id, text, config.source, nonce)
+            .message(
+              bot.id,
+              text,
+              {
+                kind: config.source,
+                accountId: row.external_account_id ?? "",
+                conversationId: row.conversation_id,
+                threadId: row.message_thread_id,
+                senderId: row.sender_id,
+                senderName: row.sender_name,
+                owner: false,
+                group: !!row.is_group,
+                addressed: !!row.addressed,
+                replyTo: row.external_message_id,
+              },
+              nonce,
+            )
             .pipe(Effect.mapError(botError), Effect.result);
           if (sent._tag === "Failure") {
             yield* Effect.logWarning(`Could not deliver a ${config.label} message`, {
@@ -598,7 +624,12 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
         { turnItemRunId: run.id },
       );
       const texts = records.turnItems.flatMap((item) =>
-        item.runId === run.id && item.type === "assistant_message" && item.text.trim()
+        item.runId === run.id &&
+        item.type === "assistant_message" &&
+        item.phase !== "commentary" &&
+        item.phase !== "partial_answer" &&
+        !item.streaming &&
+        item.text.trim()
           ? [item.text.trim()]
           : [],
       );
@@ -624,6 +655,16 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
           WHERE (message_id=${run.userMessageId} OR run_id IN ${sql.in(ancestors)})
           AND state IN ('delivered','interrupted') LIMIT 1`;
         if (!row) return false;
+        const origin = run.channelOrigin;
+        if (
+          origin &&
+          (origin.kind !== config.source ||
+            origin.accountId !== (row.external_account_id ?? "") ||
+            origin.conversationId !== row.conversation_id ||
+            origin.threadId !== row.message_thread_id ||
+            origin.replyTo !== row.external_message_id)
+        )
+          return false;
         // Read as the reply is about to go: a rule revoked since the message came in is gone.
         const rule = yield* autoReplyRule(row.bot_id, row.conversation_id);
         if (!rule) return false;

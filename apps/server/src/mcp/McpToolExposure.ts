@@ -28,8 +28,14 @@ const BOT_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "matter_bot_scratchpad_list",
   "matter_bot_scratchpad_add",
   "matter_bot_scratchpad_update",
+  "matter_bot_scratchpad_remove",
   "matter_bot_gmail_accounts",
   "matter_bot_calendar_list",
+  "matter_bot_slack_post",
+  "matter_bot_telegram_post",
+  "matter_bot_discord_post",
+  "matter_bot_email_send",
+  "matter_bot_imessage_send",
   TOOL_SEARCH,
 ]);
 

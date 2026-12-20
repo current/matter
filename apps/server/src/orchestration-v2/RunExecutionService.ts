@@ -1,3 +1,5 @@
+import { botIdForThread } from "../matter/bots/connections/botConnectionPolicy.ts";
+import { streamingBotReply } from "../matter/bots/turns/silentReply.ts";
 import { botReply } from "../matter/bots/turns/botReply.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -1453,6 +1455,10 @@ export const layer: Layer.Layer<
         let compactionTrigger: string | undefined;
         const assistantStreaming = makeAssistantStreamingFilter(responseStreamingMode);
         const reply = botReply(input.run);
+        const ordinary =
+          !reply && botIdForThread(input.run.threadId, input.appThread.lineage.rootThreadId)
+            ? streamingBotReply(input.run)
+            : undefined;
         // Set when ingestion ends or finalization settles the run's open items, which a later
         // streaming snapshot must not reopen.
         let idleFlushClosed = false;
@@ -2228,8 +2234,14 @@ export const layer: Layer.Layer<
           accepted: boolean;
         }) {
           if (!accepted || reply?.hold(event)) return;
-          if (reply && event.type === "turn.terminal" && event.status === "completed") {
-            for (const final of reply.finish()) yield* ingestDelivered(final, final);
+          if (ordinary) {
+            const normalized = ordinary.accept(event);
+            if (!normalized) return;
+            event = normalized;
+          }
+          const completion = reply ?? ordinary;
+          if (completion && event.type === "turn.terminal" && event.status === "completed") {
+            for (const final of completion.finish()) yield* ingestDelivered(final, final);
           }
           const now = DateTime.toEpochMillis(yield* DateTime.now);
           if (event.type === "turn.terminal") {

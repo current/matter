@@ -90,7 +90,7 @@ it.effect(
     Effect.gen(function* () {
       const state = { inboxes: [] as Api.AgentMailInbox[], messages: [] as Api.AgentMailMessage[] };
       let bot = scout;
-      const sends: { nonce: string; text: string; from: string }[] = [];
+      const sends: { nonce: string; text: string; from: unknown }[] = [];
       const emitted: RoutineEvents.MatterEvent[] = [];
       let busy = false;
       const deps = Layer.mergeAll(
@@ -105,7 +105,7 @@ it.effect(
         Layer.mock(Service.MatterBotService)({
           message: (_id, text, from, nonce) =>
             Effect.sync(() => {
-              sends.push({ nonce: nonce!, text, from: String(from) });
+              sends.push({ nonce: nonce!, text, from });
               return { threadId: ThreadId.make("main"), delivery: "queued" as const };
             }),
         }),
@@ -133,7 +133,13 @@ it.effect(
         mail("m2", at(7)),
       );
       expect(yield* email.catchUp()).toBe(2);
-      expect(sends.map((s) => s.from)).toEqual(["email", "email"]);
+      expect(sends).toHaveLength(2);
+      for (const send of sends)
+        expect(send.from).toMatchObject({
+          kind: "email",
+          senderId: "ada@example.test",
+          owner: false,
+        });
       expect(sends[0]!.text).toContain("From: Ada <ada@example.test>");
       expect(sends[0]!.text).toContain("Subject: Hello m1");
       expect(sends[0]!.text).toContain("notes.pdf (2 KB)");

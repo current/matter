@@ -1,4 +1,7 @@
-export { couldBecomeNoResponse } from "@t3tools/shared/orchestrationV2Timeline";
+import type { OrchestrationV2Run } from "@t3tools/contracts";
+import type { ProviderAdapterEvent } from "@t3tools/provider-core/server/ProviderAdapter";
+import { couldBecomeNoResponse } from "@t3tools/shared/orchestrationV2Timeline";
+export { couldBecomeNoResponse };
 type MessageBlock =
   | { kind: "text"; text: string }
   | { kind: "steps" | "tool" | "card" | "attachment"; [key: string]: unknown };
@@ -161,4 +164,95 @@ export function runPromotesMidTurnNarration(trigger: string): boolean {
     trigger !== "bot_message" &&
     trigger !== "tickets"
   );
+}
+
+type ReplyRun = Pick<
+  OrchestrationV2Run,
+  "id" | "trigger" | "channelOrigin" | "groupReplyOptional" | "botPeer"
+>;
+
+export const isRoomPass = (text: string) => /^\(?\s*pass\s*\)?\.?$/i.test(text.trim());
+
+export function emptyBotReply(run: ReplyRun, sentinel: boolean, visible: boolean) {
+  const peer = run.botPeer;
+  const optional =
+    run.groupReplyOptional || (run.channelOrigin?.group && !run.channelOrigin.addressed);
+  if (visible || optional || runAllowsSilentEmpty(run.trigger ?? "")) return "";
+  if (
+    sentinel &&
+    peer?.messagesMode &&
+    peer.confirmedRequestReply &&
+    (peer.intent === "status" || peer.intent === "result" || peer.intent === "fyi")
+  )
+    return "";
+  return "Nothing new to add.";
+}
+
+// Ordinary replies stream normally. Only a potential silent ending waits for terminal
+// so a later visible tool, card, attachment or real answer can supersede it.
+export function streamingBotReply(run: ReplyRun) {
+  const pending = new Map<string, (text: string) => ProviderAdapterEvent>();
+  let visible = false;
+  let sentinel = false;
+  function accept(event: ProviderAdapterEvent): ProviderAdapterEvent | undefined {
+    const message =
+      event.type === "message.updated" && event.message.role === "assistant"
+        ? event.message
+        : undefined;
+    const item = event.type === "turn_item.updated" ? event.turnItem : undefined;
+    if (
+      item?.runId === run.id &&
+      (item.type === "dynamic_tool" || item.type === "command_execution") &&
+      item.status === "completed"
+    )
+      visible = true;
+    const answer = message ?? (item?.type === "assistant_message" ? item : undefined);
+    if (!answer || answer.runId !== run.id) return event;
+    const change = (text: string, final = false): ProviderAdapterEvent => {
+      if (event.type === "message.updated")
+        return {
+          ...event,
+          message: { ...event.message, text, ...(final ? { streaming: false } : {}) },
+        };
+      if (event.type === "turn_item.updated" && event.turnItem.type === "assistant_message")
+        return {
+          ...event,
+          turnItem: {
+            ...event.turnItem,
+            text,
+            ...(final ? { streaming: false, status: "completed" as const } : {}),
+          },
+        };
+      return event;
+    };
+    const raw = answer.text;
+    if (
+      answer.streaming &&
+      !answer.attachments?.length &&
+      couldBecomeNoResponse(raw) &&
+      raw.trim() &&
+      !isExactNoResponse(raw)
+    )
+      return;
+    const cleaned = stripNoResponseReply(raw).assembled;
+    const pass = run.groupReplyOptional !== undefined && isRoomPass(cleaned);
+    const empty = !cleaned.trim() || isPlaceholderText(cleaned) || pass;
+    if (empty && !answer.attachments?.length) {
+      sentinel = isExactNoResponse(raw);
+      pending.set(event.type, (text) => change(text, true));
+      return;
+    }
+    pending.delete(event.type);
+    if (!answer.streaming && !(item?.type === "assistant_message" && item.phase === "commentary"))
+      visible = true;
+    const text = empty ? "" : cleaned;
+    return text === raw ? event : change(text);
+  }
+  return {
+    accept,
+    finish() {
+      const fallback = emptyBotReply(run, sentinel, visible);
+      return fallback ? [...pending.values()].map((change) => change(fallback)) : [];
+    },
+  };
 }

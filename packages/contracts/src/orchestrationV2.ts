@@ -1024,7 +1024,39 @@ export const OrchestrationV2RunOutput = Schema.Struct({
 });
 export type OrchestrationV2RunOutput = typeof OrchestrationV2RunOutput.Type;
 
+export const MatterBotChannelOrigin = Schema.Struct({
+  kind: Schema.Literals(["slack", "telegram", "discord", "imessage", "email"]),
+  accountId: Schema.String,
+  conversationId: Schema.String,
+  threadId: Schema.NullOr(Schema.String),
+  replyTo: Schema.String,
+  senderId: Schema.String,
+  senderName: Schema.String,
+  owner: Schema.Boolean,
+  group: Schema.Boolean,
+  addressed: Schema.Boolean,
+});
+export type MatterBotChannelOrigin = typeof MatterBotChannelOrigin.Type;
+
+export const MatterBotPeerIntent = Schema.Literals([
+  "request",
+  "question",
+  "status",
+  "fyi",
+  "result",
+]);
 const BotTurnFields = {
+  outsideInput: Schema.optional(Schema.Boolean),
+  channelOrigin: Schema.optional(MatterBotChannelOrigin),
+  botPeer: Schema.optional(
+    Schema.Struct({
+      sender: ThreadId,
+      intent: MatterBotPeerIntent,
+      confirmedRequestReply: Schema.Boolean,
+      messagesMode: Schema.Boolean,
+    }),
+  ),
+  groupReplyOptional: Schema.optional(Schema.Boolean),
   hiddenPrompt: Schema.optional(Schema.Boolean),
   trigger: Schema.optional(
     Schema.Literals(["user", "created", "routine", "webhook", "follow_up", "reaction", "call_end"]),

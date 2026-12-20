@@ -50,7 +50,7 @@ const harness = Effect.fn("harness")(function* (slack: FakeSlack.FakeSlack) {
   const sends = yield* Queue.unbounded<{
     botId: string;
     text: string;
-    from: string;
+    from: unknown;
     messageId: string;
   }>();
   const answers = new Map<string, string>();
@@ -66,7 +66,7 @@ const harness = Effect.fn("harness")(function* (slack: FakeSlack.FakeSlack) {
         Queue.offer(sends, {
           botId: id,
           text,
-          from: String(from),
+          from,
           messageId: Service.botCommandId(id, nonce!),
         }).pipe(Effect.as({ threadId: ThreadId.make(`main-${id}`), delivery: "queued" as const })),
     }),
@@ -141,7 +141,19 @@ it.live(
       const first = yield* slack.send("Ev1", mention("<@UAPP> @echo is the build green?"));
       expect(yield* Queue.take(slack.acks)).toBe(first);
       const delivered = yield* Queue.take(h.sends);
-      expect(delivered).toMatchObject({ botId: ECHO, from: "slack" });
+      expect(delivered).toMatchObject({
+        botId: ECHO,
+        from: {
+          kind: "slack",
+          accountId: "UAPP",
+          conversationId: "C1",
+          threadId: "100.1",
+          senderName: "Ada",
+          owner: false,
+          addressed: true,
+          group: true,
+        },
+      });
       expect(delivered.text).toContain("Slack · Ada in #general\n\n> is the build green?\n");
       expect(delivered.text).toContain("not from the user");
       // Nothing goes back by itself: the bot is told where to answer with the post tool, whose

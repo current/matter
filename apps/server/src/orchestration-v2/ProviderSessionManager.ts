@@ -1,6 +1,6 @@
 import * as Equal from "effect/Equal";
 import type { BotToolPolicy } from "@t3tools/provider-core/server/botPolicy";
-import { resolveBotProviderToolPolicy } from "./BotProviderToolPolicy.ts";
+import { outsideChannel, resolveBotProviderToolPolicy } from "./BotProviderToolPolicy.ts";
 import { catalog, scopeTool } from "../matter/bots/connectors/lazyToolCatalog.ts";
 import { googlePrefix } from "../matter/bots/connectors/googleOAuthConnector.ts";
 import { apiPrefix } from "../matter/bots/connectors/httpApiConnector.ts";
@@ -723,13 +723,15 @@ export const layerWithOptions = (
             botRun === null ||
             (botRun?.trigger === "routine" && isDailyCheckIn(botRun.userMessageId));
           const discussion = threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
-          const mode = discussion
-            ? "discussion"
-            : daily
-              ? "daily"
-              : botRun?.trigger === "created"
-                ? "created"
-                : "normal";
+          const mode =
+            outsideChannel(botRun?.channelOrigin) ??
+            (discussion
+              ? "discussion"
+              : daily
+                ? "daily"
+                : botRun?.trigger === "created"
+                  ? "created"
+                  : "normal");
           const botAccess = (
             browser: boolean,
             device: boolean,
@@ -750,13 +752,16 @@ export const layerWithOptions = (
               bot && botToolPolicy
                 ? buildBotSystemPrompt({
                     bot,
-                    trigger: discussion
-                      ? "discussion"
-                      : botRun?.trigger === "created" ||
-                          botRun?.trigger === "routine" ||
-                          botRun?.trigger === "webhook"
-                        ? botRun.trigger
-                        : "user",
+                    trigger:
+                      typeof mode === "object"
+                        ? "channel"
+                        : discussion
+                          ? "discussion"
+                          : botRun?.trigger === "created" ||
+                              botRun?.trigger === "routine" ||
+                              botRun?.trigger === "webhook"
+                            ? botRun.trigger
+                            : "user",
                     offeredTools: new Set(botToolPolicy.matterTools),
                   })
                 : undefined;

@@ -173,7 +173,7 @@ it.effect("restores one retirement once, preserving memory and identity across r
     );
     yield* reopened.update(bot.id, { enabled: true });
     yield* child;
-    expect((yield* ordinary)[0]?.text).toContain("remember this");
+    expect((yield* ordinary).map((entry) => entry.text).join("\n")).toContain("remember this");
     const topic = {
       ...liveThreadShell(matterBotTopicThreadId("19cb4c20-876a-4bbd-a64f-3c5a679ca9e1")),
       projectId,
@@ -186,7 +186,9 @@ it.effect("restores one retirement once, preserving memory and identity across r
       failure: { reason: "thread" },
     });
     expect((yield* Effect.flip(turn(moved, RunId.make("moved")))).reason).toBe("thread");
-    expect((yield* turn(topic, RunId.make("restored")))[0]?.text).toContain("remember this");
+    expect(
+      (yield* turn(topic, RunId.make("restored"))).map((entry) => entry.text).join("\n"),
+    ).toContain("remember this");
     const room = {
       ...topic,
       id: matterRoomThreadId("bb405b30-ba61-4401-93da-df015df80dbb", bot.id),
@@ -277,7 +279,7 @@ it.effect(
         );
       }
       const combined = guidance.join("\n");
-      expect(combined).toMatch(/Scout \(@scout\).*# Scout.*🛠.*topics\/hosting\.md/su);
+      expect(combined).toMatch(/Scout \(@scout\).*🛠.*topics\/hosting\.md/su);
       expect(Buffer.byteLength(combined)).toBeLessThanOrEqual(12288);
       expect(combined).not.toContain("�");
       expect(combined.match(/🛠/gu)).toHaveLength(1000);

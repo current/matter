@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Derive a stable, bounded revision from the set of outstanding deliveries.
+import { stripNoResponseReply } from "./turns/silentReply.ts";
 import * as NodeCrypto from "node:crypto";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import {
@@ -6,6 +7,7 @@ import {
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   matterBotRoomDefault,
+  matterBotRoomMentions,
   isMatterBotDirectChat,
   isMatterRoomThread,
   matterBotMainThreadId,
@@ -582,6 +584,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     const [pending] = yield* sql<{ id: string }>`UPDATE matter_bot_room_deliveries
       SET thread_id=${threadId} WHERE id=${delivery.id} AND state='pending' AND thread_id IS ${delivery.thread_id} RETURNING id`;
     if (!pending) return;
+    const mentions = matterBotRoomMentions(message.text, [current]);
+    const groupReplyOptional = !coordinator && !mentions.ids.includes(current.id) && !mentions.all;
     const canReadRoom = discussionTools(current).includes("matter_room_read");
     const sent = yield* threads
       .sendToThread({
@@ -594,7 +598,9 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         },
         commandId,
         messageId: MessageId.make(commandId),
+        groupReplyOptional,
         text: deliveryText({
+          optional: groupReplyOptional,
           roomId: room.id,
           title,
           self: current,
@@ -1286,7 +1292,12 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       { turnItemRunId: run.id },
     );
     const texts = records.turnItems.flatMap((item) =>
-      item.runId === run.id && item.type === "assistant_message" && item.text.trim()
+      item.runId === run.id &&
+      item.type === "assistant_message" &&
+      item.phase !== "commentary" &&
+      item.phase !== "partial_answer" &&
+      !item.streaming &&
+      item.text.trim()
         ? [item.text.trim()]
         : [],
     );
@@ -1349,7 +1360,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           yield* adopt("cancelled");
           return null;
         }
-        const text = yield* runText(run);
+        const text = stripNoResponseReply(yield* runText(run)).assembled;
         if (isPass(text)) {
           yield* adopt("passed");
           return null;

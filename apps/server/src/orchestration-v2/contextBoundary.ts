@@ -16,12 +16,17 @@ const promptIndexes = new WeakMap<ReadonlyArray<OrchestrationV2TurnItem>, Prompt
 
 /** A fresh-session schedule run starts a side conversation; the thread's own one continues past it. */
 export function isScheduledFreshRun(
-  run: Pick<OrchestrationV2Run, "id" | "freshContext" | "userMessageId" | "hiddenPrompt">,
+  run: Pick<
+    OrchestrationV2Run,
+    "id" | "freshContext" | "userMessageId" | "hiddenPrompt" | "channelOrigin"
+  >,
   turnItems: OrchestrationV2ThreadProjection["turnItems"],
 ): boolean {
   return (
     run.freshContext === true &&
-    (run.hiddenPrompt === true || scheduledRunTaskId(run, turnItems) !== undefined)
+    (run.hiddenPrompt === true ||
+      !!run.channelOrigin ||
+      scheduledRunTaskId(run, turnItems) !== undefined)
   );
 }
 

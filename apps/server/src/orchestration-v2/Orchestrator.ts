@@ -1880,7 +1880,10 @@ function conversationProviderThread(
       )
       .toSorted((left, right) => (right.lastRunOrdinal ?? 0) - (left.lastRunOrdinal ?? 0))[0] ??
     (projection.runs.some(
-      (run) => run.ordinal === active.firstRunOrdinal && run.hiddenPrompt && run.freshContext,
+      (run) =>
+        run.ordinal === active.firstRunOrdinal &&
+        (run.hiddenPrompt || run.channelOrigin) &&
+        run.freshContext,
     )
       ? undefined
       : active)
@@ -3230,7 +3233,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const freshContext = queuedRun.freshContext === true;
       // A scheduled fresh run is a side conversation, so it must not drop the fork's context.
       const supersededForkTransfer =
-        freshContext && queuedMessage.scheduledTaskId === undefined && !queuedRun.hiddenPrompt
+        freshContext &&
+        queuedMessage.scheduledTaskId === undefined &&
+        !queuedRun.hiddenPrompt &&
+        !queuedRun.channelOrigin
           ? pendingForkTransferForThread(projection)
           : undefined;
       const activeProviderThread = dispatchProviderThread(projection, queuedMessage, freshContext);
@@ -3345,7 +3351,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // A busy session left behind by a user's fresh run would wake on its background work and
       // take turns outside the new conversation, so it ends; its release reports that work.
       const endsBusySessions =
-        freshContext && queuedMessage.scheduledTaskId === undefined && !queuedRun.hiddenPrompt;
+        freshContext &&
+        queuedMessage.scheduledTaskId === undefined &&
+        !queuedRun.hiddenPrompt &&
+        !queuedRun.channelOrigin;
       const busySessionIds = new Set<ProviderSessionId>();
       for (const session of endsBusySessions ? [] : releasableSessions) {
         if (yield* sessionHasBackgroundWork(session, projection.providerThreads)) {
@@ -9144,18 +9153,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "queue_after_active" };
     }
-    const freshContext = command.freshContext === true;
+
     // A result is asked of one whole turn, so a send that declares one never joins a running turn.
     // A run that continues one cut short still owes that run's result.
     const continuedRunId =
       command.restartContinuationOfRunId ??
       command.usageLimitContinuationOfRunId ??
       command.manualContinuationOfRunId;
-    const outputSchema =
-      command.outputSchema ??
-      (continuedRunId === undefined
+    const continued =
+      continuedRunId === undefined
         ? undefined
-        : projection.runs.find((run) => run.id === continuedRunId)?.outputSchema);
+        : projection.runs.find((run) => run.id === continuedRunId);
+    const channelOrigin = command.channelOrigin ?? continued?.channelOrigin;
+    const botPeer = command.botPeer ?? continued?.botPeer;
+    const groupReplyOptional = command.groupReplyOptional ?? continued?.groupReplyOptional;
+    const botOrigin = {
+      ...(command.outsideInput || continued?.outsideInput ? { outsideInput: true } : {}),
+      ...(channelOrigin ? { channelOrigin } : {}),
+      ...(botPeer ? { botPeer } : {}),
+      ...(groupReplyOptional === undefined ? {} : { groupReplyOptional }),
+    };
+    const freshContext = command.freshContext === true || !!channelOrigin;
+    const outputSchema = command.outputSchema ?? continued?.outputSchema;
     const schemaProblem =
       command.outputSchema === undefined
         ? null
@@ -9169,7 +9188,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const output = outputSchema === undefined ? {} : { outputSchema };
     if (
-      (freshContext || command.outputSchema !== undefined) &&
+      (freshContext || botPeer || command.outputSchema !== undefined) &&
       (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
     ) {
       dispatchMode = { type: "queue_after_active" };
@@ -9356,6 +9375,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         // An accepted steer counts as delivery, but upkeep can only update memory.
         active.unattended !== true &&
         !active.hiddenPrompt &&
+        !active.channelOrigin &&
         activeTurn !== undefined &&
         providerThread?.providerSessionId != null &&
         (!goalNotice || providerThread.goal?.status === "active") &&
@@ -9800,6 +9820,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...unattendedRun(command),
         ...(command.hiddenPrompt ? { hiddenPrompt: true } : {}),
         ...(command.trigger ? { trigger: command.trigger } : {}),
+        ...botOrigin,
         ...(command.routineLabel ? { routineLabel: command.routineLabel } : {}),
         ...(steerWhenReadyRunId === undefined ? {} : { steerWhenReadyRunId }),
         // A restart cancels its run; nobody knows whether the provider read the steer, so a person decides.
@@ -10063,7 +10084,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     // A scheduled fresh run is a side conversation, so it must not drop the fork's context.
     const supersedesForkTransfer =
-      freshContext && command.scheduledTaskId === undefined && !command.hiddenPrompt;
+      freshContext &&
+      command.scheduledTaskId === undefined &&
+      !command.hiddenPrompt &&
+      !channelOrigin;
     const pendingForkTransfer = supersedesForkTransfer
       ? undefined
       : pendingForkTransferForThread(projection);
@@ -10169,7 +10193,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     for (const detaching of releasableSessions) {
       if (yield* sessionHasBackgroundWork(detaching, projection.providerThreads)) {
         // A schedule has nobody to wait or press Stop; like a queued fresh start, leave it running.
-        if (freshContext && (command.scheduledTaskId !== undefined || command.hiddenPrompt))
+        if (
+          freshContext &&
+          (command.scheduledTaskId !== undefined || command.hiddenPrompt || channelOrigin)
+        )
           continue;
         // A handoff starts its own session, so the busy one stays up, as for a queued handoff.
         if (!freshContext && providerSwitchPlan?.transition.type !== "restart_and_resume") {
@@ -10293,6 +10320,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...unattendedRun(command),
         ...(command.hiddenPrompt ? { hiddenPrompt: true } : {}),
         ...(command.trigger ? { trigger: command.trigger } : {}),
+        ...botOrigin,
         ...(command.routineLabel ? { routineLabel: command.routineLabel } : {}),
         queuePosition: null,
         requestedAt: now,
@@ -11169,6 +11197,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...unattendedRun(command),
       ...(command.hiddenPrompt ? { hiddenPrompt: true } : {}),
       ...(command.trigger ? { trigger: command.trigger } : {}),
+      ...botOrigin,
       ...(command.routineLabel ? { routineLabel: command.routineLabel } : {}),
       queuePosition: null,
       requestedAt: now,
@@ -14288,7 +14317,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     // Memory upkeep runs only as its own supervised turn: steered in, it would take the target's.
-    if (queuedRun.unattended === true || queuedRun.hiddenPrompt) {
+    if (queuedRun.unattended === true || queuedRun.hiddenPrompt || queuedRun.channelOrigin) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
@@ -14340,7 +14369,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : parsedGoalCommand;
     const target = projection.runs.find((run) => run.id === command.targetRunId);
     // Memory upkeep's process may use only the memory tools: the words wait for their own turn.
-    if (target?.unattended === true || target?.hiddenPrompt) {
+    if (target?.unattended === true || target?.hiddenPrompt || target?.channelOrigin) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,

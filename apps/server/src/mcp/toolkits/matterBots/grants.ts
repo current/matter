@@ -1,5 +1,7 @@
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
 import {
+  channelAllowsCall,
+  channelReplyTool,
   discussionTools,
   restrictedBotTools,
 } from "../../../orchestration-v2/BotProviderToolPolicy.ts";
@@ -156,7 +158,15 @@ export const check = Effect.gen(function* () {
         (yield* Effect.cached(bots.botTurnRestriction(thread.threadId)));
       if (method === "tools/list" && requestContext) restrictions.set(requestContext, read);
       const limit = yield* read.pipe(Effect.orElseSucceed(() => "daily" as const));
-      if (limit && !restrictedBotTools(limit).includes(name)) return false;
+      if (typeof limit === "object") {
+        if (method === "tools/list")
+          return name === channelReplyTool(limit) || name === "matter_bot_remember";
+        const input =
+          target === "tool_call" && Predicate.hasProperty(args, "arguments")
+            ? args.arguments
+            : args;
+        if (!channelAllowsCall(limit, name, input)) return false;
+      } else if (limit && !restrictedBotTools(limit).includes(name)) return false;
     }
     if (thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)) {
       let bot: MatterBot | null;
@@ -171,6 +181,14 @@ export const check = Effect.gen(function* () {
       return discussionAllows(scope, bot, name);
     }
     if (method !== "tools/call") return true;
+    if (
+      thread.sessionProfile === "bot" &&
+      /^(?:preview_|matter_bot_(?:gmail_|calendar_|email_|desktop|assignment_status)|matter_room_read)/.test(
+        name,
+      )
+    ) {
+      if (yield* bots.outsideContent(thread.threadId).pipe(Effect.isFailure)) return false;
+    }
     const grant = grantFor(name);
     if (!grant) return true;
     return yield* bots.botForThread(thread.threadId).pipe(

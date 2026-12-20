@@ -37,6 +37,7 @@ export const botStateTools = [
   "matter_bot_scratchpad_list",
   "matter_bot_scratchpad_add",
   "matter_bot_scratchpad_update",
+  "matter_bot_scratchpad_remove",
   "matter_bot_ask",
   "matter_bot_show",
   "matter_bot_update",

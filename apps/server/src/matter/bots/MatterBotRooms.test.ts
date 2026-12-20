@@ -37,6 +37,7 @@ const bot = (id: string, handle: string) =>
     id,
     handle,
     name: handle.toUpperCase(),
+    grants: { messageBots: true },
     mainThreadId: matterBotMainThreadId(id),
     projectId: null,
     enabled: true,
@@ -151,6 +152,9 @@ it("routes mentions, lets everyone answer an unaddressed message and drops passe
   expect(recipientsFor(A, "@ben and @cy, over to you; email a@ana.com", members)).toEqual([B, C]);
   expect(recipientsFor(A, "@all ship it", members)).toEqual([B, C]);
   expect(isPass("(pass)")).toBe(true);
+  expect(isPass("NO_RESPONSE")).toBe(true);
+  expect(isPass("NO_RESPONSE (pass)")).toBe(true);
+  expect(isPass("NO_RESPONSE still here")).toBe(false);
   expect(isPass(" Pass. ")).toBe(true);
   expect(isPass("I pass this to @ben")).toBe(false);
   const text = deliveryText({

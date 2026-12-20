@@ -124,6 +124,10 @@ export function withCreationProvenance(
         unattended: _unattended,
         hiddenPrompt: _hidden,
         trigger: _trigger,
+        outsideInput: _outsideInput,
+        channelOrigin: _channelOrigin,
+        botPeer: _botPeer,
+        groupReplyOptional: _groupReplyOptional,
         routineLabel: _label,
         ...rest
       } = command;
@@ -191,6 +195,10 @@ export interface ThreadManagementSendInput {
   readonly messageId: MessageId;
   readonly hiddenPrompt?: boolean;
   readonly trigger?: OrchestrationV2Run["trigger"];
+  readonly outsideInput?: boolean;
+  readonly channelOrigin?: OrchestrationV2Run["channelOrigin"];
+  readonly botPeer?: OrchestrationV2Run["botPeer"];
+  readonly groupReplyOptional?: OrchestrationV2Run["groupReplyOptional"];
   readonly routineLabel?: string;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
@@ -1138,6 +1146,12 @@ const make = Effect.gen(function* () {
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
       ...(input.hiddenPrompt ? { hiddenPrompt: true } : {}),
       ...(input.trigger ? { trigger: input.trigger } : {}),
+      ...(input.outsideInput ? { outsideInput: true } : {}),
+      ...(input.channelOrigin === undefined ? {} : { channelOrigin: input.channelOrigin }),
+      ...(input.botPeer === undefined ? {} : { botPeer: input.botPeer }),
+      ...(input.groupReplyOptional === undefined
+        ? {}
+        : { groupReplyOptional: input.groupReplyOptional }),
       ...(input.routineLabel ? { routineLabel: input.routineLabel } : {}),
       ...(input.freshContext ? { freshContext: true } : {}),
       ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),

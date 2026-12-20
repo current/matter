@@ -19,6 +19,7 @@ export const routineTurnFields = (
   },
 ) => ({
   hiddenPrompt: true,
+  ...(task.matterTrigger || task.schedule.type === "webhook" ? { outsideInput: true } : {}),
   trigger: task.schedule.type === "webhook" ? ("webhook" as const) : ("routine" as const),
   routineLabel: task.title,
   freshContext:

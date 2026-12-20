@@ -64,6 +64,8 @@ interface Tokens {
 }
 interface EventRow {
   event_id: string;
+  account_id: string | null;
+  is_group: number;
   bot_id: string;
   channel: string;
   user_id: string;
@@ -142,6 +144,11 @@ export const make = Effect.gen(function* () {
   const names = new Map<string, string>();
 
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_slack_events (event_id TEXT PRIMARY KEY, message_key TEXT NOT NULL UNIQUE, bot_id TEXT NOT NULL, channel TEXT NOT NULL, user_id TEXT NOT NULL, text TEXT NOT NULL, reply_thread_ts TEXT, message_id TEXT NOT NULL, state TEXT NOT NULL, run_id TEXT, reply_ts TEXT, received_at TEXT NOT NULL)`;
+  const columns = yield* sql<{ name: string }>`PRAGMA table_info(matter_bot_slack_events)`;
+  if (!columns.some((c) => c.name === "account_id"))
+    yield* sql`ALTER TABLE matter_bot_slack_events ADD COLUMN account_id TEXT`;
+  if (!columns.some((c) => c.name === "is_group"))
+    yield* sql`ALTER TABLE matter_bot_slack_events ADD COLUMN is_group INTEGER NOT NULL DEFAULT 1`;
   yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_slack_events_by_message ON matter_bot_slack_events(message_id)`;
   yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_slack_events_by_state ON matter_bot_slack_events(state)`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_slack_threads (channel TEXT NOT NULL, thread_ts TEXT NOT NULL, bot_id TEXT NOT NULL, PRIMARY KEY(channel,thread_ts))`;
@@ -364,8 +371,8 @@ export const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const rows = yield* sql<{
             event_id: string;
-          }>`INSERT OR IGNORE INTO matter_bot_slack_events(event_id,message_key,bot_id,channel,user_id,text,reply_thread_ts,message_id,state,received_at)
-          VALUES (${eventId},${`${event.channel}:${event.ts}`},${route.botId},${event.channel},${event.user ?? ""},${event.text ?? ""},${route.replyThreadTs},${Service.botCommandId(route.botId, deliveryNonce(eventId))},'pending',${new Date().toISOString()})
+          }>`INSERT OR IGNORE INTO matter_bot_slack_events(event_id,message_key,bot_id,channel,user_id,text,reply_thread_ts,message_id,state,received_at,account_id,is_group)
+          VALUES (${eventId},${`${event.channel}:${event.ts}`},${route.botId},${event.channel},${event.user ?? ""},${event.text ?? ""},${route.replyThreadTs},${Service.botCommandId(route.botId, deliveryNonce(eventId))},'pending',${new Date().toISOString()},${botUserId},${event.channel_type === "im" ? 0 : 1})
           RETURNING event_id`;
           if (rows.length && route.followsThread && route.replyThreadTs)
             yield* sql`INSERT OR IGNORE INTO matter_bot_slack_threads(channel,thread_ts,bot_id) VALUES (${event.channel},${route.replyThreadTs},${route.botId})`;
@@ -421,14 +428,19 @@ export const make = Effect.gen(function* () {
         const bot = yield* store
           .get(row.bot_id)
           .pipe(Effect.option, Effect.map(Option.getOrUndefined));
-        if (!bot || bot.archivedAt !== null) {
+        if (
+          !bot ||
+          bot.archivedAt !== null ||
+          (row.account_id && botUserId && row.account_id !== botUserId)
+        ) {
           yield* sql`UPDATE matter_bot_slack_events SET state='dropped' WHERE event_id=${row.event_id}`;
           continue;
         }
         // A paused bot gets its messages once it is turned back on.
         if (!bot.enabled) continue;
+        const sender = yield* senderOf(token, row.user_id);
         const text = slackDeliveryText({
-          sender: yield* senderOf(token, row.user_id),
+          sender,
           where: yield* whereOf(token, row.channel),
           text: slackMessageWords(
             row.text,
@@ -443,7 +455,24 @@ export const make = Effect.gen(function* () {
         });
         // The command id repeats for the same event, so a crash before the update can't post twice.
         const sent = yield* bots
-          .message(bot.id, text, "slack", deliveryNonce(row.event_id))
+          .message(
+            bot.id,
+            text,
+            {
+              kind: "slack",
+              accountId: row.account_id ?? botUserId,
+              conversationId: row.channel,
+              threadId: row.reply_thread_ts,
+              senderId: row.user_id,
+              senderName: sender,
+              owner: false,
+              group: !!row.is_group,
+              addressed:
+                !row.is_group || mentionedUsers(row.text).includes(row.account_id ?? botUserId),
+              replyTo: row.event_id,
+            },
+            deliveryNonce(row.event_id),
+          )
           .pipe(Effect.mapError(botError), Effect.result);
         if (sent._tag === "Failure") {
           yield* Effect.logWarning("Could not deliver a Slack message", {
@@ -496,7 +525,12 @@ export const make = Effect.gen(function* () {
       { turnItemRunId: run.id },
     );
     const texts = records.turnItems.flatMap((item) =>
-      item.runId === run.id && item.type === "assistant_message" && item.text.trim()
+      item.runId === run.id &&
+      item.type === "assistant_message" &&
+      item.phase !== "commentary" &&
+      item.phase !== "partial_answer" &&
+      !item.streaming &&
+      item.text.trim()
         ? [item.text.trim()]
         : [],
     );
@@ -521,6 +555,16 @@ export const make = Effect.gen(function* () {
         WHERE (message_id=${run.userMessageId} OR run_id IN ${sql.in(ancestors)})
         AND state IN ('delivered','interrupted') LIMIT 1`;
       if (!row) return false;
+      const origin = run.channelOrigin;
+      if (
+        origin &&
+        (origin.kind !== "slack" ||
+          (row.account_id && origin.accountId !== row.account_id) ||
+          origin.conversationId !== row.channel ||
+          origin.threadId !== row.reply_thread_ts ||
+          origin.replyTo !== row.event_id)
+      )
+        return false;
       // Read as the reply is about to go: a rule revoked since the message came in is gone.
       const rule = yield* autoReplyRule(row.bot_id, row.channel, row.reply_thread_ts);
       if (!rule) return false;
@@ -534,6 +578,11 @@ export const make = Effect.gen(function* () {
         run.status === "completed"
           ? yield* runText(run)
           : "_This one didn't finish. Ask again to retry._";
+      const token = yield* requireBotToken;
+      if (text && row.account_id && (yield* api.authTest(token)).userId !== row.account_id) {
+        yield* sql`UPDATE matter_bot_slack_events SET state='dropped' WHERE event_id=${row.event_id}`;
+        return false;
+      }
       const claimed =
         yield* sql`UPDATE matter_bot_slack_events SET state='replying', run_id=${run.id} WHERE event_id=${row.event_id} AND state IN ('delivered','interrupted') RETURNING event_id`;
       if (!claimed.length) return false;
@@ -546,7 +595,6 @@ export const make = Effect.gen(function* () {
         yield* sql`UPDATE matter_bot_slack_events SET state='dropped' WHERE event_id=${row.event_id}`;
         return false;
       }
-      const token = yield* requireBotToken;
       // Never retried: a failed request may still have reached Slack.
       const sent = yield* post(token, bot, row.channel, text, row.reply_thread_ts).pipe(
         Effect.tapError(() =>

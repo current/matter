@@ -99,7 +99,15 @@ export const makeScratchpad = Effect.gen(function* () {
     if (!item) return yield* new MatterBotError({ reason: "not_found" });
     return item;
   });
-  return { list, add, update };
+  const remove = Effect.fn("MatterBotScratchpad.remove")(function* (botId: string, id: string) {
+    const [item] =
+      yield* sql<MatterBotScratchpadItem>`DELETE FROM matter_bot_scratchpad WHERE bot_id=${botId} AND id=${id} RETURNING ${columns}`.pipe(
+        Effect.mapError(storage),
+      );
+    if (!item) return yield* new MatterBotError({ reason: "not_found" });
+    return item;
+  });
+  return { list, add, update, remove };
 });
 
 export const makeDailyCheckIn = Effect.gen(function* () {

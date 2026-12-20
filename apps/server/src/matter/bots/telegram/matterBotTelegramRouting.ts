@@ -3,6 +3,7 @@ import type { ChannelInbound } from "../channels/channelCore.ts";
 /** Telegram's Update/Message objects as far as Bot Telegram reads them. */
 export interface TelegramMessage {
   readonly message_id?: number;
+  readonly reply_to_message?: { readonly from?: { readonly id?: number } };
   readonly message_thread_id?: number;
   readonly from?: {
     readonly id?: number;
@@ -29,7 +30,10 @@ const displayName = (from: NonNullable<TelegramMessage["from"]>) =>
   (from.username ? `@${from.username}` : String(from.id ?? "unknown"));
 
 /** Normalizes one update; null for service messages, non-text posts, edits and malformed input. */
-export function telegramInbound(update: TelegramUpdate): Omit<ChannelInbound, "eventId"> | null {
+export function telegramInbound(
+  update: TelegramUpdate,
+  account?: { id: string; username: string | null } | null,
+): Omit<ChannelInbound, "eventId"> | null {
   const message = update.message;
   const from = message?.from;
   const chat = message?.chat;
@@ -56,6 +60,14 @@ export function telegramInbound(update: TelegramUpdate): Omit<ChannelInbound, "e
     senderTag: from.username ? `@${from.username}` : null,
     senderName: displayName(from),
     senderIsBot: from.is_bot === true,
+    group: chat.type !== "private",
+    addressed:
+      chat.type === "private" ||
+      (account != null &&
+        (String(message.reply_to_message?.from?.id) === account.id ||
+          (message.text.match(/@\w+/g) ?? []).some(
+            (mention) => mention.slice(1).toLowerCase() === account.username?.toLowerCase(),
+          ))),
     conversationId: String(chat.id),
     conversationLabel: where,
     text: message.text,

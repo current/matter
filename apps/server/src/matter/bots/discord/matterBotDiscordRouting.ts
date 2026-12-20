@@ -51,6 +51,8 @@ export function discordInbound(
     senderTag: username ? `${username}${discriminator}` : null,
     senderName: author.global_name || username || author.id,
     senderIsBot: false,
+    group: !direct,
+    addressed: true,
     conversationId: payload.channel_id,
     conversationLabel: direct
       ? "a direct message"

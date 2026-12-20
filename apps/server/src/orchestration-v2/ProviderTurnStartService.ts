@@ -1150,6 +1150,7 @@ export const layer: Layer.Layer<
       const handoffs = projection.contextHandoffs
         .filter(
           (handoff) =>
+            !run.channelOrigin &&
             !isSideChatHandoff(handoff) &&
             (handoff.transferId == null || !subagentResultTransfers.has(handoff.transferId)) &&
             isPendingForRun(handoff),
@@ -2031,6 +2032,7 @@ export const layer: Layer.Layer<
       if (
         previous?.freshContext === true &&
         !previous.hiddenPrompt &&
+        !previous.channelOrigin &&
         previous.ordinal === firstSend.ordinal - 1 &&
         previous.status === "completed" &&
         previous.providerThreadId !== providerThread.id &&

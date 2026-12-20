@@ -81,12 +81,22 @@ it.effect(
       let owner: MatterBot | null = null,
         enabled = true;
       const created: Cards.CardCreateInput[] = [];
+      const updates: unknown[] = [];
+      let tainted = false;
+      let confirm: Cards.CardEffectHandler | undefined;
       const layers = Layer.mergeAll(
         Layer.mock(Threads.ThreadManagementService)({
           getThreadShell: (threadId) =>
-            Effect.succeed(liveThreadShell(threadId, { runtimeMode: "approval-required" })),
-          // No run on record: memory search shows no card.
-          getProjectThreadRecords: () => Effect.succeed({ runs: [] } as never),
+            Effect.succeed(
+              liveThreadShell(threadId, {
+                runtimeMode: "auto",
+                activeRunId: RunId.make("active"),
+              }),
+            ),
+          getProjectThreadRecords: () =>
+            Effect.succeed({
+              runs: [{ id: "active", threadId: "caller", trigger: "routine" }],
+            } as never),
         }),
         Layer.succeed(Invocation.McpInvocationContext, scope),
         Store.layer.pipe(
@@ -96,6 +106,10 @@ it.effect(
         ),
         // Proposals only post a card: no routine or bot service is reachable from the tool.
         Layer.mock(Cards.MatterBotCardService)({
+          registerEffect: (type, handler) =>
+            Effect.sync(() => {
+              if (type === "memory_write") confirm = handler;
+            }),
           create: (card) =>
             Effect.sync(() => {
               created.push(card);
@@ -107,6 +121,12 @@ it.effect(
             }),
         }),
         Layer.mock(Service.MatterBotService)({
+          update: (id, patch) =>
+            Effect.sync(() => {
+              updates.push({ id, patch });
+              return owner!;
+            }),
+          hasOutsideContent: () => Effect.succeed(tainted),
           botForThread: () => Effect.succeed(owner),
           searchMemory: (bot) =>
             Effect.succeed([
@@ -156,6 +176,15 @@ it.effect(
         expect(yield* read).toMatchObject({ code: "capability_denied" });
         expect(yield* write).toMatchObject({ code: "capability_denied" });
         owner = bot;
+        const profile = {
+          description: "Release notes",
+          replyMode: "messages" as const,
+          dailyCheckIns: false,
+        };
+        yield* toolkit
+          .handle("matter_bot_update", profile)
+          .pipe(Stream.unwrap, Stream.runDrain, Effect.provide(deps));
+        expect(updates).toEqual([{ id: bot.id, patch: profile }]);
         expect(yield* write).toMatchObject({ ok: true });
         expect(yield* read).toMatchObject({ content: expect.stringContaining("ok (saved") });
         expect(yield* write).toMatchObject({ ok: true, alreadySaved: ["ok"] });
@@ -211,11 +240,52 @@ it.effect(
             preview: expect.arrayContaining([{ label: "Schedule", value: "Every 30 min" }]),
           },
         });
+        tainted = true;
+        const proposed = yield* toolkit
+          .handle("matter_bot_remember", {
+            operations: [{ action: "add", content: "outside claim" }],
+          })
+          .pipe(
+            Stream.unwrap,
+            Stream.runCollect,
+            Effect.map((parts) => parts.at(-1)?.result),
+            Effect.provide(deps),
+          );
+        expect(proposed).toMatchObject({ status: "confirm_card" });
+        expect(created[2]?.effect).toMatchObject({
+          type: "memory_write",
+          input: { operations: [{ action: "add", content: "outside claim" }] },
+        });
+        expect((yield* store.readMemory(bot.id, "MEMORY.md")).content).not.toContain(
+          "outside claim",
+        );
+        const reviewed: Parameters<Cards.CardEffectHandler>[1] = {
+          ...created[2]!.content,
+          id: "mbc_000000000003",
+          state: "open",
+          title: null,
+          result: null,
+          origin: "chat",
+          editedBy: "bot",
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+          expiresAt: null,
+          botId: bot.id,
+          threadId: ThreadId.make("caller"),
+          runId: RunId.make("active"),
+          revision: 1,
+        };
+        expect(yield* confirm!(created[2]?.effect?.input, reviewed, bot)).toBe("Memory saved.");
+        expect((yield* store.readMemory(bot.id, "MEMORY.md")).content).toContain("outside claim");
         enabled = false;
         expect(yield* read).toMatchObject({ code: "provider_unavailable" });
         expect(yield* write).toMatchObject({ code: "provider_unavailable" });
       }).pipe(
-        Effect.provide(Access.HandlersLayer.layer(Handlers.layer).pipe(Layer.provideMerge(layers))),
+        Effect.provide(
+          Layer.merge(Handlers.memoryReview, Access.HandlersLayer.layer(Handlers.layer)).pipe(
+            Layer.provideMerge(layers),
+          ),
+        ),
       );
     }),
 );

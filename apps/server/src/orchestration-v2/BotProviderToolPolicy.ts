@@ -1,4 +1,4 @@
-import type { MatterBot } from "@t3tools/contracts";
+import type { MatterBot, MatterBotChannelOrigin } from "@t3tools/contracts";
 import { botStateTools, type BotToolPolicy } from "@t3tools/provider-core/server/botPolicy";
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 
@@ -21,6 +21,37 @@ const delegationTools = [...T3_MCP_TOOL_NAMES].filter(
       "create_threads",
     ].includes(name),
 );
+
+export function outsideChannel(origin: MatterBotChannelOrigin | undefined) {
+  return origin && (!origin.owner || origin.group) ? origin : undefined;
+}
+
+export function channelReplyTool(origin: MatterBotChannelOrigin) {
+  return `matter_bot_${origin.kind}_${origin.kind === "email" || origin.kind === "imessage" ? "send" : "post"}`;
+}
+
+export function channelAllowsCall(origin: MatterBotChannelOrigin, name: string, args: unknown) {
+  if (name === "matter_bot_remember") return true;
+  if (name !== channelReplyTool(origin) || !args || typeof args !== "object") return false;
+  switch (origin.kind) {
+    case "slack":
+      return (
+        "channel" in args &&
+        args.channel === origin.conversationId &&
+        ("threadTs" in args ? args.threadTs : null) === origin.threadId
+      );
+    case "email":
+      return (
+        "replyToMessageId" in args &&
+        args.replyToMessageId === origin.replyTo &&
+        !["draftId", "to", "cc", "bcc", "attachments"].some((key) => key in args)
+      );
+    case "imessage":
+      return "replyTo" in args && args.replyTo === origin.replyTo && !("handle" in args);
+    default:
+      return "conversation" in args && args.conversation === origin.conversationId;
+  }
+}
 
 export function restrictedBotTools(restriction: "created" | "daily") {
   return restriction === "created" ? ["matter_bot_ask", "matter_bot_update"] : ["matter_bot_ask"];
@@ -64,10 +95,20 @@ export function discussionTools({ grants }: Pick<Profile, "grants">) {
 
 export function resolveBotProviderToolPolicy(
   bot: Profile | null,
-  mode: "discussion" | "created" | "daily" | "normal",
+  mode: "discussion" | "created" | "daily" | "normal" | MatterBotChannelOrigin,
   connectors: readonly string[] = [],
 ): BotToolPolicy {
   if (!bot) return { nativeCodingTools: false, matterTools: [] };
+  if (typeof mode === "object") {
+    const reply = channelReplyTool(mode);
+    return {
+      nativeCodingTools: false,
+      matterTools: [
+        "matter_bot_remember",
+        ...discussionTools(bot).filter((name) => name === reply),
+      ],
+    };
+  }
   if (mode === "daily" || mode === "created")
     return { nativeCodingTools: false, matterTools: restrictedBotTools(mode) };
   if (mode === "discussion") return { nativeCodingTools: false, matterTools: discussionTools(bot) };

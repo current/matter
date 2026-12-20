@@ -121,7 +121,7 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
     while (true) {
       const updates = (yield* api.getUpdates(plan.token, offset, 20)) as readonly TelegramUpdate[];
       for (const update of updates) {
-        const normalized = telegramInbound(update);
+        const normalized = telegramInbound(update, me);
         if (normalized && typeof update.update_id === "number")
           // A recording failure escapes before the next offset acknowledges the update. The
           // supervised reconnect then receives it again, and durable ingress dedups it.
@@ -169,8 +169,9 @@ export const make = Effect.gen(function* () {
     // Polling is the default; a webhook message is accepted only after a public URL is configured.
     // This is the single mode check for the request, so a save cannot turn an authenticated
     // handoff update into a false acknowledgement between a route check and recording.
-    if (!(yield* core.status(botId)).webhookUrl) return "unavailable" as const;
-    const normalized = telegramInbound(update);
+    const status = yield* core.status(botId);
+    if (!status.webhookUrl) return "unavailable" as const;
+    const normalized = telegramInbound(update, status.account);
     if (!normalized || typeof update.update_id !== "number") return "ignored" as const;
     return (yield* core.receive(botId, {
       ...normalized,

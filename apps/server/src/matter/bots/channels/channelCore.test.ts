@@ -38,7 +38,7 @@ const bot = (grants: MatterBot["grants"]) =>
 interface Send {
   botId: string;
   text: string;
-  from: string;
+  from: unknown;
   messageId: string;
 }
 const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
@@ -54,7 +54,7 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
         Queue.offer(sends, {
           botId: id,
           text,
-          from: String(from),
+          from,
           messageId: Service.botCommandId(id, nonce!),
         }).pipe(Effect.as({ threadId: ThreadId.make(`main-${id}`), delivery: "queued" as const })),
     }),
@@ -139,6 +139,13 @@ it.live(
       expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe("received");
       expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe("ignored");
       const webhookDelivery = yield* Queue.take(h.sends);
+      expect(webhookDelivery.from).toMatchObject({
+        kind: "telegram",
+        group: true,
+        conversationId: "-100",
+        senderId: "123",
+        owner: false,
+      });
       expect(webhookDelivery.text).toContain("hello through the webhook");
 
       const stranger = {
@@ -245,6 +252,13 @@ it.live(
         }),
       ).toBe(true);
       const gatewayDelivery = yield* Queue.take(h.sends);
+      expect(gatewayDelivery.from).toMatchObject({
+        kind: "discord",
+        group: false,
+        conversationId: "dmchan",
+        senderId: "42",
+        owner: false,
+      });
       expect(gatewayDelivery.text).toContain("hello through the gateway");
       expect(yield* fake.requestReconnect).toBe(true);
       expect(yield* Queue.take(fake.connections)).toBe(2);
@@ -295,16 +309,31 @@ it.effect(
   "routing keeps bot loops and ordinary guild chatter out, and confirms Telegram offsets",
   () =>
     Effect.sync(() => {
-      const tg = telegramInbound({
+      const group = {
         update_id: 10,
         message: {
           message_id: 4,
           from: { id: 1, username: "ada", first_name: "Ada" },
           chat: { id: -5, type: "group", title: "Builds" },
-          text: "hello",
+          text: "hello @someone_else",
         },
+      };
+      const account = { id: "34", username: "scout_bot" };
+      expect(telegramInbound(group, account)).toMatchObject({
+        senderUsername: "ada",
+        conversationId: "-5",
+        group: true,
+        addressed: false,
       });
-      expect(tg).toMatchObject({ senderUsername: "ada", conversationId: "-5" });
+      for (const extra of [
+        { text: "@Scout_bot hello" },
+        { reply_to_message: { from: { id: 34 } } },
+      ]) {
+        expect(
+          telegramInbound({ ...group, message: { ...group.message, ...extra } }, account)
+            ?.addressed,
+        ).toBe(true);
+      }
       expect(nextTelegramOffset([{ update_id: 8 }, { update_id: 10 }], 0)).toBe(11);
 
       expect(
