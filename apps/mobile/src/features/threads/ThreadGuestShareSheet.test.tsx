@@ -84,7 +84,7 @@ vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: () => tr
 import { ThreadGuestShareSheet } from "./ThreadGuestShareSheet";
 
 it.each(["expired", "stopped", "redeemed"] as const)(
-  "hides a created link after it is %s, while keeping it through projection catch-up",
+  "handles created link visibility when %s, while keeping reusable links visible after guests join",
   async (change) => {
     created.share = undefined;
     created.updatedAt = "1970-01-01T00:00:00.000Z";
@@ -93,7 +93,7 @@ it.each(["expired", "stopped", "redeemed"] as const)(
       id: GuestShareId.make("created"),
       host: "env.t3.test",
       createdAt: "1970-01-01T00:00:00.100Z",
-      expiresAt: "1970-01-01T00:00:01.000Z",
+      expiresAt: change === "expired" ? "1970-01-01T00:00:01.000Z" : null,
       guestName: null,
       messages: [],
     };
@@ -129,15 +129,17 @@ it.each(["expired", "stopped", "redeemed"] as const)(
       } else {
         created.updatedAt = "1970-01-01T00:00:00.200Z";
         created.share =
-          change === "redeemed"
-            ? { ...share, guestName: "Sam" }
-            : { ...share, id: GuestShareId.make("other") };
-        if (change === "stopped") created.share = null;
+          change === "redeemed" ? { ...share, guestName: "Sam", guestNames: ["Sam"] } : null;
         await act(renderSheet);
       }
-      expect(container.textContent).not.toContain(url);
-      expect(container.textContent).not.toContain("Copy");
-      expect(container.textContent).not.toContain("Share");
+      if (change === "redeemed") {
+        expect(container.textContent).toContain(url);
+        expect(container.textContent).toContain("Copy");
+      } else {
+        expect(container.textContent).not.toContain(url);
+        expect(container.textContent).not.toContain("Copy");
+        expect(container.textContent).not.toContain("Share");
+      }
     } finally {
       act(() => root.unmount());
       vi.useRealTimers();

@@ -2,7 +2,6 @@ import {
   type ChatAttachment,
   ChatAttachmentId,
   CommandId,
-  GUEST_SHARE_TTL_MS,
   GuestMessageId,
   type GuestRespondRequest,
   GuestShareCreateError,
@@ -14,6 +13,7 @@ import {
   type GuestStopRequest,
   type GuestSubmitRequest,
   guestShareAccess,
+  isGuestShareExpired,
   MessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2CommandOutputFrame,
@@ -24,6 +24,7 @@ import {
   type OrchestrationV2TurnItem,
   ThreadId,
   type ThreadGuestShare,
+  TrimmedNonEmptyString,
   TurnItemId,
 } from "@t3tools/contracts";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
@@ -92,6 +93,7 @@ import {
 
 const SIGNING_SECRET_NAME = "guest-share-signing-key";
 const SHARE_ID_BYTES = 16;
+const VISITOR_ID_BYTES = 16;
 const INVITE_SIGNATURE_BYTES = 16;
 // Shares with no open guest stream whose sent image replies are still kept.
 const SHARED_THREAD_REPLIES_LIMIT = 64;
@@ -113,6 +115,7 @@ const GUEST_ACCESS_MESSAGES = {
   read_only: GUEST_FAILURE.readOnly,
   not_allowed: GUEST_FAILURE.notAllowed,
   answer_too_long: GUEST_FAILURE.answerTooLong,
+  name_required: "Enter your name to join.",
 } as const;
 
 /** What a guest is told. The message comes from `reason`, never from a cause. */
@@ -135,6 +138,7 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
       "read_only",
       "not_allowed",
       "answer_too_long",
+      "name_required",
     ]),
     cause: Schema.optional(Schema.Defect()),
   },
@@ -165,6 +169,10 @@ const SessionClaims = Schema.Struct({
   kind: Schema.Literal("session"),
   threadId: ThreadId,
   shareId: GuestShareId,
+  /** Per-browser visitor identifier. Absent on pre-upgrade session cookies. */
+  visitorId: Schema.optional(TrimmedNonEmptyString),
+  /** This visitor's display name, or null for anonymous view-only sessions. */
+  guestName: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
 });
 type SessionClaims = typeof SessionClaims.Type;
 const decodeSessionClaims = Schema.decodeUnknownOption(Schema.fromJsonString(SessionClaims));
@@ -404,19 +412,21 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(() => inactive));
     const share = thread.guestShare;
     const now = yield* DateTime.now;
+    const visitorName =
+      kind === "session" ? (claims.value.guestName ?? share?.guestName ?? null) : null;
     if (
       !(yield* sharingEnabled) ||
       !share ||
       share.id !== claims.value.shareId ||
       thread.archivedAt !== null ||
       thread.deletedAt !== null ||
-      DateTime.toEpochMillis(now) >= Date.parse(share.expiresAt) ||
-      (kind === "session" && share.guestName === null) ||
+      isGuestShareExpired(share, DateTime.toEpochMillis(now)) ||
+      (kind === "session" && guestShareAccess(share) !== "view" && visitorName === null) ||
       (yield* connectHostname) !== share.host
     ) {
       return yield* inactive;
     }
-    return { thread, share };
+    return { thread, share, visitorName };
   });
 
   const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
@@ -428,8 +438,6 @@ const make = Effect.gen(function* () {
       return yield* new GuestShareCreateError({ reason: "connect_unavailable" });
     }
     const shareId = GuestShareId.make(base64UrlEncode(yield* random.randomBytes(SHARE_ID_BYTES)));
-    const now = yield* DateTime.now;
-    const expiresAt = DateTime.formatIso(DateTime.add(now, { milliseconds: GUEST_SHARE_TTL_MS }));
     yield* orchestrator
       .dispatch({
         type: "thread.guest-share.open",
@@ -437,7 +445,7 @@ const make = Effect.gen(function* () {
         threadId: input.threadId,
         shareId,
         host,
-        expiresAt,
+        expiresAt: null,
         ...(input.access === undefined ? {} : { access: input.access }),
       })
       .pipe(
@@ -457,16 +465,29 @@ const make = Effect.gen(function* () {
 
   const redeem = Effect.fn("GuestShareService.redeem")(function* (request: GuestRedeemRequest) {
     const { thread, share } = yield* authorize(request.credential, "invite");
-    yield* dispatchGuestCommand({
-      type: "thread.guest-share.redeem",
-      commandId: yield* commandId("redeem"),
-      threadId: thread.id,
-      shareId: share.id,
-      guestName: request.name,
-    });
+    const access = guestShareAccess(share);
+    if (access !== "view" && request.name === undefined) {
+      return yield* new GuestShareAccessError({ reason: "name_required" });
+    }
+    if (request.name !== undefined) {
+      yield* dispatchGuestCommand({
+        type: "thread.guest-share.redeem",
+        commandId: yield* commandId("redeem"),
+        threadId: thread.id,
+        shareId: share.id,
+        guestName: request.name,
+      });
+    }
     // Guests have no client connection, so their events carry no surface.
     yield* analytics.record("feature.used", { feature: "guest_share.join" });
-    const token = yield* signSession({ kind: "session", threadId: thread.id, shareId: share.id });
+    const visitorId = base64UrlEncode(yield* random.randomBytes(VISITOR_ID_BYTES));
+    const token = yield* signSession({
+      kind: "session",
+      threadId: thread.id,
+      shareId: share.id,
+      visitorId,
+      guestName: request.name ?? null,
+    });
     return { token, shareId: share.id };
   });
 
@@ -540,12 +561,15 @@ const make = Effect.gen(function* () {
     request: GuestSubmitRequest,
     uploads: ReadonlyArray<GuestUpload>,
   ) {
-    const { thread, share } = yield* authorize(session, "session");
+    const { thread, share, visitorName } = yield* authorize(session, "session");
     if (request.shareId !== share.id) {
       return yield* new GuestShareAccessError({ reason: "stale_page" });
     }
     if (guestShareAccess(share) === "view") {
       return yield* new GuestShareAccessError({ reason: "read_only" });
+    }
+    if (visitorName === null) {
+      return yield* inactive;
     }
     if (request.text === "" && uploads.length === 0) {
       return yield* new GuestShareAccessError({ reason: "empty" });
@@ -555,13 +579,22 @@ const make = Effect.gen(function* () {
     const sendId = guestShareAccess(share) === "full" ? yield* commandId("send") : null;
     const intake: Effect.Effect<void, GuestShareAccessError> =
       sendId !== null
-        ? sendDirectly(sendId, thread.id, share.id, guestMessageId, request.text, attachments)
+        ? sendDirectly(
+            sendId,
+            thread.id,
+            share.id,
+            guestMessageId,
+            visitorName,
+            request.text,
+            attachments,
+          )
         : dispatchGuestCommand({
             type: "thread.guest-message.submit",
             commandId: yield* commandId("submit"),
             threadId: thread.id,
             shareId: share.id,
             guestMessageId,
+            guestName: visitorName,
             text: request.text,
             ...(attachments.length === 0 ? {} : { attachments }),
           }).pipe(Effect.asVoid);
@@ -600,6 +633,7 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     shareId: GuestShareId,
     guestMessageId: GuestMessageId,
+    guestName: string,
     text: string,
     attachments: ReadonlyArray<ChatAttachment>,
   ) {
@@ -615,7 +649,7 @@ const make = Effect.gen(function* () {
         dispatchMode: { type: "queue_after_active" },
         createdBy: "user",
         creationSource: "web",
-        guestActor: { shareId, guestMessageId, text },
+        guestActor: { shareId, guestMessageId, guestName, text },
       })
       .pipe(Effect.mapError(guestDispatchError));
   });
@@ -639,13 +673,16 @@ const make = Effect.gen(function* () {
     session: string,
     request: GuestStopRequest,
   ) {
-    const { thread, share } = yield* authorizeFull(session, request.shareId);
+    const { thread, share, visitorName } = yield* authorizeFull(session, request.shareId);
     yield* dispatchGuestCommand({
       type: "thread.stop",
       commandId: yield* commandId("stop"),
       threadId: thread.id,
       reason: "Stopped by guest",
-      guestActor: { shareId: share.id },
+      guestActor: {
+        shareId: share.id,
+        ...(visitorName === null ? {} : { guestName: visitorName }),
+      },
     });
   });
 
@@ -655,7 +692,7 @@ const make = Effect.gen(function* () {
     session: string,
     request: GuestRespondRequest,
   ) {
-    const { thread, share } = yield* authorizeFull(session, request.shareId);
+    const { thread, share, visitorName } = yield* authorizeFull(session, request.shareId);
     const { runtimeRequests } = yield* orchestrator
       .getThreadRecords(thread.id, ["runtimeRequests"], { runtimeRequestStatuses: ["pending"] })
       .pipe(Effect.mapError(() => unavailable));
@@ -708,7 +745,10 @@ const make = Effect.gen(function* () {
       ...(request.answers === undefined ? {} : { answers: request.answers }),
       createdBy: "user",
       creationSource: "web",
-      guestActor: { shareId: share.id },
+      guestActor: {
+        shareId: share.id,
+        ...(visitorName === null ? {} : { guestName: visitorName }),
+      },
     });
   });
 
@@ -774,7 +814,7 @@ const make = Effect.gen(function* () {
       readonly pruneOffWindowMessages?: boolean;
     },
   ) {
-    const { thread, share } = yield* authorize(session, "session");
+    const { thread, share, visitorName } = yield* authorize(session, "session");
     const dedupeBodies = options?.dedupeBodies === true;
     const textDeltas = options?.textDeltas === true;
     const compactItemBodies = options?.compactItemBodies === true;
@@ -797,7 +837,7 @@ const make = Effect.gen(function* () {
     // Read once; a provider configured mid-share shows after the guest reconnects.
     const providers = yield* providerRegistry.getProviders;
     const viewOf = (current: OrchestrationV2AppThread) =>
-      guestShareView(current, guestThreadModel(current.modelSelection, providers));
+      guestShareView(current, guestThreadModel(current.modelSelection, providers), visitorName);
     const initialView = viewOf(snapshot.projection.thread);
     if (initialView === null) return yield* inactive;
     observe?.("guestWindow", snapshot.projection.visibleTurnItems);
@@ -826,9 +866,12 @@ const make = Effect.gen(function* () {
         // `authorize` decides whether the link still works.
         Stream.catchCause(() => Stream.empty),
       );
-    const untilExpiry = Effect.sleep(
-      Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
-    );
+    const untilExpiry =
+      share.expiresAt === null
+        ? Effect.never
+        : Effect.sleep(
+            Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
+          );
     const bounded = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
       projection: projectThreadProjectionForWire({
@@ -1005,9 +1048,12 @@ const make = Effect.gen(function* () {
         Stream.runHead,
         Effect.ignore,
       );
-    const untilExpiry = Effect.sleep(
-      Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
-    );
+    const untilExpiry =
+      share.expiresAt === null
+        ? Effect.never
+        : Effect.sleep(
+            Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
+          );
     return commandOutputs.subscribe({ threadId: item.threadId, itemId: item.id }).pipe(
       // A lost hub stream ends the output; the row reloads it when reopened.
       Stream.catchCause(() => Stream.empty),

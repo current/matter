@@ -8,6 +8,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
+  guestShareParticipants,
   type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
@@ -76,7 +77,7 @@ export function ThreadGuestShareBar(props: {
   const expiresAt = share?.expiresAt;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arms a timer that flips the share label when the guest link expires
   useEffect(() => {
-    if (expiresAt === undefined) return;
+    if (!expiresAt) return;
     const timer = setTimeout(
       () => setExpiredAt(expiresAt),
       Math.max(0, Date.parse(expiresAt) - Date.now()),
@@ -86,10 +87,19 @@ export function ThreadGuestShareBar(props: {
   if (threadRef === null || !share) return null;
 
   const disabled = busy || !props.canOperateThread;
+  const participants = guestShareParticipants(share);
+  const participantSummary =
+    participants.length === 0
+      ? gt({ context: "thread share indicator in header" })`Shared`
+      : participants.length === 1
+        ? participants[0]!
+        : participants.length === 2
+          ? `${participants[0]}, ${participants[1]}`
+          : `${participants[0]} + ${participants.length - 1}`;
   const stopSharing = () =>
     Dialog.confirm({
       title: gt`Stop sharing?`,
-      message: gt`The guest loses access and the link stops working.`,
+      message: gt`Guests lose access and the link stops working.`,
       confirmText: gt`Stop sharing`,
       destructive: true,
       onConfirm: () => {
@@ -109,11 +119,9 @@ export function ThreadGuestShareBar(props: {
     <View className="flex-row items-center gap-2 px-4 pb-2">
       <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-        {expiredAt === share.expiresAt
+        {expiredAt !== null && expiredAt === share.expiresAt
           ? gt`Guest link expired`
-          : share.guestName === null
-            ? gt`Guest link active`
-            : gt`${{ guestName: share.guestName }} is a guest`}
+          : participantSummary}
         {share.access === "full"
           ? ` · ${gt({ context: "guest link access level" })`Full access`}`
           : share.access === "view"
@@ -139,6 +147,7 @@ export function ThreadGuestPendingMessage(props: {
 }) {
   const m = useMessages();
   const { threadRef, guestName, message } = props;
+  const senderName = message.guestName ?? guestName;
   const gt = useGT();
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const resolveGuestMessage = useAtomCommand(
@@ -170,7 +179,7 @@ export function ThreadGuestPendingMessage(props: {
 
   return (
     <View className="items-end pb-5">
-      <GuestMessageName name={guestName} />
+      <GuestMessageName name={senderName} />
       <View className={GUEST_PENDING_BUBBLE_CLASS_NAME} style={{ maxWidth: props.bubbleMaxWidth }}>
         {message.text ? (
           <Text selectable className="text-base text-foreground">
@@ -184,14 +193,14 @@ export function ThreadGuestPendingMessage(props: {
           <Button
             label={gt`Dismiss`}
             tone="secondary"
-            accessibilityLabel={gt`Dismiss message from ${{ guestName }}`}
+            accessibilityLabel={gt`Dismiss message from ${{ guestName: senderName }}`}
             disabled={busy}
             onPress={() => void resolve("dismiss")}
           />
           <Button
             label={gt({ context: "verb, button" })`Send`}
             tone="primary"
-            accessibilityLabel={gt`Send message from ${{ guestName }}`}
+            accessibilityLabel={gt`Send message from ${{ guestName: senderName }}`}
             disabled={busy}
             onPress={() => void resolve("send")}
           />

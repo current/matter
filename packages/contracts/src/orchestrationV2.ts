@@ -4302,14 +4302,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
     runId: RunId,
     value: Schema.Json,
   }),
-  // Guest share commands the server issues after checking T3 Connect and the guest token.
+  // Guest share commands the server issues after checking Matter Connect and the guest token.
   Schema.Struct({
     type: Schema.Literal("thread.guest-share.open"),
     commandId: CommandId,
     threadId: ThreadId,
     shareId: GuestShareId,
     host: TrimmedNonEmptyString,
-    expiresAt: IsoDateTime,
+    expiresAt: Schema.NullOr(IsoDateTime),
     access: Schema.optional(ThreadGuestShareAccess),
   }),
   Schema.Struct({
@@ -4326,6 +4326,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     shareId: GuestShareId,
     guestMessageId: GuestMessageId,
     text: Schema.String,
+    guestName: Schema.optional(TrimmedNonEmptyString),
     attachments: Schema.optional(Schema.Array(ChatAttachment)),
   }),
   Schema.Struct({

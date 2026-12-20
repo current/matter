@@ -85,8 +85,24 @@ interface GuestEntry {
 let capturedEntry: GuestEntry | null = null;
 
 // A reload keeps the tab's session, so it keeps which messages still wait for a row too.
-const AWAITING_ROWS_KEY = "t3:guest-awaiting-rows";
+const AWAITING_ROWS_KEY = "mattr:guest-awaiting-rows";
 const AWAITING_ROWS_LIMIT = 50;
+// Remember the collaborator's display name across shared threads on this browser.
+const GUEST_NAME_STORAGE_KEY = "mattr:guest-name:v1";
+
+function readSavedGuestName(): string {
+  try {
+    return (localStorage.getItem(GUEST_NAME_STORAGE_KEY) ?? "").slice(0, GUEST_NAME_MAX_LENGTH);
+  } catch {
+    return "";
+  }
+}
+
+function writeSavedGuestName(name: string) {
+  try {
+    localStorage.setItem(GUEST_NAME_STORAGE_KEY, name);
+  } catch {}
+}
 
 function readAwaitingRowIds(): ReadonlySet<GuestMessageId> {
   try {
@@ -109,34 +125,37 @@ function writeAwaitingRowIds(ids: ReadonlySet<GuestMessageId>) {
 
 /**
  * The invite credential travels in the URL hash so it never reaches a server log. It is read
- * once and removed from history, so it lives only in memory. Opening the page never redeems it:
- * only submitting a name does, so a reload before that leaves the link usable.
+ * once and removed from history, so it lives only in memory.
  */
 function takeGuestEntry(): GuestEntry {
-  if (capturedEntry === null) {
-    // A malformed fragment is an invalid link, not a crash.
-    let credential = "";
-    try {
-      credential = decodeURIComponent(window.location.hash.slice(1)).trim();
-    } catch {}
-    const shareId =
-      credential !== ""
-        ? inviteShareId(credential)
-        : new URLSearchParams(window.location.search).get(GUEST_SHARE_PARAM);
-    // The share stays in the URL, so a reload or bookmark finds this browser's session for it.
-    window.history.replaceState(
-      window.history.state,
-      "",
-      shareId === null
-        ? window.location.pathname
-        : `${window.location.pathname}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`,
-    );
-    capturedEntry = { credential: credential === "" ? null : credential, shareId };
+  // A malformed fragment is an invalid link, not a crash.
+  let credential = "";
+  try {
+    credential = decodeURIComponent(window.location.hash.slice(1)).trim();
+  } catch {}
+  const searchShareId = new URLSearchParams(window.location.search).get(GUEST_SHARE_PARAM);
+  if (capturedEntry !== null && credential === "" && capturedEntry.shareId === searchShareId) {
+    return capturedEntry;
   }
+  const shareId = credential !== "" ? inviteShareId(credential) : searchShareId;
+  // The share stays in the URL, so a reload or bookmark finds this browser's session for it.
+  window.history.replaceState(
+    window.history.state,
+    "",
+    shareId === null
+      ? window.location.pathname
+      : `${window.location.pathname}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`,
+  );
+  capturedEntry = { credential: credential === "" ? null : credential, shareId };
   return capturedEntry;
 }
 
-const decodeErrorBody = Schema.decodeUnknownOption(Schema.Struct({ message: Schema.String }));
+const decodeErrorBody = Schema.decodeUnknownOption(
+  Schema.Struct({
+    message: Schema.String,
+    reason: Schema.optional(Schema.String),
+  }),
+);
 const decodeHistoryPage = Schema.decodeUnknownOption(
   Schema.toCodecJson(OrchestrationV2ThreadHistoryPage),
 );
@@ -215,24 +234,56 @@ type GuestAccess = "checking" | "session" | "name" | "none";
 export function GuestPage() {
   const gt = useGT();
   const [{ credential, shareId }] = useState(takeGuestEntry);
-  // A browser that already joined this share goes straight back in, even from the spent link.
-  // Without an invite credential in the hash, skip `/session` and let `/stream` validate directly.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets default document.title before a thread title loads
+  useEffect(() => {
+    document.title = APP_DISPLAY_NAME;
+  }, []);
+  // A browser that already joined this share goes straight back in; a view-only link auto-redeems
+  // silently without asking for a name; a collaborative link shows the minimal Join thread card.
   const [access, setAccess] = useState<GuestAccess>(
     shareId === null ? "none" : credential === null ? "session" : "checking",
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches whether this browser already has a guest session and ignores the answer after cleanup
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- checks existing session or auto-redeems view-only invite and ignores result after cleanup
   useEffect(() => {
     if (shareId === null || credential === null) return;
     let live = true;
-    void fetch(`${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`)
-      .then(
-        (response): GuestAccess => (response.ok ? "session" : "name"),
-        // Offline: an invite still needs the name form.
-        (): GuestAccess => "name",
-      )
-      .then((next) => {
-        if (live) setAccess(next);
-      });
+    const resolveAccess = async (): Promise<GuestAccess> => {
+      try {
+        const sessionResponse = await fetch(
+          `${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`,
+        );
+        if (sessionResponse.ok) {
+          capturedEntry = { credential: null, shareId };
+          return "session";
+        }
+      } catch {
+        return "name";
+      }
+      try {
+        const redeemResponse = await fetch(`${GUEST_ROUTE_PREFIX}/redeem`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ credential }),
+        });
+        if (redeemResponse.ok) {
+          capturedEntry = { credential: null, shareId };
+          return "session";
+        }
+        const json: unknown = await redeemResponse.json().catch(() => null);
+        const reason = Option.match(decodeErrorBody(json), {
+          onNone: () => undefined,
+          onSome: (parsed) => parsed.reason,
+        });
+        if (reason === "name_required") return "name";
+        if (reason === "invalid" || reason === "inactive") return "none";
+        return "name";
+      } catch {
+        return "name";
+      }
+    };
+    void resolveAccess().then((next) => {
+      if (live) setAccess(next);
+    });
     return () => {
       live = false;
     };
@@ -256,7 +307,6 @@ export function GuestPage() {
         <NameForm
           credential={credential}
           onJoined={() => {
-            // The invite is spent; a remount must open the session, not the name form again.
             capturedEntry = { credential: null, shareId };
             setAccess("session");
           }}
@@ -266,7 +316,7 @@ export function GuestPage() {
       ) : (
         <Notice
           title={gt`This link has ended or is not valid`}
-          detail={gt`Ask the owner for a new link. Each link works in one browser.`}
+          detail={gt`Ask the owner for a new link.`}
         />
       )}
     </div>
@@ -388,7 +438,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   return (
     <Notice
       title={gt`This link has ended or is not valid`}
-      detail={gt`Ask the owner for a new link. Each link works in one browser.`}
+      detail={gt`Ask the owner for a new link.`}
     />
   );
 }
@@ -420,7 +470,7 @@ function NameForm({
   readonly onJoined: () => void;
 }) {
   const gt = useGT();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(readSavedGuestName);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (event: FormEvent) => {
@@ -430,13 +480,20 @@ function NameForm({
     setSubmitting(true);
     const failure = await postGuest("redeem", { credential, name: trimmed });
     setSubmitting(false);
-    if (failure === null) onJoined();
-    else setError(failure);
+    if (failure === null) {
+      writeSavedGuestName(trimmed);
+      onJoined();
+    } else {
+      setError(failure);
+    }
   };
   return (
-    <form className="m-auto flex w-full max-w-xs flex-col gap-3 p-6" onSubmit={submit}>
+    <form
+      className="m-auto flex w-full max-w-xs flex-col gap-3 rounded-2xl border border-border bg-card p-6 shadow-xs"
+      onSubmit={submit}
+    >
       <h1 className="text-base font-medium">
-        <T>Join a shared thread</T>
+        <T>Join thread</T>
       </h1>
       <label className="flex flex-col gap-1.5 text-sm" htmlFor="guest-name">
         {gt`Your name`}
@@ -445,6 +502,7 @@ function NameForm({
           autoFocus
           autoComplete="name"
           dir="auto"
+          placeholder={gt`Your name`}
           maxLength={GUEST_NAME_MAX_LENGTH}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -459,7 +517,7 @@ function NameForm({
         <T context="verb, join a shared thread">Join</T>
       </Button>
       <p className="text-xs text-muted-foreground">
-        <T>The owner sees your name and decides whether you can only watch or also take part.</T>
+        <T>Your name appears beside messages you send.</T>
       </p>
     </form>
   );
@@ -477,7 +535,7 @@ const hasLiveRun = (projection: OrchestrationV2ThreadProjection) =>
 
 /** The owner's timeline, read-only, with the guest's own messages and composer below it. */
 function GuestThread({
-  view: { shareId, title, expiresAt, messages, model, access },
+  view: { shareId, title, guestName, expiresAt, messages, model, access },
   projection,
   awaitingRowIds,
   historyControls,
@@ -528,7 +586,11 @@ function GuestThread({
               <ol className="chat-content-lane flex flex-col gap-4 pb-4">
                 {unplaced.map((message) => (
                   <li key={message.id}>
-                    <UnplacedGuestMessage shareId={shareId} message={message} />
+                    <UnplacedGuestMessage
+                      shareId={shareId}
+                      message={message}
+                      viewerName={guestName}
+                    />
                   </li>
                 ))}
               </ol>
@@ -551,7 +613,7 @@ function GuestThread({
                   className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground"
                   data-matter-guest-view-only=""
                 >
-                  <T>You can watch this thread. The owner has not let you send messages.</T>
+                  <T>You have view-only access to this thread.</T>
                 </p>
               ) : (
                 <GuestComposer
@@ -570,13 +632,17 @@ function GuestThread({
   );
 }
 
-function ExpiryLabel({ expiresAt }: { readonly expiresAt: string }) {
-  const expired = useDeadlinePassed(Date.parse(expiresAt));
+function ExpiryLabel({ expiresAt }: { readonly expiresAt: string | null }) {
+  const expired = useDeadlinePassed(expiresAt === null ? null : Date.parse(expiresAt));
   const nowMinute = useNowMinute();
   const m = useMessages();
   return (
     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-      {expired ? m(msg("Expired")) : formatGuestExpiry(expiresAt, Date.parse(`${nowMinute}Z`), m)}
+      {expiresAt === null
+        ? m(msg({ context: "shared thread status, live updates without expiry" })`Live`)
+        : expired
+          ? m(msg("Expired"))
+          : formatGuestExpiry(expiresAt, Date.parse(`${nowMinute}Z`), m)}
     </span>
   );
 }
@@ -595,18 +661,24 @@ const openExpandedImage = (preview: ExpandedImagePreview) => {
 function UnplacedGuestMessage({
   shareId,
   message,
+  viewerName,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly message: ThreadGuestMessage;
+  readonly viewerName: string | null;
 }) {
   // A dismissed message's files are deleted, so only their names remain.
   const served = message.status !== "dismissed";
   const gt = useGT();
   const m = useMessages();
   const url = (attachment: { readonly id: string }) => guestAttachmentUrl(shareId, attachment.id);
+  const authorLabel =
+    message.guestName !== undefined && message.guestName !== viewerName
+      ? message.guestName
+      : gt({ context: "the guest's own messages" })`You`;
   return (
     <div className="flex flex-col items-end gap-1">
-      <GuestMessageName name={gt({ context: "the guest's own messages" })`You`} />
+      <GuestMessageName name={authorLabel} />
       <div
         className={cn(
           BUBBLE,

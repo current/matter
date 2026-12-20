@@ -22,9 +22,11 @@ export type GuestThreadModel = typeof GuestThreadModel.Type;
 export const GuestShareView = Schema.Struct({
   shareId: GuestShareId,
   title: Schema.String,
-  guestName: TrimmedNonEmptyString,
+  /** This visitor's display name, or null for anonymous view-only links. */
+  guestName: Schema.NullOr(TrimmedNonEmptyString),
   access: ThreadGuestShareAccess,
-  expiresAt: IsoDateTime,
+  /** Null when active until revoked; ISO timestamp on legacy links with a fixed expiry. */
+  expiresAt: Schema.NullOr(IsoDateTime),
   messages: Schema.Array(ThreadGuestMessage),
   model: GuestThreadModel,
 });

@@ -125,7 +125,7 @@ const view: GuestShareView = {
   title: "Fix login",
   guestName: "Sam",
   access: "propose",
-  expiresAt: "2026-10-24T10:00:00.000Z",
+  expiresAt: null,
   messages: [],
   model: { driver: ProviderDriverKind.make("codex"), name: "GPT-5.4", shortName: "5.4" },
 };
@@ -135,8 +135,9 @@ const opening = (
   runs: ReadonlyArray<OrchestrationV2Run>,
   turnItems: ReadonlyArray<OrchestrationV2TurnItem>,
   historyCursor?: string,
+  viewOverride: GuestShareView = view,
 ): ReadonlyArray<GuestStreamEvent> => [
-  { type: "view", view },
+  { type: "view", view: viewOverride },
   {
     type: "thread",
     item: {
@@ -373,5 +374,104 @@ describe("GuestPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Load earlier turns" }));
     await expect.element(screen.getByText("Original user request")).toBeInTheDocument();
     expect(cursors).toEqual(["cursor-2", "cursor-1"]);
+  });
+
+  it("auto-redeems view-only links silently without a name prompt and shows Live status", async () => {
+    using _page = visit("/guest#share-view.sig123");
+    const viewOnlyShare: GuestShareView = {
+      ...view,
+      shareId: GuestShareId.make("share-view"),
+      guestName: null,
+      access: "view",
+      expiresAt: null,
+    };
+    using fetchSpy = vi.spyOn(window, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith("/api/guest/session")) return new Response(null, { status: 403 });
+      if (url === "/api/guest/redeem") return new Response(null, { status: 204 });
+      return new Response(null, { status: 204 });
+    });
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(
+        fakeEventSource(
+          opening(
+            [run("run-1", 1, "completed")],
+            [reply("r1", 0, "Read-only reply")],
+            undefined,
+            viewOnlyShare,
+          ),
+        ) as never,
+      );
+    await using screen = await render(<GuestPage />);
+
+    await expect.element(screen.getByText("Read-only reply")).toBeVisible();
+    await expect.element(screen.getByText("Live")).toBeVisible();
+    await expect
+      .element(screen.getByText("You have view-only access to this thread."))
+      .toBeVisible();
+    expect(window.location.search).toBe("?share=share-view");
+    expect(window.location.hash).toBe("");
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/guest/redeem",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ credential: "share-view.sig123" }),
+      }),
+    );
+  });
+
+  it("prompts for name on full-access links and remembers it in localStorage", async () => {
+    localStorage.removeItem("mattr:guest-name:v1");
+    using _page = visit("/guest#share-full.sig456");
+    const fullShare: GuestShareView = {
+      ...view,
+      shareId: GuestShareId.make("share-full"),
+      guestName: "Chris",
+      access: "full",
+      expiresAt: null,
+    };
+    using fetchSpy = vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith("/api/guest/session")) return new Response(null, { status: 403 });
+      if (url === "/api/guest/redeem") {
+        const parsed = JSON.parse(String(init?.body ?? "{}")) as { name?: string };
+        if (!parsed.name) {
+          return new Response(
+            JSON.stringify({ reason: "name_required", message: "Enter your name to join." }),
+            { status: 409, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 204 });
+    });
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(
+        fakeEventSource(
+          opening(
+            [run("run-1", 1, "completed")],
+            [reply("r1", 0, "Collab ready")],
+            undefined,
+            fullShare,
+          ),
+        ) as never,
+      );
+    await using screen = await render(<GuestPage />);
+
+    await expect.element(screen.getByRole("heading", { name: "Join thread" })).toBeVisible();
+    await userEvent.fill(screen.getByLabelText("Your name"), "Chris");
+    await userEvent.click(screen.getByRole("button", { name: "Join" }));
+    await expect.element(screen.getByText("Collab ready")).toBeVisible();
+    expect(localStorage.getItem("mattr:guest-name:v1")).toBe("Chris");
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/guest/redeem",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ credential: "share-full.sig456", name: "Chris" }),
+      }),
+    );
+    localStorage.removeItem("mattr:guest-name:v1");
   });
 });

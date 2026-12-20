@@ -1,12 +1,15 @@
 import {
   type ChatAttachment,
   GUEST_MESSAGE_MAX_LENGTH,
+  GUEST_PARTICIPANT_LIMIT,
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_MESSAGE_LIMIT,
   GUEST_RESOLVED_MESSAGE_LIMIT,
   type GuestMessageAttribution,
   type GuestMessageId,
   guestShareAccess,
+  guestShareParticipants,
+  isGuestShareExpired,
   type OrchestrationMessageContext,
   type OrchestrationV2AppThread,
   type OrchestrationV2ServerCommand,
@@ -42,31 +45,33 @@ export const GUEST_FAILURE = {
 } as const;
 
 const isExpired = (share: ThreadGuestShare, now: DateTime.Utc) =>
-  DateTime.toEpochMillis(now) >= Date.parse(share.expiresAt);
+  isGuestShareExpired(share, DateTime.toEpochMillis(now));
 
 /**
  * The share a full-access guest acts through, checked where the action commits: still the
- * thread's link, redeemed, unexpired and full. A link closed, replaced or expired since the
+ * thread's link, named, unexpired and full. A link closed, replaced or expired since the
  * guest's request was read refuses here.
  */
 export function liveFullGuestShare(
   thread: OrchestrationV2AppThread,
   shareId: ThreadGuestShare["id"],
   now: DateTime.Utc,
+  guestName?: string,
 ): Result.Result<ThreadGuestShare & { readonly guestName: string }, string> {
   const share = thread.guestShare ?? null;
+  const resolvedName = guestName ?? share?.guestName ?? null;
   if (
     thread.archivedAt !== null ||
     thread.deletedAt !== null ||
     share === null ||
     share.id !== shareId ||
-    share.guestName === null ||
+    resolvedName === null ||
     isExpired(share, now)
   ) {
     return Result.fail(GUEST_FAILURE.inactive);
   }
   if (guestShareAccess(share) !== "full") return Result.fail(GUEST_FAILURE.notAllowed);
-  return Result.succeed({ ...share, guestName: share.guestName });
+  return Result.succeed({ ...share, guestName: resolvedName });
 }
 
 /** Matter: the agent reads a guest's words unmarked (matter/guests/guestAgentText.ts). */
@@ -81,6 +86,7 @@ export function decideFullGuestMessage(input: {
   readonly thread: OrchestrationV2AppThread;
   readonly shareId: ThreadGuestShare["id"];
   readonly guestMessageId: GuestMessageId;
+  readonly guestName?: string;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly now: DateTime.Utc;
@@ -92,32 +98,39 @@ export function decideFullGuestMessage(input: {
   },
   string
 > {
-  return Result.map(liveFullGuestShare(input.thread, input.shareId, input.now), (share) => ({
-    thread: {
-      ...input.thread,
-      guestShare: {
-        ...share,
-        messages: trimResolved([
-          ...share.messages,
-          {
-            id: input.guestMessageId,
-            text: input.text,
-            status: "sent",
-            submittedAt: DateTime.formatIso(input.now),
-            ...(input.attachments.length === 0 ? {} : { attachments: input.attachments }),
+  return Result.map(
+    liveFullGuestShare(input.thread, input.shareId, input.now, input.guestName),
+    (resolved) => {
+      const currentShare = input.thread.guestShare!;
+      return {
+        thread: {
+          ...input.thread,
+          guestShare: {
+            ...currentShare,
+            messages: trimResolved([
+              ...currentShare.messages,
+              {
+                id: input.guestMessageId,
+                text: input.text,
+                status: "sent",
+                submittedAt: DateTime.formatIso(input.now),
+                guestName: resolved.guestName,
+                ...(input.attachments.length === 0 ? {} : { attachments: input.attachments }),
+              },
+            ]),
           },
-        ]),
-      },
-      updatedAt: input.now,
+          updatedAt: input.now,
+        },
+        text: guestAgentText(currentShare, resolved.guestName, input.text),
+        guest: {
+          guestMessageId: input.guestMessageId,
+          name: resolved.guestName,
+          text: input.text,
+          shareId: currentShare.id,
+        },
+      };
     },
-    text: guestAgentText(share, share.guestName, input.text),
-    guest: {
-      guestMessageId: input.guestMessageId,
-      name: share.guestName,
-      text: input.text,
-      shareId: share.id,
-    },
-  }));
+  );
 }
 
 const pendingAttachments = (share: ThreadGuestShare | null) =>
@@ -222,16 +235,35 @@ export function decideGuestShareCommand(input: {
       ) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
-      if (share.guestName !== null) return Result.fail(GUEST_FAILURE.used);
-      return withShare({ ...share, guestName: command.guestName });
+      const existing = guestShareParticipants(share);
+      if (existing.includes(command.guestName)) {
+        if (share.guestName !== null && share.guestNames !== undefined) {
+          return Result.succeed(thread);
+        }
+        return withShare({
+          ...share,
+          guestName: share.guestName ?? command.guestName,
+          guestNames: existing,
+        });
+      }
+      const guestNames =
+        existing.length < GUEST_PARTICIPANT_LIMIT
+          ? [...existing, command.guestName]
+          : [...existing.slice(1), command.guestName];
+      return withShare({
+        ...share,
+        guestName: share.guestName ?? command.guestName,
+        guestNames,
+      });
     }
     case "thread.guest-message.submit": {
+      const senderName = command.guestName ?? share?.guestName ?? null;
       if (
         thread.archivedAt !== null ||
         thread.deletedAt !== null ||
         share === null ||
         share.id !== command.shareId ||
-        share.guestName === null ||
+        senderName === null ||
         isExpired(share, now)
       ) {
         return Result.fail(GUEST_FAILURE.inactive);
@@ -260,6 +292,7 @@ export function decideGuestShareCommand(input: {
             text: command.text,
             status: "pending",
             submittedAt: DateTime.formatIso(now),
+            guestName: senderName,
             ...(attachments.length === 0 ? {} : { attachments }),
           },
         ]),
@@ -307,7 +340,7 @@ export function decideGuestMessageSend(input: {
   const share = input.thread.guestShare ?? null;
   if (share === null) return Result.fail("This thread has no guest link.");
   const message = share.messages.find((candidate) => candidate.id === input.guestMessageId);
-  const name = share.guestName ?? "Guest";
+  const name = message?.guestName ?? share.guestName ?? "Guest";
   const guestText = message?.text ?? "";
   return Result.map(resolveMessage(share, input.guestMessageId, "sent"), (next) => ({
     thread: { ...input.thread, guestShare: next, updatedAt: input.now },

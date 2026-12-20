@@ -9,7 +9,6 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -70,7 +69,7 @@ const setup = Effect.gen(function* () {
     threadId,
     shareId,
     host: "env.t3.test",
-    expiresAt: DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 24 })),
+    expiresAt: null,
   });
   return orchestrator;
 });
@@ -89,20 +88,24 @@ const sendGuestMessage = (orchestrator: Orchestrator.OrchestratorV2["Service"], 
     creationSource: "web",
   });
 
-it.effect("redeems a guest link once and sends each guest message once, with its turn", () =>
+it.effect("allows multiple guests to redeem a link and attributes each guest's messages", () =>
   Effect.gen(function* () {
     const orchestrator = yield* setup;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const redeem = (id: string) =>
+    const redeem = (id: string, guestName: string) =>
       orchestrator.dispatch({
         type: "thread.guest-share.redeem",
         commandId: CommandId.make(id),
         threadId,
         shareId,
-        guestName: "Sam",
+        guestName,
       });
-    yield* redeem("redeem-1");
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(redeem("redeem-2"))));
+    yield* redeem("redeem-1", "Sam");
+    yield* redeem("redeem-2", "Alex");
+    assert.deepEqual((yield* projections.getThread(threadId)).guestShare?.guestNames, [
+      "Sam",
+      "Alex",
+    ]);
 
     yield* orchestrator.dispatch({
       type: "thread.guest-message.submit",
@@ -110,18 +113,18 @@ it.effect("redeems a guest link once and sends each guest message once, with its
       threadId,
       shareId,
       guestMessageId,
+      guestName: "Alex",
       text: "Why not keep the old cache?",
     });
     assert.equal((yield* projections.getThreadShell(threadId))?.pendingGuestMessageCount, 1);
 
-    const now = yield* DateTime.now;
     const replacement = orchestrator.dispatch({
       type: "thread.guest-share.open",
       commandId: CommandId.make("replace-pending-share"),
       threadId,
       shareId: GuestShareId.make("share:replacement"),
       host: "env.t3.test",
-      expiresAt: DateTime.formatIso(DateTime.add(now, { hours: 24 })),
+      expiresAt: null,
     });
     assert.isTrue(Exit.isFailure(yield* Effect.exit(replacement)));
     assert.equal((yield* projections.getThread(threadId)).guestShare?.id, shareId);
@@ -138,7 +141,7 @@ it.effect("redeems a guest link once and sends each guest message once, with its
     assert.equal(sent?.text, "Why not keep the old cache?");
     assert.deepEqual(sent?.context?.guest, {
       guestMessageId,
-      name: "Sam",
+      name: "Alex",
       text: "Why not keep the old cache?",
       shareId,
     });

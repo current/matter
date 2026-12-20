@@ -9,6 +9,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
+  guestShareParticipants,
   type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
@@ -72,7 +73,7 @@ export function ThreadGuestShareBar(props: {
   const expiresAt = share?.expiresAt;
 
   useEffect(() => {
-    if (expiresAt === undefined) return;
+    if (!expiresAt) return;
     const timer = setTimeout(
       () => setExpiredAt(expiresAt),
       Math.max(0, Date.parse(expiresAt) - Date.now()),
@@ -82,12 +83,21 @@ export function ThreadGuestShareBar(props: {
 
   if (!share) return null;
   const disabled = busy || !props.canOperateThread;
+  const participants = guestShareParticipants(share);
+  const participantSummary =
+    participants.length === 0
+      ? m(msg({ context: "thread share indicator in header" })`Shared`)
+      : participants.length === 1
+        ? participants[0]!
+        : participants.length === 2
+          ? `${participants[0]}, ${participants[1]}`
+          : `${participants[0]} + ${participants.length - 1}`;
 
   const stopSharing = async () => {
     if (disabled) return;
     const confirmed = await confirm({
       title: m(msg("Stop sharing?")),
-      message: m(msg("The guest loses access and the link stops working.")),
+      message: m(msg("Guests lose access and the link stops working.")),
       confirmText: m(msg("Stop sharing")),
       destructive: true,
     });
@@ -123,11 +133,9 @@ export function ThreadGuestShareBar(props: {
         layout={{ flex: 1, minWidth: 0 }}
       >
         {`${
-          expiredAt === share.expiresAt
+          expiredAt !== null && expiredAt === share.expiresAt
             ? m(msg("Guest link expired"))
-            : share.guestName === null
-              ? m(msg("Guest link active"))
-              : m(msg`${{ guestName: share.guestName }} is a guest`)
+            : participantSummary
         }${
           share.access === "full"
             ? ` · ${m(msg({ context: "guest link access level" })`Full access`)}`
@@ -158,6 +166,7 @@ export function ThreadGuestPendingMessage(props: {
   readonly renderAttachments: (attachments: ReadonlyArray<ChatAttachment>) => ReactNode;
 }) {
   const { threadRef, guestName, message } = props;
+  const senderName = message.guestName ?? guestName;
   const theme = useTheme();
   const m = useMessages();
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
@@ -200,7 +209,7 @@ export function ThreadGuestPendingMessage(props: {
         gap: 6,
       }}
     >
-      <GuestMessageName name={guestName} />
+      <GuestMessageName name={senderName} />
       <View
         layout={{
           gap: 8,

@@ -23,7 +23,6 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { Notice } from "../../components/ui/Notice";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SheetHeader } from "../../components/ui/SheetHeader";
@@ -61,7 +60,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   );
   const guestShare = useThreadGuestShare(threadRef);
   const shareExpired = useDeadlinePassed(
-    guestShare === null ? null : Date.parse(guestShare.expiresAt),
+    guestShare?.expiresAt ? Date.parse(guestShare.expiresAt) : null,
   );
   const activeShare = shareExpired ? null : guestShare;
   const hasPendingMessages =
@@ -137,7 +136,9 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   };
 
   const createdShareExpired = useDeadlinePassed(
-    state.status === "created" ? Date.parse(state.share.expiresAt) : null,
+    state.status === "created" && state.share.expiresAt !== null
+      ? Date.parse(state.share.expiresAt)
+      : null,
   );
   const createdLink =
     state.status === "created" &&
@@ -146,7 +147,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     (thread === null ||
       DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
         Date.parse(state.share.createdAt) ||
-      (activeShare?.id === state.share.id && activeShare.guestName === null))
+      activeShare?.id === state.share.id)
       ? state
       : null;
 
@@ -167,12 +168,14 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              <T>Send it to one person. It works once and expires in 24 hours.</T>
+              {createdLink.share.access === "full"
+                ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
+                : gt`Anyone with this link can view this thread until you stop sharing.`}
             </Text>
             {createdLink.share.access === undefined ? (
               <Text className="px-1 text-xs text-foreground-muted">
                 <T>
-                  This machine runs an older T3 Code, so each message the guest sends waits for your
+                  This machine runs an older Matter, so each message the guest sends waits for your
                   approval.
                 </T>
               </Text>
@@ -210,8 +213,8 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
-                The guest sees the thread as you do, including command output and the agent's
-                reasoning. Only you can change who it is shared with or stop sharing.
+                Anyone with the link sees the thread as you do, including command output and
+                reasoning. Stop sharing anytime.
               </T>
             </Text>
           </View>
@@ -238,15 +241,9 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             />
             <Text className="px-1 text-xs text-foreground-muted">
               {access === "full"
-                ? gt`Sends messages to the agent, stops turns, and answers the agent's questions and approvals.`
-                : gt`Watches the thread live. They cannot send messages or act on it.`}
+                ? gt`Sends messages to the agent, stops turns, and answers questions and approvals.`
+                : gt`Watches the thread live without signing in. Cannot send messages.`}
             </Text>
-            {access === "full" ? (
-              <Notice
-                icon="exclamationmark.triangle"
-                message={gt`The guest runs the agent on the thread's machine with the thread's permission mode, as you would. Share full access only with someone you trust with that machine.`}
-              />
-            ) : null}
           </View>
           <View className="gap-1.5">
             {!threadLoaded ? (
@@ -259,13 +256,13 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             ) : activeShare !== null ? (
               <Text className="text-sm text-foreground">
-                {activeShare.guestName !== null
-                  ? gt`${{ name: activeShare.guestName }} is a guest. A new link ends their access.`
-                  : gt`A guest link is active. A new link ends the current one.`}
+                <T>A shared link is active. A new link ends the current one.</T>
               </Text>
             ) : (
               <Text className="text-sm text-foreground">
-                <T>The link works once and expires in 24 hours.</T>
+                {access === "full"
+                  ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
+                  : gt`Anyone with this link can view this thread until you stop sharing.`}
               </Text>
             )}
             {hasPendingMessages ? (

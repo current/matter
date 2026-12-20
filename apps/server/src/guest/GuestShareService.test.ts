@@ -193,31 +193,37 @@ const shareThreadFor = Effect.fn(function* (threadId: ThreadId, access?: GuestSh
 });
 const shareThread = shareThreadFor(threadId);
 
-it.effect("spends an invite once and ends the guest stream when the owner stops sharing", () =>
-  Effect.gen(function* () {
-    const { orchestrator, guestShares, credential } = yield* shareThread;
-    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
-    const again = yield* Effect.exit(guestShares.redeem({ credential, name: "Eve" }));
-    assert.isTrue(Exit.isFailure(again));
-    // The browser that joined can come back without the spent invite.
-    assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.check(session))));
-    // An invite token is not a session token.
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(credential))));
+it.effect(
+  "lets multiple guests redeem the same link and ends all streams when the owner stops sharing",
+  () =>
+    Effect.gen(function* () {
+      const { orchestrator, guestShares, credential } = yield* shareThread;
+      const { token: samSession } = yield* guestShares.redeem({ credential, name: "Sam" });
+      const { token: eveSession } = yield* guestShares.redeem({ credential, name: "Eve" });
+      assert.notEqual(samSession, eveSession);
+      // Both browsers can check and stream independently.
+      assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.check(samSession))));
+      assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.check(eveSession))));
+      // An invite token is not a session token.
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(credential))));
 
-    const events = yield* guestShares.stream(session);
-    yield* orchestrator.dispatch({
-      type: "thread.guest-share.close",
-      commandId: CommandId.make("close-guest-share"),
-      threadId,
-    });
-    const received = Array.from(yield* Stream.runCollect(events));
-    assert.deepEqual(
-      received.map((event) => (event.type === "thread" ? event.item.kind : event.type)),
-      ["view", "snapshot", "ended"],
-    );
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.check(session))));
-  }).pipe(Effect.provide(layerTest)),
+      const samEvents = yield* guestShares.stream(samSession);
+      const eveEvents = yield* guestShares.stream(eveSession);
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.close",
+        commandId: CommandId.make("close-guest-share"),
+        threadId,
+      });
+      for (const events of [samEvents, eveEvents]) {
+        const received = Array.from(yield* Stream.runCollect(events));
+        assert.deepEqual(
+          received.map((event) => (event.type === "thread" ? event.item.kind : event.type)),
+          ["view", "snapshot", "ended"],
+        );
+      }
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(samSession))));
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.check(eveSession))));
+    }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("streams the owner's thread events after the share and a snapshot", () =>
@@ -505,17 +511,45 @@ it.effect("refuses new links and every guest request while the beta is off", () 
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("ends an open guest stream when the link expires", () =>
-  Effect.gen(function* () {
-    const { guestShares, credential } = yield* shareThread;
-    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
-    const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
-      Effect.forkChild,
-    );
-    yield* TestClock.adjust("25 hours");
-    const received = Array.from(yield* Fiber.join(collecting));
-    assert.equal(received.at(-1)?.type, "ended");
-  }).pipe(Effect.provide(layerTest)),
+it.effect(
+  "keeps new links active past 24 hours until revoked, while honoring legacy expiresAt",
+  () =>
+    Effect.gen(function* () {
+      const { orchestrator, guestShares, credential } = yield* shareThread;
+      const { token: session, shareId } = yield* guestShares.redeem({ credential, name: "Sam" });
+      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+      assert.isNull(thread.guestShare?.expiresAt);
+      const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("72 hours");
+      assert.isUndefined(collecting.pollUnsafe());
+      assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.check(session))));
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.close",
+        commandId: CommandId.make("close-evergreen"),
+        threadId,
+      });
+      const received = Array.from(yield* Fiber.join(collecting));
+      assert.equal(received.at(-1)?.type, "ended");
+
+      // Legacy shares with an explicit expiresAt still end when that deadline passes.
+      const now = yield* DateTime.now;
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.open",
+        commandId: CommandId.make("open-expiring"),
+        threadId,
+        shareId,
+        host: "env.t3.test",
+        expiresAt: DateTime.formatIso(DateTime.add(now, { milliseconds: GUEST_SHARE_TTL_MS })),
+      });
+      const legacyCollecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("25 hours");
+      const legacyReceived = Array.from(yield* Fiber.join(legacyCollecting));
+      assert.equal(legacyReceived.at(-1)?.type, "ended");
+    }).pipe(Effect.provide(layerTest)),
 );
 
 const ownerRun = Effect.gen(function* () {
@@ -818,30 +852,41 @@ it.effect.each(["thread.guest-share.close", "thread.archive"] as const)(
     }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("ends a running command's output when the link expires, before the next recheck", () =>
-  Effect.gen(function* () {
-    const { guestShares, credential } = yield* shareThread;
-    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
-    const command = yield* writeItem("item:running", {
-      type: "command_execution",
-      status: "running",
-      input: "ls /work/src",
-      output: "before-expiry\n",
-    });
-    // Opening 10s after the share puts the 30s rechecks at 10s past each half minute, off the expiry.
-    yield* TestClock.adjust("10 seconds");
-    const opened = yield* Deferred.make<void>();
-    const collecting = yield* (yield* guestShares.commandOutput(session, command)).pipe(
-      Stream.tap(() => Deferred.succeed(opened, undefined)),
-      Stream.runCollect,
-      Effect.forkChild,
-    );
-    yield* Deferred.await(opened);
-    yield* TestClock.adjust(GUEST_SHARE_TTL_MS - 10_000 - 1);
-    assert.isUndefined(collecting.pollUnsafe());
-    yield* TestClock.adjust(2);
-    assert.isDefined(collecting.pollUnsafe());
-  }).pipe(Effect.provide(layerTest)),
+it.effect(
+  "ends a running command's output when a legacy link expires, before the next recheck",
+  () =>
+    Effect.gen(function* () {
+      const { orchestrator, guestShares, credential } = yield* shareThread;
+      const { token: session, shareId } = yield* guestShares.redeem({ credential, name: "Sam" });
+      const now = yield* DateTime.now;
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.open",
+        commandId: CommandId.make("open-expiring-command"),
+        threadId,
+        shareId,
+        host: "env.t3.test",
+        expiresAt: DateTime.formatIso(DateTime.add(now, { milliseconds: GUEST_SHARE_TTL_MS })),
+      });
+      const command = yield* writeItem("item:running", {
+        type: "command_execution",
+        status: "running",
+        input: "ls /work/src",
+        output: "before-expiry\n",
+      });
+      // Opening 10s after the share puts the 30s rechecks at 10s past each half minute, off the expiry.
+      yield* TestClock.adjust("10 seconds");
+      const opened = yield* Deferred.make<void>();
+      const collecting = yield* (yield* guestShares.commandOutput(session, command)).pipe(
+        Stream.tap(() => Deferred.succeed(opened, undefined)),
+        Stream.runCollect,
+        Effect.forkChild,
+      );
+      yield* Deferred.await(opened);
+      yield* TestClock.adjust(GUEST_SHARE_TTL_MS - 10_000 - 1);
+      assert.isUndefined(collecting.pollUnsafe());
+      yield* TestClock.adjust(2);
+      assert.isDefined(collecting.pollUnsafe());
+    }).pipe(Effect.provide(layerTest)),
 );
 
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13);
@@ -902,9 +947,18 @@ const joinedGuestWith = (access: GuestShareAccess) =>
     return { ...shared, session, shareId };
   });
 
-it.effect("lets a view-only guest watch but not send, stop, or answer", () =>
+it.effect("auto-redeems view-only links silently without a name and refuses mutations", () =>
   Effect.gen(function* () {
-    const { guestShares, session, shareId } = yield* joinedGuestWith("view");
+    const { guestShares, credential } = yield* shareThreadFor(threadId, "view");
+    const { token: session, shareId } = yield* guestShares.redeem({ credential });
+    const [viewEvent] = Array.from(
+      yield* Stream.runCollect(Stream.take(yield* guestShares.stream(session), 1)),
+    );
+    if (viewEvent?.type !== "view") return assert.fail("Expected opening view event.");
+    assert.isNull(viewEvent.view.guestName);
+    assert.isNull(viewEvent.view.expiresAt);
+    assert.equal(viewEvent.view.access, "view");
+
     const refused = yield* Effect.flip(guestShares.submit(session, { shareId, text: "Hi" }, []));
     assert.equal(refused.reason, "read_only");
     assert.equal(
@@ -921,25 +975,42 @@ it.effect("lets a view-only guest watch but not send, stop, or answer", () =>
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("sends a full-access guest's message to the agent without waiting on the owner", () =>
+it.effect("requires a name for full-access links and attributes each collaborator's messages", () =>
   Effect.gen(function* () {
-    const { orchestrator, guestShares, session, shareId } = yield* joinedGuestWith("full");
-    yield* guestShares.submit(session, { shareId, text: "Run the tests" }, []);
-    const [message] = yield* waitingMessages;
-    assert.equal(message?.status, "sent");
-    const items = (yield* orchestrator.getThreadSnapshotWindow(threadId, {
-      rowLimit: 20,
-    })).projection.visibleTurnItems.map((entry) => entry.item);
-    const sent = items.find(
-      (item) => item.type === "user_message" && item.context?.guest?.guestMessageId === message!.id,
+    const { orchestrator, guestShares, credential } = yield* shareThreadFor(threadId, "full");
+    assert.equal((yield* Effect.flip(guestShares.redeem({ credential }))).reason, "name_required");
+    const sam = yield* guestShares.redeem({ credential, name: "Sam" });
+    const alex = yield* guestShares.redeem({ credential, name: "Alex" });
+    yield* guestShares.submit(sam.token, { shareId: sam.shareId, text: "Run the tests" }, []);
+    yield* guestShares.submit(alex.token, { shareId: alex.shareId, text: "Check lint too" }, []);
+    const messages = yield* waitingMessages;
+    assert.deepEqual(
+      messages.map((message) => ({ status: message.status, guestName: message.guestName })),
+      [
+        { status: "sent", guestName: "Sam" },
+        { status: "sent", guestName: "Alex" },
+      ],
     );
-    if (sent?.type !== "user_message") return assert.fail("Expected the guest's message.");
-    assert.equal(sent.context?.guest?.name, "Sam");
-    // Matter: the text the agent gets is the guest's own, with no guest prefix.
-    assert.equal(sent.text, "Run the tests");
+    const { messages: threadMessages } = yield* orchestrator.getThreadRecords(threadId, [
+      "messages",
+    ]);
+    const sentBySam = threadMessages.find(
+      (item) => item.context?.guest?.guestMessageId === messages[0]!.id,
+    );
+    const sentByAlex = threadMessages.find(
+      (item) => item.context?.guest?.guestMessageId === messages[1]!.id,
+    );
+    if (sentBySam === undefined || sentByAlex === undefined) {
+      return assert.fail("Expected both collaborators' messages.");
+    }
+    assert.equal(sentBySam.context?.guest?.name, "Sam");
+    // Matter: the text the agent gets is each guest's own, with no guest prefix.
+    assert.equal(sentBySam.text, "Run the tests");
+    assert.equal(sentByAlex.context?.guest?.name, "Alex");
+    assert.equal(sentByAlex.text, "Check lint too");
     // A request the thread does not have is not the guest's to answer.
-    const answer = guestShares.respond(session, {
-      shareId,
+    const answer = guestShares.respond(sam.token, {
+      shareId: sam.shareId,
       requestId: RuntimeRequestId.make("request:missing"),
       decision: "accept",
     });

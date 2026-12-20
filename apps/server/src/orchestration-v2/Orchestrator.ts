@@ -545,6 +545,7 @@ type RunInterruptCommand = Extract<OrchestrationV2Command, { readonly type: "run
  */
 export interface GuestActor {
   readonly shareId: GuestShareId;
+  readonly guestName?: string;
 }
 /** A full-access guest's message. Its words ride here, not in `text`, so intake never parses them. */
 export interface GuestMessageActor extends GuestActor {
@@ -5321,6 +5322,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       thread,
       shareId: actor.shareId,
       guestMessageId: actor.guestMessageId,
+      ...(actor.guestName === undefined ? {} : { guestName: actor.guestName }),
       text: actor.text,
       attachments: command.attachments,
       now,
@@ -5361,7 +5363,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
           ),
         );
-      const share = liveFullGuestShare(thread, actor.shareId, yield* DateTime.now);
+      const share = liveFullGuestShare(thread, actor.shareId, yield* DateTime.now, actor.guestName);
       if (Result.isFailure(share)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,

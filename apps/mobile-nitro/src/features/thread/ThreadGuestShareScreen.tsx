@@ -80,7 +80,7 @@ export function ThreadGuestShareScreen() {
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
   const guestShare = thread?.projection.thread.guestShare ?? null;
   const shareExpired = useDeadlinePassed(
-    guestShare === null ? null : Date.parse(guestShare.expiresAt),
+    guestShare?.expiresAt ? Date.parse(guestShare.expiresAt) : null,
   );
   const activeShare = shareExpired ? null : guestShare;
   const hasPendingMessages =
@@ -129,9 +129,11 @@ export function ThreadGuestShareScreen() {
   };
 
   const createdExpired = useDeadlinePassed(
-    state.status === "created" ? Date.parse(state.share.expiresAt) : null,
+    state.status === "created" && state.share.expiresAt !== null
+      ? Date.parse(state.share.expiresAt)
+      : null,
   );
-  // A link stays shown until the thread moves on past it, or a guest redeems it.
+  // A link stays shown until the thread moves on past it, stops sharing, or replaces it.
   const createdLink =
     state.status === "created" &&
     !createdExpired &&
@@ -139,7 +141,7 @@ export function ThreadGuestShareScreen() {
     (thread === null ||
       DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
         Date.parse(state.share.createdAt) ||
-      (activeShare?.id === state.share.id && activeShare.guestName === null))
+      activeShare?.id === state.share.id)
       ? state
       : null;
 
@@ -162,7 +164,13 @@ export function ThreadGuestShareScreen() {
                 </Text>
               </View>
               <Text fontSize={12} color={theme.muted} layout={{ paddingLeft: 4 }}>
-                {m(msg("Send it to one person. It works once and expires in 24 hours."))}
+                {createdLink.share.access === "full"
+                  ? m(
+                      msg(
+                        "Anyone with this link can collaborate in this thread until you stop sharing.",
+                      ),
+                    )
+                  : m(msg("Anyone with this link can view this thread until you stop sharing."))}
               </Text>
               {createdLink.share.access === undefined ? (
                 <Text
@@ -173,7 +181,7 @@ export function ThreadGuestShareScreen() {
                 >
                   {m(
                     msg(
-                      "This machine runs an older T3 Code, so each message the guest sends waits for your approval.",
+                      "This machine runs an older Matter, so each message the guest sends waits for your approval.",
                     ),
                   )}
                 </Text>
@@ -220,7 +228,7 @@ export function ThreadGuestShareScreen() {
               <Text fontSize={14} color={theme.secondary} numberOfLines={0} layout={{ flex: 1 }}>
                 {m(
                   msg(
-                    "The guest sees the thread as you do, including command output and the agent's reasoning. Only you can change who it is shared with or stop sharing.",
+                    "Anyone with the link sees the thread as you do, including command output and reasoning. Stop sharing anytime.",
                   ),
                 )}
               </Text>
@@ -250,35 +258,11 @@ export function ThreadGuestShareScreen() {
                 {access === "full"
                   ? m(
                       msg(
-                        "Sends messages to the agent, stops turns, and answers the agent's questions and approvals.",
+                        "Sends messages to the agent, stops turns, and answers questions and approvals.",
                       ),
                     )
-                  : m(msg("Watches the thread live. They cannot send messages or act on it."))}
+                  : m(msg("Watches the thread live without signing in. Cannot send messages."))}
               </Text>
-              {access === "full" ? (
-                <View
-                  layout={{ flexDirection: "row", gap: 10, padding: 12, borderWidth: 1 }}
-                  style={{
-                    background: theme.warningBackground,
-                    borderColor: theme.warningBorder,
-                    cornerRadius: 14,
-                  }}
-                >
-                  <Icon name="exclamationmark.triangle" size={14} color={theme.warningForeground} />
-                  <Text
-                    fontSize={13}
-                    color={theme.warningForeground}
-                    numberOfLines={0}
-                    layout={{ flex: 1 }}
-                  >
-                    {m(
-                      msg(
-                        "The guest runs the agent on the thread's machine with the thread's permission mode, as you would. Share full access only with someone you trust with that machine.",
-                      ),
-                    )}
-                  </Text>
-                </View>
-              ) : null}
             </View>
             <View key="status" layout={{ gap: 6 }}>
               <Text
@@ -293,12 +277,16 @@ export function ThreadGuestShareScreen() {
                       ? threadErrorText(threadLoadError, m)
                       : m(msg("Checking for an active link…"))
                   : activeShare !== null
-                    ? activeShare.guestName !== null
+                    ? m(msg("A shared link is active. A new link ends the current one."))
+                    : access === "full"
                       ? m(
-                          msg`${{ name: activeShare.guestName }} is a guest. A new link ends their access.`,
+                          msg(
+                            "Anyone with this link can collaborate in this thread until you stop sharing.",
+                          ),
                         )
-                      : m(msg("A guest link is active. A new link ends the current one."))
-                    : m(msg("The link works once and expires in 24 hours."))}
+                      : m(
+                          msg("Anyone with this link can view this thread until you stop sharing."),
+                        )}
               </Text>
               {hasPendingMessages ? (
                 <Text fontSize={14} color={theme.muted} numberOfLines={0}>

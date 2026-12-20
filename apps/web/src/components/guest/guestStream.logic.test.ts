@@ -243,6 +243,19 @@ describe("applyGuestStreamEvent", () => {
     const after = apply([snapshot(1)], { ...before, ended: false });
     expect(itemIds(after)).toEqual([]);
   });
+
+  it("handles anonymous view-only shares with no expiry", () => {
+    const viewOnly: GuestShareView = {
+      ...view,
+      guestName: null,
+      access: "view",
+      expiresAt: null,
+    };
+    const next = apply([{ type: "view", view: viewOnly }, snapshot(1)]);
+    expect(next.view?.guestName).toBeNull();
+    expect(next.view?.expiresAt).toBeNull();
+    expect(next.ended).toBe(false);
+  });
 });
 
 describe("unplacedGuestMessages", () => {

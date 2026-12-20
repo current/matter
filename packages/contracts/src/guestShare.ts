@@ -12,13 +12,16 @@ import {
 } from "./baseSchemas.ts";
 
 /**
- * A guest share lets one unauthenticated browser watch a thread over T3 Connect. The thread
- * projection holds this public state; the credentials are derived from the share id with a
- * server key and never stored.
+ * A guest share lets unauthenticated visitors watch or collaborate in a thread over Matter
+ * Connect until the owner stops sharing. The thread projection holds this public state; invite
+ * and per-visitor session tokens are derived with a server key and never stored.
  */
 export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
+/** Lifetime for per-visitor guest session cookies; the server still enforces revocation/expiry. */
+export const GUEST_SESSION_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 export const GUEST_MESSAGE_MAX_LENGTH = 4_000;
 export const GUEST_NAME_MAX_LENGTH = 40;
+export const GUEST_PARTICIPANT_LIMIT = 50;
 export const GUEST_PENDING_MESSAGE_LIMIT = 3;
 /** Resolved messages kept so the guest can see what happened to what they sent. */
 export const GUEST_RESOLVED_MESSAGE_LIMIT = 20;
@@ -36,6 +39,8 @@ export const ThreadGuestMessage = Schema.Struct({
   text: Schema.String,
   status: ThreadGuestMessageStatus,
   submittedAt: IsoDateTime,
+  /** The collaborator who sent this message. Absent on older single-guest messages. */
+  guestName: Schema.optional(TrimmedNonEmptyString),
   /** The thread's attachments, deleted if the message is dismissed. Absent on older messages. */
   attachments: Schema.optional(Schema.Array(ChatAttachment)),
 });
@@ -57,18 +62,33 @@ export const ThreadGuestShare = Schema.Struct({
   id: GuestShareId,
   /** Absent on links made before access levels, which work as `propose`. */
   access: Schema.optional(ThreadGuestShareAccess),
-  /** The T3 Connect tunnel hostname the link points at. Guest routes require it to still serve. */
+  /** The Matter Connect tunnel hostname the link points at. Guest routes require it to still serve. */
   host: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-  /** Set once, when the guest redeems the link. */
+  /** Null when active until revoked; ISO timestamp on legacy links with a fixed expiry. */
+  expiresAt: Schema.NullOr(IsoDateTime),
+  /** First named guest who joined this share, or null when no named guest has joined yet. */
   guestName: Schema.NullOr(TrimmedNonEmptyString),
+  /** Named collaborators who joined this share. Absent on older single-guest shares. */
+  guestNames: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   messages: Schema.Array(ThreadGuestMessage),
 });
 export type ThreadGuestShare = typeof ThreadGuestShare.Type;
 
 export const guestShareAccess = (share: Pick<ThreadGuestShare, "access">): ThreadGuestShareAccess =>
   share.access ?? "propose";
+
+export const isGuestShareExpired = (
+  share: Pick<ThreadGuestShare, "expiresAt">,
+  nowMs: number,
+): boolean => share.expiresAt !== null && nowMs >= Date.parse(share.expiresAt);
+
+export const guestShareParticipants = (
+  share: Pick<ThreadGuestShare, "guestName" | "guestNames">,
+): ReadonlyArray<string> => {
+  if (share.guestNames !== undefined && share.guestNames.length > 0) return share.guestNames;
+  return share.guestName === null ? [] : [share.guestName];
+};
 
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
@@ -91,7 +111,7 @@ export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 
 const GUEST_SHARE_CREATE_MESSAGES = {
   disabled: "Guest links are off. Turn them on in Settings > Labs.",
-  connect_unavailable: "Guest links need a running T3 Connect tunnel.",
+  connect_unavailable: "Guest links need a running Matter Connect tunnel.",
   thread_unavailable: "This thread cannot be shared.",
   read_failed: "Failed to read the shared thread.",
   changed: "The guest link changed while it was being created.",
@@ -118,14 +138,17 @@ export class GuestShareCreateError extends Schema.TaggedError<GuestShareCreateEr
 // reads it, so direction overrides cannot make it look like another name.
 const NAME_BREAKING_CHARACTER = /[\p{Cc}\p{Zl}\p{Zp}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 
+export const GuestName = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(GUEST_NAME_MAX_LENGTH),
+  Schema.makeFilter((name) => !NAME_BREAKING_CHARACTER.test(name), {
+    description: "a single line of text",
+  }),
+);
+
 export const GuestRedeemRequest = Schema.Struct({
   credential: TrimmedNonEmptyString,
-  name: TrimmedNonEmptyString.check(
-    Schema.isMaxLength(GUEST_NAME_MAX_LENGTH),
-    Schema.makeFilter((name) => !NAME_BREAKING_CHARACTER.test(name), {
-      description: "a single line of text",
-    }),
-  ),
+  /** Optional for view-only links, which auto-redeem silently without asking for a name. */
+  name: Schema.optional(GuestName),
 });
 export type GuestRedeemRequest = typeof GuestRedeemRequest.Type;
 

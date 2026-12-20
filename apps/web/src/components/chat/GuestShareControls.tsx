@@ -13,13 +13,14 @@ import {
   type GuestMessageId,
   type GuestShareAccess,
   guestShareAccess,
+  guestShareParticipants,
   type ProjectId,
   type ScopedThreadRef,
   type ThreadGuestShare,
   type ThreadId,
 } from "@t3tools/contracts";
 import { msg, T, useGT, plural, part, Var } from "gt-react";
-import { CheckIcon, CopyIcon, TriangleAlertIcon, UserIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 import { Atom } from "effect/reactivity";
 
@@ -35,7 +36,6 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { DialogWindow } from "../DialogWindow";
-import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -56,7 +56,6 @@ import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { GuestMessageAttachments } from "./GuestMessageAttachments";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
-import { MatterGuestPlanNote } from "./MatterGuestPlanNote.matter";
 import { canIssueGuestLink, guestLinkDestinations } from "./guestShareAvailability";
 import { guestShareDialog } from "./guestShareDialogState";
 import { useHandoffProject } from "./useHandoffProject";
@@ -256,7 +255,7 @@ function GuestShareDialog({
       link.value.linkRevoked ||
       link.value.reachability?.status === "unreachable"
     ) {
-      showFailure(gt`${{ environment: machineLabel }}'s T3 Connect is offline`);
+      showFailure(gt`${{ environment: machineLabel }}'s Matter Connect is offline`);
       return;
     }
     // Moving the thread triggers a route navigation to the destination; hold the dialog open
@@ -309,8 +308,8 @@ function GuestShareDialog({
           </DialogTitle>
           <DialogDescription>
             <T>
-              The guest sees the thread as you do, including command output and the agent&apos;s
-              reasoning. Only you can change who it is shared with or stop sharing.
+              Anyone with the link sees the thread as you do, including command output and
+              reasoning. Stop sharing anytime.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -331,10 +330,15 @@ function GuestShareDialog({
                     {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
                   </Button>
                 </div>
+                <p className="text-muted-foreground text-xs">
+                  {access === "full"
+                    ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
+                    : gt`Anyone with this link can view this thread until you stop sharing.`}
+                </p>
                 {state.olderServer ? (
                   <p className="text-muted-foreground text-xs">
                     <T>
-                      This machine runs an older T3 Code, so each message the guest sends waits for
+                      This machine runs an older Matter, so each message the guest sends waits for
                       your approval.
                     </T>
                   </p>
@@ -358,7 +362,7 @@ function GuestShareDialog({
                         <T context="guest link access level">Can view</T>
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        <T>Watches the thread live. They cannot send messages or act on it.</T>
+                        <T>Watches the thread live without signing in. Cannot send messages.</T>
                       </span>
                     </span>
                     <CheckIcon aria-hidden className="hidden" data-matter-guest-access-check="" />
@@ -374,32 +378,14 @@ function GuestShareDialog({
                       </span>
                       <span className="text-muted-foreground text-xs">
                         <T>
-                          Sends messages to the agent, stops turns, and answers the agent&apos;s
-                          questions and approvals.
+                          Sends messages to the agent, stops turns, and answers questions and
+                          approvals.
                         </T>
                       </span>
-                      <MatterGuestPlanNote
-                        threadRef={threadRef}
-                        environmentId={
-                          moved?.environmentId ?? target?.environmentId ?? threadRef.environmentId
-                        }
-                      />
                     </span>
                     <CheckIcon aria-hidden className="hidden" data-matter-guest-access-check="" />
                   </label>
                 </RadioGroup>
-                {access === "full" ? (
-                  <Alert variant="warning">
-                    <TriangleAlertIcon />
-                    <AlertDescription>
-                      <T>
-                        The guest runs the agent on the thread&apos;s machine with the thread&apos;s
-                        permission mode, as you would. Share full access only with someone you trust
-                        with that machine.
-                      </T>
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
                 {machines.length > 0 || machine !== HERE ? (
                   <div className="flex flex-col gap-1.5" data-matter-guest-machine="">
                     <span className="text-sm font-medium">
@@ -447,7 +433,9 @@ function GuestShareDialog({
                 >
                   {activeShare !== null
                     ? gt`A new link ends the current one.`
-                    : gt`The link works once and expires in 24 hours.`}
+                    : access === "full"
+                      ? gt`Anyone with this link can collaborate in this thread until you stop sharing.`
+                      : gt`Anyone with this link can view this thread until you stop sharing.`}
                 </p>
               </>
             )}
@@ -540,7 +528,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
 
 function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
   const gt = useGT();
-  const expired = useDeadlinePassed(Date.parse(share.expiresAt));
+  const expired = useDeadlinePassed(share.expiresAt === null ? null : Date.parse(share.expiresAt));
   // The share stays on the thread after it expires, until the owner clears it.
   if (expired) {
     return (
@@ -556,17 +544,24 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
       : access === "full"
         ? gt({ context: "guest link access level" })`Full access`
         : gt({ context: "guest link access level" })`Can view`;
-  if (share.guestName === null) {
+  const participants = guestShareParticipants(share);
+  if (participants.length === 0) {
     return (
       <span data-matter-status="active">
-        {gt`Guest link active`}
+        {gt({ context: "thread share indicator in header" })`Shared`}
         {accessLabel === null ? null : ` · ${accessLabel}`}
       </span>
     );
   }
-  // A long name truncates in the header, so hover or focus shows the whole of it.
-  const status = gt`${{ guestName: share.guestName }} is a guest`;
-  const label = accessLabel === null ? status : `${status} · ${accessLabel}`;
+  const summary =
+    participants.length === 1
+      ? participants[0]!
+      : participants.length === 2
+        ? `${participants[0]}, ${participants[1]}`
+        : `${participants[0]} + ${participants.length - 1}`;
+  const label = accessLabel === null ? summary : `${summary} · ${accessLabel}`;
+  const tooltip =
+    accessLabel === null ? participants.join(", ") : `${participants.join(", ")} · ${accessLabel}`;
   return (
     <SharedTooltipTrigger
       render={
@@ -576,7 +571,7 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
           className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         />
       }
-      label={label}
+      label={tooltip}
     >
       {label}
     </SharedTooltipTrigger>
@@ -653,9 +648,10 @@ export function GuestPendingMessages({
     >
       {pending.map((message) => {
         const busy = busyIds.has(message.id);
+        const senderName = message.guestName ?? guestName;
         return (
           <li key={message.id} className="flex flex-col items-end gap-1">
-            <GuestMessageName name={guestName} />
+            <GuestMessageName name={senderName} />
             <div
               className={cn(
                 "flex min-w-0 max-w-[80%] flex-col gap-2 rounded-2xl p-3 text-foreground",
@@ -680,7 +676,7 @@ export function GuestPendingMessages({
                   size="xs"
                   variant="ghost-muted"
                   disabled={busy}
-                  aria-label={gt`Dismiss message from ${{ guestName }}`}
+                  aria-label={gt`Dismiss message from ${{ guestName: senderName }}`}
                   onClick={() => void resolve(message.id, "dismiss")}
                 >
                   <T>Dismiss</T>
@@ -688,7 +684,7 @@ export function GuestPendingMessages({
                 <Button
                   size="xs"
                   disabled={busy}
-                  aria-label={gt`Send message from ${{ guestName }}`}
+                  aria-label={gt`Send message from ${{ guestName: senderName }}`}
                   onClick={() => void resolve(message.id, "send")}
                 >
                   <T>Send</T>

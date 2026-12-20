@@ -21,18 +21,22 @@ export function guestThreadModel(
   };
 }
 
-/** The share as its guest sees it, or null before the guest has joined. */
+/** The share as this visitor sees it, or null when the share is unavailable for them. */
 export function guestShareView(
   thread: OrchestrationV2AppThread,
   model: GuestThreadModel,
+  visitorName?: string | null,
 ): GuestShareView | null {
   const share = thread.guestShare;
-  if (!share || share.guestName === null) return null;
+  if (!share) return null;
+  const access = guestShareAccess(share);
+  const guestName = visitorName ?? share.guestName;
+  if (access !== "view" && guestName === null) return null;
   return {
     shareId: share.id,
     title: thread.title,
-    guestName: share.guestName,
-    access: guestShareAccess(share),
+    guestName,
+    access,
     expiresAt: share.expiresAt,
     messages: share.messages,
     model,
