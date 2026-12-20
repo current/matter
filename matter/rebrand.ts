@@ -16,29 +16,44 @@ const REPLACEMENTS: ReadonlyArray<
   // No trailing \b so suffixed forms ("T3 Codes") match. The GitHub App keeps its real name.
   [/\bT3(\s+)Code(?! for GitHub)/g, (_match, whitespace) => `Matter${keepNewlines(whitespace)}`],
   [/\bT3%20Code\b/g, () => "Matter"],
-  [/\bT3(\s+)(threads?\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
-  [/\bT3(\s+)(desktop\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
-  [/\bT3(\s+)(home\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
-  [/\bT3(\s+)(process\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
+  [/\bT3(\s+)Chat\b/g, (_match, whitespace) => `Matter${whitespace}Chat`],
+  [/\bT3(\s+)Tools([’'])/g, (_match, _whitespace, apos) => `Matter${apos ?? "'"}s`],
+  [/\bT3(\s+)Tools\b/g, (_match, whitespace) => `Matter${keepNewlines(whitespace)}`],
+  [/\bT3([’'])s\b/g, (_match, apos) => `Matter${apos}s`],
+  [/\bT3(\s+)Nitro\b/g, (_match, whitespace) => `Matter${whitespace}Nitro`],
   [
-    /\bT3(\s+)(system footprint\b)/g,
+    /\bT3(\s+)(Accounts?\b|accounts?\b|team\b|threads?\b|desktop\b|home\b|process\b|system footprint\b|operations\b|tools?\b|feedback\b|project file\b|requests zero data retention\b|could not\b|couldn['’]t\b|cannot\b|can['’]t\b|environments?\b|runtime\b|backend\b|worktree\b|relay\b|capability\b|adds\b|is\b|accepted\b|shows\b|wakes\b|stops\b)/g,
     (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`,
   ],
-  [/\bT3(\s+)(operations\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
-  [/\bT3(\s+)(tools?\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
-  [/\bT3(\s+)(feedback\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
-  [/\bT3(\s+)(project file\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
   [
-    /\bT3(\s+)(requests zero data retention\b)/g,
-    (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`,
+    /\b(Open|Start|Restart|in|from|run)(\s+)T3\b(?!(?:\s*(?:Code|Connect|Chat|Account|account|team|Tools|thread|desktop|home|process|system|operations|tool|feedback|project|server|Server|environment|runtime|backend|worktree|relay|capability|Nitro)\b)|['’.]|-)/g,
+    (_match, verb, whitespace) => `${verb}${whitespace}Matter`,
   ],
-  [/\bT3(\s+)(could not\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun ?? ""}`],
+  [/\[T3:/g, () => "[Matter:"],
+  [/(?<!https?:\/\/)\bt3\.chat\b/g, () => "Matter Chat"],
 ];
 
 const SERVER_NAME_REPLACEMENT: readonly [
   RegExp,
   (match: string, whitespace: string, noun: string) => string,
 ] = [/\bT3(\s+)([Ss]erver\b)/g, (_match, whitespace, noun) => `Matter${whitespace}${noun}`];
+
+const GITHUB_APP_PLACEHOLDER = "\uE000T3_GITHUB_APP\uE001";
+
+/**
+ * Rebrands translated copy inside non-English JSON catalogs (values only, never keys), where
+ * compound forms such as German "T3-Code-Server" or Japanese "T3 スレッド" use localized nouns.
+ */
+export function rebrandCatalogText(text: string): string {
+  const protectedText = text.replace(/\bT3 Code for GitHub\b/g, GITHUB_APP_PLACEHOLDER);
+  const replaced = rebrandCopy(protectedText)
+    .replace(/\bT3([-–])Connect\b/g, "Matter$1Connect")
+    .replace(/\bT3([-–])Code\b/g, "Matter")
+    .replace(/\bT3([-–])Chat\b/g, "Matter$1Chat")
+    .replace(/\bT3([-–])Tools\b/g, "Matter")
+    .replace(/\bT3\b/g, "Matter");
+  return replaced.replaceAll(GITHUB_APP_PLACEHOLDER, "T3 Code for GitHub");
+}
 
 // The project file is matter.json now. A string that is exactly "t3.json" is a settings-source id
 // shared with the server (except the inheritance label), and the schema URL must stay upstream's.
@@ -53,7 +68,7 @@ const rebrandProjectFile = (text: string) =>
     })
     .replace(/\blabel: "t3\.json"/g, 'label: "matter.json"');
 
-const CLIENT_SOURCE = /\/(apps\/web\/src|packages\/[^/]+\/src)\//;
+const CLIENT_SOURCE = /\/(apps\/(?:web|mobile|mobile-nitro)\/src|packages\/[^/]+\/src)\//;
 // Matter Design canvases, bot rooms, Aside chats and Claude Cloud sessions keep a real Archive;
 // only threads' Archive became Hide.
 const ZIP_OR_PROJECT_FILE =
@@ -388,7 +403,12 @@ function __matterRebrandServerError(text: string): string {
   let result = text
     .replace(/\\bT3(\\s+)Connect\\b/g, "Matter$1Connect")
     .replace(/\\bT3\\s+Code(?! for GitHub)/g, "Matter")
-    .replace(/\\bT3(\\s+)(threads?|[Ss]erver|home)\\b/g, "Matter$1$2");
+    .replace(/\\bT3(\\s+)Chat\\b/g, "Matter$1Chat")
+    .replace(/\\bT3(\\s+)Tools([’'])/g, "Matter$2s")
+    .replace(/\\bT3(\\s+)Tools\\b/g, "Matter")
+    .replace(/\\bT3([’'])s\\b/g, "Matter$1s")
+    .replace(/\\bT3(\\s+)(Accounts?|accounts?|team|threads?|[Ss]erver|home|desktop|tools?|process|environments?|runtime|backend|worktree|relay|could not|couldn['’]t|cannot|can['’]t|is|adds|shows|wakes|stops)\\b/g, "Matter$1$2")
+    .replace(/\\b(Open|Start|Restart|in|from|run)(\\s+)T3\\b(?!(?:\\s*(?:Code|Connect|Chat|Account|account|team|Tools|thread|desktop|home|process|tool|[Ss]erver|environment|runtime|backend|worktree|relay)\\b)|['’.]|-)/g, "$1$2Matter");
   if (/\\bThread\\b.*\\barchiv/i.test(result)) {
     result = result
       .replace(/\\barchiving\\b/g, "hiding")
@@ -491,7 +511,7 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
 }
 
 const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
-const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|settl|archiv/i;
+const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|t3\.chat|settl|archiv/i;
 const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
 
 function gtStableStringify(node: unknown): string | undefined {
@@ -800,24 +820,155 @@ function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<readonly [
  * whose rebranded copy hashes to a new GT catalog key, so non-English locales keep resolving
  * instead of falling back to English.
  */
+function rebrandCatalogValue(node: unknown, transform: (text: string) => string): unknown {
+  if (typeof node === "string") return transform(node);
+  if (Array.isArray(node)) {
+    let changed = false;
+    const mapped = node.map((item) => {
+      if (typeof item === "string") {
+        const next = transform(item);
+        if (next !== item) changed = true;
+        return next;
+      }
+      if (Array.isArray(item)) {
+        if (
+          item.length >= 3 &&
+          typeof item[1] === "string" &&
+          (item[1] === "plural" || item[1] === "select" || item[1] === "selectordinal") &&
+          item[2] !== null &&
+          typeof item[2] === "object" &&
+          !Array.isArray(item[2])
+        ) {
+          const branches = item[2] as Record<string, unknown>;
+          let branchesChanged = false;
+          const nextBranches: Record<string, unknown> = {};
+          for (const [branchKey, branchValue] of Object.entries(branches)) {
+            const nextValue = rebrandCatalogValue(branchValue, transform);
+            if (nextValue !== branchValue) branchesChanged = true;
+            nextBranches[branchKey] = nextValue;
+          }
+          if (branchesChanged) {
+            changed = true;
+            return [item[0], item[1], nextBranches, ...item.slice(3)];
+          }
+        }
+        // Keep MESSAGE_TREE variable tuples such as `["host"]` untouched.
+        return item;
+      }
+      if (item !== null && typeof item === "object") {
+        const next = rebrandCatalogValue(item, transform);
+        if (next !== item) changed = true;
+        return next;
+      }
+      return item;
+    });
+    return changed ? mapped : node;
+  }
+  if (node !== null && typeof node === "object") {
+    const record = node as Record<string, unknown>;
+    if (typeof record.v === "string") return node;
+    let changed = false;
+    let nextC = record.c;
+    if ("c" in record && record.c !== undefined) {
+      nextC = rebrandCatalogValue(record.c, transform);
+      if (nextC !== record.c) changed = true;
+    }
+    let nextD = record.d;
+    if (
+      "d" in record &&
+      record.d !== null &&
+      typeof record.d === "object" &&
+      !Array.isArray(record.d)
+    ) {
+      const gt = record.d as Record<string, unknown>;
+      if (gt.b !== null && typeof gt.b === "object" && !Array.isArray(gt.b)) {
+        const branches = gt.b as Record<string, unknown>;
+        let branchesChanged = false;
+        const nextBranches: Record<string, unknown> = {};
+        for (const [branchKey, branchValue] of Object.entries(branches)) {
+          const nextValue = rebrandCatalogValue(branchValue, transform);
+          if (nextValue !== branchValue) branchesChanged = true;
+          nextBranches[branchKey] = nextValue;
+        }
+        if (branchesChanged) {
+          changed = true;
+          nextD = { ...gt, b: nextBranches };
+        }
+      }
+    }
+    return changed
+      ? {
+          ...record,
+          ...("c" in record ? { c: nextC } : {}),
+          ...("d" in record ? { d: nextD } : {}),
+        }
+      : node;
+  }
+  return node;
+}
+
 export function rebrandTranslationCatalog(code: string, filePath: string): string {
-  const branded = rebrandCopy(code);
-  if (!branded.trimStart().startsWith("{")) return branded;
+  if (!code.trimStart().startsWith("{")) return rebrandCatalogText(code);
   let catalog: Record<string, unknown>;
   try {
-    catalog = JSON.parse(branded) as Record<string, unknown>;
+    catalog = JSON.parse(code) as Record<string, unknown>;
   } catch {
-    return branded;
+    return rebrandCatalogText(code);
+  }
+  let changed = false;
+  for (const [key, value] of Object.entries(catalog)) {
+    const rebranded = rebrandCatalogValue(value, rebrandCatalogText);
+    if (rebranded !== value) {
+      catalog[key] = rebranded;
+      changed = true;
+    }
   }
   const aliases = getCatalogKeyAliases(NodePath.dirname(filePath));
-  let added = false;
   for (const [oldKey, newKey] of aliases) {
     if (Object.hasOwn(catalog, oldKey) && !Object.hasOwn(catalog, newKey)) {
       catalog[newKey] = catalog[oldKey];
-      added = true;
+      changed = true;
     }
   }
-  return added ? JSON.stringify(catalog) : branded;
+  return changed ? JSON.stringify(catalog) : code;
+}
+
+function rebrandClientSpecialCases(code: string, filePath: string): string {
+  let next = code;
+  if (/\/themePalettes\.ts$/.test(filePath)) {
+    // Keep id "t3-chat" for stored theme compatibility; rebrand the displayed palette name.
+    next = next.replace('label: "T3 Chat"', 'label: "Rose"');
+  }
+  if (/\/ThreadDetailsMachineLoad\.tsx$/.test(filePath)) {
+    next = next.replace(
+      '<span className="shrink-0 text-3xs text-muted-foreground">T3</span>',
+      '<span className="shrink-0 text-3xs text-muted-foreground">Matter</span>',
+    );
+  }
+  if (/\/SettingsFontPreviews\.tsx$/.test(filePath)) {
+    next = next.replace("\\x1b[1;36mt3code\\x1b[0m", "\\x1b[1;36mmatter\\x1b[0m");
+  }
+  if (/\/threadRowPreviewThreads\.ts$/.test(filePath)) {
+    next = next.replace(
+      'project("preview-project-app", "t3code", "T3", "blue")',
+      'project("preview-project-app", "matter", "M", "blue")',
+    );
+  }
+  if (/\/SettingsThreadRowsRouteScreen\.tsx$/.test(filePath)) {
+    next = next
+      .replace('title: "t3code"', 'title: "matter"')
+      .replace(
+        'projectIcon: { kind: "monogram", text: "T3", color: "blue" }',
+        'projectIcon: { kind: "monogram", text: "M", color: "blue" }',
+      );
+  }
+  if (/\/AppearancePreviews\.tsx$/.test(filePath)) {
+    next = next.replace(">t3code </Text>", ">matter </Text>");
+  }
+  if (/\/subscriptionUsageSnapshot\.ts$/.test(filePath)) {
+    next = next.replace(/app:\s*"T3"/g, 'app: "Matter"');
+  }
+  return next;
 }
 
 export function rebrandSource(code: string, filePath: string): string {
@@ -826,7 +977,8 @@ export function rebrandSource(code: string, filePath: string): string {
   }
   // errors/transport.ts matches raw WebSocket error messages from upstream servers.
   const skipServerName = /\/errors\/transport\.ts$/.test(filePath);
-  const branded = rebrandCopy(code, { skipServerName });
+  const specialized = rebrandClientSpecialCases(code, filePath);
+  const branded = rebrandCopy(specialized, { skipServerName });
   return /\.(ts|tsx)$/.test(filePath) ? rebrandTerminologyInSource(branded, filePath) : branded;
 }
 
@@ -855,9 +1007,14 @@ export function matterRebrandPlugin(): Plugin {
   };
 }
 
-// The desktop main process also builds data paths and IDs from "T3 Code", so only its
-// translatable dialog copy (msg("…"), msg`…`, msg({ context })`…`) and desktop i18n catalogs
-// are rewritten.
+// Legacy profile directory lookups that must keep matching upstream folder names.
+const DESKTOP_REBRAND_SKIP_FILE = /\/(DesktopLegacyLocalStorage|DesktopUserData)\.ts$/;
+const CLI_SHIM_MARKER_LITERAL =
+  'export const MARKER = "Written by T3 Code: runs the desktop app\'s bundled t3 CLI.";';
+const CLI_SHIM_MARKER_PLACEHOLDER = "__MATTER_PRESERVE_CLI_SHIM_MARKER__";
+
+// Rewrites user-facing copy across the desktop main process and i18n catalogs while keeping
+// legacy profile directory names and the CLI shim ownership marker intact.
 export function matterDesktopCopyPlugin() {
   return {
     name: "matter:rebrand-desktop-copy",
@@ -871,19 +1028,70 @@ export function matterDesktopCopyPlugin() {
         return next === code ? null : { code: next, map: null };
       }
       if (!/\/apps\/desktop\/src\/.*\.ts$/.test(path)) return null;
+      if (DESKTOP_REBRAND_SKIP_FILE.test(path)) return null;
+
+      let working = code;
+      const preserveShimMarker =
+        /\/DesktopCliShim\.ts$/.test(path) && working.includes(CLI_SHIM_MARKER_LITERAL);
+      if (preserveShimMarker) {
+        working = working.replace(CLI_SHIM_MARKER_LITERAL, CLI_SHIM_MARKER_PLACEHOLDER);
+      }
+
       const templated =
-        code.includes("`") && /\bmsg\b/.test(code)
-          ? rewriteMessageTemplates(code, path, (text, message) =>
+        working.includes("`") && /\bmsg\b/.test(working)
+          ? rewriteMessageTemplates(working, path, (text, message) =>
               rebrandTerminologyText(rebrandCopy(text), {
                 skipArchiveToHide:
                   message.projectContext || PROJECT_ARCHIVE_PHRASE.test(message.text),
               }),
             )
-          : code;
-      const next = templated
-        .replace(/\bmsg\(\s*"(?:[^"\\]|\\.)*"/g, (match) => rebrandSource(match, path))
-        // Authorized clients shows this session label to the user.
-        .replace(/\blabel: "T3 Code Desktop"/g, 'label: "Matter Desktop"');
+          : working;
+      let next = rebrandCopy(
+        templated.replace(/\bmsg\(\s*"(?:[^"\\]|\\.)*"/g, (match) => rebrandSource(match, path)),
+      );
+      if (preserveShimMarker) {
+        next = next.replace(CLI_SHIM_MARKER_PLACEHOLDER, CLI_SHIM_MARKER_LITERAL);
+      }
+      return next === code ? null : { code: next, map: null };
+    },
+  };
+}
+
+const SERVER_REBRAND_SOURCE = /\/(apps\/server\/src|packages\/[^/]+\/src)\/.*\.ts$/;
+
+/** Rewrites user-facing copy in server, provider, and contracts bundles at pack time. */
+export function rebrandServerSource(code: string, filePath: string): string {
+  let working = code;
+  if (/\/CodexAuthCallbackPage\.ts$/.test(filePath)) {
+    working = working.replace(
+      '<div class="brand"><strong>T3</strong> Code</div>',
+      '<div class="brand"><strong>Matter</strong></div>',
+    );
+  }
+  if (/\/policyTemplates\.ts$/.test(filePath)) {
+    working = working.replace(
+      'label: "Remote: phones, other computers, app.t3.codes"',
+      'label: "Remote: phones, other computers, web app"',
+    );
+  }
+  if (/\/TriageService\.ts$/.test(filePath)) {
+    working = working.replace('"(app.t3.codes)"', '"(hosted web app)"');
+  }
+  if (/\/t3ProjectFile\.ts$/.test(filePath)) {
+    working = working.replace(" See https://t3.codes for documentation.", "");
+  }
+  return rebrandCopy(working);
+}
+
+export function matterServerCopyPlugin() {
+  return {
+    name: "matter:rebrand-server-copy",
+    transform(code: string, id: string) {
+      if (process.env.VITEST) return null;
+      const path = id.split("?")[0] ?? id;
+      if (path.includes("/node_modules/") || /\.test\.ts$/.test(path)) return null;
+      if (!SERVER_REBRAND_SOURCE.test(path)) return null;
+      const next = rebrandServerSource(code, path);
       return next === code ? null : { code: next, map: null };
     },
   };

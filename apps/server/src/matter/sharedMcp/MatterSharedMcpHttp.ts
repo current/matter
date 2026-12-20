@@ -69,7 +69,7 @@ const makeHandler = Effect.gen(function* () {
     const scope = yield* registry.resolve(bearer);
     if (scope === undefined) {
       return HttpServerResponse.jsonUnsafe(
-        { error: "invalid_mcp_credential", message: "A valid T3 Code MCP credential is required." },
+        { error: "invalid_mcp_credential", message: "A valid Matter MCP credential is required." },
         {
           status: 401,
           headers: { ...NO_STORE, "www-authenticate": 'Bearer error="invalid_token"' },

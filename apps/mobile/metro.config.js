@@ -18,6 +18,9 @@ const licenseGeneratorSource = path.join(
 const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
+const generatedTranslationsRoot = path.join(__dirname, ".generated", "i18n-translations");
+const sourceTranslationsRoot = path.join(__dirname, "src", "i18n", "translations");
+const rebrandModuleSource = path.join(workspaceRoot, "matter", "rebrand.ts");
 
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), workspaceRoot])];
 config.resolver = {
@@ -35,6 +38,22 @@ config.resolver = {
     "@t3tools/mobile-third-party-licenses": generatedLicenseModuleRoot,
     "@t3tools/mobile-device-stream": generatedDeviceStreamRoot,
     "@t3tools/mobile-preview-stream": generatedPreviewStreamRoot,
+  },
+  resolveRequest(context, moduleName, platform) {
+    // Serve build-time rebranded and GT-hash-aliased mobile translation catalogs without editing upstream JSON files.
+    const normalizedOrigin = context.originModulePath.split("\\").join("/");
+    const translationMatch = /^\.\/translations\/([^/]+\.json)$/.exec(moduleName);
+    if (
+      translationMatch &&
+      translationMatch[1] !== "en.json" &&
+      normalizedOrigin.endsWith("/apps/mobile/src/i18n/initializeI18n.ts")
+    ) {
+      return {
+        type: "sourceFile",
+        filePath: path.join(generatedTranslationsRoot, translationMatch[1]),
+      };
+    }
+    return context.resolveRequest(context, moduleName, platform);
   },
 };
 
@@ -110,11 +129,30 @@ async function prepareStreamScripts() {
   }
 }
 
-module.exports = Promise.all([generateMobileThirdPartyLicenses(), prepareStreamScripts()]).then(
-  () =>
-    withUniwindConfig(config, {
-      cssEntryFile: "./global.css",
-      extraThemes,
-      polyfills: { rem: 14 },
-    }),
+async function generateMobileRebrandedTranslations() {
+  await fs.promises.mkdir(generatedTranslationsRoot, { recursive: true });
+  const { rebrandTranslationCatalog } = await import(pathToFileURL(rebrandModuleSource).href);
+  const entries = await fs.promises.readdir(sourceTranslationsRoot);
+  await Promise.all(
+    entries
+      .filter((name) => name.endsWith(".json") && name !== "en.json")
+      .map(async (name) => {
+        const sourcePath = path.join(sourceTranslationsRoot, name);
+        const raw = await fs.promises.readFile(sourcePath, "utf8");
+        const rebranded = rebrandTranslationCatalog(raw, sourcePath);
+        await writeFileIfChanged(path.join(generatedTranslationsRoot, name), rebranded);
+      }),
+  );
+}
+
+module.exports = Promise.all([
+  generateMobileThirdPartyLicenses(),
+  generateMobileRebrandedTranslations(),
+  prepareStreamScripts(),
+]).then(() =>
+  withUniwindConfig(config, {
+    cssEntryFile: "./global.css",
+    extraThemes,
+    polyfills: { rem: 14 },
+  }),
 );

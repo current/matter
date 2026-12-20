@@ -7,7 +7,10 @@ import {
   gtHashCatalogEntry,
   matterDesktopCopyPlugin,
   matterRebrandPlugin,
+  matterServerCopyPlugin,
+  rebrandCatalogText,
   rebrandCopy,
+  rebrandServerSource,
   rebrandSource,
   rebrandTerminologyText,
   rewriteMessageTemplates,
@@ -53,16 +56,35 @@ describe("matter/rebrand", () => {
   it("rebrands product and project file names without breaking ids or GitHub App name", () => {
     expect(rebrandCopy("Open T3 Code and T3 Connect")).toBe("Open Matter and Matter Connect");
     expect(rebrandCopy("Install T3 Code for GitHub")).toBe("Install T3 Code for GitHub");
-    expect(rebrandCopy("Link T3 Chat Pro")).toBe("Link T3 Chat Pro");
+    expect(rebrandCopy("Link T3 Chat Pro")).toBe("Link Matter Chat Pro");
+    expect(rebrandCopy("Open T3 Account to sign in to your T3 account")).toBe(
+      "Open Matter Account to sign in to your Matter account",
+    );
+    expect(rebrandCopy("Send this report to the T3 team?")).toBe(
+      "Send this report to the Matter team?",
+    );
+    expect(rebrandCopy("Use at your own risk. T3 Tools’ liability is limited.")).toBe(
+      "Use at your own risk. Matter’s liability is limited.",
+    );
+    expect(rebrandCopy("Open pages in T3's browser and T3’s home directory")).toBe(
+      "Open pages in Matter's browser and Matter’s home directory",
+    );
+    expect(rebrandCopy("Open T3 to refresh; Tap to connect in T3; Start T3 to finish")).toBe(
+      "Open Matter to refresh; Tap to connect in Matter; Start Matter to finish",
+    );
+    expect(rebrandCopy("You confirm the link on t3.chat. https://t3.chat/settings")).toBe(
+      "You confirm the link on Matter Chat. https://t3.chat/settings",
+    );
+    expect(rebrandCopy("[T3: While you were busy]")).toBe("[Matter: While you were busy]");
     expect(rebrandCopy("Listing T3 threads and Reading a T3 thread")).toBe(
       "Listing Matter threads and Reading a Matter thread",
     );
     expect(
       rebrandCopy(
-        "Use T3 desktop, T3 server, T3 Server, T3 home, T3 process, T3 tool, T3 tools, T3 feedback",
+        "Use T3 desktop, T3 server, T3 Server, T3 home, T3 process, T3 tool, T3 tools, T3 feedback, T3 environment, T3 runtime, T3 backend, T3 worktree, T3 relay, T3 capability",
       ),
     ).toBe(
-      "Use Matter desktop, Matter server, Matter Server, Matter home, Matter process, Matter tool, Matter tools, Matter feedback",
+      "Use Matter desktop, Matter server, Matter Server, Matter home, Matter process, Matter tool, Matter tools, Matter feedback, Matter environment, Matter runtime, Matter backend, Matter worktree, Matter relay, Matter capability",
     );
     expect(rebrandCopy("https://poke.com/integrations/new?name=T3%20Code&url=x")).toBe(
       "https://poke.com/integrations/new?name=Matter&url=x",
@@ -74,6 +96,42 @@ describe("matter/rebrand", () => {
       'Read matter.json and label: "matter.json"',
     );
     expect(rebrandCopy('const id = "t3.json";')).toBe('const id = "t3.json";');
+    expect(rebrandCopy("T3-Mode-Limit and T3.workflow and @t3tools/contracts")).toBe(
+      "T3-Mode-Limit and T3.workflow and @t3tools/contracts",
+    );
+  });
+
+  it("rebrands file-specific client previews, theme label, and widget placeholders", () => {
+    const themePalettes = rebrandSource(
+      'export const T3_CHAT_THEME = { id: "t3-chat", label: "T3 Chat" };',
+      "/repo/packages/shared/src/themePalettes.ts",
+    );
+    expect(themePalettes).toContain('id: "t3-chat"');
+    expect(themePalettes).toContain('label: "Rose"');
+
+    const machineLoad = rebrandSource(
+      '<span className="shrink-0 text-3xs text-muted-foreground">T3</span>',
+      "/repo/apps/web/src/components/chat/ThreadDetailsMachineLoad.tsx",
+    );
+    expect(machineLoad).toContain(">Matter</span>");
+
+    const fontPreview = rebrandSource(
+      '"\\x1b[1;32m→\\x1b[0m \\x1b[1;36mt3code\\x1b[0m "',
+      "/repo/apps/web/src/components/settings/SettingsFontPreviews.tsx",
+    );
+    expect(fontPreview).toContain("\\x1b[1;36mmatter\\x1b[0m");
+
+    const previewThreads = rebrandSource(
+      'project("preview-project-app", "t3code", "T3", "blue")',
+      "/repo/packages/client-runtime/src/threadRowPreviewThreads.ts",
+    );
+    expect(previewThreads).toBe('project("preview-project-app", "matter", "M", "blue")');
+
+    const widgetSnapshot = rebrandSource(
+      'refresh: resolve(msg`Open ${{ app: "T3" }} to refresh`),',
+      "/repo/apps/mobile/src/widgets/subscriptionUsageSnapshot.ts",
+    );
+    expect(widgetSnapshot).toContain('app: "Matter"');
   });
 
   it("chain-renames thread archive to hide and settle to archive", () => {
@@ -365,23 +423,19 @@ describe("matter/rebrand", () => {
     expect(remaining).toEqual([]);
   });
 
-  it("leaves no un-rebranded user-facing T3 product copy across client and desktop sources", () => {
+  it("leaves no un-rebranded user-facing T3 product copy across client, mobile, and desktop sources", () => {
     const roots = [
       NodePath.join(REPO_ROOT, "apps/web/src"),
       NodePath.join(REPO_ROOT, "apps/desktop/src"),
+      NodePath.join(REPO_ROOT, "apps/mobile/src"),
+      NodePath.join(REPO_ROOT, "apps/mobile-nitro/src"),
       NodePath.join(REPO_ROOT, "packages/client-runtime/src"),
       NodePath.join(REPO_ROOT, "packages/shared/src"),
     ];
     const i18nCall = /\b(?:msg|gt)\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g;
     const jsxT = /<T(?:\s[^>]*)?>([\s\S]*?)<\/T>/g;
-    // Third-party/external product names that must stay intact for interop.
-    const stripAllowedExternalNames = (text: string) =>
-      text
-        .replace(/\bT3 Code for GitHub\b/g, "")
-        .replace(/\bT3 Chat\b/g, "")
-        .replace(/\bT3 team\b/g, "")
-        // The company behind the Terms of Service a page links to, not product copy.
-        .replace(/\bT3 Tools\b/g, "");
+    // The real GitHub App keeps its external registration name.
+    const stripAllowedExternalNames = (text: string) => text.replace(/\bT3 Code for GitHub\b/g, "");
     const remaining: string[] = [];
 
     for (const root of roots) {
@@ -426,22 +480,46 @@ describe("matter/rebrand desktop copy", () => {
     }
   };
 
-  it("rewrites msg templates, not the code around them", () => {
+  it("rewrites msg templates and plain user-facing desktop copy while preserving legacy profile and shim markers", () => {
     const path = "/repo/apps/desktop/src/window/DesktopApplicationMenu.ts";
     expect(
       transformDesktop(
-        'const dir = `T3 Code`; m(msg`T3 Code ${{ version: "T3 Code" }} is available.`); m(msg({ context: "quits T3 Code" })`Quit T3 Code`); m(msg("T3 Code could not start"));',
+        'm(msg`T3 Code ${{ version: "1.0" }} is available.`); m(msg({ context: "quits T3 Code" })`Quit T3 Code`); m(msg("T3 Code could not start"));',
         path,
       ),
     ).toBe(
-      'const dir = `T3 Code`; m(msg`Matter ${{ version: "T3 Code" }} is available.`); m(msg({ context: "quits T3 Code" })`Quit Matter`); m(msg("Matter could not start"));',
+      'm(msg`Matter ${{ version: "1.0" }} is available.`); m(msg({ context: "quits Matter" })`Quit Matter`); m(msg("Matter could not start"));',
     );
 
-    for (const file of ["window/DesktopApplicationMenu.ts", "backend/DesktopHomeOwner.ts"]) {
+    for (const file of [
+      "window/DesktopApplicationMenu.ts",
+      "backend/DesktopHomeOwner.ts",
+      "snapShot/DesktopSnapShot.ts",
+      "permissions/MacPermissionHelper.ts",
+      "updates/DesktopUpdates.ts",
+      "backend/DesktopBackendManager.ts",
+    ]) {
       const source = NodePath.join(REPO_ROOT, "apps/desktop/src", file);
       const transformed = transformDesktop(NodeFS.readFileSync(source, "utf8"), source);
-      expect(messageTemplateText(transformed, source, /\bT3 Code\b/)).toEqual([]);
+      expect(transformed).not.toMatch(/\bT3 Code\b/);
     }
+
+    // Legacy profile directory lookups and CLI shim marker stay untouched for upgrade interop.
+    const legacyPath = NodePath.join(
+      REPO_ROOT,
+      "apps/desktop/src/app/DesktopLegacyLocalStorage.ts",
+    );
+    expect(transformDesktop(NodeFS.readFileSync(legacyPath, "utf8"), legacyPath)).toContain(
+      '"T3 Code (Alpha)"',
+    );
+    const shimPath = NodePath.join(REPO_ROOT, "apps/desktop/src/app/DesktopCliShim.ts");
+    const transformedShim = transformDesktop(NodeFS.readFileSync(shimPath, "utf8"), shimPath);
+    expect(transformedShim).toContain(
+      'export const MARKER = "Written by T3 Code: runs the desktop app\'s bundled t3 CLI.";',
+    );
+    expect(transformedShim).toContain(
+      'const MOVED = "Matter has moved or been removed. Open the app once to update this command.";',
+    );
   });
 
   it("names the desktop's own session Matter Desktop in Authorized clients", () => {
@@ -460,7 +538,58 @@ describe("matter/rebrand desktop copy", () => {
     }
   });
 
-  it("keeps German translations resolvable after build-time product and terminology rebranding", () => {
+  it("rebrands server, CLI, contracts, and provider copy while preserving technical identifiers", () => {
+    const transformServer = (code: string, path: string) => {
+      const vitest = process.env.VITEST;
+      delete process.env.VITEST;
+      try {
+        return matterServerCopyPlugin().transform(code, path)?.code ?? code;
+      } finally {
+        process.env.VITEST = vitest;
+      }
+    };
+
+    const callbackPath = NodePath.join(
+      REPO_ROOT,
+      "apps/server/src/provider/CodexAuthCallbackPage.ts",
+    );
+    const callbackCode = transformServer(NodeFS.readFileSync(callbackPath, "utf8"), callbackPath);
+    expect(callbackCode).toContain('<div class="brand"><strong>Matter</strong></div>');
+    expect(callbackCode).not.toMatch(/\bT3 Code\b/);
+
+    const binCliPath = NodePath.join(REPO_ROOT, "apps/server/src/binCli.ts");
+    const binCliCode = transformServer(NodeFS.readFileSync(binCliPath, "utf8"), binCliPath);
+    expect(binCliCode).not.toMatch(/\bT3 Code\b|\bT3 Connect\b|\bT3 team\b|\bT3's\b/);
+    expect(binCliCode).toContain("`t3 up`");
+    expect(binCliCode).toContain("`t3 pair`");
+
+    const mcpPath = NodePath.join(REPO_ROOT, "apps/server/src/mcp/McpHttpServer.ts");
+    const mcpCode = transformServer(NodeFS.readFileSync(mcpPath, "utf8"), mcpPath);
+    expect(mcpCode).toContain('name: "Matter"');
+    expect(mcpCode).toContain("T3-Mode-Limit");
+
+    const policyPath = NodePath.join(REPO_ROOT, "apps/server/src/policy/policyTemplates.ts");
+    const policyCode = transformServer(NodeFS.readFileSync(policyPath, "utf8"), policyPath);
+    expect(policyCode).toContain('label: "Remote: phones, other computers, web app"');
+    expect(policyCode).toContain("T3Tools.Policies.T3Code");
+
+    const projectFilePath = NodePath.join(REPO_ROOT, "packages/contracts/src/t3ProjectFile.ts");
+    const projectFileCode = rebrandServerSource(
+      NodeFS.readFileSync(projectFilePath, "utf8"),
+      projectFilePath,
+    );
+    expect(projectFileCode).toContain(
+      'T3_PROJECT_FILE_SCHEMA_URL = "https://t3.codes/schema/t3.json"',
+    );
+    expect(projectFileCode).not.toContain("See https://t3.codes for documentation.");
+    expect(projectFileCode).not.toMatch(/\bT3 Code\b/);
+  });
+
+  it("keeps German translations resolvable and T3-free across web, desktop, and mobile catalogs", () => {
+    expect(rebrandCatalogText("Der T3-Code-Server und das T3-Team (T3 Code for GitHub)")).toBe(
+      "Der Matter-Server und das Matter-Team (T3 Code for GitHub)",
+    );
+
     const webDePath = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/de.json");
     const webDeRaw = NodeFS.readFileSync(webDePath, "utf8");
     const webDe = JSON.parse(rebrandSource(webDeRaw, webDePath)) as Record<string, unknown>;
@@ -494,6 +623,22 @@ describe("matter/rebrand desktop copy", () => {
       dataFormat: "MESSAGE_TREE",
     });
     expect(webDe[settleActionKey]).toBe("Erledigen");
+
+    // Non-English catalogs leave zero standalone T3 brand leaks in values.
+    for (const catalogPath of [
+      webDePath,
+      NodePath.join(REPO_ROOT, "apps/mobile/src/i18n/translations/de.json"),
+      NodePath.join(REPO_ROOT, "apps/desktop/src/i18n/translations/de.json"),
+    ]) {
+      const rebranded = JSON.parse(
+        rebrandSource(NodeFS.readFileSync(catalogPath, "utf8"), catalogPath),
+      ) as Record<string, unknown>;
+      const valuesText = JSON.stringify(Object.values(rebranded)).replace(
+        /\bT3 Code for GitHub\b/g,
+        "",
+      );
+      expect(valuesText).not.toMatch(/\bT3\b/);
+    }
 
     // Desktop catalog: T3 Code -> Matter
     const desktopDePath = NodePath.join(REPO_ROOT, "apps/desktop/src/i18n/translations/de.json");

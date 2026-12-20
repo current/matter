@@ -45,7 +45,13 @@ export function resolveMatterPersonalTeamBundleIdentifier(env: Env, appVariant: 
 export function rebrandMatterMobileText(text: string): string {
   return text
     .replace(/\bT3(\s+)Connect\b/g, "Matter$1Connect")
-    .replace(/\bT3(\s+)Code(?! for GitHub)/g, "Matter");
+    .replace(/\bT3(\s+)Code(?! for GitHub)/g, "Matter")
+    .replace(/\bT3(\s+)Chat\b/g, "Matter$1Chat")
+    .replace(/\bT3([’'])s\b/g, "Matter$1s")
+    .replace(
+      /\bT3(\s+)(Accounts?|accounts?|team|threads?|[Ss]erver|home|desktop|tools?)\b/g,
+      "Matter$1$2",
+    );
 }
 
 // The iOS app's Interface Font faces, embedded so text draws in them from the first frame.

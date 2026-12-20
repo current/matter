@@ -52,7 +52,7 @@ export const MATTER_UI_FONTS: readonly MatterUiFontDefinition[] = [
   {
     id: "system",
     name: "SF Pro / system-ui",
-    usedBy: "T3 Code, Cursor, Warp, Codex",
+    usedBy: "Matter, Cursor, Warp, Codex",
     stack: DEFAULT_SANS_FONT_STACK,
   },
   {

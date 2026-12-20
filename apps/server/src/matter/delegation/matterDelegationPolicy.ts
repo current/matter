@@ -139,7 +139,7 @@ export function buildMatterDelegationInstructions(
   if (!settings.mattrMultiProviderDelegation || pool.length < 2) return "";
   return [
     "<matter_delegation>",
-    "This app (Matter, a T3 Code build) runs the user's subscriptions at the same time. When the user asks for subagents, parallel work, or a task that splits into independent parts:",
+    "This app (Matter) runs the user's subscriptions at the same time. When the user asks for subagents, parallel work, or a task that splits into independent parts:",
     matterDelegationRanksByPace(settings)
       ? "- Call `orchestrator_capabilities` first, then start each independent child with `delegate_task`, spread across the pool. Prefer instances by `delegationRank` (1 first) and fit for the task, spreading children over the top few rather than all on one or on your own provider."
       : "- Call `orchestrator_capabilities` first, then start each independent child with `delegate_task`, spread across the pool. Put work on the instances with the most `usage.windows[].leftPercent` left and the best fit for the task, rather than every child on your own provider.",

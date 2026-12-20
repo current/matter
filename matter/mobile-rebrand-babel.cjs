@@ -6,7 +6,7 @@ const CLIENT_SOURCE = /\/(apps\/mobile\/src|packages\/[^/]+\/src)\//;
 // branches, <T> text) changes, never keys, values or code in `${…}`.
 // A non-literal path keeps the mobile typecheck from following it into the web build's Vite types.
 const REBRAND_MODULE = "./rebrand.ts";
-const { rebrandTerminologyText } = require(REBRAND_MODULE);
+const { rebrandCopy, rebrandTerminologyText } = require(REBRAND_MODULE);
 const I18N_CALLS = new Set(["msg", "gt"]);
 const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
 const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
@@ -97,16 +97,29 @@ const terminologyFor = (path) => {
   return null;
 };
 
-const rebrand = (text) =>
-  text
-    .replace(/\bT3(\s+)Connect\b/g, "Matter$1Connect")
-    .replace(/\bT3(\s+)Code(?! for GitHub)/g, "Matter")
-    .replace(/\bT3%20Code\b/g, "Matter")
-    .replace(/\bT3(\s+)(threads?\b|home\b|desktop\b)/g, "Matter$1$2");
+const rebrand = (path, text, file) => {
+  if (file.isThemePalettes && text === "T3 Chat") return "Rose";
+  if (file.isSubscriptionUsageSnapshot && text === "T3") {
+    const parent = path.parent;
+    if (
+      parent?.type === "ObjectProperty" &&
+      parent.key?.name === "app" &&
+      parent.value === path.node
+    ) {
+      return "Matter";
+    }
+  }
+  if (file.isThreadRowsPreview) {
+    if (text === "t3code") return "matter";
+    if (text === "T3") return "M";
+  }
+  if (file.isAppearancePreviews && text === "t3code ") return "matter ";
+  return rebrandCopy(text, { skipServerName: file.skipServerName });
+};
 
 const rewrite = (path, text, file) => {
   const terminology = terminologyFor(path);
-  const branded = rebrand(text);
+  const branded = rebrand(path, text, file);
   if (!terminology) return branded;
   return rebrandTerminologyText(
     branded,
@@ -151,7 +164,15 @@ module.exports = function matterMobileRebrand() {
       Program(program, state) {
         const filename = state.filename?.split("\\").join("/") ?? "";
         if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
-        program.traverse(visitor, { keepArchive: BOT_ROOM_SOURCE.test(filename) });
+        program.traverse(visitor, {
+          keepArchive: BOT_ROOM_SOURCE.test(filename),
+          skipServerName: /\/errors\/transport\.ts$/.test(filename),
+          isThemePalettes: /\/themePalettes\.ts$/.test(filename),
+          isSubscriptionUsageSnapshot: /\/subscriptionUsageSnapshot\.ts$/.test(filename),
+          isThreadRowsPreview:
+            /\/(SettingsThreadRowsRouteScreen\.tsx|threadRowPreviewThreads\.ts)$/.test(filename),
+          isAppearancePreviews: /\/AppearancePreviews\.tsx$/.test(filename),
+        });
       },
     },
   };

@@ -7,6 +7,7 @@ import { connectBuildEnv } from "../../matter/build-env.mjs";
 import baseConfig from "../../vite.config.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
+import { matterServerCopyPlugin } from "../../matter/rebrand.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
@@ -92,6 +93,7 @@ export default mergeConfig(
     },
     pack: {
       plugins: [
+        matterServerCopyPlugin(),
         {
           // Every server module reads its version from this manifest import.
           name: "t3code:build-version",
