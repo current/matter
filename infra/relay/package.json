@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start:standalone": "node src/standalone.ts",
     "plan": "alchemy plan",
     "deploy": "alchemy deploy",
     "push:android:smoke": "node scripts/android-push-smoke.ts",
