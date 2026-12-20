@@ -24,6 +24,7 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
+import { answerBoxShortcutDigit, isComposerEditorElement } from "./questionShortcuts";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
 import { MatterQuestionsCard } from "./MatterQuestionsCard.matter";
@@ -452,14 +453,6 @@ function OptionRadio({ checked }: { checked: boolean }) {
   );
 }
 
-function isComposerEditorElement(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    !isInSideChatPane(target) &&
-    target.closest('[data-testid="composer-editor"]') !== null
-  );
-}
-
 function subscribeToDocumentFocus(doc: Document, onChange: () => void) {
   doc.addEventListener("focusin", onChange);
   doc.addEventListener("focusout", onChange);
@@ -467,18 +460,4 @@ function subscribeToDocumentFocus(doc: Document, onChange: () => void) {
     doc.removeEventListener("focusin", onChange);
     doc.removeEventListener("focusout", onChange);
   };
-}
-
-// Option+digit, plus Control+digit on macOS; the digit comes from event.code. Numpad is excluded
-// (Alt+numpad enters character codes on Windows). On macOS, Option+digit that types printable
-// ASCII (UK `#`, German `[`) keeps typing; AZERTY Alt+Digit1 reports `&` off macOS and still picks.
-function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
-  if (event.metaKey || event.shiftKey) return Number.NaN;
-  const isMac = isMacPlatform(navigator.platform);
-  const optionDigit = event.altKey && !event.ctrlKey;
-  const controlDigit = event.ctrlKey && !event.altKey && isMac;
-  if (!optionDigit && !controlDigit) return Number.NaN;
-  if (optionDigit && isMac && /^[!-/:-~]$/.test(event.key)) return Number.NaN;
-  const match = /^Digit([1-9])$/.exec(event.code);
-  return match ? Number(match[1]) : Number.NaN;
 }

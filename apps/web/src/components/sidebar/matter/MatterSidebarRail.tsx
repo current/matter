@@ -6,8 +6,10 @@ import { useGT } from "gt-react";
 import { useRef, type ReactNode } from "react";
 
 import { openCommandPalette } from "../../../commandPaletteBus";
+import { useHiddenNavigationEntries } from "../../../hooks/useHiddenNavigationEntries";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { endWithoutAnimation, useMatterPresence } from "../../../lib/matterPresence";
+import { useIssuesSupported, usePullRequestsSupported } from "../../../state/environments";
 import { primaryServerKeybindingsAtom } from "../../../state/server";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
 import { MatterLiveText } from "../../matter/MatterLiveText";
@@ -96,6 +98,9 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
   useMatterSidebarMorph(railRef, open);
   const gt = useGT();
   const inbox = useDecisionInboxEnabled();
+  const [hiddenEntries] = useHiddenNavigationEntries();
+  const issuesSupported = useIssuesSupported();
+  const pullRequestsSupported = usePullRequestsSupported();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -190,22 +195,26 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
           <DesignGlyph data-matter-morph-id="design" />
         </RailItem>
       ) : null}
-      <RailItem
-        label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-        current={pathname === "/issues"}
-        onClick={() => void navigate({ to: "/issues", search: readIssueListPreferences() })}
-      >
-        <BoardGlyph data-matter-morph-id="issues" />
-      </RailItem>
-      <RailItem
-        label={gt`Pull requests`}
-        current={pathname === "/pull-requests"}
-        onClick={() =>
-          void navigate({ to: "/pull-requests", search: readPullRequestListPreferences() })
-        }
-      >
-        <PullRequestOpenGlyph data-matter-morph-id="pull-requests" />
-      </RailItem>
+      {issuesSupported && !hiddenEntries.includes("issues") ? (
+        <RailItem
+          label={gt({ context: "sidebar link to the list of issues" })`Issues`}
+          current={pathname === "/issues"}
+          onClick={() => void navigate({ to: "/issues", search: readIssueListPreferences() })}
+        >
+          <BoardGlyph data-matter-morph-id="issues" />
+        </RailItem>
+      ) : null}
+      {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+        <RailItem
+          label={gt`Pull requests`}
+          current={pathname === "/pull-requests"}
+          onClick={() =>
+            void navigate({ to: "/pull-requests", search: readPullRequestListPreferences() })
+          }
+        >
+          <PullRequestOpenGlyph data-matter-morph-id="pull-requests" />
+        </RailItem>
+      ) : null}
       <RailItem
         label={gt`Automations`}
         current={onAutomations}

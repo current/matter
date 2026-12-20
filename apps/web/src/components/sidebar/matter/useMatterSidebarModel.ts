@@ -53,6 +53,7 @@ import { primaryServerKeybindingsAtom } from "../../../state/server";
 import { readEnvironmentScope } from "../../../state/session";
 import { threadEnvironment } from "../../../state/threads";
 import { useOrchestrationCommand } from "../../../state/use-orchestration-command";
+import { useUiStateStore } from "../../../uiStateStore";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { renameCloudSession } from "../../cloud/cloudSessionCommands";
@@ -124,12 +125,20 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const gt = useGT();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
+  const excludedIds = useUiStateStore((state) => state.sidebarExcludedEnvironmentIds);
+  const excludedEnvironmentIds = new Set(excludedIds);
   const quietThreads = useQuietThreadShells();
-  const launchingThreads = useMatterLaunchingThreads();
+  const allLaunches = useMatterLaunchingThreads();
+  const launchingThreads =
+    excludedEnvironmentIds.size === 0
+      ? allLaunches
+      : allLaunches.filter((entry) => !excludedEnvironmentIds.has(entry.ref.environmentId));
   const hiddenThreadKeys = useHiddenThreadKeys();
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const { threads: mergedThreads, syntheticKeys } = mergeMatterLaunchingThreads(
-    quietThreads,
+    excludedEnvironmentIds.size === 0
+      ? quietThreads
+      : quietThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId)),
     launchingThreads,
     hiddenThreadKeys,
   );
@@ -145,7 +154,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
         );
   const launchingByKey = new Map(launchingThreads.map((entry) => [entry.key, entry] as const));
   const delegatedUnderParent = useDelegatedUnderParent();
-  const projectGroups = useSidebarProjectGroups();
+  const projectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
   const providersByEnvironment = useEnvironmentProviders();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const cloudRunList = useMatterCloudRuns();
@@ -280,7 +289,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
         orchestratorSummaries,
       ),
       // Cloud sessions that are chats of their own; ones a chat launched nest under it instead.
-      ...cloudChatItems,
+      ...cloudChatItems.filter((item) => !excludedEnvironmentIds.has(item.ref.environmentId)),
     ],
     index,
   );

@@ -23,6 +23,7 @@ import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "reac
 import { openClaudeCloudDialog } from "../../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { useHiddenNavigationEntries } from "../../../hooks/useHiddenNavigationEntries";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
 import { attachPresenceMotion, useMatterPresence } from "../../../lib/matterPresence";
@@ -190,6 +191,7 @@ export function MatterBrandMenu({
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
   const voiceEnabled = useIsAddonEnabled("voice-assistant");
   const host = useHostStatus();
+  const [hiddenEntries] = useHiddenNavigationEntries();
   const go = (to: () => void) => {
     onNavigate();
     to();
@@ -207,11 +209,13 @@ export function MatterBrandMenu({
           label={gt`Settings`}
           onClick={() => go(() => void navigate({ to: "/settings" }))}
         />
-        <MatterMenuItem
-          icon={<ChartNoAxesColumnIcon aria-hidden />}
-          label={gt`Usage`}
-          onClick={() => go(() => void navigate({ to: "/usage" }))}
-        />
+        {!hiddenEntries.includes("usage") ? (
+          <MatterMenuItem
+            icon={<ChartNoAxesColumnIcon aria-hidden />}
+            label={gt`Usage`}
+            onClick={() => go(() => void navigate({ to: "/usage" }))}
+          />
+        ) : null}
         {voiceEnabled ? (
           <MatterMenuItem
             icon={<RadioIcon aria-hidden />}

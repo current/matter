@@ -10,7 +10,9 @@ import {
 } from "lucide-react";
 import { useGT } from "gt-react";
 import { type CSSProperties, use, useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -20,6 +22,7 @@ import ChatMarkdown from "../ChatMarkdown";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { matterAnimatedHeightRef } from "./matterCardMotion.matter";
 import { matterQuestionAsker } from "./matterChildQuestions.matter";
+import { answerBoxShortcutDigit, isComposerEditorElement } from "./questionShortcuts";
 
 const OPTION_LETTERS = "ABCDEFGHI";
 const SINGLE_SELECT_ADVANCE_DELAY_MS = 200;
@@ -52,7 +55,7 @@ export interface MatterQuestionsCardProps {
   readonly isResponding: boolean;
   readonly answers: Record<string, PendingUserInputDraftAnswer>;
   readonly questionIndex: number;
-  readonly onToggleOption: (questionId: string, optionValue: string) => void;
+  readonly onToggleOption: (questionId: string, optionValue: string) => boolean;
   readonly onAdvance: () => void;
   readonly onPrevious: () => void;
   readonly onChangeCustomAnswer: (questionId: string, value: string) => void;
@@ -95,7 +98,22 @@ export function MatterQuestionsCard({
   const allowsCustomAnswer = activeQuestion?.allowCustomAnswer !== false;
   const isLast = progress.isLastQuestion;
   const canContinue = !responseDisabled && (isLast ? progress.isComplete : progress.canAdvance);
-  const advance = useStableCallback(onAdvance);
+  const ownerDocument = useOwnerWindow().document;
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const advance = useStableCallback(() => {
+    if (!optionsRef.current?.contains(ownerDocument.activeElement)) {
+      onAdvance();
+      return;
+    }
+    // The keyed step replaces the focused option or custom field.
+    flushSync(onAdvance);
+    const options = optionsRef.current;
+    if (!options || options.contains(ownerDocument.activeElement)) return;
+    (
+      options.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      options.querySelector<HTMLElement>("button, input")
+    )?.focus();
+  });
   const autoAdvanceTimerRef = useRef<number | null>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
   const backgroundThread = use(BackgroundThreadContext);
@@ -133,18 +151,14 @@ export function MatterQuestionsCard({
 
   const handleAdvance = () => {
     clearAutoAdvance(autoAdvanceTimerRef);
-    onAdvance();
+    advance();
   };
 
   const selectOption = (questionId: string, optionValue: string) => {
     if (responseDisabled) return;
-    if (activeQuestion?.multiSelect) {
-      onToggleOption(questionId, optionValue);
-      return;
-    }
-    setOptimisticSelect({ questionId, optionValue });
-    onToggleOption(questionId, optionValue);
     clearAutoAdvance(autoAdvanceTimerRef);
+    if (!onToggleOption(questionId, optionValue) || activeQuestion?.multiSelect) return;
+    setOptimisticSelect({ questionId, optionValue });
     // With previews, picking one shows it; Continue confirms.
     if (activeQuestion?.options.some((option) => option.preview)) return;
     autoAdvanceTimerRef.current = window.setTimeout(() => {
@@ -174,22 +188,27 @@ export function MatterQuestionsCard({
     return true;
   });
 
+  const shortcutCount =
+    activeQuestion && !responseDisabled && !backgroundThread
+      ? Math.min(activeQuestion.options.length + (allowsCustomAnswer ? 1 : 0), 9)
+      : 0;
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for 1–9, A–I, and Enter shortcuts while a question is answerable
   useEffect(() => {
     if (!activeQuestion || responseDisabled || backgroundThread) return;
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.repeat ||
-        event.isComposing ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey
-      ) {
-        return;
-      }
+      if (event.defaultPrevented || event.isComposing) return;
       const target = event.target;
       if (isInSideChatPane(target)) return;
+      if (target === customInputRef.current || isComposerEditorElement(target)) {
+        const digit = answerBoxShortcutDigit(event);
+        if (digit <= shortcutCount) {
+          event.preventDefault();
+          if (!event.repeat) pickFromShortcut(digit - 1);
+        }
+        return;
+      }
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
       if (target instanceof HTMLElement && target.closest(SHORTCUT_BLOCKERS)) return;
       if (event.key === "Enter" && !event.shiftKey) {
@@ -206,9 +225,9 @@ export function MatterQuestionsCard({
       if (index === null) return;
       if (pickFromShortcut(index)) event.preventDefault();
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [activeQuestion, backgroundThread, responseDisabled]);
+    ownerDocument.addEventListener("keydown", handler);
+    return () => ownerDocument.removeEventListener("keydown", handler);
+  }, [activeQuestion, backgroundThread, ownerDocument, responseDisabled, shortcutCount]);
 
   if (!activeQuestion) return null;
 
@@ -303,7 +322,9 @@ export function MatterQuestionsCard({
               <p data-matter-qp-hint="">{gt`Select all that apply`}</p>
             ) : null}
             <div
+              ref={optionsRef}
               data-matter-qp-options=""
+              data-pending-user-input-options={shortcutCount || undefined}
               role="group"
               aria-label={activeQuestion.header}
               data-multi-select={activeQuestion.multiSelect ? "" : undefined}

@@ -102,6 +102,7 @@ import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
 import { selectMatterCloudWorkspace } from "./chat/matterCloudWorkspace.matter";
 import { useAsidePaletteItems } from "./aside/useAsidePaletteItems";
+import { useMatterSidebarBody } from "./sidebar/matter/matterSidebarStore";
 import { matterAttentionPaletteItem } from "./sidebar/matter/MatterAttentionCycling.matter";
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { useChatArtifactCommands } from "./artifacts/chatArtifactCommand";
@@ -571,6 +572,7 @@ function OpenCommandPaletteDialog(props: {
     setHighlightedItemValue(null);
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
+  const matterSidebar = useMatterSidebarBody();
   const boringSidebarEnabled = useClientSettings((settings) =>
     settings.labsWarningAccepted ? settings.boringSidebarEnabled : null,
   );
@@ -2072,7 +2074,7 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push(themeEditorItem);
 
-  if (boringSidebarEnabled !== null) {
+  if (!matterSidebar && boringSidebarEnabled !== null) {
     actionItems.push({
       kind: "action",
       value: "action:toggle-boring-sidebar",

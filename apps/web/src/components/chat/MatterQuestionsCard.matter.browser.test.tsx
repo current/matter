@@ -78,12 +78,13 @@ function Harness(props: {
       isResponding={false}
       answers={answers}
       questionIndex={index}
-      onToggleOption={(id, value) =>
+      onToggleOption={(id, value) => {
         setAnswers((current) => ({
           ...current,
           [id]: togglePendingUserInputOptionSelection(question(id), current[id], value),
-        }))
-      }
+        }));
+        return true;
+      }}
       onChangeCustomAnswer={(id, value) =>
         setAnswers((current) => ({
           ...current,
@@ -279,11 +280,52 @@ describe("MatterQuestionsCard", () => {
       .toHaveAttribute("aria-pressed", "false");
   });
 
+  it("keeps a rejected option unselected and the typed answer on its question", async () => {
+    const onAdvance = vi.fn();
+    const onToggleOption = vi.fn(() => false);
+    await using screen = await render(
+      <MatterQuestionsCard
+        prompt={defaultPrompt}
+        cwd={undefined}
+        threadRef={threadRef}
+        disabled={false}
+        isResponding={false}
+        answers={{ auth: { customAnswer: "Keep my attachments", selectedOptionValues: [] } }}
+        questionIndex={0}
+        onToggleOption={onToggleOption}
+        onAdvance={onAdvance}
+        onPrevious={vi.fn()}
+        onChangeCustomAnswer={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const field = screen.getByRole("textbox");
+    await field.click();
+    using _timers = fakeTimers();
+    await act(() => {
+      field.element().dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          altKey: true,
+          key: "™",
+          code: "Digit2",
+        }),
+      );
+    });
+    expect(onToggleOption).toHaveBeenCalledWith("auth", "JWT bearer");
+    await act(() => vi.advanceTimersByTime(300));
+    expect(onAdvance).not.toHaveBeenCalled();
+    await expect.element(field).toHaveValue("Keep my attachments");
+    await expect
+      .element(screen.getByRole("button", { name: "JWT bearer" }))
+      .toHaveAttribute("aria-pressed", "false");
+  });
+
   it("clears the 200ms single-select auto-advance timer when typing a custom answer or clicking Skip", async () => {
     const onAdvance = vi.fn();
     const onDismiss = vi.fn();
     const onChangeCustomAnswer = vi.fn();
-    const onToggleOption = vi.fn();
+    const onToggleOption = vi.fn(() => true);
     const card = () => (
       <MatterQuestionsCard
         prompt={defaultPrompt}
@@ -333,7 +375,7 @@ describe("MatterQuestionsCard", () => {
   });
 
   it("disables options and ignores clicks when prompt is not resumable", async () => {
-    const onToggleOption = vi.fn();
+    const onToggleOption = vi.fn(() => true);
     const onAdvance = vi.fn();
     await using screen = await render(
       <MatterQuestionsCard

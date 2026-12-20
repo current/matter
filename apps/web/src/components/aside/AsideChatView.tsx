@@ -545,7 +545,7 @@ function AsideChatBody({
           busy: openingAside,
           onAnswer: () => void openQuestionInAside(),
         }}
-        onToggleOption={() => {}}
+        onToggleOption={() => false}
         onChangeCustomAnswer={() => {}}
         onAdvance={() =>
           setQuestionIndex(Math.min(pendingInput.questions.length - 1, questionIndex + 1))

@@ -23,7 +23,8 @@ import { act, render, stubGlobal } from "../../../../test/render";
 import "../../../index.css";
 import "../../../../../../matter/shell.css";
 import { resetAddonStoreForTests } from "../../../addons/addonStore";
-import { AppAtomRegistryProvider } from "../../../rpc/atomRegistry";
+import { AppAtomRegistryProvider, appAtomRegistry } from "../../../rpc/atomRegistry";
+import { environmentSummaries } from "../../../state/presentation";
 import type { SidebarProjectSnapshot } from "../../../sidebarProjectGrouping";
 import { makeThreadFixture } from "../../../test-fixtures";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../../workspaceTitlebar";
@@ -501,16 +502,14 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
 
     expect(wrapper.hasAttribute("data-matter-rail-host")).toBe(true);
 
-    const sharedIds = [
-      "new-thread",
-      "search",
-      "needs",
-      "tasks",
-      "issues",
-      "pull-requests",
-      "automations",
-      "settings",
-    ] as const;
+    const sharedIds = ["new-thread", "search", "needs", "tasks", "automations", "settings"];
+    for (const [id, supported] of [
+      ["issues", environmentSummaries.issuesSupportedAtom],
+      ["pull-requests", environmentSummaries.pullRequestsSupportedAtom],
+    ] as const) {
+      if (appAtomRegistry.get(supported)) sharedIds.push(id);
+      else expect(wrapper.querySelector(`[data-matter-morph-id="${id}"]`)).toBeNull();
+    }
 
     // Record exact resting open-sidebar coordinates and active glyph color.
     const openRestingCenters = new Map<string, { x: number; y: number }>();

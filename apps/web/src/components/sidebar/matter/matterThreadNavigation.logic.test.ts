@@ -89,11 +89,11 @@ describe("matterNavigationTarget", () => {
     standInKey,
   });
 
-  it("moves to the neighbouring row and stops at the ends", () => {
+  it("moves to the neighbouring row and wraps at the ends", () => {
     expect(matterNavigationTarget(keys, "thread.next", at("b"))).toBe("c");
     expect(matterNavigationTarget(keys, "thread.previous", at("b"))).toBe("a");
-    expect(matterNavigationTarget(keys, "thread.next", at("d"))).toBeNull();
-    expect(matterNavigationTarget(keys, "thread.previous", at("a"))).toBeNull();
+    expect(matterNavigationTarget(keys, "thread.next", at("d"))).toBe("a");
+    expect(matterNavigationTarget(keys, "thread.previous", at("a"))).toBe("d");
   });
 
   it("starts from the top or bottom when the open thread has no row", () => {

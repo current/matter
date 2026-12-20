@@ -7,7 +7,8 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Checkbox } from "../ui/checkbox";
 
 export function SidebarEnvironmentFilter(props: {
-  readonly label: string;
+  /** Omit when the choices have their own popover. */
+  readonly label?: string;
   readonly selectedCount: number;
   readonly environments: readonly {
     readonly environmentId: EnvironmentId;
@@ -24,23 +25,25 @@ export function SidebarEnvironmentFilter(props: {
   const panelId = useId();
 
   return (
-    <div className="shrink-0 border-t border-border/70 p-1">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        onClick={() => setExpanded((value) => !value)}
-        className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-left text-base outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-7 sm:text-sm"
-      >
-        <ServerIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate">{props.label}</span>
-        {expanded ? (
-          <ChevronUpIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        )}
-      </button>
-      {expanded ? (
+    <div className={props.label === undefined ? "p-1" : "shrink-0 border-t border-border/70 p-1"}>
+      {props.label !== undefined ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={() => setExpanded((value) => !value)}
+          className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-left text-base outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-7 sm:text-sm"
+        >
+          <ServerIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">{props.label}</span>
+          {expanded ? (
+            <ChevronUpIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
+        </button>
+      ) : null}
+      {props.label === undefined || expanded ? (
         <div
           id={panelId}
           role="group"

@@ -8,8 +8,8 @@ import {
 } from "@t3tools/contracts";
 import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { useGT, plural, part } from "gt-react";
-import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
+import { T, useGT, plural, part } from "gt-react";
+import { CheckIcon, FolderPlusIcon, LayersIcon, ServerIcon, SettingsIcon } from "lucide-react";
 import {
   Fragment,
   useState,
@@ -22,20 +22,30 @@ import {
 
 import { openCommandPalette } from "../../../commandPaletteBus";
 import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
+import { useHiddenNavigationEntries } from "../../../hooks/useHiddenNavigationEntries";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { observeResize } from "../../../lib/observeResize";
 import { readLocalApi } from "../../../localApi";
 import {
   useEnvironment,
+  useEnvironmentIdentities,
+  useEnvironmentMachines,
   useEnvironmentProviders,
+  useIssuesSupported,
   usePrimaryEnvironmentId,
+  usePullRequestsSupported,
 } from "../../../state/environments";
+import { useUiStateStore } from "../../../uiStateStore";
 import { EnvironmentMachineIcon } from "../../EnvironmentMachineIcon";
 import { providerLogoColor } from "../../chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
 import { readPullRequestListPreferences } from "../../pullRequest/pullRequestListPreferences";
+import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { useSidebarMobile } from "../../ui/sidebar";
+import { SidebarEnvironmentFilter } from "../SidebarEnvironmentFilter";
+import { SidebarHostPressureWarning } from "../SidebarHostPressureWarning";
+import { SidebarThreadHostPressureIcon } from "../SidebarThreadHostPressure";
 import { SidebarProviderUpdatePill } from "../SidebarProviderUpdatePill";
 import { SidebarThreadUndoNotice } from "../SidebarThreadUndoNotice";
 import { SidebarUpdateArchitectureWarning } from "../SidebarUpdatePill";
@@ -141,6 +151,7 @@ import {
 } from "./matterThreadNavigation.logic";
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { attachSidebarRowMotion } from "./matterSidebarMotion";
+import { useMatterThreadAdvance } from "./useMatterThreadAdvance";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
 import {
@@ -639,6 +650,7 @@ function TimelineRow({
           )}
         </span>
         <MatterRowTitle model={model} item={item} className="mts-t" />
+        {!cloud && !launching ? <SidebarThreadHostPressureIcon {...item.ref} /> : null}
         {cloud ? (
           <CloudGlyph className="mts-goal" role="img" aria-label={gt`Claude Cloud`} />
         ) : null}
@@ -826,6 +838,7 @@ function TimelineSubagent({
         />
       )}
       <MatterRowTitle model={model} item={item} displayTitle={shortTitle} className="mts-st" />
+      <SidebarThreadHostPressureIcon {...item.ref} />
       <MatterSubagentStepText
         text={step}
         live={status.tone === "running" && !leaving}
@@ -1346,12 +1359,30 @@ export function MatterTimelineSidebar({
 }) {
   const gt = useGT();
   const inbox = useDecisionInboxEnabled();
+  const [hiddenEntries] = useHiddenNavigationEntries();
+  const issuesSupported = useIssuesSupported();
+  const pullRequestsSupported = usePullRequestsSupported();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const pathname = useLocation({ select: (location) => location.pathname });
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const { items, children, projects, activeThreadKey, nowMs, keybindings, actions } = model;
   const [storedProjectFilter, setProjectFilter] = useMatterInboxProjectFilter();
+  const environments = useEnvironmentIdentities();
+  const machines = useEnvironmentMachines();
+  const excludedIds = useUiStateStore((state) => state.sidebarExcludedEnvironmentIds);
+  const excludedEnvironmentIds = new Set(excludedIds);
+  const selectedCount = environments.filter(
+    ({ environmentId }) => !excludedEnvironmentIds.has(environmentId),
+  ).length;
+  const filteredEnvironments = selectedCount < environments.length;
+  const changeEnvironmentFilter = (next: ReadonlySet<EnvironmentId>) => {
+    const selectedProject = projects.find((project) => project.key === storedProjectFilter);
+    if (selectedProject?.group.memberProjectRefs.every((ref) => next.has(ref.environmentId))) {
+      setProjectFilter(null);
+    }
+    useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [...next] });
+  };
   const [sort, setSort] = useMatterTimelineSort();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
   const [subagentStepAlign] = useMatterSubagentStepAlign();
@@ -1433,6 +1464,7 @@ export function MatterTimelineSidebar({
       ...(openFinishedChild?.ancestorKey === row.key ? [openFinishedChild] : []),
     ],
   );
+  useMatterThreadAdvance(model, navigationOrder, activeChild?.ancestorKey ?? null);
   const jumpLabels = useMatterThreadShortcuts(
     model,
     navigationOrder,
@@ -1561,34 +1593,38 @@ export function MatterTimelineSidebar({
           go={go}
           icon={<DesignGlyph data-matter-morph-id="design" />}
         />
-        <button
-          type="button"
-          className="mts-ni"
-          aria-current={pathname === "/issues" ? "page" : undefined}
-          onClick={() =>
-            go(() => void navigate({ to: "/issues", search: readIssueListPreferences() }))
-          }
-        >
-          <BoardGlyph data-matter-morph-id="issues" />
-          <span>{gt({ context: "sidebar link to the list of issues" })`Issues`}</span>
-        </button>
-        <button
-          type="button"
-          className="mts-ni"
-          aria-current={pathname === "/pull-requests" ? "page" : undefined}
-          onClick={() =>
-            go(
-              () =>
-                void navigate({
-                  to: "/pull-requests",
-                  search: readPullRequestListPreferences(),
-                }),
-            )
-          }
-        >
-          <PullRequestOpenGlyph data-matter-morph-id="pull-requests" />
-          <span>{gt`Pull requests`}</span>
-        </button>
+        {issuesSupported && !hiddenEntries.includes("issues") ? (
+          <button
+            type="button"
+            className="mts-ni"
+            aria-current={pathname === "/issues" ? "page" : undefined}
+            onClick={() =>
+              go(() => void navigate({ to: "/issues", search: readIssueListPreferences() }))
+            }
+          >
+            <BoardGlyph data-matter-morph-id="issues" />
+            <span>{gt({ context: "sidebar link to the list of issues" })`Issues`}</span>
+          </button>
+        ) : null}
+        {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+          <button
+            type="button"
+            className="mts-ni"
+            aria-current={pathname === "/pull-requests" ? "page" : undefined}
+            onClick={() =>
+              go(
+                () =>
+                  void navigate({
+                    to: "/pull-requests",
+                    search: readPullRequestListPreferences(),
+                  }),
+              )
+            }
+          >
+            <PullRequestOpenGlyph data-matter-morph-id="pull-requests" />
+            <span>{gt`Pull requests`}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="mts-ni"
@@ -1755,6 +1791,34 @@ export function MatterTimelineSidebar({
             </MenuPrimitive.Group>
           </MatterMenuPopup>
         </MenuPrimitive.Root>
+        {environments.length > 1 || filteredEnvironments ? (
+          <Popover>
+            <MatterTip label={gt`Filter environments`}>
+              <PopoverTrigger
+                render={<button type="button" className="mts-ib" />}
+                aria-label={gt`Filter environments`}
+                aria-pressed={filteredEnvironments}
+              >
+                <ServerIcon aria-hidden />
+              </PopoverTrigger>
+            </MatterTip>
+            <PopoverPopup
+              align="end"
+              padding="none"
+              width="sm"
+              aria-label={gt`Filter environments`}
+            >
+              <SidebarEnvironmentFilter
+                selectedCount={selectedCount}
+                environments={environments}
+                excludedEnvironmentIds={excludedEnvironmentIds}
+                machineByEnvironmentId={machines}
+                primaryEnvironmentId={primaryId}
+                onChange={changeEnvironmentFilter}
+              />
+            </PopoverPopup>
+          </Popover>
+        ) : null}
       </div>
 
       <div ref={observeScrollFade} className="mts-list" onKeyDown={moveRowFocus}>
@@ -1821,15 +1885,33 @@ export function MatterTimelineSidebar({
         {sections.length === 0 && (filter !== "needs" || crew.needsCount === 0) ? (
           <div className="mlf-empty">
             <p className="mfs-empty">
-              {filter === "needs"
-                ? projectFilter === null
-                  ? gt`Nothing needs you right now.`
-                  : gt`Nothing in ${{ project: scopeName }} needs you.`
-                : projectFilter === null
-                  ? gt`No threads yet.`
-                  : gt`No threads in ${{ project: scopeName }} yet.`}
+              {filter === "needs" ? (
+                projectFilter === null ? (
+                  gt`Nothing needs you right now.`
+                ) : (
+                  gt`Nothing in ${{ project: scopeName }} needs you.`
+                )
+              ) : filteredEnvironments && projectFilter === null ? (
+                <T>No threads in the selected environments</T>
+              ) : projectFilter === null ? (
+                gt`No threads yet.`
+              ) : (
+                gt`No threads in ${{ project: scopeName }} yet.`
+              )}
             </p>
-            {filter === "all" ? (
+            {filteredEnvironments ? (
+              <button
+                type="button"
+                className="mlf-empty-action"
+                onClick={() => changeEnvironmentFilter(new Set())}
+              >
+                <ServerIcon aria-hidden />
+                <span>
+                  <T>Show all environments</T>
+                </span>
+              </button>
+            ) : null}
+            {filter === "all" && !filteredEnvironments ? (
               <button
                 type="button"
                 className="mlf-empty-action"
@@ -1863,12 +1945,14 @@ export function MatterTimelineSidebar({
         <SidebarUpdateArchitectureWarning />
         <SidebarThreadUndoNotice />
       </div>
-      <TimelineMeters
-        meters={meters}
-        providers={primaryId === null ? [] : (providers.get(primaryId) ?? [])}
-        nowMs={nowMs}
-        onOpen={() => go(() => void navigate({ to: "/usage" }))}
-      />
+      {!hiddenEntries.includes("usage") ? (
+        <TimelineMeters
+          meters={meters}
+          providers={primaryId === null ? [] : (providers.get(primaryId) ?? [])}
+          nowMs={nowMs}
+          onOpen={() => go(() => void navigate({ to: "/usage" }))}
+        />
+      ) : null}
       <footer className="mts-foot" data-matter-footer>
         <button
           type="button"
@@ -1883,6 +1967,7 @@ export function MatterTimelineSidebar({
         </button>
         <ul className="mlf-foot-update">
           <MatterUpdateNotice />
+          <SidebarHostPressureWarning />
         </ul>
         <MatterTip label={gt`Keyboard shortcuts`} side="top">
           <button

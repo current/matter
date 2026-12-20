@@ -161,7 +161,7 @@ export function CloudQuestionsCard({
       questionIndex={questionIndex}
       onToggleOption={(questionId, optionValue) => {
         const question = questionFor(questionId);
-        if (question === undefined) return;
+        if (question === undefined) return false;
         setDrafts((current) => ({
           ...current,
           [questionId]: togglePendingUserInputOptionSelection(
@@ -170,6 +170,7 @@ export function CloudQuestionsCard({
             optionValue,
           ),
         }));
+        return true;
       }}
       onChangeCustomAnswer={(questionId, value) => {
         const question = questionFor(questionId);
