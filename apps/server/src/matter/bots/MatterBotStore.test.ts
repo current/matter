@@ -116,8 +116,10 @@ it.effect("restores one retirement once, preserving memory and identity across r
     const grants = { delegate: true, createBots: false, browser: true, messageBots: false };
     const projectId = ProjectId.make("scout-project");
     const created = yield* store.create({ ...scout, grants, projectId }, "user");
+    expect(created.dailyCheckIns).toBe(true);
     const main = matterBotMainThreadId(created.id);
-    const bot = yield* store.update(created.id, { mainThreadId: main });
+    const bot = yield* store.update(created.id, { mainThreadId: main, dailyCheckIns: false });
+    expect(bot.dailyCheckIns).toBe(false);
     const memory = yield* store.readMemory(bot.id, "MEMORY.md");
     yield* store.writeMemory(bot.id, {
       path: memory.file.path,
@@ -129,7 +131,8 @@ it.effect("restores one retirement once, preserving memory and identity across r
     expect(
       (yield* Effect.flip(store.create({ ...scout, handle: bot.handle }, "user"))).reason,
     ).toBe("conflict");
-    const namesake = yield* store.create(scout, "user");
+    const namesake = yield* store.create({ ...scout, dailyCheckIns: false }, "user");
+    expect(namesake.dailyCheckIns).toBe(false);
     expect(namesake.handle).not.toBe(bot.handle);
     const reloaded = yield* Store.make;
     const attempts = yield* Effect.all(

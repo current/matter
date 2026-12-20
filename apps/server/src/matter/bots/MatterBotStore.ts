@@ -266,7 +266,7 @@ export const make = Effect.gen(function* () {
             mainThreadId: null,
             projectId: input.projectId ?? null,
             enabled: input.enabled ?? true,
-            ...(input.dailyCheckIns === undefined ? {} : { dailyCheckIns: input.dailyCheckIns }),
+            dailyCheckIns: input.dailyCheckIns ?? true,
             options: input.options ?? [],
             grants:
               input.grants?.desktopApps && !input.grants.browser
