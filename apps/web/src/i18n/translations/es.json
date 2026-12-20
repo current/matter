@@ -2065,13 +2065,6 @@
   "12ef1c5f31c2209c": "Olvidar",
   "12f9d264060c664a": "En los mensajes",
   "12fd7c18c97b68b0": "Reemplazar activador",
-  "1305c251b35c6a7d": [
-    "Mientras está en pausa, ",
-    ["name"],
-    " no tiene ninguna sesión activa. Puedes configurar Claude Code o un servidor MCP de Gmail en ",
-    ["host"],
-    " sin reactivar el bot."
-  ],
   "1305fde861fc0e53": ["Versión ", ["older"], " → Versión ", ["newer"]],
   "130b549f6c4075da": "No se ha seleccionado ningún archivo. La carpeta Documentos se queda aquí.",
   "130b55a1410a8030": "Pool de Simlock (alfa)",
@@ -3345,7 +3338,6 @@
   "1e2bc318e2c6a87e": "Lo que ocurrió",
   "1e3375e17e0b0704": "Requerida",
   "1e37ead68eea295e": "¿Descartar los cambios sin guardar?",
-  "1e3a5e9b4be2a588": "Este bot no tiene cuentas de Gmail",
   "1e3cfab852f4e9e7": "Capítulo",
   "1e4788879f53d62c": "Multiplicar",
   "1e4799a24780496c": "Copiar enlace del prompt",
@@ -5170,13 +5162,6 @@
   "2ec3448d40aa5a90": "No se puede añadir el proyecto",
   "2ecc2a03a970aa21": "No se pudo abrir el archivo",
   "2ecca76dafee06b1": "Leyendo los entornos de ejecución conectados.",
-  "2ecd98b842454787": [
-    "Elige el nivel de acceso de ",
-    ["name"],
-    " a Gmail en ",
-    ["host"],
-    ". Cada envío a través de estas herramientas requiere aprobación. Las apps de Executor tienen permisos de acceso independientes."
-  ],
   "2ece3bfdb5e94a01": "Marco anterior",
   "2ece3d2e0fae668d": [
     "No se pudo importar de ",
@@ -5441,11 +5426,6 @@
     ["host"],
     ". Necesitas permiso para gestionar los proveedores y los ajustes."
   ],
-  "9bd884c6e0e41656": [
-    "Google OAuth aún no está configurado en ",
-    ["host"],
-    ". Configura allí las credenciales de cliente de Google OAuth para conectar Gmail o Google Calendar directamente."
-  ],
   "1608c6664437c9cd": "Servicio de Google",
   "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Nivel de acceso",
@@ -5454,6 +5434,7 @@
   "455b74ddb1db959e": "Por defecto, las herramientas de lectura se ejecutan sin pedir permiso. Enviar correos o crear eventos requiere aprobación previa.",
   "8be8bc5a273de7c8": "Abriendo Google…",
   "c9344fcc55b11374": "Ya he iniciado sesión",
+  "d66766389f1947ab": "Abrir Google",
   "48562ec3dc94861e": "Completar manualmente con la URL de retorno (opcional)",
   "a4f09d9c1db76d93": "Si Google te redirigió a una página inaccesible desde este dispositivo, pega abajo la URL de retorno completa para terminar la configuración.",
   "a9e031c872daac6b": "Finalizando…",
@@ -7570,7 +7551,6 @@
   "404bb2d5b20ef65e": "Reproduce sonidos al estilo de Lilt al iniciar o detener el dictado y al abrir o cerrar Voice Mode.",
   "4050e5eae632fe5e": ["No había cookies que importar para ", ["environment"], "."],
   "4051af9bdf152942": "Guardar icono",
-  "405572d112e25e8a": "Google Calendar o cualquier dirección .ics.",
   "4066a6fa46581d96": "La configuración de Claude desactiva el modo automático.",
   "40672ba298cf084b": ["Reanudando la sesión de ", ["provider"]],
   "4067c2b276d30df2": "Apariencia predeterminada del navegador",
@@ -8182,11 +8162,6 @@
     "? Seguirá en pausa. Se conservarán su chat, memoria, artefactos y ajustes. Revisa los permisos, las conexiones y las rutinas antes de reactivarlo manualmente."
   ],
   "452ab137789c5c8e": "Sombras interiores distintas · haz clic para unificarlas",
-  "452d801b149e39d7": [
-    "Usa Claude Code o un servidor MCP de Gmail en ",
-    ["host"],
-    ", o la sesión activa de Codex o Claude Code de este bot."
-  ],
   "45309e4e87cd56db": "Conectando con el entorno",
   "4533c2667c3e567d": [
     "Respondida: ",
@@ -10396,7 +10371,6 @@
   "56f302c81ebf30d1": ["Ver los ", ["count"], " ingredientes"],
   "56f4a07d3a111330": "Reintentar",
   "56f4cf580fe3fccc": "Mayor precisión con un tiempo de procesamiento de referencia más largo para los idiomas seleccionados.",
-  "5702ebe06c4f631b": "Buscar calendarios",
   "5703a3b19899551e": "Aún no está listo. Termina el paso de arriba.",
   "570979af44ad1b2d": "Mensaje del usuario",
   "570cc7f3230efa0a": "Más grandes",
@@ -10671,7 +10645,6 @@
   "5966626a3cd05f14": "Detalles del uso sin precio",
   "5970e844f127f37f": "Quitar runtime descargado",
   "59761d631db4f3bb": "La API del portapapeles no está disponible al copiar la ruta del espacio de trabajo.",
-  "59788ba45e2078fb": "Buscar cuentas",
   "597e777d938cc3f1": "Requerir aprobación para dispositivos nuevos",
   "5980af7915ca477f": "No se encontró ningún archivo de modelo de voz en esa ruta.",
   "5984818f07f6decd": "Animaciones de captura",
@@ -12590,6 +12563,8 @@
   "6a3ad942ccef649c": "No se pudo copiar el enlace",
   "6a3e1703658aff72": "No se puede inicializar libghostty-vt",
   "6a4199b4a6052f32": ["No se pudo cambiar el acceso al calendario de ", ["name"]],
+  "7e8ff33b21946624": "Buscar cuentas MCP",
+  "e52a69b0834479bc": ["Elige el acceso de ", ["name"], " al calendario en ", ["host"], "."],
   "6a41d98fdecf2766": "Comprobar herramientas",
   "6a49813d2ae570a1": "Abre la configuración del proveedor para iniciar sesión con Google.",
   "6a566abbb26c0730": ["Reintentando en ", ["delay"], " s."],
@@ -12775,7 +12750,6 @@
   "6b94d730384e9d1d": "Cargando bots…",
   "6b9b6ebc5d641bc1": "Tu plan de ChatGPT está conectado",
   "6b9d2b7e175ebfa0": "Comprobando la pertenencia a la pila…",
-  "6bacf69c9590d0ea": "Conecta Google Calendar mediante Claude Code o un servidor MCP, o suscríbete a la dirección .ics de cualquier calendario.",
   "6bb2c8872392ed0c": "ID de la app",
   "6bb4f61dd7ada5b5": "Todo listo.",
   "6bbf019322d4310a": "Límite de 0 $",
@@ -13245,11 +13219,6 @@
   "6f3a7b3922cc79e5": "Ya se ha pedido",
   "6f4555929091e289": "Proteger clave",
   "6f461f32fc870766": "No se pudo restaurar el bot",
-  "6f463dae43d0b63a": [
-    "Conecta Google Calendar en Claude Code en ",
-    ["host"],
-    " o activa un servidor MCP llamado google-calendar o workspace-mcp en Ajustes → Herramientas. Debe listar tus calendarios y sus eventos."
-  ],
   "6f4b0e797341e214": "Configuración en segundo plano",
   "6f4cb98b3a822d5c": [
     [
@@ -13843,6 +13812,7 @@
   "7473d7e64ef5e2f7": "Entorno quitado",
   "747a2a601e144c99": "Modelo de generación de texto",
   "747b682c19fb2b6f": ["Vuelve a conectarte a ", ["host"], " para gestionar Gmail."],
+  "33cd6bf58e99b4b0": ["Elige el acceso de ", ["name"], " a Gmail en ", ["host"], "."],
   "74860643820a198d": "Algunos precios de entornos no están disponibles.",
   "748868c96e771b99": "Selecciona un entorno para ver los límites.",
   "74892f6cb1b355a4": "Usar un modelo distinto para la guía de revisión",
@@ -16011,7 +15981,6 @@
   "86baff2955934c9e": "No hay cambios netos en esta selección.",
   "86bc915ddbd779df": "Gota de cristal de Siri",
   "86bd633979624fdf": "Restablecer la narración de estado en vivo con IA al valor predeterminado",
-  "86be3a16ed5a3f1f": ["No hay calendarios en ", ["host"]],
   "86bfd4007360f1b2": "Los agentes fallan cuando el disco se llena. Elimina los worktrees que ya no necesites.",
   "86c2717cb88828fa": "Aún no se puede comprobar el acceso. Consulta Avanzado para obtener ayuda.",
   "86d681e02962bb29": "Prompt",
@@ -19546,11 +19515,6 @@
   "a46eb8c2a16b5d49": [["name"], " ", ["index"]],
   "a471f547dc7e37c5": "Preguntarme",
   "a4737907fab5726a": "La carpeta de hilos sin proyecto aún no ha llegado a este dispositivo. Inténtalo de nuevo.",
-  "a479491fb67d3308": [
-    "Para las comprobaciones programadas, conecta Gmail en Claude Code en ",
-    ["host"],
-    " o habilita un servidor MCP con sesión iniciada para todos los proyectos. Usa un nombre como gmail o google-workspace y comprueba que permita consultar el perfil, buscar mensajes y leer hilos."
-  ],
   "a47b852425d1385a": "Fusionada",
   "a480b18658a30b68": "Abrir enlace",
   "a483f58c7ccd5f68": ["¿Comprobar «", ["title"], "» ahora?"],
@@ -23662,6 +23626,7 @@
   "c68cec0232ee1b47": "Disposición",
   "c68e969fff89a16e": "Esta solicitud de equipo ya se gestionó.",
   "c692c133fd042255": "Desconectar",
+  "6e8a91e56fdb5773": "Añade credenciales de OAuth de Google en este host para iniciar sesión con un clic.",
   "c697fb7652f28276": "Ninguna issue ni solicitud de cambios coincide",
   "c6a62a801b7b9054": "¿Hacer push a la rama predeterminada?",
   "c6ab5df45811c818": "Eliminar",
@@ -27562,7 +27527,6 @@
     ]
   ],
   "e78e2b3c49707388": "Sin conexión",
-  "e78e784fecb5f403": "Añadir un calendario",
   "e78ee5c16aedcf94": "Activa el complemento Matter Bots en Ajustes para abrir aquí tus bots.",
   "e78f574e0e98f656": "Ocultar terminal",
   "e79128045796685d": "Panel lateral",
@@ -28026,13 +27990,6 @@
     ]
   ],
   "ead3fcfb887f845b": "Añadir ruta",
-  "ead630c5380885d6": [
-    "Lo que ",
-    ["name"],
-    " puede ver en ",
-    ["host"],
-    ". Los eventos solo se añaden cuando haces clic en Añadir."
-  ],
   "eae64567c6b7f98a": "Este contexto ya no está disponible. Quítalo o vuelve a adjuntarlo.",
   "eae67ee55f02ba4a": "Revertido",
   "eaec676ec53e0213": "Deshacer restablecimiento",
@@ -29736,6 +29693,7 @@
     ["label"],
     " ha caducado o requiere atención. Vuelve a conectarte o actualiza para comprobarlo."
   ],
+  "45e16e9fc695a39a": ["Google · ", ["access"]],
   "dbb1a788b84e0d01": [
     "No se pudieron verificar las credenciales guardadas de ",
     ["label"],

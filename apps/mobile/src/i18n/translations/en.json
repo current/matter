@@ -15981,21 +15981,8 @@
   "db5583e7b65c0fb2": [["host"], " · ", ["connector"]],
   "36b35031dc1efc3a": "Other bots’ permissions stay the same.",
   "c03d8b19f8fd7e64": "Save Access",
-  "b1f93c6f6780daac": "Find Accounts",
-  "2b2cd8ebd0c16cea": [
-    "Check Claude Code and compatible Gmail MCP servers on ",
-    ["host"],
-    ". Resume ",
-    ["name"],
-    " to check its session or grant access."
-  ],
-  "e80d72aec08a398a": [
-    "Check Claude Code and compatible Gmail MCP servers on ",
-    ["host"],
-    ", plus this bot’s running Codex or Claude Code session."
-  ],
+  "b50e98e12edd448b": "Find MCP Accounts",
   "a2c91c73814a5c77": ["Gmail on ", ["host"]],
-  "a6e0aa9cd8e33c5b": "For scheduled checks, use Claude Code on this machine or a signed-in MCP server enabled for all projects in Settings → Tools. Servers such as gmail or google-workspace must offer a profile, message search and thread reading.",
   "6983a60f359d3911": "Looking for Accounts…",
   "64cafa6612ec79f4": "Couldn’t Check Gmail Accounts",
   "02534ea2b00be235": ["No New Accounts for ", ["name"]],
@@ -16051,7 +16038,7 @@
   "68a7906e8cce8cae": "Requested from chat: connect Google below.",
   "d550756c487df5b7": "Requested from chat: add an HTTP / API connector below.",
   "04ae0e2a682b23c0": "Connect Google",
-  "136251f71bd41353": "Gmail or Google Calendar via OAuth",
+  "497c3192c604c9e4": "Gmail or Google Calendar",
   "92b141afc3e903a5": "Google OAuth isn’t configured on this machine",
   "4c2d453f12e7f274": "Add HTTP / API Connector",
   "e1732902ce4cba84": "REST, OpenAPI, or GraphQL with encrypted credentials",

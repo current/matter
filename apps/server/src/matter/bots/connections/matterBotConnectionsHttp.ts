@@ -1,7 +1,11 @@
 import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
 import { vault } from "../connectors/connectorVault.ts";
 import { apiPrefix, apiInstall } from "../connectors/httpApiConnector.ts";
-import { GoogleConnector, googlePrefix } from "../connectors/googleOAuthConnector.ts";
+import {
+  GoogleConnector,
+  googleCallbackPath,
+  googlePrefix,
+} from "../connectors/googleOAuthConnector.ts";
 import {
   AuthSettingsWriteScope,
   MatterBotApiInstall,
@@ -20,9 +24,11 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import { requestUrl } from "../../../requestUrl.ts";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import {
   authenticate,
@@ -30,6 +36,7 @@ import {
   INVALID_REQUEST,
   json,
   readJson,
+  readQuery,
 } from "../../../bots/matterHttp.ts";
 import * as ProviderSessionManager from "../../../orchestration-v2/ProviderSessionManager.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
@@ -55,6 +62,45 @@ const STATUS = {
 } as const;
 const decodeUpdate = Schema.decodeUnknownEffect(MatterBotConnectionUpdate);
 const base = "/api/mattr/native-bots/:id/connections";
+
+function googleResult(success: boolean) {
+  return HttpServerResponse.text(
+    `<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google sign-in · Matter</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui}
+body{margin:0;min-height:100svh;display:grid;place-items:center;text-align:center}
+main{padding:2rem}strong{font-size:1.5rem;letter-spacing:-.04em}p{margin:.5rem 0;opacity:.8}
+</style>
+<main><strong>Matter</strong><p>${
+      success
+        ? "Connected to Matter — you can close this tab."
+        : "Google sign-in didn’t finish. Return to Matter and try again."
+    }</p></main>
+<script>
+history.replaceState(null, "", location.pathname);
+${
+  success
+    ? `if (window.opener) {
+  window.opener.postMessage("matter-google-connected", location.origin);
+  window.close();
+}`
+    : ""
+}
+</script></html>`,
+    {
+      status: success ? 200 : 400,
+      contentType: "text/html; charset=utf-8",
+      headers: {
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer",
+        "content-security-policy":
+          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      },
+    },
+  );
+}
 
 /** A bot's connected apps: which of the user's MCP servers its sessions get, and each tool's rule. */
 export const layer = Layer.unwrap(
@@ -250,26 +296,29 @@ export const layer = Layer.unwrap(
       if (service === "gmail" || service === "calendar") yield* connected(bot, service);
       return json(yield* saved(bot, connection, before));
     });
+    // The browser redirect has no Matter bearer. Its one-time state binds the operator's bot and grant.
+    const callback = Effect.gen(function* () {
+      const params = yield* readQuery;
+      const state = params.get("state");
+      const code = params.get("code");
+      if (
+        !state ||
+        !code ||
+        params.has("error") ||
+        !google.configured ||
+        !(yield* addons.isEnabled("matter-bots"))
+      )
+        return googleResult(false);
+      const owner = google.owner(state);
+      if (!owner) return googleResult(false);
+      const bot = yield* store.get(owner);
+      if (!bot.enabled || bot.archivedAt) return googleResult(false);
+      const result = yield* finishGoogle(bot, { state, code });
+      return googleResult(result.status === 200);
+    }).pipe(Effect.orElseSucceed(() => googleResult(false)));
     return Layer.mergeAll(
-      // The browser redirect has no Matter bearer. Its one-time state binds the operator's bot and grant.
-      HttpRouter.add(
-        "GET",
-        "/api/mattr/native-bots/google/callback",
-        Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          const params = new URL(request.url, "http://local").searchParams;
-          const state = params.get("state"),
-            code = params.get("code");
-          if (!state || !code || !google.configured || !(yield* addons.isEnabled("matter-bots")))
-            return INVALID_REQUEST;
-          const owner = google.owner(state);
-          if (!owner) return INVALID_REQUEST;
-          const bot = yield* store.get(owner);
-          if (!bot.enabled || bot.archivedAt) return INVALID_REQUEST;
-          yield* finishGoogle(bot, { state, code });
-          return json({ connected: true });
-        }).pipe(Effect.orElseSucceed(() => INVALID_REQUEST)),
-      ),
+      HttpRouter.add("GET", googleCallbackPath, callback),
+      HttpRouter.add("GET", "/api/mattr/native-bots/google/callback", callback),
       route("POST", `${base}/:server/health`, (bot, server) =>
         Effect.gen(function* () {
           const grants = yield* connections.list(bot.id).pipe(Effect.mapError(storage));
@@ -315,7 +364,11 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const grant = yield* readJson(Schema.decodeUnknownEffect(MatterBotGoogleGrant));
           if (!grant || !google.configured || !bot.enabled) return INVALID_REQUEST;
-          return json({ url: yield* google.start(bot.id, grant) });
+          const url = Option.getOrUndefined(requestUrl(yield* HttpServerRequest.HttpServerRequest));
+          return yield* google.start(bot.id, grant, url?.origin).pipe(
+            Effect.map((url) => json({ url })),
+            Effect.orElseSucceed(() => INVALID_REQUEST),
+          );
         }),
       ),
       route("POST", `${base}/google/finish`, (bot) =>

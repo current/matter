@@ -3,6 +3,7 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   isHostManagedBotConnection,
+  parseGoogleBotConnection,
   type EnvironmentId,
   type MatterBotApiInstall,
   type MatterBotConnection,
@@ -20,8 +21,20 @@ import type { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ExternalLinkIcon, PlusIcon, SearchIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
+import { ensureLocalApi } from "../../../localApi";
+import { SettingsRow } from "../../settings/settingsLayout";
 import type { EnvironmentPresentation } from "../../../state/environments";
 import { useEnvironmentScope } from "../../../state/session";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
@@ -108,7 +121,6 @@ interface PickerProps {
   disabled: boolean;
   writing: boolean;
   paused: boolean;
-  googleConfigured: boolean;
   intent: ConnectionIntent | null;
   onPreview:
     | ((server: string, signal: AbortSignal) => Promise<MatterBotConnectionPreview | null>)
@@ -123,8 +135,6 @@ interface PickerProps {
   perTool: boolean;
   unlistedAsk: boolean;
   onAdd: (server: string) => void;
-  onGoogleStart: (grant: MatterBotGoogleGrant) => Promise<string>;
-  onGoogleFinish: (callback: MatterBotGoogleCallback) => Promise<boolean>;
   onInstallApi: (input: MatterBotApiInstall) => Promise<boolean>;
 }
 
@@ -150,7 +160,6 @@ function ConnectionForm({
   disabled,
   writing,
   paused,
-  googleConfigured,
   intent,
   onPreview,
   onReload,
@@ -163,8 +172,6 @@ function ConnectionForm({
   perTool,
   unlistedAsk,
   onAdd,
-  onGoogleStart,
-  onGoogleFinish,
   onInstallApi,
 }: PickerProps & { intent: ConnectionIntent }) {
   const gt = useGT();
@@ -181,16 +188,6 @@ function ConnectionForm({
   } | null>(null);
   const request = useRef<AbortController | null>(null);
   const preview = onPreview && check?.servers === servers ? check : null;
-
-  // Google OAuth state
-  const [googleService, setGoogleService] = useState<"gmail" | "calendar">(
-    intent.googleService ?? "gmail",
-  );
-  const [googleAccess, setGoogleAccess] = useState<"read" | "write">("read");
-  const [googleAuthUrl, setGoogleAuthUrl] = useState<string | null>(null);
-  const [googleCallbackInput, setGoogleCallbackInput] = useState("");
-  const [googleBusy, setGoogleBusy] = useState<"start" | "finish" | null>(null);
-  const [googleError, setGoogleError] = useState<string | null>(null);
 
   // HTTP / API connector state
   const [apiFormat, setApiFormat] = useState<MatterBotApiInstall["format"]>("rest");
@@ -221,44 +218,6 @@ function ConnectionForm({
   };
   const checking = preview?.result === "loading";
   const canWrite = useCanSetUpTools(host.environmentId);
-
-  const startGoogle = async () => {
-    if (disabled || writing || paused || googleBusy !== null) return;
-    setGoogleBusy("start");
-    setGoogleError(null);
-    try {
-      setGoogleCallbackInput("");
-      setGoogleAuthUrl(null);
-      const url = await onGoogleStart({ service: googleService, access: googleAccess });
-      setGoogleAuthUrl(url);
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch (error) {
-      setGoogleError(matterBotErrorMessage(error));
-    }
-    setGoogleBusy(null);
-  };
-
-  const finishGoogle = async () => {
-    if (disabled || writing || paused || googleBusy !== null) return;
-    const parsed = parseGoogleCallbackInput(googleCallbackInput, googleAuthUrl);
-    if (!parsed) {
-      setGoogleError(gt`Paste the full redirect URL (or state and code parameters) from Google.`);
-      return;
-    }
-    setGoogleBusy("finish");
-    setGoogleError(null);
-    try {
-      const ok = await onGoogleFinish(parsed);
-      if (ok) {
-        setGoogleAuthUrl(null);
-        setGoogleCallbackInput("");
-        onOpenChange(false);
-      }
-    } catch (error) {
-      setGoogleError(matterBotErrorMessage(error));
-    }
-    setGoogleBusy(null);
-  };
 
   const submitApi = async () => {
     if (disabled || writing || paused || apiBusy) return;
@@ -457,113 +416,10 @@ function ConnectionForm({
         ) : null}
 
         {section === "google" ? (
-          <div className="space-y-4">
-            {!googleConfigured ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {gt`Google OAuth isn’t configured on ${{ host: host.label }} yet. Set the Google OAuth client credentials on the host to connect Gmail or Google Calendar directly.`}
-              </p>
-            ) : (
-              <>
-                <fieldset
-                  className="space-y-4"
-                  disabled={googleBusy !== null || googleAuthUrl !== null}
-                >
-                  <div className="space-y-1.5">
-                    <Label>{gt`Google service`}</Label>
-                    <MatterSegmented<"gmail" | "calendar">
-                      label={gt`Google service`}
-                      value={googleService}
-                      onChange={setGoogleService}
-                      options={[
-                        { value: "gmail", label: gt`Gmail` },
-                        { value: "calendar", label: gt`Google Calendar` },
-                      ]}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{gt`Access level`}</Label>
-                    <MatterSegmented<"read" | "write">
-                      label={gt`Access level`}
-                      value={googleAccess}
-                      onChange={setGoogleAccess}
-                      options={[
-                        { value: "read", label: gt`Read only` },
-                        { value: "write", label: gt`Read and write` },
-                      ]}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {googleAccess === "read"
-                        ? gt`Read-only tools run freely by default. Write tools won’t be attached.`
-                        : gt`Read tools run freely by default. Sending mail or creating calendar events asks for approval first.`}
-                    </p>
-                  </div>
-                </fieldset>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    disabled={disabled || writing || paused || googleBusy !== null}
-                    onClick={() => void startGoogle()}
-                  >
-                    <ExternalLinkIcon />
-                    {googleBusy === "start" ? gt`Opening Google…` : gt`Sign in with Google`}
-                  </Button>
-                  {googleAuthUrl ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={disabled || writing || googleBusy !== null}
-                      onClick={() => {
-                        onReload();
-                        onOpenChange(false);
-                      }}
-                    >
-                      {gt`I finished signing in`}
-                    </Button>
-                  ) : null}
-                </div>
-                {googleAuthUrl ? (
-                  <div className="space-y-2 border-t pt-3">
-                    <Label htmlFor={`${ids}-google-callback`}>
-                      {gt`Finish manually with callback URL (optional)`}
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      {gt`If Google redirected to a page this device couldn’t reach, paste the full callback URL below to complete setup.`}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id={`${ids}-google-callback`}
-                        value={googleCallbackInput}
-                        placeholder="https://…/callback?state=…&code=…"
-                        onChange={(event) => {
-                          setGoogleError(null);
-                          setGoogleCallbackInput(event.target.value);
-                        }}
-                      />
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={
-                          disabled ||
-                          writing ||
-                          paused ||
-                          googleBusy !== null ||
-                          !googleCallbackInput.trim()
-                        }
-                        onClick={() => void finishGoogle()}
-                      >
-                        {googleBusy === "finish" ? gt`Finishing…` : gt`Complete`}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-                {googleError ? (
-                  <p role="alert" className="text-xs text-destructive">
-                    {googleError}
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
+          <GoogleSignIn
+            initialService={intent.googleService}
+            onComplete={() => onOpenChange(false)}
+          />
         ) : null}
 
         {section === "api" ? (
@@ -782,6 +638,337 @@ function PreviewTools({ result }: { result: MatterBotConnectionPreview | "loadin
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+type GoogleService = MatterBotGoogleGrant["service"];
+export const GoogleConnections = createContext<{
+  configured: boolean | undefined;
+  disabled: boolean;
+  writing: boolean;
+  paused: boolean;
+  connections: readonly MatterBotConnection[];
+  onGoogleStart: (grant: MatterBotGoogleGrant) => Promise<string>;
+  onGoogleFinish: (callback: MatterBotGoogleCallback) => Promise<boolean>;
+  onReload: () => void;
+  onRemove: (server: string) => void;
+} | null>(null);
+
+export function GoogleAccounts({
+  service,
+  children,
+}: {
+  service: GoogleService;
+  children?: ReactNode;
+}) {
+  const gt = useGT();
+  const google = useContext(GoogleConnections);
+  return (
+    <>
+      {google?.connections.map(({ server, tools, listError }) => {
+        const account = parseGoogleBotConnection(server);
+        if (account?.service !== service) return null;
+        const access = tools.some((tool) => tool.readOnly === false)
+          ? gt`Read and write`
+          : gt`Read only`;
+        return (
+          <SettingsRow
+            key={server}
+            title={<span className="wrap-anywhere">{account.email}</span>}
+            description={
+              listError
+                ? gt`Google sign-in expired or needs attention for ${{ label: account.email }}. Reconnect or refresh to check again.`
+                : gt`Google · ${{ access }}`
+            }
+            control={
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={google.disabled || google.writing}
+                aria-label={gt`Disconnect ${{ email: account.email }}`}
+                onClick={() => google.onRemove(server)}
+              >{gt`Disconnect`}</Button>
+            }
+          />
+        );
+      })}
+      <div className="space-y-2 px-3 py-3 sm:px-4">
+        <GoogleSignIn service={service}>{children}</GoogleSignIn>
+      </div>
+    </>
+  );
+}
+
+function GoogleSignIn({
+  service,
+  initialService,
+  children,
+  onComplete,
+}: {
+  service?: GoogleService;
+  initialService?: GoogleService | undefined;
+  children?: ReactNode;
+  onComplete?: () => void;
+}) {
+  const gt = useGT();
+  const google = useContext(GoogleConnections);
+  const [googleService, setGoogleService] = useState<"gmail" | "calendar">(
+    service ?? initialService ?? "gmail",
+  );
+  const [googleAccess, setGoogleAccess] = useState<"read" | "write">("read");
+  const [googleAuthUrl, setGoogleAuthUrl] = useState<string | null>(null);
+  const [googleCallbackInput, setGoogleCallbackInput] = useState("");
+  const [googleBusy, setGoogleBusy] = useState<"start" | "finish" | null>(null);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+
+  const [blocked, setBlocked] = useState(false);
+  const [before, setBefore] = useState<readonly MatterBotConnection[]>([]);
+  const popup = useRef<Window | null>(null);
+  const reload = useEffectEvent(() => google?.onReload());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Google returns in a popup or the system browser on desktop.
+  useEffect(() => {
+    if (!googleAuthUrl) return;
+    const message = (event: MessageEvent) => {
+      if (
+        event.origin === window.location.origin &&
+        event.source === popup.current &&
+        event.data === "matter-google-connected"
+      )
+        reload();
+    };
+    const focus = () => reload();
+    window.addEventListener("message", message);
+    window.addEventListener("focus", focus);
+    return () => {
+      window.removeEventListener("message", message);
+      window.removeEventListener("focus", focus);
+    };
+  }, [googleAuthUrl]);
+
+  const complete = useEffectEvent(() => {
+    setGoogleAuthUrl(null);
+    setGoogleCallbackInput("");
+    setGoogleError(null);
+    onComplete?.();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only a new or renewed grant from the host confirms sign-in after a browser return.
+  useEffect(() => {
+    if (
+      googleAuthUrl &&
+      google?.connections.some(
+        (item) =>
+          !item.listError &&
+          parseGoogleBotConnection(item.server)?.service === googleService &&
+          !before.some((old) => old.server === item.server && old.updatedAt === item.updatedAt),
+      )
+    )
+      complete();
+  }, [googleAuthUrl, google?.connections, googleService, before]);
+
+  if (!google?.configured)
+    return (
+      <>
+        {google?.configured === false || !service ? (
+          <p
+            role="status"
+            className="text-xs text-muted-foreground"
+          >{gt`Add Google OAuth credentials on this host to enable one-click sign-in.`}</p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
+      </>
+    );
+  const { disabled, writing, paused } = google;
+  const startGoogle = async () => {
+    if (disabled || writing || paused || googleBusy !== null) return;
+    setGoogleBusy("start");
+    setGoogleError(null);
+    setGoogleCallbackInput("");
+    setGoogleAuthUrl(null);
+    setBefore(google.connections);
+    const tab = window.desktopBridge
+      ? null
+      : window.open("about:blank", "_blank", "popup,width=520,height=720");
+    popup.current = tab;
+    setBlocked(!tab && !window.desktopBridge);
+    try {
+      const url = await google.onGoogleStart({ service: googleService, access: googleAccess });
+      if (new URL(url).origin !== "https://accounts.google.com") {
+        tab?.close();
+        setGoogleError(gt`Unable to open link.`);
+        return;
+      }
+      setGoogleAuthUrl(url);
+      if (tab) tab.location.replace(url);
+      else if (window.desktopBridge) await ensureLocalApi().shell.openExternal(url);
+    } catch (error) {
+      tab?.close();
+      setGoogleError(matterBotErrorMessage(error));
+    } finally {
+      setGoogleBusy(null);
+    }
+  };
+
+  const finishGoogle = async () => {
+    if (disabled || writing || paused || googleBusy !== null) return;
+    const parsed = parseGoogleCallbackInput(googleCallbackInput, googleAuthUrl);
+    if (!parsed) {
+      setGoogleError(gt`Paste the full redirect URL (or state and code parameters) from Google.`);
+      return;
+    }
+    setGoogleBusy("finish");
+    setGoogleError(null);
+    try {
+      const ok = await google.onGoogleFinish(parsed);
+      if (ok) {
+        setGoogleAuthUrl(null);
+        setGoogleCallbackInput("");
+        onComplete?.();
+      }
+    } catch (error) {
+      setGoogleError(matterBotErrorMessage(error));
+    }
+    setGoogleBusy(null);
+  };
+
+  return (
+    <div className="space-y-3">
+      {!service ? (
+        <fieldset className="space-y-4" disabled={googleBusy !== null || googleAuthUrl !== null}>
+          <div className="space-y-1.5">
+            <Label>{gt`Google service`}</Label>
+            <MatterSegmented<"gmail" | "calendar">
+              label={gt`Google service`}
+              value={googleService}
+              onChange={setGoogleService}
+              options={[
+                { value: "gmail", label: gt`Gmail` },
+                { value: "calendar", label: gt`Google Calendar` },
+              ]}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>{gt`Access level`}</Label>
+            <MatterSegmented<"read" | "write">
+              label={gt`Access level`}
+              value={googleAccess}
+              onChange={setGoogleAccess}
+              options={[
+                { value: "read", label: gt`Read only` },
+                { value: "write", label: gt`Read and write` },
+              ]}
+            />
+            <p className="text-xs text-muted-foreground">
+              {googleAccess === "read"
+                ? gt`Read-only tools run freely by default. Write tools won’t be attached.`
+                : gt`Read tools run freely by default. Sending mail or creating calendar events asks for approval first.`}
+            </p>
+          </div>
+        </fieldset>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {service ? (
+          <Select
+            value={googleAccess}
+            disabled={
+              disabled || paused || writing || googleBusy !== null || googleAuthUrl !== null
+            }
+            onValueChange={(next) => {
+              if (next) setGoogleAccess(next);
+            }}
+          >
+            <SelectTrigger size="sm" aria-label={gt`Access level`}>
+              <SelectValue>
+                {googleAccess === "read" ? gt`Read only` : gt`Read and write`}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              <SelectItem value="read">{gt`Read only`}</SelectItem>
+              <SelectItem value="write">{gt`Read and write`}</SelectItem>
+            </SelectPopup>
+          </Select>
+        ) : null}
+        <Button
+          size="sm"
+          disabled={disabled || writing || paused || googleBusy !== null}
+          onClick={() => void startGoogle()}
+        >
+          <ExternalLinkIcon />
+          {googleBusy === "start"
+            ? gt`Opening Google…`
+            : service === "calendar"
+              ? gt`Connect Google Calendar`
+              : gt`Sign in with Google`}
+        </Button>
+        {!googleAuthUrl ? children : null}
+        {googleAuthUrl ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled || writing || googleBusy !== null}
+            onClick={google.onReload}
+          >
+            {gt`I finished signing in`}
+          </Button>
+        ) : null}
+        {service && googleAuthUrl ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={!!googleBusy}
+            onClick={() => {
+              popup.current?.close();
+              setGoogleAuthUrl(null);
+              setGoogleError(null);
+              setGoogleCallbackInput("");
+            }}
+          >{gt`Cancel`}</Button>
+        ) : null}
+      </div>
+      {googleAuthUrl && blocked ? (
+        <a
+          className="text-sm underline"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={googleAuthUrl}
+        >{gt`Open Google`}</a>
+      ) : null}
+      {googleAuthUrl ? (
+        <details className="space-y-2 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">
+            {gt`Finish manually with callback URL (optional)`}
+          </summary>
+          <p className="text-xs text-muted-foreground">
+            {gt`If Google redirected to a page this device couldn’t reach, paste the full callback URL below to complete setup.`}
+          </p>
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label={gt`Finish manually with callback URL (optional)`}
+              value={googleCallbackInput}
+              placeholder="https://…/callback?state=…&code=…"
+              onChange={(event) => {
+                setGoogleError(null);
+                setGoogleCallbackInput(event.target.value);
+              }}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={
+                disabled || writing || paused || googleBusy !== null || !googleCallbackInput.trim()
+              }
+              onClick={() => void finishGoogle()}
+            >
+              {googleBusy === "finish" ? gt`Finishing…` : gt`Complete`}
+            </Button>
+          </div>
+        </details>
+      ) : null}
+      {googleError ? (
+        <p role="alert" className="text-xs text-destructive">
+          {googleError}
+        </p>
+      ) : null}
     </div>
   );
 }

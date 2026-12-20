@@ -2184,13 +2184,6 @@
   "12ef1c5f31c2209c": "Zapomnij",
   "12f9d264060c664a": "W wiadomościach",
   "12fd7c18c97b68b0": "Zastąp wyzwalacz",
-  "1305c251b35c6a7d": [
-    "Wstrzymany bot ",
-    ["name"],
-    " nie ma aktywnej sesji. Możesz skonfigurować Claude Code lub serwer MCP Gmaila na hoście ",
-    ["host"],
-    " bez wznawiania pracy bota."
-  ],
   "1305fde861fc0e53": ["Wersja ", ["older"], " → Wersja ", ["newer"]],
   "130b549f6c4075da": "Nie wybrano plików. Folder Dokumenty pozostanie tutaj.",
   "130b55a1410a8030": "Pula Simlock (alfa)",
@@ -3500,7 +3493,6 @@
   "1e2bc318e2c6a87e": "Co się stało",
   "1e3375e17e0b0704": "Wymagane",
   "1e37ead68eea295e": "Odrzucić niezapisane zmiany?",
-  "1e3a5e9b4be2a588": "Brak kont Gmail dla tego bota",
   "1e3cfab852f4e9e7": "Rozdział",
   "1e4788879f53d62c": "Mnożenie",
   "1e4799a24780496c": "Skopiuj link do promptu",
@@ -5397,13 +5389,6 @@
   "2ec3448d40aa5a90": "Nie można dodać projektu",
   "2ecc2a03a970aa21": "Nie udało się otworzyć pliku",
   "2ecca76dafee06b1": "Odczytywanie połączonych środowisk wykonawczych.",
-  "2ecd98b842454787": [
-    "Wybierz poziom dostępu bota ",
-    ["name"],
-    " do Gmaila na hoście ",
-    ["host"],
-    ". Wysłanie każdej wiadomości za pomocą tych narzędzi wymaga zgody. Aplikacje Executor mają osobne uprawnienia dostępu."
-  ],
   "2ece3bfdb5e94a01": "Poprzednia ramka",
   "2ece3d2e0fae668d": [
     "Nie udało się zaimportować z ",
@@ -5675,11 +5660,6 @@
     ["host"],
     ". Potrzebujesz uprawnień do zarządzania dostawcami i ustawieniami."
   ],
-  "9bd884c6e0e41656": [
-    "Na urządzeniu ",
-    ["host"],
-    " nie skonfigurowano jeszcze Google OAuth. Ustaw na nim dane klienta Google OAuth, aby połączyć się bezpośrednio z Gmail lub Google Calendar."
-  ],
   "1608c6664437c9cd": "Usługa Google",
   "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Poziom dostępu",
@@ -5688,6 +5668,7 @@
   "455b74ddb1db959e": "Narzędzia do odczytu domyślnie działają bez pytania o zgodę. Wysyłanie e-maili i tworzenie wydarzeń wymaga wcześniejszej zgody.",
   "8be8bc5a273de7c8": "Otwieranie Google…",
   "c9344fcc55b11374": "Logowanie zakończone",
+  "d66766389f1947ab": "Otwórz Google",
   "48562ec3dc94861e": "Dokończ ręcznie za pomocą zwrotnego adresu URL (opcjonalnie)",
   "a4f09d9c1db76d93": "Jeśli Google przekierowało Cię na stronę niedostępną na tym urządzeniu, wklej poniżej pełny zwrotny adres URL, aby dokończyć konfigurację.",
   "a9e031c872daac6b": "Kończenie…",
@@ -7915,7 +7896,6 @@
   "404bb2d5b20ef65e": "Odtwarzaj sygnały dźwiękowe w stylu Lilt przy uruchamianiu i zatrzymywaniu dyktowania oraz otwieraniu i zamykaniu Voice Mode.",
   "4050e5eae632fe5e": ["Nie było plików cookie do zaimportowania dla ", ["environment"], "."],
   "4051af9bdf152942": "Zapisz ikonę",
-  "405572d112e25e8a": "Kalendarz Google lub dowolny adres .ics.",
   "4066a6fa46581d96": "Ustawienia Claude wyłączają tryb automatyczny.",
   "40672ba298cf084b": ["Wznawianie sesji ", ["provider"]],
   "4067c2b276d30df2": "Wygląd domyślnej przeglądarki",
@@ -8579,11 +8559,6 @@
     "? Bot pozostanie wstrzymany. Jego czat, pamięć, artefakty i ustawienia zostaną zachowane. Zanim ręcznie wznowisz jego pracę, sprawdź uprawnienia, połączenia i rutyny."
   ],
   "452ab137789c5c8e": "Mieszane wewnętrzne cienie · kliknij, aby ujednolicić",
-  "452d801b149e39d7": [
-    "Użyj Claude Code lub serwera MCP Gmaila na hoście ",
-    ["host"],
-    " albo aktywnej sesji tego bota w Codex lub Claude Code."
-  ],
   "45309e4e87cd56db": "Łączenie ze środowiskiem",
   "4533c2667c3e567d": [
     "Odpowiedziano: ",
@@ -10920,7 +10895,6 @@
   "56f302c81ebf30d1": ["Wszystkie składniki (", ["count"], ")"],
   "56f4a07d3a111330": "Ponów",
   "56f4cf580fe3fccc": "Wyższa dokładność z dłuższym budżetem przetwarzania referencyjnego dla wybranych języków.",
-  "5702ebe06c4f631b": "Znajdź kalendarze",
   "5703a3b19899551e": "Jeszcze niegotowe. Dokończ krok powyżej.",
   "570979af44ad1b2d": "Wiadomość użytkownika",
   "570cc7f3230efa0a": "Największe",
@@ -11195,7 +11169,6 @@
   "5966626a3cd05f14": "Szczegóły użycia bez ceny",
   "5970e844f127f37f": "Usuń pobrane środowisko uruchomieniowe",
   "59761d631db4f3bb": "Clipboard API jest niedostępne podczas kopiowania ścieżki workspace.",
-  "59788ba45e2078fb": "Wyszukaj konta",
   "597e777d938cc3f1": "Wymagaj zatwierdzenia nowych urządzeń",
   "5980af7915ca477f": "Pod tą ścieżką nie znaleziono pliku modelu mowy.",
   "5984818f07f6decd": "Animacje przechwytywania",
@@ -13215,6 +13188,14 @@
   "6a3ad942ccef649c": "Nie udało się skopiować linku",
   "6a3e1703658aff72": "Nie można zainicjalizować libghostty-vt",
   "6a4199b4a6052f32": ["Nie udało się zmienić dostępu ", ["name"], " do kalendarza"],
+  "7e8ff33b21946624": "Znajdź konta MCP",
+  "e52a69b0834479bc": [
+    "Wybierz poziom dostępu bota ",
+    ["name"],
+    " do kalendarza na hoście ",
+    ["host"],
+    "."
+  ],
   "6a41d98fdecf2766": "Sprawdź narzędzia",
   "6a49813d2ae570a1": "Otwórz konfigurację dostawcy, aby zalogować się przez Google.",
   "6a566abbb26c0730": ["Ponawianie za ", ["delay"], "s."],
@@ -13455,7 +13436,6 @@
   "6b94d730384e9d1d": "Wczytywanie botów…",
   "6b9b6ebc5d641bc1": "Twój plan ChatGPT jest połączony",
   "6b9d2b7e175ebfa0": "Sprawdzanie przynależności do stacka…",
-  "6bacf69c9590d0ea": "Połącz Kalendarz Google przez Claude Code lub serwer MCP albo zasubskrybuj adres .ics dowolnego kalendarza.",
   "6bb2c8872392ed0c": "Identyfikator aplikacji",
   "6bb4f61dd7ada5b5": "Gotowe.",
   "6bbf019322d4310a": "Limit $0",
@@ -13938,11 +13918,6 @@
   "6f3a7b3922cc79e5": "Już poproszono",
   "6f4555929091e289": "Zabezpiecz klucz",
   "6f461f32fc870766": "Nie udało się przywrócić bota",
-  "6f463dae43d0b63a": [
-    "Połącz Kalendarz Google w Claude Code na ",
-    ["host"],
-    " albo włącz w Ustawienia → Narzędzia serwer MCP o nazwie google-calendar lub workspace-mcp. Musi on wyświetlać listę kalendarzy i ich wydarzeń."
-  ],
   "6f4b0e797341e214": "Konfiguracja w tle",
   "6f4cb98b3a822d5c": [
     [
@@ -14564,6 +14539,13 @@
   "7473d7e64ef5e2f7": "Środowisko usunięte",
   "747a2a601e144c99": "Model generowania tekstu",
   "747b682c19fb2b6f": ["Połącz się ponownie z hostem ", ["host"], ", aby zarządzać Gmailem."],
+  "33cd6bf58e99b4b0": [
+    "Wybierz poziom dostępu bota ",
+    ["name"],
+    " do Gmaila na hoście ",
+    ["host"],
+    "."
+  ],
   "74860643820a198d": "Niektóre ceny środowisk są niedostępne.",
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "74892f6cb1b355a4": "Użyj osobnego modelu przewodnika przeglądu",
@@ -16833,7 +16815,6 @@
   "86baff2955934c9e": "Brak zmian netto w tym zaznaczeniu.",
   "86bc915ddbd779df": "Szklana kropla Siri",
   "86bd633979624fdf": "Przywróć domyślne ustawienie opisu statusu AI na żywo",
-  "86be3a16ed5a3f1f": ["Brak kalendarzy na ", ["host"]],
   "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
   "86c2717cb88828fa": "Nadal nie można sprawdzić dostępu. Pomoc znajdziesz w sekcji Zaawansowane.",
   "86d681e02962bb29": "Prompt",
@@ -20536,11 +20517,6 @@
   "a46eb8c2a16b5d49": [["name"], " ", ["index"]],
   "a471f547dc7e37c5": "Pytaj mnie",
   "a4737907fab5726a": "Folder wątków bez projektu nie dotarł jeszcze na to urządzenie. Spróbuj ponownie.",
-  "a479491fb67d3308": [
-    "Aby sprawdzać pocztę według harmonogramu, połącz Gmaila z Claude Code na hoście ",
-    ["host"],
-    " lub zaloguj się do serwera MCP i włącz go dla wszystkich projektów. Użyj nazwy takiej jak gmail lub google-workspace i sprawdź, czy serwer udostępnia profil, wyszukiwanie wiadomości i odczyt wątków."
-  ],
   "a47b852425d1385a": "Scalone",
   "a480b18658a30b68": "Otwórz link",
   "a483f58c7ccd5f68": ["Sprawdzić teraz „", ["title"], "”?"],
@@ -24976,6 +24952,7 @@
   "c68cec0232ee1b47": "Układ",
   "c68e969fff89a16e": "To żądanie komputera zostało już obsłużone.",
   "c692c133fd042255": "Rozłącz",
+  "6e8a91e56fdb5773": "Dodaj na tym hoście dane logowania Google OAuth, aby włączyć logowanie jednym kliknięciem.",
   "c697fb7652f28276": "Brak pasujących zgłoszeń lub change requestów",
   "c6a62a801b7b9054": "Push na domyślną gałąź?",
   "c6ab5df45811c818": "Usuń",
@@ -29101,7 +29078,6 @@
     ]
   ],
   "e78e2b3c49707388": "Niepołączony",
-  "e78e784fecb5f403": "Dodaj kalendarz",
   "e78ee5c16aedcf94": "Włącz dodatek Matter Bots w Ustawieniach, aby otwierać tu swoje boty.",
   "e78f574e0e98f656": "Ukryj terminal",
   "e79128045796685d": "Panel boczny",
@@ -29583,13 +29559,6 @@
     ]
   ],
   "ead3fcfb887f845b": "Dodaj trasę",
-  "ead630c5380885d6": [
-    "Co ",
-    ["name"],
-    " widzi na ",
-    ["host"],
-    ". Wydarzenia są dodawane tylko po kliknięciu Dodaj."
-  ],
   "eae64567c6b7f98a": "Ten kontekst nie jest już dostępny. Usuń go albo załącz ponownie.",
   "eae67ee55f02ba4a": "Wycofano",
   "eaec676ec53e0213": "Cofnij reset",
@@ -31353,6 +31322,7 @@
     ["label"],
     " wygasła lub wymaga uwagi. Połącz się ponownie lub odśwież, aby sprawdzić stan."
   ],
+  "45e16e9fc695a39a": ["Google · ", ["access"]],
   "dbb1a788b84e0d01": [
     "Nie udało się zweryfikować zapisanych danych uwierzytelniających dla ",
     ["label"],

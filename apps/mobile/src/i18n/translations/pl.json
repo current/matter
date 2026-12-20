@@ -17352,21 +17352,8 @@
   "db5583e7b65c0fb2": [["host"], " · ", ["connector"]],
   "36b35031dc1efc3a": "Uprawnienia pozostałych botów się nie zmienią.",
   "c03d8b19f8fd7e64": "Zapisz ustawienia dostępu",
-  "b1f93c6f6780daac": "Wyszukaj konta",
-  "2b2cd8ebd0c16cea": [
-    "Sprawdź Claude Code i zgodne serwery MCP Gmaila na hoście ",
-    ["host"],
-    ". Aby sprawdzić sesję bota ",
-    ["name"],
-    " lub przyznać mu dostęp, wznów jego pracę."
-  ],
-  "e80d72aec08a398a": [
-    "Sprawdź Claude Code i zgodne serwery MCP Gmaila na hoście ",
-    ["host"],
-    " oraz aktywną sesję tego bota w Codex lub Claude Code."
-  ],
+  "b50e98e12edd448b": "Znajdź konta MCP",
   "a2c91c73814a5c77": ["Gmail na hoście ", ["host"]],
-  "a6e0aa9cd8e33c5b": "Aby sprawdzać pocztę według harmonogramu, użyj Claude Code na tym komputerze lub zaloguj się do serwera MCP włączonego dla wszystkich projektów w sekcji Ustawienia → Narzędzia. Serwery takie jak gmail czy google-workspace muszą udostępniać profil, wyszukiwanie wiadomości i odczyt wątków.",
   "6983a60f359d3911": "Wyszukiwanie kont…",
   "64cafa6612ec79f4": "Nie udało się sprawdzić kont Gmail",
   "02534ea2b00be235": ["Brak nowych kont dla bota ", ["name"]],
@@ -17422,7 +17409,7 @@
   "68a7906e8cce8cae": "Prośba z czatu. Połącz się poniżej z Google.",
   "d550756c487df5b7": "Prośba z czatu. Dodaj poniżej łącznik HTTP/API.",
   "04ae0e2a682b23c0": "Połącz z Google",
-  "136251f71bd41353": "Gmail lub Google Calendar przez OAuth",
+  "497c3192c604c9e4": "Gmail lub Kalendarz Google",
   "92b141afc3e903a5": "Na tym urządzeniu nie skonfigurowano Google OAuth",
   "4c2d453f12e7f274": "Dodaj łącznik HTTP/API",
   "e1732902ce4cba84": "REST, OpenAPI lub GraphQL z szyfrowanymi danymi uwierzytelniającymi",

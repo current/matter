@@ -16,7 +16,7 @@ import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
-import { HostToolsLink } from "./MatterBotConnectionSetup";
+import { GoogleAccounts, HostToolsLink } from "./MatterBotConnectionSetup";
 import { gmailChoices } from "./matterBotConnections.logic";
 import {
   gmailAccess,
@@ -279,22 +279,23 @@ function HostGmail({ config, environmentId, bot, host }: GmailProps & { host: st
     hostAccounts,
     bot.enabled ? bot.id : null,
   );
-  const find = (
-    <Button
-      size="xs"
-      variant="outline"
-      disabled={busy || picker !== null}
-      onClick={() => void discover()}
-    >
-      <T>Find accounts</T>
-    </Button>
-  );
   return (
     <SettingsSection
       title={gt`Gmail`}
-      headerAction={accounts.length > 0 && !legacy ? find : null}
-      description={gt`Choose ${{ name: bot.name }}'s Gmail access on ${{ host }}. Every send through these tools needs approval. Executor apps have separate access.`}
+      description={gt`Choose ${{ name: bot.name }}'s Gmail access on ${{ host }}.`}
     >
+      <GoogleAccounts service="gmail">
+        {state.data && !legacy ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={busy || picker !== null}
+            onClick={() => void discover()}
+          >
+            {gt`Find MCP accounts`}
+          </Button>
+        ) : null}
+      </GoogleAccounts>
       {legacy || !state.data ? (
         legacy || state.error ? (
           <SettingsRow
@@ -322,16 +323,6 @@ function HostGmail({ config, environmentId, bot, host }: GmailProps & { host: st
             control={<Spinner className="size-4" aria-label={gt`Loading Gmail accounts`} />}
           />
         )
-      ) : accounts.length === 0 ? (
-        <SettingsRow
-          title={gt`No Gmail accounts for this bot`}
-          description={
-            bot.enabled
-              ? gt`Use Claude Code or a Gmail MCP server on ${{ host }}, or this bot's running Codex or Claude Code session.`
-              : gt`While paused, ${{ name: bot.name }} has no live session. You can set up Claude Code or a Gmail MCP server on ${{ host }} without resuming it.`
-          }
-          control={find}
-        />
       ) : (
         accounts.map((account) => {
           const pending = saving?.email === account.email ? saving.access : null;
@@ -431,9 +422,6 @@ function HostGmail({ config, environmentId, bot, host }: GmailProps & { host: st
               ) : null}
             </>
           )}
-          {picker.phase !== "looking" ? (
-            <p>{gt`For scheduled checks, connect Gmail in Claude Code on ${{ host }} or enable a signed-in MCP server for all projects. Use a name like gmail or google-workspace and check that it offers a profile, message search and thread reading.`}</p>
-          ) : null}
           <div className="flex flex-wrap justify-end gap-2">
             {picker.phase !== "looking" ? (
               <>

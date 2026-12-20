@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ServerConfig } from "../../../config.ts";
 import * as Layer from "effect/Layer";
@@ -16,9 +17,20 @@ import * as Option from "effect/Option";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { vi } from "vite-plus/test";
-import { ServerSecretStore } from "../../../auth/ServerSecretStore.ts";
+import { AuthSessionId, type MatterBot } from "@t3tools/contracts";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import { HttpRouter } from "effect/http";
+import { EnvironmentAuth } from "../../../auth/EnvironmentAuth.ts";
+import { AddonConfigService } from "../../../bots/AddonConfigService.ts";
+import { ProviderSessionManagerV2 } from "../../../orchestration-v2/ProviderSessionManager.ts";
+import { ServerSettingsService } from "../../../serverSettings.ts";
+import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
+import { MatterBotStore } from "../MatterBotStore.ts";
+import { layer as routes } from "../connections/matterBotConnectionsHttp.ts";
+import { layer as secretsLayer, ServerSecretStore } from "../../../auth/ServerSecretStore.ts";
 import { decision, makeGate, makeRunProvenance } from "./botToolGate.ts";
-import { googleTools, googleCall, makeGoogle } from "./googleOAuthConnector.ts";
+import { GoogleConnector, googleTools, googleCall, makeGoogle } from "./googleOAuthConnector.ts";
 import { catalog, scopeTool, prefix } from "./lazyToolCatalog.ts";
 
 it("switches at 21 and resolves only an exact account inside the current grant", () => {
@@ -138,6 +150,7 @@ it.effect("binds PKCE to a bot, encrypts grants, refreshes once, and disconnects
         files.set(name, data);
       });
     const google = yield* makeGoogle.pipe(
+      Effect.provide(NodeServices.layer),
       Effect.provideService(ServerSecretStore, {
         get: (name) => Effect.sync(() => Option.fromUndefinedOr(files.get(name))),
         set: put,
@@ -185,6 +198,107 @@ it.effect("binds PKCE to a bot, encrypts grants, refreshes once, and disconnects
       vi.unstubAllGlobals();
     }
   }),
+);
+it.effect(
+  "uses private host credentials and completes only the pending bot’s Google redirect",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* ServerSecretStore;
+      const fs = yield* FileSystem.FileSystem;
+      const file = (yield* Path.Path).join(store.directory!, "matter-google-oauth.json");
+      yield* fs.writeFileString(
+        file,
+        JSON.stringify({ clientId: "client", clientSecret: "test-secret" }),
+      );
+      yield* fs.chmod(file, 0o644);
+      assert.isFalse((yield* makeGoogle).configured);
+      yield* fs.chmod(file, 0o600);
+      const google = yield* makeGoogle;
+      const connections = yield* MatterBotConnections;
+      const { handler, dispose } = HttpRouter.toWebHandler(
+        routes.pipe(
+          Layer.provide([
+            Layer.succeed(ServerSecretStore, store),
+            Layer.succeed(GoogleConnector, google),
+            Layer.succeed(MatterBotConnections, connections),
+            Layer.mock(MatterBotStore)({
+              get: (id) => Effect.succeed({ id, enabled: true } as MatterBot),
+            }),
+            Layer.mock(MatterBotCardService)({ settleConnect: () => Effect.void }),
+            Layer.mock(AddonConfigService)({ isEnabled: () => Effect.succeed(true) }),
+            Layer.mock(ServerSettingsService)({}),
+            Layer.mock(ProviderSessionManagerV2)({ isLive: () => Effect.succeed(false) }),
+          ]),
+          Layer.provideMerge(
+            Layer.mock(EnvironmentAuth)({
+              authenticateHttpRequest: () =>
+                Effect.succeed({
+                  sessionId: AuthSessionId.make("test"),
+                  subject: "test",
+                  method: "bearer-access-token" as const,
+                  scopes: ["orchestration:operate", "settings:write"],
+                }),
+            }),
+          ),
+        ),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(dispose));
+      const start = yield* Effect.promise(() =>
+        handler(
+          new Request("http://host.example/api/mattr/native-bots/scout/connections/google/start", {
+            method: "POST",
+            headers: {
+              host: "host.example",
+              "x-forwarded-proto": "https",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ service: "gmail", access: "read" }),
+          }),
+        ),
+      );
+      assert.equal(start.status, 200);
+      const { url } = yield* Effect.promise(() => start.json() as Promise<{ url: string }>);
+      const auth = new URL(url);
+      assert.equal(auth.searchParams.get("client_id"), "client");
+      assert.notInclude(url, "test-secret");
+      const redirect = auth.searchParams.get("redirect_uri");
+      assert.equal(redirect, "https://host.example/api/mattr/bots/google/oauth/callback");
+      const callback = (state: string) =>
+        Effect.promise(() =>
+          handler(new Request(redirect + "?state=" + state + "&code=private-code")),
+        );
+      using requests = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(
+          Response.json({ access_token: "token", refresh_token: "refresh", expires_in: 3600 }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({ email_verified: true, email: "ada@example.org", sub: "1" }),
+        );
+      assert.equal((yield* callback("unknown")).status, 400);
+      const state = auth.searchParams.get("state")!;
+      const result = yield* callback(state);
+      assert.equal(result.status, 200);
+      const html = yield* Effect.promise(() => result.text());
+      assert.include(html, "Connected to Matter");
+      assert.notInclude(html, "private-code");
+      assert.notInclude(html, state);
+      assert.equal(
+        (requests.mock.calls[0]?.[1]?.body as URLSearchParams).get("redirect_uri"),
+        redirect,
+      );
+      assert.equal((yield* connections.list("scout"))[0]?.server, "Google/gmail/ada@example.org/1");
+      assert.equal((yield* callback(state)).status, 400);
+      assert.equal(requests.mock.calls.length, 2);
+    }).pipe(
+      Effect.provide(Layer.merge(connectionLayer, secretsLayer)),
+      Effect.provide(NodeCrypto.layer),
+      Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+      Effect.provide(ServerConfig.layerTest(".", { prefix: "google-test-" })),
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provide(NodeServices.layer),
+    ),
 );
 it("sends Google calls only to the selected REST operations, without redirects", async () => {
   const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: "ok" }));

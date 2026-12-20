@@ -36,7 +36,15 @@ import {
   ShieldCheckIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
@@ -65,7 +73,7 @@ import {
   type ConnectionSetup,
   type ConnectionIntent,
 } from "./matterBotConnectionNavigation";
-import { ConnectionPicker, HostToolsLink } from "./MatterBotConnectionSetup";
+import { ConnectionPicker, GoogleConnections, HostToolsLink } from "./MatterBotConnectionSetup";
 import {
   connectionAccess,
   excludedOnWholeServer,
@@ -114,11 +122,12 @@ function usePerToolProviders() {
 }
 
 interface ConnectionProps {
+  children?: ReactNode;
   config: MatterApiConfig;
   bot: MatterBotWithActivity;
 }
 
-export function MatterBotConnections({ config, bot }: ConnectionProps) {
+export function MatterBotConnections({ config, bot, children }: ConnectionProps) {
   const gt = useGT();
   const primaryId = usePrimaryEnvironmentId();
   const { topic, environmentId: selected } = useSearch({ from: "/_chat/bots/matter/$botId" });
@@ -130,13 +139,16 @@ export function MatterBotConnections({ config, bot }: ConnectionProps) {
   const settings = useEnvironmentScope(id, AuthSettingsWriteScope);
   if (!host || host.connection.phase !== "connected" || !canRead) {
     return (
-      <SettingsSection title={gt`Connections`}>
-        <p className="mbc-note px-3 py-3 sm:px-4">
-          {host
-            ? gt`Connections are unavailable on ${{ host: host.label }}.`
-            : gt`Connections unavailable`}
-        </p>
-      </SettingsSection>
+      <>
+        <SettingsSection title={gt`Connections`}>
+          <p className="mbc-note px-3 py-3 sm:px-4">
+            {host
+              ? gt`Connections are unavailable on ${{ host: host.label }}.`
+              : gt`Connections unavailable`}
+          </p>
+        </SettingsSection>
+        {children}
+      </>
     );
   }
   return (
@@ -157,11 +169,14 @@ export function MatterBotConnections({ config, bot }: ConnectionProps) {
       settings={settings}
       topic={topic}
       environmentId={selected}
-    />
+    >
+      {children}
+    </HostConnections>
   );
 }
 
 export function HostConnections({
+  children,
   config,
   bot,
   host,
@@ -375,7 +390,7 @@ export function HostConnections({
     return true;
   };
   const remove = async (server: string) => {
-    const message = `${gt`Remove ${{ server }} from ${{ name }}?`}\n${gt`This removes the saved grant and tool rules. A running session may keep access until it finishes.`}`;
+    const message = `${gt`Remove ${{ server: describeBotConnection(server).label }} from ${{ name }}?`}\n${gt`This removes the saved grant and tool rules. A running session may keep access until it finishes.`}`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -497,7 +512,6 @@ export function HostConnections({
       disabled={!writable}
       writing={writing}
       paused={!bot.enabled}
-      googleConfigured={state?.googleConfigured === true}
       intent={state && canEdit ? picker : null}
       onPreview={
         state?.canPreviewTools && bot.enabled
@@ -514,13 +528,11 @@ export function HostConnections({
       perTool={perTool}
       unlistedAsk={unlistedAsk}
       onAdd={(server) => void add(server)}
-      onGoogleStart={googleStart}
-      onGoogleFinish={googleFinish}
       onInstallApi={installApi}
     />
   );
 
-  return (
+  const section = (
     <SettingsSection
       title={gt`Connections`}
       headerAction={empty || !canEdit ? undefined : addButtonFor(gt`Add`, "outline")}
@@ -662,6 +674,24 @@ export function HostConnections({
         </details>
       ) : null}
     </SettingsSection>
+  );
+  return (
+    <GoogleConnections
+      value={{
+        configured: state?.googleConfigured,
+        connections,
+        disabled: !writable,
+        paused: !bot.enabled,
+        writing,
+        onGoogleStart: googleStart,
+        onGoogleFinish: googleFinish,
+        onReload: () => setReloads((count) => count + 1),
+        onRemove: (server) => void remove(server),
+      }}
+    >
+      {section}
+      {children}
+    </GoogleConnections>
   );
 }
 

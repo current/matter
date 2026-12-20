@@ -2055,13 +2055,6 @@
   "12ef1c5f31c2209c": "Glöm",
   "12f9d264060c664a": "I meddelanden",
   "12fd7c18c97b68b0": "Ersätt utlösare",
-  "1305c251b35c6a7d": [
-    "Så länge ",
-    ["name"],
-    " är pausad finns det ingen aktiv session för botten. Du kan konfigurera Claude Code eller en MCP-server för Gmail på ",
-    ["host"],
-    " utan att återuppta botten."
-  ],
   "1305fde861fc0e53": ["Version ", ["older"], " → Version ", ["newer"]],
   "130b549f6c4075da": "Inga filer valda. Dokument blir kvar här.",
   "130b55a1410a8030": "Simlock-pool (alfa)",
@@ -3331,7 +3324,6 @@
   "1e2bc318e2c6a87e": "Vad som hände",
   "1e3375e17e0b0704": "Krävs",
   "1e37ead68eea295e": "Kasta osparade ändringar?",
-  "1e3a5e9b4be2a588": "Inga Gmail-konton för den här botten",
   "1e3cfab852f4e9e7": "Kapitel",
   "1e4788879f53d62c": "Multiplicera",
   "1e4799a24780496c": "Kopiera promptlänk",
@@ -5137,13 +5129,6 @@
   "2ec3448d40aa5a90": "Kan inte lägga till projekt",
   "2ecc2a03a970aa21": "Kunde inte öppna filen",
   "2ecca76dafee06b1": "Läser anslutna körmiljöer.",
-  "2ecd98b842454787": [
-    "Välj vilken åtkomst till Gmail som ",
-    ["name"],
-    " ska ha på ",
-    ["host"],
-    ". Varje meddelande som skickas via de här verktygen kräver godkännande. Executor-appar har separat åtkomst."
-  ],
   "2ece3bfdb5e94a01": "Föregående ram",
   "2ece3d2e0fae668d": [
     "Kunde inte importera från ",
@@ -5405,11 +5390,6 @@
     ["host"],
     ". Du behöver behörighet att hantera leverantörer och inställningar."
   ],
-  "9bd884c6e0e41656": [
-    "Google OAuth har ännu inte konfigurerats på ",
-    ["host"],
-    ". Ange klientuppgifterna för Google OAuth på värddatorn för att ansluta Gmail eller Google Calendar direkt."
-  ],
   "1608c6664437c9cd": "Google-tjänst",
   "71e5ad3449d0d518": "Google Calendar",
   "5bc262fa271c721b": "Åtkomstnivå",
@@ -5418,6 +5398,7 @@
   "455b74ddb1db959e": "Läsverktyg körs som standard utan att fråga. Att skicka e-post eller skapa kalenderhändelser kräver godkännande i förväg.",
   "8be8bc5a273de7c8": "Öppnar Google…",
   "c9344fcc55b11374": "Jag har loggat in",
+  "d66766389f1947ab": "Öppna Google",
   "48562ec3dc94861e": "Slutför manuellt med returadressen (valfritt)",
   "a4f09d9c1db76d93": "Om Google skickade dig till en sida som enheten inte kunde nå klistrar du in hela returadressen nedan för att slutföra konfigurationen.",
   "a9e031c872daac6b": "Slutför…",
@@ -7498,7 +7479,6 @@
   "404bb2d5b20ef65e": "Spela upp ljudsignaler i Lilt-stil när diktering startas eller stoppas och när röstläget öppnas eller stängs.",
   "4050e5eae632fe5e": ["Det fanns inga cookies att importera för ", ["environment"], "."],
   "4051af9bdf152942": "Spara ikon",
-  "405572d112e25e8a": "Google Kalender eller valfri .ics-adress.",
   "4066a6fa46581d96": "Claudes inställningar stänger av autoläget.",
   "40672ba298cf084b": ["Återupptar sessionen för ", ["provider"]],
   "4067c2b276d30df2": "Standardutseende för webbläsaren",
@@ -8108,11 +8088,6 @@
     "? Botten förblir pausad. Chatt, minne, artefakter och inställningar sparas. Granska behörigheter, anslutningar och rutiner innan du återupptar botten manuellt."
   ],
   "452ab137789c5c8e": "Blandade inre skuggor · klicka för att använda samma",
-  "452d801b149e39d7": [
-    "Använd Claude Code eller en MCP-server för Gmail på ",
-    ["host"],
-    ", eller bottens pågående session i Codex eller Claude Code."
-  ],
   "45309e4e87cd56db": "Ansluter till miljön",
   "4533c2667c3e567d": [
     "Besvarad: ",
@@ -10306,7 +10281,6 @@
   "56f302c81ebf30d1": ["Alla ", ["count"], " ingredienser"],
   "56f4a07d3a111330": "Försök igen",
   "56f4cf580fe3fccc": "Högre noggrannhet med längre bearbetningstid i referenstestet för dina valda språk.",
-  "5702ebe06c4f631b": "Hitta kalendrar",
   "5703a3b19899551e": "Inte klart än. Slutför steget ovan.",
   "570979af44ad1b2d": "Användarmeddelande",
   "570cc7f3230efa0a": "Största visas",
@@ -10580,7 +10554,6 @@
   "5966626a3cd05f14": "Detaljer om användning utan pris",
   "5970e844f127f37f": "Ta bort nedladdad körmiljö",
   "59761d631db4f3bb": "Urklipps-API:t är inte tillgängligt vid kopiering av arbetsytans sökväg.",
-  "59788ba45e2078fb": "Sök efter konton",
   "597e777d938cc3f1": "Kräv godkännande för nya enheter",
   "5980af7915ca477f": "Ingen talmodellfil hittades på den sökvägen.",
   "5984818f07f6decd": "Fångstanimeringar",
@@ -12481,6 +12454,14 @@
   "6a3ad942ccef649c": "Kunde inte kopiera länken",
   "6a3e1703658aff72": "Det gick inte att initiera libghostty-vt",
   "6a4199b4a6052f32": ["Det gick inte att ändra ", ["name"], "s kalenderåtkomst"],
+  "7e8ff33b21946624": "Sök efter MCP-konton",
+  "e52a69b0834479bc": [
+    "Välj vilken åtkomst ",
+    ["name"],
+    " ska ha till kalendern på ",
+    ["host"],
+    "."
+  ],
   "6a41d98fdecf2766": "Kontrollera verktyg",
   "6a49813d2ae570a1": "Öppna leverantörskonfigurationen för att logga in med Google.",
   "6a566abbb26c0730": ["Försöker igen om ", ["delay"], " s."],
@@ -12672,7 +12653,6 @@
   "6b94d730384e9d1d": "Läser in bottar…",
   "6b9b6ebc5d641bc1": "Ditt ChatGPT-abonnemang är anslutet",
   "6b9d2b7e175ebfa0": "Kontrollerar medlemskap i stacken…",
-  "6bacf69c9590d0ea": "Anslut Google Kalender via Claude Code eller en MCP-server, eller prenumerera på valfri kalenders .ics-adress.",
   "6bb2c8872392ed0c": "App-ID",
   "6bb4f61dd7ada5b5": "Allt klart.",
   "6bbf019322d4310a": "Tak på 0 $",
@@ -13136,11 +13116,6 @@
   "6f3a7b3922cc79e5": "Redan tillfrågad",
   "6f4555929091e289": "Skydda nyckel",
   "6f461f32fc870766": "Kunde inte återställa botten",
-  "6f463dae43d0b63a": [
-    "Anslut Google Kalender i Claude Code på ",
-    ["host"],
-    ", eller aktivera en MCP-server som heter google-calendar eller workspace-mcp under Inställningar → Verktyg. Den måste kunna lista dina kalendrar och deras händelser."
-  ],
   "6f4b0e797341e214": "Konfiguration i bakgrunden",
   "6f4cb98b3a822d5c": [
     [
@@ -13723,6 +13698,7 @@
   "7473d7e64ef5e2f7": "Miljön har tagits bort",
   "747a2a601e144c99": "Modell för textgenerering",
   "747b682c19fb2b6f": ["Återanslut till ", ["host"], " för att hantera Gmail."],
+  "33cd6bf58e99b4b0": ["Välj vilken åtkomst ", ["name"], " ska ha till Gmail på ", ["host"], "."],
   "74860643820a198d": "Vissa miljöpriser är inte tillgängliga.",
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "74892f6cb1b355a4": "Använd en separat modell för granskningsguider",
@@ -15871,7 +15847,6 @@
   "86baff2955934c9e": "Inga nettoändringar i den här markeringen.",
   "86bc915ddbd779df": "Siri-glasdroppe",
   "86bd633979624fdf": "Återställ AI-livestatusbeskrivning till standard",
-  "86be3a16ed5a3f1f": ["Inga kalendrar på ", ["host"]],
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
   "86c2717cb88828fa": "Kan fortfarande inte kontrollera åtkomsten. Se Avancerat för hjälp.",
   "86d681e02962bb29": "Prompt",
@@ -19387,11 +19362,6 @@
   "a46eb8c2a16b5d49": [["name"], " ", ["index"]],
   "a471f547dc7e37c5": "Fråga mig",
   "a4737907fab5726a": "Mappen för trådar utan projekt har inte nått den här enheten än. Försök igen.",
-  "a479491fb67d3308": [
-    "För schemalagda kontroller kan du ansluta Gmail i Claude Code på ",
-    ["host"],
-    " eller aktivera en MCP-server för alla projekt. Se till att du är inloggad på servern. Använd ett namn som gmail eller google-workspace och kontrollera att servern har stöd för profiler, meddelandesökning och läsning av trådar."
-  ],
   "a47b852425d1385a": "Mergad",
   "a480b18658a30b68": "Öppna länk",
   "a483f58c7ccd5f68": ["Kontrollera ”", ["title"], "” nu?"],
@@ -23456,6 +23426,7 @@
   "c68cec0232ee1b47": "Layout",
   "c68e969fff89a16e": "Den här datorbegäran har redan hanterats.",
   "c692c133fd042255": "Koppla från",
+  "6e8a91e56fdb5773": "Lägg till inloggningsuppgifter för Google OAuth på den här värden för att aktivera inloggning med ett klick.",
   "c697fb7652f28276": "Inga matchande ärenden eller ändringsbegäranden",
   "c6a62a801b7b9054": "Pusha till standardgrenen?",
   "c6ab5df45811c818": "Ta bort",
@@ -27354,7 +27325,6 @@
     ]
   ],
   "e78e2b3c49707388": "Inte ansluten",
-  "e78e784fecb5f403": "Lägg till en kalender",
   "e78ee5c16aedcf94": "Slå på tillägget Matter Bots i Inställningar för att öppna dina bottar här.",
   "e78f574e0e98f656": "Dölj terminal",
   "e79128045796685d": "Sidopanel",
@@ -27810,13 +27780,6 @@
     ]
   ],
   "ead3fcfb887f845b": "Lägg till rutt",
-  "ead630c5380885d6": [
-    "Vad ",
-    ["name"],
-    " kan se på ",
-    ["host"],
-    ". Händelser läggs bara till när du klickar på Lägg till."
-  ],
   "eae64567c6b7f98a": "Den här kontexten är inte längre tillgänglig. Ta bort den eller bifoga den igen.",
   "eae67ee55f02ba4a": "Återställd",
   "eaec676ec53e0213": "Ångra återställning",
@@ -29490,6 +29453,7 @@
     ["label"],
     " har gått ut eller behöver ses över. Anslut igen eller uppdatera för att kontrollera på nytt."
   ],
+  "45e16e9fc695a39a": ["Google · ", ["access"]],
   "dbb1a788b84e0d01": [
     "Det gick inte att verifiera de sparade inloggningsuppgifterna för ",
     ["label"],

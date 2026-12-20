@@ -3,6 +3,7 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   isHostManagedBotConnection,
+  parseGoogleBotConnection,
   type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionPreview,
@@ -22,8 +23,9 @@ import {
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, useEffect, useRef } from "react";
-import { Keyboard, Linking } from "react-native";
+import { AppState, Keyboard, Linking } from "react-native";
 
+import { useStableCallback } from "../../../../lib/useStableCallback";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
@@ -239,7 +241,7 @@ function ConnectionStack({
                     title={gt`Connect Google`}
                     subtitle={
                       state.googleConfigured
-                        ? gt`Gmail or Google Calendar via OAuth`
+                        ? gt`Gmail or Google Calendar`
                         : gt`Google OAuth isn’t configured on this machine`
                     }
                     icon={{ name: "envelope.fill", tile: MatterColors.blue }}
@@ -271,7 +273,33 @@ function ConnectionStack({
                   owner={owner}
                   name={bot.name}
                   paused={!bot.enabled}
-                />
+                >
+                  {state?.connections.map(({ server, tools, listError }) => {
+                    const google = parseGoogleBotConnection(server);
+                    if (google?.service !== "gmail") return null;
+                    return (
+                      <MRow
+                        key={server}
+                        title={google.email}
+                        subtitle={
+                          listError
+                            ? gt`Reconnect Google account`
+                            : tools.some((tool) => tool.readOnly === false)
+                              ? gt`Read & Write`
+                              : gt`Read Only`
+                        }
+                        onPress={() => stack.push("Server", { server })}
+                      />
+                    );
+                  })}
+                  {state?.googleConfigured && operate && bot.enabled ? (
+                    <MRow
+                      action
+                      title={gt`Sign In with Google`}
+                      onPress={() => stack.push("GoogleSetup", { service: "gmail" })}
+                    />
+                  ) : null}
+                </BotConnectionsGmail>
               ) : (
                 <MSection header={gt`Gmail`}>
                   <MRow
@@ -349,7 +377,7 @@ function ConnectionStack({
                   const ok = await finishGoogle(callback);
                   if (ok) stack.goBack();
                 }}
-                onReload={async (service) => {
+                onReload={async (service, automatic) => {
                   const result = await mcp.refresh();
                   if (!result.ok) return;
                   const updated = result.value.connections.some(
@@ -360,8 +388,9 @@ function ConnectionStack({
                           before.server === item.server && before.updatedAt === item.updatedAt,
                       ),
                   );
+                  if (!stack.isFocused()) return;
                   if (updated) stack.goBack();
-                  else
+                  else if (!automatic)
                     Dialog.alert(
                       gt`Couldn’t Finish Google Sign-In`,
                       gt`No new connection found. Finish signing in with Google and try again.`,
@@ -965,7 +994,10 @@ function GoogleSetupScreen({
   readonly initialService: "gmail" | "calendar";
   readonly busy: boolean;
   readonly onFinish: (callback: MatterBotGoogleCallback) => Promise<void>;
-  readonly onReload: (service: MatterBotGoogleGrant["service"]) => Promise<void>;
+  readonly onReload: (
+    service: MatterBotGoogleGrant["service"],
+    automatic?: boolean,
+  ) => Promise<void>;
 }) {
   const gt = useGT();
   const [service, setService] = useState<"gmail" | "calendar">(initialService);
@@ -973,6 +1005,16 @@ function GoogleSetupScreen({
   const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [callbackText, setCallbackText] = useState("");
   const [starting, setStarting] = useState(false);
+
+  const checkGoogle = useStableCallback(() => onReload(service, true));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Google completes in the phone’s browser while Matter is in the background.
+  useEffect(() => {
+    if (!authUrl) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void checkGoogle();
+    });
+    return () => subscription.remove();
+  }, [authUrl, checkGoogle]);
 
   const start = async () => {
     if (starting || busy) return;

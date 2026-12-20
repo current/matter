@@ -37,7 +37,7 @@ import {
 } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
-import { HostToolsLink } from "./MatterBotConnectionSetup";
+import { GoogleAccounts, HostToolsLink } from "./MatterBotConnectionSetup";
 import {
   CALENDAR_TARGET,
   calendarAccess,
@@ -236,7 +236,7 @@ function HostCalendar({ config, environmentId, bot, host }: CalendarProps & { ho
   const idle = busy === null && picker?.phase !== "looking";
 
   const actions = (
-    <span className="flex gap-2">
+    <>
       <Button
         size="xs"
         variant="outline"
@@ -251,21 +251,22 @@ function HostCalendar({ config, environmentId, bot, host }: CalendarProps & { ho
       </Button>
       <Button
         size="xs"
-        variant="outline"
+        variant="ghost"
         disabled={!idle || picker !== null}
         onClick={() => void discover()}
       >
-        <T>Find calendars</T>
+        {gt`Find MCP accounts`}
       </Button>
-    </span>
+    </>
   );
 
   return (
     <SettingsSection
       id={CALENDAR_TARGET}
       title={gt`Calendar`}
-      description={gt`What ${{ name: bot.name }} can see on ${{ host }}. Events are added only when you click Add.`}
+      description={gt`Choose ${{ name: bot.name }}'s calendar access on ${{ host }}.`}
     >
+      <GoogleAccounts service="calendar">{state.data && !legacy ? actions : null}</GoogleAccounts>
       {legacy || !state.data ? (
         legacy || state.error ? (
           <SettingsRow
@@ -289,73 +290,59 @@ function HostCalendar({ config, environmentId, bot, host }: CalendarProps & { ho
             control={<Spinner className="size-4" aria-label={gt`Loading calendars`} />}
           />
         )
-      ) : accounts.length === 0 ? (
-        <SettingsRow
-          title={gt`No calendars on ${{ host }}`}
-          description={gt`Connect Google Calendar through Claude Code or an MCP server, or subscribe to any calendar's .ics address.`}
-          control={actions}
-        />
       ) : (
-        [
-          ...accounts.map((account) => {
-            const access = calendarAccess(account, bot.id);
-            const pending = busy === `access:${account.id}`;
-            return (
-              <SettingsRow
-                key={account.id}
-                data-matter-bot-calendar={account.kind}
-                title={<span className="break-all">{account.label}</span>}
-                description={<span className="wrap-anywhere">{connectorText(gt, account)}</span>}
-                control={
-                  <span className="flex items-center gap-2">
-                    {pending ? <Spinner className="size-3" aria-hidden /> : null}
-                    <Select<MatterBotCalendarAccess | "remove">
-                      value={access}
-                      disabled={!idle}
-                      onValueChange={(next) => {
-                        if (next === "remove") setRemoving(account);
-                        else if (next && next !== access)
-                          void run(`access:${account.id}`, "access", () =>
-                            matterBotCalendarApi.setAccess(config, account.id, bot.id, next),
-                          );
-                      }}
+        accounts.map((account) => {
+          const access = calendarAccess(account, bot.id);
+          const pending = busy === `access:${account.id}`;
+          return (
+            <SettingsRow
+              key={account.id}
+              data-matter-bot-calendar={account.kind}
+              title={<span className="break-all">{account.label}</span>}
+              description={<span className="wrap-anywhere">{connectorText(gt, account)}</span>}
+              control={
+                <span className="flex items-center gap-2">
+                  {pending ? <Spinner className="size-3" aria-hidden /> : null}
+                  <Select<MatterBotCalendarAccess | "remove">
+                    value={access}
+                    disabled={!idle}
+                    onValueChange={(next) => {
+                      if (next === "remove") setRemoving(account);
+                      else if (next && next !== access)
+                        void run(`access:${account.id}`, "access", () =>
+                          matterBotCalendarApi.setAccess(config, account.id, bot.id, next),
+                        );
+                    }}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-32 shrink-0"
+                      aria-label={gt`${{ name: bot.name }}'s access to ${{ calendar: account.label }}`}
                     >
-                      <SelectTrigger
-                        size="sm"
-                        className="w-32 shrink-0"
-                        aria-label={gt`${{ name: bot.name }}'s access to ${{ calendar: account.label }}`}
-                      >
-                        <SelectValue>{copy[access].label}</SelectValue>
-                      </SelectTrigger>
-                      <SelectPopup alignItemWithTrigger={false} align="end" className="w-64">
-                        {calendarAccessLevels(account.maxMode).map((level) => (
-                          <SelectItem key={level} value={level}>
-                            <span className="flex flex-col py-0.5">
-                              <span>{copy[level].label}</span>
-                              <span className="text-xs text-muted-foreground">
-                                {copy[level].description}
-                              </span>
+                      <SelectValue>{copy[access].label}</SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup alignItemWithTrigger={false} align="end" className="w-64">
+                      {calendarAccessLevels(account.maxMode).map((level) => (
+                        <SelectItem key={level} value={level}>
+                          <span className="flex flex-col py-0.5">
+                            <span>{copy[level].label}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {copy[level].description}
                             </span>
-                          </SelectItem>
-                        ))}
-                        <SelectSeparator />
-                        <SelectItem value="remove">
-                          <span className="text-destructive-foreground">{gt`Remove calendar…`}</span>
+                          </span>
                         </SelectItem>
-                      </SelectPopup>
-                    </Select>
-                  </span>
-                }
-              />
-            );
-          }),
-          <SettingsRow
-            key="add"
-            title={gt`Add a calendar`}
-            description={gt`Google Calendar or any .ics address.`}
-            control={actions}
-          />,
-        ]
+                      ))}
+                      <SelectSeparator />
+                      <SelectItem value="remove">
+                        <span className="text-destructive-foreground">{gt`Remove calendar…`}</span>
+                      </SelectItem>
+                    </SelectPopup>
+                  </Select>
+                </span>
+              }
+            />
+          );
+        })
       )}
 
       {state.data && feed ? (
@@ -481,9 +468,6 @@ function HostCalendar({ config, environmentId, bot, host }: CalendarProps & { ho
               ) : null}
             </>
           )}
-          {picker.phase !== "looking" ? (
-            <p>{gt`Connect Google Calendar in Claude Code on ${{ host }}, or enable an MCP server named google-calendar or workspace-mcp in Settings → Tools. It must list your calendars and their events.`}</p>
-          ) : null}
           <div className="flex flex-wrap justify-end gap-2">
             {picker.phase !== "looking" ? (
               <>

@@ -434,9 +434,10 @@ export function MatterBotSettings({
             </SettingsSection>
           </div>
 
-          <MatterBotConnections config={config} bot={bot} />
-          <MatterBotGmailSection config={config} environmentId={environmentId} bot={bot} />
-          <MatterBotCalendarSection config={config} environmentId={environmentId} bot={bot} />
+          <MatterBotConnections config={config} bot={bot}>
+            <MatterBotGmailSection config={config} environmentId={environmentId} bot={bot} />
+            <MatterBotCalendarSection config={config} environmentId={environmentId} bot={bot} />
+          </MatterBotConnections>
           <MatterBotIMessageSection key={config.baseUrl + bot.id} config={config} id={bot.id} />
           {slackOn ? <MatterBotSlackSection config={config} bot={bot} /> : null}
           {telegramOn ? (

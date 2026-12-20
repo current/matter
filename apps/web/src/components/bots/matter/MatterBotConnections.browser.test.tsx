@@ -11,6 +11,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "../../../../test/render";
+import { GoogleAccounts } from "./MatterBotConnectionSetup";
 import { HostConnections } from "./MatterBotConnections";
 import { matterBotConnectionsApi as api } from "./matterBotConnectionsApi";
 import { Confirmation } from "./cards/ConfirmCard";
@@ -67,7 +68,7 @@ it("opens fresh service-specific reconnect forms and retires old health results 
   using _health = vi.spyOn(api, "health").mockResolvedValue({ ready: false });
   using _start = vi
     .spyOn(api, "googleStart")
-    .mockResolvedValue({ url: "https://example.com/?state=abc" });
+    .mockResolvedValue({ url: "https://accounts.google.com/o/oauth2/v2/auth?state=abc" });
   using _open = vi.spyOn(window, "open").mockReturnValue(null);
   using install = vi
     .spyOn(api, "installApi")
@@ -113,6 +114,36 @@ it("opens fresh service-specific reconnect forms and retires old health results 
     .not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Add", exact: true }).click();
   await expect.element(service("MCP servers")).toHaveAttribute("aria-checked", "true");
+});
+
+it("refreshes the selected Google service on browser return without accepting an unchanged grant", async () => {
+  using read = vi.spyOn(api, "state").mockResolvedValue(state);
+  using start = vi
+    .spyOn(api, "googleStart")
+    .mockResolvedValue({ url: "https://accounts.google.com/o/oauth2/v2/auth?state=abc" });
+  using _open = vi.spyOn(window, "open").mockReturnValue(null);
+  await using screen = await render(
+    <HostConnections host={host} operate settings bot={bot} config={config}>
+      <GoogleAccounts service="calendar" />
+    </HostConnections>,
+  );
+  await screen.getByRole("button", { name: "Connect Google Calendar" }).click();
+  expect(start).toHaveBeenCalledWith(config, bot.id, { service: "calendar", access: "read" });
+  const waiting = screen.getByRole("button", { name: "I finished signing in" });
+  await expect.element(waiting).toBeVisible();
+  window.dispatchEvent(new Event("focus"));
+  await expect.poll(() => read.mock.calls.length).toBe(2);
+  await expect.element(waiting).toBeEnabled();
+  read.mockResolvedValue({
+    ...state,
+    connections: [{ ...connections[0]!, updatedAt: "2026-12-20T00:00:00Z", listError: null }],
+  });
+  window.dispatchEvent(new Event("focus"));
+  await expect.element(waiting).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Google · Read only")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Disconnect ada@example.com" }))
+    .toBeVisible();
 });
 
 it("keeps operate-only devices out of setup and health checks", async () => {

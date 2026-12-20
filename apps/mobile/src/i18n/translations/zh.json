@@ -15014,21 +15014,8 @@
   "db5583e7b65c0fb2": [["host"], " · ", ["connector"]],
   "36b35031dc1efc3a": "其他机器人的权限不会改变。",
   "c03d8b19f8fd7e64": "保存访问权限",
-  "b1f93c6f6780daac": "查找账号",
-  "2b2cd8ebd0c16cea": [
-    "检查 ",
-    ["host"],
-    " 上的 Claude Code 和兼容的 Gmail MCP 服务器。要检查 ",
-    ["name"],
-    " 的会话或授予访问权限，请先恢复其运行。"
-  ],
-  "e80d72aec08a398a": [
-    "检查 ",
-    ["host"],
-    " 上的 Claude Code 和兼容的 Gmail MCP 服务器，以及此机器人正在运行的 Codex 或 Claude Code 会话。"
-  ],
+  "b50e98e12edd448b": "查找 MCP 账号",
   "a2c91c73814a5c77": [["host"], " 上的 Gmail"],
-  "a6e0aa9cd8e33c5b": "如需定时检查，请使用此机器上的 Claude Code，或使用已登录且在“设置 → 工具”中为所有项目启用的 MCP 服务器。gmail、google-workspace 等服务器必须支持获取账号资料、搜索邮件和读取邮件会话。",
   "6983a60f359d3911": "正在查找账号…",
   "64cafa6612ec79f4": "无法检查 Gmail 账号",
   "02534ea2b00be235": ["未找到可供 ", ["name"], " 使用的新账号"],
@@ -15080,7 +15067,7 @@
   "68a7906e8cce8cae": "聊天中请求连接 Google，请在下方操作。",
   "d550756c487df5b7": "聊天中请求添加 HTTP / API 连接器，请在下方操作。",
   "04ae0e2a682b23c0": "连接 Google",
-  "136251f71bd41353": "通过 OAuth 连接 Gmail 或 Google Calendar",
+  "497c3192c604c9e4": "Gmail 或 Google 日历",
   "92b141afc3e903a5": "此计算机尚未配置 Google OAuth",
   "4c2d453f12e7f274": "添加 HTTP / API 连接器",
   "e1732902ce4cba84": "凭据加密的 REST、OpenAPI 或 GraphQL 连接器",

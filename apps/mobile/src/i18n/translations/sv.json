@@ -16086,21 +16086,8 @@
   "db5583e7b65c0fb2": [["host"], " · ", ["connector"]],
   "36b35031dc1efc3a": "Övriga bottars behörigheter ändras inte.",
   "c03d8b19f8fd7e64": "Spara behörigheter",
-  "b1f93c6f6780daac": "Sök efter konton",
-  "2b2cd8ebd0c16cea": [
-    "Kontrollera Claude Code och kompatibla MCP-servrar för Gmail på ",
-    ["host"],
-    ". Återuppta ",
-    ["name"],
-    " för att kontrollera sessionen eller ge åtkomst."
-  ],
-  "e80d72aec08a398a": [
-    "Kontrollera Claude Code och kompatibla MCP-servrar för Gmail på ",
-    ["host"],
-    " samt bottens pågående session i Codex eller Claude Code."
-  ],
+  "b50e98e12edd448b": "Sök efter MCP-konton",
   "a2c91c73814a5c77": ["Gmail på ", ["host"]],
-  "a6e0aa9cd8e33c5b": "Använd Claude Code på den här datorn för schemalagda kontroller eller en MCP-server där du är inloggad och som är aktiverad för alla projekt under Inställningar → Verktyg. Servrar som gmail och google-workspace måste ha stöd för profiler, meddelandesökning och läsning av trådar.",
   "6983a60f359d3911": "Söker efter konton…",
   "64cafa6612ec79f4": "Kunde inte kontrollera Gmail-konton",
   "02534ea2b00be235": ["Inga nya konton för ", ["name"]],
@@ -16156,7 +16143,7 @@
   "68a7906e8cce8cae": "Begäran från chatten. Anslut Google nedan.",
   "d550756c487df5b7": "Begäran från chatten. Lägg till en HTTP/API-koppling nedan.",
   "04ae0e2a682b23c0": "Anslut Google",
-  "136251f71bd41353": "Gmail eller Google Calendar via OAuth",
+  "497c3192c604c9e4": "Gmail eller Google Kalender",
   "92b141afc3e903a5": "Google OAuth har inte konfigurerats på den här datorn",
   "4c2d453f12e7f274": "Lägg till HTTP/API-koppling",
   "e1732902ce4cba84": "REST, OpenAPI eller GraphQL med krypterade inloggningsuppgifter",

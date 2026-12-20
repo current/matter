@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { botGmail, type ConnectionOwner, type GmailMode } from "../api/matterBotConnections";
@@ -63,6 +63,7 @@ function sourceText(
 }
 
 export function BotConnectionsGmail(props: {
+  readonly children: ReactNode;
   readonly owner: ConnectionOwner;
   readonly gmail: ReturnType<typeof useBotGmail>;
   readonly name: string;
@@ -114,6 +115,7 @@ export function BotConnectionsGmail(props: {
               : undefined
           }
         >
+          {props.children}
           {gmail.value.map(({ email, connector, sessionOnly, maxMode, mode, modes }) => {
             if (!connector)
               return (
@@ -163,12 +165,7 @@ export function BotConnectionsGmail(props: {
           {!picker ? (
             <MRow
               action
-              title={gt`Find Accounts`}
-              subtitle={
-                paused
-                  ? gt`Check Claude Code and compatible Gmail MCP servers on ${{ host }}. Resume ${{ name }} to check its session or grant access.`
-                  : gt`Check Claude Code and compatible Gmail MCP servers on ${{ host }}, plus this bot’s running Codex or Claude Code session.`
-              }
+              title={gt`Find MCP Accounts`}
               accessory={gmail.busy ? "spinner" : "none"}
               disabled={gmail.busy}
               onPress={() => void discover()}
@@ -177,14 +174,7 @@ export function BotConnectionsGmail(props: {
         </MSection>
       ) : null}
       {picker ? (
-        <MSection
-          header={gt`Gmail on ${{ host }}`}
-          footer={
-            picker.phase !== "looking"
-              ? gt`For scheduled checks, use Claude Code on this machine or a signed-in MCP server enabled for all projects in Settings → Tools. Servers such as gmail or google-workspace must offer a profile, message search and thread reading.`
-              : undefined
-          }
-        >
+        <MSection header={gt`Gmail on ${{ host }}`}>
           {picker.phase === "looking" ? (
             <MRow title={gt`Looking for Accounts…`} accessory="spinner" />
           ) : null}

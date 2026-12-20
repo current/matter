@@ -2,6 +2,9 @@
 import * as NodeCrypto from "node:crypto";
 import type { MatterBotGoogleGrant, MatterBotConnectionTool } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import { ServerSecretStore } from "../../../auth/ServerSecretStore.ts";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
@@ -164,15 +167,46 @@ const decodeMessages = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]+$/)) })),
 );
 export const googlePrefix = "Google/";
+export const googleCallbackPath = "/api/mattr/bots/google/oauth/callback";
+const decodeCredentials = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      clientId: Schema.String,
+      clientSecret: Schema.String,
+      redirectUri: Schema.optional(Schema.String),
+    }),
+  ),
+);
+const localCredentials = Effect.gen(function* () {
+  const { directory } = yield* ServerSecretStore;
+  if (!directory) return;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(directory, "matter-google-oauth.json");
+  const info = yield* fs.stat(file);
+  if (info.type !== "File" || (info.mode & 0o777) !== 0o600) return;
+  return yield* decodeCredentials(yield* fs.readFileString(file));
+}).pipe(Effect.orElseSucceed(() => undefined));
+
 export const makeGoogle = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
-  const client_id = env.MATTER_GOOGLE_CLIENT_ID ?? "",
-    client_secret = env.MATTER_GOOGLE_CLIENT_SECRET ?? "",
-    redirect_uri = env.MATTER_GOOGLE_REDIRECT_URI ?? "";
-  const configured = Boolean(client_id && client_secret && redirect_uri);
+  const id = env.MATTER_GOOGLE_CLIENT_ID?.trim();
+  const secret = env.MATTER_GOOGLE_CLIENT_SECRET?.trim();
+  const uri = env.MATTER_GOOGLE_REDIRECT_URI?.trim();
+  const local = id && secret && uri ? undefined : yield* localCredentials;
+  const client_id = id && secret ? id : (local?.clientId.trim() ?? "");
+  const client_secret = id && secret ? secret : (local?.clientSecret.trim() ?? "");
+  const redirect = uri || local?.redirectUri?.trim();
+  const configured = Boolean(client_id && client_secret);
   const pending = new Map<
     string,
-    { bot: string; grant: MatterBotGoogleGrant; verifier: string; until: number }
+    {
+      bot: string;
+      grant: MatterBotGoogleGrant;
+      verifier: string;
+      redirectUri: string;
+      until: number;
+    }
   >();
   const lock = yield* Semaphore.make(1);
   const { save, read, file, remove } = yield* vault;
@@ -222,15 +256,26 @@ export const makeGoogle = Effect.gen(function* () {
     owner: (state: string) => pending.get(state)?.bot,
     access,
     disconnect: (bot: string, server: string) => lock.withPermits(1)(remove(file(bot, server))),
-    start: Effect.fn("Google.start")(function* (bot: string, grant: MatterBotGoogleGrant) {
+    start: Effect.fn("Google.start")(function* (
+      bot: string,
+      grant: MatterBotGoogleGrant,
+      origin?: string,
+    ) {
+      const redirect_uri = redirect || (origin && origin + googleCallbackPath);
+      if (!configured || !redirect_uri) return yield* Effect.fail(bad());
       for (const [id, p] of pending)
-        if (p.until < (yield* Clock.currentTimeMillis) || p.bot === bot) pending.delete(id);
+        if (
+          p.until < (yield* Clock.currentTimeMillis) ||
+          (p.bot === bot && p.grant.service === grant.service)
+        )
+          pending.delete(id);
       const verifier = random(),
         state = random();
       pending.set(state, {
         bot,
         grant,
         verifier,
+        redirectUri: redirect_uri,
         until: (yield* Clock.currentTimeMillis) + 600000,
       });
       const scope =
@@ -261,7 +306,7 @@ export const makeGoogle = Effect.gen(function* () {
       pending.delete(state);
       const token = yield* exchange({
         code,
-        redirect_uri,
+        redirect_uri: p.redirectUri,
         grant_type: "authorization_code",
         code_verifier: p.verifier,
       });

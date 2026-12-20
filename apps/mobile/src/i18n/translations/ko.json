@@ -15372,19 +15372,8 @@
   "db5583e7b65c0fb2": [["host"], " · ", ["connector"]],
   "36b35031dc1efc3a": "다른 봇의 권한은 그대로 유지됩니다.",
   "c03d8b19f8fd7e64": "접근 권한 저장",
-  "b1f93c6f6780daac": "계정 찾기",
-  "2b2cd8ebd0c16cea": [
-    ["host"],
-    "에서 Claude Code 및 호환되는 Gmail MCP 서버를 확인합니다. ",
-    ["name"],
-    "의 세션을 확인하거나 접근 권한을 부여하려면 봇을 재개하세요."
-  ],
-  "e80d72aec08a398a": [
-    ["host"],
-    "에서 Claude Code 및 호환되는 Gmail MCP 서버를 확인합니다. 이 봇에서 실행 중인 Codex 또는 Claude Code 세션도 확인합니다."
-  ],
+  "b50e98e12edd448b": "MCP 계정 찾기",
   "a2c91c73814a5c77": [["host"], "의 Gmail"],
-  "a6e0aa9cd8e33c5b": "예약 확인을 사용하려면 이 머신의 Claude Code를 사용하거나 설정 → 도구에서 로그인한 MCP 서버를 모든 프로젝트에 활성화하세요. gmail이나 google-workspace 같은 서버는 프로필 조회, 메시지 검색, 스레드 읽기를 지원해야 합니다.",
   "6983a60f359d3911": "계정 찾는 중…",
   "64cafa6612ec79f4": "Gmail 계정을 확인하지 못했습니다",
   "02534ea2b00be235": [["name"], "에 추가할 새 계정이 없습니다"],
@@ -15440,7 +15429,7 @@
   "68a7906e8cce8cae": "채팅에서 요청했습니다. 아래에서 Google을 연결하세요.",
   "d550756c487df5b7": "채팅에서 요청했습니다. 아래에서 HTTP / API 커넥터를 추가하세요.",
   "04ae0e2a682b23c0": "Google 연결",
-  "136251f71bd41353": "OAuth로 Gmail 또는 Google Calendar 연결",
+  "497c3192c604c9e4": "Gmail 또는 Google 캘린더",
   "92b141afc3e903a5": "이 컴퓨터에 Google OAuth가 설정되지 않았습니다",
   "4c2d453f12e7f274": "HTTP / API 커넥터 추가",
   "e1732902ce4cba84": "암호화된 인증 정보로 REST, OpenAPI 또는 GraphQL 사용",

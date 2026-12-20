@@ -16233,21 +16233,8 @@
   "db5583e7b65c0fb2": [["host"], " · ", ["connector"]],
   "36b35031dc1efc3a": "Los permisos de los demás bots no cambian.",
   "c03d8b19f8fd7e64": "Guardar permisos",
-  "b1f93c6f6780daac": "Buscar cuentas",
-  "2b2cd8ebd0c16cea": [
-    "Comprueba Claude Code y los servidores MCP compatibles con Gmail en ",
-    ["host"],
-    ". Reactiva a ",
-    ["name"],
-    " para comprobar su sesión o concederle acceso."
-  ],
-  "e80d72aec08a398a": [
-    "Comprueba Claude Code y los servidores MCP compatibles con Gmail en ",
-    ["host"],
-    ", además de la sesión activa de Codex o Claude Code de este bot."
-  ],
+  "b50e98e12edd448b": "Buscar cuentas MCP",
   "a2c91c73814a5c77": ["Gmail en ", ["host"]],
-  "a6e0aa9cd8e33c5b": "Para las comprobaciones programadas, usa Claude Code en esta máquina o un servidor MCP con sesión iniciada y habilitado para todos los proyectos en Ajustes → Herramientas. Los servidores como gmail o google-workspace deben permitir consultar el perfil, buscar mensajes y leer hilos.",
   "6983a60f359d3911": "Buscando cuentas…",
   "64cafa6612ec79f4": "No se pudieron comprobar las cuentas de Gmail",
   "02534ea2b00be235": ["No hay cuentas nuevas para ", ["name"]],
@@ -16303,7 +16290,7 @@
   "68a7906e8cce8cae": "El chat solicita que conectes Google aquí abajo.",
   "d550756c487df5b7": "El chat solicita que añadas un conector HTTP/API aquí abajo.",
   "04ae0e2a682b23c0": "Conectar Google",
-  "136251f71bd41353": "Gmail o Google Calendar mediante OAuth",
+  "497c3192c604c9e4": "Gmail o Google Calendar",
   "92b141afc3e903a5": "Google OAuth no está configurado en este equipo",
   "4c2d453f12e7f274": "Añadir conector HTTP/API",
   "e1732902ce4cba84": "REST, OpenAPI o GraphQL con credenciales cifradas",
