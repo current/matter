@@ -7,7 +7,7 @@ import * as Cards from "../cards/MatterBotCardService.ts";
 import * as Calendar from "./MatterBotCalendarService.ts";
 
 /** What a proposed event's Add does: it names the calendar; the card holds the event. */
-export const CALENDAR_ADD_EFFECT = "calendar_add";
+const CALENDAR_ADD_EFFECT = "calendar_add";
 const AddInput = Schema.Struct({ calendarId: Schema.String });
 const decode = Schema.decodeUnknownEffect(AddInput);
 /** Read back by the card service's Add for the card's result. */

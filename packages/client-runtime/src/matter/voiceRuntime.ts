@@ -208,12 +208,6 @@ export type VoiceRuntimeEvent = (
 export const VOICE_IDLE_END_MS = 10 * 60_000;
 /** How long Thinking shows after your words before the runtime confirms it. */
 export const VOICE_ANSWER_SETTLE_MS = 1_500;
-/** Server lease window for seamless v2 reconnection after transient socket loss. */
-export const VOICE_RECONNECT_LEASE_MS = 30_000;
-/** Maximum unacknowledged mic audio held in memory across a disconnect. */
-export const VOICE_MAX_UNACKED_MIC_MS = 8_000;
-/** Echo tail gated after playback ends in take-turns mode. */
-export const VOICE_ECHO_TAIL_MS = 600;
 const MAX_TURNS = 40;
 const MAX_WORK_ITEMS = 32;
 
@@ -243,7 +237,7 @@ export function resolveEffectiveVoiceMode(input: {
   return "live";
 }
 
-export function isVoiceWorkTerminal(status: VoiceWorkStatus): boolean {
+function isVoiceWorkTerminal(status: VoiceWorkStatus): boolean {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
 

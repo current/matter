@@ -287,6 +287,7 @@ interface TestProviderRuntimeState {
   readonly closeCount: number;
   readonly interruptCount: number;
   readonly resumeCount: number;
+  readonly prewarmCount: number;
   readonly unloadedNativeThreadIds: ReadonlyArray<string>;
   readonly eventQueues: ReadonlyMap<
     string,
@@ -299,6 +300,7 @@ const emptyState: TestProviderRuntimeState = {
   closeCount: 0,
   interruptCount: 0,
   resumeCount: 0,
+  prewarmCount: 0,
   unloadedNativeThreadIds: [],
   eventQueues: new Map(),
 };
@@ -614,6 +616,11 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
               ),
               Effect.as(threadInput.providerThread),
             ),
+          prewarmThread: () =>
+            Ref.update(state, (current) => ({
+              ...current,
+              prewarmCount: current.prewarmCount + 1,
+            })),
           startTurn: () => options.startTurn ?? Effect.void,
           resumeTurn: () => options.startTurn ?? Effect.void,
           compactThread: () => options.startTurn ?? Effect.void,
@@ -1793,12 +1800,37 @@ it.effect(
             providerInstanceId: modelSelection.instanceId,
             threadId,
           });
-          yield* eventSink.write({
-            events: [
-              yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
-            ],
-          });
-          yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+          const now = yield* DateTime.now;
+          const created = yield* makeThreadCreatedEvent({ idAllocator, threadId, now });
+          yield* eventSink.write({ events: [created] });
+          const input = { threadId, providerSessionId, modelSelection, runtimePolicy };
+          if (index === 0) {
+            const runtime = yield* manager.openForPrewarm(input);
+            assert.isDefined(runtime);
+            const providerThread = makeProviderThread({
+              idAllocator,
+              threadId,
+              providerSessionId,
+              now,
+            });
+            const prewarm = runtime!.prewarmThread!({
+              ...input,
+              appThread: created.payload,
+              providerThread,
+              providerTurnOrdinal: 2,
+            });
+            yield* prewarm;
+            // A delayed prewarm must neither run during the turn nor undo its grace after it ends.
+            yield* manager.holdForTurnStart(
+              { providerSessionId, providerThreadId: providerThread.id, runOrdinal: 1 },
+              prewarm,
+            );
+            yield* prewarm;
+            assert.equal((yield* Ref.get(state)).prewarmCount, 1);
+          } else {
+            yield* manager.open(input);
+            if (index === 1) assert.isUndefined(yield* manager.openForPrewarm(input));
+          }
           providerSessionIds.push(providerSessionId);
           yield* TestClock.adjust("1 second");
         }

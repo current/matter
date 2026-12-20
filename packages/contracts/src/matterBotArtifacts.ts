@@ -7,7 +7,7 @@ export const MATTER_BOT_MAX_ARTIFACT_VERSIONS = 1024;
 
 const title = TrimmedNonEmptyString.check(Schema.isMaxLength(160));
 const kind = Schema.Literals(["doc", "html", "react"]);
-export const MATTER_ARTIFACT_MAX_BYTES = 256 * 1024;
+const MATTER_ARTIFACT_MAX_BYTES = 256 * 1024;
 const encoder = new TextEncoder();
 export function exceedsMatterArtifactLimit(value: string) {
   return (

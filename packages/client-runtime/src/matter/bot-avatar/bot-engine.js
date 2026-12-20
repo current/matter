@@ -781,8 +781,7 @@ function dI() {
     },
   };
 }
-var fI = [`spin`, `bounce`, `nod`],
-  pI = 0.9,
+var pI = 0.9,
   mI = 0.4,
   hI = 0.62,
   gI = 0.3,
@@ -13230,14 +13229,8 @@ export {
   d$ as createBotMark,
   t$ as shapeToBody,
   r$ as makeAppearance,
-  KX as fillScale,
   OI as pointerToGaze,
   xL as createBotSim,
   KQ as renderFrame,
-  XQ as patchSvg,
-  mF as BODIES,
-  _F as EXPRESSIONS,
-  fI as POKES,
-  kI as MORPH_MAP,
 };
 export { pZ as createStatePlayer };

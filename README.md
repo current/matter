@@ -97,7 +97,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 - **new messages scroll to top** — short exchanges stay together. after a long reply, your next message rises into view with room for the answer below.
 - **thread recap** — a short goal, done so far, where it stands and next for any long chat, made only when you ask and copyable for hand-offs.
 - **no surprise archiving** — a merged pull request no longer archives its thread. the open thread asks instead.
-- **streaming text and ai status** — pick how replies arrive (instant, blur reveal, soft fade, rise, smooth pace, ink, line settle, phrase) and let the working row name what the agent is doing.
+- **streaming text and ai status** — pick how replies arrive (instant, blur reveal, soft fade, rise, smooth pace, ink, line settle, phrase, rareui) and let the working row name what the agent is doing.
 
 ### make it yours
 

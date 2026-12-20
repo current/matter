@@ -97,9 +97,7 @@ export type BotConnectorHostContract = Pick<
  * Host-managed connector execution routes MCP, Google, and HTTP/API tools through Matter's
  * host connector runtime with per-tool enforcement, including for Pi and Muse Code.
  */
-export function hasHostManagedConnectors(
-  contract: BotConnectorHostContract | null | undefined,
-): boolean {
+function hasHostManagedConnectors(contract: BotConnectorHostContract | null | undefined): boolean {
   if (contract?.hostManagedConnectors === false) return false;
   if (
     contract?.hostManagedConnectors === true ||

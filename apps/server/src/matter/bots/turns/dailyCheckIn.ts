@@ -15,7 +15,7 @@ import { dispatchHiddenBotTurn } from "./hiddenTurns.ts";
 const truncatePlainText = (text: string, max: number) => text.slice(0, max).toWellFormed();
 
 const MAX_NOTES_CHARS = 220;
-export function initiativePrompt(bot: {
+function initiativePrompt(bot: {
   scratchpadItems: Array<{ title: string; notes: string }>;
 }): string {
   const items = bot.scratchpadItems.length

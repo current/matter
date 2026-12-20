@@ -87,7 +87,7 @@ const tools: readonly [RegExp, keyof typeof verbs][] = [
   [/wait|approval|user.input|form/, "waiting"],
   [/mcp|oauth|plugin|connect/, "connecting"],
 ];
-export function toolVerb(tool: string) {
+function toolVerb(tool: string) {
   const name = tool.toLowerCase().replaceAll("_", "-");
   if (Object.hasOwn(verbs, name)) return name as keyof typeof verbs;
   return tools.find(([pattern]) => pattern.test(name))?.[1] ?? "working";

@@ -45,7 +45,7 @@ export function artifactShareUrlForSlug(
     : `${new URL(origin).origin}/a/${slug}`;
 }
 
-export function isValidArtifactSharePath(path: string, slug?: string): boolean {
+function isValidArtifactSharePath(path: string, slug?: string): boolean {
   return slug ? path === `/a/${slug}` : TOKEN_SHARE_PATH.test(path);
 }
 

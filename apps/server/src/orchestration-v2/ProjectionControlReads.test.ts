@@ -357,6 +357,7 @@ it.effect("controls and replies read only their exact durable targets", () =>
         shutdown: Effect.void,
         checkCompatible: () => Effect.void,
         open: () => Effect.die("Unexpected open in ProjectionControlReads"),
+        openForPrewarm: () => Effect.undefined,
         get: () => Effect.succeedSome(controlSession),
         isLive: () => Effect.succeed(true),
         close: () => Effect.void,

@@ -97,11 +97,9 @@ const make = Effect.gen(function* () {
       },
     });
     if (plan.kind === "skip") return;
-    // Another request may have opened the session during the cold checks.
-    if (yield* providerSessions.isLive(plan.providerSessionId)) return;
     const thread = { ...records.thread, interactionMode: plan.interactionMode };
     const policy = yield* runtimePolicy.resolve({ thread, modelSelection: plan.modelSelection });
-    const session = yield* providerSessions.open({
+    const session = yield* providerSessions.openForPrewarm({
       threadId,
       providerSessionId: plan.providerSessionId,
       modelSelection: plan.modelSelection,
@@ -118,7 +116,7 @@ const make = Effect.gen(function* () {
               plan.providerThread.nativeMetadata.itemIdentityVersion,
           }),
     });
-    if (session.prewarmThread === undefined) return;
+    if (session?.prewarmThread === undefined) return;
     const loaded = yield* session.resumeThread({
       providerThread: plan.providerThread,
       threadId,

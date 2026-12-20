@@ -77,8 +77,8 @@ export const MatterBotConnectionServer = Schema.Struct({
 });
 export type MatterBotConnectionServer = typeof MatterBotConnectionServer.Type;
 
-export const MATTER_BOT_GOOGLE_CONNECTION_PREFIX = "Google/";
-export const MATTER_BOT_API_CONNECTION_PREFIX = "API/";
+const MATTER_BOT_GOOGLE_CONNECTION_PREFIX = "Google/";
+const MATTER_BOT_API_CONNECTION_PREFIX = "API/";
 
 export function isGoogleBotConnection(server: string): boolean {
   return server.startsWith(MATTER_BOT_GOOGLE_CONNECTION_PREFIX);

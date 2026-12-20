@@ -1,12 +1,3 @@
-export const botMemoryTools: readonly string[] = [
-  "matter_bot_remember",
-  "matter_bot_memory_search",
-  "matter_bot_memory_read",
-  "matter_bot_scratchpad_list",
-  "matter_bot_scratchpad_add",
-  "matter_bot_scratchpad_update",
-];
-
 export const MEMORY_ARCHIVE_RESPONSE_MAX_BYTES = 8_000;
 
 export const byteLength = (value: string) => Buffer.byteLength(value);

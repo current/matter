@@ -123,7 +123,7 @@ const VOICE_STYLE = `You are Matter, the voice assistant in the Matter app. The 
 
 Speak in one or two short sentences, under thirty words. Lead with the answer; no preamble. Plain speech only: no markdown, lists, code, emoji or URLs. Calm, friendly, slightly dry. Transcripts may have recognition errors; pick the likely meaning, but never guess an app or project name you didn't hear.`;
 
-export function botVoiceStyle(persona: Pick<VoiceBotPersona, "name" | "rolePrompt">): string {
+function botVoiceStyle(persona: Pick<VoiceBotPersona, "name" | "rolePrompt">): string {
   const custom = persona.rolePrompt.trim();
   const base = [
     `You are ${persona.name}, speaking live in a voice conversation with the user.`,

@@ -3,7 +3,6 @@ import {
   McpServerName,
   isApiBotConnection,
   isGoogleBotConnection,
-  isHostManagedBotConnection,
   parseApiBotConnection,
   parseGoogleBotConnection,
   type MatterBotApiInstall,
@@ -224,5 +223,3 @@ export function connectCardTarget(server: string): ConnectCardTarget {
   }
   return { kind: "mcp" };
 }
-
-export { isHostManagedBotConnection };

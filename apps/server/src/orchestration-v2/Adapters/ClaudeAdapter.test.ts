@@ -598,15 +598,20 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     ["--permission-mode acceptEdits", "acceptEdits"],
     ["--dangerously-skip-permissions", "bypassPermissions"],
   ])("folds %s into the SDK permission mode", (launchArgs, expected) => {
-    const options = ClaudeAdapter.makeClaudeQueryOptions({
+    const input = {
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,
       nativeThreadId: "native-permission-override",
       resume: false,
       cwd: "/workspace",
-      permissionMode: "default",
+      permissionMode: "default" as const,
       settings: { ...AUTO_COMPACT_CLAUDE_SETTINGS, launchArgs },
-    });
+    };
+    const options = ClaudeAdapter.makeClaudeQueryOptions(input);
     assert.equal(options.permissionMode, expected);
+    const bot = ClaudeAdapter.makeClaudeQueryOptions({ ...input, sessionProfile: "bot" });
+    assert.equal(bot.permissionMode, "default");
+    assert.isUndefined(bot.extraArgs?.["permission-mode"]);
+    assert.isUndefined(bot.extraArgs?.["dangerously-skip-permissions"]);
     assert.isUndefined(options.extraArgs?.["permission-mode"]);
     assert.isUndefined(options.extraArgs?.["dangerously-skip-permissions"]);
   });
