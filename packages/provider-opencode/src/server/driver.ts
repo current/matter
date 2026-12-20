@@ -187,6 +187,7 @@ function selectOpenCodeRuntimeAdapter(input: {
   return {
     instanceId: input.v1.instanceId,
     driver: DRIVER_KIND,
+    botNativeToolIsolation: "disabled",
     preload: Effect.flatMap(input.probe.lastSuccess, (probed) =>
       Option.isSome(probed)
         ? ((probed.value.generation === "v2" ? input.v2 : input.v1).preload ?? Effect.void)

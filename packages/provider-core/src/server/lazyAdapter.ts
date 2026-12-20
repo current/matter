@@ -125,6 +125,9 @@ export const makeLazyProviderAdapter = Effect.fn("ProviderAdapter.makeLazy")(fun
     instanceId: options.instanceId,
     preload,
     driver: options.driver,
+    get botNativeToolIsolation() {
+      return loaded?.botNativeToolIsolation;
+    },
     ...(options.checksVersionAtHandshake === undefined
       ? {}
       : { checksVersionAtHandshake: options.checksVersionAtHandshake }),

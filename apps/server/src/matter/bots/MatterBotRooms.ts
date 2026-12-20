@@ -44,6 +44,7 @@ import {
   claimPendingAttachments,
   releaseClaimedAttachments,
 } from "../../orchestration-v2/AttachmentClaims.ts";
+import { discussionTools } from "../../orchestration-v2/BotProviderToolPolicy.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import { MatterRoomDelivery } from "../../orchestration-v2/Orchestrator.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
@@ -581,6 +582,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     const [pending] = yield* sql<{ id: string }>`UPDATE matter_bot_room_deliveries
       SET thread_id=${threadId} WHERE id=${delivery.id} AND state='pending' AND thread_id IS ${delivery.thread_id} RETURNING id`;
     if (!pending) return;
+    const canReadRoom = discussionTools(current).includes("matter_room_read");
     const sent = yield* threads
       .sendToThread({
         threadId,
@@ -621,7 +623,10 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
                   : {}),
               })),
           omitted: ids.length - window.length,
-        }),
+        }).replace(
+          /^(<matter_room [^\n]*\nMembers: [^\n]*\n\d+ earlier messages? omitted); matter_room_read has them\./,
+          canReadRoom ? "$&" : "$1.",
+        ),
         // A bot can return a file to the room reader. Mentions forward the caption only.
         attachments:
           message.speaker === "user" && message.files ? decodeRoomFiles(message.files) : [],

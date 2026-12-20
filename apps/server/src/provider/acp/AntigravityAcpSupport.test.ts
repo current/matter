@@ -198,6 +198,28 @@ describe("Antigravity Auto", () => {
         options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
       });
       const supervised = { runtimeMode: "approval-required" as const, cwd: null };
+      const restricted = {
+        ...supervised,
+        sessionProfile: "bot" as const,
+        botToolPolicy: {
+          nativeCodingTools: false,
+          matterTools: ["matter_bot_connector_search_tools"],
+        },
+      };
+      for (const title of [
+        "Run command?",
+        "Read file?",
+        "Run mcp_other_matter_bot_connector_search_tools?",
+        "Run mcp_t3-code_delegate_task?",
+      ]) {
+        expect(antigravityPermissionDisposition(restricted, request(title))).toBe("deny");
+      }
+      expect(
+        antigravityPermissionDisposition(
+          restricted,
+          request("Run mcp_t3-code_tool_call?", { name: "matter_bot_connector_search_tools" }),
+        ),
+      ).toBe("allow");
       const remember = request("Run mcp_t3-code_matter_bot_remember?");
       const scratchpadAdd = request("Run mcp_t3-code_matter_bot_scratchpad_add?");
       expect(antigravityPermissionDisposition(supervised, remember)).toBe("ask");

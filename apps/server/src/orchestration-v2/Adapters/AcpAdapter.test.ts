@@ -553,6 +553,26 @@ describe("acpToolCallDiffPatch", () => {
 });
 
 describe("AcpAdapter", () => {
+  it.effect.each([false, true])(
+    "sends only the canonical bot instructions (resumed=%s)",
+    (resumed) =>
+      Effect.gen(function* () {
+        const bot = yield* openAcpHarness({
+          runtime: { onPrompt: () => Effect.succeed(END_TURN) },
+        });
+        const runtimePolicy = {
+          ...bot.harness.defaultRuntimePolicy,
+          sessionProfile: "bot" as const,
+          botSystemPrompt: "Calendar bot",
+        };
+        if (resumed) yield* bot.thread.resume({ runtimePolicy });
+        yield* bot.thread.turn("hello", { runtimePolicy });
+        assert.deepEqual(bot.controller().prompts()[0]?.prompt, [
+          { type: "text", text: "hello" },
+          { type: "text", text: "Calendar bot" },
+        ]);
+      }).pipe(Effect.provide(layerTest)),
+  );
   it.effect("reports per-turn usage unavailable on a continuation turn that never prompts", () =>
     Effect.gen(function* () {
       let promptOrdinal = 0;

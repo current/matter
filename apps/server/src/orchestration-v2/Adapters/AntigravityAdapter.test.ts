@@ -3442,9 +3442,9 @@ describe("AntigravityAdapter session system prompt", () => {
       }).pipe(Effect.provide(layerSession)),
   );
 
-  it.effect(
-    "appends only the clean bot system prompt on bot sessions with zero coding blocks",
-    () =>
+  it.effect.each([false, true])(
+    "appends only the clean bot system prompt (resumed=%s)",
+    (resumed) =>
       Effect.gen(function* () {
         const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
         const instanceId = ProviderInstanceId.make("antigravity");
@@ -3477,6 +3477,10 @@ describe("AntigravityAdapter session system prompt", () => {
           runtime: { initializeResult },
           runtimePolicy: { sessionProfile: "bot", botSystemPrompt: botPrompt },
         });
+        if (resumed)
+          yield* agy.thread.resume({
+            runtimePolicy: { sessionProfile: "bot", botSystemPrompt: botPrompt },
+          });
         yield* agy.thread.turn("What is on my schedule?");
         const attached = agy
           .controller()

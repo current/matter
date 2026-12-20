@@ -194,7 +194,12 @@ function makeFxAcpAdapterFlavor(options: FxAdapterOptions): AcpAdapterFlavor {
       makeRuntime({
         ...input,
         sessionMeta: (_, activation) =>
-          input.botScoped || activation?.botScoped ? undefined : FX_SESSION_META,
+          input.sessionProfile === "bot" ||
+          input.runtimePolicy.sessionProfile === "bot" ||
+          input.botScoped ||
+          activation?.botScoped
+            ? undefined
+            : FX_SESSION_META,
       }).pipe(
         Effect.map(withFxSessionMode),
         Effect.tap((runtime) => Effect.sync(() => runtimeCwds.set(runtime, input.cwd))),

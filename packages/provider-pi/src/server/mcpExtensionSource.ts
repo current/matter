@@ -1,3 +1,4 @@
+import { HOST_MANAGED_BOT_TOOL } from "@t3tools/provider-core/server/botPolicy";
 // No T3 imports inside the string; resolve Pi and typebox from the user's Pi install.
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
@@ -12,6 +13,7 @@ export const PI_T3_MCP_EXTENSION_FILENAME = "pi-t3-mcp-extension.ts";
 
 export const T3_MCP_BROWSER_TOOLS_ENV = "T3_MCP_BROWSER_TOOLS";
 
+export const T3_PI_BOT_PROMPT_ENV = "T3_PI_BOT_PROMPT";
 export const T3_MCP_URL_ENV = "T3_MCP_URL";
 export const T3_MCP_BEARER_ENV = "T3_MCP_BEARER_TOKEN";
 export const T3_PI_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
@@ -417,9 +419,11 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // RPC has no trust prompt, so Pi skips an untrusted folder's protected resources. Session
   // replacement reruns this factory without project_trust, and T3 drops notices outside a turn,
   // so check each session's first turn. An explicit --no-approve is deliberate and stays quiet.
+  const botPrompt = env(${JSON.stringify(T3_PI_BOT_PROMPT_ENV)});
+  const hostManaged = new RegExp(${JSON.stringify(HOST_MANAGED_BOT_TOOL.source)});
   let projectTrustChecked = false;
   pi.on("before_agent_start", (_event, ctx) => {
-    if (projectTrustChecked) return;
+    if (botPrompt || projectTrustChecked) return;
     projectTrustChecked = true;
     if (ctx.isProjectTrusted() || process.argv.some((arg) => arg === "--no-approve" || arg === "-na")) return;
     ctx.ui.notify(
@@ -431,6 +435,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // Keep skill chips in the request. Pi expands only one leading /skill:
   // command, so use its own frontmatter loader for every selected chip here.
   pi.on("input", async (event, ctx) => {
+    if (botPrompt) return;
     if (!/\\p{Sc}/u.test(event.text)) return;
     const commands = pi.getCommands().filter((command) => command.source === "skill");
     const nativeSkill = /^\\/skill:([^ ]+)(?: |$)/.exec(event.text)?.[1];
@@ -659,10 +664,10 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     (pi.getAllTools?.() ?? []).some((tool) => tool.name === name && tool.sourceInfo?.source === "builtin" &&
       (tool.sourceInfo.path === "builtin:" + name || tool.sourceInfo.path === "<builtin:" + name + ">"));
 
-  const readOnlyMcpTools = new Set<string>();
-  const isReadOnlyMcpTool = (name: string) => {
+  const exemptMcpTools = new Set<string>();
+  const isExemptMcpTool = (name: string) => {
     const extensionPath = env(EXTENSION_PATH_ENV);
-    if (extensionPath === undefined || !readOnlyMcpTools.has(name) || typeof pi.getAllTools !== "function") return false;
+    if (extensionPath === undefined || !exemptMcpTools.has(name) || typeof pi.getAllTools !== "function") return false;
     // A user extension may own the same name. Only our registered HTTP bridge
     // may inherit the canonical T3 server's read-only annotation.
     return pi.getAllTools().some((tool) => tool.name === name &&
@@ -676,7 +681,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     const { toolName, input } = event;
     if (toolName === "tool_search" && hasBuiltinToolSearch()) return;
     if (READ_ONLY_TOOLS.has(toolName) && isBuiltinTool(toolName)) return;
-    if (isReadOnlyMcpTool(toolName)) return;
+    if (isExemptMcpTool(toolName)) return;
     if (
       mode === "auto-accept-edits" && FILE_CHANGE_TOOLS.has(toolName) &&
       isBuiltinTool(toolName) && await isWorkspaceEdit(toolName, input, ctx.cwd)
@@ -694,6 +699,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   const endpoint = env(URL_ENV);
   const token = env(TOKEN_ENV);
   if (endpoint === undefined || token === undefined) {
+    if (botPrompt) pi.on("before_agent_start", () => ({ systemPrompt: botPrompt }));
     pi.on("session_start", async (_event, ctx) => {
       ctx.ui.notify(
         "t3-code MCP unavailable: T3_MCP_URL or T3_MCP_BEARER_TOKEN is missing.",
@@ -729,12 +735,12 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     // Pi's own MCP name for T3, reserves it against Pi's configured MCP servers.
     // model-only keeps it out of codemode.
     const prefixes = supportsExposure ? ["mcp__t3-code__", ALIAS_PREFIX] : ["mcp__t3-code__"];
-    readOnlyMcpTools.clear();
+    exemptMcpTools.clear();
     for (const tool of catalog) {
       const name = tool.name;
       for (const prefix of prefixes) {
         const toolName = \`\${prefix}\${name}\`;
-        if (tool.annotations?.readOnlyHint === true) readOnlyMcpTools.add(toolName);
+        if (tool.annotations?.readOnlyHint === true || (botPrompt && hostManaged.test(name))) exemptMcpTools.add(toolName);
         const isAlias = prefix === ALIAS_PREFIX;
         const exposure = isAlias ? "model-only" : isDeferred(name) ? "deferred" : "direct";
         pi.registerTool({
@@ -812,7 +818,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     // in history or guidance. Eagerly load T3 schemas, including after tree
     // restores, while retaining deferred exposure for Pi's allowlist rules.
     // Pi still applies --tools/--exclude-tools to this active loadout.
-    const eagerSchemas = ctx?.model?.api === "openai-completions";
+    const eagerSchemas = !!botPrompt || ctx?.model?.api === "openai-completions";
     const required = [
       ...(hasToolSearch ? ["tool_search"] : []),
       ...(eagerSchemas ? catalog.map((tool) => "mcp__t3-code__" + tool.name) : []),
@@ -872,6 +878,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // Keep guidance in the system prompt so leading slash commands still expand.
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
+    if (botPrompt) return { systemPrompt: botPrompt };
     const orchestration = pi.getActiveTools().includes("subagent") ? ORCHESTRATION_INSTRUCTIONS : DELEGATE_ONLY_INSTRUCTIONS;
     const instructions = orchestration + "\\n\\n" + PULL_REQUEST_LINKING_INSTRUCTIONS + (env(BROWSER_TOOLS_ENV) === "1" ? "\\n\\n" + BROWSER_INSTRUCTIONS : "");
     const sections = event.systemPromptOptions?.sections;

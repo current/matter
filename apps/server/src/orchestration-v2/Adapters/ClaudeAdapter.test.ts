@@ -635,6 +635,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         botSystemPrompt: customBotPrompt,
       });
       assert.isTrue(bot.strictMcpConfig);
+      assert.deepEqual(bot.tools, []);
       assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_remember");
       assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_scratchpad_add");
       assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_scratchpad_update");

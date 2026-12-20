@@ -1,3 +1,4 @@
+import { SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
 import type { ProviderInteractionMode } from "@t3tools/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
@@ -163,7 +164,7 @@ export function t3AcpPromptWithInstructions(input: {
   readonly systemPromptState?: T3AcpInstructionState;
 }): string {
   // Native slash commands must remain at the start of the prompt.
-  if (input.prompt.trimStart().startsWith("/")) return input.prompt;
+  if (SLASH_COMMAND_PATTERN.test(input.prompt.trimStart())) return input.prompt;
   if (acpInstructionStatesEqual(input.previousState, input.state)) {
     return input.prompt;
   }

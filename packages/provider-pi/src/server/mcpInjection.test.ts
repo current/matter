@@ -42,8 +42,29 @@ describe("pi T3 MCP injection", () => {
         extensionPath: "/tmp/extension.ts",
       });
       assert.equal(launch.args.includes("--no-mcp"), botScoped);
+      assert.equal(launch.args.includes("--no-tools"), botScoped);
       assert.include(launch.args, "--extension");
       assert.equal(launch.env[T3_MCP_URL_ENV], mcpSession.endpoint);
+    }
+  });
+
+  it("applies the host native tool policy after Pi launch overrides", () => {
+    for (const nativeCodingTools of [true, false]) {
+      const launch = buildPiRpcLaunch({
+        launchArgs: ["--tools", "read,bash", "-e", "other.ts"],
+        environment: {},
+        mcpSession: {
+          ...mcpSession,
+          sessionProfile: "bot",
+          botSystemPrompt: "Calendar bot",
+          botToolPolicy: { nativeCodingTools, matterTools: ["matter_bot_ask"] },
+        },
+        extensionPath: "/tmp/extension.ts",
+      });
+      assert.equal(launch.args.includes("--no-tools"), !nativeCodingTools);
+      assert.equal(launch.args.includes("read,bash"), nativeCodingTools);
+      assert.notInclude(launch.args, "other.ts");
+      assert.equal(launch.env.T3_PI_BOT_PROMPT, "Calendar bot");
     }
   });
 

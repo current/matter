@@ -1,4 +1,5 @@
 import {
+  MATTER_ROOM_THREAD_PREFIX,
   isRuntimeModeAbove,
   managedRuntimeModeCeilingMessage,
   ModelSelection,
@@ -185,6 +186,7 @@ export const layerFromProjectStore: Layer.Layer<
             ),
           ));
         const isBotThread =
+          input.thread.id.startsWith(MATTER_ROOM_THREAD_PREFIX) ||
           botIdForThread(input.thread.id, input.thread.lineage.rootThreadId) !== null;
         const policy = {
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),

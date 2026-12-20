@@ -1,3 +1,8 @@
+import {
+  botPrompt,
+  restrictNativeTools,
+  hostManagedBotTools,
+} from "@t3tools/provider-core/server/botPolicy";
 import type {
   Event as OpenCodeEvent,
   Message as OpenCodeMessage,
@@ -728,6 +733,11 @@ export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
   disabledSkills: ReadonlyArray<string> = [],
 ): PermissionRuleset {
+  if (restrictNativeTools(runtimePolicy))
+    return [
+      { permission: "*", pattern: "*", action: "deny" },
+      { permission: "t3-code_*", pattern: "*", action: "allow" },
+    ];
   // Skills the user switched off; the last matching rule wins, so
   // these follow every allow below.
   const skillRules = disabledSkills.map((name) => ({
@@ -735,7 +745,17 @@ export function openCodePermissionRules(
     pattern: name,
     action: "deny" as const,
   }));
-  return [...openCodeRuntimePermissionRules(runtimePolicy), ...skillRules];
+  return [
+    ...openCodeRuntimePermissionRules(runtimePolicy),
+    ...skillRules,
+    ...(runtimePolicy.sessionProfile === "bot"
+      ? hostManagedBotTools(runtimePolicy.botToolPolicy).map((name) => ({
+          permission: "t3-code_" + name,
+          pattern: "*",
+          action: "allow" as const,
+        }))
+      : []),
+  ];
 }
 
 function openCodeRuntimePermissionRules(
@@ -1184,6 +1204,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
     instanceId: options.instanceId,
     driver: OPENCODE_PROVIDER,
     checksVersionAtHandshake: true,
+    botNativeToolIsolation: "disabled",
     getCapabilities: Effect.fn("OpencodeAdapter.getCapabilities")(function () {
       return Effect.succeed(OpenCodeProviderCapabilities);
     }),
@@ -1230,11 +1251,13 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
 
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasT3Mcp = mcpSession !== undefined && !connection.external;
-        const orchestrationSystemPrompt = t3OrchestrationSystemPrompt(
-          hasT3Mcp,
-          mcpSession?.capabilities?.has("device") === true,
-          mcpSession?.capabilities?.has("preview") === true,
-        );
+        const orchestrationSystemPrompt =
+          botPrompt(input.runtimePolicy, mcpSession) ??
+          t3OrchestrationSystemPrompt(
+            hasT3Mcp,
+            mcpSession?.capabilities?.has("device") === true,
+            mcpSession?.capabilities?.has("preview") === true,
+          );
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
@@ -3768,6 +3791,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
         };
         // Built from the variant actually sent, which drops one the catalog does not list.
         const turnSystemPrompt = (turn: ActiveOpenCodeTurn, variant: string | undefined) =>
+          botPrompt(turn.runtimePolicy, mcpSession) ??
           [
             orchestrationSystemPrompt,
             buildRuntimeInstructions({
@@ -3815,7 +3839,10 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             system: turnSystemPrompt(turn, selectedVariant),
             ...(selectedVariant === undefined ? {} : { variant: selectedVariant }),
           };
-          const match = messageText.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
+          const match =
+            turn.runtimePolicy.sessionProfile === "bot"
+              ? null
+              : messageText.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
           const command = match
             ? (yield* OpenCodeRuntime.loadOpenCodeCommands(client, abortController.signal).pipe(
                 Effect.timeout("10 seconds"),

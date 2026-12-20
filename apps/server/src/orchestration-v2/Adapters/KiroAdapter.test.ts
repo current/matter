@@ -279,6 +279,7 @@ const runKiroScript = Effect.fn("runKiroScript")(function* (input: {
   readonly runtimeMode?: RuntimeMode;
   /** Holds the script's inbound frames at labels the test releases. */
   readonly replayGate?: ProviderReplayGate;
+  readonly botPrompt?: string;
   readonly testHooks?: Parameters<typeof makeKiroAdapter>[0]["testHooks"];
   /** Wraps the runtime's `session/cancel` send. */
   readonly wrapCancel?: (
@@ -357,6 +358,9 @@ const runKiroScript = Effect.fn("runKiroScript")(function* (input: {
   };
   const runtimePolicy = ProviderAdapterRuntimePolicy.make({
     runtimeMode: input.runtimeMode ?? "approval-required",
+    ...(input.botPrompt
+      ? { sessionProfile: "bot" as const, botSystemPrompt: input.botPrompt }
+      : {}),
     interactionMode: "default",
     cwd: replayDir,
   });
@@ -466,13 +470,20 @@ describe("KiroAdapter", () => {
   it.effect("opens a session and refuses compaction on a deployment with no Kiro extensions", () =>
     runKiroScript({
       scenario: "no-extensions",
+      botPrompt: "Calendar bot",
       frames: [
         outbound("initialize"),
         answer("initialize", KIRO_V3_INITIALIZE_WITHOUT_EXTENSIONS),
         outbound("session/new", { cwd: "<workspace>", mcpServers: "<any>" }),
         // No autopilot option advertised, so T3 sends no config write.
         answer("session/new", sessionSetup([modeOption])),
-        turnPrompt,
+        outbound("session/prompt", {
+          sessionId: SESSION_ID,
+          prompt: [
+            { type: "text", text: "Say hello" },
+            { type: "text", text: "Calendar bot" },
+          ],
+        }),
         update({
           sessionUpdate: "agent_message_chunk",
           content: { type: "text", text: "ok" },

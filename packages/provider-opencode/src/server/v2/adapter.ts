@@ -1,3 +1,4 @@
+import { botPrompt, restrictNativeTools } from "@t3tools/provider-core/server/botPolicy";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as NodeURL from "node:url";
@@ -333,7 +334,7 @@ type TurnTerminal =
 type Rule = Permission.Rule;
 type RulesPolicy = Pick<
   ProviderAdapter.ProviderAdapterRuntimePolicy,
-  "runtimeMode" | "interactionMode" | "workspace"
+  "runtimeMode" | "interactionMode" | "workspace" | "sessionProfile" | "botToolPolicy"
 >;
 type NativeForm = EventOf<"form.created">["data"]["form"];
 
@@ -425,35 +426,38 @@ const sessionRules = (
   grants: ReadonlyArray<Rule>,
   mcpServerName: string | null,
   userTools: UserToolRules,
-): ReadonlyArray<Rule> => [
-  ...(policy.runtimeMode === "full-access"
-    ? [rule("*", "allow")]
+): ReadonlyArray<Rule> =>
+  restrictNativeTools(policy)
+    ? [rule("*", "deny"), ...mcpRules(mcpServerName, [], [])]
     : [
-        rule("shell", "ask"),
-        rule("edit", policy.runtimeMode === "auto-accept-edits" ? "allow" : "ask"),
-        rule("external_directory", "ask"),
-        // The thread's other folders count as workspace; `edit` still decides whether writes ask.
-        // A glob character in the path would allow sibling folders, so such a root keeps asking.
-        ...(policy.workspace?.extraRoots ?? [])
-          .filter((root) => !/[*?]/.test(root))
-          .map((root): Rule => ({
-            action: "external_directory",
-            resource: `${root.replace(/\/$/, "")}/*`,
-            effect: "allow",
-          })),
-      ]),
-  ...grants,
-  // Plan edits are re-allowed only for plan paths; free-tier sessions refuse denied shell/read.
-  ...(policy.interactionMode === "plan" ? [rule("edit", "deny")] : []),
-  ...paths,
-  ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
-  // Skills the user switched off follow every allow, including saved grants.
-  ...userTools.disabledSkills.map((name): Rule => ({
-    action: "skill",
-    resource: name,
-    effect: "deny",
-  })),
-];
+        ...(policy.runtimeMode === "full-access"
+          ? [rule("*", "allow")]
+          : [
+              rule("shell", "ask"),
+              rule("edit", policy.runtimeMode === "auto-accept-edits" ? "allow" : "ask"),
+              rule("external_directory", "ask"),
+              // The thread's other folders count as workspace; `edit` still decides whether writes ask.
+              // A glob character in the path would allow sibling folders, so such a root keeps asking.
+              ...(policy.workspace?.extraRoots ?? [])
+                .filter((root) => !/[*?]/.test(root))
+                .map((root): Rule => ({
+                  action: "external_directory",
+                  resource: `${root.replace(/\/$/, "")}/*`,
+                  effect: "allow",
+                })),
+            ]),
+        ...grants,
+        // Plan edits are re-allowed only for plan paths; free-tier sessions refuse denied shell/read.
+        ...(policy.interactionMode === "plan" ? [rule("edit", "deny")] : []),
+        ...paths,
+        ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
+        // Skills the user switched off follow every allow, including saved grants.
+        ...userTools.disabledSkills.map((name): Rule => ({
+          action: "skill",
+          resource: name,
+          effect: "deny",
+        })),
+      ];
 
 const sameRules = (left: ReadonlyArray<Rule> | undefined, right: ReadonlyArray<Rule>) =>
   left?.length === right.length &&
@@ -4971,31 +4975,27 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         }
       }
       yield* prepareUserMcp(state, turnInput.threadId, directory, mcpSession);
-      const isBotSession =
-        turnInput.runtimePolicy.sessionProfile === "bot" ||
-        mcpSession?.sessionProfile === "bot" ||
-        mcpSession?.botScoped === true;
-      const instructions = isBotSession
-        ? (turnInput.runtimePolicy.botSystemPrompt ?? mcpSession?.botSystemPrompt ?? "")
-        : [
-            buildRuntimeInstructions({
-              agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",
-              harness: "OpenCode",
-              model: turnInput.modelSelection.model,
-              reasoningEffort: variant,
-              runtimePolicy: turnInput.runtimePolicy,
-            }),
-            t3OrchestrationSystemPrompt(
-              mcpAvailable,
-              mcpSession?.capabilities?.has("device") === true,
-              mcpSession?.capabilities?.has("preview") === true,
-            ),
-            mcpAvailable
-              ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
-              : undefined,
-          ]
-            .filter((part) => part !== undefined && part.length > 0)
-            .join("\n\n");
+      const instructions =
+        botPrompt(turnInput.runtimePolicy, mcpSession) ??
+        [
+          buildRuntimeInstructions({
+            agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",
+            harness: "OpenCode",
+            model: turnInput.modelSelection.model,
+            reasoningEffort: variant,
+            runtimePolicy: turnInput.runtimePolicy,
+          }),
+          t3OrchestrationSystemPrompt(
+            mcpAvailable,
+            mcpSession?.capabilities?.has("device") === true,
+            mcpSession?.capabilities?.has("preview") === true,
+          ),
+          mcpAvailable
+            ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
+            : undefined,
+        ]
+          .filter((part) => part !== undefined && part.length > 0)
+          .join("\n\n");
       if (instructions !== state.instructions) {
         yield* client.session.instructions.entry.put({
           sessionID: Session.ID.make(sessionId),
@@ -5273,7 +5273,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         return yield* client.session.compact({ sessionID, id }).pipe(Effect.asVoid);
       }
       const location = { directory: turnInput.runtimePolicy.cwd ?? host.paths.cwd };
-      const command = bare ? commandOf(text) : undefined;
+      const command =
+        bare && turnInput.runtimePolicy.sessionProfile !== "bot" ? commandOf(text) : undefined;
       if (command !== undefined) {
         const commands = yield* client.command.list({ location }).pipe(
           Effect.timeout(INVENTORY_TIMEOUT),
@@ -5391,7 +5392,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           );
         }
       }
-      const skills = yield* skillsMentioned(location, text);
+      const skills =
+        turnInput.runtimePolicy.sessionProfile === "bot"
+          ? []
+          : yield* skillsMentioned(location, text);
       const files = yield* promptFiles(turnInput.message.attachments);
       const messageText = turnInput.resume ? "" : yield* promptText(turnInput);
       if (!sending()) return;
@@ -6249,6 +6253,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
   return ProviderAdapter.ProviderAdapter.of({
     instanceId,
     driver,
+    botNativeToolIsolation: "disabled",
     getCapabilities: Effect.fn("OpencodeAdapter.getCapabilities")(function () {
       return Effect.succeed({
         ...OpenCode2ProviderCapabilities,

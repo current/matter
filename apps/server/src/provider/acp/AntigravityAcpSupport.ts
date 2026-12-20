@@ -1,4 +1,4 @@
-import { botMemoryTools as memoryToolNames } from "../../matter/bots/memory/memoryBudget.ts";
+import { botToolDisposition } from "@t3tools/provider-core/server/botPolicy";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   type AntigravityAuthMethod,
@@ -289,23 +289,27 @@ function isAntigravityT3McpRequest(
 }
 
 export function antigravityPermissionDisposition(
-  policy: AcpRuntimePolicy & { readonly sessionProfile?: string | undefined },
+  policy: AcpRuntimePolicy,
   request: EffectAcpSchema.RequestPermissionRequest,
 ) {
+  if (policy.sessionProfile === "bot") {
+    let name: string | undefined;
+    if (request.subject?.type !== "command") {
+      isAntigravityT3McpRequest(request, (tool, args) => {
+        name =
+          tool === TOOL_CALL
+            ? typeof args?.name === "string"
+              ? args.name.trim()
+              : undefined
+            : tool;
+        return true;
+      });
+    }
+    const decision = botToolDisposition(policy, name);
+    if (decision) return decision;
+  }
   const disposition = acpPermissionDisposition(policy, request);
   if (disposition === "deny") return "deny";
-  if (
-    policy.sessionProfile === "bot" &&
-    isAntigravityT3McpRequest(
-      request,
-      (tool, args) =>
-        memoryToolNames.includes(tool) ||
-        (tool === TOOL_CALL &&
-          typeof args?.name === "string" &&
-          memoryToolNames.includes(args.name)),
-    )
-  )
-    return "allow";
   // T3 authorizes its own MCP server, so Auto and Auto-accept edits run it unasked, as Claude does.
   if (
     (policy.runtimeMode === "auto" || policy.runtimeMode === "auto-accept-edits") &&

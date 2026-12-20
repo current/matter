@@ -137,6 +137,8 @@ const seedMcpSession = Effect.fn("CursorTest.seedMcpSession")(function* (
       ? {}
       : {
           botScoped: true,
+          sessionProfile: "bot" as const,
+          botSystemPrompt: "A calendar bot.",
           tools: { servers: options.botServers, disabledSkills: [], fingerprint: "synthetic" },
         }),
   });
@@ -768,6 +770,9 @@ describe("CursorAdapter", () => {
       yield* send();
       assert.deepEqual(Object.keys(sentServers.at(-1)!), ["t3-code"]);
       assert.deepEqual(openedWith?.local?.settingSources, ["team", "mdm"]);
+      assert.deepEqual(openedWith?.tools, ["mcp"]);
+      assert.equal(openedWith?.systemPrompt, "A calendar bot.");
+      assert.equal(sentMessages.at(-1), "Open the app.");
       yield* send(true);
       const notes = {
         name: "notes",
@@ -790,12 +795,12 @@ describe("CursorAdapter", () => {
       assert.deepEqual(sentServers.at(-1), onlyNotes);
       assert.deepEqual(
         yield* send(false, false),
-        told(false, false, true),
-        "a turn without T3's server leaves out its instructions",
+        told(false, false, false),
+        "a bot retry without the server stays free of coding instructions",
       );
       assert.deepEqual(sentServers.at(-1), onlyNotes);
       assert.sameMembers(Object.keys(sentServers.at(-2)!), ["notes", "t3-code"]);
-      assert.include(sentMessages.at(-2)!, "## T3 Code orchestration");
+      assert.equal(sentMessages.at(-2), "Open the app.");
       assert.equal(notices, 1);
       assert.deepEqual(yield* send(), told(false, false, false));
       assert.deepEqual(sentServers.at(-1), onlyNotes);

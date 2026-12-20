@@ -730,6 +730,45 @@ const setMcpSession = (
   });
 
 it.layer(testLayer)("OpenCode2 adapter", (it) => {
+  it.effect.each([false, true])("uses only the bot prompt and host tools (resumed=%s)", (resumed) =>
+    Effect.gen(function* () {
+      const runtimePolicy = {
+        ...policy(),
+        sessionProfile: "bot" as const,
+        botSystemPrompt: "Calendar bot",
+      };
+      const permissions = [rule("*", "*", "deny"), ...mcpRules];
+      const harness = yield* openHarness([
+        ...opening,
+        ...(resumed
+          ? [
+              ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
+              ...openRequests(),
+              ...req("session.update", { sessionID: SESSION, permissions }),
+            ]
+          : reqData(
+              "session.create",
+              { location: { directory: WORK }, model: "<any>", permissions },
+              sessionInfo({ permissions }),
+            )),
+        ...req("session.instructions.entry.put", {
+          sessionID: SESSION,
+          key: "t3-code",
+          value: "Calendar bot",
+        }),
+        ...promptSeq("hello"),
+        execOk(),
+      ]);
+      const thread = yield* harness.ensureThread({
+        threadId,
+        title: TITLE,
+        modelSelection: bigPickle,
+        runtimePolicy,
+        ...(resumed ? { existingProviderThread: baseProviderThread(yield* DateTime.now) } : {}),
+      });
+      assert.equal((yield* thread.turn("hello", { runtimePolicy })).terminal.status, "completed");
+    }),
+  );
   it.effect("switches model and variant when changed", () =>
     Effect.gen(function* () {
       const { thread } = yield* openResumed([

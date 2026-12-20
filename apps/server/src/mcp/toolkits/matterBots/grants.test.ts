@@ -1,3 +1,4 @@
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
@@ -80,6 +81,12 @@ it.effect(
           ).toBe(allowed);
         }).pipe(Effect.provideService(Invocation.McpInvocationContext, scope));
       for (const tool of [
+        "t3_project_read",
+        "watch_pull_request",
+        "t3_worktree_list",
+        "matter_bot_ask",
+        "matter_bot_show",
+        "matter_bot_artifact_update",
         "matter_bot_memory_search",
         "matter_bot_attach_file",
         "matter_bot_artifact_read",
@@ -107,7 +114,6 @@ it.effect(
         "matter_room_reply_file",
         "matter_room_read",
         "matter_bot_artifact_create",
-        "t3_project_read",
         "preview_open",
         "matter_bot_desktop",
         "matter_bot_slack_post",
@@ -121,7 +127,7 @@ it.effect(
           method: "tools/call",
           payload: { arguments: { name, arguments: { threadId } } },
         }).pipe(Effect.provideService(Invocation.McpInvocationContext, scope));
-      expect(yield* projectCall("watch_pull_request", scope.thread!.threadId)).toBe(true);
+      expect(yield* projectCall("watch_pull_request", scope.thread!.threadId)).toBe(false);
       expect(yield* projectCall("watch_pull_request", owner.mainThreadId!)).toBe(false);
       expect(yield* projectCall("matter_bot_gmail_read", "thread-a:mail")).toBe(true);
       const listed = gate({
@@ -161,6 +167,7 @@ it.effect(
 it.effect("limits introductions and check-ins at discovery, direct calls and deferred calls", () =>
   Effect.gen(function* () {
     let restriction: "daily" | "created" | undefined = "daily";
+    const sessions = yield* McpProviderSessions.McpProviderSessions;
     const gate = yield* Grants.check.pipe(
       Effect.provide(
         Layer.mock(Service.MatterBotService)({
@@ -181,6 +188,21 @@ it.effect("limits introductions and check-ins at discovery, direct calls and def
         providerInstanceId: ProviderInstanceId.make("claudeAgent"),
       },
     });
+    const config = {
+      environmentId: scope.environmentId,
+      threadId: scope.thread!.threadId,
+      providerSessionId: "session",
+      providerInstanceId: scope.thread!.providerInstanceId,
+      sessionProfile: "bot" as const,
+      endpoint: "http://localhost/mcp",
+      authorizationHeader: "Bearer fixture",
+      browserToolsAvailable: false,
+      botToolPolicy: {
+        nativeCodingTools: false,
+        matterTools: ["matter_bot_ask", "matter_bot_update", "matter_bot_scratchpad_add"],
+      },
+    };
+    yield* sessions.set(config);
     const allowed = (target: string, method = "tools/call", nested?: string) =>
       gate({
         method,
@@ -200,5 +222,11 @@ it.effect("limits introductions and check-ins at discovery, direct calls and def
     expect(yield* allowed("matter_bot_scratchpad_add")).toBe(false);
     restriction = undefined;
     expect(yield* allowed("matter_bot_scratchpad_add")).toBe(true);
-  }),
+    for (const method of ["tools/list", "tools/call"]) {
+      expect(yield* allowed("matter_bot_show", method)).toBe(false);
+    }
+    expect(yield* allowed("tool_call", "tools/call", "matter_bot_show")).toBe(false);
+    yield* sessions.set({ ...config, providerSessionId: "replacement" });
+    expect(yield* allowed("matter_bot_ask")).toBe(false);
+  }).pipe(Effect.provide(McpProviderSessions.layer)),
 );

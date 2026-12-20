@@ -106,6 +106,7 @@ export const MuseApproval = Schema.Struct({
   ),
   subject: Schema.Struct({
     kind: Schema.String,
+    toolName: Schema.optional(Schema.String),
     access: Schema.optional(Schema.String),
     command: Schema.optional(Schema.String),
     path: Schema.optional(Schema.String),

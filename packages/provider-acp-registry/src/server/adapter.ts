@@ -149,7 +149,10 @@ function makeAcpRegistryRuntime(
     Effect.gen(function* () {
       const { processEnvironment: environment, ...runtimeInput } = input;
       const processEnvironment =
-        isClaude && input.botScoped
+        isClaude &&
+        (input.botScoped ||
+          input.sessionProfile === "bot" ||
+          input.runtimePolicy.sessionProfile === "bot")
           ? { ...environment, ENABLE_CLAUDEAI_MCP_SERVERS: "false" }
           : environment;
       const resolved = yield* catalog

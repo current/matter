@@ -1,10 +1,17 @@
 // oxlint-disable effecttsgo/node-builtin-import -- the path policy is synchronous: lstatSync and realpathSync.native resolve symlinks before containment
+import {
+  botToolDisposition,
+  matterToolName,
+  type BotToolPolicy,
+} from "@t3tools/provider-core/server/botPolicy";
 import type { RuntimeMode } from "@t3tools/contracts";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 export interface AcpRuntimePolicy {
+  readonly sessionProfile?: "bot" | "coding" | undefined;
+  readonly botToolPolicy?: BotToolPolicy | undefined;
   readonly runtimeMode: RuntimeMode;
   readonly cwd: string | null;
   readonly approvalPolicy?: unknown;
@@ -306,6 +313,37 @@ function isAcpMutationKind(toolKind: string): boolean {
   return toolKind === "edit" || toolKind === "delete" || toolKind === "move";
 }
 
+export function acpBotPermissionDisposition(
+  policy: AcpRuntimePolicy,
+  request: EffectAcpSchema.RequestPermissionRequest,
+) {
+  if (policy.sessionProfile !== "bot") return undefined;
+  const call = request.toolCall;
+  const meta = unknownRecord(call._meta);
+  const raw = unknownRecord(call.rawInput);
+  if (
+    request.subject?.type === "command" ||
+    call.kind === "read" ||
+    call.kind === "edit" ||
+    call.kind === "delete" ||
+    call.kind === "move" ||
+    typeof raw?.command === "string"
+  )
+    return botToolDisposition(policy, undefined);
+  const server = meta?.serverId ?? (meta?.is_mcp_tool_call === true ? raw?.server : undefined);
+  const name = meta?.toolName ?? raw?.tool;
+  const tool =
+    server === "t3-code" && typeof name === "string"
+      ? name
+      : server === undefined
+        ? matterToolName(call.name ?? call.title ?? undefined)
+        : undefined;
+  return botToolDisposition(
+    policy,
+    tool === "tool_call" && typeof raw?.name === "string" ? raw.name : tool,
+  );
+}
+
 export function acpPermissionDisposition(
   runtimePolicy: AcpRuntimePolicy,
   request: EffectAcpSchema.RequestPermissionRequest,
@@ -320,13 +358,19 @@ export function acpMcpToolApprovalElicitationDisposition(
   runtimePolicy: AcpRuntimePolicy,
   request: EffectAcpSchema.CreateElicitationRequest,
   nativeRequestId?: string,
-): "ask" | "allow" | undefined {
+): AcpPermissionDisposition | undefined {
   if (
     request.mode !== "form" ||
     (unknownRecord(request._meta)?.codex_approval_kind !== "mcp_tool_call" &&
       nativeRequestId?.startsWith("mcp_tool_call_approval_") !== true)
   ) {
     return undefined;
+  }
+  const meta = unknownRecord(request._meta);
+  const name = meta?.tool_name ?? meta?.toolName;
+  if ((meta?.server_name ?? meta?.serverName) === "t3-code" && typeof name === "string") {
+    const decision = botToolDisposition(runtimePolicy, name);
+    if (decision) return decision;
   }
   // T3's authenticated MCP endpoint enforces scope; only explicit approval mode needs a user prompt.
   return acpPolicyRequiresApproval(runtimePolicy) ? "ask" : "allow";

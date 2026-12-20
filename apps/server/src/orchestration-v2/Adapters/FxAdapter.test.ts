@@ -174,6 +174,8 @@ const openFxSession = Effect.fn("openFxSession")(function* (input: {
       authorizationHeader: "Bearer fixture",
       browserToolsAvailable: false,
       botScoped: true,
+      sessionProfile: "bot",
+      botSystemPrompt: "Calendar bot",
       tools: { servers: input.botServers, disabledSkills: [], fingerprint: "fixture" },
     });
   }
@@ -239,6 +241,7 @@ describe("FxAdapter", () => {
         scenario: load ? "bot-load" : "bot-new",
         runtimeMode: "approval-required",
         ...(load ? { loadSessionId: SESSION_ID } : {}),
+        turnModel: "default",
         botServers: load
           ? [{ name: McpServerName.make("notes"), transport: { type: "stdio", ...notes } }]
           : [],
@@ -254,6 +257,14 @@ describe("FxAdapter", () => {
           }),
           AcpScript.answer(method, fxSession({ model: FX_DEFAULT_MODEL, modes: FX_MAIN_MODES })),
           ...setConfig("mode", "ask", fxConfig({ model: FX_DEFAULT_MODEL, modes: FX_MAIN_MODES })),
+          AcpScript.outbound("session/prompt", {
+            sessionId: SESSION_ID,
+            prompt: [
+              { type: "text", text: "Say hello" },
+              { type: "text", text: "Calendar bot" },
+            ],
+          }),
+          AcpScript.answer("session/prompt", { stopReason: "end_turn" }),
         ],
       }).pipe(Effect.provide(testLayer));
     },

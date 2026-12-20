@@ -145,8 +145,29 @@ describe("MuseAdapter", () => {
           });
           const fake = yield* makeMuse();
           fake.host.initializeResult.grantedCapabilities.push("sessionMcp");
-          yield* openMuse(fake, { initialNativeThreadId: nativeId });
+          const { thread } = yield* openMuse(fake, {
+            initialNativeThreadId: nativeId,
+            runtimePolicy: {
+              sessionProfile: "bot",
+              botSystemPrompt: "Calendar bot",
+              runtimeMode: "full-access",
+            },
+          });
           const call = yield* fake.takeCall(nativeId ? "session/resume" : "session/start");
+          assert.equal(call.params.permissionProfile, ":ask-me");
+          yield* thread.startTurn("hello");
+          const sent = yield* fake.takeCall("turn/start");
+          expect(sent.params.input).toEqual([
+            { type: "text", text: "Calendar bot" },
+            { type: "text", text: "hello" },
+          ]);
+          yield* fake.emit("approval/requested", approval(sent.commandId!));
+          assert.equal((yield* fake.takeCall("approval/decide")).params.choiceId, "deny");
+          yield* fake.emit("approval/requested", {
+            ...approval(sent.commandId!, "connector"),
+            subject: { kind: "tool", toolName: "mcp__t3-code__matter_bot_connector_execute_tool" },
+          });
+          assert.equal((yield* fake.takeCall("approval/decide")).params.choiceId, "once");
           expect(call.params.config).toMatchObject({
             mcpServers: {
               "t3-code": { headers: { Authorization: "Bearer bot" } },

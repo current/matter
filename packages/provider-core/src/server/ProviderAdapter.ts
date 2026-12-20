@@ -90,6 +90,12 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   sessionProfile: Schema.optional(ProviderSessionProfile),
   /** Stable cache-prefix system prompt for `"bot"` sessions. */
   botSystemPrompt: Schema.optional(Schema.String),
+  botToolPolicy: Schema.optional(
+    Schema.Struct({
+      nativeCodingTools: Schema.Boolean,
+      matterTools: Schema.Array(Schema.String),
+    }),
+  ),
   /**
    * Variables the workspace adds to the agent's processes, such as `GH_TOKEN` for the GitHub
    * login Settings chose for its repository. Secret until the adapter hands them to a process.
@@ -1141,6 +1147,8 @@ export class ProviderAdapter extends Context.Service<
      * skips its own check, which only knows the version from the last status probe.
      */
     readonly checksVersionAtHandshake?: boolean;
+    /** Permission callbacks cannot control operations a third-party CLI performs without asking. */
+    readonly botNativeToolIsolation?: "disabled" | "permission-requests" | undefined;
     /**
      * Completes once the provider instance behind this adapter is torn down (settings change,
      * disable, removal). Sessions it opened are dead from then on and must not be reused.

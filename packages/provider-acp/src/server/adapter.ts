@@ -1,3 +1,4 @@
+import { restrictNativeTools, botPrompt } from "@t3tools/provider-core/server/botPolicy";
 import {
   type ChatAttachment,
   type MessageId,
@@ -126,6 +127,7 @@ import {
 import {
   acpClientExecuteDisposition,
   acpMcpToolApprovalElicitationDisposition,
+  acpBotPermissionDisposition,
   acpChangedPathsOfToolCall,
   acpPermissionDisposition,
   mergeAcpChangedPaths,
@@ -664,6 +666,10 @@ export interface AcpAdapterFlavor {
         ) => EffectAcpSchema.RequestPermissionResponse | undefined;
       }
     | undefined;
+  readonly botPermissionDisposition?: (
+    policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+    request: EffectAcpSchema.RequestPermissionRequest,
+  ) => AcpPermissionDisposition | undefined;
   /** Grok Auto asks only about classifier refusals; T3 policy must not auto-approve them. */
   readonly permissionDisposition?: (
     policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
@@ -3093,6 +3099,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: options.instanceId,
     driver,
+    botNativeToolIsolation: "permission-requests",
     checksVersionAtHandshake: flavor.checksVersionAtHandshake === true,
     getCapabilities: Effect.fn("AcpAdapter.getCapabilities")(function* () {
       return yield* readCapabilities;
@@ -3104,7 +3111,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
       function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
         // The workspace's own variables, such as the GitHub login for its repository, reach every
         // process the session starts: the agent, and the terminals it asks for.
-        const workspaceEnvironment = ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy);
+        const restricted = restrictNativeTools(input.runtimePolicy);
+        const workspaceEnvironment = restricted
+          ? {}
+          : ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy);
         const readSessionMcpContext = (threadId: ThreadId | null) =>
           Object.keys(workspaceEnvironment).length === 0
             ? readMcpContext(threadId)
@@ -3199,7 +3209,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
         };
         const clientTerminals: AcpClientTerminals | undefined =
-          options.clientTerminals === undefined
+          restricted || options.clientTerminals === undefined
             ? undefined
             : yield* makeAcpClientTerminals({
                 defaultCwd: input.runtimePolicy.cwd ?? process.cwd(),
@@ -4408,8 +4418,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             interruptPromptOnCancel: flavor.interruptPromptOnCancel ?? false,
             clientCapabilities: {
               fs: {
-                readTextFile: flavor.clientFileSystem !== undefined,
-                writeTextFile: flavor.clientFileSystem?.writeTextFile !== undefined,
+                readTextFile: !restricted && flavor.clientFileSystem !== undefined,
+                writeTextFile: !restricted && flavor.clientFileSystem?.writeTextFile !== undefined,
               },
               terminal: clientTerminals !== undefined,
               elicitation: { form: {}, ...(flavor.onUrlElicitation ? { url: {} } : {}) },
@@ -10475,7 +10485,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               () => Effect.succeed(request),
               requestContext.requestId,
             );
-          const clientFileSystem = flavor.clientFileSystem;
+          const clientFileSystem = restricted ? undefined : flavor.clientFileSystem;
           if (clientFileSystem !== undefined) {
             yield* targetRuntime.handleReadTextFile((request) =>
               clientPolicyContext.pipe(
@@ -10556,7 +10566,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               const dispositionFor = (
                 policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
                 request: EffectAcpSchema.RequestPermissionRequest,
-              ) => (flavor.permissionDisposition ?? acpPermissionDisposition)(policy, request);
+              ) =>
+                (policy.sessionProfile === "bot"
+                  ? (flavor.botPermissionDisposition ?? acpBotPermissionDisposition)(
+                      policy,
+                      request,
+                    )
+                  : undefined) ??
+                (flavor.permissionDisposition ?? acpPermissionDisposition)(policy, request);
               // Kiro leaves the kind off the permission request for a `tool_call` it already
               // sent, so policy takes it and the call's changed paths from that tool. Tool ids
               // are only unique within a session and these are the root session's tools, so
@@ -10751,6 +10768,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   }),
                 );
                 if (Option.isNone(mcpApprovalDisposition)) return yield* Effect.never;
+                if (mcpApprovalDisposition.value === "deny") return { action: "decline" } as const;
                 if (mcpApprovalDisposition.value === "allow") {
                   return { action: "accept", content: {} } as const;
                 }
@@ -11614,7 +11632,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           if (modelPending && !(yield* applyCatalogModel())) {
             yield* validateModelSelection(modelSelection);
           }
-          for (const selection of flavor.sessionConfigForPolicy?.(runtimePolicy) ?? []) {
+          const providerPolicy = restricted
+            ? { ...runtimePolicy, runtimeMode: "approval-required" as const }
+            : runtimePolicy;
+          for (const selection of flavor.sessionConfigForPolicy?.(providerPolicy) ?? []) {
             const option = (yield* runtime.getConfigOptions).find(
               (candidate) => candidate.id === selection.id,
             );
@@ -11625,8 +11646,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             if (!advertisedValues.includes(selection.value)) continue;
             yield* runtime.setConfigOption(selection.id, selection.value);
           }
-          const policyMode = flavor.sessionModeForPolicy?.(runtimePolicy);
-          const modeLocked = flavor.lockSessionModeToPolicy && policyMode !== undefined;
+          const policyMode = flavor.sessionModeForPolicy?.(providerPolicy);
+          const modeLocked =
+            restricted || (flavor.lockSessionModeToPolicy && policyMode !== undefined);
           if (policyMode !== undefined) {
             yield* runtime.setMode(policyMode);
           }
@@ -12928,11 +12950,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             deliveredContext,
             isNativeSlashCommand,
           );
-          const isBotSession =
-            (turnInput.runtimePolicy.sessionProfile ?? mcpSession?.sessionProfile) === "bot" ||
-            mcpSession?.botScoped === true;
-          const botSystemPrompt =
-            turnInput.runtimePolicy.botSystemPrompt ?? mcpSession?.botSystemPrompt;
+          const botSystemPrompt = botPrompt(turnInput.runtimePolicy, mcpSession);
+          const isBotSession = botSystemPrompt !== undefined;
           const text =
             isBotSession || isNativeSlashCommand
               ? messageText

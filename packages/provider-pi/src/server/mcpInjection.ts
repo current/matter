@@ -1,3 +1,5 @@
+import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
+import { botPrompt, restrictNativeTools } from "@t3tools/provider-core/server/botPolicy";
 import { trimUnescapedCliArgEdges } from "@t3tools/contracts";
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
 import * as Effect from "effect/Effect";
@@ -8,6 +10,7 @@ import {
   PI_T3_MCP_EXTENSION_FILENAME,
   PI_T3_MCP_EXTENSION_SOURCE,
   T3_MCP_BEARER_ENV,
+  T3_PI_BOT_PROMPT_ENV,
   T3_MCP_BROWSER_TOOLS_ENV,
   T3_MCP_URL_ENV,
   T3_PI_RUNTIME_MODE_ENV,
@@ -254,6 +257,7 @@ export const materializePiT3McpExtension = Effect.fn("materializePiT3McpExtensio
 export function buildPiRpcLaunch(input: {
   readonly launchArgs: ReadonlyArray<string>;
   readonly environment: NodeJS.ProcessEnv;
+  readonly runtimePolicy?: ProviderAdapterRuntimePolicy;
   readonly mcpSession: McpProviderSessionConfig | undefined;
   readonly extensionPath: string | undefined;
   readonly sessionPath?: string | undefined;
@@ -270,12 +274,16 @@ export function buildPiRpcLaunch(input: {
 } {
   const hasT3Extension = input.disableExtensions !== true && input.extensionPath !== undefined;
   const hasT3Mcp = hasT3Extension && input.mcpSession !== undefined;
+  const prompt = botPrompt(input.runtimePolicy ?? {}, input.mcpSession);
+  const disableTools =
+    input.disableTools === true ||
+    restrictNativeTools(input.runtimePolicy) ||
+    restrictNativeTools(input.mcpSession);
   const extensionSafeArgs =
-    input.disableExtensions === true
+    input.disableExtensions === true || prompt !== undefined
       ? withoutExplicitExtensions(input.launchArgs)
       : input.launchArgs;
-  const launchArgs =
-    input.disableTools === true ? withoutToolSelectionArgs(extensionSafeArgs) : extensionSafeArgs;
+  const launchArgs = disableTools ? withoutToolSelectionArgs(extensionSafeArgs) : extensionSafeArgs;
   const args = [
     "--mode",
     "rpc",
@@ -288,9 +296,10 @@ export function buildPiRpcLaunch(input: {
     ...(input.shortLived === true && !launchArgs.includes("--offline") ? ["--offline"] : []),
     // Restrictions must follow launch args so user flags cannot re-enable unattended tools/extensions.
     // The Matter extension connects directly over HTTP. Pi's own mcp.json is outside bot grants.
-    ...(input.mcpSession?.botScoped && !launchArgs.includes("--no-mcp") ? ["--no-mcp"] : []),
-    ...(input.disableExtensions === true ? ["--no-extensions"] : []),
-    ...(input.disableTools === true ? ["--no-tools"] : []),
+    ...(prompt !== undefined && !launchArgs.includes("--no-mcp") ? ["--no-mcp"] : []),
+    ...(input.disableExtensions === true || prompt !== undefined ? ["--no-extensions"] : []),
+    ...(prompt !== undefined ? ["--no-skills"] : []),
+    ...(disableTools ? ["--no-tools"] : []),
   ];
   if (
     hasT3Extension &&
@@ -302,6 +311,7 @@ export function buildPiRpcLaunch(input: {
   const environment = { ...input.environment };
   // MCP credentials belong to this T3 session; discard inherited server/parent credentials.
   delete environment[T3_MCP_URL_ENV];
+  delete environment[T3_PI_BOT_PROMPT_ENV];
   delete environment[T3_MCP_BEARER_ENV];
   delete environment[T3_MCP_BROWSER_TOOLS_ENV];
   delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
@@ -310,6 +320,7 @@ export function buildPiRpcLaunch(input: {
     args,
     env: {
       ...environment,
+      ...(prompt !== undefined ? { [T3_PI_BOT_PROMPT_ENV]: prompt } : {}),
       ...(hasT3Extension && input.extensionPath !== undefined
         ? { [T3_PI_MCP_EXTENSION_PATH_ENV]: input.extensionPath }
         : {}),

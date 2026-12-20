@@ -1,3 +1,9 @@
+import {
+  botPrompt,
+  botToolDisposition,
+  restrictNativeTools,
+  matterToolName,
+} from "@t3tools/provider-core/server/botPolicy";
 import { MspError, type ProcessExit, type SendUserTurnOptions } from "@muse-code/sdk";
 import {
   MUSE_DEFAULT_MODEL,
@@ -218,6 +224,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: options.instanceId,
     driver: MUSE_PROVIDER,
+    botNativeToolIsolation: "permission-requests",
     getCapabilities: Effect.fn("MuseAdapter.getCapabilities")(function () {
       return Effect.succeed(MuseProviderCapabilities);
     }),
@@ -232,6 +239,8 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
         return yield* protocolError("Muse Code does not support dedicated Plan mode");
       const scope = yield* Effect.scope;
       // Native realpath also corrects filesystem case, which Muse validates.
+      const profile = (yield* mcpSessions.read(input.threadId)) ?? input.runtimePolicy;
+      const restricted = restrictNativeTools(input.runtimePolicy) || restrictNativeTools(profile);
       const requestedCwd = input.runtimePolicy.cwd ?? providerHost.paths.cwd;
       const cwd = yield* museCanonicalPath(requestedCwd);
       const workspaceRoot = yield* museWorkspaceRoot(cwd);
@@ -1239,21 +1248,43 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                 })),
               };
         // Muse does not propagate allowAll to workflow children; T3 answers for them.
-        const autoApprove = child && input.runtimePolicy.runtimeMode === "full-access";
+        const tool =
+          native.type === "approval" &&
+          native.value.subject.kind === "tool" &&
+          !native.value.protectedWrite &&
+          !native.value.judgeEscalated
+            ? matterToolName(native.value.subject.toolName ?? native.value.toolName)
+            : undefined;
+        const decision =
+          native.type === "approval"
+            ? botToolDisposition(
+                input.runtimePolicy.sessionProfile === "bot" ? input.runtimePolicy : profile,
+                tool,
+              )
+            : undefined;
+        const automatic =
+          decision === "deny"
+            ? "decline"
+            : decision === "allow" ||
+                (child && !restricted && input.runtimePolicy.runtimeMode === "full-access")
+              ? "accept"
+              : undefined;
         const entry: PendingRequest = {
           native,
           request: runtimeRequest,
           node,
           item,
-          shown: !autoApprove || previous?.shown === true,
+          shown: !automatic || previous?.shown === true,
         };
         pending.set(requestId, entry);
         if (entry.shown) yield* showRequest(entry);
-        if (autoApprove)
-          yield* decideApproval(entry, "accept").pipe(
+        if (automatic)
+          yield* decideApproval(entry, automatic).pipe(
             Effect.catch(() =>
               Effect.gen(function* () {
                 // Native updates may settle or replace this entry while the RPC is in flight.
+                if (automatic === "decline")
+                  return yield* failHost(new Error("Muse could not deny a restricted tool."));
                 if (!closed && !broken && pending.get(requestId) === entry)
                   yield* showRequest(entry);
               }).pipe(eventPermit.withPermits(1)),
@@ -1748,7 +1779,8 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               launchArgs: launch.args,
               cwd,
               environment,
-              runtimeMode: input.runtimePolicy.runtimeMode,
+              runtimeMode: restricted ? "approval-required" : input.runtimePolicy.runtimeMode,
+              restrictNativeTools: restricted,
               onProcessExit: (exit) => {
                 Deferred.doneUnsafe(processExited, Effect.succeed(exit));
               },
@@ -1923,7 +1955,8 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               }
             : undefined;
           const startModel = yield* resolveModel(args.modelSelection);
-          const permissionProfile = musePermissionProfile(args.runtimePolicy.runtimeMode);
+          const mode = restricted ? "approval-required" : args.runtimePolicy.runtimeMode;
+          const permissionProfile = musePermissionProfile(mode);
           if (requestedId) yield* reportStartupPhase("resume");
           const result = yield* request(
             requestedId ? "session/resume" : "session/start",
@@ -1934,7 +1967,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                   ...(config ? { config } : {}),
                   ...(startModel ? { modelId: startModel } : {}),
                   providerId: "meta",
-                  approvalMode: museApprovalMode(args.runtimePolicy.runtimeMode),
+                  approvalMode: museApprovalMode(mode),
                   permissionProfile,
                 },
           ).pipe(
@@ -1956,7 +1989,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             );
           if (requestedId)
             yield* request("session/setApprovalMode", {
-              mode: museApprovalMode(args.runtimePolicy.runtimeMode),
+              mode: museApprovalMode(mode),
             });
           const createdAt = yield* DateTime.now;
           thread = existing
@@ -2171,6 +2204,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                   {
                     type: "text",
                     text:
+                      botPrompt(turnInput.runtimePolicy, profile) ??
                       buildRuntimeInstructions({
                         agentFeedback: hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
                         harness: "Muse Code",
@@ -2178,7 +2212,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                         reasoningEffort: effort,
                         runtimePolicy: turnInput.runtimePolicy,
                       }) +
-                      (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
+                        (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
                   },
                   ...parts,
                 ],

@@ -1,3 +1,4 @@
+import { resolveBotProviderToolPolicy } from "../../orchestration-v2/BotProviderToolPolicy.ts";
 import { ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
@@ -37,6 +38,31 @@ const baseBot: BotPromptProfile = {
 };
 
 describe("botSystemPrompt", () => {
+  it("keeps native access exclusive to ordinary project turns", () => {
+    const project = {
+      ...baseBot,
+      projectId: ProjectId.make("project"),
+      grants: { ...baseBot.grants, delegate: true, browser: true },
+    };
+    expect(resolveBotProviderToolPolicy(project, "normal").nativeCodingTools).toBe(true);
+    expect(resolveBotProviderToolPolicy(baseBot, "normal").nativeCodingTools).toBe(false);
+    for (const bot of [baseBot, project]) {
+      for (const mode of ["created", "daily"] as const) {
+        expect(resolveBotProviderToolPolicy(bot, mode, ["matter_bot_connector_read"])).toEqual({
+          nativeCodingTools: false,
+          matterTools:
+            mode === "created" ? ["matter_bot_ask", "matter_bot_update"] : ["matter_bot_ask"],
+        });
+      }
+      const room = resolveBotProviderToolPolicy(bot, "discussion", ["matter_bot_connector_read"]);
+      expect(room.nativeCodingTools).toBe(false);
+      expect(
+        room.matterTools.some((name) =>
+          /delegate|worktree|pull_request|connector|matter_bot_(ask|show|remember)/.test(name),
+        ),
+      ).toBe(false);
+    }
+  });
   it("keeps the stable prefix in Rakazo cache order with zero coding-IDE blocks", () => {
     const prompt = buildBotSystemPrompt({ bot: baseBot });
     const platformAt = prompt.indexOf(MATTER_BOT_PLATFORM_INSTRUCTION);
@@ -96,7 +122,7 @@ describe("botSystemPrompt", () => {
     expect(prompt).toContain("Granted external channels: Bot Email, Slack, and phone calls.");
     expect(prompt).toContain("matter_room_*");
     expect(prompt).toContain("A bot and a subagent are different.");
-    expect(prompt).toContain("AGENTS.md and CLAUDE.md");
+    expect(prompt).not.toContain("AGENTS.md");
     expect(prompt).toContain(BOT_MESSAGES_MODE_REPLY_GUIDANCE);
 
     const routinePrompt = buildBotSystemPrompt({ bot: baseBot, trigger: "routine" });
@@ -106,6 +132,9 @@ describe("botSystemPrompt", () => {
     const discussionPrompt = buildBotSystemPrompt({ bot: baseBot, trigger: "discussion" });
     expect(discussionPrompt).toContain(BOT_DISCUSSION_REPLY_GUIDANCE);
     expect(discussionPrompt).not.toContain("matter_bot_memory_search");
+    const projectRoom = buildBotSystemPrompt({ bot: fullBot, trigger: "discussion" });
+    expect(projectRoom).toContain("matter_room_");
+    expect(projectRoom).not.toMatch(/matter_bot_(ask|show|artifact|remember)|subagent|AGENTS.md/);
 
     const createdPrompt = buildBotSystemPrompt({ bot: baseBot, trigger: "created" });
     expect(createdPrompt).toContain(

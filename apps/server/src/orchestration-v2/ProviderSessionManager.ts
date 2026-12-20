@@ -1,3 +1,9 @@
+import * as Equal from "effect/Equal";
+import type { BotToolPolicy } from "@t3tools/provider-core/server/botPolicy";
+import { resolveBotProviderToolPolicy } from "./BotProviderToolPolicy.ts";
+import { catalog, scopeTool } from "../matter/bots/connectors/lazyToolCatalog.ts";
+import { googlePrefix } from "../matter/bots/connectors/googleOAuthConnector.ts";
+import { apiPrefix } from "../matter/bots/connectors/httpApiConnector.ts";
 import { isDailyCheckIn } from "../matter/bots/turns/hiddenTurns.ts";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -675,6 +681,7 @@ export const layerWithOptions = (
             read._tag === "Success" && read.success.lineage.relationshipToParent === "subagent";
           const botScoped =
             read._tag === "Failure" ||
+            threadId.startsWith(MATTER_ROOM_THREAD_PREFIX) ||
             botIdForThread(threadId, read.success.lineage.rootThreadId) !== null;
           const sessionProfile: ProviderAdapter.ProviderSessionProfile = botScoped
             ? "bot"
@@ -692,57 +699,77 @@ export const layerWithOptions = (
                     (bots) =>
                       bots.find(
                         (candidate) =>
-                          candidate.mainThreadId === threadId ||
-                          candidate.mainThreadId === read.success.lineage.rootThreadId,
+                          candidate.enabled &&
+                          !candidate.archivedAt &&
+                          (candidate.mainThreadId === threadId ||
+                            candidate.mainThreadId === read.success.lineage.rootThreadId),
                       ) ?? null,
                   ),
                   Effect.orElseSucceed(() => null),
                 )
               : null;
           const botRun =
-            bot?.mainThreadId === threadId
+            bot !== null
               ? yield* projectionStore
                   .getThreadRecords(threadId, ["runs"], {
                     runStatuses: ["preparing", "starting", "running", "waiting"],
                   })
                   .pipe(
                     Effect.map(({ runs }) => runs.at(-1)),
-                    Effect.orElseSucceed(() => undefined),
+                    Effect.orElseSucceed(() => null),
                   )
               : undefined;
-          const daily = botRun?.trigger === "routine" && isDailyCheckIn(botRun.userMessageId);
-          const limited = botRun?.trigger === "created" || daily;
-          const botSystemPrompt =
-            bot === null
-              ? undefined
-              : buildBotSystemPrompt({
-                  bot,
-                  trigger: threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)
-                    ? "discussion"
-                    : botRun?.trigger === "created" ||
-                        botRun?.trigger === "routine" ||
-                        botRun?.trigger === "webhook"
-                      ? botRun.trigger
-                      : "user",
-                  ...(limited
-                    ? {
-                        offeredTools: new Set(
-                          daily ? ["matter_bot_ask"] : ["matter_bot_ask", "matter_bot_update"],
-                        ),
-                      }
-                    : {}),
-                });
+          const daily =
+            botRun === null ||
+            (botRun?.trigger === "routine" && isDailyCheckIn(botRun.userMessageId));
+          const discussion = threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
+          const mode = discussion
+            ? "discussion"
+            : daily
+              ? "daily"
+              : botRun?.trigger === "created"
+                ? "created"
+                : "normal";
+          const botAccess = (
+            browser: boolean,
+            device: boolean,
+            connectors: readonly string[] = [],
+          ) => {
+            const policy = botScoped
+              ? resolveBotProviderToolPolicy(bot, mode, connectors)
+              : undefined;
+            const botToolPolicy = policy && {
+              ...policy,
+              matterTools: policy.matterTools.filter(
+                (name) =>
+                  (browser || (!name.startsWith("preview_") && name !== "matter_bot_desktop")) &&
+                  (device || !name.startsWith("device_")),
+              ),
+            };
+            const botSystemPrompt =
+              bot && botToolPolicy
+                ? buildBotSystemPrompt({
+                    bot,
+                    trigger: discussion
+                      ? "discussion"
+                      : botRun?.trigger === "created" ||
+                          botRun?.trigger === "routine" ||
+                          botRun?.trigger === "webhook"
+                        ? botRun.trigger
+                        : "user",
+                    offeredTools: new Set(botToolPolicy.matterTools),
+                  })
+                : undefined;
+            return { botToolPolicy, botSystemPrompt, browser, device };
+          };
           if (Option.isNone(serverSettings))
             return {
               mcpProject: undefined,
-              browser: true,
-              device: false,
+              ...botAccess(true, false),
               tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
               gatewayEnabled: false,
               botScoped,
               sessionProfile,
-              bot,
-              botSystemPrompt,
               subagent,
             };
           let settingsRead: ServerSettingsValue | undefined;
@@ -773,7 +800,9 @@ export const layerWithOptions = (
             const userTools = yield* withEnvironmentReferences(threadId, enabled);
             const tools = !botScoped
               ? userTools
-              : limited || Option.isNone(botConnections)
+              : mode !== "normal" ||
+                  Option.isNone(botConnections) ||
+                  botIdForThread(threadId, rootThreadId) === null
                 ? agentTools([], userTools.disabledSkills, userTools.disabledAgentMcpServers)
                 : yield* botConnections.value.restrict({
                     threadId,
@@ -781,14 +810,27 @@ export const layerWithOptions = (
                     driver,
                     tools: userTools,
                   });
+            const connectors =
+              bot && !subagent && mode === "normal" && Option.isSome(botConnections)
+                ? catalog(
+                    (yield* botConnections.value.list(bot.id)).flatMap((connection) =>
+                      connection.listError === null &&
+                      (connection.server.startsWith(googlePrefix) ||
+                        connection.server.startsWith(apiPrefix) ||
+                        effective.mcpServers[connection.server]?.enabled)
+                        ? connection.tools
+                            .filter((tool) => tool.mode !== "off")
+                            .map((tool) => scopeTool(connection.server, tool))
+                        : [],
+                    ),
+                  ).tools.map((tool) => tool.name)
+                : [];
             const access = {
               tools,
               gatewayEnabled: settings.mcpGatewayEnabled,
               subagent,
               botScoped,
               sessionProfile,
-              bot,
-              botSystemPrompt,
             };
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
@@ -804,18 +846,23 @@ export const layerWithOptions = (
               if (Option.isNone(project))
                 return {
                   mcpProject,
-                  browser: browserOverridden ? false : settings.enableAgentBrowserAccess,
-                  device:
+                  ...botAccess(
+                    !browserOverridden && settings.enableAgentBrowserAccess,
                     settings.enableDeviceSupport &&
-                    !deviceOverridden &&
-                    settings.enableAgentDeviceAccess,
+                      !deviceOverridden &&
+                      settings.enableAgentDeviceAccess,
+                    connectors,
+                  ),
                   ...access,
                 };
             }
             return {
               mcpProject,
-              browser: effective.enableAgentBrowserAccess,
-              device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
+              ...botAccess(
+                effective.enableAgentBrowserAccess,
+                settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
+                connectors,
+              ),
               ...access,
             };
           }).pipe(
@@ -841,15 +888,12 @@ export const layerWithOptions = (
                         ([name, on]) => (on ? [] : [name]),
                       );
                 return {
-                  browser: false,
-                  device: false,
+                  ...botAccess(false, false),
                   mcpProject: undefined,
                   tools: agentTools([], [...lastKnown, ...threadOff], serversOff),
                   gatewayEnabled: false,
                   botScoped,
                   sessionProfile,
-                  bot,
-                  botSystemPrompt,
                   subagent,
                 };
               }),
@@ -1010,6 +1054,7 @@ export const layerWithOptions = (
         readonly issued: boolean;
         readonly sessionProfile: ProviderAdapter.ProviderSessionProfile;
         readonly botSystemPrompt?: string | undefined;
+        readonly botToolPolicy?: BotToolPolicy | undefined;
       }
       /** ACP and OpenCode consume credentials during openSession; reserve them against revocation until publication. */
       const mcpCredentialReservations = new Map<string, number>();
@@ -1113,15 +1158,17 @@ export const layerWithOptions = (
               gatewayEnabled,
               botScoped,
               sessionProfile,
-              bot,
+              botToolPolicy,
               botSystemPrompt,
               subagent,
             } = yield* agentAccessSettings(threadId, driver);
             const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>(
               sessionProfile === "bot"
                 ? [
-                    ...(bot?.grants.delegate === true ? (["orchestration"] as const) : []),
-                    ...(bot !== null && bot.projectId !== null
+                    ...(botToolPolicy?.matterTools.includes("delegate_task")
+                      ? (["orchestration"] as const)
+                      : []),
+                    ...(botToolPolicy?.nativeCodingTools
                       ? (["worktree", "pull-requests", "issues"] as const)
                       : []),
                   ]
@@ -1129,10 +1176,11 @@ export const layerWithOptions = (
             );
             const effectiveBrowserTools =
               browserToolsAvailable &&
-              (sessionProfile !== "bot" || bot === null || bot.grants.browser);
+              (sessionProfile !== "bot" ||
+                botToolPolicy?.matterTools.includes("preview_open") === true);
             const effectiveDeviceTools =
               deviceToolsAvailable &&
-              (sessionProfile !== "bot" || (bot !== null && bot.projectId !== null));
+              (sessionProfile !== "bot" || botToolPolicy?.nativeCodingTools === true);
             if (effectiveBrowserTools) capabilities.add("preview");
             if (effectiveDeviceTools) capabilities.add("device");
             const backgroundWait = yield* registry.get(providerInstanceId).pipe(
@@ -1140,7 +1188,7 @@ export const layerWithOptions = (
               Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
               Effect.option,
             );
-            if (Option.getOrElse(backgroundWait, () => false)) {
+            if (!botScoped && Option.getOrElse(backgroundWait, () => false)) {
               capabilities.add("background-wait");
             }
             const existing = yield* mcpSessions.read(threadId);
@@ -1171,7 +1219,8 @@ export const layerWithOptions = (
                 resolved.capabilities.has("device") === effectiveDeviceTools &&
                 // A failed capability read cannot tell that the live credential is wrong.
                 (Option.isNone(backgroundWait) ||
-                  resolved.capabilities.has("background-wait") === backgroundWait.value) &&
+                  resolved.capabilities.has("background-wait") ===
+                    capabilities.has("background-wait")) &&
                 // A credential issued while the lineage read failed is replaced once it works.
                 (resolved.thread.subagent === true) === subagent
               ) {
@@ -1186,6 +1235,7 @@ export const layerWithOptions = (
                     ...gatewaySignInRequiredFor(threadId),
                     botScoped,
                     sessionProfile,
+                    ...(botToolPolicy === undefined ? {} : { botToolPolicy }),
                     ...(botSystemPrompt === undefined ? {} : { botSystemPrompt }),
                     tools: yield* routeThroughGateway(
                       threadId,
@@ -1207,6 +1257,7 @@ export const layerWithOptions = (
                   mcpCredentialId: existing.providerSessionId,
                   issued: false,
                   sessionProfile,
+                  botToolPolicy,
                   botSystemPrompt,
                 };
               }
@@ -1237,6 +1288,7 @@ export const layerWithOptions = (
               ...gatewaySignInRequiredFor(threadId),
               botScoped,
               sessionProfile,
+              ...(botToolPolicy === undefined ? {} : { botToolPolicy }),
               ...(botSystemPrompt === undefined ? {} : { botSystemPrompt }),
               tools: yield* routeThroughGateway(
                 threadId,
@@ -1258,6 +1310,7 @@ export const layerWithOptions = (
               mcpCredentialId: credential.config.providerSessionId,
               issued: true,
               sessionProfile,
+              botToolPolicy,
               botSystemPrompt,
             };
           }),
@@ -3228,6 +3281,28 @@ export const layerWithOptions = (
         readyCompactions: LiveSessionEntry["readyCompactions"],
       ): ProviderAdapter.ProviderAdapterSessionRuntime => {
         const providerSessionId = runtime.providerSessionId;
+        const withBotPolicy = <
+          T extends {
+            readonly runtimePolicy?: ProviderAdapter.ProviderAdapterRuntimePolicy | undefined;
+          },
+        >(
+          input: T,
+          threadId: ThreadId,
+        ) =>
+          mcpSessions.read(threadId).pipe(
+            Effect.map((session) => {
+              if (session?.sessionProfile !== "bot" || !input.runtimePolicy) return input;
+              return {
+                ...input,
+                runtimePolicy: {
+                  ...input.runtimePolicy,
+                  sessionProfile: "bot" as const,
+                  botToolPolicy: session.botToolPolicy,
+                  botSystemPrompt: session.botSystemPrompt,
+                },
+              };
+            }),
+          );
         const prepareCompaction = runtime.prepareCompaction;
         const applyPreparedCompaction = runtime.applyPreparedCompaction;
         const discardPreparedCompaction = runtime.discardPreparedCompaction;
@@ -3352,7 +3427,8 @@ export const layerWithOptions = (
                 providerInstanceId: runtime.instanceId,
               }),
             ).pipe(
-              Effect.andThen(runtime.ensureThread(input)),
+              Effect.andThen(withBotPolicy(input, input.threadId)),
+              Effect.flatMap(runtime.ensureThread),
               Effect.tap((providerThread) =>
                 markProviderThreadLoaded({
                   providerSessionId,
@@ -3398,7 +3474,9 @@ export const layerWithOptions = (
                 isProviderThreadLoaded({ providerSessionId, threadId, providerThreadKey }),
               ),
               Effect.flatMap((loaded) =>
-                loaded ? Effect.succeed(input.providerThread) : runtime.resumeThread(input),
+                loaded
+                  ? Effect.succeed(input.providerThread)
+                  : withBotPolicy(input, threadId).pipe(Effect.flatMap(runtime.resumeThread)),
               ),
               Effect.tap((providerThread) =>
                 markProviderThreadLoaded({
@@ -3427,7 +3505,8 @@ export const layerWithOptions = (
                 providerInstanceId: runtime.instanceId,
               }),
             ).pipe(
-              Effect.andThen(runtime.forkThread(input)),
+              Effect.andThen(withBotPolicy(input, input.targetThreadId)),
+              Effect.flatMap(runtime.forkThread),
               Effect.tap((providerThread) =>
                 markProviderThreadLoaded({
                   providerSessionId,
@@ -3453,7 +3532,9 @@ export const layerWithOptions = (
                   Effect.sync(() => prewarmedKeys.add(sessionKey(providerSessionId))).pipe(
                     Effect.andThen(agentFeedbackMode),
                     Effect.flatMap((agentFeedback) =>
-                      runtime.prewarmThread!({ ...input, agentFeedback }),
+                      withBotPolicy({ ...input, agentFeedback }, input.threadId).pipe(
+                        Effect.flatMap(runtime.prewarmThread!),
+                      ),
                     ),
                   ),
               }),
@@ -3461,7 +3542,11 @@ export const layerWithOptions = (
             busyTurn(input, () =>
               prepareTextCache(input.message.attachments).pipe(
                 Effect.andThen(agentFeedbackMode),
-                Effect.flatMap((agentFeedback) => runtime.startTurn({ ...input, agentFeedback })),
+                Effect.flatMap((agentFeedback) =>
+                  withBotPolicy({ ...input, agentFeedback }, input.threadId).pipe(
+                    Effect.flatMap(runtime.startTurn),
+                  ),
+                ),
                 turnMetrics("send", input.modelSelection.model),
               ),
             ),
@@ -3470,7 +3555,8 @@ export const layerWithOptions = (
             : {
                 resumeTurn: (input: ProviderAdapter.ProviderAdapterResumeTurnInput) =>
                   busyTurn(input, () =>
-                    runtime.resumeTurn!(input).pipe(
+                    withBotPolicy(input, input.threadId).pipe(
+                      Effect.flatMap(runtime.resumeTurn!),
                       turnMetrics("resume", input.modelSelection.model),
                     ),
                   ),
@@ -4212,10 +4298,30 @@ export const layerWithOptions = (
                 }
               }
               const key = sessionKey(input.providerSessionId);
-              // Matter Bots: a session from before the bot's rules changed is not reused.
               const older = (yield* Ref.get(sessions)).get(key);
+              // Some providers bind native tools and instructions at process start.
+              if (
+                older?.attachedThreadIds.has(input.threadId) &&
+                input.runtimePolicy.sessionProfile === "bot"
+              ) {
+                const previous = yield* mcpSessions.read(input.threadId);
+                const next = yield* agentAccessSettings(input.threadId, older.runtime.driver);
+                if (
+                  previous?.botSystemPrompt !== next.botSystemPrompt ||
+                  !Equal.equals(previous?.botToolPolicy, next.botToolPolicy)
+                ) {
+                  yield* releaseUnused(older, "The bot's turn permissions changed.");
+                  if ((yield* Ref.get(sessions)).get(key) === older)
+                    return yield* new ProviderSessionOpenError({
+                      instanceId: input.modelSelection.instanceId,
+                      providerSessionId: input.providerSessionId,
+                      cause: "The previous bot session is still busy with different permissions.",
+                    });
+                }
+              }
               if (
                 older !== undefined &&
+                (yield* Ref.get(sessions)).get(key) === older &&
                 Option.isSome(botConnections) &&
                 botConnections.value.sessionRules.isOlder(input.providerSessionId)
               ) {
@@ -4312,10 +4418,8 @@ export const layerWithOptions = (
                   ? {
                       ...input.runtimePolicy,
                       sessionProfile: "bot" as const,
-                      ...(prepared.botSystemPrompt !== undefined &&
-                      input.runtimePolicy.botSystemPrompt === undefined
-                        ? { botSystemPrompt: prepared.botSystemPrompt }
-                        : {}),
+                      botToolPolicy: prepared.botToolPolicy,
+                      botSystemPrompt: prepared.botSystemPrompt,
                     }
                   : input.runtimePolicy;
               const runtime = yield* installationGate

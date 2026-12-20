@@ -9,6 +9,7 @@ import * as NodePath from "node:path";
 
 import {
   acpClientExecuteDisposition,
+  acpBotPermissionDisposition,
   acpMcpToolApprovalElicitationDisposition,
   acpPermissionDisposition,
   makeAcpClientPolicyGrants,
@@ -31,6 +32,63 @@ function permissionRequest(
 }
 
 describe("acpPermissionDisposition", () => {
+  it("denies native operations even in full access and trusts only host-owned granted tools", () => {
+    const policy = {
+      runtimeMode: "full-access" as const,
+      cwd: null,
+      sessionProfile: "bot" as const,
+      botToolPolicy: { nativeCodingTools: false, matterTools: ["matter_bot_remember"] },
+    };
+    for (const kind of ["read", "edit", "execute", "other"] as const)
+      assert.equal(acpBotPermissionDisposition(policy, permissionRequest(kind)), "deny");
+    const request = permissionRequest("other");
+    for (const [name, decision] of [
+      ["mcp__t3-code__matter_bot_remember", "allow"],
+      ["mcp__other__matter_bot_remember", "deny"],
+      ["mcp__t3-code__matter_bot_ask", "deny"],
+    ] as const)
+      assert.equal(
+        acpBotPermissionDisposition(policy, {
+          ...request,
+          toolCall: { ...request.toolCall, title: name },
+        }),
+        decision,
+      );
+  });
+  it("leaves host-owned bot approvals to Matter only on its own server", () => {
+    const tools = [
+      "remember",
+      "memory_search",
+      "scratchpad_list",
+      "scratchpad_add",
+      "scratchpad_update",
+      "scratchpad_remove",
+      "ask",
+      "show",
+      "update",
+      "connector_execute_tool",
+      "artifact_create",
+    ].map((name) => "matter_bot_" + name);
+    tools.push("matter_artifact_update");
+    const policy = {
+      runtimeMode: "approval-required" as const,
+      sessionProfile: "bot" as const,
+      cwd: null,
+      botToolPolicy: { nativeCodingTools: false, matterTools: tools },
+    };
+    const request = permissionRequest("other");
+    for (const name of tools) {
+      for (const server of ["t3-code", "other"]) {
+        assert.equal(
+          acpBotPermissionDisposition(policy, {
+            ...request,
+            toolCall: { ...request.toolCall, title: "mcp__" + server + "__" + name },
+          }),
+          server === "t3-code" ? "allow" : "deny",
+        );
+      }
+    }
+  });
   const cwd = NodePath.resolve(process.cwd(), "acp-permission-workspace");
   const writableRoot = NodePath.resolve(process.cwd(), "acp-additional-writable-root");
   const policy: AcpRuntimePolicy = {

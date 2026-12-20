@@ -1,4 +1,9 @@
-import { botMemoryTools as memoryToolNames } from "../../matter/bots/memory/memoryBudget.ts";
+import {
+  hostManagedBotTool,
+  hostManagedBotTools,
+  restrictNativeTools,
+  type BotToolPolicy,
+} from "@t3tools/provider-core/server/botPolicy";
 import { routineSpan } from "@t3tools/shared/observability";
 import { claudeMcpStartupEnvironment, claudeToolSearchOff } from "../../matter/claudeMcpStartup.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
@@ -2730,6 +2735,7 @@ export function makeClaudeQueryOptions(input: {
    */
   readonly ignoreLaunchPermissions?: boolean;
   readonly botScoped?: boolean;
+  readonly botToolPolicy?: BotToolPolicy | undefined;
   readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
   readonly botSystemPrompt?: string;
   readonly appendSystemPromptFileText?: string;
@@ -2762,6 +2768,11 @@ export function makeClaudeQueryOptions(input: {
     delete extraArgs["mcp-config"];
     delete extraArgs["strict-mcp-config"];
     delete extraArgs["setting-sources"];
+    delete extraArgs["tools"];
+    delete extraArgs["allowedTools"];
+    delete extraArgs["allowed-tools"];
+    delete extraArgs["system-prompt"];
+    delete extraArgs["system-prompt-file"];
   }
   // Claude Code overwrites its CLI append text with the SDK's initialize
   // appendSystemPrompt, so launch-argument text has to travel in that value.
@@ -2777,13 +2788,20 @@ export function makeClaudeQueryOptions(input: {
     extraArgs["thinking-display"] = "summarized";
   }
   const pluginDirectories =
-    input.settings === undefined ? [] : claudeLaunchArgPluginDirectories(input.settings.launchArgs);
+    isBot || input.settings === undefined
+      ? []
+      : claudeLaunchArgPluginDirectories(input.settings.launchArgs);
   // A bare --plugin-dir still reaches Claude, which reports the missing path.
   if (launchArgPluginDir === null) extraArgs["plugin-dir"] = null;
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume
     ? { resume: input.nativeThreadId }
     : { sessionId: input.nativeThreadId };
-  const selectedTools = input.tools ?? CLAUDE_CODE_PRESET_TOOLS;
+  const selectedTools = restrictNativeTools(input) ? [] : (input.tools ?? CLAUDE_CODE_PRESET_TOOLS);
+  const botAllowedTools = isBot
+    ? hostManagedBotTools(input.botToolPolicy).map(
+        (name) => `mcp__${CLAUDE_T3_MCP_SERVER}__${name}`,
+      )
+    : [];
   const selectionSettings =
     Object.keys(compiledSelection.settings).length === 0
       ? undefined
@@ -2876,7 +2894,7 @@ export function makeClaudeQueryOptions(input: {
     ...threadIdentity,
     ...(input.resumeSessionAt === undefined ? {} : { resumeSessionAt: input.resumeSessionAt }),
     ...(isBot
-      ? { allowedTools: [...new Set([...(input.allowedTools ?? []), ...botMemoryTools])] }
+      ? { allowedTools: [...new Set([...(input.allowedTools ?? []), ...botAllowedTools])] }
       : input.allowedTools === undefined
         ? {}
         : { allowedTools: [...input.allowedTools] }),
@@ -3059,7 +3077,6 @@ const CLAUDE_T3_MCP_SERVER = "t3-code";
 // request_secret can wait an hour; exceed Claude's default 60 s timeout.
 export const CLAUDE_T3_MCP_TOOL_TIMEOUT_MS = 65 * 60 * 1_000;
 
-const botMemoryTools = memoryToolNames.map((name) => `mcp__${CLAUDE_T3_MCP_SERVER}__${name}`);
 // allowedTools pre-approves calls; tools controls availability. Pre-approve T3 tools for headless modes,
 // limited to annotated read-only tools in read-only sandboxes.
 
@@ -4362,6 +4379,7 @@ export function claudeEffectiveQueryPolicyKey(
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterRuntimePolicy["workspace"],
   botProfile?: {
+    readonly botToolPolicy?: BotToolPolicy | undefined;
     readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
     readonly botSystemPrompt?: string;
   },
@@ -4379,7 +4397,11 @@ export function claudeEffectiveQueryPolicyKey(
     // Skill switches load at process start, so a change reopens the query.
     sdkSettings: mcpOverrides.sdkSettings,
     ...(botProfile?.sessionProfile === "bot"
-      ? { sessionProfile: "bot", botSystemPrompt: botProfile.botSystemPrompt }
+      ? {
+          sessionProfile: "bot",
+          botSystemPrompt: botProfile.botSystemPrompt,
+          botToolPolicy: botProfile.botToolPolicy,
+        }
       : {}),
   });
 }
@@ -6908,6 +6930,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: adapterOptions.instanceId,
     driver: CLAUDE_PROVIDER,
+    botNativeToolIsolation: "disabled",
     getCapabilities: Effect.fn("ClaudeAdapter.getCapabilities")(function () {
       return Effect.succeed(ClaudeProviderCapabilities);
     }),
@@ -14860,7 +14883,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           if (
             !requiresClaudeApproval(context) ||
             (context.input.runtimePolicy.sessionProfile === "bot" &&
-              botMemoryTools.includes(toolName))
+              toolName.startsWith(`mcp__${CLAUDE_T3_MCP_SERVER}__`) &&
+              hostManagedBotTool(toolName.slice(`mcp__${CLAUDE_T3_MCP_SERVER}__`.length)))
           ) {
             return {
               behavior: "allow",
@@ -15490,6 +15514,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             resolvedSessionProfile === "bot"
               ? {
                   sessionProfile: resolvedSessionProfile,
+                  botToolPolicy: mcpSession?.botToolPolicy ?? turnInput.runtimePolicy.botToolPolicy,
                   ...(resolvedBotSystemPrompt === undefined
                     ? {}
                     : { botSystemPrompt: resolvedBotSystemPrompt }),
@@ -15682,15 +15707,18 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const [appendSystemPromptFileText, toolSearchOverride, claudeInChrome, toolSearchOff] =
             yield* Effect.all(
               [
-                readClaudeAppendSystemPromptFile({
-                  settings: adapterOptions.settings,
-                  cwd: turnInput.runtimePolicy.cwd,
-                  fileSystem,
-                  path,
-                }),
+                resolvedSessionProfile === "bot"
+                  ? Effect.undefined
+                  : readClaudeAppendSystemPromptFile({
+                      settings: adapterOptions.settings,
+                      cwd: turnInput.runtimePolicy.cwd,
+                      fileSystem,
+                      path,
+                    }),
                 resolveToolSearchOverride(turnInput.runtimePolicy.cwd, launchArgSettings),
                 resolveClaudeInChrome(
-                  mcpSession?.capabilities?.has("preview") === true,
+                  resolvedSessionProfile !== "bot" &&
+                    mcpSession?.capabilities?.has("preview") === true,
                   turnInput.runtimePolicy.cwd,
                 ),
                 readSettingsSnapshot(turnInput.runtimePolicy.cwd, launchArgSettings).pipe(
@@ -15777,6 +15805,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),
+            botToolPolicy: mcpSession?.botToolPolicy ?? turnInput.runtimePolicy.botToolPolicy,
             botScoped: mcpSession?.botScoped === true || resolvedSessionProfile === "bot",
             sessionProfile: resolvedSessionProfile,
             ...(resolvedBotSystemPrompt === undefined

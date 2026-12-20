@@ -433,6 +433,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: options.instanceId,
     driver: PI_PROVIDER,
+    botNativeToolIsolation: "disabled",
     getCapabilities: Effect.fn("PiAdapter.getCapabilities")(function () {
       return Effect.succeed(PiProviderCapabilities);
     }),
@@ -507,6 +508,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               T3CODE_THREAD_ID: input.threadId,
             },
             mcpSession,
+            runtimePolicy: input.runtimePolicy,
             extensionPath,
             sessionPath,
             runtimeMode: input.runtimePolicy.runtimeMode,
@@ -3328,6 +3330,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                   T3CODE_THREAD_ID: input.threadId,
                 },
                 mcpSession,
+                runtimePolicy: input.runtimePolicy,
                 extensionPath,
                 // Approvals would wait on a user no one asks; the guard blocks every call instead.
                 runtimeMode: "full-access" as const,

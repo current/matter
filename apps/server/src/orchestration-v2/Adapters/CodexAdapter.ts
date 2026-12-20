@@ -1,4 +1,9 @@
-import { botMemoryTools as memoryToolNames } from "../../matter/bots/memory/memoryBudget.ts";
+import {
+  hostManagedBotTool,
+  hostManagedBotTools,
+  restrictNativeTools,
+  isBotSession,
+} from "@t3tools/provider-core/server/botPolicy";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
@@ -884,6 +889,12 @@ function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
 const codexTurnPermissions = Effect.fnUntraced(function* (
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
 ) {
+  if (restrictNativeTools(runtimePolicy))
+    return {
+      approvalPolicy: "never" as const,
+      approvalsReviewer: "user" as const,
+      sandboxPolicy: { type: "readOnly" as const, networkAccess: false },
+    };
   const runtimeModeDefaults = codexRuntimeModeTurnDefaults(runtimePolicy.runtimeMode);
   const approvalPolicy =
     runtimePolicy.approvalPolicy === undefined
@@ -1889,8 +1900,14 @@ export function codexThreadRuntimeParams(input: {
   readonly cwd?: string;
   readonly model?: string;
   readonly config: Readonly<Record<string, Schema.Json>>;
+  readonly baseInstructions?: string;
+  readonly approvalPolicy?: "never";
+  readonly sandbox?: "read-only";
 } {
   const { mcpSession } = input;
+  const botScoped = isBotSession(mcpSession) || isBotSession(input.runtimePolicy);
+  const policy = mcpSession?.botToolPolicy ?? input.runtimePolicy?.botToolPolicy;
+  const restricted = botScoped && policy?.nativeCodingTools !== true;
   const t3Server =
     mcpSession === undefined
       ? undefined
@@ -1908,11 +1925,18 @@ export function codexThreadRuntimeParams(input: {
           ...codexUserMcpServers(tools.servers, input.threadId),
           [CODEX_T3_MCP_SERVER]: {
             ...t3Server,
+            ...(policy
+              ? {
+                  enabled_tools: policy.matterTools.filter(
+                    (name) => !McpProviderSession.CODEX_DIRECT_ONLY_T3_TOOL_SET.has(name),
+                  ),
+                }
+              : {}),
             disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
-            ...(mcpSession?.sessionProfile === "bot" || mcpSession?.botScoped
+            ...(botScoped
               ? {
                   tools: Object.fromEntries(
-                    memoryToolNames.map((tool) => [tool, { approval_mode: "approve" }]),
+                    hostManagedBotTools(policy).map((tool) => [tool, { approval_mode: "approve" }]),
                   ),
                 }
               : {}),
@@ -1925,11 +1949,12 @@ export function codexThreadRuntimeParams(input: {
               ...t3Server.http_headers,
               [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
             },
-            enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            enabled_tools: policy
+              ? CODEX_DIRECT_ONLY_T3_TOOLS.filter((name) => policy.matterTools.includes(name))
+              : CODEX_DIRECT_ONLY_T3_TOOLS,
             omit_tools_from: ["code_mode", "deferred"],
           },
         };
-  const botScoped = mcpSession?.sessionProfile === "bot" || mcpSession?.botScoped === true;
   // Codex applies its override map in no defined order. Mixing mcp_servers with
   // mcp_servers.<name> can drop a granted server or both Matter tool registrations, so a
   // Matter Bot gets one whole map that switches off every server it was not granted.
@@ -1950,6 +1975,15 @@ export function codexThreadRuntimeParams(input: {
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
+    ...(botScoped
+      ? {
+          baseInstructions:
+            mcpSession?.botSystemPrompt ??
+            input.runtimePolicy?.botSystemPrompt ??
+            MATTER_BOT_PLATFORM_INSTRUCTION,
+        }
+      : {}),
+    ...(restricted ? { approvalPolicy: "never" as const, sandbox: "read-only" as const } : {}),
     config: {
       ...CODEX_THREAD_CONFIG,
       ...(!input.backgroundCompaction
@@ -1984,7 +2018,22 @@ export function codexThreadRuntimeParams(input: {
                 ]),
             ),
           }),
-      ...(botScoped ? { "features.apps": false } : {}),
+      ...(botScoped
+        ? { "features.apps": false, project_doc_max_bytes: 0, developer_instructions: "" }
+        : {}),
+      ...(restricted
+        ? {
+            "features.shell_tool": false,
+            "features.unified_exec": false,
+            "features.multi_agent": false,
+            "features.multi_agent_v2": false,
+            "features.code_mode": false,
+            "tools.update_plan.enabled": false,
+            web_search: "disabled",
+            sandbox_mode: "read-only",
+            approval_policy: "never",
+          }
+        : {}),
       ...mcpServerConfig,
       // A partial entry for a server Codex has no definition of fails the thread, so only the
       // names its config defines are switched off. A bot's map already switches them off.
@@ -2500,6 +2549,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
     checksVersionAtHandshake: adapterOptions.compatibility !== undefined,
     requiresInstallationWhileRunning: true,
     viewedIdlePolicy: adapterOptions.viewedIdlePolicy ?? codexViewedIdlePolicy,
+    botNativeToolIsolation: "permission-requests",
     getCapabilities: Effect.fn("CodexAdapter.getCapabilities")(function () {
       return Effect.succeed(CodexProviderCapabilities);
     }),
@@ -7165,6 +7215,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
+            if (restrictNativeTools(context.input.runtimePolicy))
+              return { decision: "decline" as const };
             // T3's Full access policy is granular, under which Codex still asks before commands it
             // deems dangerous. Managed-network asks enforce the user's allowlist, so they still ask.
             if (
@@ -7248,6 +7300,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
+            if (restrictNativeTools(context.input.runtimePolicy))
+              return { decision: "decline" as const };
             const allowance = sessionAllowance(payload.threadId, context);
             if (allowance.has("file-change")) {
               return {
@@ -7322,6 +7376,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               );
             }
 
+            if (restrictNativeTools(context.input.runtimePolicy))
+              return { permissions: {}, scope: "turn" as const };
             const requestKind = providerRequestKindFromPermissions(payload.permissions);
             const artifacts = yield* buildApprovalRequestArtifacts({
               context,
@@ -7440,7 +7496,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               ownRequest === undefined &&
               server === CODEX_T3_MCP_SERVER &&
               tool &&
-              memoryToolNames.includes(tool) &&
+              hostManagedBotTool(tool) &&
               loadedConfig.get(payload.threadId)?.hasT3Mcp === true
             ) {
               const session = yield* mcpSessions.read(context.input.threadId);
@@ -9062,7 +9118,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         const resumeNativeThread = Effect.fn("CodexAdapter.resumeNativeThread")(function* (
           threadId: string,
           mcpServerNames: CodexMcpServerNames,
-          params: Record<string, unknown> & ReturnType<typeof codexThreadRuntimeParams>,
+          params: Record<string, unknown> &
+            Pick<ReturnType<typeof codexThreadRuntimeParams>, "config">,
         ) {
           const resume = client.raw.request("thread/resume", { threadId, ...params });
           return yield* resume.pipe(

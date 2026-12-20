@@ -55,6 +55,7 @@ function activatesOnRegistration(tool: RegisteredTool) {
 export async function loadMcpBridge(
   options: {
     readonly modern?: boolean;
+    readonly botPrompt?: string;
     readonly browserToolsAvailable?: boolean;
     readonly result?: unknown;
     readonly toolSearchAvailable?: boolean;
@@ -78,6 +79,12 @@ export async function loadMcpBridge(
   }> = [];
   const servers: Array<{ readonly name: string; readonly config: Record<string, unknown> }> = [];
   const catalog = [
+    ...(options.botPrompt
+      ? [
+          { name: "matter_bot_connector_search_tools", description: "Search" },
+          { name: "matter_bot_remember", description: "Remember" },
+        ]
+      : []),
     {
       name: "orchestrator_capabilities",
       description: "Discover available providers and models.",
@@ -109,6 +116,7 @@ export async function loadMcpBridge(
         T3_MCP_BEARER_TOKEN: "fixture-token",
         T3_PI_MCP_EXTENSION_PATH: "/fixture/pi-t3-extension.ts",
         T3_PI_RUNTIME_MODE: options.runtimeMode,
+        T3_PI_BOT_PROMPT: options.botPrompt,
       },
     },
     AbortSignal,

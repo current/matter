@@ -1239,6 +1239,31 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           deviceToolsAvailable: true,
           appContext: [{ key: "matter_bot_tail", text: "<current_time>now</current_time>" }],
         });
+        assert.equal(botParams.approvalPolicy, "never");
+        assert.equal(botParams.sandboxPolicy?.type, "readOnly");
+        const launch = CodexAdapter.codexThreadRuntimeParams({
+          threadId: ThreadId.make("bot"),
+          mcpSession: undefined,
+          backgroundCompaction: false,
+          lateBackgroundCompaction: false,
+          runtimePolicy: {
+            sessionProfile: "bot",
+            botSystemPrompt: botPrompt,
+            cwd: null,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          },
+        });
+        assert.equal(launch.baseInstructions, botPrompt);
+        assert.equal(launch.sandbox, "read-only");
+        for (const key of [
+          "features.apps",
+          "features.shell_tool",
+          "features.unified_exec",
+          "features.multi_agent",
+          "features.code_mode",
+        ])
+          assert.isFalse(launch.config[key]);
         assert.deepEqual(Object.keys(botParams.additionalContext ?? {}).toSorted(), [
           "bot_system",
           "matter_bot_tail",

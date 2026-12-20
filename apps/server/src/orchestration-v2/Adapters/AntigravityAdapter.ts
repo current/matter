@@ -1,3 +1,4 @@
+import { restrictNativeTools } from "@t3tools/provider-core/server/botPolicy";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   ProviderDriverKind,
@@ -227,7 +228,7 @@ export function makeAntigravityAcpAdapterFlavor(
           options.makeRuntime({
             ...input,
             ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
-            clientFileReads: true,
+            clientFileReads: !restrictNativeTools(input.runtimePolicy),
             sessionSystemPromptAppend: (initializeResult) => {
               const isBot =
                 input.sessionProfile === "bot" ||
@@ -525,6 +526,7 @@ export function makeAntigravityAcpAdapterFlavor(
           request,
         }),
     },
+    botPermissionDisposition: antigravityPermissionDisposition,
     permissionDisposition: antigravityPermissionDisposition,
     approvalOptions: antigravityApprovalOptions,
     approvalPresentation: antigravityApprovalPresentation,

@@ -1,3 +1,8 @@
+import {
+  botPrompt,
+  isBotSession,
+  restrictNativeTools,
+} from "@t3tools/provider-core/server/botPolicy";
 import type {
   AgentMessage,
   AgentOptions,
@@ -264,7 +269,11 @@ export function makeCursorAgentOptions(input: {
   readonly platform: NodeJS.Platform;
 }): AgentOptions {
   const policy = cursorRuntimeAgentPolicy(input.runtimePolicy, input.platform);
+  const profile = { ...input.runtimePolicy, botScoped: input.botScoped };
+  const systemPrompt = botPrompt(profile);
   return {
+    ...(systemPrompt ? { systemPrompt } : {}),
+    ...(restrictNativeTools(profile) ? { tools: ["mcp" as const] } : {}),
     model: cursorSdkModelSelection(input.modelSelection, input.models, input.sdkModels),
     name: `T3 Code ${input.threadId}`,
     mode: input.runtimePolicy.interactionMode === "plan" ? "plan" : "agent",
@@ -276,7 +285,7 @@ export function makeCursorAgentOptions(input: {
         : { dirs: [...input.runtimePolicy.workspace.extraRoots] }),
       autoReview: policy.autoReview,
       // The SDK loads MCP servers independently from project, user and plugin settings.
-      settingSources: input.botScoped
+      settingSources: systemPrompt
         ? ["team", "mdm"]
         : cursorLoadsProjectConfig(input.runtimePolicy, input.platform)
           ? [...CURSOR_AGENT_SETTING_SOURCES]
@@ -1032,6 +1041,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: adapterOptions.instanceId,
     driver: CursorAgentSdk.CURSOR_PROVIDER,
+    botNativeToolIsolation: "disabled",
     getCapabilities: Effect.fn("CursorAdapter.getCapabilities")(function () {
       return Effect.succeed(CursorProviderCapabilities);
     }),
@@ -2793,7 +2803,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           readonly reportLaunch?: boolean;
         }) {
           const mcpSession = yield* mcpSessions.read(openInput.threadId);
-          const botScoped = mcpSession?.botScoped === true;
+          const botScoped = isBotSession(mcpSession) || isBotSession(openInput.runtimePolicy);
           const existing = yield* Ref.get(liveAgent);
           const cwd = openInput.runtimePolicy.cwd ?? process.cwd();
           const storeCwd =
@@ -2823,7 +2833,14 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             modelSelection: openInput.modelSelection,
             models: adapterOptions.getModels?.() ?? [],
             sdkModels: adapterOptions.getSdkModels?.() ?? [],
-            runtimePolicy: openInput.runtimePolicy,
+            runtimePolicy: botScoped
+              ? {
+                  ...openInput.runtimePolicy,
+                  botSystemPrompt:
+                    mcpSession?.botSystemPrompt ?? openInput.runtimePolicy.botSystemPrompt,
+                  botToolPolicy: mcpSession?.botToolPolicy ?? openInput.runtimePolicy.botToolPolicy,
+                }
+              : openInput.runtimePolicy,
             platform,
             threadId: openInput.threadId,
           });
@@ -2907,6 +2924,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
         });
         const resolveUserMessage = Effect.fnUntraced(function* (
           turnInput: ProviderAdapter.ProviderAdapterTurnInput,
+          bot: boolean,
           hasT3Mcp: boolean,
           hasDeviceTools: boolean,
           hasBrowserTools: boolean,
@@ -2923,25 +2941,28 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           if (rawText.trim() === "/compress" && turnInput.message.attachments.length === 0) {
             return { message: "/compress", prompt: undefined, runtimeInstructions: undefined };
           }
-          const newText = t3OrchestrationPrompt({
-            prompt: yield* providerMessageTextWithAttachmentPaths({
-              text: yield* resolveCursorSkillText(
-                rawText,
-                turnInput.runtimePolicy.cwd ?? undefined,
-              ),
-              attachments: turnInput.message.attachments,
-              resolveAttachmentPath: host.resolveAttachmentPath,
-              resolveExtractedTextPath: host.resolveExtractedTextPath,
-            }),
-            hasT3Mcp,
-            hasDeviceTools,
-            hasBrowserTools,
-            orchestrationDelivered: delivered.orchestration,
-            deviceInstructionsDelivered: delivered.device,
-            browserInstructionsDelivered: delivered.browser,
-            providerInstructions: CURSOR_BACKGROUND_WAIT_INSTRUCTIONS,
-            providerInstructionsDelivered: delivered.backgroundWait,
+
+          const promptText = yield* providerMessageTextWithAttachmentPaths({
+            text: bot
+              ? rawText
+              : yield* resolveCursorSkillText(rawText, turnInput.runtimePolicy.cwd ?? undefined),
+            attachments: turnInput.message.attachments,
+            resolveAttachmentPath: host.resolveAttachmentPath,
+            resolveExtractedTextPath: host.resolveExtractedTextPath,
           });
+          const newText = bot
+            ? promptText
+            : t3OrchestrationPrompt({
+                prompt: promptText,
+                hasT3Mcp,
+                hasDeviceTools,
+                hasBrowserTools,
+                orchestrationDelivered: delivered.orchestration,
+                deviceInstructionsDelivered: delivered.device,
+                browserInstructionsDelivered: delivered.browser,
+                providerInstructions: CURSOR_BACKGROUND_WAIT_INSTRUCTIONS,
+                providerInstructionsDelivered: delivered.backgroundWait,
+              });
           const userText =
             interrupted === undefined
               ? newText
@@ -2981,17 +3002,22 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               detail: "Grok Build turn requires non-empty text or attachments.",
             });
           }
-          const runtimeInstructions = buildRuntimeInstructions({
-            agentFeedback: hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
-            harness: "Cursor",
-            model: turnInput.modelSelection.model,
-            reasoningEffort: cursorSdkReasoningEffort(
-              cursorSdkModelSelection(turnInput.modelSelection, adapterOptions.getModels?.() ?? []),
-            ),
-            runtimePolicy: turnInput.runtimePolicy,
-          });
+          const runtimeInstructions = bot
+            ? ""
+            : buildRuntimeInstructions({
+                agentFeedback: hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
+                harness: "Cursor",
+                model: turnInput.modelSelection.model,
+                reasoningEffort: cursorSdkReasoningEffort(
+                  cursorSdkModelSelection(
+                    turnInput.modelSelection,
+                    adapterOptions.getModels?.() ?? [],
+                  ),
+                ),
+                runtimePolicy: turnInput.runtimePolicy,
+              });
           // Resend only on a new/compacted/rewound conversation or when the instructions change.
-          const sendRuntimeInstructions = delivered.runtime !== runtimeInstructions;
+          const sendRuntimeInstructions = !bot && delivered.runtime !== runtimeInstructions;
           const text = sendRuntimeInstructions
             ? userText.length === 0
               ? runtimeInstructions
@@ -3099,6 +3125,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                       }
                     : yield* resolveUserMessage(
                         turnInput,
+                        agent.botScoped,
                         hasT3Mcp,
                         hasDeviceTools,
                         hasBrowserTools,

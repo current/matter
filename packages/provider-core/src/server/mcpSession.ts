@@ -7,6 +7,7 @@ import type {
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
 
+import type { BotToolPolicy } from "./botPolicy.ts";
 import type { ProviderSessionProfile } from "./ProviderAdapter.ts";
 
 /**
@@ -77,6 +78,7 @@ export interface McpProviderSessionConfig {
   readonly sessionProfile?: ProviderSessionProfile;
   /** Stable cache-prefix system prompt for `"bot"` sessions when resolved on the host. */
   readonly botSystemPrompt?: string;
+  readonly botToolPolicy?: BotToolPolicy;
   /** The user's servers and skill switches; absent means none. */
   readonly tools?: McpProviderSessionTools;
   readonly mcpProject?:

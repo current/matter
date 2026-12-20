@@ -125,6 +125,35 @@ describe("Pi orchestration prompt section", () => {
     }
   });
 
+  it("replaces Pi's prompt and defers only host bot approvals on every turn", async () => {
+    const botPrompt = "Calendar bot";
+    const bridge = await loadMcpBridge({
+      modern: true,
+      runtimeMode: "approval-required",
+      browserToolsAvailable: true,
+      botPrompt,
+    });
+    const start = bridge.handlers.get("before_agent_start")!;
+    for (const systemPrompt of ["coding preset", "resumed coding preset"]) {
+      const sections = {};
+      const result = await start(
+        { systemPrompt, systemPromptOptions: { sections } },
+        { ui: { notify: assert.fail } },
+      );
+      assert.equal(result?.systemPrompt, botPrompt);
+      assert.deepEqual(sections, {});
+    }
+    const hook = bridge.handlers.get("tool_call") as unknown as (
+      event: { toolName: string; input: unknown },
+      ctx: { ui: { confirm: () => Promise<boolean> } },
+    ) => Promise<{ block: true } | undefined>;
+    const ctx = { ui: { confirm: async () => false } };
+    for (const name of ["matter_bot_remember", "matter_bot_connector_search_tools"]) {
+      assert.isUndefined(await hook({ toolName: "mcp__t3-code__" + name, input: {} }, ctx));
+      assert.isTrue((await hook({ toolName: "mcp__other__" + name, input: {} }, ctx))?.block);
+    }
+  });
+
   it("routes delegation according to the active Pi tools on each turn", async () => {
     const bridge = await loadMcpBridge({ activatesOnRegistration: true });
     const sections: Record<string, string> = {};

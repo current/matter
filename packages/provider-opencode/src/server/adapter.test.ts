@@ -729,6 +729,33 @@ const openWakeFixture = Effect.fn("openWakeFixture")(function* (
 });
 
 it.layer(testLayer)("OpenCodeAdapter", (it) => {
+  it.effect.each([false, true])(
+    "sends only the bot prompt on legacy OpenCode (resumed=%s)",
+    (resumed) =>
+      Effect.gen(function* () {
+        const inputs: Array<Record<string, unknown>> = [];
+        const { thread, policy } = yield* openHarness({
+          session: {
+            promptAsync: async (input: Record<string, unknown>) => {
+              inputs.push(input);
+              return ok(true);
+            },
+          },
+        });
+        const runtimePolicy = {
+          ...policy,
+          sessionProfile: "bot" as const,
+          botSystemPrompt: "Calendar bot",
+        };
+        if (resumed) yield* thread.resume({ runtimePolicy });
+        yield* thread.startTurn("hello", { runtimePolicy });
+        assert.equal(inputs[0]?.system, "Calendar bot");
+        assert.deepEqual(openCodePermissionRules(runtimePolicy), [
+          { permission: "*", pattern: "*", action: "deny" },
+          { permission: "t3-code_*", pattern: "*", action: "allow" },
+        ]);
+      }),
+  );
   it.effect.each([
     ["empty", "prompt"],
     ["unsupported", "command"],

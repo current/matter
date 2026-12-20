@@ -418,6 +418,29 @@ const openRegistryHarness = Effect.fn("openRegistryHarness")(function* (
 });
 
 describe("AcpRegistryAdapter", () => {
+  it.effect.each([false, true])(
+    "sends only the canonical bot instructions (resumed=%s)",
+    (resumed) =>
+      Effect.gen(function* () {
+        const bot = yield* openRegistryHarness({
+          runtime: {
+            initializeResult: defaultAcpInitializeResult(),
+            onPrompt: emitPrompt(u.chunk("Hello")),
+          },
+        });
+        const runtimePolicy = {
+          ...bot.harness.defaultRuntimePolicy,
+          sessionProfile: "bot" as const,
+          botSystemPrompt: "Calendar bot",
+        };
+        if (resumed) yield* bot.thread.resume({ runtimePolicy });
+        yield* bot.thread.turn("hello", { runtimePolicy });
+        assert.deepEqual(bot.controller().prompts()[0]?.prompt, [
+          { type: "text", text: "hello" },
+          { type: "text", text: "Calendar bot" },
+        ]);
+      }).pipe(Effect.provide(layerTest)),
+  );
   it.effect.each([
     { commandPath: "/root/.local/bin/agy", offers: 1 },
     { commandPath: "/opt/bin/other-agent", offers: 0 },
