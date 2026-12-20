@@ -9370,7 +9370,6 @@
   ],
   "4b4f2abe09e6fc61": "Zmniejsz interwał pobierania Gita",
   "4b53176b7af3d87a": "Uśpij wątek",
-  "4b560e8031503fc3": "Załącz pliki lub folder",
   "4b600395ccdec9fc": "Połączenie",
   "4b615738deb70c94": "Zaktualizuj wszystkie",
   "4b6e7911bab62085": "W ustawieniach głosu wybierz aktualnego głównego bota lub przełącz na asystenta ogólnego.",
@@ -32209,5 +32208,19 @@
   "fff4e0dabbb7668d": "Nowy wątek w grupie",
   "fff9a71717eec000": "Mowa na tekst pozostaje na Deepgram Flux i Nova-3 aby zapisać swoje ElevenLabs kredyty na wyjście głosowe.",
   "fffa67d9ee13e2cd": "Dyktat",
-  "fffe0c4762768026": "Zresetuj wszystkie"
+  "fffe0c4762768026": "Zresetuj wszystkie",
+  "d6064ab3de2ceb9b": "Zapomnieć tę próbę wysłania?",
+  "95f6e6eb39eb739a": "Nie potwierdzono dostarczenia wiadomości. Pierwotna wiadomość może jeszcze dotrzeć.",
+  "5862b59a59f2ffb3": "Wersja robocza zostanie tutaj. Jeśli zapomnisz tę próbę, ponowne wysłanie rozpocznie osobny czat boczny.",
+  "b2df1f5aabfaddb7": "Dodaj do wiadomości",
+  "27418c5d14b935cf": "Użyj liter, cyfr i podkreśleń, zaczynając od litery lub podkreślenia.",
+  "706af922fb7e59d9": "Ta wiadomość ma już klucz o tej nazwie.",
+  "cabc718fa1a5c436": "Wartość",
+  "34aabf4a37fed1e5": "Dodaj sekret",
+  "6b9a9acebe42c1e4": "Załącz",
+  "e5c66582b2bd9e12": "Załącz pliki lub sekret",
+  "faa1b39d65f7cb62": "Sekret…",
+  "d081e3732b61a373": "Dodaj klucz lub hasło, trzymane poza czatem",
+  "ddadb39f4b251309": [["count"], "+ plików"],
+  "8d152cc8a5489b5d": "Wartość"
 }

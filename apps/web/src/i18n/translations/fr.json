@@ -8953,7 +8953,6 @@
   ],
   "4b4f2abe09e6fc61": "Diminuer l’intervalle de fetch Git",
   "4b53176b7af3d87a": "Reporter le fil",
-  "4b560e8031503fc3": "Joindre des fichiers ou un dossier",
   "4b600395ccdec9fc": "Connexion",
   "4b615738deb70c94": "Tout mettre à jour",
   "4b6e7911bab62085": "Dans les réglages vocaux, sélectionnez le bot principal actuel ou passez à l’assistant général.",
@@ -30642,5 +30641,19 @@
   "fff4e0dabbb7668d": "Nouveau fil dans le groupe",
   "fff9a71717eec000": "La reconnaissance vocale reste sur Deepgram Flux et Nova-3 pour réserver vos crédits ElevenLabs à la synthèse.",
   "fffa67d9ee13e2cd": "Dicter",
-  "fffe0c4762768026": "Tout réinitialiser"
+  "fffe0c4762768026": "Tout réinitialiser",
+  "d6064ab3de2ceb9b": "Oublier cette tentative d’envoi ?",
+  "95f6e6eb39eb739a": "La remise n’est pas confirmée. Le message d’origine peut encore arriver.",
+  "5862b59a59f2ffb3": "Votre brouillon restera ici. Si vous oubliez cette tentative, un nouvel envoi ouvrira une autre discussion parallèle.",
+  "b2df1f5aabfaddb7": "Ajouter au message",
+  "27418c5d14b935cf": "Utilisez des lettres, des chiffres et des tirets bas, en commençant par une lettre ou un tiret bas.",
+  "706af922fb7e59d9": "Ce message contient déjà une clé portant ce nom.",
+  "cabc718fa1a5c436": "Valeur",
+  "34aabf4a37fed1e5": "Ajouter un secret",
+  "6b9a9acebe42c1e4": "Joindre",
+  "e5c66582b2bd9e12": "Joindre des fichiers ou un secret",
+  "faa1b39d65f7cb62": "Secret…",
+  "d081e3732b61a373": "Ajouter une clé ou un mot de passe, gardé hors du chat",
+  "ddadb39f4b251309": [["count"], "+ fichiers"],
+  "8d152cc8a5489b5d": "Valeur"
 }

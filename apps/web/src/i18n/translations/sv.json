@@ -8859,7 +8859,6 @@
   ],
   "4b4f2abe09e6fc61": "Minska intervall för Git fetch",
   "4b53176b7af3d87a": "Snooza tråd",
-  "4b560e8031503fc3": "Bifoga filer eller en mapp",
   "4b600395ccdec9fc": "Anslutning",
   "4b615738deb70c94": "Uppdatera alla",
   "4b6e7911bab62085": "Välj den nuvarande primära boten eller byt till den allmänna assistenten i röstinställningarna.",
@@ -30282,5 +30281,19 @@
   "fff4e0dabbb7668d": "Ny tråd i gruppen",
   "fff9a71717eec000": "Taligenkänning använder fortfarande Deepgram Flux och Nova-3 så att dina ElevenLabs-krediter räcker till uppläsning.",
   "fffa67d9ee13e2cd": "Diktera",
-  "fffe0c4762768026": "Återställ alla"
+  "fffe0c4762768026": "Återställ alla",
+  "d6064ab3de2ceb9b": "Glöm det här sändningsförsöket?",
+  "95f6e6eb39eb739a": "Leveransen har inte bekräftats. Det ursprungliga meddelandet kan fortfarande komma fram.",
+  "5862b59a59f2ffb3": "Ditt utkast finns kvar här. Om du glömmer det här försöket startar en ny sidochatt nästa gång du skickar meddelandet.",
+  "b2df1f5aabfaddb7": "Lägg till i meddelandet",
+  "27418c5d14b935cf": "Använd bokstäver, siffror och understreck, och börja med en bokstav eller ett understreck.",
+  "706af922fb7e59d9": "Det här meddelandet har redan en nyckel med det namnet.",
+  "cabc718fa1a5c436": "Värde",
+  "34aabf4a37fed1e5": "Lägg till en hemlighet",
+  "6b9a9acebe42c1e4": "Bifoga",
+  "e5c66582b2bd9e12": "Bifoga filer eller en hemlighet",
+  "faa1b39d65f7cb62": "Hemlighet…",
+  "d081e3732b61a373": "Lägg till en nyckel eller ett lösenord, hålls utanför chatten",
+  "ddadb39f4b251309": [["count"], "+ filer"],
+  "8d152cc8a5489b5d": "Värde"
 }

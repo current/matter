@@ -21,7 +21,7 @@ import { openLinkedThreadRead } from "../lib/sideChatPane";
 import type { LinkedThreadSurface } from "../linkedThreadSurface";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { useEnvironment } from "./environments";
+import { useEnvironmentConnected, useEnvironmentLabel } from "./environments";
 import { peerLinkEnvironment, useLinkedEnvironments } from "./peerLinks";
 import { environmentPresentations } from "./presentation";
 import { useEnvironmentQuery } from "./query";
@@ -48,8 +48,8 @@ export function useLinkedThreadOpener(
 } | null {
   const navigate = useNavigate();
   const viaEnvironmentId = panelRef.environmentId;
-  const own = useEnvironment(thread?.environmentId ?? null);
-  const connected = own?.connection.phase === "connected";
+  const ownLabel = useEnvironmentLabel(thread?.environmentId ?? null);
+  const connected = useEnvironmentConnected(thread?.environmentId ?? null);
   const links = useLinkedEnvironments(
     thread === undefined || connected ? null : viaEnvironmentId,
     thread?.environmentId,
@@ -58,7 +58,7 @@ export function useLinkedThreadOpener(
   const resolved = resolveLinkedThreadOpen({
     environmentId: thread.environmentId,
     viaEnvironmentId,
-    own: own === null ? undefined : { connected },
+    own: ownLabel === null ? undefined : { connected },
     linked: links.has(thread.environmentId),
   });
   const mode = resolved === "direct" ? "direct" : "linked";
@@ -73,7 +73,7 @@ export function useLinkedThreadOpener(
             viaEnvironmentId,
             environmentId: thread.environmentId,
             threadId: thread.threadId,
-            label: own?.label ?? thread.label,
+            label: ownLabel ?? thread.label,
             title,
           },
           intent,

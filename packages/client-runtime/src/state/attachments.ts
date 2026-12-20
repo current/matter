@@ -242,7 +242,10 @@ export function formatAttachmentSize(
   }
   const kilobytes = Math.round(sizeBytes / 1024);
   // Pick the unit after rounding, so 1023.5 KB reads "1.0 MB", not "1024 KB".
-  if (kilobytes < 1024) return resolve(msg`${{ size: kilobytes }} KB`);
+  if (kilobytes < 1024) {
+    const size = kilobytes.toLocaleString(locale, { useGrouping: false });
+    return resolve(msg`${{ size }} KB`);
+  }
   let format = megabyteFormats.get(locale);
   if (!format) {
     format = new Intl.NumberFormat(locale, {

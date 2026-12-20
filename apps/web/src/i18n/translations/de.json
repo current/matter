@@ -8933,7 +8933,6 @@
   ],
   "4b4f2abe09e6fc61": "Git-Fetch-Intervall verringern",
   "4b53176b7af3d87a": "Thread zurückstellen",
-  "4b560e8031503fc3": "Dateien oder einen Ordner anhängen",
   "4b600395ccdec9fc": "Verbindung",
   "4b615738deb70c94": "Alle aktualisieren",
   "4b6e7911bab62085": "Wähle in den Spracheinstellungen den aktuellen primären Bot oder wechsle zum allgemeinen Assistenten.",
@@ -30588,5 +30587,19 @@
   "fff4e0dabbb7668d": "Neuer Thread in Gruppe",
   "fff9a71717eec000": "Die Spracherkennung läuft weiterhin über Deepgram Flux und Nova-3, damit Ihr ElevenLabs-Guthaben für die Sprachausgabe verfügbar bleibt.",
   "fffa67d9ee13e2cd": "Diktieren",
-  "fffe0c4762768026": "Alle zurücksetzen"
+  "fffe0c4762768026": "Alle zurücksetzen",
+  "d6064ab3de2ceb9b": "Diesen Sendeversuch vergessen?",
+  "95f6e6eb39eb739a": "Die Zustellung wurde nicht bestätigt. Die ursprüngliche Nachricht kann noch ankommen.",
+  "5862b59a59f2ffb3": "Dein Entwurf bleibt hier. Wenn du diesen Versuch vergisst, startet ein erneutes Senden einen separaten Nebenchat.",
+  "b2df1f5aabfaddb7": "Zur Nachricht hinzufügen",
+  "27418c5d14b935cf": "Verwende Buchstaben, Ziffern und Unterstriche, beginnend mit einem Buchstaben oder Unterstrich.",
+  "706af922fb7e59d9": "Diese Nachricht hat bereits einen Schlüssel mit diesem Namen.",
+  "cabc718fa1a5c436": "Wert",
+  "34aabf4a37fed1e5": "Secret hinzufügen",
+  "6b9a9acebe42c1e4": "Anhängen",
+  "e5c66582b2bd9e12": "Dateien oder ein Secret anhängen",
+  "faa1b39d65f7cb62": "Secret…",
+  "d081e3732b61a373": "Schlüssel oder Passwort hinzufügen, außerhalb des Chats gespeichert",
+  "ddadb39f4b251309": [["count"], "+ Dateien"],
+  "8d152cc8a5489b5d": "Wert"
 }

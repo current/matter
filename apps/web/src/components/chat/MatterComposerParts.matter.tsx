@@ -1,5 +1,5 @@
 import { msg, T, useGT } from "gt-react";
-import { FileIcon, FolderIcon } from "lucide-react";
+import { FileIcon, FolderIcon, KeyRoundIcon } from "lucide-react";
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import {
   type CSSProperties,
@@ -27,13 +27,14 @@ import { composerFloatingLayerProps } from "./composerEventScope";
 export function MatterComposerAttachButton({
   onOpenPicker,
   onPickFolder,
+  onAddSecret,
 }: {
   readonly onOpenPicker: () => void;
-  /** Present when a folder can be attached; the plus then opens a Files / Folder menu. */
+  readonly onAddSecret?: (() => void) | undefined;
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  if (onPickFolder === undefined) {
+  if (onPickFolder === undefined && onAddSecret === undefined) {
     return (
       <Tooltip>
         <TooltipTrigger
@@ -57,6 +58,12 @@ export function MatterComposerAttachButton({
       </Tooltip>
     );
   }
+  const label =
+    onAddSecret === undefined
+      ? gt`Attach files or a folder`
+      : onPickFolder === undefined
+        ? gt`Attach files or a secret`
+        : gt`Attach`;
   return (
     <Menu>
       <Tooltip>
@@ -69,7 +76,7 @@ export function MatterComposerAttachButton({
                   variant="ghost"
                   size="icon-sm"
                   data-matter-composer-attach=""
-                  aria-label={gt`Attach files or a folder`}
+                  aria-label={label}
                 />
               }
             />
@@ -77,19 +84,27 @@ export function MatterComposerAttachButton({
         >
           <MatterPlusIcon />
         </TooltipTrigger>
-        <TooltipPopup>
-          <T>Attach files or a folder</T>
-        </TooltipPopup>
+        <TooltipPopup>{label}</TooltipPopup>
       </Tooltip>
       <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>
         <MenuItem onClick={onOpenPicker}>
           <FileIcon />
           <T context="attach menu item, opens a file picker">Files…</T>
         </MenuItem>
-        <MenuItem onClick={onPickFolder}>
-          <FolderIcon />
-          <T context="attach menu item, opens a folder picker">Folder…</T>
-        </MenuItem>
+        {onPickFolder ? (
+          <MenuItem onClick={onPickFolder}>
+            <FolderIcon />
+            <T context="attach menu item, opens a folder picker">Folder…</T>
+          </MenuItem>
+        ) : null}
+        {onAddSecret ? (
+          <MenuItem onClick={onAddSecret}>
+            <KeyRoundIcon />
+            <T context="attach menu item, opens a dialog to add an API key or password to the message">
+              Secret…
+            </T>
+          </MenuItem>
+        ) : null}
       </MenuPopup>
     </Menu>
   );

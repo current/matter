@@ -8936,7 +8936,6 @@
   ],
   "4b4f2abe09e6fc61": "Reducir el intervalo de fetch de Git",
   "4b53176b7af3d87a": "Posponer hilo",
-  "4b560e8031503fc3": "Adjuntar archivos o una carpeta",
   "4b600395ccdec9fc": "Conexión",
   "4b615738deb70c94": "Actualizar todo",
   "4b6e7911bab62085": "Selecciona el bot principal actual o cambia al asistente general en los ajustes de voz.",
@@ -30535,5 +30534,19 @@
   "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
   "fff9a71717eec000": "La transcripción sigue usando Deepgram Flux y Nova-3 para reservar tus créditos de ElevenLabs para la síntesis de voz.",
   "fffa67d9ee13e2cd": "Dictar",
-  "fffe0c4762768026": "Restablecer todo"
+  "fffe0c4762768026": "Restablecer todo",
+  "d6064ab3de2ceb9b": "¿Olvidar este intento de envío?",
+  "95f6e6eb39eb739a": "No se ha confirmado la entrega. El mensaje original aún podría llegar.",
+  "5862b59a59f2ffb3": "Tu borrador se conservará aquí. Si olvidas este intento, al volver a enviar se iniciará un chat lateral aparte.",
+  "b2df1f5aabfaddb7": "Añadir al mensaje",
+  "27418c5d14b935cf": "Usa letras, dígitos y guiones bajos, empezando por una letra o un guion bajo.",
+  "706af922fb7e59d9": "Este mensaje ya tiene una clave con ese nombre.",
+  "cabc718fa1a5c436": "Valor",
+  "34aabf4a37fed1e5": "Añadir un secreto",
+  "6b9a9acebe42c1e4": "Adjuntar",
+  "e5c66582b2bd9e12": "Adjuntar archivos o un secreto",
+  "faa1b39d65f7cb62": "Secreto…",
+  "d081e3732b61a373": "Añadir una clave o contraseña, fuera del chat",
+  "ddadb39f4b251309": [["count"], "+ archivos"],
+  "8d152cc8a5489b5d": "Valor"
 }

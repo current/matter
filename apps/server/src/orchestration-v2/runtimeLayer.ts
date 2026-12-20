@@ -600,6 +600,7 @@ export const layerProduction = Layer.mergeAll(
   layerNativeBotTelegram,
   layerNativeBotDiscord,
   layerEventSink,
+  layerCommandReceiptStoreProvided,
   WorktreeBranchSync.layer.pipe(Layer.provide(layerThreadManagementProvided)),
   layerCore,
   layerManagedProjectFoldersProvided,

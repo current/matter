@@ -8805,7 +8805,6 @@
   ],
   "4b4f2abe09e6fc61": "Decrease Git fetch interval",
   "4b53176b7af3d87a": "Snooze thread",
-  "4b560e8031503fc3": "Attach files or a folder",
   "4b600395ccdec9fc": "Connection",
   "4b615738deb70c94": "Update all",
   "4b6e7911bab62085": "Select the current primary bot or switch to General Assistant in Voice settings.",
@@ -30041,5 +30040,19 @@
   "fff4e0dabbb7668d": "New thread in group",
   "fff9a71717eec000": "Speech-to-text stays on Deepgram Flux and Nova-3 to save your ElevenLabs credits for voice output.",
   "fffa67d9ee13e2cd": "Dictate",
-  "fffe0c4762768026": "Reset all"
+  "fffe0c4762768026": "Reset all",
+  "d6064ab3de2ceb9b": "Forget this send attempt?",
+  "95f6e6eb39eb739a": "Delivery is unconfirmed. The original message may still arrive.",
+  "5862b59a59f2ffb3": "Your draft will stay here. If you forget this attempt, sending again starts a separate side chat.",
+  "b2df1f5aabfaddb7": "Add to message",
+  "27418c5d14b935cf": "Use letters, digits and underscores, starting with a letter or underscore.",
+  "706af922fb7e59d9": "This message already has a key with that name.",
+  "cabc718fa1a5c436": "Value",
+  "34aabf4a37fed1e5": "Add a secret",
+  "6b9a9acebe42c1e4": "Attach",
+  "e5c66582b2bd9e12": "Attach files or a secret",
+  "faa1b39d65f7cb62": "Secret…",
+  "d081e3732b61a373": "Add a key or password, kept out of chat",
+  "ddadb39f4b251309": [["count"], "+ files"],
+  "8d152cc8a5489b5d": "Value"
 }
