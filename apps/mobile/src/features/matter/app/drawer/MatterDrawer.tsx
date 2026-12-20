@@ -2,7 +2,15 @@ import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
-import { use, useMemo, useRef, type ComponentRef, type ReactElement, type Ref } from "react";
+import {
+  use,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactElement,
+  type Ref,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -413,6 +421,8 @@ export function MatterDrawer() {
   const crewFoot = deck > 0 ? deck + 8 : railFoot;
   // The list runs to the bottom edge, keeping only the inset the system reports there, and room
   // for the floating bottom bar/capsule so the last row scrolls completely clear above it.
+  const [hostPressureHeight, setHostPressureHeight] = useState(0);
+  const pressureClearance = hostPressureHeight > 0 ? hostPressureHeight + 16 : 0;
   const listBottom = crew
     ? crewFoot + 74
     : deck > 0
@@ -498,7 +508,10 @@ export function MatterDrawer() {
           extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}`}
           recycleItems={false}
           keyExtractor={(entry) => entry.key}
-          contentContainerStyle={{ paddingTop: pushes ? 14 : 4, paddingBottom: listBottom }}
+          contentContainerStyle={{
+            paddingTop: pushes ? 14 : 4,
+            paddingBottom: listBottom + pressureClearance,
+          }}
           style={[styles.fill, { marginRight: crease, marginBottom: crew ? 0 : deck }]}
           ListHeaderComponent={
             <>
@@ -773,6 +786,7 @@ export function MatterDrawer() {
             }
             margin={edge}
             onOpenThread={openChat}
+            onHostPressureHeightChange={setHostPressureHeight}
           />
         </View>
       </View>

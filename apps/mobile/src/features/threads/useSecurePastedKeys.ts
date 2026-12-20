@@ -26,9 +26,9 @@ type Paste = NonNullable<ReturnType<typeof pastedSecretsInEdit>>;
  * an edit that inserts a recognized key offers to save it out of chat in place of the text.
  */
 export function useSecurePastedKeys(input: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly draftKey: string;
+  readonly environmentId: EnvironmentId | null;
+  readonly threadId: ThreadId | null;
+  readonly draftKey: string | null;
   /** The environment can keep a key out of chat. */
   readonly canStore: boolean;
   /** The user can answer this thread's secret requests. */
@@ -42,9 +42,10 @@ export function useSecurePastedKeys(input: {
     reportDefect: false,
   });
   const offering = useRef(false);
+  const { environmentId, threadId, draftKey } = input;
+  if (environmentId === null || threadId === null || draftKey === null) return () => {};
 
   const secure = async (paste: Paste, pasted: string) => {
-    const { draftKey } = input;
     // The dialog is modal, so a changed draft means the paste is no longer where it landed.
     if (getComposerDraftSnapshot(draftKey).text !== pasted) return;
     insertComposerDraftText(draftKey, paste.text, {
@@ -64,8 +65,8 @@ export function useSecurePastedKeys(input: {
     const storeAll = async () => {
       for (const secret of paste.secrets) {
         const result = await storeKey({
-          environmentId: input.environmentId,
-          input: { threadId: input.threadId, value: secret.value },
+          environmentId,
+          input: { threadId, value: secret.value },
         });
         if (result._tag !== "Success") {
           failed = true;
@@ -110,9 +111,8 @@ export function useSecurePastedKeys(input: {
       only !== undefined &&
       paste.secrets.length === 1 &&
       paste.text === "" &&
-      fillPendingSecretRequest(input.environmentId, input.threadId, only.value)
+      fillPendingSecretRequest(environmentId, threadId, only.value)
     ) {
-      const { draftKey } = input;
       const pasted = next.slice(paste.start, paste.end);
       // The native editor drops an edit made inside its own change event, so remove it a frame
       // later, finding it again if another edit moved it first.

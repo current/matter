@@ -8,6 +8,7 @@ import type { ModelOption } from "../../../../lib/modelOptions";
 import {
   composerEffort,
   composerModelLabel,
+  composerSecretOptions,
   ACCESSIBILITY_STEP,
   SUBHEADLINE_RAMP,
   botPillMetrics,
@@ -30,6 +31,26 @@ import {
   withoutContextTokens,
   type PlusMenuPermissions,
 } from "./composerLogic";
+
+it("keeps New Chat secret actions inactive before the draft has a thread or machine", () => {
+  const options = composerSecretOptions(
+    {
+      kind: "draft",
+      environmentId: null,
+      threadId: null,
+      draftKey: null,
+      canOperate: true,
+      serverConfig: null,
+    },
+    true,
+  );
+  expect(options).toMatchObject({
+    environmentId: null,
+    threadId: null,
+    canFill: false,
+    canStore: false,
+  });
+});
 
 function option(input: {
   readonly key: string;

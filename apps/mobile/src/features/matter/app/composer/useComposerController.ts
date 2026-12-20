@@ -14,11 +14,9 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
-  EnvironmentId,
   isMatterBotFamilyThread,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  ThreadId,
 } from "@t3tools/contracts";
 import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
 import {
@@ -107,6 +105,7 @@ import {
   canShowComposerMic,
   composerEffort,
   composerModelLabel,
+  composerSecretOptions,
   modeForAction,
   modelForAction,
   permissionsForAction,
@@ -309,24 +308,9 @@ export function useComposerController(input: {
   const mayStorePastedSecret = useAtomValue(
     serverEnvironment.storePastedSecret.permissionAtom(environmentId),
   );
-  const canAddSecret =
-    source.kind === "thread" &&
-    environmentId !== null &&
-    source.threadId !== null &&
-    source.canOperate &&
-    mayStorePastedSecret &&
-    source.serverConfig?.pastedSecretFiles === true;
-  const offerToSecurePastedKeys = useSecurePastedKeys({
-    environmentId: environmentId ?? EnvironmentId.make(""),
-    threadId: source.threadId ?? ThreadId.make(""),
-    draftKey: draftKey ?? "",
-    canStore: canAddSecret,
-    canFill:
-      source.kind === "thread" &&
-      source.canOperate &&
-      environmentId !== null &&
-      source.threadId !== null,
-  });
+  const secretOptions = composerSecretOptions(source, mayStorePastedSecret);
+  const canAddSecret = secretOptions.canStore;
+  const offerToSecurePastedKeys = useSecurePastedKeys(secretOptions);
   const [addingSecret, setAddingSecret] = useState<{
     readonly target: ComposerDraftInsertion;
     readonly takenNames: readonly string[];
@@ -765,19 +749,15 @@ export function useComposerController(input: {
       navigation.navigate(...(["MatterVoiceMode"] as never));
       return;
     }
-    const shell =
-      thread?.shell ??
-      readThreadShell({
-        environmentId: EnvironmentId.make(voiceTarget.environmentId),
-        threadId: ThreadId.make(voiceTarget.threadId),
-      });
+    if (environmentId === null || source.threadId === null) return;
+    const shell = thread?.shell ?? readThreadShell({ environmentId, threadId: source.threadId });
     const expectedBotId = resolveExpectedBotIdForThread({
       threadId: voiceTarget.threadId,
       lineageRootThreadId: shell?.lineage?.rootThreadId ?? null,
       explicitExpectedBotId: botPresentation?.id ?? null,
     });
     // In a chat, Voice Mode runs in the chat's composer, beside whatever the turn is doing.
-    if (voiceModeSupported && environmentId !== null) {
+    if (voiceModeSupported) {
       startVoiceMode({
         environmentId,
         threadId: voiceTarget.threadId,

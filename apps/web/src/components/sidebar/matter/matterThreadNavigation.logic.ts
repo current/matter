@@ -45,6 +45,19 @@ export function matterNavigationOrder<T extends Keyed>(
   return rows.flatMap((row) => [row, ...nestedRows(row)]);
 }
 
+/** Send & Next only looks forward. Settling and snoozing may wrap to earlier rows. */
+export function matterAdvanceCandidates<T extends Pick<MatterThreadItem, "settled" | "snoozed">>(
+  rows: ReadonlyArray<T>,
+  anchor: number,
+  wrap: boolean,
+): ReadonlyArray<T> {
+  if (anchor === -1) return [];
+  const after = rows.slice(anchor + 1);
+  return (wrap ? after.concat(rows.slice(0, anchor)) : after).filter(
+    (row) => !row.settled && !row.snoozed,
+  );
+}
+
 /**
  * The row a Previous, Next or Jump command opens. The open thread counts from its own row, else
  * from the row standing in for it (the thread a hidden subagent runs under); with neither listed,

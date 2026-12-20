@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  matterAdvanceCandidates,
   matterNavigationOrder,
   matterNavigationTarget,
   timelineSectionRows,
@@ -79,6 +80,20 @@ describe("matterNavigationOrder", () => {
       "today1",
       "today2",
     ]);
+  });
+});
+
+describe("matterAdvanceCandidates", () => {
+  const rows = ["a", "b", "c"].map((key) => ({ key, settled: false, snoozed: false }));
+
+  it("falls through when the active thread and its stand-in are both filtered out", () => {
+    expect(matterAdvanceCandidates(rows, -1, false)).toEqual([]);
+    expect(matterAdvanceCandidates(rows, -1, true)).toEqual([]);
+  });
+
+  it("wraps from a visible anchor only for settle and snooze", () => {
+    expect(keysOf(matterAdvanceCandidates(rows, 1, false))).toEqual(["c"]);
+    expect(keysOf(matterAdvanceCandidates(rows, 1, true))).toEqual(["c", "a"]);
   });
 });
 

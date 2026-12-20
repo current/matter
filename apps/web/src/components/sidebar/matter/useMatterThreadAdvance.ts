@@ -16,6 +16,7 @@ import { readThreadShell } from "../../../state/entities";
 import { shouldNavigateAfterThreadPark } from "../../Sidebar.logic";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
 import type { MatterThreadItem } from "./matterSidebar.logic";
+import { matterAdvanceCandidates } from "./matterThreadNavigation.logic";
 import type { MatterSidebarModel } from "./useMatterSidebarModel";
 
 export function useMatterThreadAdvance(
@@ -56,11 +57,7 @@ export function useMatterThreadAdvance(
       const rows = snapshot.order;
       const index = rows.findIndex((row) => row.key === key);
       const anchor = index >= 0 ? index : rows.findIndex((row) => row.key === snapshot.standInKey);
-      // Sending can reorder the list. Only settling and snoozing wrap around.
-      const candidates = [
-        ...rows.slice(anchor + 1),
-        ...(wrap && anchor > 0 ? rows.slice(0, anchor) : []),
-      ].filter((row) => !row.settled && !row.snoozed);
+      const candidates = matterAdvanceCandidates(rows, anchor, wrap);
       const source = readThreadShell(ref);
       return () => {
         if (disposed) return;

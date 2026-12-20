@@ -21,6 +21,30 @@ import {
   resolveProviderOptionDescriptors,
 } from "../../../../lib/providerOptions";
 import type { RuntimeModeChoice } from "../../../threads/thread-settings-options";
+import type { ComposerSource } from "./composerSource";
+
+export function composerSecretOptions(
+  source: Pick<
+    ComposerSource,
+    "kind" | "environmentId" | "threadId" | "draftKey" | "canOperate" | "serverConfig"
+  >,
+  mayStore: boolean,
+) {
+  const { environmentId, threadId, draftKey } = source;
+  const canFill =
+    source.kind === "thread" &&
+    source.canOperate &&
+    environmentId !== null &&
+    threadId !== null &&
+    draftKey !== null;
+  return {
+    environmentId,
+    threadId,
+    draftKey,
+    canFill,
+    canStore: canFill && mayStore && source.serverConfig?.pastedSecretFiles === true,
+  };
+}
 
 /** The composer's three interaction modes, as the + menu and the mode pill name them. */
 export const COMPOSER_MODE_COPY = {
