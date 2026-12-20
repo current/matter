@@ -10,7 +10,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { supportsBotNativeToolIsolation } from "@t3tools/provider-core/server/botPolicy";
 import { ManagedProjectFolders } from "../../project/ManagedProjectFolders.ts";
+import { ProviderInstanceRegistry } from "../../provider/ProviderInstanceRegistry.ts";
 import { ProviderRegistry } from "../../provider/ProviderRegistry.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
@@ -44,6 +46,7 @@ function botModelCatalog(
   providers: readonly ServerProvider[],
   cwd: string,
   selection: ModelSelection,
+  policy?: { readonly requireBotToolIsolation?: boolean },
 ) {
   const matches = providers.filter((item) => item.instanceId === selection.instanceId);
   const provider = matches[0];
@@ -56,7 +59,8 @@ function botModelCatalog(
     provider.modelsRetained ||
     provider.status === "error" ||
     provider.status === "disabled" ||
-    provider.auth.status === "unauthenticated"
+    provider.auth.status === "unauthenticated" ||
+    (policy?.requireBotToolIsolation && provider.supportsBotToolIsolation === false)
   )
     return null;
   const workspace = provider.workspaceSnapshots?.find((item) => item.cwd === cwd);
@@ -100,6 +104,7 @@ export const makeBotModelCatalog = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const folders = yield* ManagedProjectFolders;
   const registry = Option.getOrNull(yield* Effect.serviceOption(ProviderRegistry));
+  const instances = Option.getOrNull(yield* Effect.serviceOption(ProviderInstanceRegistry));
   const settings = Option.getOrNull(yield* Effect.serviceOption(ServerSettingsService));
   return Effect.fn("MatterBotModels.catalog")(function* (
     projectId: ProjectId | null,
@@ -123,11 +128,21 @@ export const makeBotModelCatalog = Effect.gen(function* () {
     const config = yield* settings.getSettings.pipe(Effect.mapError(fail));
     if (!resolveProjectProviderInstanceEnabled(config, project?.id ?? null, selection.instanceId))
       return null;
+    const requireBotToolIsolation = projectId === null;
+    if (requireBotToolIsolation && instances) {
+      const live = yield* instances.getInstance(selection.instanceId);
+      if (
+        live &&
+        !supportsBotNativeToolIsolation(live.orchestrationAdapter?.botNativeToolIsolation)
+      )
+        return null;
+    }
     const providers = yield* registry.getProviders;
     const instance = providers.find((entry) => entry.instanceId === selection.instanceId);
     const known = new Set(instance?.workspaceSnapshots?.map((item) => item.cwd));
-    const fallback = botModelCatalog(providers, root, selection);
+    const catalogOptions = { requireBotToolIsolation };
+    const fallback = botModelCatalog(providers, root, selection, catalogOptions);
     return (cwd: string | null) =>
-      cwd && known.has(cwd) ? botModelCatalog(providers, cwd, selection) : fallback;
+      cwd && known.has(cwd) ? botModelCatalog(providers, cwd, selection, catalogOptions) : fallback;
   });
 });

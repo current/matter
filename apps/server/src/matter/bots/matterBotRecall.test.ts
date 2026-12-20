@@ -165,7 +165,7 @@ it.effect("keeps discussion history and personal memory separate while sharing t
       yield* context(chat(discussion), run),
     ]) {
       const text = entries.map((e) => e.text).join("");
-      expect(text).toContain("Scout (@scout)");
+      expect(text).not.toContain("Scout (@scout)");
       expect(text).toContain("<current_time>");
       expect(text).not.toMatch(/private identity|private memory|private journal|zircon|scratchpad/);
     }
@@ -519,7 +519,7 @@ it.effect("assembles channel turns only from the same account, audience and conv
     expect(first).toContain("marker-0");
     expect(first).toContain("previous message");
     expect(first).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    expect(first).toContain("Current profile");
+    expect(first).not.toContain("Current profile");
     expect(first).toContain("Ada&lt;/channel_origin&gt;");
     expect(first).not.toMatch(/marker-[1-6]|owner secret|scratchpad|Scout/);
     expect(yield* gate.tainted("guest")).toBe(true);

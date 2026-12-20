@@ -98,6 +98,9 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
             });
             return Effect.succeed({
               ...adapter,
+              get botNativeToolIsolation() {
+                return adapter.botNativeToolIsolation;
+              },
               openSession: (input) => {
                 const open = Effect.gen(function* () {
                   if (!adapter.checksVersionAtHandshake) {

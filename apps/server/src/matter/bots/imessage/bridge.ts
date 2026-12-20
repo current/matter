@@ -51,6 +51,16 @@ export function allowedHandles(handles: readonly string[]) {
   return [...new Set(valid.filter((h) => h !== null))];
 }
 
+export function ownerHandlesFor(handles: readonly string[], allowed: readonly string[]) {
+  const valid = handles.map(normalizeHandle);
+  if (valid.some((h) => h === null))
+    throw fail("Enter a valid phone number with country code or email address for each owner.");
+  const normalized = [...new Set(valid.filter((h) => h !== null))];
+  if (normalized.some((h) => !allowed.includes(h)))
+    throw fail("Each owner handle must also be in the allowed handles list.");
+  return normalized;
+}
+
 const macFailure = (cause: unknown) =>
   fail(cause instanceof Error ? cause.message : "Messages is unavailable on the bridge Mac.");
 export const makeBridge = Effect.fn("IMessage.makeBridge")(function* (
@@ -68,7 +78,11 @@ export const makeBridge = Effect.fn("IMessage.makeBridge")(function* (
   const enroll = Effect.fn("IMessage.enroll")(function* (input: IMessageEnrollment) {
     yield* requireMac;
     const handles = yield* Effect.try({
-      try: () => allowedHandles(input.handles),
+      try: () => {
+        const allowed = allowedHandles(input.handles);
+        if (input.ownerHandles !== undefined) ownerHandlesFor(input.ownerHandles, allowed);
+        return allowed;
+      },
       catch: macFailure,
     });
     // Access may be granted after enrollment. In that case the first successful read starts at the tip.

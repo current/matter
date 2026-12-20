@@ -303,6 +303,8 @@ export const ServerProvider = Schema.Struct({
   supportsTextGeneration: Schema.optional(Schema.Boolean),
   /** Its text generation can read a checkout, which review guides need. */
   investigatesCheckout: Schema.optional(Schema.Boolean),
+  /** Whether this provider enforces native-tool isolation for general (non-project) bots. */
+  supportsBotToolIsolation: Schema.optional(Schema.Boolean),
   setup: Schema.optional(
     Schema.Struct({
       canAuthenticate: Schema.Boolean,

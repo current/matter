@@ -49,6 +49,7 @@ it.effect(
         yield* store.hostStatus().pipe(Effect.provideService(HostProcess.Platform, "darwin")),
       ).toEqual({ writable: true, desktop: "unsupported", browserOnly: true });
       const bot = yield* store.create(scout, "user");
+      expect(bot.grants.browser).toBe(true);
       expect((yield* store.readMemory(bot.id, "IDENTITY.md")).content).toContain(scout.rolePrompt);
       const { file } = yield* store.readMemory(bot.id, "MEMORY.md");
       const saves = yield* Effect.forEach(
@@ -282,7 +283,8 @@ it.effect(
         );
       }
       const combined = guidance.join("\n");
-      expect(combined).toMatch(/Scout \(@scout\).*🛠.*topics\/hosting\.md/su);
+      expect(combined).not.toContain("Scout (@scout)");
+      expect(combined).toMatch(/<current_time>.*🛠.*topics\/hosting\.md/su);
       expect(Buffer.byteLength(combined)).toBeLessThanOrEqual(12288);
       expect(combined).not.toContain("�");
       expect(combined.match(/🛠/gu)).toHaveLength(1000);

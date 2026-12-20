@@ -226,3 +226,15 @@ it("allows a legacy host only on confirmed status and discards a response after 
     "forbidden",
   );
 });
+
+it("filters out providers without bot tool isolation for general bots while keeping them for project bots", () => {
+  const unisolated = { ...provider, supportsBotToolIsolation: false };
+  const general = newBotCatalog({ providers: [unisolated] } as unknown as ServerConfig, null, null);
+  expect(general.choices).toEqual([]);
+  const project = newBotCatalog(
+    { providers: [unisolated] } as unknown as ServerConfig,
+    projectId,
+    null,
+  );
+  expect(project.choices).toHaveLength(1);
+});

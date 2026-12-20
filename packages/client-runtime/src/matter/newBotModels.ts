@@ -36,10 +36,17 @@ export function newBotCatalogProject(
 export function newBotProvidersForCwd(
   providers: readonly ServerProvider[],
   cwd: string | null | undefined,
+  options?: { readonly requireBotToolIsolation?: boolean },
 ): readonly ServerProvider[] {
-  if (!cwd) return providers;
+  const requireIsolation = options?.requireBotToolIsolation === true;
+  if (!cwd && !requireIsolation) return providers;
   const result: ServerProvider[] = [];
   for (const provider of providers) {
+    if (requireIsolation && provider.supportsBotToolIsolation === false) continue;
+    if (!cwd) {
+      result.push(provider);
+      continue;
+    }
     const workspace = provider.workspaceSnapshots?.find((entry) => entry.cwd === cwd);
     if (workspace?.modelsPending) continue;
     if (!workspace) {
@@ -69,7 +76,14 @@ export function newBotProvidersForCwd(
 }
 
 const grantKeys = Object.keys(MatterBotGrants.fields) as (keyof MatterBotGrants)[];
+const defaultNewBotGrants: MatterBotGrants = {
+  delegate: false,
+  createBots: false,
+  browser: true,
+  messageBots: false,
+};
 export function matchesNewBot(input: MatterBotCreateRequest, bot: MatterBot) {
+  const expectedGrants = input.grants ?? defaultNewBotGrants;
   return (
     bot.createdBy === "user" &&
     bot.archivedAt === null &&
@@ -79,7 +93,7 @@ export function matchesNewBot(input: MatterBotCreateRequest, bot: MatterBot) {
     bot.rolePrompt === input.rolePrompt &&
     Equal.equals(bot.avatar, input.avatar) &&
     bot.projectId === (input.projectId ?? null) &&
-    grantKeys.every((key) => (bot.grants[key] === true) === (input.grants?.[key] === true)) &&
+    grantKeys.every((key) => (bot.grants[key] === true) === (expectedGrants[key] === true)) &&
     modelSelectionsEqual(
       { instanceId: input.providerInstanceId, model: input.model, options: input.options ?? [] },
       { instanceId: bot.providerInstanceId, model: bot.model, options: bot.options },

@@ -133,6 +133,58 @@ it.effect("opening New Bot and clearing a saved model never revive a stale defau
     expect(yield* (yield* SqlClient.SqlClient)`SELECT project_id FROM projection_projects`).toEqual(
       [],
     );
+
+    const unisolatedSelection = { instanceId: selection.instanceId, model: "field" };
+    const projectId = ProjectId.make("project-with-isolation-exempt");
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`INSERT INTO projection_projects(project_id,title,workspace_root,scripts_json,created_at,updated_at)
+      VALUES(${projectId},'Proj','/projects/proj','[]','2026-12-13T00:00:00.000Z','2026-12-13T00:00:00.000Z')`;
+    const withUnisolated = Layer.mergeAll(
+      Layer.mock(Folders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        scratchRoot: Effect.succeedSome("/scratch"),
+      }),
+      Layer.mock(ServerSettingsService)({ getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS) }),
+      Layer.mock(ProviderRegistry)({
+        getProviders: Effect.succeed([
+          {
+            instanceId: selection.instanceId,
+            driver: ProviderDriverKind.make("codex"),
+            status: "ready" as const,
+            enabled: true,
+            installed: true,
+            supportsBotToolIsolation: false,
+            version: "test",
+            auth: { status: "authenticated" as const },
+            checkedAt: "2026-12-13T00:00:00.000Z",
+            slashCommands: [],
+            skills: [],
+            models: [{ slug: "field", name: "Field", isCustom: false, capabilities: null }],
+          },
+        ]),
+      }),
+    );
+    const modelService = yield* makeNewBotModel(() =>
+      Effect.die("Should not create bot with unisolated provider"),
+    ).pipe(Effect.provide(withUnisolated));
+    expect(
+      (yield* Effect.flip(
+        modelService.set(env, {
+          environmentId: env,
+          projectId: null,
+          expectedRevision: 3,
+          selection: unisolatedSelection,
+        }),
+      )).reason,
+    ).toBe("conflict");
+    expect(
+      yield* modelService.set(env, {
+        environmentId: env,
+        projectId,
+        expectedRevision: 3,
+        selection: unisolatedSelection,
+      }),
+    ).toMatchObject({ revision: 4, selection: unisolatedSelection, available: true });
   }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
 );
 

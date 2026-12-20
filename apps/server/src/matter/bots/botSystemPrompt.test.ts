@@ -48,13 +48,14 @@ describe("botSystemPrompt", () => {
     expect(resolveBotProviderToolPolicy(project, "normal").nativeCodingTools).toBe(true);
     expect(resolveBotProviderToolPolicy(baseBot, "normal").nativeCodingTools).toBe(false);
     for (const bot of [baseBot, project]) {
-      for (const mode of ["created", "daily"] as const) {
-        expect(resolveBotProviderToolPolicy(bot, mode, ["matter_bot_connector_read"])).toEqual({
-          nativeCodingTools: false,
-          matterTools:
-            mode === "created" ? ["matter_bot_ask", "matter_bot_update"] : ["matter_bot_ask"],
-        });
-      }
+      expect(resolveBotProviderToolPolicy(bot, "daily", ["matter_bot_connector_read"])).toEqual({
+        nativeCodingTools: false,
+        matterTools: ["matter_bot_ask"],
+      });
+      // Intro ("created") uses the normal tool policy so the first user message reuses the session.
+      expect(resolveBotProviderToolPolicy(bot, "created", ["matter_bot_connector_read"])).toEqual(
+        resolveBotProviderToolPolicy(bot, "normal", ["matter_bot_connector_read"]),
+      );
       const normal = resolveBotProviderToolPolicy(
         {
           ...bot,
@@ -153,9 +154,12 @@ describe("botSystemPrompt", () => {
       "AGENTS.md",
       "matter_bot_desktop",
       "A bot and a subagent are different.",
+      "even a small personal detail mentioned only in passing",
+      "check the account or connection grant in this bot's Settings",
     ]) {
       expect(prompt).not.toContain(forbidden);
     }
+    expect(prompt).toContain("direct web search and read-only lookups");
     expect(buildBotSystemPrompt({ bot: baseBot })).toBe(prompt);
   });
 

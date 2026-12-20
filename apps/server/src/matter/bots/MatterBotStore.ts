@@ -274,7 +274,7 @@ export const make = Effect.gen(function* () {
                 : (input.grants ?? {
                     delegate: false,
                     createBots: false,
-                    browser: false,
+                    browser: true,
                     messageBots: false,
                   }),
             usageCap: input.usageCap ?? null,

@@ -71,10 +71,14 @@ export const layer = Layer.unwrap(
       route("POST", `${bot}/prepare`, (id) =>
         Effect.gen(function* () {
           const input = yield* body(
-            Schema.Struct({ bridgeId: EnvironmentId, handles: IMessageHandles }),
+            Schema.Struct({
+              bridgeId: EnvironmentId,
+              handles: IMessageHandles,
+              ownerHandles: Schema.optionalKey(IMessageHandles),
+            }),
           );
           return input
-            ? yield* issues(im.prepare(id, input.bridgeId, input.handles))
+            ? yield* issues(im.prepare(id, input.bridgeId, input.handles, input.ownerHandles))
             : INVALID_REQUEST;
         }),
       ),

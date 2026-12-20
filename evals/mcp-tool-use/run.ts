@@ -112,12 +112,12 @@ import {
 } from "../../apps/server/src/mcp/toolkits/matterDesign/tools.ts";
 import { MATTER_DESIGN_ADDON_ID } from "../../apps/server/src/matter/design/designCanvasAccess.ts";
 import { setMatterTasksInstructions } from "../../apps/server/src/matter/tasks/matterTasksInstructions.ts";
-import { buildBotSystemPrompt } from "../../apps/server/src/matter/bots/botSystemPrompt.ts";
-import { resolveBotProviderToolPolicy } from "../../apps/server/src/orchestration-v2/BotProviderToolPolicy.ts";
 import {
-  guidanceEntries,
-  roleSections,
-} from "../../apps/server/src/matter/bots/matterBotTurnContext.ts";
+  botIdentityInstruction,
+  buildBotSystemPrompt,
+} from "../../apps/server/src/matter/bots/botSystemPrompt.ts";
+import { resolveBotProviderToolPolicy } from "../../apps/server/src/orchestration-v2/BotProviderToolPolicy.ts";
+import { guidanceEntries } from "../../apps/server/src/matter/bots/matterBotTurnContext.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
@@ -1548,8 +1548,8 @@ export const buildMessages = (sample: Sample) => {
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
   // ClaudeAdapterV2 sends a turn's app context as blocks ahead of the prompt.
   const bot = testCase.setup.matterBotTurn;
-  if (bot) {
-    for (const entry of guidanceEntries("matter_bot_eval", roleSections(bot).join("\n"), []))
+  if (bot && (!bot.isolated || base.codex)) {
+    for (const entry of guidanceEntries("matter_bot_eval", botIdentityInstruction(bot), []))
       push("user", text(`<external_${entry.key}>${entry.text}</external_${entry.key}>`));
   }
   if (testCase.prompt !== "")

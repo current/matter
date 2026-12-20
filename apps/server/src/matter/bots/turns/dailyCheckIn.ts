@@ -39,7 +39,7 @@ function initiativePrompt(bot: {
     "</scratchpad_items>",
     "",
     "If no high-signal action is needed right now, the entire final reply must be exactly NO_RESPONSE.",
-    "If action is needed, take one step: when the work is blocked on a decision only the user can make, ask that one question with ask_user; otherwise write one short reminder with a concrete next step as your final reply.",
+    "If action is needed, take one step: when the work is blocked on a decision only the user can make, ask that one question with matter_bot_ask; otherwise write one short reminder with a concrete next step as your final reply.",
     "Do not repeat reminders that add no new information.",
   ].join("\n");
 }
@@ -165,10 +165,7 @@ export const makeDailyCheckIn = Effect.gen(function* () {
           projectId: shell.projectId,
           id,
           trigger: "routine",
-          text: initiativePrompt({ scratchpadItems: [...items] }).replace(
-            "ask_user",
-            "matter_bot_ask",
-          ),
+          text: initiativePrompt({ scratchpadItems: [...items] }),
         }).pipe(
           Effect.tapError(
             () =>

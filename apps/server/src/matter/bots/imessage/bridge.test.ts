@@ -304,3 +304,128 @@ it.effect(
       ).toContain("Reconnect");
     }).pipe(Effect.provide(Sqlite.layerMemory)),
 );
+
+it.effect(
+  "recognizes verified owner self-messages and explicit ownerHandles while keeping third parties and groups untrusted",
+  () =>
+    Effect.gen(function* () {
+      const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-imessage-owner-"));
+      const file = NodePath.join(dir, "chat.db");
+      const db = new NodeSqlite.DatabaseSync(file);
+      db.exec(`CREATE TABLE handle(id TEXT);
+        CREATE TABLE chat(guid TEXT, service_name TEXT, account_login TEXT);
+        CREATE TABLE chat_message_join(chat_id INTEGER, message_id INTEGER);
+        CREATE TABLE chat_handle_join(chat_id INTEGER, handle_id INTEGER);
+        CREATE TABLE message(guid TEXT, text TEXT, attributedBody BLOB, handle_id INTEGER, is_from_me INTEGER, service TEXT, item_type INTEGER, associated_message_type INTEGER);
+        INSERT INTO handle VALUES ('+15550101111'), ('ada@example.org');
+        INSERT INTO chat VALUES
+          ('iMessage;-;+15550101111', 'iMessage', 'P:+15550101111'),
+          ('iMessage;-;ada@example.org', 'iMessage', 'P:+15550101111'),
+          ('iMessage;+;group', 'iMessage', 'P:+15550101111');
+        INSERT INTO chat_handle_join VALUES (1, 1), (2, 2), (3, 1), (3, 2);`);
+      const add = (chat: number, handle: number, text: string) => {
+        const row = db
+          .prepare("INSERT INTO message VALUES(hex(randomblob(8)),?,NULL,?,0,'iMessage',0,0)")
+          .run(text, handle).lastInsertRowid;
+        db.prepare("INSERT INTO chat_message_join VALUES(?,?)").run(chat, row);
+      };
+      try {
+        const bridge = yield* makeBridge(makeMacMessages(file), "darwin");
+        const macId = EnvironmentId.make("mac");
+        const botId = "ee51ad21-0b72-433f-bcdc-27e2ced5b57a";
+        const thread = ThreadId.make("bot-thread");
+        const origins: Array<{ senderId: string; owner: boolean; group: boolean }> = [];
+        const http = HttpClient.make((request) =>
+          Effect.gen(function* () {
+            if (request.body._tag !== "Uint8Array") throw new Error("Expected bridge JSON");
+            const payload = yield* decodeRequest(new TextDecoder().decode(request.body.body));
+            const answer = yield* bridge.perform("host-link", payload);
+            return HttpClientResponse.fromWeb(request, Response.json(answer));
+          }).pipe(Effect.orDie),
+        );
+        const deps = Layer.mergeAll(
+          Layer.succeed(HttpClient.HttpClient, http),
+          Layer.mock(Links.PeerLinks)({
+            disabled: undefined,
+            resolve: () =>
+              Effect.succeed({
+                url: "http://fixture.invalid",
+                token: "fixture",
+              } as Links.ResolvedPeerLink),
+          }),
+          Layer.mock(Env.ServerEnvironmentIdentity)({
+            getEnvironmentId: Effect.succeed(EnvironmentId.make("host")),
+          }),
+          Layer.mock(Addons.AddonConfigService)({
+            manifests: [],
+            isEnabled: () => Effect.succeed(true),
+          }),
+          Layer.mock(Bots.MatterBotService)({
+            get: () => Effect.succeed({ enabled: true, archivedAt: null } as MatterBot),
+            ensureMainThread: () => Effect.succeed(thread),
+            message: (_id, _text, from) => {
+              if (typeof from === "object" && "kind" in from) {
+                origins.push({
+                  senderId: from.senderId,
+                  owner: from.owner,
+                  group: from.group,
+                });
+              }
+              return Effect.succeed({ threadId: thread, delivery: "queued" as const });
+            },
+          }),
+        );
+        const host = yield* make.pipe(Effect.provide(deps));
+        const handles = ["+15550101111", "ada@example.org"];
+
+        // 1. Default enrollment (no ownerHandles): self-message verified via account_login is owner,
+        //    third-party allowed sender and group chats stay owner: false.
+        const defaultEnrollment = yield* host.prepare(botId, macId, handles);
+        yield* bridge.enroll(defaultEnrollment);
+        yield* host.save(botId, { bridgeId: macId, enrollment: defaultEnrollment });
+        add(1, 1, "from self");
+        add(2, 2, "from ada");
+        add(3, 1, "self in group");
+        yield* host.poll;
+        expect(origins).toEqual([
+          { senderId: "+15550101111", owner: true, group: false },
+          { senderId: "ada@example.org", owner: false, group: false },
+          { senderId: "+15550101111", owner: false, group: true },
+        ]);
+
+        // 2. Rejects ownerHandles that are not in allowed handles.
+        expect(
+          (yield* host.prepare(botId, macId, handles, ["stranger@example.org"]).pipe(Effect.flip))
+            .message,
+        ).toContain("allowed handles");
+
+        // 3. Explicit ownerHandles: only listed handle in 1-on-1 DM gets owner: true.
+        origins.length = 0;
+        const explicit = yield* host.prepare(botId, macId, handles, ["Ada@Example.org"]);
+        yield* bridge.enroll(explicit);
+        yield* host.save(botId, { bridgeId: macId, enrollment: explicit });
+        expect((yield* host.settings(botId)).ownerHandles).toEqual(["ada@example.org"]);
+        add(1, 1, "self no longer listed as owner");
+        add(2, 2, "explicit owner dm");
+        add(3, 2, "explicit owner in group");
+        yield* host.poll;
+        expect(origins).toEqual([
+          { senderId: "+15550101111", owner: false, group: false },
+          { senderId: "ada@example.org", owner: true, group: false },
+          { senderId: "ada@example.org", owner: false, group: true },
+        ]);
+
+        // 4. Explicit empty ownerHandles: disables owner recognition even for self-messages.
+        origins.length = 0;
+        const none = yield* host.prepare(botId, macId, handles, []);
+        yield* bridge.enroll(none);
+        yield* host.save(botId, { bridgeId: macId, enrollment: none });
+        add(1, 1, "self with empty ownerHandles");
+        yield* host.poll;
+        expect(origins).toEqual([{ senderId: "+15550101111", owner: false, group: false }]);
+      } finally {
+        db.close();
+        NodeFS.rmSync(dir, { recursive: true, force: true });
+      }
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);

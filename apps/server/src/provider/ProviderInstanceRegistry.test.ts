@@ -336,7 +336,13 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
         driverKind: ProviderDriverKind.make("writerOnly"),
         create: (input) =>
           CodexDriver.create(input).pipe(
-            Effect.map(({ investigatesCheckout: _, ...instance }) => instance),
+            Effect.map(({ investigatesCheckout: _, ...instance }) => ({
+              ...instance,
+              orchestrationAdapter: {
+                ...instance.orchestrationAdapter,
+                botNativeToolIsolation: "none" as const,
+              },
+            })),
           ),
       };
       const { registry } = yield* makeProviderInstanceRegistry({
@@ -354,6 +360,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       const writerSnapshot = yield* (yield* registry.getInstance(writer))!.snapshot.getSnapshot;
       expect(readerSnapshot.investigatesCheckout).toBe(true);
       expect(writerSnapshot.investigatesCheckout).toBe(false);
+      expect(readerSnapshot.supportsBotToolIsolation).toBe(true);
+      expect(writerSnapshot.supportsBotToolIsolation).toBe(false);
     }).pipe(Effect.provide(layerTest)),
   );
 

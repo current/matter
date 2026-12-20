@@ -21,7 +21,7 @@ import * as Addons from "../../bots/AddonConfigService.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import { makeRunProvenance } from "./connectors/botToolGate.ts";
 import { outsideChannel } from "../../orchestration-v2/BotProviderToolPolicy.ts";
-import { botIdentityInstruction, buildBotTurnTail } from "./botSystemPrompt.ts";
+import { buildBotTurnTail } from "./botSystemPrompt.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botIdForThread } from "./connections/botConnectionPolicy.ts";
 import { searchRecall } from "./matterBotRecall.ts";
@@ -38,19 +38,11 @@ const clip = (text: string, bytes: number, tail = false) => {
   return buf.subarray(start, end).toString();
 };
 
-/** The role, then notes a long role must not crowd out. */
-export const roleSections = (bot: {
-  readonly name: string;
-  readonly handle: string;
-  readonly rolePrompt: string;
-  readonly description?: string;
-}) => [clip(botIdentityInstruction(bot), 2200)];
-
 export function guidanceEntries(key: string, prefix: string, sections: readonly string[]) {
   const wrap = (text: string) => `<matter_bot>\n${text}\n</matter_bot>`;
   const limit = CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES - Buffer.byteLength(wrap(""));
   // Changing the size of the tail must never repack the stable prefix.
-  const parts = [prefix];
+  const parts: string[] = prefix ? [prefix] : [];
   let current = "";
   for (const section of sections) {
     if (!section) continue;
@@ -279,8 +271,7 @@ export const makeTurnContext = Effect.gen(function* () {
       routineContext: routine.join("\n"),
       recalledMemory: hits.length ? quotedRecall(hits) : undefined,
     });
-    const prefix = [...roleSections(bot), scratchpadGuide].filter(Boolean).join("\n");
-    return guidanceEntries(key, prefix, [tail, memory, note]);
+    return guidanceEntries(key, scratchpadGuide, [tail, memory, note]);
   });
 });
 

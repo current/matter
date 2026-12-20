@@ -53,8 +53,8 @@ export function channelAllowsCall(origin: MatterBotChannelOrigin, name: string, 
   }
 }
 
-export function restrictedBotTools(restriction: "created" | "daily") {
-  return restriction === "created" ? ["matter_bot_ask", "matter_bot_update"] : ["matter_bot_ask"];
+export function restrictedBotTools(_restriction: "daily") {
+  return ["matter_bot_ask"];
 }
 
 export function discussionTools({ grants }: Pick<Profile, "grants">) {
@@ -109,8 +109,7 @@ export function resolveBotProviderToolPolicy(
       ],
     };
   }
-  if (mode === "daily" || mode === "created")
-    return { nativeCodingTools: false, matterTools: restrictedBotTools(mode) };
+  if (mode === "daily") return { nativeCodingTools: false, matterTools: restrictedBotTools(mode) };
   if (mode === "discussion") return { nativeCodingTools: false, matterTools: discussionTools(bot) };
   return {
     nativeCodingTools: bot.projectId !== null,

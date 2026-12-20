@@ -29,6 +29,7 @@ import {
   decodeHandles,
   encodeHandles,
   isIMessageError,
+  ownerHandlesFor,
   BridgeResult,
   type BridgeRequest,
   fail,
@@ -45,6 +46,7 @@ interface Binding {
   bridge: string;
   generation: string;
   handles: string;
+  owner_handles: string | null;
   cursor: number;
   poll_error: string | null;
   send_error: string | null;
@@ -63,7 +65,11 @@ export const make = Effect.gen(function* () {
   const self = yield* (yield* Env.ServerEnvironmentIdentity).getEnvironmentId;
   const bridge = yield* makeBridge(makeMacMessages(), yield* HostProcess.Platform);
   const lock = yield* Semaphore.make(1);
-  yield* sql`CREATE TABLE IF NOT EXISTS matter_imessage_bots (bot TEXT PRIMARY KEY, bridge TEXT NOT NULL, generation TEXT NOT NULL, handles TEXT NOT NULL,cursor INTEGER NOT NULL DEFAULT 0, poll_error TEXT, send_error TEXT)`;
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_imessage_bots (bot TEXT PRIMARY KEY, bridge TEXT NOT NULL, generation TEXT NOT NULL, handles TEXT NOT NULL, owner_handles TEXT, cursor INTEGER NOT NULL DEFAULT 0, poll_error TEXT, send_error TEXT)`;
+  const botColumns = yield* sql<{ name: string }>`PRAGMA table_info(matter_imessage_bots)`;
+  if (!botColumns.some((col) => col.name === "owner_handles")) {
+    yield* sql`ALTER TABLE matter_imessage_bots ADD COLUMN owner_handles TEXT`;
+  }
   yield* sql`CREATE TABLE IF NOT EXISTS matter_imessage_inbound (receipt TEXT PRIMARY KEY, bot TEXT NOT NULL, generation TEXT NOT NULL, thread TEXT NOT NULL, sender TEXT NOT NULL, chat TEXT NOT NULL, message_row INTEGER NOT NULL, participants TEXT NOT NULL)`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_imessage_releases (bot TEXT NOT NULL, bridge TEXT NOT NULL, generation TEXT PRIMARY KEY)`;
   const load = (id: string) =>
@@ -116,28 +122,42 @@ export const make = Effect.gen(function* () {
         Effect.mapError(cleanError),
       ),
   );
-  const settings = Effect.fn("IMessage.settings")(function* (id: string) {
+  const settings = Effect.fn("IMessage.settings")(function* (
+    id: string,
+  ): Effect.fn.Return<IMessageSettings, unknown> {
     const b = yield* load(id);
     if (!b) return { bridgeId: null, handles: [], error: null };
+    const ownerHandles =
+      b.owner_handles !== null ? yield* decodeHandles(b.owner_handles) : undefined;
     return {
       bridgeId: EnvironmentId.make(b.bridge),
       handles: yield* decodeHandles(b.handles),
+      ...(ownerHandles !== undefined ? { ownerHandles } : {}),
       error: b.send_error ?? b.poll_error,
-    } satisfies IMessageSettings;
+    };
   }, Effect.mapError(storage));
   const prepare = Effect.fn("IMessage.prepare")(function* (
     botId: string,
     bridgeId: EnvironmentId,
     raw: readonly string[],
+    rawOwnerHandles?: readonly string[] | undefined,
   ) {
     yield* bots.get(botId).pipe(Effect.mapError(() => fail("This bot is unavailable.")));
     const handles = yield* Effect.try({ try: () => allowedHandles(raw), catch: cleanError });
+    const ownerHandles =
+      rawOwnerHandles === undefined
+        ? undefined
+        : yield* Effect.try({
+            try: () => ownerHandlesFor(rawOwnerHandles, handles),
+            catch: cleanError,
+          });
     const { session } = yield* call(bridgeId, { kind: "identify" });
     return {
       botId,
       generation: yield* randomUuidV4,
       session,
       handles,
+      ...(ownerHandles !== undefined ? { ownerHandles } : {}),
     } satisfies IMessageEnrollment;
   });
   const save = Effect.fn("IMessage.save")(
@@ -146,9 +166,21 @@ export const make = Effect.gen(function* () {
       next: { bridgeId: EnvironmentId; enrollment: IMessageEnrollment } | null,
     ) {
       const previous = yield* load(botId);
+      let validatedHandles: readonly string[] | undefined;
+      let validatedOwners: readonly string[] | undefined;
       if (next) {
         if (next.enrollment.botId !== botId)
           return yield* fail("This bridge enrollment belongs to another bot.");
+        validatedHandles = yield* Effect.try({
+          try: () => allowedHandles(next.enrollment.handles),
+          catch: cleanError,
+        });
+        if (next.enrollment.ownerHandles !== undefined) {
+          validatedOwners = yield* Effect.try({
+            try: () => ownerHandlesFor(next.enrollment.ownerHandles!, validatedHandles!),
+            catch: cleanError,
+          });
+        }
         // The Mac must have been authorized by its owner before this host starts reading.
         yield* call(next.bridgeId, {
           kind: "check",
@@ -161,8 +193,10 @@ export const make = Effect.gen(function* () {
           if (previous && previous.generation !== next?.enrollment.generation)
             yield* sql`INSERT OR IGNORE INTO matter_imessage_releases VALUES(${botId},${previous.bridge},${previous.generation})`;
           if (next) {
-            yield* sql`INSERT INTO matter_imessage_bots(bot,bridge,generation,handles) VALUES(${botId},${next.bridgeId},${next.enrollment.generation},${yield* encodeHandles(next.enrollment.handles)})
-        ON CONFLICT(bot) DO UPDATE SET bridge=excluded.bridge,generation=excluded.generation,handles=excluded.handles,cursor=0,poll_error=NULL,send_error=NULL WHERE generation<>excluded.generation`;
+            const encodedOwners =
+              validatedOwners !== undefined ? yield* encodeHandles(validatedOwners) : null;
+            yield* sql`INSERT INTO matter_imessage_bots(bot,bridge,generation,handles,owner_handles) VALUES(${botId},${next.bridgeId},${next.enrollment.generation},${yield* encodeHandles(validatedHandles!)},${encodedOwners})
+        ON CONFLICT(bot) DO UPDATE SET bridge=excluded.bridge,generation=excluded.generation,handles=excluded.handles,owner_handles=excluded.owner_handles,cursor=0,poll_error=NULL,send_error=NULL WHERE generation<>excluded.generation`;
           } else yield* sql`DELETE FROM matter_imessage_bots WHERE bot=${botId}`;
         }),
       );
@@ -184,8 +218,16 @@ export const make = Effect.gen(function* () {
         cursor: b.cursor,
       });
       const allowed = yield* decodeHandles(b.handles);
+      const configuredOwners =
+        b.owner_handles !== null ? yield* decodeHandles(b.owner_handles) : null;
       for (const m of batch.messages) {
         if (!allowed.includes(m.sender)) continue;
+        const group = m.participants.length > 1;
+        const owner =
+          !group &&
+          (configuredOwners !== null
+            ? configuredOwners.includes(m.sender)
+            : m.ownerVerified === true);
         const receipt = digest(b.bridge, id, m.row, m.chat, m.guid);
         const thread = yield* bots.ensureMainThread(id);
         yield* sql`INSERT OR IGNORE INTO matter_imessage_inbound VALUES(${receipt},${id},${b.generation},${thread},${m.sender},${m.chat},${m.row},${yield* encodeHandles(m.participants)})`;
@@ -201,9 +243,9 @@ export const make = Effect.gen(function* () {
               threadId: null,
               senderId: m.sender,
               senderName: m.sender,
-              owner: false,
-              group: m.participants.length > 1,
-              addressed: m.participants.length === 1,
+              owner,
+              group,
+              addressed: !group,
               replyTo: receipt,
             },
             "imessage:" + receipt,

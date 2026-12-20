@@ -757,13 +757,7 @@ export const layerWithOptions = (
           const discussion = threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
           const mode =
             outsideChannel(botRun?.channelOrigin) ??
-            (discussion
-              ? "discussion"
-              : daily
-                ? "daily"
-                : botRun?.trigger === "created"
-                  ? "created"
-                  : "normal");
+            (discussion ? "discussion" : daily ? "daily" : "normal");
           const botAccess = (
             browser: boolean,
             device: boolean,
@@ -789,9 +783,7 @@ export const layerWithOptions = (
                         ? "channel"
                         : discussion
                           ? "discussion"
-                          : botRun?.trigger === "created" ||
-                              botRun?.trigger === "routine" ||
-                              botRun?.trigger === "webhook"
+                          : botRun?.trigger === "routine" || botRun?.trigger === "webhook"
                             ? botRun.trigger
                             : "user",
                     offeredTools: new Set(botToolPolicy.matterTools),

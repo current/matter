@@ -977,7 +977,6 @@ const make = Effect.gen(function* () {
       const run = runs.find((r) => r.id === shell.activeRunId);
       const channel = outsideChannel(run?.channelOrigin);
       if (channel) return channel;
-      if (run?.trigger === "created") return "created" as const;
       if (run?.trigger === "routine" && isDailyCheckIn(run.userMessageId)) return "daily" as const;
     }),
     newBotModel: Effect.succeed(newBotModel),

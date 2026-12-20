@@ -20,6 +20,11 @@ export function normalizeHandle(value: string) {
   return /^\+?[0-9]{7,15}$/.test(phone) ? phone : null;
 }
 
+function normalizeAccountLogin(value: unknown) {
+  if (typeof value !== "string") return null;
+  return normalizeHandle(value.trim().replace(/^[EPep]:/, ""));
+}
+
 const run = NodeUtil.promisify(NodeChildProcess.execFile);
 const script = `on run argv
   set destination to item 2 of argv
@@ -95,8 +100,23 @@ export const makeMacMessages = (
       ? [...new Set(people)].sort()
       : [];
   }
+  function selfHandles(db: NodeSqlite.DatabaseSync) {
+    const columns = db.prepare("PRAGMA table_info(chat)").all();
+    if (!columns.some((col) => col.name === "account_login")) return new Set<string>();
+    const handles = new Set<string>();
+    for (const row of db
+      .prepare(
+        "SELECT DISTINCT account_login FROM chat WHERE service_name='iMessage' AND account_login IS NOT NULL",
+      )
+      .all()) {
+      const normalized = normalizeAccountLogin(row.account_login);
+      if (normalized) handles.add(normalized);
+    }
+    return handles;
+  }
   function batch(after: number, allowed: readonly string[]) {
     return read((db) => {
+      const ownHandles = selfHandles(db);
       const upper = Number(
         db
           .prepare(
@@ -120,6 +140,7 @@ export const makeMacMessages = (
           .prepare("SELECT text,attributedBody FROM message WHERE ROWID=?")
           .get(row.row!);
         const text = messageText(body);
+        const ownerVerified = people.length === 1 && ownHandles.has(sender);
         messages.push({
           row: Number(row.row),
           guid: String(row.guid),
@@ -127,6 +148,7 @@ export const makeMacMessages = (
           sender,
           participants: people,
           text: text.trim() ? text.slice(0, 28000) : "[This iMessage contains no readable text.]",
+          ...(ownerVerified ? { ownerVerified: true } : {}),
         });
       }
       return { messages, cursor: upper };

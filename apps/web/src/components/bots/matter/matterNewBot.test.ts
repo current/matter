@@ -354,4 +354,10 @@ it("filters a new bot’s exact account, project catalog, backend and available 
     )(pick),
   ).toBe(false);
   expect(newBotModelAvailability(entries, new Map())(pick)).toBe(false);
+
+  const unisolated = { ...provider, supportsBotToolIsolation: false };
+  expect(newBotProvidersForCwd([unisolated], null, { requireBotToolIsolation: true })).toEqual([]);
+  expect(newBotProvidersForCwd([unisolated], null, { requireBotToolIsolation: false })).toEqual([
+    unisolated,
+  ]);
 });

@@ -165,9 +165,9 @@ it.effect(
       ).toBe(false);
     }),
 );
-it.effect("limits introductions and check-ins at discovery, direct calls and deferred calls", () =>
+it.effect("limits check-ins at discovery, direct calls and deferred calls", () =>
   Effect.gen(function* () {
-    let restriction: "daily" | "created" | undefined = "daily";
+    let restriction: "daily" | undefined = "daily";
     const sessions = yield* McpProviderSessions.McpProviderSessions;
     const gate = yield* Grants.check.pipe(
       Effect.provide(
@@ -225,11 +225,6 @@ it.effect("limits introductions and check-ins at discovery, direct calls and def
       expect(yield* allowed("matter_bot_secret_request", method)).toBe(false);
     }
     expect(yield* allowed("tool_call", "tools/call", "matter_bot_update")).toBe(false);
-    restriction = "created";
-    expect(yield* allowed("matter_bot_update")).toBe(true);
-    expect(yield* allowed("matter_bot_ask")).toBe(true);
-    expect(yield* allowed("matter_bot_scratchpad_add")).toBe(false);
-    expect(yield* allowed("matter_bot_secret_request")).toBe(false);
     restriction = undefined;
     expect(yield* allowed("matter_bot_secret_request")).toBe(true);
     expect(yield* allowed("matter_bot_gmail_search")).toBe(true);

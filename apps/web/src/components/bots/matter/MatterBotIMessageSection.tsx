@@ -71,9 +71,16 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
       .split(/[,\n]/u)
       .map((h) => h.trim())
       .filter(Boolean);
+    const normalize = (value: string) =>
+      value.includes("@") ? value.toLowerCase() : value.replace(/[ ().-]/g, "");
+    const normalizedHandles = new Set(handles.map(normalize));
+    const ownerHandles = current?.ownerHandles?.filter((handle) =>
+      normalizedHandles.has(normalize(handle)),
+    );
     const enrollment = await post<IMessageEnrollment>(config, path + "/prepare", {
       bridgeId: selected,
       handles,
+      ...(ownerHandles !== undefined ? { ownerHandles } : {}),
     });
     await post(mac, macPath + "/authorize", enrollment);
     setSaved(

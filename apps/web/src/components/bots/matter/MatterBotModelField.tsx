@@ -27,7 +27,9 @@ export function useMatterBotModelChoices(
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
   const projects = useProjects();
   const forProject = (id: ProjectId | null, cwd?: string | null) => {
-    const providers = newBotProvidersForCwd(snapshots, cwd);
+    const providers = newBotProvidersForCwd(snapshots, cwd, {
+      requireBotToolIsolation: id === null,
+    });
     const catalogId = newBotCatalogProject(projects, environmentId, id, cwd);
     return { providers, entries: providerInstanceEntriesFor(providers, settings, catalogId) };
   };

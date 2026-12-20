@@ -18,10 +18,14 @@ export function newBotCatalog(
   projectId: ProjectId | null,
   workspace: string | null,
 ) {
-  const catalog =
-    config && workspace
-      ? { ...config, providers: newBotProvidersForCwd(config.providers, workspace) }
-      : config;
+  const catalog = config
+    ? {
+        ...config,
+        providers: newBotProvidersForCwd(config.providers, workspace, {
+          requireBotToolIsolation: projectId === null,
+        }),
+      }
+    : config;
   const choices = buildModelOptions(catalog, null, undefined, projectId).filter((item) => {
     const provider = catalog?.providers.find((p) => p.instanceId === item.selection.instanceId);
     return (

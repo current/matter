@@ -32,6 +32,7 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
+import { supportsBotNativeToolIsolation } from "@t3tools/provider-core/server/botPolicy";
 import { ProviderAdapterOpenSessionError } from "@t3tools/provider-core/server/ProviderAdapter";
 
 export class ProviderInstanceRegistry extends Context.Service<
@@ -113,6 +114,9 @@ const withLivePresentation = (
     const next: { -readonly [K in keyof S]: S[K] } = {
       ...snapshot,
       investigatesCheckout: instance.investigatesCheckout === true,
+      supportsBotToolIsolation: supportsBotNativeToolIsolation(
+        instance.orchestrationAdapter?.botNativeToolIsolation,
+      ),
     };
     for (const key of ["displayName", "accentColor"] as const) {
       const value = current[key];
