@@ -1,6 +1,6 @@
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 import { msg, type Msg } from "gt-react";
-import { CloudIcon, LaptopIcon, MonitorIcon, ServerIcon, type LucideProps } from "lucide-react";
+import { LaptopIcon, MonitorIcon, ServerIcon, type LucideProps } from "lucide-react";
 import type { FunctionComponent, SVGProps } from "react";
 import { LinuxIcon } from "./Icons";
 
@@ -30,6 +30,14 @@ function MacMiniIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+function CloudMachineIcon({ size = 24, ...props }: LucideProps) {
+  return (
+    <LucideLike width={size} height={size} {...props}>
+      <path d="M6.75 18.5a4.5 4.5 0 1 1 .53-8.97 5.6 5.6 0 0 1 10.8-.54 4.76 4.76 0 0 1-1.08 9.51Z" />
+    </LucideLike>
+  );
+}
+
 function MacStudioIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <LucideLike {...props}>
@@ -41,7 +49,7 @@ function MacStudioIcon(props: SVGProps<SVGSVGElement>) {
 
 const ICON_BY_KIND: Record<EnvironmentMachineKind, FunctionComponent<LucideProps>> = {
   server: ServerIcon,
-  cloud: CloudIcon,
+  cloud: CloudMachineIcon,
   linux: LinuxIcon,
   desktop: MonitorIcon,
   laptop: LaptopIcon,
