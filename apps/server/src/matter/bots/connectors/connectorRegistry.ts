@@ -1,6 +1,6 @@
 import { MatterBotApiInstall } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { vault, failed } from "./connectorVault.ts";
+import { vault } from "./connectorVault.ts";
 import { apiPrefix, callApi } from "./httpApiConnector.ts";
 import type { MatterBot } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -10,7 +10,13 @@ import { ServerSettingsService } from "../../../serverSettings.ts";
 import { McpClientOAuth } from "../../../mcp/McpClientOAuth.ts";
 import { parseCredentialDestination } from "../../../mcp/mcpUpstreamDestination.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
-import { resolveTransport, withConnectorSession } from "../connections/probeMcpTools.ts";
+import { ConnectorFailure, isConnectorFailure } from "./connectorFailure.ts";
+import {
+  McpProbeError,
+  isMcpProbeError,
+  resolveTransport,
+  withConnectorSession,
+} from "../connections/probeMcpTools.ts";
 import {
   type GoogleOptions,
   googleCall,
@@ -57,11 +63,24 @@ export const makeRegistry = Effect.gen(function* () {
       options?: GoogleOptions,
     ) {
       const { server, name } = entry;
+      const callFailure = (cause: unknown) => {
+        if (isConnectorFailure(cause)) return cause;
+        const probe = isMcpProbeError(cause) ? cause : undefined;
+        return new ConnectorFailure({
+          cause,
+          message:
+            probe?.message ??
+            (cause instanceof Error && cause.name === "TimeoutError"
+              ? "The connector timed out."
+              : "The connector could not complete the request."),
+          uncertain: !entry.readOnly && probe?.kind !== "sign_in",
+        });
+      };
       if (server.startsWith(googlePrefix)) {
         const token = yield* google.access(bot.id, server);
         return yield* Effect.tryPromise({
           try: () => googleCall(token, name, args, options),
-          catch: failed,
+          catch: callFailure,
         });
       }
       if (server.startsWith(apiPrefix)) {
@@ -69,13 +88,16 @@ export const makeRegistry = Effect.gen(function* () {
         const install = yield* decodeInstall(raw);
         return yield* Effect.tryPromise({
           try: (signal) => callApi(install, name, args, signal),
-          catch: failed,
+          catch: callFailure,
         });
       }
       const config = servers[server];
       if (!config?.enabled) return yield* unavailable();
       let transport = yield* resolveTransport({ name: server, transport: config.transport }).pipe(
         Effect.provide(environment),
+        Effect.mapError(
+          (cause) => new ConnectorFailure({ cause, message: cause.message, uncertain: false }),
+        ),
       );
       if (
         transport.type === "http" &&
@@ -85,7 +107,11 @@ export const makeRegistry = Effect.gen(function* () {
         const target = { name: server, transport };
         if (yield* oauth.holdsToken(target)) {
           const token = yield* oauth.accessToken(target).pipe(Effect.uninterruptible);
-          if (!token) return yield* unavailable();
+          if (!token)
+            return yield* new ConnectorFailure({
+              message: "Sign in to the connector again.",
+              uncertain: false,
+            });
           transport = {
             ...transport,
             headers: [
@@ -96,7 +122,7 @@ export const makeRegistry = Effect.gen(function* () {
         }
       }
       return yield* Effect.tryPromise({
-        catch: failed,
+        catch: callFailure,
         try: (signal) =>
           withConnectorSession(
             transport,
@@ -107,7 +133,10 @@ export const makeRegistry = Effect.gen(function* () {
                 (entry.inputSchema &&
                   hashToolInput(tool.inputSchema) !== hashToolInput(entry.inputSchema))
               )
-                throw new Error("Refresh connection");
+                throw new McpProbeError({
+                  kind: "failed",
+                  message: "The tool changed. Refresh the connection.",
+                });
               return session.callTool(name, args);
             },
             signal,

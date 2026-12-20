@@ -538,6 +538,8 @@ export const receiptText = (
           .join("; ")}.`;
       case "confirm":
         if (card.kind === "connect") return `The user connected it.${summary ? ` ${summary}` : ""}`;
+        if (result?.error)
+          return `The user confirmed, but the action failed. ${result.error.message}${result.error.uncertain ? " Check the outcome before retrying." : ""}`;
         return `The user confirmed.${summary ? ` ${summary}` : ""}`;
       case "cancel":
         return "The user cancelled.";

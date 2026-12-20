@@ -48,10 +48,15 @@ export interface BotCardTransport {
 const LOADING: BotCardView = { card: null, load: "loading" };
 const BATCH = 50;
 
-const isNewerBotCard = (card: MatterBotCard, shown: MatterBotCard | null) =>
-  shown === null ||
-  card.revision > shown.revision ||
-  (card.revision === shown.revision && Date.parse(card.updatedAt) > Date.parse(shown.updatedAt));
+const stateRank = (state: MatterBotCard["state"]) =>
+  state === "open" ? 0 : state === "sending" ? 1 : 2;
+
+type CardVersion = Pick<MatterBotCard, "revision" | "state" | "updatedAt">;
+export function isNewerBotCard(card: CardVersion, shown: CardVersion | null) {
+  if (!shown || card.revision !== shown.revision) return !shown || card.revision > shown.revision;
+  const elapsed = Date.parse(card.updatedAt) - Date.parse(shown.updatedAt);
+  return elapsed > 0 || (elapsed === 0 && stateRank(card.state) > stateRank(shown.state));
+}
 
 export interface BotCardStore {
   readonly view: (id: string) => BotCardView;

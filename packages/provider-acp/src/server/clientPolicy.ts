@@ -334,12 +334,36 @@ function acpQualifiedGrantedExternalMcpServer(
   return undefined;
 }
 
+export function isBotWebSearch(
+  policy: AcpRuntimePolicy,
+  request: EffectAcpSchema.RequestPermissionRequest,
+) {
+  const call = request.toolCall;
+  const meta = unknownRecord(call._meta);
+  const raw = unknownRecord(call.rawInput);
+  return (
+    policy.sessionProfile === "bot" &&
+    policy.botToolPolicy?.nativeWebSearch === true &&
+    request.subject?.type !== "command" &&
+    call.kind === "search" &&
+    (call.name === "search_web" ||
+      call.name === "web_search" ||
+      call.name === "google_web_search") &&
+    !call.locations?.length &&
+    meta?.serverId === undefined &&
+    !meta?.is_mcp_tool_call &&
+    typeof raw?.query === "string" &&
+    Object.keys(raw).length === 1
+  );
+}
+
 export function acpBotPermissionDisposition(
   policy: AcpRuntimePolicy,
   request: EffectAcpSchema.RequestPermissionRequest,
   grantedMcpServers?: ReadonlySet<string>,
 ) {
   if (policy.sessionProfile !== "bot") return undefined;
+  if (isBotWebSearch(policy, request)) return "allow";
   const call = request.toolCall;
   const meta = unknownRecord(call._meta);
   const raw = unknownRecord(call.rawInput);

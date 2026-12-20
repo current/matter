@@ -642,6 +642,14 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       });
       assert.isTrue(bot.strictMcpConfig);
       assert.deepEqual(bot.tools, []);
+      const searchable = ClaudeAdapter.makeClaudeQueryOptions({
+        ...input,
+        resume,
+        sessionProfile: "bot",
+        botToolPolicy: { nativeCodingTools: false, nativeWebSearch: true, matterTools: [] },
+      });
+      assert.deepEqual(searchable.tools, ["WebSearch", "WebFetch"]);
+      assert.deepEqual(searchable.allowedTools, ["WebSearch", "WebFetch"]);
       assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_remember");
       assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_scratchpad_add");
       assert.include(bot.allowedTools ?? [], "mcp__t3-code__matter_bot_scratchpad_update");

@@ -252,13 +252,15 @@ export function LiveCard({
       </header>
       {error ? (
         <p data-mbc-notice="danger" role="status">
-          {card.kind === "event"
-            ? error.uncertain
-              ? gt`The calendar may already have it. Check before you add it again.`
-              : gt`Couldn't add: ${{ reason: error.message }}`
-            : error.uncertain
-              ? gt`This may have gone out. Check before you send it again.`
-              : gt`Couldn't send: ${{ reason: error.message }}`}
+          {card.kind === "confirm"
+            ? error.message
+            : card.kind === "event"
+              ? error.uncertain
+                ? gt`The calendar may already have it. Check before you add it again.`
+                : gt`Couldn't add: ${{ reason: error.message }}`
+              : error.uncertain
+                ? gt`This may have gone out. Check before you send it again.`
+                : gt`Couldn't send: ${{ reason: error.message }}`}
         </p>
       ) : null}
       {shownNotice ? (

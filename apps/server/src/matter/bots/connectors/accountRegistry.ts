@@ -15,6 +15,7 @@ import { MatterBotCalendarService } from "../calendar/MatterBotCalendarService.t
 import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
 import { CardSendFailed } from "../cards/cardActions.ts";
 import { ThreadManagementService } from "../../../orchestration-v2/ThreadManagementService.ts";
+import { isConnectorFailure } from "./connectorFailure.ts";
 import { outsideOrigin } from "./botToolGate.ts";
 import { makeRegistry, unavailable } from "./connectorRegistry.ts";
 import { scopeTool } from "./lazyToolCatalog.ts";
@@ -78,17 +79,20 @@ const stored = Schema.Struct({
   key: Schema.String,
   run: Schema.String,
   binding: Schema.String,
+  outside: Schema.optionalKey(Schema.Boolean),
 });
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeRows = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
 );
 const decodeStored = Schema.decodeUnknownEffect(stored);
-const fail = () =>
-  new OrchestratorMcpFailure({
-    code: "capability_denied",
-    message: "Account unavailable or action blocked. Check the connection before retrying.",
-  });
+const fail = (cause?: unknown) =>
+  isConnectorFailure(cause)
+    ? new OrchestratorMcpFailure({ code: "orchestration_error", message: cause.message })
+    : new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message: "Account unavailable or action blocked. Check the connection before retrying.",
+      });
 export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
   discover: Effect.Success<typeof makeRegistry>,
 ) {
@@ -304,7 +308,7 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
   });
   yield* cards.registerEffect("account", (raw, card, bot, action) =>
     Effect.gen(function* () {
-      const { args, key, run, binding } = yield* decodeStored(raw);
+      const { args, key, run, binding, outside = true } = yield* decodeStored(raw);
       if (!bot.enabled || bot.archivedAt || card.runId !== run) return yield* unavailable();
       let current = args;
       if (card.kind === "email_draft" && args.op === "gmail_send_email") {
@@ -332,7 +336,7 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
       if ((action.action === "save_draft" ? yield* resolve(bot, args) : route).binding !== binding)
         return yield* unavailable();
       const value = yield* gate.execute(
-        { ...route, bot: bot.id, run, args: current, outside: true },
+        { ...route, bot: bot.id, run, args: current, outside },
         key,
         route.invoke,
         unavailable,
@@ -344,8 +348,10 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
         (cause) =>
           new CardSendFailed({
             cause,
-            message: "Account action unavailable. Verify the outcome before retrying.",
-            uncertain: true,
+            message: isConnectorFailure(cause)
+              ? cause.message
+              : "Account action unavailable. Verify the outcome before retrying.",
+            uncertain: isConnectorFailure(cause) ? cause.uncertain : true,
           }),
       ),
     ),
@@ -370,7 +376,10 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
       invoke,
       () =>
         Effect.gen(function* () {
-          const effect = { type: "account", input: { key, binding, run, args } };
+          const effect = {
+            type: "account",
+            input: { key, binding, run, args, outside: outsideOrigin(origin) },
+          };
           const body = encode({ server: entry.server, tool: entry.name, arguments: args });
           if (!card && body.length > 7900) return yield* unavailable();
           return yield* cards.create({

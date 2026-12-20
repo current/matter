@@ -3,11 +3,35 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   chartPaths,
+  connectorApproval,
+  isNewerBotCard,
   contactVCard,
   recipeIngredientsText,
   reservationIcs,
   shipmentSteps,
 } from "./index.ts";
+
+it("settles equal-time approvals without allowing late sending events to undo them", () => {
+  const shown = { revision: 1, updatedAt: "2026-12-20T18:00:00.000Z", state: "sending" } as const;
+  for (const state of ["done", "failed", "dismissed", "expired"] as const) {
+    const settled = { ...shown, state };
+    expect(isNewerBotCard(settled, shown)).toBe(true);
+    expect(isNewerBotCard(shown, settled)).toBe(false);
+  }
+});
+
+it("keeps the exact script in details and shows its host in the approval summary", () => {
+  const call = {
+    server: "executor",
+    tool: "execute",
+    arguments: { code: 'const r=await fetch("https://api.weather.gov/points/44.98,-93.27")' },
+  };
+  const body = "~~~json\n" + JSON.stringify(call) + "\n~~~";
+  const preview = connectorApproval({ body, alwaysLabel: "Always allow" });
+  expect(preview?.rows).toEqual([{ label: "Code", value: "JavaScript · api.weather.gov" }]);
+  expect(JSON.parse(preview!.details)).toEqual(call);
+  expect(connectorApproval({ body })).toBeNull();
+});
 
 describe("shipmentSteps", () => {
   it("marks the step after the last one reached as failed on an exception", () => {

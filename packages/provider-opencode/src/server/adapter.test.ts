@@ -774,6 +774,13 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           sessionProfile: "bot" as const,
           botToolPolicy: { nativeCodingTools: false, matterTools: ["matter_bot_remember"] },
         };
+        checkPerms(
+          openCodePermissionRules({
+            ...botPolicy,
+            botToolPolicy: { ...botPolicy.botToolPolicy, nativeWebSearch: true },
+          }),
+          { websearch: "allow", webfetch: "deny", bash: "deny" },
+        );
         const supervisedRules = openCodePermissionRules(botPolicy, [], ["linear", "bad*glob"]);
         assert.deepEqual(supervisedRules, [
           { permission: "*", pattern: "*", action: "deny" },

@@ -128,7 +128,7 @@ function LiveCard({
     setNotice(null);
     const outcome = await actOnBotCard(environmentId, card, action);
     setBusy(null);
-    if (outcome.kind === "ok") {
+    if (outcome.kind === "ok" && outcome.card.state !== "failed") {
       if (action.action === "send" || action.action === "submit" || action.action === "confirm")
         successHaptic();
     } else errorHaptic();
@@ -166,9 +166,11 @@ function LiveCard({
       />
       {error ? (
         <CardNotice tone="danger">
-          {error.uncertain
-            ? gt`This may have gone out. Check before you send it again.`
-            : gt`Couldn’t send: ${{ reason: error.message }}`}
+          {card.kind === "confirm"
+            ? error.message
+            : error.uncertain
+              ? gt`This may have gone out. Check before you send it again.`
+              : gt`Couldn’t send: ${{ reason: error.message }}`}
         </CardNotice>
       ) : null}
       {shownNotice ? <CardNotice tone={shownNotice.tone}>{shownNotice.text}</CardNotice> : null}

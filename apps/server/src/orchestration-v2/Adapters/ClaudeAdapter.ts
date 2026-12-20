@@ -2796,7 +2796,11 @@ export function makeClaudeQueryOptions(input: {
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume
     ? { resume: input.nativeThreadId }
     : { sessionId: input.nativeThreadId };
-  const selectedTools = restrictNativeTools(input) ? [] : (input.tools ?? CLAUDE_CODE_PRESET_TOOLS);
+  const searchTools =
+    isBot && input.botToolPolicy?.nativeWebSearch ? ["WebSearch", "WebFetch"] : [];
+  const selectedTools = restrictNativeTools(input)
+    ? searchTools
+    : (input.tools ?? CLAUDE_CODE_PRESET_TOOLS);
   const botAllowedTools = isBot
     ? hostManagedBotTools(input.botToolPolicy).map(
         (name) => `mcp__${CLAUDE_T3_MCP_SERVER}__${name}`,
@@ -2895,7 +2899,11 @@ export function makeClaudeQueryOptions(input: {
     ...threadIdentity,
     ...(input.resumeSessionAt === undefined ? {} : { resumeSessionAt: input.resumeSessionAt }),
     ...(isBot
-      ? { allowedTools: [...new Set([...(input.allowedTools ?? []), ...botAllowedTools])] }
+      ? {
+          allowedTools: [
+            ...new Set([...(input.allowedTools ?? []), ...botAllowedTools, ...searchTools]),
+          ],
+        }
       : input.allowedTools === undefined
         ? {}
         : { allowedTools: [...input.allowedTools] }),
@@ -14968,6 +14976,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
           if (
             !requiresClaudeApproval(context) ||
+            (context.input.runtimePolicy.sessionProfile === "bot" &&
+              context.input.runtimePolicy.botToolPolicy?.nativeWebSearch &&
+              (toolName === "WebSearch" || toolName === "WebFetch")) ||
             (context.input.runtimePolicy.sessionProfile === "bot" &&
               toolName.startsWith(`mcp__${CLAUDE_T3_MCP_SERVER}__`) &&
               hostManagedBotTool(toolName.slice(`mcp__${CLAUDE_T3_MCP_SERVER}__`.length)))

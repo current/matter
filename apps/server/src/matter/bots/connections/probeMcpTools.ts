@@ -7,6 +7,7 @@ import {
   type McpServerTransport,
   type ResolvedMcpServer,
 } from "@t3tools/contracts";
+import { connectorMessage } from "../connectors/connectorFailure.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { responsePayloads } from "@t3tools/shared/mcpResponsePayloads";
 import * as Effect from "effect/Effect";
@@ -307,6 +308,12 @@ async function withClient<T>(
       const response = record(await send({ jsonrpc: "2.0", id: nextId++, method, params }));
       if (response.error !== undefined) {
         const { message } = record(response.error);
+        if (method === "tools/call")
+          throw new McpProbeError({
+            kind: "failed",
+            message: connectorMessage(message),
+            cause: response.error,
+          });
         throw new Error(typeof message === "string" ? message : "The server refused.");
       }
       return response.result;

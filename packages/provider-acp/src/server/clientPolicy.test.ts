@@ -41,6 +41,32 @@ describe("acpPermissionDisposition", () => {
     };
     for (const kind of ["read", "edit", "execute", "other"] as const)
       assert.equal(acpBotPermissionDisposition(policy, permissionRequest(kind)), "deny");
+    const searchPolicy = {
+      ...policy,
+      botToolPolicy: { ...policy.botToolPolicy, nativeWebSearch: true },
+    };
+    const call = {
+      ...permissionRequest("search").toolCall,
+      name: "search_web",
+      rawInput: { query: "weather" },
+    };
+    const search = { ...permissionRequest("search"), toolCall: call };
+    assert.equal(acpBotPermissionDisposition(searchPolicy, search), "allow");
+    assert.equal(acpBotPermissionDisposition(policy, search), "deny");
+    assert.equal(
+      acpBotPermissionDisposition(searchPolicy, {
+        ...search,
+        toolCall: { ...call, _meta: { serverId: "executor" } },
+      }),
+      "deny",
+    );
+    assert.equal(
+      acpBotPermissionDisposition(searchPolicy, {
+        ...search,
+        toolCall: { ...call, kind: "execute" },
+      }),
+      "deny",
+    );
     const request = permissionRequest("other");
     for (const [name, decision] of [
       ["mcp__t3-code__matter_bot_remember", "allow"],

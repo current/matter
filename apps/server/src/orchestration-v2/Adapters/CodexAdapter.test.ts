@@ -1250,12 +1250,14 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           runtimePolicy: {
             sessionProfile: "bot",
             botSystemPrompt: botPrompt,
+            botToolPolicy: { nativeCodingTools: false, nativeWebSearch: true, matterTools: [] },
             cwd: null,
             runtimeMode: "full-access",
             interactionMode: "default",
           },
         });
         assert.equal(launch.baseInstructions, botPrompt);
+        assert.equal(launch.config.web_search, "live");
         assert.equal(launch.sandbox, "read-only");
         for (const key of [
           "features.apps",

@@ -112,6 +112,8 @@ import {
 } from "../../apps/server/src/mcp/toolkits/matterDesign/tools.ts";
 import { MATTER_DESIGN_ADDON_ID } from "../../apps/server/src/matter/design/designCanvasAccess.ts";
 import { setMatterTasksInstructions } from "../../apps/server/src/matter/tasks/matterTasksInstructions.ts";
+import { buildBotSystemPrompt } from "../../apps/server/src/matter/bots/botSystemPrompt.ts";
+import { resolveBotProviderToolPolicy } from "../../apps/server/src/orchestration-v2/BotProviderToolPolicy.ts";
 import {
   guidanceEntries,
   roleSections,
@@ -435,7 +437,12 @@ export const McpToolUseCase = Schema.Struct({
     grokBot: Schema.optional(Schema.Boolean),
     /** The turn is a Matter Bot's: its `<matter_bot>` context goes before the prompt, as for Claude. */
     matterBotTurn: Schema.optional(
-      Schema.Struct({ name: Schema.String, handle: Schema.String, rolePrompt: Schema.String }),
+      Schema.Struct({
+        name: Schema.String,
+        handle: Schema.String,
+        rolePrompt: Schema.String,
+        isolated: Schema.optional(Schema.Boolean),
+      }),
     ),
     /** The Claude Cloud add-on is on: T3 lists the claude_cloud_* tools and appends its note. */
     claudeCloud: Schema.optional(Schema.Boolean),
@@ -3946,8 +3953,43 @@ const main = Effect.gen(function* () {
       ),
     );
   }
-  const baseFor = (testCase: McpToolUseCase) =>
-    inWorldCwd(bases.get(baseKey(testCase)) ?? base, testCase.setup.world?.cwd);
+  const baseFor = (testCase: McpToolUseCase): Base => {
+    const current = inWorldCwd(bases.get(baseKey(testCase)) ?? base, testCase.setup.world?.cwd);
+    const profile = testCase.setup.matterBotTurn;
+    if (!profile?.isolated || current.codex) return current;
+    const bot = {
+      ...profile,
+      projectId: null,
+      grants: { browser: false, delegate: false, createBots: false, messageBots: false },
+    };
+    const policy = resolveBotProviderToolPolicy(bot, "normal", ["matter_bot_connector_execute"]);
+    return {
+      ...current,
+      system: [text(buildBotSystemPrompt({ bot, offeredTools: new Set(policy.matterTools) }))],
+      reminders: [],
+      gitStatusAt: -1,
+      nativeTools: [
+        ...matterBotsTools.filter((tool) =>
+          policy.matterTools.includes(normalizeToolName(tool.name)),
+        ),
+        {
+          name: T3_PREFIX + "matter_bot_connector_execute",
+          description: "Executor: execute JavaScript with fetch.",
+          input_schema: {
+            type: "object",
+            properties: { code: { type: "string" } },
+            required: ["code"],
+          },
+        },
+        ...(policy.nativeWebSearch
+          ? [
+              { name: "WebSearch", ...NATIVE_SCHEMAS.WebSearch! },
+              { name: "WebFetch", ...NATIVE_SCHEMAS.WebFetch! },
+            ]
+          : []),
+      ],
+    };
+  };
   const effort = flags.effort ?? base.codex?.reasoning.effort ?? "high";
   if (flags["dry-run"]) {
     // One JSON line per case. Without --case this also checks that every case builds.

@@ -1,3 +1,4 @@
+import { connectorApproval } from "@t3tools/client-runtime/matter/bot-cards";
 import { AuthAccessWriteScope } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useEnvironmentScope } from "../../../../state/session";
@@ -24,6 +25,8 @@ export function Confirmation({
   // Outside a timeline (the bots' inbox) there is no row context.
   const ctx = use(TimelineRowCtx) as TimelineRowSharedState | null;
   const { payload } = card;
+  const connector = connectorApproval(payload);
+  const rows = connector?.rows ?? payload.preview;
   const gt = useGT();
   const [secret, setSecret] = useState("");
   const typing = payload.secretAction && payload.secretAction !== "remove";
@@ -32,18 +35,24 @@ export function Confirmation({
   return (
     <>
       <div data-mbc-body="">
-        <div data-mbc-markdown="">
-          <ChatMarkdown
-            text={
-              payload.secretAction && !canManage
-                ? gt`Someone with permission to manage access on this machine can complete this credential request.`
-                : payload.body
-            }
-            cwd={undefined}
-            threadRef={ctx?.threadRef ?? undefined}
-          />
-        </div>
-        {showField || payload.preview?.length ? (
+        {connector ? (
+          <div className="wrap-anywhere">
+            <span className="font-medium">{connector.action}</span> · {connector.server}
+          </div>
+        ) : (
+          <div data-mbc-markdown="">
+            <ChatMarkdown
+              text={
+                payload.secretAction && !canManage
+                  ? gt`Someone with permission to manage access on this machine can complete this credential request.`
+                  : payload.body
+              }
+              cwd={undefined}
+              threadRef={ctx?.threadRef ?? undefined}
+            />
+          </div>
+        )}
+        {showField || rows?.length ? (
           <div data-mbc-group="">
             {showField ? (
               <Input
@@ -56,12 +65,20 @@ export function Confirmation({
                 onChange={(event) => setSecret(event.target.value)}
               />
             ) : null}
-            {payload.preview?.map((row) => (
+            {rows?.map((row) => (
               <CardField key={`${row.label}\u0000${row.value}`} label={row.label}>
                 <span dir="auto">{row.value}</span>
               </CardField>
             ))}
           </div>
+        ) : null}
+        {connector ? (
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer py-1">{gt`Details`}</summary>
+            <pre className="max-h-56 overflow-auto rounded-md bg-muted p-2 whitespace-pre-wrap wrap-anywhere select-text">
+              {connector.details}
+            </pre>
+          </details>
         ) : null}
       </div>
       {actions.length > 0 ? (

@@ -1,3 +1,5 @@
+import { registerConnectorEffect } from "../../../mcp/toolkits/matterBotConnectors/handlers.ts";
+import { ConnectorFailure } from "../connectors/connectorFailure.ts";
 import * as Schema from "effect/Schema";
 import { makeAccounts, pendingApproval } from "../connectors/accountRegistry.ts";
 import { googleTools } from "../connectors/googleOAuthConnector.ts";
@@ -639,7 +641,10 @@ it.effect(
       yield* TestClock.adjust("30 seconds");
       expect(h.receipts).toHaveLength(1);
       expect(yield* sql`SELECT id FROM matter_bot_card_outbox`).toHaveLength(0);
-      yield* TestClock.adjust("30 minutes");
+      yield* TestClock.adjust("23 hours");
+      expect((yield* cards.get(botId, confirm.id)).state).toBe("open");
+      expect((yield* cards.get(botId, connect.id)).state).toBe("open");
+      yield* TestClock.adjust("1 hour");
       yield* cards.settleConnect(botId, "mail", "connected");
       expect((yield* cards.get(botId, connect.id)).state).toBe("expired");
       expect(
@@ -652,13 +657,102 @@ it.effect(
 const decodeApproval = Schema.decodeUnknownEffect(pendingApproval);
 
 it.effect(
+  "settles a confirmed executor call exactly once, including tool and transport errors",
+  () => {
+    const h = harness({});
+    return Effect.gen(function* () {
+      const cards = yield* Cards.MatterBotCardService;
+      const gate = yield* cards.gate;
+      const entry = scopeTool("executor", { name: "execute", mode: "ask", readOnly: false });
+      const entries = [entry];
+      const run = "run-1";
+      const calls: unknown[] = [];
+      yield* registerConnectorEffect(() =>
+        Effect.succeed({
+          ...catalog(entries),
+          entries,
+          binding: () => "v1",
+          execute: (_entry, args) =>
+            Effect.gen(function* () {
+              calls.push(args);
+              if (args.code === "offline")
+                return yield* new ConnectorFailure({
+                  message: "The server disconnected.",
+                  uncertain: true,
+                });
+              if (args.code === "invalid")
+                return {
+                  isError: true,
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify({
+                        error: "Fetch failed. Authorization: Bearer private\nstack trace",
+                      }),
+                    },
+                  ],
+                };
+              return { content: [{ type: "text", text: "Light snow" }] };
+            }),
+        }),
+      );
+      for (const [code, reason] of [
+        ["valid", null],
+        ["invalid", "Fetch failed. [redacted]"],
+        ["offline", "The server disconnected."],
+      ] as const) {
+        const args = { code };
+        const call = { bot: botId, entry, run, args, binding: "v1", outside: false };
+        const key = gate.occurrence(threadId, "attempt", run, entry.id, args);
+        const pending = yield* decodeApproval(
+          yield* gate.execute(call, key, Effect.die("not approved"), () =>
+            cards.create({
+              bot,
+              threadId,
+              expectedRunId: run,
+              title: null,
+              content: {
+                kind: "confirm",
+                payload: {
+                  body: "Approve",
+                  tone: "danger",
+                  confirmLabel: "Allow once",
+                  alwaysLabel: "Always allow",
+                  cancelLabel: "Deny",
+                },
+              },
+              effect: { type: "connector", input: { id: entry.id, key, binding: "v1", run, args } },
+            }),
+          ),
+        );
+        const id = pending.matterCard.cardId;
+        const open = yield* cards.get(botId, id);
+        const action = request("confirm", 1, { actionId: "confirm-" + code });
+        const { card } = yield* cards.act(botId, id, action, "owner");
+        expect(card.state).toBe(reason ? "failed" : "done");
+        expect(Date.parse(card.updatedAt)).toBeGreaterThan(Date.parse(open.updatedAt) + 1);
+        expect(card.result?.error?.message ?? null).toBe(reason);
+        expect(h.receipts.at(-1)?.text).toContain(reason ?? "Light snow");
+        expect(h.receipts.at(-1)?.text).not.toContain("private");
+        expect((yield* cards.act(botId, id, action, "owner")).card).toEqual(card);
+      }
+      expect(calls).toEqual([{ code: "valid" }, { code: "invalid" }, { code: "offline" }]);
+      expect(h.receipts).toHaveLength(3);
+    }).pipe(Effect.provide(h.layer));
+  },
+);
+
+it.effect(
   "routes OAuth mail and calendar calls through one gate, executing only the approved revision",
   () => {
     const h = harness({});
     const email = "work@example.org";
     const entries = (["gmail", "calendar"] as const).flatMap((service) =>
       googleTools({ service, access: "write" }).map((tool) =>
-        scopeTool("Google/" + service + "/" + email + "/1", tool),
+        scopeTool(
+          "Google/" + service + "/" + email + "/1",
+          tool.name === "calendar_list_events" ? { ...tool, mode: "ask" } : tool,
+        ),
       ),
     );
     const calls: string[] = [];

@@ -114,6 +114,7 @@ export function resolveBotProviderToolPolicy(
   if (mode === "discussion") return { nativeCodingTools: false, matterTools: discussionTools(bot) };
   return {
     nativeCodingTools: bot.projectId !== null,
+    nativeWebSearch: true,
     matterTools: [
       ...new Set([
         ...discussionTools(bot),

@@ -25,6 +25,85 @@ import type {
   MatterBotWeatherCondition,
 } from "@t3tools/contracts";
 
+const readableName = (name: string) =>
+  name
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/^./, (first) => first.toUpperCase());
+
+function shortValue(key: string, value: unknown): string {
+  if (/password|secret|token|authorization|api[_-]?key/i.test(key)) return "••••";
+  if (key === "code" && typeof value === "string") {
+    const hosts = new Set<string>();
+    for (const [link] of value.matchAll(/https?:\/\/[^\s"'`]+/g)) {
+      try {
+        hosts.add(new URL(link).hostname);
+      } catch {
+        continue;
+      }
+    }
+    return ["JavaScript", ...hosts].join(" · ");
+  }
+  if (Array.isArray(value)) return value.map((item) => shortValue(key, item)).join(", ");
+  if (value && typeof value === "object")
+    return Object.entries(value)
+      .map(([k, v]) => `${readableName(k)} · ${shortValue(k, v)}`)
+      .join(", ");
+  if (typeof value === "string" && /^[\x5b{]/.test(value.trim())) return "…";
+  return String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Only host-issued approvals have alwaysLabel. Older hosts store the exact call in a JSON fence. */
+export function connectorApproval(payload: {
+  body: string;
+  alwaysLabel?: string;
+  secretAction?: string;
+}) {
+  if (!payload.alwaysLabel || payload.secretAction) return null;
+  const raw = /^~~~json\n([\s\S]+)\n~~~$/.exec(payload.body)?.[1];
+  if (!raw) return null;
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !("server" in data) ||
+      typeof data.server !== "string" ||
+      !("tool" in data) ||
+      typeof data.tool !== "string" ||
+      !("arguments" in data) ||
+      !data.arguments ||
+      typeof data.arguments !== "object" ||
+      Array.isArray(data.arguments)
+    )
+      return null;
+    const fields = Object.entries(data.arguments).filter(
+      ([key, value]) => key !== "op" || value !== data.tool,
+    );
+    const rows = fields.slice(0, 4).map(([key, value]) => {
+      const summary = shortValue(key, value);
+      return {
+        label: readableName(key),
+        value: summary.length > 100 ? summary.slice(0, 99) + "…" : summary || "…",
+      };
+    });
+    const server = data.server
+      .replace(/^API\/([^/]+)\/.+$/, "$1")
+      .replace(/^Google\/(gmail|calendar)\/([^/]+)\/.+$/, "$2");
+    return {
+      action: readableName(data.tool),
+      server: server.includes("@") || server.includes(".") ? server : readableName(server),
+      rows,
+      details: JSON.stringify(data, null, 2),
+    };
+  } catch {
+    return null;
+  }
+}
+
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
 const isEmailAddress = (value: string) => value.length <= 320 && ADDRESS.test(value);

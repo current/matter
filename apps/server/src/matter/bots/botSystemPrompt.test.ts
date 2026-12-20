@@ -55,8 +55,40 @@ describe("botSystemPrompt", () => {
             mode === "created" ? ["matter_bot_ask", "matter_bot_update"] : ["matter_bot_ask"],
         });
       }
-      const normal = resolveBotProviderToolPolicy(bot, "normal");
+      const normal = resolveBotProviderToolPolicy(
+        {
+          ...bot,
+          grants: {
+            ...bot.grants,
+            browser: true,
+            desktopApps: true,
+            messageBots: true,
+            email: true,
+            slack: true,
+            telegram: true,
+            discord: true,
+          },
+        },
+        "normal",
+      );
+      expect(normal.nativeWebSearch).toBe(true);
+      expect(resolveBotProviderToolPolicy(bot, "discussion").nativeWebSearch).toBeUndefined();
       for (const tool of [
+        "tool_call",
+        "tool_search",
+        "matter_bot_list",
+        "matter_bot_attach_file",
+        "matter_bot_card_read",
+        "matter_bot_slack_post",
+        "matter_bot_email_send",
+        "matter_bot_telegram_post",
+        "matter_bot_discord_post",
+        "matter_bot_imessage_send",
+        "matter_bot_routine_create",
+        "matter_room_list",
+        "schedule_task",
+        "preview_open",
+        "matter_bot_desktop",
         "matter_bot_secret_request",
         "matter_bot_scratchpad_remove",
         "matter_bot_gmail_draft",

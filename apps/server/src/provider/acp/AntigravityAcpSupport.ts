@@ -32,6 +32,7 @@ import {
 import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import {
   acpPermissionDisposition,
+  isBotWebSearch,
   unknownRecord,
   type AcpRuntimePolicy,
 } from "@t3tools/provider-acp/server/clientPolicy";
@@ -332,6 +333,7 @@ export function antigravityPermissionDisposition(
   grantedMcpServers?: ReadonlySet<string>,
 ) {
   if (policy.sessionProfile === "bot") {
+    if (isBotWebSearch(policy, request)) return "allow";
     let name: string | undefined;
     if (request.subject?.type !== "command") {
       isAntigravityT3McpRequest(request, (tool, args) => {

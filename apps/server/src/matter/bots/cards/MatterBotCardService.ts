@@ -1,4 +1,5 @@
 import { makeGate } from "../connectors/botToolGate.ts";
+import * as Cause from "effect/Cause";
 import * as Queue from "effect/Queue";
 import {
   dispatchHiddenBotTurn,
@@ -157,7 +158,15 @@ const make = Effect.gen(function* () {
             ),
           )
       : Effect.void;
-  const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+  // A client can receive two states of one revision within the same clock tick.
+  const after = (previous: string) =>
+    DateTime.now.pipe(
+      Effect.map((time) =>
+        DateTime.formatIso(
+          DateTime.makeUnsafe(Math.max(Date.parse(previous) + 1, DateTime.toEpochMillis(time))),
+        ),
+      ),
+    );
 
   const gate = yield* makeGate;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_card_outbox(id TEXT PRIMARY KEY,card_id TEXT NOT NULL,revision INTEGER NOT NULL,action TEXT NOT NULL,body TEXT NOT NULL)`;
@@ -172,7 +181,7 @@ const make = Effect.gen(function* () {
   for (const row of interrupted) {
     const card = rowToCard(row);
     if (!card) continue;
-    const at = yield* now;
+    const at = yield* after(card.updatedAt);
     const outcome = yield* gate.cardOutcome(card.id);
     const completed = outcome?.state === "completed";
     const [recorded] = yield* sql<{
@@ -186,7 +195,11 @@ const make = Effect.gen(function* () {
       revision: card.revision,
       at,
       ...(!completed
-        ? { error: { message: "Matter stopped while processing this request.", uncertain: true } }
+        ? {
+            error: outcome?.failure
+              ? { message: outcome.failure.message, uncertain: outcome.failure.uncertain }
+              : { message: "Matter stopped while processing this request.", uncertain: true },
+          }
         : {}),
     };
     yield* sql.withTransaction(
@@ -218,7 +231,11 @@ const make = Effect.gen(function* () {
       ((card.expiresAt !== null && Date.parse(card.expiresAt) <= nowMs) ||
         (bot !== undefined && bot.archivedAt !== null));
     if (!expired) return card;
-    const next: MatterBotCard = { ...card, state: "expired", updatedAt: yield* now };
+    const next: MatterBotCard = {
+      ...card,
+      state: "expired",
+      updatedAt: yield* after(card.updatedAt),
+    };
     const rows = yield* sql.withTransaction(
       Effect.gen(function* () {
         const changed =
@@ -261,7 +278,7 @@ const make = Effect.gen(function* () {
 
   const create = Effect.fn("MatterBotCards.create")(function* (input: CardCreateInput) {
     const id = `mbc_${(yield* randomUuidV4).replaceAll("-", "")}`;
-    const at = yield* now;
+    const at = DateTime.formatIso(yield* DateTime.now);
     const { runId, routine } =
       input.hostRunId === undefined
         ? yield* originOf(input.threadId)
@@ -269,17 +286,7 @@ const make = Effect.gen(function* () {
     if (input.expectedRunId && runId !== input.expectedRunId)
       return yield* new MatterBotCardError({ reason: "conflict", message: "Run changed." });
     const expiresAt = routine
-      ? DateTime.formatIso(
-          DateTime.makeUnsafe(
-            Date.parse(at) +
-              (input.effect ||
-              ["email_draft", "message_draft", "event", "confirm", "connect"].includes(
-                input.content.kind,
-              )
-                ? 30 * 60 * 1000
-                : ROUTINE_CARD_TTL_MS),
-          ),
-        )
+      ? DateTime.formatIso(DateTime.makeUnsafe(Date.parse(at) + ROUTINE_CARD_TTL_MS))
       : null;
     const card = {
       id,
@@ -393,7 +400,7 @@ const make = Effect.gen(function* () {
           title: input.title === undefined ? card.title : input.title,
           revision: card.revision + 1,
           editedBy: "bot",
-          updatedAt: yield* now,
+          updatedAt: yield* after(card.updatedAt),
         } as MatterBotCard;
         yield* sql
           .withTransaction(write(next).pipe(Effect.andThen(gate.refresh(next))))
@@ -535,7 +542,7 @@ const make = Effect.gen(function* () {
             reason: "refused",
             message: `This card can't ${request.action.replace("_", " ")} now.`,
           });
-        const at = yield* now;
+        const at = yield* after(card.updatedAt);
         const record = sql`INSERT INTO matter_bot_card_actions (action_id, card_id, revision, action, viewer, at)
           VALUES (${request.actionId}, ${card.id}, ${card.revision}, ${request.action}, ${viewer}, ${at})`;
         const base = { action: request.action, revision: card.revision, at };
@@ -635,7 +642,7 @@ const make = Effect.gen(function* () {
                   )
                 : sendDraftCard(card, bot, channels);
             const sent = yield* Effect.result(send);
-            const done = yield* now;
+            const done = yield* after(at);
             const savedRules =
               sent._tag === "Success"
                 ? yield* saveChosenRules(card, sent.success.to, request, viewer).pipe(
@@ -688,7 +695,7 @@ const make = Effect.gen(function* () {
                         ...base,
                         error: { message: ran.failure.message, uncertain: ran.failure.uncertain },
                       },
-                updatedAt: yield* now,
+                updatedAt: yield* after(at),
               } as MatterBotCard;
               yield* finish(next, "save_draft");
               return { outcome: "ok" as const, card: next };
@@ -724,7 +731,6 @@ const make = Effect.gen(function* () {
             return { outcome: "ok" as const, card: next };
           }
           case "confirm": {
-            let summary: string | undefined;
             if (effect) {
               const handler = effects.get(effect.type);
               if (!handler)
@@ -732,25 +738,50 @@ const make = Effect.gen(function* () {
                   reason: "refused",
                   message: "This host can't carry out this card.",
                 });
-              yield* commit({ ...card, state: "sending", updatedAt: at });
-              const ran = yield* handler(effect.input, card, bot, request).pipe(Effect.result);
-              if (ran._tag === "Failure") {
-                const next = {
-                  ...card,
-                  state: "failed",
-                  result: {
-                    ...base,
-                    error: { message: ran.failure.message, uncertain: ran.failure.uncertain },
-                  },
-                  updatedAt: at,
-                } as MatterBotCard;
-                yield* finish(next, "confirm", `It failed: ${ran.failure.message}`);
-                return { outcome: "ok" as const, card: next };
-              }
-              summary = ran.success;
-              const next = { ...card, state: "done", result: base, updatedAt: at } as MatterBotCard;
-              yield* finish(next, "confirm", summary);
-              return { outcome: "ok" as const, card: next };
+              // Once claimed, a client disconnect must not strand the card or retry the action.
+              return yield* Effect.uninterruptibleMask((restore) =>
+                Effect.gen(function* () {
+                  yield* commit({ ...card, state: "sending", updatedAt: at });
+                  const ran = yield* restore(
+                    Effect.suspend(() => handler(effect.input, card, bot, request)),
+                  ).pipe(
+                    Effect.catchCause((cause) =>
+                      Effect.fail(
+                        Option.getOrElse(
+                          Cause.findErrorOption(cause),
+                          () =>
+                            new CardSendFailed({
+                              cause,
+                              message: "The action was interrupted.",
+                              uncertain: true,
+                            }),
+                        ),
+                      ),
+                    ),
+                    Effect.result,
+                  );
+                  const done = yield* after(at);
+                  const next: MatterBotCard = {
+                    ...card,
+                    state: ran._tag === "Success" ? "done" : "failed",
+                    result: {
+                      ...base,
+                      at: done,
+                      ...(ran._tag === "Failure"
+                        ? {
+                            error: {
+                              message: ran.failure.message,
+                              uncertain: ran.failure.uncertain,
+                            },
+                          }
+                        : {}),
+                    },
+                    updatedAt: done,
+                  };
+                  yield* finish(next, "confirm", ran._tag === "Success" ? ran.success : undefined);
+                  return { outcome: "ok" as const, card: next };
+                }),
+              );
             }
             const next = { ...card, state: "done", result: base, updatedAt: at } as MatterBotCard;
             yield* commit(next, true);
@@ -856,7 +887,7 @@ const make = Effect.gen(function* () {
             // Recorded first, so a restart mid-add reads as uncertain and never adds twice.
             yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
             const ran = yield* handler(effect.input, card, bot, request).pipe(Effect.result);
-            const done = yield* now;
+            const done = yield* after(at);
             const added =
               ran._tag === "Success" ? Option.getOrUndefined(decodeAdded(ran.success)) : undefined;
             const next = {
@@ -970,6 +1001,7 @@ const make = Effect.gen(function* () {
         if (!isDraftCard(card) || card.state !== "open" || card.origin !== "chat") return card;
         const { effect } = yield* read(botId, cardId).pipe(Effect.mapError(storage));
         if (effect?.type === "connector" || effect?.type === "account") return card;
+        let sendingAt = card.updatedAt;
         const allowed: { rules: ReadonlyArray<MatterBotRule> | null } = { rules: null };
         const gate = Effect.fnUntraced(function* (to: SendRecipients) {
           // Read at the moment of sending: a rule revoked since the draft was posted is gone.
@@ -978,7 +1010,8 @@ const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => null),
           );
           if (!allowed.rules) return yield* new CardSendFailed({ message: "", uncertain: false });
-          yield* write({ ...card, state: "sending", updatedAt: yield* now } as MatterBotCard).pipe(
+          sendingAt = yield* after(card.updatedAt);
+          yield* write({ ...card, state: "sending", updatedAt: sendingAt } as MatterBotCard).pipe(
             Effect.mapError(
               (cause) =>
                 new CardSendFailed({
@@ -993,7 +1026,7 @@ const make = Effect.gen(function* () {
         const rules = allowed.rules;
         // Nothing left before the gate passed: the card stays the draft it was.
         if (rules === null) return card;
-        const at = yield* now;
+        const at = yield* after(sendingAt);
         const base = {
           action: "send" as const,
           revision: card.revision,
@@ -1050,7 +1083,7 @@ const make = Effect.gen(function* () {
             card.payload.server.trim().toLowerCase() !== server
           )
             return;
-          const at = yield* now;
+          const at = yield* after(card.updatedAt);
           const next = {
             ...card,
             state: "done",

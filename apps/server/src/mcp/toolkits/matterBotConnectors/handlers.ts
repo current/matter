@@ -16,6 +16,7 @@ import {
   secretTool,
 } from "../../../matter/bots/connectors/secretRequest.ts";
 import { prefix, prepareArgs, scopeTool } from "../../../matter/bots/connectors/lazyToolCatalog.ts";
+import { isConnectorFailure } from "../../../matter/bots/connectors/connectorFailure.ts";
 import { outsideOrigin } from "../../../matter/bots/connectors/botToolGate.ts";
 import { ThreadManagementService } from "../../../orchestration-v2/ThreadManagementService.ts";
 import { McpInvocationContext } from "../../McpInvocationContext.ts";
@@ -25,6 +26,7 @@ const input = Schema.Struct({
   id: Schema.String,
   key: Schema.String,
   binding: Schema.String,
+  outside: Schema.optionalKey(Schema.Boolean),
   run: Schema.String,
   args: Schema.Record(Schema.String, Schema.Unknown),
 });
@@ -60,43 +62,14 @@ const result = (value: unknown, isError = false) =>
     content: [{ type: "text", text: JSON.stringify(value) }],
   });
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-export const source = Effect.gen(function* () {
-  const bots = yield* MatterBotService;
+export const registerConnectorEffect = Effect.fn("BotConnector.registerEffect")(function* (
+  discover: Effect.Success<typeof makeRegistry>,
+) {
   const cards = yield* MatterBotCardService;
-  const threads = yield* ThreadManagementService;
-  const sessions = yield* McpProviderSessions;
-  const discover = yield* makeRegistry;
   const gate = yield* cards.gate;
-  const secrets = yield* makeSecrets;
-  yield* cards.registerEffect("secret", (raw, card, bot, request) =>
-    Effect.gen(function* () {
-      if (!bot.enabled || bot.archivedAt || card.kind !== "confirm" || card.revision !== 1)
-        return yield* unavailable();
-      const { request: data, revision, key, run } = yield* decodeSecret(raw);
-      if (data.action !== card.payload.secretAction || card.runId !== run)
-        return yield* unavailable();
-      const value = yield* gate.execute(
-        secretCall(bot.id, run, data),
-        key,
-        secrets.apply(bot.id, data, request.secret, revision),
-        unavailable,
-        { cardId: card.id, always: false },
-      );
-      return String(value);
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new CardSendFailed({
-            cause,
-            message: "Could not update the credential.",
-            uncertain: false,
-          }),
-      ),
-    ),
-  );
   yield* cards.registerEffect("connector", (raw, card, bot, request) =>
     Effect.gen(function* () {
-      const { id, binding, run, args, key } = yield* decodeInput(raw);
+      const { id, binding, run, args, key, outside = true } = yield* decodeInput(raw);
       if (!bot.enabled || bot.archivedAt || bot.id !== card.botId || card.runId !== run)
         return yield* unavailable();
       const registry = yield* discover(bot);
@@ -131,7 +104,7 @@ export const source = Effect.gen(function* () {
       const checked = prepareArgs(entry.inputSchema, args);
       if (!checked) return yield* unavailable();
       const response = yield* gate.execute(
-        { bot: bot.id, run, entry, binding, args: checked, outside: true },
+        { bot: bot.id, run, entry, binding, args: checked, outside },
         key,
         registry.execute(entry, checked),
         unavailable,
@@ -143,12 +116,51 @@ export const source = Effect.gen(function* () {
         (cause) =>
           new CardSendFailed({
             cause,
-            message: "Connector action unavailable or already attempted. Check before retrying.",
-            uncertain: true,
+            message: isConnectorFailure(cause)
+              ? cause.message
+              : "The connection changed or this action was already attempted. Check before retrying.",
+            uncertain: isConnectorFailure(cause) ? cause.uncertain : true,
           }),
       ),
     ),
   );
+});
+
+export const source = Effect.gen(function* () {
+  const bots = yield* MatterBotService;
+  const cards = yield* MatterBotCardService;
+  const threads = yield* ThreadManagementService;
+  const sessions = yield* McpProviderSessions;
+  const discover = yield* makeRegistry;
+  const gate = yield* cards.gate;
+  const secrets = yield* makeSecrets;
+  yield* cards.registerEffect("secret", (raw, card, bot, request) =>
+    Effect.gen(function* () {
+      if (!bot.enabled || bot.archivedAt || card.kind !== "confirm" || card.revision !== 1)
+        return yield* unavailable();
+      const { request: data, revision, key, run } = yield* decodeSecret(raw);
+      if (data.action !== card.payload.secretAction || card.runId !== run)
+        return yield* unavailable();
+      const value = yield* gate.execute(
+        secretCall(bot.id, run, data),
+        key,
+        secrets.apply(bot.id, data, request.secret, revision),
+        unavailable,
+        { cardId: card.id, always: false },
+      );
+      return String(value);
+    }).pipe(
+      Effect.mapError(
+        (cause) =>
+          new CardSendFailed({
+            cause,
+            message: "Could not update the credential.",
+            uncertain: false,
+          }),
+      ),
+    ),
+  );
+  yield* registerConnectorEffect(discover);
   const current = Effect.gen(function* () {
     const scope = Option.getOrUndefined(yield* Effect.serviceOption(McpInvocationContext));
     const thread = scope?.thread;
@@ -245,7 +257,7 @@ export const source = Effect.gen(function* () {
             Effect.gen(function* () {
               const effect = {
                 type: "connector",
-                input: { id: entry.id, binding, run, args, key },
+                input: { id: entry.id, binding, run, args, key, outside: outsideOrigin(origin) },
               };
               if (entry.server.startsWith("Google/") && entry.name === "gmail_send_email") {
                 const content = yield* decodeCard({
@@ -299,8 +311,15 @@ export const source = Effect.gen(function* () {
         );
         return yield* respond(value);
       },
-      Effect.orElseSucceed(() =>
-        result("Connector unavailable, denied or already attempted. Verify before retrying.", true),
+      Effect.catch((cause) =>
+        Effect.succeed(
+          result(
+            isConnectorFailure(cause)
+              ? cause.message
+              : "Connector unavailable, denied or already attempted. Verify before retrying.",
+            true,
+          ),
+        ),
       ),
     ),
   };

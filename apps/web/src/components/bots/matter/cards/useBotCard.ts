@@ -1,3 +1,4 @@
+import { isNewerBotCard } from "@t3tools/client-runtime/matter/bot-cards";
 import type {
   MatterBotCard,
   MatterBotCardActionRequest,
@@ -59,11 +60,6 @@ function storeFor(config: MatterApiConfig, botId: string): BotCards {
   return store;
 }
 
-const isNewer = (card: MatterBotCard, shown: MatterBotCard | null) =>
-  shown === null ||
-  card.revision > shown.revision ||
-  (card.revision === shown.revision && Date.parse(card.updatedAt) > Date.parse(shown.updatedAt));
-
 function setView(store: BotCards, id: string, view: BotCardView) {
   const next = new Map(store.views);
   next.set(id, view);
@@ -74,7 +70,7 @@ function setView(store: BotCards, id: string, view: BotCardView) {
 /** A copy from the host; one older than what is shown is dropped. */
 function upsert(store: BotCards, card: MatterBotCard) {
   const shown = store.views.get(card.id)?.card ?? null;
-  if (!isNewer(card, shown)) return;
+  if (!isNewerBotCard(card, shown)) return;
   setView(store, card.id, { card, load: "ready" });
 }
 

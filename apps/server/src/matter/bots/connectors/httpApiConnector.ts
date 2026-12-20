@@ -2,6 +2,7 @@
 import * as NodeDnsPromises from "node:dns/promises";
 import * as NodeHttps from "node:https";
 import * as NodeNet from "node:net";
+import { ConnectorFailure } from "./connectorFailure.ts";
 import { openApiSchema, graphqlOperations } from "./apiOperations.ts";
 import { prepareArgs } from "./lazyToolCatalog.ts";
 import { parseDocument } from "yaml";
@@ -100,7 +101,7 @@ export function apiInstall(config: MatterBotApiInstall) {
     name,
     description: op.method + " " + op.path,
     readOnly: op.readOnly,
-    mode: "ask",
+    mode: op.method === "GET" && op.readOnly ? "allow" : "ask",
     inputSchema: op.inputSchema,
   }));
   const server =
@@ -169,7 +170,14 @@ export async function callApi(
       (response) => {
         if (!response.statusCode || response.statusCode >= 300) {
           response.destroy();
-          reject(invalid());
+          reject(
+            new ConnectorFailure({
+              message: response.statusCode
+                ? `The API returned HTTP ${response.statusCode}.`
+                : "The API did not return a status.",
+              uncertain: method !== "GET" && (!response.statusCode || response.statusCode >= 500),
+            }),
+          );
           return;
         }
         const chunks: Buffer[] = [];

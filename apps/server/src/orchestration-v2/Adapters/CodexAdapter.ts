@@ -2020,7 +2020,16 @@ export function codexThreadRuntimeParams(input: {
             ),
           }),
       ...(botScoped
-        ? { "features.apps": false, project_doc_max_bytes: 0, developer_instructions: "" }
+        ? {
+            "features.apps": false,
+            project_doc_max_bytes: 0,
+            developer_instructions: "",
+            ...(policy?.nativeWebSearch
+              ? { web_search: "live" }
+              : restricted
+                ? { web_search: "disabled" }
+                : {}),
+          }
         : {}),
       ...(restricted
         ? {
@@ -2030,7 +2039,6 @@ export function codexThreadRuntimeParams(input: {
             "features.multi_agent_v2": false,
             "features.code_mode": false,
             "tools.update_plan.enabled": false,
-            web_search: "disabled",
             sandbox_mode: "read-only",
             approval_policy: "never",
           }

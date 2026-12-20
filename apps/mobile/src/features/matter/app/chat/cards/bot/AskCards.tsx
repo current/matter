@@ -3,6 +3,7 @@ import {
   botFormInitialValues,
   botFormValuesToSend,
   cardFileName,
+  connectorApproval,
   eventIcs,
   isBotFormFieldFilled,
   sameClock,
@@ -18,7 +19,7 @@ import type {
 import { connectCardTarget } from "@t3tools/shared/matterBotConnections";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { StyleSheet, Switch, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 
 import { SelectableMarkdownText } from "../../../../../../native/SelectableMarkdownText";
 import { matterOptionKeyLabel } from "../../../../cards/matterQuestions";
@@ -451,26 +452,60 @@ export function FormCard({ card, actions, busy, act }: BotCardViewProps<"form">)
 export function ConfirmCard(props: BotCardViewProps<"confirm">) {
   const transcript = useChatTranscript();
   const { payload } = props.card;
+  const connector = connectorApproval(payload);
+  const rows = connector?.rows ?? payload.preview;
+  const [expanded, setExpanded] = useState(false);
   const canManage = useEnvironmentScope(props.environmentId, AuthAccessWriteScope);
   const gt = useGT();
   return (
     <>
-      <SelectableMarkdownText
-        markdown={
-          payload.secretAction && !canManage
-            ? gt`Someone with permission to manage access on this machine can complete this credential request.`
-            : payload.body
-        }
-        textStyle={transcript.markdownStyle}
-        {...transcript.links}
-      />
-      {payload.preview && payload.preview.length > 0 ? (
+      {connector ? (
+        <MText variant="body">
+          <MText variant="body" weight="600">
+            {connector.action}
+          </MText>{" "}
+          · {connector.server}
+        </MText>
+      ) : (
+        <SelectableMarkdownText
+          markdown={
+            payload.secretAction && !canManage
+              ? gt`Someone with permission to manage access on this machine can complete this credential request.`
+              : payload.body
+          }
+          textStyle={transcript.markdownStyle}
+          {...transcript.links}
+        />
+      )}
+      {rows && rows.length > 0 ? (
         <View style={styles.fields}>
-          {payload.preview.map((row) => (
+          {rows.map((row) => (
             <CardField key={`${row.label}\u0000${row.value}`} label={row.label}>
               {row.value}
             </CardField>
           ))}
+        </View>
+      ) : null}
+      {connector ? (
+        <View style={styles.fieldBlock}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            onPress={() => setExpanded(!expanded)}
+            style={styles.details}
+          >
+            <MSymbol
+              name={expanded ? "chevron.down" : "chevron.right"}
+              size={12}
+              tintColor={MatterColors.secondaryInk}
+            />
+            <MText variant="subheadline" color="secondaryInk">{gt`Details`}</MText>
+          </Pressable>
+          {expanded ? (
+            <MText variant="footnote" selectable>
+              {connector.details}
+            </MText>
+          ) : null}
         </View>
       ) : null}
       <ConfirmActions {...props} canManage={canManage} fieldStyle={styles.field} />
@@ -929,6 +964,7 @@ const styles = StyleSheet.create({
   stackedText: { alignSelf: "stretch", flexGrow: 0, flexBasis: "auto", gap: 2 },
   input: { flex: 1, fontSize: 17, lineHeight: 22, paddingTop: 0, paddingBottom: 0, minHeight: 24 },
   fields: { gap: 8 },
+  details: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   formRow: { paddingVertical: 10 },
   fieldBlock: { gap: 6 },
   switchRow: { flexDirection: "row", alignItems: "center", gap: 12 },

@@ -745,6 +745,10 @@ export function openCodePermissionRules(
   disabledSkills: ReadonlyArray<string> = [],
   grantedMcpServers: ReadonlyArray<string> = [],
 ): PermissionRuleset {
+  const search =
+    runtimePolicy.sessionProfile === "bot" && runtimePolicy.botToolPolicy?.nativeWebSearch
+      ? [{ permission: "websearch", pattern: "*", action: "allow" as const }]
+      : [];
   if (restrictNativeTools(runtimePolicy)) {
     const externalAction = openCodeExternalMcpAction(runtimePolicy);
     return [
@@ -759,6 +763,7 @@ export function openCodePermissionRules(
               action: externalAction,
             }))),
       { permission: "t3-code_*", pattern: "*", action: "allow" },
+      ...search,
     ];
   }
   // Skills the user switched off; the last matching rule wins, so
@@ -770,6 +775,7 @@ export function openCodePermissionRules(
   }));
   return [
     ...openCodeRuntimePermissionRules(runtimePolicy),
+    ...search,
     ...skillRules,
     ...(runtimePolicy.sessionProfile === "bot"
       ? hostManagedBotTools(runtimePolicy.botToolPolicy).map((name) => ({

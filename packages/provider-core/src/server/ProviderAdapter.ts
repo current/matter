@@ -93,6 +93,7 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   botToolPolicy: Schema.optional(
     Schema.Struct({
       nativeCodingTools: Schema.Boolean,
+      nativeWebSearch: Schema.optional(Schema.Boolean),
       matterTools: Schema.Array(Schema.String),
     }),
   ),

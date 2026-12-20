@@ -3,11 +3,14 @@ import type {
   MatterBotCard,
   OrchestrationV2Run,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 
+import { ConnectorFailure, connectorMessage, isConnectorFailure } from "./connectorFailure.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
 import { sendRulesFor } from "../cards/cardRules.ts";
 import type { Entry } from "./lazyToolCatalog.ts";
@@ -20,7 +23,9 @@ const decode = Schema.decodeUnknownEffect(json);
 type Args = Record<string, unknown>;
 type Rule = "allow" | "ask" | "deny";
 type Policy = { tainted: boolean; trusted?: boolean; approved?: boolean; rule?: Rule };
-const safeRead = (tool: MatterBotConnectionTool) => {
+const safeRead = (tool: MatterBotConnectionTool & { server?: string }) => {
+  if (tool.readOnly && tool.server?.startsWith("API/") && tool.description?.startsWith("GET "))
+    return true;
   const name = tool.name.replace(/([a-z])([A-Z])/g, "$1_$2").replace(/\W/g, "_");
   return (
     tool.readOnly &&
@@ -84,6 +89,11 @@ const pendingResult = (card: MatterBotCard) => ({
   status: "awaiting_approval",
   matterCard: { cardId: card.id, kind: card.kind, revision: card.revision },
 });
+const decodeFailure = Schema.decodeUnknownOption(Schema.fromJsonString(ConnectorFailure));
+const storedFailure = (row: Row) =>
+  row.state === "failed" || row.state === "uncertain"
+    ? Option.getOrUndefined(decodeFailure(row.result))
+    : undefined;
 const denied = () => new MatterBotError({ reason: "forbidden" });
 export const makeRunProvenance = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -93,15 +103,18 @@ export const makeRunProvenance = Effect.gen(function* () {
     sql`SELECT 1 FROM matter_bot_effects WHERE key=${key}`.pipe(
       Effect.map((rows) => !!rows.length),
     );
-  const tainted = (run: string) => has("external:" + run);
+  const outside = (run: string) => has("external:" + run);
+  // A private read guards later writes and memory without prompting on every subsequent read.
+  const tainted = (run: string) =>
+    has("read:" + run).pipe(Effect.flatMap((read) => (read ? Effect.succeed(true) : outside(run))));
   const taint = (run: string) => mark("external:" + run);
-  return { mark, has, taint, tainted };
+  return { mark, has, taint, tainted, outside };
 });
 
 // Recovery belongs to the card service's single gate, never to per-turn provenance writes.
 export const makeGate = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const { mark, has, taint, tainted } = yield* makeRunProvenance;
+  const { mark, has, taint, tainted, outside } = yield* makeRunProvenance;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connector_effects (key TEXT PRIMARY KEY,state TEXT NOT NULL,card_id TEXT UNIQUE,result TEXT)`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connector_rules (bot TEXT,server TEXT,tool TEXT,site TEXT,binding TEXT,policy TEXT NOT NULL,PRIMARY KEY(bot,server,tool,site,binding))`;
   yield* sql`UPDATE matter_bot_connector_effects SET state='uncertain' WHERE state='executing'`;
@@ -136,7 +149,8 @@ export const makeGate = Effect.gen(function* () {
      AND tool IN ('',${entry.name}) AND site IN ('',${site}) AND binding IN ('',${binding})
      ORDER BY (policy='deny') DESC,(site!='') DESC,(tool!='') DESC,(policy='ask') DESC LIMIT 1`;
     const trust = hashToolInput({ bot, run, server: entry.server, site });
-    const untrusted = call.outside || (yield* tainted(run));
+    const checkOrigin = safeRead(entry) ? outside : tainted;
+    const untrusted = call.outside || (yield* checkOrigin(run));
     const recipientAllowed =
       !untrusted &&
       !rule &&
@@ -190,7 +204,8 @@ export const makeGate = Effect.gen(function* () {
         if (existing) {
           if (existing.state === "completed" || existing.state === "pending_approval")
             return { value: yield* decode(existing.result ?? "null") };
-          return yield* denied();
+          const failure = storedFailure(existing) ?? denied();
+          return yield* failure;
         }
         if (action === "read") return;
         if (!(yield* reserve(key, action === "ask"))) return yield* denied();
@@ -205,30 +220,42 @@ export const makeGate = Effect.gen(function* () {
     if (pending) return pending.value;
     const tracked = action !== "read" || !!approval;
     const response = yield* invoke.pipe(
-      Effect.onError(() =>
-        tracked
-          ? finish(key, entry.readOnly ? "failed" : "uncertain").pipe(Effect.orDie)
-          : Effect.void,
-      ),
+      Effect.onError((cause) => {
+        if (!tracked) return Effect.void;
+        const failure = Cause.squash(cause);
+        if (isConnectorFailure(failure))
+          return finish(
+            key,
+            failure.uncertain ? "uncertain" : "failed",
+            new ConnectorFailure({ message: failure.message, uncertain: failure.uncertain }),
+          ).pipe(Effect.orDie);
+        return finish(key, entry.readOnly ? "failed" : "uncertain").pipe(Effect.orDie);
+      }),
     );
     const failed =
       !!response &&
       typeof response === "object" &&
       "isError" in response &&
       response.isError === true;
+    const failure = failed
+      ? new ConnectorFailure({ message: connectorMessage(response), uncertain: false })
+      : undefined;
     yield* sql.withTransaction(
       Effect.gen(function* () {
         if (!failed) yield* mark(trust);
-        if (outsideResult(entry, response)) yield* taint(run);
-        if (tracked) yield* finish(key, failed ? "failed" : "completed", response);
+        if (outsideResult(entry, response)) {
+          if (!call.outside && safeRead(entry)) yield* mark("read:" + run);
+          else yield* taint(run);
+        }
+        if (tracked) yield* finish(key, failed ? "failed" : "completed", failure ?? response);
       }),
     );
-    if (failed) return yield* denied();
+    if (failure) return yield* failure;
     return response;
   });
   const cardOutcome = (cardId: string) =>
     sql<Row>`SELECT * FROM matter_bot_connector_effects WHERE card_id=${cardId}`.pipe(
-      Effect.map((rows) => rows[0]),
+      Effect.map(([row]) => row && { ...row, failure: storedFailure(row) }),
     );
   const refresh = (card: MatterBotCard, reopen = false) =>
     sql`UPDATE matter_bot_connector_effects SET result=${encode(pendingResult(card))},state='pending_approval'
@@ -244,7 +271,7 @@ export const makeGate = Effect.gen(function* () {
     occurrence,
     lookup,
     reserve,
-    tainted,
+    tainted: outside,
     close,
     expire,
     refresh,
