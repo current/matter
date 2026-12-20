@@ -1,3 +1,4 @@
+import * as ArtifactSharePublisher from "./matter/artifacts/ArtifactSharePublisher.ts";
 import { googleLayer } from "./matter/bots/connectors/googleOAuthConnector.ts";
 import * as ChatArtifactsHttp from "./matter/artifacts/matterChatArtifactsHttp.ts";
 import * as ChatShares from "./matter/artifacts/MatterChatArtifactShares.ts";
@@ -1565,6 +1566,11 @@ const layerMakeServer = Layer.unwrap(
     return layerServerApplication.pipe(
       Layer.provide(CloudLink.layer.pipe(Layer.provideMerge(ConnectReachability.layer))),
       Layer.provideMerge(layerRuntimeServices),
+      Layer.provide(
+        Layer.mergeAll(ArtifactSharePublisher.layer, MatterBotStore.layer, AddonConfig.layer).pipe(
+          Layer.provide(layerServerSettings),
+        ),
+      ),
       // Serve and session recovery can shut down together while the HTTP listener still owns its port.
       Layer.merge(layerTailscaleServe),
       // One gateway for the sessions that route through it and the /mcp/up route that serves them.

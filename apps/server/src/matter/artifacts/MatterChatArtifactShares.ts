@@ -1,3 +1,4 @@
+import * as Publisher from "./ArtifactSharePublisher.ts";
 import type {
   MatterChatArtifactShareRequest,
   MatterChatArtifactShare,
@@ -18,6 +19,7 @@ type ShareRow = Pick<MatterChatArtifactShare, "token" | "version" | "expiresAt" 
   followLatest: number;
 };
 const make = Effect.gen(function* () {
+  const publisher = yield* Publisher.optional;
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
   const artifacts = yield* Artifacts.MatterChatArtifacts;
@@ -47,19 +49,27 @@ const make = Effect.gen(function* () {
           yield* sql`SELECT 1 FROM matter_chat_artifact_shares WHERE slug=${slug} AND artifact_id!=${id}`;
         if (taken) return yield* failure("conflict");
       }
+      const previous = yield* artifacts.activeShare(id);
       const token = base64UrlEncode(yield* random.randomBytes(32));
       const expiresAt =
         expiresInDays === null
           ? null
           : DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: expiresInDays }));
-      yield* sql`INSERT INTO matter_chat_artifact_shares(artifact_id,version,token,slug,expires_at,follow_latest)
+      yield* Publisher.replace(
+        publisher,
+        previous ? Publisher.chatKey(previous) : null,
+        Publisher.chatKey({ slug, token }),
+        { ...head, followLatest },
+        expiresAt,
+        () => sql`INSERT INTO matter_chat_artifact_shares(artifact_id,version,token,slug,expires_at,follow_latest)
  VALUES(${id},${expectedVersion},${token},${slug},${expiresAt},${Number(followLatest)})
  ON CONFLICT(artifact_id) DO UPDATE SET
    version=excluded.version,token=excluded.token,slug=excluded.slug,
-   expires_at=excluded.expires_at,follow_latest=excluded.follow_latest`;
+   expires_at=excluded.expires_at,follow_latest=excluded.follow_latest`,
+      );
       return { token, version: expectedVersion, slug, expiresAt, followLatest };
     },
-    sql.withTransaction,
+    publisher.serialize,
     Effect.catchTags({
       SqlError: (cause) =>
         Effect.fail(isUniqueConstraint(cause) ? failure("conflict") : storage(cause)),
@@ -70,10 +80,11 @@ const make = Effect.gen(function* () {
     id: string,
   ) {
     yield* artifacts.read(threadId, id);
+    yield* artifacts.unpublish(id);
     yield* sql`DELETE FROM matter_chat_artifact_shares WHERE artifact_id=${id}`.pipe(
       Effect.mapError(storage),
     );
-  });
+  }, publisher.serialize);
   const resolve = Effect.fn("MatterChatArtifactShares.resolve")(function* (
     key: string,
     bySlug: boolean,

@@ -1,3 +1,4 @@
+import * as Publisher from "../../artifacts/ArtifactSharePublisher.ts";
 import type {
   MatterBotArtifactDetail,
   MatterBotArtifactShare,
@@ -32,25 +33,8 @@ const make = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const hash = (token: string) => digest.digestHex(Digest.sha256, Buffer.from(token));
 
-  yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_artifact_shares (
-    artifact_id TEXT PRIMARY KEY NOT NULL, version INTEGER NOT NULL,
-    token_hash TEXT UNIQUE NOT NULL, expires_at TEXT NOT NULL, addon_stamp TEXT, follow_latest_hash TEXT,
-    FOREIGN KEY(artifact_id, version) REFERENCES matter_bot_artifact_versions(artifact_id, version) ON DELETE CASCADE
-  )`;
-
-  const columns = yield* sql<{ name: string }>`PRAGMA table_info(matter_bot_artifact_shares)`;
-  if (!columns.some((column) => column.name === "follow_latest_hash")) {
-    yield* sql`ALTER TABLE matter_bot_artifact_shares ADD COLUMN follow_latest_hash TEXT`;
-  }
-
-  if (!columns.some((column) => column.name === "slug")) {
-    yield* sql`ALTER TABLE matter_bot_artifact_shares ADD COLUMN slug TEXT`;
-  }
-  if (!columns.some((column) => column.name === "slug_hash")) {
-    yield* sql`ALTER TABLE matter_bot_artifact_shares ADD COLUMN slug_hash TEXT`;
-  }
-  yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_share_slug ON matter_bot_artifact_shares(slug)`;
-  yield* sql`CREATE UNIQUE INDEX IF NOT EXISTS matter_bot_share_slug_unique ON matter_bot_artifact_shares(slug) WHERE slug IS NOT NULL AND slug_hash = token_hash`;
+  const publisher = yield* Publisher.optional;
+  const artifacts = yield* BotArtifacts.MatterBotArtifacts;
   // Older hosts replace the token without touching new columns. Bind opt-in to this link alone.
   const follows = sql`s.follow_latest_hash = s.token_hash`;
   const servedVersion = sql`CASE WHEN ${follows} THEN a.version ELSE s.version END`;
@@ -109,7 +93,7 @@ const make = Effect.gen(function* () {
         );
         if (active) return yield* new MatterBotError({ reason: "conflict" });
       }
-      yield* sql`UPDATE matter_bot_artifact_shares SET slug=NULL, slug_hash=NULL WHERE artifact_id=${other.id}`.pipe(
+      yield* sql`UPDATE matter_bot_artifact_shares SET slug=NULL, slug_hash=NULL, publish_key=NULL WHERE artifact_id=${other.id}`.pipe(
         Effect.mapError(storage),
       );
     }
@@ -118,9 +102,7 @@ const make = Effect.gen(function* () {
     function* (botId: string, id: string, input: MatterBotArtifactShareRequest) {
       const { expectedVersion, followLatest = false } = input;
       const stamp = yield* shareStamp(botId);
-      const [head] = yield* sql<{ version: number }>`SELECT version FROM matter_bot_artifacts
-        WHERE bot_id=${botId} AND id=${id}`;
-      if (!head) return yield* new MatterBotError({ reason: "not_found" });
+      const head = yield* artifacts.read(botId, id);
       if (head.version !== expectedVersion)
         return yield* new MatterBotError({ reason: "conflict" });
       if (input.slug) {
@@ -134,13 +116,22 @@ const make = Effect.gen(function* () {
       const token = base64UrlEncode(yield* random.randomBytes(32));
       const tokenHash = yield* hash(token);
       const expiresAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: 7 }));
-      yield* sql`INSERT INTO matter_bot_artifact_shares(
-          artifact_id,version,token_hash,expires_at,addon_stamp,follow_latest_hash,slug,slug_hash
+      const previous = yield* artifacts.activeShare(id);
+      const key = Publisher.botKey(input.slug, token);
+      yield* Publisher.replace(
+        publisher,
+        previous?.key ?? null,
+        key,
+        { ...head, followLatest },
+        expiresAt,
+        (published) => sql`INSERT INTO matter_bot_artifact_shares(
+          artifact_id,version,token_hash,expires_at,addon_stamp,follow_latest_hash,slug,slug_hash,publish_key
         )
-        VALUES(${id},${expectedVersion},${tokenHash},${expiresAt},${stamp},${followLatest ? tokenHash : null},${input.slug ?? null},${input.slug ? tokenHash : null})
+        VALUES(${id},${expectedVersion},${tokenHash},${expiresAt},${stamp},${followLatest ? tokenHash : null},${input.slug ?? null},${input.slug ? tokenHash : null},${published ? key : null})
         ON CONFLICT(artifact_id) DO UPDATE SET version=excluded.version, token_hash=excluded.token_hash,
           expires_at=excluded.expires_at, addon_stamp=excluded.addon_stamp,
-          slug=excluded.slug,slug_hash=excluded.slug_hash,follow_latest_hash=excluded.follow_latest_hash`;
+          slug=excluded.slug,slug_hash=excluded.slug_hash,follow_latest_hash=excluded.follow_latest_hash,publish_key=excluded.publish_key`,
+      );
       return {
         token,
         ...(input.slug ? { slug: input.slug } : {}),
@@ -149,7 +140,7 @@ const make = Effect.gen(function* () {
         followLatest,
       };
     },
-    sql.withTransaction,
+    publisher.serialize,
     Effect.catchTags({
       SqlError: (cause) =>
         Effect.fail(
@@ -163,9 +154,10 @@ const make = Effect.gen(function* () {
       const [row] =
         yield* sql`SELECT 1 FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id}`;
       if (!row) return yield* new MatterBotError({ reason: "not_found" });
+      yield* artifacts.unpublish(id);
       yield* sql`DELETE FROM matter_bot_artifact_shares WHERE artifact_id=${id}`;
     },
-    sql.withTransaction,
+    publisher.serialize,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 

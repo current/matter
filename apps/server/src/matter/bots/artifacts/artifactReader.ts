@@ -6,7 +6,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-type Revision = Pick<MatterBotArtifactDetail, "title" | "content" | "kind" | "version"> & {
+export type Revision = Pick<MatterBotArtifactDetail, "title" | "content" | "kind" | "version"> & {
   followLatest: boolean;
 };
 type MarkdownNode = ReturnType<typeof parseMarkdownWithMath>["children"][number];
@@ -268,7 +268,7 @@ function appBody({ kind, content }: Revision, preview: ReturnType<typeof prepare
 <button type="button" data-open hidden>${start}</button></div>${code(content)}</section>`;
 }
 
-export const readerResponse = Effect.gen(function* () {
+export const renderReaderPage = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const hash = (text: string) =>
     digest
@@ -290,6 +290,7 @@ export const readerResponse = Effect.gen(function* () {
     const data = Buffer.from(content).toString("base64");
     const page = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <title>${title} · Matter</title><style>${styles}</style></head>
 <body><header><b><svg aria-hidden="true" width="21" height="23" viewBox="${MATTER_MARK_VIEW_BOX}"><path fill="currentColor" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/></svg>Matter</b>
 <nav aria-label="Artifact actions"><button type="button">${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
@@ -297,10 +298,18 @@ export const readerResponse = Effect.gen(function* () {
 <main class="${kind === "doc" ? "document" : "app"}"><small>${formats[kind]} &nbsp;·&nbsp; Version ${version} &nbsp;·&nbsp; ${revision.followLatest ? "Follows latest" : "Fixed snapshot"} &nbsp;·&nbsp; Read only</small>
 <h1 dir="auto">${title}</h1>${kind === "doc" ? `<article>${documentBody(revision)}</article>` : appBody(revision, preview)}</main>
 <script>${copyScript}</script>${preview ? `<script>${previewScript}</script>` : ""}</body></html>`;
-    return HttpServerResponse.text(page, {
+    return { html: page, csp: policy };
+  };
+});
+
+export const readerResponse = Effect.gen(function* () {
+  const render = yield* renderReaderPage;
+  return (revision: Revision) => {
+    const { html, csp } = render(revision);
+    return HttpServerResponse.text(html, {
       contentType: "text/html; charset=utf-8",
       headers: {
-        "content-security-policy": policy,
+        "content-security-policy": csp,
         "referrer-policy": "no-referrer",
         "cache-control": "private, no-store",
         "x-content-type-options": "nosniff",

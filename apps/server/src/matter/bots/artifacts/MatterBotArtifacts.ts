@@ -1,3 +1,7 @@
+import * as Publisher from "../../artifacts/ArtifactSharePublisher.ts";
+import * as Option from "effect/Option";
+import * as Addons from "../../../bots/AddonConfigService.ts";
+import * as Store from "../MatterBotStore.ts";
 import {
   MATTER_BOT_MAX_ARTIFACTS,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
@@ -100,6 +104,50 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_artifact_shares (
+    artifact_id TEXT PRIMARY KEY NOT NULL, version INTEGER NOT NULL,
+    token_hash TEXT UNIQUE NOT NULL, expires_at TEXT NOT NULL, addon_stamp TEXT, follow_latest_hash TEXT,
+    FOREIGN KEY(artifact_id, version) REFERENCES matter_bot_artifact_versions(artifact_id, version) ON DELETE CASCADE
+  )`;
+
+  const columns = yield* sql<{ name: string }>`PRAGMA table_info(matter_bot_artifact_shares)`;
+  if (!columns.some((column) => column.name === "follow_latest_hash")) {
+    yield* sql`ALTER TABLE matter_bot_artifact_shares ADD COLUMN follow_latest_hash TEXT`;
+  }
+
+  if (!columns.some((column) => column.name === "publish_key")) {
+    yield* sql`ALTER TABLE matter_bot_artifact_shares ADD COLUMN publish_key TEXT`;
+  }
+  if (!columns.some((column) => column.name === "slug")) {
+    yield* sql`ALTER TABLE matter_bot_artifact_shares ADD COLUMN slug TEXT`;
+  }
+  if (!columns.some((column) => column.name === "slug_hash")) {
+    yield* sql`ALTER TABLE matter_bot_artifact_shares ADD COLUMN slug_hash TEXT`;
+  }
+  yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_share_slug ON matter_bot_artifact_shares(slug)`;
+  yield* sql`CREATE UNIQUE INDEX IF NOT EXISTS matter_bot_share_slug_unique ON matter_bot_artifact_shares(slug) WHERE slug IS NOT NULL AND slug_hash = token_hash`;
+  const publisher = yield* Publisher.optional;
+  const store = Option.getOrUndefined(yield* Effect.serviceOption(Store.MatterBotStore));
+  const addons = Option.getOrUndefined(yield* Effect.serviceOption(Addons.AddonConfigService));
+  const activeShare = Effect.fn("MatterBotArtifacts.activeShare")(function* (id: string) {
+    const [row] = yield* sql<{
+      key: string | null;
+      expiresAt: string;
+      followLatest: number | null;
+      stamp: string | null;
+    }>`
+      SELECT CASE WHEN slug_hash=token_hash AND slug IS NOT NULL THEN 'slug/' || slug ELSE publish_key END AS key,
+        expires_at AS expiresAt, follow_latest_hash=token_hash AS followLatest, addon_stamp AS stamp
+      FROM matter_bot_artifact_shares WHERE artifact_id=${id} AND expires_at>${DateTime.formatIso(yield* DateTime.now)}`.pipe(
+      Effect.mapError(storage),
+    );
+    return row;
+  });
+  const unpublish = Effect.fn("MatterBotArtifacts.unpublish")(function* (id: string) {
+    const share = yield* activeShare(id);
+    if (share?.key) yield* publisher.unpublish([share.key]);
+  });
+
   const accessFields = sql`p.protected_version AS protectedVersion, COALESCE(p.access_version,0) AS botAccessVersion`;
   const accessJoin = sql`LEFT JOIN matter_bot_artifact_access p ON p.artifact_id=a.id`;
   const fields = sql`${accessFields}, a.id, a.bot_id AS botId, a.kind, a.created_at AS createdAt,
@@ -174,7 +222,7 @@ const make = Effect.gen(function* () {
       yield* sql`SELECT 1 FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id}`;
     return yield* new MatterBotError({ reason: exists ? "conflict" : "not_found" });
   });
-  const save = Effect.fn("MatterBotArtifacts.write")(
+  const saveRevision = Effect.fn("MatterBotArtifacts.write")(
     function* (
       botId: string,
       input: WriteInput,
@@ -252,19 +300,60 @@ const make = Effect.gen(function* () {
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 
+  const save = Effect.fn("MatterBotArtifacts.save")(function* (
+    botId: string,
+    input: WriteInput,
+    mode: "bot" | "operator" | "protected-create",
+    runId?: string | null,
+  ) {
+    const artifact = yield* saveRevision(botId, input, mode, runId);
+    if ("artifactId" in input) {
+      yield* Effect.gen(function* () {
+        const share = yield* activeShare(artifact.id);
+        if (!share?.key || !share.followLatest) return;
+        if (store && addons) {
+          const state = yield* addons.getEnablement("matter-bots");
+          if (!state.enabled) return;
+          const { lastRestore } = yield* store.get(botId);
+          const stamp = lastRestore
+            ? `${state.updatedAt ?? ""}/${lastRestore.archivedAt}`
+            : state.updatedAt;
+          if (stamp !== share.stamp) return;
+        }
+        yield* publisher.publish({
+          keys: [share.key],
+          revision: { ...artifact, content: input.content, followLatest: true },
+          expiresAt: share.expiresAt,
+        });
+      }).pipe(Effect.catch(() => Effect.logWarning("Failed to refresh a shared bot artifact")));
+    }
+    return artifact;
+  }, publisher.serialize);
+
   const write = (botId: string, input: WriteInput, runId?: string | null) =>
     save(botId, input, "bot", runId);
   const writeAsOperator = (botId: string, input: WriteInput) => save(botId, input, "operator");
   const createProtected = (botId: string, input: MatterBotArtifactCreateRequest) =>
     save(botId, input, "protected-create");
 
+  const beforeDelete = Effect.fn("MatterBotArtifacts.beforeDelete")(function* (
+    botId: string,
+    id: string,
+    expectedVersion: number,
+  ) {
+    const [row] =
+      yield* sql`SELECT 1 FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id} AND version=${expectedVersion}`;
+    if (!row) return yield* changedOrMissing(botId, id);
+    yield* unpublish(id);
+  });
   const remove = Effect.fn("MatterBotArtifacts.remove")(
     function* (botId: string, id: string, expectedVersion: number) {
+      yield* beforeDelete(botId, id, expectedVersion);
       const [deleted] = yield* sql`DELETE FROM matter_bot_artifacts
         WHERE bot_id=${botId} AND id=${id} AND version=${expectedVersion} RETURNING id`;
       if (!deleted) return yield* changedOrMissing(botId, id);
     },
-    sql.withTransaction,
+    publisher.serialize,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 
@@ -281,23 +370,28 @@ const make = Effect.gen(function* () {
 
   const trash = Effect.fn("MatterBotArtifacts.trash")(
     function* (botId: string, id: string, expectedVersion: number) {
-      const trashId = yield* randomUuidV4;
-      const trashedAt = DateTime.formatIso(yield* DateTime.now);
-      const [saved] = yield* sql`INSERT INTO matter_bot_artifact_trash
+      yield* beforeDelete(botId, id, expectedVersion);
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const trashId = yield* randomUuidV4;
+          const trashedAt = DateTime.formatIso(yield* DateTime.now);
+          const [saved] = yield* sql`INSERT INTO matter_bot_artifact_trash
           (id,bot_id,kind,version,created_at,history_bytes,trash_id,trashed_at)
         SELECT id,bot_id,kind,version,created_at,history_bytes,${trashId},${trashedAt}
         FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id} AND version=${expectedVersion}
         RETURNING id`;
-      if (!saved) return yield* changedOrMissing(botId, id);
-      yield* sql`INSERT INTO matter_bot_trashed_versions(artifact_id,version,title,content,updated_at)
+          if (!saved) return yield* changedOrMissing(botId, id);
+          yield* sql`INSERT INTO matter_bot_trashed_versions(artifact_id,version,title,content,updated_at)
         SELECT artifact_id,version,title,content,updated_at FROM matter_bot_artifact_versions
         WHERE artifact_id=${id}`;
-      yield* sql`INSERT INTO matter_bot_trashed_turns(artifact_id,run_id,version,position)
+          yield* sql`INSERT INTO matter_bot_trashed_turns(artifact_id,run_id,version,position)
         SELECT artifact_id,run_id,version,rowid FROM matter_bot_artifact_turns WHERE artifact_id=${id}`;
-      // Cascading through the active revisions revokes both fixed and following links.
-      yield* sql`DELETE FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id}`;
+          // Cascading through the active revisions revokes both fixed and following links.
+          yield* sql`DELETE FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id}`;
+        }),
+      );
     },
-    sql.withTransaction,
+    publisher.serialize,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 
@@ -343,6 +437,8 @@ const make = Effect.gen(function* () {
 
   return {
     list,
+    activeShare,
+    unpublish,
     listWithTurns,
     read,
     write,

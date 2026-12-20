@@ -1,3 +1,4 @@
+import * as Publisher from "./ArtifactSharePublisher.ts";
 import type {
   MatterChatArtifact,
   MatterChatArtifactCreateRequest,
@@ -56,6 +57,24 @@ export const tables = Layer.effectDiscard(
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const publisher = yield* Publisher.optional;
+  const activeShare = Effect.fn("MatterChatArtifacts.activeShare")(function* (id: string) {
+    const [row] = yield* sql<{
+      slug: string | null;
+      token: string;
+      expiresAt: string | null;
+      followLatest: number;
+    }>`
+      SELECT slug,token,expires_at AS expiresAt,follow_latest AS followLatest FROM matter_chat_artifact_shares
+      WHERE artifact_id=${id} AND (expires_at IS NULL OR expires_at>${yield* now})`.pipe(
+      Effect.mapError(storage),
+    );
+    return row;
+  });
+  const unpublish = Effect.fn("MatterChatArtifacts.unpublish")(function* (id: string) {
+    const share = yield* activeShare(id);
+    if (share) yield* publisher.unpublish([Publisher.chatKey(share)]);
+  });
   const fields = sql`a.id,a.thread_id AS threadId,a.kind,a.created_at AS createdAt,a.trashed_at AS trashedAt,v.title,v.version,v.updated_at AS updatedAt`;
   const read = Effect.fn("MatterChatArtifacts.read")(function* (
     threadId: string,
@@ -135,17 +154,32 @@ const make = Effect.gen(function* () {
     id: string,
     input: MatterChatArtifactUpdateRequest,
   ) {
-    return yield* write(threadId, id, input);
-  });
+    const revision = yield* write(threadId, id, input);
+    yield* Effect.gen(function* () {
+      const share = yield* activeShare(id);
+      if (share?.followLatest)
+        yield* publisher.publish({
+          keys: [Publisher.chatKey(share)],
+          revision: { ...revision, followLatest: true },
+          expiresAt: share.expiresAt,
+        });
+    }).pipe(Effect.catch(() => Effect.logWarning("Failed to refresh a shared chat artifact")));
+    return revision;
+  }, publisher.serialize);
   const trash = Effect.fn("MatterChatArtifacts.trash")(
     function* (threadId: string, id: string, expectedVersion?: number) {
       const head = yield* read(threadId, id);
       if (expectedVersion !== undefined && expectedVersion !== head.version)
         return yield* failure("conflict");
-      yield* sql`DELETE FROM matter_chat_artifact_shares WHERE artifact_id=${id}`;
-      yield* sql`UPDATE matter_chat_artifacts SET trashed_at=${yield* now} WHERE id=${id} AND thread_id=${threadId} AND trashed_at IS NULL`;
+      yield* unpublish(id);
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sql`DELETE FROM matter_chat_artifact_shares WHERE artifact_id=${id}`;
+          yield* sql`UPDATE matter_chat_artifacts SET trashed_at=${yield* now} WHERE id=${id} AND thread_id=${threadId} AND trashed_at IS NULL`;
+        }),
+      );
     },
-    sql.withTransaction,
+    publisher.serialize,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
   const restore = Effect.fn("MatterChatArtifacts.restore")(
@@ -171,7 +205,18 @@ const make = Effect.gen(function* () {
     sql.withTransaction,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
-  return { create, update, list, listVersions, read, trash, restore, purge };
+  return {
+    activeShare,
+    unpublish,
+    create,
+    update,
+    list,
+    listVersions,
+    read,
+    trash,
+    restore,
+    purge,
+  };
 });
 export class MatterChatArtifacts extends Context.Service<
   MatterChatArtifacts,
