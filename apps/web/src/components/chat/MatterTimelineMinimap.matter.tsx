@@ -1,4 +1,4 @@
-import { use, type ComponentProps } from "react";
+import { use, useLayoutEffect, type ComponentProps } from "react";
 
 import { useMatterChatMinimapSetting } from "../../matterChatMinimap";
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
@@ -11,46 +11,47 @@ const USER_SCROLL_INTENT_MS = 400;
 const SCROLL_SETTLE_MS = 150;
 const OPEN_FLASH_SETTLE_MS = 600;
 
-/**
- * Matter: wraps upstream's minimap in a `display: contents` box whose attributes
- * matter/chat-minimap.css reads. Passive listeners only toggle attributes, so a
- * scroll or pointer move never re-renders React.
- */
 export function MatterTimelineMinimap(props: ComponentProps<typeof TimelineMinimap>) {
   const [mode] = useMatterChatMinimapSetting();
-  if (use(MatterBotChatPresentationCtx) || mode === "hidden") return null;
-  if (mode === "always") return <TimelineMinimap {...props} />;
-  // Listen once the minimap renders, so Auto's opening flash lands on it.
-  const ready = props.items.length >= TIMELINE_MINIMAP_MIN_ITEMS;
-  return (
-    <div
-      className="contents"
-      data-matter-minimap={mode}
-      ref={!ready ? undefined : mode === "auto" ? wakeOnReaderActivity : wakeNearEdge}
-    >
-      <TimelineMinimap {...props} />
-    </div>
-  );
+  const hidden = use(MatterBotChatPresentationCtx) || mode === "hidden";
+  const { scrollNode } = props;
+  const ready = !hidden && props.items.length >= TIMELINE_MINIMAP_MIN_ITEMS;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Mark the portal host and bind its listeners before the minimap paints.
+  useLayoutEffect(() => {
+    if (!ready || mode === "always") return;
+    scrollNode.setAttribute("data-matter-minimap", mode);
+    const stop = mode === "auto" ? wakeOnReaderActivity(scrollNode) : wakeNearEdge(scrollNode);
+    return () => {
+      stop();
+      scrollNode.removeAttribute("data-matter-minimap");
+      scrollNode.removeAttribute("data-matter-minimap-near");
+      scrollNode.removeAttribute("data-matter-minimap-scrolling");
+    };
+  }, [scrollNode, mode, ready]);
+
+  return hidden ? null : <TimelineMinimap {...props} />;
 }
 
 const passive = { capture: true, passive: true } as const;
 
-function wakeNearEdge(wrapper: HTMLDivElement) {
-  const area = wrapper.parentElement;
-  if (!area) return;
+function wakeNearEdge(scrollNode: HTMLElement) {
+  const area = scrollNode.parentElement ?? scrollNode;
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
-    const rect = wrapper.firstElementChild?.getBoundingClientRect();
+    const rect = scrollNode
+      .querySelector<HTMLElement>('[data-testid="timeline-minimap"]')
+      ?.getBoundingClientRect();
     const near =
       rect !== undefined &&
       event.clientX >= rect.left &&
       event.clientX <= rect.right &&
       event.clientY >= rect.top &&
       event.clientY <= rect.bottom;
-    wrapper.toggleAttribute("data-matter-minimap-near", near);
+    scrollNode.toggleAttribute("data-matter-minimap-near", near);
   };
   // Not in capture: there it would also hear every descendant's pointerleave.
-  const onPointerLeave = () => wrapper.removeAttribute("data-matter-minimap-near");
+  const onPointerLeave = () => scrollNode.removeAttribute("data-matter-minimap-near");
   area.addEventListener("pointermove", onPointerMove, passive);
   area.addEventListener("pointerleave", onPointerLeave, { passive: true });
   return () => {
@@ -59,18 +60,18 @@ function wakeNearEdge(wrapper: HTMLDivElement) {
   };
 }
 
-function wakeOnReaderActivity(wrapper: HTMLDivElement) {
-  const area = wrapper.parentElement;
-  if (!area) return;
+function wakeOnReaderActivity(scrollNode: HTMLElement) {
+  const area = scrollNode.parentElement ?? scrollNode;
+  const view = scrollNode.ownerDocument.defaultView ?? window;
   let intentAt = -Infinity;
   let pointerHeld = false;
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
   const wake = (settleMs = SCROLL_SETTLE_MS) => {
-    wrapper.setAttribute("data-matter-minimap-scrolling", "");
+    scrollNode.setAttribute("data-matter-minimap-scrolling", "");
     clearTimeout(settleTimer);
     settleTimer = setTimeout(
-      () => wrapper.removeAttribute("data-matter-minimap-scrolling"),
+      () => scrollNode.removeAttribute("data-matter-minimap-scrolling"),
       settleMs,
     );
   };
@@ -100,20 +101,20 @@ function wakeOnReaderActivity(wrapper: HTMLDivElement) {
   area.addEventListener("touchmove", noteIntent, passive);
   area.addEventListener("keydown", noteIntent, passive);
   area.addEventListener("pointerdown", onPointerDown, passive);
-  window.addEventListener("pointerup", onPointerUp, passive);
+  view.addEventListener("pointerup", onPointerUp, passive);
   area.addEventListener("scroll", onScroll, passive);
-  const stopNearEdge = wakeNearEdge(wrapper);
+  const stopNearEdge = wakeNearEdge(scrollNode);
   // Shown once as a chat opens, as macOS flashes overlay scrollers, so it can be found;
   // held a little longer because a cold start measures the side gutter after this.
   wake(OPEN_FLASH_SETTLE_MS);
   return () => {
     clearTimeout(settleTimer);
-    stopNearEdge?.();
+    stopNearEdge();
     area.removeEventListener("wheel", noteIntent, passive);
     area.removeEventListener("touchmove", noteIntent, passive);
     area.removeEventListener("keydown", noteIntent, passive);
     area.removeEventListener("pointerdown", onPointerDown, passive);
-    window.removeEventListener("pointerup", onPointerUp, passive);
+    view.removeEventListener("pointerup", onPointerUp, passive);
     area.removeEventListener("scroll", onScroll, passive);
   };
 }
