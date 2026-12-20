@@ -1,14 +1,29 @@
 import type { MatterChatArtifact } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { AppWindowIcon, CodeXmlIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
-import { createContext, lazy, Suspense, use, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  lazy,
+  Suspense,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import type { MatterApiConfig } from "../../addons/matterApi";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { cn } from "../../lib/utils";
 import { registerChatArtifactCommand } from "./chatArtifactCommand";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+import { cn } from "../../lib/utils";
+import {
+  usePanelAnimationSettings,
+  usePanelOpenAfterPaint,
+  usePanelPresence,
+} from "../../panelAnimations";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
-import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Toggle } from "../ui/toggle";
 import { ChatArtifactShare } from "./ChatArtifactShare";
 import {
   chatArtifactCardsByRun,
@@ -170,14 +185,38 @@ export function useChatArtifacts({
   const items = available ? list.items : [];
   const selected =
     selection?.config === config && selection.threadId === threadId ? selection : null;
+  const paneOpen = selected !== null && !panelOpen;
+  const expanded = usePanelOpenAfterPaint(paneOpen);
+  const { active: animated, durationMs } = usePanelAnimationSettings();
+  const { value: retainedSelection } = usePanelPresence(
+    selected !== null,
+    selected,
+    animated,
+    threadKey,
+    durationMs,
+  );
+  const renderedSelection =
+    retainedSelection?.config === config && retainedSelection.threadId === threadId
+      ? retainedSelection
+      : null;
   const open = async (id: string | null) => {
     if (!config || !threadId) return;
-    if (selected?.id !== id && canLeave.current && !(await canLeave.current())) return;
+    if (selected && selected.id !== id && canLeave.current && !(await canLeave.current())) return;
     if (id === null) setReload((n) => n + 1);
     if (panelOpen) closePanel();
     setSelection({ config, threadId, id });
   };
   const openLibrary = useStableCallback(() => open(null));
+  const close = (current: NonNullable<typeof selection>) => {
+    setSelection((latest) => (latest === current ? null : latest));
+  };
+  const togglePane = useStableCallback(async () => {
+    if (!paneOpen || !selected) {
+      await open(null);
+    } else if (!canLeave.current || (await canLeave.current())) {
+      close(selected);
+    }
+  });
   const enabled = available || !!selected;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- expose the same workspace command while its header is available
   useEffect(() => {
@@ -186,26 +225,32 @@ export function useChatArtifacts({
   if (!config || !threadId) return null;
   const workspace = { api: chatArtifactsApi(config, threadId), domain, canShare };
   const cardsByRun = chatArtifactCardsByRun(visibleTurnItems, threadId, items);
-  const headerLabel = items.length > 0 ? `${gt`Artifacts`} (${items.length})` : gt`Artifacts`;
+  const label = gt`Artifacts`;
+  const headerLabel = items.length > 0 ? `${label} (${items.length})` : label;
   return {
     header: enabled ? (
-      <div className="shrink-0 [-webkit-app-region:no-drag]">
-        <Button
-          size={items.length > 0 ? "compact" : "icon-sm"}
-          variant="ghost-muted"
-          aria-busy={available && list.requestKey !== requestKey}
-          title={headerLabel}
-          aria-label={headerLabel}
-          onClick={openLibrary}
-        >
-          <FolderOpenIcon aria-hidden="true" />
-          {items.length > 0 ? (
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs leading-none font-medium tabular-nums text-foreground">
-              {items.length}
-            </span>
-          ) : null}
-        </Button>
-      </div>
+      <SharedTooltipTrigger
+        label={headerLabel}
+        side="bottom"
+        render={
+          <Toggle
+            className="shrink-0 [-webkit-app-region:no-drag]"
+            size="sm"
+            variant="ghost"
+            pressed={paneOpen}
+            aria-busy={available && list.requestKey !== requestKey}
+            aria-label={headerLabel}
+            onPressedChange={togglePane}
+          >
+            <FolderOpenIcon className="size-4" aria-hidden="true" />
+            {items.length > 0 ? (
+              <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs leading-none font-medium tabular-nums text-foreground">
+                {items.length}
+              </span>
+            ) : null}
+          </Toggle>
+        }
+      />
     ) : null,
     turnContext:
       cardsByRun.size > 0
@@ -215,28 +260,43 @@ export function useChatArtifacts({
             open: (id: string) => open(id),
           }
         : null,
-    pane: selected ? (
-      <aside
-        aria-label={gt`Artifacts`}
-        className={
-          panelOpen
-            ? "hidden"
-            : "absolute inset-0 z-30 mt-(--workspace-topbar-height) flex min-h-0 min-w-0 flex-col rounded-xl border bg-background @min-[800px]/workspace:static @min-[800px]/workspace:z-auto @min-[800px]/workspace:w-[46%] @min-[800px]/workspace:max-w-3xl"
-        }
+    pane: renderedSelection ? (
+      <div
+        inert={!paneOpen}
+        className={cn(
+          "[--artifact-gap:var(--matter-shell-gap,0.5rem)] [--artifact-ease:var(--matter-sidebar-ease,cubic-bezier(0.32,0.72,0,1))] [--artifact-width:min(46cqw,var(--container-3xl))]",
+          "absolute inset-(--artifact-gap) z-30 mt-(--workspace-topbar-height) flex min-h-0 min-w-0 shrink-0 justify-end overflow-clip @min-[800px]/workspace:static @min-[800px]/workspace:z-auto",
+          expanded
+            ? "@min-[800px]/workspace:ms-(--artifact-gap) @min-[800px]/workspace:w-(--artifact-width)"
+            : "pointer-events-none @min-[800px]/workspace:w-0",
+          animated &&
+            "motion-safe:@min-[800px]/workspace:transition-[width,margin-inline-start] motion-safe:duration-(--artifact-duration) motion-safe:ease-(--artifact-ease)",
+        )}
+        style={{ "--artifact-duration": `${durationMs}ms` } as CSSProperties}
       >
-        <Suspense fallback={null}>
-          <Studio
-            key={JSON.stringify([threadId, selected.id])}
-            canLeave={canLeave}
-            workspace={workspace}
-            items={items}
-            id={selected.id}
-            open={open}
-            close={() => setSelection(null)}
-            refresh={() => setReload((n) => n + 1)}
-          />
-        </Suspense>
-      </aside>
+        <aside
+          aria-label={label}
+          className={cn(
+            "flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-(--artifact-radius) border bg-background [--artifact-radius:var(--matter-shell-radius,var(--radius-xl))] @min-[800px]/workspace:w-(--artifact-width)",
+            !expanded && "@max-[800px]/workspace:translate-x-full",
+            animated &&
+              "motion-safe:@max-[800px]/workspace:transition-[translate] motion-safe:duration-(--artifact-duration) motion-safe:ease-(--artifact-ease)",
+          )}
+        >
+          <Suspense fallback={null}>
+            <Studio
+              key={JSON.stringify([threadId, renderedSelection.id])}
+              canLeave={canLeave}
+              workspace={workspace}
+              items={items}
+              id={renderedSelection.id}
+              open={open}
+              close={() => close(renderedSelection)}
+              refresh={() => setReload((n) => n + 1)}
+            />
+          </Suspense>
+        </aside>
+      </div>
     ) : null,
   };
 }
