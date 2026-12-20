@@ -40,13 +40,13 @@ export interface QueuedThreadRun {
   readonly context?: Message["context"];
   /**
    * After Stop the server still moves a queued command first, but rejects a steer; it never
-   * steers memory upkeep into another turn.
+   * steers unattended runs into another turn.
    */
   readonly stopBlocksPromotion: boolean;
   /** A fresh session or a requested result needs its own turn: it may skip compaction, not steer. */
   readonly startsOwnTurn: boolean;
   /** Carries the attribution a sent message shows: automation, agent sender, or guest. */
-  readonly message?: Message & { readonly memoryUpkeep?: true };
+  readonly message?: Message;
 }
 
 export interface ThreadQueueWorkflowState {
@@ -229,13 +229,6 @@ export function deriveThreadQueueWorkflowState(
       left.ordinal - right.ordinal,
   ).map((run) => {
     const message = projection.messages.find((candidate) => candidate.id === run.userMessageId);
-    const memoryUpkeep =
-      run.unattended === true &&
-      run.threadId === projection.thread.id &&
-      message?.threadId === run.threadId &&
-      message.runId === run.id &&
-      message.createdBy === "system" &&
-      message.role === "user";
     return {
       run,
       // A queued guest message shows the guest's words; the agent still gets the attributed text.
@@ -243,14 +236,12 @@ export function deriveThreadQueueWorkflowState(
       attachments: message?.attachments ?? [],
       messageId: run.userMessageId,
       stopBlocksPromotion:
-        // Memory upkeep runs only as its own turn: the server refuses to steer it into another.
+        // Unattended runs execute only as their own turn: the server refuses to steer them into another.
         run.unattended === true ||
         (stopRequested && !(message !== undefined && isSlashCommand(message))),
       startsOwnTurn: run.freshContext === true || run.outputSchema !== undefined,
       ...(message?.context ? { context: message.context } : {}),
-      ...(message
-        ? { message: memoryUpkeep ? { ...message, memoryUpkeep: true as const } : message }
-        : {}),
+      ...(message ? { message } : {}),
     };
   });
 

@@ -1,4 +1,8 @@
-import type { EnvironmentId, MatterBotRecallHit } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  MatterBotMemoryOwnerScope,
+  MatterBotRecallHit,
+} from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
@@ -22,7 +26,7 @@ export function BotMemorySearch({
 }: {
   environmentId: EnvironmentId;
   botId: string;
-  onOpenFile: (path: string) => void;
+  onOpenFile: (path: string, scope?: MatterBotMemoryOwnerScope) => void;
   refresh: () => void;
 }) {
   const gt = useGT();
@@ -86,12 +90,21 @@ export function BotMemorySearch({
             hits.value.length ? (
               hits.value.map((hit) => (
                 <MRow
-                  key={hit.source + ":" + hit.part}
+                  key={`${hit.scope ?? "personal"}:${hit.source}:${hit.part}`}
                   detailColor="secondaryInk"
                   title={hit.snippet}
-                  subtitle={hit.source.startsWith("message/") ? gt`Chat message` : hit.source}
+                  subtitle={
+                    hit.source.startsWith("message/")
+                      ? gt`Chat message`
+                      : hit.scope === "shared"
+                        ? gt`Shared · ${{ file: hit.source }}`
+                        : hit.scope === "personal"
+                          ? gt`Personal · ${{ file: hit.source }}`
+                          : hit.source
+                  }
                   onPress={() => {
-                    if (!hit.source.startsWith("message/")) return onOpenFile(hit.source);
+                    if (!hit.source.startsWith("message/"))
+                      return onOpenFile(hit.source, hit.scope === "shared" ? "shared" : "personal");
                     const thread = parseThreadLinkHref(hit.link);
                     if (thread) openChat({ environmentId, threadId: thread.threadId });
                   }}
@@ -127,7 +140,9 @@ export function BotMemorySearch({
           message={
             (pending.source.startsWith("message/")
               ? gt`The original message stays in its chat.`
-              : gt`This removes the line from ${{ file: pending.source }}.`) +
+              : pending.scope === "shared"
+                ? gt`This removes the line from shared memory (${{ file: pending.source }}).`
+                : gt`This removes the line from ${{ file: pending.source }}.`) +
             "\n\n“" +
             pending.snippet +
             "”"

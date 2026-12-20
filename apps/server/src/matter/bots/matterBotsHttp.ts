@@ -20,6 +20,7 @@ import {
   type MatterBotFleetHealthResponse,
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
+  MatterBotScratchpadCreateRequest,
   MatterBotForgetRequest,
   MatterBotDiscussionCreateRequest,
   MatterBotRoomContextRequest,
@@ -137,6 +138,36 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const archived = (yield* readQuery).get("archived") === "1";
           return json({ bots: yield* archived ? bots.retired() : bots.list() });
+        }),
+      ),
+      route("GET", "/shared-memory", () =>
+        Effect.gen(function* () {
+          const path = (yield* readQuery).get("path");
+          if (path !== null) return json(yield* store.readSharedMemory(path));
+          return json({ files: yield* store.listSharedMemory() });
+        }),
+      ),
+      route("PUT", "/shared-memory", () =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotMemoryWriteRequest);
+          return input ? json({ file: yield* store.writeSharedMemory(input) }) : INVALID_REQUEST;
+        }),
+      ),
+      route("DELETE", "/shared-memory", () =>
+        Effect.gen(function* () {
+          const query = yield* readQuery;
+          const path = query.get("path");
+          if (!path) return INVALID_REQUEST;
+          const rawRevision = query.get("expectedRevision");
+          const expectedRevision =
+            rawRevision !== null && /^\d+$/.test(rawRevision) ? Number(rawRevision) : undefined;
+          if (rawRevision !== null && expectedRevision === undefined) return INVALID_REQUEST;
+          const expectedSha256 = query.get("expectedSha256") ?? undefined;
+          yield* store.removeSharedMemory(path, {
+            ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+            ...(expectedSha256 !== undefined ? { expectedSha256 } : {}),
+          });
+          return json({ ok: true });
         }),
       ),
       route("GET", "/host/status", () =>
@@ -368,7 +399,15 @@ export const layer = Layer.unwrap(
       ),
       route("GET", "/:id/memory", (id) =>
         Effect.gen(function* () {
-          const path = (yield* readQuery).get("path");
+          const query = yield* readQuery;
+          const scope = query.get("scope") ?? "personal";
+          if (scope !== "personal" && scope !== "shared") return INVALID_REQUEST;
+          const path = query.get("path");
+          if (scope === "shared") {
+            yield* bots.get(id);
+            if (path !== null) return json(yield* store.readSharedMemory(path));
+            return json({ files: yield* store.listSharedMemory() });
+          }
           if (path !== null) return json(yield* store.readMemory(id, path));
           const paths = yield* store.listMemory(id);
           return json({
@@ -380,8 +419,35 @@ export const layer = Layer.unwrap(
       ),
       route("PUT", "/:id/memory", (id) =>
         Effect.gen(function* () {
+          const query = yield* readQuery;
+          const scopeParam = query.get("scope");
+          if (scopeParam !== null && scopeParam !== "personal" && scopeParam !== "shared")
+            return INVALID_REQUEST;
           const input = yield* body(MatterBotMemoryWriteRequest);
-          return input ? json({ file: yield* store.writeMemory(id, input) }) : INVALID_REQUEST;
+          if (!input) return INVALID_REQUEST;
+          const effectiveScope = input.scope ?? scopeParam ?? "personal";
+          return json({
+            file: yield* store.writeMemory(id, { ...input, scope: effectiveScope }),
+          });
+        }),
+      ),
+      route("GET", "/:id/scratchpad", (id) =>
+        Effect.gen(function* () {
+          const status = (yield* readQuery).get("status");
+          if (status !== null && status !== "open" && status !== "done" && status !== "parked")
+            return INVALID_REQUEST;
+          yield* bots.get(id);
+          return json({
+            items: yield* (yield* bots.scratchpad).list(id, status ?? undefined),
+          });
+        }),
+      ),
+      route("POST", "/:id/scratchpad", (id) =>
+        Effect.gen(function* () {
+          const input = yield* strictBody(MatterBotScratchpadCreateRequest);
+          if (!input) return INVALID_REQUEST;
+          yield* bots.get(id);
+          return json({ item: yield* (yield* bots.scratchpad).add(id, input) }, 201);
         }),
       ),
       route("GET", "/rooms", (_, { viewer }) =>

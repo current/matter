@@ -334,7 +334,7 @@ it.live("an unattended turn of a chat in Plan mode runs in the default mode", ()
   ),
 );
 
-it.live("paged history identifies only the host’s unattended starter", () =>
+it.live("paged history does not synthesize obsolete memoryUpkeep flags on unattended runs", () =>
   withOrchestrator("full-access", ({ turns, threadId }) =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -359,7 +359,7 @@ it.live("paged history identifies only the host’s unattended starter", () =>
           item.type === "user_message" ? [[item.messageId, memoryUpkeep]] : [],
         ),
         [
-          [MessageId.make("message:upkeep"), true],
+          [MessageId.make("message:upkeep"), undefined],
           [MessageId.make("message:other-system-input"), undefined],
         ],
       );

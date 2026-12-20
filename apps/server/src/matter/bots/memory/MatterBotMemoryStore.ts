@@ -1,15 +1,21 @@
-import type {
-  MatterBotRememberRequest,
-  MatterBotRememberResult,
-  MatterBotMemoryScope,
+import {
+  MATTER_BOT_SQLITE_SEED_PATHS,
+  type MatterBotMemoryScope,
+  type MatterBotRememberRequest,
+  type MatterBotRememberResult,
 } from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
-import { MatterBotError, isBotError } from "../MatterBotStore.ts";
-import { memoryLimit, truncateUtf8, escapePromptData } from "./memoryBudget.ts";
-import { looksLikeCredential } from "./credentials.ts";
-import { editMemory, droppedQuotes } from "./memoryEdit.ts";
+import { isBotError, MatterBotError } from "../MatterBotStore.ts";
+import {
+  errorMemoryLines,
+  looksLikeCredential,
+  maskMemoryCredentials,
+  REDACTED_MARKER,
+} from "./credentials.ts";
+import { escapePromptData } from "./memoryBudget.ts";
+import { appendMemoryFact, droppedQuotes, editMemory } from "./memoryEdit.ts";
 import { latestEndedDate, splitEndedEntries, stampMemoryEntry } from "./memoryExpiry.ts";
 import type { MemoryPromptDocument } from "./memoryPrompt.ts";
 
@@ -22,6 +28,7 @@ export const createMemoryTables = Effect.fn("MatterBotMemory.createTables")(func
 type Source = { threadId: string; runId?: string | undefined };
 export const storage = (cause: unknown) =>
   isBotError(cause) ? cause : new MatterBotError({ reason: "storage", cause });
+
 export function makeMemoryStore(sql: SqlClient.SqlClient) {
   const document = (botId: string, path: string) =>
     sql<
@@ -38,7 +45,9 @@ export function makeMemoryStore(sql: SqlClient.SqlClient) {
       Effect.mapError(storage),
     );
   const docs = (botId: string) =>
-    sql<MemoryPromptDocument>`SELECT scope,path,revision,content,updated_at AS updatedAt FROM matter_bot_memory_docs WHERE bot_id=${botId} ORDER BY path`;
+    sql<
+      MemoryPromptDocument & { updatedAt: string }
+    >`SELECT scope,path,revision,content,updated_at AS updatedAt FROM matter_bot_memory_docs WHERE bot_id=${botId} ORDER BY path`;
   const commit = Effect.fn("MatterBotMemory.commit")(function* (
     botId: string,
     path: string,
@@ -60,12 +69,33 @@ export function makeMemoryStore(sql: SqlClient.SqlClient) {
     yield* sql`INSERT INTO matter_bot_memory_revisions VALUES(${saved.id},${revision + 1},${content},${source?.runId ?? null},${source?.threadId ?? null},${now})`;
     return true;
   });
+  const remove = Effect.fn("MatterBotMemory.remove")(function* (
+    botId: string,
+    path: string,
+    expectedRevision?: number,
+  ) {
+    const [deleted] =
+      expectedRevision === undefined
+        ? yield* sql<{
+            id: number;
+          }>`DELETE FROM matter_bot_memory_docs WHERE bot_id=${botId} AND path=${path} RETURNING id`
+        : yield* sql<{
+            id: number;
+          }>`DELETE FROM matter_bot_memory_docs WHERE bot_id=${botId} AND path=${path} AND revision=${expectedRevision} RETURNING id`;
+    return Boolean(deleted);
+  });
+  const seedShared = () =>
+    sql.withTransaction(
+      Effect.gen(function* () {
+        for (const path of MATTER_BOT_SQLITE_SEED_PATHS) yield* commit("", path, "", 0);
+      }),
+    );
   const seed = (id: string, files: readonly { path: string; content: string }[]) =>
     sql.withTransaction(
       Effect.gen(function* () {
         for (const file of files) yield* commit(id, file.path, file.content, 0);
         for (const owner of [id, ""])
-          for (const path of ["MEMORY.md", "USER.md"]) yield* commit(owner, path, "", 0);
+          for (const path of MATTER_BOT_SQLITE_SEED_PATHS) yield* commit(owner, path, "", 0);
       }),
     );
   const remember = Effect.fn("MatterBotMemory.remember")(function* (
@@ -90,9 +120,14 @@ export function makeMemoryStore(sql: SqlClient.SqlClient) {
       const doc = yield* document(owner, path);
       if (!doc || path === "ARCHIVE.md")
         return { error: "Choose an existing active memory document.", entries: [] };
-      const edit = editMemory(doc.content, operations, memoryLimit(path));
+      const edit = editMemory(doc.content, operations, undefined, errorMemoryLines(doc.content));
       if ("error" in edit) return edit;
-      const dropped = droppedQuotes(doc.content, edit.content).map(escapePromptData);
+      const dropped = droppedQuotes(
+        maskMemoryCredentials(doc.content),
+        maskMemoryCredentials(edit.content),
+      )
+        .filter((quote) => !quote.includes(REDACTED_MARKER))
+        .map(escapePromptData);
       if (
         edit.content === doc.content ||
         (yield* sql
@@ -122,15 +157,15 @@ export function makeMemoryStore(sql: SqlClient.SqlClient) {
           for (const owner of [id, ""]) {
             const all = yield* docs(owner);
             const archive = all.find((d) => d.path === "ARCHIVE.md");
-            const sections = [];
+            const moves: Array<{
+              doc: (typeof all)[number];
+              current: string;
+              ended: string[];
+            }> = [];
             for (const doc of all) {
               if (doc.path === "ARCHIVE.md" || !doc.content) continue;
-              const { current, ended } = splitEndedEntries(doc.content, today, now);
-              if (ended.length) {
-                sections.push("## " + doc.path + " – " + today + "\n" + ended.join("\n"));
-                if (!(yield* commit(owner, doc.path, current, doc.revision)))
-                  return yield* new MatterBotError({ reason: "conflict" });
-              }
+              const { current, ended } = splitEndedEntries(doc.content, today);
+              if (ended.length) moves.push({ doc, current, ended });
               if (current.trim())
                 active.push({
                   ...doc,
@@ -138,23 +173,34 @@ export function makeMemoryStore(sql: SqlClient.SqlClient) {
                   revision: doc.revision + (ended.length ? 1 : 0),
                 });
             }
-            if (sections.length) {
-              const text = [archive?.content, ...sections].filter(Boolean).join("\n\n");
-              const clipped = truncateUtf8(text, memoryLimit("ARCHIVE.md"), "start");
-              if (
-                !(yield* commit(
-                  owner,
-                  "ARCHIVE.md",
-                  clipped === text ? text : clipped.slice(clipped.indexOf("\n") + 1),
-                  archive?.revision ?? 0,
-                ))
-              )
-                return yield* new MatterBotError({ reason: "conflict" });
+            if (moves.length) {
+              // Deduplicate archived entries and retain permanent archive storage without truncating.
+              const nextArchive = moves
+                .flatMap((move) => move.ended)
+                .reduce(appendMemoryFact, archive?.content ?? "");
+              if (!archive || nextArchive !== archive.content) {
+                if (!(yield* commit(owner, "ARCHIVE.md", nextArchive, archive?.revision ?? 0)))
+                  return yield* new MatterBotError({ reason: "conflict" });
+              }
+              for (const { doc, current } of moves) {
+                if (!(yield* commit(owner, doc.path, current, doc.revision)))
+                  return yield* new MatterBotError({ reason: "conflict" });
+              }
             }
           }
           return active;
         }),
       )
       .pipe(Effect.mapError(storage));
-  return { docs, document, versions, commit, seed, remember, loadAndArchiveBotMemory };
+  return {
+    docs,
+    document,
+    versions,
+    commit,
+    remove,
+    seed,
+    seedShared,
+    remember,
+    loadAndArchiveBotMemory,
+  };
 }

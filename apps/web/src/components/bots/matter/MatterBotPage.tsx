@@ -6,6 +6,7 @@ import {
   matterBotMainThreadId,
   type EnvironmentId,
   type MatterBotActivity,
+  type MatterBotMemoryOwnerScope,
   type MatterBotWithActivity,
   type MessageId,
   type ScopedThreadRef,
@@ -117,6 +118,7 @@ export function MatterBotPage({
   tab,
   memoryFile,
   memoryLine,
+  memoryScope,
   topic,
 }: {
   botId: string;
@@ -124,6 +126,7 @@ export function MatterBotPage({
   tab: MatterBotTab;
   memoryFile?: string | undefined;
   memoryLine?: number | undefined;
+  memoryScope?: MatterBotMemoryOwnerScope | undefined;
   topic?: string | undefined;
 }) {
   const gt = useGT();
@@ -467,7 +470,7 @@ export function MatterBotPage({
       onChange={setLibraryView}
     />
   );
-  const openMemory = (file?: string, line?: number) =>
+  const openMemory = (file?: string, line?: number, scope?: MatterBotMemoryOwnerScope) =>
     void navigate({
       to: "/bots/matter/$botId",
       params: { botId },
@@ -475,6 +478,7 @@ export function MatterBotPage({
         ...(hostId ? { environmentId: hostId } : {}),
         ...(topic === undefined ? {} : { topic }),
         tab: "memory",
+        ...(scope ? { scope } : {}),
         ...(file ? { file } : {}),
         ...(file && line ? { line } : {}),
       },
@@ -696,9 +700,10 @@ export function MatterBotPage({
         <MatterBotFleetHealth />
       ) : !ready ? null : sheetSection === "memory" ? (
         <MatterBotMemory
-          key={JSON.stringify([memoryFile, memoryLine])}
+          key={JSON.stringify([memoryScope, memoryFile, memoryLine])}
           initialFile={memoryFile}
           initialLine={memoryLine}
+          initialScope={memoryScope}
           config={ready.config}
           bot={ready.bot}
         />

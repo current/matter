@@ -3,12 +3,18 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {
+  isDeletableSharedMemoryDocument,
+  MATTER_BOT_MEMORY_PATH_PATTERN,
+  MATTER_BOT_SHARED_MEMORY_PATH_PATTERN,
   MatterBot,
   MatterBotGrants,
+  matterBotIdentitySeed,
   MatterBotVoiceRefusalRequest,
   type MatterBotCreateRequest,
   type MatterBotHostStatus,
+  type MatterBotMemoryOwnerScope,
   type MatterBotMemoryWriteRequest,
+  type MatterBotRememberRequest,
   type MatterBotUpdateRequest,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -20,8 +26,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Option from "effect/Option";
 import { makeMemoryStore, createMemoryTables, storage } from "./memory/MatterBotMemoryStore.ts";
-import { memoryLimit } from "./memory/memoryBudget.ts";
-import type { MatterBotRememberRequest } from "@t3tools/contracts";
+import { botMemoryBudget } from "./memory/memoryBudget.ts";
 import * as ServerConfig from "../../config.ts";
 
 export class MatterBotError extends Schema.TaggedError<MatterBotError>()("MatterBotError", {
@@ -61,8 +66,8 @@ const disk = <A>(operation: () => Promise<A>) =>
   }).pipe(Effect.uninterruptible);
 const registry = Schema.Struct({ version: Schema.Literal(1), bots: Schema.Array(MatterBot) });
 const decodeRegistry = Schema.decodeUnknownSync(registry);
-const validPath =
-  /^(?:IDENTITY\.md|USER\.md|ARCHIVE\.md|MEMORY\.md|(?:topics|playbooks)\/[\w-][\w.-]{0,120}\.md|journal\/\d{4}-\d{2}-\d{2}\.md)$/;
+const validPath = MATTER_BOT_MEMORY_PATH_PATTERN;
+const validSharedPath = MATTER_BOT_SHARED_MEMORY_PATH_PATTERN;
 const folders = ["topics", "playbooks", "journal"] as const;
 const missing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -280,7 +285,7 @@ export const make = Effect.gen(function* () {
             for (const folder of folders) await directory(NodePath.join(dir, folder), true);
             await atomicWrite(
               NodePath.join(dir, "IDENTITY.md"),
-              `# ${bot.name}\n\n${bot.rolePrompt}\n`,
+              matterBotIdentitySeed(bot.name, bot.rolePrompt),
             );
             await atomicWrite(NodePath.join(dir, "MEMORY.md"), "# Memory\n");
             await save([...bots, bot]);
@@ -410,6 +415,16 @@ export const make = Effect.gen(function* () {
   const curated = (path: string) =>
     validPath.test(path) && path !== "IDENTITY.md" && !path.startsWith("journal/");
   const ready = new Set<string>();
+  let sharedReady = false;
+  const ensureShared = Effect.fn("MatterBotStore.ensureSharedMemory")(function* () {
+    if (!memory || !sql) return yield* new MatterBotError({ reason: "storage" });
+    if (!sharedReady) {
+      yield* createMemoryTables(sql).pipe(Effect.mapError(storage));
+      yield* memory.seedShared().pipe(Effect.mapError(storage));
+      sharedReady = true;
+    }
+    return memory;
+  });
   const ensure = Effect.fn("MatterBotStore.importMemory")(function* (id: string) {
     if (!memory || !sql) return yield* new MatterBotError({ reason: "storage" });
     yield* get(id);
@@ -420,6 +435,10 @@ export const make = Effect.gen(function* () {
         for (const path of (yield* listDisk(id)).filter(curated))
           files.push({ path, content: (yield* readDisk(id, path)).content });
         yield* memory.seed(id, files).pipe(Effect.mapError(storage));
+        sharedReady = true;
+      } else if (!sharedReady) {
+        yield* memory.seedShared().pipe(Effect.mapError(storage));
+        sharedReady = true;
       }
       ready.add(id);
     }
@@ -429,21 +448,29 @@ export const make = Effect.gen(function* () {
     const db = yield* ensure(id);
     return yield* db.docs(shared ? "" : id).pipe(Effect.mapError(storage));
   });
-  const info = (doc: { path: string; content: string; updatedAt: string }) => ({
+  const info = (
+    doc: { path: string; content: string; updatedAt: string; revision?: number },
+    scope?: MatterBotMemoryOwnerScope,
+  ) => ({
     path: doc.path,
     updatedAt: doc.updatedAt,
     bytes: Buffer.byteLength(doc.content),
     sha256: NodeCrypto.createHash("sha256").update(doc.content).digest("hex"),
+    ...(scope ? { scope } : {}),
+    ...(doc.revision !== undefined ? { revision: doc.revision } : {}),
   });
   const readMemory = Effect.fn("MatterBotStore.read")(function* (
     id: string,
     path: string,
     shared = false,
   ) {
-    if (!shared && (!memory || !curated(path))) return yield* readDisk(id, path);
+    if (!shared && (!memory || !curated(path))) {
+      const result = yield* readDisk(id, path);
+      return { file: { ...result.file, scope: "personal" as const }, content: result.content };
+    }
     const doc = yield* (yield* ensure(id)).document(shared ? "" : id, path);
     if (!doc) return yield* new MatterBotError({ reason: "not_found" });
-    return { file: info(doc), content: doc.content };
+    return { file: info(doc, shared ? "shared" : "personal"), content: doc.content };
   });
   const listMemory = Effect.fn("MatterBotStore.files")(function* (id: string) {
     const diskPaths = yield* listDisk(id);
@@ -463,20 +490,100 @@ export const make = Effect.gen(function* () {
         .map((d) => ({ path: d.path, version: "revision-" + d.revision })),
     ];
   });
+  const sharedMemoryVersions = Effect.fn("MatterBotStore.sharedVersions")(function* () {
+    if (!memory) return [];
+    const db = yield* ensureShared();
+    return (yield* db.versions(""))
+      .filter((d) => d.path !== "ARCHIVE.md")
+      .map((d) => ({ path: d.path, version: "revision-" + d.revision }));
+  });
+  const listSharedMemory = Effect.fn("MatterBotStore.listSharedMemory")(function* () {
+    const db = yield* ensureShared();
+    const all = yield* db.docs("").pipe(Effect.mapError(storage));
+    return all.map((doc) => info(doc, "shared"));
+  });
+  const readSharedMemory = Effect.fn("MatterBotStore.readSharedMemory")(function* (path: string) {
+    if (!validSharedPath.test(path) || path.includes("\n"))
+      return yield* new MatterBotError({ reason: "invalid_path" });
+    const doc = yield* (yield* ensureShared()).document("", path);
+    if (!doc) return yield* new MatterBotError({ reason: "not_found" });
+    return { file: info(doc, "shared"), content: doc.content };
+  });
+  const writeSharedMemory = Effect.fn("MatterBotStore.writeSharedMemory")(function* (
+    input: MatterBotMemoryWriteRequest,
+  ) {
+    if (!validSharedPath.test(input.path) || input.path.includes("\n"))
+      return yield* new MatterBotError({ reason: "invalid_path" });
+    if (!sql || !memory) return yield* new MatterBotError({ reason: "storage" });
+    const db = yield* ensureShared();
+    const doc = yield* db.document("", input.path);
+    if ((doc ? info(doc).sha256 : null) !== input.expectedSha256)
+      return yield* new MatterBotError({ reason: "conflict" });
+    if (
+      input.expectedRevision !== undefined &&
+      (doc?.revision ?? 0) !== (input.expectedRevision ?? 0)
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    if (input.path !== "ARCHIVE.md") {
+      const { limit, measure } = botMemoryBudget();
+      if (measure(input.content) > Math.max(limit, measure(doc?.content ?? "")))
+        return yield* new MatterBotError({ reason: "limit" });
+    }
+    if (
+      !(yield* sql
+        .withTransaction(db.commit("", input.path, input.content, doc?.revision ?? 0))
+        .pipe(Effect.mapError(storage)))
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    return (yield* readSharedMemory(input.path)).file;
+  });
+  const removeSharedMemory = Effect.fn("MatterBotStore.removeSharedMemory")(function* (
+    path: string,
+    expected?: { expectedRevision?: number; expectedSha256?: string },
+  ) {
+    if (!isDeletableSharedMemoryDocument(path) || path.includes("\n"))
+      return yield* new MatterBotError({ reason: "invalid_path" });
+    if (!sql || !memory) return yield* new MatterBotError({ reason: "storage" });
+    const db = yield* ensureShared();
+    const doc = yield* db.document("", path);
+    if (!doc) return yield* new MatterBotError({ reason: "not_found" });
+    if (expected?.expectedSha256 !== undefined && info(doc).sha256 !== expected.expectedSha256)
+      return yield* new MatterBotError({ reason: "conflict" });
+    if (expected?.expectedRevision !== undefined && doc.revision !== expected.expectedRevision)
+      return yield* new MatterBotError({ reason: "conflict" });
+    if (
+      !(yield* sql
+        .withTransaction(db.remove("", path, doc.revision))
+        .pipe(Effect.mapError(storage)))
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+  });
   const writeMemory = Effect.fn("MatterBotStore.save")(function* (
     id: string,
     input: MatterBotMemoryWriteRequest,
   ) {
-    if (!sql || !memory || !curated(input.path)) return yield* writeDisk(id, input);
+    if (input.scope === "shared") {
+      yield* get(id);
+      return yield* writeSharedMemory(input);
+    }
+    if (!sql || !memory || !curated(input.path)) {
+      const file = yield* writeDisk(id, input);
+      return { ...file, scope: "personal" as const };
+    }
     yield* disk(() => memoryPath(id, input.path));
     const doc = yield* (yield* ensure(id)).document(id, input.path);
     if ((doc ? info(doc).sha256 : null) !== input.expectedSha256)
       return yield* new MatterBotError({ reason: "conflict" });
     if (
-      Buffer.byteLength(input.content) >
-      Math.max(memoryLimit(input.path), Buffer.byteLength(doc?.content ?? ""))
+      input.expectedRevision !== undefined &&
+      (doc?.revision ?? 0) !== (input.expectedRevision ?? 0)
     )
-      return yield* new MatterBotError({ reason: "limit" });
+      return yield* new MatterBotError({ reason: "conflict" });
+    if (input.path !== "ARCHIVE.md") {
+      const { limit, measure } = botMemoryBudget();
+      if (measure(input.content) > Math.max(limit, measure(doc?.content ?? "")))
+        return yield* new MatterBotError({ reason: "limit" });
+    }
     if (
       !(yield* sql
         .withTransaction(memory.commit(id, input.path, input.content, doc?.revision ?? 0))
@@ -523,6 +630,11 @@ export const make = Effect.gen(function* () {
     remove,
     listMemory,
     memoryVersions,
+    sharedMemoryVersions,
+    listSharedMemory,
+    readSharedMemory,
+    writeSharedMemory,
+    removeSharedMemory,
     readMemory,
     writeMemory,
   };

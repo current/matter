@@ -212,7 +212,7 @@ describe("thread workflows", () => {
     ).toEqual([["queued", blocked]]);
   });
 
-  it("never offers to send queued memory upkeep into the running turn", () => {
+  it("never offers to send queued unattended runs into the running turn", () => {
     const state = deriveThreadQueueWorkflowState({
       thread: { id: "thread", activeProviderThreadId: "provider-thread" },
       runs: [
@@ -224,7 +224,7 @@ describe("thread workflows", () => {
           activeAttemptId: "attempt",
         },
         {
-          id: "upkeep",
+          id: "unattended",
           threadId: "thread",
           ordinal: 2,
           status: "queued",
@@ -237,10 +237,10 @@ describe("thread workflows", () => {
         {
           id: "second",
           threadId: "thread",
-          runId: "upkeep",
+          runId: "unattended",
           createdBy: "system",
           role: "user",
-          text: "Tidy your memory",
+          text: "Scheduled check",
           attachments: [],
         },
       ],
@@ -257,11 +257,11 @@ describe("thread workflows", () => {
     // The web row, its shortcut and the mobile queue all gate Send now on this.
     expect(
       state.queuedRuns.map(({ run, stopBlocksPromotion }) => [run.id, stopBlocksPromotion]),
-    ).toEqual([["upkeep", true]]);
+    ).toEqual([["unattended", true]]);
     expect(state.queuedRuns[0]?.message).toMatchObject({
-      memoryUpkeep: true,
-      text: "Tidy your memory",
+      text: "Scheduled check",
     });
+    expect(state.queuedRuns[0]?.message).not.toHaveProperty("memoryUpkeep");
   });
 
   it("marks queued runs that must start their own turn", () => {

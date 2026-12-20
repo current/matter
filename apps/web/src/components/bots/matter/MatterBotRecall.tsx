@@ -1,4 +1,4 @@
-import type { MatterBotRecallHit } from "@t3tools/contracts";
+import type { MatterBotMemoryOwnerScope, MatterBotRecallHit } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { useGT } from "gt-react";
@@ -27,7 +27,7 @@ export function MatterBotRecall({
   config: MatterApiConfig;
   botId: string;
   /** `line` is 1-based. */
-  onOpenFile: (path: string, line?: number) => Promise<void>;
+  onOpenFile: (path: string, line?: number, scope?: MatterBotMemoryOwnerScope) => Promise<void>;
   confirmDiscard: () => Promise<boolean>;
   onForget: () => void;
 }) {
@@ -46,7 +46,9 @@ export function MatterBotRecall({
   const forget = async (hit: MatterBotRecallHit) => {
     const effect = hit.source.startsWith("message/")
       ? gt`Forget this message in bot memory? The original stays in its chat.`
-      : gt`Remove this line from ${{ file: hit.source }}?`;
+      : hit.scope === "shared"
+        ? gt`Remove this line from shared memory (${{ file: hit.source }})?`
+        : gt`Remove this line from ${{ file: hit.source }}?`;
     const text = effect + "\n\n“" + hit.snippet + "”";
     if (
       !(await confirmDiscard()) ||
@@ -134,7 +136,7 @@ export function MatterBotRecall({
         <ul className="max-h-64 overflow-y-auto">
           {results.map((hit) => (
             <li
-              key={hit.source + ":" + hit.part}
+              key={`${hit.scope ?? "personal"}:${hit.source}:${hit.part}`}
               className="flex items-start gap-1 border-b py-2 text-xs"
             >
               <button
@@ -142,7 +144,11 @@ export function MatterBotRecall({
                 className="min-w-0 flex-1 text-left text-foreground hover:underline focus-visible:underline"
                 onClick={async () => {
                   if (!hit.source.startsWith("message/"))
-                    return onOpenFile(hit.source, hit.part + 1);
+                    return onOpenFile(
+                      hit.source,
+                      hit.part + 1,
+                      hit.scope === "shared" ? "shared" : "personal",
+                    );
                   const thread = parseThreadLinkHref(hit.link);
                   if (thread?.environmentId && (await confirmDiscard()))
                     openThread({ environmentId: thread.environmentId, threadId: thread.threadId });
@@ -150,7 +156,13 @@ export function MatterBotRecall({
               >
                 <span className="block break-words">{hit.snippet}</span>
                 <span className="mt-1 block break-all font-medium">
-                  {hit.source.startsWith("message/") ? gt`Chat message` : hit.source}
+                  {hit.source.startsWith("message/")
+                    ? gt`Chat message`
+                    : hit.scope === "shared"
+                      ? gt`Shared · ${{ file: hit.source }}`
+                      : hit.scope === "personal"
+                        ? gt`Personal · ${{ file: hit.source }}`
+                        : hit.source}
                 </span>
               </button>
               <Button

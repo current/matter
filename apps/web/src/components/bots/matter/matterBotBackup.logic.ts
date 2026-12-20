@@ -1,6 +1,8 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import {
+  isMatterBotFreshMemoryInventory,
+  isMatterBotFreshSeedContent,
   MatterBot,
   type MatterBotArtifact,
   MatterBotArtifactDetail,
@@ -8,21 +10,32 @@ import {
   matterBotMainThreadId,
   type MatterBotMemoryFile,
   MatterBotMemoryWriteRequest,
+  MatterBotScratchpadItem,
   type MatterBotWithActivity,
   ModelSelection,
   type ProjectId,
+  type ScheduledTask,
+  ScheduledTaskId,
+  type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 
 import { MatterApiError, type MatterApiConfig } from "../../../addons/matterApi";
-import { type BotArchive, validateBotArchive } from "./matterBotArchive";
+import {
+  type BotArchive,
+  type BotArchiveRoutine,
+  type BotArchiveScratchpadItem,
+  type BotArchiveV2,
+  validateBotArchive,
+} from "./matterBotArchive";
 import { matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { matterBotsApi } from "./matterBotsApi";
 import {
   canMoveBot,
   checkProtectionSupport,
   hasInitialAccess,
+  routineOmission,
   sameArtifactCopies,
   sameArtifactRevision,
   transferInventory,
@@ -35,6 +48,8 @@ const isMemoryContent = Schema.is(MatterBotMemoryWriteRequest.fields.content);
 const isSelection = Schema.is(ModelSelection);
 const isCreateRequest = Schema.is(MatterBotCreateRequest);
 const isArtifact = Schema.is(MatterBotArtifactDetail);
+const isScratchpadList = Schema.is(Schema.Array(MatterBotScratchpadItem));
+const artifactMarker = /^Update Matter artifact ([a-zA-Z0-9-]+)\./;
 
 function check(valid: boolean): asserts valid {
   if (!valid) throw new Error("Bot backup verification failed");
@@ -62,6 +77,29 @@ async function readFile(
   return content;
 }
 
+function scratchpadKey(item: BotArchiveScratchpadItem): string {
+  return JSON.stringify([item.title, item.notes]);
+}
+
+function sameScratchpadSet(
+  expected: readonly BotArchiveScratchpadItem[],
+  actual: readonly BotArchiveScratchpadItem[],
+) {
+  if (expected.length !== actual.length) return false;
+  const counts = new Map<string, number>();
+  for (const item of expected) {
+    const key = scratchpadKey(item);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const item of actual) {
+    const key = scratchpadKey(item);
+    const next = (counts.get(key) ?? 0) - 1;
+    if (next < 0) return false;
+    counts.set(key, next);
+  }
+  return true;
+}
+
 export async function captureBotBackup(
   config: MatterApiConfig,
   bot: MatterBotWithActivity,
@@ -76,14 +114,47 @@ export async function captureBotBackup(
   signal.throwIfAborted();
   check(isBot(bot) && canMoveBot(bot));
   await verifySource();
-  const inventory = await transferInventory(config, bot.id, signal);
+  const [inventory, openScratchpad, sourceRoutines] = await Promise.all([
+    transferInventory(config, bot.id, signal),
+    matterBotsApi.scratchpadList(config, bot.id, "open", signal),
+    matterBotsApi.routines(config, bot.id, signal),
+  ]);
   signal.throwIfAborted();
-  check(inventory.files.length <= 512);
-  const { name, avatar, rolePrompt, usageCap } = bot;
-  const memory: BotArchive["memory"][number][] = [];
-  const artifacts: BotArchive["artifacts"][number][] = [];
-  const archive = {
-    version: 1,
+  check(inventory.files.length <= 512 && isScratchpadList(openScratchpad));
+  const { name, avatar, rolePrompt, usageCap, description, replyMode, dailyCheckIns } = bot;
+  const memory: BotArchiveV2["memory"][number][] = [];
+  const artifacts: BotArchiveV2["artifacts"][number][] = [];
+  const scratchpad: BotArchiveScratchpadItem[] = openScratchpad.map(({ title, notes }) => ({
+    title,
+    notes,
+  }));
+  const artifactIndexById = new Map(inventory.artifacts.map((item, idx) => [item.id, idx]));
+  const routines: BotArchiveRoutine[] = [];
+  for (const task of sourceRoutines as readonly ScheduledTask[]) {
+    if (routineOmission(task, bot, true, inventory.artifacts) !== null) continue;
+    if (task.schedule.type !== "fixed_time" && task.schedule.type !== "interval") continue;
+    const matchedArtifactId = artifactMarker.exec(task.prompt)?.[1];
+    const artifactIndex =
+      matchedArtifactId !== undefined ? artifactIndexById.get(matchedArtifactId) : undefined;
+    routines.push({
+      title: task.title,
+      prompt: task.prompt,
+      schedule:
+        task.schedule.type === "fixed_time"
+          ? {
+              type: "fixed_time",
+              timeOfDay: task.schedule.timeOfDay,
+              ...(task.schedule.weekdays !== undefined ? { weekdays: task.schedule.weekdays } : {}),
+            }
+          : { type: "interval", everyMs: task.schedule.everyMs },
+      ...(task.inChat !== undefined ? { inChat: task.inChat } : {}),
+      ...(task.threadMode !== undefined ? { threadMode: task.threadMode } : {}),
+      ...(task.sendMode !== undefined ? { sendMode: task.sendMode } : {}),
+      ...(artifactIndex !== undefined ? { artifactIndex } : {}),
+    });
+  }
+  const archive: BotArchiveV2 = {
+    version: 2,
     createdAt: new Date().toISOString(),
     profile: {
       name,
@@ -93,11 +164,16 @@ export async function captureBotBackup(
         avatar.kind === "mascot"
           ? { kind: avatar.kind, shape: avatar.shape, color: avatar.color }
           : { kind: "mascot", shape: 0, color: "blue" },
+      ...(description !== undefined ? { description } : {}),
+      ...(replyMode !== undefined ? { replyMode } : {}),
+      ...(dailyCheckIns !== undefined ? { dailyCheckIns } : {}),
     },
     projectRequired: bot.projectId !== null,
     memory,
     artifacts,
-  } satisfies BotArchive;
+    ...(scratchpad.length ? { scratchpad } : {}),
+    ...(routines.length ? { routines } : {}),
+  };
   // Inventory sizes exclude JSON escaping and artifacts. Count each encoded entry once as it arrives.
   let size = utf8ToBytes(JSON.stringify(archive)).length;
   let remaining = 0;
@@ -142,6 +218,8 @@ export async function restoreBotBackup({
   handle,
   selection,
   projectId,
+  scratchId = null,
+  saveRoutine,
   signal,
   onCreated,
 }: {
@@ -151,11 +229,19 @@ export async function restoreBotBackup({
   handle: string;
   selection: ModelSelection;
   projectId: ProjectId | null;
+  scratchId?: ProjectId | null;
+  saveRoutine?: (input: ScheduledTaskUpsertInput) => Promise<void | ScheduledTask>;
   signal: AbortSignal;
   onCreated: (id: string) => void;
 }): Promise<string> {
   signal.throwIfAborted();
-  const { profile, projectRequired, memory, artifacts } = validateBotArchive(archive);
+  const validated = validateBotArchive(archive);
+  const { profile, projectRequired, memory, artifacts } = validated;
+  const scratchpad = validated.version === 2 ? (validated.scratchpad ?? []) : [];
+  const routines = validated.version === 2 ? (validated.routines ?? []) : [];
+  const description = validated.version === 2 ? validated.profile.description : undefined;
+  const replyMode = validated.version === 2 ? validated.profile.replyMode : undefined;
+  const dailyCheckIns = validated.version === 2 ? validated.profile.dailyCheckIns : undefined;
   check(isSelection(selection) && (!projectRequired || !!projectId));
   const input = {
     name: name.trim(),
@@ -164,6 +250,9 @@ export async function restoreBotBackup({
     rolePrompt: profile.rolePrompt,
     avatar: profile.avatar,
     usageCap: profile.usageCap,
+    ...(description !== undefined ? { description } : {}),
+    ...(replyMode !== undefined ? { replyMode } : {}),
+    ...(dailyCheckIns !== undefined ? { dailyCheckIns } : {}),
     providerInstanceId: selection.instanceId,
     model: selection.model,
     options: selection.options ?? [],
@@ -212,6 +301,9 @@ export async function restoreBotBackup({
         copy.projectId === projectId &&
         copy.rolePrompt === input.rolePrompt &&
         copy.usageCap === input.usageCap &&
+        (description === undefined || copy.description === description) &&
+        (replyMode === undefined || copy.replyMode === replyMode) &&
+        (dailyCheckIns === undefined || copy.dailyCheckIns === dailyCheckIns) &&
         Equal.equals(copy.avatar, input.avatar) &&
         copy.providerInstanceId === input.providerInstanceId &&
         copy.model === input.model &&
@@ -228,22 +320,27 @@ export async function restoreBotBackup({
   verifyProfile(target);
   const initial = await transferInventory(config, id, signal);
   check(!needsProtection || initial.canProtect);
-  const seeds = new Map([
-    ["IDENTITY.md", `# ${input.name}\n\n${input.rolePrompt}\n`],
-    ["MEMORY.md", "# Memory\n"],
-  ]);
-  check(!initial.artifacts.length && initial.files.length === seeds.size);
+  check(
+    !initial.artifacts.length &&
+      isMatterBotFreshMemoryInventory(initial.files.map((file) => file.path)),
+  );
   const verified = new Map<string, MatterBotMemoryFile>();
+  const initialContents = new Map<string, string>();
   for (const file of initial.files) {
+    const content = await readFile(config, id, file, signal);
     check(
-      seeds.has(file.path) && (await readFile(config, id, file, signal)) === seeds.get(file.path),
+      isMatterBotFreshSeedContent(file.path, content, {
+        name: input.name,
+        rolePrompt: input.rolePrompt,
+      }),
     );
     verified.set(file.path, file);
+    initialContents.set(file.path, content);
   }
   await verifyTarget();
   for (const { path, content } of memory) {
     signal.throwIfAborted();
-    if (seeds.get(path) === content) continue;
+    if (initialContents.get(path) === content) continue;
     const file = await matterBotsApi.writeMemory(config, id, {
       path,
       content,
@@ -257,6 +354,7 @@ export async function restoreBotBackup({
 
   if (artifacts.length) await verifyTarget();
   const copies = new Map<string, MatterBotArtifact>();
+  const copyIdsByIndex: string[] = [];
   for (const draft of artifacts) {
     signal.throwIfAborted();
     const created = await matterBotArtifactsApi.create(config, id, draft);
@@ -274,11 +372,59 @@ export async function restoreBotBackup({
     const saved = await matterBotArtifactsApi.read(config, id, created.id, signal, 1);
     check(sameArtifactRevision(created, saved) && saved.content === draft.content);
     copies.set(created.id, created);
+    copyIdsByIndex.push(created.id);
   }
+
+  if (scratchpad.length) {
+    await verifyTarget();
+    for (const item of scratchpad) {
+      signal.throwIfAborted();
+      await matterBotsApi.scratchpadAdd(config, id, {
+        title: item.title,
+        ...(item.notes ? { notes: item.notes } : {}),
+      });
+    }
+    signal.throwIfAborted();
+    const savedScratchpad = await matterBotsApi.scratchpadList(config, id, "open", signal);
+    check(isScratchpadList(savedScratchpad) && sameScratchpadSet(scratchpad, savedScratchpad));
+  }
+
+  const scheduleProject = projectId ?? scratchId;
+  if (routines.length && saveRoutine && scheduleProject) {
+    await verifyTarget();
+    for (const [index, routine] of routines.entries()) {
+      signal.throwIfAborted();
+      const targetArtifactId =
+        routine.artifactIndex !== undefined ? copyIdsByIndex[routine.artifactIndex] : undefined;
+      const prompt =
+        targetArtifactId !== undefined
+          ? routine.prompt.replace(artifactMarker, `Update Matter artifact ${targetArtifactId}.`)
+          : routine.prompt;
+      await saveRoutine({
+        id: ScheduledTaskId.make(`scheduled-task:restore:${id}:${index}`),
+        title: routine.title,
+        prompt,
+        enabled: false,
+        schedule: routine.schedule,
+        botId: id,
+        threadId,
+        projectId: scheduleProject,
+        modelSelection: selection,
+        workspaceStrategy: { type: "root" },
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        creationSource: "web",
+        ...(routine.inChat !== undefined ? { inChat: routine.inChat } : {}),
+        ...(routine.threadMode !== undefined ? { threadMode: routine.threadMode } : {}),
+        ...(routine.sendMode !== undefined ? { sendMode: routine.sendMode } : {}),
+      });
+    }
+  }
+
   signal.throwIfAborted();
   const stored = await transferInventory(config, id, signal);
   check(
-    stored.files.length === memory.length &&
+    stored.files.length === verified.size &&
       stored.files.every((file) => Equal.equals(verified.get(file.path), file)) &&
       sameArtifactCopies(stored, copies),
   );

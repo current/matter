@@ -24,6 +24,7 @@ function finished(
   id: string,
   cancelled?: "voice" | "queued",
   threadId = "thread",
+  unattended?: true,
 ): OrchestrationV2StoredEvent {
   return {
     sequence,
@@ -46,6 +47,7 @@ function finished(
         activeAttemptId: null,
         status: cancelled ? "cancelled" : "completed",
         ...(cancelled === "voice" ? { queueHeld: true, voiceHold: true } : {}),
+        ...(unattended ? { unattended: true } : {}),
         requestedAt: stamp,
         startedAt: cancelled === "queued" ? null : stamp,
         completedAt: stamp,
@@ -72,7 +74,8 @@ it.effect("records completed runs once without sending any follow-up turns", () 
       finished(16, "discussion", undefined, discussion),
       finished(17, "two"),
       finished(18, "continuation", undefined, discussion),
-      ...Array.from({ length: 50 }, (_, i) => finished(19 + i, "normal-" + i)),
+      finished(19, "legacy-unattended", undefined, "thread", true),
+      ...Array.from({ length: 50 }, (_, i) => finished(20 + i, "normal-" + i)),
     ];
     const from: number[] = [],
       sends: string[] = [],
@@ -116,7 +119,7 @@ it.effect("records completed runs once without sending any follow-up turns", () 
     yield* follow;
     expect(takenBack).toEqual([["thread", "run:stranded", false]]);
     yield* follow;
-    expect(from).toEqual([10, 68]);
+    expect(from).toEqual([10, 69]);
     expect(yield* sql`SELECT count(*) AS n FROM matter_bot_finished_runs`).toEqual([{ n: 52 }]);
     expect(sends).toEqual([]);
   }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),

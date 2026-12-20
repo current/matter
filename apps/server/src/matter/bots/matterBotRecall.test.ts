@@ -355,3 +355,95 @@ it.effect(
       expect((yield* readHealth(sql, bot)).turns).toBe(3);
     }).pipe(Effect.provide(deps)),
 );
+
+it.effect(
+  "masks credentials in recall excerpts, indexes shared memory with explicit scope, and enforces optimistic revision checks",
+  () =>
+    Effect.gen(function* () {
+      const { sql, store, bot } = yield* setup;
+      const secret = `ghp_${"Z9y8".repeat(9)}`;
+      const manual = yield* store.readMemory(bot.id, "MEMORY.md");
+      yield* store.writeMemory(bot.id, {
+        path: "MEMORY.md",
+        expectedSha256: manual.file.sha256,
+        content: `Deployment obsidian key ${secret}\n`,
+      });
+      yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
+        VALUES('secret-msg','child','assistant',0,'now','now',${JSON.stringify({ text: `obsidian chat password=topsecret` })})`;
+
+      // Shared memory inventory, optimistic revision check, write, and delete.
+      const sharedFiles = yield* store.listSharedMemory();
+      expect(sharedFiles.map((f) => f.path)).toEqual(["MEMORY.md", "USER.md"]);
+      const sharedMem = yield* store.readSharedMemory("MEMORY.md");
+      expect(sharedMem.file.scope).toBe("shared");
+      expect(sharedMem.file.revision).toBe(1);
+      // Wrong revision conflicts.
+      expect(
+        (yield* Effect.flip(
+          store.writeSharedMemory({
+            path: "MEMORY.md",
+            content: "obsidian shared team cadence\n",
+            expectedSha256: sharedMem.file.sha256,
+            expectedRevision: 99,
+          }),
+        )).reason,
+      ).toBe("conflict");
+      const savedShared = yield* store.writeSharedMemory({
+        path: "MEMORY.md",
+        content: "obsidian shared team cadence\n",
+        expectedSha256: sharedMem.file.sha256,
+        expectedRevision: sharedMem.file.revision!,
+      });
+      expect(savedShared.revision).toBe(2);
+
+      const topic = yield* store.writeSharedMemory({
+        path: "topics/shared-ops.md",
+        content: "shared runbook\n",
+        expectedSha256: null,
+        expectedRevision: null,
+      });
+      yield* store.removeSharedMemory("topics/shared-ops.md", {
+        expectedRevision: topic.revision!,
+        expectedSha256: topic.sha256,
+      });
+      expect((yield* store.listSharedMemory()).map((f) => f.path)).toEqual([
+        "MEMORY.md",
+        "USER.md",
+      ]);
+      // Core shared files cannot be deleted.
+      expect((yield* Effect.flip(store.removeSharedMemory("MEMORY.md"))).reason).toBe(
+        "invalid_path",
+      );
+
+      // Recall returns explicit scopes and masks secrets across memory files and chat snippets.
+      const hits = yield* searchRecall(sql, store, bot, "obsidian", EnvironmentId.make("host"));
+      const personalHit = hits.find((h) => h.scope === "personal");
+      const sharedHit = hits.find((h) => h.scope === "shared");
+      const chatHit = hits.find((h) => h.scope === "chat");
+      expect(personalHit).toMatchObject({
+        scope: "personal",
+        source: "MEMORY.md",
+        snippet: "Deployment obsidian key [REDACTED]",
+      });
+      expect(sharedHit).toMatchObject({
+        scope: "shared",
+        source: "MEMORY.md",
+        snippet: "obsidian shared team cadence",
+      });
+      expect(sharedHit?.link).toContain("scope=shared");
+      expect(chatHit?.snippet).toContain("password=[REDACTED]");
+      expect(JSON.stringify(hits)).not.toContain(secret);
+      expect(JSON.stringify(hits)).not.toContain("topsecret");
+      // Raw credential token is not searchable via FTS.
+      expect(yield* searchRecall(sql, store, bot, secret)).toEqual([]);
+
+      // Forgetting a shared recall hit removes that line from shared memory.
+      yield* forgetRecall(sql, store, bot, {
+        source: sharedHit!.source,
+        part: sharedHit!.part,
+        version: sharedHit!.version,
+        scope: "shared",
+      });
+      expect((yield* store.readSharedMemory("MEMORY.md")).content).toBe("");
+    }).pipe(Effect.provide(deps)),
+);

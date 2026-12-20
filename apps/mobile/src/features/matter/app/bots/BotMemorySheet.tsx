@@ -3,8 +3,10 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  isDeletableSharedMemoryDocument,
   type EnvironmentId,
   type MatterBotMemoryFile,
+  type MatterBotMemoryOwnerScope,
 } from "@t3tools/contracts";
 import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react-native";
@@ -28,6 +30,7 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
 import { BotMemorySearch } from "./BotMemorySearch";
+import { BotSharedMemorySection } from "./BotSharedMemorySection";
 import { useBotRequest } from "./useBotRequest";
 
 type Navigation = ReturnType<typeof useMatterNavigation>;
@@ -100,7 +103,10 @@ export function BotMemorySheet() {
   const entry = useMachineBot(params.environmentId, params.botId);
   const canRead = useEnvironmentScope(entry?.environmentId ?? null, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(entry?.environmentId ?? null, AuthOrchestrationOperateScope);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<{
+    readonly path: string;
+    readonly scope: MatterBotMemoryOwnerScope;
+  } | null>(null);
   if (entry === null) return <MGroupedScreen>{null}</MGroupedScreen>;
   if (open !== null) {
     return (
@@ -109,7 +115,8 @@ export function BotMemorySheet() {
         entry={entry}
         canRead={canRead}
         canEdit={canEdit && canRead}
-        path={open}
+        path={open.path}
+        scope={open.scope}
         onClose={() => setOpen(null)}
       />
     );
@@ -122,7 +129,7 @@ export function BotMemorySheet() {
       canRead={canRead}
       canEdit={canEdit}
       name={entry.bot.name}
-      onOpen={setOpen}
+      onOpen={(path, scope = "personal") => setOpen({ path, scope })}
     />
   );
 }
@@ -134,11 +141,12 @@ function MemoryFileList(props: {
   readonly botId: string;
   readonly canRead: boolean;
   readonly canEdit: boolean;
-  readonly onOpen: (path: string) => void;
+  readonly onOpen: (path: string, scope?: MatterBotMemoryOwnerScope) => void;
 }) {
   const gt = useGT();
   const { navigation } = props;
   const tintFill = useMatterTintFill();
+  const [sharedReloadKey, setSharedReloadKey] = useState(0);
   const files = useBotRequest(
     () => matterBotsActions.memoryList(props.environmentId, props.botId),
     props.canRead,
@@ -190,6 +198,12 @@ function MemoryFileList(props: {
           title={gt`Nothing Remembered Yet`}
           description={gt`${{ name: props.name }} writes down what it learns here as it works.`}
         />
+        <BotSharedMemorySection
+          environmentId={props.environmentId}
+          canRead={props.canRead}
+          reloadKey={sharedReloadKey}
+          onOpen={(path) => props.onOpen(path, "shared")}
+        />
       </MGroupedScreen>
     );
   }
@@ -204,7 +218,10 @@ function MemoryFileList(props: {
           onOpenFile={props.onOpen}
           environmentId={props.environmentId}
           botId={props.botId}
-          refresh={files.reload}
+          refresh={() => {
+            files.reload();
+            setSharedReloadKey((n) => n + 1);
+          }}
         />
       ) : null}
       {recent.length > 0 ? (
@@ -215,7 +232,7 @@ function MemoryFileList(props: {
               file={file}
               environmentId={props.environmentId}
               botId={props.botId}
-              onOpen={props.onOpen}
+              onOpen={(path) => props.onOpen(path, "personal")}
             />
           ))}
         </MSection>
@@ -233,11 +250,17 @@ function MemoryFileList(props: {
                 minute: "2-digit",
               })}
               icon={{ name: "doc.text.fill", tile: MatterColors.gray }}
-              onPress={() => props.onOpen(file.path)}
+              onPress={() => props.onOpen(file.path, "personal")}
             />
           ))}
         </MSection>
       ) : null}
+      <BotSharedMemorySection
+        environmentId={props.environmentId}
+        canRead={props.canRead}
+        reloadKey={sharedReloadKey}
+        onOpen={(path) => props.onOpen(path, "shared")}
+      />
     </MGroupedScreen>
   );
 }
@@ -248,27 +271,43 @@ function MemoryFileEditor(props: {
   readonly canRead: boolean;
   readonly canEdit: boolean;
   readonly path: string;
+  readonly scope: MatterBotMemoryOwnerScope;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const tint = useMatterTint();
   const tintFill = useMatterTintFill();
-  const { navigation, entry, path } = props;
+  const { navigation, entry, path, scope } = props;
+  const isShared = scope === "shared";
   const file = useBotRequest(
-    () => matterBotsActions.memoryRead(entry.environmentId, entry.bot.id, path),
+    () =>
+      isShared
+        ? matterBotsActions.sharedMemoryRead(entry.environmentId, path)
+        : matterBotsActions.memoryRead(entry.environmentId, entry.bot.id, path),
     props.canRead,
-    `${entry.environmentId}:${entry.bot.id}:${path}`,
+    `${entry.environmentId}:${isShared ? "shared" : entry.bot.id}:${path}`,
   );
   // The version this draft edits: the one read, then each one saved.
-  const [base, setBase] = useState<{ readonly sha256: string; readonly content: string } | null>(
-    null,
-  );
+  const [base, setBase] = useState<{
+    readonly sha256: string;
+    readonly revision: number | null;
+    readonly content: string;
+  } | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const loaded =
-    base ?? (file.value ? { sha256: file.value.file.sha256, content: file.value.content } : null);
+    base ??
+    (file.value
+      ? {
+          sha256: file.value.file.sha256,
+          revision: file.value.file.revision ?? null,
+          content: file.value.content,
+        }
+      : null);
   const text = draft ?? loaded?.content ?? "";
   const dirty = loaded !== null && draft !== null && draft !== loaded.content;
+  const canDelete =
+    isShared && props.canEdit && loaded !== null && isDeletableSharedMemoryDocument(path);
 
   const reloadTheirs = () => {
     setBase(null);
@@ -278,36 +317,70 @@ function MemoryFileEditor(props: {
   const save = useStableCallback(() => {
     if (!props.canEdit || !dirty || loaded === null || saving) return;
     setSaving(true);
-    matterBotsActions
-      .memoryWrite(entry.environmentId, entry.bot.id, {
-        path,
-        content: text,
-        expectedSha256: loaded.sha256,
-      })
-      .then(
-        (saved) => {
-          setSaving(false);
-          setBase({ sha256: saved.sha256, content: text });
-          setDraft(null);
-          successHaptic();
-        },
-        (error: unknown) => {
-          setSaving(false);
-          errorHaptic();
-          if (isMemoryConflict(error)) {
-            Dialog.confirm({
-              title: gt`Changed Since You Opened It`,
-              message: gt`A newer version of this file was saved. Your edits are still here.`,
-              cancelText: gt`Keep My Edits`,
-              confirmText: gt`Load Newer Version`,
-              destructive: true,
-              onConfirm: reloadTheirs,
-            });
-            return;
-          }
-          Dialog.alert(gt`Couldn’t Save the File`, describeBotError(error, gt));
-        },
-      );
+    const payload = {
+      path,
+      content: text,
+      expectedSha256: loaded.sha256,
+      ...(loaded.revision !== null ? { expectedRevision: loaded.revision } : {}),
+      scope,
+    };
+    (isShared
+      ? matterBotsActions.sharedMemoryWrite(entry.environmentId, payload)
+      : matterBotsActions.memoryWrite(entry.environmentId, entry.bot.id, payload)
+    ).then(
+      (saved) => {
+        setSaving(false);
+        setBase({ sha256: saved.sha256, revision: saved.revision ?? null, content: text });
+        setDraft(null);
+        successHaptic();
+      },
+      (error: unknown) => {
+        setSaving(false);
+        errorHaptic();
+        if (isMemoryConflict(error)) {
+          Dialog.confirm({
+            title: gt`Changed Since You Opened It`,
+            message: gt`A newer version of this file was saved. Your edits are still here.`,
+            cancelText: gt`Keep My Edits`,
+            confirmText: gt`Load Newer Version`,
+            destructive: true,
+            onConfirm: reloadTheirs,
+          });
+          return;
+        }
+        Dialog.alert(gt`Couldn’t Save the File`, describeBotError(error, gt));
+      },
+    );
+  });
+  const remove = useStableCallback(() => {
+    if (!canDelete || loaded === null || saving) return;
+    Dialog.confirm({
+      title: gt`Delete Shared File?`,
+      message: path,
+      cancelText: gt`Cancel`,
+      confirmText: gt`Delete`,
+      destructive: true,
+      onConfirm: () => {
+        setSaving(true);
+        matterBotsActions
+          .sharedMemoryDelete(entry.environmentId, path, {
+            ...(loaded.revision !== null ? { expectedRevision: loaded.revision } : {}),
+            expectedSha256: loaded.sha256,
+          })
+          .then(
+            () => {
+              setSaving(false);
+              successHaptic();
+              props.onClose();
+            },
+            (error: unknown) => {
+              setSaving(false);
+              errorHaptic();
+              Dialog.alert(gt`Couldn’t Delete the File`, describeBotError(error, gt));
+            },
+          );
+      },
+    });
   });
   const close = useStableCallback((onClose: () => void) => {
     if (saving) return;
@@ -325,7 +398,7 @@ function MemoryFileEditor(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Back and Save are native bar items
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: path,
+      title: isShared ? gt`Shared · ${{ path }}` : path,
       unstable_headerLeftItems: (): NativeStackHeaderItem[] => [
         {
           type: "button",
@@ -335,21 +408,44 @@ function MemoryFileEditor(props: {
           onPress: () => close(props.onClose),
         },
       ],
-      unstable_headerRightItems: (): NativeStackHeaderItem[] =>
-        props.canEdit
-          ? [
-              {
-                type: "button",
-                label: gt({ context: "save a memory file" })`Save`,
-                variant: dirty ? "done" : "plain",
-                tintColor: dirty ? tintFill : undefined,
-                disabled: !dirty || saving,
-                onPress: () => save(),
-              },
-            ]
-          : [],
+      unstable_headerRightItems: (): NativeStackHeaderItem[] => {
+        if (!props.canEdit) return [];
+        const items: NativeStackHeaderItem[] = [];
+        if (canDelete) {
+          items.push({
+            type: "button",
+            label: gt`Delete`,
+            icon: { type: "sfSymbol", name: "trash" },
+            disabled: saving,
+            onPress: () => remove(),
+          });
+        }
+        items.push({
+          type: "button",
+          label: gt({ context: "save a memory file" })`Save`,
+          variant: dirty ? "done" : "plain",
+          tintColor: dirty ? tintFill : undefined,
+          disabled: !dirty || saving,
+          onPress: () => save(),
+        });
+        return items;
+      },
     });
-  }, [navigation, gt, path, dirty, saving, save, close, tintFill, props.canEdit, props.onClose]);
+  }, [
+    navigation,
+    gt,
+    path,
+    isShared,
+    dirty,
+    saving,
+    save,
+    remove,
+    canDelete,
+    close,
+    tintFill,
+    props.canEdit,
+    props.onClose,
+  ]);
 
   if (!props.canRead || (file.error !== null && loaded === null)) {
     return (

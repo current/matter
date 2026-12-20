@@ -25,6 +25,8 @@ export function memoryFileTitle(
   if (path.startsWith("message/")) return gt`Chat message`;
   if (path === "MEMORY.md") return gt({ context: "a bot's main memory file" })`Long-term memory`;
   if (path === "IDENTITY.md") return gt({ context: "a bot's role file" })`Identity`;
+  if (path === "USER.md") return gt({ context: "a bot's user notes file" })`About you`;
+  if (path === "ARCHIVE.md") return gt({ context: "a bot's archived memory file" })`Archive`;
   const day = /^journal\/(\d{4})-(\d{2})-(\d{2})\.md$/.exec(path);
   if (day) {
     const date = new Intl.DateTimeFormat(undefined, {

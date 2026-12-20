@@ -16,6 +16,63 @@ import { ProviderOptionSelections } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 export type MatterBotMemoryScope = "bot" | "shared";
+export const MatterBotMemoryOwnerScope = Schema.Literals(["personal", "shared"]);
+export type MatterBotMemoryOwnerScope = typeof MatterBotMemoryOwnerScope.Type;
+
+export const MATTER_BOT_MEMORY_PATH_PATTERN =
+  /^(?:IDENTITY\.md|USER\.md|ARCHIVE\.md|MEMORY\.md|(?:topics|playbooks)\/[\w-][\w.-]{0,120}\.md|journal\/\d{4}-\d{2}-\d{2}\.md)$/;
+
+export const MATTER_BOT_SHARED_MEMORY_PATH_PATTERN =
+  /^(?:MEMORY\.md|USER\.md|ARCHIVE\.md|(?:topics|playbooks)\/[\w-][\w.-]{0,120}\.md)$/;
+
+export const MATTER_BOT_SQLITE_SEED_PATHS = ["MEMORY.md", "USER.md"] as const;
+const MATTER_BOT_FRESH_MEMORY_PATHS = ["IDENTITY.md", "MEMORY.md", "USER.md"] as const;
+
+export function isDeletableSharedMemoryDocument(path: string): boolean {
+  return (
+    MATTER_BOT_SHARED_MEMORY_PATH_PATTERN.test(path) &&
+    path !== "MEMORY.md" &&
+    path !== "USER.md" &&
+    path !== "ARCHIVE.md"
+  );
+}
+
+export function matterBotIdentitySeed(name: string, rolePrompt: string): string {
+  return `# ${name}\n\n${rolePrompt}\n`;
+}
+
+/**
+ * Recognized untouched default contents for a freshly staged bot's initial memory files.
+ * Covers legacy 2-file disk inventories and SQLite-backed 3-file inventories while rejecting edits.
+ */
+function matterBotFreshSeedContents(
+  path: string,
+  profile: { readonly name: string; readonly rolePrompt: string },
+): readonly string[] | null {
+  if (path === "IDENTITY.md") return [matterBotIdentitySeed(profile.name, profile.rolePrompt)];
+  if (path === "MEMORY.md") return ["# Memory\n", ""];
+  if (path === "USER.md") return [""];
+  return null;
+}
+
+export function isMatterBotFreshSeedContent(
+  path: string,
+  content: string,
+  profile: { readonly name: string; readonly rolePrompt: string },
+): boolean {
+  const allowed = matterBotFreshSeedContents(path, profile);
+  return allowed !== null && allowed.includes(content);
+}
+
+export function isMatterBotFreshMemoryInventory(paths: readonly string[]): boolean {
+  const seen = new Set(paths);
+  if (seen.size !== paths.length) return false;
+  if (!seen.has("IDENTITY.md") || !seen.has("MEMORY.md")) return false;
+  for (const path of seen) {
+    if (!(MATTER_BOT_FRESH_MEMORY_PATHS as readonly string[]).includes(path)) return false;
+  }
+  return true;
+}
 const fact = { content: TrimmedNonEmptyString, until: Schema.optionalKey(Schema.String) };
 export const MatterBotRememberOperation = Schema.Union([
   Schema.Struct({ action: Schema.Literal("add"), ...fact }),
@@ -378,17 +435,25 @@ export const MatterBotScratchpadItem = Schema.Struct({
   updatedAt: IsoDateTime,
 });
 export type MatterBotScratchpadItem = typeof MatterBotScratchpadItem.Type;
+export const MatterBotScratchpadCreateRequest = Schema.Struct({
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(300)),
+  notes: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4000))),
+});
+export type MatterBotScratchpadCreateRequest = typeof MatterBotScratchpadCreateRequest.Type;
 export const MatterBotMemoryFile = Schema.Struct({
   path: Schema.String,
   sha256: Schema.String,
   bytes: Schema.Int,
   updatedAt: Schema.String,
+  scope: Schema.optionalKey(MatterBotMemoryOwnerScope),
+  revision: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 });
 export type MatterBotMemoryFile = typeof MatterBotMemoryFile.Type;
 export const MatterBotForgetRequest = Schema.Struct({
   source: TrimmedNonEmptyString,
   part: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   version: Schema.String,
+  scope: Schema.optionalKey(Schema.Literals(["personal", "shared", "chat"])),
 });
 export type MatterBotForgetRequest = typeof MatterBotForgetRequest.Type;
 export const MatterBotRecallHit = Schema.Struct({
@@ -401,6 +466,10 @@ export const MatterBotMemoryWriteRequest = Schema.Struct({
   path: TrimmedNonEmptyString,
   content: Schema.String.check(Schema.isMaxLength(262144)),
   expectedSha256: Schema.NullOr(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
+  expectedRevision: Schema.optionalKey(
+    Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  ),
+  scope: Schema.optionalKey(MatterBotMemoryOwnerScope),
 });
 export type MatterBotMemoryWriteRequest = typeof MatterBotMemoryWriteRequest.Type;
 export const MatterBotMessageRequest = Schema.Struct({

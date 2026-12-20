@@ -1,4 +1,5 @@
 import { byteLength } from "./memoryBudget.ts";
+import { maskMemoryCredentials } from "./credentials.ts";
 import type { MemoryPromptDocument } from "./memoryPrompt.ts";
 import { withoutStamp } from "./memoryExpiry.ts";
 
@@ -40,9 +41,16 @@ function rankedMatches<T extends { fact: string }>(rows: T[], query: string) {
     .sort((a, b) => b.score - a.score || b.index - a.index);
 }
 
-export function searchMemoryNotes(documents: readonly MemoryPromptDocument[], query: string) {
+export function searchMemoryNotes(
+  documents: readonly MemoryPromptDocument[],
+  query: string,
+  hide: (content: string) => string = maskMemoryCredentials,
+) {
   const rows = documents.flatMap(({ scope, path, content }) =>
-    content.split("\n").map((line) => ({ scope, path, fact: withoutStamp(line), line })),
+    hide(content)
+      .split("\n")
+      .filter((line) => line.trim())
+      .map((line) => ({ scope, path: hide(path), fact: withoutStamp(line), line })),
   );
   return rankedMatches(rows, query)
     .filter((hit) => hit.score > 0)

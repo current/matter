@@ -542,11 +542,16 @@ export const matterBotsActions = {
       method: "GET",
       path: botPath(id) + "/recall?q=" + encodeURIComponent(query),
     }).then((r) => r.hits),
-  forget: (env: EnvironmentId, id: string, { source, part, version }: MatterBotRecallHit) =>
+  forget: (env: EnvironmentId, id: string, { source, part, version, scope }: MatterBotRecallHit) =>
     send(env, {
       method: "POST",
       path: botPath(id) + "/recall/forget",
-      body: { source, part, version },
+      body: {
+        source,
+        part,
+        version,
+        ...(scope === "personal" || scope === "shared" ? { scope } : {}),
+      },
     }),
   memoryList: (environmentId: EnvironmentId, id: string) =>
     send<{ files: ReadonlyArray<MatterBotMemoryFile> }>(environmentId, {
@@ -564,6 +569,37 @@ export const matterBotsActions = {
       path: `${botPath(id)}/memory`,
       body: input,
     }).then((reply) => reply.file),
+  sharedMemoryList: (environmentId: EnvironmentId) =>
+    send<{ files: ReadonlyArray<MatterBotMemoryFile> }>(environmentId, {
+      method: "GET",
+      path: `${BOTS_PATH}/shared-memory`,
+    }).then((reply) => reply.files),
+  sharedMemoryRead: (environmentId: EnvironmentId, path: string) =>
+    send<{ file: MatterBotMemoryFile; content: string }>(environmentId, {
+      method: "GET",
+      path: `${BOTS_PATH}/shared-memory?path=${encodeURIComponent(path)}`,
+    }),
+  sharedMemoryWrite: (environmentId: EnvironmentId, input: MatterBotMemoryWriteRequest) =>
+    send<{ file: MatterBotMemoryFile }>(environmentId, {
+      method: "PUT",
+      path: `${BOTS_PATH}/shared-memory`,
+      body: input,
+    }).then((reply) => reply.file),
+  sharedMemoryDelete: (
+    environmentId: EnvironmentId,
+    path: string,
+    expected?: { expectedRevision?: number; expectedSha256?: string },
+  ) => {
+    const params = new URLSearchParams({ path });
+    if (expected?.expectedRevision !== undefined)
+      params.set("expectedRevision", String(expected.expectedRevision));
+    if (expected?.expectedSha256 !== undefined)
+      params.set("expectedSha256", expected.expectedSha256);
+    return send<{ ok: true }>(environmentId, {
+      method: "DELETE",
+      path: `${BOTS_PATH}/shared-memory?${params.toString()}`,
+    });
+  },
   /** What the bot's template carries; the app adds starters before sharing the file. */
   template: (environmentId: EnvironmentId, id: string) =>
     send<unknown>(environmentId, { method: "GET", path: `${botPath(id)}/template` }).then(

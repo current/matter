@@ -1,8 +1,8 @@
 import type {
   EnvironmentId,
   MatterBot,
-  MatterBotRecallHit,
   MatterBotForgetRequest,
+  MatterBotRecallHit,
 } from "@t3tools/contracts";
 import { MATTER_ROOM_THREAD_PREFIX, ThreadId } from "@t3tools/contracts";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
@@ -10,6 +10,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { MatterBotError, type MatterBotStore } from "./MatterBotStore.ts";
+import { maskMemoryCredentials } from "./memory/credentials.ts";
 
 export const ownedThreads = (sql: SqlClient.SqlClient, main: string | null) =>
   sql`SELECT thread_id FROM orchestration_v2_projection_threads WHERE deleted_at IS NULL AND
@@ -36,28 +37,36 @@ export const createRecallTables = Effect.fn("MatterBotRecall.createTables")(func
 const discussionThreads = `${MATTER_ROOM_THREAD_PREFIX}*`;
 
 /** The memory editor at a file's line (`part` is 0-based). */
-const memoryLineLink = (botId: string, path: string, part: number, environmentId?: EnvironmentId) =>
-  `/bots/matter/${encodeURIComponent(botId)}?tab=memory&file=${encodeURIComponent(path)}&line=${part + 1}${environmentId ? "&environmentId=" + encodeURIComponent(environmentId) : ""}`;
+const memoryLineLink = (
+  botId: string,
+  path: string,
+  part: number,
+  environmentId?: EnvironmentId,
+  shared = false,
+) =>
+  `/bots/matter/${encodeURIComponent(botId)}?tab=memory${shared ? "&scope=shared" : ""}&file=${encodeURIComponent(path)}&line=${part + 1}${environmentId ? "&environmentId=" + encodeURIComponent(environmentId) : ""}`;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
-const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
+
+const refreshFiles = Effect.fn("MatterBotRecall.refreshFiles")(function* (
   sql: SqlClient.SqlClient,
-  store: MatterBotStore["Service"],
-  bot: MatterBot,
+  owner: string,
+  files: ReadonlyArray<{ readonly path: string; readonly version: string }>,
+  readContent: (path: string) => Effect.Effect<string, MatterBotError>,
 ) {
-  const files = yield* store.memoryVersions(bot.id);
   const previous = yield* sql<{
     source: string;
     version: string;
-  }>`SELECT source,version FROM matter_bot_sources WHERE bot=${bot.id} AND thread IS NULL`;
+  }>`SELECT source,version FROM matter_bot_sources WHERE bot=${owner} AND thread IS NULL`;
   const versions = new Map(previous.map((row) => [row.source, row.version]));
   for (const { path, version } of files) {
     if (versions.get(path) !== version) {
-      const { content } = yield* store.readMemory(bot.id, path);
-      yield* sql`DELETE FROM matter_bot_sources WHERE bot=${bot.id} AND source=${path}`;
+      // Mask credentials on whole document before splitting lines so FTS never indexes or reveals secrets.
+      const masked = maskMemoryCredentials(yield* readContent(path));
+      yield* sql`DELETE FROM matter_bot_sources WHERE bot=${owner} AND source=${path}`;
       const [source] = yield* sql<{
         id: number;
-      }>`INSERT INTO matter_bot_sources(bot,source,version) VALUES(${bot.id},${path},${version}) RETURNING id`;
-      const lines = content.split("\n");
+      }>`INSERT INTO matter_bot_sources(bot,source,version) VALUES(${owner},${path},${version}) RETURNING id`;
+      const lines = masked.split("\n");
       const rows = lines.flatMap((text, part) =>
         text.trim() ? [{ source_id: source!.id, part, text }] : [],
       );
@@ -67,7 +76,20 @@ const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
     versions.delete(path);
   }
   for (const path of versions.keys())
-    yield* sql`DELETE FROM matter_bot_sources WHERE bot=${bot.id} AND source=${path}`;
+    yield* sql`DELETE FROM matter_bot_sources WHERE bot=${owner} AND source=${path}`;
+});
+
+const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
+  sql: SqlClient.SqlClient,
+  store: MatterBotStore["Service"],
+  bot: MatterBot,
+) {
+  yield* refreshFiles(sql, bot.id, yield* store.memoryVersions(bot.id), (path) =>
+    store.readMemory(bot.id, path).pipe(Effect.map((result) => result.content)),
+  );
+  yield* refreshFiles(sql, "", yield* store.sharedMemoryVersions(), (path) =>
+    store.readSharedMemory(path).pipe(Effect.map((result) => result.content)),
+  );
   // Health covers the entire family. Personal recall excludes even malformed or archived discussions.
   const family = sql`${ownedThreads(sql, bot.mainThreadId)} AND thread_id NOT GLOB ${discussionThreads}`;
   // A message may be edited, removed or moved outside this family during projection recovery.
@@ -127,31 +149,38 @@ export const searchRecall = Effect.fn("MatterBotRecall.search")(function* (
       Effect.gen(function* () {
         yield* refresh(sql, store, bot);
         const rows = yield* sql<{
+          bot: string;
           source: string;
           part: number;
           version: string;
           thread: string | null;
           snippet: string;
         }>`
-      SELECT s.source,p.part,s.version,s.thread,substr(snippet(matter_bot_recall,0,'','','…',24),1,480) AS snippet
+      SELECT s.bot,s.source,p.part,s.version,s.thread,substr(snippet(matter_bot_recall,0,'','','…',24),1,480) AS snippet
       FROM matter_bot_recall JOIN matter_bot_passages p ON p.id=matter_bot_recall.rowid
       JOIN matter_bot_sources s ON s.id=p.source_id
-      WHERE matter_bot_recall MATCH ${match} AND s.bot=${bot.id} AND s.forgotten=0 AND s.source!=${"message/" + (excludeMessage ?? "")}
+      WHERE matter_bot_recall MATCH ${match} AND (s.bot=${bot.id} OR (s.bot='' AND s.thread IS NULL)) AND s.forgotten=0 AND s.source!=${"message/" + (excludeMessage ?? "")}
       AND (s.thread IS NULL OR s.thread NOT GLOB ${discussionThreads})
       -- Only chat versions are timestamps. Journals carry the date in their path and append new lines.
       ORDER BY rank,
         CASE WHEN s.thread IS NOT NULL THEN s.version
              WHEN s.source GLOB 'journal/*' THEN substr(s.source,9,10) END DESC NULLS FIRST,
+        CASE WHEN s.bot='' THEN 1 ELSE 0 END,
         s.source, CASE WHEN s.source GLOB 'journal/*' THEN -p.part ELSE p.part END
       LIMIT 8`;
-        return rows.map(({ thread, ...row }): MatterBotRecallHit => ({
-          ...row,
-          link: thread
-            ? environmentId
-              ? hostedThreadLink({ environmentId, threadId: ThreadId.make(thread) })
-              : thread
-            : memoryLineLink(bot.id, row.source, row.part, environmentId),
-        }));
+        return rows.map(({ bot: owner, thread, snippet, ...row }): MatterBotRecallHit => {
+          const shared = thread === null && owner === "";
+          return {
+            ...row,
+            scope: thread ? "chat" : shared ? "shared" : "personal",
+            snippet: maskMemoryCredentials(snippet),
+            link: thread
+              ? environmentId
+                ? hostedThreadLink({ environmentId, threadId: ThreadId.make(thread) })
+                : thread
+              : memoryLineLink(bot.id, row.source, row.part, environmentId, shared),
+          };
+        });
       }),
     )
     .pipe(Effect.mapError(storage));
@@ -163,6 +192,8 @@ export const forgetRecall = Effect.fn("MatterBotRecall.forget")(function* (
   bot: MatterBot,
   hit: MatterBotForgetRequest,
 ) {
+  const shared = hit.scope === "shared";
+  const owner = shared ? "" : bot.id;
   return yield* sql
     .withTransaction(
       Effect.gen(function* () {
@@ -172,22 +203,34 @@ export const forgetRecall = Effect.fn("MatterBotRecall.forget")(function* (
           thread: string | null;
           text: string;
         }>`SELECT s.id,s.thread,p.text FROM matter_bot_sources s
-      JOIN matter_bot_passages p ON p.source_id=s.id WHERE s.bot=${bot.id} AND s.source=${hit.source} AND s.version=${hit.version} AND p.part=${hit.part}`;
+      JOIN matter_bot_passages p ON p.source_id=s.id WHERE s.bot=${owner} AND s.source=${hit.source} AND s.version=${hit.version} AND p.part=${hit.part}`;
         if (!row) return yield* new MatterBotError({ reason: "conflict" });
         if (row.thread !== null) {
           yield* sql`UPDATE matter_bot_sources SET forgotten=1 WHERE id=${row.id}`;
           yield* sql`DELETE FROM matter_bot_passages WHERE source_id=${row.id}`;
         } else {
-          const { file, content } = yield* store.readMemory(bot.id, hit.source);
+          const { file, content } = shared
+            ? yield* store.readSharedMemory(hit.source)
+            : yield* store.readMemory(bot.id, hit.source);
           const lines = content.split("\n");
-          if (lines[hit.part] !== row.text)
+          const maskedLines = maskMemoryCredentials(content).split("\n");
+          if (lines[hit.part] !== row.text && maskedLines[hit.part] !== row.text)
             return yield* new MatterBotError({ reason: "conflict" });
           lines.splice(hit.part, 1);
-          yield* store.writeMemory(bot.id, {
-            path: hit.source,
-            expectedSha256: file.sha256,
-            content: lines.join("\n"),
-          });
+          const next = lines.join("\n");
+          if (shared) {
+            yield* store.writeSharedMemory({
+              path: hit.source,
+              expectedSha256: file.sha256,
+              content: next,
+            });
+          } else {
+            yield* store.writeMemory(bot.id, {
+              path: hit.source,
+              expectedSha256: file.sha256,
+              content: next,
+            });
+          }
           yield* sql`DELETE FROM matter_bot_sources WHERE id=${row.id}`;
         }
       }),
@@ -227,13 +270,14 @@ export const forgetLine = Effect.fn("MatterBotRecall.forgetLine")(function* (
         );
   if (item.path.startsWith("message/")) return yield* exact;
   if ((yield* exact) === "forgotten") return "forgotten" as const;
+  const maskedLine = maskMemoryCredentials(item.line);
   const [row] = yield* sql
     .withTransaction(
       Effect.gen(function* () {
         yield* refresh(sql, store, bot);
         return yield* sql<{ version: string; part: number }>`SELECT s.version,p.part
           FROM matter_bot_sources s JOIN matter_bot_passages p ON p.source_id=s.id
-          WHERE s.bot=${bot.id} AND s.source=${item.path} AND s.thread IS NULL AND p.text=${item.line}
+          WHERE s.bot=${bot.id} AND s.source=${item.path} AND s.thread IS NULL AND (p.text=${item.line} OR p.text=${maskedLine})
           ORDER BY abs(p.part-${item.part}) LIMIT 1`;
       }),
     )

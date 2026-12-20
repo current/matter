@@ -82,7 +82,7 @@ it("rejects non-portable fields at every level and invalid profile data", async 
   const withGrants = { ...archive, profile: { ...profile, grants: {} } };
   await expect(sealBotArchive(withGrants, password)).rejects.toThrow();
   for (const value of [
-    { version: 2 },
+    { version: 3 },
     { createdAt: "2026-02-30T00:00:00.000Z" },
     { projectRequired: "false" },
     { credentials: {} },
@@ -90,7 +90,7 @@ it("rejects non-portable fields at every level and invalid profile data", async 
     { profile: { ...profile, name: " " } },
     { profile: { ...profile, rolePrompt: "x".repeat(8001) } },
     { profile: { ...profile, avatar: { kind: "image", assetId: "https://example.test" } } },
-    { profile: { ...profile, avatar: { ...profile.avatar, shape: 8 } } },
+    { profile: { ...profile, avatar: { ...profile.avatar, shape: 28 } } },
     { profile: { ...profile, avatar: { ...profile.avatar, url: "https://example.test" } } },
     { memory: [...notes, { path: "topics/a.md", content: "", sha256: "" }] },
     { artifacts: [{ ...doc, id: "existing" }] },
@@ -135,4 +135,49 @@ it("applies the artifact count, UTF-8 byte limit and storage text rules", () => 
   ]) {
     expect(() => validateBotArchive({ ...archive, artifacts })).toThrow();
   }
+});
+
+it("accepts version 2 archives with USER.md, ARCHIVE.md, profile behavior state, scratchpad, and routines", async () => {
+  const v2: BotArchive = {
+    version: 2,
+    createdAt: "2026-12-12T00:00:00.000Z",
+    projectRequired: false,
+    profile: {
+      ...archive.profile,
+      description: "Tracks release status",
+      replyMode: "messages",
+      dailyCheckIns: true,
+    },
+    memory: [
+      ...notes,
+      { path: "USER.md", content: "Prefer terse updates\n" },
+      { path: "ARCHIVE.md", content: "Old sprint note (saved 2026-01-01, ends 2026-01-05)\n" },
+    ],
+    artifacts: [doc],
+    scratchpad: [{ title: "Verify deploy", notes: "Check logs after rollout" }],
+    routines: [
+      {
+        title: "Daily digest",
+        prompt: "Summarize open items",
+        schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [1, 2, 3, 4, 5] },
+        inChat: true,
+        threadMode: "continue",
+        sendMode: "queue",
+        artifactIndex: 0,
+      },
+    ],
+  };
+  const sealed = await sealBotArchive(v2, password);
+  expect(await openBotArchive(sealed, password)).toEqual(v2);
+  // Reject out-of-range artifact index, sub-minute interval, and non-portable fields in v2.
+  expect(() =>
+    validateBotArchive({ ...v2, routines: [{ ...v2.routines![0]!, artifactIndex: 1 }] }),
+  ).toThrow();
+  expect(() =>
+    validateBotArchive({
+      ...v2,
+      routines: [{ ...v2.routines![0]!, schedule: { type: "interval", everyMs: 1000 } }],
+    }),
+  ).toThrow();
+  expect(() => validateBotArchive({ ...v2, profile: { ...v2.profile, grants: {} } })).toThrow();
 });

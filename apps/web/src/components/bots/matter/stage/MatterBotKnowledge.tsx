@@ -1,5 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
-import type { MatterBotMemoryFile, MatterBotRecallHit } from "@t3tools/contracts";
+import type {
+  MatterBotMemoryFile,
+  MatterBotMemoryOwnerScope,
+  MatterBotRecallHit,
+} from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -10,6 +14,7 @@ import {
   MessageSquareIcon,
   ScrollTextIcon,
   SearchIcon,
+  UsersIcon,
   XIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -24,6 +29,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "../../../ui/input-
 import { Spinner } from "../../../ui/spinner";
 import { memoryFileTitle, memoryLineText } from "../matterBotMemoryLines.logic";
 import {
+  isMatterBotRouteMissing,
   matterBotErrorMessage,
   matterBotsApi,
   useMatterBotsQuery,
@@ -45,6 +51,7 @@ function KnowledgeFile({
   config,
   botId,
   file,
+  scope = "personal",
   title,
   icon,
   onOpen,
@@ -52,14 +59,18 @@ function KnowledgeFile({
   readonly config: MatterApiConfig;
   readonly botId: string;
   readonly file: MatterBotMemoryFile;
+  readonly scope?: MatterBotMemoryOwnerScope;
   readonly title: string;
   readonly icon: React.ReactNode;
   readonly onOpen: (path: string) => void;
 }) {
   const messages = useMessages();
   const read = useMatterBotsQuery(
-    file.bytes > 0 && file.bytes <= 64 * 1024 ? file.sha256 : null,
-    () => matterBotsApi.readMemory(config, botId, file.path),
+    file.bytes > 0 && file.bytes <= 64 * 1024 ? `${scope}:${file.sha256}` : null,
+    () =>
+      scope === "shared"
+        ? matterBotsApi.readSharedMemory(config, file.path)
+        : matterBotsApi.readMemory(config, botId, file.path),
   );
   const excerpt = read.data?.file.sha256 === file.sha256 ? firstLine(read.data.content) : "";
   const updated = formatRelativeTimeLabel(file.updatedAt, undefined, messages);
@@ -124,13 +135,19 @@ export function MatterBotKnowledge({
   readonly config: MatterApiConfig;
   readonly botId: string;
   /** Opens the memory editor; `line` is 1-based. */
-  readonly onOpen: (path: string, line?: number) => void;
+  readonly onOpen: (path: string, line?: number, scope?: MatterBotMemoryOwnerScope) => void;
 }) {
   const gt = useGT();
   const openThread = useOpenThreadPage();
   const revision = useMatterBotsRevision();
   const files = useMatterBotsQuery(`${botId}:${revision}`, () =>
     matterBotsApi.memoryFiles(config, botId),
+  );
+  const sharedFiles = useMatterBotsQuery(`shared:${revision}`, () =>
+    matterBotsApi.sharedMemoryFiles(config).catch((error: unknown) => {
+      if (isMatterBotRouteMissing(error)) return [];
+      throw error;
+    }),
   );
   const [draft, setDraft] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -139,6 +156,7 @@ export function MatterBotKnowledge({
     matterBotsApi.recall(config, botId, query),
   );
   const list = files.data ?? [];
+  const sharedList = (sharedFiles.data ?? []).filter((file) => file.path !== "ARCHIVE.md");
   const byPrefix = (prefix: string) =>
     list
       .filter((file) => file.path.startsWith(prefix))
@@ -152,7 +170,8 @@ export function MatterBotKnowledge({
     field.current?.focus();
   };
   const openHit = (hit: MatterBotRecallHit) => {
-    if (!hit.source.startsWith("message/")) return onOpen(hit.source, hit.part + 1);
+    if (!hit.source.startsWith("message/"))
+      return onOpen(hit.source, hit.part + 1, hit.scope === "shared" ? "shared" : "personal");
     const thread = parseThreadLinkHref(hit.link);
     if (thread?.environmentId)
       openThread({ environmentId: thread.environmentId, threadId: thread.threadId });
@@ -160,15 +179,21 @@ export function MatterBotKnowledge({
   const searching = draft.trim() !== "";
   const pending = query !== draft.trim() || hits.loading;
   const results = searching && !pending && !hits.error ? (hits.data ?? []) : null;
-  const row = (file: MatterBotMemoryFile, title: string, icon: React.ReactNode) => (
+  const row = (
+    file: MatterBotMemoryFile,
+    title: string,
+    icon: React.ReactNode,
+    scope: MatterBotMemoryOwnerScope = "personal",
+  ) => (
     <KnowledgeFile
-      key={file.path}
+      key={`${scope}:${file.path}`}
       config={config}
       botId={botId}
       file={file}
+      scope={scope}
       title={title}
       icon={icon}
-      onOpen={(path) => onOpen(path)}
+      onOpen={(path) => onOpen(path, undefined, scope)}
     />
   );
 
@@ -232,7 +257,7 @@ export function MatterBotKnowledge({
           {results?.length ? (
             <ul aria-label={gt`Search results`} className="px-2 pt-2">
               {results.map((hit) => (
-                <li key={`${hit.source}:${hit.part}`}>
+                <li key={`${hit.scope ?? "personal"}:${hit.source}:${hit.part}`}>
                   <button
                     type="button"
                     className="mk-row flex w-full min-w-0 items-center text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
@@ -242,14 +267,26 @@ export function MatterBotKnowledge({
                       aria-hidden
                       className="grid size-9 shrink-0 place-items-center rounded-lg bg-current/10 text-(--mk-accent) [&_svg]:size-5"
                     >
-                      {hit.source.startsWith("message/") ? <MessageSquareIcon /> : <FileTextIcon />}
+                      {hit.source.startsWith("message/") ? (
+                        <MessageSquareIcon />
+                      ) : hit.scope === "shared" ? (
+                        <UsersIcon />
+                      ) : (
+                        <FileTextIcon />
+                      )}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5 ps-1">
                       <span className="line-clamp-3 text-sm wrap-anywhere" dir="auto">
                         {memoryLineText(hit.snippet)}
                       </span>
                       <span className="truncate text-xs text-secondary-label">
-                        {memoryFileTitle(hit.source, gt)}
+                        {hit.source.startsWith("message/")
+                          ? memoryFileTitle(hit.source, gt)
+                          : hit.scope === "shared"
+                            ? gt`Shared · ${{ file: memoryFileTitle(hit.source, gt) }}`
+                            : hit.scope === "personal"
+                              ? gt`Personal · ${{ file: memoryFileTitle(hit.source, gt) }}`
+                              : memoryFileTitle(hit.source, gt)}
                       </span>
                     </span>
                   </button>
@@ -297,6 +334,13 @@ export function MatterBotKnowledge({
             <Section title={gt({ context: "bot memory section" })`Journal`}>
               {journal.map((file) =>
                 row(file, memoryFileTitle(file.path, gt, true), <CalendarDaysIcon />),
+              )}
+            </Section>
+          ) : null}
+          {sharedList.length ? (
+            <Section title={gt({ context: "bot memory section" })`Shared memory`}>
+              {sharedList.map((file) =>
+                row(file, memoryFileTitle(file.path, gt), <UsersIcon />, "shared"),
               )}
             </Section>
           ) : null}

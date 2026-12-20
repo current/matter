@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  isMatterBotFreshSeedContent,
   MATTER_BOT_MAX_ARTIFACTS,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   type MatterBot,
@@ -10,6 +11,8 @@ import {
   type MatterBotCreateRequest,
   type MatterBotMemoryFile,
   type MatterBotMemoryWriteRequest,
+  type MatterBotScratchpadCreateRequest,
+  type MatterBotScratchpadItem,
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
   ModelSelection,
@@ -95,6 +98,19 @@ export interface TransferAdapters<C> {
     ReturnType<typeof createTransferDocuments<C>>,
     "checkMoveDocuments" | "transferDocuments"
   >;
+  readonly scratchpad?: {
+    list(
+      config: C,
+      botId: string,
+      status: "open",
+      signal: AbortSignal,
+    ): Promise<readonly MatterBotScratchpadItem[]>;
+    add(
+      config: C,
+      botId: string,
+      input: MatterBotScratchpadCreateRequest,
+    ): Promise<MatterBotScratchpadItem>;
+  };
 }
 
 type Computer<C> = { id: EnvironmentId; config: C };
@@ -190,9 +206,41 @@ function check(valid: boolean): asserts valid {
   if (!valid) throw new Error("Transfer verification failed");
 }
 
-function sameFiles(a: readonly MatterBotMemoryFile[], b: readonly MatterBotMemoryFile[]) {
+function sameFiles(
+  a: readonly MatterBotMemoryFile[],
+  b: readonly MatterBotMemoryFile[],
+  untouchedDestinationSeeds?: ReadonlyMap<string, string>,
+) {
   const expected = new Map(a.map((file) => [file.path, file.sha256]));
-  return a.length === b.length && b.every((file) => expected.get(file.path) === file.sha256);
+  if (untouchedDestinationSeeds) {
+    for (const [path, sha256] of untouchedDestinationSeeds) {
+      if (!expected.has(path)) expected.set(path, sha256);
+    }
+  }
+  return expected.size === b.length && b.every((file) => expected.get(file.path) === file.sha256);
+}
+
+function scratchpadKey(item: Pick<MatterBotScratchpadItem, "title" | "notes">) {
+  return JSON.stringify([item.title, item.notes]);
+}
+
+function sameScratchpad(
+  expected: readonly Pick<MatterBotScratchpadItem, "title" | "notes">[],
+  actual: readonly Pick<MatterBotScratchpadItem, "title" | "notes">[],
+) {
+  if (expected.length !== actual.length) return false;
+  const counts = new Map<string, number>();
+  for (const item of expected) {
+    const key = scratchpadKey(item);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const item of actual) {
+    const key = scratchpadKey(item);
+    const next = (counts.get(key) ?? 0) - 1;
+    if (next < 0) return false;
+    counts.set(key, next);
+  }
+  return true;
 }
 
 function sameAccess(a: MatterBotArtifact, b: MatterBotArtifact) {
@@ -263,6 +311,9 @@ function verifyRoutine(saved: ScheduledTask, input: ScheduledTaskUpsertInput) {
       Equal.equals(saved.schedule, input.schedule) &&
       saved.runtimeMode === "approval-required" &&
       saved.interactionMode === "default" &&
+      (input.inChat === undefined ? saved.inChat !== true : saved.inChat === input.inChat) &&
+      (input.threadMode === undefined || saved.threadMode === input.threadMode) &&
+      (input.sendMode === undefined || saved.sendMode === input.sendMode) &&
       Equal.equals(saved.modelSelection, input.modelSelection),
   );
 }
@@ -281,6 +332,7 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
   artifacts: artifactApi,
   computer,
   documents: { checkMoveDocuments, transferDocuments },
+  scratchpad: scratchpadApi,
 }: TransferAdapters<C>) {
   async function checkSourceComputer(config: C, bot: MatterBot, signal: AbortSignal) {
     // Paused bots cannot open Computer or read its status, including after a lost pause reply.
@@ -356,27 +408,32 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
     initial: Inventory["files"],
     signal: AbortSignal,
     resume?: TransferCheckpoint,
-  ) {
+  ): Promise<ReadonlyMap<string, string>> {
     const previous = new Map(initial.map((file) => [file.path, file.sha256]));
     const attempted = new Map(resume?.memory.map((file) => [file.path, file.sha256]));
     const paths = new Set(files.map((file) => file.path));
-    check(
-      initial.every((file) => paths.has(file.path)) &&
-        (!resume || resume.memory.every((file) => paths.has(file.path))),
-    );
+    check(!resume || resume.memory.every((file) => paths.has(file.path)));
+    const untouchedDestinationSeeds = new Map<string, string>();
+    for (const file of initial) {
+      if (paths.has(file.path)) continue;
+      // Legacy 2-file sources omit empty SQLite seed defaults like USER.md; allow only untouched empty defaults.
+      ensureActive(signal);
+      const { content } = await bots.readMemory(to, target.id, file.path);
+      check(
+        file.path === "USER.md" &&
+          content === "" &&
+          isMatterBotFreshSeedContent(file.path, content, bot),
+      );
+      untouchedDestinationSeeds.set(file.path, file.sha256);
+    }
     for (const { path, sha256 } of files) {
       ensureActive(signal);
       const expectedSha256 = previous.get(path) ?? null;
       if (expectedSha256 === sha256) continue;
       if (expectedSha256 !== null && attempted.get(path) !== expectedSha256) {
-        // A new bot starts with these two files. Never overwrite a user's edits to a staged copy.
-        const seed =
-          path === "MEMORY.md"
-            ? "# Memory\n"
-            : path === "IDENTITY.md"
-              ? `# ${bot.name}\n\n${bot.rolePrompt}\n`
-              : null;
-        check(seed !== null && (await bots.readMemory(to, target.id, path)).content === seed);
+        // Never overwrite a user's edits to a staged copy; accept only recognized untouched fresh seeds.
+        const destContent = (await bots.readMemory(to, target.id, path)).content;
+        check(isMatterBotFreshSeedContent(path, destContent, bot));
       }
       ensureActive(signal);
       const { file, content } = await bots.readMemory(from, bot.id, path);
@@ -389,6 +446,7 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
       });
       check(result.path === path && result.sha256 === sha256);
     }
+    return untouchedDestinationSeeds;
   }
 
   // Keep only one revision in memory. A lost write response is recovered by verifying the
@@ -587,6 +645,9 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
       name: bot.name,
       handle,
       rolePrompt: bot.rolePrompt,
+      ...(bot.description !== undefined ? { description: bot.description } : {}),
+      ...(bot.replyMode !== undefined ? { replyMode: bot.replyMode } : {}),
+      ...(bot.dailyCheckIns !== undefined ? { dailyCheckIns: bot.dailyCheckIns } : {}),
       avatar:
         bot.avatar.kind === "mascot"
           ? bot.avatar
@@ -638,6 +699,9 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
           copy.rolePrompt === bot.rolePrompt &&
           copy.name === bot.name &&
           copy.handle === handle &&
+          (bot.description === undefined || copy.description === bot.description) &&
+          (bot.replyMode === undefined || copy.replyMode === bot.replyMode) &&
+          (bot.dailyCheckIns === undefined || copy.dailyCheckIns === bot.dailyCheckIns) &&
           Equal.equals(copy.avatar, profile.avatar) &&
           Equal.equals(copy.options, selection.options ?? []) &&
           copy.model === selection.model &&
@@ -664,8 +728,42 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
     if (bot.voice && !target.voice) await bots.update(to, target.id, { voice: bot.voice });
     else check((target.voice ?? null) === (bot.voice ?? null));
     step("memory");
-    await copyMemory(from, to, bot, target, files, initial.files, signal, resume);
+    const untouchedDestinationSeeds = await copyMemory(
+      from,
+      to,
+      bot,
+      target,
+      files,
+      initial.files,
+      signal,
+      resume,
+    );
     if (resume) await remember();
+    const sourceScratchpad = scratchpadApi
+      ? await scratchpadApi.list(from, bot.id, "open", signal)
+      : [];
+    if (scratchpadApi && sourceScratchpad.length) {
+      ensureActive(signal);
+      const existingScratchpad = await scratchpadApi.list(to, target.id, "open", signal);
+      const existingCounts = new Map<string, number>();
+      for (const item of existingScratchpad) {
+        const key = scratchpadKey(item);
+        existingCounts.set(key, (existingCounts.get(key) ?? 0) + 1);
+      }
+      for (const item of sourceScratchpad) {
+        const key = scratchpadKey(item);
+        const have = existingCounts.get(key) ?? 0;
+        if (have > 0) {
+          existingCounts.set(key, have - 1);
+          continue;
+        }
+        ensureActive(signal);
+        await scratchpadApi.add(to, target.id, {
+          title: item.title,
+          ...(item.notes ? { notes: item.notes } : {}),
+        });
+      }
+    }
     step("artifacts");
     const copied = new Map<string, MatterBotArtifact>();
     const total = artifacts.reduce((sum, item) => sum + (includeHistory ? item.version : 1), 0);
@@ -728,6 +826,9 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
         runtimeMode: "approval-required",
         interactionMode: "default",
         creationSource,
+        ...(task.inChat !== undefined ? { inChat: task.inChat } : {}),
+        ...(task.threadMode !== undefined ? { threadMode: task.threadMode } : {}),
+        ...(task.sendMode !== undefined ? { sendMode: task.sendMode } : {}),
       } satisfies ScheduledTaskUpsertInput;
     });
     const checkRoutines = (complete: boolean) => {
@@ -754,19 +855,23 @@ export function createBotTransfer<C extends { readonly baseUrl: string }>({
       if (documents.length)
         await transferDocuments(from, to, bot.id, target.id, documents, "verify", onDocument);
       ensureActive(signal);
-      const [copy, stored, latest] = await Promise.all([
+      const [copy, stored, latest, copiedScratchpad] = await Promise.all([
         bots.get(to, target.id, signal),
         transferInventory(to, target.id, signal),
         transferInventory(from, bot.id, signal),
+        scratchpadApi && sourceScratchpad.length
+          ? scratchpadApi.list(to, target.id, "open", signal)
+          : Promise.resolve(null),
       ]);
       verifyProfile(copy);
       checkRoutines(true);
       check(
         canMoveBot(copy) &&
           (copy.voice ?? null) === (bot.voice ?? null) &&
-          sameFiles(files, stored.files) &&
+          sameFiles(files, stored.files, untouchedDestinationSeeds) &&
           sameInventory(inventory, latest) &&
-          sameArtifactCopies(stored, copied),
+          sameArtifactCopies(stored, copied) &&
+          (copiedScratchpad === null || sameScratchpad(sourceScratchpad, copiedScratchpad)),
       );
     };
     await verifyTransfer();

@@ -3,6 +3,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   type MatterBotMemoryFile,
+  type MatterBotMemoryOwnerScope,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
@@ -11,7 +12,9 @@ import { FileTextIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useRef, useState } from "react";
 
+import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { MatterBotRecall } from "./MatterBotRecall";
+import { MatterBotSharedMemory } from "./MatterBotSharedMemory";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { cn } from "../../../lib/utils";
@@ -58,6 +61,7 @@ interface Doc {
   readonly path: string;
   /** Null for a file not saved yet. */
   readonly sha: string | null;
+  readonly revision: number | null;
   readonly base: string;
   readonly draft: string;
 }
@@ -65,9 +69,9 @@ interface Doc {
 async function latestVersion(config: MatterApiConfig, botId: string, path: string) {
   try {
     const latest = await matterBotsApi.readMemory(config, botId, path);
-    return latest.file.sha256;
+    return { sha: latest.file.sha256, revision: latest.file.revision ?? null };
   } catch (error) {
-    if (isMatterBotRouteMissing(error)) return null;
+    if (isMatterBotRouteMissing(error)) return { sha: null, revision: null };
     throw error;
   }
 }
@@ -183,11 +187,13 @@ export function MatterBotMemory({
   bot,
   initialFile,
   initialLine,
+  initialScope = "personal",
 }: {
   config: MatterApiConfig;
   initialFile?: string | undefined;
   /** With `initialFile`: the 1-based line to select once the file opens. */
   initialLine?: number | undefined;
+  initialScope?: MatterBotMemoryOwnerScope | undefined;
   bot: MatterBotWithActivity;
 }) {
   const gt = useGT();
@@ -200,22 +206,37 @@ export function MatterBotMemory({
   const hostId = selected ?? primaryId;
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
+  const [scope, setScope] = useState<MatterBotMemoryOwnerScope>(initialScope);
+  const [sharedTarget, setSharedTarget] = useState<{
+    readonly file?: string | undefined;
+    readonly line?: number | undefined;
+    readonly nonce: number;
+  }>(() => ({
+    file: initialScope === "shared" ? initialFile : undefined,
+    line: initialScope === "shared" ? initialLine : undefined,
+    nonce: 0,
+  }));
   const revision = useMatterBotsRevision();
-  const files = useMatterBotsQuery(canRead ? `${bot.id}:${revision}` : null, () =>
-    matterBotsApi.memoryFiles(config, bot.id),
+  const files = useMatterBotsQuery(
+    canRead && scope === "personal" ? `${bot.id}:${revision}` : null,
+    () => matterBotsApi.memoryFiles(config, bot.id),
   );
   const list = files.data ?? [];
-  const [picked, setPicked] = useState<string | null>(initialFile ?? null);
+  const [picked, setPicked] = useState<string | null>(
+    initialScope === "personal" ? (initialFile ?? null) : null,
+  );
   const textarea = useRef<HTMLTextAreaElement | null>(null);
   const lineTarget = useRef(
-    initialFile && initialLine ? { path: initialFile, line: initialLine } : null,
+    initialScope === "personal" && initialFile && initialLine
+      ? { path: initialFile, line: initialLine }
+      : null,
   );
   const path = picked ?? list.find((file) => file.path === "MEMORY.md")?.path ?? list[0]?.path;
   const [reloads, setReloads] = useState(0);
   // An edit is kept per path; until there is one, the file shows as the host last read it.
   const [edit, setEdit] = useState<Doc | null>(null);
   const read = useMatterBotsQuery(
-    canRead && path && !(edit?.path === path && edit.sha === null)
+    canRead && scope === "personal" && path && !(edit?.path === path && edit.sha === null)
       ? `${bot.id}:${path}:${reloads}`
       : null,
     () => matterBotsApi.readMemory(config, bot.id, path!),
@@ -224,7 +245,13 @@ export function MatterBotMemory({
     edit?.path === path
       ? edit
       : path && !read.loading && !read.error && read.data && read.data.file.path === path
-        ? { path, sha: read.data.file.sha256, base: read.data.content, draft: read.data.content }
+        ? {
+            path,
+            sha: read.data.file.sha256,
+            revision: read.data.file.revision ?? null,
+            base: read.data.content,
+            draft: read.data.content,
+          }
         : null;
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -239,7 +266,19 @@ export function MatterBotMemory({
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
     );
   };
-  const open = async (next: string, line?: number) => {
+  const open = async (
+    next: string,
+    line?: number,
+    nextScope: MatterBotMemoryOwnerScope = "personal",
+  ) => {
+    if (nextScope === "shared") {
+      if (!(await confirmDiscard())) return;
+      setEdit(null);
+      setConflict(false);
+      setSharedTarget((current) => ({ file: next, line, nonce: current.nonce + 1 }));
+      setScope("shared");
+      return;
+    }
     if (next === path) {
       if (line && textarea.current) revealLine(textarea.current, line);
       return;
@@ -249,6 +288,13 @@ export function MatterBotMemory({
     setEdit(null);
     setConflict(false);
     setPicked(next);
+  };
+  const switchScope = async (next: MatterBotMemoryOwnerScope) => {
+    if (next === scope) return;
+    if (scope === "personal" && !(await confirmDiscard())) return;
+    setEdit(null);
+    setConflict(false);
+    setScope(next);
   };
   const reload = () => {
     // Forget can finish after another file was opened or a new edit was made.
@@ -260,12 +306,22 @@ export function MatterBotMemory({
     if (!doc || saving || !canEdit || (!dirty && doc.sha !== null)) return;
     setSaving(true);
     try {
+      const target = overwrite
+        ? await latestVersion(config, bot.id, doc.path)
+        : { sha: doc.sha, revision: doc.revision };
       const file = await matterBotsApi.writeMemory(config, bot.id, {
         path: doc.path,
         content: doc.draft,
-        expectedSha256: overwrite ? await latestVersion(config, bot.id, doc.path) : doc.sha,
+        expectedSha256: target.sha,
+        ...(target.revision !== null ? { expectedRevision: target.revision } : {}),
+        scope: "personal",
       });
-      setEdit({ ...doc, sha: file.sha256, base: doc.draft });
+      setEdit({
+        ...doc,
+        sha: file.sha256,
+        revision: file.revision ?? null,
+        base: doc.draft,
+      });
       setConflict(false);
       bumpMatterBots();
     } catch (error) {
@@ -299,11 +355,38 @@ export function MatterBotMemory({
         : {
             path: next,
             sha: null,
+            revision: null,
             base: "",
             draft: `# ${next.split("/")[1]!.replace(/\.md$/, "")}\n\n`,
           },
     );
   };
+  const scopeSwitcher = (
+    <div className="px-2 pt-2 pb-1">
+      <MatterSegmented
+        label={gt`Memory scope`}
+        value={scope}
+        options={[
+          { value: "personal", label: gt({ context: "bot memory scope" })`Personal` },
+          { value: "shared", label: gt({ context: "bot memory scope" })`Shared` },
+        ]}
+        onChange={(next) => void switchScope(next)}
+      />
+    </div>
+  );
+  if (scope === "shared") {
+    return (
+      <MatterBotSharedMemory
+        key={sharedTarget.nonce}
+        config={config}
+        canRead={canRead}
+        canEdit={canEdit}
+        initialFile={sharedTarget.file}
+        initialLine={sharedTarget.line}
+        headerSlot={scopeSwitcher}
+      />
+    );
+  }
   if (!canRead) {
     return (
       <p className="p-4 text-sm text-muted-foreground">{gt`This device can’t read bots on this machine.`}</p>
@@ -331,6 +414,7 @@ export function MatterBotMemory({
         className="mbp-files flex w-60 shrink-0 flex-col overflow-y-auto"
         aria-label={gt`Memory files`}
       >
+        {scopeSwitcher}
         <div className="mbp-files-head flex items-center justify-between">
           <span>
             <T>Files</T>

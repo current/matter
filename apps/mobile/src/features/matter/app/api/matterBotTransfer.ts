@@ -8,6 +8,7 @@ import {
   matterBotMainThreadId,
   MatterBotMemoryFile,
   MatterBotMemoryWriteRequest,
+  MatterBotScratchpadItem,
   MatterBotTopics,
   MatterBotWithActivity,
   MatterDesktopFilename,
@@ -49,6 +50,8 @@ const isLibrary = Schema.is(
 );
 const isDetail = Schema.is(Schema.Struct({ artifact: MatterBotArtifactDetail }));
 const isReceipt = Schema.is(Schema.Struct({ name: MatterDesktopFilename, bytes: Schema.Int }));
+const isScratchpadList = Schema.is(Schema.Struct({ items: Schema.Array(MatterBotScratchpadItem) }));
+const isScratchpadItem = Schema.is(Schema.Struct({ item: MatterBotScratchpadItem }));
 
 function check(valid: boolean): asserts valid {
   if (!valid) throw new Error("Invalid bot transfer response");
@@ -187,6 +190,9 @@ export const transferAdapters = {
             bot.handle === input.handle &&
             bot.name === input.name &&
             bot.rolePrompt === input.rolePrompt &&
+            (input.description === undefined || bot.description === input.description) &&
+            (input.replyMode === undefined || bot.replyMode === input.replyMode) &&
+            (input.dailyCheckIns === undefined || bot.dailyCheckIns === input.dailyCheckIns) &&
             Equal.equals(bot.avatar, input.avatar) &&
             bot.providerInstanceId === input.providerInstanceId &&
             bot.model === input.model &&
@@ -329,4 +335,33 @@ export const transferAdapters = {
       }),
     (error) => (isMatterBotsRequestError(error) ? error.status : 0),
   ),
+  scratchpad: {
+    list(host, botId, status, signal) {
+      return request(
+        host,
+        {
+          method: "GET",
+          path: `${botPath(botId)}/scratchpad?status=${encodeURIComponent(status)}`,
+          signal,
+        },
+        (reply) => {
+          check(isScratchpadList(reply));
+          return reply.items;
+        },
+      ).catch((error: unknown) => {
+        if (isMatterBotsRequestError(error) && error.status === 404) return [];
+        throw error;
+      });
+    },
+    add(host, botId, input) {
+      return request(
+        host,
+        { method: "POST", path: `${botPath(botId)}/scratchpad`, body: input },
+        (reply) => {
+          check(isScratchpadItem(reply));
+          return reply.item;
+        },
+      );
+    },
+  },
 } satisfies TransferAdapters<MoveHost>;

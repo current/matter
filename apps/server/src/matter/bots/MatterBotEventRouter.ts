@@ -32,12 +32,9 @@ export const make = Effect.gen(function* () {
       return;
     // Removed or promoted queue entries, including held speech, never ran a turn of their own.
     if (run.status === "cancelled" && (run.startedAt === null || run.voiceHold === true)) return;
+    if (run.unattended === true) return;
     const bot = yield* bots.botForThread(event.threadId);
-    if (
-      !bot?.enabled ||
-      (yield* sql`SELECT 1 FROM matter_bot_finished_runs WHERE run_id=${run.id}`).length
-    )
-      return;
+    if (!bot?.enabled) return;
     yield* sql`INSERT OR IGNORE INTO matter_bot_finished_runs(bot_id,run_id,upkeep) VALUES (${bot.id},${run.id},0)`;
   });
   const process = Effect.fn("MatterBotEventRouter.process")(function* (

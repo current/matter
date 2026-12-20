@@ -1,13 +1,50 @@
 import {
   MATTER_BOT_MAX_ARTIFACTS,
+  MATTER_BOT_MEMORY_PATH_PATTERN,
   MatterBot,
   MatterBotArtifactCreateRequest,
   MatterBotMemoryWriteRequest,
+  MatterBotReplyMode,
+  MatterBotScratchpadItem,
+  MIN_SCHEDULED_TASK_INTERVAL_MS,
+  ScheduledTask,
+  ScheduledTaskSendMode,
+  ScheduledTaskThreadMode,
+  TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-export type BotArchive = {
+const PortableRoutineScheduleSchema = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("interval"),
+    everyMs: Schema.Int.check(Schema.isGreaterThanOrEqualTo(MIN_SCHEDULED_TASK_INTERVAL_MS)),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("fixed_time"),
+    timeOfDay: TrimmedNonEmptyString.check(Schema.isPattern(/^([01]?\d|2[0-3]):([0-5]\d)$/)),
+    weekdays: Schema.optionalKey(
+      Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 }))),
+    ),
+  }),
+]);
+
+export type BotArchiveScratchpadItem = {
+  readonly title: string;
+  readonly notes: string;
+};
+
+export type BotArchiveRoutine = {
+  readonly title: string;
+  readonly prompt: string;
+  readonly schedule: typeof PortableRoutineScheduleSchema.Type;
+  readonly inChat?: boolean;
+  readonly threadMode?: ScheduledTaskThreadMode;
+  readonly sendMode?: ScheduledTaskSendMode;
+  readonly artifactIndex?: number;
+};
+
+export type BotArchiveV1 = {
   readonly version: 1;
   readonly createdAt: string;
   readonly profile: Pick<MatterBot, "name" | "avatar" | "rolePrompt" | "usageCap">;
@@ -16,8 +53,24 @@ export type BotArchive = {
   readonly artifacts: readonly (MatterBotArtifactCreateRequest & { readonly botReadOnly?: true })[];
 };
 
+export type BotArchiveV2 = {
+  readonly version: 2;
+  readonly createdAt: string;
+  readonly profile: Pick<
+    MatterBot,
+    "name" | "avatar" | "rolePrompt" | "usageCap" | "description" | "replyMode" | "dailyCheckIns"
+  >;
+  readonly projectRequired: boolean;
+  readonly memory: readonly { readonly path: string; readonly content: string }[];
+  readonly artifacts: readonly (MatterBotArtifactCreateRequest & { readonly botReadOnly?: true })[];
+  readonly scratchpad?: readonly BotArchiveScratchpadItem[];
+  readonly routines?: readonly BotArchiveRoutine[];
+};
+
+export type BotArchive = BotArchiveV1 | BotArchiveV2;
+
 const encoder = new TextEncoder();
-// V1 authenticates the entire header (magic, version, salt, IV) as GCM additional data.
+// V1 header authenticates magic, envelope version, salt, and IV as GCM additional data.
 const signature = encoder.encode("MBOT\x01");
 const saltEnd = signature.length + 16;
 const headerBytes = saltEnd + 12;
@@ -25,12 +78,40 @@ const tagBytes = 16;
 const plaintextLimit = 32 * 1024 * 1024;
 export const BOT_ARCHIVE_MAX_BYTES = plaintextLimit + headerBytes + tagBytes;
 export const BOT_ARCHIVE_MIN_PASSWORD = 12;
+const MAX_SCRATCHPAD_ITEMS = 200;
+const MAX_ROUTINES = 100;
 
-// Keep this allowlist in step with MatterBotStore.memoryPath.
-const memoryPath =
-  /^(?:IDENTITY\.md|MEMORY\.md|(?:topics|playbooks)\/[\w-][\w.-]{0,120}\.md|journal\/\d{4}-\d{2}-\d{2}\.md)$/;
+const memorySchema = Schema.Array(
+  Schema.Struct({
+    path: Schema.String.check(Schema.isPattern(MATTER_BOT_MEMORY_PATH_PATTERN)),
+    content: MatterBotMemoryWriteRequest.fields.content,
+  }),
+);
+const artifactsSchema = Schema.Array(
+  Schema.Struct({
+    ...MatterBotArtifactCreateRequest.fields,
+    botReadOnly: Schema.optionalKey(Schema.Literal(true)),
+  }),
+);
+const scratchpadSchema = Schema.Array(
+  Schema.Struct({
+    title: MatterBotScratchpadItem.fields.title,
+    notes: MatterBotScratchpadItem.fields.notes,
+  }),
+);
+const routinesSchema = Schema.Array(
+  Schema.Struct({
+    title: ScheduledTask.fields.title,
+    prompt: ScheduledTask.fields.prompt,
+    schedule: PortableRoutineScheduleSchema,
+    inChat: Schema.optionalKey(Schema.Boolean),
+    threadMode: Schema.optionalKey(ScheduledTaskThreadMode),
+    sendMode: Schema.optionalKey(ScheduledTaskSendMode),
+    artifactIndex: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  }),
+);
 
-const archiveSchema = Schema.Struct({
+const archiveV1Schema = Schema.Struct({
   version: Schema.Literal(1),
   createdAt: Schema.String.check(Schema.isMaxLength(24)),
   profile: Schema.Struct({
@@ -40,19 +121,30 @@ const archiveSchema = Schema.Struct({
     usageCap: MatterBot.fields.usageCap,
   }),
   projectRequired: Schema.Boolean,
-  memory: Schema.Array(
-    Schema.Struct({
-      path: Schema.String.check(Schema.isPattern(memoryPath)),
-      content: MatterBotMemoryWriteRequest.fields.content,
-    }),
-  ),
-  artifacts: Schema.Array(
-    Schema.Struct({
-      ...MatterBotArtifactCreateRequest.fields,
-      botReadOnly: Schema.optionalKey(Schema.Literal(true)),
-    }),
-  ),
+  memory: memorySchema,
+  artifacts: artifactsSchema,
 });
+
+const archiveV2Schema = Schema.Struct({
+  version: Schema.Literal(2),
+  createdAt: Schema.String.check(Schema.isMaxLength(24)),
+  profile: Schema.Struct({
+    name: MatterBot.fields.name,
+    avatar: MatterBot.fields.avatar,
+    rolePrompt: MatterBot.fields.rolePrompt,
+    usageCap: MatterBot.fields.usageCap,
+    description: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(280))),
+    replyMode: Schema.optionalKey(MatterBotReplyMode),
+    dailyCheckIns: Schema.optionalKey(Schema.Boolean),
+  }),
+  projectRequired: Schema.Boolean,
+  memory: memorySchema,
+  artifacts: artifactsSchema,
+  scratchpad: Schema.optionalKey(scratchpadSchema),
+  routines: Schema.optionalKey(routinesSchema),
+});
+
+const archiveSchema = Schema.Union([archiveV1Schema, archiveV2Schema]);
 const decodeArchive = Schema.decodeUnknownOption(Schema.toType(archiveSchema), {
   onExcessProperty: "error",
 });
@@ -69,7 +161,7 @@ function validField(value: string) {
   return validText(value) && value.trim() === value;
 }
 
-/** Validate a portable V1 snapshot without trimming, dropping extra fields or resolving assets. */
+/** Validate a portable V1 or V2 snapshot without trimming, dropping extra fields or resolving assets. */
 export function validateBotArchive(input: unknown): BotArchive {
   check(
     typeof input === "object" &&
@@ -79,7 +171,13 @@ export function validateBotArchive(input: unknown): BotArchive {
       input.memory.length <= 512 &&
       "artifacts" in input &&
       Array.isArray(input.artifacts) &&
-      input.artifacts.length <= MATTER_BOT_MAX_ARTIFACTS,
+      input.artifacts.length <= MATTER_BOT_MAX_ARTIFACTS &&
+      (!("scratchpad" in input) ||
+        input.scratchpad === undefined ||
+        (Array.isArray(input.scratchpad) && input.scratchpad.length <= MAX_SCRATCHPAD_ITEMS)) &&
+      (!("routines" in input) ||
+        input.routines === undefined ||
+        (Array.isArray(input.routines) && input.routines.length <= MAX_ROUTINES)),
   );
   const decoded = decodeArchive(input);
   check(Option.isSome(decoded));
@@ -89,6 +187,9 @@ export function validateBotArchive(input: unknown): BotArchive {
   check(
     profile.avatar.kind === "mascot" && validField(profile.name) && validField(profile.rolePrompt),
   );
+  if (archive.version === 2 && archive.profile.description !== undefined) {
+    check(validText(archive.profile.description));
+  }
   const paths = new Set<string>();
   for (const { path, content } of memory) {
     const key = path.toLowerCase();
@@ -99,10 +200,33 @@ export function validateBotArchive(input: unknown): BotArchive {
   for (const { title, content } of artifacts) {
     check(validField(title) && validText(content) && encoder.encode(content).length <= 256 * 1024);
   }
+  const scratchpad = archive.version === 2 ? (archive.scratchpad ?? []) : [];
+  for (const item of scratchpad) {
+    check(validField(item.title) && validText(item.notes));
+  }
+  const routines = archive.version === 2 ? (archive.routines ?? []) : [];
+  for (const routine of routines) {
+    check(
+      validField(routine.title) &&
+        validField(routine.prompt) &&
+        (routine.artifactIndex === undefined ||
+          (routine.artifactIndex >= 0 && routine.artifactIndex < artifacts.length)),
+    );
+  }
 
   // Count escaped JSON a record at a time so an oversized export never allocates the full string.
-  let bytes = encoder.encode(JSON.stringify({ ...archive, memory: [], artifacts: [] })).length;
-  for (const items of [memory, artifacts]) {
+  const shell =
+    archive.version === 2
+      ? {
+          ...archive,
+          memory: [],
+          artifacts: [],
+          ...(archive.scratchpad ? { scratchpad: [] } : {}),
+          ...(archive.routines ? { routines: [] } : {}),
+        }
+      : { ...archive, memory: [], artifacts: [] };
+  let bytes = encoder.encode(JSON.stringify(shell)).length;
+  for (const items of [memory, artifacts, scratchpad, routines]) {
     bytes += Math.max(0, items.length - 1);
     for (const item of items) {
       bytes += encoder.encode(JSON.stringify(item)).length;

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, MatterBotMemoryOwnerScope } from "@t3tools/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import { MatterBotHostUnavailable } from "../components/bots/matter/MatterBotHostUnavailable";
 
@@ -12,6 +12,7 @@ interface MatterBotSearch {
   readonly file?: string;
   /** With `file`: the 1-based line the memory editor selects. */
   readonly line?: number;
+  readonly scope?: MatterBotMemoryOwnerScope;
   readonly topic?: string | undefined;
   readonly tab?: Exclude<MatterBotTab, "chat"> | undefined;
 }
@@ -29,7 +30,7 @@ const TABS = new Set([
 ]);
 
 function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
-  const { tab, file, topic, line } = search;
+  const { tab, file, topic, line, scope } = search;
   const lineNumber = typeof line === "string" ? Number(line) : line;
   const host = matterBotHostSearch(search);
   // A topic link must name its computer. An invalid selection never opens Main implicitly.
@@ -38,6 +39,7 @@ function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
     ...host,
     ...(topic !== undefined ? { topic: typeof topic === "string" ? topic : "" } : {}),
     ...(tab === "memory" && typeof file === "string" ? { file } : {}),
+    ...(tab === "memory" && (scope === "personal" || scope === "shared") ? { scope } : {}),
     ...(tab === "memory" &&
     typeof file === "string" &&
     typeof lineNumber === "number" &&
@@ -51,7 +53,7 @@ function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
 
 function MatterBotRoute() {
   const { botId } = Route.useParams();
-  const { environmentId, invalidHost, tab, file, line, topic } = Route.useSearch();
+  const { environmentId, invalidHost, tab, file, line, scope, topic } = Route.useSearch();
   const host = useMatterBotHost(invalidHost ? null : environmentId);
   const canRecover = host.status === "disconnected" && (tab === "health" || tab === "overview");
   if (host.status !== "enabled" && !canRecover) {
@@ -64,6 +66,7 @@ function MatterBotRoute() {
       environmentId={environmentId ?? null}
       memoryFile={file}
       memoryLine={line}
+      memoryScope={scope}
       topic={topic}
       tab={tab ?? "chat"}
     />

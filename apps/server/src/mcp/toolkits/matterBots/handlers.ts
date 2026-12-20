@@ -1,4 +1,5 @@
 import { readMemoryArchiveEntries } from "../../../matter/bots/memory/memoryEdit.ts";
+import { maskMemoryCredentials } from "../../../matter/bots/memory/credentials.ts";
 import { searchMemoryNotes } from "../../../matter/bots/memory/memoryQuery.ts";
 import type * as Addons from "../../../bots/AddonConfigService.ts";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
@@ -96,17 +97,22 @@ const showMemory = Effect.fn("MatterBots.showMemory")(function* (
   const files = new Map<string, readonly string[]>();
   const items: MatterBotMemoryLine[] = [];
   for (const hit of hits.slice(0, 8)) {
-    let line = hit.snippet;
+    let line = maskMemoryCredentials(hit.snippet);
     if (!hit.source.startsWith("message/")) {
-      // The whole line, as the editor shows it, rather than the search's excerpt.
+      const fileKey = `${hit.scope ?? "personal"}:${hit.source}`;
+      // The whole line, masked before splitting, as the memory prompt shows it.
       const lines =
-        files.get(hit.source) ??
-        (yield* store.readMemory(bot.id, hit.source).pipe(
-          Effect.map(({ content }) => content.split("\n")),
+        files.get(fileKey) ??
+        (yield* (
+          hit.scope === "shared"
+            ? store.readSharedMemory(hit.source)
+            : store.readMemory(bot.id, hit.source)
+        ).pipe(
+          Effect.map(({ content }) => maskMemoryCredentials(content).split("\n")),
           Effect.orElseSucceed(() => [] as const),
         ));
-      files.set(hit.source, lines);
-      line = lines[hit.part]?.trim() ? lines[hit.part]! : hit.snippet;
+      files.set(fileKey, lines);
+      line = lines[hit.part]?.trim() ? lines[hit.part]! : line;
     }
     items.push({
       id: `h${items.length + 1}`,
@@ -543,9 +549,10 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   matter_bot_memory_read: Access.readsAsCaller(({ path, shared }) =>
     Effect.gen(function* () {
       const { bot } = yield* personalBot;
-      return yield* (yield* Store.MatterBotStore)
+      const result = yield* (yield* Store.MatterBotStore)
         .readMemory(bot.id, path, shared)
         .pipe(Effect.mapError(failure));
+      return { ...result, content: maskMemoryCredentials(result.content) };
     }),
   ),
   matter_bot_remember: Access.actsAsCaller((input) =>

@@ -2,8 +2,8 @@
 const STAMP = /\(saved (\d{4}-\d{2}-\d{2})(?:, ends (.+))?\)$/;
 
 /**
- * The date in the last time zone to reach it. Members of a Space can be a day apart, so an
- * entry ends only once its last day is over for all of them.
+ * The date in the last time zone to reach it (UTC-12). Members of a Space can be a day apart,
+ * so an entry ends only once its last day is over for all of them.
  */
 export function latestEndedDate(now: Date): string {
   return new Date(now.getTime() - 12 * 3600_000).toISOString().slice(0, 10);
@@ -20,7 +20,7 @@ export function stampMemoryEntry(content: string, today: string, until = ""): st
   const text = withoutStamp((end ? content.replace(/\s+/g, " ") : content).trim());
   const ends = !end
     ? ""
-    : isDate(end) || isInstant(end)
+    : isDate(end)
       ? `, ends ${end}`
       : `, ends when ${end.replace(/^when\s+/i, "")}`;
   return `${text} (saved ${today}${ends})`;
@@ -44,30 +44,19 @@ function isDate(text: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
 }
 
-function isInstant(value: string) {
-  return /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
-}
 function endDate(line: string): string | null {
-  const end =
-    STAMP.exec(line.trimEnd())?.[2] ??
-    /\buntil:\s*(\d{4}-\d{2}-\d{2}(?:T[^\s)\]]+)?)/i.exec(line)?.[1];
-  return end && (isDate(end) || isInstant(end)) ? end : null;
+  const end = STAMP.exec(line.trimEnd())?.[2];
+  return end && isDate(end) ? end : null;
 }
 
-/** Splits memory into entries still in force and those whose end date is before today. */
+/** Splits memory into entries still in force and those whose stamped end date is before today. */
 export function splitEndedEntries(
   content: string,
   today: string,
-  now: Date,
 ): { current: string; ended: string[] } {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
-  const ended: string[] = [];
-  const current: string[] = [];
-  for (const line of lines) {
-    const end = endDate(line);
-    if (end && (isDate(end) ? end < today : Date.parse(end) <= now.getTime())) ended.push(line);
-    else current.push(line);
-  }
+  const ended = lines.filter((line) => (endDate(line) ?? "9999-12-31") < today);
   if (!ended.length) return { current: content, ended };
-  return { current: current.join("\n"), ended };
+  const endedSet = new Set(ended);
+  return { current: lines.filter((line) => !endedSet.has(line)).join("\n"), ended };
 }

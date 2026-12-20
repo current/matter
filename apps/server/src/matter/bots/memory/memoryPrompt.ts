@@ -1,16 +1,15 @@
-import { byteLength, truncateUtf8, escapePromptData, memoryLimit } from "./memoryBudget.ts";
-const MEMORY_INDEX_PATH = "MEMORY.md";
-const inline = 4000;
+import {
+  agentMemoryMaxBytes,
+  botMemoryBudget,
+  byteLength,
+  escapePromptData,
+  truncateUtf8,
+} from "./memoryBudget.ts";
+import { maskMemoryCredentials } from "./credentials.ts";
 import { withoutStamp } from "./memoryExpiry.ts";
 import { selectMemoryLines } from "./memoryQuery.ts";
 
-/**
- * How much durable memory a prompt carries before the rest is left out: 32 KB, or four times the
- * configured per-document allowance when that is more, so a full memory still leaves room for shared memory.
- */
-function agentMemoryMaxBytes(): number {
-  return Math.max(32 * 1024, 4 * inline);
-}
+const MEMORY_INDEX_PATH = "MEMORY.md";
 
 export type MemoryPromptDocument = {
   scope: "bot" | "shared";
@@ -42,13 +41,10 @@ const NEARLY_FULL_HEADROOM = 512;
 
 // The bot sees how full its memory is, so it tidies before a save is refused.
 function memoryUsage(content: string, selected: boolean) {
-  const measure = byteLength,
-    limit = memoryLimit(MEMORY_INDEX_PATH),
-    window = inline,
-    unit = "byte";
+  const { measure, limit, inline: window, unit } = botMemoryBudget();
   const used = measure(content);
   let usage = `, ${used} of ${limit} ${unit}s`;
-  const full = limit - used <= NEARLY_FULL_HEADROOM;
+  const full = limit - used < NEARLY_FULL_HEADROOM;
   // Unstamped notes stay in every prompt. Only those count towards pressure
   // on the prompt window. Rewriting dated notes early can lose lasting facts.
   if (!full) {
@@ -63,23 +59,31 @@ function memoryUsage(content: string, selected: boolean) {
   return `${usage}, nearly full: make room in the same remember call by rewriting any dated history, all of it, as how things now stand, removing what ended or is outdated and merging duplicates, never by abbreviating`;
 }
 
-export function buildAgentMemoryPrompt(input: readonly MemoryPromptDocument[], query = ""): string {
+export function buildAgentMemoryPrompt(
+  input: readonly MemoryPromptDocument[],
+  query = "",
+  hide: (content: string) => string = maskMemoryCredentials,
+): string {
   const maxBytes = agentMemoryMaxBytes();
   if (!input.length) return "";
   const documents = [...input].sort(compareMemoryDocuments);
   const fixedBytes = byteLength(PREAMBLE) + byteLength(CLOSING);
+  const { inline, measure } = botMemoryBudget();
   const sections: string[] = [];
   let remainingBytes = maxBytes - fixedBytes;
   let ranOut = false;
   for (const document of documents) {
     if (ranOut) break;
-    const hidden = document.content;
+    // Run display masking on each whole document before selection, escaping, or truncation.
+    const hidden = hide(document.content);
     const selected =
-      document.path === MEMORY_INDEX_PATH ? selectMemoryLines(hidden, query, inline) : hidden;
+      document.path === MEMORY_INDEX_PATH
+        ? selectMemoryLines(hidden, query, inline, measure)
+        : hidden;
     const partial = selected !== hidden ? ", selected notes" : "";
     const usage =
       document.path === MEMORY_INDEX_PATH ? memoryUsage(document.content, selected !== hidden) : "";
-    const heading = `${sections.length === 0 ? "" : "\n\n"}## ${SCOPE_LABELS[document.scope]}: ${escapePromptData(document.path)} (revision ${document.revision}${usage}${partial})\n`;
+    const heading = `${sections.length === 0 ? "" : "\n\n"}## ${SCOPE_LABELS[document.scope]}: ${escapePromptData(hide(document.path))} (revision ${document.revision}${usage}${partial})\n`;
     const headingBytes = byteLength(heading);
     if (headingBytes > remainingBytes) break;
     sections.push(heading);
@@ -98,6 +102,7 @@ export function buildAgentMemoryPrompt(input: readonly MemoryPromptDocument[], q
   }
   return PREAMBLE + sections.join("") + CLOSING;
 }
+
 function compareMemoryDocuments(left: MemoryPromptDocument, right: MemoryPromptDocument): number {
   return (
     scopeRank(left) - scopeRank(right) ||

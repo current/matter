@@ -1,6 +1,11 @@
 import type { MatterBotRememberOperation as MemoryOperation } from "@t3tools/contracts";
-import { truncateUtf8, unescapePromptData, byteLength } from "./memoryBudget.ts";
-const REDACTED_MARKER = "[REDACTED]";
+import {
+  botMemoryBudget,
+  MEMORY_ARCHIVE_RESPONSE_MAX_BYTES,
+  truncateUtf8,
+  unescapePromptData,
+} from "./memoryBudget.ts";
+import { maskMemoryCredentials, REDACTED_MARKER } from "./credentials.ts";
 import {
   ARCHIVE_EMPTY_NOTE,
   ARCHIVE_INACTIVE_NOTE,
@@ -12,7 +17,7 @@ import {
 import { withoutSavedDate } from "./memoryExpiry.ts";
 import { memoryQueryTokens } from "./memoryQuery.ts";
 
-function appendMemoryFact(existing: string, fact: string): string {
+export function appendMemoryFact(existing: string, fact: string): string {
   const current = existing.trimEnd().replace(/\r\n/g, "\n");
   const next = fact.trim();
   const comparableFact = next.replace(/\r\n/g, "\n");
@@ -57,9 +62,7 @@ export function editMemory(
     alreadySaved.push(...(result.alreadySaved ?? []));
     content = result.content;
   }
-  const limit = maxBytes ?? 16000,
-    measure = byteLength,
-    unit = "byte";
+  const { limit, measure, unit } = botMemoryBudget(maxBytes);
   const size = measure(content);
   if (size > limit && size > measure(existing)) {
     const over = size - limit;
@@ -222,7 +225,7 @@ function entriesOf(content: string, show: ShowLines): string[] {
   return shown.filter((_, i) => lines[i]!.trim());
 }
 
-const MEMORY_ARCHIVE_MAX_BYTES = 8_000;
+const MEMORY_ARCHIVE_MAX_BYTES = MEMORY_ARCHIVE_RESPONSE_MAX_BYTES;
 const MARKDOWN_HEADING = /^#{1,6}\s/;
 type MemoryArchiveDocument = {
   scope: "bot" | "shared";
@@ -237,9 +240,10 @@ export function readMemoryArchiveEntries(
   archives: readonly MemoryArchiveDocument[],
   query?: string,
   maxBytes = MEMORY_ARCHIVE_MAX_BYTES,
+  hide: (content: string) => string = maskMemoryCredentials,
 ): { content: string; truncated?: boolean; note: string } {
   const nonEmpty = archives
-    .map((doc) => ({ scope: doc.scope, content: doc.content.trim() }))
+    .map((doc) => ({ scope: doc.scope, content: hide(doc.content).trim() }))
     .filter((doc) => doc.content.length > 0);
   if (!nonEmpty.length) {
     return { content: "", note: ARCHIVE_EMPTY_NOTE };

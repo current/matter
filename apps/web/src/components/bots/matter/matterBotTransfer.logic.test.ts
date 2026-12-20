@@ -211,6 +211,9 @@ function hosts(
     const { origin, pathname, search, searchParams } = new URL(String(url));
     const remote = origin === destination.config.baseUrl;
     const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (pathname.endsWith("/scratchpad")) {
+      return Response.json({ items: [] });
+    }
     if (pathname.endsWith("/computer")) {
       if (!enabled || !original.grants.browser) return new Response(null, { status: 403 });
       expect(remote).toBe(false);
@@ -872,4 +875,282 @@ it("refuses a missing selection or a changed file before creating a paused bot",
   h.originalsOnDisk.delete("Plan.txt");
   await expect(h.move(selected)).rejects.toMatchObject({ reason: "source", file: "Plan.txt" });
   expect(h.state()).toMatchObject({ enabled: true, posts: 0 });
+});
+
+it("transfers SQLite 3-file bots with populated USER.md, ARCHIVE.md, behavior settings, scratchpad, and routine inChat cleanly across resumes", async () => {
+  const richBot: MatterBotWithActivity = {
+    ...bot,
+    description: "Monitors deploys",
+    replyMode: "messages",
+    dailyCheckIns: true,
+  };
+  let enabled = true;
+  let created: MatterBotWithActivity | undefined;
+  let checkpoint: TransferCheckpoint | undefined;
+  let failOnce = true;
+  const sourceMemory = new Map([
+    ["IDENTITY.md", { sha256: "id-src", content: `# ${richBot.name}\n\n${richBot.rolePrompt}\n` }],
+    ["MEMORY.md", { sha256: "mem-src", content: "Remember deploy window\n" }],
+    ["USER.md", { sha256: "user-src", content: "Keep answers brief\n" }],
+    [
+      "ARCHIVE.md",
+      { sha256: "arch-src", content: "Old incident (saved 2026-01-01, ends 2026-01-02)\n" },
+    ],
+  ]);
+  const destMemory = new Map([
+    ["IDENTITY.md", { sha256: "id-src", content: `# ${richBot.name}\n\n${richBot.rolePrompt}\n` }],
+    ["MEMORY.md", { sha256: "mem-seed", content: "# Memory\n" }],
+    ["USER.md", { sha256: "user-seed", content: "" }],
+  ]);
+  const sourceScratchpad = [
+    {
+      id: "sp-1",
+      botId: richBot.id,
+      title: "Follow up on build",
+      notes: "Check staging",
+      status: "open" as const,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  ];
+  const destScratchpad: typeof sourceScratchpad = [];
+  const savedRoutines = new Map<string, ScheduledTask>();
+  const saveRoutine = vi.fn(async (input: ScheduledTaskUpsertInput) => {
+    const stored = { ...input, lastRunStatus: "never" } as ScheduledTask;
+    savedRoutines.set(input.id!, stored);
+    return stored;
+  });
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const { origin, pathname, searchParams } = new URL(String(url));
+    const remote = origin === destination.config.baseUrl;
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (pathname.endsWith("/computer")) {
+      return Response.json({
+        controller: "bot",
+        site: null,
+        peers: [],
+        egress: null,
+        mode: "desktop",
+        awake: false,
+        appsOpen: false,
+      });
+    }
+    if (pathname.endsWith("/scratchpad")) {
+      if (remote && body) {
+        const added = {
+          id: `sp-dst-${destScratchpad.length + 1}`,
+          botId: "target",
+          title: body.title,
+          notes: body.notes ?? "",
+          status: "open" as const,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        };
+        destScratchpad.push(added);
+        return Response.json({ item: added }, { status: 201 });
+      }
+      return Response.json({ items: remote ? destScratchpad : sourceScratchpad });
+    }
+    if (pathname.endsWith("/memory")) {
+      const store = remote ? destMemory : sourceMemory;
+      const reqPath = searchParams.get("path");
+      if (reqPath) {
+        const entry = store.get(reqPath)!;
+        return Response.json({
+          file: {
+            path: reqPath,
+            sha256: entry.sha256,
+            bytes: entry.content.length,
+            updatedAt: "2026-01-01",
+          },
+          content: entry.content,
+        });
+      }
+      if (remote && body) {
+        if (body.path === "ARCHIVE.md" && failOnce) {
+          failOnce = false;
+          throw new Error("mid-transfer disconnect");
+        }
+        const sourceEntry = sourceMemory.get(body.path)!;
+        destMemory.set(body.path, { sha256: sourceEntry.sha256, content: body.content });
+        return Response.json({
+          file: {
+            path: body.path,
+            sha256: sourceEntry.sha256,
+            bytes: body.content.length,
+            updatedAt: "2026-01-01",
+          },
+        });
+      }
+      return Response.json({
+        files: Array.from(store, ([p, entry]) => ({
+          path: p,
+          sha256: entry.sha256,
+          bytes: entry.content.length,
+          updatedAt: "2026-01-01",
+        })),
+      });
+    }
+    if (pathname.endsWith("/artifacts")) {
+      return Response.json({ artifacts: [], canProtect: true });
+    }
+    if (remote) {
+      if (body) created = { ...body, id: "target", mainThreadId: "other", activity: "offline" };
+      return Response.json({ bot: created });
+    }
+    if (body) enabled = false;
+    return Response.json({
+      bot: { ...richBot, enabled, activity: enabled ? "idle" : "offline" },
+    });
+  });
+  using _fetch = fetchSpy;
+  const run = () =>
+    moveMatterBot({
+      source,
+      destination,
+      bot: enabled ? richBot : { ...richBot, enabled, activity: "offline" },
+      ...(checkpoint ? { resume: checkpoint } : {}),
+      handle: richBot.handle,
+      projectId: ProjectId.make("remote"),
+      selection: { instanceId: ProviderInstanceId.make("remote"), model: "remote" },
+      routines: [
+        {
+          ...regular,
+          prompt: "Check status",
+          inChat: true,
+          threadMode: "continue",
+          sendMode: "queue",
+        } as ScheduledTask,
+      ],
+      scratchId: null,
+      onStaged: () => {},
+      onCheckpoint: (next) => {
+        checkpoint = next;
+      },
+      readDestinationRoutines: () => [...savedRoutines.values()],
+      saveRoutine,
+    });
+
+  // First attempt disconnects after USER.md before ARCHIVE.md.
+  await expect(run()).rejects.toThrow("mid-transfer disconnect");
+  expect(destMemory.get("USER.md")?.content).toBe("Keep answers brief\n");
+  // Resume finishes cleanly without duplicating scratchpad items or failing on populated USER.md.
+  await expect(run()).resolves.toBe("target");
+  expect(created).toMatchObject({
+    description: "Monitors deploys",
+    replyMode: "messages",
+    dailyCheckIns: true,
+  });
+  expect(destMemory.get("ARCHIVE.md")?.content).toContain("Old incident");
+  expect(destScratchpad).toHaveLength(1);
+  expect(saveRoutine).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      inChat: true,
+      threadMode: "continue",
+      sendMode: "queue",
+    }),
+  );
+});
+
+it("allows legacy 2-file source transfers onto fresh 3-file SQLite destinations while refusing edited destination USER.md", async () => {
+  let destUserContent = "";
+  let enabled = true;
+  let created: MatterBotWithActivity | undefined;
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const { origin, pathname, searchParams } = new URL(String(url));
+    const remote = origin === destination.config.baseUrl;
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (pathname.endsWith("/computer")) {
+      return Response.json({
+        controller: "bot",
+        site: null,
+        peers: [],
+        egress: null,
+        mode: "desktop",
+        awake: false,
+        appsOpen: false,
+      });
+    }
+    if (pathname.endsWith("/scratchpad")) return Response.json({ items: [] });
+    if (pathname.endsWith("/artifacts")) return Response.json({ artifacts: [], canProtect: true });
+    if (pathname.endsWith("/memory")) {
+      const reqPath = searchParams.get("path");
+      if (remote && reqPath === "USER.md") {
+        return Response.json({
+          file: {
+            path: "USER.md",
+            sha256: "user-seed",
+            bytes: destUserContent.length,
+            updatedAt: "2026-01-01",
+          },
+          content: destUserContent,
+        });
+      }
+      if (reqPath === "MEMORY.md") {
+        return Response.json({
+          file: { path: "MEMORY.md", sha256: "mem-same", bytes: 9, updatedAt: "2026-01-01" },
+          content: "# Memory\n",
+        });
+      }
+      if (reqPath === "IDENTITY.md") {
+        const content = `# ${bot.name}\n\n${bot.rolePrompt}\n`;
+        return Response.json({
+          file: {
+            path: "IDENTITY.md",
+            sha256: "id-same",
+            bytes: content.length,
+            updatedAt: "2026-01-01",
+          },
+          content,
+        });
+      }
+      const baseFiles = [
+        { path: "IDENTITY.md", sha256: "id-same", bytes: 1, updatedAt: "2026-01-01" },
+        { path: "MEMORY.md", sha256: "mem-same", bytes: 9, updatedAt: "2026-01-01" },
+      ];
+      return Response.json({
+        files: remote
+          ? [
+              ...baseFiles,
+              {
+                path: "USER.md",
+                sha256: "user-seed",
+                bytes: destUserContent.length,
+                updatedAt: "2026-01-01",
+              },
+            ]
+          : baseFiles,
+      });
+    }
+    if (remote) {
+      if (body) created = { ...body, id: "target", mainThreadId: "other", activity: "offline" };
+      return Response.json({ bot: created });
+    }
+    if (body) enabled = false;
+    return Response.json({
+      bot: { ...bot, enabled, activity: enabled ? "idle" : "offline" },
+    });
+  });
+  using _fetch = fetchSpy;
+  const run = () =>
+    moveMatterBot({
+      source,
+      destination,
+      bot: enabled ? bot : { ...bot, enabled, activity: "offline" },
+      handle: bot.handle,
+      projectId: ProjectId.make("remote"),
+      selection: { instanceId: ProviderInstanceId.make("remote"), model: "remote" },
+      routines: [],
+      scratchId: null,
+      onStaged: () => {},
+      saveRoutine: async () => {},
+    });
+
+  // Untouched empty USER.md on SQLite destination succeeds.
+  await expect(run()).resolves.toBe("target");
+
+  // Non-empty edited USER.md on destination is refused.
+  enabled = true;
+  destUserContent = "Manual destination edit";
+  await expect(run()).rejects.toThrow();
 });

@@ -3,9 +3,13 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import {
   type MatterBotArtifactDetail,
   matterBotMainThreadId,
+  type MatterBotScratchpadItem,
   type MatterBotWithActivity,
   ProjectId,
   ProviderInstanceId,
+  type ScheduledTask,
+  ScheduledTaskId,
+  type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -173,6 +177,34 @@ function host(access?: Pick<MatterBotArtifactDetail, "botReadOnly" | "botAccessV
       .spyOn(matterBotArtifactsApi, "read")
       .mockImplementation(async (_, id) => (id === sourceId ? sourceItem : targetItem)),
   );
+  const sourceScratchpad: MatterBotScratchpadItem[] = [];
+  const targetScratchpad: MatterBotScratchpadItem[] = [];
+  const sourceRoutines: ScheduledTask[] = [];
+  const scratchpadList = mocks.use(
+    vi
+      .spyOn(matterBotsApi, "scratchpadList")
+      .mockImplementation(async (_, id) =>
+        id === sourceId ? sourceScratchpad.slice() : targetScratchpad.slice(),
+      ),
+  );
+  const scratchpadAdd = mocks.use(
+    vi.spyOn(matterBotsApi, "scratchpadAdd").mockImplementation(async (_, id, item) => {
+      const created: MatterBotScratchpadItem = {
+        id: `sp-${targetScratchpad.length + 1}`,
+        botId: id,
+        title: item.title,
+        notes: item.notes ?? "",
+        status: "open",
+        createdAt,
+        updatedAt: createdAt,
+      };
+      targetScratchpad.push(created);
+      return created;
+    }),
+  );
+  const routines = mocks.use(
+    vi.spyOn(matterBotsApi, "routines").mockImplementation(async () => sourceRoutines.slice()),
+  );
   return {
     input,
     controller,
@@ -182,7 +214,14 @@ function host(access?: Pick<MatterBotArtifactDetail, "botReadOnly" | "botAccessV
     read,
     write,
     files,
+    originals,
     artifacts,
+    sourceScratchpad,
+    targetScratchpad,
+    sourceRoutines,
+    scratchpadList,
+    scratchpadAdd,
+    routines,
     library,
     add,
     revision,
@@ -194,7 +233,7 @@ function host(access?: Pick<MatterBotArtifactDetail, "botReadOnly" | "botAccessV
 it("copies only portable fields and the current revision into a fresh paused bot", async () => {
   using h = host();
   const snapshot = await h.capture();
-  expect(snapshot).toEqual({ ...archive, createdAt: expect.any(String) });
+  expect(snapshot).toEqual({ ...archive, version: 2, createdAt: expect.any(String) });
   expect(h.revision).toHaveBeenCalledWith(config, sourceId, original.id, h.input.signal, 4);
   expect(await restoreBotBackup({ ...h.input, archive: snapshot })).toBe(targetId);
   expect(h.create).toHaveBeenCalledWith(config, {
@@ -211,6 +250,150 @@ it("copies only portable fields and the current revision into a fresh paused bot
   expect(Array.from(h.files, ([path, content]) => ({ path, content }))).toEqual(archive.memory);
   expect(h.add).toHaveBeenCalledWith(config, targetId, archive.artifacts[0]);
   expect(h.revision).toHaveBeenLastCalledWith(config, targetId, copy.id, h.input.signal, 1);
+});
+
+it("restores old 2-file v1 backups onto fresh 3-file SQLite hosts while rejecting edited destination USER.md", async () => {
+  using h = host();
+  // Destination SQLite host seeds IDENTITY.md, MEMORY.md, and empty USER.md.
+  h.files.set("USER.md", "");
+  const legacyV1: BotArchive = {
+    ...archive,
+    version: 1,
+    memory: [
+      { path: "IDENTITY.md", content: "Old identity" },
+      { path: "MEMORY.md", content: "Old notes" },
+    ],
+  };
+  await expect(restoreBotBackup({ ...h.input, archive: legacyV1 })).resolves.toBe(targetId);
+  expect(h.files.get("IDENTITY.md")).toBe("Old identity");
+  expect(h.files.get("MEMORY.md")).toBe("Old notes");
+  expect(h.files.get("USER.md")).toBe("");
+
+  // Non-empty edited USER.md on destination must still be rejected.
+  h.files.set("IDENTITY.md", "# Copy\n\nCheck reports\n");
+  h.files.set("MEMORY.md", "# Memory\n");
+  h.files.set("USER.md", "Operator edited user note");
+  h.write.mockClear();
+  await expect(restoreBotBackup({ ...h.input, archive: legacyV1 })).rejects.toThrow();
+  expect(h.write).not.toHaveBeenCalled();
+});
+
+it("round-trips fresh 3-file SQLite v2 backups with populated USER.md, ARCHIVE.md, behavior settings, scratchpad, and routines", async () => {
+  using h = host();
+  const extendedSource: MatterBotWithActivity = {
+    ...source,
+    description: "Monitors daily releases",
+    replyMode: "messages",
+    dailyCheckIns: true,
+  };
+  const extendedTarget: MatterBotWithActivity = {
+    ...target,
+    description: "Monitors daily releases",
+    replyMode: "messages",
+    dailyCheckIns: true,
+  };
+  h.get.mockImplementation(async (_, id) =>
+    structuredClone(id === sourceId ? extendedSource : extendedTarget),
+  );
+  h.create.mockResolvedValue(extendedTarget);
+  h.originals.set("USER.md", "Owner prefers bullet lists\n");
+  h.originals.set("ARCHIVE.md", "Archived sprint (saved 2026-01-01, ends 2026-01-05)\n");
+  h.files.set("USER.md", "");
+  h.sourceScratchpad.push({
+    id: "sp-src-1",
+    botId: sourceId,
+    title: "Check canary metrics",
+    notes: "Review p95 after 14:00",
+    status: "open",
+    createdAt,
+    updatedAt: createdAt,
+  });
+  h.sourceRoutines.push({
+    id: ScheduledTaskId.make("routine-1"),
+    title: "Morning brief",
+    prompt: `Update Matter artifact ${original.id}. Summarize status`,
+    enabled: true,
+    schedule: { type: "fixed_time", timeOfDay: "08:30", weekdays: [1, 2, 3, 4, 5] },
+    projectId: source.projectId!,
+    threadId: source.mainThreadId!,
+    botId: sourceId,
+    inChat: true,
+    threadMode: "continue",
+    sendMode: "queue",
+    workspaceStrategy: { type: "root" },
+    modelSelection: { instanceId: source.providerInstanceId, model: source.model },
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+    createdBy: "user",
+    creationSource: "web",
+    createdAt,
+    updatedAt: createdAt,
+    nextRunAt: null,
+    lastRunAt: null,
+    lastRunStatus: "never",
+    lastRunError: null,
+    runCount: 0,
+  });
+
+  const snapshot = await captureBotBackup(config, extendedSource, h.input.signal);
+  expect(snapshot.version).toBe(2);
+  if (snapshot.version !== 2) throw new Error("Expected v2 archive");
+  expect(snapshot.profile).toMatchObject({
+    description: "Monitors daily releases",
+    replyMode: "messages",
+    dailyCheckIns: true,
+  });
+  expect(snapshot.memory).toEqual(
+    expect.arrayContaining([
+      { path: "USER.md", content: "Owner prefers bullet lists\n" },
+      { path: "ARCHIVE.md", content: "Archived sprint (saved 2026-01-01, ends 2026-01-05)\n" },
+    ]),
+  );
+  expect(snapshot.scratchpad).toEqual([
+    { title: "Check canary metrics", notes: "Review p95 after 14:00" },
+  ]);
+  expect(snapshot.routines).toEqual([
+    {
+      title: "Morning brief",
+      prompt: `Update Matter artifact ${original.id}. Summarize status`,
+      schedule: { type: "fixed_time", timeOfDay: "08:30", weekdays: [1, 2, 3, 4, 5] },
+      inChat: true,
+      threadMode: "continue",
+      sendMode: "queue",
+      artifactIndex: 0,
+    },
+  ]);
+
+  const savedRoutines: ScheduledTaskUpsertInput[] = [];
+  await expect(
+    restoreBotBackup({
+      ...h.input,
+      archive: snapshot,
+      saveRoutine: async (routineInput) => {
+        savedRoutines.push(routineInput);
+      },
+    }),
+  ).resolves.toBe(targetId);
+
+  expect(h.files.get("USER.md")).toBe("Owner prefers bullet lists\n");
+  expect(h.files.get("ARCHIVE.md")).toBe("Archived sprint (saved 2026-01-01, ends 2026-01-05)\n");
+  expect(h.targetScratchpad).toEqual([
+    expect.objectContaining({
+      title: "Check canary metrics",
+      notes: "Review p95 after 14:00",
+      status: "open",
+    }),
+  ]);
+  expect(savedRoutines).toEqual([
+    expect.objectContaining({
+      botId: targetId,
+      enabled: false,
+      inChat: true,
+      threadMode: "continue",
+      sendMode: "queue",
+      prompt: `Update Matter artifact ${copy.id}. Summarize status`,
+    }),
+  ]);
 });
 
 it("carries only the current lock into a backup and starts a new protected copy at revision zero", async () => {

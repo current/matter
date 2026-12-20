@@ -28,6 +28,11 @@ export const { transferInventory, checkProtectionSupport, moveMatterBot } =
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
       }),
     documents: { checkMoveDocuments, transferDocuments },
+    scratchpad: {
+      list: (config, botId, status, signal) =>
+        matterBotsApi.scratchpadList(config, botId, status, signal),
+      add: (config, botId, input) => matterBotsApi.scratchpadAdd(config, botId, input),
+    },
   });
 
 const isConnectionsState = Schema.is(MatterBotConnectionsState);

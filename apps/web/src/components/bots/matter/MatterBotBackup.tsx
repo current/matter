@@ -1,4 +1,5 @@
 import { newBotProjects } from "@t3tools/client-runtime/matter/bot-presets";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -14,11 +15,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { useProjects } from "../../../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
+import { serverEnvironment } from "../../../state/server";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionId,
 } from "../../../state/session";
+import { useAtomCommand } from "../../../state/use-atom-command";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
 import {
@@ -382,7 +385,12 @@ function RestoreCopy({
   const [projectId, setProject] = useState<ProjectId | null>(null);
   const [model, setModel] = useState<ModelSelection | null>(null);
   const scratch = host?.serverConfig?.scratchWorkspaceRoot;
-  const projects = newBotProjects(useProjects(), selected, scratch);
+  const allProjects = useProjects();
+  const projects = newBotProjects(allProjects, selected, scratch);
+  const scratchId =
+    allProjects.find((p) => p.environmentId === selected && isScratchProject(p, scratch))?.id ??
+    null;
+  const upsertRoutine = useAtomCommand(serverEnvironment.upsertScheduledTask);
   const project = projects.find((p) => p.id === projectId);
   const needsProject = archive.projectRequired || !scratch;
   const choices = useMatterBotModelChoices(selected ?? ("" as EnvironmentId), projectId);
@@ -459,6 +467,12 @@ function RestoreCopy({
         handle,
         selection,
         projectId,
+        scratchId,
+        saveRoutine: async (input) => {
+          const saved = await upsertRoutine({ environmentId: selected, input });
+          if (saved._tag === "Failure") throw new Error("Routine save failed");
+          return saved.value.task;
+        },
         signal,
         onCreated: (id) => {
           created = id;

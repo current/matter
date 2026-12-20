@@ -11,8 +11,13 @@ import {
   type MatterBotVoiceWait,
   type MatterBotCreateRequest,
   type MatterBotMemoryFile,
+  type MatterBotMemoryOwnerScope,
+  type MatterBotMemoryWriteRequest,
   type MatterBotRecallHit,
+  type MatterBotScratchpadCreateRequest,
+  type MatterBotScratchpadItem,
   MatterBotFleetHealthResponse,
+  type ScheduledTask,
   type MatterBotRestoreRequest,
   MatterBotHostStatus,
   MatterNewBotModel,
@@ -182,29 +187,103 @@ export const matterBotsApi = {
       config,
       path(id, "/recall?q=" + encodeURIComponent(query)),
     ).then((r) => r.hits),
-  forget: (config: MatterApiConfig, id: string, { source, part, version }: MatterBotRecallHit) =>
-    matterApiRequest(config, path(id, "/recall/forget"), {
-      method: "POST",
-      body: { source, part, version },
-    }),
-  memoryFiles: (config: MatterApiConfig, id: string) =>
-    matterApiRequest<{ files: MatterBotMemoryFile[] }>(config, path(id, "/memory")).then(
-      (r) => r.files,
-    ),
-  readMemory: (config: MatterApiConfig, id: string, file: string) =>
-    matterApiRequest<{ file: MatterBotMemoryFile; content: string }>(
-      config,
-      path(id, `/memory?path=${encodeURIComponent(file)}`),
-    ),
-  writeMemory: (
+  forget: (
     config: MatterApiConfig,
     id: string,
-    input: { path: string; content: string; expectedSha256: string | null },
+    { source, part, version, scope }: MatterBotRecallHit,
   ) =>
+    matterApiRequest(config, path(id, "/recall/forget"), {
+      method: "POST",
+      body: {
+        source,
+        part,
+        version,
+        ...(scope === "personal" || scope === "shared" ? { scope } : {}),
+      },
+    }),
+  memoryFiles: (config: MatterApiConfig, id: string, scope?: MatterBotMemoryOwnerScope) =>
+    matterApiRequest<{ files: MatterBotMemoryFile[] }>(
+      config,
+      path(id, scope === "shared" ? "/memory?scope=shared" : "/memory"),
+    ).then((r) => r.files),
+  readMemory: (
+    config: MatterApiConfig,
+    id: string,
+    file: string,
+    scope?: MatterBotMemoryOwnerScope,
+  ) =>
+    matterApiRequest<{ file: MatterBotMemoryFile; content: string }>(
+      config,
+      path(
+        id,
+        `/memory?${scope === "shared" ? "scope=shared&" : ""}path=${encodeURIComponent(file)}`,
+      ),
+    ),
+  writeMemory: (config: MatterApiConfig, id: string, input: MatterBotMemoryWriteRequest) =>
     matterApiRequest<{ file: MatterBotMemoryFile }>(config, path(id, "/memory"), {
       method: "PUT",
       body: input,
     }).then((r) => r.file),
+  sharedMemoryFiles: (config: MatterApiConfig) =>
+    matterApiRequest<{ files: MatterBotMemoryFile[] }>(config, BASE + "/shared-memory").then(
+      (r) => r.files,
+    ),
+  readSharedMemory: (config: MatterApiConfig, file: string) =>
+    matterApiRequest<{ file: MatterBotMemoryFile; content: string }>(
+      config,
+      `${BASE}/shared-memory?path=${encodeURIComponent(file)}`,
+    ),
+  writeSharedMemory: (config: MatterApiConfig, input: MatterBotMemoryWriteRequest) =>
+    matterApiRequest<{ file: MatterBotMemoryFile }>(config, BASE + "/shared-memory", {
+      method: "PUT",
+      body: input,
+    }).then((r) => r.file),
+  deleteSharedMemory: (
+    config: MatterApiConfig,
+    file: string,
+    expected?: { expectedRevision?: number; expectedSha256?: string },
+  ) => {
+    const params = new URLSearchParams({ path: file });
+    if (expected?.expectedRevision !== undefined)
+      params.set("expectedRevision", String(expected.expectedRevision));
+    if (expected?.expectedSha256 !== undefined)
+      params.set("expectedSha256", expected.expectedSha256);
+    return matterApiRequest<{ ok: true }>(config, `${BASE}/shared-memory?${params.toString()}`, {
+      method: "DELETE",
+    });
+  },
+  scratchpadList: (
+    config: MatterApiConfig,
+    id: string,
+    status?: MatterBotScratchpadItem["status"],
+    signal?: AbortSignal,
+  ) =>
+    matterApiRequest<{ items?: MatterBotScratchpadItem[] }>(
+      config,
+      path(id, status ? `/scratchpad?status=${encodeURIComponent(status)}` : "/scratchpad"),
+      signal ? { signal } : {},
+    )
+      .then((r) => (Array.isArray(r.items) ? r.items : []))
+      .catch((error: unknown) => {
+        if (isMatterBotRouteMissing(error)) return [];
+        throw error;
+      }),
+  scratchpadAdd: (config: MatterApiConfig, id: string, input: MatterBotScratchpadCreateRequest) =>
+    matterApiRequest<{ item: MatterBotScratchpadItem }>(config, path(id, "/scratchpad"), {
+      method: "POST",
+      body: input,
+    }).then((r) => r.item),
+  routines: (config: MatterApiConfig, id: string, signal?: AbortSignal) =>
+    matterApiRequest<{ tasks?: Omit<ScheduledTask, "webhook">[] }>(
+      config,
+      path(id, "/routines"),
+      signal ? { signal } : {},
+    )
+      .then((r) => (Array.isArray(r.tasks) ? r.tasks : []))
+      .catch((error: unknown) => {
+        if (isMatterBotRouteMissing(error)) return [];
+        throw error;
+      }),
 };
 
 const isMatterApiError = Schema.is(MatterApiError);
