@@ -61,7 +61,7 @@ export const VoiceRuntimeCommandSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("status") }),
 ]);
 
-export function isTrustedMainWindowSender(
+function isTrustedMainWindowSender(
   main: Electron.BrowserWindow | null,
   event: Pick<Electron.IpcMainInvokeEvent, "sender" | "senderFrame">,
 ): boolean {
