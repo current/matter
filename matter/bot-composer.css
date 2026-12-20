@@ -265,13 +265,6 @@ html [data-matter-bot-presentation] [data-matter-composer] [data-voice-composer-
   height: var(--mbp-circle);
 }
 
-/* ---------- the reply bar ---------- */
-
-[data-matter-bot-presentation] [data-matter-composer] [data-matter-reply-bar] {
-  border-radius: calc(var(--mc-radius-card) - 1px) calc(var(--mc-radius-card) - 1px) 0 0;
-  padding-inline: 16px 16px;
-}
-
 @media (min-width: 640px) {
   html
     [data-matter-bot-presentation]
