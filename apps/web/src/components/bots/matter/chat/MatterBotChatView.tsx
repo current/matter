@@ -1,5 +1,5 @@
 import type { MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
-import { useState, type ReactNode } from "react";
+import { Children, useState, type ReactNode } from "react";
 
 import { ComposerHandleContext } from "../../../../composerHandleContext";
 import ChatView from "../../../ChatView";
@@ -44,6 +44,7 @@ export function MatterBotChatView({
       if (!next.delete(key)) next.add(key);
       return next;
     });
+  const bannerChildren = Children.toArray(children);
   return (
     // The attribute is how the embedded chat knows the keyboard is meant for it.
     <div
@@ -52,7 +53,11 @@ export function MatterBotChatView({
       data-matter-bot-chat=""
       data-matter-bot-presentation=""
     >
-      {children}
+      {bannerChildren.length > 0 ? (
+        <div data-matter-bot-banner="" className="shrink-0">
+          {children}
+        </div>
+      ) : null}
       <MatterBotChatPresentationCtx
         value={{ bot, activity, openSteps, toggleSteps, showAllSteps: false, talk }}
       >

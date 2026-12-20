@@ -1,11 +1,15 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
-import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
+import {
+  resolveEnvironmentMachineKind,
+  type EnvironmentId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { useDecisionInboxEnabled } from "../../decisions/decisionHosts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, plural, part } from "gt-react";
-import { CheckIcon, CloudIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
+import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
 import {
   Fragment,
   useState,
@@ -26,6 +30,7 @@ import {
   useEnvironmentProviders,
   usePrimaryEnvironmentId,
 } from "../../../state/environments";
+import { EnvironmentMachineIcon } from "../../EnvironmentMachineIcon";
 import { providerLogoColor } from "../../chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
@@ -814,8 +819,9 @@ function TimelineSubagent({
       </span>
       <SubagentConnectorGlyph className="mts-conn" />
       {remote && (
-        <CloudIcon
+        <EnvironmentMachineIcon
           aria-hidden
+          kind={resolveEnvironmentMachineKind(host?.serverConfig ?? null)}
           className={`pointer-events-none size-3 shrink-0 ${active ? "text-(--mts-secondary)" : "text-(--mts-muted)"}`}
         />
       )}

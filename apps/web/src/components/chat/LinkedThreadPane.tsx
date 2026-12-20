@@ -305,7 +305,13 @@ export function LinkedThreadPane(props: {
             onBackToSubagents={props.onBackToSubagents}
             onOpenInMainView={props.onOpenInMainView}
             onClose={props.onClose}
-            trailing={<ThreadHostBadge label={props.surface.label} linked />}
+            trailing={
+              <ThreadHostBadge
+                environmentId={props.surface.environmentId}
+                label={props.surface.label}
+                linked
+              />
+            }
           />
         )
       : undefined;

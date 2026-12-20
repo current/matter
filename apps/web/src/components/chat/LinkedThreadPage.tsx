@@ -64,7 +64,7 @@ export function LinkedThreadPage(props: {
                 <h1 className="truncate" dir={textDirection(title)}>
                   {title}
                 </h1>
-                <ThreadHostBadge label={surface.label} linked />
+                <ThreadHostBadge environmentId={environmentId} label={surface.label} linked />
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
           </WorkspacePageHeader>

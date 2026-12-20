@@ -1,20 +1,24 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
-import { CloudIcon } from "lucide-react";
 import { useEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Badge } from "../ui/badge";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function ThreadHostBadge({
+  environmentId,
   label,
   origin,
   linked,
 }: {
+  environmentId?: EnvironmentId | null | undefined;
   label: string;
   origin?: string | null | undefined;
   linked?: boolean;
 }) {
   const gt = useGT();
+  const environment = useEnvironment(environmentId ?? null);
+  const machineKind = resolveEnvironmentMachineKind(environment?.serverConfig ?? null);
   const description = linked
     ? gt`Running on ${{ label }} (via linked environment)`
     : origin
@@ -33,7 +37,7 @@ export function ThreadHostBadge({
       }
       label={description}
     >
-      <CloudIcon aria-hidden />
+      <EnvironmentMachineIcon aria-hidden kind={machineKind} />
       <span className="max-w-36 truncate">{label}</span>
     </SharedTooltipTrigger>
   );
@@ -50,7 +54,13 @@ export function RemoteThreadHostBadge({
   const remote = primary !== null && primary !== environmentId;
   const environment = useEnvironment(remote ? environmentId : null);
   if (remote)
-    return <ThreadHostBadge label={environment?.label ?? environmentId} origin={origin} />;
+    return (
+      <ThreadHostBadge
+        environmentId={environmentId}
+        label={environment?.label ?? environmentId}
+        origin={origin}
+      />
+    );
   return origin ? (
     <SharedTooltipTrigger
       render={<Badge variant="info" size="sm" data-matter-thread-origin="" />}

@@ -45,9 +45,32 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
   margin-inline: auto;
 }
 
-/* Optional strips mounted above ChatView (sign-in card, assignments) clear the floating glass pill. */
-[data-matter-bot-presentation] > :not([data-chat-canvas]):first-child {
+/* Optional strips mounted above ChatView (sign-in card, assignments) clear the floating glass pill
+   only when a strip actually renders content (MatterBotAssignments mounts an empty observer div). */
+[data-matter-bot-presentation] > [data-matter-bot-banner]:has(> :not(:empty)) {
   padding-top: 64px;
+}
+
+/* The floating header's [data-matter-floating-fade] owns the top fade over scrolling messages,
+   so drop the scroller's duplicate mask and edge blur that would otherwise double-veil the top. */
+html
+  [data-matter-floating-header]
+  [data-matter-bot-presentation]
+  .messages-timeline-scroll.topbar-scroll-fade {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+html
+  [data-matter-floating-header]
+  [data-matter-bot-presentation]
+  .messages-timeline-scroll.topbar-scroll-fade::before,
+html
+  [data-matter-floating-header]
+  [data-matter-bot-presentation]
+  .messages-timeline-scroll.topbar-scroll-fade
+  ~ [data-matter-edge-blur] {
+  display: none;
 }
 
 /* On narrow screens give bubbles a bit more horizontal width. */
