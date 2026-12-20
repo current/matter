@@ -2,6 +2,7 @@ import { readAloudController } from "../../../read-aloud/playback";
 import { alertReadAloudError } from "../../../read-aloud/ReadAloudButton";
 import { useReadAloudSettings } from "../../../read-aloud/useReadAloudSettings";
 import { useAtomValue } from "@effect/atom-react";
+import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
 import {
   extractReplyExcerpt,
   resolveReplyRole,
@@ -33,6 +34,7 @@ import {
   Share,
   StyleSheet,
   Text,
+  useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -367,9 +369,17 @@ function ChatUserRow(props: {
     matterReplyBubbleText(presentation.text, props.context),
   ).trim();
   const { height: windowHeight, fontScale } = useWindowDimensions();
-  const botChat = useBotChat() !== null;
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const bot = useBotChat();
+  const botChat = bot !== null;
+  const botAccent = bot?.direct ? matterBotChatTheme(bot.avatar)[scheme] : null;
   const preference = useSentBubbleColor();
-  const fill = (sender === null ? preference : null) ?? (botChat ? tintBubble : null);
+  const userPreference = sender === null ? preference : null;
+  const fill = userPreference ?? botAccent?.bubble ?? (botChat ? tintBubble : null);
+  const bubbleInk =
+    userPreference !== null
+      ? MatterColors.white
+      : (botAccent?.ink ?? (botChat ? MatterColors.white : null));
   const insetX = botChat ? BOT_BUBBLE_INSET_X : BUBBLE_INSET_X;
   const maximum = useBotBubbleMax(fontScale);
   const bubbleWidth = Math.min(
@@ -499,7 +509,7 @@ function ChatUserRow(props: {
                     fontFamily: transcript.markdownStyle.fontFamily,
                     bubble:
                       fill !== null
-                        ? { light: fill, dark: fill, ink: MatterColors.white }
+                        ? { light: fill, dark: fill, ink: bubbleInk ?? MatterColors.white }
                         : BUBBLE_HEX,
                   }
                 : null
@@ -543,7 +553,7 @@ function ChatUserRow(props: {
                     lineHeight: transcript.markdownStyle.lineHeight,
                     fontFamily: transcript.markdownStyle.fontFamily,
                   },
-                  fill !== null ? { color: MatterColors.white } : null,
+                  bubbleInk !== null ? { color: bubbleInk } : null,
                 ]}
                 {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
               >
@@ -562,7 +572,7 @@ function ChatUserRow(props: {
                   <MText
                     variant="subheadline"
                     weight="600"
-                    color={fill !== null ? "white" : "blue"}
+                    {...(bubbleInk !== null ? { style: { color: bubbleInk } } : { color: "blue" })}
                   >
                     {folded ? gt`Show more` : gt`Show less`}
                   </MText>

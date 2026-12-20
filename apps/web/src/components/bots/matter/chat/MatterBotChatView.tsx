@@ -1,5 +1,6 @@
+import { matterBotChatThemeCssVars } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
-import { Children, useState, type ReactNode } from "react";
+import { Children, useState, type CSSProperties, type ReactNode } from "react";
 
 import { ComposerHandleContext } from "../../../../composerHandleContext";
 import ChatView from "../../../ChatView";
@@ -45,6 +46,7 @@ export function MatterBotChatView({
       return next;
     });
   const bannerChildren = Children.toArray(children);
+  const themeStyle = matterBotChatThemeCssVars(bot.avatar) as unknown as CSSProperties;
   return (
     // The attribute is how the embedded chat knows the keyboard is meant for it.
     <div
@@ -52,6 +54,7 @@ export function MatterBotChatView({
       className="flex min-h-0 flex-1 flex-col"
       data-matter-bot-chat=""
       data-matter-bot-presentation=""
+      style={themeStyle}
     >
       {bannerChildren.length > 0 ? (
         <div data-matter-bot-banner="" className="shrink-0">

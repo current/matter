@@ -1,4 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
+import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
@@ -23,6 +24,7 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
+import { useBotChat } from "../chat/bot/BotChatContext";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
@@ -495,10 +497,22 @@ export function ComposerCircle(props: {
     };
   }, [leavingStop, props.kind]);
   const pill = props.pill === true;
+  const bot = useBotChat();
+  const botAccent =
+    pill && bot?.direct ? matterBotChatTheme(bot.avatar)[dark ? "dark" : "light"] : null;
+  const pillAccent = botAccent ? { fill: botAccent.bubble, ink: botAccent.ink } : null;
   const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
   const busy = props.busy === true;
   const voiceFill = useMatterTintBubble();
-  const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark, voiceFill, pill });
+  const look = composerCircleLook({
+    kind,
+    disabled: props.disabled,
+    busy,
+    dark,
+    voiceFill,
+    pill,
+    pillAccent,
+  });
   const reduced = motion.reduced;
   const pressed = useSharedValue(0);
   const press = useAnimatedStyle(() =>

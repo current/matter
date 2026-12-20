@@ -11,12 +11,12 @@
   --mbc-gutter: 0px;
   --mbc-lane: 100%;
 
-  /* Light mode surfaces: airy soft neutral bot bubble, crisp elevated user bubble. */
+  /* Light mode surfaces: airy soft neutral bot bubble, bot-accented user bubble. */
   --mbc-bubble: #f0f0f0;
   --mbc-ink: #1c1c1c;
   --mbc-bubble-edge: rgb(0 0 0 / 6.5%);
-  --mbc-user-bubble: #222222;
-  --mbc-user-ink: #fff;
+  --mbc-user-bubble: var(--mbc-accent, #222222);
+  --mbc-user-ink: var(--mbc-accent-ink, #fff);
   --mbc-ink-2: var(--muted-foreground);
   --mbc-divider-ink: #666666;
 }
@@ -26,19 +26,51 @@
   --mbc-bubble: #1f1f1f;
   --mbc-ink: #f5f5f5;
   --mbc-bubble-edge: rgb(255 255 255 / 6.5%);
-  --mbc-user-bubble: #3c3c3c;
-  --mbc-user-ink: #f5f5f5;
+  --mbc-user-bubble: var(--mbc-accent-dark, #3c3c3c);
+  --mbc-user-ink: var(--mbc-accent-dark-ink, #f5f5f5);
   --mbc-divider-ink: #aaa;
 }
 
-/* Custom themes derive bot and user bubble surfaces smoothly from theme tokens. */
+/* Custom themes derive bot bubble surfaces from theme tokens while keeping each bot's signature user accent. */
 html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
   --mbc-ink: var(--foreground);
   --mbc-bubble: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
   --mbc-bubble-edge: color-mix(in srgb, var(--foreground) 7.5%, transparent);
-  --mbc-user-bubble: color-mix(in srgb, var(--foreground) 12%, var(--background));
-  --mbc-user-ink: var(--foreground);
+  --mbc-user-bubble: var(
+    --mbc-accent,
+    color-mix(in srgb, var(--foreground) 12%, var(--background))
+  );
+  --mbc-user-ink: var(--mbc-accent-ink, var(--foreground));
   --mbc-divider-ink: color-mix(in srgb, var(--foreground) 46%, transparent);
+}
+
+html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] {
+  --mbc-user-bubble: var(
+    --mbc-accent-dark,
+    color-mix(in srgb, var(--foreground) 12%, var(--background))
+  );
+  --mbc-user-ink: var(--mbc-accent-dark-ink, var(--foreground));
+}
+
+[data-matter-bot-presentation] ::selection {
+  background: var(--mbc-accent-tint, color-mix(in srgb, var(--foreground) 18%, transparent));
+}
+
+:root.dark [data-matter-bot-presentation] ::selection,
+.dark [data-matter-bot-presentation] ::selection {
+  background: var(
+    --mbc-accent-dark-tint,
+    var(--mbc-accent-tint, color-mix(in srgb, var(--foreground) 24%, transparent))
+  );
+}
+
+[data-matter-bot-presentation] [data-message-role="assistant"] .chat-markdown a {
+  color: color-mix(in srgb, var(--mbc-user-bubble) 78%, var(--mbc-ink));
+}
+
+[data-matter-bot-presentation] [data-message-role="user"] [data-user-message-bubble] a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
 }
 
 [data-matter-bot-presentation] .chat-content-lane {
@@ -429,7 +461,7 @@ html
 }
 
 .mbc-activity-line:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--mbc-user-bubble, var(--ring));
   outline-offset: 2px;
 }
 
@@ -492,7 +524,7 @@ html
 }
 
 .mbc-typing-steps:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--mbc-user-bubble, var(--ring));
   outline-offset: 1px;
 }
 

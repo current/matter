@@ -504,13 +504,17 @@ export function composerCircleLook(input: {
   readonly voiceFill?: string;
   /** The bot chat's one-line pill uses a monochrome circle with a phone glyph for Voice Mode. */
   readonly pill?: boolean;
+  /** Per-bot avatar accent for 1:1 bot chat pills (fill + WCAG-safe glyph ink). */
+  readonly pillAccent?: { readonly fill: string; readonly ink: string } | null;
 }): { readonly fill: string; readonly ink: string; readonly glyph: ComposerCircleGlyph } {
   const scheme = input.dark ? "dark" : "light";
+  const pillFill = input.pillAccent?.fill ?? PILL_CIRCLE_FILL[scheme];
+  const pillInk = input.pillAccent?.ink ?? PILL_CIRCLE_INK[scheme];
   if (input.kind === "voice") {
     if (input.pill) {
       return input.disabled
         ? { fill: CIRCLE_IDLE_FILL[scheme], ink: CIRCLE_IDLE_INK[scheme], glyph: "phone" }
-        : { fill: PILL_CIRCLE_FILL[scheme], ink: PILL_CIRCLE_INK[scheme], glyph: "phone" };
+        : { fill: pillFill, ink: pillInk, glyph: "phone" };
     }
     return {
       fill: input.disabled ? CIRCLE_IDLE_FILL[scheme] : (input.voiceFill ?? CIRCLE_INK[scheme]),
@@ -529,7 +533,7 @@ export function composerCircleLook(input: {
     return { fill: CIRCLE_IDLE_FILL[scheme], ink: CIRCLE_IDLE_INK[scheme], glyph };
   }
   if (input.pill) {
-    return { fill: PILL_CIRCLE_FILL[scheme], ink: PILL_CIRCLE_INK[scheme], glyph };
+    return { fill: pillFill, ink: pillInk, glyph };
   }
   return { fill: CIRCLE_INK[scheme], ink: CIRCLE_ON_INK[scheme], glyph };
 }

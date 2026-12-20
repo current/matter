@@ -1,5 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- mbr-* room classes live in matter/bots.css outside Tailwind. */
 import {
+  matterBotChatTheme,
+  matterBotChatThemeCssVars,
+} from "@t3tools/client-runtime/matter/bot-avatar";
+import {
   EnvironmentId,
   MessageId,
   RunId,
@@ -9,7 +13,7 @@ import {
 import { type LegendListRef } from "@legendapp/list/react";
 import { useGT } from "gt-react";
 import { MessagesSquareIcon } from "lucide-react";
-import { createRef, useState } from "react";
+import { createRef, useState, type CSSProperties } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -607,5 +611,116 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(
       screen.container.querySelectorAll("[data-test-room-list] [data-matter-bot-avatar]"),
     ).toHaveLength(2);
+  });
+
+  it("themes 1:1 user bubbles and composer primary circle with the bot's avatar color while keeping bot replies neutral", async () => {
+    await page.viewport(1280, 860);
+    const violetAvatar: MatterBotAvatarValue = { kind: "mascot", shape: 3, color: "violet" };
+    const violetTheme = matterBotChatTheme(violetAvatar);
+    const violetStyle = matterBotChatThemeCssVars(violetAvatar) as unknown as CSSProperties;
+    const violetBot = {
+      id: "bot-ha",
+      name: "Ha",
+      handle: "ha",
+      avatar: violetAvatar,
+    };
+    const talk: MatterBotTalk = {
+      environmentId: ENV_ID,
+      threadId: THREAD_ID,
+      name: "Ha",
+      blocked: null,
+      active: false,
+    };
+
+    const entries: TimelineEntry[] = [
+      makeMessage("t-1", "user", "Check my schedule for tomorrow", "2026-06-19T14:00:00.000Z"),
+      makeMessage(
+        "t-2",
+        "assistant",
+        "You have two meetings tomorrow morning.",
+        "2026-06-19T14:01:00.000Z",
+        RunId.make("run-t1"),
+      ),
+    ];
+
+    const container = document.createElement("div");
+    container.style.cssText = "height: 680px; width: 900px; display: flex; flex-direction: column;";
+
+    await using screen = await render(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+        style={violetStyle}
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: violetBot,
+            activity: "idle",
+            openSteps: new Set(),
+            toggleSteps: () => {},
+            showAllSteps: false,
+            talk,
+          }}
+        >
+          <MessagesTimeline
+            timelineEntries={entries}
+            isWorking={false}
+            listRef={createRef<LegendListRef | null>()}
+            latestRun={null}
+            turnDiffSummaries={[]}
+            runs={[]}
+            routeThreadKey="env-local:thread-violet"
+            onOpenThread={() => {}}
+            onReplyToResponse={() => true}
+            onForkFromRun={async () => {}}
+            supportsConversationRollback={false}
+            onRevertToTurnCount={() => {}}
+            isRevertingCheckpoint={false}
+            onImageExpand={() => {}}
+            activeThreadEnvironmentId={ENV_ID}
+            markdownCwd={undefined}
+            resolvedTheme="light"
+            timestampFormat="12-hour"
+            workspaceRoot={undefined}
+            anchorMessageId={null}
+            onAnchorReady={() => {}}
+            onAnchorSizeChanged={() => {}}
+            contentInsetEndAdjustment={0}
+            emptyPlaceholderInset={0}
+            liveFollowEnabled={true}
+            onIsAtEndChange={() => {}}
+          />
+          <div data-matter-composer="">
+            <div data-chat-composer-footer="">
+              <BotComposerPrimary idle={true}>
+                <button type="submit">Send</button>
+              </BotComposerPrimary>
+            </div>
+          </div>
+        </MatterBotChatPresentationCtx>
+      </div>,
+      { container, router: false },
+    );
+
+    await expect.element(page.getByText("You have two meetings tomorrow morning.")).toBeVisible();
+
+    const host = screen.container.querySelector<HTMLElement>("[data-matter-bot-presentation]")!;
+    const userBubble = screen.container.querySelector<HTMLElement>(
+      '[data-message-role="user"] [data-user-message-bubble]',
+    )!;
+    const botBubble = screen.container.querySelector<HTMLElement>(
+      '[data-message-role="assistant"] [data-thread-find-text]',
+    )!;
+    const callButton = screen.container.querySelector<HTMLElement>("[data-matter-bot-call]")!;
+
+    expect(getComputedStyle(host).getPropertyValue("--mbc-user-bubble").trim()).toBe(
+      violetTheme.light.bubble,
+    );
+    expect(getComputedStyle(userBubble).backgroundColor).toBe("rgb(128, 78, 224)");
+    expect(getComputedStyle(userBubble).color).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(botBubble).backgroundColor).toBe("rgb(240, 240, 240)");
+    expect(getComputedStyle(callButton).backgroundColor).toBe("rgb(128, 78, 224)");
+    expect(getComputedStyle(callButton).color).toBe("rgb(255, 255, 255)");
   });
 });

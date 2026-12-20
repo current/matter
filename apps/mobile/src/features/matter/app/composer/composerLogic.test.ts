@@ -563,6 +563,31 @@ describe("composerCircleLook", () => {
       glyph: "phone",
     });
   });
+
+  it("themes the bot pill primary circle with the bot's avatar accent when provided", () => {
+    const purpleAccent = { fill: "#804ee0", ink: "#ffffff" };
+    const yellowAccent = { fill: "#ff9800", ink: "#141416" };
+    expect(look({ kind: "voice", pill: true, pillAccent: purpleAccent })).toEqual({
+      fill: "#804ee0",
+      ink: "#ffffff",
+      glyph: "phone",
+    });
+    expect(look({ kind: "send", pill: true, dark: true, pillAccent: yellowAccent })).toEqual({
+      fill: "#ff9800",
+      ink: "#141416",
+      glyph: "arrow",
+    });
+    expect(look({ kind: "stop", pill: true, pillAccent: purpleAccent })).toEqual({
+      fill: "#804ee0",
+      ink: "#ffffff",
+      glyph: "stop",
+    });
+    expect(look({ kind: "voice", disabled: true, pill: true, pillAccent: purpleAccent })).toEqual({
+      fill: "#E5E5EA",
+      ink: "#AEAEB2",
+      glyph: "phone",
+    });
+  });
 });
 
 describe("botPillMetrics", () => {

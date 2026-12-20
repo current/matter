@@ -1,3 +1,4 @@
+import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
 import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
 import type { ResponseContextRecord } from "@t3tools/contracts";
 import { BlurView } from "expo-blur";
@@ -117,6 +118,8 @@ function FocusedReplyBody(props: {
   const scale = useMatterTextScale();
   const fontFamily = useInterfaceFontFamilies().regular;
   const bot = useBotChat();
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const botAccent = bot?.direct ? matterBotChatTheme(bot.avatar)[scheme] : null;
   const tintBubble = useMatterTintBubble();
   const sentPreference = useSentBubbleColor();
   const reduced = useReducedMotion();
@@ -144,7 +147,14 @@ function FocusedReplyBody(props: {
       : gt`Replying to Assistant`;
   const bodyText = focusedReplyText(record);
 
-  const userFill = isUser ? (sentPreference ?? (bot !== null ? tintBubble : null)) : null;
+  const userFill = isUser
+    ? (sentPreference ?? botAccent?.bubble ?? (bot !== null ? tintBubble : null))
+    : null;
+  const userInk = isUser
+    ? sentPreference !== null
+      ? MatterColors.white
+      : (botAccent?.ink ?? (bot !== null ? MatterColors.white : null))
+    : null;
   const maxBubbleHeight = Math.max(88, Math.min(220, Math.round(windowHeight * 0.28)));
   const fontSize = Math.round(17 * scale);
   const lineHeight = Math.round(22 * scale);
@@ -214,7 +224,7 @@ function FocusedReplyBody(props: {
               style={[
                 styles.bubbleText,
                 { fontSize, lineHeight, fontFamily },
-                userFill !== null ? { color: MatterColors.white } : null,
+                userInk !== null ? { color: userInk } : null,
               ]}
             >
               {bodyText}

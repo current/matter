@@ -11,9 +11,9 @@ html [data-matter-bot-presentation] [data-matter-composer] {
   --mbp-well: rgb(0 0 0 / 6%);
   --mbp-well-hover: rgb(0 0 0 / 11%);
   --mbp-well-ink: rgb(0 0 0 / 64%);
-  --mbp-ink: #141416;
-  --mbp-ink-hover: #2c2c30;
-  --mbp-ink-glyph: #ffffff;
+  --mbp-ink: var(--mbc-accent, #141416);
+  --mbp-ink-hover: var(--mbc-accent-hover, #2c2c30);
+  --mbp-ink-glyph: var(--mbc-accent-ink, #ffffff);
 }
 
 html.dark [data-matter-bot-presentation] [data-matter-composer],
@@ -24,9 +24,9 @@ html.dark [data-matter-bot-presentation] [data-matter-composer],
   --mbp-well: #303030;
   --mbp-well-hover: rgb(255 255 255 / 14%);
   --mbp-well-ink: #999999;
-  --mbp-ink: #f5f5f7;
-  --mbp-ink-hover: #ffffff;
-  --mbp-ink-glyph: #141416;
+  --mbp-ink: var(--mbc-accent-dark, #f5f5f7);
+  --mbp-ink-hover: var(--mbc-accent-dark-hover, #ffffff);
+  --mbp-ink-glyph: var(--mbc-accent-dark-ink, #141416);
 }
 
 html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] [data-matter-composer] {
@@ -35,9 +35,23 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] [data
   --mbp-well: color-mix(in srgb, var(--foreground) 9%, transparent);
   --mbp-well-hover: color-mix(in srgb, var(--foreground) 15%, transparent);
   --mbp-well-ink: var(--muted-foreground);
-  --mbp-ink: var(--foreground);
-  --mbp-ink-hover: color-mix(in srgb, var(--foreground) 88%, var(--background));
-  --mbp-ink-glyph: var(--background);
+  --mbp-ink: var(--mbc-accent, var(--foreground));
+  --mbp-ink-hover: var(
+    --mbc-accent-hover,
+    color-mix(in srgb, var(--foreground) 88%, var(--background))
+  );
+  --mbp-ink-glyph: var(--mbc-accent-ink, var(--background));
+}
+
+html.dark[data-theme-id]:not([data-theme-id=""])
+  [data-matter-bot-presentation]
+  [data-matter-composer] {
+  --mbp-ink: var(--mbc-accent-dark, var(--foreground));
+  --mbp-ink-hover: var(
+    --mbc-accent-dark-hover,
+    color-mix(in srgb, var(--foreground) 88%, var(--background))
+  );
+  --mbp-ink-glyph: var(--mbc-accent-dark-ink, var(--background));
 }
 
 /* Soft bottom veil behind the floating slim capsule so scrolled messages dissolve cleanly. */
@@ -50,12 +64,26 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] [data
   );
 }
 
-/* Subtle focus ring uplift on the capsule border. */
+/* Subtle accent-tinted focus ring uplift on the capsule border. */
 html
   [data-matter-bot-presentation]
   [data-matter-composer]
   [data-slot="composer-host"]:focus-within::after {
-  border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  border-color: var(--mbc-accent-tint, color-mix(in srgb, var(--foreground) 20%, transparent));
+}
+
+html.dark
+  [data-matter-bot-presentation]
+  [data-matter-composer]
+  [data-slot="composer-host"]:focus-within::after,
+.dark
+  [data-matter-bot-presentation]
+  [data-matter-composer]
+  [data-slot="composer-host"]:focus-within::after {
+  border-color: var(
+    --mbc-accent-dark-tint,
+    var(--mbc-accent-tint, color-mix(in srgb, var(--foreground) 24%, transparent))
+  );
 }
 
 /* Model, traits, runtime and mode pickers live in the page's More menu and Settings. */
