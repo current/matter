@@ -1932,7 +1932,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           </ScrollArea>
           {tabScrollState.hasOverflow ? (
             <div
-              className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
+              className={cn(
+                "flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]",
+                props.mode === "inline" && !props.layoutControls && "me-1",
+              )}
               role="group"
               aria-label={gt`Scroll panel tabs`}
             >
