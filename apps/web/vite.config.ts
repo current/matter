@@ -17,6 +17,7 @@ import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
+import { connectBuildEnv } from "../../matter/build-env.mjs";
 import { matterRebrandPlugin } from "../../matter/rebrand";
 import { matterIconsPlugin } from "../../matter/icons/plugin";
 import { matterShellPlugin } from "../../matter/shell";
@@ -42,10 +43,6 @@ const explicitHost = runnerHost && inheritedHost !== runnerHost ? undefined : in
 const host = runnerHost || explicitHost || "127.0.0.1";
 const configuredWsUrl = isSingleOriginDev ? undefined : process.env.VITE_WS_URL?.trim();
 const configuredHttpUrl = isSingleOriginDev ? undefined : process.env.VITE_HTTP_URL?.trim();
-const configuredRelayUrl = repoEnv.VITE_T3CODE_RELAY_URL?.trim() || "";
-const configuredClerkPublishableKey = repoEnv.VITE_CLERK_PUBLISHABLE_KEY?.trim() || "";
-const configuredClerkJwtTemplate = repoEnv.VITE_CLERK_JWT_TEMPLATE?.trim() || "";
-const configuredClerkCliOAuthClientId = repoEnv.VITE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() || "";
 const configuredRelayTracingUrl = repoEnv.VITE_RELAY_OTLP_TRACES_URL?.trim() || "";
 const configuredRelayTracingDataset = repoEnv.VITE_RELAY_OTLP_TRACES_DATASET?.trim() || "";
 const configuredRelayTracingToken = repoEnv.VITE_RELAY_OTLP_TRACES_TOKEN?.trim() || "";
@@ -419,6 +416,11 @@ export default defineConfig(({ command, mode }) => {
     (command === "build" && !builtDev
       ? resolveTaggedSourceVersion(`${import.meta.dirname}/../..`, pkg.version)
       : pkg.version);
+  const connectEnv = command === "build" && !builtDev ? connectBuildEnv(repoEnv) : repoEnv;
+  const configuredRelayUrl = connectEnv.T3CODE_RELAY_URL?.trim() || "";
+  const configuredClerkPublishableKey = connectEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() || "";
+  const configuredClerkJwtTemplate = connectEnv.T3CODE_CLERK_JWT_TEMPLATE?.trim() || "";
+  const configuredClerkCliOAuthClientId = connectEnv.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() || "";
   return {
     run: {
       tasks: {},

@@ -44,6 +44,8 @@ Bot routines default to a fresh provider conversation beside Main. The host keep
 
 ## Cloud dev offload
 
+Standalone server and production web builds use the public Matter Connect defaults in `matter/build-env.mjs` when no Connect deployment is configured. Set the relay and Clerk values together for a custom deployment. Thread moves use peer links directly. Guest sharing also needs a working Connect tunnel on the destination.
+
 - Before starting parallel worktrees, heavy `vp run check:changed` runs, Chromium tests or server refactors, and whenever the Mac is under load, on battery or running hot, call `t3_environment_links`. Spread Linux-compatible work across reachable hosts with `delegate_task` (`target.environmentId` from the link, `isolation: "worktree"`). Use `t3_environment_read` to compare load.
 - `Matter Cloud 1` and `Matter Cloud 2` are linked AWS Linux hosts with `~/Developer/t3code`, `mise` + Node, `vp`, Playwright Chromium, `codex-max`, `antigravity` and `claude-alt` ready.
 - Keep Xcode, Swift, iOS Simulator (`Matter Lead Duo`), physical iPhone installs (`devicectl`), Electron signing (`ship-local.mjs`), macOS Accessibility, Aside browser tasks and live dev servers Chris is watching on the Mac.

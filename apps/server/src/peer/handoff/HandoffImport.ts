@@ -2,6 +2,8 @@ import {
   OrchestratorMcpFailure,
   type OrchestratorMcpThreadImportInput,
   type ProjectId,
+  type ProviderInstanceId,
+  resolveProjectProviderInstanceEnabled,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -49,6 +51,7 @@ export class HandoffImport extends Context.Service<
     readonly applyBundle: (input: {
       readonly projectId: ProjectId;
       readonly repoRoot: string;
+      readonly instanceId: ProviderInstanceId;
       readonly handoffId: string;
       readonly uploadOwner: string;
       readonly fenced: boolean;
@@ -101,6 +104,32 @@ const make = Effect.gen(function* () {
     return { bundlePath, cleanupPendingUpload };
   });
 
+  // Workspace preparation runs only on the first import. A retry still confirms an
+  // existing thread if its provider was disabled after the move.
+  const settingsForMove = Effect.fn("HandoffImport.settingsForMove")(function* (
+    projectId: ProjectId,
+    instanceId: ProviderInstanceId,
+  ) {
+    const currentSettings = yield* settings.getSettings.pipe(
+      Effect.mapError(
+        () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the settings read error is not shown to the agent
+          new OrchestratorMcpFailure({
+            // Known pre-import failure: let the source thread fail cleanly instead of retrying forever.
+            code: "invalid_request",
+            message: "Could not read server settings for this project. Try moving again.",
+          }),
+      ),
+    );
+    if (!resolveProjectProviderInstanceEnabled(currentSettings, projectId, instanceId)) {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: `Provider instance "${instanceId}" is unavailable for the destination project. Enable it there or switch this thread to a provider enabled on both machines, then move it again.`,
+      });
+    }
+    return currentSettings;
+  });
+
   const destination: HandoffImport["Service"]["destination"] = Effect.fn(
     "HandoffImport.destination",
   )(function* (input, uploadOwner) {
@@ -132,6 +161,7 @@ const make = Effect.gen(function* () {
     const workspace = Effect.fn("HandoffImport.applyScratch")(function* (threadId: ThreadId) {
       const { bundlePath, cleanupPendingUpload } = yield* pendingUpload(scratch, uploadOwner);
       return yield* Effect.gen(function* () {
+        yield* settingsForMove(projectId, input.modelSelection.instanceId);
         const folder = yield* folders
           .folderForThread({ projectId, threadId, text: input.title })
           .pipe(Effect.mapError(unavailable));
@@ -164,17 +194,7 @@ const make = Effect.gen(function* () {
       input.uploadOwner,
     );
     return yield* Effect.gen(function* () {
-      const currentSettings = yield* settings.getSettings.pipe(
-        Effect.mapError(
-          () =>
-            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the settings read error is not shown to the agent
-            new OrchestratorMcpFailure({
-              // Known pre-import failure: let the source thread fail cleanly instead of retrying forever.
-              code: "invalid_request",
-              message: "Could not read server settings for this project. Try moving again.",
-            }),
-        ),
-      );
+      const currentSettings = yield* settingsForMove(input.projectId, input.instanceId);
       const worktreesSetting = currentSettings.worktreesDirectory;
       const submodules = resolveProjectSettings(currentSettings, input.projectId).settings
         .worktreeSubmodules;

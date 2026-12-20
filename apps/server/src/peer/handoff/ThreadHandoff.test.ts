@@ -287,6 +287,7 @@ const serveBox = (
     return {
       ...served,
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
+      settings: Context.get(core, ServerSettings.ServerSettingsService),
     };
   });
 
@@ -1141,6 +1142,38 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
       });
       const moved = yield* a.handoff.start({ threadId, environmentId: box.environmentId });
       expect(moved.state).toBe("departed");
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a disabled destination provider leaves the thread on the source until enabled", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      const a = yield* makeLaptop(laptopRepo, turns);
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopRepo);
+      const setEnabled = (enabled: boolean) =>
+        b.settings.updateSettings({
+          projectSettingsOverrides: {
+            [ProjectId.make("project:box")]: {
+              providerInstances: { [modelSelection.instanceId]: { enabled } },
+            },
+          },
+        });
+      yield* setEnabled(false);
+      const move = a.handoff.start({ threadId, environmentId: box.environmentId });
+      expect((yield* Effect.flip(move)).message).toContain('Provider instance "codex"');
+      expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff?.state).toBe(
+        "failed",
+      );
+      expect((yield* b.orchestrator.getShellSnapshot()).threads).toHaveLength(0);
+
+      yield* setEnabled(true);
+      expect((yield* move).state).toBe("departed");
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );

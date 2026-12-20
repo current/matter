@@ -845,6 +845,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             : () =>
                 handoffs.applyBundle({
                   projectId,
+                  instanceId,
                   repoRoot: project.workspaceRoot,
                   handoffId: input.source.handoffId,
                   fenced: linkOrigin !== undefined && linkOriginIsFenced(linkOrigin),
