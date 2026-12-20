@@ -3,6 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
   MATTER_BOT_PER_TOOL_DRIVERS,
   PROVIDER_DISPLAY_NAMES,
   isHostManagedBotConnection,
@@ -62,8 +63,9 @@ import {
   CONNECTIONS_TARGET,
   finishBotConnectionReview,
   type ConnectionSetup,
+  type ConnectionIntent,
 } from "./matterBotConnectionNavigation";
-import { ConnectionPicker, HostToolsLink, type PickerSection } from "./MatterBotConnectionSetup";
+import { ConnectionPicker, HostToolsLink } from "./MatterBotConnectionSetup";
 import {
   connectionAccess,
   excludedOnWholeServer,
@@ -119,15 +121,13 @@ interface ConnectionProps {
 export function MatterBotConnections({ config, bot }: ConnectionProps) {
   const gt = useGT();
   const primaryId = usePrimaryEnvironmentId();
-  const selected = useSearch({
-    from: "/_chat/bots/matter/$botId",
-    select: (search) => search.environmentId,
-  });
+  const { topic, environmentId: selected } = useSearch({ from: "/_chat/bots/matter/$botId" });
   const id = selected ?? primaryId;
   const host = useEnvironment(id);
   const session = useEnvironmentSessionId(id);
   const canRead = useEnvironmentScope(id, AuthOrchestrationReadScope);
-  const canEdit = useEnvironmentScope(id, AuthOrchestrationOperateScope);
+  const operate = useEnvironmentScope(id, AuthOrchestrationOperateScope);
+  const settings = useEnvironmentScope(id, AuthSettingsWriteScope);
   if (!host || host.connection.phase !== "connected" || !canRead) {
     return (
       <SettingsSection title={gt`Connections`}>
@@ -148,25 +148,35 @@ export function MatterBotConnections({ config, bot }: ConnectionProps) {
         bot.providerInstanceId,
         bot.enabled,
         session,
-        canEdit,
+        operate && settings,
       ])}
       host={host}
       config={config}
       bot={bot}
-      canEdit={canEdit}
+      operate={operate}
+      settings={settings}
+      topic={topic}
+      environmentId={selected}
     />
   );
 }
 
-function HostConnections({
+export function HostConnections({
   config,
   bot,
   host,
-  canEdit,
+  operate,
+  settings,
+  topic,
+  environmentId,
 }: ConnectionProps & {
-  host: EnvironmentPresentation;
-  canEdit: boolean;
+  host: Pick<EnvironmentPresentation, "environmentId" | "label">;
+  operate: boolean;
+  settings: boolean;
+  topic?: string | undefined;
+  environmentId?: string | undefined;
 }) {
+  const canEdit = operate && settings;
   const gt = useGT();
   const name = bot.name;
   const messages = useMessages();
@@ -176,7 +186,6 @@ function HostConnections({
       config?.providers.find((entry) => entry.instanceId === bot.providerInstanceId)?.driver ??
       config?.settings?.providerInstances[bot.providerInstanceId]?.driver,
   );
-  const { topic, environmentId } = useSearch({ from: "/_chat/bots/matter/$botId" });
   const setup = { environmentId: host.environmentId, botId: bot.id, name, topic };
   const navigate = useNavigate();
   const review = useLocation({
@@ -187,14 +196,12 @@ function HostConnections({
     select: (location) =>
       environmentId === host.environmentId ? botConnectionIntent(location) : null,
   });
-  const [pickerOpen, setPickerOpen] = useState(
-    (review !== null && !review.server) || intent !== null,
+  const [picker, setPicker] = useState<ConnectionIntent | null>(() =>
+    canEdit && bot.enabled ? (intent ?? (review && !review.server ? { kind: "mcp" } : null)) : null,
   );
-  const [pickerSection, setPickerSection] = useState<PickerSection>(intent?.kind ?? "mcp");
-  const [pickerGoogleService, setPickerGoogleService] = useState<"gmail" | "calendar">(
-    intent?.googleService ?? "gmail",
-  );
-  const [healthStatus, setHealthStatus] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [healthStatus, setHealthStatus] = useState<
+    ReadonlyMap<string, { connection: MatterBotConnection; ready: boolean }>
+  >(new Map());
   const [reloads, setReloads] = useState(0);
   // Keyed on the model's instance: whether it can enforce single-tool rules depends on it.
   const loaded = useMatterBotsQuery(
@@ -328,16 +335,12 @@ function HostConnections({
   const refresh = (server: string) =>
     run(server, "refresh", gt`Could not refresh ${{ server }}`, async () => {
       stored(server, await matterBotConnectionsApi.refresh(config, bot.id, server));
-      setHealthStatus((current) => {
-        const next = new Map(current);
-        next.delete(server);
-        return next;
-      });
     });
-  const checkHealth = (server: string) =>
-    run(server, "health", gt`Could not check ${{ server }}`, async () => {
+  const checkHealth = (connection: MatterBotConnection) => {
+    const { server } = connection;
+    return run(server, "health", gt`Could not check ${{ server }}`, async () => {
       const { ready } = await matterBotConnectionsApi.health(config, bot.id, server);
-      setHealthStatus((current) => new Map(current).set(server, ready));
+      setHealthStatus((current) => new Map(current).set(server, { connection, ready }));
       toastManager.add({
         type: ready ? "success" : "warning",
         title: ready ? gt`Connection ready` : gt`Connection needs attention`,
@@ -346,16 +349,12 @@ function HostConnections({
           : gt`${{ server: describeBotConnection(server).label }} isn’t ready. Reconnect or check its credentials.`,
       });
     });
+  };
   const reconnect = (server: string) => {
     const info = describeBotConnection(server);
-    if (info.kind === "google") {
-      setPickerSection("google");
-      setPickerGoogleService(info.googleService ?? "gmail");
-      setPickerOpen(true);
-    } else if (info.kind === "api") {
-      setPickerSection("api");
-      setPickerOpen(true);
-    }
+    if (info.kind === "google")
+      setPicker({ kind: "google", googleService: info.googleService ?? "gmail" });
+    else if (info.kind === "api") setPicker({ kind: "api" });
   };
   const googleStart = async (grant: MatterBotGoogleGrant) => {
     const { url } = await matterBotConnectionsApi.googleStart(config, bot.id, grant);
@@ -499,8 +498,7 @@ function HostConnections({
       writing={writing}
       paused={!bot.enabled}
       googleConfigured={state?.googleConfigured === true}
-      initialSection={pickerSection}
-      initialGoogleService={pickerGoogleService}
+      intent={state && canEdit ? picker : null}
       onPreview={
         state?.canPreviewTools && bot.enabled
           ? (server, signal) => matterBotConnectionsApi.preview(config, bot.id, server, signal)
@@ -509,11 +507,7 @@ function HostConnections({
       onReload={() => setReloads((count) => count + 1)}
       host={host}
       setup={setup}
-      open={pickerOpen && state !== null}
-      onOpenChange={(next) => {
-        setPickerOpen(next);
-        if (!next) setPickerSection("mcp");
-      }}
+      onOpenChange={(next) => setPicker(next ? { kind: "mcp" } : null)}
       servers={servers}
       connections={connections}
       provider={provider}
@@ -613,15 +607,19 @@ function HostConnections({
           open={open.has(connection.server)}
           offRules={offRules.get(connection.server) ?? 0}
           pending={pending.get(connection.server)}
-          health={healthStatus.get(connection.server)}
+          health={
+            healthStatus.get(connection.server)?.connection === connection
+              ? healthStatus.get(connection.server)?.ready
+              : undefined
+          }
           saves={saves}
           sessionOnOlderRules={sessionOnOlderRules && older.servers.includes(connection.server)}
           onToggle={() => toggle(connection.server)}
           onShowOffRules={() => showOffRules(connection.server)}
-          onRefresh={bot.enabled ? () => void refresh(connection.server) : undefined}
-          onHealth={bot.enabled ? () => void checkHealth(connection.server) : undefined}
+          onRefresh={canEdit && bot.enabled ? () => void refresh(connection.server) : undefined}
+          onHealth={canEdit && bot.enabled ? () => void checkHealth(connection) : undefined}
           onReconnect={
-            bot.enabled && isHostManagedBotConnection(connection.server)
+            canEdit && bot.enabled && isHostManagedBotConnection(connection.server)
               ? () => reconnect(connection.server)
               : undefined
           }
@@ -711,7 +709,7 @@ function ConnectionRow({
 }: {
   setup: ConnectionSetup;
   reviewing: boolean;
-  host: EnvironmentPresentation;
+  host: Pick<EnvironmentPresentation, "environmentId" | "label">;
   writable: boolean;
   connection: MatterBotConnection;
   server: MatterBotConnectionServer | undefined;
@@ -795,7 +793,6 @@ function ConnectionRow({
     retry?: boolean;
     offRules?: boolean;
     setup?: boolean;
-    reconnect?: boolean;
   }
   const listFix = ((): Fix | null => {
     if (connection.listError === null) return null;
@@ -806,7 +803,6 @@ function ConnectionRow({
             ? gt`Google sign-in expired or needs attention for ${{ label: info.label }}. Reconnect or refresh to check again.`
             : gt`Stored credentials for ${{ label: info.label }} couldn’t be verified. Reinstall the connector or try again.`,
         retry: true,
-        reconnect: true,
       };
     }
     const where = server?.summary;
@@ -956,6 +952,7 @@ function ConnectionRow({
               size="xs"
               variant="outline"
               disabled={!writable || pending !== undefined}
+              aria-label={gt`Reconnect ${{ server: info.label }}`}
               onClick={onReconnect}
             >
               {gt`Reconnect`}
@@ -995,18 +992,8 @@ function ConnectionRow({
           <div className="min-w-0 flex-1">
             <p>{fix.text}</p>
             {fix.where ? <code className="mbc-where">{fix.where}</code> : null}
-            {fix.retry || fix.offRules || fix.setup || fix.reconnect ? (
+            {fix.retry || fix.offRules || fix.setup ? (
               <div ref={handFocusToRow} className="mt-1.5 flex flex-wrap gap-1.5">
-                {fix.reconnect && onReconnect && writable ? (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={!writable || pending !== undefined}
-                    onClick={onReconnect}
-                  >
-                    {gt`Reconnect`}
-                  </Button>
-                ) : null}
                 {fix.setup && writable ? (
                   <HostToolsLink
                     environmentId={host.environmentId}

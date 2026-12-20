@@ -17,6 +17,7 @@ import {
   bumpMatterBots,
   isMatterBotConflict,
   isMatterBotRouteMissing,
+  isSharedMemoryUnsupported,
   matterBotErrorMessage,
   matterBotsApi,
   useMatterBotsQuery,
@@ -89,12 +90,13 @@ export function MatterBotSharedMemory({
   readonly canEdit: boolean;
   readonly initialFile?: string | undefined;
   readonly initialLine?: number | undefined;
-  readonly headerSlot?: React.ReactNode;
+  readonly headerSlot?: (canLeave: () => Promise<boolean>) => React.ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
   const revision = useMatterBotsRevision();
-  const files = useMatterBotsQuery(canRead ? `shared:${revision}` : null, () =>
+  const [listRetries, setListRetries] = useState(0);
+  const files = useMatterBotsQuery(canRead ? `shared:${revision}:${listRetries}` : null, () =>
     matterBotsApi.sharedMemoryFiles(config),
   );
   const list = files.data ?? [];
@@ -129,10 +131,12 @@ export function MatterBotSharedMemory({
   const [creating, setCreating] = useState<string | null>(null);
   const dirty = doc !== null && doc.draft !== doc.base;
 
-  const confirmDiscard = async () => {
+  const confirmDiscard = async (leavingScope = false) => {
     if (saving) return false;
-    if (!dirty) return true;
-    const message = gt`Discard your changes to ${{ path: doc.path }}?`;
+    const discardPath =
+      doc && (dirty || conflict || doc.sha === null) ? doc.path : leavingScope && creating?.trim();
+    if (!discardPath) return true;
+    const message = gt`Discard your changes to ${{ path: discardPath }}?`;
     return (
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
     );
@@ -253,8 +257,9 @@ export function MatterBotSharedMemory({
       <p className="p-4 text-sm text-muted-foreground">{gt`This device can’t read bots on this machine.`}</p>
     );
   }
+  const unsupported = isSharedMemoryUnsupported(files.error);
   const opening = read.loading;
-  const shown: MatterBotMemoryFile[] =
+  const shown: readonly MatterBotMemoryFile[] =
     doc && doc.sha === null && !list.some((file) => file.path === doc.path)
       ? [...list, { path: doc.path, sha256: "", bytes: 0, updatedAt: "", scope: "shared" }]
       : list;
@@ -273,12 +278,12 @@ export function MatterBotSharedMemory({
         className="mbp-files flex w-60 shrink-0 flex-col overflow-y-auto"
         aria-label={gt`Shared memory files`}
       >
-        {headerSlot}
+        {headerSlot?.(() => confirmDiscard(true))}
         <div className="mbp-files-head flex items-center justify-between">
           <span>
             <T>Shared files</T>
           </span>
-          {canEdit ? (
+          {canEdit && !unsupported ? (
             <Button
               size="icon-xs"
               variant="ghost"
@@ -316,6 +321,16 @@ export function MatterBotSharedMemory({
               }}
             />
           </form>
+        ) : null}
+        {files.error && !files.loading && !unsupported ? (
+          <div role="alert" className="px-2.5 py-2 text-sm">
+            <p>{matterBotErrorMessage(files.error)}</p>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => setListRetries((n) => n + 1)}
+            >{gt`Retry`}</Button>
+          </div>
         ) : null}
         {files.loading && !files.data ? (
           <div className="grid place-items-center py-6">
@@ -450,9 +465,14 @@ export function MatterBotSharedMemory({
           <div className="grid flex-1 place-items-center text-muted-foreground text-sm">
             {opening || files.loading ? (
               <Spinner />
-            ) : read.error || files.error ? (
-              matterBotErrorMessage(read.error ?? files.error)
-            ) : (
+            ) : unsupported ? (
+              gt`Update Matter on this machine to use shared memory.`
+            ) : read.error ? (
+              <div role="alert">
+                <p>{matterBotErrorMessage(read.error)}</p>
+                <Button size="xs" variant="outline" onClick={reload}>{gt`Retry`}</Button>
+              </div>
+            ) : files.error ? null : (
               <T>No shared memory files yet.</T>
             )}
           </div>

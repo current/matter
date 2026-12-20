@@ -14,7 +14,7 @@ import { useEnvironmentServerConfig } from "../../../../state/entities";
 import { useEnvironmentScope, usePreparedConnection } from "../../../../state/session";
 import {
   artifactShareOrigin,
-  parseArtifactSlug,
+  artifactLinkDraft,
   resolveCanonicalArtifactShareUrl,
 } from "../api/artifactSharing";
 import { botArtifacts, isArtifactsUnavailable } from "../api/matterBotArtifacts";
@@ -58,6 +58,7 @@ export function BotArtifactLink() {
     null,
   );
   const [slugDraft, setSlugDraft] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const [slugConflict, setSlugConflict] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [includeEdits, setIncludeEdits] = useState(false);
@@ -68,7 +69,7 @@ export function BotArtifactLink() {
   const active = status.value?.share;
   const followLatest = status.value?.canFollowLatest === true && includeEdits;
   const slugValue = slugDraft ?? active?.slug ?? "";
-  const parsedSlug = parseArtifactSlug(slugValue);
+  const { slug: parsedSlug, keepsAddress } = artifactLinkDraft(slugValue, active?.slug);
   const slugInvalid = parsedSlug === null;
   const shareLink = async (url: string) => {
     try {
@@ -91,7 +92,7 @@ export function BotArtifactLink() {
   };
   const update = async (action: "create" | "revoke") => {
     if (pending.current || !operate || !status.value) return;
-    if (action === "create" && (!origin || !grant || !read || slugInvalid)) return;
+    if (action === "create" && (!origin || !grant || !read || slugInvalid || stale)) return;
     pending.current = true;
     setBusy(action);
     setSlugConflict(false);
@@ -118,23 +119,25 @@ export function BotArtifactLink() {
         successHaptic();
       }
     } catch (error) {
-      if (
-        action === "create" &&
-        isMatterBotsRequestError(error) &&
-        error.status === 409 &&
-        parsedSlug
-      ) {
+      const conflict =
+        action === "create" && isMatterBotsRequestError(error) && error.status === 409
+          ? parsedSlug
+            ? await botArtifacts.shareConflict(owner, id, version).catch(() => null)
+            : "version"
+          : null;
+      if (conflict === "slug") {
         setSlugConflict(true);
         errorHaptic();
         pending.current = false;
         setBusy(null);
         return;
       }
+      if (conflict === "version") setStale(true);
       setIssued(null);
       errorHaptic();
       Dialog.alert(
         action === "create" ? gt`Couldn’t Create the Link` : gt`Couldn’t Revoke the Link`,
-        isMatterBotsRequestError(error) && error.status === 409
+        conflict === "version"
           ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
           : action === "create" && isArtifactsUnavailable(error)
             ? gt`The computer didn’t confirm the link settings. Check the active link before sharing.`
@@ -205,9 +208,10 @@ export function BotArtifactLink() {
     canCreate
       ? issued.url
       : null);
-  const createLabel = active ? gt`Replace Link` : gt`Create Link`;
-  const availability =
-    !grant || !read
+  const createLabel = keepsAddress ? gt`Update Link` : active ? gt`Replace Link` : gt`Create Link`;
+  const availability = stale
+    ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
+    : !grant || !read
       ? gt`This device can’t grant access to a file. You can still share a copy.`
       : !origin
         ? gt`Other devices can’t use this address. Connect to a network address they can reach, or share a copy.`
@@ -325,20 +329,27 @@ export function BotArtifactLink() {
           <MRow
             action
             title={createLabel}
-            disabled={busy !== null || slugInvalid}
+            disabled={busy !== null || slugInvalid || stale}
             accessory={busy === "create" ? "spinner" : "none"}
             onPress={() =>
               Dialog.confirm({
-                title: active
-                  ? gt`Replace the Current Link?`
-                  : followLatest
-                    ? gt`Share Future Edits?`
-                    : gt`Create a Read-Only Link?`,
+                title: keepsAddress
+                  ? gt`Update the Current Link?`
+                  : active
+                    ? gt`Replace the Current Link?`
+                    : followLatest
+                      ? gt`Share Future Edits?`
+                      : gt`Create a Read-Only Link?`,
                 message: active
-                  ? [gt`The old link will stop working immediately.`, availability].join("\n\n")
+                  ? [
+                      keepsAddress
+                        ? gt`Anyone with the current link will still have access at the same address. Change or clear the custom slug to retire that address.`
+                        : gt`The old link will stop working immediately.`,
+                      availability,
+                    ].join("\n\n")
                   : availability,
                 confirmText: createLabel,
-                destructive: !!active,
+                destructive: !!active && !keepsAddress,
                 onConfirm: () => void update("create"),
               })
             }

@@ -13,6 +13,11 @@ export {
   resolveCanonicalArtifactShareUrl,
 };
 
+export function artifactLinkDraft(value: string, activeSlug?: string | null) {
+  const slug = parseArtifactSlug(value);
+  return { slug, keepsAddress: !!slug && slug === activeSlug };
+}
+
 export function artifactShareUrl(base: string, path: string): string | null {
   return resolveCanonicalArtifactShareUrl({ origin: base, path });
 }

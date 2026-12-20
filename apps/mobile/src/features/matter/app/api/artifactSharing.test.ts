@@ -1,7 +1,12 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { artifactFile, artifactShareUrl, artifactWordCopy } from "./artifactSharing";
+import {
+  artifactLinkDraft,
+  artifactFile,
+  artifactShareUrl,
+  artifactWordCopy,
+} from "./artifactSharing";
 import { strFromU8, unzipSync } from "fflate";
 
 import { botArtifacts, saveReviewedArtifact } from "./matterBotArtifacts";
@@ -17,6 +22,13 @@ vi.mock("./matterBots", () => ({
 const path = `/api/mattr/shared-artifact?token=${"a".repeat(43)}`;
 
 describe("artifact sharing", () => {
+  it("keeps the same audience only for a matching custom address", () => {
+    expect(artifactLinkDraft("  Q3-Plan ", "q3-plan").keepsAddress).toBe(true);
+    expect(artifactLinkDraft("q4-plan", "q3-plan").keepsAddress).toBe(false);
+    expect(artifactLinkDraft("", "q3-plan").keepsAddress).toBe(false);
+    expect(artifactLinkDraft("").keepsAddress).toBe(false);
+  });
+
   it("rejects older host responses and never shares a different saved version or a changed origin", async () => {
     const owner = { environmentId: EnvironmentId.make("host"), botId: "notes" };
     const origin = "https://machine.ts.net";
@@ -151,6 +163,19 @@ describe("artifact sharing", () => {
     content: "Private text",
     canExportPdf: true,
   };
+
+  it("only suggests renaming a conflicting slug after checking the file version", async () => {
+    const send = vi.mocked(matterBotsRequest);
+    send
+      .mockResolvedValueOnce({ artifacts: [doc] })
+      .mockResolvedValueOnce({ artifacts: [doc] })
+      .mockResolvedValueOnce({ artifacts: [] });
+    await expect(botArtifacts.shareConflict(owner, doc.id, 2)).resolves.toBe("version");
+    await expect(botArtifacts.shareConflict(owner, doc.id, 3)).resolves.toBe("slug");
+    await expect(botArtifacts.shareConflict(owner, doc.id, 3)).rejects.toMatchObject({
+      _tag: "ArtifactsUnavailable",
+    });
+  });
 
   it("never falls back to an unprotected copy when recovering a protected draft", async () => {
     const send = vi.mocked(matterBotsRequest).mockClear();

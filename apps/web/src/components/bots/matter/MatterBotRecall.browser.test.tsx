@@ -1,12 +1,15 @@
-import type { MatterBotMemoryFile, MatterBotRecallHit } from "@t3tools/contracts";
+import { type MatterBotMemoryFile, type MatterBotRecallHit } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { MatterApiError } from "../../../addons/matterApi";
 import { render } from "../../../../test/render";
 import { MatterBotRecall } from "./MatterBotRecall";
-import { MatterBotSharedMemory } from "./MatterBotSharedMemory";
+import { MemoryEditor } from "./MatterBotMemory";
+
 import { matterBotsApi } from "./matterBotsApi";
+
+const bot = { id: "source", name: "Scout" };
 
 it("withdraws Forget when the query changes and retries a failed search without retyping", async () => {
   const first: MatterBotRecallHit = {
@@ -65,7 +68,12 @@ it("lists and edits shared memory documents with optimistic revision checks and 
       revision: 2,
     },
   ];
-  using _list = vi.spyOn(matterBotsApi, "sharedMemoryFiles").mockResolvedValue(files);
+  using _list = vi
+    .spyOn(matterBotsApi, "sharedMemoryFiles")
+    .mockRejectedValueOnce(new Error("Host offline"))
+    .mockResolvedValue(files);
+  using _personal = vi.spyOn(matterBotsApi, "memoryFiles").mockResolvedValue([]);
+  const pending = Promise.withResolvers<MatterBotMemoryFile>();
   using _read = vi.spyOn(matterBotsApi, "readSharedMemory").mockResolvedValue({
     file: files[0]!,
     content: "Team notes",
@@ -75,15 +83,26 @@ it("lists and edits shared memory documents with optimistic revision checks and 
     .mockRejectedValueOnce(
       new MatterApiError({ status: 409, code: "conflict", detail: undefined, message: "conflict" }),
     )
-    .mockResolvedValueOnce({ ...files[0]!, sha256: nextSha, revision: 3 });
+    .mockReturnValueOnce(pending.promise);
 
   await using _screen = await render(
-    <MatterBotSharedMemory config={{ baseUrl: "", headers: {} }} canRead canEdit />,
+    <MemoryEditor
+      canRead
+      canEdit
+      config={{ baseUrl: "", headers: {} }}
+      bot={bot}
+      initialScope="shared"
+    />,
   );
 
   await expect
     .element(page.getByText("Every bot on this machine reads shared memory."))
     .toBeVisible();
+  await expect.element(page.getByText("Error: Host offline")).toBeVisible();
+  await page.getByRole("button", { name: "Retry" }).click();
+  const personal = page.getByRole("radio", { name: "Personal" });
+  const shared = page.getByRole("radio", { name: "Shared" });
+  using confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
   const editor = page.getByRole("textbox", { name: "Contents of MEMORY.md" });
   await expect.element(editor).toHaveValue("Team notes");
   await editor.fill("Team notes updated");
@@ -99,6 +118,65 @@ it("lists and edits shared memory documents with optimistic revision checks and 
       scope: "shared",
     }),
   );
+  await personal.click();
+  await expect.element(shared).toHaveAttribute("aria-checked", "true");
+  await expect.element(editor).toHaveValue("Team notes updated");
   await page.getByRole("button", { name: "Keep mine" }).click();
+  await expect.poll(() => write.mock.calls.length).toBe(2);
+  await personal.click();
+  expect(confirm).toHaveBeenCalledTimes(1);
+  await expect.element(editor).toHaveValue("Team notes updated");
+  pending.resolve({ ...files[0]!, sha256: nextSha, revision: 3 });
   await expect.element(page.getByText("Saved")).toBeVisible();
+  await editor.fill("Another draft");
+  await personal.click();
+  await expect.element(personal).toHaveAttribute("aria-checked", "true");
+  expect(confirm).toHaveBeenCalledTimes(2);
+  await shared.click();
+  await expect.element(editor).toHaveValue("Team notes");
+});
+
+it("distinguishes an unsupported host from an empty shared list and guards new drafts in either scope", async () => {
+  using _list = vi
+    .spyOn(matterBotsApi, "sharedMemoryFiles")
+    .mockRejectedValueOnce(
+      new MatterApiError({ status: 404, code: "not_found", detail: undefined, message: "missing" }),
+    )
+    .mockResolvedValue([]);
+  using _personal = vi.spyOn(matterBotsApi, "memoryFiles").mockResolvedValue([]);
+  using confirm = vi
+    .spyOn(window, "confirm")
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true)
+    .mockReturnValueOnce(false);
+  await using screen = await render(
+    <MemoryEditor
+      canRead
+      canEdit
+      config={{ baseUrl: "", headers: {} }}
+      bot={bot}
+      initialScope="shared"
+    />,
+  );
+  const personal = screen.getByRole("radio", { name: "Personal" });
+  const shared = screen.getByRole("radio", { name: "Shared" });
+  await expect
+    .element(screen.getByText("Update Matter on this machine to use shared memory."))
+    .toBeVisible();
+  await personal.click();
+  await screen.getByRole("button", { name: "New memory file" }).click();
+  const input = screen.getByRole("textbox", { name: "New file name" });
+  await input.fill("topics/draft");
+  await shared.click();
+  await expect.element(input).toHaveValue("topics/draft");
+  await shared.click();
+  await expect.element(screen.getByText("No shared memory files yet.")).toBeVisible();
+  await screen.getByRole("button", { name: "New shared memory file" }).click();
+  await input.fill("topics/draft");
+  await userEvent.keyboard("{Enter}");
+  const editor = screen.getByRole("textbox", { name: "Contents of topics/draft.md" });
+  await editor.fill("");
+  await personal.click();
+  await expect.element(editor).toHaveValue("");
+  expect(confirm).toHaveBeenCalledTimes(3);
 });

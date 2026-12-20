@@ -182,22 +182,16 @@ function revealLine(node: HTMLTextAreaElement, line: number) {
   node.scrollTop = Math.max(0, index * height - node.clientHeight / 3);
 }
 
-export function MatterBotMemory({
-  config,
-  bot,
-  initialFile,
-  initialLine,
-  initialScope = "personal",
-}: {
+interface MemoryProps {
   config: MatterApiConfig;
   initialFile?: string | undefined;
   /** With `initialFile`: the 1-based line to select once the file opens. */
   initialLine?: number | undefined;
   initialScope?: MatterBotMemoryOwnerScope | undefined;
-  bot: MatterBotWithActivity;
-}) {
-  const gt = useGT();
-  const m = useMessages();
+  bot: Pick<MatterBotWithActivity, "id" | "name">;
+}
+
+export function MatterBotMemory(props: MemoryProps) {
   const primaryId = usePrimaryEnvironmentId();
   const selected = useSearch({
     from: "/_chat/bots/matter/$botId",
@@ -206,6 +200,20 @@ export function MatterBotMemory({
   const hostId = selected ?? primaryId;
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
+  return <MemoryEditor {...props} canRead={canRead} canEdit={canEdit} />;
+}
+
+export function MemoryEditor({
+  config,
+  bot,
+  initialFile,
+  initialLine,
+  initialScope = "personal",
+  canRead,
+  canEdit,
+}: MemoryProps & { canRead: boolean; canEdit: boolean }) {
+  const gt = useGT();
+  const m = useMessages();
   const [scope, setScope] = useState<MatterBotMemoryOwnerScope>(initialScope);
   const [sharedTarget, setSharedTarget] = useState<{
     readonly file?: string | undefined;
@@ -258,10 +266,12 @@ export function MatterBotMemory({
   const [creating, setCreating] = useState<string | null>(null);
   const dirty = doc !== null && doc.draft !== doc.base;
 
-  const confirmDiscard = async () => {
+  const confirmDiscard = async (leavingScope = false) => {
     if (saving) return false;
-    if (!dirty) return true;
-    const message = gt`Discard your changes to ${{ path: doc.path }}?`;
+    const discardPath =
+      doc && (dirty || conflict || doc.sha === null) ? doc.path : leavingScope && creating?.trim();
+    if (!discardPath) return true;
+    const message = gt`Discard your changes to ${{ path: discardPath }}?`;
     return (
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
     );
@@ -289,9 +299,10 @@ export function MatterBotMemory({
     setConflict(false);
     setPicked(next);
   };
-  const switchScope = async (next: MatterBotMemoryOwnerScope) => {
+  const switchScope = async (next: MatterBotMemoryOwnerScope, canLeave: () => Promise<boolean>) => {
     if (next === scope) return;
-    if (scope === "personal" && !(await confirmDiscard())) return;
+    if (!(await canLeave())) return;
+    setCreating(null);
     setEdit(null);
     setConflict(false);
     setScope(next);
@@ -361,7 +372,7 @@ export function MatterBotMemory({
           },
     );
   };
-  const scopeSwitcher = (
+  const scopeSwitcher = (canLeave: () => Promise<boolean>) => (
     <div className="px-2 pt-2 pb-1">
       <MatterSegmented
         label={gt`Memory scope`}
@@ -370,7 +381,7 @@ export function MatterBotMemory({
           { value: "personal", label: gt({ context: "bot memory scope" })`Personal` },
           { value: "shared", label: gt({ context: "bot memory scope" })`Shared` },
         ]}
-        onChange={(next) => void switchScope(next)}
+        onChange={(next) => void switchScope(next, canLeave)}
       />
     </div>
   );
@@ -414,7 +425,7 @@ export function MatterBotMemory({
         className="mbp-files flex w-60 shrink-0 flex-col overflow-y-auto"
         aria-label={gt`Memory files`}
       >
-        {scopeSwitcher}
+        {scopeSwitcher(() => confirmDiscard(true))}
         <div className="mbp-files-head flex items-center justify-between">
           <span>
             <T>Files</T>

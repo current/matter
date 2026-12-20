@@ -74,7 +74,10 @@ export function describeBotConnection(server: string): {
  * Parses either a full OAuth redirect URL (`https://host/callback?state=...&code=...`)
  * or a raw query string (`state=...&code=...`) into a validated callback payload.
  */
-export function parseGoogleCallbackInput(input: string): MatterBotGoogleCallback | null {
+export function parseGoogleCallbackInput(
+  input: string,
+  signInUrl?: string | null,
+): MatterBotGoogleCallback | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
   let params: URLSearchParams | null = null;
@@ -86,6 +89,11 @@ export function parseGoogleCallbackInput(input: string): MatterBotGoogleCallback
     } else if (trimmed.includes("=")) {
       params = new URLSearchParams(trimmed);
     }
+    if (
+      signInUrl !== undefined &&
+      (!signInUrl || new URL(signInUrl).searchParams.get("state") !== params?.get("state"))
+    )
+      return null;
   } catch {
     return null;
   }
@@ -109,6 +117,7 @@ export type ApiConnectorValidationError =
   | "url_required"
   | "url_https"
   | "url_invalid"
+  | "graphql_required"
   | "document_required"
   | "document_too_large"
   | "auth_name_required"
@@ -144,7 +153,8 @@ export function validateApiConnectorDraft(
     return { ok: false, error: "url_invalid" };
   }
   const document = draft.document.trim();
-  if (draft.format === "openapi") {
+  if (draft.format !== "rest") {
+    if (!document && draft.format === "graphql") return { ok: false, error: "graphql_required" };
     if (!document) return { ok: false, error: "document_required" };
     if (document.length > 1_000_000) return { ok: false, error: "document_too_large" };
   }
@@ -165,7 +175,7 @@ export function validateApiConnectorDraft(
     value: {
       url: rawUrl,
       format: draft.format,
-      ...(draft.format === "openapi" ? { document } : {}),
+      ...(draft.format !== "rest" ? { document } : {}),
       auth: draft.auth,
       ...(draft.auth === "header" || draft.auth === "query" ? { name } : {}),
       ...(draft.auth !== "none" ? { credential } : {}),

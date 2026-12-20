@@ -1,7 +1,6 @@
-import { AuthAccessWriteScope } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { TextInput, type TextStyle } from "react-native";
-import { useEnvironmentScope } from "../../../../../../state/session";
 import { MatterColors } from "../../../ui/tokens";
 import { CardButtons, type BotCardViewProps } from "./botCardParts";
 
@@ -10,11 +9,11 @@ export function ConfirmActions({
   actions,
   busy,
   act,
-  environmentId,
+  canManage,
   fieldStyle,
-}: BotCardViewProps<"confirm"> & { fieldStyle: TextStyle }) {
+}: BotCardViewProps<"confirm"> & { fieldStyle: TextStyle; canManage: boolean }) {
   const { payload } = card;
-  const canManage = useEnvironmentScope(environmentId, AuthAccessWriteScope);
+  const gt = useGT();
   const [secret, setSecret] = useState("");
   const typing = payload.secretAction && payload.secretAction !== "remove";
   const waiting = busy !== null;
@@ -26,7 +25,7 @@ export function ConfirmActions({
           autoCapitalize="none"
           autoCorrect={false}
           editable={!waiting}
-          accessibilityLabel={payload.confirmLabel}
+          accessibilityLabel={gt`Credential`}
           value={secret}
           onChangeText={setSecret}
           style={[fieldStyle, { color: MatterColors.label, backgroundColor: MatterColors.fill }]}

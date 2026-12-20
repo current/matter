@@ -55,7 +55,8 @@ import {
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
-import { BotConnectionsStatus, useConnectionResource } from "./BotConnectionsResource";
+import { BotConnectionsStatus } from "./BotConnectionsStatus";
+import { useConnectionResource } from "./BotConnectionsResource";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import { BotConnectionsGmail, useBotGmail } from "./BotConnectionsGmail";
 import { describeBotError } from "./botErrors";
@@ -114,7 +115,7 @@ export function BotConnectionsSheet() {
         settings,
       ])}
       entry={entry}
-      operate={operate}
+      operate={operate && settings}
       settings={settings}
       initialServer={params.server}
     />
@@ -155,13 +156,11 @@ function ConnectionStack({
   };
   const finishGoogle = async (callback: MatterBotGoogleCallback) => {
     if (!state || !operate || mcp.busy) return false;
-    await mcp.save(() => botConnections.googleFinish(owner, state, callback));
-    return true;
+    return (await mcp.save(() => botConnections.googleFinish(owner, state, callback))).ok;
   };
   const installApi = async (input: MatterBotApiInstall) => {
     if (!state || !operate || mcp.busy) return false;
-    await mcp.save(() => botConnections.installApi(owner, state, input));
-    return true;
+    return (await mcp.save(() => botConnections.installApi(owner, state, input))).ok;
   };
   const initialTarget = initialServer ? connectCardTarget(initialServer) : null;
   const unavailable = <BotConnectionsStatus {...mcp} header={gt`Connections`} />;
@@ -343,18 +342,33 @@ function ConnectionStack({
               <GoogleSetupScreen
                 owner={owner}
                 host={machineLabel}
-                configured={state?.googleConfigured === true}
+                configured={state === null || state.googleConfigured === true}
                 initialService={route.params?.service ?? "gmail"}
-                busy={mcp.busy}
+                busy={mcp.busy || !state}
                 onFinish={async (callback) => {
                   const ok = await finishGoogle(callback);
                   if (ok) stack.goBack();
                 }}
-                onReload={() => {
-                  mcp.reload();
-                  stack.goBack();
+                onReload={async (service) => {
+                  const result = await mcp.refresh();
+                  if (!result.ok) return;
+                  const updated = result.value.connections.some(
+                    (item) =>
+                      describeBotConnection(item.server).googleService === service &&
+                      !state?.connections.some(
+                        (before) =>
+                          before.server === item.server && before.updatedAt === item.updatedAt,
+                      ),
+                  );
+                  if (updated) stack.goBack();
+                  else
+                    Dialog.alert(
+                      gt`Couldn’t Finish Google Sign-In`,
+                      gt`No new connection found. Finish signing in with Google and try again.`,
+                    );
                 }}
               />
+              {mcp.failure ? unavailable : null}
             </MGroupedScreen>
           )}
         </Stack.Screen>
@@ -363,12 +377,13 @@ function ConnectionStack({
             <MGroupedScreen keyboard>
               <ApiSetupScreen
                 host={machineLabel}
-                busy={mcp.busy}
+                busy={mcp.busy || !state}
                 onInstall={async (input) => {
                   const ok = await installApi(input);
                   if (ok) stack.goBack();
                 }}
               />
+              {mcp.failure ? unavailable : null}
             </MGroupedScreen>
           )}
         </Stack.Screen>
@@ -394,7 +409,9 @@ function accessText(
     case "disabled":
       return gt`Turned off in Settings → Tools`;
     case "sign_in":
-      return gt`Unavailable until you sign in on this machine`;
+      return isHostManagedBotConnection(connection.server)
+        ? listingFailure(gt, connection)
+        : gt`Unavailable until you sign in on this machine`;
     case "blocked":
       return pending
         ? gt`Blocked in new sessions by an Off rule`
@@ -433,7 +450,7 @@ function ServerList({
   return (
     <>
       {searchable ? (
-        <MSection header={gt`MCP Servers`} footer={provider.note}>
+        <MSection header={gt`Search Apps, Servers and Tools`} footer={provider.note}>
           <MTextFieldRow
             search
             value={query}
@@ -456,10 +473,10 @@ function ServerList({
         </MSection>
       ) : null}
       {attached.length || !searchable || !query.trim() ? (
-        <MSection header={gt`Attached MCP Servers`} footer={searchable ? null : provider.note}>
+        <MSection header={gt`Connections`} footer={searchable ? null : provider.note}>
           {state.connections.length === 0 ? (
             <MRow
-              title={gt`No MCP Servers Attached`}
+              title={gt`No connections yet`}
               subtitle={
                 other.length === 0
                   ? gt`Configure servers in Settings → Tools on this machine.`
@@ -486,9 +503,9 @@ function ServerList({
                   hint(evidence.get(server)),
                   issue
                     ? connection.listErrorKind === "sign_in"
-                      ? info.kind === "google"
-                        ? gt`Reconnect Google account`
-                        : gt`Sign in to list tools`
+                      ? info.kind === "mcp"
+                        ? gt`Sign in to list tools`
+                        : listingFailure(gt, connection)
                       : gt`Couldn’t refresh tools`
                     : null,
                 ]
@@ -522,8 +539,12 @@ function ServerList({
 
 function listingFailure(gt: ReturnType<typeof useGT>, connection: MatterBotConnection) {
   switch (connection.listErrorKind) {
-    case "sign_in":
+    case "sign_in": {
+      const { kind } = describeBotConnection(connection.server);
+      if (kind === "google") return gt`Reconnect Google account`;
+      if (kind === "api") return gt`Reinstall API Connector`;
       return gt`Sign in under Settings → Tools on the bot’s machine, then refresh tools.`;
+    }
     case "timeout":
       return gt`The server took too long to respond.`;
     case "stopped":
@@ -564,19 +585,23 @@ function ServerDetail({
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(TOOL_PAGE_SIZE);
   const [filter, setFilter] = useState<MatterBotToolMode | "all">("all");
-  const [health, setHealth] = useState<"checking" | boolean | null>(null);
+  const [check, setCheck] = useState<{
+    connection: MatterBotConnection;
+    result: "checking" | boolean;
+  } | null>(null);
   const info = describeBotConnection(server);
   const hostManaged = info.kind !== "mcp";
   const connection = state.connections.find((item) => item.server === server);
   const enabled = state.servers.find((item) => item.name === server)?.enabled;
+  const health = check && check.connection === connection ? check.result : null;
   const checkHealth = async () => {
-    if (!operate || paused || busy || health === "checking") return;
-    setHealth("checking");
+    if (!connection || !operate || paused || busy || health === "checking") return;
+    setCheck({ connection, result: "checking" });
     try {
       const { ready } = await botConnections.health(owner, server);
-      setHealth(ready);
+      setCheck({ connection, result: ready });
     } catch (error) {
-      setHealth(null);
+      setCheck(null);
       Dialog.alert(gt`Couldn’t Check Health`, describeBotError(error, gt));
     }
   };
@@ -908,10 +933,12 @@ function apiValidationMessage(
       return gt`Use an https:// URL.`;
     case "url_invalid":
       return gt`Use a public HTTPS URL without ports, credentials, query strings, or fragments.`;
+    case "graphql_required":
+      return gt`Paste the GraphQL schema as SDL or introspection JSON.`;
     case "document_required":
       return gt`Paste the OpenAPI YAML or JSON specification.`;
     case "document_too_large":
-      return gt`The OpenAPI specification exceeds the 1 MB limit.`;
+      return gt`The API document exceeds the 1 MB limit.`;
     case "auth_name_required":
       return gt`Enter the header or query parameter name.`;
     case "auth_name_invalid":
@@ -938,7 +965,7 @@ function GoogleSetupScreen({
   readonly initialService: "gmail" | "calendar";
   readonly busy: boolean;
   readonly onFinish: (callback: MatterBotGoogleCallback) => Promise<void>;
-  readonly onReload: () => void;
+  readonly onReload: (service: MatterBotGoogleGrant["service"]) => Promise<void>;
 }) {
   const gt = useGT();
   const [service, setService] = useState<"gmail" | "calendar">(initialService);
@@ -950,6 +977,8 @@ function GoogleSetupScreen({
   const start = async () => {
     if (starting || busy) return;
     setStarting(true);
+    setCallbackText("");
+    setAuthUrl(null);
     try {
       const grant: MatterBotGoogleGrant = { service, access };
       const { url } = await botConnections.googleStart(owner, grant);
@@ -963,7 +992,7 @@ function GoogleSetupScreen({
   };
 
   const complete = async () => {
-    const parsed = parseGoogleCallbackInput(callbackText);
+    const parsed = parseGoogleCallbackInput(callbackText, authUrl);
     if (!parsed) {
       Dialog.alert(
         gt`Invalid Callback URL`,
@@ -971,11 +1000,8 @@ function GoogleSetupScreen({
       );
       return;
     }
-    try {
-      await onFinish(parsed);
-    } catch (error) {
-      Dialog.alert(gt`Couldn’t Finish Google Sign-In`, describeBotError(error, gt));
-    }
+    setCallbackText("");
+    await onFinish(parsed);
   };
 
   if (!configured) {
@@ -1005,7 +1031,7 @@ function GoogleSetupScreen({
             { value: "calendar" as const, label: gt`Calendar` },
           ]}
           selected={service}
-          disabled={starting || busy}
+          disabled={starting || busy || authUrl !== null}
           onSelect={setService}
         />
         <MSegmentedRow
@@ -1014,7 +1040,7 @@ function GoogleSetupScreen({
             { value: "write" as const, label: gt`Read & Write` },
           ]}
           selected={access}
-          disabled={starting || busy}
+          disabled={starting || busy || authUrl !== null}
           onSelect={setAccess}
         />
         <MRow
@@ -1030,7 +1056,7 @@ function GoogleSetupScreen({
             title={gt`I Finished Signing In`}
             disabled={busy}
             accessory="none"
-            onPress={onReload}
+            onPress={() => void onReload(service)}
           />
         ) : null}
       </MSection>
@@ -1090,11 +1116,8 @@ function ApiSetupScreen({
       Dialog.alert(gt`Check API Settings`, apiValidationMessage(gt, validated.error));
       return;
     }
-    try {
-      await onInstall(validated.value);
-    } catch (error) {
-      Dialog.alert(gt`Couldn’t Install Connector`, describeBotError(error, gt));
-    }
+    setCredential("");
+    await onInstall(validated.value);
   };
 
   return (
@@ -1120,12 +1143,16 @@ function ApiSetupScreen({
           disabled={busy}
           onChangeText={setUrl}
         />
-        {format === "openapi" ? (
+        {format !== "rest" ? (
           <MTextFieldRow
             multiline
-            title={gt`OpenAPI`}
+            title={format === "graphql" ? gt`GraphQL schema` : gt`OpenAPI`}
             value={document}
-            placeholder={gt`Paste OpenAPI YAML or JSON`}
+            placeholder={
+              format === "graphql"
+                ? gt`Paste the GraphQL schema as SDL or introspection JSON.`
+                : gt`Paste OpenAPI YAML or JSON`
+            }
             disabled={busy}
             onChangeText={setDocument}
           />

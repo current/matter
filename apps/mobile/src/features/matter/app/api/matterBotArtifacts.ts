@@ -87,6 +87,13 @@ const isBotId = Schema.is(MatterBot.fields.id);
 const isArtifactId = Schema.is(MatterBotArtifact.fields.id);
 export const botArtifacts = {
   readLibrary,
+  // Older hosts return the same conflict for a stale file and an occupied slug.
+  async shareConflict(owner: ArtifactOwner, id: string, version: number) {
+    const { artifacts } = await readLibrary(owner);
+    const latest = artifacts.find((file) => file.id === id);
+    if (!latest) throw new ArtifactsUnavailable();
+    return latest.version === version ? "slug" : "version";
+  },
   async list(owner: ArtifactOwner) {
     return (await readLibrary(owner)).artifacts;
   },

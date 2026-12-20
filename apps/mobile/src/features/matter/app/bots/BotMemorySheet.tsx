@@ -190,23 +190,6 @@ function MemoryFileList(props: {
       </View>
     );
   }
-  if (files.value.length === 0) {
-    return (
-      <MGroupedScreen>
-        <MEmptyState
-          symbol="brain"
-          title={gt`Nothing Remembered Yet`}
-          description={gt`${{ name: props.name }} writes down what it learns here as it works.`}
-        />
-        <BotSharedMemorySection
-          environmentId={props.environmentId}
-          canRead={props.canRead}
-          reloadKey={sharedReloadKey}
-          onOpen={(path) => props.onOpen(path, "shared")}
-        />
-      </MGroupedScreen>
-    );
-  }
   const recent = recentFiles(files.value);
   const sorted = files.value
     .filter((file) => !recent.includes(file))
@@ -223,6 +206,14 @@ function MemoryFileList(props: {
             setSharedReloadKey((n) => n + 1);
           }}
         />
+      ) : null}
+      {files.value.length === 0 ? (
+        <MSection header={gt`Personal memory`}>
+          <MRow
+            title={gt`Nothing Remembered Yet`}
+            subtitle={gt`${{ name: props.name }} writes down what it learns here as it works.`}
+          />
+        </MSection>
       ) : null}
       {recent.length > 0 ? (
         <MSection header={gt`Recent changes`} captionInk={MatterColors.secondaryInk}>

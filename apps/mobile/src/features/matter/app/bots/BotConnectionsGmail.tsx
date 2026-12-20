@@ -5,11 +5,8 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { botGmail, type ConnectionOwner, type GmailMode } from "../api/matterBotConnections";
 import { MMenuRow, type MChoice } from "../settings/kit/MSettingsRows";
 import { MRow, MSection } from "../ui/MList";
-import {
-  BotConnectionsStatus,
-  connectionErrorText,
-  useConnectionResource,
-} from "./BotConnectionsResource";
+import { BotConnectionsStatus, connectionErrorText } from "./BotConnectionsStatus";
+import { useConnectionResource } from "./BotConnectionsResource";
 
 export function useBotGmail(owner: ConnectionOwner, allowed: boolean, paused: boolean) {
   const gmail = useConnectionResource(() => botGmail.read(owner), allowed);

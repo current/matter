@@ -42,6 +42,13 @@ describe("matterBotConnections shared helpers", () => {
     expect(parseGoogleCallbackInput("state=st1&code=cd2")).toEqual({ state: "st1", code: "cd2" });
     expect(parseGoogleCallbackInput("https://host.example/callback?state=st1")).toBeNull();
     expect(parseGoogleCallbackInput("")).toBeNull();
+    const url = "https://accounts.google.com/?state=latest";
+    expect(parseGoogleCallbackInput("state=old&code=123", url)).toBeNull();
+    expect(parseGoogleCallbackInput("state=latest&code=123", null)).toBeNull();
+    expect(parseGoogleCallbackInput("state=latest&code=123", url)).toEqual({
+      state: "latest",
+      code: "123",
+    });
   });
 
   it("validates HTTP/OpenAPI/GraphQL connector drafts matching server constraints", () => {
@@ -82,7 +89,7 @@ describe("matterBotConnections shared helpers", () => {
       validateApiConnectorDraft({
         url: "https://api.example.com",
         format: "graphql",
-        document: "",
+        document: "type Query { hello: String }",
         auth: "header",
         name: "Host",
         credential: "secret",
@@ -93,7 +100,7 @@ describe("matterBotConnections shared helpers", () => {
       validateApiConnectorDraft({
         url: "https://api.example.com/graphql",
         format: "graphql",
-        document: "",
+        document: "type Query { hello: String }",
         auth: "header",
         name: "X-API-Key",
         credential: "tok_123",
@@ -103,10 +110,31 @@ describe("matterBotConnections shared helpers", () => {
       value: {
         url: "https://api.example.com/graphql",
         format: "graphql",
+        document: "type Query { hello: String }",
         auth: "header",
         name: "X-API-Key",
         credential: "tok_123",
       },
+    });
+  });
+
+  it("requires a bounded GraphQL schema and omits it for REST", () => {
+    const draft = {
+      url: "https://api.example.com/graphql",
+      format: "graphql",
+      document: "  ",
+      auth: "none",
+      name: "",
+      credential: "",
+    } as const;
+    expect(validateApiConnectorDraft(draft)).toEqual({ ok: false, error: "graphql_required" });
+    expect(validateApiConnectorDraft({ ...draft, document: "a".repeat(1_000_001) })).toEqual({
+      ok: false,
+      error: "document_too_large",
+    });
+    expect(validateApiConnectorDraft({ ...draft, format: "rest", document: "unused" })).toEqual({
+      ok: true,
+      value: { url: draft.url, format: "rest", auth: "none" },
     });
   });
 

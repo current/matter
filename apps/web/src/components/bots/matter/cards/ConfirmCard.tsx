@@ -1,4 +1,5 @@
 import { AuthAccessWriteScope } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { useEnvironmentScope } from "../../../../state/session";
 import { Input } from "../../../ui/input";
 import { use, useState } from "react";
@@ -8,44 +9,54 @@ import { TimelineRowCtx, type TimelineRowSharedState } from "../../../chat/timel
 import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botCardParts";
 
 /** Asks the user to approve one thing the bot is about to do. */
-export function ConfirmCard({
+export function ConfirmCard(props: BotCardViewProps<"confirm">) {
+  const canManage = useEnvironmentScope(props.environmentId, AuthAccessWriteScope);
+  return <Confirmation {...props} canManage={canManage} />;
+}
+
+export function Confirmation({
   card,
   actions,
   busy,
   act,
-  environmentId,
-}: BotCardViewProps<"confirm">) {
+  canManage,
+}: BotCardViewProps<"confirm"> & { canManage: boolean }) {
   // Outside a timeline (the bots' inbox) there is no row context.
   const ctx = use(TimelineRowCtx) as TimelineRowSharedState | null;
   const { payload } = card;
-  const canManage = useEnvironmentScope(environmentId, AuthAccessWriteScope);
+  const gt = useGT();
   const [secret, setSecret] = useState("");
   const typing = payload.secretAction && payload.secretAction !== "remove";
+  const showField = typing && canManage && actions.includes("confirm");
   const waiting = busy !== null;
   return (
     <>
       <div data-mbc-body="">
         <div data-mbc-markdown="">
           <ChatMarkdown
-            text={payload.body}
+            text={
+              payload.secretAction && !canManage
+                ? gt`Someone with permission to manage access on this machine can complete this credential request.`
+                : payload.body
+            }
             cwd={undefined}
             threadRef={ctx?.threadRef ?? undefined}
           />
         </div>
-        {payload.preview && payload.preview.length > 0 ? (
+        {showField || payload.preview?.length ? (
           <div data-mbc-group="">
-            {typing && canManage && actions.includes("confirm") ? (
+            {showField ? (
               <Input
                 nativeInput
                 type="password"
                 autoComplete="new-password"
-                aria-label={payload.confirmLabel}
+                aria-label={gt`Credential`}
                 value={secret}
                 disabled={waiting}
                 onChange={(event) => setSecret(event.target.value)}
               />
             ) : null}
-            {payload.preview.map((row) => (
+            {payload.preview?.map((row) => (
               <CardField key={`${row.label}\u0000${row.value}`} label={row.label}>
                 <span dir="auto">{row.value}</span>
               </CardField>

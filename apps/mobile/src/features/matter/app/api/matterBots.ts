@@ -8,6 +8,7 @@ import {
   matterBotMainThreadId,
   MatterBotFleetHealthResponse,
   MatterBotHostStatus,
+  MatterBotMemoryFile,
   MatterBotTemplateApplied,
   MatterBotTemplateExport,
   MatterBotTopics,
@@ -25,7 +26,6 @@ import type {
   MatterBotCreateRequest,
   MatterBotEmailMessageSummary,
   MatterBotEmailStatus,
-  MatterBotMemoryFile,
   MatterBotRecallHit,
   MatterBotRestoreRequest,
   MatterBotMemoryWriteRequest,
@@ -570,10 +570,12 @@ export const matterBotsActions = {
       body: input,
     }).then((reply) => reply.file),
   sharedMemoryList: (environmentId: EnvironmentId) =>
-    send<{ files: ReadonlyArray<MatterBotMemoryFile> }>(environmentId, {
+    send<unknown>(environmentId, {
       method: "GET",
       path: `${BOTS_PATH}/shared-memory`,
-    }).then((reply) => reply.files),
+    })
+      .then(Schema.decodeUnknownSync(Schema.Struct({ files: Schema.Array(MatterBotMemoryFile) })))
+      .then((reply) => reply.files),
   sharedMemoryRead: (environmentId: EnvironmentId, path: string) =>
     send<{ file: MatterBotMemoryFile; content: string }>(environmentId, {
       method: "GET",

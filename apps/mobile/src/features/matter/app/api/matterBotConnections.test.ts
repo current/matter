@@ -386,9 +386,20 @@ describe("bot connections on a paired host", () => {
     const withApi = await botConnections.installApi(owner, withGoogle, {
       url: "https://api.example.com/graphql",
       format: "graphql",
+      document: "type Query { hello: String }",
       auth: "bearer",
       credential: "tok_123",
     });
+    expect(send).toHaveBeenLastCalledWith(
+      owner.environmentId,
+      expect.objectContaining({
+        path: base + "/api/install",
+        body: expect.objectContaining({
+          format: "graphql",
+          document: "type Query { hello: String }",
+        }),
+      }),
+    );
     expect(withApi.connections).toHaveLength(2);
 
     send.mockResolvedValueOnce({ ready: true });

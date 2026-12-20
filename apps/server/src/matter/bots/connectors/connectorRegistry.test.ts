@@ -8,6 +8,7 @@ import {
 } from "../connections/MatterBotConnections.ts";
 import { makeSecrets } from "./secretRequest.ts";
 import { buildSchema, introspectionFromSchema } from "graphql";
+import { validateApiConnectorDraft } from "@t3tools/shared/matterBotConnections";
 import { apiInstall, callApi } from "./httpApiConnector.ts";
 import { assert, it, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -319,7 +320,15 @@ it("derives typed OpenAPI path/query/body schemas and fixed GraphQL operations f
     sdl,
     JSON.stringify({ data: introspectionFromSchema(buildSchema(sdl)) }),
   ]) {
-    const api = apiInstall({ ...config, format: "graphql", document });
+    const draft = validateApiConnectorDraft({
+      ...config,
+      format: "graphql",
+      document,
+      name: "",
+      credential: "",
+    });
+    if (!draft.ok) throw new Error(draft.error);
+    const api = apiInstall(draft.value);
     assert.deepEqual(
       api.tools.map((t) => [t.name, t.readOnly]),
       [

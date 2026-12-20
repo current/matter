@@ -10,7 +10,7 @@ import {
   ScopedThreadRef,
   type MatterBotVoiceWait,
   type MatterBotCreateRequest,
-  type MatterBotMemoryFile,
+  MatterBotMemoryFile,
   type MatterBotMemoryOwnerScope,
   type MatterBotMemoryWriteRequest,
   type MatterBotRecallHit,
@@ -225,9 +225,9 @@ export const matterBotsApi = {
       body: input,
     }).then((r) => r.file),
   sharedMemoryFiles: (config: MatterApiConfig) =>
-    matterApiRequest<{ files: MatterBotMemoryFile[] }>(config, BASE + "/shared-memory").then(
-      (r) => r.files,
-    ),
+    matterApiRequest<unknown>(config, BASE + "/shared-memory")
+      .then(Schema.decodeUnknownSync(Schema.Struct({ files: Schema.Array(MatterBotMemoryFile) })))
+      .then((r) => r.files),
   readSharedMemory: (config: MatterApiConfig, file: string) =>
     matterApiRequest<{ file: MatterBotMemoryFile; content: string }>(
       config,
@@ -308,6 +308,14 @@ export function matterBotVoiceRefusal(error: unknown): MatterBotVoiceRefusal | n
 /** The bot's host is too old to say what waits on linked machines. */
 export function isMatterBotRouteMissing(error: unknown): boolean {
   return isMatterApiError(error) && error.status === 404;
+}
+
+export function isSharedMemoryUnsupported(error: unknown) {
+  return (
+    isMatterApiError(error) &&
+    error.code !== "disabled" &&
+    (error.status === 404 || error.status === 405)
+  );
 }
 
 export function matterBotErrorMessage(error: unknown): string {

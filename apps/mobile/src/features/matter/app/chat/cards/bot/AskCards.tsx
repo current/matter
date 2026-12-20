@@ -8,6 +8,8 @@ import {
   sameClock,
   type BotFormValue,
 } from "@t3tools/client-runtime/matter/bot-cards";
+import { AuthAccessWriteScope } from "@t3tools/contracts";
+import { useEnvironmentScope } from "../../../../../../state/session";
 import type {
   MatterBotChecklistItemState,
   MatterBotEventPayload,
@@ -449,10 +451,16 @@ export function FormCard({ card, actions, busy, act }: BotCardViewProps<"form">)
 export function ConfirmCard(props: BotCardViewProps<"confirm">) {
   const transcript = useChatTranscript();
   const { payload } = props.card;
+  const canManage = useEnvironmentScope(props.environmentId, AuthAccessWriteScope);
+  const gt = useGT();
   return (
     <>
       <SelectableMarkdownText
-        markdown={payload.body}
+        markdown={
+          payload.secretAction && !canManage
+            ? gt`Someone with permission to manage access on this machine can complete this credential request.`
+            : payload.body
+        }
         textStyle={transcript.markdownStyle}
         {...transcript.links}
       />
@@ -465,7 +473,7 @@ export function ConfirmCard(props: BotCardViewProps<"confirm">) {
           ))}
         </View>
       ) : null}
-      <ConfirmActions {...props} fieldStyle={styles.field} />
+      <ConfirmActions {...props} canManage={canManage} fieldStyle={styles.field} />
     </>
   );
 }

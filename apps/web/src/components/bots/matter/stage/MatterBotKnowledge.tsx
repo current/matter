@@ -29,7 +29,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "../../../ui/input-
 import { Spinner } from "../../../ui/spinner";
 import { memoryFileTitle, memoryLineText } from "../matterBotMemoryLines.logic";
 import {
-  isMatterBotRouteMissing,
+  isSharedMemoryUnsupported,
   matterBotErrorMessage,
   matterBotsApi,
   useMatterBotsQuery,
@@ -143,9 +143,10 @@ export function MatterBotKnowledge({
   const files = useMatterBotsQuery(`${botId}:${revision}`, () =>
     matterBotsApi.memoryFiles(config, botId),
   );
-  const sharedFiles = useMatterBotsQuery(`shared:${revision}`, () =>
+  const [retries, setRetries] = useState(0);
+  const sharedFiles = useMatterBotsQuery(`shared:${revision}:${retries}`, () =>
     matterBotsApi.sharedMemoryFiles(config).catch((error: unknown) => {
-      if (isMatterBotRouteMissing(error)) return [];
+      if (isSharedMemoryUnsupported(error)) return null;
       throw error;
     }),
   );
@@ -337,8 +338,24 @@ export function MatterBotKnowledge({
               )}
             </Section>
           ) : null}
-          {sharedList.length ? (
+          {sharedFiles.data || sharedFiles.error ? (
             <Section title={gt({ context: "bot memory section" })`Shared memory`}>
+              {sharedFiles.loading ? (
+                <li>
+                  <Spinner />
+                </li>
+              ) : sharedFiles.error ? (
+                <li role="alert" className="px-2 text-sm">
+                  <p>{matterBotErrorMessage(sharedFiles.error)}</p>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setRetries((n) => n + 1)}
+                  >{gt`Retry`}</Button>
+                </li>
+              ) : sharedList.length === 0 ? (
+                <li className="px-2 text-sm text-secondary-label">{gt`No shared memory files yet.`}</li>
+              ) : null}
               {sharedList.map((file) =>
                 row(file, memoryFileTitle(file.path, gt), <UsersIcon />, "shared"),
               )}
