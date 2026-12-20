@@ -128,7 +128,7 @@ import {
   type VoiceAssistantThreadScope,
 } from "./voiceAssistantStore";
 import { useVoiceSessionLabel, useVoiceSessionView } from "./voiceSessionView";
-import { buildVoiceApiConfig } from "./voiceApiConfig";
+import { buildVoiceApiConfig, fetchVoiceTtsInfo, transcribeVoiceWav } from "./voiceApiConfig";
 import { encodeWav16k } from "./voiceModeAudio";
 import type {
   IslandAction,
@@ -144,8 +144,6 @@ import type {
 } from "../../../../matter/island/types";
 import type {
   VoiceAssistantClientAction,
-  VoiceAvailableTtsInfo,
-  VoiceTranscribeResponse,
   VoiceWorkspaceContext,
   VoiceWorkspaceThreadSummary,
 } from "../../../../matter/voice-assistant/types";
@@ -1509,23 +1507,13 @@ function MatterIslandActiveHost({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- probes server TTS/STT availability once connected and refreshes when credentials change
   useEffect(() => {
     let disposed = false;
-    const { baseUrl, headers, credentials } = buildVoiceApiConfig(
-      primaryPrepared,
-      window.location.origin,
-    );
+    const apiConfig = buildVoiceApiConfig(primaryPrepared, window.location.origin);
     const probe = async () => {
       try {
-        const response = await fetch(`${baseUrl}/api/mattr/voice-assistant/tts-info`, {
-          method: "GET",
-          headers,
-          credentials,
-        });
-        if (!response.ok || disposed) return;
-        const info = (await response.json()) as Partial<VoiceAvailableTtsInfo>;
-        if (!disposed) {
-          setDeepgramAvailable(info.deepgramAvailable === true);
-          setDeepgramProbed(true);
-        }
+        const info = await fetchVoiceTtsInfo(apiConfig);
+        if (!info || disposed) return;
+        setDeepgramAvailable(info.deepgramAvailable === true);
+        setDeepgramProbed(true);
       } catch {
         // Ignore transient probe errors when server is starting or offline.
       }
@@ -1545,25 +1533,9 @@ function MatterIslandActiveHost({
     // Prefer server-side Deepgram Nova-3 STT first when configured.
     try {
       const apiConfig = getApiBaseUrlAndHeaders();
-      const base = apiConfig.baseUrl.replace(/\/+$/, "");
-      const langQuery =
-        speechLanguage && speechLanguage !== "auto"
-          ? `?language=${encodeURIComponent(speechLanguage)}`
-          : "";
       const wavBlob = encodeWav16k(pcm16k);
-      const response = await fetch(`${base}/api/mattr/voice-assistant/transcribe${langQuery}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "audio/wav",
-          ...apiConfig.headers,
-        },
-        credentials: apiConfig.credentials,
-        body: wavBlob,
-      });
-      if (response.ok) {
-        const json = (await response.json()) as VoiceTranscribeResponse;
-        return (json.text ?? "").trim();
-      }
+      const transcript = await transcribeVoiceWav(apiConfig, wavBlob, speechLanguage);
+      if (transcript !== null) return transcript;
     } catch {
       // Fall through cleanly to Apple Speech, environment speech, or cloud speech.
     }

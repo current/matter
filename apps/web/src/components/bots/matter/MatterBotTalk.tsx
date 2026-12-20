@@ -10,11 +10,7 @@ import {
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
 
-import {
-  matterApiRequest,
-  matterFetchCredentials,
-  type MatterApiConfig,
-} from "../../../addons/matterApi";
+import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import {
   getVoiceAssistantState,
   setVoiceModeOpen,
@@ -133,13 +129,6 @@ export function useMatterBotTalk(
   const voiceNote = spoken.unavailable
     ? gt`${{ name }}'s voice isn't set up where it runs, so Talk speaks in Voice Mode's voice.`
     : null;
-  const apiConfig = config
-    ? {
-        baseUrl: config.baseUrl,
-        headers: config.headers,
-        credentials: matterFetchCredentials(config.headers),
-      }
-    : null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends a Talk still running here when the bot's page closes, so the mic never outlives it
   useEffect(() => {
@@ -171,14 +160,14 @@ export function useMatterBotTalk(
       blocked,
       voice: spoken.voice,
       voiceNote,
-      apiConfig,
+      apiConfig: config,
       waiting: () => readBotTalkWaiting({ environmentId, threadId }),
       waitingIds: () => readBotTalkWaitingIds({ environmentId, threadId }),
       watchWaiting: (onChange) => watchBotTalkWaiting({ environmentId, threadId }, onChange),
       openChat: () => showChat(),
       send: (text, options) => send(text, options),
     });
-  }, [botId, environmentId, threadId, name, blocked, spoken.voice, voiceNote, apiConfig]);
+  }, [botId, environmentId, threadId, name, blocked, spoken.voice, voiceNote, config]);
 
   if (!bot || !environmentId || !threadId) return null;
   return { environmentId, threadId, name: bot.name, blocked, active };

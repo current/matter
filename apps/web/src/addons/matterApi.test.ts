@@ -78,6 +78,53 @@ describe("Matter API requests", () => {
     });
   });
 
+  it("forwards Blob and Uint8Array bodies on both plain and proof-bound requests", async () => {
+    const wavBlob = new Blob([new Uint8Array([1, 2, 3, 4])], { type: "audio/wav" });
+    const pcmBytes = new Uint8Array([5, 6, 7, 8]);
+
+    fetchMock.mockResolvedValue(Response.json({ text: "hello" }));
+    const bearerConfig = matterApiConfigFor(prepared({ _tag: "Bearer", token: "local-token" }));
+    await matterApiFetch(bearerConfig, "/api/mattr/voice-assistant/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "audio/wav" },
+      body: wavBlob,
+    });
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      headers: { authorization: "Bearer local-token", "Content-Type": "audio/wav" },
+      credentials: "omit",
+      body: wavBlob,
+    });
+
+    await matterApiFetch(bearerConfig, "/api/mattr/voice-assistant/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: pcmBytes,
+    });
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(pcmBytes);
+
+    fetchWithProof.mockResolvedValue(Response.json({ text: "remote" }));
+    const dpopConnection = prepared(
+      { _tag: "Dpop", accessToken: "bound-token", expiresAtEpochMs: 0 },
+      "https://relay.example.test",
+    );
+    const dpopConfig = matterApiConfigFor(dpopConnection);
+    await matterApiFetch(dpopConfig, "/api/mattr/voice-assistant/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "audio/wav" },
+      body: wavBlob,
+    });
+    expect(fetchWithProof).toHaveBeenLastCalledWith(
+      dpopConnection,
+      "/api/mattr/voice-assistant/transcribe",
+      {
+        method: "POST",
+        headers: { "Content-Type": "audio/wav" },
+        body: wavBlob,
+      },
+    );
+  });
+
   it("keeps a remote primary bot change on its own connection when an origin is reused", async () => {
     const remote = {
       ...prepared({ _tag: "Dpop", accessToken: "remote", expiresAtEpochMs: 0 }),

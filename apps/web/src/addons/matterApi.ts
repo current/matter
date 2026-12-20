@@ -32,12 +32,17 @@ const proofBound = new WeakMap<MatterApiConfig, PreparedConnection>();
 // A reused origin must never rebind an existing config to another machine's proof signer.
 const configs = new WeakMap<PreparedConnection, MatterApiConfig>();
 
-export function matterApiConfigFor(prepared: PreparedConnection): MatterApiConfig {
-  const known = configs.get(prepared);
-  if (known) return known;
+export function matterApiConfigFor(
+  prepared: PreparedConnection,
+  fallbackOrigin = typeof window !== "undefined" ? window.location.origin : "",
+): MatterApiConfig {
   const rawBase = prepared.httpBaseUrl?.trim();
   const baseUrl =
-    rawBase && rawBase.length > 0 ? rawBase.replace(/\/+$/, "") : window.location.origin;
+    rawBase && rawBase.length > 0
+      ? rawBase.replace(/\/+$/, "")
+      : fallbackOrigin.replace(/\/+$/, "");
+  const known = configs.get(prepared);
+  if (known && known.baseUrl === baseUrl) return known;
   const authorization = prepared.httpAuthorization;
   // A proof-bound token gets no header here: the server refuses it as a Bearer, and a caller
   // that skipped `matterApiFetch` must not send it as one.
@@ -51,14 +56,30 @@ export function matterApiConfigFor(prepared: PreparedConnection): MatterApiConfi
   return config;
 }
 
+export function isProofBoundMatterApiConfig(config: MatterApiConfig): boolean {
+  return proofBound.has(config);
+}
+
 /**
  * Packaged servers answer CORS with a non-credentialed `*`, so a credentialed cross-origin fetch
  * (the desktop renderer at t3code://app) fails preflight. Only cookie auth needs credentials.
  */
-export function matterFetchCredentials(
-  headers: Readonly<Record<string, string>>,
-): RequestCredentials {
-  return headers.authorization === undefined ? "include" : "omit";
+function matterFetchCredentials(headers: Readonly<Record<string, string>>): RequestCredentials {
+  return Object.keys(headers).some((key) => key.toLowerCase() === "authorization")
+    ? "omit"
+    : "include";
+}
+
+export function toMatterFetchBody(
+  body: string | Blob | Uint8Array | undefined,
+): BodyInit | undefined {
+  if (body === undefined) return undefined;
+  if (body instanceof Uint8Array) {
+    return body.buffer instanceof ArrayBuffer
+      ? (body as Uint8Array<ArrayBuffer>)
+      : new Uint8Array(body);
+  }
+  return body;
 }
 
 export class MatterApiError extends Schema.TaggedError<MatterApiError>()("MatterApiError", {
@@ -74,10 +95,11 @@ export interface MatterApiFetchInit {
   readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** Request headers besides the authorization, which this adds. */
   readonly headers?: Readonly<Record<string, string>>;
-  readonly body?: string;
+  readonly body?: string | Blob | Uint8Array;
   readonly signal?: AbortSignal;
   /** How long the server may take to answer (its headers); the body is read outside this. */
   readonly answerWithinMs?: number;
+  readonly fetchImpl?: typeof fetch | undefined;
 }
 
 /**
@@ -100,12 +122,15 @@ export async function matterApiFetch(
   const deadline = init.answerWithinMs === undefined ? null : new AbortController();
   const timer = deadline && setTimeout(() => deadline.abort(), init.answerWithinMs);
   const signals = [init.signal, deadline?.signal].filter((signal) => signal !== undefined);
+  const fetchFn = init.fetchImpl ?? fetch;
+  const baseUrl = config.baseUrl.replace(/\/+$/, "");
+  const body = toMatterFetchBody(init.body);
   try {
-    return await fetch(`${config.baseUrl}${path}`, {
+    return await fetchFn(`${baseUrl}${path}`, {
       method: init.method ?? "GET",
       headers: { ...config.headers, ...init.headers },
       credentials: matterFetchCredentials(config.headers),
-      ...(init.body === undefined ? {} : { body: init.body }),
+      ...(body === undefined ? {} : { body }),
       ...(signals.length > 0 ? { signal: AbortSignal.any(signals) } : {}),
     });
   } finally {

@@ -198,7 +198,7 @@ function host(access?: Pick<MatterBotArtifactDetail, "botReadOnly" | "botAccessV
         createdAt,
         updatedAt: createdAt,
       };
-      targetScratchpad.push(created);
+      targetScratchpad.unshift(created);
       return created;
     }),
   );
@@ -299,15 +299,26 @@ it("round-trips fresh 3-file SQLite v2 backups with populated USER.md, ARCHIVE.m
   h.originals.set("USER.md", "Owner prefers bullet lists\n");
   h.originals.set("ARCHIVE.md", "Archived sprint (saved 2026-01-01, ends 2026-01-05)\n");
   h.files.set("USER.md", "");
-  h.sourceScratchpad.push({
-    id: "sp-src-1",
-    botId: sourceId,
-    title: "Check canary metrics",
-    notes: "Review p95 after 14:00",
-    status: "open",
-    createdAt,
-    updatedAt: createdAt,
-  });
+  h.sourceScratchpad.push(
+    {
+      id: "sp-src-1",
+      botId: sourceId,
+      title: "Check canary metrics",
+      notes: "Review p95 after 14:00",
+      status: "open",
+      createdAt,
+      updatedAt: createdAt,
+    },
+    {
+      id: "sp-src-2",
+      botId: sourceId,
+      title: "Audit nightly logs",
+      notes: "Confirm zero retries",
+      status: "open",
+      createdAt,
+      updatedAt: createdAt,
+    },
+  );
   h.sourceRoutines.push({
     id: ScheduledTaskId.make("routine-1"),
     title: "Morning brief",
@@ -351,6 +362,7 @@ it("round-trips fresh 3-file SQLite v2 backups with populated USER.md, ARCHIVE.m
   );
   expect(snapshot.scratchpad).toEqual([
     { title: "Check canary metrics", notes: "Review p95 after 14:00" },
+    { title: "Audit nightly logs", notes: "Confirm zero retries" },
   ]);
   expect(snapshot.routines).toEqual([
     {
@@ -377,10 +389,20 @@ it("round-trips fresh 3-file SQLite v2 backups with populated USER.md, ARCHIVE.m
 
   expect(h.files.get("USER.md")).toBe("Owner prefers bullet lists\n");
   expect(h.files.get("ARCHIVE.md")).toBe("Archived sprint (saved 2026-01-01, ends 2026-01-05)\n");
+  // Hosts list newest first, so restore adds oldest first to preserve priority order.
+  expect(h.scratchpadAdd.mock.calls.map(([, , item]) => item.title)).toEqual([
+    "Audit nightly logs",
+    "Check canary metrics",
+  ]);
   expect(h.targetScratchpad).toEqual([
     expect.objectContaining({
       title: "Check canary metrics",
       notes: "Review p95 after 14:00",
+      status: "open",
+    }),
+    expect.objectContaining({
+      title: "Audit nightly logs",
+      notes: "Confirm zero retries",
       status: "open",
     }),
   ]);

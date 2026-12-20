@@ -1,7 +1,9 @@
 import { msg } from "gt-react";
 import { mSource as m } from "gt-react";
+import { isProofBoundMatterApiConfig, matterApiFetch } from "../addons/matterApi";
 import { PcmResampler } from "../speech/pcmResampler";
 import type { VoiceSpeakRequest } from "../../../../matter/voice-assistant/types";
+import { asMatterApiConfig } from "./voiceApiConfig";
 
 const TARGET_SAMPLE_RATE = 16_000;
 const PRE_SPEECH_MS = 400;
@@ -111,8 +113,7 @@ export interface HandsFreeVadCapture {
 
 export interface VoiceTtsApiConfig {
   readonly baseUrl: string;
-  readonly headers?: Record<string, string>;
-  readonly credentials?: RequestCredentials;
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export interface VoiceTtsPlayerOptions {
@@ -688,7 +689,9 @@ export function float32ToInt16Le(samples: Float32Array): Uint8Array<ArrayBuffer>
   return new Uint8Array(buffer);
 }
 
-function readAuthorizationHeader(headers: Record<string, string> | undefined): string | null {
+function readAuthorizationHeader(
+  headers: Readonly<Record<string, string>> | undefined,
+): string | null {
   if (!headers) return null;
   for (const [key, value] of Object.entries(headers)) {
     if (key.toLowerCase() === "authorization" && value.trim().length > 0) {
@@ -700,7 +703,7 @@ function readAuthorizationHeader(headers: Record<string, string> | undefined): s
 
 async function resolveFluxWebSocketUrl(
   apiConfig: VoiceTtsApiConfig,
-  fetchFn: typeof fetch,
+  fetchFn: typeof fetch | undefined,
   preset: "fast" | "balanced" | "patient" = "balanced",
 ): Promise<string> {
   const rawBase = apiConfig.baseUrl.trim().replace(/\/+$/, "");
@@ -713,13 +716,18 @@ async function resolveFluxWebSocketUrl(
   wsUrl.searchParams.set("endpointPreset", preset);
   wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:";
 
-  const authHeader = readAuthorizationHeader(apiConfig.headers);
-  if (authHeader) {
+  const matterConfig = asMatterApiConfig(apiConfig);
+  const proofBound = isProofBoundMatterApiConfig(matterConfig);
+  const authHeader = readAuthorizationHeader(matterConfig.headers);
+  if (authHeader || proofBound) {
     try {
-      const ticketRes = await fetchFn(`${httpBase}${FLUX_WS_TICKET_PATH}`, {
+      const ticketConfig =
+        proofBound || matterConfig.baseUrl.trim().length > 0
+          ? matterConfig
+          : { baseUrl: httpBase, headers: matterConfig.headers };
+      const ticketRes = await matterApiFetch(ticketConfig, FLUX_WS_TICKET_PATH, {
         method: "POST",
-        headers: { ...apiConfig.headers },
-        credentials: apiConfig.credentials ?? "include",
+        ...(fetchFn ? { fetchImpl: fetchFn } : {}),
       });
       if (ticketRes.ok) {
         const json = (await ticketRes.json()) as { readonly ticket?: unknown };
@@ -1009,7 +1017,7 @@ export function createDeepgramFluxCapture(
         if (token !== startToken || intentionalStop || fellBack) return;
         wsUrl = await resolveFluxWebSocketUrl(
           apiConfig,
-          options.fetchImpl ?? fetch,
+          options.fetchImpl,
           options.getEndpointPreset?.(),
         );
       } catch {
@@ -1430,18 +1438,19 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
   const load = async (normalizedRequest: VoiceSpeakRequest, controller: AbortController) => {
     const apiConfig = await options.getApiConfig();
     if (controller.signal.aborted) return null;
-    const fetchFn = options.fetchImpl ?? fetch;
-    const base = apiConfig.baseUrl.replace(/\/+$/, "");
-    const response = await fetchFn(`${base}/api/mattr/voice-assistant/speak`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...apiConfig.headers,
+    const response = await matterApiFetch(
+      asMatterApiConfig(apiConfig),
+      "/api/mattr/voice-assistant/speak",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(normalizedRequest),
+        signal: controller.signal,
+        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
       },
-      credentials: apiConfig.credentials ?? "include",
-      body: JSON.stringify(normalizedRequest),
-      signal: controller.signal,
-    });
+    );
     return response.ok ? response.arrayBuffer() : null;
   };
   let next:

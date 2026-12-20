@@ -377,7 +377,8 @@ export async function restoreBotBackup({
 
   if (scratchpad.length) {
     await verifyTarget();
-    for (const item of scratchpad) {
+    // Hosts list newest first, so add oldest first to preserve priority order.
+    for (const item of scratchpad.toReversed()) {
       signal.throwIfAborted();
       await matterBotsApi.scratchpadAdd(config, id, {
         title: item.title,

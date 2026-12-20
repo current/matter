@@ -2,11 +2,13 @@ import { MessageId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useEffect, useSyncExternalStore } from "react";
 
+import { matterApiFetch } from "../addons/matterApi";
 import type { ChatMessage } from "../types";
+import { asMatterApiConfig } from "./voiceApiConfig";
 import {
   getVoiceApiConfig,
   getVoiceAssistantState,
-  getVoiceFetch,
+  getVoiceFetchOverride,
   subscribeVoiceAssistantState,
 } from "./voiceAssistantStore";
 
@@ -110,12 +112,16 @@ function put(threadId: string, message: TranscriptMessage) {
   return true;
 }
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
+async function request(
+  path: string,
+  init?: { readonly method?: "GET" | "POST"; readonly body?: string },
+): Promise<Response> {
   const config = await getVoiceApiConfig();
-  return getVoiceFetch()(`${config.baseUrl}${path}`, {
-    ...init,
-    headers: { ...config.headers, ...(init?.body ? { "content-type": "application/json" } : {}) },
-    ...(config.credentials ? { credentials: config.credentials } : {}),
+  const fetchImpl = getVoiceFetchOverride();
+  return matterApiFetch(asMatterApiConfig(config), path, {
+    ...(init?.method ? { method: init.method } : {}),
+    ...(init?.body ? { headers: { "content-type": "application/json" }, body: init.body } : {}),
+    ...(fetchImpl ? { fetchImpl } : {}),
   });
 }
 

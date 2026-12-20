@@ -23,8 +23,10 @@ import type {
   VoiceWorkspaceContext,
 } from "../../../../matter/voice-assistant/types";
 import { MATTER_VOICE_ENDPOINTS } from "../../../../packages/contracts/src/matterVoiceSession";
+import { matterApiFetch } from "../addons/matterApi";
 import { readPrimaryEnvironmentId } from "../state/environments";
 import { getIslandSettings } from "./islandSettingsStore";
+import { asMatterApiConfig } from "./voiceApiConfig";
 import {
   nativeVoiceRuntime,
   onNativeVoiceEvent,
@@ -835,11 +837,11 @@ export function getVoiceApiConfig(): Promise<VoiceTtsApiConfig> | VoiceTtsApiCon
 
 function getApiConfig(): Promise<VoiceTtsApiConfig> | VoiceTtsApiConfig {
   if (hostBridge) return hostBridge.getApiBaseUrlAndHeaders();
-  return { baseUrl: "", headers: {}, credentials: "include" };
+  return { baseUrl: "", headers: {} };
 }
 
-export function getVoiceFetch(): typeof fetch {
-  return getFetchImpl();
+export function getVoiceFetchOverride(): typeof fetch | undefined {
+  return hostBridge?.fetchImpl;
 }
 
 /** Speech comes from the bot's host during its Talk, where its voice was chosen and previewed. */
@@ -848,16 +850,12 @@ function speechApiConfig(): Promise<VoiceTtsApiConfig> | VoiceTtsApiConfig {
   return (pinnedSpeech ?? relay)?.apiConfig ?? getApiConfig();
 }
 
-function getFetchImpl(): typeof fetch {
-  return hostBridge?.fetchImpl ?? fetch;
-}
-
 function ensureTtsPlayer(): VoiceTtsPlayer {
   if (ttsPlayer) return ttsPlayer;
   const factory = hostBridge?.createTtsPlayer ?? createVoiceTtsPlayer;
   ttsPlayer = factory({
     getApiConfig: speechApiConfig,
-    fetchImpl: getFetchImpl(),
+    ...(hostBridge?.fetchImpl ? { fetchImpl: hostBridge.fetchImpl } : {}),
     onOutputLevel: (level) => {
       if (state.outputLevel === level) return;
       emit({ outputLevel: level });
@@ -968,16 +966,19 @@ export function buildServerTtsPreferences(
 export async function syncVoiceTtsPreferencesToServer(
   apiConfig: VoiceTtsApiConfig,
   settings: VoiceAssistantSettings = getIslandSettings().voiceAssistant,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl?: typeof fetch,
 ): Promise<VoiceServerTtsPreferences | null> {
   try {
-    const base = apiConfig.baseUrl.replace(/\/+$/, "");
-    const response = await fetchImpl(`${base}/api/mattr/voice-assistant/config`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...apiConfig.headers },
-      credentials: apiConfig.credentials ?? "include",
-      body: JSON.stringify(buildServerTtsPreferences(settings)),
-    });
+    const response = await matterApiFetch(
+      asMatterApiConfig(apiConfig),
+      "/api/mattr/voice-assistant/config",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildServerTtsPreferences(settings)),
+        ...(fetchImpl ? { fetchImpl } : {}),
+      },
+    );
     if (!response.ok) return null;
     return (await response.json()) as VoiceServerTtsPreferences;
   } catch {
@@ -1373,18 +1374,18 @@ interface TurnRequestResult {
 }
 
 async function postTurn(
-  url: string,
+  path: string,
   apiConfig: VoiceTtsApiConfig,
   body: unknown,
   signal: AbortSignal,
 ): Promise<Response> {
   try {
-    return await getFetchImpl()(url, {
+    return await matterApiFetch(asMatterApiConfig(apiConfig), path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...apiConfig.headers },
-      credentials: apiConfig.credentials ?? "include",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal,
+      ...(hostBridge?.fetchImpl ? { fetchImpl: hostBridge.fetchImpl } : {}),
     });
   } catch (error) {
     // fetch rejects with a bare "Failed to fetch" TypeError when the server is unreachable.
@@ -1414,10 +1415,9 @@ async function requestTurn(input: {
   readonly signal: AbortSignal;
   readonly isCurrent: () => boolean;
 }): Promise<TurnRequestResult> {
-  const base = input.apiConfig.baseUrl.replace(/\/+$/, "");
   if (!turnStreamUnsupported) {
     const response = await postTurn(
-      `${base}/api/mattr/voice-assistant/turn-stream`,
+      "/api/mattr/voice-assistant/turn-stream",
       input.apiConfig,
       { ...input.payload, speak: input.speak },
       input.signal,
@@ -1438,7 +1438,7 @@ async function requestTurn(input: {
     }
   }
   const response = await postTurn(
-    `${base}/api/mattr/voice-assistant/turn`,
+    "/api/mattr/voice-assistant/turn",
     input.apiConfig,
     input.payload,
     input.signal,
@@ -1612,17 +1612,19 @@ async function drainBriefingQueue(): Promise<void> {
     let briefingResponse: VoiceBriefingResponse;
     try {
       const apiConfig = await getApiConfig();
-      const base = apiConfig.baseUrl.replace(/\/+$/, "");
-      const response = await getFetchImpl()(`${base}/api/mattr/voice-assistant/briefing`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...apiConfig.headers,
+      const response = await matterApiFetch(
+        asMatterApiConfig(apiConfig),
+        "/api/mattr/voice-assistant/briefing",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(request),
+          signal: controller.signal,
+          ...(hostBridge?.fetchImpl ? { fetchImpl: hostBridge.fetchImpl } : {}),
         },
-        credentials: apiConfig.credentials ?? "include",
-        body: JSON.stringify(request),
-        signal: controller.signal,
-      });
+      );
       if (response.ok) {
         briefingResponse = (await response.json()) as VoiceBriefingResponse;
       } else {
@@ -2442,7 +2444,7 @@ async function startCapture(): Promise<void> {
     getEndpointPreset: () => endpointPreset(getIslandSettings().voiceAssistant.silenceTimeoutMs),
     allowOverlap: () => getIslandSettings().voiceAssistant.bargeInEnabled,
     getMicrophoneId: () => hostBridge?.getMicrophoneId?.() ?? "",
-    fetchImpl: getFetchImpl(),
+    ...(hostBridge?.fetchImpl ? { fetchImpl: hostBridge.fetchImpl } : {}),
     onLevel: (level) => {
       if (state.inputLevel === level) return;
       emit({ inputLevel: level });

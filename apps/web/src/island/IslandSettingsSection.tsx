@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { useMatterApiConfig } from "../addons/matterApi";
+import { useMatterApiConfig, type MatterApiConfig } from "../addons/matterApi";
 import {
   libraryVoiceLabel,
   MatterVoiceLibraryDialog,
@@ -40,7 +40,12 @@ import {
   useIslandSettings,
   useGlobalSettings,
 } from "./islandSettingsStore";
-import { buildVoiceApiConfig } from "./voiceApiConfig";
+import {
+  buildVoiceApiConfig,
+  fetchVoicePreviewAudio,
+  fetchVoiceTtsInfo,
+  postVoiceCredentials,
+} from "./voiceApiConfig";
 import {
   buildVoiceSpeakOptions,
   setVoiceModeOpen,
@@ -57,8 +62,6 @@ import {
   DEFAULT_ELEVENLABS_VOICE_SETTINGS,
   type ElevenLabsTtsModel,
   type VoiceAssistantSettings,
-  type VoiceAvailableTtsInfo,
-  type VoiceCredentialsStatus,
   type VoiceSpeakRequest,
   type VoiceTtsProvider,
 } from "../../../../matter/voice-assistant/types";
@@ -213,37 +216,8 @@ function CredentialStatusBadge({ configured }: { readonly configured: boolean })
   );
 }
 
-type VoiceApiConfig = ReturnType<typeof buildVoiceApiConfig>;
-
-async function postVoiceCredentials(
-  api: VoiceApiConfig,
-  body: { readonly deepgramApiKey: string } | { readonly elevenlabsApiKey: string },
-): Promise<
-  | { readonly ok: true; readonly status: VoiceCredentialsStatus }
-  | { readonly ok: false; readonly reason: "http" | "network" }
-> {
-  try {
-    const response = await fetch(`${api.baseUrl}/api/mattr/voice-assistant/credentials`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...api.headers,
-      },
-      credentials: api.credentials,
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      return { ok: false, reason: "http" };
-    }
-    const status = (await response.json()) as VoiceCredentialsStatus;
-    return { ok: true, status };
-  } catch {
-    return { ok: false, reason: "network" };
-  }
-}
-
 async function fetchAndPlayVoicePreview(
-  api: VoiceApiConfig,
+  api: MatterApiConfig,
   payload: VoiceSpeakRequest,
   audioRef: { current: HTMLAudioElement | null },
   urlRef: { current: string | null },
@@ -257,19 +231,10 @@ async function fetchAndPlayVoicePreview(
     urlRef.current = null;
   }
   try {
-    const response = await fetch(`${api.baseUrl}/api/mattr/voice-assistant/speak`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...api.headers,
-      },
-      credentials: api.credentials,
-      body: JSON.stringify(payload),
-    });
-    if (!response.ok) {
+    const blob = await fetchVoicePreviewAudio(api, payload);
+    if (!blob) {
       return "http_error";
     }
-    const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     urlRef.current = url;
     const audio = new Audio(url);
@@ -442,33 +407,26 @@ export function VoiceAssistantSettingsSections() {
   useEffect(() => {
     let disposed = false;
     const api = buildVoiceApiConfig(prepared, window.location.origin);
-    void fetch(`${api.baseUrl}/api/mattr/voice-assistant/tts-info`, {
-      method: "GET",
-      headers: api.headers,
-      credentials: api.credentials,
-    })
-      .then(async (response) => {
-        if (!response.ok || disposed) return;
-        const info = (await response.json()) as Partial<VoiceAvailableTtsInfo>;
-        if (!disposed) {
-          setDeepgramAvailable(info.deepgramAvailable === true);
-          setElevenlabsAvailable(info.elevenlabsAvailable === true);
-          // The phone may have picked the voice on the server; adopt it so the next sync from
-          // here doesn't put back the old one.
-          const server = info.preferences;
-          const local = getIslandSettings().voiceAssistant;
-          if (
-            server &&
-            (server.elevenlabsVoice !== local.elevenlabsVoice ||
-              (server.customVoiceId ?? "") !== local.elevenlabsCustomVoiceId ||
-              (server.customVoiceName ?? "") !== local.elevenlabsCustomVoiceName)
-          ) {
-            updateVoiceAssistantSettings({
-              elevenlabsVoice: server.elevenlabsVoice,
-              elevenlabsCustomVoiceId: server.customVoiceId ?? "",
-              elevenlabsCustomVoiceName: server.customVoiceName ?? "",
-            });
-          }
+    void fetchVoiceTtsInfo(api)
+      .then((info) => {
+        if (!info || disposed) return;
+        setDeepgramAvailable(info.deepgramAvailable === true);
+        setElevenlabsAvailable(info.elevenlabsAvailable === true);
+        // The phone may have picked the voice on the server; adopt it so the next sync from
+        // here doesn't put back the old one.
+        const server = info.preferences;
+        const local = getIslandSettings().voiceAssistant;
+        if (
+          server &&
+          (server.elevenlabsVoice !== local.elevenlabsVoice ||
+            (server.customVoiceId ?? "") !== local.elevenlabsCustomVoiceId ||
+            (server.customVoiceName ?? "") !== local.elevenlabsCustomVoiceName)
+        ) {
+          updateVoiceAssistantSettings({
+            elevenlabsVoice: server.elevenlabsVoice,
+            elevenlabsCustomVoiceId: server.customVoiceId ?? "",
+            elevenlabsCustomVoiceName: server.customVoiceName ?? "",
+          });
         }
       })
       .catch(() => undefined);

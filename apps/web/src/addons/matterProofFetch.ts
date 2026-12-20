@@ -7,7 +7,7 @@ import { AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import type { MatterApiFetchInit } from "./matterApi";
+import { toMatterFetchBody, type MatterApiFetchInit } from "./matterApi";
 
 /**
  * How long a request may take to answer. A Hang up can wait a minute for the provider to return
@@ -35,8 +35,9 @@ const proofFetch = (prepared: PreparedConnection, path: string, init: MatterApiF
     send: ({ url, headers }) =>
       Effect.tryPromise({
         // `gaveUp` aborts with the deadline above, so a request given up on isn't left open.
-        try: (gaveUp) =>
-          fetch(url, {
+        try: (gaveUp) => {
+          const body = toMatterFetchBody(init.body);
+          return fetch(url, {
             method: init.method ?? "GET",
             // Credentials never follow a redirect to another host.
             redirect: "error",
@@ -45,9 +46,10 @@ const proofFetch = (prepared: PreparedConnection, path: string, init: MatterApiF
               ...(headers.authorization ? { authorization: headers.authorization } : {}),
               ...(headers.dpop ? { dpop: headers.dpop } : {}),
             },
-            ...(init.body === undefined ? {} : { body: init.body }),
+            ...(body === undefined ? {} : { body }),
             signal: init.signal ? AbortSignal.any([init.signal, gaveUp]) : gaveUp,
-          }),
+          });
+        },
         catch: (cause) => new MatterProofFetchError({ message: String(cause) }),
       }),
   });
