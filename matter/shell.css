@@ -369,7 +369,6 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
       [data-preview-panel-mode="inline"] [data-right-panel-surface-content]
     ) {
     border-color: rgb(0 0 0 / 8%);
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
   }
 
   html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"])
@@ -383,7 +382,6 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
       [data-preview-panel-mode="inline"] [data-right-panel-surface-content]
     ) {
     border-color: rgb(255 255 255 / 7%);
-    box-shadow: 0 2px 12px rgb(0 0 0 / 0.24);
   }
 
   html[data-matter-shell-material]:not([data-matter-shell-material="solid"])
@@ -472,7 +470,6 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     overflow: clip;
     border: 1px solid var(--border);
     border-radius: var(--matter-shell-radius);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
   }
 
   [data-slot="sidebar-inset"] > div,
@@ -526,7 +523,6 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     overflow: clip;
     border: 1px solid var(--border);
     border-radius: var(--matter-shell-radius);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
   }
 
   /* Split-card gap when an inline right panel (diffs, preview, browser) is open beside chat. */
