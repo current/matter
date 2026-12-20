@@ -82,7 +82,7 @@ export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = 
   "/settings/keybindings": msg("Every shortcut, and the keys bound to it."),
   "/settings/snap-shot": msg("Capture windows and regions straight into a chat."),
   "/settings/providers": msg("The agents you sign in to, their models, and their limits."),
-  "/settings/threads": msg("How threads start, run, and get archived."),
+  "/settings/threads": msg("How threads start, run, and get settled."),
   "/settings/browser": msg("The built-in browser that agents and previews use."),
   "/settings/devices": msg("Simulators, emulators, and the hosts that run them."),
   "/settings/scheduled-tasks": msg("Prompts that run on their own, on a schedule."),

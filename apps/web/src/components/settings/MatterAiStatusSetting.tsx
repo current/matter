@@ -16,6 +16,7 @@ import {
 import { Button } from "../ui/button";
 import { RadioGroup } from "../ui/radio-group";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 
 const isMatterAiStatusStyle = Schema.is(MatterAiStatusStyle);
 
@@ -85,13 +86,13 @@ function AiStatusPreview({ style }: { readonly style: MatterAiStatusStyle }) {
 export function MatterAiStatusSetting() {
   const gt = useGT();
   const m = useMessages();
+  const searchableSetting = useSearchableSetting();
   const [style, setStyle] = useMatterAiStatusStyle();
   const [replay, setReplay] = useState(0);
 
   return (
     <SettingsRow
-      id="matter-ai-status"
-      title={gt`AI status`}
+      {...searchableSetting("matter-ai-status")}
       description={gt`How the status above a running reply shows what the agent is doing. It disappears when the turn ends.`}
       devicePreference
       resetAction={

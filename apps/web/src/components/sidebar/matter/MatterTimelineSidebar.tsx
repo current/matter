@@ -170,24 +170,34 @@ type GT = ReturnType<typeof useGT>;
 /** Syncs top/bottom scroll fade data attributes without React state updates during scroll. */
 function observeScrollFade(element: HTMLDivElement | null) {
   if (element === null) return;
+  let frame = 0;
   const sync = () => {
+    frame = 0;
     const scrolledTop = element.scrollTop > 1;
     const scrolledBottom = element.scrollTop + element.clientHeight < element.scrollHeight - 1;
     element.toggleAttribute("data-scrolled-top", scrolledTop);
     element.toggleAttribute("data-scrolled-bottom", scrolledBottom);
   };
+  const scheduleSync = () => {
+    if (frame !== 0) return;
+    frame = requestAnimationFrame(sync);
+  };
   sync();
-  element.addEventListener("scroll", sync, { passive: true });
-  const stopResize = observeResize(element, sync);
+  element.addEventListener("scroll", scheduleSync, { passive: true });
+  const stopResize = observeResize(element, scheduleSync);
   const mutation =
     typeof MutationObserver === "undefined"
       ? null
       : new MutationObserver(() => {
-          sync();
+          scheduleSync();
         });
   mutation?.observe(element, { childList: true, subtree: true });
   return () => {
-    element.removeEventListener("scroll", sync);
+    if (frame !== 0) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    element.removeEventListener("scroll", scheduleSync);
     stopResize();
     mutation?.disconnect();
   };
@@ -1168,7 +1178,7 @@ function TimelineSection({
   const bodyOpen = shownRows.length > 0 || shownFooter !== null || open;
 
   return (
-    <section aria-label={label} data-matter-timeline-section={section.id}>
+    <section aria-label={label} data-matter-timeline-section={section.id} data-kind={section.kind}>
       <h3 className="mts-sec mlf-sec" data-kind={section.kind}>
         {section.foldable ? (
           <button
@@ -1466,7 +1476,7 @@ export function MatterTimelineSidebar({
     null;
   const newThreadHint = shortcutLabelForCommand(keybindings, "chat.new");
   const searchHint = shortcutLabelForCommand(keybindings, "commandPalette.toggle");
-  const onSettings = pathname.startsWith("/settings");
+  const onSettings = pathname.startsWith("/settings") && pathname !== "/settings/scheduled-tasks";
 
   return (
     <div

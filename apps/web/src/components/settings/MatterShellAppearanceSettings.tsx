@@ -295,8 +295,7 @@ export function MatterShellAppearanceSettings() {
       <MatterComposerAppearanceSettings />
       <MatterAccountMarkSetting />
       <SettingsRow
-        id="matter-gooey-voice"
-        title={gt`Gooey voice button`}
+        {...searchableSetting("matter-gooey-voice")}
         description={gt`Hover the Dictate button to pop out Voice Mode. Turn off to show both buttons inline.`}
         devicePreference
         resetAction={
@@ -316,8 +315,7 @@ export function MatterShellAppearanceSettings() {
         }
       />
       <SettingsRow
-        id="matter-thread-ribbon"
-        title={gt`Thread ribbon`}
+        {...searchableSetting("matter-thread-ribbon")}
         description={gt`Show thread actions in the top bar and running agents above the composer. Turn off for the classic details card.`}
         devicePreference
         resetAction={
@@ -337,8 +335,7 @@ export function MatterShellAppearanceSettings() {
         }
       />
       <SettingsRow
-        id="matter-status-bar"
-        title={gt`Status bar`}
+        {...searchableSetting("matter-status-bar")}
         description={gt`Show a bar under the page with the chat's branch, context and usage, and Settings. It replaces the sidebar's footer.`}
         devicePreference
         resetAction={

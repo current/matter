@@ -1,4 +1,8 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Build-time Vite/tsdown plugin runs in plain Node outside Effect.
+import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
 import type { Plugin } from "vite-plus";
 
 // Rewrites upstream's product names in the client bundle at build time, so the rebrand
@@ -486,7 +490,340 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
   return rebrandProjectFile(withServer);
 }
 
+const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
+const REBRANDABLE_CATALOG_ENTRY = /T3|t3\.json|settl|archiv/i;
+const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
+
+function gtStableStringify(node: unknown): string | undefined {
+  if (node === undefined) return undefined;
+  if (node === null) return "null";
+  if (typeof node === "number") return Number.isFinite(node) ? `${node}` : "null";
+  if (typeof node !== "object") return JSON.stringify(node);
+  if (Array.isArray(node)) {
+    let out = "[";
+    for (let i = 0; i < node.length; i++) {
+      if (i > 0) out += ",";
+      out += gtStableStringify(node[i]) || "null";
+    }
+    return `${out}]`;
+  }
+  const record = node as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  let out = "";
+  for (const key of keys) {
+    const value = gtStableStringify(record[key]);
+    if (!value) continue;
+    if (out) out += ",";
+    out += `${JSON.stringify(key)}:${value}`;
+  }
+  return `{${out}}`;
+}
+
+function gtSanitizeJsxChild(child: unknown): unknown {
+  if (child && typeof child === "object" && !Array.isArray(child)) {
+    const record = child as Record<string, unknown>;
+    if (typeof record.v === "string") {
+      return {
+        ...(record.k ? { k: record.k } : {}),
+        v: record.v,
+      };
+    }
+    const next: Record<string, unknown> = {};
+    if ("c" in record && record.c) next.c = gtSanitizeJsx(record.c);
+    if ("d" in record && record.d && typeof record.d === "object") {
+      const gt = record.d as Record<string, unknown>;
+      if (gt.b && typeof gt.b === "object") {
+        next.b = Object.fromEntries(
+          Object.entries(gt.b as Record<string, unknown>).map(([key, value]) => [
+            key,
+            gtSanitizeJsx(value),
+          ]),
+        );
+      }
+      if (gt.t !== undefined) next.t = gt.t;
+    }
+    return next;
+  }
+  return child;
+}
+
+function gtSanitizeJsx(children: unknown): unknown {
+  return Array.isArray(children) ? children.map(gtSanitizeJsxChild) : gtSanitizeJsxChild(children);
+}
+
+/** Matches `generaltranslation/id`'s `hashSource` for GT v12 catalog keys. */
+export function gtHashCatalogEntry(input: {
+  readonly source: unknown;
+  readonly dataFormat: "MESSAGE_TREE" | "JSX";
+  readonly context?: string;
+}): string {
+  const sanitizedData = {
+    source: input.dataFormat === "JSX" ? gtSanitizeJsx(input.source) : input.source,
+    ...(input.context ? { context: input.context } : {}),
+    dataFormat: input.dataFormat,
+  };
+  return NodeCrypto.createHash("sha256")
+    .update(gtStableStringify(sanitizedData) ?? "", "utf8")
+    .digest("hex")
+    .slice(0, 16);
+}
+
+function rebrandCatalogNode(
+  node: unknown,
+  dataFormat: "MESSAGE_TREE" | "JSX",
+  transform: (text: string) => string,
+): unknown {
+  if (typeof node === "string") return transform(node);
+  if (Array.isArray(node)) {
+    let changed = false;
+    const mapped = node.map((item) => {
+      if (typeof item === "string") {
+        const next = transform(item);
+        if (next !== item) changed = true;
+        return next;
+      }
+      if (dataFormat === "MESSAGE_TREE") {
+        if (
+          Array.isArray(item) &&
+          item.length >= 3 &&
+          typeof item[1] === "string" &&
+          (item[1] === "plural" || item[1] === "select" || item[1] === "selectordinal") &&
+          item[2] !== null &&
+          typeof item[2] === "object" &&
+          !Array.isArray(item[2])
+        ) {
+          const branches = item[2] as Record<string, unknown>;
+          let branchesChanged = false;
+          const nextBranches: Record<string, unknown> = {};
+          for (const [branchKey, branchValue] of Object.entries(branches)) {
+            const nextValue = rebrandCatalogNode(branchValue, "MESSAGE_TREE", transform);
+            if (nextValue !== branchValue) branchesChanged = true;
+            nextBranches[branchKey] = nextValue;
+          }
+          if (branchesChanged) {
+            changed = true;
+            return [item[0], item[1], nextBranches, ...item.slice(3)];
+          }
+        }
+        return item;
+      }
+      const next = rebrandCatalogNode(item, "JSX", transform);
+      if (next !== item) changed = true;
+      return next;
+    });
+    return changed ? mapped : node;
+  }
+  if (dataFormat === "JSX" && node !== null && typeof node === "object") {
+    const record = node as Record<string, unknown>;
+    if (typeof record.v === "string") return node;
+    let changed = false;
+    let nextC = record.c;
+    if ("c" in record && record.c !== undefined) {
+      nextC = rebrandCatalogNode(record.c, "JSX", transform);
+      if (nextC !== record.c) changed = true;
+    }
+    let nextD = record.d;
+    if (
+      "d" in record &&
+      record.d !== null &&
+      typeof record.d === "object" &&
+      !Array.isArray(record.d)
+    ) {
+      const gt = record.d as Record<string, unknown>;
+      if (gt.b !== null && typeof gt.b === "object" && !Array.isArray(gt.b)) {
+        const branches = gt.b as Record<string, unknown>;
+        let branchesChanged = false;
+        const nextBranches: Record<string, unknown> = {};
+        for (const [branchKey, branchValue] of Object.entries(branches)) {
+          const nextValue = rebrandCatalogNode(branchValue, "JSX", transform);
+          if (nextValue !== branchValue) branchesChanged = true;
+          nextBranches[branchKey] = nextValue;
+        }
+        if (branchesChanged) {
+          changed = true;
+          nextD = { ...gt, b: nextBranches };
+        }
+      }
+    }
+    return changed
+      ? {
+          ...record,
+          ...("c" in record ? { c: nextC } : {}),
+          ...("d" in record ? { d: nextD } : {}),
+        }
+      : node;
+  }
+  return node;
+}
+
+function collectSourceContexts(translationsDir: string): ReadonlySet<string> {
+  const contexts = new Set<string>();
+  const appSrcDir = NodePath.resolve(translationsDir, "../..");
+  const roots = [appSrcDir];
+  const clientRuntimeSrc = NodePath.resolve(appSrcDir, "../../../packages/client-runtime/src");
+  if (NodeFS.existsSync(clientRuntimeSrc)) roots.push(clientRuntimeSrc);
+
+  const walk = (dir: string) => {
+    let entries: NodeFS.Dirent[];
+    try {
+      entries = NodeFS.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = NodePath.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (
+          entry.name === "node_modules" ||
+          entry.name === "dist" ||
+          entry.name === "translations"
+        ) {
+          continue;
+        }
+        walk(full);
+      } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.(ts|tsx)$/.test(entry.name)) {
+        let text: string;
+        try {
+          text = NodeFS.readFileSync(full, "utf8");
+        } catch {
+          continue;
+        }
+        if (!text.includes("context")) continue;
+        for (const match of text.matchAll(SOURCE_CONTEXT_LITERAL)) {
+          if (match[1]) contexts.add(match[1]);
+        }
+      }
+    }
+  };
+
+  for (const root of roots) walk(root);
+  return contexts;
+}
+
+const catalogAliasCache = new Map<
+  string,
+  { readonly mtimeMs: number; readonly aliases: ReadonlyArray<readonly [string, string]> }
+>();
+
+function getCatalogKeyAliases(translationsDir: string): ReadonlyArray<readonly [string, string]> {
+  const enPath = NodePath.join(translationsDir, "en.json");
+  let stat: NodeFS.Stats;
+  try {
+    stat = NodeFS.statSync(enPath);
+  } catch {
+    return [];
+  }
+  const cached = catalogAliasCache.get(translationsDir);
+  if (cached && cached.mtimeMs === stat.mtimeMs) return cached.aliases;
+
+  let enCatalog: Record<string, unknown>;
+  try {
+    enCatalog = JSON.parse(NodeFS.readFileSync(enPath, "utf8")) as Record<string, unknown>;
+  } catch {
+    return [];
+  }
+
+  let contexts: ReadonlySet<string> | null = null;
+  const aliases: Array<readonly [string, string]> = [];
+  const transforms: ReadonlyArray<(text: string) => string> = [
+    (text) => rebrandTerminologyText(rebrandCopy(text)),
+    (text) => rebrandTerminologyText(rebrandCopy(text), { skipArchiveToHide: true }),
+    (text) => rebrandCopy(text),
+  ];
+
+  for (const [oldKey, enValue] of Object.entries(enCatalog)) {
+    if (!REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue))) continue;
+    let dataFormat: "MESSAGE_TREE" | "JSX" | null = null;
+    let context: string | undefined;
+
+    if (gtHashCatalogEntry({ source: enValue, dataFormat: "MESSAGE_TREE" }) === oldKey) {
+      dataFormat = "MESSAGE_TREE";
+    } else if (gtHashCatalogEntry({ source: enValue, dataFormat: "JSX" }) === oldKey) {
+      dataFormat = "JSX";
+    } else {
+      contexts ??= collectSourceContexts(translationsDir);
+      for (const candidate of contexts) {
+        if (
+          gtHashCatalogEntry({
+            source: enValue,
+            dataFormat: "MESSAGE_TREE",
+            context: candidate,
+          }) === oldKey
+        ) {
+          dataFormat = "MESSAGE_TREE";
+          context = candidate;
+          break;
+        }
+        if (
+          gtHashCatalogEntry({ source: enValue, dataFormat: "JSX", context: candidate }) === oldKey
+        ) {
+          dataFormat = "JSX";
+          context = candidate;
+          break;
+        }
+      }
+    }
+    if (dataFormat === null) continue;
+
+    const seen = new Set<string>([oldKey]);
+    const emitVariant = (variant: unknown) => {
+      if (variant === enValue) return;
+      const newKey = gtHashCatalogEntry({
+        source: variant,
+        dataFormat,
+        ...(context ? { context } : {}),
+      });
+      if (!seen.has(newKey)) {
+        seen.add(newKey);
+        aliases.push([oldKey, newKey]);
+      }
+    };
+
+    for (const transform of transforms) {
+      emitVariant(rebrandCatalogNode(enValue, dataFormat, transform));
+    }
+    if (enValue === "Archive") {
+      emitVariant(
+        rebrandCatalogNode(enValue, dataFormat, (text) =>
+          rebrandTerminologyText(rebrandCopy(text), { isSettingsNavTitle: true }),
+        ),
+      );
+    }
+  }
+
+  catalogAliasCache.set(translationsDir, { mtimeMs: stat.mtimeMs, aliases });
+  return aliases;
+}
+
+/**
+ * Rebrands a non-English GT translation catalog and emits hash aliases for every English entry
+ * whose rebranded copy hashes to a new GT catalog key, so non-English locales keep resolving
+ * instead of falling back to English.
+ */
+export function rebrandTranslationCatalog(code: string, filePath: string): string {
+  const branded = rebrandCopy(code);
+  if (!branded.trimStart().startsWith("{")) return branded;
+  let catalog: Record<string, unknown>;
+  try {
+    catalog = JSON.parse(branded) as Record<string, unknown>;
+  } catch {
+    return branded;
+  }
+  const aliases = getCatalogKeyAliases(NodePath.dirname(filePath));
+  let added = false;
+  for (const [oldKey, newKey] of aliases) {
+    if (Object.hasOwn(catalog, oldKey) && !Object.hasOwn(catalog, newKey)) {
+      catalog[newKey] = catalog[oldKey];
+      added = true;
+    }
+  }
+  return added ? JSON.stringify(catalog) : branded;
+}
+
 export function rebrandSource(code: string, filePath: string): string {
+  if (TRANSLATION_CATALOG_FILE.test(filePath)) {
+    return rebrandTranslationCatalog(code, filePath);
+  }
   // errors/transport.ts matches raw WebSocket error messages from upstream servers.
   const skipServerName = /\/errors\/transport\.ts$/.test(filePath);
   const branded = rebrandCopy(code, { skipServerName });
@@ -528,7 +865,9 @@ export function matterDesktopCopyPlugin() {
       if (process.env.VITEST) return null;
       const path = id.split("?")[0] ?? id;
       if (/\/apps\/desktop\/src\/i18n\/translations\/[^/]+\.json$/.test(path)) {
-        const next = rebrandCopy(code);
+        const next = /\/en\.json$/.test(path)
+          ? rebrandCopy(code)
+          : rebrandTranslationCatalog(code, path);
         return next === code ? null : { code: next, map: null };
       }
       if (!/\/apps\/desktop\/src\/.*\.ts$/.test(path)) return null;

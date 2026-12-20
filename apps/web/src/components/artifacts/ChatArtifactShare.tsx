@@ -160,51 +160,51 @@ function LinkForm({ api, item, domain, canShare }: Props) {
           {error}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-        {!canShare || (share && draft === null) ? (
-          <>
-            {canShare ? (
+      {canShare ? (
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          {share && draft === null ? (
+            <>
               <Button
                 size="compact"
                 variant="outline"
                 disabled={pending}
                 onClick={() => setDraft(value)}
               >{gt`Replace link`}</Button>
-            ) : null}
-            <Button
-              size="compact"
-              variant="ghost-destructive"
-              disabled={pending}
-              onClick={() => void change(true)}
-            >
-              <UnlinkIcon />
-              {gt`Revoke link`}
-            </Button>
-          </>
-        ) : (
-          <>
-            {share ? (
               <Button
                 size="compact"
-                variant="outline"
+                variant="ghost-destructive"
                 disabled={pending}
-                onClick={() => {
-                  setDraft(null);
-                  setConflict(false);
-                }}
-              >{gt`Cancel`}</Button>
-            ) : null}
-            <Button
-              size="compact"
-              disabled={pending || slug === null || conflict}
-              onClick={() => void change(false)}
-            >
-              <Link2Icon />
-              {share ? gt`Confirm replacement` : gt`Create link`}
-            </Button>
-          </>
-        )}
-      </div>
+                onClick={() => void change(true)}
+              >
+                <UnlinkIcon />
+                {gt`Revoke link`}
+              </Button>
+            </>
+          ) : (
+            <>
+              {share ? (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    setDraft(null);
+                    setConflict(false);
+                  }}
+                >{gt`Cancel`}</Button>
+              ) : null}
+              <Button
+                size="compact"
+                disabled={pending || slug === null || conflict}
+                onClick={() => void change(false)}
+              >
+                <Link2Icon />
+                {share ? gt`Confirm replacement` : gt`Create link`}
+              </Button>
+            </>
+          )}
+        </div>
+      ) : null}
     </>
   );
 }

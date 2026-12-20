@@ -623,14 +623,14 @@ html[data-matter-native] .mts.mlf .mlf-row .mts-l1 .mlf-mark-item[data-tone="qui
 
 /* Snoozed and Archived are put away: their rows sit a step quieter than live ones until opened. */
 .mts.mlf
-  section:has(> .mlf-sec:is([data-kind="settled"], [data-kind="snoozed"]))
+  section:is([data-kind="settled"], [data-kind="snoozed"])
   .mts-row:not([data-active])
   .mts-t {
   color: var(--mts-muted);
 }
 
 .mts.mlf
-  section:has(> .mlf-sec:is([data-kind="settled"], [data-kind="snoozed"]))
+  section:is([data-kind="settled"], [data-kind="snoozed"])
   .mts-row:not([data-active])
   .mts-pi {
   opacity: 0.6;

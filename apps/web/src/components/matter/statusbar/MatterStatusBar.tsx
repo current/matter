@@ -107,7 +107,9 @@ export function StatusBarLead() {
   const gt = useGT();
   const navigate = useNavigate();
   const onSettings = useLocation({
-    select: (location) => location.pathname.startsWith("/settings"),
+    select: (location) =>
+      location.pathname.startsWith("/settings") &&
+      location.pathname !== "/settings/scheduled-tasks",
   });
   return (
     <div className="msb msb-lead" data-matter-statusbar="">

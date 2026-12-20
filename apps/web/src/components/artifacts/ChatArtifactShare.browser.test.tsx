@@ -1,0 +1,76 @@
+import { ThreadId, type MatterChatArtifact } from "@t3tools/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import { render } from "../../../test/render";
+import type { ChatArtifactsApi } from "./chatArtifactsApi";
+import { ChatArtifactShare } from "./ChatArtifactShare";
+
+const SAMPLE_ITEM: MatterChatArtifact = {
+  id: "artifact-1",
+  threadId: ThreadId.make("thread-1"),
+  kind: "doc",
+  title: "Design Doc",
+  version: 2,
+  createdAt: "2026-12-20T00:00:00.000Z",
+  updatedAt: "2026-12-20T00:00:00.000Z",
+  trashedAt: null,
+};
+
+function makeApi(overrides: Partial<ChatArtifactsApi> = {}): ChatArtifactsApi {
+  return {
+    config: { baseUrl: "https://matter.local", headers: {} },
+    list: vi.fn(),
+    get: vi.fn(),
+    status: vi.fn(async () => ({ share: null })),
+    share: vi.fn(),
+    revoke: vi.fn(),
+    ...overrides,
+  } as unknown as ChatArtifactsApi;
+}
+
+describe("ChatArtifactShare", () => {
+  it("hides Revoke link and all share mutations when canShare is false", async () => {
+    const api = makeApi();
+    await using _screen = await render(
+      <ChatArtifactShare api={api} item={SAMPLE_ITEM} domain={null} canShare={false} />,
+    );
+
+    await page.getByRole("button", { name: "Share artifact" }).click();
+
+    await expect
+      .element(page.getByText("You don’t have permission to create links on this host."))
+      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Revoke link" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Create link" })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: "Replace link" }))
+      .not.toBeInTheDocument();
+    expect(api.status).not.toHaveBeenCalled();
+    expect(api.revoke).not.toHaveBeenCalled();
+  });
+
+  it("renders Replace link and Revoke link when canShare is true and a share exists", async () => {
+    const api = makeApi({
+      status: vi.fn(async () => ({
+        share: {
+          slug: "design-doc",
+          url: "https://matter.local/s/design-doc",
+          fallbackUrl: "https://matter.local/s/token-1",
+          token: "token-1",
+          version: 2,
+          followLatest: false,
+          expiresAt: null,
+        },
+      })),
+    });
+    await using _screen = await render(
+      <ChatArtifactShare api={api} item={SAMPLE_ITEM} domain={null} canShare={true} />,
+    );
+
+    await page.getByRole("button", { name: "Share artifact" }).click();
+
+    await expect.element(page.getByRole("button", { name: "Replace link" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Revoke link" })).toBeVisible();
+  });
+});

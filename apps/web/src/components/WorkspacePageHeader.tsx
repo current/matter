@@ -3,6 +3,15 @@ import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "../lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../workspaceTitlebar";
 
+function markWorkspacePageHeaderHost(header: HTMLElement | null) {
+  const host = header?.parentElement;
+  if (!host) return;
+  host.dataset.workspacePageHeaderHost = "";
+  return () => {
+    delete host.dataset.workspacePageHeaderHost;
+  };
+}
+
 export function WorkspacePageHeader({
   electron = false,
   reserveNativeControls = electron,
@@ -14,6 +23,7 @@ export function WorkspacePageHeader({
 }) {
   return (
     <header
+      ref={markWorkspacePageHeaderHost}
       data-workspace-page-header=""
       className={cn(
         "flex h-[var(--workspace-topbar-height)]! min-h-[var(--workspace-topbar-height)]! max-h-[var(--workspace-topbar-height)]! shrink-0 items-center gap-3 pl-(--workspace-gutter-start) pr-(--workspace-gutter-end) [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left,padding-right] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",

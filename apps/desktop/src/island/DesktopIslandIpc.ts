@@ -10,14 +10,81 @@ const ISLAND_UPDATE_SETTINGS_CHANNEL = "desktop:island-update-settings";
 const ISLAND_OPEN_PANEL_CHANNEL = "desktop:island-open-panel";
 const ISLAND_CLOSE_PANEL_CHANNEL = "desktop:island-close-panel";
 
+const IslandShortcutModeSchema = Schema.Literals([
+  "control",
+  "option",
+  "command-shift-space",
+  "off",
+]);
+
+const IslandSettingsPayload = Schema.StructWithRest(
+  Schema.Struct({
+    enabled: Schema.Boolean,
+    shortcut: IslandShortcutModeSchema,
+    showNotifications: Schema.Boolean,
+    voiceOverlay: Schema.Literals(["orb", "island"]),
+    voiceOrbStyle: Schema.String,
+    voiceAssistant: Schema.Record(Schema.String, Schema.Unknown),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+const IslandVoiceSessionViewPayload = Schema.StructWithRest(
+  Schema.Struct({
+    origin: Schema.optional(Schema.String),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+const IslandVoiceSessionPayload = Schema.StructWithRest(
+  Schema.Struct({
+    global: Schema.optional(Schema.Unknown),
+    view: IslandVoiceSessionViewPayload,
+    label: Schema.String,
+    labels: Schema.Record(Schema.String, Schema.Unknown),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+const IslandSnapshotPayload = Schema.StructWithRest(
+  Schema.Struct({
+    theme: Schema.Literals(["dark", "light"]),
+    mainWindowFocused: Schema.Boolean,
+    settings: IslandSettingsPayload,
+    threads: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
+    selectedThread: Schema.NullOr(
+      Schema.Struct({
+        environmentId: Schema.String,
+        threadId: Schema.String,
+        title: Schema.String,
+      }),
+    ),
+    canStartThread: Schema.Boolean,
+    canCreateTask: Schema.Boolean,
+    localEnvironmentId: Schema.NullOr(Schema.String),
+    voice: Schema.Record(Schema.String, Schema.Unknown),
+    assistant: Schema.Record(Schema.String, Schema.Unknown),
+    voiceSession: Schema.NullOr(IslandVoiceSessionPayload),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+const OpenPanelPayload = Schema.UndefinedOr(
+  Schema.NullOr(
+    Schema.Struct({
+      startVoice: Schema.optional(Schema.Boolean),
+    }),
+  ),
+);
+
 const syncSnapshot = DesktopIpc.makeIpcMethod({
   channel: ISLAND_SYNC_SNAPSHOT_CHANNEL,
-  payload: Schema.Unknown,
+  payload: IslandSnapshotPayload,
   result: Schema.Void,
   handler: (raw, event) =>
     DesktopIsland.DesktopIsland.pipe(
       Effect.flatMap((island) => {
-        const snapshot = raw as IslandSnapshot;
+        const snapshot = raw as unknown as IslandSnapshot;
         // A renderer cannot replay a transient desktop session into the ordinary snapshot.
         return island.syncSnapshot(
           snapshot.voiceSession?.global || snapshot.voiceSession?.view.origin === "global"
@@ -31,25 +98,23 @@ const syncSnapshot = DesktopIpc.makeIpcMethod({
 
 const updateSettings = DesktopIpc.makeIpcMethod({
   channel: ISLAND_UPDATE_SETTINGS_CHANNEL,
-  payload: Schema.Unknown,
+  payload: IslandSettingsPayload,
   result: Schema.Void,
   handler: (raw) =>
     DesktopIsland.DesktopIsland.pipe(
-      Effect.flatMap((island) => island.updateSettings(raw as IslandSettings)),
+      Effect.flatMap((island) => island.updateSettings(raw as unknown as IslandSettings)),
     ),
 });
 
 const openPanel = DesktopIpc.makeIpcMethod({
   channel: ISLAND_OPEN_PANEL_CHANNEL,
-  payload: Schema.Unknown,
+  payload: OpenPanelPayload,
   result: Schema.Void,
   handler: (raw) =>
     DesktopIsland.DesktopIsland.pipe(
       Effect.flatMap((island) =>
         island.openPanel(
-          typeof raw === "object" && raw !== null
-            ? (raw as { readonly startVoice?: boolean })
-            : undefined,
+          raw?.startVoice !== undefined ? { startVoice: raw.startVoice } : undefined,
         ),
       ),
     ),

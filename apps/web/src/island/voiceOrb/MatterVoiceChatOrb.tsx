@@ -307,6 +307,15 @@ function VoiceChatOrb(props: {
         : orbButton;
     target?.focus({ preventScroll: true });
   }, [refocus, root]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks the ancestor canvas host so index.css avoids a non-subject :has() on [data-chat-canvas]
+  useLayoutEffect(() => {
+    const canvas = root?.closest<HTMLElement>("[data-chat-canvas]");
+    if (!canvas || !docked) return;
+    canvas.dataset.voiceDockedHost = "";
+    return () => {
+      delete canvas.dataset.voiceDockedHost;
+    };
+  }, [root, docked]);
   const orb = (size: number) => (
     <button
       type="button"

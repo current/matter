@@ -7,15 +7,16 @@ import {
 } from "../../matterPlanAutoApprove";
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 
 /** Matter: Settings → Chat → Follow-ups row for the Plan Overview card's auto-approve. */
 export function MatterPlanAutoApproveSetting() {
   const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const [enabled, setEnabled] = useMatterPlanAutoApproveSetting();
   return (
     <SettingsRow
-      id="matter-plan-auto-approve"
-      title={gt`Auto-approve plans`}
+      {...searchableSetting("matter-plan-auto-approve")}
       description={gt`Start implementing a proposed plan after a ${{ seconds: MATTER_PLAN_AUTO_APPROVE_SECONDS }}-second countdown. Click the countdown to cancel it.`}
       devicePreference
       resetAction={

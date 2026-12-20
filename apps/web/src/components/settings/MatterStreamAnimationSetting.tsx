@@ -19,6 +19,7 @@ import {
 import { Button } from "../ui/button";
 import { RadioGroup } from "../ui/radio-group";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 
 const isMatterStreamAnimation = Schema.is(MatterStreamAnimation);
 
@@ -151,6 +152,7 @@ function renderTokens(text: string, live: boolean) {
 export function MatterStreamAnimationSetting() {
   const gt = useGT();
   const m = useMessages();
+  const searchableSetting = useSearchableSetting();
   const [animation, setAnimation] = useMatterStreamAnimationSetting();
   const [replay, setReplay] = useState(0);
   const reducedMotion = useSyncExternalStore(
@@ -162,8 +164,7 @@ export function MatterStreamAnimationSetting() {
 
   return (
     <SettingsRow
-      id="matter-stream-animation"
-      title={gt`Streaming text`}
+      {...searchableSetting("matter-stream-animation")}
       description={gt`How new words appear while an assistant replies. Finished messages always render plain. Reduced motion shows text instantly.`}
       devicePreference
       resetAction={

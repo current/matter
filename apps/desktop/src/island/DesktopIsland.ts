@@ -499,6 +499,12 @@ export const layer = Layer.effect(
     const usable = (win: Electron.BrowserWindow | null): win is Electron.BrowserWindow =>
       win !== null && !win.isDestroyed();
 
+    let pendingOpenCancel: (() => void) | null = null;
+    const cancelPendingOpen = () => {
+      pendingOpenCancel?.();
+      pendingOpenCancel = null;
+    };
+
     const clearPendingHide = () => {
       pendingHide = false;
       if (pendingHideTimer !== null) {
@@ -615,15 +621,27 @@ export const layer = Layer.effect(
       });
 
       win.webContents.on("render-process-gone", () => {
+        if (islandWindow === win) {
+          cancelPendingOpen();
+          sendToMainRenderer({ type: "panel-focus", focused: false });
+          clearPendingHide();
+          islandWindow = null;
+          islandReady = false;
+          forcedOpen = false;
+        }
         if (voice) controls?.control("end", voice.sessionId);
+        if (!win.isDestroyed()) win.destroy();
       });
       win.on("closed", () => {
-        sendToMainRenderer({ type: "panel-focus", focused: false });
-        clearPendingHide();
-        islandWindow = null;
-        islandReady = false;
-        forcedOpen = false;
-        if (voice) controls?.control("end", voice.sessionId);
+        if (islandWindow === win) {
+          cancelPendingOpen();
+          sendToMainRenderer({ type: "panel-focus", focused: false });
+          clearPendingHide();
+          islandWindow = null;
+          islandReady = false;
+          forcedOpen = false;
+          if (voice) controls?.control("end", voice.sessionId);
+        }
       });
 
       void win.loadURL(
@@ -678,6 +696,7 @@ export const layer = Layer.effect(
 
     /** Hands keyboard focus back to whatever app had it, without hiding the island for long. */
     const releaseIslandFocus = () => {
+      cancelPendingOpen();
       sendToMainRenderer({ type: "panel-focus", focused: false });
       forcedOpen = false;
       if (!usable(islandWindow)) return;
@@ -694,17 +713,33 @@ export const layer = Layer.effect(
       if (voice) return;
       if (!currentSettings.enabled) return;
       clearPendingHide();
+      cancelPendingOpen();
       const win = ensureIslandWindow();
       forcedOpen = true;
       repositionIsland();
       win.setIgnoreMouseEvents(false);
       const dispatch = () => {
-        if (voice) return;
+        pendingOpenCancel = null;
+        if (
+          voice ||
+          !forcedOpen ||
+          !currentSettings.enabled ||
+          islandWindow !== win ||
+          win.isDestroyed()
+        )
+          return;
         sendCommandToIsland({ type: "open", reason });
-        void focusIslandWithoutActivating(win, isMac).then(() => repositionIsland());
+        void focusIslandWithoutActivating(win, isMac).then(() => {
+          if (!win.isDestroyed() && islandWindow === win) repositionIsland();
+        });
       };
       if (islandReady) dispatch();
-      else win.webContents.once("did-finish-load", dispatch);
+      else {
+        win.webContents.once("did-finish-load", dispatch);
+        pendingOpenCancel = () => {
+          if (!win.isDestroyed()) win.webContents.removeListener("did-finish-load", dispatch);
+        };
+      }
     };
 
     const toggleIsland = () => {
@@ -957,6 +992,7 @@ export const layer = Layer.effect(
 
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
+        cancelPendingOpen();
         clearPendingHide();
         clearIslandHold();
         stopShortcuts();
@@ -1001,6 +1037,10 @@ export const layer = Layer.effect(
           const changed = !!next !== !!voice;
           voice = next;
           if (changed) {
+            if (voice) {
+              cancelPendingOpen();
+              forcedOpen = false;
+            }
             stopDragWatch();
             dragNear = false;
             if (usable(islandWindow)) {
@@ -1022,6 +1062,10 @@ export const layer = Layer.effect(
               snapshot.settings.enabled !== currentSettings.enabled ||
               snapshot.settings.shortcut !== currentSettings.shortcut;
             currentSettings = snapshot.settings;
+            if (!currentSettings.enabled) {
+              cancelPendingOpen();
+              forcedOpen = false;
+            }
             if (shortcutsChanged) {
               applyShortcuts(currentSettings);
               controls?.refresh();
@@ -1038,6 +1082,10 @@ export const layer = Layer.effect(
             settings.enabled !== currentSettings.enabled ||
             settings.shortcut !== currentSettings.shortcut;
           currentSettings = settings;
+          if (!settings.enabled) {
+            cancelPendingOpen();
+            forcedOpen = false;
+          }
           if (baseSnapshot) baseSnapshot = { ...baseSnapshot, settings };
           if (shortcutsChanged) {
             applyShortcuts(settings);

@@ -18,6 +18,7 @@ import {
   type VoiceBridgeEvent,
 } from "../../../../matter/voice-assistant/runtimeBridge.ts";
 import type { VoiceCaptureConflict } from "../../../../matter/voice-assistant/runtimeProtocol.ts";
+import { DesktopIpcUntrustedSenderError } from "../ipc/DesktopIpc.ts";
 import { DesktopSnapShot } from "../snapShot/DesktopSnapShot.ts";
 import { toElectronAccelerator } from "../snapShot/snapShot.ts";
 import { createDesktopGlobalVoice } from "./DesktopGlobalVoice.ts";
@@ -34,26 +35,44 @@ const VOICE_RUNTIME_COMMAND_CHANNEL = "desktop:voice-runtime-command";
 const MIC_PRIVACY_SETTINGS_URL =
   "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
 
-type VoiceRuntimeCommand =
-  | {
-      readonly type: "start";
-      readonly captureId?: number;
-      readonly endpointPreset: "fast" | "balanced" | "patient";
-      readonly bargeIn: boolean;
-      readonly mode: "handsfree" | "ptt";
-      readonly activeThreadId?: string | null;
-    }
-  | { readonly type: "mute"; readonly muted: boolean }
-  | { readonly type: "browser-acquire"; readonly captureId: number }
-  | { readonly type: "browser-release"; readonly captureId: number }
-  | { readonly type: "stop" }
-  | { readonly type: "cancel-work"; readonly taskId: string; readonly captureId: number }
-  | { readonly type: "cancel" }
-  | { readonly type: "cancel-launch" }
-  | { readonly type: "ptt-end" }
-  | { readonly type: "open-mic-settings" }
-  | { readonly type: "overlay-shown"; readonly at: number }
-  | { readonly type: "status" };
+export const VoiceRuntimeCommandSchema = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("start"),
+    captureId: Schema.optional(Schema.Finite),
+    endpointPreset: Schema.Literals(["fast", "balanced", "patient"]),
+    bargeIn: Schema.Boolean,
+    mode: Schema.Literals(["handsfree", "ptt"]),
+    activeThreadId: Schema.optional(Schema.NullOr(Schema.String)),
+  }),
+  Schema.Struct({ type: Schema.Literal("mute"), muted: Schema.Boolean }),
+  Schema.Struct({ type: Schema.Literal("browser-acquire"), captureId: Schema.Finite }),
+  Schema.Struct({ type: Schema.Literal("browser-release"), captureId: Schema.Finite }),
+  Schema.Struct({ type: Schema.Literal("stop") }),
+  Schema.Struct({
+    type: Schema.Literal("cancel-work"),
+    taskId: Schema.String,
+    captureId: Schema.Finite,
+  }),
+  Schema.Struct({ type: Schema.Literal("cancel") }),
+  Schema.Struct({ type: Schema.Literal("cancel-launch") }),
+  Schema.Struct({ type: Schema.Literal("ptt-end") }),
+  Schema.Struct({ type: Schema.Literal("open-mic-settings") }),
+  Schema.Struct({ type: Schema.Literal("overlay-shown"), at: Schema.Finite }),
+  Schema.Struct({ type: Schema.Literal("status") }),
+]);
+
+export function isTrustedMainWindowSender(
+  main: Electron.BrowserWindow | null,
+  event: Pick<Electron.IpcMainInvokeEvent, "sender" | "senderFrame">,
+): boolean {
+  return (
+    main !== null &&
+    !main.isDestroyed() &&
+    main.webContents === event.sender &&
+    main.webContents.id === event.sender.id &&
+    event.senderFrame === main.webContents.mainFrame
+  );
+}
 
 /**
  * Voice Mode's native runtime on macOS: the `matter-voice` helper for audio, hotkey and Mac actions,
@@ -67,6 +86,8 @@ export const layer = Layer.effectDiscard(
     const fileSystem = yield* FileSystem.FileSystem;
     const auth = yield* DesktopLocalEnvironmentAuth.DesktopLocalEnvironmentAuth;
     const pool = yield* DesktopBackendPool.DesktopBackendPool;
+    const windows = yield* ElectronWindow;
+    const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
 
     const helperPath = environment.isPackaged
       ? environment.path.join(environment.resourcesPath, "matter-voice", "matter-voice")
@@ -85,19 +106,23 @@ export const layer = Layer.effectDiscard(
           helperPath,
         },
       );
-      Electron.ipcMain.handle(VOICE_RUNTIME_COMMAND_CHANNEL, () => ({
-        available: false,
-        ok: false,
-        error: "Install the Matter voice helper to enable Global Voice Mode.",
-        status: null,
-      }));
+      Electron.ipcMain.handle(VOICE_RUNTIME_COMMAND_CHANNEL, async (event) => {
+        const main = Option.getOrNull(await runPromise(windows.main));
+        if (!isTrustedMainWindowSender(main, event)) {
+          throw new DesktopIpcUntrustedSenderError({ channel: VOICE_RUNTIME_COMMAND_CHANNEL });
+        }
+        return {
+          available: false,
+          ok: false,
+          error: "Install the Matter voice helper to enable Global Voice Mode.",
+          status: null,
+        };
+      });
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => Electron.ipcMain.removeHandler(VOICE_RUNTIME_COMMAND_CHANNEL)),
       );
       return;
     }
-
-    const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
     const httpBaseUrl = Effect.gen(function* () {
       const primary = (yield* pool.list).find(
         (instance) => instance.id === PRIMARY_LOCAL_ENVIRONMENT_ID,
@@ -155,7 +180,6 @@ export const layer = Layer.effectDiscard(
     const random = yield* SecureRandom.SecureRandom;
     const sessionPrefix = yield* random.uuidV4().pipe(Effect.orDie);
     let sequence = 0;
-    const windows = yield* ElectronWindow;
     const snapShot = yield* DesktopSnapShot;
     const micAccess = () => {
       if (testMicDenied) return false;
@@ -232,24 +256,26 @@ export const layer = Layer.effectDiscard(
       .on("resume", wake)
       .on("lock-screen", lock)
       .on("unlock-screen", unlock);
-    const decode = Schema.decodeUnknownOption(MatterGlobalVoiceCommand);
+    const decodeGlobal = Schema.decodeUnknownOption(MatterGlobalVoiceCommand);
+    const decodeRuntime = Schema.decodeUnknownOption(VoiceRuntimeCommandSchema);
     const onCommand = async (event: Electron.IpcMainInvokeEvent, raw: unknown) => {
+      const isGlobalCommand =
+        typeof raw === "object" &&
+        raw !== null &&
+        "type" in raw &&
+        typeof raw.type === "string" &&
+        raw.type.startsWith("global-");
+      const main = Option.getOrNull(await runPromise(windows.main));
+      if (!isTrustedMainWindowSender(main, event)) {
+        if (isGlobalCommand) return { ok: false, error: "Invalid Global Voice Mode request." };
+        throw new DesktopIpcUntrustedSenderError({ channel: VOICE_RUNTIME_COMMAND_CHANNEL });
+      }
       if (typeof raw !== "object" || raw === null) return null;
-      if ("type" in raw && typeof raw.type === "string" && raw.type.startsWith("global-")) {
-        const decoded = decode(raw);
-        const [windowOption, capture] = await Promise.all([
-          runPromise(windows.main),
-          runPromise(snapShot.state),
-        ]);
-        const main = Option.getOrNull(windowOption);
-        if (
-          !main ||
-          main.isDestroyed() ||
-          main.webContents !== event.sender ||
-          event.senderFrame !== event.sender.mainFrame ||
-          Option.isNone(decoded)
-        )
+      if (isGlobalCommand) {
+        const decoded = decodeGlobal(raw);
+        if (Option.isNone(decoded))
           return { ok: false, error: "Invalid Global Voice Mode request." };
+        const capture = await runPromise(snapShot.state);
         const command = decoded.value;
         if (command.type === "global-request-permission") return micAccess();
         if (command.type === "global-configure") {
@@ -276,15 +302,17 @@ export const layer = Layer.effectDiscard(
         }
         return globalVoice.result(command);
       }
-      const command = raw as VoiceRuntimeCommand;
+      const decoded = decodeRuntime(raw);
+      if (Option.isNone(decoded)) return null;
+      const command = decoded.value;
       if (globalVoice.active && command.type !== "status" && command.type !== "open-mic-settings") {
         return { reason: "global-voice" } satisfies VoiceCaptureConflict;
       }
       if (
         command.type !== "status" &&
         command.type !== "open-mic-settings" &&
-        (event.senderFrame !== event.sender.mainFrame ||
-          (captureOwner && captureOwner !== event.sender))
+        captureOwner &&
+        captureOwner !== event.sender
       )
         return { reason: "other-window" } satisfies VoiceCaptureConflict;
       switch (command.type) {
@@ -346,10 +374,10 @@ export const layer = Layer.effectDiscard(
       return null;
     };
     Electron.ipcMain.handle(VOICE_RUNTIME_COMMAND_CHANNEL, onCommand);
-    void bridge.ready.then(() => {
-      for (const window of Electron.BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed())
-          window.webContents.send(VOICE_RUNTIME_EVENT_CHANNEL, { type: "helper-ready" });
+    void bridge.ready.then(async () => {
+      const main = Option.getOrNull(await runPromise(windows.main));
+      if (main && !main.isDestroyed()) {
+        main.webContents.send(VOICE_RUNTIME_EVENT_CHANNEL, { type: "helper-ready" });
       }
     });
     yield* Effect.addFinalizer(() =>

@@ -73,6 +73,9 @@ html[data-matter-native] .matter-ais-icon svg {
 .matter-ais-loop {
   animation-play-state: var(--visible-animation-state, paused) !important;
 }
+[data-animation-idle] .matter-ais-loop {
+  animation-name: none !important;
+}
 .matter-ais-sparkle.matter-ais-loop {
   animation: matter-ais-sparkle 2.4s steps(36) infinite;
 }

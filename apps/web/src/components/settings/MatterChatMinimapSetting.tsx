@@ -7,17 +7,18 @@ import {
 } from "../../matterChatMinimap";
 import { MatterSegmented } from "../matter/kit/MatterSegmented";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 
 /** Settings → Appearance: when the turn ticks down the left edge of a chat show, per device. */
 export function MatterChatMinimapSetting() {
   const gt = useGT();
   const m = useMessages();
+  const searchableSetting = useSearchableSetting();
   const [mode, setMode] = useMatterChatMinimapSetting();
   const chosen = MATTER_CHAT_MINIMAP_MODES.find((option) => option.id === mode);
   return (
     <SettingsRow
-      id="matter-chat-minimap"
-      title={gt`Chat minimap`}
+      {...searchableSetting("matter-chat-minimap")}
       description={
         <>
           {gt`The marks down the left edge of a chat, one per message you sent. Hover one to preview it.`}{" "}

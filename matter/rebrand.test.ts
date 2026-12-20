@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  gtHashCatalogEntry,
   matterDesktopCopyPlugin,
   matterRebrandPlugin,
   rebrandCopy,
@@ -457,5 +458,54 @@ describe("matter/rebrand desktop copy", () => {
     } finally {
       process.env.VITEST = vitest;
     }
+  });
+
+  it("keeps German translations resolvable after build-time product and terminology rebranding", () => {
+    const webDePath = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/de.json");
+    const webDeRaw = NodeFS.readFileSync(webDePath, "utf8");
+    const webDe = JSON.parse(rebrandSource(webDeRaw, webDePath)) as Record<string, unknown>;
+
+    // T3 Code -> Matter (MESSAGE_TREE)
+    const cliKey = gtHashCatalogEntry({
+      source: "Run Matter's CLI as `t3` from any terminal.",
+      dataFormat: "MESSAGE_TREE",
+    });
+    expect(webDe[cliKey]).toBe("Die CLI von Matter als `t3` in jedem Terminal ausführen.");
+
+    // T3 Code -> Matter (JSX <T>)
+    const phoneKey = gtHashCatalogEntry({
+      source: "Use Matter on your phone",
+      dataFormat: "JSX",
+    });
+    expect(typeof webDe[phoneKey]).toBe("string");
+    expect(webDe[phoneKey]).toContain("Matter");
+    expect(webDe[phoneKey]).not.toBe("Use Matter on your phone");
+
+    // Settle -> Archive (MESSAGE_TREE, both plain and context-scoped)
+    const autoArchiveKey = gtHashCatalogEntry({
+      source: "Auto-archive behavior",
+      dataFormat: "MESSAGE_TREE",
+    });
+    expect(webDe[autoArchiveKey]).toBe("Verhalten beim automatischen Erledigen");
+
+    const settleActionKey = gtHashCatalogEntry({
+      source: "Archive",
+      context: "verb, settle the thread",
+      dataFormat: "MESSAGE_TREE",
+    });
+    expect(webDe[settleActionKey]).toBe("Erledigen");
+
+    // Desktop catalog: T3 Code -> Matter
+    const desktopDePath = NodePath.join(REPO_ROOT, "apps/desktop/src/i18n/translations/de.json");
+    const desktopDeRaw = NodeFS.readFileSync(desktopDePath, "utf8");
+    const desktopDe = JSON.parse(transformDesktop(desktopDeRaw, desktopDePath)) as Record<
+      string,
+      unknown
+    >;
+    const desktopStartKey = gtHashCatalogEntry({
+      source: "Matter could not start",
+      dataFormat: "MESSAGE_TREE",
+    });
+    expect(desktopDe[desktopStartKey]).toBe("Matter konnte nicht starten");
   });
 });

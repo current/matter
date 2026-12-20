@@ -3,6 +3,7 @@ import { useGT } from "gt-react";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingResetButton, SettingsRow } from "../../settings/settingsLayout";
+import { useSearchableSetting } from "../../settings/settingsSearch";
 import { Switch } from "../../ui/switch";
 import { Checkbox } from "../../ui/checkbox";
 import { MatterProviderMark } from "./MatterRailParts";
@@ -16,13 +17,13 @@ import {
 /** Settings → Appearance rows for the Timeline sidebar; saved on this device. */
 export function MatterSidebarSettings() {
   const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
   const [align, setAlign] = useMatterSubagentStepAlign();
   return (
     <>
       <SettingsRow
-        id="matter-timeline-subagents"
-        title={gt`Show active subagents`}
+        {...searchableSetting("matter-timeline-subagents")}
         description={gt`Nest a thread's running subagents under it. Each one leaves the list when it finishes.`}
         devicePreference
         resetAction={
@@ -43,8 +44,7 @@ export function MatterSidebarSettings() {
       />
       {showSubagents ? (
         <SettingsRow
-          id="matter-subagent-step-align"
-          title={gt`Subagent status alignment`}
+          {...searchableSetting("matter-subagent-step-align")}
           devicePreference
           resetAction={
             align === "inline" ? null : (
@@ -75,6 +75,7 @@ export function MatterSidebarSettings() {
 /** Which providers' limits the Timeline footer and the status bar show; saved on this device. */
 function MatterUsageMetersSetting() {
   const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const [hidden, setHidden] = useMatterHiddenUsageMeters();
   const primaryId = usePrimaryEnvironmentId();
   const providers = useEnvironmentProviders();
@@ -87,8 +88,7 @@ function MatterUsageMetersSetting() {
   const shownCount = available.filter((meter) => !hidden.includes(meter.driver)).length;
   return (
     <SettingsRow
-      id="matter-usage-meters"
-      title={gt`Usage meters`}
+      {...searchableSetting("matter-usage-meters")}
       description={gt`Choose which providers' limits show at the bottom of the sidebar.`}
       devicePreference
       resetAction={

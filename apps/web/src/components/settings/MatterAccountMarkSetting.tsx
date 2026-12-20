@@ -7,17 +7,18 @@ import {
 } from "../../matterAccountMark";
 import { MatterSegmented } from "../matter/kit/MatterSegmented";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 
 /** Settings → Appearance: how the model picker tells apart accounts of one provider, per device. */
 export function MatterAccountMarkSetting() {
   const gt = useGT();
   const m = useMessages();
+  const searchableSetting = useSearchableSetting();
   const [mark, setMark] = useMatterAccountMarkSetting();
   const chosen = MATTER_ACCOUNT_MARKS.find((option) => option.id === mark);
   return (
     <SettingsRow
-      id="matter-account-mark"
-      title={gt`Account mark`}
+      {...searchableSetting("matter-account-mark")}
       description={
         <>
           {gt`How the model picker shows which account you're on when a provider has more than one.`}{" "}

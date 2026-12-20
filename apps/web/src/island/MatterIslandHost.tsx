@@ -759,14 +759,72 @@ function isEditableElementFocused(): boolean {
   return (active as HTMLElement).isContentEditable === true;
 }
 
-export function MatterIslandHost() {
+type DesktopIslandBridge = NonNullable<NonNullable<typeof window.desktopBridge>["island"]>;
+
+function useIncrementalWatchSubscriptions(
+  enabled: boolean,
+  watchSignature: string,
+  onUpdate: (signature: string) => void,
+) {
+  const onUpdateRef = useStableCallback(onUpdate);
+  const poolRef = useRef<{
+    signature: string;
+    active: Map<string, () => void>;
+    refresh: ReturnType<typeof coalesce> | null;
+  } | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- incrementally manages detail streams, requests and favicons so unchanged threads never reconnect
+  useEffect(() => {
+    if (poolRef.current === null) {
+      poolRef.current = {
+        signature: "",
+        active: new Map<string, () => void>(),
+        refresh: null,
+      };
+    }
+    const pool = poolRef.current;
+    pool.signature = watchSignature;
+    if (pool.refresh === null) {
+      pool.refresh = coalesce(() => {
+        onUpdateRef(pool.signature);
+      }, THREADS_REFRESH_INTERVAL_MS);
+    }
+    const refresh = pool.refresh;
+    const nextEntries =
+      enabled && watchSignature.length > 0
+        ? new Set(watchSignature.split(WATCH_SEPARATOR))
+        : new Set<string>();
+
+    for (const [entry, stop] of pool.active) {
+      if (!nextEntries.has(entry)) {
+        pool.active.delete(entry);
+        stop();
+      }
+    }
+    for (const entry of nextEntries) {
+      if (!pool.active.has(entry)) {
+        pool.active.set(entry, subscribeWatchEntry(entry, refresh.request));
+      }
+    }
+  }, [enabled, watchSignature, onUpdateRef]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases all watched streams on unmount
+  useEffect(
+    () => () => {
+      const pool = poolRef.current;
+      if (pool === null) return;
+      pool.refresh?.cancel();
+      pool.refresh = null;
+      for (const stop of pool.active.values()) stop();
+      pool.active.clear();
+    },
+    [],
+  );
+}
+
+function DesktopGlobalVoiceBridge() {
   const gt = useGT();
-  const islandBridge = window.desktopBridge?.island;
-  const settings = useIslandSettings();
   const assistantState = useVoiceAssistantState();
-  const hasVoiceModeHost = useHasVoiceModeHost();
-  const floatingVoiceMode =
-    assistantState.origin !== "global" && assistantState.sessionOpen && !hasVoiceModeHost;
   const speechDestination = useVoiceTranscriptionDestination();
   const { session: dictation } = useRetainedVoiceInputSession(speechDestination);
   const { state: input } = useVoiceInputSessionSnapshot(dictation);
@@ -774,7 +832,6 @@ export function MatterIslandHost() {
   const voiceBusy = assistantState.sessionOpen || assistantState.handsFreeActive;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- report microphone ownership to the native global hotkey handler
   useEffect(() => {
-    if (!islandBridge) return;
     if (dictating && (voiceBusy || assistantState.origin === "global")) {
       dictation?.cancel();
       toastManager.add({ type: "info", title: gt`End Voice Mode before dictating.` });
@@ -783,10 +840,9 @@ export function MatterIslandHost() {
       (dictating && assistantState.origin !== "global" && !voiceBusy) || voiceBusy,
       dictating && !voiceBusy,
     );
-  }, [islandBridge, dictating, dictation, voiceBusy, assistantState.origin, gt]);
+  }, [dictating, dictation, voiceBusy, assistantState.origin, gt]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Electron sends global events only to the registered main renderer
   useEffect(() => {
-    if (!islandBridge) return;
     let disposed = false;
     let unsubscribe: (() => void) | undefined;
     void probeNativeVoiceRuntime().then((native) => {
@@ -807,7 +863,38 @@ export function MatterIslandHost() {
       disposed = true;
       unsubscribe?.();
     };
-  }, [islandBridge]);
+  }, []);
+  return null;
+}
+
+export function MatterIslandHost() {
+  const islandBridge = window.desktopBridge?.island;
+  const settings = useIslandSettings();
+  const assistantState = useVoiceAssistantState();
+  const active =
+    Boolean(islandBridge && settings.enabled) ||
+    assistantState.sessionOpen ||
+    assistantState.handsFreeActive;
+  return (
+    <>
+      {islandBridge ? <DesktopGlobalVoiceBridge /> : null}
+      {active ? <MatterIslandActiveHost islandBridge={islandBridge} /> : null}
+    </>
+  );
+}
+
+function MatterIslandActiveHost({
+  islandBridge,
+}: {
+  readonly islandBridge: DesktopIslandBridge | undefined;
+}) {
+  const gt = useGT();
+  const settings = useIslandSettings();
+  const assistantState = useVoiceAssistantState();
+  const hasVoiceModeHost = useHasVoiceModeHost();
+  const floatingVoiceMode =
+    assistantState.origin !== "global" && assistantState.sessionOpen && !hasVoiceModeHost;
+  const speechDestination = useVoiceTranscriptionDestination();
   const [pageCard, setPageCard] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
   const voiceSessionView = useVoiceSessionView();
@@ -1030,21 +1117,10 @@ export function MatterIslandHost() {
   });
   const { mainShells, threads, planMarkdownById, watchSignature, missingLucideNames } = view;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to detail streams, requests and favicons of the threads the island shows
-  useEffect(() => {
-    if (!needsLiveShells || watchSignature.length === 0) return;
-    const refresh = coalesce(() => {
-      setLiveWatch(watchSignature);
-      setStateRevision((n) => n + 1);
-    }, THREADS_REFRESH_INTERVAL_MS);
-    const unsubscribes = watchSignature
-      .split(WATCH_SEPARATOR)
-      .map((entry) => subscribeWatchEntry(entry, refresh.request));
-    return () => {
-      refresh.cancel();
-      for (const stop of unsubscribes) stop();
-    };
-  }, [needsLiveShells, watchSignature]);
+  useIncrementalWatchSubscriptions(needsLiveShells, watchSignature, (signature) => {
+    setLiveWatch(signature);
+    setStateRevision((n) => n + 1);
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- renders lucide project icons once their lazy chunk loads
   useEffect(() => {

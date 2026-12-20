@@ -294,4 +294,26 @@ describe("MatterShellMaterial", () => {
       cleanupWindowShellMaterial(window);
     }),
   );
+
+  it.effect("ignores a stale macOS material update that finishes after a newer one", () =>
+    Effect.gen(function* () {
+      const { native, calls } = makeFakeNative();
+      setMacShellNativeForTests(native);
+      const window = makeFakeWindow({ native: true });
+      const base = { solidBackgroundColor: "#000000", platform: "darwin" as const };
+
+      // Start Blur (suspends at await loadMacShellNative()), then immediately supersede with Solid.
+      yield* Effect.all(
+        [
+          applyWindowShellMaterial(window, { ...base, material: "blur", blurRadius: 48 }),
+          applyWindowShellMaterial(window, { ...base, material: "solid" }),
+        ],
+        { concurrency: "unbounded" },
+      );
+
+      assert.deepEqual(calls, []);
+      assert.lengthOf(vi.mocked(window.setVibrancy).mock.calls, 0);
+      cleanupWindowShellMaterial(window);
+    }),
+  );
 });

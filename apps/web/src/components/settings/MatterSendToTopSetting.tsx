@@ -3,15 +3,16 @@ import { useGT } from "gt-react";
 import { DEFAULT_MATTER_SEND_TO_TOP, useMatterSendToTopSetting } from "../../matterSendToTop";
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
 
 /** Matter: Settings → Chat → Composer row for "New messages scroll to top". */
 export function MatterSendToTopSetting() {
   const gt = useGT();
+  const searchableSetting = useSearchableSetting();
   const [enabled, setEnabled] = useMatterSendToTopSetting();
   return (
     <SettingsRow
-      id="matter-chat-send-to-top"
-      title={gt`New messages scroll to top`}
+      {...searchableSetting("matter-chat-send-to-top")}
       description={gt`A message you send moves to the top of the chat and the reply appears below it, without the chat scrolling as it grows.`}
       devicePreference
       resetAction={

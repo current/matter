@@ -425,7 +425,8 @@ async function applyMacMaterial(
   const { material } = options;
   const contentView = readNativeContentViewPointer(window);
   const native = contentView === null ? null : await loadMacShellNative();
-  if (window.isDestroyed()) return;
+  if (window.isDestroyed() || state.latestOptions !== options || windowStates.get(window) !== state)
+    return;
 
   // Tear down whatever the new material doesn't use.
   if (material !== "liquid-glass" && state.glassView !== null) {
@@ -528,7 +529,9 @@ export function applyWindowShellMaterial(
   return Effect.promise(async () => {
     if (window.isDestroyed()) return;
 
-    if (options.material === "solid" && isNativeIdle(windowStates.get(window))) {
+    const existingState = windowStates.get(window);
+    if (options.material === "solid" && isNativeIdle(existingState)) {
+      if (existingState) existingState.latestOptions = options;
       window.setBackgroundColor(
         options.platform === "darwin" ? "#00000000" : options.solidBackgroundColor,
       );
@@ -540,7 +543,9 @@ export function applyWindowShellMaterial(
     if (options.platform === "darwin") {
       state.latestOptions = options;
       await applyMacMaterial(window, state, options);
-      scheduleReapplyOnShow(window, state);
+      if (state.latestOptions === options && windowStates.get(window) === state) {
+        scheduleReapplyOnShow(window, state);
+      }
       return;
     }
 

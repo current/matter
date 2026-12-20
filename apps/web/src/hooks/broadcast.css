@@ -3,12 +3,21 @@
   background-color: rgb(75 130 255 / 40%);
 }
 
-/* In forced colors, Chromium needs the highlight rule on the originating element. */
-::highlight(broadcast),
+/* Scoped to root and forced-colors hosts so Chromium avoids per-element highlight resolution. */
+:root::highlight(broadcast),
 [data-broadcast-highlight]::highlight(broadcast) {
   color: transparent;
   background-color: #808080;
   text-shadow: none;
+}
+
+/* Gecko has no highlight inheritance. */
+@supports (-moz-appearance: none) {
+  ::highlight(broadcast) {
+    color: transparent;
+    background-color: #808080;
+    text-shadow: none;
+  }
 }
 
 @media (forced-colors: active) {

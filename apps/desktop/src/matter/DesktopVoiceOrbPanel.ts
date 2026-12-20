@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/global-timers -- Electron IPC and window events run outside Effect fibers.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Electron from "electron";
 
 import {
@@ -16,6 +17,8 @@ import {
 } from "../../../../matter/voice-assistant/voiceOrbPanel.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { getDesktopOrigin } from "../electron/ElectronProtocol.ts";
+import { ElectronWindow } from "../electron/ElectronWindow.ts";
+import { DesktopIpcUntrustedSenderError } from "../ipc/DesktopIpc.ts";
 
 /** A panel hidden this long is closed, so its renderer process doesn't sit idle all day. */
 const DESTROY_HIDDEN_AFTER_MS = 120_000;
@@ -68,6 +71,8 @@ function buildVoiceOrbPanelWindowOptions(
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    const windows = yield* ElectronWindow;
+    const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
     const isMac = environment.platform === "darwin";
     const pageUrl = `${getDesktopOrigin(environment.isDevelopment)}/voice-overlay.html`;
     const preloadPath = environment.path.join(environment.dirname, "voice-orb-panel-preload.cjs");
@@ -258,11 +263,20 @@ export const layer = Layer.effectDiscard(
       appActive = false;
     };
 
-    Electron.ipcMain.handle(VOICE_ORB_PANEL_SYNC_CHANNEL, (event, raw: unknown) => {
-      if (event.senderFrame !== event.sender.mainFrame || fromPanel(event)) return;
-      if (latest && mainWebContentsId !== event.sender.id && findMainWindow()) return;
-      mainWebContentsId = event.sender.id;
-      latest = typeof raw === "object" && raw !== null ? raw : null;
+    Electron.ipcMain.handle(VOICE_ORB_PANEL_SYNC_CHANNEL, async (event, raw: unknown) => {
+      const main = Option.getOrNull(await runPromise(windows.main));
+      if (
+        !main ||
+        main.isDestroyed() ||
+        main.webContents !== event.sender ||
+        main.webContents.id !== event.sender.id ||
+        event.senderFrame !== main.webContents.mainFrame ||
+        fromPanel(event)
+      ) {
+        throw new DesktopIpcUntrustedSenderError({ channel: VOICE_ORB_PANEL_SYNC_CHANNEL });
+      }
+      mainWebContentsId = main.webContents.id;
+      latest = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : null;
       sync();
     });
     Electron.ipcMain.on(VOICE_ORB_PANEL_ACTION_CHANNEL, onAction);
