@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/matter/message-reply";
 import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
 import type { SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
+import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { MessageId, TurnItemId } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -42,7 +43,8 @@ import { splitMarkdownDetails } from "../../../../lib/markdownDetails";
 import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
 import { withChipIcon } from "../../../../native/useEnrichedLinkVariants";
 import { appAtomRegistry } from "../../../../state/atom-registry";
-import { useLiveThreadLinkLabels } from "../../../../state/entities";
+import { readThreadShell, useLiveThreadLinkLabels } from "../../../../state/entities";
+import { useV2ItemSupport } from "../../../../state/v2-item-support";
 import { useThreadChipIcons } from "../../../threads/useThreadChipIcons";
 import { useModelMentions } from "../../../../state/model-mentions";
 import { useLinkedEnvironments } from "../../../../state/peerLinks";
@@ -111,6 +113,7 @@ import type {
   ChatWorkGroup,
 } from "./chatTranscriptRows";
 import { chatWorkLabel } from "./chatWorkLabel";
+import { useMatterForkFromRun } from "./useMatterForkFromRun";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -225,6 +228,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
           <View style={column}>
             {bot === null ? (
               <ChatAssistantRow
+                entry={row.entry}
                 reactable={reactionMessageId(row.entry, threadId) !== null}
                 item={row.item}
                 final={row.final}
@@ -233,6 +237,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
             ) : (
               <BotMessageFrame bot={bot} lead={row.botLead === true} last={row.botLast === true}>
                 <ChatAssistantRow
+                  entry={row.entry}
                   reactable={reactionMessageId(row.entry, threadId) !== null}
                   item={row.item}
                   final={row.final}
@@ -709,6 +714,7 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
  * hidden, a tap on its text unfolds or folds its turn's work (`groups`).
  */
 function ChatAssistantRow(props: {
+  readonly entry: ChatTurnEntry;
   readonly item: ChatAssistantItem;
   readonly reactable: boolean;
   readonly final: boolean;
@@ -774,7 +780,36 @@ function ChatAssistantRow(props: {
       : null,
   );
   const speech = useReadAloudSettings();
+  const support = useV2ItemSupport({
+    environmentId,
+    sourceThreadId: props.entry.sourceThreadId,
+    sourceItemId: props.entry.sourceItemId,
+  });
+  const { fork, busy: forking } = useMatterForkFromRun(
+    environmentId,
+    () => readThreadShell({ environmentId, threadId })?.title ?? "",
+  );
+  const canFork =
+    !botChat &&
+    !item.streaming &&
+    transcript.canReply &&
+    transcript.externalEntries === null &&
+    item.runId !== null &&
+    canForkProjectedAssistantItem({
+      projectedItem: props.entry,
+      capabilities: support.providerSession?.capabilities,
+    });
   const hasText = text.trim().length > 0;
+  if (canFork && item.runId !== null) {
+    const runId = item.runId;
+    menu.push({
+      id: "fork",
+      title: gt`Fork from this response`,
+      symbol: "arrow.triangle.branch",
+      disabled: forking,
+      onPress: () => fork({ sourceThreadId: props.entry.sourceThreadId, runId }),
+    });
+  }
   if (
     hasText &&
     !item.streaming &&

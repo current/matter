@@ -17532,6 +17532,8 @@
   "3e8b2963bb6b5bb2": "Automático",
   "55bbd4fb04127278": "Atualizações do provedor de verificação",
   "14e050d38ca8a4b9": "Procure CLIs mais novos provedores e catálogos de modelos. Quando desligado, novos modelos podem não aparecer.",
+  "43ce31475247915b": "Atualizar CLIs de provedores automaticamente",
+  "f1dda22dd1fee9bf": "Instale CLIs de provedores mais recentes quando nenhum agente estiver trabalhando. Requer verificações de atualização de provedores; CLIs fixadas ou instaladas manualmente não são alteradas.",
   "588569dcf0fa3ad0": "Continuar Após Reiniciar",
   "e39bc7163781e58a": "Para que o computador durma enquanto os agentes trabalham. Fechando uma tampa do laptop ainda dorme.",
   "091f6fa6daa2839b": "Mantenha acordado enquanto os agentes trabalham",

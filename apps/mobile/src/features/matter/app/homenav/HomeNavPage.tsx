@@ -346,7 +346,7 @@ export function HomeNavPage() {
           }}
         />
       ) : null}
-      <ChatsUndoNotice bottom={32} margin={margin} />
+      <ChatsUndoNotice bottom={32} margin={margin} onOpenThread={openChat} />
     </View>
   );
 }

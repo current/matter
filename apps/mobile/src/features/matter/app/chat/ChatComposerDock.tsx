@@ -38,6 +38,8 @@ import { PendingUserInputCard } from "../../../threads/PendingUserInputCard";
 import { useThreadTurnSubagents } from "../../ribbon/useThreadTurnSubagents";
 import { ThreadGuestShareBar } from "../../../threads/ThreadGuestShareBar";
 import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
+import { MissingWorkspaceCard } from "../../../threads/ThreadWorkspaceSheet";
+import { useMissingWorkspace } from "../../../threads/useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
@@ -117,10 +119,11 @@ export function ChatComposerDock(props: {
   const replyActive = useMatterReply(threadKey) !== null;
   const { reduced } = useMatterMotion();
   const windowHeight = useWindowDimensions().height;
+  const margin = useLayoutMargin();
   // The card keeps to the transcript's column on a page wider than it (the Duo's inner display).
   const composerColumn = {
     width: "100%",
-    maxWidth: useChatColumn() + 2 * useLayoutMargin(),
+    maxWidth: useChatColumn() + 2 * margin,
   } as const;
   // Beside the bar the card starts or ends on it, as the transcript does.
   const reach = useBarReach();
@@ -132,6 +135,7 @@ export function ChatComposerDock(props: {
   const requests = useSelectedThreadRequests();
   const pendingRequests = useSelectedThreadPendingRequests();
   const shell = useQuietThreadShell(thread);
+  const missingWorkspace = useMissingWorkspace(shell);
   const serverConfig = useRemoteEnvironmentRuntime(thread.environmentId)?.serverConfig ?? null;
   const turnSubagents = useThreadTurnSubagents(thread);
   const userInputMaxHeight = useDerivedValue(() => windowHeight * 0.55);
@@ -219,6 +223,11 @@ export function ChatComposerDock(props: {
             thread={shell}
             environmentId={thread.environmentId}
           />
+          {missingWorkspace ? (
+            <View style={[composerColumn, styles.centred, { paddingHorizontal: margin }]}>
+              <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
+            </View>
+          ) : null}
           <ThreadGuestShareBar threadRef={thread} canOperateThread={canOperateThread} />
           <MatterMergeSettlePrompt
             thread={shell}

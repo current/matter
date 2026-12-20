@@ -772,6 +772,7 @@ export function MatterDrawer() {
                   : floor + CAPSULE_HEIGHT + 12
             }
             margin={edge}
+            onOpenThread={openChat}
           />
         </View>
       </View>

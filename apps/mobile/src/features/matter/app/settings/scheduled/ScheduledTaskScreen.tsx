@@ -404,6 +404,7 @@ export function ScheduledTaskScreen() {
                   prompt: current.draft.prompt,
                   schedule: current.draft.schedule,
                   enabled: current.draft.enabled,
+                  gateScript: current.draft.gateScript,
                 },
               },
         );
@@ -569,6 +570,7 @@ function TaskForm(props: {
   const offersOnce =
     config?.environment.capabilities.oneTimeSchedules === true ||
     draft.task?.schedule.type === "once";
+  const offersGateScripts = config?.environment.capabilities.scheduledTaskGateScripts === true;
   const live = liveTask(draft.task?.id);
   const { routine } = props;
   const isBotRoutine =
@@ -904,6 +906,7 @@ function TaskForm(props: {
       runtimeMode:
         clampManagedRuntimeMode(config?.managedPolicy, current.runtimeMode) ?? current.runtimeMode,
       interactionMode: current.task?.interactionMode ?? "default",
+      ...(offersGateScripts ? { gateScript: current.gateScript.trim() || null } : {}),
       creationSource: current.task?.creationSource ?? "mobile",
       ...(isBotRoutine
         ? {
@@ -1151,6 +1154,21 @@ function TaskForm(props: {
               {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
             </MNoteRow>
           ) : null}
+        </MSection>
+      ) : null}
+
+      {offersGateScripts && triggerKind === "schedule" && draft.schedule.mode !== "webhook" ? (
+        <MSection footer={gt`Runs before each scheduled run. The agent starts only if it exits 0.`}>
+          <FieldRow
+            stacked
+            title={gt`Gate script (optional)`}
+            value={draft.gateScript}
+            // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
+            placeholder='test -n "$(git status --porcelain)"'
+            disabled={saving}
+            multiline
+            onChangeText={(gateScript) => setDraft((current) => ({ ...current, gateScript }))}
+          />
         </MSection>
       ) : null}
 

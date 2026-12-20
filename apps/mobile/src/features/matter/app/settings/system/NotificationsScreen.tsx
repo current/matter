@@ -46,6 +46,7 @@ import {
   getAgentAwarenessRegistrationStatus,
   refreshAgentAwarenessRegistration,
   subscribeAgentAwarenessRegistrationStatus,
+  updateAgentAwarenessRegistrationPreferences,
 } from "../../../../agent-awareness/remoteRegistration";
 import {
   CloudEnvironmentLinkError,
@@ -248,6 +249,12 @@ function ConfiguredNotificationsScreen() {
       getAgentAwarenessRegistrationStatus,
       unknownRegistration,
     ) === "registered";
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const [savingOnlyWhenNeeded, setSavingOnlyWhenNeeded] = useState(false);
+  const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
+  const notificationsOnlyWhenNeeded =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.notificationsOnlyWhenNeeded === true;
   const notificationsReady = useSyncExternalStore(
     subscribeAgentAwarenessRegistrationStatus,
     agentAwarenessNotificationsReady,
@@ -459,6 +466,23 @@ function ConfiguredNotificationsScreen() {
     liveActivityWriteInFlight.current = false;
   };
 
+  const handleOnlyWhenNeededChange = async (value: boolean) => {
+    setSavingOnlyWhenNeeded(true);
+    const saved = await savePreferences({ notificationsOnlyWhenNeeded: value });
+    if (saved._tag === "Success") {
+      const registered = await runtime.runPromiseExit(
+        updateAgentAwarenessRegistrationPreferences({ notificationsOnlyWhenNeeded: value }),
+      );
+      if (Exit.isFailure(registered) && !Cause.hasInterruptsOnly(registered.cause)) {
+        Dialog.alert(
+          gt`Couldn't update notifications`,
+          gt`Your choice is saved, but this device could not reach ${{ product: "T3 Connect" }}. It will apply the next time you open the app.`,
+        );
+      }
+    }
+    setSavingOnlyWhenNeeded(false);
+  };
+
   const changeDeviceNotifications = (enabled: boolean) => {
     if (enabled) {
       if (!isSignedIn) {
@@ -511,6 +535,13 @@ function ConfiguredNotificationsScreen() {
             }
             value={pushAvailable && notificationStatus === "enabled" && notificationsReady}
             onValueChange={changeDeviceNotifications}
+          />
+          <MSwitchRow
+            title={gt`Only when a thread needs you`}
+            subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
+            disabled={!pushAvailable || !preferencesReady || savingOnlyWhenNeeded}
+            value={notificationsOnlyWhenNeeded}
+            onValueChange={(value) => void handleOnlyWhenNeededChange(value)}
           />
           <MSwitchRow
             title={gt`Live Activity Updates`}

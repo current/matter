@@ -6,6 +6,7 @@ import { BrowserPreviewRouteScreen } from "../../../browser/BrowserPreviewRouteS
 import { AttachmentFileScreen } from "../../../files/AttachmentFileScreen";
 import { ThreadFileScreen, ThreadFilesTreeScreen } from "../../../files/ThreadFilesRouteScreen";
 import { MatterVoiceModeScreen } from "../../../matter-voice/MatterVoiceModeScreen";
+import { ThreadWorkspaceFolderRoute } from "../../../projects/AddProjectLocalRoute";
 import { MatterThreadRecapSheet } from "../../recap/MatterThreadRecapSheet.matter";
 import { ReviewCommentComposerSheet } from "../../../review/ReviewCommentComposerSheet";
 import { ReviewSheet } from "../../../review/ReviewSheet";
@@ -19,6 +20,7 @@ import { ThreadGuestShareSheet } from "../../../threads/ThreadGuestShareSheet";
 import { ThreadHandoffSheet } from "../../../threads/ThreadHandoffSheet";
 import { ThreadPullRequestsSheet } from "../../../threads/ThreadPullRequestsSheet";
 import { ThreadQueueSheet } from "../../../threads/ThreadQueueControl";
+import { ThreadWorkspaceSheet } from "../../../threads/ThreadWorkspaceSheet";
 import { VoiceScreen } from "../voice/VoiceScreen";
 import { voiceModeSupported } from "../voice/voiceModeStore";
 import { ExistingThreadSettingsRouteScreen } from "../../../threads/ThreadSettingsSheet";
@@ -78,6 +80,16 @@ export const CHAT_ROUTES = [
     name: "ThreadHandoff",
     component: ThreadHandoffSheet,
     options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+  },
+  {
+    name: "ThreadWorkspaceFolder",
+    component: ThreadWorkspaceFolderRoute,
+    options: pageRoute(),
+  },
+  {
+    name: "ThreadWorkspace",
+    component: ThreadWorkspaceSheet,
+    options: sheetRoute({ detent: 0.62, androidMaxDetent: 0.9 }),
   },
   { name: "GitOverview", component: GitOverviewSheet, options: sheetRoute({ detent: 0.55 }) },
   {

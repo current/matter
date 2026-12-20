@@ -17614,6 +17614,8 @@
   "3e8b2963bb6b5bb2": "Automatique",
   "55bbd4fb04127278": "Rechercher les mises à jour des fournisseurs",
   "14e050d38ca8a4b9": "Recherche de nouvelles versions des CLI de fournisseurs et de leurs catalogues de modèles. Si l’option est désactivée, les nouveaux modèles peuvent ne pas s’afficher.",
+  "43ce31475247915b": "Mettre à jour automatiquement les CLI des fournisseurs",
+  "f1dda22dd1fee9bf": "Installer les CLI des fournisseurs plus récentes lorsqu'aucun agent ne travaille. Nécessite la vérification des mises à jour des fournisseurs ; les CLI épinglées ou installées manuellement ne sont pas modifiées.",
   "588569dcf0fa3ad0": "Continuer après le redémarrage",
   "e39bc7163781e58a": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent. Un portable se met quand même en veille quand vous le fermez.",
   "091f6fa6daa2839b": "Garder la machine éveillée pendant le travail des agents",

@@ -20,6 +20,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 
+import { HostPressurePill, type OpenThread } from "../../../home/HostPressurePill";
 import {
   dismissThreadUndoNotice,
   readThreadUndoNotice,
@@ -318,19 +319,42 @@ function undoMessage(
 }
 
 const UNDO_HEIGHT = 50;
+const NOOP_HEIGHT = () => {};
 
 /**
  * The undo for an archive, snooze or unpin: a glass capsule over the list's foot for five
- * seconds, as Mail offers Undo after a swipe.
+ * seconds, as Mail offers Undo after a swipe. While no undo is active and `onOpenThread` is
+ * given, shows the machine overload pill when any connected machine is strained.
  */
-export function ChatsUndoNotice(props: { readonly bottom: number; readonly margin: number }) {
+export function ChatsUndoNotice(props: {
+  readonly bottom: number;
+  readonly margin: number;
+  readonly onOpenThread?: OpenThread;
+  readonly onHostPressureHeightChange?: (height: number) => void;
+}) {
   const gt = useGT();
   const notice = useThreadUndoNotice();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- iOS doesn't read an alert role aloud, so VoiceOver is told when the notice appears
   useEffect(() => {
     if (notice !== null) AccessibilityInfo.announceForAccessibility(undoMessage(gt, notice.action));
   }, [notice, gt]);
-  if (notice === null) return null;
+  if (notice === null) {
+    if (props.onOpenThread === undefined) return null;
+    return (
+      <View
+        pointerEvents="box-none"
+        style={[styles.noticeSlot, { bottom: props.bottom, paddingHorizontal: props.margin }]}
+        onLayout={(event) => {
+          if (event.nativeEvent.layout.height === 0) props.onHostPressureHeightChange?.(0);
+        }}
+      >
+        <HostPressurePill
+          onOpenThread={props.onOpenThread}
+          onCollapsedHeightChange={props.onHostPressureHeightChange ?? NOOP_HEIGHT}
+        />
+      </View>
+    );
+  }
   return (
     <UndoNoticeCapsule
       notice={notice}

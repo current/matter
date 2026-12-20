@@ -1,12 +1,16 @@
 import { DEFAULT_THREAD_SWIPES } from "@t3tools/client-runtime/state/thread-list";
+import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { copyThreadReference } from "../../../../lib/copyThreadReference";
 import { useDevicePreferences } from "../settings/appearance/useDevicePreferences";
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { MATTER_MARK_READ_MENU_ID } from "@t3tools/client-runtime/matter/thread-menu";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
+import type { EnvironmentId } from "@t3tools/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
+import { Atom } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -15,6 +19,8 @@ import { useColorScheme } from "react-native";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { threadListEnvironmentsAtom } from "../../../../state/presentation";
+import { projectEnvironment } from "../../../../state/projects";
+import { environmentServerConfigsAtom } from "../../../../state/server";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../../../state/thread-row-permissions";
 import { threadRowPermissionsAtom } from "../../../../state/thread-row-permissions-atom";
 import { threadEnvironment } from "../../../../state/threads";
@@ -57,6 +63,20 @@ export interface ChatRowState {
 
 const TRIAGE_IDS = new Set(["settle", "unsettle", "snooze", "unsnooze", "pin", "unpin"]);
 
+const workspaceMoveEnvironmentIdsAtom = Atom.make((get) => {
+  const configs = get(environmentServerConfigsAtom);
+  const allowed = new Set<EnvironmentId>();
+  for (const [environmentId, config] of configs) {
+    if (
+      config.environment.capabilities.threadWorkspaceMoves === true &&
+      get(projectEnvironment.moveThreadWorkspace.permissionAtom(environmentId))
+    ) {
+      allowed.add(environmentId);
+    }
+  }
+  return allowed;
+}).pipe(Atom.withLabel("matter:chat-row-workspace-move-environments"));
+
 // UIKit draws a menu's symbols only when tinted, and the tint must be a plain colour.
 export function menuTint(dark: boolean, destructive = false) {
   if (destructive) return dark ? "#FF453A" : "#FF3B30";
@@ -72,10 +92,12 @@ export function useChatRowActions() {
   const gt = useGT();
   const m = useMessages();
   const dark = useColorScheme() === "dark";
+  const navigation = useNavigation();
   const actions = useThreadListActions();
   const swipes = useDevicePreferences().preferences?.threadSwipes ?? DEFAULT_THREAD_SWIPES;
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const permissions = useAtomValue(threadRowPermissionsAtom);
+  const workspaceMoveEnvironments = useAtomValue(workspaceMoveEnvironmentIdsAtom);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
   const [customSnooze, setCustomSnooze] = useState<EnvironmentThreadShell | null>(null);
@@ -189,22 +211,43 @@ export function useChatRowActions() {
       ...(action.menu ? { subactions: [...action.menu] } : {}),
     });
     const triage = only([pin, read, snooze, settles ? archive : null]).map(item);
-    const manage: MenuAction[] = allowed.canOperateThread
-      ? [
-          {
-            id: "rename",
-            title: gt({ context: "verb, thread action" })`Rename`,
-            image: "pencil",
-            imageColor: menuTint(dark),
-          },
-          {
-            id: "copy-thread-id",
-            title: gt`Copy Thread ID`,
-            image: "doc.on.doc",
-            imageColor: menuTint(dark),
-          },
-        ]
-      : [];
+    const canMoveWorkspace =
+      workspaceMoveEnvironments.has(env) &&
+      threadCanChangeProject(thread) &&
+      thread.archivedAt === null;
+    const manage: MenuAction[] = [
+      ...(allowed.canOperateThread
+        ? [
+            {
+              id: "rename",
+              title: gt({ context: "verb, thread action" })`Rename`,
+              image: "pencil",
+              imageColor: menuTint(dark),
+            },
+          ]
+        : []),
+      ...(canMoveWorkspace
+        ? [
+            {
+              id: "move-workspace",
+              title: gt`Move to project…`,
+              image: "folder",
+              imageColor: menuTint(dark),
+              attributes: threadCanArchive(thread.runtime) ? undefined : { disabled: true },
+            },
+          ]
+        : []),
+      ...(allowed.canOperateThread
+        ? [
+            {
+              id: "copy-thread-id",
+              title: gt`Copy Thread ID`,
+              image: "doc.on.doc",
+              imageColor: menuTint(dark),
+            },
+          ]
+        : []),
+    ];
     const remove: MenuAction[] = allowed.canOperateThread
       ? [
           {
@@ -277,6 +320,12 @@ export function useChatRowActions() {
         return actions.confirmDeleteThread(thread);
       case "rename":
         return actions.renameThread(thread);
+      case "move-workspace":
+        return navigation.navigate("ThreadWorkspace", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+          mode: "project",
+        });
       case "copy-thread": {
         const target = threadChipCopyTarget(
           { environmentId: thread.environmentId, threadId: thread.id },

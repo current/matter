@@ -1,3 +1,4 @@
+import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
 import {
   changeThreadSwipe,
   DEFAULT_THREAD_SWIPES,
@@ -188,6 +189,21 @@ export function ThreadsScreen() {
           title={gt`Agent Browser Access`}
         />
       </MSection>
+      {!settings.projectSelected ? (
+        <MSection
+          header={gt`Background compaction`}
+          footer={settings.managedSubtitle(
+            "backgroundCompactionEnabled",
+            m(backgroundCompactionDescription),
+          )}
+        >
+          <MServerSwitchRow
+            settings={settings}
+            settingKey="backgroundCompactionEnabled"
+            title={gt`Background compaction`}
+          />
+        </MSection>
+      ) : null}
       {!settings.projectSelected ? (
         <MSection
           footer={gt`Which accounts work moves onto when usage runs out, and how agents spread subagents across them.`}

@@ -17263,6 +17263,8 @@
   "3e8b2963bb6b5bb2": "Automatic",
   "55bbd4fb04127278": "Check Provider Updates",
   "14e050d38ca8a4b9": "Look for newer provider CLIs and model catalogs. When off, new models may not appear.",
+  "43ce31475247915b": "Automatically update provider CLIs",
+  "f1dda22dd1fee9bf": "Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.",
   "588569dcf0fa3ad0": "Continue After Restart",
   "e39bc7163781e58a": "Stops the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
   "091f6fa6daa2839b": "Keep Awake While Agents Work",

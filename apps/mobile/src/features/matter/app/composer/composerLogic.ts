@@ -53,6 +53,7 @@ const PLUS_MENU_COPY = {
   photos: msg("Photo Library"),
   camera: msg("Take Photo"),
   files: msg("Choose Files"),
+  secret: msg("Add Secret"),
   mode: msg({ context: "composer interaction mode menu" })`Mode`,
   permissions: msg("Permissions"),
   compact: msg({
@@ -70,6 +71,7 @@ export const PLUS_ACTION = {
   photos: "photos",
   camera: "camera",
   files: "files",
+  secret: "secret",
   moreModelOptions: "model:more",
   compact: "compact",
   orchestrate: "orchestrate",
@@ -290,6 +292,7 @@ export function buildPlusMenuActions(
     readonly attachmentsDisabled: boolean;
     readonly supportsFiles: boolean;
     readonly supportsCamera: boolean;
+    readonly supportsSecret?: boolean;
     readonly mode: {
       readonly current: ProviderInteractionMode;
       readonly canChange: boolean;
@@ -338,6 +341,16 @@ export function buildPlusMenuActions(
               id: PLUS_ACTION.files,
               title: resolve(PLUS_MENU_COPY.files),
               image: "folder",
+              attributes: attachmentAttributes,
+            },
+          ]
+        : []),
+      ...(input.supportsSecret
+        ? [
+            {
+              id: PLUS_ACTION.secret,
+              title: resolve(PLUS_MENU_COPY.secret),
+              image: "lock",
               attributes: attachmentAttributes,
             },
           ]

@@ -1,10 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
+import { AuthProvidersManageScope } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { serverEnvironment } from "../../../../state/server";
+import { useEnvironmentsWithScope } from "../../../../state/session";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import type { SettingsTarget } from "../../../settings/settings-environment-filter";
 import { MNoteRow } from "../settings/kit/MSettingsRows";
@@ -25,6 +27,10 @@ export function MaintenanceScreen() {
   useSettingsScopeMenu({ projects: false });
   const settings = useMatterServerSettings(["continueThreadsAfterServerUpdate"]);
   const { selectedTargets, managedSubtitle } = settings;
+  const providerManageable = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
+  const canManageProviders =
+    settings.targets.length > 0 &&
+    settings.targets.every((target) => providerManageable.has(target.environment.environmentId));
   if (selectedTargets.length === 0) {
     return (
       <MGroupedScreen>
@@ -77,6 +83,16 @@ export function MaintenanceScreen() {
           value={settings.uniform("enableProviderUpdateChecks") ?? false}
           disabled={settings.disabledFor("enableProviderUpdateChecks")}
           onValueChange={(value) => settings.write({ enableProviderUpdateChecks: value })}
+        />
+        <MSwitchRow
+          title={gt`Automatically update provider CLIs`}
+          subtitle={managedSubtitle(
+            "autoUpdateProviders",
+            gt`Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.`,
+          )}
+          value={settings.uniform("autoUpdateProviders") ?? false}
+          disabled={settings.disabledFor("autoUpdateProviders") || !canManageProviders}
+          onValueChange={(value) => settings.write({ autoUpdateProviders: value })}
         />
         <MSwitchRow
           title={gt`Continue After Restart`}

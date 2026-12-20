@@ -14,6 +14,7 @@ import { ComposerEditor, type ComposerEditorHandle } from "../../../../component
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { FilePreviewModal } from "../../../../components/ui/FilePreviewModal";
 import { VideoPreviewModal } from "../../../../components/ui/VideoPreviewModal";
+import { ComposerAddSecretSheet } from "../../../threads/ComposerAddSecretSheet";
 import type { DraftComposerFileAttachment } from "../../../../lib/composerImages";
 import { useDuoBottomBarInset } from "../../../../native/native-layout-metrics";
 import { subscribeMatterReplyRequests, useMatterReply } from "../../replies/matterReplies";
@@ -496,7 +497,7 @@ function EditorRow(props: {
           skills={controller.composerMenu.skills}
           selection={controller.composerMenu.selection}
           onChangeText={(text) => {
-            if (controller.editable) controller.onChangeDraftMessage(text);
+            if (controller.editable) controller.onEditorChangeText(text);
           }}
           onSelectionChange={controller.composerMenu.onSelectionChange}
           onPasteImages={controller.pasteImages}
@@ -809,11 +810,20 @@ function ReadOnlyCard(props: { readonly metrics: ComposerMetrics }) {
 }
 
 function Previews(props: { readonly controller: ComposerController }) {
-  const { previews } = props.controller;
+  const { previews, addSecret } = props.controller;
   return (
     <>
       <VideoPreviewModal source={previews.video} onRequestClose={previews.close} />
       <FilePreviewModal source={previews.file} onRequestClose={previews.close} />
+      {addSecret ? (
+        <ComposerAddSecretSheet
+          environmentId={addSecret.environmentId}
+          threadId={addSecret.threadId}
+          takenNames={addSecret.takenNames}
+          onAdded={addSecret.onAdded}
+          onClose={addSecret.onClose}
+        />
+      ) : null}
     </>
   );
 }

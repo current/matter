@@ -17549,6 +17549,8 @@
   "3e8b2963bb6b5bb2": "Automático",
   "55bbd4fb04127278": "Buscar actualizaciones de proveedores",
   "14e050d38ca8a4b9": "Busca versiones nuevas de las CLI de los proveedores y sus catálogos de modelos. Si se desactiva, puede que los modelos nuevos no aparezcan.",
+  "43ce31475247915b": "Actualizar automáticamente las CLI de proveedores",
+  "f1dda22dd1fee9bf": "Instala las CLI de proveedores más recientes cuando ningún agente esté trabajando. Requiere comprobaciones de actualización de proveedores; las CLI fijadas o instaladas manualmente no se modifican.",
   "588569dcf0fa3ad0": "Continuar después de reiniciar",
   "e39bc7163781e58a": "Impide que el ordenador entre en reposo mientras los agentes trabajan. Si cierras la tapa de un portátil, seguirá entrando en reposo.",
   "091f6fa6daa2839b": "Mantener el equipo activo mientras trabajan los agentes",

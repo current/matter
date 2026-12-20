@@ -18672,6 +18672,8 @@
   "3e8b2963bb6b5bb2": "Automatycznie",
   "55bbd4fb04127278": "Sprawdź aktualizacje dostawcy",
   "14e050d38ca8a4b9": "Szukaj nowszych dostawców CLI i katalogów modeli. Kiedy nie są dostępne, nowe modele mogą nie pojawić się.",
+  "43ce31475247915b": "Automatycznie aktualizuj CLI dostawców",
+  "f1dda22dd1fee9bf": "Instaluj nowsze narzędzia CLI dostawców, gdy żaden agent nie pracuje. Wymaga sprawdzania aktualizacji dostawców; przypięte lub ręcznie zainstalowane CLI pozostają bez zmian.",
   "588569dcf0fa3ad0": "Kontynuuj po ponownym uruchomieniu",
   "e39bc7163781e58a": "Zamknięcie pokrywy laptopa nadal ją śpi.",
   "091f6fa6daa2839b": "Nie przestawajcie się budzić, póki pracują agenci",

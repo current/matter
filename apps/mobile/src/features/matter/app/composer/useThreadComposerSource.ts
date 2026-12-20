@@ -1,7 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
+import { FORK_UNAVAILABLE, type ForkLatest } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { CodexFeedbackSubmission } from "@t3tools/client-runtime/state/threads";
+import {
+  resolveLatestForkTarget,
+  type CodexFeedbackSubmission,
+} from "@t3tools/client-runtime/state/threads";
 import {
   declinePendingApprovals,
   sendApprovalFeedback,
@@ -30,15 +34,16 @@ import {
 } from "../../../../lib/modelOptions";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { uuidv4 } from "../../../../lib/uuid";
+import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useQuietThreadShell, useThreadReportedModelSelection } from "../../../../state/entities";
-import type { QueuedRunEdit } from "../../../../state/queued-run-edit";
+import { getQueuedRunEdit, type QueuedRunEdit } from "../../../../state/queued-run-edit";
 import { useEnvironmentScopeDenied } from "../../../../state/session";
 import {
   clearThreadComposerError,
   threadComposerErrorsAtom,
 } from "../../../../state/thread-composer-error";
 import { selectThreadModel } from "../../../../state/thread-model-selection";
-import { threadEnvironment } from "../../../../state/threads";
+import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import {
   setFreshSessionPending,
@@ -61,8 +66,10 @@ import { useSelectedQuietVisibleTurnItems } from "../../../../state/use-thread-d
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useStartSideChat } from "../../../threads/useStartSideChat";
+import { useMissingWorkspace } from "../../../threads/useThreadWorkspace";
 import { deriveMatterMobileInteractionMode } from "../../composer/matterComposerLogic";
 import { useHoldWhileRevealing } from "../chat/ChatMotionHeight";
+import { useMatterForkFromRun, watchMatterShownPage } from "../chat/useMatterForkFromRun";
 import { useThreadOrchestrate } from "../orchestrate/useComposerOrchestrate";
 import type { ComposerSource } from "./composerSource";
 
@@ -94,6 +101,9 @@ export interface ComposerThreadState {
     readonly toggleKeepFullHistory: () => void;
   } | null;
   readonly hasCompactableConversation: boolean;
+  /** Whether thread-level local slash commands such as `/fork` are currently allowed. */
+  readonly canForkCommand: boolean;
+  readonly onForkLatest?: ForkLatest | undefined;
   /** Arms `/clear`; null where a fresh session isn't offered. */
   readonly freshSession: (() => void) | null;
   readonly freshSessionArmed: boolean;
@@ -134,12 +144,16 @@ export function useThreadComposerSource(input: {
   const ref = { environmentId: input.environmentId, threadId: input.threadId };
   const threadKey = scopedThreadKey(input.environmentId, input.threadId);
   const canOperateThread = !input.readOnly;
+  const shell = useQuietThreadShell(ref);
+  const missingWorkspace = useMissingWorkspace(shell);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
-  const composer = useThreadComposerState({ startSideChat });
+  const composer = useThreadComposerState({
+    startSideChat,
+    workspaceMissing: missingWorkspace !== null,
+  });
   const quietVisibleTurnItems = useSelectedQuietVisibleTurnItems();
   const requests = useSelectedThreadRequests();
-  const shell = useQuietThreadShell(ref);
   const reportedModel = useThreadReportedModelSelection(ref);
   const runtime = useRemoteEnvironmentRuntime(input.environmentId);
   const savedConnection = useSavedRemoteConnection(input.environmentId);
@@ -183,6 +197,30 @@ export function useThreadComposerSource(input: {
     available: connectionState === "connected" && canOperateThread,
     refreshKey: `${shell?.latestRun?.runId ?? ""}:${shell?.latestRun?.status ?? ""}`,
   });
+
+  const canRunThreadCommand =
+    canOperateThread &&
+    composer.queuedRunEdit === null &&
+    requests.activePendingApproval === null &&
+    requests.activePendingUserInput === null;
+  const { fork, busy: forking } = useMatterForkFromRun(input.environmentId, shell?.title ?? "");
+  const forkTargetAtom = environmentThreadDetails.latestForkTargetAtom(
+    canRunThreadCommand ? ref : null,
+  );
+  const forkTarget = useAtomValue(forkTargetAtom);
+  const forkLatest: ForkLatest = async (consumeCommand) => {
+    const stillOnSourcePage = watchMatterShownPage();
+    const target = await resolveLatestForkTarget(
+      appAtomRegistry,
+      forkTargetAtom,
+      threadEnvironment.loadEarlierHistory,
+    );
+    if (!stillOnSourcePage() || getQueuedRunEdit(threadKey)) return;
+    const pending = appAtomRegistry.get(environmentThreadDetails.pendingRequestsAtom(ref));
+    if (pending?.approvals.length || pending?.userInputs.length) return;
+    if (!target) Dialog.alert(messages(FORK_UNAVAILABLE));
+    else if (consumeCommand()) fork(target);
+  };
 
   if (shell === null) return null;
   const modelSelection = composer.modelSelection ?? shell.modelSelection;
@@ -357,7 +395,8 @@ export function useThreadComposerSource(input: {
       pasteText: composer.onNativePasteText,
       remove: composer.onRemoveDraftImage,
     },
-    sendBlockedReason: null,
+    sendBlockedReason:
+      missingWorkspace !== null && queuedEdit === null ? gt`Workspace folder missing` : null,
     send,
   };
 
@@ -377,7 +416,7 @@ export function useThreadComposerSource(input: {
     busy: composer.activeThreadBusy,
     canStop,
     stop,
-    resume: composer.canResume ? resume : null,
+    resume: composer.canResume && missingWorkspace === null ? resume : null,
     canSteer: composer.canSteerActiveTurn,
     followUpBehavior: approvalsRedirect ? "steer" : composer.followUpBehavior,
     queueCount: composer.selectedThreadQueueCount,
@@ -389,6 +428,8 @@ export function useThreadComposerSource(input: {
       : null,
     compactBeforeSend: composer.compactBeforeSend,
     hasCompactableConversation: hasCompactableConversation && !composer.isCompacting,
+    canForkCommand: canRunThreadCommand,
+    onForkLatest: forkTarget && !forking ? forkLatest : undefined,
     freshSession: freshSessionAvailable ? () => setFreshSessionPending(threadKey, true) : null,
     freshSessionArmed: threadDraftSettings.freshContext === true,
     offersSideChat:

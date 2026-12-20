@@ -17607,6 +17607,8 @@
   "3e8b2963bb6b5bb2": "Automatisch",
   "55bbd4fb04127278": "Anbieter-Updates prüfen",
   "14e050d38ca8a4b9": "Sucht nach neueren Anbieter-CLIs und Modellkatalogen. Ist die Einstellung deaktiviert, erscheinen neue Modelle möglicherweise nicht.",
+  "43ce31475247915b": "Anbieter-CLIs automatisch aktualisieren",
+  "f1dda22dd1fee9bf": "Neuere Anbieter-CLIs installieren, wenn kein Agent arbeitet. Erfordert Anbieter-Updateprüfungen; fixierte oder manuell installierte CLIs bleiben unverändert.",
   "588569dcf0fa3ad0": "Nach Neustart fortsetzen",
   "e39bc7163781e58a": "Hält den Rechner wach, während Agenten arbeiten. Wenn Sie einen Laptop zuklappen, geht er weiterhin in den Ruhezustand.",
   "091f6fa6daa2839b": "Wach halten, während Agenten arbeiten",

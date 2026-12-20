@@ -1,9 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
+import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
-import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
-import { composerRunsDraftLocally } from "@t3tools/client-runtime/state/composer-dispatch";
+import {
+  composerRunsDraftLocally,
+  FORK_UNAVAILABLE,
+  type ActiveTurnComposerAction,
+} from "@t3tools/client-runtime/state/composer-dispatch";
 import { resolveInteractionModeSend } from "@t3tools/client-runtime/matter/interaction-mode";
 import { parseMatterOrchestrateCommand } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -16,6 +20,7 @@ import {
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   ThreadId,
 } from "@t3tools/contracts";
+import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,
@@ -25,7 +30,7 @@ import { formatTokens } from "@t3tools/shared/usageFormat";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Keyboard, Linking } from "react-native";
 
 import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
@@ -41,6 +46,7 @@ import {
 } from "../../../../lib/composerImages";
 import { filePreviewGallery } from "../../../../lib/filePreviewGallery";
 import { buildModelOptions, findSelectedModel } from "../../../../lib/modelOptions";
+import { appAtomRegistry } from "../../../../state/atom-registry";
 import { keptQueuedEditAttachments } from "../../../../state/queued-run-edit";
 import {
   composerAttachmentUploadBlockReason,
@@ -54,19 +60,24 @@ import { saveMobilePreferences } from "../../../../state/preferences";
 import { serverEnvironment } from "../../../../state/server";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import {
+  captureComposerDraftInsertion,
   composerContextImportsAtom,
   countComposerDraftAttachmentsAfterSelection,
   getComposerDraftSnapshot,
+  insertComposerDraftText,
   setComposerDraftText,
   useComposerDraft,
   useComposerDraftResetGeneration,
+  type ComposerDraftInsertion,
 } from "../../../../state/use-composer-drafts";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../../../agent-awareness/remoteRegistration";
 import { fileRoutePathSegments } from "../../../files/filePath";
 import { resolveComposerSendPresentation } from "../../../threads/composerSendPresentation";
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useComposerCommandMenu } from "../../../threads/use-composer-command-menu";
+import { useSecurePastedKeys } from "../../../threads/useSecurePastedKeys";
 import { useSubmitAfterNativeImages } from "../../../threads/useSubmitAfterNativeImages";
+import { watchMatterShownPage } from "../chat/useMatterForkFromRun";
 import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice/voiceModeStore";
 import {
   composerVoiceTarget,
@@ -243,6 +254,12 @@ export function useComposerController(input: {
       nativeGoals: modeState.nativeGoals,
       attachmentCount: draft.attachments.length,
     })?.kind === "switch";
+  const handlesFork =
+    thread !== null &&
+    thread.canOperate &&
+    queuedEdit === null &&
+    !thread.redirectsApproval &&
+    thread.canForkCommand;
   const draftRunsLocally =
     modeSwitchCommand ||
     (thread !== null &&
@@ -252,7 +269,7 @@ export function useComposerController(input: {
         sideChat: !thread.redirectsApproval,
         usageLimits: usageLimitsOffered,
         codexFeedback: provider?.driver === "codex",
-        fork: false,
+        fork: handlesFork,
         freshSession: thread.freshSession !== null && draft.context === undefined,
       }));
   const sendPresentation = resolveComposerSendPresentation(
@@ -289,6 +306,51 @@ export function useComposerController(input: {
       });
     }
   };
+  const mayStorePastedSecret = useAtomValue(
+    serverEnvironment.storePastedSecret.permissionAtom(environmentId),
+  );
+  const canAddSecret =
+    source.kind === "thread" &&
+    environmentId !== null &&
+    source.threadId !== null &&
+    source.canOperate &&
+    mayStorePastedSecret &&
+    source.serverConfig?.pastedSecretFiles === true;
+  const offerToSecurePastedKeys = useSecurePastedKeys({
+    environmentId: environmentId ?? EnvironmentId.make(""),
+    threadId: source.threadId ?? ThreadId.make(""),
+    draftKey: draftKey ?? "",
+    canStore: canAddSecret,
+    canFill:
+      source.kind === "thread" &&
+      source.canOperate &&
+      environmentId !== null &&
+      source.threadId !== null,
+  });
+  const [addingSecret, setAddingSecret] = useState<{
+    readonly target: ComposerDraftInsertion;
+    readonly takenNames: readonly string[];
+  } | null>(null);
+  // A caret, never a selection: edits made while the sheet is open must not be replaced.
+  const openAddSecret = (target: ComposerDraftInsertion) => {
+    Keyboard.dismiss();
+    setAddingSecret({
+      target: { ...target, end: target.start },
+      takenNames: pastedSecretReferenceFiles(target.text).map((ref) => ref.name),
+    });
+  };
+  const insertSecretReference = (reference: string) => {
+    const target = addingSecret?.target;
+    if (!target || draftKey === null) return;
+    const before = target.text[target.start - 1];
+    const prefix = before !== undefined && !/\s/u.test(before) ? " " : "";
+    insertComposerDraftText(draftKey, `${prefix}${reference} `, target);
+  };
+  const onEditorChangeText = (text: string) => {
+    const previous = draftKey === null ? "" : getComposerDraftSnapshot(draftKey).text;
+    onChangeDraftMessage(text);
+    if (draftKey !== null) offerToSecurePastedKeys(previous, text);
+  };
   const composerMenu = useComposerCommandMenu({
     draftMessage: draft.text,
     ownerKey: draftKey,
@@ -321,10 +383,12 @@ export function useComposerController(input: {
     ),
     modelProviders: source.serverConfig?.providers,
     ...(thread?.freshSession ? { onFreshSession: thread.freshSession } : {}),
+    onForkLatest: thread?.onForkLatest,
     offersSideChat: thread?.offersSideChat === true,
     offersInteractionModes: queuedEdit === null,
     nativeGoalProvider: modeState.nativeGoals,
     onSelectInteractionMode: source.mode.set,
+    ...(canAddSecret ? { onAddSecret: openAddSecret } : {}),
   });
 
   const rawAudioEnabled = useAtomValue(rawAudioChoiceAtom);
@@ -470,6 +534,7 @@ export function useComposerController(input: {
     }
     if (inFlightRef.current) return;
     inFlightRef.current = true;
+    const stillOnSourcePage = watchMatterShownPage();
     // Asked before the press's own updates, so the read isn't queued behind their mount.
     const flushed = input.editorRef.current?.flushPendingInput();
     // On the tap, with the press: waiting for the server would make it lag the release.
@@ -479,6 +544,38 @@ export function useComposerController(input: {
     setAwaitingRun(true);
     setDispatching(true);
     await flushed;
+    const draftAtSend = getComposerDraftSnapshot(draftKey);
+    if (
+      handlesFork &&
+      draftAtSend.attachments.length === 0 &&
+      draftAtSend.context === undefined &&
+      isForkComposerCommand(draftAtSend.text)
+    ) {
+      inFlightRef.current = false;
+      setDispatching(false);
+      setAwaitingRun(false);
+      if (!stillOnSourcePage()) return;
+      if (!thread?.onForkLatest) {
+        Dialog.alert(messages(FORK_UNAVAILABLE));
+        return;
+      }
+      await thread.onForkLatest(() => {
+        const current = getComposerDraftSnapshot(draftKey);
+        if (
+          pendingPastedTextRef.current > 0 ||
+          pendingNativeImagePasteRef.current > 0 ||
+          appAtomRegistry.get(composerContextImportsAtom)[draftKey] ||
+          current.text !== draftAtSend.text ||
+          current.attachments.length > 0 ||
+          current.context !== undefined
+        ) {
+          return false;
+        }
+        onChangeDraftMessage("");
+        return true;
+      });
+      return;
+    }
     const orchestrated = await applyOrchestrateCommand(
       queuedEdit === null ? orchestrate : null,
       draftKey,
@@ -559,34 +656,14 @@ export function useComposerController(input: {
     readResetGeneration,
     blocked: locked || sendBlockedReason !== null,
     onPasteImages: addImages,
-    onSubmit: (followUp) => void handleSend(followUp),
+    onSubmit: (followUp) => {
+      if (canSend) void handleSend(followUp);
+    },
   });
 
-  const [releasedDictationSend, setReleasedDictationSend] = useState<{
-    readonly draftKey: string;
-    readonly followUp?: ActiveTurnComposerAction;
-  } | null>(null);
-  const consumedDictationSend = useRef<object | null>(null);
-  const sendAfterDictation = useEffectEvent((followUp?: ActiveTurnComposerAction) => {
-    if (canSend) void handleSend(followUp);
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends from the render where the voice session has committed the transcript to the draft and released its lock
-  useEffect(() => {
-    if (
-      !releasedDictationSend ||
-      voiceInput.blocksSubmission ||
-      consumedDictationSend.current === releasedDictationSend
-    ) {
-      return;
-    }
-    consumedDictationSend.current = releasedDictationSend;
-    if (releasedDictationSend.draftKey !== draftKey) return;
-    sendAfterDictation(releasedDictationSend.followUp);
-  }, [draftKey, releasedDictationSend, voiceInput.blocksSubmission]);
   const handleDictationSend = (followUp?: ActiveTurnComposerAction) => {
-    if (!canSendAfterDictation || draftKey === null) return;
-    const targetDraftKey = draftKey;
-    voiceInput.queueSend(() => setReleasedDictationSend({ draftKey: targetDraftKey, followUp }));
+    if (!canSendAfterDictation || draftKey === null || nativeImageSubmit.isPending()) return;
+    voiceInput.queueSend(nativeImageSubmit.afterDictation(followUp));
   };
 
   const pasteImages = (uris: ReadonlyArray<string>) => {
@@ -609,6 +686,7 @@ export function useComposerController(input: {
       });
       onChangeDraftMessage(insertion.value);
       composerMenu.onSelectionChange({ start: insertion.cursor, end: insertion.cursor });
+      offerToSecurePastedKeys(paste.value, insertion.value);
     };
     const advertisedMax =
       source.serverConfig?.environment.capabilities.fileAttachments?.maxUploadBytes;
@@ -857,6 +935,10 @@ export function useComposerController(input: {
       return void addingImages(source.attachments.pickMedia(SYSTEM_CAMERA_SOURCE));
     }
     if (actionId === PLUS_ACTION.files) return void source.attachments.pickFiles();
+    if (actionId === PLUS_ACTION.secret) {
+      if (canAddSecret && draftKey !== null) openAddSecret(captureComposerDraftInsertion(draftKey));
+      return;
+    }
     if (actionId === PLUS_ACTION.compact) return thread?.compactBeforeSend?.toggleKeepFullHistory();
     if (actionId === PLUS_ACTION.orchestrate) {
       if (orchestrate !== null) void orchestrate.set(!orchestrate.enabled);
@@ -875,6 +957,7 @@ export function useComposerController(input: {
       attachmentsDisabled: locked || !source.canOperate,
       supportsFiles: source.serverConfig !== null,
       supportsCamera: COMPOSER_SUPPORTS_CAMERA,
+      supportsSecret: canAddSecret,
       mode: botChat ? null : modeMenu,
       orchestrate: orchestrate === null || queuedEdit !== null ? null : orchestrate,
       permissions: botChat ? null : permissions,
@@ -980,8 +1063,19 @@ export function useComposerController(input: {
         alternate && sendPresentation.alternate !== null ? sendPresentation.alternate : undefined,
       ),
     onChangeDraftMessage,
+    onEditorChangeText,
     pasteImages,
     pasteText,
+    addSecret:
+      addingSecret !== null && environmentId !== null && source.threadId !== null
+        ? {
+            environmentId,
+            threadId: source.threadId,
+            takenNames: addingSecret.takenNames,
+            onAdded: insertSecretReference,
+            onClose: () => setAddingSecret(null),
+          }
+        : null,
     addPendingImages: (delta: number) => setPendingImageCount((count) => count + delta),
     attachments: {
       strip: stripAttachments,

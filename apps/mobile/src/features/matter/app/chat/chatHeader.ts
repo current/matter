@@ -5,6 +5,7 @@ import type {
 } from "@react-navigation/native-stack";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
+import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
 import {
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
@@ -32,12 +33,14 @@ import { useSelectedThreadGitState } from "../../../../state/use-selected-thread
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../../state/vcs";
 import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
+import { threadCanArchive } from "../../../home/threadArchive";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { useThreadQueuedCount } from "../../../threads/ThreadQueueControl";
 import {
   useThreadGitMenuDefinition,
   type ThreadGitMenuProps,
 } from "../../../threads/ThreadGitControls";
+import { useCanMoveThreadWorkspace } from "../../../threads/useThreadWorkspace";
 import { jumpToMatterAttention, useMatterAttentionWaiting } from "../../attention/useNextAttention";
 import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
 import { asideModelLabel } from "../aside/asideCopy";
@@ -228,6 +231,13 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   // A bot's chat leads its menu with the bot's own sheets.
   const canRead = useEnvironmentScope(target.environmentId, AuthOrchestrationReadScope);
   const canOperate = useEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope);
+  const canMoveWorkspace =
+    useCanMoveThreadWorkspace(target.environmentId) &&
+    owner === null &&
+    shell !== null &&
+    shell.archivedAt === null &&
+    threadCanChangeProject(shell) &&
+    has("ThreadWorkspace");
   const mainThreadId = owner?.bot.mainThreadId;
   const botParams =
     owner && canRead ? { environmentId: owner.environmentId, botId: owner.bot.id } : null;
@@ -424,6 +434,22 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
             title: gt`Background Work`,
             icon: "gearshape.2",
             onPress: () => classic.navigate("ThreadBackgroundWork", target),
+          },
+        ]
+      : []),
+    ...(canMoveWorkspace && shell !== null
+      ? [
+          {
+            id: "move-workspace",
+            title: gt`Move to project…`,
+            icon: "folder",
+            disabled: !threadCanArchive(shell.runtime),
+            onPress: () =>
+              classic.navigate("ThreadWorkspace", {
+                environmentId: target.environmentId,
+                threadId: target.threadId,
+                mode: "project",
+              }),
           },
         ]
       : []),
