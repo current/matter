@@ -322,11 +322,9 @@ html
   line-height: 24px;
 }
 
-/* ---------- hover-only actions (zero permanent timestamps, zero layout shift) ---------- */
+/* LegendList paint-contains each row. Reserve the full button height even while hidden. */
 
 [data-matter-bot-presentation] [data-matter-assistant-meta] {
-  height: 20px;
-  min-height: 20px;
   margin-top: 2px;
   padding-inline-start: 10px;
   gap: 2px;
@@ -345,12 +343,6 @@ html
 
 /* Keep assistant hover actions hidden at rest (even on AssistantMetaTimelineRow) with zero shift. */
 @media (hover: hover) and (pointer: fine) {
-  /* Hover controls share the gap between turns without changing the timeline's height. */
-  [data-matter-bot-presentation] [data-message-role] [data-matter-assistant-meta],
-  [data-matter-bot-presentation] [data-matter-user-row] > [data-matter-actions-below] {
-    margin-bottom: -12px;
-  }
-
   [data-matter-bot-presentation] [data-matter-assistant-meta] > button,
   [data-matter-bot-presentation] [data-matter-channel-delivery] [data-matter-actions-below] {
     opacity: 0;
@@ -390,11 +382,6 @@ html
     [data-matter-actions-below] {
     opacity: 1;
   }
-}
-
-[data-matter-bot-presentation] [data-matter-user-row] > [data-matter-actions-below] {
-  height: 20px;
-  min-height: 20px;
 }
 
 [data-matter-bot-presentation] [data-matter-user-row] {

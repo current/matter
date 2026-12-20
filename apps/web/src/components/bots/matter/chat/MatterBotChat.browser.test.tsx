@@ -211,7 +211,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(slackRow?.textContent).toContain("on Slack · a direct message");
   });
 
-  it("reveals quiet copy and reply actions on hover with zero layout shift", async () => {
+  it.each(["assistant", "user"])("keeps %s actions clear on hover", async (role) => {
     await page.viewport(1280, 860);
 
     const entries: TimelineEntry[] = [
@@ -233,12 +233,14 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       ),
     ];
 
+    if (role === "user")
+      entries.push(makeMessage("h-4", "user", "Thanks!", "2026-06-19T17:59:45.000Z"));
     const container = document.createElement("div");
-    container.style.cssText = "height: 600px; width: 900px; display: flex; flex-direction: column;";
+    container.style.cssText = "height: 270px; width: 550px; display: flex; flex-direction: column;";
 
     await using screen = await render(
       <div
-        className="flex min-h-0 flex-1 flex-col bg-background"
+        className="relative flex min-h-0 flex-1 flex-col bg-background"
         data-matter-bot-chat=""
         data-matter-bot-presentation=""
       >
@@ -275,12 +277,18 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             anchorMessageId={null}
             onAnchorReady={() => {}}
             onAnchorSizeChanged={() => {}}
-            contentInsetEndAdjustment={0}
+            contentInsetEndAdjustment={64}
             emptyPlaceholderInset={0}
             liveFollowEnabled={true}
             onIsAtEndChange={() => {}}
           />
         </MatterBotChatPresentationCtx>
+        <div
+          data-chat-composer-overlay="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 pt-2"
+        >
+          <div className="pointer-events-auto h-12" data-chat-composer-surface="" />
+        </div>
       </div>,
       { container, router: false },
     );
@@ -301,6 +309,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     )!;
 
     expect(Number.parseFloat(getComputedStyle(metaButton).opacity)).toBe(0);
+    firstBubble.scrollIntoView({ block: "center" });
     const beforeFirst = firstBubble.getBoundingClientRect();
     const beforeSecond = secondBubble.getBoundingClientRect();
 
@@ -309,11 +318,44 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     await expect
       .poll(() => Number.parseFloat(getComputedStyle(metaButton).opacity))
       .toBeGreaterThan(0.9);
+    const midAction = metaButton.getBoundingClientRect();
+    expect(midAction.bottom).toBeLessThanOrEqual(firstRow.getBoundingClientRect().bottom);
     const afterFirst = firstBubble.getBoundingClientRect();
     const afterSecond = secondBubble.getBoundingClientRect();
     expect(Math.abs(afterFirst.top - beforeFirst.top)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(afterSecond.top - beforeSecond.top)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(afterFirst.height - beforeFirst.height)).toBeLessThanOrEqual(0.5);
+
+    const scroll = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
+    scroll.scrollTop = scroll.scrollHeight;
+    const overlay = screen.container.querySelector("[data-chat-composer-overlay]")!;
+    const last = [...screen.container.querySelectorAll<HTMLElement>("[data-message-role]")].at(-1)!;
+    expect(last.dataset.messageRole).toBe(role);
+    await userEvent.hover(last.querySelector<HTMLElement>("[data-thread-find-text]")!);
+    expect(scroll.scrollTop + scroll.clientHeight).toBe(scroll.scrollHeight);
+    const buttons = last.querySelectorAll<HTMLButtonElement>(
+      "[data-matter-assistant-meta] button, [data-matter-actions-below] button",
+    );
+    expect(buttons.length).toBeGreaterThan(0);
+    await expect
+      .poll(() => [...buttons].every((button) => Number(getComputedStyle(button).opacity) === 1))
+      .toBe(true);
+    for (const button of buttons) {
+      const rect = button.getBoundingClientRect();
+      expect(rect.bottom).toBeLessThanOrEqual(overlay.getBoundingClientRect().top);
+      const visible = await new Promise<IntersectionObserverEntry>((resolve) => {
+        const observer = new IntersectionObserver(([entry]) => {
+          observer.disconnect();
+          resolve(entry!);
+        });
+        observer.observe(button);
+      });
+      expect(visible.intersectionRatio).toBe(1);
+      expect(
+        button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 1)),
+      ).toBe(true);
+    }
   });
 
   it("renders a clean Grok-Bot-style live working row directly beneath the last message", async () => {
