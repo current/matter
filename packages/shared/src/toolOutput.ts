@@ -55,7 +55,10 @@ const { id, threadId, version, title, kind } = MatterChatArtifact.fields;
 const artifactRef = Schema.Struct({ id, threadId, version, title, kind });
 const isArtifactRef = Schema.is(artifactRef);
 export const isChatArtifactWrite = (name: string | null | undefined) =>
-  /matter_artifact_(?:create|update)$/.test(name ?? "");
+  isMatterIntegrationTool(name ?? undefined) &&
+  /(?:^|[^a-z0-9])matter_artifact_(?:create|update)(?:\s+(?:complete|completed))?\s*$/i.test(
+    name ?? "",
+  );
 
 interface CompactToolOutput {
   artifact?: typeof artifactRef.Type;
@@ -345,6 +348,7 @@ export function compactT3McpToolOutput(
 ): Record<string, unknown> | undefined {
   if (isChatArtifactWrite(toolName)) {
     const output = compactDynamicToolOutput(value, toolName);
+    if (output?.isError) return { isError: true };
     return output?.artifact ? { artifact: output.artifact } : undefined;
   }
   const resolved = resolveT3McpToolId(toolName);

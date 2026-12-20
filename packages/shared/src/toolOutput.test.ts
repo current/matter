@@ -202,4 +202,7 @@ it("carries only the chat artifact reference through MCP and wire compaction", (
   const result = compactT3McpToolOutput(tool, { artifact: { ...artifact, content: "private" } });
   expect(compactDynamicToolOutput(result, "mcp__t3-code__" + tool)).toEqual({ artifact });
   expect(compactDynamicToolOutput(result, "matter_artifact_read")).toBeUndefined();
+  expect(compactT3McpToolOutput(tool, { isError: true, artifact })).toEqual({ isError: true });
+  expect(compactT3McpToolOutput("mcp__other__" + tool, { artifact })).toBeUndefined();
+  expect(compactDynamicToolOutput({ artifact }, "other." + tool)).toBeUndefined();
 });

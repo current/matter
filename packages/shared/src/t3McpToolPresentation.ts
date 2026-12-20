@@ -547,10 +547,14 @@ function parseT3McpToolName(value: string): string | null {
   for (const tool of Object.keys(T3_MCP_TOOLS)) {
     if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;
   }
-  return longest;
+  if (longest !== null) return longest;
+  const matterSuffix =
+    /_(matter_(?:(?:artifact|bot|room|task)_[a-z0-9_]+|bot_connector_[a-zA-Z0-9_-]+))$/.exec(label);
+  return matterSuffix?.[1] ?? null;
 }
 
-const MATTER_TOOL = /^matter_(?:(?:bot|room|task)_[a-z0-9_]+|bot_connector_[a-zA-Z0-9_-]+)$/;
+const MATTER_TOOL =
+  /^matter_(?:(?:artifact|bot|room|task)_[a-z0-9_]+|bot_connector_[a-zA-Z0-9_-]+)$/;
 
 export function isMatterIntegrationTool(toolName: string | undefined): boolean {
   return toolName !== undefined && MATTER_TOOL.test(resolveT3McpToolName(toolName) ?? "");
