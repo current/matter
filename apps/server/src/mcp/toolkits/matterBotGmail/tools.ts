@@ -2,7 +2,10 @@ import { NonBlankString, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
-import * as Gmail from "../../../matter/bots/gmail/MatterBotGmailService.ts";
+import {
+  AccountRegistry,
+  pendingApproval,
+} from "../../../matter/bots/connectors/accountRegistry.ts";
 import * as Bots from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
@@ -13,7 +16,7 @@ const shared = {
   failureMode: "return" as const,
   dependencies: [
     Cards.MatterBotCardService,
-    Gmail.MatterBotGmailService,
+    AccountRegistry,
     Bots.MatterBotService,
     Threads.ThreadManagementService,
     Invocation.McpInvocationContext,
@@ -61,18 +64,21 @@ export const toolkit = Toolkit.make(
       query: line.check(Schema.isMaxLength(2048)),
       offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
     }),
-    success: Schema.Struct({
-      email: Schema.String,
-      results: Schema.Array(
-        Schema.Struct({
-          threadId: Schema.String,
-          subject: Schema.String,
-          timestamp: Schema.String,
-          isUnread: Schema.Boolean,
-        }),
-      ),
-      nextOffset: Schema.NullOr(Schema.Int),
-    }),
+    success: Schema.Union([
+      pendingApproval,
+      Schema.Struct({
+        email: Schema.String,
+        results: Schema.Array(
+          Schema.Struct({
+            threadId: Schema.String,
+            subject: Schema.String,
+            timestamp: Schema.String,
+            isUnread: Schema.Boolean,
+          }),
+        ),
+        nextOffset: Schema.NullOr(Schema.Int),
+      }),
+    ]),
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
@@ -80,20 +86,23 @@ export const toolkit = Toolkit.make(
     ...shared,
     description: `Read a Gmail thread by account and thread ID. ${untrusted}`,
     parameters: Schema.Struct({ email: address, threadId }),
-    success: Schema.Struct({
-      email: Schema.String,
-      threadId: Schema.String,
-      subject: Schema.String,
-      messages: Schema.Array(
-        Schema.Struct({
-          messageId: Schema.String,
-          from: Schema.String,
-          to: Schema.Array(Schema.String),
-          timestamp: Schema.String,
-          body: Schema.String,
-        }),
-      ),
-    }),
+    success: Schema.Union([
+      pendingApproval,
+      Schema.Struct({
+        email: Schema.String,
+        threadId: Schema.String,
+        subject: Schema.String,
+        messages: Schema.Array(
+          Schema.Struct({
+            messageId: Schema.String,
+            from: Schema.String,
+            to: Schema.Array(Schema.String),
+            timestamp: Schema.String,
+            body: Schema.String,
+          }),
+        ),
+      }),
+    ]),
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
@@ -101,7 +110,7 @@ export const toolkit = Toolkit.make(
     ...shared,
     description: `Save a Gmail draft in the mailbox without sending, only when the user asks for a mailbox draft. To show the user an email to review and send, use matter_bot_gmail_send. ${reply}`,
     parameters: message,
-    success: Schema.Struct({ status: Schema.Literal("draft") }),
+    success: Schema.Union([pendingApproval, Schema.Struct({ status: Schema.Literal("draft") })]),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_gmail_send", {
     ...shared,
@@ -113,6 +122,7 @@ export const toolkit = Toolkit.make(
         "pending",
         "declined",
         "sent",
+        "draft",
         "draft_card",
         "sent_by_rule",
         "send_failed",

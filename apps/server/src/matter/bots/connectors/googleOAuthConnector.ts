@@ -50,7 +50,19 @@ async function request(url: string, init: RequestInit) {
   if (!res.ok) throw bad();
   return (await res.json()) as Args;
 }
-export async function googleCall(token: string, name: string, args: Args) {
+export interface GoogleOptions {
+  readonly offset?: number;
+  readonly attendees?: ReadonlyArray<string>;
+  readonly description?: string;
+  readonly location?: string;
+  readonly reply?: { threadId: string; messageId: string };
+}
+export async function googleCall(
+  token: string,
+  name: string,
+  args: Args,
+  options: GoogleOptions = {},
+) {
   const spec = tools.find((t) => t[0] === name);
   if (!spec || Object.keys(args).length !== spec[2].length) throw bad();
   const get = (k: string) => {
@@ -66,8 +78,38 @@ export async function googleCall(token: string, name: string, args: Args) {
       ...(data ? { body: new Blob([JSON.stringify(data)]).stream(), duplex: "half" as const } : {}),
     });
   const id = (k: string) => encodeURIComponent(get(k));
-  if (name === "gmail_search_messages")
-    return api(gmail + "messages?q=" + id("query") + "&maxResults=50");
+  if (name === "gmail_search_messages") {
+    const url = gmail + "messages?q=" + id("query") + "&maxResults=50";
+    if (options.offset === undefined) return api(url);
+    let skip = options.offset;
+    let page = url;
+    for (let i = 0; i < 10; i++) {
+      const data = await api(page);
+      const messages = decodeMessages(data.messages ?? []);
+      if (skip >= messages.length && typeof data.nextPageToken === "string") {
+        skip -= messages.length;
+        page = url + "&pageToken=" + encodeURIComponent(data.nextPageToken);
+        continue;
+      }
+      const rows: Args[] = [];
+      for (let j = skip; j < messages.length; j += 5) {
+        rows.push(
+          ...(await Promise.all(
+            messages
+              .slice(j, j + 5)
+              .map(({ id }) =>
+                api(gmail + "messages/" + id + "?format=metadata&metadataHeaders=Subject"),
+              ),
+          )),
+        );
+      }
+      return {
+        messages: rows,
+        nextOffset: data.nextPageToken ? options.offset + rows.length : null,
+      };
+    }
+    throw bad();
+  }
   if (name === "gmail_read_thread") return api(gmail + "threads/" + id("threadId"));
   if (name.startsWith("gmail_")) {
     const to = get("to");
@@ -77,12 +119,19 @@ export async function googleCall(token: string, name: string, args: Args) {
       .toString("base64")
       .match(/.{1,76}/g)
       ?.join("\r\n");
+    const reply = options.reply;
+    if (reply && (!/^<[^<>\s]+>$/.test(reply.messageId) || !/^[-\w]+$/.test(reply.threadId)))
+      throw bad();
+    const headers = reply
+      ? `In-Reply-To: ${reply.messageId}\r\nReferences: ${reply.messageId}\r\n`
+      : "";
     const raw = Buffer.from(
-      `To: ${to}\r\nSubject: =?UTF-8?B?${subject}?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${body}`,
+      `${headers}To: ${to}\r\nSubject: =?UTF-8?B?${subject}?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${body}`,
     ).toString("base64url");
+    const message = { raw, ...(reply ? { threadId: reply.threadId } : {}) };
     return name === "gmail_create_draft"
-      ? api(gmail + "drafts", "POST", { message: { raw } })
-      : api(gmail + "messages/send", "POST", { raw });
+      ? api(gmail + "drafts", "POST", { message })
+      : api(gmail + "messages/send", "POST", message);
   }
   if (name === "calendar_list_calendars") return api(base + "calendar/v3/users/me/calendarList");
   const events = base + "calendar/v3/calendars/" + id("calendarId") + "/events";
@@ -92,12 +141,17 @@ export async function googleCall(token: string, name: string, args: Args) {
     );
   const event = {
     summary: get("summary"),
+    ...(options.attendees?.length
+      ? { attendees: options.attendees.map((email) => ({ email })) }
+      : {}),
+    ...(options.description ? { description: options.description } : {}),
+    ...(options.location ? { location: options.location } : {}),
     start: { dateTime: get("start") },
     end: { dateTime: get("end") },
   };
   return name === "calendar_update_event"
     ? api(events + "/" + id("eventId"), "PATCH", event)
-    : api(events, "POST", event);
+    : api(events + (options.attendees?.length ? "?sendUpdates=all" : ""), "POST", event);
 }
 const Token = Schema.Struct({
   access_token: Schema.String,
@@ -106,6 +160,9 @@ const Token = Schema.Struct({
 });
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Token));
 const random = () => NodeCrypto.randomBytes(32).toString("base64url");
+const decodeMessages = Schema.decodeUnknownSync(
+  Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]+$/)) })),
+);
 export const googlePrefix = "Google/";
 export const makeGoogle = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;

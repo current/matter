@@ -149,7 +149,14 @@ export const layer = Layer.unwrap(
           const request = yield* readAction;
           if (!request) return INVALID_REQUEST;
           // A standing permission outlives the click, so it takes the rights that grant access.
-          if ((request.alwaysAllow || request.autoReply) && !scopes.includes(AuthAccessWriteScope))
+          const target =
+            request.action === "confirm" ? yield* cards.get(id ?? "", cardId ?? "") : undefined;
+          if (
+            (request.alwaysAllow ||
+              request.autoReply ||
+              (target?.kind === "confirm" && target.payload.secretAction)) &&
+            !scopes.includes(AuthAccessWriteScope)
+          )
             return json(
               { error: "forbidden", detail: "Only an access manager can save a rule." },
               403,

@@ -5,7 +5,10 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
-import * as Calendar from "../../../matter/bots/calendar/MatterBotCalendarService.ts";
+import {
+  AccountRegistry,
+  pendingApproval,
+} from "../../../matter/bots/connectors/accountRegistry.ts";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Bots from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -15,7 +18,7 @@ const shared = {
   failure: OrchestratorMcpFailure,
   failureMode: "return" as const,
   dependencies: [
-    Calendar.MatterBotCalendarService,
+    AccountRegistry,
     Cards.MatterBotCardService,
     Bots.MatterBotService,
     Threads.ThreadManagementService,
@@ -62,22 +65,25 @@ export const toolkit = Toolkit.make(
       timeZone: Schema.optionalKey(TimeZone),
       calendars: CalendarIds,
     }),
-    success: Schema.Struct({
-      calendars: Calendars,
-      events: Schema.Array(
-        Schema.Struct({
-          calendar: Schema.String,
-          title: Schema.String,
-          start: Schema.String,
-          end: Schema.String,
-          allDay: Schema.Boolean,
-          location: Schema.optionalKey(Schema.String),
-          busy: Schema.Boolean,
-        }),
-      ),
-      unavailable: Unavailable,
-      note: Schema.optionalKey(Schema.String),
-    }),
+    success: Schema.Union([
+      pendingApproval,
+      Schema.Struct({
+        calendars: Calendars,
+        events: Schema.Array(
+          Schema.Struct({
+            calendar: Schema.String,
+            title: Schema.String,
+            start: Schema.String,
+            end: Schema.String,
+            allDay: Schema.Boolean,
+            location: Schema.optionalKey(Schema.String),
+            busy: Schema.Boolean,
+          }),
+        ),
+        unavailable: Unavailable,
+        note: Schema.optionalKey(Schema.String),
+      }),
+    ]),
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
@@ -95,12 +101,15 @@ export const toolkit = Toolkit.make(
       limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 }))),
       calendars: CalendarIds,
     }),
-    success: Schema.Struct({
-      slots: Schema.Array(Schema.Struct({ start: Schema.String, end: Schema.String })),
-      checked: Schema.Array(Schema.String),
-      unavailable: Unavailable,
-      note: Schema.optionalKey(Schema.String),
-    }),
+    success: Schema.Union([
+      pendingApproval,
+      Schema.Struct({
+        slots: Schema.Array(Schema.Struct({ start: Schema.String, end: Schema.String })),
+        checked: Schema.Array(Schema.String),
+        unavailable: Unavailable,
+        note: Schema.optionalKey(Schema.String),
+      }),
+    ]),
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
@@ -125,6 +134,9 @@ export const toolkit = Toolkit.make(
       /** The calendar Add creates the event in; defaults to the only one you may add to. */
       calendar: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
     }),
-    success: Schema.Struct({ matterCard: MatterBotCardRef, note: Schema.String }),
+    success: Schema.Union([
+      Schema.Struct({ matterCard: MatterBotCardRef, note: Schema.String }),
+      Schema.Struct({ status: Schema.Literal("added"), note: Schema.String }),
+    ]),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
 );

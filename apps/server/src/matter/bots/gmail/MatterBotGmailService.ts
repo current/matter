@@ -1,3 +1,4 @@
+import { legacyId, matchesLegacyAccount, legacyBinding } from "../connectors/legacyAccount.ts";
 import {
   type MatterBotGmailDiscovery,
   type MatterBotGmailAccess,
@@ -177,10 +178,7 @@ export const make = Effect.gen(function* () {
                 link_id: string | null;
               }>`SELECT source,link_id FROM matter_gmail_mcp WHERE email=${email}`;
               if (rows[0]) {
-                if (
-                  rows[0].source !== source.source ||
-                  rows[0].link_id !== (profile.linkId ?? null)
-                )
+                if (rows[0].source !== source.source || !matchesLegacyAccount(rows[0], profile))
                   return yield* error("invalid_request");
                 return;
               }
@@ -244,8 +242,7 @@ export const make = Effect.gen(function* () {
       }),
     );
     const result = yield* Effect.tryPromise({
-      try: (signal) =>
-        use(signal, (client) => callGmail(client, request, bound.link_id ?? undefined)),
+      try: (signal) => use(signal, (client) => callGmail(client, request, legacyId(bound))),
       catch: asGmailError,
     }).pipe(
       Effect.timeoutOrElse({
@@ -370,6 +367,8 @@ export const make = Effect.gen(function* () {
     disconnect,
     access,
     accounts,
+    accountKey: (botId: string, email: string) =>
+      binding(email, botId).pipe(Effect.map(legacyBinding)),
     search,
     read,
     draft: compose("draft", "draft"),

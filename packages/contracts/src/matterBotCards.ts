@@ -958,7 +958,14 @@ export const MatterBotCard = Schema.Union([
   card("message_draft", MatterBotMessageDraftPayload),
   card("choice", MatterBotChoicePayload),
   card("form", MatterBotFormPayload),
-  card("confirm", MatterBotConfirmPayload),
+  card(
+    "confirm",
+    Schema.Struct({
+      ...MatterBotConfirmPayload.fields,
+      alwaysLabel: Schema.optionalKey(label(40)),
+      secretAction: Schema.optionalKey(Schema.Literals(["save", "replace", "remove"])),
+    }),
+  ),
   card("event", MatterBotEventPayload),
   card("table", MatterBotTablePayload),
   card("link", MatterBotLinkPayload),
@@ -1065,7 +1072,10 @@ export const MatterBotCardActionRequest = Schema.Struct({
   values: Schema.optionalKey(Schema.Record(Schema.String, FormValue)),
   /** `suggest_time`. */
   note: Schema.optionalKey(text(2000)),
+  /** Submitted only with a host credential request. Never included in a card or receipt. */
+  secret: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(8192))),
   /**
+   * `confirm`: remember this connector permission.
    * `send`: once it has gone out, let the bot send to these recipients without asking. Needs
    * access-management rights; see `matterBotCardRuleOffers`.
    */
@@ -1121,6 +1131,7 @@ export const matterBotCardActions = (
   if (card.kind === "learned" && card.state === "done") return ["undo"];
   if (card.state === "expired")
     return card.kind === "email_draft" || card.kind === "message_draft" ? ["reopen"] : [];
+  if (card.state === "failed" && card.kind === "confirm") return ["dismiss"];
   if (card.state === "failed" && card.kind === "event")
     return card.result?.error?.uncertain === true
       ? ["dismiss"]

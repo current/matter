@@ -2,6 +2,8 @@
 import * as NodeDnsPromises from "node:dns/promises";
 import * as NodeHttps from "node:https";
 import * as NodeNet from "node:net";
+import { openApiSchema, graphqlOperations } from "./apiOperations.ts";
+import { prepareArgs } from "./lazyToolCatalog.ts";
 import { parseDocument } from "yaml";
 import type { MatterBotApiInstall, MatterBotConnectionTool } from "@t3tools/contracts";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
@@ -44,8 +46,22 @@ export function apiInstall(config: MatterBotApiInstall) {
     )
       throw invalid();
   }
-  const operations = new Map<string, { method: string; path: string }>();
-  function add(name: string, method: string, path: string) {
+  const operations = new Map<
+    string,
+    { method: string; path: string; inputSchema: Fields; readOnly: boolean; query?: string }
+  >();
+  function add(
+    name: string,
+    method: string,
+    path: string,
+    inputSchema: Fields = {
+      type: "object",
+      properties: { query: { type: "object" }, body: { type: "object" } },
+      additionalProperties: false,
+    },
+    readOnly = method === "GET",
+    query?: string,
+  ) {
     if (
       !/^[\w.-]{1,150}$/.test(name) ||
       operations.has(name) ||
@@ -54,7 +70,8 @@ export function apiInstall(config: MatterBotApiInstall) {
       path.includes("..")
     )
       throw invalid();
-    operations.set(name, { method, path });
+    if (Buffer.byteLength(JSON.stringify(inputSchema)) > 100000) throw invalid();
+    operations.set(name, { method, path, inputSchema, readOnly, ...(query ? { query } : {}) });
   }
   if (config.format === "openapi") {
     const doc = parseDocument(config.document ?? "", { schema: "core", strict: true });
@@ -68,24 +85,23 @@ export function apiInstall(config: MatterBotApiInstall) {
           typeof id === "string" ? id : method + "_" + path.replace(/\W/g, "_"),
           method.toUpperCase(),
           path,
+          openApiSchema(spec, obj(item), obj(operation)),
         );
       }
     }
-  } else if (config.format === "graphql") add("graphql", "POST", "/");
-  else
+  } else if (config.format === "graphql") {
+    for (const op of graphqlOperations(config.document ?? ""))
+      add(op.name, "POST", "/", op.inputSchema, op.readOnly, op.query);
+  } else
     for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"])
       add("secret_request_" + method.toLowerCase(), method, "/");
   if (!operations.size) throw invalid();
   const tools: MatterBotConnectionTool[] = Array.from(operations, ([name, op]) => ({
     name,
     description: op.method + " " + op.path,
-    readOnly: op.method === "GET",
+    readOnly: op.readOnly,
     mode: "ask",
-    inputSchema: {
-      type: "object",
-      properties: { path: { type: "object" }, query: { type: "object" }, body: { type: "object" } },
-      additionalProperties: false,
-    },
+    inputSchema: op.inputSchema,
   }));
   const server =
     apiPrefix +
@@ -93,7 +109,10 @@ export function apiInstall(config: MatterBotApiInstall) {
     "/" +
     hashToolInput({
       url: url.href,
-      operations: [...operations],
+      operations: Array.from(operations, ([id, { method, path, query }]) => [
+        id,
+        { method, path, ...(query ? { query } : {}) },
+      ]),
       auth: config.auth,
       name: config.name,
     }).slice(0, 16);
@@ -106,8 +125,7 @@ export async function callApi(
   signal: AbortSignal,
 ) {
   const operation = apiInstall(config).operations.get(name);
-  if (!operation || Object.keys(args).some((k) => !["path", "query", "body"].includes(k)))
-    throw invalid();
+  if (!operation || !prepareArgs(operation.inputSchema, args)) throw invalid();
   const url = new URL(config.url);
   const { method, path } = operation;
   if (config.format === "openapi")
@@ -115,12 +133,18 @@ export async function callApi(
       url.pathname.replace(/\/$/, "") +
       path.replace(/\{([^}]+)\}/g, (_, k: string) => {
         const value = obj(args.path)[k];
-        if (typeof value !== "string" || !/^[-\w]+$/.test(value)) throw invalid();
-        return value;
+        if (!["string", "number"].includes(typeof value) || !/^[-\w]+$/.test(String(value)))
+          throw invalid();
+        return String(value);
       });
-  for (const [key, value] of Object.entries(obj(args.query ?? {}))) {
-    if (sensitive.test(key) || key === config.name || typeof value !== "string") throw invalid();
-    url.searchParams.set(key, value);
+  for (const [key, value] of Object.entries(obj(operation.query ? {} : (args.query ?? {})))) {
+    if (
+      sensitive.test(key) ||
+      key === config.name ||
+      !["string", "number", "boolean"].includes(typeof value)
+    )
+      throw invalid();
+    url.searchParams.set(key, String(value));
   }
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const secret = config.credential;
@@ -170,6 +194,12 @@ export async function callApi(
       },
     );
     req.on("error", reject);
-    req.end(method === "GET" ? undefined : JSON.stringify(args.body ?? {}));
+    req.end(
+      method === "GET"
+        ? undefined
+        : JSON.stringify(
+            operation.query ? { query: operation.query, variables: args } : (args.body ?? {}),
+          ),
+    );
   });
 }

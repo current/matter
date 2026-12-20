@@ -1,3 +1,4 @@
+import { Ajv } from "ajv";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 import type { MatterBotConnectionTool } from "@t3tools/contracts";
 
@@ -21,13 +22,41 @@ const schema = (properties: Record<string, Args>, required: string[] = []) => ({
   required,
   additionalProperties: false,
 });
+const fits = (entry: Entry) =>
+  entry.name.length <= 200 && Buffer.byteLength(JSON.stringify(entry.inputSchema ?? {})) <= 100_000;
+const words = (s: string) =>
+  s
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+export function prepareArgs(inputSchema: Args | undefined, args: unknown): Args | undefined {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return;
+  if (!inputSchema) return args as Args;
+  try {
+    if (Buffer.byteLength(JSON.stringify(inputSchema)) > 100_000 || inputSchema.$async) return;
+    const validate = new Ajv({
+      strict: false,
+      ownProperties: true,
+      validateFormats: false,
+      useDefaults: true,
+      logger: false,
+    }).compile(inputSchema);
+    const prepared = structuredClone(args);
+    if (validate(prepared) === true) return prepared as Args;
+  } catch {
+    return;
+  }
+}
 const describe = (e: Entry) => ({
   name: e.id,
-  description: e.server + ": " + (e.description ?? e.name),
+  description: e.server + ": " + (e.description?.slice(0, 20000) ?? e.name),
   inputSchema: { ...e.inputSchema, type: "object" as const },
 });
-export function catalog(entries: Entry[]) {
-  const lazy = entries.length > 20;
+export function catalog(all: Entry[]) {
+  const entries = all.filter(fits);
+  const lazy = all.length > 20;
   const groups = Object.groupBy(entries, (e) => e.server);
   const index = Object.entries(groups)
     .map(([server, tools]) => server + ": " + tools?.map((e) => e.name).join(", "))
@@ -71,15 +100,41 @@ export function catalog(entries: Entry[]) {
         return {
           result: Object.entries(groups).map(([group, list]) => ({ group, count: list?.length })),
         };
-      const words = query.split(/\s+/);
-      const hits = entries.filter(
-        (e) =>
-          (!args.group || args.group === e.server) &&
-          words.every((w) => [e.server, e.name, e.description].join(" ").toLowerCase().includes(w)),
-      );
+      const terms = words(query);
+      const hits = entries
+        .flatMap((entry) => {
+          if (args.group && args.group !== entry.server) return [];
+          const name = words(entry.name),
+            source = words(entry.server);
+          const description = words(entry.description?.slice(0, 2000) ?? "");
+          let score = entry.name.toLowerCase() === query ? 100 : 0;
+          for (const term of terms) {
+            const points = name.includes(term)
+              ? 12
+              : source.includes(term)
+                ? 9
+                : name.some((w) => w.startsWith(term))
+                  ? 6
+                  : source.some((w) => w.includes(term))
+                    ? 4
+                    : description.some((w) => w.includes(term))
+                      ? 1
+                      : 0;
+            if (!points) return [];
+            score += points;
+          }
+          return [{ entry, score }];
+        })
+        .sort(
+          (a, b) =>
+            b.score - a.score ||
+            a.entry.server.localeCompare(b.entry.server) ||
+            a.entry.name.localeCompare(b.entry.name),
+        );
       return {
         result: hits
-          .slice(0, query ? Math.min(10, Math.max(1, Number(args.limit) || 10)) : undefined)
+          .slice(0, query ? Math.min(10, Math.max(1, Number(args.limit) || 10)) : 100)
+          .map(({ entry }) => entry)
           .map(({ id, name, server, description }) => ({
             id,
             name,
@@ -90,11 +145,10 @@ export function catalog(entries: Entry[]) {
     }
     const entry = entries.find((e) => e.id === (lazy ? args.id : name));
     if (!entry) return;
-    if (!lazy) return { entry, args };
-    if (name === load) return { result: describe(entry) };
-    const input = args.arguments;
-    if (name === execute && input && typeof input === "object" && !Array.isArray(input))
-      return { entry, args: input as Args };
+    if (lazy && name === load) return { result: describe(entry) };
+    if (lazy && name !== execute) return;
+    const prepared = prepareArgs(entry.inputSchema, lazy ? args.arguments : args);
+    if (prepared) return { entry, args: prepared };
   }
   return { tools, resolve };
 }

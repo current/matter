@@ -1,3 +1,4 @@
+import * as AccountRegistry from "../matter/bots/connectors/accountRegistry.ts";
 import * as BotConnectors from "./toolkits/matterBotConnectors/handlers.ts";
 import * as ChatArtifacts from "../matter/artifacts/MatterChatArtifacts.ts";
 import { MatterArtifactsToolkit } from "./toolkits/matterArtifacts/tools.ts";
@@ -2084,7 +2085,8 @@ const layerDeferredListing = McpServer.visibility(
     // Untraced: it runs once per tool on every list request.
     return Effect.fnUntraced(function* ({ method, target, headers }: McpServer.MiddlewareOptions) {
       if (method !== "tools/list") return true;
-      if (target.startsWith("matter_bot_connector_")) return true;
+      if (target.startsWith("matter_bot_connector_") || target === "matter_bot_secret_request")
+        return true;
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
       const providerSessionId = Option.getOrUndefined(scope)?.thread?.providerSessionId;
       if (
@@ -2346,6 +2348,7 @@ export const layer = layerMcpTransport(
       ),
     ),
     toolkitRegistration(GmailTools.toolkit, GmailHandlers.layer).pipe(
+      Layer.provide(AccountRegistry.layer),
       Layer.provide(
         McpServer.visibility(
           Effect.gen(function* () {
@@ -2356,6 +2359,7 @@ export const layer = layerMcpTransport(
       ),
     ),
     toolkitRegistration(CalendarTools.toolkit, CalendarHandlers.layer).pipe(
+      Layer.provide(AccountRegistry.layer),
       Layer.provide(
         McpServer.visibility(
           Effect.gen(function* () {

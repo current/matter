@@ -43,6 +43,7 @@ import {
   META_SEPARATOR,
   MetaText,
 } from "./botCardParts";
+import { ConfirmActions } from "./ConfirmActions";
 import { shareCardFile } from "./cardFiles";
 
 type Gt = ReturnType<typeof useGT>;
@@ -444,10 +445,9 @@ export function FormCard({ card, actions, busy, act }: BotCardViewProps<"form">)
 }
 
 /** Asks the user to approve one thing the bot is about to do. */
-export function ConfirmCard({ card, actions, busy, act }: BotCardViewProps<"confirm">) {
+export function ConfirmCard(props: BotCardViewProps<"confirm">) {
   const transcript = useChatTranscript();
-  const { payload } = card;
-  const waiting = busy !== null;
+  const { payload } = props.card;
   return (
     <>
       <SelectableMarkdownText
@@ -464,26 +464,7 @@ export function ConfirmCard({ card, actions, busy, act }: BotCardViewProps<"conf
           ))}
         </View>
       ) : null}
-      <CardButtons
-        buttons={[
-          actions.includes("cancel") && {
-            key: "cancel",
-            title: payload.cancelLabel,
-            disabled: waiting,
-            loading: busy === "cancel",
-            onPress: () => void act({ action: "cancel" }),
-          },
-          actions.includes("confirm") && {
-            key: "confirm",
-            title: payload.confirmLabel,
-            variant: "filled",
-            destructive: payload.tone === "danger",
-            disabled: waiting,
-            loading: busy === "confirm",
-            onPress: () => void act({ action: "confirm" }),
-          },
-        ]}
-      />
+      <ConfirmActions {...props} fieldStyle={styles.field} />
     </>
   );
 }

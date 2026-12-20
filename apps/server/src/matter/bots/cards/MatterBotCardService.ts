@@ -1,3 +1,5 @@
+import { makeGate } from "../connectors/botToolGate.ts";
+import * as Queue from "effect/Queue";
 import {
   dispatchHiddenBotTurn,
   appConnectedPrompt,
@@ -81,6 +83,7 @@ export type CardEffectHandler = (
   input: unknown,
   card: MatterBotCard,
   bot: MatterBot,
+  request: MatterBotCardActionRequest,
 ) => Effect.Effect<string, CardSendFailed>;
 
 export class MatterBotCardError extends Schema.TaggedError<MatterBotCardError>()(
@@ -95,6 +98,7 @@ const storage = (cause: unknown) =>
 
 /** Cards only the host posts, never a bot's tool. */
 export type HostCardContent =
+  | Pick<Extract<MatterBotCard, { kind: "confirm" }>, "kind" | "payload">
   | { readonly kind: "learned"; readonly payload: MatterBotLearnedPayload }
   | { readonly kind: "memory"; readonly payload: MatterBotMemoryPayload };
 
@@ -104,6 +108,7 @@ export interface CardCreateInput {
   readonly content: MatterBotCardContent | HostCardContent;
   readonly title: string | null;
   readonly effect?: CardEffect;
+  readonly expectedRunId?: string;
   /**
    * A card the host posts for a run it names: shown to the user in chat, never a routine's, so
    * it never expires.
@@ -154,25 +159,49 @@ const make = Effect.gen(function* () {
       : Effect.void;
   const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
+  const gate = yield* makeGate;
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_card_outbox(id TEXT PRIMARY KEY,card_id TEXT NOT NULL,revision INTEGER NOT NULL,action TEXT NOT NULL,body TEXT NOT NULL)`;
+  const enqueue = (
+    card: MatterBotCard,
+    action: MatterBotCardActionRequest["action"],
+    summary?: string,
+  ) =>
+    sql`INSERT OR IGNORE INTO matter_bot_card_outbox VALUES(${matterBotCardReceiptId(card.id, card.revision, action)},${card.id},${card.revision},${action},${receiptText(card, action, card.result, summary)})`;
   // A send cut off by a restart may have gone out: it fails as uncertain and is never retried.
   const interrupted = yield* sql<CardRow>`SELECT * FROM matter_bot_cards WHERE state='sending'`;
   for (const row of interrupted) {
     const card = rowToCard(row);
     if (!card) continue;
     const at = yield* now;
+    const outcome = yield* gate.cardOutcome(card.id);
+    const completed = outcome?.state === "completed";
+    const [recorded] = yield* sql<{
+      action: MatterBotCardActionRequest["action"];
+    }>`SELECT action FROM matter_bot_card_actions WHERE card_id=${card.id} AND revision=${card.revision} ORDER BY rowid DESC LIMIT 1`;
+    const action =
+      recorded?.action ??
+      (card.kind === "event" ? "add" : card.kind === "confirm" ? "confirm" : "send");
     const result: MatterBotCardResult = {
-      action: card.kind === "event" ? "add" : "send",
+      action,
       revision: card.revision,
       at,
-      error: {
-        message:
-          card.kind === "event"
-            ? "Matter stopped while adding the event."
-            : "Matter stopped while sending.",
-        uncertain: true,
-      },
+      ...(!completed
+        ? { error: { message: "Matter stopped while processing this request.", uncertain: true } }
+        : {}),
     };
-    yield* sql`UPDATE matter_bot_cards SET state='failed', result_json=${resultJson(result)}, updated_at=${at} WHERE id=${card.id}`;
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* sql`UPDATE matter_bot_cards SET state=${completed ? "done" : "failed"}, result_json=${resultJson(result)}, updated_at=${at} WHERE id=${card.id}`;
+        yield* gate.close(card.id);
+        yield* enqueue(
+          { ...card, result },
+          action,
+          completed
+            ? outcome.result?.slice(0, 4000)
+            : "Interrupted. Check the outcome before retrying.",
+        );
+      }),
+    );
   }
 
   const write = (card: MatterBotCard) =>
@@ -185,12 +214,20 @@ const make = Effect.gen(function* () {
   const settle = Effect.fnUntraced(function* (card: MatterBotCard, bot: MatterBot | undefined) {
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     const expired =
-      card.state === "open" &&
+      (card.state === "open" || card.state === "failed") &&
       ((card.expiresAt !== null && Date.parse(card.expiresAt) <= nowMs) ||
         (bot !== undefined && bot.archivedAt !== null));
     if (!expired) return card;
     const next: MatterBotCard = { ...card, state: "expired", updatedAt: yield* now };
-    yield* write(next);
+    const rows = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const changed =
+          yield* sql`UPDATE matter_bot_cards SET state='expired',updated_at=${next.updatedAt} WHERE id=${card.id} AND state=${card.state} AND revision=${card.revision} RETURNING id`;
+        if (changed.length) yield* gate.expire(card.id);
+        return changed;
+      }),
+    );
+    if (!rows.length) return (yield* read(card.botId, card.id)).card;
     yield* PubSub.publish(changes, next);
     return next;
   });
@@ -229,11 +266,18 @@ const make = Effect.gen(function* () {
       input.hostRunId === undefined
         ? yield* originOf(input.threadId)
         : { runId: input.hostRunId, routine: false };
+    if (input.expectedRunId && runId !== input.expectedRunId)
+      return yield* new MatterBotCardError({ reason: "conflict", message: "Run changed." });
     const expiresAt = routine
       ? DateTime.formatIso(
           DateTime.makeUnsafe(
             Date.parse(at) +
-              (input.effect?.type === "connector" ? 30 * 60 * 1000 : ROUTINE_CARD_TTL_MS),
+              (input.effect ||
+              ["email_draft", "message_draft", "event", "confirm", "connect"].includes(
+                input.content.kind,
+              )
+                ? 30 * 60 * 1000
+                : ROUTINE_CARD_TTL_MS),
           ),
         )
       : null;
@@ -327,6 +371,8 @@ const make = Effect.gen(function* () {
           return yield* conflict(`The card is at revision ${card.revision}; read it again.`);
         if (card.state !== "open")
           return yield* conflict(`The card is ${card.state}; post a new one instead.`);
+        if (card.kind === "confirm" && (card.payload.secretAction || card.payload.alwaysLabel))
+          return yield* conflict("Only the host can change this request.");
         if (card.kind !== input.content.kind)
           return yield* conflict("A card keeps its kind; post a new one instead.");
         if (isDraftCard(card) && !sameTarget(card.payload, input.content.payload))
@@ -349,7 +395,9 @@ const make = Effect.gen(function* () {
           editedBy: "bot",
           updatedAt: yield* now,
         } as MatterBotCard;
-        yield* write(next).pipe(Effect.mapError(storage));
+        yield* sql
+          .withTransaction(write(next).pipe(Effect.andThen(gate.refresh(next))))
+          .pipe(Effect.mapError(storage));
         yield* PubSub.publish(changes, next);
         return next;
       }),
@@ -362,7 +410,8 @@ const make = Effect.gen(function* () {
     action: MatterBotCardActionRequest["action"],
   ) {
     const shell = yield* threads.getThreadShell(card.threadId as ThreadId);
-    if (!shell) return;
+    if (!shell)
+      return yield* new MatterBotCardError({ reason: "not_found", message: "Thread unavailable." });
     const id = matterBotCardReceiptId(card.id, card.revision, action);
     if (card.kind === "connect" && action === "confirm") {
       const name = card.payload.server;
@@ -390,16 +439,64 @@ const make = Effect.gen(function* () {
       creationSource: "server",
     });
   });
-  const tell = (
+  const delivery = yield* KeyedLock.make<string>();
+  const retryDelivery = yield* Queue.sliding<void>(1);
+  const retry = Queue.offer(retryDelivery, undefined);
+  const drain = Effect.gen(function* () {
+    const rows = yield* sql<{
+      id: string;
+      card_id: string;
+      revision: number;
+      action: MatterBotCardActionRequest["action"];
+      body: string;
+      bot_id: string;
+    }>`SELECT o.*,c.bot_id FROM matter_bot_card_outbox o JOIN matter_bot_cards c ON c.id=o.card_id ORDER BY o.rowid`;
+    for (const row of rows)
+      yield* delivery.withLock(
+        row.id,
+        Effect.gen(function* () {
+          if (!(yield* sql`SELECT 1 FROM matter_bot_card_outbox WHERE id=${row.id}`).length) return;
+          const { card } = yield* read(row.bot_id, row.card_id);
+          yield* receipt({ ...card, revision: row.revision }, row.body, row.action);
+          yield* sql`DELETE FROM matter_bot_card_outbox WHERE id=${row.id}`;
+        }).pipe(
+          Effect.catchCause(() =>
+            Effect.logWarning("Card receipt pending", { cardId: row.card_id }).pipe(
+              Effect.andThen(retry),
+            ),
+          ),
+        ),
+      );
+  }).pipe(
+    Effect.catchCause(() =>
+      Effect.logWarning("Could not read card receipts").pipe(Effect.andThen(retry)),
+    ),
+  );
+  yield* drain;
+  yield* Queue.take(retryDelivery).pipe(
+    Effect.andThen(Effect.sleep("30 seconds")),
+    Effect.andThen(drain),
+    Effect.forever,
+    Effect.forkScoped,
+  );
+  const finish = (
     card: MatterBotCard,
     action: MatterBotCardActionRequest["action"],
     summary?: string,
   ) =>
-    receipt(card, receiptText(card, action, card.result, summary), action).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("Could not tell a bot about a card action", { cardId: card.id, cause }),
-      ),
-    );
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          yield* write(card);
+          yield* gate.close(card.id);
+          yield* enqueue(card, action, summary);
+        }),
+      )
+      .pipe(
+        Effect.mapError(storage),
+        Effect.tap(() => PubSub.publish(changes, card)),
+        Effect.tap(() => drain),
+      );
 
   /**
    * The user acts on the revision they see. A repeated `actionId` answers with the card as it
@@ -442,12 +539,33 @@ const make = Effect.gen(function* () {
         const record = sql`INSERT INTO matter_bot_card_actions (action_id, card_id, revision, action, viewer, at)
           VALUES (${request.actionId}, ${card.id}, ${card.revision}, ${request.action}, ${viewer}, ${at})`;
         const base = { action: request.action, revision: card.revision, at };
-        const commit = (next: MatterBotCard) =>
-          sql.withTransaction(Effect.andThen(record, write(next))).pipe(
-            Effect.mapError(storage),
-            Effect.tap(() => PubSub.publish(changes, next)),
-          );
+        const commit = (next: MatterBotCard, notify = false) =>
+          sql
+            .withTransaction(
+              Effect.gen(function* () {
+                yield* record;
+                yield* write(next);
+                if (next.state === "dismissed" || next.state === "done") yield* gate.close(next.id);
+                if (next.state === "open" && effect)
+                  yield* gate.refresh(next, request.action === "reopen");
+                if (notify) yield* enqueue(next, request.action);
+              }),
+            )
+            .pipe(
+              Effect.mapError(storage),
+              Effect.tap(() => PubSub.publish(changes, next)),
+              Effect.tap(() => (notify ? drain : Effect.void)),
+            );
 
+        const connector = effect?.type === "account" || effect?.type === "connector";
+        const runConnector = () => {
+          const handler = effect && effects.get(effect.type);
+          return handler && effect
+            ? handler(effect.input, card, bot, request)
+            : Effect.fail(
+                new CardSendFailed({ message: "Connection unavailable.", uncertain: false }),
+              );
+        };
         switch (request.action) {
           case "edit": {
             if (!isDraftCard(card) || !request.draft)
@@ -508,7 +626,15 @@ const make = Effect.gen(function* () {
               });
             // Recorded as sending before anything leaves, so a crash mid-send reads as uncertain.
             yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
-            const sent = yield* sendDraftCard(card, bot, channels).pipe(Effect.result);
+            const send: Effect.Effect<{ to: SendRecipients; externalId?: string }, CardSendFailed> =
+              connector && card.kind === "email_draft"
+                ? runConnector().pipe(
+                    Effect.as({
+                      to: { channel: "gmail" as const, recipients: card.payload.to },
+                    }),
+                  )
+                : sendDraftCard(card, bot, channels);
+            const sent = yield* Effect.result(send);
             const done = yield* now;
             const savedRules =
               sent._tag === "Success"
@@ -540,9 +666,7 @@ const make = Effect.gen(function* () {
                     },
               updatedAt: done,
             } as MatterBotCard;
-            yield* write(next).pipe(Effect.mapError(storage));
-            yield* PubSub.publish(changes, next);
-            yield* tell(next, "send");
+            yield* finish(next, "send");
             return { outcome: "ok" as const, card: next };
           }
           case "save_draft": {
@@ -551,6 +675,24 @@ const make = Effect.gen(function* () {
                 reason: "refused",
                 message: "Only email saves.",
               });
+            if (connector) {
+              yield* commit({ ...card, state: "sending", updatedAt: at });
+              const ran = yield* runConnector().pipe(Effect.result);
+              const next = {
+                ...card,
+                state: ran._tag === "Success" ? "done" : "failed",
+                result:
+                  ran._tag === "Success"
+                    ? base
+                    : {
+                        ...base,
+                        error: { message: ran.failure.message, uncertain: ran.failure.uncertain },
+                      },
+                updatedAt: yield* now,
+              } as MatterBotCard;
+              yield* finish(next, "save_draft");
+              return { outcome: "ok" as const, card: next };
+            }
             const saved = yield* saveEmailDraft(card, bot, channels).pipe(
               Effect.mapError(
                 (e) => new MatterBotCardError({ reason: "refused", message: e.message }),
@@ -562,8 +704,7 @@ const make = Effect.gen(function* () {
               result: { ...base, ...saved },
               updatedAt: at,
             } as MatterBotCard;
-            yield* commit(next);
-            yield* tell(next, "save_draft");
+            yield* commit(next, true);
             return { outcome: "ok" as const, card: next };
           }
           case "submit": {
@@ -579,8 +720,7 @@ const make = Effect.gen(function* () {
               result: { ...base, ...answer },
               updatedAt: at,
             } as MatterBotCard;
-            yield* commit(next);
-            yield* tell(next, "submit");
+            yield* commit(next, true);
             return { outcome: "ok" as const, card: next };
           }
           case "confirm": {
@@ -592,8 +732,8 @@ const make = Effect.gen(function* () {
                   reason: "refused",
                   message: "This host can't carry out this card.",
                 });
-              yield* record.pipe(Effect.mapError(storage));
-              const ran = yield* handler(effect.input, card, bot).pipe(Effect.result);
+              yield* commit({ ...card, state: "sending", updatedAt: at });
+              const ran = yield* handler(effect.input, card, bot, request).pipe(Effect.result);
               if (ran._tag === "Failure") {
                 const next = {
                   ...card,
@@ -604,21 +744,16 @@ const make = Effect.gen(function* () {
                   },
                   updatedAt: at,
                 } as MatterBotCard;
-                yield* write(next).pipe(Effect.mapError(storage));
-                yield* PubSub.publish(changes, next);
-                yield* tell(next, "confirm", `It failed: ${ran.failure.message}`);
+                yield* finish(next, "confirm", `It failed: ${ran.failure.message}`);
                 return { outcome: "ok" as const, card: next };
               }
               summary = ran.success;
               const next = { ...card, state: "done", result: base, updatedAt: at } as MatterBotCard;
-              yield* write(next).pipe(Effect.mapError(storage));
-              yield* PubSub.publish(changes, next);
-              yield* tell(next, "confirm", summary);
+              yield* finish(next, "confirm", summary);
               return { outcome: "ok" as const, card: next };
             }
             const next = { ...card, state: "done", result: base, updatedAt: at } as MatterBotCard;
-            yield* commit(next);
-            yield* tell(next, "confirm");
+            yield* commit(next, true);
             return { outcome: "ok" as const, card: next };
           }
           case "suggest_time": {
@@ -634,8 +769,7 @@ const make = Effect.gen(function* () {
               result: { ...base, note },
               updatedAt: at,
             } as MatterBotCard;
-            yield* commit(next);
-            yield* tell(next, "suggest_time");
+            yield* commit(next, true);
             return { outcome: "ok" as const, card: next };
           }
           case "keep":
@@ -705,11 +839,13 @@ const make = Effect.gen(function* () {
           }
           case "add": {
             // An event bound to a calendar is created there; without one, Add was an .ics download.
-            const handler = effect?.type === "calendar_add" ? effects.get(effect.type) : undefined;
+            const handler =
+              effect && (effect.type === "calendar_add" || connector)
+                ? effects.get(effect.type)
+                : undefined;
             if (!effect || card.kind !== "event" || !card.payload.calendar) {
               const next = { ...card, state: "done", result: base, updatedAt: at } as MatterBotCard;
-              yield* commit(next);
-              yield* tell(next, "add");
+              yield* commit(next, true);
               return { outcome: "ok" as const, card: next };
             }
             if (!handler)
@@ -719,7 +855,7 @@ const make = Effect.gen(function* () {
               });
             // Recorded first, so a restart mid-add reads as uncertain and never adds twice.
             yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
-            const ran = yield* handler(effect.input, card, bot).pipe(Effect.result);
+            const ran = yield* handler(effect.input, card, bot, request).pipe(Effect.result);
             const done = yield* now;
             const added =
               ran._tag === "Success" ? Option.getOrUndefined(decodeAdded(ran.success)) : undefined;
@@ -741,9 +877,7 @@ const make = Effect.gen(function* () {
                     },
               updatedAt: done,
             } as MatterBotCard;
-            yield* write(next).pipe(Effect.mapError(storage));
-            yield* PubSub.publish(changes, next);
-            yield* tell(next, "add");
+            yield* finish(next, "add");
             return { outcome: "ok" as const, card: next };
           }
           default: {
@@ -754,7 +888,6 @@ const make = Effect.gen(function* () {
               result: base,
               updatedAt: at,
             } as MatterBotCard;
-            yield* commit(next);
             // Dismissing a card that only shows something is not news to the bot.
             const quiet =
               request.action === "dismiss" &&
@@ -763,7 +896,7 @@ const make = Effect.gen(function* () {
               card.kind !== "time_slots" &&
               card.kind !== "event" &&
               !isPickCard(card);
-            if (!quiet) yield* tell(next, request.action);
+            yield* commit(next, !quiet);
             return { outcome: "ok" as const, card: next };
           }
         }
@@ -835,6 +968,8 @@ const make = Effect.gen(function* () {
         const card = yield* get(botId, cardId);
         if (!bot || !bot.enabled || bot.archivedAt) return card;
         if (!isDraftCard(card) || card.state !== "open" || card.origin !== "chat") return card;
+        const { effect } = yield* read(botId, cardId).pipe(Effect.mapError(storage));
+        if (effect?.type === "connector" || effect?.type === "account") return card;
         const allowed: { rules: ReadonlyArray<MatterBotRule> | null } = { rules: null };
         const gate = Effect.fnUntraced(function* (to: SendRecipients) {
           // Read at the moment of sending: a rule revoked since the draft was posted is gone.
@@ -908,8 +1043,13 @@ const make = Effect.gen(function* () {
       yield* lock.withLock(
         stored.id,
         Effect.gen(function* () {
-          const { card } = yield* read(botId, stored.id).pipe(Effect.mapError(storage));
-          if (card.state !== "open") return;
+          const card = yield* get(botId, stored.id);
+          if (
+            card.state !== "open" ||
+            card.kind !== "connect" ||
+            card.payload.server.trim().toLowerCase() !== server
+          )
+            return;
           const at = yield* now;
           const next = {
             ...card,
@@ -917,10 +1057,8 @@ const make = Effect.gen(function* () {
             result: { action: "confirm", revision: card.revision, at },
             updatedAt: at,
           } as MatterBotCard;
-          yield* write(next).pipe(Effect.mapError(storage));
-          yield* PubSub.publish(changes, next);
+          yield* finish(next, "confirm", summary);
           yield* journal(next, "confirm", journalLine(next, "confirm"));
-          yield* tell(next, "confirm", summary);
         }),
       );
     }
@@ -985,6 +1123,7 @@ const make = Effect.gen(function* () {
   });
 
   return {
+    gate: Effect.succeed(gate),
     create,
     revise,
     storeFile,

@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import type * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
-import * as Gmail from "../../../matter/bots/gmail/MatterBotGmailService.ts";
+import { AccountRegistry } from "../../../matter/bots/connectors/accountRegistry.ts";
 import * as Bots from "../../../matter/bots/MatterBotService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
@@ -67,11 +67,21 @@ it.effect(
         offset: 5,
       }).pipe(
         Effect.provide(
-          Layer.mock(Gmail.MatterBotGmailService)({
-            search: (id, input) =>
+          Layer.mock(AccountRegistry)({
+            accounts: () =>
+              Effect.succeed({
+                mailbox: [{ email: page.email, mode: "read" as const }],
+                calendars: [],
+              }),
+            call: (owner, _, input) =>
               Effect.sync(() => {
-                calls.push(id);
-                expect(input).toEqual({ query: "is:read", offset: 5 });
+                calls.push(owner.id);
+                expect(input).toEqual({
+                  op: "gmail_search_messages",
+                  email: page.email,
+                  query: "is:read",
+                  offset: 5,
+                });
                 return page;
               }),
           }),
@@ -98,27 +108,26 @@ it.effect(
 it.effect("posts a Gmail send as a draft card of the exact message and sends nothing", () =>
   Effect.gen(function* () {
     const created: Cards.CardCreateInput[] = [];
-    const mail = Layer.mergeAll(
-      Layer.mock(Gmail.MatterBotGmailService)({
-        accounts: () =>
-          Effect.succeed({
-            accounts: [
-              { email: "work@example.org", mode: "send" as const },
-              { email: "home@example.org", mode: "draft" as const },
-            ],
-          }),
-        draft: () => Effect.die("A send tool must not save a draft"),
-        send: () => Effect.die("A send tool must not send"),
-      }),
-      Layer.mock(Cards.MatterBotCardService)({
-        sendByRule: () => Effect.succeed({ result: null } as never),
-        create: (input) =>
-          Effect.sync(() => {
-            created.push(input);
-            return { id: "mbc_000000000002", kind: "email_draft", revision: 1 } as never;
-          }),
-      }),
-    );
+    const mail = Layer.mock(AccountRegistry)({
+      accounts: () =>
+        Effect.succeed({
+          mailbox: [
+            { email: "work@example.org", mode: "send" as const },
+            { email: "home@example.org", mode: "draft" as const },
+          ],
+          calendars: [],
+        }),
+      call: (bot, threadId, args, card) =>
+        Effect.sync(() => {
+          expect(args.op).toBe("gmail_send_email");
+          if (!card) throw new Error("Missing draft");
+          created.push({ bot, threadId, ...card });
+          return {
+            status: "awaiting_approval",
+            matterCard: { cardId: "mbc_000000000002", kind: "email_draft", revision: 1 },
+          };
+        }),
+    });
     const fields = {
       email: "Work@example.org",
       to: "ada@example.org",

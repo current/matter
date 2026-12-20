@@ -1,45 +1,38 @@
 import { MATTER_BOT_CALENDAR_CONNECT_SERVER, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { CALENDAR_ADD_EFFECT } from "../../../matter/bots/calendar/calendarCardEffect.ts";
+import {
+  AccountRegistry,
+  pendingApproval,
+} from "../../../matter/bots/connectors/accountRegistry.ts";
+import * as Schema from "effect/Schema";
 import { instantIn, isTimeZone } from "../../../matter/bots/calendar/calendarTime.ts";
-import * as Calendar from "../../../matter/bots/calendar/MatterBotCalendarService.ts";
+
 import * as Access from "../../McpToolAccess.ts";
 import * as Cards from "../matterBotCards/handlers.ts";
 import { own } from "../matterBots/handlers.ts";
 import { toolkit } from "./tools.ts";
 
-const failure = ({ reason }: Calendar.MatterBotCalendarError) =>
-  new OrchestratorMcpFailure({
-    code:
-      reason === "forbidden"
-        ? "capability_denied"
-        : reason === "invalid_request" || reason === "not_found"
-          ? "invalid_request"
-          : "provider_unavailable",
-    message:
-      reason === "forbidden"
-        ? "Calendar: this bot can't use that calendar."
-        : reason === "sign_in"
-          ? "Calendar: the calendar's sign-in changed; ask the user to reconnect it."
-          : `Calendar: ${reason}.`,
-  });
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
 const NONE = `No calendar is shared with you. Ask the user to share one: call matter_bot_show with a \`connect\` card, server "${MATTER_BOT_CALENDAR_CONNECT_SERVER}", saying why. You are told when they share it, so say you'll carry on then. Don't guess their schedule.`;
 const DAY = 86_400_000;
 
+const decodeList = Schema.decodeUnknownEffect(toolkit.tools.matter_bot_calendar_list.successSchema);
+const decodeFree = Schema.decodeUnknownEffect(
+  toolkit.tools.matter_bot_calendar_find_free.successSchema,
+);
 const granted = Effect.gen(function* () {
-  const { bot } = yield* own;
-  const calendar = yield* Calendar.MatterBotCalendarService;
-  const accounts = yield* calendar.accounts(bot.id).pipe(Effect.mapError(failure));
-  return { bot, calendar, accounts };
+  const { bot, thread } = yield* own;
+  const registry = yield* AccountRegistry;
+  const { calendars: accounts } = yield* registry.accounts(bot);
+  return { bot, registry, thread, accounts };
 });
 
 export const layer = Access.toLayer(toolkit, {
   matter_bot_calendar_list: Access.readsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot, calendar, accounts } = yield* granted;
+      const { bot, registry, thread, accounts } = yield* granted;
       if (accounts.length === 0) return { calendars: [], events: [], unavailable: [], note: NONE };
       const zone = input.timeZone ?? "UTC";
       if (!isTimeZone(zone)) return yield* invalid("timeZone must be an IANA name.");
@@ -52,41 +45,40 @@ export const layer = Access.toLayer(toolkit, {
           : from + 7 * DAY;
       if (from === undefined || to === undefined)
         return yield* invalid("from and to must be dates or times.");
-      const read = yield* calendar
-        .events(bot.id, { from, to, ...(input.calendars ? { ids: input.calendars } : {}) })
-        .pipe(Effect.mapError(failure));
-      return {
-        calendars: accounts.filter((a) => read.calendars.some((c) => c.id === a.id)),
-        events: read.events.slice(0, 300),
-        unavailable: read.unavailable,
-        ...(read.events.length > 300
-          ? { note: "Only the first 300 events; ask for a shorter range." }
-          : {}),
-      };
+      const value = yield* registry.call(bot, thread.threadId, {
+        op: "calendar_list_events",
+        from,
+        to,
+        ids: input.calendars ?? accounts.map((a) => a.id),
+      });
+      return yield* decodeList(value).pipe(Effect.mapError(() => invalid("Calendar unavailable.")));
     }),
   ),
   matter_bot_calendar_find_free: Access.readsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot, calendar, accounts } = yield* granted;
+      const { bot, registry, thread, accounts } = yield* granted;
       if (accounts.length === 0) return { slots: [], checked: [], unavailable: [], note: NONE };
       if (!isTimeZone(input.timeZone)) return yield* invalid("timeZone must be an IANA name.");
       const from = instantIn(input.from, input.timeZone);
       const to = instantIn(input.to, input.timeZone);
       if (from === undefined || to === undefined)
         return yield* invalid("from and to must be dates or times.");
-      const found = yield* calendar
-        .free(bot.id, {
-          from,
-          to,
-          durationMinutes: input.durationMinutes,
-          timeZone: input.timeZone,
-          dayStart: input.dayStart ?? "09:00",
-          dayEnd: input.dayEnd ?? "17:00",
-          weekdaysOnly: input.weekdaysOnly ?? true,
-          limit: input.limit ?? 6,
-          ...(input.calendars ? { ids: input.calendars } : {}),
-        })
-        .pipe(Effect.mapError(failure));
+      const value = yield* registry.call(bot, thread.threadId, {
+        op: "calendar_find_free",
+        from,
+        to,
+        ids: input.calendars ?? accounts.map((a) => a.id),
+        durationMinutes: input.durationMinutes,
+        timeZone: input.timeZone,
+        dayStart: input.dayStart ?? "09:00",
+        dayEnd: input.dayEnd ?? "17:00",
+        weekdaysOnly: input.weekdaysOnly ?? true,
+        limit: input.limit ?? 6,
+      });
+      const found = yield* decodeFree(value).pipe(
+        Effect.mapError(() => invalid("Calendar unavailable.")),
+      );
+      if ("matterCard" in found) return found;
       return {
         ...found,
         ...(found.unavailable.length
@@ -99,7 +91,7 @@ export const layer = Access.toLayer(toolkit, {
   ),
   matter_bot_calendar_propose: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { accounts } = yield* granted;
+      const { bot, registry, thread, accounts } = yield* granted;
       if (accounts.length === 0)
         return yield* new OrchestratorMcpFailure({ code: "capability_denied", message: NONE });
       if (!isTimeZone(input.timeZone)) return yield* invalid("timeZone must be an IANA name.");
@@ -158,22 +150,37 @@ export const layer = Access.toLayer(toolkit, {
         );
       const event = valid[0];
       if (!event) return yield* invalid("Pass `event`.");
-      const { result } = yield* Cards.post(
-        {
-          kind: "event",
-          payload: {
-            start: event.start,
-            end: event.end,
-            timeZone: input.timeZone,
-            attendees: input.attendees ?? [],
-            ...(input.location ? { location: input.location } : {}),
-            ...(input.description ? { description: input.description } : {}),
-            ...(target ? { calendar: { id: target.id, label: target.label } } : {}),
+      const payload = {
+        ...event,
+        timeZone: input.timeZone,
+        attendees: input.attendees ?? [],
+        ...(input.location ? { location: input.location } : {}),
+        ...(input.description ? { description: input.description } : {}),
+      };
+      if (target) {
+        const value = yield* registry.call(
+          bot,
+          thread.threadId,
+          { op: "calendar_create_event", calendarId: target.id, title: input.title, ...payload },
+          {
+            title: input.title,
+            content: {
+              kind: "event",
+              payload: { ...payload, calendar: { id: target.id, label: target.label } },
+            },
           },
-        },
+        );
+        if (!Schema.is(pendingApproval)(value))
+          return { status: "added" as const, note: "The event was already added." };
+        return {
+          matterCard: value.matterCard,
+          note: "The event awaits Add on the card. End your turn now.",
+        };
+      }
+      const { result } = yield* Cards.post(
+        { kind: "event", payload },
         input.title,
-        `Nothing is on the calendar yet. ${target ? `The user's Add puts it on ${target.label}${input.attendees?.length ? " and invites the guests" : ""}.` : "No calendar lets you add events, so Add downloads an .ics file."} End your turn now; what they do arrives as a message starting [card event].`,
-        target ? { type: CALENDAR_ADD_EFFECT, input: { calendarId: target.id } } : undefined,
+        "No calendar lets you add events, so Add downloads an .ics file.",
       );
       return result;
     }),

@@ -1,3 +1,4 @@
+import { matchesLegacyAccount, legacyBinding } from "../connectors/legacyAccount.ts";
 import {
   MATTER_BOT_CALENDAR_CONNECT_SERVER,
   type MatterBot,
@@ -194,7 +195,7 @@ export const make = Effect.gen(function* () {
           Effect.mapError(storage),
         );
         if (existing) {
-          if (existing.source !== source.source || existing.link_id !== (profile.linkId ?? null))
+          if (existing.source !== source.source || !matchesLegacyAccount(existing, profile))
             return yield* error("invalid_request");
         } else {
           const at = yield* nowIso;
@@ -343,7 +344,7 @@ export const make = Effect.gen(function* () {
     return yield* Effect.tryPromise({
       try: (signal) =>
         use(signal, async (clients) => {
-          const client = clients.find((c) => (c.linkId ?? null) === row.link_id);
+          const client = clients.find((c) => matchesLegacyAccount(row, c));
           if (!client) throw error("sign_in");
           // Each use checks the account is still the one bound, never the first one listed.
           const account = await calendarAccount(client);
@@ -457,6 +458,12 @@ export const make = Effect.gen(function* () {
     disconnect,
     access,
     accounts,
+    accountKey: Effect.fn("MatterBotCalendar.accountKey")(function* (botId: string, id: string) {
+      const { rows } = yield* granted(botId);
+      const row = rows.find((candidate) => candidate.id === id);
+      if (!row) return yield* error("forbidden");
+      return legacyBinding(row);
+    }),
     events,
     free,
     addEvent,

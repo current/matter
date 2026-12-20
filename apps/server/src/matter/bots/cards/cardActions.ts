@@ -507,6 +507,7 @@ export const receiptText = (
           return `Sending failed: ${result.error.message}.${result.error.uncertain ? " It may have gone out; don't send it again." : ""}`;
         return isDraftCard(card) ? `The user sent it ${sentWhere(card)}.${edited}` : "Sent.";
       case "save_draft":
+        if (result?.error) return result.error.message;
         return `The user saved it as a draft in the mailbox instead of sending.${edited}`;
       case "discard":
         return "The user discarded the draft. Nothing was sent.";

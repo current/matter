@@ -181,3 +181,11 @@ describe("toolOutputImages", () => {
     ).toEqual([]);
   });
 });
+
+it("keeps dynamic connector and secret approval references across provider result recovery", () => {
+  const matterCard = { kind: "confirm", cardId: "mbc_123456789abc", revision: 1 };
+  for (const name of ["matter_bot_connector_search-Notes__abc123", "matter_bot_secret_request"]) {
+    const response = { content: [{ type: "text", text: JSON.stringify({ matterCard }) }] };
+    expect(compactT3McpToolOutput(name, response)).toMatchObject({ matterCard });
+  }
+});

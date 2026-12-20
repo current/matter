@@ -550,7 +550,7 @@ function parseT3McpToolName(value: string): string | null {
   return longest;
 }
 
-const MATTER_TOOL = /^matter_(?:bot|room|task)_[a-z0-9_]+$/;
+const MATTER_TOOL = /^matter_(?:(?:bot|room|task)_[a-z0-9_]+|bot_connector_[a-zA-Z0-9_-]+)$/;
 
 export function isMatterIntegrationTool(toolName: string | undefined): boolean {
   return toolName !== undefined && MATTER_TOOL.test(resolveT3McpToolName(toolName) ?? "");

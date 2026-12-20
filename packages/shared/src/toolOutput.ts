@@ -17,7 +17,7 @@ import {
   readMcpAppReference,
   type McpAppReference,
 } from "./mcpApp.ts";
-import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
+import { isMatterIntegrationTool, resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
 const HOME_WIDGET_SET_TOOL_NAME = "t3_widget_set";
@@ -331,7 +331,11 @@ export function compactT3McpToolOutput(
   value: unknown,
 ): Record<string, unknown> | undefined {
   const resolved = resolveT3McpToolId(toolName);
-  if (resolved === null) return undefined;
+  if (resolved === null) {
+    if (!isMatterIntegrationTool(toolName ?? undefined)) return undefined;
+    const card = compactDynamicToolOutput(value);
+    return card?.matterCard ? { ...card } : undefined;
+  }
   const compact = compactDynamicToolOutput(value, resolved);
   if (resolved === "preview_recording_stop" && !compact?.isError) {
     const recordingId = previewRecordingIdFromToolItem({ toolName: resolved, output: value });

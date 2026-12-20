@@ -1,3 +1,13 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ServerConfig } from "../../../config.ts";
+import * as Layer from "effect/Layer";
+
+import {
+  MatterBotConnections,
+  layer as connectionLayer,
+} from "../connections/MatterBotConnections.ts";
+import { makeSecrets } from "./secretRequest.ts";
+import { buildSchema, introspectionFromSchema } from "graphql";
 import { apiInstall, callApi } from "./httpApiConnector.ts";
 import { assert, it, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -34,28 +44,86 @@ it("switches at 21 and resolves only an exact account inside the current grant",
 });
 it("blocks missing and off tools, distinguishes vetted reads, and asks after external content", () => {
   const [search, , draft, send] = googleTools({ service: "gmail", access: "write" });
-  assert.equal(decision(undefined, false), "deny");
-  assert.equal(decision({ ...search!, mode: "off" }, false), "deny");
-  assert.equal(decision(search, false), "read");
-  assert.equal(decision(draft, false), "ask");
-  assert.equal(decision(send, false), "ask");
-  assert.equal(decision({ ...search!, name: "search_and_delete" }, false), "ask");
-  assert.equal(decision({ ...send!, mode: "allow" }, true), "ask");
-  assert.equal(decision({ ...send!, mode: "allow" }, false), "write");
+  assert.equal(decision(undefined, { tainted: false }), "deny");
+  assert.equal(decision({ ...search!, mode: "off" }, { tainted: false }), "deny");
+  assert.equal(decision(search, { tainted: false }), "read");
+  assert.equal(decision(draft, { tainted: false }), "ask");
+  assert.equal(decision(send, { tainted: false }), "ask");
+  assert.equal(decision({ ...search!, name: "search_and_delete" }, { tainted: false }), "ask");
+  assert.equal(decision({ ...send!, mode: "allow" }, { tainted: true }), "ask");
+  assert.equal(decision({ ...send!, mode: "allow" }, { tainted: false }), "write");
   assert.equal(googleTools({ service: "calendar", access: "read" }).length, 2);
 });
-it.effect("claims a write once across concurrent retries and reordered inputs", () =>
-  Effect.gen(function* () {
-    const gate = yield* makeGate;
-    const claims = yield* Effect.all(
-      [gate.claim("run", "send", { a: 1, b: 2 }), gate.claim("run", "send", { b: 2, a: 1 })],
-      { concurrency: "unbounded" },
-    );
-    assert.equal(claims.filter(Boolean).length, 1);
-    yield* gate.taint("run");
-    assert.isTrue(yield* gate.tainted("run"));
-    assert.isFalse(yield* gate.tainted("another"));
-  }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+it.effect(
+  "replays one durable occurrence, preserves intentional repeats and recovers interrupted calls",
+  () =>
+    Effect.gen(function* () {
+      const gate = yield* makeGate;
+      const entry = scopeTool("mail", { name: "send", readOnly: false, mode: "allow" });
+      const call = {
+        bot: "bot",
+        run: "run",
+        entry,
+        args: { a: 1, b: 2 },
+        binding: "v1",
+        outside: false,
+      };
+      const key = gate.occurrence("thread", "a", "run", entry.id, call.args);
+      const second = gate.occurrence("thread", "a", "run", entry.id, { b: 2, a: 1 });
+      assert.notEqual(key, second);
+      assert.equal(gate.occurrence("thread", "retry", "run", entry.id, { b: 2, a: 1 }), key);
+      let sends = 0;
+      const invoke = Effect.sync(() => ({ sent: ++sends }));
+      const never = () => Effect.die("Unexpected approval");
+      assert.deepEqual(yield* gate.execute(call, key, invoke, never), { sent: 1 });
+      assert.deepEqual(yield* gate.execute(call, key, invoke, never), { sent: 1 });
+      assert.equal(sends, 1);
+      const claims = yield* Effect.all([gate.reserve(second, false), gate.reserve(second, false)], {
+        concurrency: "unbounded",
+      });
+      assert.equal(claims.filter(Boolean).length, 1);
+      const restarted = yield* makeGate;
+      assert.equal((yield* restarted.lookup(second))?.state, "uncertain");
+      assert.isTrue(yield* Effect.isFailure(restarted.execute(call, second, invoke, never)));
+      assert.deepEqual(yield* restarted.execute(call, key, invoke, never), { sent: 1 });
+      assert.equal(sends, 1);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+);
+it.effect(
+  "reuses the approval, scopes a persistent grant, and taints approved results like direct results",
+  () =>
+    Effect.gen(function* () {
+      const gate = yield* makeGate;
+      const entry = scopeTool("mail", { name: "search", mode: "allow", readOnly: true });
+      const call = {
+        bot: "bot",
+        entry,
+        run: "run",
+        args: { url: "https://example.org/info" },
+        binding: "v1",
+        outside: true,
+      };
+      const invoke = Effect.succeed({ content: ["outside"] });
+      const never = () => Effect.die("Duplicate approval");
+      const card = yield* gate.execute(call, "key", invoke, () =>
+        Effect.succeed({ id: "c", kind: "confirm", revision: 1 } as never),
+      );
+      assert.deepEqual(yield* gate.execute(call, "key", invoke, never), card);
+      assert.isFalse(yield* gate.tainted(call.run));
+      yield* gate.execute(call, "key", invoke, never, { cardId: "c", always: true });
+      assert.isTrue(yield* gate.tainted(call.run));
+      assert.equal((yield* gate.policy({ ...call, run: "other" })).action, "read");
+      assert.equal(
+        (yield* gate.policy({ ...call, run: "other", args: { url: "https://else.org" } })).action,
+        "ask",
+      );
+      assert.equal(
+        (yield* gate.policy({ ...call, entry: { ...entry, server: "calendar" } })).action,
+        "ask",
+      );
+      yield* gate.saveRule("bot", "mail", "", "", "", "deny");
+      assert.equal((yield* gate.policy(call, true)).action, "deny");
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );
 it.effect("binds PKCE to a bot, encrypts grants, refreshes once, and disconnects", () =>
   Effect.gen(function* () {
@@ -171,3 +239,173 @@ it("imports bounded JSON/YAML operations and rejects unsafe destinations and que
     ),
   ).rejects.toThrow();
 });
+
+it("prepares identical bounded schemas on either side of the lazy threshold and ranks names over descriptions", () => {
+  const tool = scopeTool("inbox", {
+    name: "list_threads",
+    mode: "allow",
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: { count: { type: "integer", default: 5 } },
+      additionalProperties: false,
+    },
+  });
+  const rest = Array.from({ length: 20 }, (_, i) =>
+    scopeTool("other", {
+      name: "get_" + i,
+      description: "list threads",
+      mode: "allow",
+      readOnly: true,
+    }),
+  );
+  const lazy = catalog([...rest, tool]),
+    direct = catalog([tool]);
+  const call = (args: Record<string, unknown>) =>
+    lazy.resolve(prefix + "execute_tool", { id: tool.id, arguments: args });
+  assert.deepEqual(call({}), direct.resolve(tool.id, {}));
+  assert.deepEqual(call({}), { entry: tool, args: { count: 5 } });
+  for (const args of [{ count: "x" }, { extra: 1 }]) {
+    assert.isUndefined(call(args));
+    assert.isUndefined(direct.resolve(tool.id, args));
+  }
+  assert.deepEqual(lazy.resolve(prefix + "search_tools", { query: "list threads", limit: 1 }), {
+    result: [{ id: tool.id, name: tool.name, group: "inbox", description: undefined }],
+  });
+  assert.isEmpty(catalog([{ ...tool, inputSchema: { description: "x".repeat(100001) } }]).tools);
+});
+it("derives typed OpenAPI path/query/body schemas and fixed GraphQL operations from SDL and introspection", () => {
+  const config = { url: "https://example.org/api", auth: "none" } as const;
+  const open = apiInstall({
+    ...config,
+    format: "openapi",
+    document: JSON.stringify({
+      paths: {
+        "/notes/{id}": {
+          parameters: [{ in: "path", name: "id", schema: { type: "integer" } }],
+          post: {
+            operationId: "edit",
+            parameters: [{ in: "query", name: "notify", schema: { type: "boolean" } }],
+            requestBody: {
+              required: true,
+              content: { "application/json": { schema: { $ref: "#/components/schemas/Note" } } },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Note: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+        },
+      },
+    }),
+  });
+  const tool = scopeTool(open.server, open.tools[0]!);
+  assert.isDefined(
+    catalog([tool]).resolve(tool.id, {
+      path: { id: 1 },
+      query: { notify: true },
+      body: { text: "hello" },
+    }),
+  );
+  assert.isUndefined(catalog([tool]).resolve(tool.id, { path: { id: "wrong" }, body: {} }));
+  const sdl =
+    "input Note { text: String! } type Query { note(id: ID!): String } type Mutation { edit(note: Note!): Boolean! }";
+  for (const document of [
+    sdl,
+    JSON.stringify({ data: introspectionFromSchema(buildSchema(sdl)) }),
+  ]) {
+    const api = apiInstall({ ...config, format: "graphql", document });
+    assert.deepEqual(
+      api.tools.map((t) => [t.name, t.readOnly]),
+      [
+        ["query_note", true],
+        ["mutation_edit", false],
+      ],
+    );
+    const edit = scopeTool(api.server, api.tools[1]!);
+    assert.isDefined(catalog([edit]).resolve(edit.id, { note: { text: "hello" } }));
+    assert.isUndefined(catalog([edit]).resolve(edit.id, { note: { text: false } }));
+    assert.include(api.operations.get(edit.name)?.query, "edit(note:$note)");
+  }
+});
+
+it.effect(
+  "keeps API credentials out of grants and replaces and removes the encrypted value",
+  () => {
+    const files = new Map<string, Uint8Array>();
+
+    const put = (name: string, data: Uint8Array) => Effect.sync(() => void files.set(name, data));
+    return Effect.gen(function* () {
+      const service = yield* makeSecrets;
+      const connections = yield* MatterBotConnections;
+      const input = { destination: "https://example.org/v1", action: "save" } as const;
+      const { server } = yield* service.resolve("bot", input);
+      assert.isTrue(yield* Effect.isFailure(service.apply("bot", input)));
+      yield* service.apply("bot", input, "private-value");
+      assert.notInclude(Buffer.concat([...files.values()]).toString(), "private-value");
+      expect(yield* connections.list("bot")).not.toContainEqual(
+        expect.objectContaining({ credential: "private-value" }),
+      );
+      assert.isTrue(yield* Effect.isFailure(service.apply("bot", input, "again")));
+      const replacement = { destination: server, action: "replace" } as const;
+      assert.isTrue(yield* Effect.isFailure(service.apply("other", replacement, "other-value")));
+      const current = yield* service.resolve("bot", replacement);
+      yield* service.apply("bot", replacement, "new-value", current.revision);
+      assert.isTrue(
+        yield* Effect.isFailure(service.apply("bot", replacement, "stale-value", current.revision)),
+      );
+      expect((yield* service.resolve("bot", replacement)).config).toMatchObject({
+        credential: "new-value",
+      });
+      yield* service.apply("bot", { destination: server, action: "remove" });
+      assert.isEmpty([...files]);
+      assert.isEmpty(yield* connections.list("bot"));
+    }).pipe(
+      Effect.provide(
+        connectionLayer.pipe(
+          Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+          Layer.provide(ServerConfig.layerTest(".", { prefix: "connector-test-" })),
+          Layer.provide(NodeServices.layer),
+        ),
+      ),
+      Effect.provideService(ServerSecretStore, {
+        get: (key) => Effect.succeed(Option.fromUndefinedOr(files.get(key))),
+        set: put,
+        create: put,
+        getOrCreateRandom: () => Effect.succeed(new Uint8Array(32)),
+        remove: (key) => Effect.sync(() => void files.delete(key)),
+      }),
+    );
+  },
+);
+
+it.effect(
+  "replays only live approvals and treats an explicit provider error as a failed effect",
+  () =>
+    Effect.gen(function* () {
+      const gate = yield* makeGate;
+      const entry = scopeTool("notes", { name: "post_note", mode: "ask", readOnly: false });
+      const call = { bot: "bot", run: "r", args: {}, outside: false, binding: "1", entry };
+      const draft = { id: "d", kind: "email_draft", revision: 1 } as const;
+      const ask = () => Effect.succeed(draft as never);
+      const invoke = Effect.succeed({ isError: false, content: [] });
+      yield* gate.execute(call, "key", invoke, ask);
+      yield* gate.expire(draft.id);
+      expect(yield* Effect.isFailure(gate.execute(call, "key", invoke, ask))).toBe(true);
+      yield* gate.refresh({ ...draft, revision: 2 } as never, true);
+      expect(yield* gate.execute(call, "key", invoke, ask)).toMatchObject({
+        matterCard: { revision: 2 },
+      });
+      yield* gate.execute(call, "key", invoke, ask, { cardId: draft.id, always: false });
+      expect(yield* gate.tainted("r")).toBe(false);
+      const failure = Effect.succeed({ isError: true, content: ["problem"] });
+      expect(
+        yield* Effect.isFailure(
+          gate.execute({ ...call, entry: { ...entry, mode: "allow" } }, "error", failure, ask),
+        ),
+      ).toBe(true);
+      expect((yield* gate.lookup("error"))?.state).toBe("failed");
+      expect(yield* gate.tainted("r")).toBe(true);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+);

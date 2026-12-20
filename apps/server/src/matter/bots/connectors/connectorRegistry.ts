@@ -11,7 +11,12 @@ import { McpClientOAuth } from "../../../mcp/McpClientOAuth.ts";
 import { parseCredentialDestination } from "../../../mcp/mcpUpstreamDestination.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
 import { resolveTransport, withConnectorSession } from "../connections/probeMcpTools.ts";
-import { googleCall, googlePrefix, GoogleConnector } from "./googleOAuthConnector.ts";
+import {
+  type GoogleOptions,
+  googleCall,
+  googlePrefix,
+  GoogleConnector,
+} from "./googleOAuthConnector.ts";
 import { catalog, scopeTool, type Entry } from "./lazyToolCatalog.ts";
 
 import { MatterBotError } from "../MatterBotStore.ts";
@@ -41,18 +46,21 @@ export const makeRegistry = Effect.gen(function* () {
     const binding = (entry: Entry) =>
       hashToolInput({
         server: entry.server,
+        revision: grants.find((g) => g.server === entry.server)?.updatedAt,
+        tool: entry.name,
         transport: servers[entry.server]?.transport,
         schema: entry.inputSchema,
       });
     const execute = Effect.fn("BotConnectorRegistry.execute")(function* (
       entry: Entry,
       args: Record<string, unknown>,
+      options?: GoogleOptions,
     ) {
       const { server, name } = entry;
       if (server.startsWith(googlePrefix)) {
         const token = yield* google.access(bot.id, server);
         return yield* Effect.tryPromise({
-          try: () => googleCall(token, name, args),
+          try: () => googleCall(token, name, args, options),
           catch: failed,
         });
       }

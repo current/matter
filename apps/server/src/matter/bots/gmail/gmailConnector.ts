@@ -1,3 +1,8 @@
+import {
+  legacySelector,
+  legacyAccountIds,
+  withLegacyAccount,
+} from "../connectors/legacyAccount.ts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -44,13 +49,6 @@ function address(value: unknown, reason: "sign_in" | "invalid_request" = "sign_i
   return email;
 }
 
-function links(field: unknown) {
-  const ids = object(field).enum;
-  if (ids === undefined) return undefined;
-  if (!Array.isArray(ids) || !ids.every(Predicate.isString) || new Set(ids).size !== ids.length)
-    fail("sign_in");
-  return new Map(ids.map((id) => [id, undefined]));
-}
 function describe(tool: GmailMcpClient["tools"][number]) {
   const schema = tool.inputSchema;
   if (!Predicate.isObject(schema)) fail();
@@ -62,7 +60,7 @@ function describe(tool: GmailMcpClient["tools"][number]) {
     props,
     required,
     readOnly: object(tool.annotations).readOnlyHint,
-    links: links(props.link_id),
+    links: legacyAccountIds(props),
   };
 }
 type Tool = ReturnType<typeof describe>;
@@ -90,8 +88,8 @@ function connector(client: GmailMcpClient) {
   };
 }
 
-function supports(tool: Tool, linkId: string | undefined, email?: string) {
-  if (Object.hasOwn(tool.props, "link_id") !== (linkId !== undefined)) return false;
+function supports(tool: Tool, linkId: string | undefined, _email?: string) {
+  if (Object.hasOwn(tool.props, legacySelector) !== (linkId !== undefined)) return false;
   if (
     ["account", "accountId", "account_id", "linkId", "user_id", "userId"].some(
       (key) => key in tool.props,
@@ -99,8 +97,7 @@ function supports(tool: Tool, linkId: string | undefined, email?: string) {
   )
     return false;
   if (linkId === undefined || !tool.links) return true;
-  const expected = tool.links.get(linkId);
-  return tool.links.has(linkId) && (!email || !expected || email === expected);
+  return tool.links.has(linkId);
 }
 
 function field(tool: Tool, ...names: string[]) {
@@ -129,7 +126,7 @@ async function invoke(
   args: Fields,
   send = false,
 ) {
-  if (linkId !== undefined) args.link_id = linkId;
+  args = withLegacyAccount(args, linkId);
   if (tool.required.some((name) => !Object.hasOwn(args, name))) fail();
   try {
     return result(await client.call(tool.name, args));
@@ -183,7 +180,7 @@ function composeField(tool: Tool) {
   const type = object(props[body]).type;
   if (type !== undefined && type !== (body === "payload" ? "object" : "string")) return;
   const names = [
-    "link_id",
+    legacySelector,
     "to",
     "subject",
     body,
@@ -199,7 +196,7 @@ export async function discoverGmail(client: GmailClient): Promise<ReadonlyArray<
   if (!tools) return [];
   const { profile, search, read, draft, send } = tools;
   if (!search || !read || !queryField(search) || !threadField(read)) fail();
-  const ids = "link_id" in profile.props ? profile.links?.keys() : [undefined];
+  const ids = legacySelector in profile.props ? profile.links?.keys() : [undefined];
   if (!ids) fail("sign_in");
   const accounts: Account[] = [];
   for (const linkId of ids) {
@@ -381,6 +378,9 @@ async function readThread(call: CheckedCall, tool: Tool, threadId: string, reply
   const limit = field(tool, "max_messages", "maxMessages");
   const id = rawThreadId(threadId);
   const data = await call(tool, { [key]: id, ...(limit ? { [limit]: MAX_MESSAGES } : {}) });
+  return parseThread(data, id, reply);
+}
+function parseThread(data: Fields, id: string, reply: boolean) {
   const rows = records(data.messages);
   if (!rows.length) fail(reply ? "invalid_request" : "not_found");
   const thread = data.id ?? data.thread_id ?? data.threadId;
@@ -469,22 +469,7 @@ export async function callGmail(
   if (op === "read") {
     const { threadId } = request;
     const { messages, subject } = await readThread(call, tool, threadId, false);
-    return {
-      email,
-      threadId,
-      subject,
-      messages: messages.map(({ messageId, from, to, timestamp, row }) => ({
-        messageId,
-        from,
-        to,
-        timestamp,
-        body: (
-          string(row.body ?? row.text) ||
-          bodyOf(object(row.payload)) ||
-          string(row.snippet)
-        ).slice(0, MAX_BODY),
-      })),
-    };
+    return threadResult(email, threadId, messages, subject);
   }
 
   const args = composeArgs(tool, request);
@@ -524,4 +509,50 @@ export async function callGmail(
     // A malformed receipt can still follow a successful send.
   }
   fail("delivery_unknown");
+}
+
+function threadResult(
+  email: string,
+  threadId: string,
+  messages: ReturnType<typeof message>[],
+  subject: string,
+) {
+  return {
+    email,
+    threadId,
+    subject,
+    messages: messages.map(({ messageId, from, to, timestamp, row }) => ({
+      messageId,
+      from,
+      to,
+      timestamp,
+      body: (
+        string(row.body ?? row.text) ||
+        bodyOf(object(row.payload)) ||
+        string(row.snippet)
+      ).slice(0, MAX_BODY),
+    })),
+  };
+}
+export function googleThread(response: Fields, email: string, threadId: string) {
+  const { messages, subject } = parseThread(response, rawThreadId(threadId), false);
+  return threadResult(email, threadId, messages, subject);
+}
+export function googleReply(response: Fields, input: GmailMessage) {
+  const threadId = rawThreadId(input.replyToThreadId);
+  const { parent, subject } = parseThread(response, threadId, true);
+  if (
+    !parent ||
+    parent.from !== input.to.toLowerCase() ||
+    subjectOf(subject) !== subjectOf(input.subject)
+  )
+    fail("invalid_request");
+  return { threadId, messageId: headersOf(parent.row)("message-id") };
+}
+export function googlePage(response: Fields, email: string) {
+  return {
+    email,
+    results: records(response.messages).map((row) => summary(row, headersOf(row)("subject"))),
+    nextOffset: response.nextOffset,
+  };
 }

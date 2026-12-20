@@ -1,3 +1,9 @@
+import * as Schema from "effect/Schema";
+import { makeAccounts, pendingApproval } from "../connectors/accountRegistry.ts";
+import { googleTools } from "../connectors/googleOAuthConnector.ts";
+import { scopeTool, catalog } from "../connectors/lazyToolCatalog.ts";
+import { MatterBotGmailService } from "../gmail/MatterBotGmailService.ts";
+import { MatterBotCalendarService } from "../calendar/MatterBotCalendarService.ts";
 import { expect, it } from "@effect/vitest";
 import {
   matterBotCardActions,
@@ -44,6 +50,7 @@ const bot = {
 
 const harness = (options: {
   routine?: boolean;
+  offline?: () => boolean;
   post?: () => Effect.Effect<unknown, MatterBotSlackError>;
   participants?: string[];
 }) => {
@@ -82,6 +89,7 @@ const harness = (options: {
             } as never),
           sendToThread: (input) =>
             Effect.sync(() => {
+              if (options.offline?.()) throw new Error("offline");
               receipts.push({
                 messageId: input.messageId,
                 text: input.text,
@@ -593,3 +601,184 @@ it.effect("resumes only the matching connect card with one hidden follow-up", ()
     expect((yield* cards.get(botId, card.id)).state).toBe("done");
   }).pipe(Effect.provide(h.layer));
 });
+
+it.effect(
+  "expires an unattended connect and approval at settlement and retries undelivered continuations",
+  () => {
+    let offline = true;
+    const h = harness({ routine: true, offline: () => offline });
+    return Effect.gen(function* () {
+      const cards = yield* Cards.MatterBotCardService;
+      const sql = yield* SqlClient.SqlClient;
+      const connect = yield* cards.create({
+        bot,
+        threadId,
+        title: null,
+        content: { kind: "connect", payload: { server: "mail", reason: "read" } },
+      });
+      const confirm = yield* cards.create({
+        bot,
+        threadId,
+        title: null,
+        content: {
+          kind: "confirm",
+          payload: {
+            body: "approve",
+            tone: "danger",
+            confirmLabel: "Allow once",
+            cancelLabel: "Deny",
+            alwaysLabel: "Always allow",
+          },
+        },
+        effect: { type: "connector", input: {} },
+      });
+      const mail = yield* cards.create({ bot, threadId, title: null, content: draft });
+      yield* cards.act(botId, mail.id, request("discard", 1), "viewer");
+      expect(yield* sql`SELECT id FROM matter_bot_card_outbox`).toHaveLength(1);
+      offline = false;
+      yield* TestClock.adjust("30 seconds");
+      expect(h.receipts).toHaveLength(1);
+      expect(yield* sql`SELECT id FROM matter_bot_card_outbox`).toHaveLength(0);
+      yield* TestClock.adjust("30 minutes");
+      yield* cards.settleConnect(botId, "mail", "connected");
+      expect((yield* cards.get(botId, connect.id)).state).toBe("expired");
+      expect(
+        yield* Effect.isFailure(cards.act(botId, confirm.id, request("confirm", 1), "viewer")),
+      ).toBe(true);
+      expect(h.receipts).toHaveLength(1);
+    }).pipe(Effect.provide(h.layer));
+  },
+);
+const decodeApproval = Schema.decodeUnknownEffect(pendingApproval);
+
+it.effect(
+  "routes OAuth mail and calendar calls through one gate, executing only the approved revision",
+  () => {
+    const h = harness({});
+    const email = "work@example.org";
+    const entries = (["gmail", "calendar"] as const).flatMap((service) =>
+      googleTools({ service, access: "write" }).map((tool) =>
+        scopeTool("Google/" + service + "/" + email + "/1", tool),
+      ),
+    );
+    const calls: string[] = [];
+    const runId = RunId.make("run-1");
+    let attempt = "first";
+    return Effect.gen(function* () {
+      const cards = yield* Cards.MatterBotCardService;
+      const accounts = yield* makeAccounts(() =>
+        Effect.succeed({
+          ...catalog(entries),
+          entries,
+          binding: (entry) => entry.id,
+          execute: (entry, args) =>
+            Effect.sync(() => {
+              calls.push(entry.name);
+              if (entry.name === "gmail_search_messages")
+                return {
+                  messages: [
+                    { threadId: "a", internalDate: "1000", labelIds: [], payload: { headers: [] } },
+                  ],
+                  nextOffset: null,
+                };
+              if (entry.name === "calendar_list_events") return { items: [] };
+              if (entry.name === "gmail_send_email") expect(args.text).toBe("Edited");
+              return { id: "created" };
+            }),
+        }),
+      ).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(MatterBotGmailService)({ accounts: () => Effect.succeed({ accounts: [] }) }),
+            Layer.mock(MatterBotCalendarService)({ accounts: () => Effect.succeed([]) }),
+            Layer.mock(Threads.ThreadManagementService)({
+              getThreadShell: (id) => Effect.succeed(liveThreadShell(id, { activeRunId: runId })),
+              getThreadRecords: () =>
+                Effect.succeed({
+                  runs: [
+                    { id: runId, userMessageId: "matter-bot:hello", activeAttemptId: attempt },
+                  ],
+                } as never),
+            }),
+          ),
+        ),
+      );
+      const { mailbox, calendars } = yield* accounts.accounts(bot);
+      expect(mailbox).toEqual([{ email, mode: "send" }]);
+      const calendarId = calendars[0]!.id;
+      const search = yield* accounts.call(bot, threadId, {
+        op: "gmail_search_messages",
+        email,
+        offset: 0,
+        query: "hey",
+      });
+      expect(search).toMatchObject({ results: [{ threadId: "thread-f:a" }] });
+      const list = accounts.call(bot, threadId, {
+        op: "calendar_list_events",
+        ids: [calendarId],
+        from: 0,
+        to: 10000,
+      });
+      const approval = yield* decodeApproval(yield* list);
+      expect(calls).toEqual(["gmail_search_messages"]);
+      attempt = "retry";
+      expect(yield* list).toEqual(approval);
+      const confirm = yield* cards.get(botId, approval.matterCard.cardId);
+      expect(confirm.runId).toBe(runId);
+      expect(confirm.payload).toMatchObject({ alwaysLabel: "Always allow" });
+      yield* cards.act(botId, confirm.id, request("confirm", 1, { alwaysAllow: true }), "owner");
+      expect(calls.at(-1)).toBe("calendar_list_events");
+      const text = "Hello";
+      const to = "ada@example.org";
+      const send = accounts.call(
+        bot,
+        threadId,
+        { op: "gmail_send_email", email, to, subject: "Test", text },
+        {
+          title: null,
+          content: {
+            kind: "email_draft",
+            payload: { from: { kind: "gmail", email }, to: [to], cc: [], subject: "Test", text },
+          },
+        },
+      );
+      const draft = yield* decodeApproval(yield* send);
+      const id = draft.matterCard.cardId;
+      expect(calls).toHaveLength(2);
+      yield* cards.act(botId, id, request("edit", 1, { draft: { text: "Edited" } }), "owner");
+      const sent = yield* cards.act(botId, id, request("send", 2), "owner");
+      expect(sent.card.state).toBe("done");
+      attempt = "replay";
+      expect(yield* send).toEqual({ status: "sent" });
+      const event = {
+        start: "2027-01-01T00:00:00.000Z",
+        end: "2027-01-01T01:00:00.000Z",
+        timeZone: "UTC",
+        attendees: [],
+      };
+      const booking = yield* decodeApproval(
+        yield* accounts.call(
+          bot,
+          threadId,
+          { op: "calendar_create_event", title: "Meeting", calendarId, ...event },
+          {
+            title: "Meeting",
+            content: {
+              kind: "event",
+              payload: { ...event, calendar: { id: calendarId, label: email } },
+            },
+          },
+        ),
+      );
+      expect(calls).toHaveLength(3);
+      const added = yield* cards.act(botId, booking.matterCard.cardId, request("add", 1), "owner");
+      expect(added.card.result?.externalId).toBe("created");
+      expect(calls).toEqual([
+        "gmail_search_messages",
+        "calendar_list_events",
+        "gmail_send_email",
+        "calendar_create_event",
+      ]);
+    }).pipe(Effect.provide(h.layer));
+  },
+);

@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/global-date -- Pure calendar arithmetic on epoch milliseconds and ISO strings.
+import { legacySelector } from "../connectors/legacyAccount.ts";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -53,7 +54,7 @@ function describe(tool: CalendarMcpClient["tools"][number]): Tool {
 // An account chooser the server would read: this host passes none, so a tool that needs one
 // would act for whichever account the server picks.
 const SELECTORS = [
-  "link_id",
+  legacySelector,
   "account",
   "account_id",
   "accountId",
@@ -150,7 +151,7 @@ function when(value: unknown): { at: string; allDay: boolean } | undefined {
   if (typeof fields.date === "string") return when(fields.date);
 }
 
-function event(fields: Fields, self: string): CalendarEvent | undefined {
+export function parseGoogleEvent(fields: Fields, self: string): CalendarEvent | undefined {
   if (string(fields.status).toLowerCase() === "cancelled") return;
   const start = when(fields.start ?? fields.start_time ?? fields.startTime);
   const end = when(fields.end ?? fields.end_time ?? fields.endTime);
@@ -207,7 +208,7 @@ export async function calendarEvents(
     if (page && pageField) args[pageField] = page;
     const value = await invoke(client, tool, args);
     for (const row of list(value, "items", "events", "data")) {
-      const parsed = event(row, account);
+      const parsed = parseGoogleEvent(row, account);
       if (parsed) out.push(parsed);
     }
     page = string(object(value).nextPageToken ?? object(value).next_page_token) || undefined;
