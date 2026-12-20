@@ -14,7 +14,6 @@ import {
   ActivityIndicator,
   type LayoutChangeEvent,
   Pressable,
-  PlatformColor,
   StyleSheet,
   Switch,
   View,
@@ -35,7 +34,7 @@ import {
 
 const ROW_PADDING = 16;
 const ICON_GAP = 12;
-const PRESSED = PlatformColor("systemGray4");
+const PRESSED = MatterColors.pressed;
 
 /** Where each row's text starts, by row key, so the hairline under a row starts there. */
 const RowTextEdges = createContext<{

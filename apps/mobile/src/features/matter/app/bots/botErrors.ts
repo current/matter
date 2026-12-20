@@ -13,3 +13,12 @@ export function describeBotError(error: unknown, gt: ReturnType<typeof useGT>): 
   if (isMatterBotsUnreachable(error)) return gt`The machine couldn’t be reached.`;
   return gt`Something went wrong. Try again.`;
 }
+
+export function describeArtifactError(error: unknown, gt: ReturnType<typeof useGT>): string {
+  if (isMatterBotsRequestError(error)) {
+    if (error.status === 404) return gt`This artifact is no longer available.`;
+    if (error.status === 403)
+      return gt`Check the connection and your permissions on this computer.`;
+  }
+  return describeBotError(error, gt);
+}

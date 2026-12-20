@@ -81,7 +81,7 @@ import { ChatFoldBody } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
 import { ChatSwipeToReply } from "./ChatSwipeToReply";
 import { ChatAssignment } from "../bots/BotChatAssignments";
-import { ChatArtifactLinks } from "../bots/BotChatArtifacts";
+import { ChatArtifactLinks, ArtifactVersion } from "../bots/BotChatArtifacts";
 import { ChatDesignTurnCards } from "../canvas/ChatDesignTurnCards";
 import { PhoneResultLink } from "../phone/PhoneResultLink";
 import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
@@ -268,7 +268,11 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       return (
         <View style={[frame, styles.cardFrame]}>
           <View style={[column, botIndent]}>
-            <ChatCard entry={row.entry} />
+            {row.artifact !== undefined ? (
+              <ArtifactVersion owner={{ environmentId, threadId }} revision={row.artifact} />
+            ) : (
+              <ChatCard entry={row.entry} />
+            )}
           </View>
         </View>
       );

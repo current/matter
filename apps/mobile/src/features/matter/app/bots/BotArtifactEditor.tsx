@@ -4,15 +4,17 @@ import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenuAction,
 } from "@react-navigation/native-stack";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type MatterBotArtifactDetail,
-} from "@t3tools/contracts";
-import {
-  type ArtifactReview,
-  prepareArtifactReview,
-} from "@t3tools/shared/matterArtifactComparison";
+  artifactClient,
+  latestArtifact,
+  reviewArtifact,
+  saveReview,
+  type ArtifactDetail,
+  type ArtifactOwner,
+  type EditorReview,
+} from "../api/artifactClient";
+import { chatArtifacts } from "../api/chatArtifacts";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import {
@@ -52,9 +54,10 @@ import {
   usePreparedConnection,
 } from "../../../../state/session";
 import { artifactFile, artifactWordName, artifactWordCopy } from "../api/artifactSharing";
-import { botArtifacts, saveReviewedArtifact, type ArtifactOwner } from "../api/matterBotArtifacts";
+import { botArtifacts } from "../api/matterBotArtifacts";
 import {
   isBotReadCurrent,
+  isMachineReadCurrent,
   isMatterBotsRequestError,
   useBotConversationTarget,
   useMachineBot,
@@ -77,16 +80,16 @@ import { BotArtifactPreview } from "./BotArtifactPreview";
 import { BotArtifactTable } from "./BotArtifactTable";
 import { exceedsArtifactLimit, tableAttachment } from "./BotArtifactTable.logic";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
-import { describeBotError } from "./botErrors";
+import { describeArtifactError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
-type Draft = Pick<MatterBotArtifactDetail, "title" | "content">;
+type Draft = Pick<ArtifactDetail, "title" | "content">;
 
 type EditorSnapshot = {
   draft: Draft | null;
   conflict: "changed" | "missing" | null;
-  latest: MatterBotArtifactDetail | null;
-  comparison: ArtifactReview | "unsupported" | "history" | null;
+  latest: ArtifactDetail | null;
+  comparison: EditorReview | "unsupported" | "history" | null;
 };
 
 function initialSnapshot(draft: Draft | null): EditorSnapshot {
@@ -94,32 +97,35 @@ function initialSnapshot(draft: Draft | null): EditorSnapshot {
 }
 
 type PdfCopy = {
-  readonly pdf: MatterBotArtifactDetail;
+  readonly pdf: ArtifactDetail;
   readonly sessionId: string;
   readonly origin: string;
 };
 
 type Copy = "file" | "text" | "docx" | PdfCopy | (() => ReturnType<typeof tableAttachment>);
 
-function useArtifactConnection({ environmentId }: ArtifactOwner) {
+function useArtifactConnection({ environmentId, botId }: ArtifactOwner) {
   const session = useAtomValue(environmentSession.sessionStateValueAtom(environmentId));
   const expired = useDeadlinePassed(session?.expiresAt?.epochMilliseconds ?? null);
   const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const origin = Option.getOrNull(usePreparedConnection(environmentId))?.httpBaseUrl;
-  return read && !expired && session?.sessionId && origin
+  return read && (botId !== undefined || operate) && !expired && session?.sessionId && origin
     ? { sessionId: session.sessionId, origin }
     : null;
 }
 
 function useArtifactTarget(
   { environmentId, botId, threadId }: ArtifactOwner,
-  shown: MatterBotArtifactDetail | null,
+  shown: ArtifactDetail | null,
   connection: ReturnType<typeof useArtifactConnection>,
 ) {
-  const bot = useMachineBot(environmentId, botId);
+  const bot = useMachineBot(environmentId, botId ?? "");
   const target = useBotConversationTarget(bot, threadId);
   const roster = useMatterBots();
-  return (!shown || shown.botId === botId) &&
+  if (botId === undefined)
+    return !shown || ("threadId" in shown && shown.threadId === threadId) ? connection : null;
+  return (!shown || ("botId" in shown && shown.botId === botId)) &&
     connection &&
     bot &&
     (threadId === undefined || target !== undefined) &&
@@ -128,14 +134,20 @@ function useArtifactTarget(
     : null;
 }
 
+function currentReader(owner: ArtifactOwner, expected: { sessionId: string; origin: string }) {
+  return owner.botId === undefined
+    ? isMachineReadCurrent(owner, expected) &&
+        readEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope)
+    : isBotReadCurrent(owner, expected);
+}
 async function shareArtifactCopy(
   copy: Copy,
-  shown: MatterBotArtifactDetail | null,
+  shown: ArtifactDetail | null,
   owner: ArtifactOwner,
   signal: AbortSignal,
 ) {
   const cancelled = () =>
-    signal.aborted || (typeof copy === "object" && !isBotReadCurrent(owner, copy));
+    signal.aborted || (typeof copy === "object" && !currentReader(owner, copy));
   if (cancelled()) return false;
   if (copy === "text") {
     if (!shown) return false;
@@ -150,7 +162,11 @@ async function shareArtifactCopy(
       return "tableError";
     }
   } else if (typeof copy === "object") {
-    fileCopy = await botArtifacts.pdf(owner, copy.pdf, signal);
+    if (owner.botId === undefined && "threadId" in copy.pdf)
+      fileCopy = await chatArtifacts(owner).pdf(copy.pdf, signal);
+    else if (owner.botId !== undefined && "botId" in copy.pdf)
+      fileCopy = await botArtifacts.pdf(owner, copy.pdf, signal);
+    else return false;
   } else if (copy === "docx") {
     if (!shown || signal.aborted) return false;
     fileCopy = await artifactWordCopy(shown);
@@ -185,8 +201,8 @@ export function BotArtifactEditor() {
     id,
     params.version,
   ]);
-  const read = useBotRequest(
-    () => botArtifacts.read(owner, id!),
+  const read = useBotRequest<ArtifactDetail>(
+    () => artifactClient(owner).read(id!),
     id !== undefined && connection !== null,
     key,
   );
@@ -231,10 +247,8 @@ function ArtifactPending(props: { offline: boolean; error: unknown; retry: () =>
           title={gt`Couldn’t Open the File`}
           description={
             props.offline
-              ? gt`Check your connection and access to this bot.`
-              : isMatterBotsRequestError(props.error) && props.error.status === 404
-                ? gt`This artifact is no longer available.`
-                : describeBotError(props.error, gt)
+              ? gt`Check your connection and try again.`
+              : describeArtifactError(props.error, gt)
           }
         >
           {!props.offline ? (
@@ -246,7 +260,7 @@ function ArtifactPending(props: { offline: boolean; error: unknown; retry: () =>
   );
 }
 
-const accessVersion = (revision: MatterBotArtifactDetail | null | undefined) =>
+const accessVersion = (revision: ArtifactDetail | null | undefined) =>
   revision?.botAccessVersion ?? -1;
 
 type EditAction = "save" | "compare" | "copy" | "load" | "keep";
@@ -263,55 +277,57 @@ async function resolveEdit({
 }: {
   action: EditAction;
   owner: ArtifactOwner;
-  current: MatterBotArtifactDetail | null;
-  known: MatterBotArtifactDetail | null;
-  kind: MatterBotArtifactDetail["kind"];
+  current: ArtifactDetail | null;
+  known: ArtifactDetail | null;
+  kind: ArtifactDetail["kind"];
   snapshot: EditorSnapshot;
   problem: EditorSnapshot["conflict"];
   allowed: () => boolean;
 }) {
   const { draft, comparison } = snapshot;
   const reading = action === "compare" || action === "load";
-  let copySource: MatterBotArtifactDetail | null = null;
+  let copySource: ArtifactDetail | null = null;
   try {
-    let result: MatterBotArtifactDetail | null;
+    let result: ArtifactDetail | null;
     if (reading) {
       if (!current || !known) return;
-      result = await botArtifacts.latest(owner, known, allowed);
+      result = await latestArtifact(owner, known, allowed);
       if (!allowed()) return;
       if (problem === "changed" && result.version <= current.version)
         throw new Error("Stale artifact");
       if (action === "compare") {
-        const review = draft ? prepareArtifactReview(known, result, draft) : "history";
+        const review = draft ? reviewArtifact(known, result, draft) : "history";
         if (review === "invalid") throw new Error("Invalid artifact review");
         return { type: "compare", latest: result, comparison: review } as const;
       }
     } else if (action === "keep") {
       if (!comparison || typeof comparison === "string" || !draft) return;
-      result = await saveReviewedArtifact(owner, comparison, allowed);
+      result = await saveReview(owner, comparison, allowed);
     } else {
       if (!draft) return;
       const input = { title: draft.title.trim(), content: draft.content };
       if (action === "save" && current) {
-        result = await botArtifacts.update(
-          owner,
+        result = await artifactClient(owner).update(
           current.id,
           { ...input, expectedVersion: current.version },
           allowed,
         );
       } else {
-        const source =
+        const source: ArtifactDetail | null =
           action === "copy" && known && problem === "changed"
-            ? await botArtifacts.latest(owner, known, allowed)
+            ? await latestArtifact(owner, known, allowed)
             : known;
         if (!allowed()) return;
         if (action === "copy") copySource = source;
-        result = await botArtifacts.create(
-          owner,
-          { ...input, kind },
-          current?.botReadOnly || known?.botReadOnly || source?.botReadOnly,
-          allowed,
-        );
+        result =
+          owner.botId === undefined
+            ? await chatArtifacts(owner).create({ ...input, kind }, allowed)
+            : await botArtifacts.create(
+                owner,
+                { ...input, kind },
+                current?.botReadOnly || known?.botReadOnly || source?.botReadOnly,
+                allowed,
+              );
         if (result.id === current?.id) throw new Error("Invalid artifact copy");
       }
     }
@@ -324,7 +340,7 @@ async function resolveEdit({
 
 function Editor(
   props: ArtifactStackParams["Artifact"] & {
-    initial: MatterBotArtifactDetail | null;
+    initial: ArtifactDetail | null;
     denied: unknown;
     retry: () => void;
     connection: ReturnType<typeof useArtifactConnection>;
@@ -395,10 +411,10 @@ function Editor(
     return () => listener.remove();
   }, [tableIndex, editing, revealCell]);
   const savedId = current?.id;
-  const previous = useBotRequest(
+  const previous = useBotRequest<ArtifactDetail | null>(
     () =>
       savedId !== undefined && version !== null
-        ? botArtifacts.read(owner, savedId, version)
+        ? artifactClient(owner).read(savedId, version)
         : Promise.resolve(null),
     savedId !== undefined && version !== null && !!props.connection,
     JSON.stringify([owner.environmentId, owner.botId, savedId, version]),
@@ -434,7 +450,7 @@ function Editor(
   const newer = current && refreshed && refreshed.version > current.version ? refreshed : current;
   const head = latest && newer && latest.version >= newer.version ? latest : newer;
   const known =
-    head && current && accessVersion(current) > accessVersion(head)
+    head && "botId" in head && current && accessVersion(current) > accessVersion(head)
       ? { ...head, botReadOnly: current.botReadOnly!, botAccessVersion: current.botAccessVersion! }
       : head;
   const invalidate = useStableCallback(() => replace({ ...live.current, comparison: null }));
@@ -488,7 +504,7 @@ function Editor(
     setVersion(number);
   });
   const canManageSnapshot = useStableCallback(
-    (file: MatterBotArtifactDetail) =>
+    (file: ArtifactDetail) =>
       mounted.current &&
       accessFile === file &&
       live.current === snapshot &&
@@ -496,7 +512,7 @@ function Editor(
       target !== null &&
       navigation.isFocused() &&
       AppState.currentState === "active" &&
-      isBotReadCurrent(owner, target) &&
+      currentReader(owner, target) &&
       readEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope),
   );
   const allowed = () =>
@@ -505,7 +521,7 @@ function Editor(
     navigation.isFocused() &&
     AppState.currentState === "active" &&
     target !== null &&
-    isBotReadCurrent(owner, target) &&
+    currentReader(owner, target) &&
     (!draft ||
       (operate && readEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope))) &&
     ((!problem && !comparison && !!draft) ||
@@ -569,16 +585,16 @@ function Editor(
       });
       Dialog.alert(
         reading ? gt`Couldn’t Open the File` : gt`Couldn’t Save the File`,
-        failure?.code === "limit"
+        owner.botId !== undefined && failure?.code === "limit"
           ? gt`This bot has reached its artifact storage limit.`
-          : describeBotError(error, gt),
+          : describeArtifactError(error, gt),
       );
     }
   };
   const save = useStableCallback((key: symbol) => {
     if (canSave && live.current.inputKey === key) void perform("save");
   });
-  const closeComparison = useStableCallback((expected: MatterBotArtifactDetail | null) => {
+  const closeComparison = useStableCallback((expected: ArtifactDetail | null) => {
     if (
       !mounted.current ||
       !navigation.isFocused() ||
@@ -641,15 +657,27 @@ function Editor(
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Switching drafts, revisions or tables also invalidates an in-flight export.
   }, [shown, draft, tableIndex, operate, pdfCopy?.origin, pdfCopy?.sessionId]);
-  const confirmAccess = useStableCallback((file: MatterBotArtifactDetail) => {
-    if (pending.current || !canManageSnapshot(file)) return;
+  const confirmAccess = useStableCallback((file: ArtifactDetail) => {
+    if (
+      owner.botId === undefined ||
+      !("botId" in file) ||
+      pending.current ||
+      !canManageSnapshot(file)
+    )
+      return;
     const protect = !file.botReadOnly;
     const change = async (reload: boolean) => {
-      if (pending.current || !canManageSnapshot(file)) return;
+      if (
+        owner.botId === undefined ||
+        !("botId" in file) ||
+        pending.current ||
+        !canManageSnapshot(file)
+      )
+        return;
       pending.current = true;
       setBusy(true);
       const request = reload
-        ? botArtifacts.read(owner, file.id)
+        ? artifactClient(owner).read(file.id)
         : botArtifacts.setBotAccess(owner, file, protect);
       const updated = await request.catch((error: unknown) => ({ error }));
       pending.current = false;
@@ -678,9 +706,7 @@ function Editor(
       } else {
         Dialog.alert(
           reload ? gt`Couldn’t Open the File` : gt`Couldn’t Change Bot Access`,
-          isMatterBotsRequestError(error) && error.status === 404
-            ? gt`This artifact is no longer available.`
-            : describeBotError(error, gt),
+          describeArtifactError(error, gt),
         );
       }
     };
@@ -741,7 +767,7 @@ function Editor(
         gt`Couldn’t export this table to Excel. Try CSV instead.`,
       );
     } else if (!shared && typeof copy === "object") {
-      if (isBotReadCurrent(owner, copy)) {
+      if (currentReader(owner, copy)) {
         Dialog.alert(
           gt`Couldn’t Share This Version`,
           gt`PDF export failed. Try again or share a Word document.`,
@@ -1221,7 +1247,7 @@ function Editor(
 }
 
 function SavedRevision(props: {
-  readonly shown: MatterBotArtifactDetail;
+  readonly shown: ArtifactDetail;
   readonly protection: string | null;
   readonly latestVersion: number | null;
   readonly operate: boolean;

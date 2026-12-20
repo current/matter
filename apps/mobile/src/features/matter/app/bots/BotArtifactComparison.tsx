@@ -1,4 +1,4 @@
-import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import type { ArtifactDetail } from "../api/artifactClient";
 import {
   type ArtifactRevision,
   compareArtifactRevisions,
@@ -15,7 +15,7 @@ import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint } from "../ui/tokens";
 
 type Pair =
-  | { earlier: MatterBotArtifactDetail; draft?: never }
+  | { earlier: ArtifactDetail; draft?: never }
   | { draft: ArtifactRevision; earlier?: never };
 
 const SourceFont = createContext<string | undefined>(undefined);
@@ -116,7 +116,7 @@ function Context({ text }: { text: string }) {
 
 export function BotArtifactComparison(
   props: Pair & {
-    latest: MatterBotArtifactDetail;
+    latest: ArtifactDetail;
     children?: ReactNode;
   },
 ) {

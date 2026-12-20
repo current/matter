@@ -1,5 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useEnvironmentScope } from "../../../state/session";
+import { botChatReadOnly } from "../app/bots/botTopics";
+import {
+  AuthOrchestrationReadScope,
+  AuthOrchestrationOperateScope,
+  EnvironmentId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../components/ui/AppBar.types";
@@ -38,6 +45,8 @@ export function useMatterThreadHeader(
         }
       : null;
   const waiting = useMatterAttentionWaiting(target);
+  const read = useEnvironmentScope(target?.environmentId ?? null, AuthOrchestrationReadScope);
+  const operate = useEnvironmentScope(target?.environmentId ?? null, AuthOrchestrationOperateScope);
   const activity = activityMenu?.items ?? [];
   if (target === null && activity.length === 0) return { gitMenu, moreMenu: null };
   const items: AppBarMenuItem[] = [...activity];
@@ -50,6 +59,14 @@ export function useMatterThreadHeader(
         const { next } = jumpToMatterAttention(target);
         if (next !== null) selectDetail(matterThreadDetail(next));
       },
+    });
+  }
+  if (target && read && operate && !botChatReadOnly(target.threadId, null)) {
+    items.push({
+      id: "chat-artifacts",
+      title: gt`Artifacts`,
+      icon: "doc.on.doc",
+      onPress: () => navigation.navigate("BotArtifacts", target),
     });
   }
   if (target !== null) {

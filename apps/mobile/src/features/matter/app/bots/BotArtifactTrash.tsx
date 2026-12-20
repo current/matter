@@ -18,7 +18,9 @@ import {
   useEnvironmentScope,
   usePreparedConnection,
 } from "../../../../state/session";
-import { botArtifacts, type ArtifactOwner } from "../api/matterBotArtifacts";
+import { type ArtifactOwner, changeTrashedArtifact } from "../api/artifactClient";
+import { chatArtifacts } from "../api/chatArtifacts";
+import { botArtifacts } from "../api/matterBotArtifacts";
 import { isMatterBotsRequestError, useMachineBot, useMatterBots } from "../api/matterBots";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import { TabletopMenu } from "../navigation/TabletopDeck";
@@ -30,7 +32,7 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import { artifactIcons } from "./artifactIcons";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
-import { describeBotError } from "./botErrors";
+import { describeArtifactError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
 export function useArtifactPage<T>(
@@ -41,7 +43,7 @@ export function useArtifactPage<T>(
   const gt = useGT();
   const navigation = useMatterNavigation<ArtifactStackParams>();
   const { environmentId, botId } = owner;
-  const entry = useMachineBot(environmentId, botId);
+  const entry = useMachineBot(environmentId, botId ?? "");
   const roster = useMatterBots();
   const { presentation } = useEnvironmentPresentation(environmentId);
   const session = useAtomValue(environmentSession.sessionStateValueAtom(environmentId));
@@ -58,13 +60,20 @@ export function useArtifactPage<T>(
     session?.sessionId !== undefined &&
     origin !== undefined &&
     presentation?.connection.phase === "connected" &&
-    entry !== null &&
-    !roster.failedIds.includes(environmentId);
-  const allowed = operateOnly ? canManage : read && !expired;
+    (botId === undefined || (entry !== null && !roster.failedIds.includes(environmentId)));
+  const allowed = operateOnly || botId === undefined ? canManage : read && !expired;
   const list = useBotRequest(
     () => load(owner),
     focused && allowed,
-    JSON.stringify([environmentId, botId, session?.sessionId, origin, allowed, canManage]),
+    JSON.stringify([
+      environmentId,
+      botId,
+      owner.threadId,
+      session?.sessionId,
+      origin,
+      allowed,
+      canManage,
+    ]),
   );
   // Keep stale rows disabled during the refresh, but allow dismissal once the write finishes.
   const [busy, setBusy] = useState<{ id: string; snapshot: T | null; writing: boolean } | null>(
@@ -115,7 +124,7 @@ export function useArtifactPage<T>(
       title,
       isMatterBotsRequestError(error) && (error.status === 404 || error.status === 409)
         ? gt`This artifact changed or is no longer available.`
-        : describeBotError(error, gt),
+        : describeArtifactError(error, gt),
     );
   };
   return { entry, focused, allowed, canManage, list, busyId, change };
@@ -124,7 +133,14 @@ export function useArtifactPage<T>(
 export function BotArtifactTrash() {
   const gt = useGT();
   const { params: owner } = useMatterRoute<ArtifactStackParams, "ArtifactTrash">();
-  const { allowed, list, busyId, change } = useArtifactPage(owner, botArtifacts.listTrash, true);
+  const { allowed, list, busyId, change } = useArtifactPage(
+    owner,
+    async (target) =>
+      target.botId === undefined
+        ? chatArtifacts(target).list(true)
+        : botArtifacts.listTrash(target),
+    true,
+  );
   return (
     <MGroupedScreen>
       {!allowed || list.error !== null ? (
@@ -134,8 +150,8 @@ export function BotArtifactTrash() {
           title={gt`Couldn’t Load Trash`}
           description={
             allowed
-              ? describeBotError(list.error, gt)
-              : gt`Check your connection and access to this bot.`
+              ? describeArtifactError(list.error, gt)
+              : gt`Check your connection and try again.`
           }
         >
           {allowed ? (
@@ -150,16 +166,20 @@ export function BotArtifactTrash() {
         <MSection
           iconInset
           captionInk={MatterColors.secondaryInk}
-          footer={gt`Items stay here and count toward this bot’s limits until permanently deleted. Restoring won’t reactivate shared links.`}
+          footer={
+            owner.botId === undefined
+              ? undefined
+              : gt`Items stay here and count toward this bot’s limits until permanently deleted. Restoring won’t reactivate shared links.`
+          }
         >
           {list.value.map((file) => (
             <MRow
-              key={file.trashId}
+              key={"trashId" in file ? file.trashId : file.id}
               title={file.title}
               icon={artifactIcons[file.kind]}
               subtitle={[
                 gt`Version ${{ version: file.version }}`,
-                new Date(file.trashedAt).toLocaleString([], {
+                new Date(file.trashedAt!).toLocaleString([], {
                   dateStyle: "medium",
                   timeStyle: "short",
                 }),
@@ -181,7 +201,7 @@ export function BotArtifactTrash() {
                         disabled: busyId !== null,
                         onPress: () =>
                           void change(file.id, gt`Couldn’t Restore Artifact`, () =>
-                            botArtifacts.restore(owner, file),
+                            changeTrashedArtifact(owner, file, "restore"),
                           ),
                       },
                       {
@@ -198,7 +218,7 @@ export function BotArtifactTrash() {
                             destructive: true,
                             onConfirm: () =>
                               void change(file.id, gt`Couldn’t Delete Artifact`, () =>
-                                botArtifacts.deletePermanently(owner, file),
+                                changeTrashedArtifact(owner, file, "deletePermanently"),
                               ),
                           }),
                       },

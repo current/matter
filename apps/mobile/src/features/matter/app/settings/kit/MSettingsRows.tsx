@@ -6,7 +6,6 @@ import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import {
   Pressable,
-  PlatformColor,
   StyleSheet,
   TextInput,
   useColorScheme,
@@ -22,7 +21,7 @@ import { MText } from "../../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint } from "../../ui/tokens";
 
 const ROW_PADDING = 16;
-const PRESSED = PlatformColor("systemGray4");
+const PRESSED = MatterColors.pressed;
 
 export interface MChoice<Value> {
   readonly value: Value;
@@ -378,7 +377,7 @@ export function MTextFieldRow(props: {
         autoCorrect={props.multiline === true}
         accessibilityLabel={props.accessibilityLabel ?? props.title}
         onChangeText={(value) => {
-          setDraft(value);
+          if (props.onCommit) setDraft(value);
           props.onChangeText?.(value);
         }}
         onEndEditing={commit}

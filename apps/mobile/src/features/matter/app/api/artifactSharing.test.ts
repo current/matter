@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -9,6 +9,8 @@ import {
 } from "./artifactSharing";
 import { strFromU8, unzipSync } from "fflate";
 
+import { chatArtifacts } from "./chatArtifacts";
+import { reviewArtifact, saveReview } from "./artifactClient";
 import { botArtifacts, saveReviewedArtifact } from "./matterBotArtifacts";
 import { botComputerOrigin, matterBotsDownload, matterBotsRequest } from "./matterBots";
 
@@ -454,5 +456,119 @@ describe("artifact sharing", () => {
       path: "/api/mattr/native-bots/notes/artifacts/doc/share",
       body: { expectedVersion: 4, followLatest: true, slug: "q3-roadmap" },
     });
+  });
+});
+
+describe("chat artifacts", () => {
+  const thread = { environmentId: EnvironmentId.make("host"), threadId: ThreadId.make("chat/1") };
+  const api = chatArtifacts(thread);
+  const send = vi.mocked(matterBotsRequest);
+  const file = {
+    threadId: thread.threadId,
+    id: "73094b4c-1df3-4637-a0dc-721f5c74937b",
+    kind: "doc" as const,
+    title: "Trip",
+    version: 3,
+    createdAt: "2026-03-15T12:00:00Z",
+    updatedAt: "2026-03-16T12:00:00Z",
+    trashedAt: null,
+    content: "Plan",
+  };
+  const path = "/api/mattr/threads/chat%2F1/artifacts/" + file.id;
+  const domain = "https://docs.example";
+  const share = {
+    url: domain + "/roadmap",
+    fallbackUrl: "https://host.example/a/roadmap",
+    slug: "roadmap",
+    version: 3,
+    followLatest: false,
+    token: "a".repeat(43),
+    expiresAt: "2030-01-01T00:00:00Z",
+  };
+
+  it("keeps revisions in their own chat and compares against the latest before saving a draft", async () => {
+    send
+      .mockResolvedValueOnce({ artifacts: [{ ...file, threadId: "other" }] })
+      .mockResolvedValueOnce({ artifact: file });
+    await expect(api.list()).rejects.toMatchObject({ _tag: "ArtifactsUnavailable" });
+    await expect(api.read(file.id, 2)).rejects.toMatchObject({ _tag: "ArtifactsUnavailable" });
+    expect(send).toHaveBeenLastCalledWith(thread.environmentId, {
+      method: "GET",
+      path: path + "?version=2",
+    });
+    const latest = { ...file, version: 4, content: "New plan" };
+    const review = reviewArtifact(file, latest, { title: "Trip", content: "My plan" });
+    if (typeof review === "string") throw new Error(review);
+    send.mockResolvedValueOnce({ artifact: { ...latest, version: 5, content: "My plan" } });
+    await expect(saveReview(thread, review, () => true)).resolves.toMatchObject({ version: 5 });
+    expect(send).toHaveBeenLastCalledWith(
+      thread.environmentId,
+      expect.objectContaining({
+        method: "PATCH",
+        path,
+        body: { expectedVersion: 4, title: "Trip", content: "My plan" },
+      }),
+    );
+  });
+
+  it("trashes the selected revision and restores from the thread's trash", async () => {
+    send
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ artifacts: [{ ...file, trashedAt: file.updatedAt }] })
+      .mockResolvedValueOnce({ artifact: file });
+    await api.trash(file);
+    expect(send).toHaveBeenLastCalledWith(thread.environmentId, {
+      method: "DELETE",
+      path: path + "?version=3",
+    });
+    const [deleted] = await api.list(true);
+    await expect(api.restore(deleted!)).resolves.toEqual(file);
+    expect(send).toHaveBeenLastCalledWith(thread.environmentId, {
+      method: "POST",
+      path: path + "/restore",
+    });
+  });
+
+  it("keeps the host's canonical URL and verifies pinning when replacing the same slug", async () => {
+    const options = { slug: "roadmap", customDomain: domain };
+    send
+      .mockResolvedValueOnce(share)
+      .mockResolvedValueOnce({ ...share, followLatest: true })
+      .mockResolvedValueOnce(share)
+      .mockResolvedValueOnce({ ok: true });
+    await expect(api.createShare(file.id, 3, null, false, options)).resolves.toMatchObject({
+      url: share.url,
+      followLatest: false,
+    });
+    await expect(api.createShare(file.id, 3, null, true, options)).resolves.toMatchObject({
+      url: share.url,
+      followLatest: true,
+    });
+    expect(send).toHaveBeenLastCalledWith(thread.environmentId, {
+      method: "POST",
+      path: path + "/share",
+      body: { expectedVersion: 3, followLatest: true, slug: "roadmap" },
+    });
+    await expect(api.createShare(file.id, 3, null, true, options)).rejects.toMatchObject({
+      _tag: "ArtifactsUnavailable",
+    });
+    await api.revokeShare(file.id);
+    expect(send).toHaveBeenLastCalledWith(thread.environmentId, {
+      method: "DELETE",
+      path: path + "/share",
+    });
+  });
+
+  it("reopens non-expiring chat token links and disambiguates 409s from current metadata", async () => {
+    const url = domain + "/a/t/" + share.token;
+    send
+      .mockResolvedValueOnce({ share: { ...share, slug: null, url, expiresAt: null } })
+      .mockResolvedValueOnce({ artifacts: [file] })
+      .mockResolvedValueOnce({ artifacts: [file] });
+    await expect(api.shareStatus("https://host.example", null, file.id)).resolves.toMatchObject({
+      share: { url, expiresAt: null },
+    });
+    await expect(api.shareConflict(file.id, 3)).resolves.toBe("slug");
+    await expect(api.shareConflict(file.id, 2)).resolves.toBe("version");
   });
 });

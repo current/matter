@@ -753,7 +753,14 @@ export function useCurrentBotAvailable(environmentId: EnvironmentId, botId: stri
 }
 
 export function isBotReadCurrent(
-  { environmentId, botId }: { environmentId: EnvironmentId; botId: string },
+  owner: { environmentId: EnvironmentId; botId: string },
+  expected: { sessionId: string; origin: string },
+) {
+  return isMachineReadCurrent(owner, expected) && hasCurrentBot(owner.environmentId, owner.botId);
+}
+
+export function isMachineReadCurrent(
+  { environmentId }: { environmentId: EnvironmentId },
   expected: { sessionId: string; origin: string },
 ) {
   const session = appAtomRegistry.get(environmentSession.sessionStateValueAtom(environmentId));
@@ -765,8 +772,7 @@ export function isBotReadCurrent(
     (!session.expiresAt || session.expiresAt.epochMilliseconds > Date.now()) &&
     prepared?.environmentId === environmentId &&
     prepared.httpBaseUrl === expected.origin &&
-    readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
-    hasCurrentBot(environmentId, botId)
+    readEnvironmentScope(environmentId, AuthOrchestrationReadScope)
   );
 }
 

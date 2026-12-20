@@ -76,6 +76,7 @@ import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
 import { ThreadGuestShareSheet } from "./features/threads/ThreadGuestShareSheet";
 import { ThreadWorkspaceSheet } from "./features/threads/ThreadWorkspaceSheet";
+import { BotArtifactsSheet } from "./features/matter/app/bots/BotArtifactsSheet";
 import { MatterThreadRecapSheet } from "./features/matter/recap/MatterThreadRecapSheet.matter";
 import { ThreadHandoffSheet } from "./features/threads/ThreadHandoffSheet";
 import { ThreadBackgroundWorkSheet } from "./features/threads/ThreadBackgroundWorkSheet";
@@ -857,6 +858,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: ThreadGuestShareSheet,
       options: sheetRoute({ detent: 0.5 }),
     }),
+    BotArtifacts: createNativeStackScreen({ screen: BotArtifactsSheet, options: modalRoute() }),
     MatterThreadRecap: createNativeStackScreen({
       screen: MatterThreadRecapSheet,
       options: sheetRoute({ detent: 0.6, androidMaxDetent: 0.95 }),

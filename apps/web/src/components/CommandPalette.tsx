@@ -77,6 +77,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
+  FolderOpenIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
@@ -103,6 +104,7 @@ import { selectMatterCloudWorkspace } from "./chat/matterCloudWorkspace.matter";
 import { useAsidePaletteItems } from "./aside/useAsidePaletteItems";
 import { matterAttentionPaletteItem } from "./sidebar/matter/MatterAttentionCycling.matter";
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
+import { useChatArtifactCommands } from "./artifacts/chatArtifactCommand";
 import { openThreadFind } from "./chat/threadFindStore";
 import { openMatterThreadRecap } from "./chat/MatterThreadRecap.matter";
 import { cloudChatThreadId } from "@t3tools/client-runtime/matter/cloud-chats";
@@ -962,6 +964,11 @@ function OpenCommandPaletteDialog(props: {
   const activeThreadKey = activeThread
     ? scopedThreadKey(scopeThreadRef(activeThread.environmentId, activeThread.id))
     : null;
+  const artifactCommand = useChatArtifactCommands((commands) =>
+    paletteRouteTarget?.kind === "server" && activeThreadKey
+      ? commands.get(activeThreadKey)
+      : undefined,
+  );
   const previewPanelThreadRef = activeThread
     ? scopeThreadRef(activeThread.environmentId, activeThread.id)
     : activeDraftThread
@@ -1731,6 +1738,14 @@ function OpenCommandPaletteDialog(props: {
           ],
         },
       ],
+    });
+  }
+
+  if (artifactCommand) {
+    actionItems.push({
+      ...artifactCommand,
+      title: gt`Artifacts`,
+      icon: <FolderOpenIcon className={ITEM_ICON_CLASS} />,
     });
   }
 

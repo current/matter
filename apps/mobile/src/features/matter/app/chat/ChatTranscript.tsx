@@ -361,6 +361,7 @@ export function ChatTranscript({
   readonly source?: ChatTranscriptSource | null;
   readonly workspaceRoot: string | null;
   readonly canReply: boolean;
+  readonly chatArtifacts?: boolean;
   readonly reactionBotId?: string | null;
   readonly discussionId?: string | null;
   readonly listRef: RefObject<KeyboardChatScrollViewRef | null>;
@@ -494,6 +495,7 @@ export function ChatTranscript({
     folds,
     working,
     hideWork,
+    artifactThreadId: props.chatArtifacts && !source ? thread.threadId : null,
     bot: botChat === null ? null : BOT_ROWS,
   });
   const [shownRows, setShownRows] = useState(built.rows);

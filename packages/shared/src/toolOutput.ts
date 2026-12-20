@@ -1,9 +1,11 @@
 import {
   isProviderSendTurnSupportedImageMimeType,
   type MatterBotCardRef,
+  MatterChatArtifact,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   readMatterBotCardRef,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import * as Predicate from "effect/Predicate";
 
 import {
@@ -49,7 +51,14 @@ interface ResultEnvelope {
   failed: boolean;
 }
 
+const { id, threadId, version, title, kind } = MatterChatArtifact.fields;
+const artifactRef = Schema.Struct({ id, threadId, version, title, kind });
+const isArtifactRef = Schema.is(artifactRef);
+export const isChatArtifactWrite = (name: string | null | undefined) =>
+  /matter_artifact_(?:create|update)$/.test(name ?? "");
+
 interface CompactToolOutput {
+  artifact?: typeof artifactRef.Type;
   isError?: true;
   threadId?: string;
   messageId?: string;
@@ -209,6 +218,10 @@ export function compactDynamicToolOutput(
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
+    if (!result.failed && isChatArtifactWrite(toolName) && isArtifactRef(data.artifact)) {
+      const { id, threadId, version, title, kind } = data.artifact;
+      output.artifact = { id, threadId, version, title, kind };
+    }
     const matterCard = readMatterBotCardRef(data.matterCard);
     if (matterCard !== undefined) output.matterCard = matterCard;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -330,6 +343,10 @@ export function compactT3McpToolOutput(
   toolName: string | null | undefined,
   value: unknown,
 ): Record<string, unknown> | undefined {
+  if (isChatArtifactWrite(toolName)) {
+    const output = compactDynamicToolOutput(value, toolName);
+    return output?.artifact ? { artifact: output.artifact } : undefined;
+  }
   const resolved = resolveT3McpToolId(toolName);
   if (resolved === null) {
     if (!isMatterIntegrationTool(toolName ?? undefined)) return undefined;

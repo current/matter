@@ -17,7 +17,8 @@ import {
   useEnvironmentScope,
   useEnvironmentSessionId,
 } from "../../../../state/session";
-import { botArtifacts, type ArtifactOwner } from "../api/matterBotArtifacts";
+import type { ArtifactOwner } from "../api/artifactClient";
+import { botArtifacts } from "../api/matterBotArtifacts";
 import type { MachineBot } from "../api/matterBots";
 import { useChatGround } from "../chat/chatColors";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
@@ -160,28 +161,45 @@ function ArtifactLink({
   );
 }
 
-function ArtifactVersion({ owner, revision }: { owner: ArtifactOwner; revision: Revision }) {
+export function ArtifactVersion({
+  owner,
+  revision,
+}: {
+  owner: ArtifactOwner;
+  revision: (Omit<Revision, "runId" | "excerpt"> & { excerpt?: string }) | null;
+}) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const { card } = useChatGround();
-  const { id, kind, version, title, excerpt } = revision;
+  const { kind, title, excerpt } = revision ?? {
+    title: gt`Artifacts`,
+    kind: "doc" as const,
+    excerpt: "",
+  };
   const type = kind === "doc" ? gt`Document` : kind === "html" ? gt`HTML Page` : gt`React App`;
-  const preview = kind === "doc" ? extractReplyExcerpt(excerpt).trim() : "";
-  const detail = [type, gt`Version ${{ version }}`, revision.botReadOnly && gt`Read-only for bot`]
-    .filter(Boolean)
-    .join(" · ");
+  const preview = kind === "doc" ? extractReplyExcerpt(excerpt ?? "").trim() : "";
+  const detail = !revision
+    ? gt`Open`
+    : [
+        type,
+        gt`Version ${{ version: revision.version }}`,
+        revision.botReadOnly && gt`Read-only for bot`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[title, detail, preview].filter(Boolean).join(", ")}
-      accessibilityHint={gt`Opens this saved version of the artifact.`}
+      accessibilityHint={revision ? gt`Opens this saved version of the artifact.` : undefined}
       onPress={() => {
         tapHaptic();
+        if (!revision) return root.navigate("BotArtifacts", owner);
         root.navigate("BotArtifacts", {
           ...owner,
           screen: "Artifact",
           initial: false,
-          params: { owner, id, kind, version },
+          params: { owner, id: revision.id, kind, version: revision.version },
         });
       }}
       style={({ pressed }) => [styles.card, { backgroundColor: card, opacity: pressed ? 0.6 : 1 }]}

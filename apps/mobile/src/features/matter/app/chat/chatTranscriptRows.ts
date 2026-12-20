@@ -1,3 +1,4 @@
+import { chatArtifactRevision, type ChatRevision } from "./chatArtifactRows";
 import { hideBotTurnItem } from "@t3tools/shared/orchestrationV2Timeline";
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-status";
@@ -109,7 +110,12 @@ export type ChatRow =
       /** In a bot chat, the last of a run of the bot's messages: it carries the avatar. */
       readonly botLast?: boolean;
     }
-  | { readonly kind: "card"; readonly key: string; readonly entry: ChatTurnEntry }
+  | {
+      readonly kind: "card";
+      readonly artifact?: ChatRevision;
+      readonly key: string;
+      readonly entry: ChatTurnEntry;
+    }
   | { readonly kind: "work-group"; readonly key: string; readonly group: ChatWorkGroup }
   | {
       readonly kind: "work";
@@ -144,6 +150,7 @@ export function reactionMessageId(entry: ChatTurnEntry, threadId: string) {
 }
 
 export interface ChatRowOptions {
+  readonly artifactThreadId?: string | null;
   readonly hasCard: (type: string) => boolean;
   /** The reader's own fold choices by group key; a group without one uses its default. */
   readonly folds: ReadonlyMap<string, boolean>;
@@ -345,6 +352,15 @@ export function buildChatTranscriptRows(
   for (const entry of entries) {
     const item = entry.item;
     if (hideBotTurnItem(item)) continue;
+    const artifact =
+      !bot && options.artifactThreadId
+        ? chatArtifactRevision(entry, options.artifactThreadId)
+        : undefined;
+    if (artifact !== undefined) {
+      flushRun(false, item);
+      rows.push({ kind: "card", key: `item:${item.id}`, entry, artifact });
+      continue;
+    }
     if (isWorkLogItem(item) && !(bot !== null && isMatterBotCardItem(item))) {
       run.push(entry);
       continue;

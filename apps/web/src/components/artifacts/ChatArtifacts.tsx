@@ -4,6 +4,8 @@ import { useGT } from "gt-react";
 import { FileTextIcon, FolderOpenIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { MatterApiConfig } from "../../addons/matterApi";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { registerChatArtifactCommand } from "./chatArtifactCommand";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { Button } from "../ui/button";
@@ -68,6 +70,7 @@ function Card({
 }
 
 interface Options {
+  threadKey: string | null;
   config: MatterApiConfig | null;
   threadId: string | null;
   domain: string | null;
@@ -78,6 +81,7 @@ interface Options {
 }
 
 export function useChatArtifacts({
+  threadKey,
   config,
   threadId,
   domain,
@@ -121,34 +125,40 @@ export function useChatArtifacts({
       owner.removeEventListener("focus", refresh);
     };
   }, [config, threadId, requestKey, owner]);
-  if (!config || !threadId) return null;
   const available = list?.config === config && list.threadId === threadId;
   const items = available ? list.items : [];
   const selected =
     selection?.config === config && selection.threadId === threadId ? selection : null;
-  const workspace = { api: chatArtifactsApi(config, threadId), domain, canShare };
   const open = async (id: string | null) => {
+    if (!config || !threadId) return;
     if (selected?.id !== id && canLeave.current && !(await canLeave.current())) return;
     if (id === null) setReload((n) => n + 1);
     if (panelOpen) closePanel();
     setSelection({ config, threadId, id });
   };
+  const openLibrary = useStableCallback(() => open(null));
+  const enabled = available || !!selected;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- expose the same workspace command while its header is available
+  useEffect(() => {
+    if (enabled && threadKey) return registerChatArtifactCommand(threadKey, openLibrary);
+  }, [enabled, threadKey, openLibrary]);
+  if (!config || !threadId) return null;
+  const workspace = { api: chatArtifactsApi(config, threadId), domain, canShare };
   return {
-    header:
-      available || selected ? (
-        <div className="shrink-0 [-webkit-app-region:no-drag]">
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
-            aria-busy={available && list.requestKey !== requestKey}
-            title={gt`Artifacts`}
-            aria-label={gt`Artifacts`}
-            onClick={() => open(null)}
-          >
-            <FolderOpenIcon />
-          </Button>
-        </div>
-      ) : null,
+    header: enabled ? (
+      <div className="shrink-0 [-webkit-app-region:no-drag]">
+        <Button
+          size="icon-sm"
+          variant="ghost-muted"
+          aria-busy={available && list.requestKey !== requestKey}
+          title={gt`Artifacts`}
+          aria-label={gt`Artifacts`}
+          onClick={openLibrary}
+        >
+          <FolderOpenIcon />
+        </Button>
+      </div>
+    ) : null,
     cards: items.length ? (
       <div className="messages-timeline-row-frame">
         <div className="chat-content-lane grid grid-cols-1 gap-2 py-3">

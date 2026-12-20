@@ -51,7 +51,7 @@ const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
 const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
 const isOk = Schema.is(Schema.Struct({ ok: Schema.Literal(true) }));
 
-class ArtifactsUnavailable extends Schema.TaggedError<ArtifactsUnavailable>()(
+export class ArtifactsUnavailable extends Schema.TaggedError<ArtifactsUnavailable>()(
   "ArtifactsUnavailable",
   {},
 ) {}

@@ -282,6 +282,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                   }
                   workspaceRoot={workspaceRoot}
                   canReply={canReply && !readOnly}
+                  chatArtifacts={canRead && canReply && !readOnly && !owner}
                   discussionId={discussion}
                   listRef={listRef}
                   contentInsetEndAdjustment={contentInsetEndAdjustment}

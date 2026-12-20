@@ -7,16 +7,23 @@ import {
 import * as Clipboard from "expo-clipboard";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Share } from "react-native";
+import { ActivityIndicator, Platform, Share } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useEnvironmentServerConfig } from "../../../../state/entities";
-import { useEnvironmentScope, usePreparedConnection } from "../../../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentSessionId,
+  usePreparedConnection,
+} from "../../../../state/session";
 import {
   artifactShareOrigin,
   artifactLinkDraft,
   resolveCanonicalArtifactShareUrl,
 } from "../api/artifactSharing";
+import { artifactClient } from "../api/artifactClient";
+import { chatArtifacts } from "../api/chatArtifacts";
 import { botArtifacts, isArtifactsUnavailable } from "../api/matterBotArtifacts";
 import { isMatterBotsRequestError } from "../api/matterBots";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
@@ -28,7 +35,7 @@ import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
-import { describeBotError } from "./botErrors";
+import { describeArtifactError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
 export function BotArtifactLink() {
@@ -38,9 +45,13 @@ export function BotArtifactLink() {
     params: { owner, id, title, version },
   } = useMatterRoute<ArtifactStackParams, "ArtifactLink">();
   const { environmentId } = owner;
-  const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const session = useEnvironmentSessionId(environmentId);
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const operate = canOperate && read && session !== null;
+  const api = artifactClient(owner);
   const grant = useEnvironmentScope(environmentId, AuthAccessWriteScope);
+  const revokeOnly = owner.botId === undefined && !grant;
   const connection = usePreparedConnection(environmentId);
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const customDomain = serverConfig?.settings.customShareDomain ?? null;
@@ -49,31 +60,44 @@ export function BotArtifactLink() {
   const origin = customDomain ? (artifactShareOrigin(customDomain) ?? remoteOrigin) : remoteOrigin;
   const [generation, setGeneration] = useState(0);
   const status = useBotRequest(
-    () => botArtifacts.shareStatus(owner, id),
-    operate,
-    JSON.stringify([environmentId, owner.botId, id, origin, customDomain, generation]),
+    async () =>
+      owner.botId === undefined
+        ? chatArtifacts(owner).shareStatus(remoteOrigin, customDomain, id)
+        : botArtifacts.shareStatus(owner, id),
+    operate && !revokeOnly,
+    JSON.stringify([
+      environmentId,
+      session,
+      owner.botId,
+      owner.threadId,
+      id,
+      origin,
+      customDomain,
+      generation,
+    ]),
   );
-  // Token-only links are hashed on the host and live until this screen closes; slug links persist.
-  const [issued, setIssued] = useState<Awaited<ReturnType<typeof botArtifacts.createShare>> | null>(
-    null,
-  );
+  // Only bots hash their random links. Chat status also returns the token after reopening.
+  const [issued, setIssued] = useState<Awaited<ReturnType<typeof api.createShare>> | null>(null);
   const [slugDraft, setSlugDraft] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [slugConflict, setSlugConflict] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
-  const [includeEdits, setIncludeEdits] = useState(false);
+  const [includeEdits, setIncludeEdits] = useState<boolean | null>(null);
   const [busy, setBusy] = useState<"create" | "revoke" | null>(null);
   const pending = useRef(false);
+  const [revoked, setRevoked] = useState(false);
   usePreventRemove(busy !== null, () => {});
 
   const active = status.value?.share;
-  const followLatest = status.value?.canFollowLatest === true && includeEdits;
+  const followLatest =
+    status.value?.canFollowLatest === true && (includeEdits ?? active?.followLatest ?? false);
   const slugValue = slugDraft ?? active?.slug ?? "";
   const { slug: parsedSlug, keepsAddress } = artifactLinkDraft(slugValue, active?.slug);
   const slugInvalid = parsedSlug === null;
   const shareLink = async (url: string) => {
+    const content = Platform.OS === "android" ? { message: url } : { url };
     try {
-      await Share.share({ url });
+      await Share.share(content);
     } catch {
       Dialog.alert(
         gt`Couldn’t Share the Link`,
@@ -91,29 +115,42 @@ export function BotArtifactLink() {
     }
   };
   const update = async (action: "create" | "revoke") => {
-    if (pending.current || !operate || !status.value) return;
-    if (action === "create" && (!origin || !grant || !read || slugInvalid || stale)) return;
+    if (
+      pending.current ||
+      !operate ||
+      !navigation.isFocused() ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationReadScope) ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
+      (!status.value && !revokeOnly)
+    )
+      return;
+    if (
+      action === "create" &&
+      (!origin ||
+        !grant ||
+        !readEnvironmentScope(environmentId, AuthAccessWriteScope) ||
+        slugInvalid ||
+        stale)
+    )
+      return;
     pending.current = true;
     setBusy(action);
     setSlugConflict(false);
     const slug = parsedSlug ?? undefined;
     try {
       if (action === "create") {
-        const result = await botArtifacts.createShare(
-          owner,
-          id,
-          version,
-          remoteOrigin,
-          followLatest,
-          { slug, customDomain },
-        );
+        const result = await api.createShare(id, version, remoteOrigin, followLatest, {
+          slug,
+          customDomain,
+        });
         setIssued(result);
         setSlugDraft(null);
         setCopiedUrl(null);
         successHaptic();
         if (navigation.isFocused()) void shareLink(result.url);
       } else {
-        await botArtifacts.revokeShare(owner, id);
+        await api.revokeShare(id);
+        if (revokeOnly) setRevoked(true);
         setIssued(null);
         setSlugDraft(null);
         setCopiedUrl(null);
@@ -123,7 +160,7 @@ export function BotArtifactLink() {
       const conflict =
         action === "create" && isMatterBotsRequestError(error) && error.status === 409
           ? parsedSlug
-            ? await botArtifacts.shareConflict(owner, id, version).catch(() => null)
+            ? await api.shareConflict(id, version).catch(() => null)
             : "version"
           : null;
       if (conflict === "slug") {
@@ -142,14 +179,48 @@ export function BotArtifactLink() {
           ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
           : action === "create" && isArtifactsUnavailable(error)
             ? gt`The computer didn’t confirm the link settings. Check the active link before sharing.`
-            : describeBotError(error, gt),
+            : describeArtifactError(error, gt),
       );
     }
-    setIncludeEdits(false);
+    setIncludeEdits(null);
     setGeneration((value) => value + 1);
     pending.current = false;
     setBusy(null);
   };
+
+  const revokeRow = (
+    <MRow
+      destructive
+      disabled={busy !== null}
+      title={gt`Revoke Link`}
+      accessory={busy === "revoke" ? "spinner" : "none"}
+      onPress={() =>
+        Dialog.confirm({
+          title: gt`Revoke This Link?`,
+          message: gt`Anyone with the link will lose access immediately.`,
+          confirmText: gt`Revoke Link`,
+          destructive: true,
+          onConfirm: () => void update("revoke"),
+        })
+      }
+    />
+  );
+  // Chat link status includes a reusable token, so only revocation is available without access.write.
+  if (operate && revokeOnly)
+    return (
+      <MGroupedScreen>
+        <MSection
+          header={title}
+          footer={gt`This device can’t grant access to a file. You can still share a copy.`}
+        >
+          {revoked ? (
+            <MRow title={gt`Done`} action accessory="none" onPress={() => navigation.goBack()} />
+          ) : (
+            revokeRow
+          )}
+        </MSection>
+      </MGroupedScreen>
+    );
 
   const error = status.error;
   const disabled = isMatterBotsRequestError(error) && error.code === "disabled";
@@ -171,9 +242,11 @@ export function BotArtifactLink() {
                 ? gt`This device can’t manage links on this computer.`
                 : disabled
                   ? gt`Link sharing is disabled on this computer.`
-                  : unsupported
-                    ? gt`Update Matter on the bot’s computer to share links. You can still share a file or text.`
-                    : describeBotError(error, gt)
+                  : unsupported && owner.botId === undefined
+                    ? gt`Check your connection and try again.`
+                    : unsupported
+                      ? gt`Update Matter on the bot’s computer to share links. You can still share a file or text.`
+                      : describeArtifactError(error, gt)
             }
           >
             {operate ? (
@@ -191,14 +264,17 @@ export function BotArtifactLink() {
   }
 
   const canCreate = grant && read && origin !== null;
-  const canonicalActiveUrl = active
-    ? resolveCanonicalArtifactShareUrl({
-        url: active.url ?? (issued?.expiresAt === active.expiresAt ? issued.url : null),
-        slug: active.slug,
-        origin: remoteOrigin,
-        customDomain,
-      })
-    : null;
+  const canonicalActiveUrl =
+    owner.botId === undefined
+      ? active?.url
+      : active
+        ? resolveCanonicalArtifactShareUrl({
+            url: active.url ?? (issued?.expiresAt === active.expiresAt ? issued.url : null),
+            slug: active.slug,
+            origin: remoteOrigin,
+            customDomain,
+          })
+        : null;
   const availableLink =
     canonicalActiveUrl ??
     (issued &&
@@ -237,13 +313,15 @@ export function BotArtifactLink() {
           header={gt`Active Link`}
           captionInk={MatterColors.secondaryInk}
           footer={
-            availableLink
-              ? active.slug
-                ? gt`Custom links stay viewable here until revoked or expired.`
-                : gt`You can share or copy this link again until you leave this screen.`
-              : canCreate
-                ? gt`Matter doesn’t keep a copy of a random token link. To share again, replace it.`
-                : undefined
+            owner.botId === undefined
+              ? undefined
+              : availableLink
+                ? active.slug
+                  ? gt`Custom links stay viewable here until revoked or expired.`
+                  : gt`You can share or copy this link again until you leave this screen.`
+                : canCreate
+                  ? gt`Matter doesn’t keep a copy of a random token link. To share again, replace it.`
+                  : undefined
           }
         >
           <MRow
@@ -254,7 +332,9 @@ export function BotArtifactLink() {
             }
             subtitle={[
               availableLink,
-              gt`Expires ${{ date: new Date(active.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }}`,
+              active.expiresAt === null
+                ? gt`Never expires`
+                : gt`Expires ${{ date: new Date(active.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }}`,
             ]
               .filter(Boolean)
               .join("\n")}
@@ -278,21 +358,7 @@ export function BotArtifactLink() {
               onPress={() => void shareLink(availableLink)}
             />
           ) : null}
-          <MRow
-            destructive
-            disabled={busy !== null}
-            title={gt`Revoke Link`}
-            accessory={busy === "revoke" ? "spinner" : "none"}
-            onPress={() =>
-              Dialog.confirm({
-                title: gt`Revoke This Link?`,
-                message: gt`Anyone with the link will lose access immediately.`,
-                confirmText: gt`Revoke Link`,
-                destructive: true,
-                onConfirm: () => void update("revoke"),
-              })
-            }
-          />
+          {revokeRow}
         </MSection>
       ) : null}
       <MSection
@@ -330,7 +396,7 @@ export function BotArtifactLink() {
           <MRow
             action
             title={createLabel}
-            disabled={busy !== null || slugInvalid || stale}
+            disabled={busy !== null || slugInvalid || stale || slugConflict}
             accessory={busy === "create" ? "spinner" : "none"}
             onPress={() =>
               Dialog.confirm({

@@ -1,10 +1,10 @@
 import { pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
-import type { MatterBotArtifact } from "@t3tools/contracts";
+import type { MatterBotArtifact, MatterChatArtifact } from "@t3tools/contracts";
 
 type Section = "pinned" | "today" | "yesterday" | "week" | "earlier";
 
 export function artifactLibrarySections(
-  matches: readonly MatterBotArtifact[],
+  matches: readonly (MatterBotArtifact | MatterChatArtifact)[],
   hostId: string,
   pins: readonly string[],
   today: number,
@@ -12,7 +12,10 @@ export function artifactLibrarySections(
   const rows = pinnedBotsFirst(
     matches.map((item) => ({
       item,
-      key: `artifact:${JSON.stringify([hostId, item.botId, item.id])}`,
+      key:
+        "threadId" in item
+          ? `chat-artifact:${JSON.stringify([hostId, item.threadId, item.id])}`
+          : `artifact:${JSON.stringify([hostId, item.botId, item.id])}`,
     })),
     pins,
   );

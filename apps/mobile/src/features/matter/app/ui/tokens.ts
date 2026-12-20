@@ -1,4 +1,10 @@
-import { DynamicColorIOS, PlatformColor, useWindowDimensions, type ColorValue } from "react-native";
+import {
+  Platform,
+  DynamicColorIOS,
+  PlatformColor,
+  useWindowDimensions,
+  type ColorValue,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useControlTheme } from "../../../../components/ui/useControlTheme";
@@ -7,32 +13,62 @@ import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { layoutMarginForWidth, readableTint } from "./metrics";
 
 /** UIKit's semantic colors. They follow the app's light/dark choice, which sets the scheme. */
-export const MatterColors = {
-  label: PlatformColor("label"),
-  secondaryLabel: PlatformColor("secondaryLabel"),
-  /** Guidance a reader must be able to act on: quieter than label, 4.5:1 on cells, glass and grouped pages. */
-  secondaryInk: DynamicColorIOS({ light: "#5A5A5E", dark: "#B0B0B5" }),
-  /** An error line in small text: UIKit's increased-contrast red, 4.5:1 on grouped pages. */
-  errorInk: DynamicColorIOS({ light: "#D70015", dark: "#FF6961" }),
-  tertiaryLabel: PlatformColor("tertiaryLabel"),
-  quaternaryLabel: PlatformColor("quaternaryLabel"),
-  placeholder: PlatformColor("placeholderText"),
-  background: PlatformColor("systemBackground"),
-  groupedBackground: PlatformColor("systemGroupedBackground"),
-  groupedCell: PlatformColor("secondarySystemGroupedBackground"),
-  /** The sidebar's ground, as UIKit's sidebars take it. */
-  sidebar: PlatformColor("secondarySystemBackground"),
-  separator: PlatformColor("separator"),
-  fill: PlatformColor("tertiarySystemFill"),
-  secondaryFill: PlatformColor("quaternarySystemFill"),
-  green: PlatformColor("systemGreen"),
-  orange: PlatformColor("systemOrange"),
-  red: PlatformColor("systemRed"),
-  blue: PlatformColor("systemBlue"),
-  indigo: PlatformColor("systemIndigo"),
-  gray: PlatformColor("systemGray"),
-  white: "#ffffff",
-} as const satisfies Record<string, ColorValue>;
+export const MatterColors =
+  Platform.OS === "android"
+    ? ({
+        label: PlatformColor("?android:attr/textColorPrimary"),
+        secondaryLabel: PlatformColor("?android:attr/textColorSecondary"),
+        secondaryInk: PlatformColor("?android:attr/textColorSecondary"),
+        errorInk: PlatformColor("?android:attr/colorError", "@android:color/holo_red_dark"),
+        tertiaryLabel: PlatformColor("?android:attr/textColorTertiary"),
+        quaternaryLabel: PlatformColor("?android:attr/textColorHint"),
+        placeholder: PlatformColor("?android:attr/textColorHint"),
+        background: PlatformColor("?android:attr/colorBackground"),
+        groupedBackground: PlatformColor("?android:attr/colorBackground"),
+        groupedCell: PlatformColor(
+          "?android:attr/colorBackgroundFloating",
+          "?android:attr/colorBackground",
+        ),
+        sidebar: PlatformColor("?android:attr/colorBackground"),
+        separator: "#80808055",
+        fill: "#80808028",
+        secondaryFill: "#8080801F",
+        green: "#198754",
+        orange: "#C65D00",
+        red: "#D32F2F",
+        blue: "#1976D2",
+        indigo: "#5856D6",
+        gray: "#757575",
+        white: "#ffffff",
+        pressed: "#80808044",
+      } as const)
+    : ({
+        pressed: PlatformColor("systemGray4"),
+        label: PlatformColor("label"),
+        secondaryLabel: PlatformColor("secondaryLabel"),
+        /** Guidance a reader must be able to act on: quieter than label, 4.5:1 on cells, glass and grouped pages. */
+        secondaryInk: DynamicColorIOS({ light: "#5A5A5E", dark: "#B0B0B5" }),
+        /** An error line in small text: UIKit's increased-contrast red, 4.5:1 on grouped pages. */
+        errorInk: DynamicColorIOS({ light: "#D70015", dark: "#FF6961" }),
+        tertiaryLabel: PlatformColor("tertiaryLabel"),
+        quaternaryLabel: PlatformColor("quaternaryLabel"),
+        placeholder: PlatformColor("placeholderText"),
+        background: PlatformColor("systemBackground"),
+        groupedBackground: PlatformColor("systemGroupedBackground"),
+        groupedCell: PlatformColor("secondarySystemGroupedBackground"),
+        /** The sidebar's ground, as UIKit's sidebars take it. */
+        sidebar: PlatformColor("secondarySystemBackground"),
+        separator: PlatformColor("separator"),
+        fill: PlatformColor("tertiarySystemFill"),
+        secondaryFill: PlatformColor("quaternarySystemFill"),
+        green: PlatformColor("systemGreen"),
+        orange: PlatformColor("systemOrange"),
+        red: PlatformColor("systemRed"),
+        blue: PlatformColor("systemBlue"),
+        indigo: PlatformColor("systemIndigo"),
+        gray: PlatformColor("systemGray"),
+        white: "#ffffff",
+      } as const satisfies Record<string, ColorValue>);
 
 export type MatterColorName = keyof typeof MatterColors;
 

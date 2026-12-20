@@ -1,4 +1,4 @@
-import { DynamicColorIOS, useColorScheme } from "react-native";
+import { Platform, DynamicColorIOS, useColorScheme } from "react-native";
 
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
 
@@ -27,4 +27,4 @@ export function useChatGround(): ChatGround {
 
 /** A sent message: a step darker than the grey ground in light mode, a lifted grey in dark. */
 export const BUBBLE_HEX = { light: "#E4E4E4", dark: "#262628" } as const;
-export const BUBBLE_COLOR = DynamicColorIOS(BUBBLE_HEX);
+export const BUBBLE_COLOR = Platform.OS === "ios" ? DynamicColorIOS(BUBBLE_HEX) : BUBBLE_HEX.light;

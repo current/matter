@@ -6,6 +6,8 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
+import { buildThreadFeed } from "@t3tools/client-runtime/work-log/thread-feed";
+import { chatArtifactsByRun } from "./chatArtifactRows";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -830,4 +832,47 @@ describe("bot chats", () => {
       },
     });
   });
+});
+
+it("keeps completed local artifact writes outside folded work and preserves their saved revision", () => {
+  const artifact = {
+    id: "73094b4c-1df3-4637-a0dc-721f5c74937b",
+    threadId,
+    kind: "doc",
+    title: "Trip",
+    version: 2,
+  };
+  const tool = (id: string, toolName: string): OrchestrationV2TurnItem => ({
+    ...base(id, 1),
+    type: "dynamic_tool",
+    toolName,
+    input: {},
+    output: { artifact },
+  });
+  const local = entries([
+    tool("create", "mcp__t3-code__matter_artifact_create"),
+    tool("read", "matter_artifact_read"),
+    tool("update", "matter_artifact_update"),
+    { ...tool("failed", "matter_artifact_create"), status: "failed" },
+    assistant("a", 3),
+  ]);
+  expect(chatArtifactsByRun(buildThreadFeed(local), threadId).get(runId)).toEqual([
+    { key: "create", revision: artifact },
+    { key: "update", revision: artifact },
+  ]);
+  const options = { ...idle, hideWork: true, artifactThreadId: threadId };
+  expect(buildChatRows(local, [], options).filter((row) => row.kind === "card")).toMatchObject([
+    { key: "item:create", artifact },
+    { key: "item:update", artifact },
+  ]);
+  expect(
+    buildChatRows(local, [], { ...options, artifactThreadId: "other" }).some(
+      (row) => row.kind === "card",
+    ),
+  ).toBe(false);
+  expect(
+    buildChatRows(local, [], { ...options, bot: { phaseOf: () => null } }).some(
+      (row) => row.kind === "card",
+    ),
+  ).toBe(false);
 });

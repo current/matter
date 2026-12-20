@@ -189,3 +189,17 @@ it("keeps dynamic connector and secret approval references across provider resul
     expect(compactT3McpToolOutput(name, response)).toMatchObject({ matterCard });
   }
 });
+
+it("carries only the chat artifact reference through MCP and wire compaction", () => {
+  const artifact = {
+    id: "73094b4c-1df3-4637-a0dc-721f5c74937b",
+    threadId: "thread",
+    kind: "doc",
+    title: "Trip",
+    version: 2,
+  };
+  const tool = "matter_artifact_create";
+  const result = compactT3McpToolOutput(tool, { artifact: { ...artifact, content: "private" } });
+  expect(compactDynamicToolOutput(result, "mcp__t3-code__" + tool)).toEqual({ artifact });
+  expect(compactDynamicToolOutput(result, "matter_artifact_read")).toBeUndefined();
+});

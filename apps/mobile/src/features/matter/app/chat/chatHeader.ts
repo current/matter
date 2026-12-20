@@ -7,6 +7,7 @@ import { StackActions, useNavigation } from "@react-navigation/native";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import {
   AuthOrchestrationReadScope,
+  AuthOrchestrationOperateScope,
   EnvironmentId,
   MATTER_ROOM_THREAD_PREFIX,
   ThreadId,
@@ -225,7 +226,8 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   const showGit = gitMenu !== null && (gitStatus?.isRepo !== false || gitProps.tracksRepositories);
 
   // A bot's chat leads its menu with the bot's own sheets.
-  const canRead = useEnvironmentScope(owner?.environmentId ?? null, AuthOrchestrationReadScope);
+  const canRead = useEnvironmentScope(target.environmentId, AuthOrchestrationReadScope);
+  const canOperate = useEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope);
   const mainThreadId = owner?.bot.mainThreadId;
   const botParams =
     owner && canRead ? { environmentId: owner.environmentId, botId: owner.bot.id } : null;
@@ -259,6 +261,21 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                 currentThreadId: chat.threadId,
                 placement,
               }),
+          },
+        ]
+      : []),
+    ...(owner === null &&
+    shell &&
+    canRead &&
+    canOperate &&
+    !botChatReadOnly(chat.threadId, owner) &&
+    has("BotArtifacts")
+      ? [
+          {
+            id: "chat-artifacts",
+            title: gt`Artifacts`,
+            icon: "doc.on.doc",
+            onPress: () => root.navigate("BotArtifacts", target),
           },
         ]
       : []),

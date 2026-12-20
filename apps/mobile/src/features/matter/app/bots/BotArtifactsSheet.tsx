@@ -1,3 +1,5 @@
+import type { StaticScreenProps } from "@react-navigation/native";
+import { artifactScreenOptions } from "./ArtifactHeader";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import type { MatterBotArtifact, MatterBotArtifactCreateRequest } from "@t3tools/contracts";
 import { matterArtifactStarters } from "@t3tools/shared/matterArtifactStarters";
@@ -10,11 +12,9 @@ import { useNowMinuteMs } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
-import {
-  botArtifacts,
-  isArtifactsUnavailable,
-  type ArtifactOwner,
-} from "../api/matterBotArtifacts";
+import { botArtifacts, isArtifactsUnavailable } from "../api/matterBotArtifacts";
+import { type ArtifactOwner, trashArtifact } from "../api/artifactClient";
+import { chatArtifacts } from "../api/chatArtifacts";
 import { isMatterBotsRequestError } from "../api/matterBots";
 import {
   useMatterNavigation,
@@ -35,7 +35,7 @@ import { artifactLibrarySections } from "./artifactLibrary";
 import { BotArtifactLink } from "./BotArtifactLink";
 import { BotArtifactEditor } from "./BotArtifactEditor";
 import { BotArtifactTrash, useArtifactPage } from "./BotArtifactTrash";
-import { describeBotError } from "./botErrors";
+import { describeArtifactError } from "./botErrors";
 import { setBotPinned, useBotPins } from "./botPins";
 
 type Kind = MatterBotArtifact["kind"];
@@ -67,19 +67,32 @@ export type ArtifactStackParams = {
 };
 
 const Stack = createV5StackNavigator<ArtifactStackParams>();
-export function BotArtifactsSheet() {
+export function BotArtifactsRoute() {
+  const route = useMatterRoute<MatterRootParamList, "BotArtifacts">();
+  return <BotArtifactsSheet route={route} />;
+}
+
+export function BotArtifactsSheet({
+  route: { params },
+}: StaticScreenProps<MatterRootParamList["BotArtifacts"]>) {
   const gt = useGT();
-  const { params } = useMatterRoute<MatterRootParamList, "BotArtifacts">();
   return (
     <ShellBarItemsContext value={null}>
-      <Stack.Navigator key={JSON.stringify([params.environmentId, params.botId, params.threadId])}>
+      <Stack.Navigator
+        screenOptions={artifactScreenOptions}
+        key={JSON.stringify([params.environmentId, params.botId, params.threadId])}
+      >
         <Stack.Screen
           name="ArtifactLibrary"
-          initialParams={{
-            environmentId: params.environmentId,
-            botId: params.botId,
-            ...(params.threadId === undefined ? {} : { threadId: params.threadId }),
-          }}
+          initialParams={
+            params.botId === undefined
+              ? { environmentId: params.environmentId, threadId: params.threadId }
+              : {
+                  environmentId: params.environmentId,
+                  botId: params.botId,
+                  ...(params.threadId === undefined ? {} : { threadId: params.threadId }),
+                }
+          }
           component={ArtifactLibrary}
           options={pageOptions(gt`Artifacts`)}
         />
@@ -109,10 +122,13 @@ function ArtifactLibrary() {
   const { params: owner } = useMatterRoute<ArtifactStackParams, "ArtifactLibrary">();
   const { entry, focused, allowed, canManage, list, busyId, change } = useArtifactPage(
     owner,
-    botArtifacts.readLibrary,
+    async (target) =>
+      target.botId === undefined
+        ? { artifacts: await chatArtifacts(target).list(), canTrash: true }
+        : botArtifacts.readLibrary(target),
   );
-  const canAdd = canManage && list.value !== null;
-  const canTrash = canAdd && list.value?.canTrash === true;
+  const canAdd = owner.botId !== undefined && canManage && list.value !== null;
+  const canTrash = canManage && list.value?.canTrash === true;
   const openTrash = useStableCallback(() => {
     if (canTrash && busyId === null && navigation.isFocused())
       navigation.push("ArtifactTrash", owner);
@@ -263,16 +279,18 @@ function ArtifactLibrary() {
           page
           symbol="doc.on.doc"
           title={gt`Artifacts Unavailable`}
-          description={gt`Check your connection and access to this bot.`}
+          description={gt`Check your connection and try again.`}
         />
       ) : error !== null ? (
         <MEmptyState
           symbol={unavailable ? "doc.on.doc" : "exclamationmark.triangle"}
           title={unavailable ? gt`Artifacts Unavailable` : gt`Couldn’t Load Artifacts`}
           description={
-            unavailable
-              ? gt`Update Matter on the bot’s computer to use artifacts.`
-              : describeBotError(error, gt)
+            unavailable && owner.botId === undefined
+              ? gt`Check your connection and try again.`
+              : unavailable
+                ? gt`Update Matter on the bot’s computer to use artifacts.`
+                : describeArtifactError(error, gt)
           }
         >
           <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={list.reload} />
@@ -299,7 +317,11 @@ function ArtifactLibrary() {
           page
           symbol="doc.on.doc"
           title={gt`No Artifacts Yet`}
-          description={gt`Documents, HTML pages, and React apps saved by this bot appear here.`}
+          description={
+            owner.botId === undefined
+              ? gt`Artifacts saved in this chat appear here.`
+              : gt`Documents, HTML pages, and React apps saved by this bot appear here.`
+          }
         />
       ) : visible.length === 0 ? (
         <MEmptyState
@@ -341,7 +363,7 @@ function ArtifactLibrary() {
                     subtitle={[
                       kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
                       gt`Version ${{ version }}`,
-                      ...(item.botReadOnly ? [gt`Read-only for bot`] : []),
+                      ...("botReadOnly" in item && item.botReadOnly ? [gt`Read-only for bot`] : []),
                       new Date(updatedAt).toLocaleString([], {
                         dateStyle: "medium",
                         timeStyle: "short",
@@ -378,7 +400,7 @@ function ArtifactLibrary() {
                                   destructive: true,
                                   onConfirm: () =>
                                     void change(id, gt`Couldn’t Move to Trash`, () =>
-                                      botArtifacts.trash(owner, item),
+                                      trashArtifact(owner, item),
                                     ),
                                 }),
                             },

@@ -392,6 +392,7 @@ import type {
   MessagesTimelineHistoryControls,
   TimelineTurnNavigation,
 } from "./chat/MessagesTimeline";
+import { isChatArtifactWrite } from "@t3tools/shared/toolOutput";
 import { useChatArtifacts } from "./artifacts/ChatArtifacts";
 import { useMatterApiConfig } from "../addons/matterApi";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
@@ -4225,11 +4226,12 @@ export default function ChatView(props: ChatViewProps) {
           isCompleteTurnItemRow(row) &&
           row.item.type === "dynamic_tool" &&
           row.item.status === "completed" &&
-          /matter_artifact_(create|update)$/.test(row.item.toolName ?? ""),
+          isChatArtifactWrite(row.item.toolName),
       )
     : null;
   const artifacts = useChatArtifacts({
     config: artifactConfig,
+    threadKey: activeThreadKey,
     threadId:
       isServerThread && hasWorkspacePanels && hasOperateScope && canReadArtifacts
         ? activeThreadId

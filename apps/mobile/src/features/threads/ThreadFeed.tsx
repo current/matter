@@ -34,6 +34,11 @@ import {
   MATTER_MESSAGE_TIME_CLASS,
   MATTER_USER_BUBBLE_BODY_CLASS,
 } from "../matter/chat/matterChatLook";
+import { ArtifactVersion } from "../matter/app/bots/BotChatArtifacts";
+import { chatArtifactsByRun } from "../matter/app/chat/chatArtifactRows";
+import { botChatReadOnly } from "../matter/app/bots/botTopics";
+import { useEnvironmentScope } from "../../state/session";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 import { MatterReplyButton } from "../matter/replies/MatterReplyButton.matter";
 import { MatterReplyHighlight } from "../matter/replies/MatterReplyHighlight.matter";
 import { MatterSentReplyHeader } from "../matter/replies/MatterSentReplyHeader.matter";
@@ -2319,6 +2324,7 @@ function renderFeedEntry(
     readonly expandedWorkRows: Record<string, boolean>;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
+    readonly artifacts: ReturnType<typeof chatArtifactsByRun> | null;
     readonly terminalAssistantMessageIds: ReadonlySet<string>;
     readonly unsettledTurnId: RunId | null;
     readonly compactionLabelsByEntryId: ReadonlyMap<string, { title: string; compacting: string }>;
@@ -3129,30 +3135,43 @@ function renderFeedEntry(
     }
 
     return (
-      <AssistantMessageRow
-        message={message}
-        detailRef={props.detailRef}
-        environmentId={props.environmentId}
-        threadId={props.threadId}
-        workspaceRoot={props.workspaceRoot}
-        threadTitle={props.threadTitle}
-        attachments={attachments}
-        showAssistantMeta={showAssistantMeta}
-        failedRun={Boolean(message.runId && props.failedRunIds.has(message.runId))}
-        markdownContentWidth={props.markdownContentWidth}
-        markdownStyles={styles}
-        markdownLinkHandlers={props.markdownLinkHandlers}
-        renderMarkdownImage={props.renderMarkdownImage}
-        skills={props.skills}
-        onCiteAssistantText={props.onCiteAssistantText}
-        onUseArtifactTemplate={props.onUseArtifactTemplate}
-        onPressPreview={props.onPressPreview}
-        onPlaybackStart={props.onPlaybackStart}
-        onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
-        formatMessageTime={props.formatMessageTime}
-        iconSubtleColor={iconSubtleColor}
-        replyActionSize={props.replyActionSize}
-      />
+      <>
+        <AssistantMessageRow
+          message={message}
+          detailRef={props.detailRef}
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          workspaceRoot={props.workspaceRoot}
+          threadTitle={props.threadTitle}
+          attachments={attachments}
+          showAssistantMeta={showAssistantMeta}
+          failedRun={Boolean(message.runId && props.failedRunIds.has(message.runId))}
+          markdownContentWidth={props.markdownContentWidth}
+          markdownStyles={styles}
+          markdownLinkHandlers={props.markdownLinkHandlers}
+          renderMarkdownImage={props.renderMarkdownImage}
+          skills={props.skills}
+          onCiteAssistantText={props.onCiteAssistantText}
+          onUseArtifactTemplate={props.onUseArtifactTemplate}
+          onPressPreview={props.onPressPreview}
+          onPlaybackStart={props.onPlaybackStart}
+          onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
+          formatMessageTime={props.formatMessageTime}
+          iconSubtleColor={iconSubtleColor}
+          replyActionSize={props.replyActionSize}
+        />
+        {showAssistantMeta && message.runId
+          ? props.artifacts
+              ?.get(message.runId)
+              ?.map(({ key, revision }) => (
+                <ArtifactVersion
+                  key={key}
+                  owner={{ environmentId: props.environmentId, threadId: props.threadId }}
+                  revision={revision}
+                />
+              ))
+          : null}
+      </>
     );
   }
 
@@ -4899,6 +4918,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLeadingItemId,
     historyLoading,
   ]);
+  const canReadArtifacts = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
+  const canOperateArtifacts = useEnvironmentScope(
+    props.environmentId,
+    AuthOrchestrationOperateScope,
+  );
+  const artifacts =
+    props.detailRef &&
+    canReadArtifacts &&
+    canOperateArtifacts &&
+    !botChatReadOnly(props.threadId, null)
+      ? chatArtifactsByRun(props.feed, props.threadId)
+      : null;
   const terminalAssistantMessageIds = (() => {
     const terminalIdsByTurn = new Map<RunId, string>();
     for (const entry of props.feed) {
@@ -5340,6 +5371,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             expandedWorkRows,
             workRowSizing,
             workGroupScrollPositions,
+            artifacts,
             terminalAssistantMessageIds,
             unsettledTurnId,
             compactionLabelsByEntryId,

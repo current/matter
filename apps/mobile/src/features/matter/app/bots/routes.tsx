@@ -7,7 +7,7 @@ import { DynamicColorIOS } from "react-native";
 import { SettingsEnvironmentFilterProvider } from "../../../settings/settings-environment-filter";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
-import type { ArtifactOwner } from "../api/matterBotArtifacts";
+import type { ArtifactOwner } from "../api/artifactClient";
 import { pageSlideLayout } from "../navigation/PageSlideLayout";
 import {
   pageOptions,
@@ -20,7 +20,7 @@ import {
   ScheduledTaskSheet,
   type ScheduledTaskSheetParamList,
 } from "../settings/scheduled/routes";
-import { BotArtifactsSheet, type ArtifactStackParams } from "./BotArtifactsSheet";
+import { BotArtifactsRoute, type ArtifactStackParams } from "./BotArtifactsSheet";
 import { BotConversationFilesSheet } from "./BotConversationFilesSheet";
 import { BotComputerSheet } from "./BotComputerSheet";
 import { BotConnectionsSheet } from "./BotConnectionsSheet";
@@ -212,7 +212,7 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
     <Stack.Screen
       key="BotArtifacts"
       name="BotArtifacts"
-      component={BotArtifactsSheet}
+      component={BotArtifactsRoute}
       options={{ ...full(gt`Artifacts`), headerShown: false }}
     />,
     <Stack.Screen
