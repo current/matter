@@ -176,7 +176,8 @@ export function withFxSessionMode(
     newSession: (options) => activated(runtime.newSession(options)),
     loadSession: (sessionId, options) => activated(runtime.loadSession(sessionId, options)),
     resumeSession: (sessionId, options) => activated(runtime.resumeSession(sessionId, options)),
-    forkSession: (sessionId, options) => activated(runtime.forkSession(sessionId, options)),
+    forkSession: (sessionId, options, meta) =>
+      activated(runtime.forkSession(sessionId, options, meta)),
     setMode: Effect.fn("setFxMode")(function* (requested) {
       const state = yield* runtime.getModeState;
       const advertised = state?.availableModes.map((mode) => mode.id) ?? [];

@@ -6,6 +6,7 @@ import * as Exit from "effect/Exit";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
+import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 
 import {
@@ -14,6 +15,7 @@ import {
   fxPermissionDisposition,
   fxSessionModeForPolicy,
   fxToolCallWasCancelled,
+  withFxSessionMode,
 } from "./acpSupport.ts";
 
 const editRequest = {
@@ -313,6 +315,61 @@ describe("applyFxEffortDefault", () => {
         ...(storedEffort === undefined ? {} : { options: [{ id: "effort", value: storedEffort }] }),
       });
       assert.deepEqual(written, [...expected]);
+    }),
+  );
+});
+
+describe("withFxSessionMode", () => {
+  it.effect("forwards the third meta argument on forkSession and activates mode writes", () =>
+    Effect.gen(function* () {
+      const forked: Array<{
+        readonly sessionId: string;
+        readonly options: AcpSessionRuntime.AcpSessionActivationOptions | undefined;
+        readonly meta: NonNullable<EffectAcpSchema.ForkSessionRequest["_meta"]> | undefined;
+      }> = [];
+      const configWrites: Array<{ readonly method: string; readonly params: unknown }> = [];
+      const baseRuntime = {
+        forkSession: (
+          sessionId: string,
+          options?: AcpSessionRuntime.AcpSessionActivationOptions,
+          meta?: NonNullable<EffectAcpSchema.ForkSessionRequest["_meta"]>,
+        ) =>
+          Effect.sync(() => {
+            forked.push({ sessionId, options, meta });
+            return {
+              sessionId: "fx-forked-session",
+              initializeResult: { protocolVersion: 1 },
+              modes: {
+                currentModeId: "ask",
+                availableModes: [{ id: "ask", name: "Ask" }],
+              },
+            };
+          }),
+        getModeState: Effect.succeed({
+          currentModeId: "ask",
+          availableModes: [{ id: "ask", name: "Ask" }],
+        }),
+        request: (method: string, params: unknown) =>
+          Effect.sync(() => {
+            configWrites.push({ method, params });
+            return {};
+          }),
+      } as unknown as AcpSessionRuntime.AcpSessionRuntime["Service"];
+
+      const wrapped = withFxSessionMode(baseRuntime);
+      const options: AcpSessionRuntime.AcpSessionActivationOptions = { botScoped: true };
+      const meta = { fx: { forkAtTurn: "turn-42" } };
+      const result = yield* wrapped.forkSession("fx-parent-session", options, meta);
+      assert.equal(result.sessionId, "fx-forked-session");
+      assert.deepEqual(forked, [{ sessionId: "fx-parent-session", options, meta }]);
+
+      yield* wrapped.setMode("ask");
+      assert.deepEqual(configWrites, [
+        {
+          method: "session/set_config_option",
+          params: { sessionId: "fx-forked-session", configId: "mode", value: "ask" },
+        },
+      ]);
     }),
   );
 });

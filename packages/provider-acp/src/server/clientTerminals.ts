@@ -4,6 +4,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -146,6 +147,7 @@ export interface AcpClientTerminalsOptions {
 function acpTerminalCommand(input: {
   readonly request: EffectAcpSchema.CreateTerminalRequest;
   readonly shellCommands?: boolean | undefined;
+  readonly isWindows: boolean;
   /** Windows only: the shell source runs here instead of Node's cmd.exe. */
   readonly posixShell: string | undefined;
   readonly defaultCwd: string;
@@ -156,6 +158,7 @@ function acpTerminalCommand(input: {
     cwd: input.request.cwd ?? input.defaultCwd,
     env: input.environment,
     forceKillAfter: input.forceKillAfter,
+    detached: !input.isWindows,
   };
   const isShellSource = input.shellCommands === true && (input.request.args?.length ?? 0) === 0;
   if (isShellSource && input.posixShell !== undefined) {
@@ -282,6 +285,7 @@ export const makeAcpClientTerminals = Effect.fn("makeAcpClientTerminals")(functi
                 acpTerminalCommand({
                   request,
                   shellCommands: options.shellCommands,
+                  isWindows,
                   posixShell,
                   defaultCwd: options.defaultCwd,
                   environment,
@@ -352,6 +356,11 @@ export const makeAcpClientTerminals = Effect.fn("makeAcpClientTerminals")(functi
                 }).pipe(
                   // A background child can inherit the pipes and hold them open indefinitely.
                   Effect.timeoutOption(OUTPUT_DRAIN_GRACE),
+                  Effect.flatMap((drained) =>
+                    Option.isNone(drained)
+                      ? Fiber.interruptAll([stdoutPump, stderrPump])
+                      : Effect.void,
+                  ),
                   Effect.andThen(
                     Effect.sync(() => {
                       record.exitStatus = status;

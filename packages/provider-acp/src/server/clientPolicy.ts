@@ -313,9 +313,31 @@ function isAcpMutationKind(toolKind: string): boolean {
   return toolKind === "edit" || toolKind === "delete" || toolKind === "move";
 }
 
+function acpQualifiedGrantedExternalMcpServer(
+  qualified: string | undefined,
+  grantedMcpServers: ReadonlySet<string> | undefined,
+): string | undefined {
+  if (!qualified || !grantedMcpServers || grantedMcpServers.size === 0) return undefined;
+  for (const server of grantedMcpServers) {
+    if (server.length === 0 || server === "t3-code") continue;
+    const prefix = qualified.startsWith(`mcp__${server}__`)
+      ? `mcp__${server}__`
+      : qualified.startsWith(`${server}:`)
+        ? `${server}:`
+        : qualified.startsWith(`${server}.`)
+          ? `${server}.`
+          : undefined;
+    if (prefix !== undefined && /^[\w-]+$/.test(qualified.slice(prefix.length))) {
+      return server;
+    }
+  }
+  return undefined;
+}
+
 export function acpBotPermissionDisposition(
   policy: AcpRuntimePolicy,
   request: EffectAcpSchema.RequestPermissionRequest,
+  grantedMcpServers?: ReadonlySet<string>,
 ) {
   if (policy.sessionProfile !== "bot") return undefined;
   const call = request.toolCall;
@@ -330,12 +352,27 @@ export function acpBotPermissionDisposition(
     typeof raw?.command === "string"
   )
     return botToolDisposition(policy, undefined);
-  const server = meta?.serverId ?? (meta?.is_mcp_tool_call === true ? raw?.server : undefined);
+  const explicitServer =
+    meta?.serverId ?? (meta?.is_mcp_tool_call === true ? raw?.server : undefined);
+  const server =
+    typeof explicitServer === "string"
+      ? explicitServer
+      : acpQualifiedGrantedExternalMcpServer(
+          call.name ?? call.title ?? undefined,
+          grantedMcpServers,
+        );
+  if (
+    typeof server === "string" &&
+    server !== "t3-code" &&
+    grantedMcpServers?.has(server) === true
+  ) {
+    return undefined;
+  }
   const name = meta?.toolName ?? raw?.tool;
   const tool =
     server === "t3-code" && typeof name === "string"
       ? name
-      : server === undefined
+      : explicitServer === undefined
         ? matterToolName(call.name ?? call.title ?? undefined)
         : undefined;
   return botToolDisposition(

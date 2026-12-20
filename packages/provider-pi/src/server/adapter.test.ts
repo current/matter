@@ -29,6 +29,7 @@ import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { compactDynamicToolOutput, toolOutputImages } from "@t3tools/shared/toolOutput";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -38,10 +39,12 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
@@ -3958,4 +3961,92 @@ describe("PiRpc teardown", () => {
         assert.isTrue(closedBeforeGrace);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  for (const scenario of ["exits on SIGTERM", "exits before teardown"] as const) {
+    it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+      `reaps a SIGTERM-ignoring descendant via SIGKILL even after the leader ${scenario}`,
+      () =>
+        Effect.gen(function* () {
+          const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+          const childExit = yield* Deferred.make<
+            ChildProcessSpawner.ExitCode,
+            PlatformError.PlatformError
+          >();
+          const spawner = ChildProcessSpawner.make((command) =>
+            realSpawner
+              .spawn(command)
+              .pipe(
+                Effect.tap((handle) =>
+                  handle.exitCode.pipe(Deferred.into(childExit), Effect.forkDetach),
+                ),
+              ),
+          );
+          const scope = yield* Scope.make();
+          const afterReady =
+            scenario === "exits before teardown"
+              ? "process.exit(0);"
+              : 'process.on("SIGTERM",()=>process.exit(0));process.stdin.resume();';
+          const leaderScript =
+            'const {spawn}=require("node:child_process");' +
+            'const sub=spawn(process.execPath,["-e",' +
+            JSON.stringify(
+              'process.on("SIGTERM",()=>{});process.stdout.write("up\\n");setInterval(()=>{},1000);',
+            ) +
+            '],{stdio:["ignore","pipe","ignore"]});' +
+            'sub.stdout.once("data",()=>{sub.stdout.destroy();' +
+            'process.stdout.write(JSON.stringify({type:"ready",descendantPid:sub.pid})+"\\n");' +
+            afterReady +
+            "});";
+          const connection = yield* makePiRpcConnection({
+            command: process.execPath,
+            args: ["-e", leaderScript],
+            cwd: undefined,
+            env: {},
+          }).pipe(
+            Scope.provide(scope),
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          );
+          const ready = yield* Queue.take(connection.events);
+          assert.equal(ready["type"], "ready");
+          const descendantPid = Number(ready["descendantPid"]);
+          assert.isAbove(descendantPid, 1);
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              try {
+                process.kill(descendantPid, "SIGKILL");
+              } catch {
+                // already gone
+              }
+            }),
+          );
+
+          if (scenario === "exits before teardown") {
+            yield* Deferred.await(childExit);
+          }
+
+          const closing = yield* Scope.close(scope, Exit.void).pipe(Effect.forkChild);
+          yield* Deferred.await(childExit);
+          yield* TestClock.adjust(Duration.millis(1100));
+          yield* Fiber.join(closing);
+
+          const isGone = Effect.sync(() => {
+            try {
+              process.kill(descendantPid, 0);
+              return false;
+            } catch (cause) {
+              return (cause as NodeJS.ErrnoException | undefined)?.code === "ESRCH";
+            }
+          });
+          const reaped = yield* isGone.pipe(
+            Effect.flatMap((gone) => (gone ? Effect.succeed(true) : Effect.fail("still-alive"))),
+            Effect.retry(Schedule.spaced(Duration.millis(10))),
+            Effect.timeoutOption(Duration.seconds(2)),
+            Effect.map(Option.getOrElse(() => false)),
+            Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
+            Effect.orElseSucceed(() => false),
+          );
+          assert.isTrue(reaped);
+        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    );
+  }
 });

@@ -420,7 +420,7 @@ interface UserToolRules {
   readonly disabledSkills: ReadonlyArray<string>;
 }
 
-const sessionRules = (
+export const openCode2SessionRules = (
   policy: RulesPolicy,
   paths: ReadonlyArray<Rule>,
   grants: ReadonlyArray<Rule>,
@@ -428,7 +428,10 @@ const sessionRules = (
   userTools: UserToolRules,
 ): ReadonlyArray<Rule> =>
   restrictNativeTools(policy)
-    ? [rule("*", "deny"), ...mcpRules(mcpServerName, [], [])]
+    ? [
+        rule("*", "deny"),
+        ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
+      ]
     : [
         ...(policy.runtimeMode === "full-access"
           ? [rule("*", "allow")]
@@ -4480,7 +4483,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           : yield* userMcpPrefixFor(appThreadId);
       const mcpServers =
         prefix === undefined ? [] : servers.map((server) => `${prefix}-${server.name}`);
-      return sessionRules(
+      return openCode2SessionRules(
         policy,
         paths,
         policy.runtimeMode === "full-access" ? [] : thread.grants,

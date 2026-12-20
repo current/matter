@@ -55,6 +55,77 @@ describe("acpPermissionDisposition", () => {
         decision,
       );
   });
+  it("falls through to normal approval for granted external MCP servers while denying native tools and ungranted servers", () => {
+    const restrictedFull = {
+      runtimeMode: "full-access" as const,
+      cwd: null,
+      sessionProfile: "bot" as const,
+      botToolPolicy: { nativeCodingTools: false, matterTools: ["matter_bot_remember"] },
+    };
+    const restrictedSupervised = {
+      ...restrictedFull,
+      runtimeMode: "approval-required" as const,
+    };
+    const granted = new Set(["linear", "my_notes"]);
+    const base = permissionRequest("other");
+
+    // Granted external MCP servers return undefined so normal ACP policy decides.
+    for (const req of [
+      { ...base, toolCall: { ...base.toolCall, _meta: { serverId: "linear", toolName: "list" } } },
+      {
+        ...base,
+        toolCall: {
+          ...base.toolCall,
+          _meta: { is_mcp_tool_call: true },
+          rawInput: { server: "linear", tool: "list" },
+        },
+      },
+      { ...base, toolCall: { ...base.toolCall, title: "mcp__linear__list_issues" } },
+      { ...base, toolCall: { ...base.toolCall, name: "my_notes:search" } },
+      { ...base, toolCall: { ...base.toolCall, title: "linear.list_issues" } },
+    ]) {
+      assert.equal(acpBotPermissionDisposition(restrictedFull, req, granted), undefined);
+      assert.equal(acpPermissionDisposition(restrictedFull, req), "allow");
+      assert.equal(acpBotPermissionDisposition(restrictedSupervised, req, granted), undefined);
+      assert.equal(acpPermissionDisposition(restrictedSupervised, req), "ask");
+    }
+
+    // Ungranted servers, native operations, and ungranted t3-code tools stay denied.
+    for (const req of [
+      { ...base, toolCall: { ...base.toolCall, _meta: { serverId: "github", toolName: "list" } } },
+      {
+        ...base,
+        toolCall: {
+          ...base.toolCall,
+          _meta: { is_mcp_tool_call: true },
+          rawInput: { server: "github", tool: "list" },
+        },
+      },
+      { ...base, toolCall: { ...base.toolCall, title: "mcp__github__list_issues" } },
+      {
+        ...base,
+        toolCall: {
+          ...base.toolCall,
+          kind: "read" as const,
+          _meta: { serverId: "linear", toolName: "list" },
+        },
+      },
+      {
+        ...base,
+        subject: { type: "command" as const, command: "ls" },
+        toolCall: { ...base.toolCall, _meta: { serverId: "linear", toolName: "list" } },
+      },
+      {
+        ...base,
+        toolCall: { ...base.toolCall, title: "mcp__t3-code__matter_bot_ask" },
+      },
+    ]) {
+      assert.equal(
+        acpBotPermissionDisposition(restrictedFull, req, new Set([...granted, "t3-code"])),
+        "deny",
+      );
+    }
+  });
   it("leaves host-owned bot approvals to Matter only on its own server", () => {
     const tools = [
       "remember",

@@ -193,22 +193,20 @@ function parsePiRecord(line: string): PiRpcRecord | undefined {
 }
 
 /**
- * `hasExited` is consulted before each signal. Once the original child is
- * gone its pid/pgid can be recycled by the OS, so escalating blindly could
- * deliver SIGKILL to an unrelated process.
+ * POSIX never recycles a PGID while any member process remains alive, so
+ * `groupGone` stays false until every descendant in `-pid` has exited.
  */
 const terminatePiProcess = Effect.fn("PiRpc.terminatePiProcess")(function* (
   kill: (signal: NodeJS.Signals) => boolean,
-  hasExited: () => boolean,
   groupGone: () => boolean,
 ) {
-  if (hasExited()) return;
+  if (groupGone()) return;
   if (!kill("SIGTERM")) return;
   yield* Effect.sleep(TERMINATION_POLL_INTERVAL).pipe(
     Effect.repeat({ until: groupGone }),
     Effect.timeoutOption(TERMINATION_GRACE),
   );
-  if (hasExited()) return;
+  if (groupGone()) return;
   kill("SIGKILL");
 });
 
@@ -288,7 +286,7 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
   const terminateProcess =
     platform === "win32"
       ? terminateWindowsTree
-      : terminatePiProcess(killProcessGroup, hasExited, processGroupGone);
+      : terminatePiProcess(killProcessGroup, processGroupGone);
 
   // Register teardown immediately after spawn so interrupted setup cannot leak a detached process.
   yield* Scope.addFinalizer(scope, terminateProcess.pipe(Effect.ignore, Effect.uninterruptible));

@@ -728,16 +728,39 @@ const OPENCODE_RESTRICTED_PERMISSIONS = [
   "doom_loop",
 ] as const;
 
+function openCodeExternalMcpAction(
+  runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+): PermissionRuleset[number]["action"] {
+  const rules = openCodeRuntimePermissionRules(runtimePolicy);
+  for (let index = rules.length - 1; index >= 0; index -= 1) {
+    const rule = rules[index]!;
+    if (rule.permission === "*" && rule.pattern === "*") return rule.action;
+  }
+  return "deny";
+}
+
 /** OpenCode has no OS sandbox; permission rules must enforce non-interactive policies too. */
 export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
   disabledSkills: ReadonlyArray<string> = [],
+  grantedMcpServers: ReadonlyArray<string> = [],
 ): PermissionRuleset {
-  if (restrictNativeTools(runtimePolicy))
+  if (restrictNativeTools(runtimePolicy)) {
+    const externalAction = openCodeExternalMcpAction(runtimePolicy);
     return [
       { permission: "*", pattern: "*", action: "deny" },
+      ...(externalAction === "deny"
+        ? []
+        : grantedMcpServers
+            .filter((name) => name.length > 0 && name !== "t3-code" && !/[*?]/.test(name))
+            .map((name) => ({
+              permission: `${name}_*`,
+              pattern: "*",
+              action: externalAction,
+            }))),
       { permission: "t3-code_*", pattern: "*", action: "allow" },
     ];
+  }
   // Skills the user switched off; the last matching rule wins, so
   // these follow every allow below.
   const skillRules = disabledSkills.map((name) => ({
@@ -1192,12 +1215,17 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
   const parentPermissionRules = Effect.fnUntraced(function* (
     state: OpenCodeThreadState,
     policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+    external: boolean,
   ) {
     let root = state;
     while (root.parentSubagent !== null) root = root.parentSubagent.parentState;
     const appThreadId = root.providerThread.appThreadId;
     const tools = appThreadId === null ? undefined : (yield* mcpSessions.read(appThreadId))?.tools;
-    return openCodePermissionRules(policy, tools?.disabledSkills);
+    return openCodePermissionRules(
+      policy,
+      tools?.disabledSkills,
+      external ? [] : tools?.servers.map((server) => server.name),
+    );
   });
 
   return ProviderAdapter.ProviderAdapter.of({
@@ -1813,7 +1841,11 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
               () => client.session.get({ sessionID: childSessionId }),
             );
             const nativeChildSession = unwrapData("session.get", childSessionResponse);
-            const parentRules = yield* parentPermissionRules(state, turn.runtimePolicy);
+            const parentRules = yield* parentPermissionRules(
+              state,
+              turn.runtimePolicy,
+              connection.external,
+            );
             const knownChild = threads.get(childSessionId);
             const resumedChild = knownChild?.parentSubagent == null ? undefined : knownChild;
             const resumingUnknownChild =
@@ -3659,7 +3691,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           state: OpenCodeThreadState,
           policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
         ) {
-          const parentRules = yield* parentPermissionRules(state, policy);
+          const parentRules = yield* parentPermissionRules(state, policy, connection.external);
           const pending = [state];
           for (let target = pending.pop(); target !== undefined; target = pending.pop()) {
             const previous = target.permission;
@@ -4542,9 +4574,12 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                   providerThread: threadInput.existingProviderThread,
                 });
               }
-              const disabledSkills =
-                (yield* mcpSessions.read(threadInput.threadId))?.tools?.disabledSkills ?? [];
-              const permission = openCodePermissionRules(threadInput.runtimePolicy, disabledSkills);
+              const tools = (yield* mcpSessions.read(threadInput.threadId))?.tools;
+              const permission = openCodePermissionRules(
+                threadInput.runtimePolicy,
+                tools?.disabledSkills ?? [],
+                connection.external ? [] : (tools?.servers.map((server) => server.name) ?? []),
+              );
               // OpenCode generates a title only when session.create leaves it unset.
               const response = yield* sdkCall("session.create", { permission }, () =>
                 client.session.create({ permission }),
@@ -5282,14 +5317,18 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                 const fork = yield* forkAtBoundary(sessionId, boundaryMessageId, messages);
                 // The fork replaces the session, so it needs the skill rules too.
                 const appThreadId = rollbackInput.providerThread.appThreadId;
-                const disabledSkills =
-                  appThreadId === null
-                    ? []
-                    : ((yield* mcpSessions.read(appThreadId))?.tools?.disabledSkills ?? []);
+                const tools =
+                  appThreadId === null ? undefined : (yield* mcpSessions.read(appThreadId))?.tools;
                 yield* sdkCall("session.update", { sessionID: fork.id }, () =>
                   client.session.update({
                     sessionID: fork.id,
-                    permission: openCodePermissionRules(input.runtimePolicy, disabledSkills),
+                    permission: openCodePermissionRules(
+                      input.runtimePolicy,
+                      tools?.disabledSkills ?? [],
+                      connection.external
+                        ? []
+                        : (tools?.servers.map((server) => server.name) ?? []),
+                    ),
                   }),
                 );
                 retainedThread = {

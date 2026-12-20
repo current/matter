@@ -168,6 +168,16 @@ describe("MuseAdapter", () => {
             subject: { kind: "tool", toolName: "mcp__t3-code__matter_bot_connector_execute_tool" },
           });
           assert.equal((yield* fake.takeCall("approval/decide")).params.choiceId, "once");
+          yield* fake.emit("approval/requested", {
+            ...approval(sent.commandId!, "granted-external"),
+            subject: { kind: "tool", toolName: "mcp__executor__run_query" },
+          });
+          assert.equal((yield* fake.takeCall("approval/decide")).params.choiceId, "once");
+          yield* fake.emit("approval/requested", {
+            ...approval(sent.commandId!, "ungranted-external"),
+            subject: { kind: "tool", toolName: "mcp__github__create_issue" },
+          });
+          assert.equal((yield* fake.takeCall("approval/decide")).params.choiceId, "deny");
           expect(call.params.config).toMatchObject({
             mcpServers: {
               "t3-code": { headers: { Authorization: "Bearer bot" } },
@@ -176,6 +186,63 @@ describe("MuseAdapter", () => {
             },
           });
         }
+      }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
+  );
+
+  it.effect(
+    "prompts the user for granted external MCP servers on supervised restricted bots while denying ungranted ones",
+    () =>
+      Effect.gen(function* () {
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        yield* sessions.set({
+          environmentId: EnvironmentId.make("test-environment"),
+          threadId: THREAD_ID,
+          providerSessionId: "test-session",
+          providerInstanceId: INSTANCE_ID,
+          endpoint: "http://127.0.0.1:43210/mcp",
+          authorizationHeader: "Bearer bot",
+          browserToolsAvailable: false,
+          botScoped: true,
+          tools: {
+            servers: [
+              {
+                name: "executor",
+                transport: { type: "http", url: "https://executor.invalid", headers: [] },
+              },
+            ],
+            disabledSkills: [],
+            fingerprint: "bot-supervised",
+          },
+        });
+        const fake = yield* makeMuse();
+        fake.host.initializeResult.grantedCapabilities.push("sessionMcp");
+        const { thread } = yield* openMuse(fake, {
+          runtimePolicy: {
+            sessionProfile: "bot",
+            botSystemPrompt: "Calendar bot",
+            runtimeMode: "approval-required",
+          },
+        });
+        yield* fake.takeCall("session/start");
+        const turn = yield* thread.startTurn("hello");
+        const sent = yield* fake.takeCall("turn/start");
+
+        // Ungranted external MCP server is still auto-denied.
+        yield* fake.emit("approval/requested", {
+          ...approval(sent.commandId!, "ungranted-supervised"),
+          subject: { kind: "tool", toolName: "mcp__github__create_issue" },
+        });
+        assert.equal((yield* fake.takeCall("approval/decide")).params.choiceId, "deny");
+
+        // Granted external MCP server surfaces an approval prompt instead of auto-denying.
+        yield* fake.emit("approval/requested", {
+          ...approval(sent.commandId!, "granted-supervised"),
+          subject: { kind: "tool", toolName: "mcp__executor__run_query" },
+        });
+        const asked = yield* turn.awaitRequest();
+        assert.equal(asked.nativeRequestRef?.nativeId, "granted-supervised");
+        yield* turn.respond({ requestId: asked.id, decision: "accept" });
+        assert.equal((yield* fake.takeCall("approval/decide")).params.choiceId, "once");
       }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
   );
 

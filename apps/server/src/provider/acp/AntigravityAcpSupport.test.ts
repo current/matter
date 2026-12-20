@@ -220,6 +220,45 @@ describe("Antigravity Auto", () => {
           request("Run mcp_t3-code_tool_call?", { name: "matter_bot_connector_search_tools" }),
         ),
       ).toBe("allow");
+      const granted = new Set(["linear", "t3-code"]);
+      for (const externalCall of [
+        request("Run mcp_linear_list_issues?"),
+        request("MCP Tool list-issues", { ServerName: "linear", ToolName: "list-issues" }),
+      ]) {
+        expect(antigravityPermissionDisposition(restricted, externalCall, granted)).toBe("ask");
+        expect(
+          antigravityPermissionDisposition(
+            { ...restricted, runtimeMode: "full-access" },
+            externalCall,
+            granted,
+          ),
+        ).toBe("allow");
+        expect(
+          antigravityPermissionDisposition(
+            { ...restricted, runtimeMode: "auto" },
+            externalCall,
+            granted,
+          ),
+        ).toBe("ask");
+      }
+      for (const deniedCall of [
+        request("Run mcp_github_create_issue?"),
+        request("MCP Tool create_issue", { ServerName: "github", ToolName: "create_issue" }),
+        request("Run mcp_linear_list_issues?", { CommandLine: "Run mcp_linear_list_issues?" }),
+        {
+          ...request("Run mcp_linear_list_issues?"),
+          subject: { type: "command" as const, command: "ls" },
+        },
+        request("Run mcp_t3-code_delegate_task?"),
+      ]) {
+        expect(
+          antigravityPermissionDisposition(
+            { ...restricted, runtimeMode: "full-access" },
+            deniedCall,
+            granted,
+          ),
+        ).toBe("deny");
+      }
       const remember = request("Run mcp_t3-code_matter_bot_remember?");
       const scratchpadAdd = request("Run mcp_t3-code_matter_bot_scratchpad_add?");
       expect(antigravityPermissionDisposition(supervised, remember)).toBe("ask");

@@ -58,6 +58,7 @@ import {
 } from "./adapter.ts";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
+import { openCode2SessionRules } from "./v2/adapter.ts";
 
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const decodeSettings = Schema.decodeEffect(OpenCodeSettings);
@@ -130,7 +131,12 @@ const policyOf = (runtimeMode: Policy["runtimeMode"], ov: Partial<Policy> = {}) 
     ...ov,
   });
 const permAction = (rules: Rules, p: string) =>
-  rules.findLast((r) => r.permission === "*" || r.permission === p)?.action;
+  rules.findLast(
+    (r) =>
+      r.permission === "*" ||
+      r.permission === p ||
+      (r.permission.endsWith("*") && p.startsWith(r.permission.slice(0, -1))),
+  )?.action;
 const checkPerms = (rules: Rules, exp: Record<string, string>) => {
   for (const [p, a] of Object.entries(exp)) assert.equal(permAction(rules, p), a, p);
 };
@@ -756,6 +762,135 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
         ]);
       }),
   );
+  it.effect(
+    "grants external MCP server prefixes to restricted bots in OpenCode v1 while keeping native tools denied",
+    () =>
+      Effect.gen(function* () {
+        const createdPermissions: Array<unknown> = [];
+        const botPolicy = {
+          runtimeMode: "approval-required" as const,
+          interactionMode: "default" as const,
+          cwd: null,
+          sessionProfile: "bot" as const,
+          botToolPolicy: { nativeCodingTools: false, matterTools: ["matter_bot_remember"] },
+        };
+        const supervisedRules = openCodePermissionRules(botPolicy, [], ["linear", "bad*glob"]);
+        assert.deepEqual(supervisedRules, [
+          { permission: "*", pattern: "*", action: "deny" },
+          { permission: "linear_*", pattern: "*", action: "ask" },
+          { permission: "t3-code_*", pattern: "*", action: "allow" },
+        ]);
+        checkPerms(supervisedRules, {
+          bash: "deny",
+          edit: "deny",
+          read: "deny",
+          webfetch: "deny",
+          github_list_issues: "deny",
+          linear_list_issues: "ask",
+          "t3-code_matter_bot_remember": "allow",
+        });
+        const fullAccessRules = openCodePermissionRules(
+          { ...botPolicy, runtimeMode: "full-access" },
+          [],
+          ["linear"],
+        );
+        checkPerms(fullAccessRules, {
+          bash: "deny",
+          edit: "deny",
+          read: "deny",
+          github_list_issues: "deny",
+          linear_list_issues: "allow",
+          "t3-code_matter_bot_remember": "allow",
+        });
+        const readOnlyNeverRules = openCodePermissionRules(
+          {
+            ...botPolicy,
+            runtimeMode: "full-access",
+            approvalPolicy: "never",
+            sandboxPolicy: { type: "readOnly" },
+          },
+          [],
+          ["linear"],
+        );
+        checkPerms(readOnlyNeverRules, {
+          linear_list_issues: "deny",
+          "t3-code_matter_bot_remember": "allow",
+        });
+
+        const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+        const threadId = ThreadId.make("thread-opencode-bot-external-mcp");
+        yield* mcpSessions.set({
+          environmentId: EnvironmentId.make("env-opencode-bot-mcp"),
+          threadId,
+          providerSessionId: "session-opencode-bot-external-mcp",
+          providerInstanceId: ProviderInstanceId.make("opencode-bot-external-mcp"),
+          endpoint: "http://127.0.0.1:43210/mcp",
+          authorizationHeader: "Bearer bot-token",
+          browserToolsAvailable: false,
+          botScoped: true,
+          tools: {
+            ...EMPTY_MCP_PROVIDER_SESSION_TOOLS,
+            servers: [
+              {
+                name: "linear",
+                transport: { type: "http", url: "https://linear.invalid/mcp", headers: [] },
+              },
+            ],
+          },
+        });
+        const { harness, modelSelection } = yield* openHarness({
+          suffix: "bot-external-mcp",
+          exitCode: Effect.never,
+          skipEnsure: true,
+          sdk: {
+            mcp: {
+              add: async () => ok({}),
+            },
+          },
+          session: {
+            create: async (input: Record<string, unknown>) => {
+              createdPermissions.push(input.permission);
+              return ok(sess("session-bot-mcp"));
+            },
+          },
+        });
+        yield* harness.ensureThread({
+          threadId,
+          title: "bot-external-mcp",
+          modelSelection,
+          runtimePolicy: { ...botPolicy, runtimeMode: "full-access" },
+        });
+        assert.deepEqual(createdPermissions[0], fullAccessRules);
+      }),
+  );
+  it("forwards granted and stale external MCP servers into OpenCode v2 rules for restricted bots", () => {
+    const restrictedPolicy = {
+      runtimeMode: "full-access" as const,
+      interactionMode: "default" as const,
+      sessionProfile: "bot" as const,
+      botToolPolicy: { nativeCodingTools: false, matterTools: ["matter_bot_remember"] },
+    };
+    const rules = openCode2SessionRules(
+      restrictedPolicy,
+      [{ action: "edit", resource: "/workspace/*", effect: "allow" }],
+      [{ action: "shell", resource: "*", effect: "allow" }],
+      "t3-code-12345678",
+      {
+        mcpServers: ["t3u-abcd1234-docs", "t3u-abcd1234-linear"],
+        staleMcpServers: ["t3u-abcd1234-docs_wiki"],
+        disabledSkills: ["grill-me"],
+      },
+    );
+    assert.deepEqual(rules, [
+      { action: "*", resource: "*", effect: "deny" },
+      { action: "t3-code-*", resource: "*", effect: "deny" },
+      { action: "t3-code-12345678_*", resource: "*", effect: "allow" },
+      { action: "t3u-*", resource: "*", effect: "deny" },
+      { action: "t3u-abcd1234-docs_*", resource: "*", effect: "allow" },
+      { action: "t3u-abcd1234-linear_*", resource: "*", effect: "allow" },
+      { action: "t3u-abcd1234-docs_wiki_*", resource: "*", effect: "deny" },
+    ]);
+  });
   it.effect.each([
     ["empty", "prompt"],
     ["unsupported", "command"],

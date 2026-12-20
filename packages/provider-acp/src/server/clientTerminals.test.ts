@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
 import * as TestClock from "effect/testing/TestClock";
 import * as Result from "effect/Result";
@@ -225,6 +226,123 @@ describe("AcpClientTerminals", () => {
       expect(output.output).toBe("done\n");
       expect(output.exitStatus).toEqual({ exitCode: 0, signal: null });
     }),
+  );
+
+  it.effect("interrupts detached stdout and stderr pump fibers after the drain grace expires", () =>
+    Effect.gen(function* () {
+      const stdoutInterrupted = yield* Deferred.make<void>();
+      const stderrInterrupted = yield* Deferred.make<void>();
+      const stdoutChunks = yield* Queue.unbounded<Uint8Array>();
+      const stderrChunks = yield* Queue.unbounded<Uint8Array>();
+      yield* Queue.offer(stdoutChunks, new TextEncoder().encode("before-timeout\n"));
+      const child = ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(1),
+        exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+        exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
+        isRunning: Effect.succeed(false),
+        kill: () => Effect.void,
+        stdin: Sink.drain,
+        stdout: Stream.fromQueue(stdoutChunks).pipe(
+          Stream.onExit(() => Deferred.succeed(stdoutInterrupted, undefined).pipe(Effect.asVoid)),
+        ),
+        stderr: Stream.fromQueue(stderrChunks).pipe(
+          Stream.onExit(() => Deferred.succeed(stderrInterrupted, undefined).pipe(Effect.asVoid)),
+        ),
+        all: Stream.empty,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+        unref: Effect.succeed(Effect.void),
+      });
+      const terminals = yield* makeAcpClientTerminals({ defaultCwd: process.cwd() }).pipe(
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() => Effect.succeed(child)),
+        ),
+      );
+      yield* Effect.addFinalizer(() => terminals.disposeAll);
+      const terminal = yield* terminals.create({ sessionId: "session", command: "fixture" });
+      const request = { sessionId: "session", ...terminal };
+      const waiting = yield* terminals.waitForExit(request).pipe(Effect.forkChild);
+
+      yield* TestClock.adjust("1 second");
+      expect(yield* Fiber.join(waiting)).toEqual({ exitCode: 0, signal: null });
+      expect(yield* Deferred.isDone(stdoutInterrupted)).toBe(true);
+      expect(yield* Deferred.isDone(stderrInterrupted)).toBe(true);
+
+      // Late chunks from an orphan must not mutate the terminal buffer after drain timeout.
+      yield* Queue.offer(stdoutChunks, new TextEncoder().encode("after-timeout\n"));
+      yield* Effect.yieldNow;
+      expect((yield* terminals.output(request)).output).toBe("before-timeout\n");
+    }),
+  );
+
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "reaps shell grandchildren on POSIX kill and release",
+    () =>
+      Effect.gen(function* () {
+        const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const grandchildPidDeferred = yield* Deferred.make<number>();
+        const decoder = new TextDecoder();
+        let seenStdout = "";
+        const spawner = ChildProcessSpawner.make((command) =>
+          realSpawner.spawn(command).pipe(
+            Effect.map((handle) =>
+              ChildProcessSpawner.makeHandle({
+                ...handle,
+                stdout: handle.stdout.pipe(
+                  Stream.tap((chunk) =>
+                    Effect.suspend(() => {
+                      seenStdout += decoder.decode(chunk, { stream: true });
+                      const match = /PID=(\d+)/.exec(seenStdout);
+                      return match
+                        ? Deferred.succeed(grandchildPidDeferred, Number(match[1])).pipe(
+                            Effect.asVoid,
+                          )
+                        : Effect.void;
+                    }),
+                  ),
+                ),
+              }),
+            ),
+          ),
+        );
+        const terminals = yield* makeAcpClientTerminals({
+          defaultCwd: process.cwd(),
+          shellCommands: true,
+          forceKillAfter: "150 millis",
+        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+        yield* Effect.addFinalizer(() => terminals.disposeAll);
+        const childScript =
+          'process.on("SIGTERM",()=>{});process.stdout.write("PID="+process.pid+"\\n");setInterval(()=>{},1000);';
+        const terminal = yield* terminals.create({
+          sessionId: "devin",
+          command: `${JSON.stringify(process.execPath)} -e ${JSON.stringify(childScript)} & wait`,
+        });
+        const request = { sessionId: "devin", ...terminal };
+
+        const grandchildPid = yield* Deferred.await(grandchildPidDeferred);
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            try {
+              process.kill(grandchildPid, "SIGKILL");
+            } catch {
+              // already gone
+            }
+          }),
+        );
+
+        yield* terminals.kill(request);
+        yield* terminals.release(request);
+
+        const reaped = yield* Effect.try({
+          try: () => {
+            process.kill(grandchildPid, 0);
+            return false;
+          },
+          catch: (cause) => (cause as NodeJS.ErrnoException | undefined)?.code === "ESRCH",
+        }).pipe(Effect.catch(Effect.succeed));
+        expect(reaped).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect.each([{ deadline: "default", forceKillAfter: undefined, deadlineMillis: 5000 }])(

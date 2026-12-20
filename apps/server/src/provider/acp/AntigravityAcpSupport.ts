@@ -253,6 +253,7 @@ const ANTIGRAVITY_T3_MCP_TITLE = /^Run mcp_t3-code_(?<tool>[A-Za-z0-9_]+)\??$/;
 // call_mcp_tool is the one call whose rawInput names a server and tool; in every other call
 // rawInput is the tool's own arguments.
 const ANTIGRAVITY_PROXIED_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_]+)\??$/;
+const ANTIGRAVITY_PROXIED_EXTERNAL_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_-]+)\??$/;
 
 const isAntigravityT3McpTool = (
   tool: string,
@@ -288,9 +289,47 @@ function isAntigravityT3McpRequest(
   return tool !== undefined && accepts(tool, rawInput);
 }
 
+function isAntigravityGrantedExternalMcpRequest(
+  request: EffectAcpSchema.RequestPermissionRequest,
+  grantedMcpServers: ReadonlySet<string> | undefined,
+): boolean {
+  if (!grantedMcpServers || grantedMcpServers.size === 0) return false;
+  if (request.subject?.type === "command") return false;
+  const call = request.toolCall;
+  if (
+    call.kind === "read" ||
+    call.kind === "edit" ||
+    call.kind === "delete" ||
+    call.kind === "move"
+  ) {
+    return false;
+  }
+  const title = call.title?.trim() ?? "";
+  const rawInput = unknownRecord(call.rawInput);
+  const proxiedTool = ANTIGRAVITY_PROXIED_EXTERNAL_MCP_TITLE.exec(title)?.groups?.tool;
+  if (proxiedTool !== undefined) {
+    return (
+      typeof rawInput?.ServerName === "string" &&
+      rawInput.ServerName !== "t3-code" &&
+      grantedMcpServers.has(rawInput.ServerName) &&
+      rawInput.ToolName === proxiedTool
+    );
+  }
+  if (typeof rawInput?.CommandLine === "string") return false;
+  for (const server of grantedMcpServers) {
+    if (server.length === 0 || server === "t3-code") continue;
+    const prefix = `Run mcp_${server}_`;
+    if (title.startsWith(prefix) && /^[A-Za-z0-9_-]+\??$/.test(title.slice(prefix.length))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function antigravityPermissionDisposition(
   policy: AcpRuntimePolicy,
   request: EffectAcpSchema.RequestPermissionRequest,
+  grantedMcpServers?: ReadonlySet<string>,
 ) {
   if (policy.sessionProfile === "bot") {
     let name: string | undefined;
@@ -305,7 +344,10 @@ export function antigravityPermissionDisposition(
         return true;
       });
     }
-    const decision = botToolDisposition(policy, name);
+    const decision =
+      name === undefined && isAntigravityGrantedExternalMcpRequest(request, grantedMcpServers)
+        ? undefined
+        : botToolDisposition(policy, name);
     if (decision) return decision;
   }
   const disposition = acpPermissionDisposition(policy, request);

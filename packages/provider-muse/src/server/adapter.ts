@@ -206,6 +206,27 @@ const TOOLS_WITH_NATIVE_ROWS = new Set(["write_todos", "request_user_input", "wo
 const MODEL_OUTPUT_KINDS = new Set(["agentMessage", "reasoning", "toolCall"]);
 const responseAnswerSchema = Schema.Union([Schema.String, Schema.Array(Schema.String)]);
 
+function grantedExternalMcpTool(
+  toolName: string | undefined,
+  servers: ReadonlyArray<{ readonly name: string }> | undefined,
+): boolean {
+  if (!toolName || !servers || servers.length === 0) return false;
+  for (const { name } of servers) {
+    if (name.length === 0 || name === "t3-code") continue;
+    const prefix = toolName.startsWith(`mcp__${name}__`)
+      ? `mcp__${name}__`
+      : toolName.startsWith(`${name}:`)
+        ? `${name}:`
+        : toolName.startsWith(`${name}.`)
+          ? `${name}.`
+          : undefined;
+    if (prefix !== undefined && /^[\w-]+$/.test(toolName.slice(prefix.length))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
   options: MuseAdapterOptions,
 ) {
@@ -1248,25 +1269,36 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                 })),
               };
         // Muse does not propagate allowAll to workflow children; T3 answers for them.
-        const tool =
+        const effectivePolicy = turn?.input.runtimePolicy ?? input.runtimePolicy;
+        const botPolicy = effectivePolicy.sessionProfile === "bot" ? effectivePolicy : profile;
+        const approvalToolName =
           native.type === "approval" &&
           native.value.subject.kind === "tool" &&
           !native.value.protectedWrite &&
           !native.value.judgeEscalated
-            ? matterToolName(native.value.subject.toolName ?? native.value.toolName)
+            ? (native.value.subject.toolName ?? native.value.toolName)
             : undefined;
-        const decision =
-          native.type === "approval"
-            ? botToolDisposition(
-                input.runtimePolicy.sessionProfile === "bot" ? input.runtimePolicy : profile,
-                tool,
+        const tool = matterToolName(approvalToolName);
+        const grantedExternalMcp =
+          restricted && tool === undefined && approvalToolName !== undefined
+            ? grantedExternalMcpTool(
+                approvalToolName,
+                (yield* mcpSessions.read(threadId))?.tools?.servers,
               )
+            : false;
+        const decision =
+          native.type === "approval" && !grantedExternalMcp
+            ? botToolDisposition(botPolicy, tool)
             : undefined;
         const automatic =
           decision === "deny"
             ? "decline"
             : decision === "allow" ||
-                (child && !restricted && input.runtimePolicy.runtimeMode === "full-access")
+                (grantedExternalMcp &&
+                  effectivePolicy.runtimeMode === "full-access" &&
+                  (effectivePolicy.approvalPolicy === undefined ||
+                    effectivePolicy.approvalPolicy === "never")) ||
+                (child && !restricted && effectivePolicy.runtimeMode === "full-access")
               ? "accept"
               : undefined;
         const entry: PendingRequest = {

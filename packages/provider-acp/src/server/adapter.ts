@@ -669,6 +669,7 @@ export interface AcpAdapterFlavor {
   readonly botPermissionDisposition?: (
     policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
     request: EffectAcpSchema.RequestPermissionRequest,
+    grantedMcpServers?: ReadonlySet<string>,
   ) => AcpPermissionDisposition | undefined;
   /** Grok Auto asks only about classifier refusals; T3 policy must not auto-approve them. */
   readonly permissionDisposition?: (
@@ -10563,17 +10564,30 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 flavor.answerablePermissionOptions === undefined
                   ? params
                   : { ...params, options: flavor.answerablePermissionOptions(params) };
-              const dispositionFor = (
+              const dispositionFor = Effect.fnUntraced(function* (
                 policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
                 request: EffectAcpSchema.RequestPermissionRequest,
-              ) =>
-                (policy.sessionProfile === "bot"
-                  ? (flavor.botPermissionDisposition ?? acpBotPermissionDisposition)(
-                      policy,
-                      request,
-                    )
-                  : undefined) ??
-                (flavor.permissionDisposition ?? acpPermissionDisposition)(policy, request);
+                threadId: ThreadId,
+              ) {
+                const grantedMcpServers =
+                  policy.sessionProfile === "bot"
+                    ? new Set(
+                        ((yield* mcpSessions.read(threadId))?.tools?.servers ?? []).map(
+                          (server) => server.name,
+                        ),
+                      )
+                    : undefined;
+                return (
+                  (policy.sessionProfile === "bot"
+                    ? (flavor.botPermissionDisposition ?? acpBotPermissionDisposition)(
+                        policy,
+                        request,
+                        grantedMcpServers,
+                      )
+                    : undefined) ??
+                  (flavor.permissionDisposition ?? acpPermissionDisposition)(policy, request)
+                );
+              });
               // Kiro leaves the kind off the permission request for a `tool_call` it already
               // sent, so policy takes it and the call's changed paths from that tool. Tool ids
               // are only unique within a session and these are the root session's tools, so
@@ -10595,7 +10609,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   : undefined;
               if (
                 (followsAgentWorkState &&
-                  dispositionFor(latestRuntimePolicy, policyRequest(arrivalTool)) === "ask") ||
+                  (yield* dispositionFor(
+                    latestRuntimePolicy,
+                    policyRequest(arrivalTool),
+                    trackedTurn?.input.threadId ?? input.threadId,
+                  )) === "ask") ||
                 (postSettleContinuationEnabled && flavor.wakeOnDetachedRequest)
               ) {
                 if (!(yield* awaitRequestTurn(handlerGeneration)))
@@ -10607,13 +10625,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   const context = followsAgentWorkState
                     ? yield* Ref.get(activeTurn)
                     : yield* activeContext;
-                  const disposition = dispositionFor(
+                  const disposition = yield* dispositionFor(
                     context?.input.runtimePolicy ?? latestRuntimePolicy,
                     policyRequest(
                       params.sessionId === (yield* Ref.get(activeSessionId))
                         ? context?.tools.get(params.toolCall.toolCallId)
                         : undefined,
                     ),
+                    context?.input.threadId ?? input.threadId,
                   );
                   if (disposition === "allow") {
                     const optionId = selectAutoApprovedPermissionOption(answerableParams);
