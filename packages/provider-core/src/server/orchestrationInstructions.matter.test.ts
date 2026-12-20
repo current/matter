@@ -92,6 +92,7 @@ describe("Matter interaction mode instructions", () => {
     } as const;
     const plain = { ...proxy, toolExposure: undefined };
     assert.include(buildT3AcpInstructions(proxy), "tool_call({ name, arguments })");
+    assert.include(buildT3AcpInstructions(proxy), "matter_artifact_create");
     assert.notInclude(buildT3AcpInstructions(plain), "tool_call(");
 
     assert.equal(
@@ -104,6 +105,7 @@ describe("Matter interaction mode instructions", () => {
       systemPromptState: plain,
     });
     assert.include(gained, "tool_call({ name, arguments })");
+    assert.include(gained, "matter_artifact_*");
     assert.notInclude(gained, "## T3 Code orchestration");
     assert.equal(
       t3AcpPromptWithInstructions({

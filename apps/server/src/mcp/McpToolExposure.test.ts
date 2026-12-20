@@ -7,6 +7,9 @@ import { Tool } from "effect/ai";
 import type { McpCapability, McpInvocationScope } from "./McpInvocationContext.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import { botSessionAllowsTool } from "./toolkits/matterBots/grants.ts";
+import { HtmlToolkit } from "./toolkits/html/tools.ts";
+import { MatterArtifactsToolkit } from "./toolkits/matterArtifacts/tools.ts";
+import { ThreadToolkit } from "./toolkits/thread/tools.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 
 it("lists every delegation tool before a search, so a child can always be stopped", () => {
@@ -118,3 +121,25 @@ it("asks Antigravity to load tool_search up front", () => {
   const meta = Context.getOption(ToolSearchToolkit.tools.tool_search.annotations, Tool.Meta);
   expect(meta._tag === "Some" && meta.value).toEqual(McpToolExposure.ANTIGRAVITY_ALWAYS_LOAD);
 });
+
+it.effect(
+  "matches matter_artifact_create for shareable, share link, document, and artifact queries",
+  () =>
+    Effect.gen(function* () {
+      const searchableTools: ReadonlyArray<McpToolExposure.SearchableTool> = [
+        ...Object.values(MatterArtifactsToolkit.tools),
+        ...Object.values(HtmlToolkit.tools),
+        ...Object.values(ThreadToolkit.tools),
+      ].map((tool) => ({
+        name: tool.name,
+        description: Tool.getDescription(tool) ?? "",
+        inputSchema: { type: "object" },
+      }));
+      const exposure = McpToolExposure.make(Effect.succeed(searchableTools), () => Effect.void);
+
+      for (const query of ["shareable", "share link", "share", "document", "artifact"]) {
+        const results = yield* exposure.search("session", query, { mode: "deferred-proxy" });
+        expect(results.map((tool) => tool.name)).toContain("matter_artifact_create");
+      }
+    }),
+);
