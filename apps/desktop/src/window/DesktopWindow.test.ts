@@ -147,6 +147,7 @@ function makeFakeBrowserWindow() {
 
   return {
     window: window as unknown as Electron.BrowserWindow,
+    getBackgroundColor: window.getBackgroundColor,
     getBounds: window.getBounds,
     getNormalBounds: window.getNormalBounds,
     isDestroyed: window.isDestroyed,
@@ -160,6 +161,7 @@ function makeFakeBrowserWindow() {
     reloadIgnoringCache: webContents.reloadIgnoringCache,
     toggleDevTools: webContents.toggleDevTools,
     navigationHistory: webContents.navigationHistory,
+    setBackgroundColor: window.setBackgroundColor,
     setIgnoreMenuShortcuts: webContents.setIgnoreMenuShortcuts,
     send: webContents.send,
     setZoomLevel: webContents.setZoomLevel,
@@ -254,6 +256,7 @@ function layerTest(input: {
   readonly focusedWindow?: Electron.BrowserWindow;
   readonly fallbackWindow?: Electron.BrowserWindow;
   readonly platform?: NodeJS.Platform;
+  readonly shouldUseDarkColors?: Effect.Effect<boolean>;
   readonly appearanceWindows?: ReadonlyArray<{
     readonly window: Electron.BrowserWindow;
     readonly titleBarOverlay: boolean;
@@ -364,7 +367,13 @@ function layerTest(input: {
           copyText: input.onCopyText ?? (() => Effect.void),
           showItemInFolder: () => Effect.void,
         } satisfies ElectronShell.ElectronShell["Service"]),
-        layerElectronTheme,
+        input.shouldUseDarkColors === undefined
+          ? layerElectronTheme
+          : Layer.succeed(ElectronTheme.ElectronTheme, {
+              shouldUseDarkColors: input.shouldUseDarkColors,
+              setSource: () => Effect.void,
+              onUpdated: () => Effect.void,
+            } satisfies ElectronTheme.ElectronTheme["Service"]),
         layerElectronWindow,
         Layer.succeed(DesktopPrimaryPaste.DesktopPrimaryPaste, {
           enabled: input.primaryPasteEnabled ?? true,
@@ -967,8 +976,15 @@ describe("DesktopWindow", () => {
         assert.strictEqual(opened.action, "allow");
         const bounds = opened.action === "allow" ? opened.overrideBrowserWindowOptions : undefined;
         assert.deepEqual(
-          [bounds?.width, bounds?.height, bounds?.titleBarStyle],
-          [1125, 800, "hiddenInset"],
+          [
+            bounds?.width,
+            bounds?.height,
+            bounds?.minWidth,
+            bounds?.minHeight,
+            bounds?.backgroundColor,
+            bounds?.titleBarStyle,
+          ],
+          [848, 604, 680, 480, "#fbfbfb", "hiddenInset"],
         );
         assert.deepEqual(openHandler(settings), { action: "deny" });
 
@@ -1117,6 +1133,89 @@ describe("DesktopWindow", () => {
         assert.deepEqual(popout.setOpacity.mock.calls, [[0]]);
       }).pipe(Effect.provide(layer), Effect.ensuring(Effect.sync(() => vi.useRealTimers())));
     }),
+  );
+
+  it.effect(
+    "gives opaque pop-outs theme-matched backgrounds instead of the transparent macOS backing",
+    () =>
+      Effect.gen(function* () {
+        const fakeWindow = makeFakeBrowserWindow();
+        fakeWindow.getBackgroundColor.mockReturnValue("#00000000");
+        const settingsPopout = makeFakeBrowserWindow();
+        let dark = false;
+        const layer = layerTest({
+          window: fakeWindow.window,
+          createCount: yield* Ref.make(0),
+          mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+          shouldUseDarkColors: Effect.sync(() => dark),
+          appearanceWindows: [
+            { window: fakeWindow.window, titleBarOverlay: false },
+            { window: settingsPopout.window, titleBarOverlay: false },
+          ],
+        });
+
+        yield* Effect.gen(function* () {
+          const desktopWindow = yield* DesktopWindow.DesktopWindow;
+          yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+
+          const openHandler = vi.mocked(fakeWindow.window.webContents.setWindowOpenHandler).mock
+            .lastCall?.[0];
+          const didCreateWindow = fakeWindow.webContentsListeners.get("did-create-window");
+          if (!openHandler || !didCreateWindow) {
+            return yield* Effect.die("popout handlers were not registered");
+          }
+
+          // Light mode: opaque Settings popout takes #fbfbfb, never #00000000.
+          yield* desktopWindow.allowThreadPopout("matter-settings:1");
+          vi.mocked(Electron.screen.getDisplayMatching).mockReturnValueOnce({
+            workAreaSize: { width: 1600, height: 1000 },
+          } as Electron.Display);
+          const lightSettings = openHandler({
+            url: "about:blank",
+            frameName: "matter-settings:1",
+          } as Electron.HandlerDetails);
+          assert.strictEqual(lightSettings.action, "allow");
+          assert.equal(
+            lightSettings.action === "allow"
+              ? lightSettings.overrideBrowserWindowOptions?.backgroundColor
+              : undefined,
+            "#fbfbfb",
+          );
+          didCreateWindow(settingsPopout.window, { frameName: "matter-settings:1" });
+
+          // Dark mode: new Settings popout takes #171717 and live syncAppearance updates open popouts.
+          dark = true;
+          yield* desktopWindow.syncAppearance;
+          assert.deepEqual(settingsPopout.setBackgroundColor.mock.calls, [["#171717"]]);
+          assert.isFalse(
+            settingsPopout.setBackgroundColor.mock.calls.some(([color]) => color === "#00000000"),
+          );
+
+          yield* desktopWindow.allowThreadPopout("matter-settings:2");
+          vi.mocked(Electron.screen.getDisplayMatching).mockReturnValueOnce({
+            workAreaSize: { width: 1600, height: 1000 },
+          } as Electron.Display);
+          const darkSettings = openHandler({
+            url: "about:blank",
+            frameName: "matter-settings:2",
+          } as Electron.HandlerDetails);
+          assert.strictEqual(darkSettings.action, "allow");
+          assert.equal(
+            darkSettings.action === "allow"
+              ? darkSettings.overrideBrowserWindowOptions?.backgroundColor
+              : undefined,
+            "#171717",
+          );
+
+          // Switch back to light mode while open.
+          dark = false;
+          yield* desktopWindow.syncAppearance;
+          assert.deepEqual(settingsPopout.setBackgroundColor.mock.calls, [
+            ["#171717"],
+            ["#fbfbfb"],
+          ]);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect("handles the quit shortcut only from a focused Browser page", () =>

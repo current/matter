@@ -170,11 +170,28 @@ function windowControlsOverlayOf(view: Window | null): WindowControlsOverlay | u
   return navigator?.windowControlsOverlay;
 }
 
+const SETTINGS_POPOUT_LIGHT_BACKGROUND = "#fbfbfb";
+const SETTINGS_POPOUT_DARK_BACKGROUND = "#171717";
+const THREAD_POPOUT_LIGHT_BACKGROUND = "#ffffff";
+const THREAD_POPOUT_DARK_BACKGROUND = "#141414";
+
+function resolvePopoutBackgroundColor(name: string, isDark: boolean): string {
+  const source = document.documentElement;
+  if (source.dataset.themeId) {
+    const customBackground = getComputedStyle(source).getPropertyValue("--background").trim();
+    if (customBackground) return customBackground;
+  }
+  if (name.startsWith("matter-settings:")) {
+    return isDark ? SETTINGS_POPOUT_DARK_BACKGROUND : SETTINGS_POPOUT_LIGHT_BACKGROUND;
+  }
+  return isDark ? THREAD_POPOUT_DARK_BACKGROUND : THREAD_POPOUT_LIGHT_BACKGROUND;
+}
+
 /**
  * Copies this page's styles and root attributes into `child`, and keeps them current. The `wco`
  * class is the child's own: each window reports whether its native buttons cover its page.
  */
-function mirrorDocumentStyles(child: Document): () => void {
+function mirrorDocumentStyles(child: Document, name: string): () => void {
   const copies = new Map<Node, Node>();
   const overlay = windowControlsOverlayOf(child.defaultView);
   const syncHead = () => {
@@ -196,28 +213,49 @@ function mirrorDocumentStyles(child: Document): () => void {
   };
   const syncRoot = () => {
     const source = document.documentElement;
-    for (const name of child.documentElement.getAttributeNames()) {
-      if (!source.hasAttribute(name)) child.documentElement.removeAttribute(name);
+    for (const attr of child.documentElement.getAttributeNames()) {
+      if (!source.hasAttribute(attr)) child.documentElement.removeAttribute(attr);
     }
-    for (const name of source.getAttributeNames()) {
-      child.documentElement.setAttribute(name, source.getAttribute(name) ?? "");
+    for (const attr of source.getAttributeNames()) {
+      child.documentElement.setAttribute(attr, source.getAttribute(attr) ?? "");
     }
     child.documentElement.classList.toggle("wco", overlay?.visible === true);
+    // Opaque pop-out windows must never inherit translucent shell-material rules that force
+    // html/body transparent and expose the native window backing during open/close animations.
+    if (child.documentElement.hasAttribute("data-matter-shell-material")) {
+      child.documentElement.setAttribute("data-matter-shell-material", "solid");
+    }
+    const isDark = source.classList.contains("dark");
+    const colorScheme = isDark ? "dark" : "light";
+    const backgroundColor = resolvePopoutBackgroundColor(name, isDark);
+    child.documentElement.style.colorScheme = colorScheme;
+    child.documentElement.style.backgroundColor = backgroundColor;
+    if (child.body) {
+      child.body.style.colorScheme = colorScheme;
+      child.body.style.backgroundColor = backgroundColor;
+    }
   };
   syncHead();
   syncRoot();
   // A theme's own CSS is a constructed sheet, which only the document that made it can use.
   const view = child.defaultView;
   const themeCopy = view ? new view.CSSStyleSheet() : null;
-  const syncThemeCss = () => themeCopy?.replaceSync(readAppliedThemeCss());
+  const syncThemeCss = () => {
+    themeCopy?.replaceSync(readAppliedThemeCss());
+  };
   if (themeCopy) child.adoptedStyleSheets = [themeCopy];
   syncThemeCss();
-  const stopThemeCss = subscribeThemeCss(syncThemeCss);
+  const stopThemeCss = subscribeThemeCss(() => {
+    syncThemeCss();
+    syncRoot();
+  });
   const headObserver = new MutationObserver(syncHead);
   headObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
   const rootObserver = new MutationObserver(syncRoot);
   rootObserver.observe(document.documentElement, { attributes: true });
   overlay?.addEventListener("geometrychange", syncRoot);
+  // Only disconnect observers/listeners on close; keep mirrored styles intact in the closing
+  // document so macOS's close animation never flashes an unstyled or black frame.
   return () => {
     headObserver.disconnect();
     rootObserver.disconnect();
@@ -269,7 +307,7 @@ export function createPopoutContainer(child: Document): HTMLElement {
  * The packaged app loads its styles from files. A chat drawn before they arrive is measured
  * unstyled, and the timeline keeps the widest width it has measured.
  */
-function stylesLoaded(child: Document): Promise<unknown> {
+export function popoutStylesLoaded(child: Document): Promise<unknown> {
   const pending = [
     ...child.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
   ].filter((link) => link.sheet === null);
@@ -287,7 +325,7 @@ function stylesLoaded(child: Document): Promise<unknown> {
 export function preparePopoutDocument(child: Window, name: string) {
   makeNodesWithThisDocument(child.document);
   trackPenPresses(child.document);
-  const stopMirroringDocument = mirrorDocumentStyles(child.document);
+  const stopMirroringDocument = mirrorDocumentStyles(child.document, name);
   const stopTrackingWindowButtons = trackWindowButtons(child.document, name);
   return () => {
     stopMirroringDocument();
@@ -342,7 +380,7 @@ export async function openThreadPopout(
     // it shows it, and the composer's editor is destroyed when its first render is not shown at
     // once.
     const ready = await Promise.race([
-      Promise.all([loadChat(), stylesLoaded(child.document)]),
+      Promise.all([loadChat(), popoutStylesLoaded(child.document)]),
       closed,
     ]);
     if (ready === "closed" || cancelled || child.closed) return true;

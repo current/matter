@@ -117,7 +117,10 @@ const TITLEBAR_COLOR = "#01000000"; // #00000000 does not work correctly on Linu
 const TITLEBAR_LIGHT_SYMBOL_COLOR = "#1f2937";
 const TITLEBAR_DARK_SYMBOL_COLOR = "#f8fafc";
 const MAIN_WINDOW_BOUNDS_PERSIST_DEBOUNCE_MS = 500;
-const SETTINGS_POPOUT_SIZE = { width: 1125, height: 800 } as const;
+const SETTINGS_POPOUT_SIZE = { width: 848, height: 604 } as const;
+const SETTINGS_POPOUT_MIN_SIZE = { width: 680, height: 480 } as const;
+const SETTINGS_POPOUT_LIGHT_BACKGROUND = "#fbfbfb";
+const SETTINGS_POPOUT_DARK_BACKGROUND = "#171717";
 // Wide enough for the right panel to sit beside the chat instead of opening as a sheet.
 const THREAD_POPOUT_SIZE = { width: 1080, height: 800 } as const;
 const DEVELOPMENT_LOAD_RETRY_DELAYS_MS = [100, 250, 500, 1_000, 2_000] as const;
@@ -201,6 +204,17 @@ function getIconOption(
 
 function getInitialWindowBackgroundColor(shouldUseDarkColors: boolean): string {
   return shouldUseDarkColors ? "#000000" : "#ffffff";
+}
+
+function isSettingsPopoutName(frameName: string): boolean {
+  return frameName.startsWith("matter-settings:");
+}
+
+function getPopoutWindowBackgroundColor(frameName: string, shouldUseDarkColors: boolean): string {
+  if (isSettingsPopoutName(frameName)) {
+    return shouldUseDarkColors ? SETTINGS_POPOUT_DARK_BACKGROUND : SETTINGS_POPOUT_LIGHT_BACKGROUND;
+  }
+  return getInitialWindowBackgroundColor(shouldUseDarkColors);
 }
 
 type DisplayBounds = Pick<Electron.Rectangle, "x" | "y" | "width" | "height">;
@@ -387,6 +401,27 @@ function getWindowTitleBarOptions(
     },
   };
 }
+
+const syncOpaqueWindowAppearance = Effect.fn("DesktopWindow.syncOpaqueWindowAppearance")(
+  (
+    window: Electron.BrowserWindow,
+    hasTitleBarOverlay: boolean,
+    backgroundColor: string,
+    shouldUseDarkColors: boolean,
+    platform: NodeJS.Platform,
+  ) =>
+    Effect.sync(() => {
+      if (window.isDestroyed()) {
+        return;
+      }
+
+      window.setBackgroundColor(backgroundColor);
+      const { titleBarOverlay } = getWindowTitleBarOptions(shouldUseDarkColors, platform);
+      if (hasTitleBarOverlay && typeof titleBarOverlay === "object") {
+        window.setTitleBarOverlay(titleBarOverlay);
+      }
+    }),
+);
 
 const syncWindowAppearance = Effect.fn("DesktopWindow.syncWindowAppearance")(function* (
   window: Electron.BrowserWindow,
@@ -886,18 +921,23 @@ export const make = Effect.gen(function* () {
         return openWebLink(details);
       }
       const { workAreaSize } = Electron.screen.getDisplayMatching(window.getBounds());
-      const size = details.frameName.startsWith("matter-settings:")
-        ? SETTINGS_POPOUT_SIZE
-        : THREAD_POPOUT_SIZE;
+      const isSettingsPopout = isSettingsPopoutName(details.frameName);
+      const size = isSettingsPopout ? SETTINGS_POPOUT_SIZE : THREAD_POPOUT_SIZE;
+      const minWidth = isSettingsPopout
+        ? Math.min(SETTINGS_POPOUT_MIN_SIZE.width, workAreaSize.width)
+        : DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.width;
+      const minHeight = isSettingsPopout
+        ? Math.min(SETTINGS_POPOUT_MIN_SIZE.height, workAreaSize.height)
+        : DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.height;
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
           width: Math.min(size.width, workAreaSize.width),
           height: Math.min(size.height, workAreaSize.height),
-          minWidth: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.width,
-          minHeight: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.height,
+          minWidth,
+          minHeight,
           autoHideMenuBar: true,
-          backgroundColor: window.getBackgroundColor(),
+          backgroundColor: getPopoutWindowBackgroundColor(details.frameName, shouldUseDarkColors),
           ...iconOption,
           // The chat draws its own header, like the main window.
           ...getWindowTitleBarOptions(shouldUseDarkColors, environment.platform),
@@ -1496,7 +1536,7 @@ export const make = Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan({ action });
       if (action === "open-settings") {
         for (const [name, popout] of threadPopouts) {
-          if (name.startsWith("matter-settings:") && !popout.isDestroyed()) {
+          if (isSettingsPopoutName(name) && !popout.isDestroyed()) {
             yield* electronWindow.reveal(popout);
             return;
           }
@@ -1522,6 +1562,7 @@ export const make = Effect.gen(function* () {
       yield* zoomWindow(window.value, direction);
     }),
     allowThreadPopout: Effect.fn("desktop.window.allowThreadPopout")(function* (name) {
+      shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
       yield* Effect.sync(() => {
         allowedThreadPopoutNames.add(name);
       });
@@ -1555,21 +1596,38 @@ export const make = Effect.gen(function* () {
       });
       const mainWindow = yield* electronWindow.main;
       const activeMain = Option.getOrNull(mainWindow);
-      yield* electronWindow.syncAllAppearance((window, { titleBarOverlay }) =>
-        syncWindowAppearance(
+      const popoutWindows = new Set<Electron.BrowserWindow>(threadPopouts.values());
+      yield* electronWindow.syncAllAppearance((window, { titleBarOverlay }) => {
+        if (popoutWindows.has(window)) {
+          return Effect.void;
+        }
+        if (window === activeMain) {
+          return syncWindowAppearance(
+            window,
+            titleBarOverlay,
+            shouldUseDarkColors,
+            environment.platform,
+            currentShell,
+          );
+        }
+        return syncOpaqueWindowAppearance(
           window,
           titleBarOverlay,
+          getInitialWindowBackgroundColor(shouldUseDarkColors),
           shouldUseDarkColors,
           environment.platform,
-          window === activeMain ? currentShell : { ...currentShell, shellMaterial: "solid" },
-        ),
-      );
+        );
+      });
       // Chromium makes a pop-out's window, so ElectronWindow does not know it has an overlay.
-      for (const popout of threadPopouts.values()) {
-        yield* syncWindowAppearance(popout, true, shouldUseDarkColors, environment.platform, {
-          ...currentShell,
-          shellMaterial: "solid",
-        });
+      // Pop-outs are opaque windows and must keep an opaque surface color, never #00000000.
+      for (const [frameName, popout] of threadPopouts) {
+        yield* syncOpaqueWindowAppearance(
+          popout,
+          true,
+          getPopoutWindowBackgroundColor(frameName, shouldUseDarkColors),
+          shouldUseDarkColors,
+          environment.platform,
+        );
       }
     }).pipe(Effect.withSpan("desktop.window.syncAppearance")),
   });

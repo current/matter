@@ -916,6 +916,7 @@ export function GeneralSettingsPanel() {
       <SettingsSection title={gt`General`} hideTitle>
         <Link
           to="/settings/about"
+          data-settings-about-hero=""
           className="flex items-center gap-3 rounded-t-2xl px-4 py-3 hover:bg-foreground/4"
         >
           <img src={matterIcon} alt="" className="size-11" />

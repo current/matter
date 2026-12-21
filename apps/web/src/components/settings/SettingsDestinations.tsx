@@ -12,9 +12,13 @@ export function SettingsDestination({ to, label }: { to: SettingsPath; label?: s
   return (
     <Link
       to={to}
+      data-settings-destination=""
       className="flex min-h-14 items-center gap-3 px-4 py-2 text-base first:rounded-t-2xl last:rounded-b-2xl hover:bg-foreground/4 focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-foreground/5 text-foreground/65">
+      <span
+        data-settings-destination-icon=""
+        className="grid size-8 shrink-0 place-items-center rounded-lg bg-foreground/5 text-foreground/65"
+      >
         <Icon className="size-5" />
       </span>
       <span className="min-w-0 flex-1">{label ?? m(SETTINGS_NAV_LABELS[to])}</span>
@@ -27,7 +31,10 @@ export function SettingsModePicker() {
   const gt = useGT();
   const { appearanceMode, setAppearanceMode } = useTheme();
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-4">
+    <div
+      data-settings-mode-picker=""
+      className="flex flex-wrap items-start justify-between gap-4 px-4 py-4"
+    >
       <span className="text-base">{gt`Color scheme`}</span>
       <div className="flex min-w-0 gap-4" role="group" aria-label={gt`Appearance mode`}>
         {(["light", "dark", "system"] as const).map((mode) => (

@@ -18,6 +18,7 @@ import { startWorkspaceFocusIn } from "../../lib/workspaceFocus";
 import type { AppRouter } from "../../router";
 import {
   createPopoutContainer,
+  popoutStylesLoaded,
   preparePopoutDocument,
   trackSettingsPopout,
 } from "../../threadPopoutStore";
@@ -66,31 +67,93 @@ function settingsRouter(main: AppRouter, initial: ParsedLocation) {
   return router;
 }
 
-function createSettingsWindow(main: AppRouter, initial: ParsedLocation, name: string) {
+interface SettingsWindowEntry {
+  readonly view: Window;
+  readonly name: string;
+  readonly router: ReturnType<typeof settingsRouter>;
+  readonly content: HTMLElement;
+  readonly popups: HTMLElement;
+  closing: boolean;
+  readonly finishTeardown: () => void;
+}
+
+const CLOSE_ANIMATION_TEARDOWN_FALLBACK_MS = 250;
+
+type CreateSettingsWindowResult = SettingsWindowEntry | "closed" | null;
+
+async function createSettingsWindow(
+  main: AppRouter,
+  initial: ParsedLocation,
+  name: string,
+): Promise<CreateSettingsWindowResult> {
   const router = settingsRouter(main, initial);
   const view = window.open("about:blank", name, "popup");
-  if (!view) return null;
+  if (!view) {
+    router.history.destroy();
+    return null;
+  }
   const stopStyles = preparePopoutDocument(view, name);
+  const closed = new Promise<"closed">((resolve) => {
+    view.addEventListener("pagehide", () => resolve("closed"), { once: true });
+  });
+  const ready = await Promise.race([popoutStylesLoaded(view.document), closed]);
+  if (ready === "closed" || view.closed) {
+    stopStyles();
+    router.history.destroy();
+    return "closed";
+  }
   const stopFocus = startWorkspaceFocusIn(view.document);
   const content = createPopoutContainer(view.document);
   const popups = createPopoutContainer(view.document);
   const stopTracking = trackSettingsPopout(view, name, popups);
+  let tornDown = false;
+  let teardownTimer: number | undefined;
+  const finishTeardown = () => {
+    if (tornDown) return;
+    tornDown = true;
+    if (teardownTimer !== undefined) {
+      window.clearTimeout(teardownTimer);
+      teardownTimer = undefined;
+    }
+    stopTracking();
+    stopStyles();
+    stopFocus();
+    router.history.destroy();
+    if (useSettingsWindow.getState().current === entry) {
+      useSettingsWindow.setState({ current: null });
+    }
+  };
+  const entry: SettingsWindowEntry = {
+    view,
+    name,
+    router,
+    content,
+    popups,
+    closing: false,
+    finishTeardown,
+  };
   view.addEventListener(
     "pagehide",
     () => {
+      entry.closing = true;
       stopTracking();
       stopStyles();
       stopFocus();
-      router.history.destroy();
-      if (useSettingsWindow.getState().current?.view === view)
-        useSettingsWindow.setState({ current: null });
+      // Keep the painted Settings DOM mounted until teardown finishes so macOS's native
+      // window-close animation never flashes an emptied frame.
+      if (view.closed) {
+        finishTeardown();
+      } else {
+        view.addEventListener("unload", finishTeardown, { once: true });
+        teardownTimer = window.setTimeout(finishTeardown, CLOSE_ANIMATION_TEARDOWN_FALLBACK_MS);
+      }
     },
     { once: true },
   );
-  return { view, name, router, content, popups };
+  return entry;
 }
 
-type SettingsWindow = ReturnType<typeof createSettingsWindow>;
+type SettingsWindow = SettingsWindowEntry | null;
 const useSettingsWindow = create<{ current: SettingsWindow }>(() => ({ current: null }));
 
 /** Intercept desktop Settings destinations once, including menu, sidebar, palette and deep links. */
@@ -98,7 +161,7 @@ export function installSettingsWindow(main: AppRouter) {
   const bridge = window.desktopBridge;
   if (!bridge?.allowThreadPopout) return;
   const navigate = main.navigate;
-  let opening: Promise<SettingsWindow> | undefined;
+  let opening: Promise<CreateSettingsWindowResult> | undefined;
   let serial = 0;
   main.navigate = async (options) => {
     if (
@@ -110,7 +173,8 @@ export function installSettingsWindow(main: AppRouter) {
     }
     const target = main.buildLocation(options as NavigateOptions);
     const current = useSettingsWindow.getState().current;
-    if (!current && !opening) {
+    const live = current && !current.closing && !current.view.closed ? current : null;
+    if (!live && !opening) {
       const name = `matter-settings:${++serial}`;
       opening = bridge
         .allowThreadPopout(name)
@@ -121,12 +185,16 @@ export function installSettingsWindow(main: AppRouter) {
         });
       const created = await opening;
       opening = undefined;
+      if (created === "closed") return;
       if (!created) return navigate(options);
+      const stale = useSettingsWindow.getState().current;
+      if (stale && stale !== created) stale.finishTeardown();
       useSettingsWindow.setState({ current: created });
       return;
     }
-    const active = current ?? (await opening);
-    if (!active) return navigate(options);
+    const active = live ?? (await opening);
+    if (active === "closed") return;
+    if (!active || active.closing || active.view.closed) return navigate(options);
     void bridge.revealThreadPopout(active.name);
     if (target.pathname !== "/settings") {
       await active.router.navigate({ href: target.href, state: target.state });
@@ -138,7 +206,15 @@ export function SettingsWindowHost() {
   const current = useSettingsWindow((state) => state.current);
   const gt = useGT();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an unauthenticated shell cannot keep an authorized settings window
-  useEffect(() => () => useSettingsWindow.getState().current?.view.close(), []);
+  useEffect(
+    () => () => {
+      const open = useSettingsWindow.getState().current;
+      if (!open) return;
+      open.view.close();
+      open.finishTeardown();
+    },
+    [],
+  );
   if (!current) return null;
   return createPortal(
     <OwnerWindowContext value={current.view}>
