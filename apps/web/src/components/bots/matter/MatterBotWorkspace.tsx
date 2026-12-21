@@ -32,6 +32,7 @@ export type ComputerLayout = {
 /** Keeping the composer mounted preserves its draft and selection during a computer handoff. */
 export function MatterBotWorkspace({
   title,
+  viewKey,
   header,
   tabs,
   renderPanel,
@@ -44,6 +45,8 @@ export function MatterBotWorkspace({
   children,
 }: {
   title: string;
+  /** Identifies the active view inside the panel so focus stays inside it across in-place view switches. */
+  viewKey?: string | undefined;
   header: ReactNode;
   tabs: ReactNode;
   panelHidden?: boolean;
@@ -108,6 +111,14 @@ export function MatterBotWorkspace({
         previous.focus({ preventScroll: true });
     };
   }, [open]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep focus inside the panel when switching views unmounts the control that triggered it
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!node || !open || !viewKey) return;
+    if (!node.contains(node.ownerDocument.activeElement)) {
+      node.focus({ preventScroll: true });
+    }
+  }, [open, viewKey]);
   const moveLabel = side === "right" ? gt`Move to left` : gt`Move to right`;
   const controls = (
     <>
@@ -158,6 +169,7 @@ export function MatterBotWorkspace({
       onKeyDown={(event) => {
         if (
           event.key === "Escape" &&
+          !event.repeat &&
           !event.currentTarget.ownerDocument.fullscreenElement &&
           !event.defaultPrevented &&
           !event.nativeEvent.isComposing &&

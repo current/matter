@@ -3,6 +3,7 @@ import {
   ActivityIcon,
   BrainIcon,
   CalendarClockIcon,
+  CheckIcon,
   CpuIcon,
   EllipsisIcon,
   FolderIcon,
@@ -40,10 +41,10 @@ export const BOT_PAGE_SECTIONS = [
   "health",
   "settings",
 ] as const;
-/** A part of the bot that opens in a sheet over its chat. */
+/** A part of the bot that opens in its right panel. */
 export type BotPageSection = (typeof BOT_PAGE_SECTIONS)[number];
 
-const SECTION_ICONS: Record<BotPageSection, LucideIcon> = {
+export const BOT_SECTION_ICONS: Record<BotPageSection, LucideIcon> = {
   overview: LayoutDashboardIcon,
   memory: BrainIcon,
   routines: CalendarClockIcon,
@@ -80,6 +81,7 @@ export function BotMoreMenu({
   meta,
   segments,
   sections,
+  activeSection = null,
   canPickModel,
   onSegment,
   onSection,
@@ -89,6 +91,7 @@ export function BotMoreMenu({
   meta: string;
   segments: ReadonlyArray<BotStageSegment>;
   sections: ReadonlyArray<BotPageSection>;
+  activeSection?: BotPageSection | null;
   canPickModel: boolean;
   onSegment: (segment: BotStageSegment) => void;
   onSection: (section: BotPageSection) => void;
@@ -103,11 +106,19 @@ export function BotMoreMenu({
     library: gt({ context: "bot stage segment" })`Library`,
   };
   const item = (section: BotPageSection) => {
-    const Icon = SECTION_ICONS[section];
+    const Icon = BOT_SECTION_ICONS[section];
+    const active = activeSection === section;
     return (
-      <MenuItem key={section} onClick={() => onSection(section)}>
+      <MenuItem
+        key={section}
+        aria-current={active ? "page" : undefined}
+        onClick={() => onSection(section)}
+      >
         <Icon />
         {labels[section]}
+        {active ? (
+          <CheckIcon className="ms-auto size-3.5 text-muted-foreground" aria-hidden="true" />
+        ) : null}
       </MenuItem>
     );
   };

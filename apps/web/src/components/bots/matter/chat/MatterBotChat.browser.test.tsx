@@ -41,7 +41,7 @@ import { BotStage } from "./BotStage";
 import type { BotStageSegment } from "./botStageState";
 import { MatterBotActivityTrail } from "../stage/MatterBotActivityTrail";
 import { BotComposerPrimary } from "./BotComposerCall";
-import { BotMoreMenu } from "./BotMoreMenu";
+import { BOT_PAGE_SECTIONS, BotMoreMenu, type BotPageSection } from "./BotMoreMenu";
 import { MatterBotChatPresentationCtx, botChatPlaceholder } from "./botChatPresentation";
 
 const ENV_ID = EnvironmentId.make("env-local");
@@ -1140,5 +1140,212 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     await expect.element(screen.getByText("Which day?")).toBeVisible();
     await receipt.click();
     await expect.element(screen.getByText("Which day?")).not.toBeVisible();
+  });
+
+  it("opens all bot options in the same unified right side panel as Computer, Activity, and Library", async () => {
+    await page.viewport(1280, 860);
+
+    function UnifiedPanelHarness() {
+      const [stageOpen, setStageOpen] = useState(false);
+      const [segment, setSegment] = useState<BotStageSegment>("activity");
+      const [section, setSection] = useState<BotPageSection | null>(null);
+      const [lastFloatable, setLastFloatable] = useState<boolean | null>(null);
+      const panelOpen = stageOpen || section !== null;
+      const openSegment = (next: BotStageSegment) => {
+        setSegment(next);
+        setStageOpen(true);
+        setSection(null);
+      };
+      const openSection = (next: BotPageSection) => {
+        setSection(next);
+      };
+      const closePanel = () => {
+        setStageOpen(false);
+        setSection(null);
+      };
+      const more = (
+        <BotMoreMenu
+          name="School"
+          meta="@school"
+          segments={["computer", "activity", "library"]}
+          sections={BOT_PAGE_SECTIONS}
+          activeSection={section}
+          canPickModel={true}
+          onSegment={openSegment}
+          onSection={openSection}
+          onOpenThread={null}
+        />
+      );
+      return (
+        <SidebarProvider>
+          <MatterInsetPage
+            label="School"
+            breadcrumb={
+              <BotChatHeaderLead
+                bot={{ id: "bot-school", avatar: SCHOOL_AVATAR }}
+                name="School"
+                activity="idle"
+                status={{ text: "Ready", quiet: true }}
+                meta="@school · Local"
+                stageOpen={panelOpen}
+                onToggleStage={panelOpen ? closePanel : () => openSegment("activity")}
+              />
+            }
+            actions={
+              panelOpen ? null : (
+                <>
+                  {(["computer", "activity", "library"] as const).map((item) => (
+                    <BotStageButton
+                      key={item}
+                      segment={item}
+                      active={false}
+                      onToggle={() => openSegment(item)}
+                    />
+                  ))}
+                  {more}
+                </>
+              )
+            }
+          >
+            {(header) => (
+              <BotStage
+                header={header}
+                chatActions={null}
+                more={panelOpen ? more : null}
+                open={panelOpen}
+                segment={segment}
+                section={section}
+                onSegment={openSegment}
+                onClose={closePanel}
+                storedWidth={null}
+                onWidthChange={() => {}}
+                floatable={true}
+                threadRef={null}
+                renderComputer={(_controls, layout) => (
+                  <div className="p-4">
+                    <p>Computer panel</p>
+                    <span data-computer-floatable={String(layout.float !== null)} />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setLastFloatable(layout.float !== null);
+                        openSection("settings");
+                      }}
+                    >
+                      Bot Settings
+                    </Button>
+                  </div>
+                )}
+                activity={<div className="p-4">Activity panel</div>}
+                libraryView="artifacts"
+                librarySwitch={null}
+                renderFiles={null}
+                knowledge={{ body: null, actions: null }}
+                renderSection={(activeSection) => (
+                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
+                    <p>Section content: {activeSection}</p>
+                    <span data-last-computer-floatable={String(lastFloatable)} />
+                  </div>
+                )}
+              >
+                <div className="flex flex-1 flex-col p-6">
+                  <p>Bot chat stays visible</p>
+                </div>
+              </BotStage>
+            )}
+          </MatterInsetPage>
+        </SidebarProvider>
+      );
+    }
+
+    await using screen = await render(<UnifiedPanelHarness />, { router: "/" });
+
+    await expect.element(page.getByText("Bot chat stays visible")).toBeVisible();
+    expect(screen.container.querySelector('[data-preview-panel-mode="inline"]')).toBeNull();
+
+    // Open Settings from the More menu: opens in the unified inline right panel beside chat.
+    await page.getByRole("button", { name: "More about this bot" }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+
+    await expect.element(page.getByText("Section content: settings")).toBeVisible();
+    await expect.element(page.getByText("Bot chat stays visible")).toBeVisible();
+
+    const workspace = screen.container.querySelector("[data-matter-bot-workspace]")!;
+    expect(workspace.getAttribute("data-matter-bot-workspace")).toBe("split");
+    const panel = screen.container.querySelector('[data-preview-panel-mode="inline"]')!;
+    expect(panel).not.toBeNull();
+    expect(screen.container.querySelector("[data-matter-bot-sheet]")).toBeNull();
+
+    const tabBar = panel.querySelector("[data-right-panel-tabbar]")!;
+    const settingsTab = tabBar.querySelector('[data-matter-bot-section-tab="settings"]')!;
+    expect(settingsTab).not.toBeNull();
+    expect(settingsTab.getAttribute("data-active-tab")).toBe("true");
+    expect(settingsTab.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      tabBar
+        .querySelector('[data-matter-bot-stage-toggle="computer"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(tabBar.contains(page.getByRole("button", { name: "Maximize panel" }).element())).toBe(
+      true,
+    );
+    expect(tabBar.contains(page.getByRole("button", { name: "Back to chat" }).element())).toBe(
+      true,
+    );
+
+    // Switch smoothly in-place from Settings -> Computer without closing the panel.
+    await page.getByRole("button", { name: "Computer" }).click();
+    await expect.element(page.getByText("Computer panel")).toBeVisible();
+    expect(screen.container.querySelector('[data-preview-panel-mode="inline"]')).toBe(panel);
+    expect(
+      screen.container
+        .querySelector("[data-computer-floatable]")
+        ?.getAttribute("data-computer-floatable"),
+    ).toBe("true");
+
+    // Click "Bot Settings" inside Computer: switches back in-place, keeps focus inside panel, Escape closes it.
+    await page.getByRole("button", { name: "Bot Settings" }).click();
+    await expect.element(page.getByText("Section content: settings")).toBeVisible();
+    expect(screen.container.querySelector('[data-preview-panel-mode="inline"]')).toBe(panel);
+    expect(
+      panel.querySelector("[data-matter-bot-stage]")?.getAttribute("data-matter-bot-stage"),
+    ).toBe("");
+
+    // Jump directly to Memory from the right panel's More menu, preserving container query hook.
+    await page.getByRole("button", { name: "More about this bot" }).click();
+    await expect
+      .element(page.getByRole("menuitem", { name: "Settings" }))
+      .toHaveAttribute("aria-current", "page");
+    await page.getByRole("menuitem", { name: "Memory" }).click();
+    await expect.element(page.getByText("Section content: memory")).toBeVisible();
+    expect(
+      panel.querySelector('[data-matter-bot-panel-section="memory"][data-matter-bot-panes]'),
+    ).not.toBeNull();
+    expect(
+      tabBar
+        .querySelector('[data-matter-bot-section-tab="memory"]')
+        ?.getAttribute("data-active-tab"),
+    ).toBe("true");
+
+    // Escape closes the unified right panel cleanly back to chat.
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => screen.container.querySelector('[data-preview-panel-mode="inline"]'))
+      .toBeNull();
+    await expect.element(page.getByText("Bot chat stays visible")).toBeVisible();
+
+    // Narrow viewport covers chat identically to Computer.
+    await page.viewport(720, 860);
+    await page.getByRole("button", { name: "More about this bot" }).click();
+    await page.getByRole("menuitem", { name: "Routines" }).click();
+    await expect.element(page.getByText("Section content: routines")).toBeVisible();
+    expect(workspace.getAttribute("data-matter-bot-workspace")).toBe("cover");
+
+    // Clicking the active section tab pill closes the panel.
+    await page.getByRole("button", { name: "Routines" }).click();
+    await expect
+      .poll(() => screen.container.querySelector('[data-preview-panel-mode="inline"]'))
+      .toBeNull();
   });
 });

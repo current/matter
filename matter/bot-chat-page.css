@@ -98,24 +98,11 @@ html[data-matter-native]:not(.dark) [data-matter-bot-status][data-tone="warning"
   }
 }
 
-/* ---------- Sheets over the chat ---------- */
+/* ---------- Unified right panel sections ---------- */
 
-[data-matter-bot-sheet] > [data-slot="sheet-header"] {
-  flex-shrink: 0;
-  gap: 2px;
-  padding-block: 14px 12px;
-  padding-inline-start: 16px;
-  border-bottom: 1px solid var(--mk-line);
-}
-[data-matter-bot-sheet] .mbp-editor-head {
+[data-matter-bot-panel-section] .mbp-editor-head {
   padding-inline-end: 16px;
 }
-[data-matter-bot-sheet] [data-slot="sheet-description"] {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-matter-bot-sheet-body]:has(> .mbp-memory) {
+[data-matter-bot-panes] {
   container: bot-panes / inline-size;
 }

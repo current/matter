@@ -7,23 +7,37 @@ import { cn } from "../../../../lib/utils";
 import { requestMatterMessageReveal } from "../../../chat/matterMessageReply.matter";
 import { MatterSegmented } from "../../../matter/kit/MatterSegmented";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../../ui/empty";
+import { Toggle } from "../../../ui/toggle";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 import { ArtifactStageContext } from "../MatterBotArtifacts";
 import { MatterBotWorkspace, type ComputerLayout } from "../MatterBotWorkspace";
 import { BotStageButton } from "./BotChatHeader";
+import { BOT_SECTION_ICONS, useBotSectionLabels, type BotPageSection } from "./BotMoreMenu";
 import type { BotStageSegment } from "./botStageState";
 
 export type BotLibraryView = "artifacts" | "files" | "knowledge";
 
+type BotPanelView = BotStageSegment | BotPageSection;
+
+const DEFAULT_SEGMENTS: readonly BotStageSegment[] = ["computer", "activity", "library"];
+
+function isBotStageSegment(view: BotPanelView): view is BotStageSegment {
+  return view === "computer" || view === "activity" || view === "library";
+}
+
 /**
- * The panel beside a bot's chat: its computer, what its runs did, and what it made. Closed until
- * asked for; below 880px it covers the chat, which stays mounted with its draft.
+ * The unified right panel beside a bot's chat: its computer, activity, library, and bot options
+ * (settings, overview, memory, routines, email, calls, health, files). Closed until asked for;
+ * below 880px it covers the chat, which stays mounted with its draft.
  */
 export function BotStage({
   header,
   chatActions,
   more,
+  segments = DEFAULT_SEGMENTS,
   open,
   segment: selectedSegment,
+  section: selectedSection = null,
   onSegment,
   onClose,
   storedWidth,
@@ -36,13 +50,16 @@ export function BotStage({
   librarySwitch,
   renderFiles,
   knowledge,
+  renderSection = null,
   children,
 }: {
   header: ReactNode;
   chatActions: ReactNode;
   more: ReactNode;
+  segments?: readonly BotStageSegment[];
   open: boolean;
   segment: BotStageSegment;
+  section?: BotPageSection | null;
   onSegment: (segment: BotStageSegment) => void;
   onClose: () => void;
   storedWidth: number | null;
@@ -60,21 +77,28 @@ export function BotStage({
   renderFiles: ((onReveal: (messageId: MessageId) => void) => ReactNode) | null;
   /** The Knowledge shelf: the bot's memory, and its bar's actions. */
   knowledge: { readonly body: ReactNode; readonly actions: ReactNode };
+  renderSection?:
+    | ((section: BotPageSection, onReveal: (messageId: MessageId) => void) => ReactNode)
+    | null;
   children: ReactNode;
 }) {
   const gt = useGT();
+  const sectionLabels = useBotSectionLabels();
   const artifacts = use(ArtifactStageContext);
   const { active, durationMs } = usePanelAnimationSettings();
-  const { present, value } = usePanelPresence(open, selectedSegment, active, null, durationMs);
-  const segment = value ?? selectedSegment;
+  const selectedView: BotPanelView = selectedSection ?? selectedSegment;
+  const { present, value } = usePanelPresence(open, selectedView, active, null, durationMs);
+  const view = value ?? selectedView;
+  const activeSection = isBotStageSegment(view) ? null : view;
   // An open artifact keeps its editor, and so the panel, mounted while something else shows.
   const held = artifacts?.held === true;
   const pendingReveal = useRef<(ScopedThreadRef & { messageId: MessageId }) | null>(null);
-  const labels: Record<BotStageSegment, string> = {
+  const segmentLabels: Record<BotStageSegment, string> = {
     computer: gt({ context: "bot stage segment" })`Computer`,
     activity: gt({ context: "bot stage segment" })`Activity`,
     library: gt({ context: "bot stage segment" })`Library`,
   };
+  const title = isBotStageSegment(view) ? segmentLabels[view] : sectionLabels[view];
   const reveal = (messageId: MessageId, layout: ComputerLayout) => {
     if (!threadRef) return;
     const target = { ...threadRef, messageId };
@@ -88,7 +112,8 @@ export function BotStage({
   return (
     <MatterBotWorkspace
       header={header}
-      title={labels[segment]}
+      title={title}
+      viewKey={view}
       tabs={
         <>
           {chatActions}
@@ -99,22 +124,29 @@ export function BotStage({
               data-right-panel-tab-list=""
               className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
             >
-              {(["computer", "activity", "library"] as const).map((value) => (
+              {segments.map((segmentValue) => (
                 <BotStageButton
-                  key={value}
+                  key={segmentValue}
                   panel
-                  segment={value}
-                  active={segment === value}
-                  onToggle={() => (value === segment ? onClose() : onSegment(value))}
+                  segment={segmentValue}
+                  active={view === segmentValue}
+                  onToggle={() => (segmentValue === view ? onClose() : onSegment(segmentValue))}
                 />
               ))}
+              {activeSection ? (
+                <BotSectionTabButton
+                  section={activeSection}
+                  label={sectionLabels[activeSection]}
+                  onClose={onClose}
+                />
+              ) : null}
             </div>
           </div>
           {more}
         </>
       }
       panelHidden={!open}
-      floatable={open && segment === "computer" && floatable}
+      floatable={open && view === "computer" && floatable}
       storedWidth={storedWidth}
       onWidthChange={onWidthChange}
       onClose={onClose}
@@ -132,23 +164,32 @@ export function BotStage({
         present || held
           ? (controls, layout) => (
               <>
-                {!present ? null : segment === "computer" ? (
+                {!present ? null : activeSection !== null ? (
+                  <div
+                    data-matter-bot-panel-section={activeSection}
+                    data-matter-bot-panes={
+                      activeSection === "memory" || activeSection === "email" ? "" : undefined
+                    }
+                    className="flex min-h-0 min-w-0 flex-1 flex-col"
+                  >
+                    {renderSection?.(activeSection, (messageId) => reveal(messageId, layout))}
+                  </div>
+                ) : view === "computer" ? (
                   renderComputer(layout.floating ? controls : null, layout)
-                ) : segment === "activity" ? (
+                ) : view === "activity" ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{activity}</div>
                 ) : null}
-                {held || (present && segment === "library" && libraryView === "artifacts") ? (
+                {held || (present && view === "library" && libraryView === "artifacts") ? (
                   <div
                     className={cn(
                       "flex min-h-0 flex-1 flex-col",
-                      !(present && segment === "library" && libraryView === "artifacts") &&
-                        "hidden",
+                      !(present && view === "library" && libraryView === "artifacts") && "hidden",
                     )}
                   >
                     {artifacts?.pane}
                   </div>
                 ) : null}
-                {present && segment === "library" && libraryView !== "artifacts" ? (
+                {present && view === "library" && libraryView !== "artifacts" ? (
                   <>
                     <div className="flex shrink-0 items-center gap-1 border-b px-3 py-2">
                       {librarySwitch}
@@ -169,6 +210,39 @@ export function BotStage({
       {artifacts?.strips}
       {children}
     </MatterBotWorkspace>
+  );
+}
+
+function BotSectionTabButton({
+  section,
+  label,
+  onClose,
+}: {
+  section: BotPageSection;
+  label: string;
+  onClose: () => void;
+}) {
+  const Icon = BOT_SECTION_ICONS[section];
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Toggle
+            variant="ghost"
+            size="compact"
+            aria-label={label}
+            pressed={true}
+            data-active-tab={true}
+            data-matter-bot-section-tab={section}
+            onPressedChange={onClose}
+          />
+        }
+      >
+        <Icon />
+        <span className="truncate">{label}</span>
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">{label}</TooltipPopup>
+    </Tooltip>
   );
 }
 
