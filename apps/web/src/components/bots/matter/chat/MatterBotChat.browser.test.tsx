@@ -1297,15 +1297,33 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     await expect.element(page.getByText("Bot chat stays visible")).toBeVisible();
     expect(screen.container.querySelector('[data-preview-panel-mode="inline"]')).toBeNull();
 
-    // Centered floating title pill has no visible Working clutter and opens decluttered Bot Options.
+    // Centered floating title pill has no visible Working clutter, hides its right-chevron at rest,
+    // and smoothly reveals the `>` chevron on hover and while Bot Options is open.
     const floatingPill = screen.container.querySelector<HTMLElement>(
       "[data-matter-bot-floating-header] [data-matter-bot-header]",
     )!;
     expect(floatingPill).not.toBeNull();
     expect(floatingPill.getBoundingClientRect().height).toBe(36);
     expect(floatingPill.querySelector("[data-matter-bot-status-dot]")).toBeNull();
+
+    const chevron = floatingPill.querySelector<HTMLElement>("[data-matter-bot-chevron]")!;
+    expect(chevron).not.toBeNull();
+    expect(chevron.querySelector("svg.lucide-chevron-right")).not.toBeNull();
+    expect(chevron.getBoundingClientRect().width).toBe(0);
+    expect(Number.parseFloat(getComputedStyle(chevron).opacity)).toBe(0);
+
+    const restPillWidth = floatingPill.getBoundingClientRect().width;
+    await userEvent.hover(floatingPill);
+    await expect.poll(() => chevron.getBoundingClientRect().width).toBeGreaterThanOrEqual(15);
+    await expect
+      .poll(() => Number.parseFloat(getComputedStyle(chevron).opacity))
+      .toBeGreaterThan(0.9);
+    expect(floatingPill.getBoundingClientRect().width).toBeGreaterThan(restPillWidth);
+
     await page.getByRole("button", { name: /^School/ }).click();
     await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    expect(chevron.getBoundingClientRect().width).toBeGreaterThanOrEqual(15);
+    expect(Number.parseFloat(getComputedStyle(chevron).opacity)).toBeGreaterThan(0.9);
     await expect.element(page.getByRole("menuitem", { name: "Memory" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Routines" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Export chat" })).toBeVisible();

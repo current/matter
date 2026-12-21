@@ -5,7 +5,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
-import { ActivityIcon, ChevronDownIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
+import { ActivityIcon, ChevronRightIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useNowAfter } from "../../../../hooks/useDeadline";
@@ -167,7 +167,7 @@ export function BotChatHeaderLead({
         </span>
       ) : null}
       <span data-matter-bot-chevron="" aria-hidden="true">
-        <ChevronDownIcon size={14} />
+        <ChevronRightIcon size={14} />
       </span>
     </>
   );

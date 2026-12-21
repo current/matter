@@ -11,6 +11,19 @@ export interface VoicePhraseChunker {
   flush(): void;
 }
 
+function isInsideBracket(text: string, index: number): boolean {
+  let open = false;
+  for (let i = 0; i < index; i++) {
+    if (text[i] === "[") open = true;
+    else if (text[i] === "]") open = false;
+  }
+  return open;
+}
+
+function hasSpokenText(text: string): boolean {
+  return text.replace(/\[[^[\]]*\]/g, "").trim().length > 0;
+}
+
 export function createVoicePhraseChunker(
   onPhrase: (phrase: string, first: boolean) => void,
 ): VoicePhraseChunker {
@@ -18,7 +31,7 @@ export function createVoicePhraseChunker(
   let first = true;
   const emit = (phrase: string) => {
     const trimmed = phrase.trim();
-    if (trimmed.length === 0) return;
+    if (trimmed.length === 0 || !hasSpokenText(trimmed)) return;
     onPhrase(trimmed, first);
     first = false;
   };
@@ -31,15 +44,41 @@ export function createVoicePhraseChunker(
         const boundary = /[,.;:!?](\s|$)/g;
         let cut = -1;
         for (let match = boundary.exec(buffer); match; match = boundary.exec(buffer)) {
+          const end = match.index + 1;
           // A boundary at the very end may be a decimal point or an abbreviation still streaming.
-          if (match.index + 1 >= min && match.index + 1 < buffer.length) {
-            cut = match.index + 1;
+          if (
+            end >= min &&
+            end < buffer.length &&
+            !isInsideBracket(buffer, end) &&
+            hasSpokenText(buffer.slice(0, end))
+          ) {
+            cut = end;
             break;
           }
         }
         if (cut < 0 && buffer.length >= max) {
-          const space = buffer.lastIndexOf(" ", max);
-          if (space > 8) cut = space;
+          let searchFrom = max;
+          while (searchFrom > 8) {
+            const space = buffer.lastIndexOf(" ", searchFrom);
+            if (space <= 8) break;
+            if (!isInsideBracket(buffer, space) && hasSpokenText(buffer.slice(0, space))) {
+              cut = space;
+              break;
+            }
+            searchFrom = space - 1;
+          }
+          if (cut < 0) {
+            let pos = max;
+            while (pos < buffer.length) {
+              const space = buffer.indexOf(" ", pos);
+              if (space < 0) break;
+              if (!isInsideBracket(buffer, space) && hasSpokenText(buffer.slice(0, space))) {
+                cut = space;
+                break;
+              }
+              pos = space + 1;
+            }
+          }
         }
         if (cut < 0) return;
         emit(buffer.slice(0, cut));

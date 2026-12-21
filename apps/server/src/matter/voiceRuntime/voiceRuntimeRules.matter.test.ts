@@ -311,6 +311,28 @@ describe("createVoicePhraseChunker", () => {
       "Canberra, not Sydney. It became the capital in 1913 as a compromise between the two cities.",
     );
   });
+
+  it("never splits inside audio tags and never flushes a bare tag alone", () => {
+    const phrases: string[] = [];
+    const chunker = createVoicePhraseChunker((phrase) => phrases.push(phrase));
+    chunker.push("[in a British accent] ");
+    assert.isEmpty(phrases);
+    for (const token of "Well then let me try [in a British accent] cheerio old chap! [softly, almost whispering] Keep it quiet. [laughs]".split(
+      /(?<= )/,
+    )) {
+      chunker.push(token);
+    }
+    chunker.flush();
+    assert.isTrue(phrases.length > 0);
+    for (const phrase of phrases) {
+      assert.strictEqual(phrase.split("[").length, phrase.split("]").length, phrase);
+      assert.isTrue(phrase.replace(/\[[^[\]]*\]/g, "").trim().length > 0, phrase);
+    }
+    const joined = phrases.join(" ");
+    assert.include(joined, "[in a British accent]");
+    assert.include(joined, "[softly, almost whispering]");
+    assert.notInclude(joined, "[laughs]");
+  });
 });
 
 describe("voiceThreadStatus", () => {
@@ -769,6 +791,9 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       const systemPrompt = h.llmCalls[0]?.messages[0]?.content ?? "";
       assert.include(systemPrompt, "You are Atlas");
       assert.include(systemPrompt, "concise chief of staff for daily planning");
+      assert.include(systemPrompt, "ElevenLabs v4");
+      assert.include(systemPrompt, "[laughs]");
+      assert.include(systemPrompt, "[in a British accent]");
 
       // Finish the active turn so tick() can play back a completed multi-sentence bot answer.
       h.session.onClientMessage({ type: "stop-speech" });
@@ -794,6 +819,25 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       const spoken = h.sent.filter((m) => m.type === "reply").at(-1)?.text ?? "";
       assert.include(spoken, "First, your design review moved to 2 PM.");
       assert.include(spoken, "Third, Sarah confirmed the timeline for Thursday.");
+    } finally {
+      h.session.close();
+    }
+  });
+
+  it("includes ElevenLabs v4 expressive audio tag guidance in the default voice system prompt", async () => {
+    const h = createHarness({
+      mode: "ptt",
+      replies: [{ text: "[laughs] Good one." }],
+    });
+    try {
+      h.session.onClientMessage({ type: "ptt-end", throughMicSeq: 1, at: h.now() });
+      h.flux("EndOfTurn", "Tell me a joke");
+      await h.flushMicrotasks();
+      assert.lengthOf(h.llmCalls, 1);
+      const systemPrompt = h.llmCalls[0]?.messages[0]?.content ?? "";
+      assert.include(systemPrompt, "ElevenLabs v4");
+      assert.include(systemPrompt, "[whispers]");
+      assert.include(systemPrompt, "[sings]");
     } finally {
       h.session.close();
     }
@@ -1409,6 +1453,25 @@ describe("voice transport", () => {
       const speech = voiceSpeech("");
       assert.notInclude(speech(text), text);
       assert.equal(speech("const secret = 5"), "");
+    }
+  });
+  it("preserves ElevenLabs v4 audio tags while stripping markdown and lets expressive requests run past two sentences", () => {
+    const say = voiceSpeech("");
+    assert.equal(
+      say("[laughs] That was *hilarious*! [whispers] Don't tell _anyone_."),
+      "[laughs] That was hilarious! [whispers] Don't tell anyone.",
+    );
+    assert.equal(
+      voiceSpeech("")("[in a British accent] Quite [good](ref) [unclosed [1]"),
+      "[in a British accent] Quite good unclosed 1",
+    );
+    for (const request of ["Sing me a short song", "Tell me a story", "Do a British accent"]) {
+      const expressive = voiceSpeech(request);
+      assert.equal(
+        expressive("[sings] First line. Second line. Third line! Fourth line."),
+        "[sings] First line. Second line. Third line! Fourth line.",
+        request,
+      );
     }
   });
   it("terminates a stalled model after one streamed answer fragment", async () => {
