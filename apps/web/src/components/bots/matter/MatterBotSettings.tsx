@@ -1,4 +1,5 @@
 import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
+import { botModelSelectionAction } from "@t3tools/client-runtime/matter/new-bot-models";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
@@ -16,6 +17,7 @@ import {
 } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { botModelChangePreview, visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
+import { createModelSelection } from "@t3tools/shared/model";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
@@ -509,6 +511,7 @@ function SettingsModel({
   patch: (change: MatterBotUpdateRequest) => Promise<boolean>;
 }) {
   const [proposed, setProposed] = useState<ModelSelection | null>(null);
+  const current = createModelSelection(bot.providerInstanceId, bot.model, bot.options);
   const save = (selection: ModelSelection) =>
     patch({
       providerInstanceId: selection.instanceId,
@@ -520,16 +523,13 @@ function SettingsModel({
       <MatterBotModelField
         environmentId={environmentId}
         projectId={bot.projectId}
-        value={{
-          instanceId: bot.providerInstanceId,
-          model: bot.model,
-          ...(bot.options.length > 0 ? { options: bot.options } : {}),
-        }}
+        value={current}
         disabled={disabled}
         onChange={(selection) => {
           if (disabled) return;
-          if (selection.instanceId !== bot.providerInstanceId) setProposed(selection);
-          else if (selection.model !== bot.model) void save(selection);
+          const action = botModelSelectionAction(bot, selection);
+          if (action === "confirm-account") setProposed(selection);
+          else if (action === "save") void save(selection);
         }}
       />
       {proposed && (

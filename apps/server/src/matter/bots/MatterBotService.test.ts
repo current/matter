@@ -1421,3 +1421,122 @@ it.effect(
       }).pipe(Effect.provide(services));
     }),
 );
+
+it.effect(
+  "updates main thread modelSelection.options and propagates Antigravity thought_level, Codex reasoningEffort, and Claude effort on the next turn",
+  () =>
+    Effect.gen(function* () {
+      const projectId = ProjectId.make("project-1");
+      const dispatched: Array<unknown> = [];
+      const sent: Array<Parameters<Threads.ThreadManagementServiceShape["sendToThread"]>[0]> = [];
+      const deps = Layer.mergeAll(
+        Layer.mock(SessionStore)({
+          cookieName: "t3",
+          legacyCookieName: undefined,
+          listActive: () => Effect.succeed([]),
+        }),
+        Addons.layer,
+        Layer.mock(Folders.ManagedProjectFolders)({
+          namedProjectsRoot: "/projects",
+          ensureScratchProject: Effect.succeed({ projectId }),
+        }),
+        Layer.mock(Launch.ThreadLaunchService)({
+          launch: (input) =>
+            Effect.sync(() => {
+              const threadId = input.threadId!;
+              return {
+                threadId,
+                projection: idleThreadProjection(liveThreadShell(threadId)),
+                resumed: false,
+              };
+            }),
+        }),
+        Layer.mock(Threads.ThreadManagementService)({
+          getThreadShell: (id) =>
+            Effect.succeed({
+              ...liveThreadShell(id),
+              projectId,
+            }),
+          dispatch: (command) =>
+            Effect.sync(() => {
+              dispatched.push(command);
+              return {} as never;
+            }),
+          sendToThread: (input) =>
+            Effect.sync(() => {
+              sent.push(input);
+              return {
+                delivery: "started",
+                message: { id: input.messageId },
+              } as Threads.ThreadManagementSendResult;
+            }),
+        }),
+      );
+      const services = Layer.merge(Bots.layer, Store.layer).pipe(
+        Layer.provideMerge(deps),
+        Layer.provide(noEvents),
+        Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-options-" })),
+        Layer.provide(NodeServices.layer),
+        Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+      );
+      yield* Effect.gen(function* () {
+        yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+        const bots = yield* Bots.MatterBotService;
+        const bot = yield* bots.create({
+          name: "Helium",
+          rolePrompt: "Think deeply",
+          avatar: { kind: "mascot", shape: 1, color: "violet" },
+          providerInstanceId: ProviderInstanceId.make("antigravity"),
+          model: "gemini-4-neon",
+          options: [{ id: "thought_level", value: "medium" }],
+        });
+
+        const cases = [
+          {
+            patch: { options: [{ id: "thought_level", value: "xhigh" }] },
+            expected: {
+              instanceId: ProviderInstanceId.make("antigravity"),
+              model: "gemini-4-neon",
+              options: [{ id: "thought_level", value: "xhigh" }],
+            },
+          },
+          {
+            patch: {
+              providerInstanceId: ProviderInstanceId.make("codex"),
+              model: "gpt-5.4",
+              options: [{ id: "reasoningEffort", value: "high" }],
+            },
+            expected: {
+              instanceId: ProviderInstanceId.make("codex"),
+              model: "gpt-5.4",
+              options: [{ id: "reasoningEffort", value: "high" }],
+            },
+          },
+          {
+            patch: {
+              providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+              model: "claude-opus-4-6",
+              options: [{ id: "effort", value: "max" }],
+            },
+            expected: {
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              model: "claude-opus-4-6",
+              options: [{ id: "effort", value: "max" }],
+            },
+          },
+        ] as const;
+
+        for (const [index, entry] of cases.entries()) {
+          const updated = yield* bots.update(bot.id, entry.patch);
+          expect(updated.options).toEqual(entry.expected.options);
+          expect(dispatched.at(-1)).toMatchObject({
+            type: "thread.model-selection.set",
+            threadId: bot.mainThreadId,
+            modelSelection: entry.expected,
+          });
+          yield* bots.message(bot.id, `turn-${index}`, "user", `nonce-${index}`);
+          expect(sent.at(-1)?.modelSelection).toEqual(entry.expected);
+        }
+      }).pipe(Effect.provide(services));
+    }),
+);

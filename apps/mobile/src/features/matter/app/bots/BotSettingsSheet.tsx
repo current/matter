@@ -1,5 +1,6 @@
 import { botTemplateStarters } from "@t3tools/client-runtime/matter/bot-templates";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
+import { botModelSelectionAction } from "@t3tools/client-runtime/matter/new-bot-models";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { toServerClock } from "@t3tools/client-runtime/clock";
@@ -12,6 +13,7 @@ import {
   type ModelSelection,
 } from "@t3tools/contracts";
 import { botModelChangePreview } from "@t3tools/shared/matterBotGrantsCopy";
+import { createModelSelection } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -387,6 +389,7 @@ function SettingsPlacement({
     void save({
       providerInstanceId: selection.instanceId,
       model: selection.model,
+      options: selection.options ?? [],
     }).then(() => setSaving(false));
   }
   if (proposed) {
@@ -408,9 +411,14 @@ function SettingsPlacement({
       modelDisabled={!canOperate || saving}
       onChange={(patch) => {
         if (patch.providerInstanceId && patch.model && canOperate && !saving) {
-          const selection = { instanceId: patch.providerInstanceId, model: patch.model };
-          if (selection.instanceId !== bot.providerInstanceId) setProposed(selection);
-          else if (selection.model !== bot.model) saveModel(selection);
+          const selection = createModelSelection(
+            patch.providerInstanceId,
+            patch.model,
+            patch.options,
+          );
+          const action = botModelSelectionAction(bot, selection);
+          if (action === "confirm-account") setProposed(selection);
+          else if (action === "save") saveModel(selection);
         } else if (patch.projectId !== undefined) void save({ projectId: patch.projectId });
       }}
     />

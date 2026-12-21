@@ -20,11 +20,14 @@ import { readComposerDraftPrompt, useComposerDraftStore } from "../../../compose
 import { useSidebarPendingFileDropStore } from "../../../sidebarPendingFileDropStore";
 import { deriveProviderInstanceEntries } from "../../../providerInstances";
 import {
+  botModelSelectionAction,
   matchesDefaultCreation,
   newBotProvidersForCwd,
   matchesNewBotPreference,
   matchesNewBotReview,
+  switchBotModelSelection,
 } from "@t3tools/client-runtime/matter/new-bot-models";
+import { getTraitsSectionVisibility } from "../../chat/TraitsPicker";
 import { newBotFallbackModel, newBotModelAvailability, newBotModelPick } from "./matterNewBotModel";
 import { readBotDefinition } from "./matterBotDefinitionImport.logic";
 import {
@@ -459,4 +462,140 @@ it("prefers antigravity gemini-helium at medium thinking for new bots unless una
     ),
   ).toEqual(existingFallback);
   expect(newBotFallbackModel(entries, new Map(), existingFallback)).toEqual(existingFallback);
+});
+
+it("exposes TraitsPicker effort controls for Antigravity, Codex, and Claude and saves option-only bot updates", () => {
+  const antigravity = ProviderInstanceId.make("antigravity");
+  const claude = ProviderInstanceId.make("claudeAgent");
+  const agModels = [
+    {
+      slug: "gemini-4-neon",
+      name: "Gemini 4 Neon",
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          {
+            id: "thought_level",
+            label: "Thinking Level",
+            type: "select" as const,
+            role: "reasoning" as const,
+            currentValue: "high",
+            options: [
+              { id: "low", label: "Low" },
+              { id: "medium", label: "Medium" },
+              { id: "high", label: "High", isDefault: true },
+              { id: "xhigh", label: "Extra High" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      slug: "gemini-4-carbon",
+      name: "Gemini 4 Carbon",
+      isCustom: false,
+      capabilities: null,
+    },
+  ];
+  const codexModels = [
+    {
+      slug: "gpt-5.4",
+      name: "GPT-5.4",
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          {
+            id: "reasoningEffort",
+            label: "Reasoning Effort",
+            type: "select" as const,
+            options: [
+              { id: "low", label: "Low" },
+              { id: "medium", label: "Medium" },
+              { id: "high", label: "High" },
+            ],
+          },
+        ],
+      },
+    },
+  ];
+  const claudeModels = [
+    {
+      slug: "claude-opus-4-6",
+      name: "Claude Opus 4.6",
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          {
+            id: "effort",
+            label: "Effort",
+            type: "select" as const,
+            options: [
+              { id: "low", label: "Low" },
+              { id: "high", label: "High" },
+              { id: "max", label: "Max" },
+              { id: "ultrathink", label: "Ultrathink" },
+            ],
+            promptInjectedValues: ["ultrathink"],
+          },
+        ],
+      },
+    },
+  ];
+
+  expect(
+    getTraitsSectionVisibility({
+      provider: ProviderDriverKind.make("antigravity"),
+      models: agModels,
+      model: "gemini-4-neon",
+      modelOptions: [{ id: "thought_level", value: "xhigh" }],
+      allowPromptInjectedEffort: false,
+    }),
+  ).toMatchObject({ showEffort: true, effort: "xhigh", hasAnyControls: true });
+
+  expect(
+    getTraitsSectionVisibility({
+      provider: ProviderDriverKind.make("codex"),
+      models: codexModels,
+      model: "gpt-5.4",
+      modelOptions: [{ id: "reasoningEffort", value: "high" }],
+      allowPromptInjectedEffort: false,
+    }),
+  ).toMatchObject({ showEffort: true, effort: "high", hasAnyControls: true });
+
+  expect(
+    getTraitsSectionVisibility({
+      provider: ProviderDriverKind.make("claudeAgent"),
+      models: claudeModels,
+      model: "claude-opus-4-6",
+      modelOptions: [{ id: "effort", value: "max" }],
+      allowPromptInjectedEffort: false,
+    }),
+  ).toMatchObject({ showEffort: true, effort: "max", hasAnyControls: true });
+
+  const bot = {
+    providerInstanceId: antigravity,
+    model: "gemini-4-neon",
+    options: [{ id: "thought_level", value: "high" }],
+  };
+  expect(
+    botModelSelectionAction(bot, {
+      instanceId: antigravity,
+      model: "gemini-4-neon",
+      options: [{ id: "thought_level", value: "xhigh" }],
+    }),
+  ).toBe("save");
+  expect(
+    switchBotModelSelection(
+      { instanceId: antigravity, model: "gemini-4-neon", options: bot.options },
+      antigravity,
+      "gemini-4-carbon",
+      undefined,
+    ),
+  ).toEqual({ instanceId: antigravity, model: "gemini-4-carbon" });
+  expect(
+    botModelSelectionAction(bot, {
+      instanceId: claude,
+      model: "claude-opus-4-6",
+    }),
+  ).toBe("confirm-account");
 });

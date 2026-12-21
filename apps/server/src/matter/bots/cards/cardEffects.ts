@@ -65,7 +65,11 @@ export const layer = Layer.effectDiscard(
             botId: bot.id,
             ...(request.matterTrigger ? { matterTrigger: request.matterTrigger } : {}),
             workspaceStrategy: { type: "root" },
-            modelSelection: { instanceId: bot.providerInstanceId, model: bot.model },
+            modelSelection: {
+              instanceId: bot.providerInstanceId,
+              model: bot.model,
+              ...(bot.options.length ? { options: bot.options } : {}),
+            },
             runtimeMode: "approval-required",
             interactionMode: "default",
             createdBy: "agent",

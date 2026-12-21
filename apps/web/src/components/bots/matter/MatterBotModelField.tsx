@@ -2,16 +2,18 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   newBotCatalogProject,
   newBotProvidersForCwd,
+  switchBotModelSelection,
 } from "@t3tools/client-runtime/matter/new-bot-models";
 import type { EnvironmentId, MatterBot, ModelSelection, ProjectId } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
-import { getCustomModelOptionsByInstance } from "../../../modelSelection";
+import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../../modelSelection";
 import { providerInstanceEntriesFor } from "../../../providerInstances";
 import { useProjects } from "../../../state/entities";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../../state/server";
 import { ProviderModelPicker } from "../../chat/ProviderModelPicker";
+import { TraitsPicker } from "../../chat/TraitsPicker";
 import { getTriggerDisplayModelName } from "../../chat/providerIconUtils";
 import { scheduledTaskDefaultModel } from "../../settings/scheduledTasksSettings.logic";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../../settings/settingsLayout";
@@ -73,6 +75,7 @@ export function MatterBotModelField({
   const instanceId = shown?.instanceId ?? entries[0]?.instanceId;
   if (!instanceId) return null;
   const model = shown?.model ?? "";
+  const active = entries.find((entry) => entry.instanceId === instanceId) ?? null;
   return (
     <div data-mns-pickers="" className="flex flex-wrap items-center gap-1.5">
       <ProviderModelPicker
@@ -90,10 +93,35 @@ export function MatterBotModelField({
         isComposerOwned={false}
         disabled={disabled ?? false}
         triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-        onInstanceModelChange={(nextInstance, nextModel) =>
-          onChange(createModelSelection(nextInstance, nextModel))
-        }
+        onInstanceModelChange={(nextInstance, nextModel) => {
+          const nextEntry = entries.find((entry) => entry.instanceId === nextInstance);
+          const nextModelInfo = nextEntry?.models.find((candidate) => candidate.slug === nextModel);
+          onChange(
+            switchBotModelSelection(
+              shown,
+              nextInstance,
+              nextModel,
+              nextModelInfo?.capabilities?.optionDescriptors,
+            ),
+          );
+        }}
       />
+      {active && model ? (
+        <TraitsPicker
+          instanceId={active.instanceId}
+          provider={active.driverKind}
+          models={active.models}
+          model={model}
+          modelOptions={shown?.options ?? []}
+          allowPromptInjectedEffort={false}
+          includePlanAgent={selectsPlanAgent(shown?.options)}
+          disabled={disabled ?? false}
+          triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+          onModelOptionsChange={(options) =>
+            onChange(createModelSelection(active.instanceId, model, options))
+          }
+        />
+      ) : null}
     </div>
   );
 }

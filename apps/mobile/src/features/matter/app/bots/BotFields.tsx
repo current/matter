@@ -1,4 +1,5 @@
 import { avatarPalette } from "@t3tools/client-runtime/matter/bot-avatar";
+import { switchBotModelSelection } from "@t3tools/client-runtime/matter/new-bot-models";
 import type { MenuAction } from "@react-native-menu/menu";
 import { botRoleGroups, botRoles, type BotRole } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -7,7 +8,9 @@ import type {
   MatterBotAvatar as MatterBotAvatarValue,
   ProjectId,
   ProviderInstanceId,
+  ProviderOptionSelection,
 } from "@t3tools/contracts";
+import { createModelSelection } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import {
@@ -36,6 +39,7 @@ import {
   type BotColorId,
 } from "./avatar/spec";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
+import { newBotEffort, withNewBotEffort } from "./newBotModel.logic";
 
 export type MascotAvatar = Extract<MatterBotAvatarValue, { kind: "mascot" }>;
 
@@ -45,6 +49,7 @@ export interface BotDraft {
   readonly avatar: MatterBotAvatarValue;
   readonly providerInstanceId: ProviderInstanceId | null;
   readonly model: string | null;
+  readonly options?: ReadonlyArray<ProviderOptionSelection>;
   readonly projectId: ProjectId | null;
 }
 
@@ -323,7 +328,7 @@ export function BotAvatarSection(props: {
  */
 export function BotPlacementSection(props: {
   readonly environmentId: EnvironmentId;
-  readonly draft: Pick<BotDraft, "providerInstanceId" | "model" | "projectId">;
+  readonly draft: Pick<BotDraft, "providerInstanceId" | "model" | "options" | "projectId">;
   /** Machines a new bot can live on; omitted once it exists. */
   readonly machines?: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -353,12 +358,22 @@ export function BotPlacementSection(props: {
           (option.selection.instanceId === props.draft.providerInstanceId &&
             option.selection.model === props.draft.model),
       );
-  const selectedModel =
+  const selectedOption =
     models.find(
       (option) =>
         option.selection.instanceId === props.draft.providerInstanceId &&
         option.selection.model === props.draft.model,
-    )?.key ?? "";
+    ) ?? null;
+  const selectedModel = selectedOption?.key ?? "";
+  const currentSelection =
+    props.draft.providerInstanceId && props.draft.model
+      ? createModelSelection(props.draft.providerInstanceId, props.draft.model, props.draft.options)
+      : null;
+  const effort = !props.newBotModelRows && selectedOption ? newBotEffort(selectedOption) : null;
+  const effortValues = effort?.choices.map((choice) => ({
+    value: String(choice.id),
+    label: "label" in choice ? choice.label : choice.id ? gt`On` : gt`Off`,
+  }));
   const modelChoices: MChoice<string>[] = models.map((option) => ({
     value: option.key,
     label: option.label,
@@ -421,8 +436,9 @@ export function BotPlacementSection(props: {
           onSelect={(value) => props.onMachine?.(value)}
         />
       ) : null}
-      {props.newBotModelRows ?? (
+      {props.newBotModelRows ?? [
         <TaskMenuRow
+          key="model"
           title={gt`Model`}
           icon={{ name: "cpu", tile: MatterColors.indigo }}
           choices={
@@ -437,14 +453,51 @@ export function BotPlacementSection(props: {
           disabled={props.modelDisabled === true}
           onSelect={(key) => {
             const option = models.find((candidate) => candidate.key === key);
-            if (option)
+            if (option) {
+              const next = switchBotModelSelection(
+                currentSelection,
+                option.selection.instanceId,
+                option.selection.model,
+                option.capabilities?.optionDescriptors,
+              );
               props.onChange({
-                providerInstanceId: option.selection.instanceId,
-                model: option.selection.model,
+                providerInstanceId: next.instanceId,
+                model: next.model,
+                options: next.options ?? [],
               });
+            }
           }}
-        />
-      )}
+        />,
+        effort && effortValues && currentSelection ? (
+          <TaskMenuRow
+            key={JSON.stringify([
+              props.environmentId,
+              props.draft.projectId,
+              selectedOption?.key,
+              effort.id,
+              effortValues,
+            ])}
+            title={gt({ context: "model reasoning effort" })`Effort`}
+            icon={{ name: "brain", tile: MatterColors.orange }}
+            choices={[{ value: "", label: gt`Default` }, ...effortValues]}
+            selected={String(
+              currentSelection.options?.find((item) => item.id === effort.id)?.value ?? "",
+            )}
+            disabled={props.modelDisabled === true}
+            onSelect={(key) => {
+              const choice = effort.choices.find((item) => String(item.id) === key);
+              if (choice || key === "") {
+                const next = withNewBotEffort(currentSelection, effort.id, choice?.id ?? null);
+                props.onChange({
+                  providerInstanceId: next.instanceId,
+                  model: next.model,
+                  options: next.options ?? [],
+                });
+              }
+            }}
+          />
+        ) : null,
+      ]}
       {props.projectLocked ? (
         <MRow
           title={gt`Project`}

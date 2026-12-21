@@ -12,9 +12,11 @@ import {
   type MatterSetNewBotModel,
   type ModelSelection,
   type ProjectId,
+  type ProviderInstanceId,
+  type ProviderOptionDescriptor,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { createModelSelection, modelSelectionsEqual } from "@t3tools/shared/model";
 import * as Equal from "effect/Equal";
 
 import { isReasoningSelect, selectableProviderOptionChoices } from "../modelTraits.ts";
@@ -198,4 +200,39 @@ export function matchesDefaultCreation(
     response.revision === request.expectedRevision &&
     matchesNewBot(request.bot, response.bot)
   );
+}
+
+/**
+ * Pick a bot's next model selection: re-picking the same model keeps its options;
+ * switching models keeps only non-mode options valid on the target model's descriptors.
+ */
+export function switchBotModelSelection(
+  current: ModelSelection | null | undefined,
+  nextInstanceId: ProviderInstanceId,
+  nextModel: string,
+  nextDescriptors?: ReadonlyArray<ProviderOptionDescriptor>,
+): ModelSelection {
+  if (current?.instanceId === nextInstanceId && current.model === nextModel) {
+    return createModelSelection(nextInstanceId, nextModel, current.options);
+  }
+  const kept =
+    current?.options?.filter(({ id, value }) => {
+      const descriptor = nextDescriptors?.find((item) => item.id === id);
+      if (!descriptor || descriptor.role === "mode") return false;
+      return descriptor.type === "boolean"
+        ? typeof value === "boolean"
+        : typeof value === "string" &&
+            selectableProviderOptionChoices(descriptor).some((choice) => choice.id === value);
+    }) ?? [];
+  return createModelSelection(nextInstanceId, nextModel, kept);
+}
+
+/** Decide whether a bot model/effort change needs account confirmation, an immediate save, or nothing. */
+export function botModelSelectionAction(
+  bot: Pick<MatterBot, "providerInstanceId" | "model" | "options">,
+  next: ModelSelection,
+): "confirm-account" | "save" | "none" {
+  if (next.instanceId !== bot.providerInstanceId) return "confirm-account";
+  const current = createModelSelection(bot.providerInstanceId, bot.model, bot.options);
+  return modelSelectionsEqual(next, current) ? "none" : "save";
 }

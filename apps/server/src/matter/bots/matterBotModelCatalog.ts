@@ -40,7 +40,14 @@ function model(
   return candidate;
 }
 
-const commonOptions = new Set(["reasoningEffort", "effort", "thinking", "fastMode", "verbosity"]);
+const commonOptions = new Set([
+  "reasoningEffort",
+  "effort",
+  "thought_level",
+  "thinking",
+  "fastMode",
+  "verbosity",
+]);
 
 function botModelCatalog(
   providers: readonly ServerProvider[],
