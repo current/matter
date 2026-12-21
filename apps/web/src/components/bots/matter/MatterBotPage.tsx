@@ -15,7 +15,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { MonitorIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
@@ -365,8 +365,6 @@ export function MatterBotPage({
     setArtifactPanel(null);
     if (tab !== "chat") go("chat", topic);
   };
-  const toggleStage = (segment: BotStageSegment) =>
-    stageOpen && stageSegment === segment ? closeStage() : openStage(segment);
 
   const pendingReveal = useRef<(ScopedThreadRef & { messageId: MessageId }) | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timeline cannot scroll until the Files sheet and a stage covering the chat are gone
@@ -420,49 +418,44 @@ export function MatterBotPage({
       onToggleStage={stageOpen ? closeStage : () => openStage("activity")}
     />
   );
-  const actions = (
+  const chatActions = (
     <>
       {bot && talk ? <MatterBotTalkButton talk={talk} onStart={() => undefined} /> : null}
       {switcher}
-      {bot && computerAvailable ? (
-        <BotStageButton
-          segment="computer"
-          active={stageOpen && stageSegment === "computer"}
-          onToggle={() => toggleStage("computer")}
-        />
-      ) : null}
-      {bot ? (
-        <BotStageButton
-          segment="activity"
-          active={stageOpen && stageSegment === "activity"}
-          onToggle={() => toggleStage("activity")}
-        />
-      ) : null}
-      {bot && canRead ? (
-        <BotStageButton
-          segment="library"
-          active={stageOpen && stageSegment === "library"}
-          onToggle={() => toggleStage("library")}
-        />
-      ) : null}
-      <BotMoreMenu
-        name={name}
-        meta={meta}
-        segments={
-          bot
-            ? ([computerAvailable ? "computer" : null, "activity", "library"] as const).filter(
-                (segment) => segment !== null,
-              )
-            : []
-        }
-        sections={sections}
-        canPickModel={sections.includes("settings")}
-        onSegment={openStage}
-        onSection={setTab}
-        onOpenThread={threadRef && shellLive ? () => openThreadPage(threadRef) : null}
-      />
     </>
   );
+  const segments = bot
+    ? ([computerAvailable ? "computer" : null, "activity", "library"] as const).filter(
+        (segment) => segment !== null,
+      )
+    : [];
+  const more = (
+    <BotMoreMenu
+      name={name}
+      meta={meta}
+      segments={segments}
+      sections={sections}
+      canPickModel={sections.includes("settings")}
+      onSegment={openStage}
+      onSection={setTab}
+      onOpenThread={threadRef && shellLive ? () => openThreadPage(threadRef) : null}
+    />
+  );
+  const actions =
+    stageOpen && ready ? null : (
+      <>
+        {chatActions}
+        {segments.map((segment) => (
+          <BotStageButton
+            key={segment}
+            segment={segment}
+            active={false}
+            onToggle={() => openStage(segment)}
+          />
+        ))}
+        {more}
+      </>
+    );
 
   const librarySwitch = (
     <BotLibrarySwitch
@@ -511,164 +504,188 @@ export function MatterBotPage({
       </div>
     )
   ) : (
-    <BotStage
-      key={JSON.stringify([hostId, botId])}
-      open={stageOpen}
-      segment={stageSegment}
-      onSegment={openStage}
-      onClose={closeStage}
-      storedWidth={stage.width}
-      onWidthChange={(width) => setStage({ width })}
-      floatable={computerAvailable && !!threadRef && shellLive && !!sessionId}
-      threadRef={threadRef}
-      renderComputer={(controls, layout) =>
-        // A paused bot still mounts the stage, whose sleep splash says why and offers Resume.
-        canEdit && prepared && (computerAvailable || paused) ? (
-          <BotComputerChatContext value={shellLive && !paused ? threadRef : null}>
-            {layout.floating ? (
-              <MatterBotComputer
-                key={JSON.stringify([hostId, sessionId, ready.config.baseUrl, ready.bot.id, topic])}
-                prepared={prepared}
-                sessionId={sessionId}
-                layout={layout}
-                controls={controls}
-                config={ready.config}
-                bot={ready.bot}
-                onSettings={() => setTab("settings")}
-              />
-            ) : (
-              <MatterBotStageComputer
-                key={JSON.stringify([hostId, sessionId, ready.config.baseUrl, ready.bot.id, topic])}
-                prepared={prepared}
-                sessionId={sessionId}
-                config={ready.config}
-                bot={ready.bot}
-                takeOverRequest={takeOverRequest}
-                onGiveBackWithNote={(note) => void sendNote(ready.config, ready.bot.id, note)}
-                onSettings={() => setTab("settings")}
-                onResume={resumeBot}
-              />
-            )}
-          </BotComputerChatContext>
-        ) : (
-          <BotStageNote
-            icon={<MonitorIcon />}
-            title={
-              paused || !ready.bot.enabled ? gt`${{ name }} is paused` : gt`Computer unavailable`
+    (header: ReactNode) => (
+      <BotStage
+        header={header}
+        chatActions={stageOpen ? chatActions : null}
+        more={stageOpen ? more : null}
+        key={JSON.stringify([hostId, botId])}
+        open={stageOpen}
+        segment={stageSegment}
+        onSegment={openStage}
+        onClose={closeStage}
+        storedWidth={stage.width}
+        onWidthChange={(width) => setStage({ width })}
+        floatable={computerAvailable && !!threadRef && shellLive && !!sessionId}
+        threadRef={threadRef}
+        renderComputer={(controls, layout) =>
+          // A paused bot still mounts the stage, whose sleep splash says why and offers Resume.
+          canEdit && prepared && (computerAvailable || paused) ? (
+            <BotComputerChatContext value={shellLive && !paused ? threadRef : null}>
+              {layout.floating ? (
+                <MatterBotComputer
+                  key={JSON.stringify([
+                    hostId,
+                    sessionId,
+                    ready.config.baseUrl,
+                    ready.bot.id,
+                    topic,
+                  ])}
+                  prepared={prepared}
+                  sessionId={sessionId}
+                  layout={layout}
+                  controls={controls}
+                  config={ready.config}
+                  bot={ready.bot}
+                  onSettings={() => setTab("settings")}
+                />
+              ) : (
+                <MatterBotStageComputer
+                  key={JSON.stringify([
+                    hostId,
+                    sessionId,
+                    ready.config.baseUrl,
+                    ready.bot.id,
+                    topic,
+                  ])}
+                  prepared={prepared}
+                  sessionId={sessionId}
+                  config={ready.config}
+                  bot={ready.bot}
+                  takeOverRequest={takeOverRequest}
+                  onGiveBackWithNote={(note) => void sendNote(ready.config, ready.bot.id, note)}
+                  onSettings={() => setTab("settings")}
+                  onResume={resumeBot}
+                />
+              )}
+            </BotComputerChatContext>
+          ) : (
+            <BotStageNote
+              icon={<MonitorIcon />}
+              title={
+                paused || !ready.bot.enabled ? gt`${{ name }} is paused` : gt`Computer unavailable`
+              }
+              description={
+                paused || !ready.bot.enabled
+                  ? gt`Resume the bot to watch its computer.`
+                  : gt`You need permission to operate this computer's bots.`
+              }
+            />
+          )
+        }
+        activity={
+          <MatterBotActivityTrail
+            key={JSON.stringify([sessionId, threadRef?.threadId])}
+            config={ready.config}
+            botId={ready.bot.id}
+            botName={name}
+            canOperate={canEdit}
+            paused={paused}
+            browser={ready.bot.grants.browser}
+            onSettings={() => setTab("settings")}
+            threadId={threadRef?.threadId}
+            live={activity === "working"}
+          />
+        }
+        libraryView={library}
+        librarySwitch={librarySwitch}
+        knowledge={{
+          body: (
+            <MatterBotKnowledge config={ready.config} botId={ready.bot.id} onOpen={openMemory} />
+          ),
+          actions: (
+            <Button size="sm" variant="outline" onClick={() => openMemory()}>
+              {gt({ context: "button that opens the bot's memory editor" })`Edit memory`}
+            </Button>
+          ),
+        }}
+        renderFiles={
+          filesAvailable && threadRef
+            ? (onReveal) => (
+                <MatterBotFiles threadRef={threadRef} botId={ready.bot.id} onReveal={onReveal} />
+              )
+            : null
+        }
+      >
+        {threadRef && shellLive ? (
+          <MatterBotChatView
+            key={scopedThreadKey(threadRef)}
+            threadRef={threadRef}
+            bot={ready.bot}
+            activity={activity}
+            talk={talk}
+            liveComputer={
+              computerReachable &&
+              !(stageOpen && stageSegment === "computer") &&
+              !talk?.active &&
+              !signInSite ? (
+                <MatterBotRunComputerThumbnail
+                  key={owner.generation}
+                  threadRef={threadRef}
+                  runId={chats.shell?.runtime?.activeRunId ?? null}
+                  config={ready.config}
+                  bot={ready.bot}
+                  onOpen={() => openStage("computer")}
+                />
+              ) : null
             }
-            description={
-              paused || !ready.bot.enabled
-                ? gt`Resume the bot to watch its computer.`
-                : gt`You need permission to operate this computer's bots.`
+          >
+            {computerReachable ? (
+              <MatterBotSignInCard
+                botName={ready.bot.name}
+                site={signInSite ?? null}
+                hidden={stageOpen && stageSegment === "computer"}
+                onTakeOver={() => {
+                  setTakeOverRequest(requestMatterBotTakeOver());
+                  openStage("computer");
+                }}
+              />
+            ) : null}
+            {!(stageOpen && stageSegment === "computer") &&
+            sessionId &&
+            !paused &&
+            ready.bot.grants.delegate &&
+            ready.bot.grants.messageBots ? (
+              <MatterBotAssignments
+                key={JSON.stringify([sessionId, ready.config.baseUrl, chats.shell?.projectId])}
+                config={ready.config}
+                botId={botId}
+                sessionId={sessionId}
+                threadRef={threadRef}
+                latestRun={chats.shell?.latestRun}
+              />
+            ) : null}
+          </MatterBotChatView>
+        ) : !shellLive || chats.pending ? (
+          <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
+            <Spinner />
+          </div>
+        ) : topic !== undefined || mainThreadId ? (
+          <BotPageMessage
+            warning
+            title={
+              topic !== undefined
+                ? gt`This chat isn't available`
+                : gt`This bot's chat is no longer there.`
+            }
+            onRetry={() => {
+              reload();
+              chats.retry();
+            }}
+            onMain={topic !== undefined ? () => selectChat(undefined) : undefined}
+          />
+        ) : (
+          <MatterBotFirstMessage
+            config={ready.config}
+            bot={paused ? { ...ready.bot, enabled: false } : ready.bot}
+            activity={activity}
+            onPrepared={(threadId) =>
+              query.setData({ owner, bot: { ...ready.bot, mainThreadId: threadId } })
             }
           />
-        )
-      }
-      activity={
-        <MatterBotActivityTrail
-          config={ready.config}
-          botId={ready.bot.id}
-          botName={name}
-          threadId={threadRef?.threadId}
-          live={activity === "working"}
-        />
-      }
-      libraryView={library}
-      librarySwitch={librarySwitch}
-      knowledge={{
-        body: <MatterBotKnowledge config={ready.config} botId={ready.bot.id} onOpen={openMemory} />,
-        actions: (
-          <Button size="sm" variant="outline" onClick={() => openMemory()}>
-            {gt({ context: "button that opens the bot's memory editor" })`Edit memory`}
-          </Button>
-        ),
-      }}
-      renderFiles={
-        filesAvailable && threadRef
-          ? (onReveal) => (
-              <MatterBotFiles threadRef={threadRef} botId={ready.bot.id} onReveal={onReveal} />
-            )
-          : null
-      }
-    >
-      {threadRef && shellLive ? (
-        <MatterBotChatView
-          key={scopedThreadKey(threadRef)}
-          threadRef={threadRef}
-          bot={ready.bot}
-          activity={activity}
-          talk={talk}
-          liveComputer={
-            computerReachable &&
-            !(stageOpen && stageSegment === "computer") &&
-            !talk?.active &&
-            !signInSite ? (
-              <MatterBotRunComputerThumbnail
-                key={owner.generation}
-                threadRef={threadRef}
-                runId={chats.shell?.runtime?.activeRunId ?? null}
-                config={ready.config}
-                bot={ready.bot}
-                onOpen={() => openStage("computer")}
-              />
-            ) : null
-          }
-        >
-          {computerReachable ? (
-            <MatterBotSignInCard
-              botName={ready.bot.name}
-              site={signInSite ?? null}
-              hidden={stageOpen && stageSegment === "computer"}
-              onTakeOver={() => {
-                setTakeOverRequest(requestMatterBotTakeOver());
-                openStage("computer");
-              }}
-            />
-          ) : null}
-          {!(stageOpen && stageSegment === "computer") &&
-          sessionId &&
-          !paused &&
-          ready.bot.grants.delegate &&
-          ready.bot.grants.messageBots ? (
-            <MatterBotAssignments
-              key={JSON.stringify([sessionId, ready.config.baseUrl, chats.shell?.projectId])}
-              config={ready.config}
-              botId={botId}
-              sessionId={sessionId}
-              threadRef={threadRef}
-              latestRun={chats.shell?.latestRun}
-            />
-          ) : null}
-        </MatterBotChatView>
-      ) : !shellLive || chats.pending ? (
-        <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
-          <Spinner />
-        </div>
-      ) : topic !== undefined || mainThreadId ? (
-        <BotPageMessage
-          warning
-          title={
-            topic !== undefined
-              ? gt`This chat isn't available`
-              : gt`This bot's chat is no longer there.`
-          }
-          onRetry={() => {
-            reload();
-            chats.retry();
-          }}
-          onMain={topic !== undefined ? () => selectChat(undefined) : undefined}
-        />
-      ) : (
-        <MatterBotFirstMessage
-          config={ready.config}
-          bot={paused ? { ...ready.bot, enabled: false } : ready.bot}
-          activity={activity}
-          onPrepared={(threadId) =>
-            query.setData({ owner, bot: { ...ready.bot, mainThreadId: threadId } })
-          }
-        />
-      )}
-    </BotStage>
+        )}
+      </BotStage>
+    )
   );
 
   const sheet = (
@@ -741,63 +758,63 @@ export function MatterBotPage({
 
   const content = (
     <>
-      {body}
+      <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions}>
+        {body}
+      </MatterInsetPage>
       {sheet}
     </>
   );
   return (
-    <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions} floatingHeader>
-      <ArtifactOwnerContext
-        value={
-          threadRef && canEdit && shellLive && !paused && !unavailable
-            ? {
-                threadRef,
-                // Artifact feedback follows the open chat. Scheduling belongs to Main.
-                projectId: topic === undefined && mainShell ? mainShell.projectId : null,
-                returnToChat: closeStage,
-              }
-            : null
-        }
-      >
-        {config ? (
-          // The chat's artifact cards, the stage's library and the Files sheet read one library.
-          <MatterBotArtifacts
-            key={JSON.stringify([hostId, botId])}
-            staged
-            stagedLead={librarySwitch}
-            config={config}
-            botId={botId}
-            canEdit={canEdit}
-            unavailable={unavailable || !canRead}
-            paused={paused}
-            latestRun={chats.shell?.latestRun}
-            open={stageOpen && stageSegment === "library" && library === "artifacts"}
-            fromFiles={fromFiles}
-            onReturnToChat={closeStage}
-            onOpenChange={(open, from) => {
-              if (!open) {
-                // Back from an artifact opened in Files returns to Files.
-                if (!fromFiles) return closeStage();
-                setArtifactPanel(null);
-                setLibraryView("files");
-                return;
-              }
-              setArtifactPanel(
-                from === "files" && section === null && threadRef
-                  ? { ...threadRef, sessionId }
-                  : null,
-              );
-              setLibraryView("artifacts");
-              openStage("library");
-            }}
-          >
-            {content}
-          </MatterBotArtifacts>
-        ) : (
-          content
-        )}
-      </ArtifactOwnerContext>
-    </MatterInsetPage>
+    <ArtifactOwnerContext
+      value={
+        threadRef && canEdit && shellLive && !paused && !unavailable
+          ? {
+              threadRef,
+              // Artifact feedback follows the open chat. Scheduling belongs to Main.
+              projectId: topic === undefined && mainShell ? mainShell.projectId : null,
+              returnToChat: closeStage,
+            }
+          : null
+      }
+    >
+      {config ? (
+        // The chat's artifact cards, the stage's library and the Files sheet read one library.
+        <MatterBotArtifacts
+          key={JSON.stringify([hostId, botId])}
+          staged
+          stagedLead={librarySwitch}
+          config={config}
+          botId={botId}
+          canEdit={canEdit}
+          unavailable={unavailable || !canRead}
+          paused={paused}
+          latestRun={chats.shell?.latestRun}
+          open={stageOpen && stageSegment === "library" && library === "artifacts"}
+          fromFiles={fromFiles}
+          onReturnToChat={closeStage}
+          onOpenChange={(open, from) => {
+            if (!open) {
+              // Back from an artifact opened in Files returns to Files.
+              if (!fromFiles) return closeStage();
+              setArtifactPanel(null);
+              setLibraryView("files");
+              return;
+            }
+            setArtifactPanel(
+              from === "files" && section === null && threadRef
+                ? { ...threadRef, sessionId }
+                : null,
+            );
+            setLibraryView("artifacts");
+            openStage("library");
+          }}
+        >
+          {content}
+        </MatterBotArtifacts>
+      ) : (
+        content
+      )}
+    </ArtifactOwnerContext>
   );
 }
 

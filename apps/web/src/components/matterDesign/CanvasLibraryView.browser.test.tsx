@@ -65,16 +65,27 @@ vi.mock(import("../MatterInsetPage"), async () => {
     }: {
       breadcrumb: ReactNode;
       actions?: ReactNode;
-      children: ReactNode;
-    }) => (
-      <div className="flex h-[720px] w-full flex-col bg-background">
+      children: ReactNode | ((header: ReactNode) => ReactNode);
+    }) => {
+      const header = (
         <WorkspacePageHeader className="border-b">
           {breadcrumb}
           <div className="ms-auto">{actions}</div>
         </WorkspacePageHeader>
-        {children}
-      </div>
-    ),
+      );
+      return (
+        <div className="flex h-[720px] w-full flex-col bg-background">
+          {typeof children === "function" ? (
+            children(header)
+          ) : (
+            <>
+              {header}
+              {children}
+            </>
+          )}
+        </div>
+      );
+    },
   };
 });
 

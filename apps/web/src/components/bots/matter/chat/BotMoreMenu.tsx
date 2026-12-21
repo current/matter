@@ -121,7 +121,7 @@ export function BotMoreMenu({
           render={
             <MenuTrigger
               render={
-                <Button variant="outline" size="icon-sm" aria-label={gt`More about this bot`} />
+                <Button variant="ghost" size="icon-sm" aria-label={gt`More about this bot`} />
               }
             />
           }
@@ -136,7 +136,6 @@ export function BotMoreMenu({
             <span className="block truncate text-foreground">{name}</span>
             {meta ? <span className="block truncate font-normal">{meta}</span> : null}
           </MenuGroupLabel>
-          {/* Computer and Library are the header's own chips; only Activity lives here. */}
         </MenuGroup>
         <MenuSeparator />
         {/* The stage's segments are header chips; phones fold those chips in here instead. */}

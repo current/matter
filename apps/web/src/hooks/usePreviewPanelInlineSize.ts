@@ -7,7 +7,7 @@ export interface PreviewPanelInlineSize {
   readonly width: number;
   readonly handlers: ResizableWidthHandlers;
   /** Ref-callback body for the panel host: measures the row the panel shares. */
-  readonly observeRow: (host: HTMLElement) => () => void;
+  readonly observeRow?: (host: HTMLElement) => () => void;
 }
 
 const PREVIEW_PANEL_WIDTH_STORAGE_KEY = "t3code:preview-panel-width";

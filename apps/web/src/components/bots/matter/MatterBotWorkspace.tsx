@@ -1,15 +1,10 @@
 import { useGT } from "gt-react";
-import {
-  ArrowLeftToLineIcon,
-  ArrowRightToLineIcon,
-  Maximize2Icon,
-  MessageSquareIcon,
-  Minimize2Icon,
-  XIcon,
-} from "lucide-react";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowLeftToLineIcon, ArrowRightToLineIcon, XIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { RESIZABLE_WIDTH_PROPERTY } from "../../../hooks/useResizableWidth";
+import { isElectron } from "../../../env";
+import { RightPanelMaximizeControl } from "../../chat/PanelLayoutControls";
+import { PreviewPanelShell, RightPanelTabBar } from "../../preview/PreviewPanelShell";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
@@ -37,6 +32,8 @@ export type ComputerLayout = {
 /** Keeping the composer mounted preserves its draft and selection during a computer handoff. */
 export function MatterBotWorkspace({
   title,
+  header,
+  tabs,
   renderPanel,
   panelHidden = false,
   floatable = false,
@@ -47,6 +44,8 @@ export function MatterBotWorkspace({
   children,
 }: {
   title: string;
+  header: ReactNode;
+  tabs: ReactNode;
   panelHidden?: boolean;
   floatable?: boolean;
   renderPanel: ((controls: ReactNode, layout: ComputerLayout) => ReactNode) | null;
@@ -69,9 +68,9 @@ export function MatterBotWorkspace({
   const canFloat = open && floatable && extent >= 640 && tall;
   const floating = side !== null && canFloat;
   if (side && !canFloat) setSide(null);
-  const split = open && wide && !expanded && !floating;
+  const split = wide && !expanded && !floating;
   const dock = useStableCallback(() => setSide(null));
-  const covers = open && !split && !floating;
+  const covers = !split && !floating;
   const showChat = useStableCallback(() => (wide ? expand(false) : onClose()));
   const layout = {
     floating,
@@ -91,8 +90,8 @@ export function MatterBotWorkspace({
   const chatShown = useStableCallback(() => onChatShown?.());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timeline cannot scroll to a message until the panel stops covering it
   useLayoutEffect(() => {
-    if (!covers) chatShown();
-  }, [covers, chatShown]);
+    if (!open || !covers) chatShown();
+  }, [open, covers, chatShown]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- transfer keyboard focus between the chat toolbar and the newly opened panel
   useLayoutEffect(() => {
     const node = panel.current;
@@ -109,7 +108,6 @@ export function MatterBotWorkspace({
         previous.focus({ preventScroll: true });
     };
   }, [open]);
-  const label = expanded ? gt`Show chat` : gt`Expand panel`;
   const moveLabel = side === "right" ? gt`Move to left` : gt`Move to right`;
   const controls = (
     <>
@@ -128,31 +126,70 @@ export function MatterBotWorkspace({
           {side === "right" ? <ArrowLeftToLineIcon /> : <ArrowRightToLineIcon />}
         </SharedTooltipTrigger>
       ) : wide ? (
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={label}
-          title={label}
-          onClick={() => expand(!expanded)}
-        >
-          {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
-        </Button>
+        <RightPanelMaximizeControl
+          maximized={expanded}
+          onToggle={() => expand(!expanded)}
+          shortcutLabel={null}
+        />
       ) : null}
-      <Button
-        size="icon-sm"
-        variant="ghost-muted"
-        title={gt`Back to chat`}
-        aria-label={gt`Back to chat`}
-        data-matter-workspace-close=""
-        onClick={onClose}
+      <SharedTooltipTrigger
+        side="bottom"
+        label={gt`Back to chat`}
+        render={
+          <Button size="icon-sm" variant="ghost" aria-label={gt`Back to chat`} onClick={onClose} />
+        }
       >
-        {wide || floating ? <XIcon /> : <MessageSquareIcon />}
-      </Button>
+        <XIcon />
+      </SharedTooltipTrigger>
     </>
   );
+  const content = renderPanel ? (
+    <aside
+      ref={panel}
+      tabIndex={-1}
+      aria-label={title}
+      data-matter-bot-stage={floating ? "floating" : ""}
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col outline-none",
+        floating &&
+          "absolute top-3 z-30 w-[clamp(440px,46%,560px)] overflow-hidden rounded-xl border bg-background shadow-xl",
+        floating && (side === "right" ? "right-3" : "left-3"),
+      )}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          !event.currentTarget.ownerDocument.fullscreenElement &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+    >
+      {floating ? (
+        renderPanel(controls, layout)
+      ) : (
+        <>
+          <RightPanelTabBar ownsDesktopTitleBar={isElectron} maximized={covers}>
+            {tabs}
+            {controls}
+          </RightPanelTabBar>
+          <div
+            className="relative flex min-h-0 flex-1 flex-col overflow-clip bg-background"
+            data-right-panel-surface-content
+          >
+            {renderPanel(null, layout)}
+          </div>
+        </>
+      )}
+    </aside>
+  ) : null;
   return (
     <div
       className="relative flex min-h-0 min-w-0 flex-1"
+      data-matter-bot-workspace={covers ? "cover" : "split"}
       ref={(node) => {
         if (!node || !open) return;
         const update = () => {
@@ -210,72 +247,54 @@ export function MatterBotWorkspace({
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col",
-          covers && "hidden",
           floating && "[&_[data-empty-timeline-hint]]:sr-only",
+          open && covers && "invisible",
         )}
+        inert={open && covers}
       >
-        <KeepComposerStopVisible value={floatable && (floating || split)}>
-          {children}
-        </KeepComposerStopVisible>
+        {header}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <KeepComposerStopVisible value={floatable && (floating || split)}>
+            {children}
+          </KeepComposerStopVisible>
+        </div>
       </div>
-      {renderPanel && (
-        <aside
-          ref={panel}
-          tabIndex={-1}
-          aria-label={title}
-          data-matter-bot-stage={floating ? "floating" : ""}
-          className={cn(
-            "flex min-h-0 min-w-0 flex-col bg-background outline-none",
-            floating
-              ? "absolute top-[12px] z-30 w-[clamp(440px,46%,560px)] overflow-hidden rounded-xl border shadow-xl"
-              : split
-                ? "relative w-(--resizable-width) shrink-0 border-s"
-                : "relative flex-1",
-            floating && (side === "right" ? "right-3" : "left-3"),
-            panelHidden && "hidden",
-          )}
-          style={
-            split ? ({ [RESIZABLE_WIDTH_PROPERTY]: `${width}px` } as CSSProperties) : undefined
+      {floating ? (
+        content
+      ) : content ? (
+        <PreviewPanelShell
+          mode="inline"
+          open={open}
+          inlineSize={{ width: covers ? extent : width, handlers }}
+          resizeHandle={
+            split ? (
+              <RightPanelResizeHandle
+                handlers={handlers}
+                label={gt`Resize panel`}
+                tabIndex={0}
+                aria-valuenow={width}
+                aria-valuemin={MIN_PANEL}
+                aria-valuemax={maxWidth}
+                onKeyDown={(event) => {
+                  if (event.altKey || event.ctrlKey || event.metaKey) return;
+                  const next = {
+                    ArrowLeft: width + 16,
+                    ArrowRight: width - 16,
+                    Home: MIN_PANEL,
+                    End: maxWidth,
+                  }[event.key];
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setWidth(next);
+                }}
+              />
+            ) : null
           }
-          onKeyDown={(event) => {
-            if (
-              event.key === "Escape" &&
-              !event.currentTarget.ownerDocument.fullscreenElement &&
-              !event.defaultPrevented &&
-              !event.nativeEvent.isComposing &&
-              event.currentTarget.contains(event.target as Node)
-            ) {
-              event.preventDefault();
-              onClose();
-            }
-          }}
         >
-          {split && (
-            <RightPanelResizeHandle
-              handlers={handlers}
-              label={gt`Resize panel`}
-              tabIndex={0}
-              aria-valuenow={width}
-              aria-valuemin={MIN_PANEL}
-              aria-valuemax={maxWidth}
-              onKeyDown={(event) => {
-                if (event.altKey || event.ctrlKey || event.metaKey) return;
-                const next = {
-                  ArrowLeft: width + 16,
-                  ArrowRight: width - 16,
-                  Home: MIN_PANEL,
-                  End: maxWidth,
-                }[event.key];
-                if (next === undefined) return;
-                event.preventDefault();
-                event.stopPropagation();
-                setWidth(next);
-              }}
-            />
-          )}
-          {renderPanel(controls, layout)}
-        </aside>
-      )}
+          {content}
+        </PreviewPanelShell>
+      ) : null}
     </div>
   );
 }

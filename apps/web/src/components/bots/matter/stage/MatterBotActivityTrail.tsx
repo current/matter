@@ -1,7 +1,14 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbs-*` and `mk-*` classes come from the fork stylesheets matter/bot-stage.css and matter/kit.css, which load outside Tailwind. */
 import type { MatterBotComputerStep } from "@t3tools/contracts";
-import { useGT } from "gt-react";
-import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
+import {
+  ActivityIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LockIcon,
+  PauseIcon,
+  PlayIcon,
+} from "lucide-react";
 import {
   type CSSProperties,
   type RefObject,
@@ -15,8 +22,10 @@ import type { MatterApiConfig } from "../../../../addons/matterApi";
 import { attachPresenceMotion, useMatterPresence } from "../../../../lib/matterPresence";
 import { measureShimmer } from "../../../../lib/matterShimmer";
 import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
+import { BotStageNote } from "../chat/BotStage";
 import { MatterSegmented } from "../../../matter/kit/MatterSegmented";
 import { Button } from "../../../ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../ui/empty";
 import { Spinner } from "../../../ui/spinner";
 import {
   filterTrailSteps,
@@ -45,10 +54,47 @@ type FrameLoader = (stepId: string, signal: AbortSignal) => Promise<Blob>;
 
 /**
  * Stage → Activity: one host-recorded frame per browser action and control change, with a replay scrubber.
- * Usage: `<MatterBotActivityTrail config botId botName since={run.startedAt} live={running} />`.
  * Frames load only when scrolled near; password and code fields were never recorded (a lock shows).
  */
 export function MatterBotActivityTrail({
+  canOperate,
+  paused,
+  browser,
+  onSettings,
+  ...trail
+}: MatterBotActivityTrailProps & {
+  canOperate: boolean;
+  paused: boolean;
+  browser: boolean;
+  onSettings: () => void;
+}) {
+  const gt = useGT();
+  // The host guards both the step list and individual frames with the computer viewer's grants.
+  if (canOperate && !paused && browser) return <ActivityTrail {...trail} />;
+  return (
+    <BotStageNote
+      icon={<ActivityIcon />}
+      title={
+        paused
+          ? gt`${{ name: trail.botName }} is paused`
+          : gt({ context: "bot stage segment" })`Activity`
+      }
+      description={
+        !canOperate
+          ? gt`You need permission to operate this computer's bots.`
+          : paused
+            ? gt`Resume the bot to watch its computer.`
+            : gt`Turn on “Use the browser” in Bot Settings to watch, sign in and take control.`
+      }
+    >
+      {canOperate && !paused ? (
+        <Button variant="outline" size="sm" onClick={onSettings}>{gt`Bot Settings`}</Button>
+      ) : null}
+    </BotStageNote>
+  );
+}
+
+function ActivityTrail({
   config,
   botId,
   botName,
@@ -178,6 +224,17 @@ function MatterBotActivityTrailView({
         className="mbs-trail-empty"
         role="alert"
       >{gt`Couldn’t load ${{ name: botName }}’s activity.`}</p>
+    );
+  if (!steps?.length)
+    return (
+      <Empty size="compact" className="flex-1" role="status">
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>No activity yet.</T>
+          </EmptyTitle>
+          <EmptyDescription>{gt`${{ name: botName }} hasn’t used its browser here yet. Each step it takes shows here for ${{ days: retentionDays }} days.`}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   return (
     <div className="mbs-trail">

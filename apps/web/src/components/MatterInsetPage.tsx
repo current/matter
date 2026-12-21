@@ -4,9 +4,7 @@ import { XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { isElectron } from "../env";
-import { cn } from "../lib/utils";
 import { requestWorkspaceFocus } from "../lib/workspaceFocus";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../workspaceTitlebar";
 import { GlobalVoiceInputIndicator } from "./chat/GlobalVoiceInputIndicator";
 import { useCloseAppModal } from "./sidebar/mainAppLocation";
 import { Button } from "./ui/button";
@@ -28,7 +26,6 @@ export function MatterInsetPage({
   breadcrumb,
   actions,
   breadcrumbActions = false,
-  floatingHeader = false,
   children,
 }: {
   label: string;
@@ -36,9 +33,8 @@ export function MatterInsetPage({
   actions?: ReactNode;
   /** The breadcrumb ends in the page's own actions (Usage), so Close still gets a separator. */
   breadcrumbActions?: boolean;
-  /** Floats translucent header pills over the page surface with a soft top scroll fade. */
-  floatingHeader?: boolean;
-  children: ReactNode;
+  /** A split workspace places the page header over its main column. */
+  children: ReactNode | ((header: ReactNode) => ReactNode);
 }) {
   const closeAppModal = useCloseAppModal();
   const router = useRouter();
@@ -110,25 +106,25 @@ export function MatterInsetPage({
     };
   }, []);
 
+  const header = (
+    <WorkspacePageHeader electron={isElectron} className="border-b">
+      {breadcrumb}
+      <div className="ms-auto flex shrink-0 items-center gap-1">
+        {actions}
+        {actions || breadcrumbActions ? (
+          <span data-matter-toolbar-separator="" aria-hidden />
+        ) : null}
+        <MatterInsetPageClose onClose={() => close()} />
+      </div>
+    </WorkspacePageHeader>
+  );
   return (
     <SidebarInset
       ref={pageRef}
       data-matter-inset-page=""
-      data-matter-floating-header={floatingHeader ? "" : undefined}
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
     >
-      {floatingHeader ? null : (
-        <WorkspacePageHeader electron={isElectron} className="border-b">
-          {breadcrumb}
-          <div className="ms-auto flex shrink-0 items-center gap-1">
-            {actions}
-            {actions || breadcrumbActions ? (
-              <span data-matter-toolbar-separator="" aria-hidden />
-            ) : null}
-            <MatterInsetPageClose onClose={() => close()} />
-          </div>
-        </WorkspacePageHeader>
-      )}
+      {typeof children === "function" ? null : header}
       <div
         ref={surfaceRef}
         role="region"
@@ -137,29 +133,7 @@ export function MatterInsetPage({
         tabIndex={-1}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col outline-none"
       >
-        {floatingHeader ? (
-          <header
-            data-matter-floating-bar=""
-            className={cn(
-              "@container/bot-toolbar",
-              isElectron && "drag-region",
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-            )}
-          >
-            <div data-matter-floating-fade="" aria-hidden="true" />
-            <div data-matter-floating-row="">
-              <div data-matter-floating-lead="">{breadcrumb}</div>
-              <div data-matter-floating-actions="">
-                {actions}
-                {actions || breadcrumbActions ? (
-                  <span data-matter-toolbar-separator="" aria-hidden />
-                ) : null}
-                <MatterInsetPageClose onClose={() => close()} />
-              </div>
-            </div>
-          </header>
-        ) : null}
-        {children}
+        {typeof children === "function" ? children(header) : children}
         <GlobalVoiceInputIndicator />
       </div>
     </SidebarInset>

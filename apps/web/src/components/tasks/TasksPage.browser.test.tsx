@@ -36,16 +36,27 @@ vi.mock(import("../MatterInsetPage"), () => ({
   }: {
     breadcrumb: ReactNode;
     actions?: ReactNode;
-    children: ReactNode;
-  }) => (
-    <div>
+    children: ReactNode | ((header: ReactNode) => ReactNode);
+  }) => {
+    const header = (
       <header>
         {breadcrumb}
         {actions}
       </header>
-      {children}
-    </div>
-  ),
+    );
+    return (
+      <div>
+        {typeof children === "function" ? (
+          children(header)
+        ) : (
+          <>
+            {header}
+            {children}
+          </>
+        )}
+      </div>
+    );
+  },
 }));
 
 const project = {

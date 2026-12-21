@@ -16,7 +16,7 @@ import { type LegendListRef } from "@legendapp/list/react";
 import { useGT } from "gt-react";
 import { MessagesSquareIcon } from "lucide-react";
 import { createRef, useState, type CSSProperties } from "react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../../../index.css";
@@ -31,6 +31,9 @@ import { SidebarProvider } from "../../../ui/sidebar";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import { MatterBotTalkButton, type MatterBotTalk } from "../MatterBotTalk";
 import { BotChatHeaderLead, BotStageButton } from "./BotChatHeader";
+import { BotStage } from "./BotStage";
+import type { BotStageSegment } from "./botStageState";
+import { MatterBotActivityTrail } from "../stage/MatterBotActivityTrail";
 import { BotComposerPrimary } from "./BotComposerCall";
 import { BotMoreMenu } from "./BotMoreMenu";
 import { MatterBotChatPresentationCtx, botChatPlaceholder } from "./botChatPresentation";
@@ -606,7 +609,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(typingRow.querySelector(".mbc-typing-timer")).toBeNull();
   });
 
-  it("renders floating glass bot pill, all 1-click controls, Message placeholder, voice-wave button, and preserves multi-bot room headers", async () => {
+  it("renders the bot workspace and stage, all 1-click controls, Message placeholder, voice-wave button, and preserves multi-bot room headers", async () => {
     await page.viewport(1280, 860);
     const toggled: string[] = [];
     const talk: MatterBotTalk = {
@@ -617,14 +620,49 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       active: false,
     };
 
-    function FloatingHarness() {
+    const originalFetch = window.fetch;
+    const steps = vi.fn<typeof fetch>(async () => Response.json({ steps: [], retentionDays: 7 }));
+    using _fetch = vi
+      .spyOn(window, "fetch")
+      .mockImplementation((url, init) =>
+        String(url).startsWith("https://bot.example/")
+          ? steps(url, init)
+          : originalFetch(url, init),
+      );
+    function WorkspaceHarness() {
       const [attached, setAttached] = useState(false);
-      const [activeSegment, setActiveSegment] = useState<string | null>(null);
+      const [browser, setBrowser] = useState(false);
+      const [activeSegment, setActiveSegment] = useState<BotStageSegment | null>(null);
+      const chatActions = (
+        <>
+          <MatterBotTalkButton talk={talk} onStart={() => toggled.push("talk")} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            data-matter-bot-topic-trigger=""
+            aria-label="Chats · Main"
+            onClick={() => toggled.push("topics")}
+          >
+            <MessagesSquareIcon />
+          </Button>
+        </>
+      );
+      const more = (
+        <BotMoreMenu
+          name="School"
+          meta="@school"
+          segments={["computer", "activity", "library"]}
+          sections={["overview", "memory", "settings"]}
+          canPickModel={true}
+          onSegment={(s) => toggled.push(`more:${s}`)}
+          onSection={(s) => toggled.push(`section:${s}`)}
+          onOpenThread={() => toggled.push("open-thread")}
+        />
+      );
       return (
         <SidebarProvider>
           <MatterInsetPage
             label="School"
-            floatingHeader
             breadcrumb={
               <BotChatHeaderLead
                 bot={{ id: "bot-school", avatar: SCHOOL_AVATAR }}
@@ -637,116 +675,162 @@ describe("Matter 1:1 Bot Chat presentation", () => {
               />
             }
             actions={
-              <>
-                <MatterBotTalkButton talk={talk} onStart={() => toggled.push("talk")} />
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-matter-bot-topic-trigger=""
-                  aria-label="Chats · Main"
-                  onClick={() => toggled.push("topics")}
-                >
-                  <MessagesSquareIcon />
-                </Button>
-                {(["computer", "activity", "library"] as const).map((segment) => (
-                  <BotStageButton
-                    key={segment}
-                    segment={segment}
-                    active={activeSegment === segment}
-                    onToggle={() => {
-                      toggled.push(segment);
-                      setActiveSegment((cur) => (cur === segment ? null : segment));
-                    }}
-                  />
-                ))}
-                <BotMoreMenu
-                  name="School"
-                  meta="@school"
-                  segments={["computer", "activity", "library"]}
-                  sections={["overview", "memory", "settings"]}
-                  canPickModel={true}
-                  onSegment={(s) => toggled.push(`more:${s}`)}
-                  onSection={(s) => toggled.push(`section:${s}`)}
-                  onOpenThread={() => toggled.push("open-thread")}
-                />
-              </>
+              activeSegment ? null : (
+                <>
+                  {chatActions}
+                  {(["computer", "activity", "library"] as const).map((segment) => (
+                    <BotStageButton
+                      key={segment}
+                      segment={segment}
+                      active={false}
+                      onToggle={() => {
+                        toggled.push(segment);
+                        setActiveSegment((cur) => (cur === segment ? null : segment));
+                      }}
+                    />
+                  ))}
+                  {more}
+                </>
+              )
             }
           >
-            <div className="flex flex-1 flex-col gap-6 pt-20 px-6">
-              <PlaceholderProbe attached={attached} />
-              <button type="button" onClick={() => setAttached(!attached)}>
-                Toggle attachment
-              </button>
-              <MatterBotChatPresentationCtx
-                value={{
-                  bot: SCHOOL_BOT,
-                  activity: "idle",
-                  openSteps: new Set(),
-                  toggleSteps: () => {},
-                  showAllSteps: false,
-                  talk,
-                }}
+            {(header) => (
+              <BotStage
+                header={header}
+                chatActions={chatActions}
+                more={more}
+                open={!!activeSegment}
+                segment={activeSegment ?? "activity"}
+                onSegment={setActiveSegment}
+                onClose={() => setActiveSegment(null)}
+                storedWidth={null}
+                onWidthChange={() => {}}
+                floatable={false}
+                threadRef={null}
+                renderComputer={() => null}
+                activity={
+                  <MatterBotActivityTrail
+                    config={{
+                      baseUrl: "https://bot.example",
+                      headers: { authorization: "Bearer test" },
+                    }}
+                    canOperate
+                    paused={false}
+                    browser={browser}
+                    onSettings={() => setBrowser(true)}
+                    botId={SCHOOL_BOT.id}
+                    botName={SCHOOL_BOT.name}
+                    threadId={THREAD_ID}
+                  />
+                }
+                libraryView="artifacts"
+                librarySwitch={null}
+                renderFiles={null}
+                knowledge={{ body: null, actions: null }}
               >
-                <BotComposerPrimary idle={!attached}>
-                  <button type="submit">Send</button>
-                </BotComposerPrimary>
-              </MatterBotChatPresentationCtx>
-              {/* Multi-bot group room list keeps per-bot avatars & names intact. */}
-              <ul className="mbr-log" data-test-room-list="">
-                <li className="mbr-msg">
-                  <span className="mbr-av">
-                    <MatterBotAvatar avatar={SCHOOL_AVATAR} identity="bot-school" size={26} still />
-                  </span>
-                  <div className="mbr-body">
-                    <div className="mbr-meta">
-                      <span className="mbr-who">School</span>
-                    </div>
-                    <div className="mbr-text">I checked the syllabus.</div>
-                  </div>
-                </li>
-                <li className="mbr-msg">
-                  <span className="mbr-av">
-                    <MatterBotAvatar avatar={SCOUT_AVATAR} identity="bot-scout" size={26} still />
-                  </span>
-                  <div className="mbr-body">
-                    <div className="mbr-meta">
-                      <span className="mbr-who">Scout</span>
-                    </div>
-                    <div className="mbr-text">I can cross-check the dates.</div>
-                  </div>
-                </li>
-              </ul>
-            </div>
+                <div className="flex flex-1 flex-col gap-6 pt-20 px-6">
+                  <PlaceholderProbe attached={attached} />
+                  <button type="button" onClick={() => setAttached(!attached)}>
+                    Toggle attachment
+                  </button>
+                  <MatterBotChatPresentationCtx
+                    value={{
+                      bot: SCHOOL_BOT,
+                      activity: "idle",
+                      openSteps: new Set(),
+                      toggleSteps: () => {},
+                      showAllSteps: false,
+                      talk,
+                    }}
+                  >
+                    <BotComposerPrimary idle={!attached}>
+                      <button type="submit">Send</button>
+                    </BotComposerPrimary>
+                  </MatterBotChatPresentationCtx>
+                  {/* Multi-bot group room list keeps per-bot avatars & names intact. */}
+                  <ul className="mbr-log" data-test-room-list="">
+                    <li className="mbr-msg">
+                      <span className="mbr-av">
+                        <MatterBotAvatar
+                          avatar={SCHOOL_AVATAR}
+                          identity="bot-school"
+                          size={26}
+                          still
+                        />
+                      </span>
+                      <div className="mbr-body">
+                        <div className="mbr-meta">
+                          <span className="mbr-who">School</span>
+                        </div>
+                        <div className="mbr-text">I checked the syllabus.</div>
+                      </div>
+                    </li>
+                    <li className="mbr-msg">
+                      <span className="mbr-av">
+                        <MatterBotAvatar
+                          avatar={SCOUT_AVATAR}
+                          identity="bot-scout"
+                          size={26}
+                          still
+                        />
+                      </span>
+                      <div className="mbr-body">
+                        <div className="mbr-meta">
+                          <span className="mbr-who">Scout</span>
+                        </div>
+                        <div className="mbr-text">I can cross-check the dates.</div>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </BotStage>
+            )}
           </MatterInsetPage>
         </SidebarProvider>
       );
     }
 
-    await using screen = await render(<FloatingHarness />, { router: "/" });
+    await using screen = await render(<WorkspaceHarness />, { router: "/" });
 
-    expect(screen.container.querySelector("[data-matter-floating-bar]")).not.toBeNull();
-    expect(screen.container.querySelector("[data-matter-floating-fade]")).not.toBeNull();
-    expect(screen.container.querySelector("[data-matter-bot-pill]")).not.toBeNull();
-    expect(screen.container.querySelector("[data-matter-floating-actions]")).not.toBeNull();
+    expect(screen.container.querySelector("[data-workspace-page-header]")).not.toBeNull();
 
-    const pill = page.getByRole("button", { name: /^School/ });
-    expect(pill.element().querySelector("[data-matter-bot-topic-trigger]")).toBeNull();
-    await pill.hover();
-    await expect.element(pill).toHaveAttribute("aria-expanded", "false");
-    await pill.click();
-    await expect.element(pill).toHaveAttribute("aria-expanded", "true");
+    const identity = page.getByRole("button", { name: /^School/ });
+    expect(identity.element().querySelector("[data-matter-bot-topic-trigger]")).toBeNull();
+    await identity.hover();
+    await expect.element(identity).toHaveAttribute("aria-expanded", "false");
+    await identity.click();
+    await expect.element(identity).toHaveAttribute("aria-expanded", "true");
     await expect
       .element(page.getByRole("button", { name: "Activity" }))
       .toHaveAttribute("aria-pressed", "true");
-    await pill.click();
-    await expect.element(pill).toHaveAttribute("aria-expanded", "false");
+    const panel = screen.container.querySelector('[data-preview-panel-mode="inline"]')!;
+    const bar = panel.querySelector("[data-right-panel-tabbar]")!;
+    const maximize = page.getByRole("button", { name: "Maximize panel" });
+    const close = page.getByRole("button", { name: "Back to chat" });
+    expect(bar.contains(maximize.element())).toBe(true);
+    expect(bar.contains(close.element())).toBe(true);
+    await expect.element(page.getByRole("button", { name: "Bot Settings" })).toBeVisible();
+    expect(steps).not.toHaveBeenCalled();
+    await page.getByRole("button", { name: "Bot Settings" }).click();
+    await expect.element(page.getByText("No activity yet.")).toBeVisible();
+    expect(steps).toHaveBeenCalledWith(
+      "https://bot.example/api/mattr/native-bots/bot-school/computer/frames?threadId=thread-school-main",
+      expect.objectContaining({ headers: { authorization: "Bearer test" }, credentials: "omit" }),
+    );
+    await maximize.click();
+    await page.getByRole("button", { name: "Restore panel size" }).click();
+    await close.click();
+    await expect.element(identity).toHaveAttribute("aria-expanded", "false");
 
     // All Matter Bot controls stay 1-click accessible.
     await page.getByRole("button", { name: "Chats · Main" }).click();
     await page.getByRole("button", { name: "Computer" }).click();
     await page.getByRole("button", { name: "Activity" }).click();
     await page.getByRole("button", { name: "Library" }).click();
-    expect(toggled).toEqual(["topics", "computer", "activity", "library"]);
+    await expect
+      .element(page.getByRole("button", { name: "Library" }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(toggled).toEqual(["topics", "computer"]);
 
     await expect.element(page.getByRole("button", { name: "More about this bot" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Close" })).toBeVisible();

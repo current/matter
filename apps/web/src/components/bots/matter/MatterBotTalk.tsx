@@ -197,7 +197,8 @@ export function MatterBotTalkButton({
           <Button
             type="button"
             size="xs"
-            variant={talk.active ? "default" : "outline"}
+            variant={talk.active ? "default" : "ghost"}
+            aria-pressed={talk.active}
             aria-disabled={blocked || undefined}
             data-matter-bot-talk={talk.active ? "active" : ""}
             onClick={() => toggleMatterBotTalk(talk, onStart)}

@@ -123,6 +123,7 @@ const setup = Effect.gen(function* () {
       {
         name,
         rolePrompt: "Read releases",
+        grants: { delegate: false, createBots: false, browser: false, messageBots: false },
         model: "test",
         avatar: { kind: "mascot", shape: 2, color: "cyan" },
         providerInstanceId: ProviderInstanceId.make("test"),
@@ -928,8 +929,20 @@ it.effect(
           },
         };
       });
-      const { raw, request, withBrowser, computer } = yield* moveSetup;
-      const bot = yield* withBrowser("Wren");
+      const { raw, request, create, store, enable, computer } = yield* moveSetup;
+      yield* enable;
+      const bot = yield* create("Wren");
+      const frames = bot.id + "/computer/frames";
+      const activity = frames + "?threadId=" + encodeURIComponent(matterBotMainThreadId(bot.id));
+      expect((yield* raw(activity)).status).toBe(403);
+      yield* store.update(bot.id, { grants: { ...bot.grants, browser: true } });
+      expect(yield* request(activity)).toEqual({
+        status: 200,
+        body: { steps: [], retentionDays: 7 },
+      });
+      yield* store.update(bot.id, { enabled: false });
+      expect((yield* raw(activity)).status).toBe(403);
+      yield* store.update(bot.id, { enabled: true });
       using launch = vi.spyOn(Desktop, "launchBotDesktop").mockResolvedValue(desktop());
       const page = {} as Page;
       const action = async () => "clicked";
@@ -948,7 +961,6 @@ it.effect(
       yield* computer.changeControl(bot.id, owner, true);
       yield* Effect.promise(() => writes[4]!.promise);
 
-      const frames = bot.id + "/computer/frames";
       const { status, body } = yield* request(frames);
       expect(status).toBe(200);
       expect(body).toMatchObject({

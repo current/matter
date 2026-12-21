@@ -12,7 +12,7 @@ import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { deriveIslandThreadActivity } from "../../../../island/islandThreadActivity";
 import { environmentThreadDetails } from "../../../../state/threads";
 import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
-import { Button } from "../../../ui/button";
+import { Toggle } from "../../../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import type { BotStageSegment } from "./botStageState";
@@ -24,7 +24,7 @@ type StatusTone = "success" | "accent" | "warning" | "danger";
 export interface BotStatusLine {
   readonly text: string;
   readonly tone?: StatusTone;
-  /** Quiet idle/ready states stay in the tooltip so the floating bot pill remains serene. */
+  /** Quiet idle/ready states stay in the tooltip. */
   readonly quiet?: boolean;
 }
 
@@ -79,7 +79,7 @@ export function useBotStatusLine({
   };
 }
 
-/** The floating identity pill toggles the bot's stage. */
+/** The bot identity toggles the bot's stage. */
 export function BotChatHeaderLead({
   bot,
   name,
@@ -141,7 +141,8 @@ export function BotChatHeaderLead({
           <button
             type="button"
             data-matter-bot-header=""
-            data-matter-bot-pill=""
+            data-right-panel-toggle=""
+            className="flex min-w-0 cursor-pointer items-center rounded-md px-1 py-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             aria-expanded={stageOpen}
             disabled={!bot}
             onClick={onToggleStage}
@@ -179,10 +180,12 @@ export function BotChatHeaderLead({
 export function BotStageButton({
   segment,
   active,
+  panel = false,
   onToggle,
 }: {
   segment: BotStageSegment;
   active: boolean;
+  panel?: boolean;
   onToggle: () => void;
 }) {
   const gt = useGT();
@@ -196,12 +199,14 @@ export function BotStageButton({
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
+          <Toggle
             variant="ghost"
+            size={panel ? "compact" : "sm"}
             aria-label={label}
-            aria-pressed={active}
+            pressed={active}
+            data-active-tab={panel ? active : undefined}
             data-matter-bot-stage-toggle={segment}
-            onClick={onToggle}
+            onPressedChange={onToggle}
           />
         }
       >
@@ -212,7 +217,11 @@ export function BotStageButton({
         ) : (
           <LibraryBigIcon />
         )}
-        <span className="@max-[44rem]/bot-toolbar:hidden">{label}</span>
+        {panel ? (
+          <span className={active ? "truncate" : "truncate @max-[30rem]/bot-toolbar:hidden"}>
+            {label}
+          </span>
+        ) : null}
       </TooltipTrigger>
       <TooltipPopup side="bottom">
         {segment === "activity"

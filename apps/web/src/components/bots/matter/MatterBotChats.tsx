@@ -32,6 +32,7 @@ import { readEnvironmentScope, useEnvironmentSessionId } from "../../../state/se
 import { threadFamilies } from "../../../state/threads";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
 import { MatterBotTopicDefault } from "./MatterBotTopicDefault";
@@ -199,22 +200,28 @@ export function MatterBotChats(props: ChatsProps) {
           chats.setOpen(open);
         }}
       >
-        <PopoverTrigger
-          render={
-            <Button
-              variant="ghost"
-              size={topic === undefined ? "icon-sm" : "compact"}
-              data-matter-bot-topic-trigger=""
-              aria-label={hint}
-              title={hint}
-            />
-          }
-        >
-          <MessagesSquareIcon />
-          {topic !== undefined ? (
-            <span className="max-w-24 truncate @max-[52rem]/bot-toolbar:hidden">{title}</span>
-          ) : null}
-        </PopoverTrigger>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <PopoverTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size={topic === undefined ? "icon-sm" : "compact"}
+                    data-matter-bot-topic-trigger=""
+                    aria-label={hint}
+                  />
+                }
+              />
+            }
+          >
+            <MessagesSquareIcon />
+            {topic !== undefined ? (
+              <span className="max-w-24 truncate @max-[52rem]/bot-toolbar:hidden">{title}</span>
+            ) : null}
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">{hint}</TooltipPopup>
+        </Tooltip>
         <PopoverPopup align="start" width="md" padding="compact" touchBackdrop>
           {chats.open && (
             <ChatList

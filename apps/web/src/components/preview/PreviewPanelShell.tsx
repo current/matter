@@ -15,6 +15,7 @@ import {
 import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
 import { RightPanelResizeHandle } from "./RightPanelResizeHandle";
 import { usePanelOpenAfterPaint } from "../../panelAnimations";
@@ -28,6 +29,7 @@ interface PreviewPanelShellProps {
   mode: PreviewPanelMode;
   maximized?: boolean;
   inlineSize?: PreviewPanelInlineSize;
+  resizeHandle?: ReactNode;
   open?: boolean;
   /** Resolve the return target after unmount, when controls hidden by the panel are visible again. */
   restoreFocusOnUnmount?: (origin: HTMLElement | null) => HTMLElement | null;
@@ -121,10 +123,10 @@ function PreviewPanelShellFrame(
   const suppressWidthTransition = collapsible && !widthTransition.enabled;
   const attachHost = (host: HTMLDivElement) => {
     hostRef.current = host;
-    const stopObservingRow = observeRow(host);
+    const stopObservingRow = observeRow?.(host);
     return () => {
       hostRef.current = null;
-      stopObservingRow();
+      stopObservingRow?.();
     };
   };
   // React focus events, unlike a listener added in attachHost, also see content that focuses
@@ -219,7 +221,13 @@ function PreviewPanelShellFrame(
       data-preview-panel-expanded={collapsible ? (expanded ? "true" : "false") : undefined}
       data-preview-panel-maximized={maximized ? "true" : "false"}
     >
-      {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
+      {isInline && !maximized ? (
+        props.resizeHandle === undefined ? (
+          <RightPanelResizeHandle handlers={handlers} />
+        ) : (
+          props.resizeHandle
+        )
+      ) : null}
       {/* Content stays pinned to the right edge, so closing uncovers the chat
           instead of sliding the tab bar under the title bar controls. The width
           is passed through explicitly because the property does not inherit. */}
@@ -244,6 +252,33 @@ function PreviewPanelShellFrame(
           {props.children}
         </div>
       </div>
+    </div>
+  );
+}
+
+export function RightPanelTabBar({
+  ownsDesktopTitleBar,
+  reserveControls = false,
+  maximized,
+  children,
+}: {
+  ownsDesktopTitleBar: boolean;
+  reserveControls?: boolean;
+  maximized?: boolean | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
+        reserveControls ? "pr-28" : "pr-3",
+        ownsDesktopTitleBar && "drag-region",
+        ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
+        maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+      )}
+      data-right-panel-tabbar
+    >
+      {children}
     </div>
   );
 }
