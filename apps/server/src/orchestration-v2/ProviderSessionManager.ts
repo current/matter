@@ -784,9 +784,15 @@ export const layerWithOptions = (
                         ? "channel"
                         : discussion
                           ? "discussion"
-                          : botRun?.trigger === "routine" || botRun?.trigger === "webhook"
+                          : botRun?.trigger === "routine" ||
+                              botRun?.trigger === "webhook" ||
+                              botRun?.trigger === "reaction"
                             ? botRun.trigger
                             : "user",
+                    replyMode:
+                      botRun?.botPeer || botRun?.channelOrigin || botRun?.hiddenPrompt
+                        ? "chat"
+                        : bot.replyMode,
                     offeredTools: new Set(botToolPolicy.matterTools),
                   })
                 : undefined;

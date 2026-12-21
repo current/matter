@@ -430,12 +430,19 @@ export const MatterBotScratchpadItem = Schema.Struct({
   botId: MatterBot.fields.id,
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(300)),
   notes: Schema.String.check(Schema.isMaxLength(4000)),
-  status: Schema.Literals(["open", "done", "parked"]),
+  status: Schema.Literals(["open", "waiting", "done", "parked"]),
+  dueAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
+  routineId: Schema.optionalKey(
+    Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  ),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
 export type MatterBotScratchpadItem = typeof MatterBotScratchpadItem.Type;
 export const MatterBotScratchpadCreateRequest = Schema.Struct({
+  status: Schema.optionalKey(MatterBotScratchpadItem.fields.status),
+  dueAt: MatterBotScratchpadItem.fields.dueAt,
+  routineId: MatterBotScratchpadItem.fields.routineId,
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(300)),
   notes: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4000))),
 });

@@ -2,6 +2,7 @@ import {
   matterBotMainThreadId,
   type MatterBot,
   type MatterBotScratchpadItem,
+  type MatterBotScratchpadCreateRequest,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Effect from "effect/Effect";
@@ -45,26 +46,27 @@ function initiativePrompt(bot: {
 }
 
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
-type Entry = Pick<MatterBotScratchpadItem, "title" | "notes" | "status">;
+type Entry = Pick<MatterBotScratchpadItem, "title" | "notes" | "status" | "dueAt" | "routineId">;
 export const openScratchpad = Effect.fn("MatterBot.openScratchpad")(function* (
   sql: SqlClient.SqlClient,
   botId: string,
 ) {
   const open = yield* sql<
-    Pick<MatterBotScratchpadItem, "id" | "title" | "notes">
-  >`SELECT id,title,substr(notes,1,220) AS notes
-    FROM matter_bot_scratchpad WHERE bot_id=${botId} AND status='open' ORDER BY updated_at DESC,id LIMIT 40`.pipe(
+    Entry & { id: string }
+  >`SELECT id,title,status,due_at AS dueAt,routine_id AS routineId,substr(notes,1,220) AS notes
+    FROM matter_bot_scratchpad WHERE bot_id=${botId} AND status IN ('open','waiting') ORDER BY updated_at DESC,id LIMIT 40`.pipe(
     Effect.mapError(storage),
   );
   const lines = open.map(
-    ({ id, title, notes }) => `- ${title} (id: ${id})${notes ? " " + notes : ""}`,
+    ({ id, title, notes, status, dueAt, routineId }) =>
+      `- ${title} (${status}, id: ${id}${dueAt ? ", due " + dueAt : ""}${routineId ? ", routine " + routineId : ""})${notes ? " " + notes : ""}`,
   );
   return lines.join("\n");
 });
 
 export const makeScratchpad = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const columns = sql`id,bot_id AS botId,title,notes,status,created_at AS createdAt,updated_at AS updatedAt`;
+  const columns = sql`id,bot_id AS botId,title,notes,status,due_at AS dueAt,routine_id AS routineId,created_at AS createdAt,updated_at AS updatedAt`;
   const list = Effect.fn("MatterBotScratchpad.list")(function* (
     botId: string,
     status?: Entry["status"],
@@ -76,12 +78,12 @@ export const makeScratchpad = Effect.gen(function* () {
   });
   const add = Effect.fn("MatterBotScratchpad.add")(function* (
     botId: string,
-    input: { title: string; notes?: string },
+    input: MatterBotScratchpadCreateRequest,
   ) {
     const at = DateTime.formatIso(yield* DateTime.now);
     const [item] =
-      yield* sql<MatterBotScratchpadItem>`INSERT INTO matter_bot_scratchpad(id,bot_id,title,notes,status,created_at,updated_at)
- VALUES(${yield* randomUuidV4},${botId},${input.title},${input.notes ?? ""},'open',${at},${at}) RETURNING ${columns}`.pipe(
+      yield* sql<MatterBotScratchpadItem>`INSERT INTO matter_bot_scratchpad(id,bot_id,title,notes,status,created_at,updated_at,due_at,routine_id)
+ VALUES(${yield* randomUuidV4},${botId},${input.title},${input.notes ?? ""},${input.status ?? "open"},${at},${at},${input.dueAt ?? null},${input.routineId ?? null}) RETURNING ${columns}`.pipe(
         Effect.mapError(storage),
       );
     return item!;
@@ -90,10 +92,17 @@ export const makeScratchpad = Effect.gen(function* () {
     botId: string,
     input: { id: string } & Partial<Entry>,
   ) {
-    if (input.title === undefined && input.notes === undefined && input.status === undefined)
+    if (
+      input.title === undefined &&
+      input.notes === undefined &&
+      input.status === undefined &&
+      input.dueAt === undefined &&
+      input.routineId === undefined
+    )
       return yield* new MatterBotError({ reason: "invalid_request" });
     const [item] =
       yield* sql<MatterBotScratchpadItem>`UPDATE matter_bot_scratchpad SET title=COALESCE(${input.title ?? null},title),
+ due_at=${input.dueAt === undefined ? sql`due_at` : input.dueAt},routine_id=${input.routineId === undefined ? sql`routine_id` : input.routineId},
  notes=COALESCE(${input.notes ?? null},notes),status=COALESCE(${input.status ?? null},status),updated_at=${DateTime.formatIso(yield* DateTime.now)}
  WHERE id=${input.id} AND bot_id=${botId} RETURNING ${columns}`.pipe(Effect.mapError(storage));
     if (!item) return yield* new MatterBotError({ reason: "not_found" });
@@ -129,9 +138,9 @@ export const makeDailyCheckIn = Effect.gen(function* () {
       yield* Effect.gen(function* () {
         const uncovered = sql`NOT EXISTS(SELECT 1 FROM matter_bot_routines b JOIN scheduled_tasks t USING(task_id)
  WHERE b.bot_id=${bot.id} AND json_extract(t.schedule_json,'$.type')='once'
- AND (t.enabled=1 OR t.last_run_at>${ago(24)}) AND instr(notes,b.task_id)>0)`;
+ AND (t.enabled=1 OR t.last_run_at>${ago(24)}) AND (routine_id=b.task_id OR instr(notes,b.task_id)>0))`;
         yield* sql`UPDATE matter_bot_scratchpad SET status='parked',updated_at=${at}
- WHERE bot_id=${bot.id} AND status='open' AND updated_at<${ago(14 * 24)} AND ${uncovered}`;
+ WHERE bot_id=${bot.id} AND status='open' AND due_at IS NULL AND updated_at<${ago(14 * 24)} AND ${uncovered}`;
         const shell = yield* threads.getThreadShell(threadId);
         if (
           !shell ||
@@ -148,7 +157,7 @@ export const makeDailyCheckIn = Effect.gen(function* () {
             const stale = yield* sql<
               Pick<Entry, "title" | "notes">
             >`SELECT title,notes FROM matter_bot_scratchpad
- WHERE bot_id=${bot.id} AND status='open' AND updated_at<${ago(12)} AND ${uncovered} ORDER BY updated_at,id LIMIT 5`;
+ WHERE bot_id=${bot.id} AND status='open' AND (due_at IS NULL OR julianday(due_at)<=julianday(${at})) AND updated_at<${ago(12)} AND ${uncovered} ORDER BY updated_at,id LIMIT 5`;
             if (!stale.length) return;
             const claimed =
               yield* sql`INSERT INTO matter_bot_check_ins(bot_id,message_id,started_at) VALUES(${bot.id},${id},${at})

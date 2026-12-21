@@ -121,6 +121,10 @@ export function resolveBotProviderToolPolicy(
       ...new Set([
         ...discussionTools(bot),
         ...botStateTools,
+        "matter_bot_search_history",
+        "matter_bot_read_history",
+        "matter_bot_update_self",
+        "matter_bot_render_plot",
         ...(platform === "darwin" ? MATTER_BOT_MAC_APP_TOOLS : []),
         ...connectors,
         "matter_bot_web_search",

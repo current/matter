@@ -21,7 +21,7 @@ import * as Addons from "../../bots/AddonConfigService.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import { makeRunProvenance } from "./connectors/botToolGate.ts";
 import { outsideChannel } from "../../orchestration-v2/BotProviderToolPolicy.ts";
-import { buildBotTurnTail } from "./botSystemPrompt.ts";
+import { buildBotTurnTail, conversationReplyPrompt } from "./botSystemPrompt.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botIdForThread } from "./connections/botConnectionPolicy.ts";
 import { searchRecall } from "./matterBotRecall.ts";
@@ -108,7 +108,20 @@ const priorMessages = Effect.fn("MatterBot.priorMessages")(
     AND json_extract(r.payload_json,'$.channelOrigin.owner')=${Number(origin.owner)}
     AND (${Number(origin.group)}=1 OR json_extract(r.payload_json,'$.channelOrigin.senderId')=${origin.senderId})`
       : sql`json_extract(r.payload_json,'$.channelOrigin') IS NULL`;
-    return yield* sql<{ created_at: string; text: string; sender: string }>`SELECT m.created_at,
+    return yield* sql<{
+      created_at: string;
+      text: string;
+      sender: string;
+      request: string | null;
+    }>`SELECT m.created_at,
+    ${
+      origin
+        ? sql`NULL`
+        : sql`(SELECT substr(json_extract(u.payload_json,'$.text'),1,1200)
+      FROM orchestration_v2_projection_messages u WHERE u.message_id=json_extract(r.payload_json,'$.userMessageId')
+      AND u.thread_id=m.thread_id AND u.run_id=m.run_id AND json_extract(u.payload_json,'$.createdBy')='user'
+      AND json_extract(u.payload_json,'$.hidden') IS NOT 1)`
+    } AS request,
     substr(json_extract(m.payload_json,'$.text'),1,1200) AS text,
     json_extract(r.payload_json,'$.channelOrigin.senderId') AS sender
     FROM orchestration_v2_projection_messages m JOIN orchestration_v2_projection_runs r USING(run_id)
@@ -271,7 +284,15 @@ export const makeTurnContext = Effect.gen(function* () {
       routineContext: routine.join("\n"),
       recalledMemory: hits.length ? quotedRecall(hits) : undefined,
     });
-    return guidanceEntries(key, scratchpadGuide, [tail, memory, note]);
+    const writing =
+      personal &&
+      !origin &&
+      !run?.hiddenPrompt &&
+      incoming?.createdBy === "user" &&
+      previous[0]?.request
+        ? conversationReplyPrompt(previous[0].request, incoming.text)
+        : "";
+    return guidanceEntries(key, scratchpadGuide, [tail, memory, note, writing]);
   });
 });
 

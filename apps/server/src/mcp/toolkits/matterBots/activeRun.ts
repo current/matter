@@ -1,5 +1,6 @@
 import {
   isMatterBotDirectChat,
+  parseMatterBotCardReceiptId,
   isMatterRoomThread,
   type MatterBot,
   matterBotMainThreadId,
@@ -95,4 +96,46 @@ const chatRun = Effect.fn("MatterBots.chatRun")(function* (bot: MatterBot, roomI
 });
 
 export const directChatRun = (bot: MatterBot) => chatRun(bot);
+export const ownerChatRun = Effect.fn("MatterBots.ownerChatRun")(function* (bot: MatterBot) {
+  const run = yield* directChatRun(bot);
+  if (
+    (run.trigger && run.trigger !== "user") ||
+    run.hiddenPrompt ||
+    run.outsideInput ||
+    run.channelOrigin ||
+    run.botPeer ||
+    run.delegatedTaskId ||
+    run.delegatedCompletion
+  )
+    return yield* inactive();
+  const { threads, caller } = yield* loadCaller();
+  if (!caller || caller.activeRunId !== run.id) return yield* inactive();
+  const { messages } = yield* threads
+    .getProjectThreadRecords({ projectId: caller.projectId, threadId: caller.id }, ["messages"], {
+      messageIds: [run.userMessageId],
+    })
+    .pipe(Effect.mapError(unavailable));
+  const message = messages.find(
+    (m) => m.id === run.userMessageId && m.runId === run.id && m.threadId === caller.id,
+  );
+  if (
+    !message ||
+    message.role !== "user" ||
+    message.createdBy !== "user" ||
+    (message.creationSource !== "web" &&
+      message.creationSource !== "mobile" &&
+      !(
+        message.creationSource === "server" &&
+        (message.id.startsWith(`matter-bot:${bot.id}:`) ||
+          parseMatterBotCardReceiptId(message.id)?.action === "submit")
+      )) ||
+    message.hidden ||
+    message.scheduledTaskId ||
+    message.senderThreadId ||
+    message.linkedSender
+  )
+    return yield* inactive();
+  return run;
+});
+
 export const discussionRun = (bot: MatterBot, roomId: string) => chatRun(bot, roomId);

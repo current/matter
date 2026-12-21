@@ -286,6 +286,22 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
         model: "test",
       };
       const bot = yield* bots.create(input);
+      expect(yield* bots.selfSettings(bot.id, {})).toMatchObject({
+        replyMode: "messages",
+        notifyOnFinish: true,
+      });
+      expect(
+        yield* bots.selfSettings(
+          bot.id,
+          { rolePrompt: "Use Fahrenheit", dailyCheckIns: false },
+          false,
+        ),
+      ).toMatchObject({
+        instructions: "Use Fahrenheit",
+        dailyCheckIns: false,
+        notifyOnFinish: false,
+      });
+      expect(yield* bots.selfSettings(bot.id, {}, true)).toMatchObject({ notifyOnFinish: true });
       const mainId = bot.mainThreadId!;
       expect(intros).toHaveLength(1);
       expect(intros[0]).toMatchObject({

@@ -1,5 +1,6 @@
 import {
   MatterBotCard,
+  MatterBotChartPayload,
   MatterBotCardId,
   MatterBotCardRef,
   MatterBotChecklistPayload,
@@ -89,6 +90,20 @@ const ALWAYS_LOAD = { "anthropic/alwaysLoad": true } as const;
 
 /** Cards a bot posts in its own chat. Listed only in a bot's chats. */
 export const MatterBotCardsToolkit = Toolkit.make(
+  Tool.make("matter_bot_render_plot", {
+    failure: OrchestratorMcpFailure,
+    failureMode: "return",
+    dependencies: [
+      Cards.MatterBotCardService,
+      Service.MatterBotService,
+      Threads.ThreadManagementService,
+      Invocation.McpInvocationContext,
+    ],
+    description:
+      "Show an inline chart for a trend or comparison. Give each series a name and at least one point with an x label or number and finite numeric y. Use one series for a pie.",
+    parameters: MatterBotChartPayload,
+    success: MatterBotCardPosted,
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_ask", {
     failure: OrchestratorMcpFailure,
     failureMode: "return",

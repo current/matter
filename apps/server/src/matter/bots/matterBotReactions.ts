@@ -41,7 +41,7 @@ export function messageReactions(sql: SqlClient.SqlClient, scope: Conversation, 
       })),
     ),
   );
-  const set = Effect.fn("MatterBotReactions.set")(function* ({
+  const change = Effect.fn("MatterBotReactions.set")(function* ({
     messageId,
     emoji,
     on,
@@ -49,7 +49,11 @@ export function messageReactions(sql: SqlClient.SqlClient, scope: Conversation, 
     const [message] = yield* room
       ? sql<{ created_at: string }>`SELECT created_at FROM matter_bot_room_messages
           WHERE id=${messageId} AND room_id=${chat}`
-      : sql<{ created_at: string }>`SELECT m.created_at FROM orchestration_v2_projection_messages m
+      : sql<{ created_at: string; reply: string | null }>`SELECT m.created_at,
+          CASE WHEN m.role='assistant' AND EXISTS (SELECT 1 FROM orchestration_v2_projection_runs r
+            WHERE r.run_id=m.run_id AND json_extract(r.payload_json,'$.channelOrigin') IS NULL)
+            THEN substr(json_extract(m.payload_json,'$.text'),1,1600) END AS reply
+          FROM orchestration_v2_projection_messages m
           WHERE m.message_id=${messageId} AND m.thread_id=${chat} AND m.streaming=0
           AND EXISTS(SELECT 1 FROM orchestration_v2_projection_turn_items t
             WHERE t.run_id=m.run_id AND t.thread_id=m.thread_id
@@ -59,16 +63,24 @@ export function messageReactions(sql: SqlClient.SqlClient, scope: Conversation, 
                 OR (m.role='assistant' AND t.type='assistant_message'
                   AND coalesce(json_extract(t.payload_json,'$.phase'),'final_answer')='final_answer')))`;
     if (!message) return yield* new MatterBotError({ reason: "not_found" });
+    let reply: string | undefined;
     if (on) {
-      yield* sql`INSERT INTO matter_bot_reactions(owner,chat,message_id,emoji,actor,sent_at)
+      const inserted =
+        yield* sql`INSERT INTO matter_bot_reactions(owner,chat,message_id,emoji,actor,sent_at)
         VALUES(${owner},${chat},${messageId},${emoji},${user},${message.created_at})
         ON CONFLICT(owner,chat,message_id,emoji,actor) DO UPDATE SET sent_at=excluded.sent_at
-          WHERE sent_at<>excluded.sent_at`;
+          WHERE sent_at<>excluded.sent_at RETURNING message_id`;
+      if (inserted.length && "reply" in message && typeof message.reply === "string")
+        reply = message.reply;
     } else {
       yield* sql`DELETE FROM matter_bot_reactions WHERE owner=${owner} AND chat=${chat}
         AND message_id=${messageId} AND emoji=${emoji} AND actor=${user}`;
     }
-    return yield* read;
+    return { reactions: yield* read, reply };
   });
-  return { read, set };
+  return {
+    read,
+    change,
+    set: (input: ReactionChange) => change(input).pipe(Effect.map((result) => result.reactions)),
+  };
 }

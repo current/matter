@@ -64,6 +64,16 @@ it.effect(
       expect(saves.flatMap((s) => (s._tag === "Failure" ? [s.failure.reason] : []))).toEqual([
         "conflict",
       ]);
+      expect(bot.replyMode).toBe("messages");
+      const registry = NodePath.join(
+        (yield* Config.ServerConfig).stateDir,
+        "matter-bots",
+        "bots.json",
+      );
+      yield* Effect.promise(async () => {
+        const { replyMode: _mode, ...legacy } = bot;
+        await NodeFSP.writeFile(registry, JSON.stringify({ version: 1, bots: [legacy] }));
+      });
       const reopened = yield* Store.make;
       expect(yield* reopened.list()).toEqual([bot]);
       const current = yield* store.update(bot.id, {

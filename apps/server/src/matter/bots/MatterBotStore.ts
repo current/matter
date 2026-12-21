@@ -178,7 +178,10 @@ export const make = Effect.gen(function* () {
       throw error;
     }
     try {
-      return (cache = decodeRegistry(JSON.parse(raw)).bots);
+      return (cache = decodeRegistry(JSON.parse(raw)).bots.map((bot) => ({
+        replyMode: "messages" as const,
+        ...bot,
+      })));
     } catch {
       await NodeFSP.rename(file, `${file}.corrupt-${NodeCrypto.randomUUID()}`);
       return (cache = []);
@@ -266,6 +269,7 @@ export const make = Effect.gen(function* () {
             mainThreadId: null,
             projectId: input.projectId ?? null,
             enabled: input.enabled ?? true,
+            replyMode: input.replyMode ?? "messages",
             dailyCheckIns: input.dailyCheckIns ?? true,
             options: input.options ?? [],
             grants:

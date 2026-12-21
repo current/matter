@@ -21,6 +21,10 @@ const PROXY_DIRECT_TOOLS: ReadonlySet<string> = new Set([...DIRECT_TOOLS, TOOL_C
 const BOT_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "matter_bot_ask",
   "matter_bot_update",
+  "matter_bot_search_history",
+  "matter_bot_read_history",
+  "matter_bot_update_self",
+  "matter_bot_render_plot",
   "matter_bot_show",
   "matter_bot_web_search",
   "matter_bot_web_fetch",

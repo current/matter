@@ -1,7 +1,7 @@
 import type { OrchestrationV2Run, ThreadId, ScheduledTaskId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
-import { NO_RESPONSE } from "./silentReply.ts";
+import { BOT_ROUTINE_SILENT_REPLY_GUIDANCE } from "../botSystemPrompt.ts";
 import { scheduledResponseContext } from "../../../orchestration-v2/ContextHandoffDelivery.ts";
 
 function routineRunInstruction(
@@ -17,7 +17,6 @@ function routineRunInstruction(
   return `${run} It runs alongside the chat, so you see only the chat's latest messages and this routine's earlier results; search the chat's history when you need more. When an earlier result already reported something, say what changed rather than repeating it.`;
 }
 
-const ROUTINE_SILENT_REPLY_GUIDANCE = `If this routine's prompt, or the instructions it points to, says to stay silent when there is nothing to report, or makes reporting depend on a condition that does not hold, the entire final assistant reply must be exactly ${NO_RESPONSE}, no surrounding prose, no variants, no progress updates, no all-clear, and no meta note that you are staying silent. An instruction to leave the reply empty or write nothing means the same: reply ${NO_RESPONSE}. Do not call message_user unless you have something to report. Carry the owner’s latest answers into the requested work, including partial answers to earlier questions. Ask only for input or action still needed. If ask_user pauses a requested deliverable, include the completed portion in its detail. If that work exceeds the 4,000-character detail limit, do not call ask_user: send the full deliverable and the outstanding question together in your final reply.`;
 const ROUTINE_EARLIER_RESULTS = 2;
 
 type Line = { role: string; text: string };
@@ -49,7 +48,7 @@ export const routineContext = Effect.fn("MatterBot.routineContext")(function* (
   const besideChat = run.freshContext === true;
   const instruction = [
     routineRunInstruction(run.routineLabel, besideChat),
-    ROUTINE_SILENT_REPLY_GUIDANCE.replaceAll("ask_user", "matter_bot_ask"),
+    BOT_ROUTINE_SILENT_REPLY_GUIDANCE,
   ];
   if (!besideChat) return instruction;
   const visible = sql`m.thread_id=${threadId} AND m.streaming=0 AND r.status='completed' AND r.ordinal<${run.ordinal}

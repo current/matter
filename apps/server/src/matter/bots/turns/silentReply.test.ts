@@ -310,6 +310,12 @@ it("keeps a connector approval visible when the bot ends with NO_RESPONSE", () =
     type: "turn_item.updated",
     turnItem: { type: "assistant_message", runId: id, text: NO_RESPONSE, streaming: false },
   } as ProviderAdapterEvent;
+  for (const trigger of ["reaction", "routine", "webhook"] as const) {
+    const quiet = botReply({ id, trigger })!;
+    expect(quiet.hold(silent)).toBe(true);
+    expect(quiet.finish()).toEqual([]);
+    expect(quiet.report()).toEqual({ marksUnread: false });
+  }
   const routine = botReply({ id, trigger: "routine" })!;
   expect(routine.hold(card)).toBe(false);
   expect(routine.hold(silent)).toBe(true);

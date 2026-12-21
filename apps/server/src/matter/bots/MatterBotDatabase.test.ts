@@ -51,7 +51,18 @@ it.effect(
       yield* sql`INSERT INTO matter_bot_router(id,cursor) VALUES(1,42)`;
       yield* sql`INSERT INTO matter_bot_turns VALUES('run','scout','2026-12-06')`;
       yield* sql`INSERT INTO matter_bot_finished_runs VALUES('scout','run',0)`;
+      yield* sql`DROP TABLE matter_bot_scratchpad`;
+      yield* sql`CREATE TABLE matter_bot_scratchpad(id TEXT PRIMARY KEY,bot_id TEXT,title TEXT,notes TEXT,status TEXT CHECK(status IN ('open','parked','done')),created_at TEXT,updated_at TEXT)`;
+      yield* sql`INSERT INTO matter_bot_scratchpad VALUES('old','scout','Ship','notes','parked','then','then')`;
       yield* start;
+      yield* start;
+      const pad = yield* makeScratchpad;
+      expect(yield* pad.update("scout", { id: "old", status: "waiting" })).toMatchObject({
+        title: "Ship",
+        notes: "notes",
+        status: "waiting",
+        dueAt: null,
+      });
       expect(yield* upstreamSchema).toEqual(before);
       expect(yield* migrationHistory).toEqual(migrations);
       expect(yield* sql`SELECT cursor FROM matter_bot_router`).toEqual([{ cursor: 42 }]);
@@ -315,6 +326,21 @@ it.effect(
         ),
       );
       const pad = yield* makeScratchpad;
+      const dueAt = "2027-01-01T00:00:00.000Z";
+      const waiting = yield* pad.add(id, {
+        title: "Shipment",
+        status: "waiting",
+        dueAt,
+        routineId: "watch",
+      });
+      expect(yield* pad.list(id, "waiting")).toEqual([waiting]);
+      expect(yield* openScratchpad(yield* SqlClient.SqlClient, id)).toContain(dueAt);
+      expect(yield* pad.update(id, { id: waiting.id, status: "done", dueAt: null })).toMatchObject({
+        status: "done",
+        dueAt: null,
+        routineId: "watch",
+      });
+      expect(yield* openScratchpad(yield* SqlClient.SqlClient, id)).not.toContain(waiting.id);
       const old = yield* pad.add(id, { title: "expired" });
       yield* TestClock.adjust("15 days");
       const entry = yield* pad.add(id, { title: "Decide", notes: "</scratchpad_items>" });

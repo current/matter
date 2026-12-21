@@ -111,6 +111,13 @@ export const layer = Access.toLayer(MatterBotCardsToolkit, {
       "The card is in your chat. End your turn now; the user's answer arrives as a message starting [card].",
     ).pipe(Effect.map(({ result }) => result)),
   ),
+  matter_bot_render_plot: Access.actsAsCaller((payload) =>
+    post(
+      { kind: "chart", payload },
+      payload.title,
+      "Chart shown in chat. Summarize the takeaway without repeating the data.",
+    ).pipe(Effect.map(({ result }) => result)),
+  ),
   matter_bot_show: Access.actsAsCaller((input) =>
     post(
       // Only matter_bot_calendar_propose binds an event to a calendar, after checking access.

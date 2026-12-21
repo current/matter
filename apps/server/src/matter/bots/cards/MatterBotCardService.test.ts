@@ -32,6 +32,7 @@ import { listRules, revokeRule, saveRule } from "./cardRules.ts";
 import { createCardTables } from "./cardStore.ts";
 import * as Cards from "./MatterBotCardService.ts";
 
+const decodeChart = Schema.decodeSync(MatterBotCardContent);
 const botId = "f548ad1a-13ff-4400-8fda-30c1a6ca63c3";
 const threadId = matterBotMainThreadId(botId);
 const bot = {
@@ -149,6 +150,30 @@ const request = (
   actionId: `act-${action}-${expectedRevision}-${extra.draft?.text?.length ?? 0}`,
   ...extra,
 });
+
+it.effect("persists chart series and rejects empty plots before posting", () =>
+  Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const data = [
+      { x: "Jan", y: 4 },
+      { x: "Feb", y: 8 },
+    ];
+    for (const chartType of ["bar", "line", "area", "pie"] as const) {
+      const payload = { title: "Sales", chartType, series: [{ name: "Units", data }] };
+      const content = { kind: "chart" as const, payload };
+      const card = yield* cards.create({ bot, threadId, content, title: payload.title });
+      expect(yield* cards.get(botId, card.id)).toMatchObject(content);
+      for (const series of [[], [{ name: "Units", data: [] }]]) {
+        expect(() =>
+          decodeChart({
+            ...content,
+            payload: { ...payload, series },
+          }),
+        ).toThrow(/Supply at least one/);
+      }
+    }
+  }).pipe(Effect.provide(harness({}).layer)),
+);
 
 it.effect("sends the revision the user saw, once, and tells the bot", () => {
   const h = harness({});

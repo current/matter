@@ -54,9 +54,21 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_reminders_due ON matter_bot_reminders(check_at) WHERE check_at IS NOT NULL`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routine_meta(task_id TEXT PRIMARY KEY REFERENCES matter_bot_routines(task_id) ON DELETE CASCADE, in_chat INTEGER NOT NULL DEFAULT 0)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_notify (bot_id TEXT PRIMARY KEY, level TEXT NOT NULL)`;
+        // SQLite cannot extend the original status CHECK in place.
+        const [legacy] = yield* sql`SELECT 1 FROM pragma_table_info('matter_bot_scratchpad')
+          WHERE name='id' AND NOT EXISTS (SELECT 1 FROM pragma_table_info('matter_bot_scratchpad') WHERE name='due_at')`;
+        if (legacy)
+          yield* sql`ALTER TABLE matter_bot_scratchpad RENAME TO matter_bot_scratchpad_legacy`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_scratchpad(
           id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, title TEXT NOT NULL, notes TEXT NOT NULL,
-          status TEXT NOT NULL CHECK(status IN ('open','done','parked')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`;
+          status TEXT NOT NULL CHECK(status IN ('open','waiting','done','parked')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+          due_at TEXT, routine_id TEXT)`;
+        if (legacy) {
+          yield* sql`INSERT INTO matter_bot_scratchpad(id,bot_id,title,notes,status,created_at,updated_at)
+            SELECT id,bot_id,title,notes,status,created_at,updated_at FROM matter_bot_scratchpad_legacy`;
+          yield* sql`DROP TABLE matter_bot_scratchpad_legacy`;
+        }
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_scratchpad_by_bot ON matter_bot_scratchpad(bot_id,status,updated_at)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_check_ins(bot_id TEXT PRIMARY KEY, message_id TEXT NOT NULL, started_at TEXT NOT NULL, failed INTEGER NOT NULL DEFAULT 0)`;
         // Files are version references, including when a deleted artifact needs replacing.

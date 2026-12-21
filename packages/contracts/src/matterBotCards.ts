@@ -33,6 +33,7 @@ export const MatterBotCardKind = Schema.Literals([
   "flight",
   "contact",
   "time_slots",
+  "chart",
   "metrics",
   "comparison",
   "places",
@@ -677,6 +678,30 @@ export const MatterBotMetric = Schema.Struct({
 });
 export type MatterBotMetric = typeof MatterBotMetric.Type;
 
+const ChartLabel = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
+export const MatterBotChartPayload = Schema.Struct({
+  title: ChartLabel,
+  subtitle: Schema.optionalKey(ChartLabel),
+  chartType: Schema.Literals(["bar", "line", "area", "pie"]),
+  xLabel: Schema.optionalKey(ChartLabel),
+  yLabel: Schema.optionalKey(ChartLabel),
+  series: Schema.Array(
+    Schema.Struct({
+      name: ChartLabel,
+      data: Schema.Array(
+        Schema.Struct({ x: Schema.Union([ChartLabel, Schema.Finite]), y: Schema.Finite }),
+      ).check(
+        Schema.isMinLength(1, { message: "Supply at least one {x, y} point in each series." }),
+        Schema.isMaxLength(500),
+      ),
+    }),
+  ).check(
+    Schema.isMinLength(1, { message: "Supply at least one named series with data." }),
+    Schema.isMaxLength(12),
+  ),
+});
+export type MatterBotChartPayload = typeof MatterBotChartPayload.Type;
+
 export const MatterBotMetricsPayload = Schema.Struct({
   items: Schema.Array(MatterBotMetric).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
   caption: Schema.optionalKey(text(500)),
@@ -1005,6 +1030,7 @@ export const MatterBotCard = Schema.Union([
   card("flight", MatterBotFlightPayload),
   card("contact", MatterBotContactPayload),
   card("time_slots", MatterBotTimeSlotsPayload),
+  card("chart", MatterBotChartPayload),
   card("metrics", MatterBotMetricsPayload),
   card("comparison", MatterBotComparisonPayload),
   card("places", MatterBotPlacesPayload),
@@ -1039,6 +1065,7 @@ export const MatterBotCardContent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("flight"), payload: MatterBotFlightPayload }),
   Schema.Struct({ kind: Schema.Literal("contact"), payload: MatterBotContactPayload }),
   Schema.Struct({ kind: Schema.Literal("time_slots"), payload: MatterBotTimeSlotsPayload }),
+  Schema.Struct({ kind: Schema.Literal("chart"), payload: MatterBotChartPayload }),
   Schema.Struct({ kind: Schema.Literal("metrics"), payload: MatterBotMetricsPayload }),
   Schema.Struct({ kind: Schema.Literal("comparison"), payload: MatterBotComparisonPayload }),
   Schema.Struct({ kind: Schema.Literal("places"), payload: MatterBotPlacesPayload }),

@@ -78,7 +78,7 @@ export function dispatchHiddenBotTurn(
     projectId: ProjectId;
     id: string;
     text: string;
-    trigger: "created" | "follow_up" | "routine";
+    trigger: "created" | "follow_up" | "routine" | "reaction";
   },
 ) {
   return threads.sendToThread({

@@ -434,7 +434,13 @@ export const layer = Layer.unwrap(
       route("GET", "/:id/scratchpad", (id) =>
         Effect.gen(function* () {
           const status = (yield* readQuery).get("status");
-          if (status !== null && status !== "open" && status !== "done" && status !== "parked")
+          if (
+            status !== null &&
+            status !== "open" &&
+            status !== "waiting" &&
+            status !== "done" &&
+            status !== "parked"
+          )
             return INVALID_REQUEST;
           yield* bots.get(id);
           return json({

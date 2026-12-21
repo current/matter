@@ -31,7 +31,7 @@ import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Cards from "../matterBotCards/handlers.ts";
 import * as CardService from "../../../matter/bots/cards/MatterBotCardService.ts";
-import { directChatRun, discussionRun, readActiveRun } from "./activeRun.ts";
+import { ownerChatRun, directChatRun, discussionRun, readActiveRun } from "./activeRun.ts";
 import { captureRoomFileTurn } from "../../../matter/bots/matterRoomFileTurn.ts";
 import { deliverReplyFile, stageArtifactCopy } from "./replyFile.ts";
 import {
@@ -155,6 +155,16 @@ const outsideDiscussion = Effect.gen(function* () {
     return yield* deny("This tool is unavailable in a discussion.");
 });
 const personalBot = outsideDiscussion.pipe(Effect.andThen(own));
+
+const ownerChat = Effect.gen(function* () {
+  const context = yield* personalBot;
+  const run = yield* ownerChatRun(context.bot);
+  if (yield* context.service.hasOutsideContent(run.id).pipe(Effect.orElseSucceed(() => true)))
+    return yield* deny(
+      "This tool requires a direct request from the owner before reading outside content.",
+    );
+  return context;
+});
 
 const discussionRoom = Effect.fn("MatterBots.discussionRoom")(function* (
   service: Service.MatterBotService["Service"],
@@ -576,9 +586,39 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
       return yield* (yield* service.scratchpad).remove(bot.id, id).pipe(Effect.mapError(failure));
     }),
   ),
+  matter_bot_search_history: Access.readsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot, service, thread } = yield* ownerChat;
+      return {
+        hits: yield* service.history(bot, thread.threadId, input).pipe(Effect.mapError(failure)),
+      };
+    }),
+  ),
+  matter_bot_read_history: Access.readsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot, service, thread } = yield* ownerChat;
+      return {
+        messages: yield* service
+          .history(bot, thread.threadId, input)
+          .pipe(Effect.mapError(failure)),
+      };
+    }),
+  ),
+  matter_bot_update_self: Access.actsAsCaller(({ instructions, notifyOnFinish, ...fields }) =>
+    Effect.gen(function* () {
+      const { bot, service } = yield* ownerChat;
+      return yield* service
+        .selfSettings(
+          bot.id,
+          { ...fields, ...(instructions !== undefined ? { rolePrompt: instructions } : {}) },
+          notifyOnFinish,
+        )
+        .pipe(Effect.mapError(failure));
+    }),
+  ),
   matter_bot_update: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot, service } = yield* personalBot;
+      const { bot, service } = yield* ownerChat;
       const updated = yield* service.update(bot.id, input).pipe(Effect.mapError(failure));
       return { name: updated.name };
     }),

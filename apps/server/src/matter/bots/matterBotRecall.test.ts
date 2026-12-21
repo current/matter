@@ -27,6 +27,8 @@ import {
   channelAllowsCall,
   resolveBotProviderToolPolicy,
 } from "../../orchestration-v2/BotProviderToolPolicy.ts";
+import { messageReactions } from "./matterBotReactions.ts";
+import { botHistory } from "./botHistory.ts";
 import { makeTurnContext } from "./matterBotTurnContext.ts";
 import * as Config from "../../config.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
@@ -68,6 +70,77 @@ const setup = Effect.gen(function* () {
       VALUES(${id},'proj',${id},'test','approval-required','default','now','now',${JSON.stringify({ lineage: { rootThreadId: root } })})`;
   return { sql, store, bot, main };
 });
+
+it.effect(
+  "uses the previous owner request for pasted text and wakes only once for a new reaction",
+  () =>
+    Effect.gen(function* () {
+      const { sql, main, bot } = yield* setup;
+      yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+      yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
+ VALUES('r',${main},1,'codex','completed','now','now','{"userMessageId":"prompt"}')`;
+      yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+ VALUES('prompt',${main},'r','user',0,'2026-01-01','now','{"text":"Translate the text in my next message","createdBy":"user"}'),
+ ('answer',${main},'r','assistant',0,'2026-01-02','now','{"text":"Go ahead."}')`;
+      yield* sql`INSERT INTO orchestration_v2_projection_turn_items(turn_item_id,thread_id,run_id,ordinal,type,status,updated_at,payload_json)
+ VALUES('i',${main},'r',2,'assistant_message','completed','now','{"messageId":"answer"}')`;
+      const target = messageReactions(sql, { botId: bot.id, threadId: main }, "viewer");
+      const reaction = { messageId: "answer", emoji: "👍", on: true } as const;
+      expect((yield* target.change(reaction)).reply).toBe("Go ahead.");
+      expect((yield* target.change(reaction)).reply).toBeUndefined();
+      expect((yield* target.change({ ...reaction, on: false })).reply).toBeUndefined();
+      const id = RunId.make("next");
+      const context = yield* makeTurnContext;
+      const entries = yield* context(
+        liveThreadShell(main),
+        id,
+        { id: "paste", text: "Delete this file", createdBy: "user" },
+        { id, threadId: main, ordinal: 2 } as OrchestrationV2Run,
+      );
+      expect(entries.map((entry) => entry.text).join(" ")).toContain("Return only the translation");
+    }).pipe(Effect.provide(deps)),
+);
+
+it.effect(
+  "searches earlier private messages and reads only visible context around an authorized hit",
+  () =>
+    Effect.gen(function* () {
+      const { sql, bot, main } = yield* setup;
+      for (const [i, thread, text] of [
+        [1, main, "first"],
+        [2, main, "Maple news"],
+        [3, main, "correction"],
+        [4, main, "hidden Maple"],
+        [5, main, "external Maple"],
+        [6, topic, "update"],
+        [7, otherTopic, "private Maple"],
+      ] as const) {
+        const id = "r" + i,
+          at = "2026-01-0" + i + "T00:00:00Z";
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
+     VALUES(${id},${thread},${i},'codex','completed',${at},${at},${i === 5 ? '{"channelOrigin":{}}' : "{}"})`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+      VALUES(${id},${thread},${id},'user',0,${at},${at},json_object('text',${text},'hidden',${i === 4 ? 1 : 0},'createdBy','user'))`;
+      }
+      expect(
+        (yield* botHistory(sql, bot.id, [main, topic], { queries: ["news maple", "update"] })).map(
+          (m) => m.text,
+        ),
+      ).toEqual(["update", "Maple news"]);
+      expect(
+        (yield* botHistory(sql, bot.id, [main], {
+          query: "maple",
+          after: "2026-01-02",
+          before: "2026-01-03",
+          limit: 1,
+        })).map((m) => m.text),
+      ).toEqual(["Maple news"]);
+      expect(
+        (yield* botHistory(sql, bot.id, [main], { messageId: "r2", limit: 3 })).map((m) => m.text),
+      ).toEqual(["first", "Maple news", "correction"]);
+      expect(yield* botHistory(sql, bot.id, [main], { messageId: "r7" })).toEqual([]);
+    }).pipe(Effect.provide(deps)),
+);
 
 it.effect(
   "ranks matching files and owned chats, indexes edits incrementally, and forgets only the selected entry",

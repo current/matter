@@ -1927,6 +1927,9 @@ const isToolRegistrationEnabled = (
 const isBotOnlyTool = (name: string) =>
   name.startsWith("matter_bot_scratchpad_") ||
   name === "matter_bot_update" ||
+  name === "matter_bot_update_self" ||
+  name === "matter_bot_search_history" ||
+  name === "matter_bot_read_history" ||
   name === "matter_bot_message_user" ||
   name.startsWith("matter_bot_web_") ||
   name === "matter_bot_assign" ||

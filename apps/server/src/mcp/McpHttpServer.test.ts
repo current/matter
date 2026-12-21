@@ -1,3 +1,7 @@
+import { MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
+import { MatterBotCardsToolkit } from "./toolkits/matterBotCards/tools.ts";
+import { MatterBotCardService } from "../matter/bots/cards/MatterBotCardService.ts";
+import { MatterBotStore } from "../matter/bots/MatterBotStore.ts";
 import { MatterBotService } from "../matter/bots/MatterBotService.ts";
 import { expect, it } from "@effect/vitest";
 import { NodeHttpServer } from "@effect/platform-node";
@@ -522,6 +526,50 @@ it.effect("refuses preview tools to a client outside a thread before they run", 
     expect(click.message).toContain("Tool 'preview_act' not found");
   }).pipe(Effect.provide(layerTest)),
 );
+
+it.effect("registers personal bot tools with object input schemas", () => {
+  const tools = MatterBotsToolkit.tools;
+  const toolkit = Toolkit.make(
+    tools.matter_bot_search_history,
+    tools.matter_bot_read_history,
+    tools.matter_bot_update_self,
+    tools.matter_bot_scratchpad_list,
+    tools.matter_bot_scratchpad_add,
+    tools.matter_bot_scratchpad_update,
+    tools.matter_bot_remember,
+    MatterBotCardsToolkit.tools.matter_bot_render_plot,
+  );
+  const unused = McpToolAccess.actsAsCaller(() => Effect.die("registration only"));
+  const layer = McpHttpServer.toolkitRegistration(
+    toolkit,
+    McpToolAccess.toLayer(toolkit, {
+      matter_bot_search_history: unused,
+      matter_bot_read_history: unused,
+      matter_bot_update_self: unused,
+      matter_bot_scratchpad_list: unused,
+      matter_bot_scratchpad_add: unused,
+      matter_bot_scratchpad_update: unused,
+      matter_bot_remember: unused,
+      matter_bot_render_plot: unused,
+    }),
+  ).pipe(
+    Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+    Layer.provide([
+      Layer.mock(MatterBotService)({}),
+      Layer.mock(MatterBotStore)({}),
+      Layer.mock(MatterBotCardService)({}),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+    ]),
+    Layer.provide(NodeServices.layer),
+  );
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    expect(server.tools.map(({ tool }) => tool.name).toSorted()).toEqual(
+      Object.keys(toolkit.tools).toSorted(),
+    );
+    for (const { tool } of server.tools) expect(tool.inputSchema.type, tool.name).toBe("object");
+  }).pipe(Effect.provide(layer));
+});
 
 it.effect("advertises the compact input schema for every registered tool", () =>
   Effect.gen(function* () {

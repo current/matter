@@ -194,7 +194,7 @@ it.effect(
         yield* toolkit
           .handle("matter_bot_update", profile)
           .pipe(Stream.unwrap, Stream.runDrain, Effect.provide(deps));
-        expect(updates).toEqual([{ id: bot.id, patch: profile }]);
+        expect(updates).toEqual([]);
         expect(yield* write).toMatchObject({ ok: true });
         expect(yield* read).toMatchObject({ content: expect.stringContaining("ok (saved") });
         expect(yield* write).toMatchObject({ ok: true, alreadySaved: ["ok"] });
@@ -541,6 +541,8 @@ const botChat = Effect.fn("botChat")(function* (
   yield* sessions.set(session);
   const request = yield* Ref.make<McpSchema.InputRequired | undefined>(undefined);
   const state = {
+    source: "web" as "web" | "mobile" | "server" | "mcp",
+    tainted: false,
     run,
     rooms: [roomId, siblingId].map((id): MatterBotRoom => ({
       id,
@@ -610,12 +612,45 @@ const botChat = Effect.fn("botChat")(function* (
             return Effect.succeed(id === receipt.threadId ? state.target : null);
           },
           getProjectThreadRecords: () =>
-            Effect.succeed({ ...idleThreadProjection(state.caller), runs: [state.run] }),
+            Effect.succeed({
+              ...idleThreadProjection(state.caller),
+              runs: [state.run],
+              messages: [
+                {
+                  id: state.run.userMessageId,
+                  threadId,
+                  runId: run.id,
+                  nodeId: null,
+                  role: "user" as const,
+                  createdBy: "user" as const,
+                  creationSource: state.source,
+                  text: "Call yourself Atlas",
+                  attachments: [],
+                  streaming: false,
+                  createdAt: shell.createdAt,
+                  updatedAt: shell.createdAt,
+                },
+              ],
+            }),
         }),
         Layer.mock(Store.MatterBotStore)({}),
         Layer.mock(Service.MatterBotService)({
           requireEnabled: Effect.void,
           botForThread: () => Effect.succeed(state.owner),
+          hasOutsideContent: () => Effect.succeed(state.tainted),
+          selfSettings: (id, patch, notify) =>
+            Effect.sync(() => {
+              writes.push({ id, patch, notify });
+              return {
+                name: patch.name ?? "Scout",
+                instructions: patch.rolePrompt ?? "Help",
+                description: "",
+                replyMode: "messages" as const,
+                dailyCheckIns: true,
+                notifyOnFinish: notify ?? true,
+              };
+            }),
+          history: () => Effect.succeed([]),
           rooms: Effect.succeed(rooms as MatterBotRooms),
           message: () =>
             Effect.sync(() => {
@@ -675,6 +710,52 @@ const botChat = Effect.fn("botChat")(function* (
     post: call("matter_room_post", { roomId, text: "hello" }),
   };
 });
+
+it.effect("only owner turns can read history or edit the bot profile", () =>
+  Effect.gen(function* () {
+    const { state, call, run, writes } = yield* botChat();
+    expect(yield* call("matter_bot_update_self", {})).toMatchObject({ name: "Scout" });
+    expect(
+      yield* call("matter_bot_update_self", {
+        name: "Atlas",
+        instructions: "Use Fahrenheit",
+        notifyOnFinish: false,
+      }),
+    ).toMatchObject({ name: "Atlas", notifyOnFinish: false });
+    expect(writes.at(-1)).toEqual({
+      id: botId,
+      patch: { name: "Atlas", rolePrompt: "Use Fahrenheit" },
+      notify: false,
+    });
+    expect(yield* call("matter_bot_search_history", { query: "maple" })).toEqual({ hits: [] });
+    expect(yield* call("matter_bot_read_history", { messageId: "hit" })).toEqual({ messages: [] });
+    for (const patch of [
+      { trigger: "webhook" as const },
+      { trigger: "routine" as const },
+      { outsideInput: true },
+      { hiddenPrompt: true },
+    ]) {
+      state.run = { ...run, ...patch };
+      expect(yield* call("matter_bot_update_self", { name: "Other" })).toMatchObject({
+        code: "capability_denied",
+      });
+      expect(yield* call("matter_bot_search_history", { query: "maple" })).toMatchObject({
+        code: "capability_denied",
+      });
+    }
+    state.run = { ...run, userMessageId: MessageId.make(`matter-bot:${botId}:voice`) };
+    state.source = "server";
+    expect(yield* call("matter_bot_search_history", { query: "voice" })).toEqual({ hits: [] });
+    state.source = "mcp";
+    expect(yield* call("matter_bot_update_self", {})).toMatchObject({ code: "capability_denied" });
+    state.source = "mobile";
+    state.tainted = true;
+    expect(yield* call("matter_bot_update_self", { name: "Other" })).toMatchObject({
+      code: "capability_denied",
+    });
+    expect(writes).toHaveLength(2);
+  }),
+);
 
 it.effect(
   "binds assignment receipts and reads to the active topic, its session and both grants",
