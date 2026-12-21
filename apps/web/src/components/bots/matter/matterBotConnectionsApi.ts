@@ -7,6 +7,7 @@ import {
 import * as Schema from "effect/Schema";
 import type {
   MatterBotApiInstall,
+  MatterBotPresetInstall,
   MatterBotConnectionSaved as MatterBotConnectionSavedType,
   MatterBotConnectionsState,
   MatterBotGoogleCallback,
@@ -71,6 +72,11 @@ export const matterBotConnectionsApi = {
     if (!isSaved(result)) throw new Error("Invalid Google OAuth finish response");
     return result;
   },
+  installPreset: (config: MatterApiConfig, id: string, input: MatterBotPresetInstall) =>
+    matterApiRequest<unknown>(config, path(id) + "/preset/install", {
+      method: "POST",
+      body: input,
+    }),
   installApi: async (config: MatterApiConfig, id: string, input: MatterBotApiInstall) => {
     const result = await matterApiRequest<unknown>(config, `${path(id)}/api/install`, {
       method: "POST",

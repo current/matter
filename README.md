@@ -130,6 +130,7 @@ persistent teammates with their own memory, on any computer you connect (the mat
 - **rooms** — group chats with two to six bots, with separate discussions and shared goals.
 - **web research** — bots can search the public web, read pages and send short updates while they work, even when their model has no built-in search.
 - **cards, not walls of text** — on mac, web and ios, bots ask and show through cards: choices, forms, time slots, tables, places, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.
+- **connected apps** — search 1-click apps in bot connections or connect from a chat card. review each tool’s permissions and remove access anytime.
 - **reach them anywhere** — email, slack, telegram, discord and imessage. connect gmail and google calendar directly or through claude code or an mcp server.
 - **connections** — add an api from a phone or computer. review requests in chat and allow an action once or always for that connection.
 - **their own computer** — a private browser you can watch and take over, a documents folder, and versioned artifacts you can share. move a bot to another computer with its memory intact.

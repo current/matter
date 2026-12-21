@@ -4,6 +4,7 @@ import {
   AuthSettingsWriteScope,
   isHostManagedBotConnection,
   parseGoogleBotConnection,
+  parseBotPresetServer,
   type EnvironmentId,
   type MatterBotApiInstall,
   type MatterBotConnection,
@@ -33,6 +34,8 @@ import {
   type RefObject,
 } from "react";
 
+import type { MatterApiConfig } from "../../../addons/matterApi";
+import { PresetApps } from "./MatterBotPresetApps";
 import { ensureLocalApi } from "../../../localApi";
 import { SettingsRow } from "../../settings/settingsLayout";
 import type { EnvironmentPresentation } from "../../../state/environments";
@@ -63,7 +66,7 @@ import {
 import { connectionChoices } from "./matterBotConnections.logic";
 import { matterBotErrorMessage } from "./matterBotsApi";
 
-export type PickerSection = "mcp" | "google" | "api";
+export type PickerSection = "apps" | "mcp" | "google" | "api";
 
 function useCanSetUpTools(environmentId: EnvironmentId) {
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
@@ -115,6 +118,7 @@ function apiValidationMessage(
 }
 
 interface PickerProps {
+  presetConfig: MatterApiConfig | null;
   label: string;
   variant: "outline" | "default";
   buttonRef: RefObject<HTMLButtonElement | null>;
@@ -157,6 +161,7 @@ export function ConnectionPicker(props: PickerProps) {
 }
 
 function ConnectionForm({
+  presetConfig,
   disabled,
   writing,
   paused,
@@ -265,20 +270,36 @@ function ConnectionForm({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
-        <MatterSegmented<PickerSection>
-          label={gt`Connection type`}
-          value={section}
-          onChange={(next) => {
-            cancel();
-            setSection(next);
-          }}
-          options={[
-            { value: "mcp", label: gt`MCP servers` },
-            { value: "google", label: gt`Google` },
-            { value: "api", label: gt`HTTP / API` },
-          ]}
-        />
+        <div className="max-w-full overflow-x-auto">
+          <MatterSegmented<PickerSection>
+            label={gt`Connection type`}
+            value={section}
+            onChange={(next) => {
+              cancel();
+              setSection(next);
+            }}
+            options={[
+              ...(presetConfig ? [{ value: "apps" as const, label: gt`1-Click Apps` }] : []),
+              { value: "mcp", label: gt`MCP servers` },
+              { value: "google", label: gt`Google` },
+              { value: "api", label: gt`HTTP / API` },
+            ]}
+          />
+        </div>
 
+        {section === "apps" && presetConfig ? (
+          <PresetApps
+            config={presetConfig}
+            initialQuery={parseBotPresetServer(intent.server ?? "")?.id ?? ""}
+            botId={setup.botId}
+            connections={connections}
+            disabled={disabled || writing || paused}
+            onConnected={() => {
+              onOpenChange(false);
+              onReload();
+            }}
+          />
+        ) : null}
         {section === "mcp" ? (
           <>
             {mcpServers.length > 0 ? (
@@ -574,7 +595,7 @@ function ConnectionForm({
         >
           <T>Check again</T>
         </Button>
-        {section === "mcp" ? (
+        {section === "mcp" || section === "apps" ? (
           <HostToolsLink environmentId={host.environmentId} setup={setup} />
         ) : null}
       </DialogFooter>

@@ -36,7 +36,7 @@ const record = (value: unknown): value is Args =>
 
 // Ajv's coerceTypes also turns null into zero and numbers into booleans. Only
 // convert unambiguous model inputs, never arguments replayed from an approval.
-export function coerceToolArgs(schema: unknown, value: unknown, depth = 0): unknown {
+function coerceToolArgs(schema: unknown, value: unknown, depth = 0): unknown {
   if (!record(schema) || depth > 32) return value;
   const properties = schema.properties;
   if (record(value) && record(properties)) {

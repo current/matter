@@ -9,7 +9,13 @@ import {
   sameClock,
   type BotFormValue,
 } from "@t3tools/client-runtime/matter/bot-cards";
-import { AuthAccessWriteScope } from "@t3tools/contracts";
+import { useBotPresetConnect } from "../../../bots/BotPresetApps";
+import {
+  AuthAccessWriteScope,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  matterBotMcpPreset,
+} from "@t3tools/contracts";
 import { useEnvironmentScope } from "../../../../../../state/session";
 import type {
   MatterBotChecklistItemState,
@@ -835,6 +841,11 @@ export function ConnectCard({
   const gt = useGT();
   const root = useMatterRootNavigation();
   const { server, reason } = card.payload;
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const settings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const preset =
+    manage && settings && actions.includes("dismiss") ? matterBotMcpPreset(server) : undefined;
+  const { connect, pending, panel } = useBotPresetConnect({ environmentId, botId: card.botId });
   const target = connectCardTarget(server);
   const openLabel =
     target.kind === "google"
@@ -844,8 +855,9 @@ export function ConnectCard({
       : target.kind === "api"
         ? gt`Add API Connector`
         : gt`Open Connections`;
-  const metaText =
-    target.kind === "google"
+  const metaText = preset
+    ? gt`The bot asks for access to ${{ server: preset.name }}.`
+    : target.kind === "google"
       ? gt`Sign in with Google in Connections to grant access and review each tool’s rule.`
       : target.kind === "api"
         ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
@@ -854,6 +866,7 @@ export function ConnectCard({
     <>
       <MText variant="body">{reason}</MText>
       <CardMeta>{metaText}</CardMeta>
+      {card.state === "open" && preset ? panel : null}
       {card.state === "open" ? (
         <CardButtons
           buttons={[
@@ -861,17 +874,26 @@ export function ConnectCard({
               key: "dismiss",
               title: gt({ context: "button that dismisses a card" })`Dismiss`,
               variant: "plain",
-              disabled: busy !== null,
+              disabled: busy !== null || !!pending,
               loading: busy === "dismiss",
               onPress: () => void act({ action: "dismiss" }),
             },
-            {
-              key: "open",
-              title: openLabel,
-              variant: "filled",
-              onPress: () =>
-                root.navigate("BotConnections", { environmentId, botId: card.botId, server }),
-            },
+            preset
+              ? !panel && {
+                  key: "preset",
+                  title: gt`Connect ${{ name: preset.name }}`,
+                  variant: "filled",
+                  loading: !!pending,
+                  disabled: busy !== null || !!pending,
+                  onPress: () => void connect(preset),
+                }
+              : {
+                  key: "open",
+                  title: openLabel,
+                  variant: "filled",
+                  onPress: () =>
+                    root.navigate("BotConnections", { environmentId, botId: card.botId, server }),
+                },
           ]}
         />
       ) : null}

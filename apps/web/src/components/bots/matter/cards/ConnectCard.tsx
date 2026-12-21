@@ -1,3 +1,11 @@
+import {
+  AuthSettingsWriteScope,
+  AuthProvidersManageScope,
+  matterBotMcpPreset,
+} from "@t3tools/contracts";
+import { useEnvironmentScope } from "../../../../state/session";
+import { useMatterApiConfig } from "../../../../addons/matterApi";
+import { usePresetConnect } from "../MatterBotPresetApps";
 import { connectCardTarget } from "@t3tools/shared/matterBotConnections";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -6,10 +14,6 @@ import { CALENDAR_TARGET } from "../matterBotCalendarApi";
 import { CONNECTIONS_TARGET, type ConnectionIntent } from "../matterBotConnectionNavigation";
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
 
-/**
- * The bot needs a connection. Legacy calendar requests open Calendar access; Google OAuth,
- * HTTP/API, and MCP server requests open Connections with the matching setup flow selected.
- */
 export function ConnectCard({
   card,
   actions,
@@ -20,6 +24,14 @@ export function ConnectCard({
 }: BotCardViewProps<"connect">) {
   const gt = useGT();
   const { server, reason } = card.payload;
+  const config = useMatterApiConfig(environmentId);
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const settings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const preset =
+    config && manage && settings && actions.includes("dismiss")
+      ? matterBotMcpPreset(server)
+      : undefined;
+  const { connect, pending, panel, error } = usePresetConnect(config, botId);
   const open = card.state === "open";
   const target = connectCardTarget(server);
   const calendar = target.kind === "calendar";
@@ -40,13 +52,15 @@ export function ConnectCard({
       : target.kind === "api"
         ? gt`Add API connector`
         : gt`Open connections`;
-  const metaText = calendar
-    ? gt`You choose which calendars it can see. Nothing goes on your calendar until you click Add.`
-    : target.kind === "google"
-      ? gt`Sign in with Google in Connections to grant access and review each tool’s rule.`
-      : target.kind === "api"
-        ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
-        : gt`The bot asks for access to ${{ server }}.`;
+  const metaText = preset
+    ? gt`The bot asks for access to ${{ server: preset.name }}.`
+    : calendar
+      ? gt`You choose which calendars it can see. Nothing goes on your calendar until you click Add.`
+      : target.kind === "google"
+        ? gt`Sign in with Google in Connections to grant access and review each tool’s rule.`
+        : target.kind === "api"
+          ? gt`Configure this HTTP API connector in Connections and review each tool’s rule.`
+          : gt`The bot asks for access to ${{ server }}.`;
   return (
     <>
       <div data-mbc-body="">
@@ -54,6 +68,12 @@ export function ConnectCard({
           {reason}
         </div>
         {open ? <p data-mbc-meta="">{metaText}</p> : null}
+        {open && preset && error ? (
+          <p role="alert" data-mbc-meta="">
+            {error}
+          </p>
+        ) : null}
+        {open && preset ? panel : null}
       </div>
       {open ? (
         <CardFooter
@@ -61,7 +81,7 @@ export function ConnectCard({
             actions.includes("dismiss") ? (
               <CardButton
                 variant="quiet"
-                disabled={busy !== null}
+                disabled={busy !== null || !!pending}
                 busy={busy === "dismiss"}
                 onClick={() => void act({ action: "dismiss" })}
               >
@@ -70,16 +90,28 @@ export function ConnectCard({
             ) : null
           }
         >
-          <Link
-            data-mbc-button="primary"
-            to="/bots/matter/$botId"
-            params={{ botId }}
-            search={{ environmentId, tab: "settings" }}
-            hash={calendar ? CALENDAR_TARGET : CONNECTIONS_TARGET}
-            {...(intent ? { state: { matterBotConnectionIntent: intent } } : {})}
-          >
-            {actionLabel}
-          </Link>
+          {preset && !panel ? (
+            <CardButton
+              variant="primary"
+              busy={!!pending}
+              disabled={busy !== null || !!pending}
+              onClick={() => void connect(preset)}
+            >
+              {gt`Connect ${{ name: preset.name }}`}
+            </CardButton>
+          ) : null}
+          {!preset || error ? (
+            <Link
+              data-mbc-button="primary"
+              to="/bots/matter/$botId"
+              params={{ botId }}
+              search={{ environmentId, tab: "settings" }}
+              hash={calendar ? CALENDAR_TARGET : CONNECTIONS_TARGET}
+              {...(intent ? { state: { matterBotConnectionIntent: intent } } : {})}
+            >
+              {actionLabel}
+            </Link>
+          ) : null}
         </CardFooter>
       ) : null}
     </>

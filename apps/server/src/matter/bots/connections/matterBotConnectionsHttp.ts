@@ -1,3 +1,4 @@
+import { disconnectPreset, presetTransport } from "./presetServer.ts";
 import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
 import { vault } from "../connectors/connectorVault.ts";
 import { apiPrefix, apiInstall } from "../connectors/httpApiConnector.ts";
@@ -8,6 +9,10 @@ import {
 } from "../connectors/googleOAuthConnector.ts";
 import {
   AuthSettingsWriteScope,
+  AuthProvidersManageScope,
+  MatterBotPresetInstall,
+  parseBotPresetServer,
+  type MatterBotPresetResult,
   MatterBotApiInstall,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -60,8 +65,10 @@ const STATUS = {
   request_waiting: 409,
   request_unknown: 409,
 } as const;
+const decodeServer = Option.liftThrowable(decodeURIComponent);
 const decodeUpdate = Schema.decodeUnknownEffect(MatterBotConnectionUpdate);
 const base = "/api/mattr/native-bots/:id/connections";
+const presetPath = `${base}/preset/install`;
 
 function googleResult(success: boolean) {
   return HttpServerResponse.text(
@@ -148,7 +155,9 @@ export const layer = Layer.unwrap(
     yield* older.sweep.pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
 
     const isHostManaged = (server: string) =>
-      server.startsWith(googlePrefix) || server.startsWith(apiPrefix);
+      server.startsWith(googlePrefix) ||
+      server.startsWith(apiPrefix) ||
+      !!parseBotPresetServer(server);
 
     /**
      * A connection's rules changed (`connection` null: it was removed): closes the bot's idle
@@ -197,6 +206,7 @@ export const layer = Layer.unwrap(
       const savedConnections = yield* connections.list(bot.id).pipe(Effect.mapError(storage));
       return {
         googleConfigured: google.configured,
+        presetInstall: true,
         hostManagedConnectors: true,
         connections: savedConnections,
         servers: Object.entries(servers)
@@ -207,8 +217,12 @@ export const layer = Layer.unwrap(
           }))
           .concat(
             savedConnections
-              .filter((c) => c.server.startsWith(googlePrefix) || c.server.startsWith(apiPrefix))
-              .map((c) => ({ name: c.server, enabled: true, summary: c.server })),
+              .filter((c) => isHostManaged(c.server))
+              .map((c) => ({
+                name: c.server,
+                enabled: true,
+                summary: parseBotPresetServer(c.server)?.url ?? c.server,
+              })),
           )
           .toSorted((left, right) => left.name.localeCompare(right.name)),
         canPreviewTools: bot.enabled,
@@ -237,6 +251,24 @@ export const layer = Layer.unwrap(
         )),
       } satisfies MatterBotConnectionSaved;
     });
+    const presetResponse = Effect.fn("MatterBotConnectionsHttp.preset")(function* (
+      bot: MatterBot,
+      input: MatterBotPresetInstall,
+      refresh = false,
+    ) {
+      const url = Option.getOrUndefined(requestUrl(yield* HttpServerRequest.HttpServerRequest));
+      const result = yield* connections
+        .installPreset(bot, input, url?.origin, refresh)
+        .pipe(Effect.provideService(GoogleConnector, google));
+      if (!("connection" in result)) return json(result satisfies MatterBotPresetResult);
+      const { connection, before, preset } = result;
+      const answer = yield* saved(bot, connection, before);
+      if (connection.listError === null) {
+        yield* connected(bot, preset.id);
+        if (preset.name.toLowerCase() !== preset.id) yield* connected(bot, preset.name);
+      }
+      return json(answer, refresh ? 200 : 201);
+    });
     const route = <R>(
       method: "GET" | "POST" | "PATCH" | "DELETE",
       path: `/${string}`,
@@ -250,11 +282,20 @@ export const layer = Layer.unwrap(
         path,
         Effect.gen(function* () {
           if (!(yield* addons.isEnabled("matter-bots"))) return json({ error: "disabled" }, 404);
-          if (method === "GET") yield* authenticate(AuthOrchestrationReadScope);
-          else yield* authenticate(AuthOrchestrationOperateScope, AuthSettingsWriteScope);
           const params = yield* HttpRouter.params;
+          const server = Option.getOrNull(decodeServer(params.server ?? ""));
+          if (server === null) return INVALID_REQUEST;
+          if (method === "GET") yield* authenticate(AuthOrchestrationReadScope);
+          else {
+            const preset = path === presetPath || !!parseBotPresetServer(server);
+            yield* authenticate(
+              AuthOrchestrationOperateScope,
+              AuthSettingsWriteScope,
+              ...(preset ? [AuthProvidersManageScope] : []),
+            );
+          }
           return yield* store.get(params.id ?? "").pipe(
-            Effect.flatMap((bot) => handler(bot, decodeURIComponent(params.server ?? ""))),
+            Effect.flatMap((bot) => handler(bot, server)),
             Effect.catchTags({
               MatterBotError: (e) => Effect.succeed(json({ error: e.reason }, STATUS[e.reason])),
             }),
@@ -294,6 +335,10 @@ export const layer = Layer.unwrap(
       // Before OAuth, a card can only name the app. The account-specific server name arrives here.
       const service = server.slice(googlePrefix.length).split("/")[0];
       if (service === "gmail" || service === "calendar") yield* connected(bot, service);
+      if (service === "calendar") {
+        yield* connected(bot, "google-calendar");
+        yield* connected(bot, "google calendar");
+      }
       return json(yield* saved(bot, connection, before));
     });
     // The browser redirect has no Matter bearer. Its one-time state binds the operator's bot and grant.
@@ -324,6 +369,15 @@ export const layer = Layer.unwrap(
           const grants = yield* connections.list(bot.id).pipe(Effect.mapError(storage));
           const connection = grants.find((g) => g.server === server);
           if (!connection) return json({ error: "not_found" }, 404);
+          const preset = parseBotPresetServer(server);
+          if (preset) {
+            const { servers } = yield* projectServers(bot);
+            return json({
+              ready:
+                connection.listError === null &&
+                (yield* Effect.isSuccess(presetTransport(bot.id, preset, servers))),
+            });
+          }
           const ready = server.startsWith(googlePrefix)
             ? yield* Effect.isSuccess(google.access(bot.id, server))
             : server.startsWith(apiPrefix)
@@ -331,6 +385,15 @@ export const layer = Layer.unwrap(
               : connection.listError === null &&
                 (yield* projectServers(bot)).servers[server]?.enabled === true;
           return json({ ready });
+        }),
+      ),
+      route("POST", presetPath, (bot) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotPresetInstall, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          return yield* presetResponse(bot, input);
         }),
       ),
       route("POST", `${base}/api/install`, (bot) =>
@@ -392,8 +455,10 @@ export const layer = Layer.unwrap(
           Effect.map((answer) => json(answer, 201)),
         ),
       ),
-      route("POST", `${base}/:server/refresh`, (bot, server) =>
-        isHostManaged(server)
+      route("POST", `${base}/:server/refresh`, (bot, server) => {
+        const preset = parseBotPresetServer(server);
+        if (preset) return presetResponse(bot, { presetId: preset.id }, true);
+        return isHostManaged(server)
           ? Effect.gen(function* () {
               const ready = server.startsWith(googlePrefix)
                 ? yield* Effect.isSuccess(google.access(bot.id, server))
@@ -431,8 +496,8 @@ export const layer = Layer.unwrap(
                 connection.listError === null ? connected(bot, server) : Effect.void,
               ),
               Effect.map(json),
-            ),
-      ),
+            );
+      }),
       route("PATCH", `${base}/:server`, (bot, server) =>
         Effect.gen(function* () {
           const input = yield* readJson(decodeUpdate);
@@ -481,6 +546,10 @@ export const layer = Layer.unwrap(
               ? secrets.remove(secrets.file(bot.id, server)).pipe(Effect.mapError(storage))
               : Effect.void,
           ),
+          Effect.andThen(() => {
+            const preset = parseBotPresetServer(server);
+            return preset ? disconnectPreset(bot.id, preset) : Effect.void;
+          }),
           Effect.andThen(rulesChanged(bot, server, null)),
           Effect.flatMap((still) => olderRules(bot, still)),
           Effect.map((olderRules) => json({ ok: true, ...olderRules })),

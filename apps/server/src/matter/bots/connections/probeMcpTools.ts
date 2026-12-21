@@ -351,7 +351,7 @@ export function probeMcpTools(
   return withClient(transport, (rpc) => listAll(rpc, toListed), signal, timeoutMs);
 }
 
-const probe = (transport: McpServerTransport) =>
+export const probe = (transport: McpServerTransport) =>
   Effect.tryPromise({
     try: (signal) => probeMcpTools(transport, TIMEOUT_MS, signal),
     catch: (cause) =>

@@ -1,4 +1,6 @@
 import {
+  MATTER_BOT_MCP_PRESETS,
+  type MatterBotPresetInstall,
   MatterBotConnectionListFailure,
   MatterBotConnectionTool,
   type MatterBot,
@@ -20,7 +22,11 @@ import * as ServerSettings from "../../../serverSettings.ts";
 import { MatterBotError, MatterBotStore, layer as storeLayer } from "../MatterBotStore.ts";
 import { botIdForThread, mergeListedTools } from "./botConnectionPolicy.ts";
 import { makeBotSessionStamps } from "./botSessionRules.ts";
-import { discoverConnectionTools } from "./probeMcpTools.ts";
+import { GoogleConnector } from "../connectors/googleOAuthConnector.ts";
+import { vault } from "../connectors/connectorVault.ts";
+import { McpClientOAuth, publicMcpDestination } from "../../../mcp/McpClientOAuth.ts";
+import { presetServer, presetTransport } from "./presetServer.ts";
+import { discoverConnectionTools, probe } from "./probeMcpTools.ts";
 
 const Tools = Schema.fromJsonString(Schema.Array(MatterBotConnectionTool));
 const decodeTools = Schema.decodeUnknownEffect(Tools);
@@ -254,7 +260,112 @@ export const make = Effect.gen(function* () {
     return { connection, before };
   }, Effect.scoped);
 
-  return { list, save, update, remove, restrict, preview, discover, sessionRules };
+  const installPreset = Effect.fn("MatterBotConnections.installPreset")(function* (
+    bot: Target,
+    input: MatterBotPresetInstall,
+    origin?: string,
+    refresh = false,
+  ) {
+    const preset = MATTER_BOT_MCP_PRESETS.find((item) => item.id === input.presetId);
+    if (
+      !preset ||
+      !publicMcpDestination(preset.url) ||
+      (input.token !== undefined && preset.auth !== "bearer") ||
+      (input.callbackUrl !== undefined && preset.auth !== "oauth")
+    )
+      return yield* new MatterBotError({ reason: "invalid_request" });
+    const validate = Effect.gen(function* () {
+      const current = yield* store.get(bot.id);
+      if (!current.enabled || current.archivedAt || current.projectId !== bot.projectId)
+        return yield* new MatterBotError({ reason: "conflict" });
+    });
+    yield* validate;
+    const server = "MCP/" + preset.id;
+    const key = bot.id + "/" + server;
+    const request = Symbol();
+    listings.set(key, request);
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        if (listings.get(key) === request) listings.delete(key);
+      }),
+    );
+    const previous = (yield* list(bot.id).pipe(Effect.mapError(storage))).find(
+      (c) => c.server === server,
+    );
+    if (refresh && !previous) return yield* new MatterBotError({ reason: "not_found" });
+    if (preset.auth === "bearer" && !input.token && !refresh)
+      return yield* new MatterBotError({ reason: "invalid_request" });
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const initial = yield* settings.getSettings.pipe(Effect.mapError(storage));
+    const servers = resolveProjectSettings(initial, bot.projectId).settings.mcpServers;
+    const oauth = yield* McpClientOAuth;
+    const target = presetServer(bot.id, preset, servers);
+    const start = Effect.gen(function* () {
+      const result = yield* oauth.start(target, { publicOnly: true }).pipe(Effect.result);
+      if (result._tag === "Failure")
+        return { problem: result.failure.detail.replaceAll(target.name, preset.name) };
+      if (!publicMcpDestination(result.success.authorizationUrl))
+        return yield* new MatterBotError({ reason: "invalid_request" });
+      return { ...result.success, google: false };
+    });
+    if (preset.auth === "oauth" && !refresh) {
+      const google = yield* GoogleConnector;
+      if (
+        !previous &&
+        !input.callbackUrl &&
+        google.configured &&
+        (preset.id === "gmail" || preset.id === "google-calendar")
+      ) {
+        const service = preset.id === "gmail" ? "gmail" : "calendar";
+        const authorizationUrl = yield* google
+          .start(bot.id, { service, access: "read" }, origin)
+          .pipe(
+            Effect.mapError((cause) => new MatterBotError({ reason: "invalid_request", cause })),
+          );
+        return { authorizationUrl, google: true };
+      }
+      if (input.callbackUrl) {
+        const completed = yield* oauth.complete(target, input.callbackUrl).pipe(Effect.result);
+        if (completed._tag === "Failure")
+          return { problem: completed.failure.detail.replaceAll(target.name, preset.name) };
+      } else if (!(yield* oauth.holdsToken(target))) return yield* start;
+    }
+    const listed = yield* presetTransport(bot.id, preset, servers, input.token).pipe(
+      Effect.flatMap(probe),
+      Effect.result,
+    );
+    yield* validate;
+    if (listings.get(key) !== request) return yield* new MatterBotError({ reason: "conflict" });
+    if (listed._tag === "Failure" && !refresh) {
+      if (preset.auth === "oauth" && !input.callbackUrl && listed.failure.kind === "sign_in")
+        return yield* start;
+      return { problem: listed.failure.message };
+    }
+    if (input.token) {
+      const secrets = yield* vault;
+      yield* secrets.save(secrets.file(bot.id, server), input.token).pipe(Effect.mapError(storage));
+    }
+    const updatedAt = DateTime.formatIso(yield* DateTime.now);
+    let before: MatterBotConnection | undefined;
+    const connection = yield* update(bot.id, server, (current) => {
+      if (listings.get(key) !== request || (refresh && !current)) return null;
+      before = current;
+      const tools = current?.tools ?? [];
+      return listed._tag === "Failure"
+        ? {
+            server,
+            tools,
+            updatedAt,
+            listError: listed.failure.message,
+            listErrorKind: listed.failure.kind,
+          }
+        : { server, tools: mergeListedTools(tools, listed.success), updatedAt, listError: null };
+    }).pipe(Effect.mapError(storage));
+    if (!connection) return yield* new MatterBotError({ reason: "conflict" });
+    return { connection, before, preset };
+  }, Effect.scoped);
+
+  return { list, save, update, remove, restrict, preview, discover, installPreset, sessionRules };
 });
 
 export class MatterBotConnections extends Context.Service<

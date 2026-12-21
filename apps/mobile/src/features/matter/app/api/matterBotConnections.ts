@@ -3,6 +3,7 @@ import {
   isHostManagedBotConnection,
   type EnvironmentId,
   type MatterBotApiInstall,
+  type MatterBotPresetInstall,
   type MatterBotConnection,
   type MatterBotConnectionTool,
   MatterBotConnectionHealth,
@@ -125,6 +126,7 @@ function withConnections(
             connections.some((connection) => connection.server === entry.name),
         );
   return {
+    ...(state.presetInstall === undefined ? {} : { presetInstall: state.presetInstall }),
     ...(state.googleConfigured === undefined ? {} : { googleConfigured: state.googleConfigured }),
     ...(state.hostManagedConnectors === undefined
       ? {}
@@ -185,11 +187,7 @@ export const botConnections = {
     return reply;
   },
 
-  async googleFinish(
-    owner: ConnectionOwner,
-    state: MatterBotConnectionsState,
-    callback: MatterBotGoogleCallback,
-  ): Promise<MatterBotConnectionsState> {
+  async finishGoogleGrant(owner: ConnectionOwner, callback: MatterBotGoogleCallback) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "POST",
       path: `${path(owner)}/google/finish`,
@@ -197,6 +195,14 @@ export const botConnections = {
       timeoutMs: 30_000,
     });
     if (!isSaved(reply)) throw new UnsupportedConnections();
+    return reply;
+  },
+  async googleFinish(
+    owner: ConnectionOwner,
+    state: MatterBotConnectionsState,
+    callback: MatterBotGoogleCallback,
+  ): Promise<MatterBotConnectionsState> {
+    const reply = await botConnections.finishGoogleGrant(owner, callback);
     const rest = state.connections.filter((item) => item.server !== reply.connection.server);
     return withConnections(
       state,
@@ -206,6 +212,14 @@ export const botConnections = {
     );
   },
 
+  installPreset(owner: ConnectionOwner, input: MatterBotPresetInstall) {
+    return matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: path(owner) + "/preset/install",
+      body: input,
+      timeoutMs: 60_000,
+    });
+  },
   async installApi(
     owner: ConnectionOwner,
     state: MatterBotConnectionsState,

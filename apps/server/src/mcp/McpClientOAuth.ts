@@ -16,6 +16,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { isPrivateNetworkHost } from "@t3tools/shared/hostClassification";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -152,6 +153,12 @@ function parsePasted(text: string): URL | undefined {
 const sameIdentifier = (left: string, right: string) =>
   left.replace(/\/$/, "") === right.replace(/\/$/, "");
 
+// Preset discovery never opts into the local addresses supported by custom servers.
+export function publicMcpDestination(text: string) {
+  const url = parseCredentialDestination(text);
+  return url?.protocol === "https:" && !url.port && !isPrivateNetworkHost(url.hostname);
+}
+
 const configuredOAuth = (server: ResolvedMcpServer) =>
   server.transport.type === "http" ? server.transport.oauth : undefined;
 const configuredSecret = (server: ResolvedMcpServer) =>
@@ -246,6 +253,7 @@ export class McpClientOAuth extends Context.Service<
     /** The page to approve on. Its redirect is a loopback address the user pastes back. */
     readonly start: (
       server: ResolvedMcpServer,
+      options?: { readonly publicOnly: boolean },
     ) => Effect.Effect<{ readonly authorizationUrl: string }, McpClientOAuthError>;
     readonly complete: (
       server: ResolvedMcpServer,
@@ -358,9 +366,13 @@ const make = Effect.gen(function* () {
     );
 
   /** RFC 9728 resource metadata, then RFC 8414 server metadata; null when it takes no OAuth. */
-  const discover = Effect.fn("McpClientOAuth.discover")(function* (url: string) {
+  const discover = Effect.fn("McpClientOAuth.discover")(function* (
+    url: string,
+    publicOnly = false,
+  ) {
     const now = yield* Clock.currentTimeMillis;
-    const cached = discovered.get(url);
+    const key = publicOnly ? "public:" + url : url;
+    const cached = discovered.get(key);
     if (cached !== undefined && now - cached.at < DISCOVERY_TTL_MS) return cached.value;
     const resource = parseCredentialDestination(url);
     if (resource === undefined) return null;
@@ -372,12 +384,13 @@ const make = Effect.gen(function* () {
     // A resource document naming another resource describes some other server (RFC 9728 §3.3).
     const named = stringOf(protectedResource?.resource);
     if (named !== undefined && !sameIdentifier(named, url)) {
-      discovered.set(url, { at: now, value: null });
+      discovered.set(key, { at: now, value: null });
       return null;
     }
     const servers = protectedResource?.authorization_servers;
     const issuerText =
       Array.isArray(servers) && typeof servers[0] === "string" ? servers[0] : resource.origin;
+    if (publicOnly && !publicMcpDestination(issuerText)) return null;
     const issuer = parseCredentialDestination(issuerText);
     if (issuer === undefined) return null;
     const issuerPath = issuer.pathname === "/" ? "" : issuer.pathname;
@@ -389,7 +402,15 @@ const make = Effect.gen(function* () {
         ? undefined
         : yield* metadata(`${issuer.origin}${issuerPath}/.well-known/openid-configuration`));
     const value = discoveryFrom(issuer.toString(), protectedResource, authServer);
-    discovered.set(url, { at: now, value });
+    if (
+      publicOnly &&
+      value &&
+      (!publicMcpDestination(value.authorizationEndpoint) ||
+        !publicMcpDestination(value.tokenEndpoint) ||
+        (value.registrationEndpoint && !publicMcpDestination(value.registrationEndpoint)))
+    )
+      return null;
+    discovered.set(key, { at: now, value });
     return value;
   });
 
@@ -497,14 +518,18 @@ const make = Effect.gen(function* () {
     return { clientId, issuedClientSecret: stringOf(response.body?.client_secret) };
   });
 
-  const start = Effect.fn("McpClientOAuth.start")(function* (server: ResolvedMcpServer) {
+  const start = Effect.fn("McpClientOAuth.start")(function* (
+    server: ResolvedMcpServer,
+    options?: { readonly publicOnly: boolean },
+  ) {
     const key = yield* keyOf(server);
     const signOutsAtStart = signOuts.get(key) ?? 0;
     const url = urlOf(server);
     if (url === undefined) {
       return yield* fail(server, `${server.name} runs locally; it has no sign-in.`);
     }
-    const discovery = yield* discover(url);
+    if (options?.publicOnly && !publicMcpDestination(url)) return yield* refuseTrust(server);
+    const discovery = yield* discover(url, options?.publicOnly);
     if (discovery === null) {
       return yield* fail(server, `${server.name} doesn't offer an OAuth sign-in.`);
     }

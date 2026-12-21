@@ -2,8 +2,10 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  AuthProvidersManageScope,
   isHostManagedBotConnection,
   parseGoogleBotConnection,
+  parseBotPresetServer,
   type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionPreview,
@@ -57,6 +59,7 @@ import {
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
+import { BotPresetApps } from "./BotPresetApps";
 import { BotConnectionsStatus } from "./BotConnectionsStatus";
 import { useConnectionResource } from "./BotConnectionsResource";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
@@ -68,6 +71,7 @@ type ConnectionPages = {
   Server: { server: string };
   GoogleSetup: { service?: "gmail" | "calendar" } | undefined;
   ApiSetup: undefined;
+  PresetApps: { query: string } | undefined;
 };
 type McpProviderInfo = ReturnType<typeof botMcpProviderInfo>;
 const Stack = createV5StackNavigator<ConnectionPages>();
@@ -140,6 +144,7 @@ function ConnectionStack({
   const navigation = useMatterNavigation();
   const { environmentId, bot, machineLabel } = entry;
   const config = useEnvironmentServerConfig(environmentId);
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const driver =
     config?.providers.find((entry) => entry.instanceId === bot.providerInstanceId)?.driver ??
     config?.settings?.providerInstances[bot.providerInstanceId]?.driver;
@@ -237,6 +242,16 @@ function ConnectionStack({
                         : undefined
                   }
                 >
+                  {manage && state.presetInstall ? (
+                    <MRow
+                      title={gt`1-Click Apps`}
+                      icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        stack.push("PresetApps");
+                      }}
+                    />
+                  ) : null}
                   <MRow
                     title={gt`Connect Google`}
                     subtitle={
@@ -340,7 +355,7 @@ function ConnectionStack({
                   server={route.params.server}
                   name={bot.name}
                   paused={!bot.enabled}
-                  operate={operate}
+                  operate={operate && (manage || !parseBotPresetServer(route.params.server))}
                   busy={mcp.busy}
                   change={(action) => change(route.params.server, action)}
                   reconnect={
@@ -353,10 +368,34 @@ function ConnectionStack({
                             });
                           } else if (info.kind === "api") {
                             stack.push("ApiSetup");
+                          } else {
+                            stack.push("PresetApps", {
+                              query: parseBotPresetServer(route.params.server)?.id ?? "",
+                            });
                           }
                         }
                       : undefined
                   }
+                />
+              ) : (
+                unavailable
+              )}
+            </MGroupedScreen>
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="PresetApps" options={pageOptions(gt`1-Click Apps`)}>
+          {({ route, navigation: stack }) => (
+            <MGroupedScreen keyboard>
+              {state && operate && manage && bot.enabled ? (
+                <BotPresetApps
+                  initialQuery={route.params?.query ?? ""}
+                  owner={owner}
+                  connections={state.connections}
+                  disabled={mcp.busy}
+                  onConnected={() => {
+                    mcp.reload();
+                    stack.goBack();
+                  }}
                 />
               ) : (
                 unavailable
@@ -567,6 +606,7 @@ function ServerList({
 }
 
 function listingFailure(gt: ReturnType<typeof useGT>, connection: MatterBotConnection) {
+  if (parseBotPresetServer(connection.server) && connection.listError) return connection.listError;
   switch (connection.listErrorKind) {
     case "sign_in": {
       const { kind } = describeBotConnection(connection.server);
@@ -619,7 +659,7 @@ function ServerDetail({
     result: "checking" | boolean;
   } | null>(null);
   const info = describeBotConnection(server);
-  const hostManaged = info.kind !== "mcp";
+  const hostManaged = isHostManagedBotConnection(server);
   const connection = state.connections.find((item) => item.server === server);
   const enabled = state.servers.find((item) => item.name === server)?.enabled;
   const health = check && check.connection === connection ? check.result : null;
@@ -760,10 +800,16 @@ function ServerDetail({
             onPress={() => void checkHealth()}
           />
         ) : null}
-        {reconnect && operate && !paused ? (
+        {reconnect && operate && !paused && (info.kind !== "mcp" || connection?.listError) ? (
           <MRow
             action
-            title={info.kind === "google" ? gt`Reconnect Google` : gt`Reinstall API Connector`}
+            title={
+              info.kind === "mcp"
+                ? gt`1-Click Apps`
+                : info.kind === "google"
+                  ? gt`Reconnect Google`
+                  : gt`Reinstall API Connector`
+            }
             disabled={busy}
             accessory="chevron"
             onPress={reconnect}

@@ -2,11 +2,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
+  AuthProvidersManageScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   MATTER_BOT_PER_TOOL_DRIVERS,
   PROVIDER_DISPLAY_NAMES,
   isHostManagedBotConnection,
+  parseBotPresetServer,
   type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionSaved,
@@ -244,6 +246,8 @@ export function HostConnections({
   const [offRules, setOffRules] = useState<ReadonlyMap<string, number>>(new Map());
   const addButton = useRef<HTMLButtonElement>(null);
   const state = loaded.data;
+  const manage = useEnvironmentScope(host.environmentId, AuthProvidersManageScope);
+  const presets = manage && state?.presetInstall === true;
   const provider = botMcpProviderInfo(driver, messages, state);
   const connections =
     local !== null && local.base === state ? local.connections : [...(state?.connections ?? [])];
@@ -370,6 +374,7 @@ export function HostConnections({
     if (info.kind === "google")
       setPicker({ kind: "google", googleService: info.googleService ?? "gmail" });
     else if (info.kind === "api") setPicker({ kind: "api" });
+    else if (presets) setPicker({ kind: "apps", server });
   };
   const googleStart = async (grant: MatterBotGoogleGrant) => {
     const { url } = await matterBotConnectionsApi.googleStart(config, bot.id, grant);
@@ -506,6 +511,7 @@ export function HostConnections({
   const empty = state !== null && connections.length === 0 && adding.length === 0;
   const addButtonFor = (label: string, variant: "outline" | "default") => (
     <ConnectionPicker
+      presetConfig={presets ? config : null}
       label={label}
       variant={variant}
       buttonRef={addButton}
@@ -521,7 +527,7 @@ export function HostConnections({
       onReload={() => setReloads((count) => count + 1)}
       host={host}
       setup={setup}
-      onOpenChange={(next) => setPicker(next ? { kind: "mcp" } : null)}
+      onOpenChange={(next) => setPicker(next ? { kind: presets ? "apps" : "mcp" } : null)}
       servers={servers}
       connections={connections}
       provider={provider}
@@ -610,7 +616,7 @@ export function HostConnections({
           setup={setup}
           reviewing={review?.server === connection.server}
           host={host}
-          writable={writable}
+          writable={writable && (!parseBotPresetServer(connection.server) || manage)}
           connection={connection}
           server={servers.find((server) => server.name === connection.server)}
           savedOnly={provider.savedOnly}
@@ -631,7 +637,10 @@ export function HostConnections({
           onRefresh={canEdit && bot.enabled ? () => void refresh(connection.server) : undefined}
           onHealth={canEdit && bot.enabled ? () => void checkHealth(connection) : undefined}
           onReconnect={
-            canEdit && bot.enabled && isHostManagedBotConnection(connection.server)
+            canEdit &&
+            bot.enabled &&
+            isHostManagedBotConnection(connection.server) &&
+            (!parseBotPresetServer(connection.server) || connection.listError !== null)
               ? () => reconnect(connection.server)
               : undefined
           }
@@ -826,6 +835,7 @@ function ConnectionRow({
   }
   const listFix = ((): Fix | null => {
     if (connection.listError === null) return null;
+    if (parseBotPresetServer(title)) return { text: connection.listError, retry: true };
     if (hostManaged) {
       return {
         text:

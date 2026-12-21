@@ -1,4 +1,14 @@
-import type { MatterBotConnectionServer, MatterBotConnectionTool } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { parseGoogleCallbackInput } from "@t3tools/shared/matterBotConnections";
+import {
+  MatterBotPresetResult,
+  parseGoogleBotConnection,
+  type MatterBotConnection,
+  type MatterBotMcpPreset,
+  type MatterBotPresetInstall,
+  type MatterBotConnectionServer,
+  type MatterBotConnectionTool,
+} from "@t3tools/contracts";
 
 type SearchTool = Pick<MatterBotConnectionTool, "name" | "title">;
 export type BotAppMatch =
@@ -83,4 +93,67 @@ export function botAppMatcher(query: string) {
       .toLowerCase();
     return rawMatch(text) ? { kind: "text" } : null;
   };
+}
+
+export function botPresetConnected(
+  preset: MatterBotMcpPreset,
+  connections: readonly MatterBotConnection[],
+) {
+  return connections.some(({ server, listError }) => {
+    if (listError !== null) return false;
+    if (server === "MCP/" + preset.id) return true;
+    const google = parseGoogleBotConnection(server);
+    return google && preset.id === (google.service === "gmail" ? "gmail" : "google-calendar");
+  });
+}
+
+export type BotPresetStep =
+  | { kind: "token" }
+  | { kind: "authorize"; url: string; google: boolean }
+  | { kind: "connected" }
+  | { kind: "problem"; message: string };
+
+const isPresetResult = Schema.is(MatterBotPresetResult);
+
+export async function connectBotPreset(
+  preset: MatterBotMcpPreset,
+  step: BotPresetStep | null,
+  value: string,
+  api: {
+    install: (input: MatterBotPresetInstall) => Promise<unknown>;
+    googleFinish: (input: { state: string; code: string }) => Promise<unknown>;
+    read: () => Promise<{ connections: readonly MatterBotConnection[] }>;
+  },
+): Promise<BotPresetStep> {
+  const text = value.trim();
+  if (preset.auth === "bearer" && !text) return { kind: "token" };
+  const google = step?.kind === "authorize" && step.google;
+  if (google && !text) {
+    return botPresetConnected(preset, (await api.read()).connections)
+      ? { kind: "connected" }
+      : step;
+  }
+  const callback = google ? parseGoogleCallbackInput(text, step.url) : null;
+  if (google && !callback) throw new Error("Invalid Google sign-in address");
+  const result = callback
+    ? await api.googleFinish(callback)
+    : await api.install({
+        presetId: preset.id,
+        ...(preset.auth === "bearer" ? { token: text } : text ? { callbackUrl: text } : {}),
+      });
+  if (!isPresetResult(result)) throw new Error("Invalid preset response");
+  if ("problem" in result) return { kind: "problem", message: result.problem };
+  if ("authorizationUrl" in result) {
+    const url = new URL(result.authorizationUrl);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      (result.google && url.origin !== "https://accounts.google.com")
+    )
+      throw new Error("Invalid sign-in address");
+    return { kind: "authorize", url: url.href, google: result.google };
+  }
+  if (!botPresetConnected(preset, [result.connection])) throw new Error("Connection not confirmed");
+  return { kind: "connected" };
 }

@@ -97,6 +97,7 @@ export * from "./matterBotGmail.ts";
 export * from "./matterBotCalendar.ts";
 export * from "./matterPhone.ts";
 export * from "./matterBotConnections.ts";
+export * from "./matterBotMcpPresets.ts";
 export * from "./matterBotSlack.ts";
 export * from "./matterBotChannels.ts";
 export * from "./matterAside.ts";

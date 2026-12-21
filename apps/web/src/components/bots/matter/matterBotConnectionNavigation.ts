@@ -13,7 +13,7 @@ export type ConnectionSetup = typeof ConnectionSetup.Type;
 const isConnectionSetup = Schema.is(ConnectionSetup);
 
 const ConnectionIntent = Schema.Struct({
-  kind: Schema.Literals(["mcp", "google", "api"]),
+  kind: Schema.Literals(["apps", "mcp", "google", "api"]),
   googleService: Schema.optionalKey(Schema.Literals(["gmail", "calendar"])),
   server: Schema.optionalKey(Schema.String),
 });

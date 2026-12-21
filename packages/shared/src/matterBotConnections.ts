@@ -4,6 +4,7 @@ import {
   isApiBotConnection,
   isGoogleBotConnection,
   parseApiBotConnection,
+  parseBotPresetServer,
   parseGoogleBotConnection,
   type MatterBotApiInstall,
   type MatterBotGoogleCallback,
@@ -28,7 +29,7 @@ export function botConnectionKind(server: string): BotConnectionKind {
 }
 
 export function isValidBotConnectionServer(server: string): boolean {
-  if (isMcpServerName(server)) return true;
+  if (isMcpServerName(server) || parseBotPresetServer(server)) return true;
   if (isGoogleBotConnection(server)) return parseGoogleBotConnection(server) !== null;
   if (isApiBotConnection(server)) return parseApiBotConnection(server) !== null;
   return false;
@@ -63,7 +64,7 @@ export function describeBotConnection(server: string): {
   }
   return {
     kind: "mcp",
-    label: server,
+    label: parseBotPresetServer(server)?.name ?? server,
     detail: null,
     googleService: null,
   };

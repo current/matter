@@ -1,4 +1,4 @@
-import { MatterBotApiInstall } from "@t3tools/contracts";
+import { MatterBotApiInstall, parseBotPresetServer } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { vault } from "./connectorVault.ts";
 import { apiPrefix, callApi } from "./httpApiConnector.ts";
@@ -6,9 +6,11 @@ import type { MatterBot } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
+import { ServerSecretStore } from "../../../auth/ServerSecretStore.ts";
 import { ServerSettingsService } from "../../../serverSettings.ts";
 import { McpClientOAuth } from "../../../mcp/McpClientOAuth.ts";
 import { parseCredentialDestination } from "../../../mcp/mcpUpstreamDestination.ts";
+import { presetTransport } from "../connections/presetServer.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
 import { ConnectorFailure, isConnectorFailure } from "./connectorFailure.ts";
 import {
@@ -33,6 +35,7 @@ export const makeRegistry = Effect.gen(function* () {
   const settings = yield* ServerSettingsService;
   const oauth = yield* McpClientOAuth;
   const secrets = yield* vault;
+  const secretStore = yield* ServerSecretStore;
   const google = yield* GoogleConnector;
   const environment = yield* Effect.context<Effect.Services<ReturnType<typeof resolveTransport>>>();
   return Effect.fn("BotConnectorRegistry.discover")(function* (bot: MatterBot) {
@@ -44,6 +47,7 @@ export const makeRegistry = Effect.gen(function* () {
         g.listError !== null ||
         (!g.server.startsWith(googlePrefix) &&
           !g.server.startsWith(apiPrefix) &&
+          !parseBotPresetServer(g.server) &&
           !servers[g.server]?.enabled)
       )
         return [];
@@ -91,15 +95,23 @@ export const makeRegistry = Effect.gen(function* () {
           catch: callFailure,
         });
       }
+      const preset = parseBotPresetServer(server);
       const config = servers[server];
-      if (!config?.enabled) return yield* unavailable();
-      let transport = yield* resolveTransport({ name: server, transport: config.transport }).pipe(
-        Effect.provide(environment),
-        Effect.mapError(
-          (cause) => new ConnectorFailure({ cause, message: cause.message, uncertain: false }),
-        ),
-      );
+      if (!preset && !config?.enabled) return yield* unavailable();
+      let transport = preset
+        ? yield* presetTransport(bot.id, preset, servers).pipe(
+            Effect.provideService(McpClientOAuth, oauth),
+            Effect.provideService(ServerSecretStore, secretStore),
+            Effect.mapError(callFailure),
+          )
+        : yield* resolveTransport({ name: server, transport: config!.transport }).pipe(
+            Effect.provide(environment),
+            Effect.mapError(
+              (cause) => new ConnectorFailure({ cause, message: cause.message, uncertain: false }),
+            ),
+          );
       if (
+        !preset &&
         transport.type === "http" &&
         initial.mcpGatewayEnabled &&
         parseCredentialDestination(transport.url)

@@ -89,7 +89,7 @@ export function isApiBotConnection(server: string): boolean {
 }
 
 export function isHostManagedBotConnection(server: string): boolean {
-  return isGoogleBotConnection(server) || isApiBotConnection(server);
+  return isGoogleBotConnection(server) || isApiBotConnection(server) || server.startsWith("MCP/");
 }
 
 export function parseGoogleBotConnection(server: string): {
@@ -116,6 +116,7 @@ export function parseApiBotConnection(
 }
 
 export const MatterBotConnectionsState = Schema.Struct({
+  presetInstall: Schema.optionalKey(Schema.Boolean),
   googleConfigured: Schema.optionalKey(Schema.Boolean),
   hostManagedConnectors: Schema.optionalKey(Schema.Boolean),
   connections: Schema.Array(MatterBotConnection),

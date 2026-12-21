@@ -470,6 +470,188 @@ describe("MatterBotConnections", () => {
       ),
   );
 
+  it.effect("grants only catalog endpoints to the requesting bot after discovery and OAuth", () =>
+    Effect.gen(function* () {
+      const store = yield* ServerSecretStore;
+      const connections = yield* Connections.MatterBotConnections;
+      const addons = yield* Addons.make;
+      yield* addons.setEnabled({ id: "matter-bots", enabled: true });
+      const settled: string[] = [];
+      let manage = false;
+      const oauth = yield* McpClientOAuth.McpClientOAuth;
+      const { handler, dispose } = HttpRouter.toWebHandler(
+        routes.pipe(
+          Layer.provideMerge([
+            Layer.succeed(ServerSecretStore, store),
+            Layer.mock(GoogleConnector)({ configured: false, owner: () => undefined }),
+            Layer.succeed(Connections.MatterBotConnections, connections),
+            Layer.succeed(MatterBotStore, yield* MatterBotStore),
+            Layer.mock(MatterBotCardService)({
+              settleConnect: (_bot, server) =>
+                Effect.sync(() => {
+                  settled.push(server);
+                }),
+            }),
+            Layer.succeed(Addons.AddonConfigService, addons),
+            Layer.succeed(
+              ServerSettings.ServerSettingsService,
+              yield* ServerSettings.ServerSettingsService,
+            ),
+            Layer.succeed(McpClientOAuth.McpClientOAuth, oauth),
+            Layer.mock(ProviderSessionManagerV2)({ isLive: () => Effect.succeed(false) }),
+            Layer.mock(EnvironmentAuth)({
+              authenticateHttpRequest: () =>
+                Effect.succeed({
+                  sessionId: AuthSessionId.make("test"),
+                  subject: "test",
+                  method: "bearer-access-token" as const,
+                  scopes: [
+                    "orchestration:operate",
+                    "settings:write",
+                    ...(manage ? ["providers:manage" as const] : []),
+                  ],
+                }),
+            }),
+          ]),
+        ),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(dispose));
+      const request = (body: unknown, botId = BOT, path = "preset/install", method = "POST") =>
+        Effect.promise(() =>
+          handler(
+            new Request(
+              "http://host.example/api/mattr/native-bots/" + botId + "/connections/" + path,
+              {
+                method,
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(body),
+              },
+            ),
+          ),
+        );
+      using fetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValue(new Error("Unexpected endpoint"));
+      const listTools = () =>
+        fetch
+          .mockResolvedValueOnce(Response.json({ id: 1, result: {} }))
+          .mockResolvedValueOnce(new Response(null, { status: 202 }))
+          .mockResolvedValueOnce(
+            Response.json({
+              id: 2,
+              result: {
+                tools: [{ name: "read", annotations: { readOnlyHint: true } }, { name: "write" }],
+              },
+            }),
+          );
+      const open = { presetId: "context7" };
+      assert.equal((yield* request(open)).status, 403);
+      manage = true;
+      assert.equal((yield* request({ ...open, url: "https://localhost/" })).status, 400);
+      assert.equal((yield* request({ presetId: "https://localhost/" })).status, 400);
+      assert.equal((yield* request({ ...open, token: "secret" })).status, 400);
+      assert.equal(fetch.mock.calls.length, 0);
+      listTools();
+      assert.equal((yield* request(open)).status, 201);
+      assert.deepEqual(settled, ["context7"]);
+      for (const [url, init] of fetch.mock.calls) {
+        assert.equal(url, "https://mcp.context7.com/mcp");
+        assert.equal(init?.redirect, "error");
+        assert.isFalse(new Headers(init?.headers).has("authorization"));
+      }
+      const [grant] = yield* connections.list(BOT);
+      assert.deepEqual(
+        grant?.tools.map((t) => t.mode),
+        ["allow", "ask"],
+      );
+      assert.equal(grant?.server, "MCP/context7");
+      const linear = { presetId: "linear" };
+      fetch
+        .mockResolvedValueOnce(
+          Response.json({
+            resource: "https://mcp.linear.app/mcp",
+            authorization_servers: ["https://mcp.linear.app"],
+          }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            issuer: "https://mcp.linear.app",
+            authorization_endpoint: "https://mcp.linear.app/authorize",
+            token_endpoint: "https://mcp.linear.app/token",
+            registration_endpoint: "https://mcp.linear.app/register",
+          }),
+        )
+        .mockResolvedValueOnce(Response.json({ client_id: "dynamic" }));
+      const start = yield* request(linear);
+      const result = yield* Effect.promise(
+        () => start.json() as Promise<{ authorizationUrl: string }>,
+      );
+      assert.match(result.authorizationUrl, /^https:\/\/mcp\.linear\.app\//);
+      assert.deepEqual(settled, ["context7"]);
+      const url = new URL(result.authorizationUrl);
+      const redirect = url.searchParams.get("redirect_uri");
+      const callbackUrl = redirect + "?code=test&state=" + url.searchParams.get("state");
+      yield* request({ ...linear, callbackUrl }, "other");
+      assert.deepEqual(yield* connections.list("other"), []);
+      assert.equal(fetch.mock.calls.length, 6);
+      fetch.mockResolvedValueOnce(Response.json({ access_token: "test-token", expires_in: 3600 }));
+      listTools();
+      const finish = yield* request({ ...linear, callbackUrl });
+      assert.equal(finish.status, 201);
+      assert.notInclude(yield* Effect.promise(() => finish.text()), "test-token");
+      assert.deepEqual(settled, ["context7", "linear"]);
+      assert.equal(
+        new Headers(fetch.mock.calls.at(-1)?.[1]?.headers).get("authorization"),
+        "Bearer test-token",
+      );
+      const target = {
+        name: "bot/" + BOT + "/linear",
+        transport: { type: "http", url: "https://mcp.linear.app/mcp", headers: [] },
+      } as const;
+      assert.isTrue(yield* oauth.holdsToken(target));
+      assert.equal((yield* request({}, BOT, "MCP%2Flinear", "DELETE")).status, 200);
+      assert.isFalse(yield* oauth.holdsToken(target));
+      fetch.mockResolvedValueOnce(
+        Response.json({
+          resource: "https://mcp.notion.com/mcp",
+          authorization_servers: ["https://127.0.0.1"],
+        }),
+      );
+      const count = fetch.mock.calls.length;
+      yield* request({ presetId: "notion" });
+      assert.equal(fetch.mock.calls.length, count + 1);
+      listTools();
+      const github = yield* request({ presetId: "github", token: "private-token" });
+      assert.equal(github.status, 201);
+      assert.notInclude(yield* Effect.promise(() => github.text()), "private-token");
+      assert.equal(
+        new Headers(fetch.mock.calls.at(-1)?.[1]?.headers).get("authorization"),
+        "Bearer private-token",
+      );
+      listTools();
+      assert.equal((yield* request({}, BOT, "MCP%2Fgithub/refresh")).status, 200);
+      assert.equal(
+        new Headers(fetch.mock.calls.at(-1)?.[1]?.headers).get("authorization"),
+        "Bearer private-token",
+      );
+      assert.equal((yield* request({}, BOT, "MCP%2Fgithub", "DELETE")).status, 200);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          memory,
+          ServerSettings.layerTest(),
+          McpClientOAuth.layer.pipe(Layer.provideMerge(secretsLayer)),
+        ).pipe(
+          Layer.provideMerge(ServerConfig.layerTest(".", { prefix: "preset-test-" })),
+          Layer.provideMerge(NodeCrypto.layer),
+          Layer.provideMerge(FetchHttpClient.layer),
+          Layer.provideMerge(NodeServices.layer),
+        ),
+      ),
+      Effect.provideService(HostProcess.Environment, {}),
+    ),
+  );
   it.effect("keeps Main's pending grant when a worker opens with the server switched off", () =>
     Effect.gen(function* () {
       const connections = yield* Connections.MatterBotConnections;
