@@ -21,7 +21,7 @@ interface Face {
   isEmphasized: boolean;
   spinSignal: number;
   celebrateSignal: number;
-  poke: Poke;
+  poke: Poke | undefined;
 }
 
 const RESTING_STATES: ReadonlySet<MatterBotAvatarState> = new Set(["idle", "sleeping"]);
@@ -37,6 +37,8 @@ export function registerAvatar(
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   const row =
     host.closest<HTMLElement>("[data-matter-bot-row], [data-matter-bot-card], button, a") ?? host;
+  const header = row.matches("[data-matter-bot-header]");
+  let nextPoke: Poke = "spin";
   let face = initial;
   let visible = false;
   let hovered = row.matches(":hover");
@@ -57,7 +59,7 @@ export function registerAvatar(
     body: shapeToBody(matterBotAvatarShapeKey(face.shape)),
     appearance: makeAppearance(face.ink),
     isPlaying: false,
-    isStatic: face.still || media.matches,
+    isStatic: header || face.still || media.matches,
     isEmphasized: face.isEmphasized,
     isVisible: false,
     maxFrameRate: 30,
@@ -65,7 +67,7 @@ export function registerAvatar(
   const detach = mark.attach({ host, canvas });
   const events = new AbortController();
   const { signal } = events;
-  const active = () => visible && !document.hidden && !media.matches && !face.still;
+  const active = () => visible && !document.hidden && !media.matches && !face.still && !header;
 
   function followPointer() {
     gazeFrame = 0;
@@ -89,9 +91,10 @@ export function registerAvatar(
     const isActive = active();
     host.dataset.state = state;
     host.toggleAttribute("data-paused", !isActive);
+    if (!isActive) delete host.dataset.poke;
     mark.setVisible(visible && !document.hidden);
     mark.update({
-      isStatic: face.still || media.matches,
+      isStatic: header || face.still || media.matches,
       state,
       isPlaying: isActive && !RESTING_STATES.has(state),
     });
@@ -137,7 +140,11 @@ export function registerAvatar(
     "click",
     () => {
       if (!active()) return;
-      mark.poke(face.poke);
+      if (face.poke) mark.poke(face.poke);
+      else {
+        host.dataset.poke = nextPoke;
+        nextPoke = nextPoke === "spin" ? "bounce" : nextPoke === "bounce" ? "nod" : "spin";
+      }
       if (state === "idle") mark.blink();
     },
     { signal },

@@ -7292,8 +7292,8 @@
   "c9945e4d68f41092": "Writing",
   "dd8701278b64f773": "Catching up",
   "53bc526180b3d159": "Getting ready",
-  "9e58e090011dd036": "Working",
-  "d85c269697084648": "Thinking",
+  "8d1b980fb4314aeb": "Working on it",
+  "df33cce8e6d2a99b": "Thinking it through",
   "3f0916d8b927f5ff": ["Open checks: ", ["summary"]],
   "3f0c7f8cc3ca942a": ["Could not disconnect ", ["email"]],
   "3f12179765fd9b1a": "The old link will stop working.",
@@ -9094,6 +9094,7 @@
   "4db91e06263028d3": "Edit when clause for new keybinding",
   "4dc2c494aedc18c1": ["Delete mode ", ["name"]],
   "4dc2eb1065b3038b": ["Couldn't send: ", ["reason"]],
+  "064608a1657f5924": "Denied",
   "4dc86e84bb5ece63": "The people could not be read",
   "4dd1e2dd1d52ded5": "Update environment preferences",
   "4dd4656ecbf1e048": "Set up",
@@ -17486,11 +17487,7 @@
   "9664d6196205ab00": "expose backend remote pairing local machine interfaces host restart",
   "9665db9756ab802e": ["Expires ", ["date"]],
   "ab95754868c76804": "Never expires",
-  "9496d12542d4a3e4": [
-    "Anyone with the link can view version ",
-    ["version"],
-    ". Later edits stay private."
-  ],
+  "e4c171adeb140d77": "Anyone with the link can view this artifact and future edits until the link expires or you revoke it.",
   "24fe24ec261e98ca": "Readers see the source code. The app won’t run.",
   "e3d2dd045b3c88f2": "Expires",
   "1b6bc73683c05e54": "24h",
@@ -27131,7 +27128,6 @@
     ["name"],
     "' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images."
   ],
-  "e70045eb66b83558": "Include future edits",
   "e703f99aeb51e6e3": [
     "The provider is calling that number. Key in ",
     {
@@ -29459,6 +29455,7 @@
   "f9edfd8c34bd0c48": [["size"], " B"],
   "f9f3f5a213e56730": "Never",
   "549546b190d90072": "The old link will stop working.",
+  "bae097ab58a87224": "Update link",
   "f9f538bd9cc68303": "Choose what sidebar thread cards show, and where.",
   "fa05411c1475083e": "The copy had too many layers; the rest were left out",
   "fa06965dfd9ea0d0": "Sign in with OpenRouter",

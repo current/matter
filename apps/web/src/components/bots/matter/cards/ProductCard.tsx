@@ -1,5 +1,6 @@
 import type { MatterBotProduct } from "@t3tools/contracts";
 import { formatPrice } from "@t3tools/client-runtime/matter/bot-cards";
+import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ShoppingBagIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -38,10 +39,16 @@ function Price({ item }: { readonly item: MatterBotProduct }) {
 
 function Meta({ item }: { readonly item: MatterBotProduct }) {
   const store = storeOf(item);
+  const favicon = faviconUrlForOrigin(item.url);
   if (!store && item.rating === undefined) return null;
   return (
     <span data-mbc-row-meta="">
-      {store ? <span dir="auto">{store}</span> : null}
+      {store ? (
+        <span data-mbc-store="" dir="auto">
+          {favicon ? <RemoteImage src={favicon} ratio="1" /> : null}
+          {store}
+        </span>
+      ) : null}
       {item.rating !== undefined ? (
         <Rating
           value={item.rating}
@@ -139,8 +146,8 @@ export function ProductCard({ card, actions, busy, act }: BotCardViewProps<"prod
   return (
     <>
       <div data-mbc-body="">
-        {layout === "carousel" ? (
-          <div data-mbc-carousel-wrap="">
+        {layout === "carousel" || (!layout && items.length > 1) ? (
+          <div data-mbc-carousel-wrap="" data-more={!carousel.edges.end || undefined}>
             <ul
               data-mbc-carousel=""
               aria-label={gt`Products`}

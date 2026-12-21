@@ -7409,8 +7409,8 @@
   "c9945e4d68f41092": "Rédaction",
   "dd8701278b64f773": "Mise à jour du contexte",
   "53bc526180b3d159": "Préparation",
-  "9e58e090011dd036": "En cours",
-  "d85c269697084648": "Réflexion",
+  "8d1b980fb4314aeb": "Je m’en occupe",
+  "df33cce8e6d2a99b": "Je réfléchis",
   "3f0916d8b927f5ff": ["Ouvrir les checks : ", ["summary"]],
   "3f0c7f8cc3ca942a": ["Impossible de déconnecter ", ["email"]],
   "3f12179765fd9b1a": "L’ancien lien cessera de fonctionner.",
@@ -9250,6 +9250,7 @@
   "4db91e06263028d3": "Modifier la clause when du nouveau raccourci clavier",
   "4dc2c494aedc18c1": ["Supprimer le mode ", ["name"]],
   "4dc2eb1065b3038b": ["Échec de l’envoi : ", ["reason"]],
+  "064608a1657f5924": "Refusé",
   "4dc86e84bb5ece63": "Les personnes n’ont pas pu être lues",
   "4dd1e2dd1d52ded5": "Mettre à jour les préférences de l’environnement",
   "4dd4656ecbf1e048": "Configurer",
@@ -17827,11 +17828,7 @@
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "9665db9756ab802e": ["Expire le ", ["date"]],
   "ab95754868c76804": "N’expire jamais",
-  "9496d12542d4a3e4": [
-    "Toute personne disposant du lien peut voir la version ",
-    ["version"],
-    ". Les modifications ultérieures restent privées."
-  ],
+  "e4c171adeb140d77": "Toute personne disposant du lien peut voir cet artefact et ses modifications futures jusqu’à ce que le lien expire ou que vous le révoquiez.",
   "24fe24ec261e98ca": "Les lecteurs voient le code source. L’application ne s’exécute pas.",
   "e3d2dd045b3c88f2": "Expiration",
   "1b6bc73683c05e54": "24 h",
@@ -27655,7 +27652,6 @@
     ["name"],
     "' n’est pas un type d’image pris en charge. Joignez des images GIF, HEIC, HEIF, JPEG, PNG ou WebP."
   ],
-  "e70045eb66b83558": "Inclure les modifications futures",
   "e703f99aeb51e6e3": [
     "Le fournisseur appelle ce numéro. Saisissez ",
     {
@@ -30043,6 +30039,7 @@
   "f9edfd8c34bd0c48": [["size"], " o"],
   "f9f3f5a213e56730": "Jamais",
   "549546b190d90072": "L’ancien lien cessera de fonctionner.",
+  "bae097ab58a87224": "Mettre à jour le lien",
   "f9f538bd9cc68303": "Choisissez ce qu’affichent les cartes de fil de la barre latérale, et où.",
   "fa05411c1475083e": "La copie comportait trop de calques. Les calques excédentaires ont été ignorés.",
   "fa06965dfd9ea0d0": "Se connecter avec OpenRouter",

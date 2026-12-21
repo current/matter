@@ -7396,8 +7396,8 @@
   "c9945e4d68f41092": "Escribiendo",
   "dd8701278b64f773": "Poniéndose al día",
   "53bc526180b3d159": "Preparándose",
-  "9e58e090011dd036": "Trabajando",
-  "d85c269697084648": "Pensando",
+  "8d1b980fb4314aeb": "En ello",
+  "df33cce8e6d2a99b": "Pensándolo bien",
   "3f0916d8b927f5ff": ["Abrir comprobaciones: ", ["summary"]],
   "3f0c7f8cc3ca942a": ["No se pudo desconectar ", ["email"]],
   "3f12179765fd9b1a": "El enlace anterior dejará de funcionar.",
@@ -9225,6 +9225,7 @@
   "4db91e06263028d3": "Editar la cláusula when del nuevo atajo de teclado",
   "4dc2c494aedc18c1": ["Eliminar modo ", ["name"]],
   "4dc2eb1065b3038b": ["No se pudo enviar: ", ["reason"]],
+  "064608a1657f5924": "Denegado",
   "4dc86e84bb5ece63": "No se pudieron leer las personas",
   "4dd1e2dd1d52ded5": "Actualizar las preferencias del entorno",
   "4dd4656ecbf1e048": "Configurar",
@@ -17775,11 +17776,7 @@
   "9664d6196205ab00": "exponer backend remoto emparejamiento máquina local interfaces host reiniciar",
   "9665db9756ab802e": ["Caduca el ", ["date"]],
   "ab95754868c76804": "No caduca",
-  "9496d12542d4a3e4": [
-    "Cualquiera con el enlace puede ver la versión ",
-    ["version"],
-    ". Las ediciones posteriores serán privadas."
-  ],
+  "e4c171adeb140d77": "Cualquier persona con el enlace puede ver este artefacto y los cambios futuros hasta que el enlace caduque o lo revoques.",
   "24fe24ec261e98ca": "Los lectores verán el código fuente. La aplicación no se ejecutará.",
   "e3d2dd045b3c88f2": "Caduca",
   "1b6bc73683c05e54": "24 h",
@@ -27562,7 +27559,6 @@
     ["name"],
     "' no es un tipo de imagen compatible. Adjunta imágenes GIF, HEIC, HEIF, JPEG, PNG o WebP."
   ],
-  "e70045eb66b83558": "Incluir cambios futuros",
   "e703f99aeb51e6e3": [
     "El proveedor está llamando a ese número. Marca ",
     {
@@ -29940,6 +29936,7 @@
   "f9edfd8c34bd0c48": [["size"], " B"],
   "f9f3f5a213e56730": "Nunca",
   "549546b190d90072": "El enlace anterior dejará de funcionar.",
+  "bae097ab58a87224": "Actualizar enlace",
   "f9f538bd9cc68303": "Elige qué muestran las tarjetas de hilos de la barra lateral y dónde.",
   "fa05411c1475083e": "La copia tenía demasiadas capas. Se omitieron las restantes.",
   "fa06965dfd9ea0d0": "Iniciar sesión con OpenRouter",

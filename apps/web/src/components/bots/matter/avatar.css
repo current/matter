@@ -25,25 +25,22 @@
 [data-matter-bot-avatar] i:nth-of-type(2) {
   right: 12%;
   top: 8%;
-  animation-delay: -800ms;
 }
 [data-matter-bot-avatar] i:nth-of-type(3) {
-  right: 0;
   top: -4%;
-  animation-delay: -1600ms;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-matter-bot-avatar][data-state="failed"]:not([data-paused]) {
     animation: bot-error 2400ms;
   }
-  [data-matter-bot-avatar][data-state="sleeping"]:not([data-paused]) > span {
-    animation: bot-sleep 2400ms steps(20) infinite;
+  [data-matter-bot-avatar][data-poke="spin"] > span {
+    animation: mbc-spin 900ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  [data-matter-bot-avatar]:not([data-paused]) i {
-    animation-name: bot-z;
-    animation-duration: 2400ms;
-    animation-timing-function: steps(24);
-    animation-iteration-count: infinite;
+  [data-matter-bot-avatar][data-poke="bounce"] > span {
+    animation: mbc-bounce 620ms ease-in-out;
+  }
+  [data-matter-bot-avatar][data-poke="nod"] > span {
+    animation: mbc-nod 500ms ease-in-out;
   }
 }
 @keyframes bot-error {
@@ -66,20 +63,27 @@
     opacity: 1;
   }
 }
-@keyframes bot-sleep {
-  50% {
-    transform: scale(1.04);
+@keyframes mbc-spin {
+  to {
+    transform: rotate(1turn);
   }
 }
-@keyframes bot-z {
-  from {
-    opacity: 0;
+@keyframes mbc-bounce {
+  30% {
+    transform: translateY(-15%);
   }
-  40% {
-    opacity: 1;
+  55% {
+    transform: translateY(3%) scale(1.06, 0.92);
   }
-  to {
-    transform: translateY(-1em);
-    opacity: 0;
+  76% {
+    transform: translateY(-5%);
+  }
+}
+@keyframes mbc-nod {
+  38% {
+    transform: translateY(5%) rotateX(32deg);
+  }
+  74% {
+    transform: translateY(-2%) rotateX(-12deg);
   }
 }

@@ -7331,8 +7331,8 @@
   "c9945e4d68f41092": "Skriver",
   "dd8701278b64f773": "Läser ikapp",
   "53bc526180b3d159": "Gör sig redo",
-  "9e58e090011dd036": "Arbetar",
-  "d85c269697084648": "Tänker",
+  "8d1b980fb4314aeb": "Jobbar på det",
+  "df33cce8e6d2a99b": "Tänker igenom det",
   "3f0916d8b927f5ff": ["Öppna kontroller: ", ["summary"]],
   "3f0c7f8cc3ca942a": ["Kunde inte koppla från ", ["email"]],
   "3f12179765fd9b1a": "Den gamla länken slutar fungera.",
@@ -9148,6 +9148,7 @@
   "4db91e06263028d3": "Redigera when-villkor för nytt kortkommando",
   "4dc2c494aedc18c1": ["Ta bort läget ", ["name"]],
   "4dc2eb1065b3038b": ["Kunde inte skicka: ", ["reason"]],
+  "064608a1657f5924": "Nekad",
   "4dc86e84bb5ece63": "Personerna kunde inte läsas",
   "4dd1e2dd1d52ded5": "Uppdatera miljöinställningar",
   "4dd4656ecbf1e048": "Konfigurera",
@@ -17628,11 +17629,7 @@
   "9664d6196205ab00": "exponera backend fjärr parkoppling lokal dator gränssnitt värd starta om",
   "9665db9756ab802e": ["Går ut ", ["date"]],
   "ab95754868c76804": "Upphör aldrig",
-  "9496d12542d4a3e4": [
-    "Alla med länken kan se version ",
-    ["version"],
-    ". Senare ändringar förblir privata."
-  ],
+  "e4c171adeb140d77": "Alla med länken kan se den här artefakten och framtida ändringar tills länken löper ut eller du återkallar den.",
   "24fe24ec261e98ca": "Läsarna ser källkoden. Appen körs inte.",
   "e3d2dd045b3c88f2": "Upphör",
   "1b6bc73683c05e54": "24 h",
@@ -27360,7 +27357,6 @@
     ["name"],
     "' är inte en bildtyp som stöds. Bifoga GIF-, HEIC-, HEIF-, JPEG-, PNG- eller WebP-bilder."
   ],
-  "e70045eb66b83558": "Ta med framtida ändringar",
   "e703f99aeb51e6e3": [
     "Leverantören ringer numret. Knappa in ",
     {
@@ -29700,6 +29696,7 @@
   "f9edfd8c34bd0c48": [["size"], " B"],
   "f9f3f5a213e56730": "Aldrig",
   "549546b190d90072": "Den gamla länken slutar fungera.",
+  "bae097ab58a87224": "Uppdatera länken",
   "f9f538bd9cc68303": "Välj vad sidofältets trådkort visar och var.",
   "fa05411c1475083e": "Kopian hade för många lager. Resten utelämnades.",
   "fa06965dfd9ea0d0": "Logga in med OpenRouter",

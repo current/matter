@@ -9,6 +9,7 @@ import {
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
+import { CheckIcon, ChevronRightIcon, ClockIcon, XIcon } from "lucide-react";
 import { use, useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../../addons/matterApi";
@@ -193,7 +194,7 @@ export function LiveCard({
   // A notice belongs to the revision it was about; a newer one from the bot replaces it.
   const shownNotice = notice && notice.revision >= card.revision ? notice : null;
   const props = { actions, busy, act, botId, environmentId };
-  return (
+  const frame = (
     <section
       data-matter-bot-card=""
       data-kind={card.kind}
@@ -270,6 +271,37 @@ export function LiveCard({
       ) : null}
       <CardBody card={card} {...props} />
     </section>
+  );
+  if (
+    (card.kind !== "confirm" && card.kind !== "choice") ||
+    (card.state !== "done" && card.state !== "dismissed" && card.state !== "expired")
+  )
+    return frame;
+
+  const { result } = card;
+  const expired = card.state === "expired";
+  const denied = result?.action === "cancel" || card.state === "dismissed";
+  const Icon = expired ? ClockIcon : denied ? XIcon : CheckIcon;
+  let label = status?.label ?? title;
+  if (!expired && card.kind === "confirm") {
+    if (result?.action === "cancel") label = gt({ context: "permission state" })`Denied`;
+    else if (result?.action === "confirm") label = gt({ context: "permission state" })`Allowed`;
+  } else if (card.kind === "choice" && card.state === "done" && result?.action === "submit") {
+    const answers = card.payload.options
+      .filter((option) => result.ids?.includes(option.id))
+      .map((option) => option.label);
+    if (result.other) answers.push(result.other);
+    label = answers.join(", ") || label;
+  }
+  return (
+    <details key={card.revision} data-mbc-settled="">
+      <summary>
+        <Icon aria-hidden />
+        <span dir="auto">{label}</span>
+        <ChevronRightIcon aria-hidden />
+      </summary>
+      {frame}
+    </details>
   );
 }
 

@@ -25,9 +25,15 @@ import { render } from "../../../../../test/render";
 import { MatterAiStatusPhaseCtx } from "../../../../matterAiStatus";
 import type { TimelineEntry } from "../../../../session-logic";
 import { MatterInsetPage } from "../../../MatterInsetPage";
+import { ComposerSurface, composerMainSurfaceClassName } from "../../../chat/ComposerSurface";
+import {
+  MatterComposerAttachButton,
+  MatterDictateIcon,
+} from "../../../chat/MatterComposerParts.matter";
 import { MessagesTimeline } from "../../../chat/MessagesTimeline";
 import { Button } from "../../../ui/button";
 import { SidebarProvider } from "../../../ui/sidebar";
+import { LiveCard } from "../cards/MatterBotCard";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import { MatterBotTalkButton, type MatterBotTalk } from "../MatterBotTalk";
 import { BotChatHeaderLead, BotStageButton } from "./BotChatHeader";
@@ -124,6 +130,20 @@ describe("Matter 1:1 Bot Chat presentation", () => {
         "2026-06-19T14:04:00.000Z",
         RunId.make("run-2"),
       ),
+      makeMessage(
+        "m-3b",
+        "assistant",
+        "One more thing.",
+        "2026-06-19T14:04:08.000Z",
+        RunId.make("run-2b"),
+      ),
+      makeMessage(
+        "m-3c",
+        "assistant",
+        "Your files stay on your Mac.",
+        "2026-06-19T14:04:10.000Z",
+        RunId.make("run-2c"),
+      ),
       makeMessage("m-4", "user", slackPrompt, "2026-06-19T14:47:00.000Z"),
       makeMessage(
         "m-5",
@@ -219,30 +239,35 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(slackRow?.textContent).toContain("Chris");
     expect(slackRow?.textContent).toContain("on Slack · a direct message");
 
-    // Grok-Bot-grade bubble geometry & typography: subtle bottom tail tuck + 15.5px / 22.5px.
     const botBubble = screen.container.querySelector<HTMLElement>(
       '[data-message-role="assistant"] [data-thread-find-text]',
     )!;
+    const group = ["m-3", "m-3b", "m-3c"].map((id) =>
+      screen.container.querySelector<HTMLElement>(
+        `[data-message-id="${id}"] [data-thread-find-text]`,
+      )!,
+    );
+    expect(group.map((element) => getComputedStyle(element).borderRadius)).toEqual([
+      "19px 19px 19px 6px",
+      "6px 19px 19px 6px",
+      "19px",
+    ]);
+    expect(botBubble.offsetHeight).toBe(38);
     const botStyle = getComputedStyle(botBubble);
-    expect(botStyle.borderTopLeftRadius).toBe("20px");
-    expect(botStyle.borderTopRightRadius).toBe("20px");
-    expect(botStyle.borderBottomRightRadius).toBe("20px");
-    expect(botStyle.borderBottomLeftRadius).toBe("6px");
-    expect(botStyle.fontSize).toBe("15.5px");
-    expect(botStyle.lineHeight).toBe("22.5px");
-    expect(botStyle.padding).toBe("9px 14px");
+    expect(botStyle.borderRadius).toBe("19px");
+    expect(botStyle.fontSize).toBe("15px");
+    expect(botStyle.lineHeight).toBe("22px");
+    expect(botStyle.padding).toBe("8px 14px");
 
     const userBubble = screen.container.querySelector<HTMLElement>(
       '[data-message-role="user"]:not(:has([data-matter-channel-delivery])) [data-user-message-bubble]',
     )!;
+    expect(userBubble.offsetHeight).toBe(38);
     const userStyle = getComputedStyle(userBubble);
-    expect(userStyle.borderTopLeftRadius).toBe("20px");
-    expect(userStyle.borderTopRightRadius).toBe("20px");
-    expect(userStyle.borderBottomRightRadius).toBe("6px");
-    expect(userStyle.borderBottomLeftRadius).toBe("20px");
-    expect(userStyle.fontSize).toBe("15.5px");
-    expect(userStyle.lineHeight).toBe("22.5px");
-    expect(userStyle.padding).toBe("9px 14px");
+    expect(userStyle.borderRadius).toBe("19px");
+    expect(userStyle.fontSize).toBe("15px");
+    expect(userStyle.lineHeight).toBe("22px");
+    expect(userStyle.padding).toBe("8px 14px");
   });
 
   it.each(["assistant", "user"])(
@@ -273,7 +298,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
         entries.push(makeMessage("h-4", "user", "Thanks!", "2026-06-19T17:59:45.000Z"));
       const container = document.createElement("div");
       container.style.cssText =
-        "height: 270px; width: 550px; display: flex; flex-direction: column;";
+        "height: 270px; width: 370px; display: flex; flex-direction: column;";
 
       await using screen = await render(
         <div
@@ -359,7 +384,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       const afterFirst = firstBubble.getBoundingClientRect();
       const afterSecond = secondBubble.getBoundingClientRect();
       // Bot actions sit inline to the right of the bubble, vertically centered, with zero layout shift.
-      expect(midAction.left).toBeGreaterThanOrEqual(afterFirst.right + 8);
+      expect(midAction.left).toBeGreaterThanOrEqual(afterFirst.right + 6);
       expect(
         Math.abs((midAction.top + midAction.bottom) / 2 - (afterFirst.top + afterFirst.bottom) / 2),
       ).toBeLessThanOrEqual(4);
@@ -398,12 +423,30 @@ describe("Matter 1:1 Bot Chat presentation", () => {
         .poll(() => [...buttons].every((button) => Number(getComputedStyle(button).opacity) === 1))
         .toBe(true);
       const bubbleRect = lastBubble.getBoundingClientRect();
+      const tray = buttons[0]!.closest<HTMLElement>(
+        "[data-matter-actions-overlay], [data-matter-assistant-meta]",
+      )!;
+      const edge = role === "user" ? bubbleRect.left : bubbleRect.right;
+      const direction = role === "user" ? -1 : 1;
+      for (let pixel = 1; pixel < 6; pixel++) {
+        expect(
+          document.elementFromPoint(
+            edge + direction * pixel,
+            bubbleRect.top + bubbleRect.height / 2,
+          ),
+        ).toBe(tray);
+      }
+      await userEvent.hover(buttons[0]!);
+      expect(getComputedStyle(tray).pointerEvents).toBe("auto");
       for (const button of buttons) {
         const rect = button.getBoundingClientRect();
+        expect(rect.width).toBe(24);
+        expect(rect.height).toBe(24);
+        expect(button.querySelector("svg")?.getBoundingClientRect().width).toBe(14);
         if (role === "user") {
-          expect(rect.right).toBeLessThanOrEqual(bubbleRect.left - 8);
+          expect(rect.right).toBeLessThanOrEqual(bubbleRect.left - 6);
         } else {
-          expect(rect.left).toBeGreaterThanOrEqual(bubbleRect.right + 8);
+          expect(rect.left).toBeGreaterThanOrEqual(bubbleRect.right + 6);
         }
         expect(
           Math.abs((rect.top + rect.bottom) / 2 - (bubbleRect.top + bubbleRect.bottom) / 2),
@@ -524,6 +567,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       .not.toBeNull();
     const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
     const avatar = typingRow.querySelector<HTMLElement>("[data-matter-bot-avatar]")!;
+    expect(typingRow.offsetHeight).toBe(40);
     expect(avatar).not.toBeNull();
     expect(avatar.style.width).toBe("28px");
     expect(avatar.style.height).toBe("28px");
@@ -605,7 +649,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
       .not.toBeNull();
     const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
-    expect(typingRow.textContent).toBe("Thinking");
+    expect(typingRow.textContent).toBe("Thinking it through");
     expect(typingRow.querySelector(".mbc-typing-timer")).toBeNull();
   });
 
@@ -796,7 +840,11 @@ describe("Matter 1:1 Bot Chat presentation", () => {
 
     const identity = page.getByRole("button", { name: /^School/ });
     expect(identity.element().querySelector("[data-matter-bot-topic-trigger]")).toBeNull();
+    expect(identity.element().getBoundingClientRect().height).toBe(40);
     await identity.hover();
+    expect(
+      identity.element().querySelector("[data-matter-bot-avatar]")?.hasAttribute("data-paused"),
+    ).toBe(true);
     await expect.element(identity).toHaveAttribute("aria-expanded", "false");
     await identity.click();
     await expect.element(identity).toHaveAttribute("aria-expanded", "true");
@@ -945,13 +993,34 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             liveFollowEnabled={true}
             onIsAtEndChange={() => {}}
           />
-          <div data-matter-composer="">
-            <div data-chat-composer-footer="">
-              <BotComposerPrimary idle={true}>
-                <button type="submit">Send</button>
-              </BotComposerPrimary>
-            </div>
-          </div>
+          <ComposerSurface.Shell data-matter-composer="">
+            <ComposerSurface.Host>
+              <div data-chat-composer-main-surface="" className={composerMainSurfaceClassName()}>
+                <div data-chat-composer-surface="">
+                  <div data-chat-composer-body="">
+                    <div className="text-placeholder">Message Ha</div>
+                  </div>
+                  <div data-chat-composer-footer="" className="flex items-center">
+                    <div className="me-2 flex items-center">
+                      <MatterComposerAttachButton onOpenPicker={() => {}} />
+                    </div>
+                    <div data-chat-composer-actions="right" className="flex items-center">
+                      <button
+                        type="button"
+                        data-composer-dictate=""
+                        className="flex items-center justify-center"
+                      >
+                        <MatterDictateIcon />
+                      </button>
+                      <BotComposerPrimary idle={true}>
+                        <button type="submit">Send</button>
+                      </BotComposerPrimary>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ComposerSurface.Host>
+          </ComposerSurface.Shell>
         </MatterBotChatPresentationCtx>
       </div>,
       { container, router: false },
@@ -973,8 +1042,100 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     );
     expect(getComputedStyle(userBubble).backgroundColor).toBe("rgb(128, 78, 224)");
     expect(getComputedStyle(userBubble).color).toBe("rgb(255, 255, 255)");
-    expect(getComputedStyle(botBubble).backgroundColor).toBe("rgb(240, 240, 240)");
+    expect(getComputedStyle(botBubble).backgroundColor).toBe("rgba(28, 28, 28, 0.06)");
     expect(getComputedStyle(callButton).backgroundColor).toBe("rgb(128, 78, 224)");
+    const composer = screen.container.querySelector<HTMLElement>('[data-slot="composer-host"]')!;
+    expect(composer.offsetHeight).toBe(44);
+    expect(getComputedStyle(composer).borderRadius).toBe("22px");
+    composer
+      .querySelector("[data-chat-composer-surface]")!
+      .setAttribute("data-bot-expanded", "true");
+    expect(getComputedStyle(composer).borderRadius).toBe("18px");
+    for (const control of composer.querySelectorAll<HTMLElement>(
+      "[data-composer-dictate],[data-matter-composer-attach],[data-matter-bot-call]",
+    )) {
+      expect(control.offsetWidth).toBe(28);
+      expect(control.offsetHeight).toBe(28);
+      expect(control.querySelector("svg")?.getBoundingClientRect().width).toBe(16);
+    }
+
     expect(getComputedStyle(callButton).color).toBe("rgb(255, 255, 255)");
+  });
+
+  it("folds settled choices and confirmations into receipts with expandable details", async () => {
+    const base = {
+      id: "mbc_123456789012",
+      botId: SCHOOL_BOT.id,
+      threadId: THREAD_ID,
+      runId: null,
+      revision: 2,
+      state: "done",
+      title: null,
+      origin: "chat",
+      editedBy: "bot",
+      createdAt: "",
+      updatedAt: "",
+      expiresAt: null,
+    } as const;
+    const props = {
+      config: { baseUrl: "", headers: {} },
+      botId: SCHOOL_BOT.id,
+      environmentId: ENV_ID,
+      canOperate: false,
+    };
+    const question = {
+      ...base,
+      kind: "confirm",
+      payload: {
+        body: "Approve upload?",
+        tone: "default",
+        confirmLabel: "Allow",
+        cancelLabel: "Deny",
+      },
+    } as const;
+    await using screen = await render(
+      <div data-matter-bot-presentation="">
+        <LiveCard
+          {...props}
+          card={{
+            ...base,
+            kind: "choice",
+            payload: {
+              question: "Which day?",
+              multi: true,
+              allowOther: true,
+              options: [
+                { id: "a", label: "Friday" },
+                { id: "b", label: "Saturday" },
+              ],
+            },
+            result: { action: "submit", revision: 2, at: "", ids: ["a"], other: "Sunday" },
+          }}
+        />
+        <LiveCard
+          {...props}
+          card={{ ...question, result: { action: "confirm", revision: 2, at: "" } }}
+        />
+        <LiveCard
+          {...props}
+          card={{
+            ...question,
+            state: "dismissed",
+            result: { action: "cancel", revision: 2, at: "" },
+          }}
+        />
+        <LiveCard {...props} card={{ ...question, state: "expired", result: null }} />
+      </div>,
+    );
+    expect(
+      [...screen.container.querySelectorAll("summary")].map((node) => node.textContent),
+    ).toEqual(["Friday, Sunday", "Allowed", "Denied", "Expired"]);
+    const receipt = screen.getByText("Friday, Sunday");
+    await expect.element(receipt).toBeVisible();
+    await expect.element(screen.getByText("Which day?")).not.toBeVisible();
+    await receipt.click();
+    await expect.element(screen.getByText("Which day?")).toBeVisible();
+    await receipt.click();
+    await expect.element(screen.getByText("Which day?")).not.toBeVisible();
   });
 });

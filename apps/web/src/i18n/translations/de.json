@@ -7389,8 +7389,8 @@
   "c9945e4d68f41092": "Schreibt",
   "dd8701278b64f773": "Holt auf",
   "53bc526180b3d159": "Macht sich bereit",
-  "9e58e090011dd036": "Arbeitet",
-  "d85c269697084648": "Denkt nach",
+  "8d1b980fb4314aeb": "In Arbeit",
+  "df33cce8e6d2a99b": "Ich denke darüber nach",
   "3f0916d8b927f5ff": ["Checks öffnen: ", ["summary"]],
   "3f0c7f8cc3ca942a": [["email"], " konnte nicht getrennt werden"],
   "3f12179765fd9b1a": "Der alte Link funktioniert dann nicht mehr.",
@@ -9219,6 +9219,7 @@
   "4db91e06263028d3": "When-Bedingung für neue Tastenzuweisung bearbeiten",
   "4dc2c494aedc18c1": ["Modus ", ["name"], " löschen"],
   "4dc2eb1065b3038b": ["Senden fehlgeschlagen: ", ["reason"]],
+  "064608a1657f5924": "Abgelehnt",
   "4dc86e84bb5ece63": "Die Personen konnten nicht gelesen werden",
   "4dd1e2dd1d52ded5": "Umgebungseinstellungen aktualisieren",
   "4dd4656ecbf1e048": "Einrichten",
@@ -17762,11 +17763,7 @@
   "9664d6196205ab00": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "9665db9756ab802e": ["Gültig bis ", ["date"]],
   "ab95754868c76804": "Läuft nie ab",
-  "9496d12542d4a3e4": [
-    "Alle mit dem Link können Version ",
-    ["version"],
-    " ansehen. Spätere Änderungen bleiben privat."
-  ],
+  "e4c171adeb140d77": "Alle mit dem Link können dieses Artefakt und künftige Änderungen sehen, bis der Link abläuft oder du ihn widerrufst.",
   "24fe24ec261e98ca": "Leser sehen den Quellcode. Die App wird nicht ausgeführt.",
   "e3d2dd045b3c88f2": "Läuft ab",
   "1b6bc73683c05e54": "24 Std.",
@@ -27624,7 +27621,6 @@
     ["name"],
     "' ist kein unterstützter Bildtyp. Hänge GIF-, HEIC-, HEIF-, JPEG-, PNG- oder WebP-Bilder an."
   ],
-  "e70045eb66b83558": "Künftige Änderungen einschließen",
   "e703f99aeb51e6e3": [
     "Der Anbieter ruft diese Nummer an. Geben Sie nach der Aufforderung ",
     {
@@ -29991,6 +29987,7 @@
   "f9edfd8c34bd0c48": [["size"], " B"],
   "f9f3f5a213e56730": "Nie",
   "549546b190d90072": "Der alte Link funktioniert dann nicht mehr.",
+  "bae097ab58a87224": "Link aktualisieren",
   "f9f538bd9cc68303": "Lege fest, was Thread-Karten in der Seitenleiste zeigen und wo.",
   "fa05411c1475083e": "Die Kopie enthielt zu viele Ebenen. Die übrigen wurden ausgelassen.",
   "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",

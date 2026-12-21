@@ -7368,8 +7368,8 @@
   "c9945e4d68f41092": "Escrevendo",
   "dd8701278b64f773": "Atualizando contexto",
   "53bc526180b3d159": "Preparando",
-  "9e58e090011dd036": "Trabalhando",
-  "d85c269697084648": "Pensando",
+  "8d1b980fb4314aeb": "Trabalhando nisso",
+  "df33cce8e6d2a99b": "Pensando melhor",
   "3f0916d8b927f5ff": ["Abrir verificações: ", ["summary"]],
   "3f0c7f8cc3ca942a": ["Não foi possível desconectar ", ["email"]],
   "3f12179765fd9b1a": "O link antigo deixará de funcionar.",
@@ -9196,6 +9196,7 @@
   "4db91e06263028d3": "Editar a cláusula when do novo atalho de teclado",
   "4dc2c494aedc18c1": ["Apagar o modo ", ["name"]],
   "4dc2eb1065b3038b": ["Não foi possível enviar: ", ["reason"]],
+  "064608a1657f5924": "Negado",
   "4dc86e84bb5ece63": "Não foi possível ler as pessoas",
   "4dd1e2dd1d52ded5": "Atualizar as preferências do ambiente",
   "4dd4656ecbf1e048": "Configurar",
@@ -17747,11 +17748,7 @@
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
   "9665db9756ab802e": ["Expira em ", ["date"]],
   "ab95754868c76804": "Nunca expira",
-  "9496d12542d4a3e4": [
-    "Qualquer pessoa com o link pode ver a versão ",
-    ["version"],
-    ". Edições posteriores ficam privadas."
-  ],
+  "e4c171adeb140d77": "Qualquer pessoa com o link pode ver este artefato e as edições futuras até que o link expire ou você o revogue.",
   "24fe24ec261e98ca": "Os leitores veem o código-fonte. O aplicativo não será executado.",
   "e3d2dd045b3c88f2": "Expira",
   "1b6bc73683c05e54": "24 h",
@@ -27530,7 +27527,6 @@
     ["name"],
     "' não é um tipo de imagem compatível. Anexe imagens GIF, HEIC, HEIF, JPEG, PNG ou WebP."
   ],
-  "e70045eb66b83558": "Incluir edições futuras",
   "e703f99aeb51e6e3": [
     "O provedor está ligando para esse número. Digite ",
     {
@@ -29912,6 +29908,7 @@
   "f9edfd8c34bd0c48": [["size"], " B"],
   "f9f3f5a213e56730": "Nunca",
   "549546b190d90072": "O link antigo deixará de funcionar.",
+  "bae097ab58a87224": "Atualizar link",
   "f9f538bd9cc68303": "Escolha o que os cartões de thread da barra lateral mostram e onde.",
   "fa05411c1475083e": "A cópia tinha muitas camadas; o resto foi deixado de fora",
   "fa06965dfd9ea0d0": "Entrar com o OpenRouter",

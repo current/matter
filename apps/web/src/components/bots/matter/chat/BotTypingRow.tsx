@@ -3,9 +3,9 @@ import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar"
 import { useGT } from "gt-react";
 import { use } from "react";
 
+import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
 import { TimelineRowActivityCtx, type TimelineRow } from "../../../chat/timelineRowContext";
-import { MatterLiveText } from "../../../matter/MatterLiveText";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import {
   MatterBotChatPresentationCtx,
@@ -40,9 +40,9 @@ function botPhaseFallback(phase: MatterAiStatusPhase, host: string | null, gt: G
       return gt({ context: "bot live status" })`Getting ready`;
     case "running":
     case "working":
-      return gt({ context: "bot live status" })`Working`;
+      return gt`Working on it`;
     case "thinking":
-      return gt({ context: "bot live status" })`Thinking`;
+      return gt`Thinking it through`;
   }
 }
 
@@ -82,12 +82,14 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
       </span>
       <div className="mbc-typing-body">
         {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
-        <MatterLiveText
+        <span
           className="mbc-typing-text"
           role="status"
-          text={statusText}
-          live={!needsYou}
-        />
+          ref={needsYou ? undefined : observeVisibleAnimation}
+          data-live={!needsYou || undefined}
+        >
+          <span key={statusText}>{statusText}</span>
+        </span>
         {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
         {computer && !needsYou ? <div className="basis-full pt-1.5">{computer}</div> : null}
       </div>

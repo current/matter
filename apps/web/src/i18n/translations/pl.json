@@ -7732,8 +7732,8 @@
   "c9945e4d68f41092": "Pisanie",
   "dd8701278b64f773": "Nadrabianie kontekstu",
   "53bc526180b3d159": "Przygotowywanie",
-  "9e58e090011dd036": "Pracuje",
-  "d85c269697084648": "Myśli",
+  "8d1b980fb4314aeb": "Pracuję nad tym",
+  "df33cce8e6d2a99b": "Zastanawiam się",
   "3f0916d8b927f5ff": ["Otwórz sprawdzenia: ", ["summary"]],
   "3f0c7f8cc3ca942a": ["Nie udało się odłączyć ", ["email"]],
   "3f12179765fd9b1a": "Stary link przestanie działać.",
@@ -9669,6 +9669,7 @@
   "4db91e06263028d3": "Edytuj klauzulę when dla nowego skrótu klawiszowego",
   "4dc2c494aedc18c1": ["Usuń tryb ", ["name"]],
   "4dc2eb1065b3038b": ["Nie udało się wysłać: ", ["reason"]],
+  "064608a1657f5924": "Odmówiono",
   "4dc86e84bb5ece63": "Nie udało się odczytać osób",
   "4dd1e2dd1d52ded5": "Zaktualizuj preferencje środowiska",
   "4dd4656ecbf1e048": "Skonfiguruj",
@@ -18689,11 +18690,7 @@
   "9664d6196205ab00": "eksponuj backend zdalne parowanie lokalna maszyna interfejsy host restart",
   "9665db9756ab802e": ["Wygasa ", ["date"]],
   "ab95754868c76804": "Nie wygasa",
-  "9496d12542d4a3e4": [
-    "Każdy z linkiem może zobaczyć wersję ",
-    ["version"],
-    ". Późniejsze zmiany pozostaną prywatne."
-  ],
+  "e4c171adeb140d77": "Każdy, kto ma link, może zobaczyć ten artefakt i przyszłe zmiany, dopóki link nie wygaśnie lub go nie unieważnisz.",
   "24fe24ec261e98ca": "Czytelnicy widzą kod źródłowy. Aplikacja się nie uruchomi.",
   "e3d2dd045b3c88f2": "Wygasa",
   "1b6bc73683c05e54": "24 godz.",
@@ -29111,7 +29108,6 @@
     ["name"],
     "' nie jest obsługiwanym typem obrazu. Załącz obrazy GIF, HEIC, HEIF, JPEG, PNG lub WebP."
   ],
-  "e70045eb66b83558": "Uwzględnij przyszłe zmiany",
   "e703f99aeb51e6e3": [
     "Na pytanie, klucz w ",
     {
@@ -31575,6 +31571,7 @@
   "f9edfd8c34bd0c48": [["size"], " B"],
   "f9f3f5a213e56730": "Nigdy",
   "549546b190d90072": "Stary link przestanie działać.",
+  "bae097ab58a87224": "Zaktualizuj link",
   "f9f538bd9cc68303": "Wybierz, co i gdzie pokazują karty wątków na pasku bocznym.",
   "fa05411c1475083e": "Kopia miała zbyt wiele warstw, reszta została pominięta",
   "fa06965dfd9ea0d0": "Zaloguj się przez OpenRouter",

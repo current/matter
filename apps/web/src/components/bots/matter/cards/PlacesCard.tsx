@@ -1,6 +1,6 @@
 import type { MatterBotPlace } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon, MapPinIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { useState } from "react";
 
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
@@ -60,12 +60,9 @@ export function PlacesCard({ card, actions, busy, act }: BotCardViewProps<"place
                 data-mbc-row=""
                 data-selected={picked === place.id ? "" : undefined}
               >
-                <RemoteImage
-                  src={place.imageUrl}
-                  ratio="1"
-                  label={place.name}
-                  fallback={<MapPinIcon aria-hidden />}
-                />
+                {place.imageUrl ? (
+                  <RemoteImage src={place.imageUrl} ratio="1" label={place.name} />
+                ) : null}
                 <span data-mbc-row-text="">
                   <button
                     type="button"
