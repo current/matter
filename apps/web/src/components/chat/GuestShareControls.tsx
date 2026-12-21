@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigate } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
@@ -19,12 +20,15 @@ import {
   type ThreadGuestShare,
   type ThreadId,
 } from "@t3tools/contracts";
+import { isRelayUrlMismatch, relayUrlHost } from "@t3tools/shared/relayUrl";
 import { msg, T, useGT, plural, part, Var } from "gt-react";
 import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 import { Atom } from "effect/reactivity";
 
+import { useCloudLinkState } from "~/cloud/cloudLinkState";
 import { readLinkState } from "~/cloud/linkEnvironmentAtoms";
+import { resolveCloudPublicConfig } from "~/cloud/publicConfig";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useEnvironmentQuery } from "~/state/query";
@@ -114,6 +118,7 @@ function GuestShareDialog({
   readonly onMoved?: (destination: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
+  const navigate = useNavigate();
   const activeShare = useThreadGuestShare(threadRef);
   const canCreateHere = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(threadRef.environmentId),
@@ -177,6 +182,20 @@ function GuestShareDialog({
     (machine === HERE ? undefined : movable.find((option) => option.environmentId === machine));
   const needsProject = moved === null && target?.projectSelectionRequired === true;
   const busy = state.status === "moving" || state.status === "creating";
+  const activeEnvironmentId =
+    moved?.environmentId ??
+    (machine === HERE
+      ? threadRef.environmentId
+      : (target?.environmentId ?? threadRef.environmentId));
+  const configuredRelayUrl = resolveCloudPublicConfig().relayUrl;
+  const activeLinkData = useCloudLinkState(activeEnvironmentId).data;
+  const relayMismatch =
+    activeLinkData !== null &&
+    activeLinkData.linked &&
+    activeLinkData.linkRevoked !== true &&
+    isRelayUrlMismatch(activeLinkData.relayUrl, configuredRelayUrl);
+  const oldRelayHost = relayMismatch ? relayUrlHost(activeLinkData.relayUrl) : null;
+  const newRelayHost = relayMismatch ? relayUrlHost(configuredRelayUrl) : null;
   const project = useHandoffProject(
     threadRef,
     target?.environmentId,
@@ -439,6 +458,28 @@ function GuestShareDialog({
                 </p>
               </>
             )}
+            {relayMismatch && oldRelayHost && newRelayHost ? (
+              <p
+                role="status"
+                className="text-xs text-warning-foreground"
+                data-matter-guest-relay-mismatch=""
+              >
+                {gt`This machine is connected to an older relay (${{ oldHost: oldRelayHost }}), so guest links will use that host instead of ${{ newHost: newRelayHost }}.`}{" "}
+                <button
+                  type="button"
+                  className="underline underline-offset-2 hover:text-foreground"
+                  onClick={() => {
+                    onClose();
+                    void navigate({
+                      to: "/settings/access",
+                      search: { machine: activeEnvironmentId },
+                    });
+                  }}
+                >
+                  <T>Switch in Sharing &amp; access</T>
+                </button>
+              </p>
+            ) : null}
             {state.status === "failed" ? (
               <p role="alert" className="text-destructive text-xs" data-matter-guest-error="">
                 {state.message}

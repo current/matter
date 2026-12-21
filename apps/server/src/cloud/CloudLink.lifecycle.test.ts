@@ -32,6 +32,7 @@ import * as CliTokenManager from "./CliTokenManager.ts";
 import {
   RelayEnvironmentLinkProofPayload,
   RelayManagedEndpointRecoveryRegistrationRequest,
+  type RelayManagedEndpointRuntimeConfig,
 } from "@t3tools/contracts/relay";
 import {
   CLOUD_ENDPOINT_CONFIRMED_ORIGIN,
@@ -667,6 +668,48 @@ describe("releaseManagedTunnelOnShutdown", () => {
       }),
     );
   });
+
+  it.effect(
+    "replaces an older relay link when applyRelayConfig switches to a new relay URL",
+    () => {
+      const { store, values } = makeMemorySecretStore([
+        [RELAY_URL_SECRET, "https://relay.t3.codes"],
+        [CLOUD_LINKED_USER_ID, "user-old-relay"],
+        [RELAY_ENVIRONMENT_CREDENTIAL_SECRET, "old-credential"],
+        [CLOUD_CLI_DESIRED_LINK_SECRET, "managed"],
+      ]);
+      const applyConfigCalls: Array<RelayManagedEndpointRuntimeConfig | null> = [];
+      const cloudMintPublicKey =
+        "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAqZ2u2LjMoAyG2QTHXmITJ9w6RzZtVUAv394XCcPV0zE=\n-----END PUBLIC KEY-----";
+
+      return Effect.gen(function* () {
+        const link = yield* CloudLink.CloudLink;
+        yield* link.applyRelayConfig({
+          relayUrl: "https://connect.christopherdahl.dev",
+          cloudUserId: "user-new-relay",
+          environmentCredential: "fresh-credential",
+          cloudMintPublicKey,
+          endpointRuntime: null,
+        });
+
+        expect(yield* link.linkState()).toMatchObject({
+          linked: true,
+          linkRevoked: false,
+          cloudUserId: "user-new-relay",
+          relayUrl: "https://connect.christopherdahl.dev",
+        });
+        expect(values.has(CLOUD_CLI_DESIRED_LINK_SECRET)).toBe(false);
+        expect(applyConfigCalls).toEqual([null]);
+      }).pipe(
+        provideReleaseHarness({
+          store,
+          applyConfigCalls,
+          requests: [],
+          respond: () => new Response(null, { status: 404 }),
+        }),
+      );
+    },
+  );
 
   it.effect(
     "starts a connector with a marker for the current origin without contacting relay",

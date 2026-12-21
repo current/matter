@@ -4436,6 +4436,20 @@
   "286c2ab1be0aa28f": "Parar as respostas aqui?",
   "286f560cf94d61be": [["environment"], " está salvo neste navegador."],
   "286fdd2dd3d73246": "As requisições a um ambiente offline agora falham. O que já foi retido ainda é entregue.",
+  "0b6d06519196168c": [
+    "Conectado a um relay antigo (",
+    ["oldHost"],
+    "). Entre e reconecte para mudar os túneis e links de convidado para ",
+    ["newHost"],
+    "."
+  ],
+  "beb6a12b755c77f6": [
+    "Conectado a um relay antigo (",
+    ["oldHost"],
+    "). Reconecte para mudar os túneis e links de convidado para ",
+    ["newHost"],
+    "."
+  ],
   "28703acc640cd92d": "Apps ausentes ou desativados em Configurações → Ferramentas",
   "2871d7ead7da3488": "celular notificações push live activities nuvem túnel",
   "460357914957c8d4": "Compartilhamento de artefatos",
@@ -13633,6 +13647,13 @@
   "737d3906ffff5cc6": "Não foi possível trocar o token de acesso DPoP do relay:",
   "738ac7479292dfc6": "Adiadas",
   "738d62a1279097dd": "Um novo link encerra o atual.",
+  "82bc56e65b9199c1": [
+    "Esta máquina está conectada a um relay antigo (",
+    ["oldHost"],
+    "), então os links de convidado usarão esse host em vez de ",
+    ["newHost"],
+    "."
+  ],
   "7392e002e3dc1c0b": "Nada para mostrar hoje",
   "7396d44bd1e6a2d7": "Limpar pesquisa",
   "cbc7efe9c3ed4ddc": "Especificação de interface interativa inválida",
@@ -15977,6 +15998,7 @@
   "868c5460ca1ae356": "Não foi possível copiar o ID da thread",
   "8692642720160391": ["Redefinir as configurações do provedor ", ["provider"], " para o padrão"],
   "8693499e957364d1": "Obter mais túneis",
+  "421d185f82397022": "Entrar para trocar",
   "869abeccaab20e89": "Aprovação de leitura de arquivo",
   "86a2917f997a6e61": "Permitir",
   "86a29449cab3b0bc": "As rotinas podem continuar em execução. Reconecte-se para verificar o status.",
@@ -29638,6 +29660,7 @@
   "f78a73abff494ed4": ["Conectores de calendário em ", ["host"]],
   "f78afb774a96163b": "As verificações de recursos ainda estão em andamento. Você pode escolher uma máquina no editor de mensagens.",
   "f78d7029c3349d72": "A thread vai primeiro para lá com o código, e esta cópia fica somente leitura. O link só é criado lá depois que a mudança der certo.",
+  "7a96a139566b7172": "Trocar em Compartilhamento",
   "f79937298ade6b25": "Áudio indisponível. Abra o arquivo ou tente reproduzir novamente.",
   "f799fac28eea917d": "Cancelada",
   "f79f885410fbd46f": [
@@ -30166,6 +30189,11 @@
   "fc504215ae399b8d": "Obter o status do navegador de pré-visualização",
   "fc52382a95ac165d": "Em execução",
   "fc5549cab6822df0": "Sua sessão não tem permissão para gerenciar o acesso ao T3 Connect.",
+  "1ebc30e6f230883b": "Relay alterado",
+  "71839a306ef28308": ["Este ambiente agora está conectado a ", ["host"], "."],
+  "fae7a78cdd770d19": "Este ambiente agora está conectado ao relay configurado.",
+  "7d57a302bcf7ca5d": "Trocando…",
+  "5e19ce63339d27c8": "Trocar relay",
   "fc55702435f9adce": "Esta ação não pode ser desfeita.",
   "fc578b9d72369f8f": "O bot mudou ou o identificador dele já está em uso. Confira a lista atualizada.",
   "fc5b2a4b55f5fcc0": ["Excluir (", ["count"], ")"],
@@ -30424,6 +30452,13 @@
   "feca65d5e0013bf2": [["label"], ", ", ["count"], ", não foi lido threads"],
   "fecc5a475752ca50": "Restaure um room para enviar uma mensagem novamente. Sua transcrição é mantida.",
   "fecead165d17a845": "O T3 Connect está dessincronizado. Este ambiente está vinculado só para publicar a atividade dos agentes, então outros dispositivos não podem se conectar. Ative o T3 Connect para corrigir.",
+  "518cb38873b76052": [
+    "Conectado a um relay antigo (",
+    ["oldHost"],
+    "). Execute `t3 connect unlink` e `t3 connect link` no host para mudar para ",
+    ["newHost"],
+    "."
+  ],
   "fecee82bdd64ccc9": "Essa extensão referencia arquivos de tema demais.",
   "fed765b7e4079ad9": "Enviar mensagens a outros bots",
   "fedb5397301d3392": "Preencher painel",

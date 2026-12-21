@@ -20,3 +20,19 @@ export function normalizeSecureRelayUrl(value: string): string | null {
 export function isSecureRelayUrl(value: string): boolean {
   return normalizeSecureRelayUrl(value) !== null;
 }
+
+export function isRelayUrlMismatch(
+  linkStateRelayUrl: string | null | undefined,
+  configuredRelayUrl: string | null | undefined,
+): boolean {
+  if (!linkStateRelayUrl || !configuredRelayUrl) return false;
+  const linkedOrigin = normalizeSecureRelayUrl(linkStateRelayUrl);
+  const configuredOrigin = normalizeSecureRelayUrl(configuredRelayUrl);
+  return linkedOrigin !== null && configuredOrigin !== null && linkedOrigin !== configuredOrigin;
+}
+
+export function relayUrlHost(relayUrl: string | null | undefined): string | null {
+  if (!relayUrl) return null;
+  const normalized = normalizeSecureRelayUrl(relayUrl);
+  return normalized === null ? null : new URL(normalized).host;
+}

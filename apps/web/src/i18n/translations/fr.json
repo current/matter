@@ -4463,6 +4463,20 @@
   "286c2ab1be0aa28f": "Arrêter les réponses ici ?",
   "286f560cf94d61be": [["environment"], " est enregistré dans ce navigateur."],
   "286fdd2dd3d73246": "Les requêtes vers un environnement hors ligne échouent désormais. Ce qui est déjà conservé est quand même livré.",
+  "0b6d06519196168c": [
+    "Connecté à un ancien relais (",
+    ["oldHost"],
+    "). Connectez-vous et reconnectez cet environnement pour basculer les tunnels et les liens invités vers ",
+    ["newHost"],
+    "."
+  ],
+  "beb6a12b755c77f6": [
+    "Connecté à un ancien relais (",
+    ["oldHost"],
+    "). Reconnectez-le pour basculer les tunnels et les liens invités vers ",
+    ["newHost"],
+    "."
+  ],
   "28703acc640cd92d": "Absent ou désactivé dans Paramètres → Outils",
   "2871d7ead7da3488": "mobile notifications push live activities tunnel cloud",
   "460357914957c8d4": "Partage d’artefacts",
@@ -13701,6 +13715,13 @@
   "737d3906ffff5cc6": "Impossible d’échanger le jeton d’accès DPoP du relais :",
   "738ac7479292dfc6": "Reportés",
   "738d62a1279097dd": "Un nouveau lien remplace le lien actuel.",
+  "82bc56e65b9199c1": [
+    "Cette machine est connectée à un ancien relais (",
+    ["oldHost"],
+    "), les liens invités utiliseront donc cet hôte au lieu de ",
+    ["newHost"],
+    "."
+  ],
   "7392e002e3dc1c0b": "Rien à afficher aujourd’hui",
   "7396d44bd1e6a2d7": "Effacer la recherche",
   "cbc7efe9c3ed4ddc": "Spécification d’interface interactive invalide",
@@ -16052,6 +16073,7 @@
     " à la valeur par défaut"
   ],
   "8693499e957364d1": "Obtenir plus de tunnels",
+  "421d185f82397022": "Se connecter pour changer",
   "869abeccaab20e89": "Approbation de lecture de fichier",
   "86a2917f997a6e61": "Autoriser",
   "86a29449cab3b0bc": "Les routines sont peut-être toujours en cours. Reconnectez-vous pour vérifier leur état.",
@@ -29759,6 +29781,7 @@
   "f78a73abff494ed4": ["Connecteurs de calendrier sur ", ["host"]],
   "f78afb774a96163b": "Les vérifications des ressources sont en cours. Vous pouvez choisir une machine dans la zone de saisie.",
   "f78d7029c3349d72": "Le fil y est d'abord déplacé avec son code, et cette copie passe en lecture seule. Le lien n'y est créé qu'une fois le déplacement réussi.",
+  "7a96a139566b7172": "Changer dans Partage et accès",
   "f79937298ade6b25": "Audio indisponible. Ouvrez le fichier ou relancez la lecture.",
   "f799fac28eea917d": "Annulée",
   "f79f885410fbd46f": [
@@ -30287,6 +30310,11 @@
   "fc504215ae399b8d": "Récupérer le statut du navigateur d’aperçu",
   "fc52382a95ac165d": "En cours",
   "fc5549cab6822df0": "Votre session n’est pas autorisée à gérer l’accès T3 Connect.",
+  "1ebc30e6f230883b": "Relais changé",
+  "71839a306ef28308": ["Cet environnement est désormais connecté à ", ["host"], "."],
+  "fae7a78cdd770d19": "Cet environnement est désormais connecté au relais configuré.",
+  "7d57a302bcf7ca5d": "Changement…",
+  "5e19ce63339d27c8": "Changer de relais",
   "fc55702435f9adce": "Cette action est irréversible.",
   "fc578b9d72369f8f": "Le bot a changé ou son identifiant est déjà pris. Consultez la liste actualisée.",
   "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
@@ -30545,6 +30573,13 @@
   "feca65d5e0013bf2": [["label"], ", ", ["count"], ", contient des fils non lus"],
   "fecc5a475752ca50": "Restaurez un salon pour y envoyer à nouveau des messages. Sa transcription est conservée.",
   "fecead165d17a845": "T3 Connect est désynchronisé. Cet environnement est associé uniquement pour publier l’activité des agents, les autres appareils ne peuvent donc pas se connecter. Activez T3 Connect pour le réparer.",
+  "518cb38873b76052": [
+    "Connecté à un ancien relais (",
+    ["oldHost"],
+    "). Exécutez `t3 connect unlink` puis `t3 connect link` sur l’hôte pour passer à ",
+    ["newHost"],
+    "."
+  ],
   "fecee82bdd64ccc9": "Cette extension référence trop de fichiers de thème.",
   "fed765b7e4079ad9": "Écrire aux autres bots",
   "fedb5397301d3392": "Remplir le panneau",

@@ -4416,6 +4416,20 @@
   "286c2ab1be0aa28f": "Stoppa svaren här?",
   "286f560cf94d61be": [["environment"], " är sparad i den här webbläsaren."],
   "286fdd2dd3d73246": "Begäranden till en miljö som är offline misslyckas nu. Det som redan hålls kvar levereras ändå.",
+  "0b6d06519196168c": [
+    "Ansluten till en äldre relay (",
+    ["oldHost"],
+    "). Logga in och återanslut för att byta tunnlar och gästlänkar till ",
+    ["newHost"],
+    "."
+  ],
+  "beb6a12b755c77f6": [
+    "Ansluten till en äldre relay (",
+    ["oldHost"],
+    "). Återanslut för att byta tunnlar och gästlänkar till ",
+    ["newHost"],
+    "."
+  ],
   "28703acc640cd92d": "Appar som saknas eller är avstängda under Inställningar → Verktyg",
   "2871d7ead7da3488": "mobil pushaviseringar liveaktiviteter live activities moln tunnel",
   "460357914957c8d4": "Dela artefakter",
@@ -13551,6 +13565,13 @@
   "737d3906ffff5cc6": "Kunde inte byta ut reläets DPoP-åtkomsttoken:",
   "738ac7479292dfc6": "Snoozade",
   "738d62a1279097dd": "En ny länk avslutar den nuvarande.",
+  "82bc56e65b9199c1": [
+    "Den här datorn är ansluten till en äldre relay (",
+    ["oldHost"],
+    "), så gästlänkar kommer att använda den värden i stället för ",
+    ["newHost"],
+    "."
+  ],
   "7392e002e3dc1c0b": "Inget att visa i dag",
   "7396d44bd1e6a2d7": "Rensa sökning",
   "cbc7efe9c3ed4ddc": "Ogiltig specifikation för interaktivt gränssnitt",
@@ -15876,6 +15897,7 @@
   "868c5460ca1ae356": "Kunde inte kopiera tråd-ID",
   "8692642720160391": ["Återställ leverantörsinställningar för ", ["provider"], " till standard"],
   "8693499e957364d1": "Skaffa fler tunnlar",
+  "421d185f82397022": "Logga in för att byta",
   "869abeccaab20e89": "Godkännande av filläsning",
   "86a2917f997a6e61": "Tillåt",
   "86a29449cab3b0bc": "Rutinerna kan fortfarande köras. Anslut igen för att kontrollera deras status.",
@@ -29415,6 +29437,7 @@
   "f78a73abff494ed4": ["Kalenderkopplingar på ", ["host"]],
   "f78afb774a96163b": "Resurskontrollerna pågår fortfarande. Du kan välja en dator i inmatningsfältet.",
   "f78d7029c3349d72": "Tråden flyttas dit först, med sin kod, och den här kopian blir skrivskyddad. Länken skapas där först när flytten har lyckats.",
+  "7a96a139566b7172": "Byt i Delning och åtkomst",
   "f79937298ade6b25": "Ljudet är inte tillgängligt. Öppna filen eller försök spela upp igen.",
   "f799fac28eea917d": "Avbokad",
   "f79f885410fbd46f": [
@@ -29941,6 +29964,11 @@
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",
   "fc52382a95ac165d": "Körs",
   "fc5549cab6822df0": "Din session har inte behörighet att hantera åtkomst till T3 Connect.",
+  "1ebc30e6f230883b": "Relay bytt",
+  "71839a306ef28308": ["Den här miljön är nu ansluten till ", ["host"], "."],
+  "fae7a78cdd770d19": "Den här miljön är nu ansluten till den konfigurerade relayen.",
+  "7d57a302bcf7ca5d": "Byter…",
+  "5e19ce63339d27c8": "Byt relay",
   "fc55702435f9adce": "Den här åtgärden kan inte ångras.",
   "fc578b9d72369f8f": "Botten har ändrats eller så är användarnamnet upptaget. Kontrollera den uppdaterade listan.",
   "fc5b2a4b55f5fcc0": ["Ta bort (", ["count"], ")"],
@@ -30199,6 +30227,13 @@
   "feca65d5e0013bf2": [["label"], ", ", ["count"], ", har olästa trådar"],
   "fecc5a475752ca50": "Återställ ett rum för att kunna skriva där igen. Konversationshistoriken sparas.",
   "fecead165d17a845": "T3 Connect är inte synkroniserat. Miljön är bara länkad för att publicera agentaktivitet, så andra enheter kan inte ansluta. Slå på T3 Connect för att reparera det.",
+  "518cb38873b76052": [
+    "Ansluten till en äldre relay (",
+    ["oldHost"],
+    "). Kör `t3 connect unlink` och `t3 connect link` på värden för att byta till ",
+    ["newHost"],
+    "."
+  ],
   "fecee82bdd64ccc9": "Tillägget refererar till för många temafiler.",
   "fed765b7e4079ad9": "Skriva till andra bottar",
   "fedb5397301d3392": "Fyll panelen",

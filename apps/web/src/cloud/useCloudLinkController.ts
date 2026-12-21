@@ -8,6 +8,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { isRelayUrlMismatch, relayUrlHost } from "@t3tools/shared/relayUrl";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 import { useMessages, msg } from "gt-react";
@@ -31,7 +32,7 @@ import {
   updateEnvironmentPreferences as updateEnvironmentPreferencesAtom,
 } from "./linkEnvironmentAtoms";
 import { readCachedCloudLinkState, useCloudLinkState } from "./cloudLinkState";
-import { resolveRelayClerkTokenOptions } from "./publicConfig";
+import { resolveCloudPublicConfig, resolveRelayClerkTokenOptions } from "./publicConfig";
 import { cloudChangeReplacesLink, isManagedTunnelActive } from "./t3ConnectState";
 
 export interface CloudLinkDesiredState {
@@ -100,6 +101,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     );
   };
 
+  const configuredRelayUrl = resolveCloudPublicConfig().relayUrl;
   const linkData = cloudLinkState.data;
   const linkRevoked = linkData?.linkRevoked ?? false;
   const managedTunnelActive = linkData ? isManagedTunnelActive(linkData, relayProviderKind) : false;
@@ -108,11 +110,15 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const publishAgentActivity = cloudLinkState.data?.publishAgentActivity ?? false;
   const holdWebhooksWhileOffline = cloudLinkState.data?.holdWebhooksWhileOffline ?? false;
   const linked = !linkRevoked && (cloudLinkState.data?.linked ?? false);
+  const relayMismatch =
+    linked && isRelayUrlMismatch(linkData?.relayUrl ?? null, configuredRelayUrl);
+  const linkedRelayHost = relayMismatch ? relayUrlHost(linkData?.relayUrl) : null;
+  const configuredRelayHost = relayMismatch ? relayUrlHost(configuredRelayUrl) : null;
   const canConfigureRelay = useEnvironmentCanConfigureRelay(environmentId);
   const needsRelayConfiguration = (desired: CloudLinkDesiredState) =>
     !canConfigureRelay &&
     linkData !== null &&
-    cloudChangeReplacesLink(linkData, relayProviderKind, desired);
+    cloudChangeReplacesLink(linkData, relayProviderKind, desired, configuredRelayUrl);
 
   const reconcileCloudState = async (desired: CloudLinkDesiredState): Promise<boolean> => {
     setOperationError(null);
@@ -154,10 +160,16 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
 
     // A failed mutation may have partially applied, so refresh server state on every exit.
     if (!wantsLink) {
+      const currentLinkState = readCachedCloudLinkState(target);
+      const unlinkMismatch = isRelayUrlMismatch(
+        currentLinkState?.relayUrl ?? null,
+        configuredRelayUrl,
+      );
       // Unlink needs no relay token; failed token reads must still allow it.
       const unlinkResult = await unlinkEnvironment({
         target,
         clerkToken: tokenResult._tag === "Success" ? (tokenResult.value ?? null) : null,
+        ...(unlinkMismatch ? { linkedRelayUrl: currentLinkState?.relayUrl ?? null } : {}),
       });
       refreshManagedTunnelUsage();
       if (unlinkResult._tag === "Failure") {
@@ -189,7 +201,13 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
         reportUpdateFailure(new Error(m(msg("Sign in to T3 Connect before enabling this."))));
         return false;
       }
-      if (cloudChangeReplacesLink(currentLinkState, relayProviderKind, desired)) {
+      const currentRelayMismatch = isRelayUrlMismatch(
+        currentLinkState.relayUrl,
+        configuredRelayUrl,
+      );
+      if (
+        cloudChangeReplacesLink(currentLinkState, relayProviderKind, desired, configuredRelayUrl)
+      ) {
         if (!readEnvironmentCanConfigureRelay(environmentId)) {
           reportUpdateFailure(
             new Error(
@@ -201,6 +219,21 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
             ),
           );
           return false;
+        }
+        // Clear a stale binding to another relay locally before linking onto the configured relay.
+        if (currentLinkState.linked && currentRelayMismatch) {
+          const unlinkResult = await unlinkEnvironment({
+            target,
+            clerkToken: null,
+            linkedRelayUrl: currentLinkState.relayUrl,
+          });
+          if (unlinkResult._tag === "Failure") {
+            if (!isAtomCommandInterrupted(unlinkResult)) {
+              reportUpdateFailure(squashAtomCommandFailure(unlinkResult));
+            }
+            cloudLinkState.refresh();
+            return false;
+          }
         }
         const linkResult = await linkEnvironment({
           target,
@@ -255,6 +288,9 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     linkState: cloudLinkState,
     linked,
     linkRevoked,
+    relayMismatch,
+    linkedRelayHost,
+    configuredRelayHost,
     managedTunnelActive,
     managedTunnelOutOfSync,
     publishAgentActivity,

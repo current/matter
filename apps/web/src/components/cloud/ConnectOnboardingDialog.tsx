@@ -18,8 +18,9 @@ import {
   EMPTY_CONNECT_ONBOARDING_OPT_OUT_STATE,
 } from "~/cloud/connectOnboarding";
 import { useManagedTunnelUsage } from "~/cloud/managedRelayState";
-import { hasCloudPublicConfig } from "~/cloud/publicConfig";
+import { hasCloudPublicConfig, resolveCloudPublicConfig } from "~/cloud/publicConfig";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
+import { isRelayUrlMismatch } from "@t3tools/shared/relayUrl";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useUpdatePrimarySettings } from "~/hooks/useSettings";
 import { isHostedStaticApp } from "~/hostedPairing";
@@ -168,12 +169,14 @@ function ConfiguredConnectOnboardingDialog() {
     }
   }
 
+  const configuredRelayUrl = resolveCloudPublicConfig().relayUrl;
   const linkStateData = controller.linkState.data;
   if (openForAccount !== null && !prefilledFromLinkState && linkStateData !== null) {
     setPrefilledFromLinkState(true);
     if (
       linkStateData.linked &&
       linkStateData.linkRevoked !== true &&
+      !isRelayUrlMismatch(linkStateData.relayUrl, configuredRelayUrl) &&
       linkStateData.cloudUserId === openForAccount
     ) {
       setExposeEnvironment(linkStateData.managedTunnelActive ?? linkStateData.linked);

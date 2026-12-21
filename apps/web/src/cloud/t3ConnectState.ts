@@ -3,6 +3,7 @@ import type {
   RelayManagedEndpoint,
   RelayManagedEndpointProviderKind,
 } from "@t3tools/contracts/relay";
+import { isRelayUrlMismatch } from "@t3tools/shared/relayUrl";
 import { parseUrl } from "@t3tools/shared/url";
 
 // Require managed discovery: stale tunnel config after a publish-only switch causes endpoint_provider_not_managed.
@@ -26,11 +27,13 @@ export function cloudChangeReplacesLink(
   linkState: EnvironmentCloudLinkStateResult,
   relayProviderKind: RelayManagedEndpointProviderKind | undefined,
   desired: { readonly managedTunnel: boolean; readonly publish: boolean },
+  configuredRelayUrl?: string | null,
 ) {
   return (
     (desired.managedTunnel || desired.publish) &&
     (!linkState.linked ||
       linkState.linkRevoked === true ||
+      isRelayUrlMismatch(linkState.relayUrl, configuredRelayUrl) ||
       isManagedTunnelActive(linkState, relayProviderKind) !== desired.managedTunnel)
   );
 }

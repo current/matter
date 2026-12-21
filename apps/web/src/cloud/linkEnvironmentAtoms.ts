@@ -35,8 +35,11 @@ export const unlinkEnvironment = createRuntimeCommand(connectionAtomRuntime, {
   label: "web:cloud:unlink-environment",
   scheduler: cloudLinkScheduler,
   concurrency: cloudLinkConcurrency,
-  execute: (input: { readonly target: CloudLinkTarget; readonly clerkToken: string | null }) =>
-    unlinkEnvironmentFromCloud(input),
+  execute: (input: {
+    readonly target: CloudLinkTarget;
+    readonly clerkToken: string | null;
+    readonly linkedRelayUrl?: string | null;
+  }) => unlinkEnvironmentFromCloud(input),
 });
 
 export const updateEnvironmentPreferences = createRuntimeCommand(connectionAtomRuntime, {

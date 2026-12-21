@@ -4667,6 +4667,20 @@
   "286c2ab1be0aa28f": "Zatrzymać odpowiedzi tutaj?",
   "286f560cf94d61be": [["environment"], " jest zapisane w tej przeglądarce."],
   "286fdd2dd3d73246": "Żądania do środowiska offline kończą się teraz niepowodzeniem. Wszystko, co już wstrzymano, zostanie dostarczone.",
+  "0b6d06519196168c": [
+    "Połączono ze starszym przekaźnikiem (",
+    ["oldHost"],
+    "). Zaloguj się i połącz ponownie, aby przełączyć tunele i linki dla gości na ",
+    ["newHost"],
+    "."
+  ],
+  "beb6a12b755c77f6": [
+    "Połączono ze starszym przekaźnikiem (",
+    ["oldHost"],
+    "). Połącz ponownie, aby przełączyć tunele i linki dla gości na ",
+    ["newHost"],
+    "."
+  ],
   "28703acc640cd92d": "Brakujące lub wyłączone aplikacje w sekcji Ustawienia → Narzędzia",
   "2871d7ead7da3488": "mobilne powiadomienia push aktywności na żywo chmura tunel",
   "460357914957c8d4": "Udostępnianie artefaktów",
@@ -14391,6 +14405,13 @@
   "737d3906ffff5cc6": "Nie udało się wymienić tokena dostępu DPoP relay:",
   "738ac7479292dfc6": "Uśpione",
   "738d62a1279097dd": "Nowy link kończy bieżący.",
+  "82bc56e65b9199c1": [
+    "Ta maszyna jest połączona ze starszym przekaźnikiem (",
+    ["oldHost"],
+    "), więc linki dla gości użyją tego hosta zamiast ",
+    ["newHost"],
+    "."
+  ],
   "7392e002e3dc1c0b": "Na dziś nie ma nic do wyświetlenia",
   "7396d44bd1e6a2d7": "Wyczyść wyszukiwanie",
   "cbc7efe9c3ed4ddc": "Nieprawidłowa specyfikacja interaktywnego interfejsu",
@@ -16847,6 +16868,7 @@
   "868c5460ca1ae356": "Nie udało się skopiować identyfikatora wątku",
   "8692642720160391": ["Przywróć domyślne ustawienia dostawcy ", ["provider"]],
   "8693499e957364d1": "Uzyskaj więcej tuneli",
+  "421d185f82397022": "Zaloguj się, aby przełączyć",
   "869abeccaab20e89": "Zatwierdzenie odczytu pliku",
   "86a2917f997a6e61": "Zezwól",
   "86a29449cab3b0bc": "Rutyny mogą nadal działać. Połącz się ponownie, aby sprawdzić ich stan.",
@@ -31287,6 +31309,7 @@
   "f78a73abff494ed4": ["Łączniki kalendarzy na ", ["host"]],
   "f78afb774a96163b": "Sprawdzanie zasobów nadal trwa. Możesz wybrać komputer w kompozytorze.",
   "f78d7029c3349d72": "Wątek najpierw zostanie tam przeniesiony razem z kodem, a ta kopia stanie się tylko do odczytu. Link zostanie tam utworzony dopiero po udanym przeniesieniu.",
+  "7a96a139566b7172": "Przełącz w Udostępnianie i dostęp",
   "f79937298ade6b25": "Audio jest niedostępne. Otwórz plik lub ponów odtwarzanie.",
   "f799fac28eea917d": "Anulowana",
   "f79f885410fbd46f": [
@@ -31833,6 +31856,11 @@
   "fc504215ae399b8d": "Pobierz stan przeglądarki podglądu",
   "fc52382a95ac165d": "W toku",
   "fc5549cab6822df0": "Twoja sesja nie ma uprawnień do zarządzania dostępem T3 Connect.",
+  "1ebc30e6f230883b": "Przekaźnik przełączony",
+  "71839a306ef28308": ["To środowisko jest teraz połączone z ", ["host"], "."],
+  "fae7a78cdd770d19": "To środowisko jest teraz połączone ze skonfigurowanym przekaźnikiem.",
+  "7d57a302bcf7ca5d": "Przełączanie…",
+  "5e19ce63339d27c8": "Przełącz przekaźnik",
   "fc55702435f9adce": "Tego działania nie można cofnąć.",
   "fc578b9d72369f8f": "Dane bota się zmieniły lub jego identyfikator jest zajęty. Sprawdź odświeżoną listę.",
   "fc5b2a4b55f5fcc0": ["Usuń (", ["count"], ")"],
@@ -32134,6 +32162,13 @@
   "feca65d5e0013bf2": [["label"], ", ", ["count"], ", ma nieprzeczytane wątki"],
   "fecc5a475752ca50": "Przywróć pokój, aby znowu do niego pisać. Jego transkrypcja jest zachowana.",
   "fecead165d17a845": "T3 Connect jest poza synchronizacją. To środowisko jest powiązane tylko w celu publikowania aktywności agenta, więc inne urządzenia nie mogą się połączyć. Włącz T3 Connect, aby to naprawić.",
+  "518cb38873b76052": [
+    "Połączono ze starszym przekaźnikiem (",
+    ["oldHost"],
+    "). Uruchom `t3 connect unlink` i `t3 connect link` na hoście, aby przełączyć na ",
+    ["newHost"],
+    "."
+  ],
   "fecee82bdd64ccc9": "To rozszerzenie odwołuje się do zbyt wielu plików motywów.",
   "fed765b7e4079ad9": "Pisanie do innych botów",
   "fedb5397301d3392": "Wypełnij panel",

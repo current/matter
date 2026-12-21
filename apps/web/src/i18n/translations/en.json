@@ -4393,6 +4393,20 @@
   "286c2ab1be0aa28f": "Stop replies here?",
   "286f560cf94d61be": [["environment"], " is saved in this browser."],
   "286fdd2dd3d73246": "Requests to an offline environment now fail. Anything already held is still delivered.",
+  "0b6d06519196168c": [
+    "Connected to an older relay (",
+    ["oldHost"],
+    "). Sign in and reconnect to switch tunnels and guest links to ",
+    ["newHost"],
+    "."
+  ],
+  "beb6a12b755c77f6": [
+    "Connected to an older relay (",
+    ["oldHost"],
+    "). Reconnect to switch tunnels and guest links to ",
+    ["newHost"],
+    "."
+  ],
   "28703acc640cd92d": "Missing or off in Settings → Tools",
   "2871d7ead7da3488": "mobile push notifications live activities cloud tunnel",
   "460357914957c8d4": "Artifact sharing",
@@ -13453,6 +13467,13 @@
   "737d3906ffff5cc6": "Could not exchange relay DPoP access token:",
   "738ac7479292dfc6": "Snoozed",
   "738d62a1279097dd": "A new link ends the current one.",
+  "82bc56e65b9199c1": [
+    "This machine is connected to an older relay (",
+    ["oldHost"],
+    "), so guest links will use that host instead of ",
+    ["newHost"],
+    "."
+  ],
   "7392e002e3dc1c0b": "Nothing to show today",
   "7396d44bd1e6a2d7": "Clear search",
   "cbc7efe9c3ed4ddc": "Invalid Interactive UI spec",
@@ -15750,6 +15771,7 @@
   "868c5460ca1ae356": "Could not copy thread ID",
   "8692642720160391": ["Reset ", ["provider"], " provider settings to default"],
   "8693499e957364d1": "Get more tunnels",
+  "421d185f82397022": "Sign in to switch",
   "869abeccaab20e89": "File read approval",
   "86a2917f997a6e61": "Allow",
   "86a29449cab3b0bc": "Routines may still be running. Reconnect to check their status.",
@@ -29191,6 +29213,7 @@
   "f78a73abff494ed4": ["Calendar connectors on ", ["host"]],
   "f78afb774a96163b": "Resource checks are still running. You can choose a machine in the composer.",
   "f78d7029c3349d72": "The thread moves there first, with its code, and this copy becomes read-only. The link is made there only once the move succeeds.",
+  "7a96a139566b7172": "Switch in Sharing & access",
   "f79937298ade6b25": "Audio unavailable. Open the file or retry playback.",
   "f799fac28eea917d": "Cancelled",
   "f79f885410fbd46f": [
@@ -29715,6 +29738,11 @@
   "fc504215ae399b8d": "Get preview browser status",
   "fc52382a95ac165d": "Running",
   "fc5549cab6822df0": "Your session does not have permission to manage T3 Connect access.",
+  "1ebc30e6f230883b": "Relay switched",
+  "71839a306ef28308": ["This environment is now connected to ", ["host"], "."],
+  "fae7a78cdd770d19": "This environment is now connected to the configured relay.",
+  "7d57a302bcf7ca5d": "Switching…",
+  "5e19ce63339d27c8": "Switch relay",
   "fc55702435f9adce": "This action cannot be undone.",
   "fc578b9d72369f8f": "The bot changed or its handle is taken. Check the refreshed list.",
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
@@ -29968,6 +29996,13 @@
   "feca65d5e0013bf2": [["label"], ", ", ["count"], ", has unread threads"],
   "fecc5a475752ca50": "Restore a room to message it again. Its transcript is kept.",
   "fecead165d17a845": "T3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it.",
+  "518cb38873b76052": [
+    "Connected to an older relay (",
+    ["oldHost"],
+    "). Run `t3 connect unlink` and `t3 connect link` on the host to switch to ",
+    ["newHost"],
+    "."
+  ],
   "fecee82bdd64ccc9": "That extension references too many theme files.",
   "fed765b7e4079ad9": "Message other bots",
   "fedb5397301d3392": "Fill panel",

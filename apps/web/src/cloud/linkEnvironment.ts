@@ -26,6 +26,7 @@ import { EnvironmentRegistry, EnvironmentSupervisor } from "@t3tools/client-runt
 import { request, runStream } from "@t3tools/client-runtime/rpc";
 import { ManagedRelay, relayRequestFailureDetail } from "@t3tools/client-runtime/relay";
 import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
+import { isRelayUrlMismatch } from "@t3tools/shared/relayUrl";
 
 import { resolveCloudPublicConfig } from "./publicConfig";
 import {
@@ -335,9 +336,16 @@ export const updateCloudPreferences: (input: {
   );
 });
 
+function isToleratedRelayMismatchUnlinkError(error: ManagedRelay.ManagedRelayClientError): boolean {
+  if (error._tag !== "ManagedRelayRequestFailedError") return false;
+  if (error.status === 401 || error.status === 404) return true;
+  return error.relayError?._tag === "RelayAuthInvalidError";
+}
+
 export const unlinkEnvironmentFromCloud: (input: {
   readonly target: CloudLinkTarget;
   readonly clerkToken: string | null;
+  readonly linkedRelayUrl?: string | null;
 }) => Effect.Effect<
   void,
   CloudEnvironmentLinkError,
@@ -345,8 +353,22 @@ export const unlinkEnvironmentFromCloud: (input: {
 > = Effect.fn("linkEnvironment.unlinkEnvironmentFromCloud")(function* (input: {
   readonly target: CloudLinkTarget;
   readonly clerkToken: string | null;
+  readonly linkedRelayUrl?: string | null;
 }) {
   const m = yield* Effect.promise(() => getMessages());
+  const configuredRelayUrl = relayUrl();
+  // Read the stored relay URL before local unlink clears it when the caller did not pass it.
+  const storedRelayUrl =
+    input.linkedRelayUrl !== undefined
+      ? input.linkedRelayUrl
+      : configuredRelayUrl && input.clerkToken
+        ? yield* readCloudLinkState({ target: input.target }).pipe(
+            Effect.map((state) => state?.relayUrl ?? null),
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
+  const relayMismatch = isRelayUrlMismatch(storedRelayUrl, configuredRelayUrl);
+
   yield* connectRequest(
     input.target,
     {
@@ -361,8 +383,8 @@ export const unlinkEnvironmentFromCloud: (input: {
     },
   );
 
-  const configuredRelayUrl = relayUrl();
-  if (configuredRelayUrl && input.clerkToken) {
+  // A link on an older relay only existed there; calling DELETE on the new relay can 401/404.
+  if (configuredRelayUrl && input.clerkToken && !relayMismatch) {
     const relayClient = yield* ManagedRelay.ManagedRelayClient;
     yield* relayClient
       .unlinkEnvironment({
@@ -370,6 +392,13 @@ export const unlinkEnvironmentFromCloud: (input: {
         environmentId: input.target.environmentId,
       })
       .pipe(
+        Effect.catchIf(
+          (error) =>
+            input.linkedRelayUrl === undefined &&
+            storedRelayUrl === null &&
+            isToleratedRelayMismatchUnlinkError(error),
+          () => Effect.void,
+        ),
         Effect.mapError(
           decodedRelayClientError(
             m(

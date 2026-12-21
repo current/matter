@@ -4432,6 +4432,20 @@
   "286c2ab1be0aa28f": "Antworten hier stoppen?",
   "286f560cf94d61be": [["environment"], " ist in diesem Browser gespeichert."],
   "286fdd2dd3d73246": "Anfragen an eine Offline-Umgebung schlagen jetzt fehl. Bereits zurückgehaltene Anfragen werden trotzdem zugestellt.",
+  "0b6d06519196168c": [
+    "Mit einem älteren Relay verbunden (",
+    ["oldHost"],
+    "). Melde dich an und verbinde dich neu, um Tunnel und Gastlinks auf ",
+    ["newHost"],
+    " umzustellen."
+  ],
+  "beb6a12b755c77f6": [
+    "Mit einem älteren Relay verbunden (",
+    ["oldHost"],
+    "). Verbinde dich neu, um Tunnel und Gastlinks auf ",
+    ["newHost"],
+    " umzustellen."
+  ],
   "28703acc640cd92d": "Fehlt oder ist unter „Einstellungen → Werkzeuge“ deaktiviert",
   "2871d7ead7da3488": "mobil push-benachrichtigungen live-aktivitäten cloud tunnel",
   "460357914957c8d4": "Artefakte teilen",
@@ -13661,6 +13675,13 @@
   "737d3906ffff5cc6": "Das DPoP-Zugriffstoken des Relays konnte nicht ausgetauscht werden:",
   "738ac7479292dfc6": "Zurückgestellt",
   "738d62a1279097dd": "Ein neuer Link beendet den aktuellen.",
+  "82bc56e65b9199c1": [
+    "Dieser Rechner ist mit einem älteren Relay verbunden (",
+    ["oldHost"],
+    "), daher verwenden Gastlinks diesen Host statt ",
+    ["newHost"],
+    "."
+  ],
   "7392e002e3dc1c0b": "Heute gibt es nichts anzuzeigen",
   "7396d44bd1e6a2d7": "Suche leeren",
   "cbc7efe9c3ed4ddc": "Ungültige interaktive UI-Spezifikation",
@@ -15998,6 +16019,7 @@
   "868c5460ca1ae356": "Thread-ID konnte nicht kopiert werden",
   "8692642720160391": ["Anbietereinstellungen für ", ["provider"], " auf Standard zurücksetzen"],
   "8693499e957364d1": "Mehr Tunnel erhalten",
+  "421d185f82397022": "Zum Wechseln anmelden",
   "869abeccaab20e89": "Genehmigung zum Lesen der Datei",
   "86a2917f997a6e61": "Erlauben",
   "86a29449cab3b0bc": "Routinen laufen möglicherweise weiter. Stelle die Verbindung wieder her, um ihren Status zu prüfen.",
@@ -29716,6 +29738,7 @@
   "f78a73abff494ed4": ["Kalender-Connectoren auf ", ["host"]],
   "f78afb774a96163b": "Die Ressourcenprüfung läuft noch. Du kannst im Eingabefeld einen Rechner wählen.",
   "f78d7029c3349d72": "Der Thread wird zuerst mit seinem Code dorthin verschoben, und diese Kopie wird schreibgeschützt. Der Link wird dort erst erstellt, wenn das Verschieben gelingt.",
+  "7a96a139566b7172": "In Freigabe & Zugriff wechseln",
   "f79937298ade6b25": "Audio nicht verfügbar. Öffne die Datei oder versuche die Wiedergabe erneut.",
   "f799fac28eea917d": "Storniert",
   "f79f885410fbd46f": [
@@ -30246,6 +30269,11 @@
   "fc504215ae399b8d": "Status des Vorschaubrowsers abrufen",
   "fc52382a95ac165d": "Läuft",
   "fc5549cab6822df0": "Deine Sitzung hat keine Berechtigung, den T3-Connect-Zugriff zu verwalten.",
+  "1ebc30e6f230883b": "Relay gewechselt",
+  "71839a306ef28308": ["Diese Umgebung ist jetzt mit ", ["host"], " verbunden."],
+  "fae7a78cdd770d19": "Diese Umgebung ist jetzt mit dem konfigurierten Relay verbunden.",
+  "7d57a302bcf7ca5d": "Wechselt…",
+  "5e19ce63339d27c8": "Relay wechseln",
   "fc55702435f9adce": "Diese Aktion kann nicht rückgängig gemacht werden.",
   "fc578b9d72369f8f": "Der Bot wurde geändert oder sein Benutzername ist vergeben. Prüfe die aktualisierte Liste.",
   "fc5b2a4b55f5fcc0": ["Löschen (", ["count"], ")"],
@@ -30506,6 +30534,13 @@
   "feca65d5e0013bf2": [["label"], ", ", ["count"], ", hat ungelesene Threads"],
   "fecc5a475752ca50": "Stellen Sie einen Raum wieder her, um dort erneut Nachrichten zu schreiben. Der Verlauf bleibt erhalten.",
   "fecead165d17a845": "T3 Connect ist nicht synchron. Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft, daher können sich andere Geräte nicht verbinden. Schalte T3 Connect ein, um das zu reparieren.",
+  "518cb38873b76052": [
+    "Mit einem älteren Relay verbunden (",
+    ["oldHost"],
+    "). Führe `t3 connect unlink` und `t3 connect link` auf dem Host aus, um auf ",
+    ["newHost"],
+    " zu wechseln."
+  ],
   "fecee82bdd64ccc9": "Diese Erweiterung verweist auf zu viele Design-Dateien.",
   "fed765b7e4079ad9": "Anderen Bots schreiben",
   "fedb5397301d3392": "Bereich füllen",

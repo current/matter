@@ -7,11 +7,17 @@ function linkState(input: {
   readonly linked: boolean;
   readonly tunnel: boolean;
   readonly revoked?: boolean;
+  readonly relayUrl?: string | null;
 }): EnvironmentCloudLinkStateResult {
   return {
     linked: input.linked,
     cloudUserId: input.linked ? "user" : null,
-    relayUrl: input.linked ? "https://relay.example.test" : null,
+    relayUrl:
+      input.relayUrl !== undefined
+        ? input.relayUrl
+        : input.linked
+          ? "https://relay.example.test"
+          : null,
     relayIssuer: null,
     managedTunnelActive: input.tunnel,
     publishAgentActivity: input.linked,
@@ -56,9 +62,46 @@ describe("cloudChangeReplacesLink", () => {
       publish: false,
       expected: false,
     },
-  ])("$name → $expected", ({ state, tunnel, publish, expected }) => {
+    {
+      name: "keeping tunnel on a mismatched relay",
+      state: { linked: true, tunnel: true, relayUrl: "https://relay.t3.codes" },
+      configuredRelayUrl: "https://connect.christopherdahl.dev",
+      tunnel: true,
+      publish: false,
+      expected: true,
+    },
+    {
+      name: "toggling publish on a mismatched relay",
+      state: { linked: true, tunnel: true, relayUrl: "https://relay.t3.codes" },
+      configuredRelayUrl: "https://connect.christopherdahl.dev",
+      tunnel: true,
+      publish: true,
+      expected: true,
+    },
+    {
+      name: "unlinking from a mismatched relay does not require relinking",
+      state: { linked: true, tunnel: true, relayUrl: "https://relay.t3.codes" },
+      configuredRelayUrl: "https://connect.christopherdahl.dev",
+      tunnel: false,
+      publish: false,
+      expected: false,
+    },
+    {
+      name: "keeping tunnel when normalized relay origins match",
+      state: { linked: true, tunnel: true, relayUrl: "https://connect.christopherdahl.dev/" },
+      configuredRelayUrl: "https://CONNECT.CHRISTOPHERDAHL.DEV",
+      tunnel: true,
+      publish: false,
+      expected: false,
+    },
+  ])("$name → $expected", ({ state, configuredRelayUrl, tunnel, publish, expected }) => {
     expect(
-      cloudChangeReplacesLink(linkState(state), undefined, { managedTunnel: tunnel, publish }),
+      cloudChangeReplacesLink(
+        linkState(state),
+        undefined,
+        { managedTunnel: tunnel, publish },
+        configuredRelayUrl,
+      ),
     ).toBe(expected);
   });
 });

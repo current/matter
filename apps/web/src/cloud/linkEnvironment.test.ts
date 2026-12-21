@@ -26,7 +26,7 @@ import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import { __resetDesktopPrimaryAuthForTests } from "../environments/primary/desktopAuth";
 
-import { readCloudLinkState } from "./linkEnvironment";
+import { readCloudLinkState, unlinkEnvironmentFromCloud } from "./linkEnvironment";
 
 const TARGET = {
   environmentId: "environment-1",
@@ -238,6 +238,93 @@ describe("web cloud link environment client", () => {
         expect(request.credentials).not.toBe("include");
         expect(request.headers.get("authorization")).toBe(`Bearer ${token}`);
       }
+    }),
+  );
+
+  it.effect("skips remote relay unlink when linkedRelayUrl mismatches configured relay", () =>
+    Effect.gen(function* () {
+      const requests: string[] = [];
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        requests.push(`${request.method} ${request.url}`);
+        if (request.url.endsWith("/api/connect/unlink")) {
+          return Response.json({ ok: true, endpointRuntimeStatus: { status: "disabled" } });
+        }
+        return new Response(null, { status: 404 });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      yield* withServices(
+        unlinkEnvironmentFromCloud({
+          target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
+          clerkToken: "clerk-token",
+          linkedRelayUrl: "https://relay.t3.codes",
+        }),
+      );
+
+      expect(requests).toEqual([`${TARGET.httpBaseUrl}/api/connect/unlink`.replace(/^/, "POST ")]);
+    }),
+  );
+
+  it.effect("reads stored relayUrl and tolerates 401/404 from new relay when unreadable", () =>
+    Effect.gen(function* () {
+      const requests: string[] = [];
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        requests.push(`${request.method} ${request.url}`);
+        if (request.url.endsWith("/api/connect/link-state")) {
+          return new Response(JSON.stringify({ message: "forbidden" }), { status: 403 });
+        }
+        if (request.url.endsWith("/api/connect/unlink")) {
+          return Response.json({ ok: true, endpointRuntimeStatus: { status: "disabled" } });
+        }
+        return new Response(null, { status: 404 });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      yield* withServices(
+        unlinkEnvironmentFromCloud({
+          target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
+          clerkToken: "clerk-token",
+        }),
+      );
+
+      expect(requests).toEqual([
+        `GET ${TARGET.httpBaseUrl}/api/connect/link-state`,
+        `POST ${TARGET.httpBaseUrl}/api/connect/unlink`,
+        `DELETE https://relay.example.test/v1/client/environment-links/${TARGET.environmentId}`,
+      ]);
+    }),
+  );
+
+  it.effect("still deletes remote relay record when relay URLs match", () =>
+    Effect.gen(function* () {
+      const requests: string[] = [];
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        requests.push(`${request.method} ${request.url}`);
+        if (request.url.endsWith("/api/connect/unlink")) {
+          return Response.json({ ok: true, endpointRuntimeStatus: { status: "disabled" } });
+        }
+        if (request.url.includes("/v1/client/environment-links/")) {
+          return Response.json({ ok: true });
+        }
+        return new Response(null, { status: 404 });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      yield* withServices(
+        unlinkEnvironmentFromCloud({
+          target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
+          clerkToken: "clerk-token",
+          linkedRelayUrl: "https://relay.example.test",
+        }),
+      );
+
+      expect(requests).toEqual([
+        `POST ${TARGET.httpBaseUrl}/api/connect/unlink`,
+        `DELETE https://relay.example.test/v1/client/environment-links/${TARGET.environmentId}`,
+      ]);
     }),
   );
 });

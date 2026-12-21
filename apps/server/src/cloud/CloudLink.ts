@@ -37,7 +37,11 @@ import {
   RELAY_MINT_RESPONSE_TYP,
   verifyRelayJwt,
 } from "@t3tools/shared/relayJwt";
-import { isSecureRelayUrl, normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import {
+  isRelayUrlMismatch,
+  isSecureRelayUrl,
+  normalizeSecureRelayUrl,
+} from "@t3tools/shared/relayUrl";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -802,22 +806,29 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
           },
         });
       }
-      // Only an explicit link replaces a revoked one: a clock-skew 401 can mark a live link revoked.
+      // Only an explicit link replaces a revoked or stale-relay link: a clock-skew 401 can mark a live link revoked.
       if (options?.replaceRevokedLink === true) {
-        const [revoked, previousUserId] = yield* Effect.all([
+        const [revoked, previousUserId, previousRelayUrl] = yield* Effect.all([
           secrets.get(CLOUD_LINK_REVOKED),
           secrets.get(CLOUD_LINKED_USER_ID),
+          secrets.get(RELAY_URL_SECRET),
         ]);
-        // The CLI token may belong to the old account. Release it before the drop so a failed
+        const relayChanged =
+          Option.isSome(previousRelayUrl) &&
+          isRelayUrlMismatch(bytesToString(previousRelayUrl.value), payload.relayUrl);
+        // The CLI token may belong to the old account or relay. Release it before the drop so a failed
         // write leaves the revoked mark for a retry; a partial drop can leave no user id.
         if (
-          Option.isSome(revoked) &&
+          (Option.isSome(revoked) || relayChanged) &&
           Option.match(previousUserId, {
             onNone: () => true,
-            onSome: (userId) => bytesToString(userId) !== payload.cloudUserId,
+            onSome: (userId) => relayChanged || bytesToString(userId) !== payload.cloudUserId,
           })
         ) {
           yield* setCliDesiredCloudLink(false).pipe(withSecrets);
+        }
+        if (relayChanged) {
+          yield* secrets.remove(CLOUD_LINKED_USER_ID);
         }
         yield* dropRevokedCloudLink.pipe(withSecrets);
       }

@@ -23,6 +23,7 @@ const testState = vi.hoisted(() => ({
   snapshot: null as EnvironmentCloudLinkStateResult | null,
   renderedSnapshot: null as EnvironmentCloudLinkStateResult | null,
   relayProviderKind: null as RelayManagedEndpointProviderKind | null,
+  configuredRelayUrl: null as string | null,
   getToken: vi.fn<() => Promise<string | null>>(),
   link: vi.fn(),
   unlink: vi.fn(),
@@ -93,6 +94,12 @@ vi.mock(import("./cloudLinkState"), async (original) => ({
 }));
 vi.mock(import("./publicConfig"), async (original) => ({
   ...(await original()),
+  resolveCloudPublicConfig: () => ({
+    clerkPublishableKey: "pk_test_example",
+    clerkJwtTemplate: "t3-relay",
+    relayUrl: testState.configuredRelayUrl,
+    relayTracing: { tracesUrl: null, tracesDataset: null, tracesToken: null },
+  }),
   resolveRelayClerkTokenOptions: () => ({}) as never,
 }));
 
@@ -153,6 +160,7 @@ function setup() {
   testState.snapshot = linkedState;
   testState.renderedSnapshot = linkedState;
   testState.relayProviderKind = null;
+  testState.configuredRelayUrl = "https://relay.example.com";
   testState.getToken.mockReset().mockResolvedValue("clerk-token");
   for (const command of [
     testState.link,
@@ -229,5 +237,63 @@ describe("useCloudLinkController", () => {
     expect(screen.controller()?.tunnelLimit).toBe(3);
     expect(screen.controller()?.operationError).toBeNull();
     expect(testState.toast).not.toHaveBeenCalled();
+  });
+
+  it("detects relay mismatch and unlinks locally before relinking onto the configured relay", async () => {
+    using _setup = setup();
+    testState.configuredRelayUrl = "https://connect.christopherdahl.dev";
+    testState.snapshot = { ...linkedState, relayUrl: "https://relay.t3.codes" };
+    testState.renderedSnapshot = testState.snapshot;
+    const callOrder: string[] = [];
+    testState.unlink.mockImplementation(async () => {
+      callOrder.push("unlink");
+      return AsyncResult.success({});
+    });
+    testState.link.mockImplementation(async () => {
+      callOrder.push("link");
+      return AsyncResult.success({});
+    });
+    testState.preferences.mockImplementation(async () => {
+      callOrder.push("preferences");
+      return AsyncResult.success({});
+    });
+    await using screen = await mountController();
+
+    expect(screen.controller()?.relayMismatch).toBe(true);
+    expect(screen.controller()?.linkedRelayHost).toBe("relay.t3.codes");
+    expect(screen.controller()?.configuredRelayHost).toBe("connect.christopherdahl.dev");
+
+    expect(await screen.reconcile({ managedTunnel: true, publish: true })).toBe(true);
+    expect(callOrder).toEqual(["unlink", "link", "preferences"]);
+    expect(testState.unlink).toHaveBeenCalledExactlyOnceWith({
+      target,
+      clerkToken: null,
+      linkedRelayUrl: "https://relay.t3.codes",
+    });
+    expect(testState.link).toHaveBeenCalledExactlyOnceWith({
+      target,
+      clerkToken: "clerk-token",
+      mode: "managed",
+    });
+    expect(testState.preferences).toHaveBeenCalledExactlyOnceWith({
+      target,
+      publishAgentActivity: true,
+    });
+  });
+
+  it("passes linkedRelayUrl when unlinking a mismatched relay", async () => {
+    using _setup = setup();
+    testState.configuredRelayUrl = "https://connect.christopherdahl.dev";
+    testState.snapshot = { ...linkedState, relayUrl: "https://relay.t3.codes" };
+    testState.renderedSnapshot = testState.snapshot;
+    await using screen = await mountController();
+
+    expect(await screen.reconcile({ managedTunnel: false, publish: false })).toBe(true);
+    expect(testState.unlink).toHaveBeenCalledExactlyOnceWith({
+      target,
+      clerkToken: "clerk-token",
+      linkedRelayUrl: "https://relay.t3.codes",
+    });
+    expect(testState.link).not.toHaveBeenCalled();
   });
 });

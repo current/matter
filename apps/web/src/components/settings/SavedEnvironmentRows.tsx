@@ -698,6 +698,9 @@ function ConfiguredCloudLinkRow({
     isSignedIn,
     linkState: cloudLinkState,
     linkRevoked,
+    relayMismatch,
+    linkedRelayHost,
+    configuredRelayHost,
     managedTunnelActive,
     managedTunnelOutOfSync,
     publishAgentActivity,
@@ -731,6 +734,8 @@ function ConfiguredCloudLinkRow({
     cloudLinkState.data === null ||
     cloudLinkState.isPending ||
     isBusy;
+  const showRelayMismatch =
+    relayMismatch && linkedRelayHost !== null && configuredRelayHost !== null;
   const configureReason = gt`This connection needs the relay configuration permission to configure T3 Connect.`;
   const tunnelNeedsConfigure = needsRelayConfiguration({
     managedTunnel: !managedTunnelActive,
@@ -740,6 +745,11 @@ function ConfiguredCloudLinkRow({
     managedTunnel: managedTunnelActive,
     publish: !publishAgentActivity,
   });
+  const switchNeedsConfigure = needsRelayConfiguration({
+    managedTunnel: managedTunnelActive || !publishAgentActivity,
+    publish: publishAgentActivity,
+  });
+  const switchDisabledReason = disabledReason ?? (switchNeedsConfigure ? configureReason : null);
   // `isSignedIn` is undefined until Clerk loads. Signed out, one row shows a
   // sign-in button instead of its switch; the onboarding dialog that opens after
   // a fresh sign-in offers both linking and publishing.
@@ -782,6 +792,46 @@ function ConfiguredCloudLinkRow({
         </a>
       </span>
     ) : null;
+
+  const switchRelay = async () => {
+    if (!readEnvironmentScope(environmentId, AuthRelayWriteScope)) return;
+    setIsUpdating(true);
+    const keepManagedTunnel = managedTunnelActive || !publishAgentActivity;
+    const ok = await reconcileCloudState({
+      managedTunnel: keepManagedTunnel,
+      publish: publishAgentActivity,
+      ...(keepManagedTunnel && holdWebhooksWhileOffline ? { holdWebhooksWhileOffline: true } : {}),
+    });
+    if (ok) {
+      toastManager.add({
+        type: "success",
+        title: gt`Relay switched`,
+        description: configuredRelayHost
+          ? gt`This environment is now connected to ${{ host: configuredRelayHost }}.`
+          : gt`This environment is now connected to the configured relay.`,
+      });
+    }
+    setIsUpdating(false);
+  };
+
+  const switchRelayButtonControl = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={switchDisabled || switchNeedsConfigure}
+      onClick={() => void switchRelay()}
+    >
+      {isUpdating ? gt`Switching…` : gt`Switch relay`}
+    </Button>
+  );
+  const switchRelayButton = switchDisabledReason ? (
+    <SharedTooltipTrigger
+      render={<span className="inline-flex">{switchRelayButtonControl}</span>}
+      label={switchDisabledReason}
+    />
+  ) : (
+    switchRelayButtonControl
+  );
 
   const updateManagedTunnel = async (enabled: boolean) => {
     if (!readEnvironmentScope(environmentId, AuthRelayWriteScope)) return;
@@ -846,26 +896,54 @@ function ConfiguredCloudLinkRow({
         <SettingsRow
           title={setting("t3-connect").title}
           description={
-            connectDenial !== undefined && !managedTunnelActive
-              ? connectDenial
-              : signedOut
-                ? gt`Sign in to make this environment available to your other devices through T3 Connect.`
-                : linkRevoked
-                  ? gt`This environment was removed from T3 Connect. Turn it on to link it again.`
-                  : managedTunnelActive
-                    ? reachability?.status === "unreachable"
-                      ? gt`T3 Connect is on, but other devices cannot reach this environment.`
-                      : reachability?.status === "reachable"
-                        ? gt`This environment is available to your other devices through T3 Connect.`
-                        : gt`T3 Connect is on. Reachability has not been checked yet.`
-                    : managedTunnelOutOfSync
-                      ? gt`T3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it.`
-                      : gt`Make this environment available to your other devices through T3 Connect.`
+            connectDenial !== undefined && !managedTunnelActive ? (
+              connectDenial
+            ) : showRelayMismatch && connectDenial === undefined ? (
+              <span className="text-warning-foreground">
+                {signedOut
+                  ? gt`Connected to an older relay (${{ oldHost: linkedRelayHost }}). Sign in and reconnect to switch tunnels and guest links to ${{ newHost: configuredRelayHost }}.`
+                  : gt`Connected to an older relay (${{ oldHost: linkedRelayHost }}). Reconnect to switch tunnels and guest links to ${{ newHost: configuredRelayHost }}.`}
+              </span>
+            ) : signedOut ? (
+              gt`Sign in to make this environment available to your other devices through T3 Connect.`
+            ) : linkRevoked ? (
+              gt`This environment was removed from T3 Connect. Turn it on to link it again.`
+            ) : managedTunnelActive ? (
+              reachability?.status === "unreachable" ? (
+                gt`T3 Connect is on, but other devices cannot reach this environment.`
+              ) : reachability?.status === "reachable" ? (
+                gt`This environment is available to your other devices through T3 Connect.`
+              ) : (
+                gt`T3 Connect is on. Reachability has not been checked yet.`
+              )
+            ) : managedTunnelOutOfSync ? (
+              gt`T3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it.`
+            ) : (
+              gt`Make this environment available to your other devices through T3 Connect.`
+            )
           }
           status={operationError ?? cloudLinkState.error ?? reachabilityStatus}
           managed={managedTunnelActive ? undefined : connectDenial}
           control={
-            signedOut ? (
+            showRelayMismatch && connectDenial === undefined ? (
+              signedOut ? (
+                <Button size="sm" variant="outline" onClick={openAuthPrompt}>
+                  <T>Sign in to switch</T>
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  {switchRelayButton}
+                  <CloudLinkSwitch
+                    checked={managedTunnelActive}
+                    disabled={switchDisabled || tunnelNeedsConfigure}
+                    disabledReason={
+                      disabledReason ?? (tunnelNeedsConfigure ? configureReason : null)
+                    }
+                    onCheckedChange={(enabled) => void updateManagedTunnel(enabled)}
+                  />
+                </div>
+              )
+            ) : signedOut ? (
               signInButton
             ) : (
               <CloudLinkSwitch
@@ -881,6 +959,15 @@ function ConfiguredCloudLinkRow({
             <T3ConnectTunnelUsage tunnelLimit={tunnelLimit} />
           )}
         </SettingsRow>
+      ) : showRelayMismatch ? (
+        <SettingsRow
+          title={setting("t3-connect").title}
+          description={
+            <span className="text-warning-foreground">
+              {gt`Connected to an older relay (${{ oldHost: linkedRelayHost }}). Run \`t3 connect unlink\` and \`t3 connect link\` on the host to switch to ${{ newHost: configuredRelayHost }}.`}
+            </span>
+          }
+        />
       ) : linkRevoked ? (
         <SettingsRow
           title={setting("t3-connect").title}
