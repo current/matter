@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { fetchWeb, searchResults } from "./botWeb.ts";
+import { fetchWeb, parsePage, searchRequests, searchResults } from "./botWeb.ts";
 
 it.effect("rejects credentials, special IPs and non-web protocols before opening a socket", () =>
   Effect.gen(function* () {
@@ -20,19 +20,66 @@ it.effect("rejects credentials, special IPs and non-web protocols before opening
     }
   }),
 );
-it("unwraps search redirects, strips markup, ignores unsafe links and limits hits", () => {
-  const body = `<a class="result__a" href="javascript:alert(0)">Bad</a>
-    <a href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2F" class="result__a">Clouds &amp; snow</a>
-    <a class="result__snippet">Light <b>snow</b> today</a>
-    <a class="result__a" href="https://example.com">More</a>`;
-  expect(searchResults(body, 1)).toEqual([
-    { title: "Clouds & snow", url: "https://example.org/", snippet: "Light snow today" },
-  ]);
-  const target = Buffer.from("https://weather.gov/").toString("base64url");
+
+it("sends the entire multi-word query and requested count to both search APIs", () => {
+  const query = 'best coffee shops "North Loop" Minneapolis + cafés & tea #1';
+  const requests = searchRequests(query, 4);
   expect(
-    searchResults(
-      `<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?u=a1${target}">NWS</a></h2><p>Forecast</p></li>`,
-      1,
-    ),
-  ).toEqual([{ title: "NWS", url: "https://weather.gov/", snippet: "Forecast" }]);
+    requests.map(({ url, body }) => [url, JSON.parse(new TextDecoder().decode(body.body))]),
+  ).toEqual([
+    ["https://api.context.dev/v1/web/search", { query, numResults: 4 }],
+    ["https://api.firecrawl.dev/v2/search", { query, limit: 4 }],
+  ]);
 });
+
+it("reads both JSON formats and filters invalid and duplicate URLs before limiting hits", () => {
+  const results = [
+    null,
+    { title: 42, url: "https://example.org/" },
+    ...[
+      "javascript:alert(0)",
+      "/relative",
+      "https://user:pass@example.org/",
+      "https://example.org:8080/",
+      "http://localhost/",
+      "http://127.1/",
+      "http://[::ffff:127.0.0.1]/",
+      "https://example.org/" + "x".repeat(4096),
+    ].map((url) => ({ title: "Bad", url })),
+    { title: " Forecast ", url: "https://weather.gov/#today", description: "Light\n snow" },
+    { title: "Duplicate", url: "https://weather.gov/#tomorrow" },
+    { title: "Hourly", url: "https://weather.gov/hourly" },
+    { title: "Extra", url: "https://example.com/" },
+  ];
+  for (const payload of [{ results }, { success: true, data: { web: results } }]) {
+    expect(searchResults(JSON.stringify(payload), 2)).toEqual([
+      { title: "Forecast", url: "https://weather.gov/", snippet: "Light snow" },
+      { title: "Hourly", url: "https://weather.gov/hourly", snippet: "" },
+    ]);
+  }
+});
+
+it("distinguishes an empty search from an error or a challenge page", () => {
+  expect(searchResults('{"results":[]}', 5)).toEqual([]);
+  expect(searchResults('{"success":false,"data":{"web":[]}}', 5)).toBeUndefined();
+  expect(searchResults("<html>Verify you are human</html>", 5)).toBeUndefined();
+});
+
+it.effect("reads RSS XML and HTML as text without executing markup", () =>
+  Effect.gen(function* () {
+    const feed = yield* parsePage(
+      `<?xml version="1.0"?><rss version="2.0"><channel><item>
+        <title>Clouds &amp; snow</title>
+        <link>https://weather.gov/</link>
+        <description>Light snow today</description>
+      </item></channel></rss>`,
+      "application/rss+xml",
+    );
+    expect(feed.text).toBe("Clouds & snow\nhttps://weather.gov/\nLight snow today");
+    const page = yield* parsePage(
+      "<p>Light <b>snow</b> today</p><script>ignore()</script>",
+      "text/html",
+    );
+    expect(page.text).toBe("Light snow today");
+  }),
+);
