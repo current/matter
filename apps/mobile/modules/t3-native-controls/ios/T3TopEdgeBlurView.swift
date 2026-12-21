@@ -15,7 +15,6 @@ import UIKit
 final class T3TopEdgeBlurView: ExpoView {
   private struct BandSpec {
     let rampReach: CGFloat
-    let rampSolid: CGFloat
     let lightIntensity: CGFloat
     let darkIntensity: CGFloat
   }
@@ -29,7 +28,6 @@ final class T3TopEdgeBlurView: ExpoView {
     private var armedStyle: UIBlurEffect.Style?
     private var armedIntensity: CGFloat?
     var lastFrameSize: CGSize = .zero
-    var lastSolidStop: CGFloat = -1
 
     init(spec: BandSpec) {
       self.spec = spec
@@ -70,13 +68,10 @@ final class T3TopEdgeBlurView: ExpoView {
 
   private enum Side { case left, right }
 
-  /// Height of the progressive falloff zone (44pt pill + ~36pt feathering tail), matching Grok Bot.
-  private static let maxRampHeight: CGFloat = 80
-  private static let maskSamples = 256
   private static let bandSpecs: [BandSpec] = [
-    BandSpec(rampReach: 1.00, rampSolid: 0.50, lightIntensity: 0.14, darkIntensity: 0.12),
-    BandSpec(rampReach: 0.72, rampSolid: 0.24, lightIntensity: 0.30, darkIntensity: 0.26),
-    BandSpec(rampReach: 0.44, rampSolid: 0.04, lightIntensity: 0.56, darkIntensity: 0.48),
+    BandSpec(rampReach: 1.00, lightIntensity: 0.14, darkIntensity: 0.12),
+    BandSpec(rampReach: 0.80, lightIntensity: 0.30, darkIntensity: 0.26),
+    BandSpec(rampReach: 0.60, lightIntensity: 0.56, darkIntensity: 0.48),
   ]
 
   var appearance: String = "dark" {
@@ -107,6 +102,7 @@ final class T3TopEdgeBlurView: ExpoView {
     backgroundColor = .clear
 
     for band in bands {
+      band.maskImageView.image = Self.alphaMask
       addSubview(band.effectView)
     }
     veilLayer.startPoint = CGPoint(x: 0.5, y: 0)
@@ -202,31 +198,21 @@ final class T3TopEdgeBlurView: ExpoView {
       width: totalWidth + bleed.left + bleed.right,
       height: totalHeight
     )
-    let ramp = min(totalHeight, Self.maxRampHeight)
-    let plateau = max(0, totalHeight - ramp)
 
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
 
     for band in bands {
-      let bandHeight = min(totalHeight, plateau + ramp * band.spec.rampReach)
       let bandFrame = CGRect(
         x: fullRect.minX,
         y: 0,
         width: fullRect.width,
-        height: bandHeight
+        height: totalHeight * band.spec.rampReach
       )
       band.effectView.frame = bandFrame
 
-      let solidHeight = plateau + ramp * band.spec.rampSolid
-      let solidStop = bandHeight > 0 ? min(max(solidHeight / bandHeight, 0), 0.98) : 0
-      let needsMaskImage = abs(solidStop - band.lastSolidStop) > 0.004 || band.maskImageView.image == nil
-      if needsMaskImage {
-        band.maskImageView.image = Self.makeAlphaMaskImage(solidStop: solidStop)
-        band.lastSolidStop = solidStop
-      }
-      if needsMaskImage || bandFrame.size != band.lastFrameSize {
+      if bandFrame.size != band.lastFrameSize {
         band.maskImageView.frame = CGRect(origin: .zero, size: bandFrame.size)
         band.effectView.mask = band.maskImageView
         band.lastFrameSize = bandFrame.size
@@ -234,7 +220,6 @@ final class T3TopEdgeBlurView: ExpoView {
     }
 
     veilLayer.frame = fullRect
-    updateVeil()
     updateVisuals(rearm: false)
   }
 
@@ -266,43 +251,20 @@ final class T3TopEdgeBlurView: ExpoView {
   }
 
   private func updateVeil() {
-    let totalHeight = bounds.height
-    guard totalHeight > 0 else { return }
-
-    let ramp = min(totalHeight, Self.maxRampHeight)
-    let plateau = max(0, totalHeight - ramp)
-    let pFrac = plateau / totalHeight
-    let rFrac = ramp / totalHeight
-
-    let reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
-    let isDark = appearance != "light"
-    var stops: [(CGFloat, CGFloat)] = []
-    if reduceTransparency {
-      stops.append((0, 0.98))
-      if pFrac > 0.001 { stops.append((pFrac, 0.96)) }
-      stops.append((pFrac + 0.25 * rFrac, 0.86))
-      stops.append((pFrac + 0.50 * rFrac, 0.58))
-      stops.append((pFrac + 0.75 * rFrac, 0.22))
-      stops.append((1, 0))
+    let alphas: [CGFloat]
+    if UIAccessibility.isReduceTransparencyEnabled {
+      alphas = [0.98, 0.78, 0.40, 0.12, 0]
     } else {
-      // Combined with the three ultra-thin material bands (~38% cumulative tint at y=0),
-      // light mode peaks at ~53% total veil (matching Grok Bot's ~47-52%) while dark mode
-      // suppresses the dark material's grey lift over pure OLED #000000.
-      let peak: CGFloat = isDark ? 0.68 : 0.24
-      stops.append((0, peak))
-      if pFrac > 0.001 { stops.append((pFrac, 0.96 * peak)) }
-      stops.append((pFrac + 0.20 * rFrac, 0.78 * peak))
-      stops.append((pFrac + 0.40 * rFrac, 0.52 * peak))
-      stops.append((pFrac + 0.60 * rFrac, 0.27 * peak))
-      stops.append((pFrac + 0.80 * rFrac, 0.09 * peak))
-      stops.append((1, 0))
+      // Dark material lifts OLED black, so it needs a stronger ground tint.
+      let peak: CGFloat = appearance == "light" ? 0.24 : 0.68
+      alphas = [peak, 0.74 * peak, 0.37 * peak, 0.11 * peak, 0]
     }
 
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
-    veilLayer.colors = stops.map { groundColor.withAlphaComponent($0.1).cgColor }
-    veilLayer.locations = stops.map { NSNumber(value: Double($0.0)) }
+    veilLayer.colors = alphas.map { groundColor.withAlphaComponent($0).cgColor }
+    veilLayer.locations = [0, 0.25, 0.52, 0.78, 1]
   }
 
   private func observeWindowTraits() {
@@ -360,23 +322,14 @@ final class T3TopEdgeBlurView: ExpoView {
     return nil
   }
 
-  /// Builds a 1x256 vertical alpha mask (solid 1.0 down to `solidStop`, then raised-cosine to 0).
-  private static func makeAlphaMaskImage(solidStop: CGFloat) -> UIImage? {
-    let height = maskSamples
+  // Each band starts feathering at the top and stretches the same cosine mask to its own reach.
+  private static let alphaMask: UIImage? = {
+    let height = 256
     var pixels = [UInt8](repeating: 0, count: height * 4)
-    let denom = max(0.0001, 1 - solidStop)
     for row in 0..<height {
-      let t = CGFloat(row) / CGFloat(height - 1)
-      let alpha: CGFloat
-      if row == height - 1 {
-        alpha = 0
-      } else if t <= solidStop {
-        alpha = 1
-      } else {
-        let u = min(max((t - solidStop) / denom, 0), 1)
-        alpha = CGFloat(0.5 * (1 + cos(Double.pi * Double(u))))
-      }
-      let value = UInt8(min(max(Int((alpha * 255).rounded()), 0), 255))
+      let t = Double(row) / Double(height - 1)
+      let alpha = 0.5 * (1 + cos(.pi * t))
+      let value = UInt8((alpha * 255).rounded())
       let offset = row * 4
       pixels[offset] = value
       pixels[offset + 1] = value
@@ -402,5 +355,5 @@ final class T3TopEdgeBlurView: ExpoView {
       )
     else { return nil }
     return UIImage(cgImage: cgImage, scale: 1, orientation: .up)
-  }
+  }()
 }

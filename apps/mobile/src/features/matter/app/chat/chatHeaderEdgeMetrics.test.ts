@@ -4,7 +4,6 @@ import {
   chatHeaderEdgeFallbackGradient,
   chatTopClearance,
   resolveChatHeaderEdgeHeight,
-  TOP_EDGE_BLUR_TAIL,
 } from "./chatHeaderEdgeMetrics";
 
 describe("chatHeaderEdgeMetrics", () => {
@@ -26,24 +25,19 @@ describe("chatHeaderEdgeMetrics", () => {
     expect(resolveChatHeaderEdgeHeight(Number.NaN)).toBe(0);
   });
 
-  it("extends past the bar bottom by the progressive feathering tail across postures", () => {
-    // Duo landscape RailChatTitle (14pt top + 44pt pill = 58pt) -> 94pt total
-    expect(resolveChatHeaderEdgeHeight(58)).toBe(58 + TOP_EDGE_BLUR_TAIL);
-    // Grok Bot Duo landscape bar (25pt top + 44pt pill = 69pt) -> 105pt total
-    expect(resolveChatHeaderEdgeHeight(69)).toBe(105);
-    // Standard Dynamic Island iPhone (59pt safe area + 44pt nav bar = 103pt) -> 139pt total
-    expect(resolveChatHeaderEdgeHeight(103)).toBe(139);
+  it("ends 20pt below the title without counting the top inset twice", () => {
+    const rail = chatTopClearance(0, { kind: "rail", height: 44 });
+    expect(resolveChatHeaderEdgeHeight(rail)).toBe(78);
+    expect(resolveChatHeaderEdgeHeight(24 + 44)).toBe(88);
+    expect(resolveChatHeaderEdgeHeight(103)).toBe(123);
   });
 
-  it("produces a smooth monotonic fallback gradient with plateau above 80pt", () => {
-    const duo = chatHeaderEdgeFallbackGradient("244, 244, 244", 94);
-    expect(duo).toContain("rgba(244, 244, 244, 0.96) 0%");
-    expect(duo).toContain("rgba(244, 244, 244, 0.92) 14.9%");
-    expect(duo).toContain("rgba(244, 244, 244, 0) 100%");
-
-    const compact = chatHeaderEdgeFallbackGradient("0, 0, 0", 72);
-    expect(compact).toContain("rgba(0, 0, 0, 0.96) 0%");
-    expect(compact).not.toContain("0.92");
-    expect(compact).toContain("rgba(0, 0, 0, 0) 100%");
+  it("fades from the top through the pill with no opaque plateau on either ground", () => {
+    for (const rgb of ["244, 244, 244", "0, 0, 0"]) {
+      expect(chatHeaderEdgeFallbackGradient(rgb)).toBe(
+        `linear-gradient(to bottom, rgba(${rgb}, 0.92) 0%, rgba(${rgb}, 0.68) 25%, ` +
+          `rgba(${rgb}, 0.34) 52%, rgba(${rgb}, 0.10) 78%, rgba(${rgb}, 0) 100%)`,
+      );
+    }
   });
 });

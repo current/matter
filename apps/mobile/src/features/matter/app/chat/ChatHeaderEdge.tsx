@@ -231,7 +231,7 @@ export function ChatHeaderEdge(props: {
       style={[
         ...edgeStyle,
         {
-          experimental_backgroundImage: chatHeaderEdgeFallbackGradient(ground.rgb, totalHeight),
+          experimental_backgroundImage: chatHeaderEdgeFallbackGradient(ground.rgb),
         },
       ]}
     />
