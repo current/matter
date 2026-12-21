@@ -2221,18 +2221,17 @@ export const layerWithOptions = (
       const closeScopeWithin = Effect.fn("ProviderSessionManager.closeScopeWithin")(function* (
         scope: Scope.Closeable,
         annotations: { readonly providerSessionId?: ProviderSessionId; readonly reason: string },
+        timeoutMs = RELEASE_SCOPE_CLOSE_TIMEOUT_MS,
       ) {
         const closeFiber = yield* Scope.close(scope, Exit.void).pipe(
           Effect.exit,
           Effect.forkDetach({ startImmediately: true }),
         );
-        const closeExit = yield* Fiber.join(closeFiber).pipe(
-          Effect.timeoutOption(RELEASE_SCOPE_CLOSE_TIMEOUT_MS),
-        );
+        const closeExit = yield* Fiber.join(closeFiber).pipe(Effect.timeoutOption(timeoutMs));
         if (Option.isNone(closeExit)) {
           yield* Effect.logWarning("orchestration-v2.provider-session-scope-close-timeout", {
             ...annotations,
-            timeoutMs: RELEASE_SCOPE_CLOSE_TIMEOUT_MS,
+            timeoutMs,
           });
           yield* Fiber.join(closeFiber).pipe(
             Effect.flatMap((exit) =>
@@ -2258,6 +2257,7 @@ export const layerWithOptions = (
         readonly detail?: string;
         readonly detachedThreadId?: ThreadId;
         readonly cancelIdleFiber?: boolean;
+        readonly closeTimeoutMs?: number;
         readonly onlyIfIdleFiber?: LiveSessionEntry["idleFiber"];
         readonly keepIfBusyOtherThan?: OwnBusyTurns;
         readonly keepIf?: Effect.Effect<boolean>;
@@ -2308,10 +2308,14 @@ export const layerWithOptions = (
                       input.detachedThreadId,
                     );
                   }
-                  const closeExit = yield* closeScopeWithin(entry.scope, {
-                    providerSessionId: input.providerSessionId,
-                    reason: input.reason,
-                  });
+                  const closeExit = yield* closeScopeWithin(
+                    entry.scope,
+                    {
+                      providerSessionId: input.providerSessionId,
+                      reason: input.reason,
+                    },
+                    input.closeTimeoutMs,
+                  );
                   const records = {
                     entry,
                     reason: input.reason,
@@ -3202,54 +3206,6 @@ export const layerWithOptions = (
           if (outcome === "retry") return "retry";
         },
       );
-
-      /** Releases a live session nothing is using, so the open that follows starts a new one. */
-      const releaseUnused = Effect.fn("ProviderSessionManager.releaseUnused")(function* (
-        entry: LiveSessionEntry,
-        detail: string,
-      ) {
-        if (entry.busyTurns.size > 0) return;
-        const providerSessionId = entry.runtime.providerSessionId;
-        // Any activity during these reads replaces the idle fiber and keeps the runtime.
-        const idleFiber = entry.idleFiber;
-        const hasPendingWork =
-          entry.runtime.hasPendingBackgroundWork === undefined
-            ? false
-            : yield* entry.runtime.hasPendingBackgroundWork.pipe(
-                Effect.catchCause(() => Effect.succeed(true)),
-              );
-        if (hasPendingWork || (yield* hasListeningAgentServerFor(entry.attachedThreadIds))) return;
-        // Checked under the request permit so a runless request mid-persist is not cancelled.
-        const hasUnfinishedRecords = Effect.forEach(entry.attachedThreadIds, (threadId) =>
-          projectionStore.getThreadRecords(threadId, ["runtimeRequests", "providerThreads"], {
-            runtimeRequestStatuses: ["pending"],
-          }),
-        ).pipe(
-          Effect.map((projections) =>
-            projections.some(
-              (projection) =>
-                projection.runtimeRequests.some(
-                  (request) =>
-                    request.responseCapability.type === "live" &&
-                    request.responseCapability.providerSessionId === providerSessionId,
-                ) ||
-                projection.providerThreads.some(
-                  (providerThread) =>
-                    providerThread.providerSessionId === providerSessionId &&
-                    (providerThread.pendingBackgroundTasks ?? []).length > 0,
-                ),
-            ),
-          ),
-          Effect.orElseSucceed(() => true),
-        );
-        yield* releaseEntry({
-          providerSessionId,
-          reason: "idle_timeout",
-          detail,
-          onlyIfIdleFiber: idleFiber,
-          keepIf: hasUnfinishedRecords,
-        }).pipe(logReleaseFailure(providerSessionId));
-      });
 
       const observeActivity = (
         providerSessionId: ProviderSessionId,
@@ -4366,36 +4322,43 @@ export const layerWithOptions = (
         }
         const key = sessionKey(input.providerSessionId);
         const older = (yield* Ref.get(sessions)).get(key);
-        // Some providers bind native tools and instructions at process start.
-        if (
-          older?.attachedThreadIds.has(input.threadId) &&
-          input.runtimePolicy.sessionProfile === "bot"
-        ) {
-          const previous = yield* mcpSessions.read(input.threadId);
-          const next = yield* agentAccessSettings(input.threadId, older.runtime.driver);
+        // Some providers bind native tools and instructions at process start. Idle pins
+        // (background tasks, listeners and pending approvals) cannot extend obsolete access.
+        if (older) {
+          const staleRules =
+            Option.isSome(botConnections) &&
+            botConnections.value.sessionRules.isOlder(input.providerSessionId);
+          const botSession = input.runtimePolicy.sessionProfile === "bot";
+          let changed = staleRules && botSession;
           if (
-            previous?.botSystemPrompt !== next.botSystemPrompt ||
-            !Equal.equals(previous?.botToolPolicy, next.botToolPolicy)
+            !changed &&
+            (botSession || staleRules) &&
+            older.attachedThreadIds.has(input.threadId)
           ) {
-            yield* releaseUnused(older, "The bot's turn permissions changed.");
-            if ((yield* Ref.get(sessions)).get(key) === older)
+            const previous = yield* mcpSessions.read(input.threadId);
+            if (staleRules) changed = previous?.botScoped === true;
+            else {
+              const next = yield* agentAccessSettings(input.threadId, older.runtime.driver);
+              changed =
+                previous?.botSystemPrompt !== next.botSystemPrompt ||
+                !Equal.equals(previous?.botToolPolicy, next.botToolPolicy);
+            }
+          }
+          if (changed) {
+            yield* releaseEntry({
+              providerSessionId: input.providerSessionId,
+              reason: "manual_shutdown",
+              detail: "The bot's permissions or instructions changed.",
+              keepIfBusyOtherThan: { providerThreadIds: [], throughRunOrdinal: 0 },
+              closeTimeoutMs: 2000,
+            }).pipe(logReleaseFailure(input.providerSessionId));
+            if ((yield* Ref.get(sessions)).get(key)?.scope === older.scope)
               return yield* new ProviderSessionOpenError({
                 instanceId: input.modelSelection.instanceId,
                 providerSessionId: input.providerSessionId,
                 cause: "The previous bot session is still busy with different permissions.",
               });
           }
-        }
-        if (
-          older !== undefined &&
-          (yield* Ref.get(sessions)).get(key) === older &&
-          Option.isSome(botConnections) &&
-          botConnections.value.sessionRules.isOlder(input.providerSessionId)
-        ) {
-          yield* releaseUnused(
-            older,
-            "The bot's connections changed; reopening the provider session.",
-          );
         }
         let existing = (yield* Ref.get(sessions)).get(key);
         if (existing?.superseded && (yield* Deferred.isDone(existing.superseded))) {

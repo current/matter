@@ -27,6 +27,7 @@ import {
 } from "../../../state/environments";
 import {
   useEnvironmentScope,
+  useEnvironmentScopeDenied,
   useEnvironmentSessionId,
   usePreparedConnection,
 } from "../../../state/session";
@@ -161,6 +162,7 @@ export function MatterBotPage({
   const [libraryView, setLibraryView] = useState<BotLibraryView>("artifacts");
   const [artifactPanel, setArtifactPanel] = useState<BotArtifactPanel>(null);
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
+  const readDenied = useEnvironmentScopeDenied(hostId, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
   const revision = useMatterBotsRevision();
   const connected = host?.connection.phase === "connected" && config !== null;
@@ -496,7 +498,7 @@ export function MatterBotPage({
         description={query.error ? matterBotErrorMessage(query.error) : ""}
         onRetry={reload}
       />
-    ) : !canRead ? (
+    ) : readDenied ? (
       <BotPageMessage title={gt`Chat status unavailable`} />
     ) : (
       <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>

@@ -91,6 +91,11 @@ ${
   success
     ? `if (window.opener) {
   window.opener.postMessage("matter-google-connected", location.origin);
+  if (location.hostname === "127.0.0.1") {
+    const local = new URL(location.origin);
+    local.hostname = "localhost";
+    window.opener.postMessage("matter-google-connected", local.origin);
+  }
   window.close();
 }`
     : ""

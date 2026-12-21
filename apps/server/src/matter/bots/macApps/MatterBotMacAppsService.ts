@@ -10,18 +10,21 @@ import { script } from "./script.ts";
 
 const reasons = Schema.Literals([
   "unsupported",
-  "denied",
+  "permission_denied",
   "locationDenied",
   "cancelled",
   "missing",
   "readOnly",
   "invalidDate",
-  "failed",
+  "timeout",
+  "app_unavailable",
+  "script_error",
+  "invalid_response",
 ]);
 const messages = {
   unsupported: "Mac personal apps are macOS only. Run this on the user's Mac.",
-  denied:
-    "Grant Automation permission in System Settings → Privacy & Security → Automation for the requested app.",
+  permission_denied:
+    "Grant Automation permission in System Settings → Privacy & Security → Automation for the requested app. For Calendar, also check Calendars access.",
   locationDenied:
     "Check Location Services in System Settings → Privacy & Security. No fresh location was available.",
   cancelled: "The user did not approve this request.",
@@ -29,7 +32,11 @@ const messages = {
   readOnly: "This calendar is read-only. Ask the user to choose a writable calendar.",
   invalidDate:
     "Use valid ISO timestamps with offsets and an end after the start. Search at most 31 days.",
-  failed: "The Mac app did not confirm the result. Check the app before retrying a change.",
+  timeout: "The Mac app timed out. Check the app before retrying a change.",
+  app_unavailable: "The Mac app is unavailable. Open it on the Mac and try again.",
+  script_error: "The Mac automation script failed. Check the app before retrying a change.",
+  invalid_response:
+    "The Mac app returned an invalid response. Check the app before retrying a change.",
 };
 
 export class MacAppsError extends Schema.TaggedError<MacAppsError>()("MacAppsError", {
@@ -77,11 +84,26 @@ const execute: Execute = (file, args, stdin, signal) =>
 
 const failure = (cause: unknown) => {
   const message = cause instanceof Error ? cause.message.trimEnd().split("\n").at(-1) : undefined;
-  const denied = /-174[34]|-10004|not authorized|not permitted|permission denied/i.test(
+  const code = cause instanceof Error && "code" in cause ? cause.code : null;
+  const reason = /-174[34]|-10004|not authorized|not permitted|permission denied/i.test(
     message ?? "",
-  );
-  return new MacAppsError({ reason: denied ? "denied" : "failed", cause });
+  )
+    ? "permission_denied"
+    : code === "ETIMEDOUT" ||
+        (cause instanceof Error && "killed" in cause && cause.killed) ||
+        /-1712|timed out/i.test(message ?? "")
+      ? "timeout"
+      : code === "ENOENT" || /-10814|-600\b|-609\b|application not found/i.test(message ?? "")
+        ? "app_unavailable"
+        : "script_error";
+  return new MacAppsError({ reason, cause });
 };
+
+const invalidResponse = (cause: unknown) =>
+  new MacAppsError({
+    reason: "invalid_response",
+    cause,
+  });
 
 const encodeRequest = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const response = Schema.fromJsonString(
@@ -104,12 +126,20 @@ export const make = (run: Execute) =>
         try: (signal) =>
           run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], request, signal),
         catch: failure,
-      });
-      const parsed = yield* Schema.decodeEffect(response)(raw).pipe(Effect.mapError(failure));
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration:
+            operation === "calendarEvents" || operation === "calendarList" ? 20_000 : 30_000,
+          orElse: () => Effect.fail(new MacAppsError({ reason: "timeout" })),
+        }),
+      );
+      const parsed = yield* Schema.decodeEffect(response)(raw).pipe(
+        Effect.mapError(invalidResponse),
+      );
       if ("error" in parsed) return yield* new MacAppsError({ reason: parsed.error });
       const success: Schema.Decoder<Output<K>> = operations[operation].success;
       return yield* Schema.decodeUnknownEffect(success)(parsed.result).pipe(
-        Effect.mapError(failure),
+        Effect.mapError(invalidResponse),
       );
     }),
   });

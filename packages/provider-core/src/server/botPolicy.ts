@@ -30,7 +30,7 @@ export function botPrompt(policy: BotProfile, session?: BotProfile): string | un
 
 // Only apply this to the authenticated host server. Pi embeds the same expression in its extension.
 export const HOST_MANAGED_BOT_TOOL =
-  /^(?:preview_\w+|schedule_task|tool_(?:search|call)|matter_(?:room_\w+|bot_(?:desktop|web_(?:search|fetch)|message_user|(?:email|slack|telegram|discord|card)_\w+|imessage_send|routine_create|list|attach_file|remember|memory_(?:search|read)|scratchpad_(?:list|add|update|remove)|ask|show|render_plot|(?:search|read)_history|update(?:_self)?|secret_request|gmail_(?:accounts|search|read|draft|send)|calendar_(?:list|find_free|propose)|mac_(?:mail_(?:search|read|draft)|calendar_(?:list|events|create)|reminders_(?:list|create|complete)|contacts_search|notes_(?:search|read|create))|connector_[\w-]+|artifact_\w+)|artifact_\w+))$/;
+  /^(?:preview_\w+|schedule_task|tool_(?:search|call)|matter_(?:room_\w+|bot_(?:desktop|web_(?:search|fetch)|message_user|(?:email|slack|telegram|discord|card)_\w+|imessage_send|routine_create|list|attach_file|remember|memory_(?:search|read)|scratchpad_(?:list|add|update|remove)|ask|show|render_plot|(?:search|read)_history|update(?:_self)?|secret_request|gmail_(?:accounts|search|read|draft|draft_email|send)|calendar_(?:list|find_free|propose)|mac_(?:mail_(?:search|read|draft)|calendar_(?:list|events|create)|reminders_(?:list|create|complete)|contacts_search|notes_(?:search|read|create))|connector_[\w-]+|artifact_\w+)|artifact_\w+))$/;
 
 export function hostManagedBotTool(name: string): boolean {
   return HOST_MANAGED_BOT_TOOL.test(name);

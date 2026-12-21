@@ -87,18 +87,11 @@ function filePhrase(path: string | undefined, edit: boolean, m: M, count = 1): s
     : m(msg`Reading ${{ file }}`);
 }
 
-function searchPhrase(pattern: string | undefined, web: boolean, m: M): string {
-  if (pattern && /^https?:\/\//i.test(pattern)) {
-    try {
-      const domain = new URL(pattern).hostname.replace(/^www\./, "");
-      return m(msg`Reading ${{ domain }}`);
-    } catch {
-      return m(msg("Searching the web"));
-    }
-  }
+function searchPhrase(pattern: string | undefined, m: M): string {
+  if (pattern && /^https?:\/\//i.test(pattern)) return m(msg("Searching codebase"));
   const query = cleanIntentLabel(pattern?.startsWith("/") ? fileDisplayName(pattern) : pattern);
   if (query) return m(msg`Searching ${{ query }}`);
-  return web ? m(msg("Searching the web")) : m(msg("Searching codebase"));
+  return m(msg("Searching codebase"));
 }
 
 function familyPhrase(name: string, rawName: string, m: M): string | null {
@@ -111,7 +104,10 @@ function familyPhrase(name: string, rawName: string, m: M): string | null {
   if (name.startsWith("t3_thread_")) return m(msg("Checking thread"));
   const full = rawName.replace(/[-. ]+/g, "_");
   const words = name.replace(/_/g, " ");
+  if (full.includes("reminder")) return m(msg("Checking reminders"));
   if (full.includes("gmail")) {
+    if (full.includes("draft")) return m(msg("Drafting an email"));
+    if (full.includes("search")) return m(msg("Searching Gmail"));
     return /\b(?:send|reply|forward)\b/.test(words)
       ? m(msg("Sending email"))
       : m(msg("Checking Gmail"));
@@ -307,6 +303,7 @@ const botActivity: ReadonlyMap<string, string> = new Map([
   ["matter_bot_email_read", msg("Reading email")],
   ["matter_bot_email_draft", msg("Drafting an email")],
   ["matter_bot_email_send", msg("Preparing an email")],
+  ["matter_bot_gmail_draft_email", msg("Drafting an email")],
   ["matter_bot_gmail_draft", msg("Drafting an email")],
   ["matter_bot_gmail_send", msg("Preparing an email")],
   ["matter_bot_slack_post", msg("Preparing a Slack message")],
@@ -342,24 +339,16 @@ const botActivity: ReadonlyMap<string, string> = new Map([
 ]);
 
 function botPhrase(name: string, args: Record<string, unknown>, m: M): string | null {
-  if (name === "matter_bot_web_search") {
-    const query = typeof args.query === "string" ? args.query.replace(/\s+/g, " ").trim() : "";
-    if (
-      !query ||
-      /[:?@=&/]|\b(?:password|secret|token|bearer|api[ _-]?key)\b|[\w-]{32,}/i.test(query)
-    )
-      return m(msg("Searching the web"));
-    return m(msg`Searching the web for ${{ query }}`);
-  }
-  if (name === "matter_bot_web_fetch" || name === "preview_open" || name === "preview_navigate") {
+  if (/^(?:matter_bot_)?(?:web_?search|search_web|web_run)$/.test(name))
+    return m(msg("Searching the web"));
+  if (/^(?:matter_bot_)?(?:web_?fetch|fetch|read_url_content|open_url|open_page)$/.test(name))
+    return m(msg("Reading the page"));
+  if (name === "preview_open" || name === "preview_navigate") {
     const url = args.url;
     if (typeof url === "string" && /^https?:\/\//i.test(url) && URL.canParse(url)) {
       const domain = new URL(url).hostname.replace(/^www\./, "");
-      return name === "matter_bot_web_fetch"
-        ? m(msg`Reading ${{ domain }}`)
-        : m(msg`Opening ${{ domain }}`);
+      return m(msg`Opening ${{ domain }}`);
     }
-    if (name === "matter_bot_web_fetch") return m(msg("Reading a web page"));
   }
   if (name === "preview_act" && typeof args.action === "string") name = "preview_" + args.action;
   const phrase = botActivity.get(name);
@@ -372,8 +361,8 @@ function botPhrase(name: string, args: Record<string, unknown>, m: M): string | 
         .toLowerCase()
         .replace(/^matter_bot_connector_/, "")
         .split("__")[0] ?? "";
+    if (tool.includes("gmail") || tool.includes("reminder")) return familyPhrase(tool, tool, m);
     if (/(?:^|_)(?:send|post|draft|reply)(?:_|$)/.test(tool)) return m(msg("Preparing a message"));
-    if (tool.includes("gmail")) return m(msg("Checking Gmail"));
     if (tool.includes("calendar")) return m(msg("Checking your calendar"));
     if (tool.includes("slack")) return m(msg("Checking Slack"));
     if (/^(search|find|query)/.test(tool)) return m(msg("Searching a connected app"));
@@ -396,20 +385,22 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
     }
     return undefined;
   };
-  const rawName = (
-    resolveMatterToolName(item.toolName) ??
-    resolveT3McpToolId(item.toolName) ??
-    item.toolName ??
-    ""
-  )
-    .replace(/([a-z])([A-Z])/g, "$1_$2")
-    .toLowerCase();
+  const normalizeName = (tool: string) =>
+    (resolveMatterToolName(tool) ?? resolveT3McpToolId(tool) ?? tool)
+      .replace(/([a-z])([A-Z])/g, "$1_$2")
+      .toLowerCase();
+  const outer = normalizeName(item.toolName ?? "");
+  const nested = /(?:^|[_.-])tool_call$/.test(outer) ? field("name", "tool") : undefined;
+  const rawName = nested ? normalizeName(nested) : outer;
   const name = rawName
     .replace(/^mcp__(?:.+?)__|^mcp_t3[-_]code_|^mcp_/, "")
     .replace(/[-. ]+/g, "_");
-  const nested = name === "tool_call" ? field("name") : undefined;
-  const activity = botPhrase(nested ?? name, nested ? toolInputObject(args.arguments) : args, m);
+  const activity = botPhrase(name, nested ? toolInputObject(args.arguments) : args, m);
   if (activity) return { phrase: activity, quality: "tool" };
+  if (/gmail|calendar|reminder/.test(rawName)) {
+    const known = familyPhrase(name, rawName, m);
+    if (known) return { phrase: known, quality: "tool" };
+  }
   const modelSummary = extractModelToolSummary(item);
   if (modelSummary !== null) return { phrase: modelSummary, quality: "intent" };
   const paths = collectToolFilePaths(args);
@@ -437,17 +428,7 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
   }
   if (/^(?:file_search|grep_search|find_by_name|grep|glob)$/.test(name)) {
     return {
-      phrase: searchPhrase(
-        field("pattern", "Pattern", "query", "Query", "SearchPath", "path"),
-        false,
-        m,
-      ),
-      quality: "tool",
-    };
-  }
-  if (/^(?:web_search|search_web|read_url_content|web_fetch|fetch)$/.test(name)) {
-    return {
-      phrase: searchPhrase(field("url", "Url", "URL", "query", "Query"), true, m),
+      phrase: searchPhrase(field("pattern", "Pattern", "query", "Query", "SearchPath", "path"), m),
       quality: "tool",
     };
   }
@@ -483,9 +464,14 @@ function toolSummary(item: Item, m: M): LiveActivitySummary | null {
         quality: "tool",
       };
     case "file_search":
-      return { phrase: searchPhrase(item.pattern, false, m), quality: "tool" };
+      return { phrase: searchPhrase(item.pattern, m), quality: "tool" };
     case "web_search":
-      return { phrase: searchPhrase(item.patterns?.[0], true, m), quality: "tool" };
+      return {
+        phrase: /^https?:\/\//i.test(item.patterns?.[0] ?? "")
+          ? m(msg("Reading the page"))
+          : m(msg("Searching the web")),
+        quality: "tool",
+      };
     case "dynamic_tool":
       return dynamicPhrase(item, m);
     case "subagent":

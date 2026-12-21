@@ -144,6 +144,84 @@ it.effect("never starts osascript on Linux, including for location", () =>
   }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
 );
 
+it.effect(
+  "launches Calendar, skips broken subscriptions and filters overlapping events in Calendar",
+  () =>
+    Effect.gen(function* () {
+      const launch = vi.fn();
+      const from = "2026-12-21T00:00:00.000Z",
+        to = "2026-12-22T00:00:00.000Z";
+      const broken = {
+        name: () => {
+          throw Object.assign(new Error("private"), { errorNumber: -1728 });
+        },
+      };
+      const whose = vi.fn(() => () => [
+        {
+          uid: () => "event",
+          summary: () => "Coffee",
+          startDate: () => ({ toISOString: () => from }),
+          endDate: () => ({ toISOString: () => to }),
+          alldayEvent: () => false,
+          location: () => "",
+        },
+        {},
+      ]);
+      const good = {
+        id: () => "work",
+        name: () => "Work",
+        writable: () => true,
+        events: { whose },
+      };
+      const apps = withApp(() => ({
+        running: () => false,
+        launch,
+        calendars: Object.assign(() => [broken, good], { byId: () => good }),
+      }));
+      expect(yield* apps.call("calendarList", {})).toEqual({
+        calendars: [{ id: "work", name: "Work", writable: true }],
+        truncated: true,
+      });
+      expect(launch).toHaveBeenCalledOnce();
+      expect(yield* apps.call("calendarEvents", { calendarId: "work", from, to })).toMatchObject({
+        events: [{ title: "Coffee" }],
+        truncated: true,
+      });
+      expect(JSON.stringify(whose.mock.calls[0])).toBe(
+        JSON.stringify([
+          {
+            _and: [{ startDate: { _lessThan: to } }, { endDate: { _greaterThan: from } }],
+          },
+        ]),
+      );
+    }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
+);
+
+it.effect("keeps safe failure categories when no calendars are readable", () =>
+  Effect.gen(function* () {
+    for (const [errorNumber, reason] of [
+      [-1743, "permission_denied"],
+      [-1712, "timeout"],
+      [-600, "app_unavailable"],
+      [-10000, "script_error"],
+    ] as const) {
+      const apps = withApp(() => ({
+        running: () => true,
+        calendars: () => [
+          {
+            name: () => {
+              throw Object.assign(new Error("private"), { errorNumber });
+            },
+          },
+        ],
+      }));
+      const error = yield* Effect.flip(apps.call("calendarList", {}));
+      expect(error.reason).toBe(reason);
+      expect(error.message).not.toContain("private");
+    }
+  }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
+);
+
 it.effect("reports Automation denial and malformed output without echoing private content", () =>
   Effect.gen(function* () {
     const denied = withApp(() => {
@@ -153,7 +231,7 @@ it.effect("reports Automation denial and malformed output without echoing privat
     expect(message).toContain("Grant Automation permission in System Settings");
     expect(message).not.toContain("private data");
     const broken = MacApps.make(() => Promise.resolve('{"result":{"private":"data"}}'));
-    expect((yield* Effect.flip(broken.call("calendarList", {}))).reason).toBe("failed");
+    expect((yield* Effect.flip(broken.call("calendarList", {}))).reason).toBe("invalid_response");
   }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
 );
 

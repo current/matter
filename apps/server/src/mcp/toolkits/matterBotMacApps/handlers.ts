@@ -17,7 +17,13 @@ const failure = (error: MacApps.MacAppsError) =>
     code:
       error.reason === "missing" || error.reason === "invalidDate"
         ? "invalid_request"
-        : error.reason === "unsupported" || error.reason === "failed"
+        : [
+              "unsupported",
+              "timeout",
+              "app_unavailable",
+              "script_error",
+              "invalid_response",
+            ].includes(error.reason)
           ? "provider_unavailable"
           : "capability_denied",
     message: error.message,

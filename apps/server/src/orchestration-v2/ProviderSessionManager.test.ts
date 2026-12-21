@@ -2902,6 +2902,105 @@ it.effect(
     }),
 );
 
+it.effect("reopens a bot with updated instructions after a busy turn despite background work", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const threadId = ThreadId.make("matter-bot-0b7e3c1a-2f4d-4c8e-9a1b-3d5e7f901234");
+    let rolePrompt = "Read the inbox";
+    const store = Layer.mock(MatterBotStore)({
+      list: () =>
+        Effect.succeed([
+          {
+            enabled: true,
+            name: "Scout",
+            handle: "scout",
+            mainThreadId: threadId,
+            projectId: null,
+            grants: {},
+            rolePrompt,
+          } as MatterBot,
+        ]),
+    });
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const now = yield* DateTime.now;
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      const open = manager.open({
+        threadId,
+        providerSessionId,
+        modelSelection,
+        runtimePolicy: { ...runtimePolicy, sessionProfile: "bot" },
+      });
+      const runtime = yield* open;
+      const providerThread = makeProviderThread({ idAllocator, threadId, providerSessionId, now });
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const start = Effect.fnUntraced(function* (session: typeof runtime, ordinal: number) {
+        const runId = idAllocator.derive.run({ threadId, ordinal });
+        yield* session.startTurn({
+          appThread: (yield* projectionStore.getThreadProjection(threadId)).thread,
+          threadId,
+          providerThread,
+          runId,
+          runOrdinal: ordinal,
+          providerTurnOrdinal: ordinal,
+          attemptId: idAllocator.derive.runAttempt({ runId, attemptOrdinal: 1 }),
+          rootNodeId: idAllocator.derive.rootNode({ runId }),
+          message: {
+            createdBy: "user",
+            creationSource: "web",
+            messageId: yield* idAllocator.allocate.message({ threadId, ordinal }),
+            text: "Any meetings today?",
+            attachments: [],
+          },
+          modelSelection,
+          runtimePolicy: { ...runtimePolicy, sessionProfile: "bot" },
+        });
+      });
+      yield* runtime.resumeThread({ providerThread });
+      yield* start(runtime, 1);
+      assert.include((yield* sessions.read(threadId))!.botSystemPrompt!, rolePrompt);
+      rolePrompt = "Check the calendar";
+      assert.instanceOf(yield* Effect.flip(open), ProviderSessionManager.ProviderSessionOpenError);
+      assert.equal((yield* Ref.get(state)).closeCount, 0);
+      const subscription = yield* runtime.subscribeEvents!();
+      yield* Queue.offer((yield* Ref.get(state)).eventQueues.get(String(providerSessionId))!, {
+        type: "turn.terminal",
+        driver: CODEX_DRIVER,
+        providerThreadId: providerThread.id,
+        providerTurnId: idAllocator.derive.providerTurn({
+          driver: CODEX_DRIVER,
+          nativeTurnId: "bot-turn",
+        }),
+        runOrdinal: 1,
+        status: "completed",
+        failure: null,
+        threadDisposition: "reusable",
+      });
+      yield* subscription.events.pipe(Stream.runHead);
+      const fresh = yield* open;
+      yield* fresh.resumeThread({ providerThread });
+      yield* start(fresh, 2);
+      assert.include((yield* sessions.read(threadId))!.botSystemPrompt!, rolePrompt);
+      assert.equal((yield* Ref.get(state)).openCount, 2);
+      assert.equal((yield* Ref.get(state)).closeCount, 1);
+    }).pipe(
+      Effect.provide(
+        layerTest({ state, hasPendingBackgroundWork: Effect.succeed(true) }).pipe(
+          Layer.provide(store),
+        ),
+      ),
+    );
+  }),
+);
+
 it.effect(
   "ProviderSessionManagerV2 does not reuse a Matter Bot's idle session once the bot's connection rules change",
   () =>

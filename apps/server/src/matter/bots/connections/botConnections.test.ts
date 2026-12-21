@@ -17,6 +17,7 @@ import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeVM from "node:vm";
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import {
   AuthSessionId,
@@ -369,6 +370,19 @@ describe("MatterBotConnections", () => {
         assert.isFalse((yield* makeGoogle).configured);
         yield* fs.chmod(file, 0o600);
         const google = yield* makeGoogle;
+        const grant = { service: "calendar", access: "read" } as const;
+        const local = yield* google.start("scout", grant, "http://localhost:3773");
+        assert.equal(
+          new URL(local).searchParams.get("redirect_uri"),
+          "http://127.0.0.1:3773/api/mattr/bots/google/oauth/callback",
+        );
+        const redirectUri = "https://redirect.example/custom";
+        yield* fs.writeFileString(
+          file,
+          JSON.stringify({ clientId: "client", clientSecret: "test-secret", redirectUri }),
+        );
+        const custom = yield* (yield* makeGoogle).start("scout", grant, "http://localhost:3773");
+        assert.equal(new URL(custom).searchParams.get("redirect_uri"), redirectUri);
         const connections = yield* Connections.MatterBotConnections;
         const addons = yield* Addons.make;
         yield* addons.setEnabled({ id: "matter-bots", enabled: true });
@@ -447,6 +461,22 @@ describe("MatterBotConnections", () => {
         assert.equal(result.status, 200);
         const html = yield* Effect.promise(() => result.text());
         assert.include(html, "Connected to Matter");
+        const postMessage = vi.fn();
+        const close = vi.fn();
+        const script = html.split("<script>")[1]!.split("</script>")[0]!;
+        NodeVM.runInNewContext(script, {
+          URL,
+          location: new URL("http://127.0.0.1:3773/api/mattr/bots/google/oauth/callback"),
+          history: { replaceState: vi.fn() },
+          window: { opener: { postMessage }, close },
+        });
+        assert.isTrue(
+          postMessage.mock.calls.some(
+            ([data, origin]) =>
+              data === "matter-google-connected" && origin === "http://localhost:3773",
+          ),
+        );
+        assert.equal(close.mock.calls.length, 1);
         assert.notInclude(html, "private-code");
         assert.notInclude(html, state);
         const body = requests.mock.calls[0]?.[1]?.body;

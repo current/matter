@@ -4,7 +4,7 @@ import { outsideChannel } from "../../orchestration-v2/BotProviderToolPolicy.ts"
 import { makeRunProvenance } from "./connectors/botToolGate.ts";
 import { makeScratchpad, makeDailyCheckIn } from "./turns/dailyCheckIn.ts";
 import * as Schedule from "effect/Schedule";
-import { botIntroPrompt, dispatchHiddenBotTurn, isDailyCheckIn } from "./turns/hiddenTurns.ts";
+import { dispatchHiddenBotTurn, isDailyCheckIn } from "./turns/hiddenTurns.ts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { SessionStore } from "../../auth/SessionStore.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
@@ -544,26 +544,7 @@ const make = Effect.gen(function* () {
     yield* launchMainThread(bot.id).pipe(
       Effect.tapError(() => store.remove(bot.id).pipe(Effect.ignore)),
     );
-    const created = yield* get(bot.id);
-    if (created.enabled)
-      yield* Effect.gen(function* () {
-        const shell = yield* mainThreadTarget(created);
-        if (shell.latestRunId || shell.activeRunId) return;
-        yield* dispatchHiddenBotTurn(threads, {
-          threadId: shell.id,
-          projectId: shell.projectId,
-          id: `matter-intro:${created.id}`,
-          trigger: "created",
-          text: botIntroPrompt({ userName: "", spaceName: null, disabledBuiltinTools: [] })
-            .replaceAll("ask_user", "matter_bot_ask")
-            .replaceAll("update_bot", "matter_bot_update"),
-        });
-      }).pipe(
-        Effect.catchCause(() =>
-          Effect.logWarning("Could not start bot introduction", { botId: bot.id }),
-        ),
-      );
-    return created;
+    return yield* get(bot.id);
   });
   const update = Effect.fn("MatterBotService.update")(function* (
     id: string,

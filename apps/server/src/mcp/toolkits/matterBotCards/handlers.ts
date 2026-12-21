@@ -5,12 +5,13 @@ import {
   type MatterBotCard,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
-import { MatterBotCardsToolkit } from "./tools.ts";
+import { MatterBotCardsToolkit, ShowCard } from "./tools.ts";
 
 const deny = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
@@ -103,6 +104,141 @@ export const postDraft = Effect.fn("MatterBotCards.postDraft")(function* (
   };
 });
 
+function defined(fields: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+}
+
+function hoursEntry(value: unknown) {
+  if (Predicate.isObject(value)) return { ...value, days: value.days ?? value.day ?? "Hours" };
+  if (typeof value !== "string") return value;
+  const split = /^([^\d]+?)[:\s]+(\d.*)$/u.exec(value.trim());
+  return { days: split?.[1] ?? "Hours", hours: split?.[2] ?? value.trim() };
+}
+
+function normalizeItems(items: unknown, places: boolean) {
+  if (!Array.isArray(items) || items.length > (places ? 10 : 12)) return items;
+  const used = new Set(
+    items.map((item: unknown) => (Predicate.isObject(item) ? item.id : undefined)),
+  );
+  return items.map((item: unknown) => {
+    if (!Predicate.isObject(item)) return item;
+    const name = item.name ?? item.title;
+    let id = item.id;
+    if (id == null && typeof name === "string") {
+      const base =
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .slice(0, 36)
+          .replace(/^-|-$/g, "") || "item";
+      id = base;
+      for (let n = 2; used.has(id); n++) id = base + "-" + n;
+      used.add(id);
+    }
+    const result = { ...item, id, name, imageUrl: item.imageUrl ?? item.photo ?? item.image };
+    if (!places) return defined({ ...result, url: item.url ?? item.link });
+    const hours = typeof item.hours === "string" ? [item.hours] : item.hours;
+    return defined({
+      ...result,
+      website: item.website ?? item.url ?? item.link,
+      openNow: item.openNow ?? item.open,
+      hours: Array.isArray(hours) ? hours.map(hoursEntry) : hours,
+    });
+  });
+}
+
+function numeric(value: unknown) {
+  return typeof value === "string" && /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(value.trim())
+    ? Number(value)
+    : value;
+}
+
+const weatherAliases = new Map([
+  ["sunny", "clear"],
+  ["mostly_sunny", "partly_cloudy"],
+  ["partly_sunny", "partly_cloudy"],
+  ["mostly_cloudy", "cloudy"],
+  ["overcast", "cloudy"],
+  ["foggy", "fog"],
+  ["light_rain", "rain"],
+  ["showers", "rain"],
+  ["light_snow", "snow"],
+  ["heavy_snow", "snow"],
+  ["windy", "wind"],
+]);
+
+function weatherReading(value: unknown) {
+  if (!Predicate.isObject(value)) return value;
+  const condition = value.condition ?? value.summary;
+  const code =
+    typeof condition === "string"
+      ? condition
+          .toLowerCase()
+          .trim()
+          .replace(/[\s-]+/g, "_")
+      : condition;
+  const details = [
+    value.summary ?? condition,
+    value.humidity != null ? "Humidity " + String(value.humidity).replace(/%?$/, "%") : null,
+    value.wind != null ? "Wind " + String(value.wind) : null,
+  ];
+  return defined({
+    ...value,
+    temp: numeric(value.temp ?? value.temperature),
+    condition: typeof code === "string" ? (weatherAliases.get(code) ?? code) : code,
+    summary:
+      value.humidity != null || value.wind != null
+        ? details.filter(Boolean).join(" · ").slice(0, 120)
+        : value.summary,
+    feelsLike: numeric(value.feelsLike ?? value.feels_like),
+    high: numeric(value.high),
+    low: numeric(value.low),
+    precipChance: numeric(value.precipChance),
+  });
+}
+
+function normalizeShow(
+  input: typeof MatterBotCardsToolkit.tools.matter_bot_show.parametersSchema.Type,
+) {
+  const card = input.card;
+  if (!card) return { kind: "places", payload: { items: normalizeItems(input.places, true) } };
+  if (
+    card.kind !== "places" &&
+    card.kind !== "product" &&
+    card.kind !== "products" &&
+    card.kind !== "weather"
+  )
+    return card;
+  const payload: Record<string, unknown> = Predicate.isObject(card.payload) ? card.payload : card;
+  if (card.kind === "weather") {
+    return {
+      kind: card.kind,
+      payload: defined({
+        ...payload,
+        high: numeric(payload.high),
+        low: numeric(payload.low),
+        now: weatherReading(payload.now ?? payload.current),
+        forecast: Array.isArray(payload.forecast)
+          ? payload.forecast.map(weatherReading)
+          : payload.forecast,
+      }),
+    };
+  }
+  const places = card.kind === "places";
+  const items = Array.isArray(card.payload)
+    ? card.payload
+    : (payload.items ??
+      (places
+        ? (payload.places ?? card.places ?? input.places)
+        : (payload.products ?? card.products)));
+  return {
+    kind: places ? "places" : "product",
+    payload: { ...payload, items: normalizeItems(items, places) },
+  };
+}
+
+const decodeShow = Schema.decodeUnknownEffect(Schema.toCodecJson(ShowCard));
+
 export const layer = Access.toLayer(MatterBotCardsToolkit, {
   matter_bot_ask: Access.actsAsCaller((input) =>
     post(
@@ -119,18 +255,32 @@ export const layer = Access.toLayer(MatterBotCardsToolkit, {
     ).pipe(Effect.map(({ result }) => result)),
   ),
   matter_bot_show: Access.actsAsCaller((input) =>
-    post(
-      // Only matter_bot_calendar_propose binds an event to a calendar, after checking access.
-      input.card.kind === "event"
-        ? (({ calendar: _ignored, ...payload }) => ({ kind: "event" as const, payload }))(
-            input.card.payload,
-          )
-        : input.card,
-      input.title,
-      "pickable" in input.card.payload && input.card.payload.pickable === true
-        ? "Shown in your chat. If you need the user's pick to go on, end your turn now; it arrives as a message starting [card]."
-        : "Shown in your chat. Do not repeat the card. Keep any follow-up to one short sentence.",
-    ).pipe(Effect.map(({ result }) => result)),
+    Effect.gen(function* () {
+      const card = yield* decodeShow(normalizeShow(input)).pipe(
+        Effect.mapError(
+          () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- MCP failures only return safe guidance to the model.
+            new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message:
+                "Check the card kind and payload. Include nonempty items for places or products, or current conditions or a forecast for weather.",
+            }),
+        ),
+      );
+      const { result } = yield* post(
+        // Only matter_bot_calendar_propose binds an event to a calendar, after checking access.
+        card.kind === "event"
+          ? (({ calendar: _ignored, ...payload }) => ({ kind: "event" as const, payload }))(
+              card.payload,
+            )
+          : card,
+        input.title,
+        "pickable" in card.payload && card.payload.pickable === true
+          ? "Shown in your chat. If you need the user's pick to go on, end your turn now; it arrives as a message starting [card]."
+          : "Shown in your chat. Do not repeat the card. Keep any follow-up to one short sentence.",
+      );
+      return result;
+    }),
   ),
   matter_bot_card_update: Access.actsAsCaller((input) =>
     Effect.gen(function* () {

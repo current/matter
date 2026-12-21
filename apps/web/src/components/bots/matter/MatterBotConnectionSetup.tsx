@@ -753,9 +753,11 @@ function GoogleSignIn({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Google returns in a popup or the system browser on desktop.
   useEffect(() => {
     if (!googleAuthUrl) return;
+    const callback = new URL(window.location.href);
+    if (callback.hostname === "localhost") callback.hostname = "127.0.0.1";
     const message = (event: MessageEvent) => {
       if (
-        event.origin === window.location.origin &&
+        (event.origin === window.location.origin || event.origin === callback.origin) &&
         event.source === popup.current &&
         event.data === "matter-google-connected"
       )

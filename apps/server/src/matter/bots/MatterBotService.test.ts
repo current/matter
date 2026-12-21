@@ -303,14 +303,7 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       });
       expect(yield* bots.selfSettings(bot.id, {}, true)).toMatchObject({ notifyOnFinish: true });
       const mainId = bot.mainThreadId!;
-      expect(intros).toHaveLength(1);
-      expect(intros[0]).toMatchObject({
-        threadId: mainId,
-        trigger: "created",
-        hiddenPrompt: true,
-        mode: "queue",
-      });
-      expect(intros[0]?.text).toContain("matter_bot_ask");
+      expect(intros).toHaveLength(0);
       const toolOverrides = { skills: { publish: false } };
       shells.set(mainId, { ...shells.get(mainId)!, toolOverrides, settledOverride: "settled" });
       const path = bot.id + "/topics";

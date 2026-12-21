@@ -84,6 +84,7 @@ type Call = {
   binding: string;
   args: Args;
   outside: boolean;
+  reviewOnly?: boolean;
 };
 const pendingResult = (card: MatterBotCard) => ({
   status: "awaiting_approval",
@@ -167,7 +168,11 @@ export const makeGate = Effect.gen(function* () {
       approved: approved || recipientAllowed,
       ...(rule ? { rule: rule.policy } : {}),
     });
-    return { action, trust, site };
+    return {
+      action: call.reviewOnly && action !== "deny" ? ("ask" as const) : action,
+      trust,
+      site,
+    };
   });
   const lookup = (key: string) =>
     sql<Row>`SELECT * FROM matter_bot_connector_effects WHERE key=${key}`.pipe(

@@ -37,6 +37,7 @@ const BOT_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   "matter_bot_scratchpad_update",
   "matter_bot_scratchpad_remove",
   "matter_bot_gmail_accounts",
+  "matter_bot_gmail_draft_email",
   "matter_bot_calendar_list",
   "matter_bot_slack_post",
   "matter_bot_telegram_post",

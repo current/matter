@@ -65,6 +65,7 @@ export function discussionTools({ grants }: Pick<Profile, "grants">) {
     "tool_call",
     "matter_bot_artifact_create",
     "matter_bot_gmail_accounts",
+    "matter_bot_gmail_draft_email",
     "matter_bot_gmail_search",
     "matter_bot_gmail_read",
     "matter_bot_gmail_send",

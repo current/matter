@@ -311,7 +311,11 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
       const { args, key, run, binding, outside = true } = yield* decodeStored(raw);
       if (!bot.enabled || bot.archivedAt || card.runId !== run) return yield* unavailable();
       let current = args;
-      if (card.kind === "email_draft" && args.op === "gmail_send_email") {
+      if (
+        card.kind === "email_draft" &&
+        (args.op === "gmail_send_email" ||
+          (args.op === "gmail_create_draft" && action.action === "save_draft"))
+      ) {
         const { to, cc, bcc, attachments, subject, text } = card.payload;
         if (!to[0] || to.length !== 1 || cc.length || bcc?.length || attachments?.length)
           return yield* unavailable();
@@ -360,7 +364,7 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
     bot: MatterBot,
     threadId: ThreadId,
     args: Request,
-    card?: { content: MatterBotCardContent; title: string | null },
+    card?: { content: MatterBotCardContent; title: string | null; reviewOnly?: boolean },
   ) {
     const run = (yield* threads.getThreadShell(threadId))?.activeRunId;
     if (!run) return yield* unavailable();
@@ -369,9 +373,16 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
     })).runs.find((r) => r.id === run);
     if (!origin?.activeAttemptId) return yield* unavailable();
     const { entry, binding, invoke } = yield* resolve(bot, args);
-    const key = gate.occurrence(threadId, origin.activeAttemptId, run, entry.id, args);
+    const reviewOnly = card?.reviewOnly === true;
+    const key = gate.occurrence(
+      threadId,
+      origin.activeAttemptId,
+      run,
+      reviewOnly ? "review:" + entry.id : entry.id,
+      args,
+    );
     return yield* gate.execute(
-      { entry, binding, run, args, bot: bot.id, outside: outsideOrigin(origin) },
+      { entry, binding, run, args, bot: bot.id, outside: outsideOrigin(origin), reviewOnly },
       key,
       invoke,
       () =>
@@ -387,19 +398,21 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
             threadId,
             expectedRunId: run,
             effect,
-            ...(card ?? {
-              title: "Approve connector action",
-              content: {
-                kind: "confirm",
-                payload: {
-                  body: "~~~json\n" + body + "\n~~~",
-                  tone: "danger",
-                  confirmLabel: "Allow once",
-                  alwaysLabel: "Always allow",
-                  cancelLabel: "Deny",
-                },
-              },
-            }),
+            ...(card
+              ? { title: card.title, content: card.content }
+              : {
+                  title: "Approve connector action",
+                  content: {
+                    kind: "confirm",
+                    payload: {
+                      body: "~~~json\n" + body + "\n~~~",
+                      tone: "danger",
+                      confirmLabel: "Allow once",
+                      alwaysLabel: "Always allow",
+                      cancelLabel: "Deny",
+                    },
+                  },
+                }),
           });
         }),
     );

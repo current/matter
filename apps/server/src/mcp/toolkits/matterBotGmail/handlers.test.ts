@@ -105,6 +105,36 @@ it.effect(
     }).pipe(Effect.provide(layer)),
 );
 
+it.effect("requires an editable review card for a draft even with a single send account", () =>
+  Effect.gen(function* () {
+    const email = "work@example.org";
+    const fields = { to: "ada@example.org", subject: "Meeting", text: "Friday works." };
+    const matterCard = { cardId: "mbc_000000000002", kind: "email_draft", revision: 1 };
+    let mode: "send" | "draft" | "read" = "send";
+    const mail = Layer.mock(AccountRegistry)({
+      accounts: () => Effect.succeed({ mailbox: [{ email, mode }], calendars: [] }),
+      call: (_bot, _thread, args, card) =>
+        Effect.sync(() => {
+          expect(args.op).toBe(mode === "send" ? "gmail_send_email" : "gmail_create_draft");
+          expect(card).toMatchObject({
+            reviewOnly: true,
+            content: {
+              kind: "email_draft",
+              payload: { ...fields, to: [fields.to], from: { kind: "gmail", email } },
+            },
+          });
+          return { status: "awaiting_approval", matterCard };
+        }),
+    });
+    const draft = call("matter_bot_gmail_draft_email", fields).pipe(Effect.provide(mail));
+    expect(yield* draft).toMatchObject({ status: "draft_card", matterCard });
+    mode = "draft";
+    expect(yield* draft).toMatchObject({ status: "draft_card", matterCard });
+    mode = "read";
+    expect(yield* draft).toMatchObject({ code: "capability_denied" });
+  }).pipe(Effect.provide(layer)),
+);
+
 it.effect("posts a Gmail send as a draft card of the exact message and sends nothing", () =>
   Effect.gen(function* () {
     const created: Cards.CardCreateInput[] = [];

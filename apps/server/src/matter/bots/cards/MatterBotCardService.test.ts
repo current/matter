@@ -1,3 +1,11 @@
+import * as Stream from "effect/Stream";
+import * as Invocation from "../../../mcp/McpInvocationContext.ts";
+import * as Access from "../../../mcp/McpToolAccess.ts";
+import * as CardHandlers from "../../../mcp/toolkits/matterBotCards/handlers.ts";
+import {
+  MatterBotCardsToolkit,
+  MatterBotCardPosted,
+} from "../../../mcp/toolkits/matterBotCards/tools.ts";
 import { registerConnectorEffect } from "../../../mcp/toolkits/matterBotConnectors/handlers.ts";
 import { ConnectorFailure } from "../connectors/connectorFailure.ts";
 import * as Schema from "effect/Schema";
@@ -8,6 +16,8 @@ import { MatterBotGmailService } from "../gmail/MatterBotGmailService.ts";
 import { MatterBotCalendarService } from "../calendar/MatterBotCalendarService.ts";
 import { expect, it } from "@effect/vitest";
 import {
+  EnvironmentId,
+  ProviderInstanceId,
   MatterBotCardContent,
   matterBotCardActions,
   matterBotMainThreadId,
@@ -69,10 +79,11 @@ const harness = (options: {
   const restored: string[] = [];
   const runId = RunId.make("run-1");
   const layer = Cards.layer.pipe(
-    Layer.provide(
+    Layer.provideMerge(
       Layer.mergeAll(
         Layer.mock(Bots.MatterBotService)({
           get: () => Effect.succeed(bot),
+          botForThread: () => Effect.succeed(bot),
           forgetMemoryLine: (_, item) =>
             Effect.sync(() => {
               forgotten.push(item.line);
@@ -777,7 +788,11 @@ it.effect(
       googleTools({ service, access: "write" }).map((tool) =>
         scopeTool(
           "Google/" + service + "/" + email + "/1",
-          tool.name === "calendar_list_events" ? { ...tool, mode: "ask" } : tool,
+          tool.name === "gmail_send_email"
+            ? { ...tool, mode: "allow" }
+            : tool.name === "calendar_list_events"
+              ? { ...tool, mode: "ask" }
+              : tool,
         ),
       ),
     );
@@ -826,6 +841,25 @@ it.effect(
       const { mailbox, calendars } = yield* accounts.accounts(bot);
       expect(mailbox).toEqual([{ email, mode: "send" }]);
       const calendarId = calendars[0]!.id;
+      const text = "Hello";
+      const to = "ada@example.org";
+      const send = accounts.call(
+        bot,
+        threadId,
+        { op: "gmail_send_email", email, to, subject: "Test", text },
+        {
+          title: null,
+          reviewOnly: true,
+          content: {
+            kind: "email_draft",
+            payload: { from: { kind: "gmail", email }, to: [to], cc: [], subject: "Test", text },
+          },
+        },
+      );
+      const draft = yield* decodeApproval(yield* send);
+      const id = draft.matterCard.cardId;
+      expect(calls).toEqual([]);
+      expect((yield* cards.get(botId, id)).state).toBe("open");
       const search = yield* accounts.call(bot, threadId, {
         op: "gmail_search_messages",
         email,
@@ -848,22 +882,6 @@ it.effect(
       expect(confirm.payload).toMatchObject({ alwaysLabel: "Always allow" });
       yield* cards.act(botId, confirm.id, request("confirm", 1, { alwaysAllow: true }), "owner");
       expect(calls.at(-1)).toBe("calendar_list_events");
-      const text = "Hello";
-      const to = "ada@example.org";
-      const send = accounts.call(
-        bot,
-        threadId,
-        { op: "gmail_send_email", email, to, subject: "Test", text },
-        {
-          title: null,
-          content: {
-            kind: "email_draft",
-            payload: { from: { kind: "gmail", email }, to: [to], cc: [], subject: "Test", text },
-          },
-        },
-      );
-      const draft = yield* decodeApproval(yield* send);
-      const id = draft.matterCard.cardId;
       expect(calls).toHaveLength(2);
       yield* cards.act(botId, id, request("edit", 1, { draft: { text: "Edited" } }), "owner");
       const sent = yield* cards.act(botId, id, request("send", 2), "owner");
@@ -900,6 +918,134 @@ it.effect(
         "calendar_create_event",
       ]);
     }).pipe(Effect.provide(h.layer));
+  },
+);
+
+it.effect(
+  "posts coffee, forecast and product cards on the first call and rejects empty shells",
+  () => {
+    const layer = Access.HandlersLayer.layer(CardHandlers.layer).pipe(
+      Layer.provideMerge(harness({}).layer),
+      Layer.provideMerge(
+        Layer.succeed(Invocation.McpInvocationContext, {
+          environmentId: EnvironmentId.make("host"),
+          capabilities: new Set(["orchestration"] as const),
+          issuedAt: 0,
+          requestNamespace: "test",
+          client: undefined,
+          thread: {
+            threadId,
+            providerSessionId: "session",
+            providerInstanceId: ProviderInstanceId.make("codex"),
+          },
+        }),
+      ),
+    );
+    return Effect.gen(function* () {
+      const tools = yield* MatterBotCardsToolkit;
+      const cards = yield* Cards.MatterBotCardService;
+      const call = (args: Schema.Json) =>
+        tools.handle("matter_bot_show", args).pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.map((parts) => parts.at(-1)?.result),
+        );
+      const show = (args: Schema.Json) =>
+        call(args).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(MatterBotCardPosted)),
+          Effect.flatMap(({ matterCard }) => cards.get(botId, matterCard.cardId)),
+        );
+      const coffee = { name: "Bean House" };
+      const coffeeCards = [];
+      for (const args of [
+        { places: [coffee] },
+        { card: { kind: "places", payload: { places: [coffee] } } },
+        { card: { kind: "places", payload: { items: [coffee] } } },
+        { card: { kind: "places", payload: { items: [{ ...coffee, hours: "Mon–Fri 7am–5pm" }] } } },
+        {
+          card: {
+            kind: "places",
+            payload: { items: [{ ...coffee, hours: [{ hours: "7am–5pm" }] }] },
+          },
+        },
+      ] as const) {
+        const result = yield* show(args);
+        coffeeCards.push(result);
+        expect(result.kind).toBe("places");
+        expect(result.payload).toMatchObject({
+          items: [{ name: "Bean House", id: "bean-house" }],
+        });
+      }
+      expect(coffeeCards.at(-2)?.payload).toMatchObject({
+        items: [{ hours: [{ days: "Mon–Fri", hours: "7am–5pm" }] }],
+      });
+      expect(coffeeCards.at(-1)?.payload).toMatchObject({
+        items: [{ hours: [{ days: "Hours", hours: "7am–5pm" }] }],
+      });
+      const link = "https://example.org";
+      const places = yield* show({
+        card: {
+          kind: "places",
+          places: [
+            { title: "Bean", open: true, link, photo: link, hours: ["Sat 8–2"] },
+            { name: "Bean" },
+          ],
+        },
+      });
+      expect(places.payload).toMatchObject({
+        items: [
+          {
+            id: "bean",
+            openNow: true,
+            website: link,
+            imageUrl: link,
+            hours: [{ days: "Sat", hours: "8–2" }],
+          },
+          { id: "bean-2" },
+        ],
+      });
+      const product = yield* show({
+        card: { kind: "products", payload: { items: [{ title: "Mug", link, image: link }] } },
+      });
+      expect(product).toMatchObject({
+        kind: "product",
+        payload: { items: [{ id: "mug", name: "Mug", url: link, imageUrl: link }] },
+      });
+      const weather = { place: "Oslo", unit: "f" };
+      const current = yield* show({
+        card: {
+          kind: "weather",
+          payload: {
+            ...weather,
+            current: {
+              temperature: "35",
+              summary: "Light snow",
+              feels_like: "30",
+              humidity: 50,
+              wind: "4 mph",
+            },
+            forecast: [{ label: "Tue", condition: "snow", high: "36", low: "20" }],
+          },
+        },
+      });
+      expect(current.payload).toMatchObject({
+        now: {
+          temp: 35,
+          condition: "snow",
+          feelsLike: 30,
+          summary: "Light snow · Humidity 50% · Wind 4 mph",
+        },
+        forecast: [{ high: 36, low: 20 }],
+      });
+      for (const card of [
+        { kind: "weather", payload: weather },
+        { kind: "weather", payload: { ...weather, current: { humidity: 30 } } },
+        { kind: "places", payload: { items: [] } },
+        { kind: "products", payload: { items: [] } },
+      ] as const) {
+        expect(yield* call({ card })).toMatchObject({ code: "invalid_request" });
+      }
+    }).pipe(Effect.provide(layer));
   },
 );
 

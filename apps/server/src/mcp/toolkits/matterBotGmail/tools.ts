@@ -108,13 +108,21 @@ export const toolkit = Toolkit.make(
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_gmail_draft", {
     ...shared,
-    description: `Save a Gmail draft in the mailbox without sending, only when the user asks for a mailbox draft. To show the user an email to review and send, use matter_bot_gmail_send. ${reply}`,
+    description: `Save a Gmail draft in the mailbox without sending, only when the user asks for a mailbox draft. For an editable review card use matter_bot_gmail_draft_email. ${reply}`,
     parameters: message,
     success: Schema.Union([pendingApproval, Schema.Struct({ status: Schema.Literal("draft") })]),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_gmail_draft_email", {
+    ...shared,
+    description: `When Gmail is connected, always call this to draft, compose or write an email. Never paste a draft into chat. Creates an editable email_draft review card and NEVER sends automatically, even with saved permissions. The user can edit, save, send or discard it. Sending requires send access. Omit email for a single account. End your turn after posting. ${reply}`,
+    parameters: Schema.Struct({ ...message.fields, email: Schema.optionalKey(address) }),
+    success: Schema.Struct({ status: Schema.Literal("draft_card"), ...DraftCardResultFields }),
+  })
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients)
+    .annotate(Tool.Meta, { "anthropic/alwaysLoad": true, "antigravity/alwaysLoad": true }),
   Tool.make("matter_bot_gmail_send", {
     ...shared,
-    description: `Put a Gmail email in front of the user when they ask you to write or send one, including when they want to see or approve it first. The host normally posts an editable draft card. A saved permission can send immediately. Check the returned status.${NO_CONFIRM} End your turn after calling it. ${reply}`,
+    description: `Only for an explicit request to send now. For writing, drafting or review use matter_bot_gmail_draft_email. The host normally posts an editable draft card. A saved permission can send immediately. Check the returned status.${NO_CONFIRM} End your turn after calling it. ${reply}`,
     parameters: message,
     success: Schema.Struct({
       status: Schema.Literals([

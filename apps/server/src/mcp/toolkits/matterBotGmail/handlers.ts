@@ -29,6 +29,47 @@ const denied = () =>
     code: "capability_denied",
     message: "This Gmail account or operation is unavailable.",
   });
+const prepareEmail = Effect.fn("MatterBotGmailMcp.prepareEmail")(function* (
+  input: typeof toolkit.tools.matter_bot_gmail_draft_email.parametersSchema.Type,
+  reviewOnly: boolean,
+) {
+  const { bot, thread, registry, mailbox } = yield* granted;
+  const email =
+    input.email?.toLowerCase() ?? (mailbox.length === 1 ? mailbox[0]?.email : undefined);
+  const account = mailbox.find((a) => a.email === email);
+  if (!email || !account || account.mode === "read" || (!reviewOnly && account.mode !== "send"))
+    return yield* denied();
+  const value = yield* registry.call(
+    bot,
+    thread.threadId,
+    { ...input, email, op: account.mode === "draft" ? "gmail_create_draft" : "gmail_send_email" },
+    {
+      title: null,
+      reviewOnly,
+      content: {
+        kind: "email_draft",
+        payload: {
+          from: { kind: "gmail", email },
+          to: [input.to],
+          cc: [],
+          subject: input.subject,
+          text: input.text,
+          ...(input.replyToThreadId ? { replyToThreadId: input.replyToThreadId } : {}),
+        },
+      },
+    },
+  );
+  if (Schema.is(pendingApproval)(value))
+    return {
+      status: "draft_card" as const,
+      cardId: value.matterCard.cardId,
+      matterCard: value.matterCard,
+    };
+  if (value && typeof value === "object" && "status" in value && value.status === "draft")
+    return { status: "draft" as const };
+  return { status: "sent" as const };
+});
+
 export const layer = Access.toLayer(toolkit, {
   matter_bot_gmail_accounts: Access.readsAsCaller(() =>
     granted.pipe(Effect.map(({ mailbox }) => ({ accounts: mailbox }))),
@@ -70,41 +111,12 @@ export const layer = Access.toLayer(toolkit, {
       return yield* decodeDraft(value).pipe(Effect.mapError(denied));
     }),
   ),
-  matter_bot_gmail_send: Access.actsAsCaller((input) =>
-    Effect.gen(function* () {
-      const { bot, thread, registry, mailbox } = yield* granted;
-      const email = input.email.toLowerCase();
-      if (!mailbox.some((a) => a.email === email && a.mode === "send")) return yield* denied();
-      const value = yield* registry.call(
-        bot,
-        thread.threadId,
-        { ...input, email, op: "gmail_send_email" },
-        {
-          title: null,
-          content: {
-            kind: "email_draft",
-            payload: {
-              from: { kind: "gmail", email },
-              to: [input.to],
-              cc: [],
-              subject: input.subject,
-              text: input.text,
-              ...(input.replyToThreadId ? { replyToThreadId: input.replyToThreadId } : {}),
-            },
-          },
-        },
-      );
-      if (Schema.is(pendingApproval)(value))
-        return {
-          status: "draft_card" as const,
-          cardId: value.matterCard.cardId,
-          matterCard: value.matterCard,
-        };
-      if (value && typeof value === "object" && "status" in value && value.status === "draft")
-        return { status: "draft" as const };
-      return { status: "sent" as const };
-    }),
+  matter_bot_gmail_draft_email: Access.actsAsCaller((input) =>
+    prepareEmail(input, true).pipe(
+      Effect.filterOrFail((result) => result.status === "draft_card", denied),
+    ),
   ),
+  matter_bot_gmail_send: Access.actsAsCaller((input) => prepareEmail(input, false)),
 });
 
 export const visible = Effect.fn("MatterBotGmailMcp.visible")(function* (

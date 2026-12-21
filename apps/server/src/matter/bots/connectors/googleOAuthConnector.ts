@@ -261,7 +261,10 @@ export const makeGoogle = Effect.gen(function* () {
       grant: MatterBotGoogleGrant,
       origin?: string,
     ) {
-      const redirect_uri = redirect || (origin && origin + googleCallbackPath);
+      const callback =
+        !redirect && origin && URL.canParse(origin) ? new URL(googleCallbackPath, origin) : null;
+      if (callback?.hostname === "localhost") callback.hostname = "127.0.0.1";
+      const redirect_uri = redirect || callback?.href;
       if (!configured || !redirect_uri) return yield* Effect.fail(bad());
       for (const [id, p] of pending)
         if (

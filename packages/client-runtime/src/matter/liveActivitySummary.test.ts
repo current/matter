@@ -75,6 +75,14 @@ const plan = (text: string) =>
   }) as const;
 
 describe("live activity phrases", () => {
+  it("keeps native web queries and URLs out of activity", () => {
+    expect(
+      phrase([{ ...base, type: "web_search", patterns: ["Fetch TechCrunch headlines"] }]),
+    ).toBe("Searching the web");
+    expect(
+      phrase([{ ...base, type: "web_search", patterns: ["https://example.org/private"] }]),
+    ).toBe("Reading the page");
+  });
   it.each([
     ["read_file", { path: "/work/src/page.ts" }, "Reading page.ts"],
     ["Read", { file_path: "C:\\work\\diagram.PNG" }, "Viewing diagram.PNG"],
@@ -83,10 +91,33 @@ describe("live activity phrases", () => {
     ["multi_replace_file_content", { TargetFile: "/src/style.css" }, "Editing style.css"],
     ["apply_patch", "*** Update File: a.ts\n*** Add File: b.ts", "Updating 2 files"],
     ["grep_search", { Query: "fontSize" }, "Searching fontSize"],
+    ["grep_search", { Query: "https://example.org/private" }, "Searching codebase"],
     ["glob", { pattern: "**/*.tsx" }, "Searching **/*.tsx"],
     ["find_by_name", {}, "Searching codebase"],
-    ["search_web", { query: "CSS contrast" }, "Searching CSS contrast"],
-    ["read_url_content", { Url: "https://www.example.com/doc?id=2" }, "Reading example.com"],
+    [
+      "WebSearch",
+      { query: "tech", description: "Fetch TechCrunch headlines" },
+      "Searching the web",
+    ],
+    ["WebFetch", { toolSummary: "Fetch TechCrunch headlines" }, "Reading the page"],
+    ["mcp__gmail__search_messages", { description: "Find private mail" }, "Searching Gmail"],
+    ["matter_bot_gmail_draft_email", { text: "private" }, "Drafting an email"],
+    ["matter_bot_mac_reminders_list", {}, "Checking reminders"],
+    [
+      "tool_call",
+      { name: "mcp__t3-code__matter_bot_web_search", arguments: { query: "private" } },
+      "Searching the web",
+    ],
+    [
+      "tool_call",
+      {
+        name: "matter_bot_connector_execute_tool",
+        arguments: { id: "matter_bot_connector_gmail_search_messages__a" },
+      },
+      "Searching Gmail",
+    ],
+    ["search_web", { query: "CSS contrast" }, "Searching the web"],
+    ["read_url_content", { Url: "https://www.example.com/doc?id=2" }, "Reading the page"],
     [
       "run_command",
       { CommandLine: "vp test", toolSummary: "Verify mobile layout" },
@@ -110,11 +141,7 @@ describe("live activity phrases", () => {
     ["mcp__slack__read_channel", {}, "Checking Slack"],
     ["mcp__t3__matter_bot_memory_read", {}, "Checking memory"],
     ["mcp_t3-code_tool_call", {}, "Using tool"],
-    [
-      "matter_bot_web_search",
-      { query: "Twin Cities weather" },
-      "Searching the web for Twin Cities weather",
-    ],
+    ["matter_bot_web_search", { query: "Twin Cities weather" }, "Searching the web"],
     [
       "matter_bot_web_search",
       { query: "https://user:secret@weather.gov/?key=123" },
@@ -123,7 +150,7 @@ describe("live activity phrases", () => {
     [
       "mcp__t3-code__matter_bot_web_fetch",
       { url: "https://me:pass@www.weather.gov/path?token=x", description: "Secret content" },
-      "Reading weather.gov",
+      "Reading the page",
     ],
     ["t3-code.matter_bot_calendar_list", {}, "Checking your calendar"],
     ["matter_bot_remember", {}, "Saving to memory"],

@@ -11,9 +11,11 @@ function run() {
   } catch (e) {
     const number = e.errorNumber || e.number;
     const reason = number === -1743 || number === -1744 || number === -10004 ||
-      /not authorized|not permitted|permission denied/i.test(e.message || "") ? "denied"
+      /not authorized|not permitted|permission denied/i.test(e.message || "") ? "permission_denied"
+      : number === -1712 ? "timeout"
+      : [-600, -609, -10814].includes(number) || /application (?:isn't running|not found)|can't get application/i.test(e.message || "") ? "app_unavailable"
       : number === -1728 ? "missing" : number === -128 ? "cancelled"
-      : typeof e === "string" ? e : "failed";
+      : typeof e === "string" ? e : "script_error";
     return JSON.stringify({ error: reason });
   }
 }
@@ -41,6 +43,47 @@ function date(value) {
   const day = value.slice(0, 10);
   if (!isFinite(d.getTime()) || new Date(day).toISOString().slice(0, 10) !== day) throw "invalidDate";
   return d;
+}
+
+function calendarApp() {
+  const app = Application("Calendar");
+  if (typeof app.running === "function" && !app.running()) app.launch();
+  return app;
+}
+
+// Some Calendar dictionaries expose no calendarIdentifier. Never pick the first
+// of several calendars with the same name.
+function calendarKey(calendar) {
+  if (typeof calendar.calendarIdentifier === "function") {
+    const id = calendar.calendarIdentifier();
+    if (id) return id;
+  }
+  if (typeof calendar.id === "function") {
+    const id = calendar.id();
+    if (id) return id;
+  }
+  return "name:" + calendar.name();
+}
+function selectedCalendar(app, id) {
+  if (id.indexOf("name:") === 0) {
+    const matches = app.calendars.whose({name: id.slice(5)})();
+    if (matches.length !== 1 || calendarKey(matches[0]) !== id) throw "missing";
+    return matches[0];
+  }
+  const calendar = app.calendars.byId(id);
+  if (calendarKey(calendar) !== id) throw "missing";
+  return calendar;
+}
+
+function collect(rows, limit, describe) {
+  const items = [];
+  let failure;
+  for (const row of rows.slice(0, limit)) {
+    try { items.push(describe(row)); }
+    catch (error) { failure = error; }
+  }
+  if (!items.length && failure) throw failure;
+  return { items, truncated: items.length < rows.length };
 }
 
 function perform(operation, input, confirm) {
@@ -96,13 +139,13 @@ function perform(operation, input, confirm) {
       return { messages: hits, truncated: recent.length > hits.length };
     }
     case "calendarList": {
-      const all = Application("Calendar").calendars();
-      return {
-        calendars: all.slice(0, 200).map(c => ({
-          id: c.calendarIdentifier(), name: short(c.name()), writable: c.writable()
-        })),
-        truncated: all.length > 200
-      };
+      const all = calendarApp().calendars();
+      const { items, truncated } = collect(all, 200, c => ({
+        id: calendarKey(c), name: short(c.name()), writable: c.writable()
+      }));
+      const calendars = items.filter(c => !c.id.startsWith("name:") ||
+        items.filter(other => other.name === c.name).length === 1);
+      return { calendars, truncated: truncated || calendars.length !== items.length };
     }
     case "calendarEvents":
     case "calendarCreate": {
@@ -110,18 +153,17 @@ function perform(operation, input, confirm) {
       const startDate = date(read ? input.from : input.start);
       const endDate = date(read ? input.to : input.end);
       if (endDate <= startDate || (read && endDate - startDate > 31 * 86400000)) throw "invalidDate";
-      const app = Application("Calendar");
-      const calendar = app.calendars.byId(input.calendarId);
-      if (calendar.calendarIdentifier() !== input.calendarId) throw "missing";
+      const app = calendarApp();
+      const calendar = selectedCalendar(app, input.calendarId);
       if (read) {
         const matches = calendar.events.whose({
           _and: [{ startDate: { _lessThan: endDate } }, { endDate: { _greaterThan: startDate } }]
         })();
-        const events = matches.slice(0, 100).map(e => ({
+        const { items, truncated } = collect(matches, 100, e => ({
           id: e.uid(), title: short(e.summary()), start: e.startDate().toISOString(),
           end: e.endDate().toISOString(), allDay: e.alldayEvent(), location: short(e.location())
         }));
-        return { events: events.sort((a,b) => a.start.localeCompare(b.start)), truncated: matches.length > 100 };
+        return { events: items.sort((a,b) => a.start.localeCompare(b.start)), truncated };
       }
       if (!calendar.writable()) throw "readOnly";
       if (confirm) approve("Add an event to “" + calendar.name() + "”?\n\n" + input.title +
@@ -250,7 +292,7 @@ function perform(operation, input, confirm) {
       } finally { manager.stopUpdatingLocation; }
       throw "locationDenied";
     }
-    default: throw "failed";
+    default: throw "script_error";
   }
 }
 `;
