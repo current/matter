@@ -1,4 +1,3 @@
-import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
 import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
 import type { ResponseContextRecord } from "@t3tools/contracts";
 import { BlurView } from "expo-blur";
@@ -46,6 +45,8 @@ import {
   BUBBLE_INSET_X,
   BUBBLE_INSET_Y,
   useBotChat,
+  useBotChatAccent,
+  BOT_BUBBLE,
 } from "./bot/BotChatContext";
 import { BUBBLE_COLOR } from "./chatColors";
 import { focusedReplyText } from "./chatFocusedReplyLogic";
@@ -119,7 +120,7 @@ function FocusedReplyBody(props: {
   const fontFamily = useInterfaceFontFamilies().regular;
   const bot = useBotChat();
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
-  const botAccent = bot?.direct ? matterBotChatTheme(bot.avatar)[scheme] : null;
+  const botAccent = useBotChatAccent();
   const tintBubble = useMatterTintBubble();
   const sentPreference = useSentBubbleColor();
   const reduced = useReducedMotion();
@@ -156,7 +157,7 @@ function FocusedReplyBody(props: {
       : (botAccent?.ink ?? (bot !== null ? MatterColors.white : null))
     : null;
   const maxBubbleHeight = Math.max(88, Math.min(220, Math.round(windowHeight * 0.28)));
-  const fontSize = Math.round(17 * scale);
+  const fontSize = Math.round((bot?.direct ? 15 : 17) * scale);
   const lineHeight = Math.round(22 * scale);
 
   return (
@@ -212,6 +213,7 @@ function FocusedReplyBody(props: {
             isUser ? styles.alignTrailing : styles.alignLeading,
             { maxHeight: maxBubbleHeight },
             bot !== null ? styles.botBubble : styles.bubble,
+            bot?.direct && !isUser ? { backgroundColor: BOT_BUBBLE[scheme].fill } : null,
             userFill !== null ? { backgroundColor: userFill } : null,
           ]}
         >
@@ -224,6 +226,7 @@ function FocusedReplyBody(props: {
               style={[
                 styles.bubbleText,
                 { fontSize, lineHeight, fontFamily },
+                bot?.direct && !isUser ? { color: BOT_BUBBLE[scheme].ink } : null,
                 userInk !== null ? { color: userInk } : null,
               ]}
             >
@@ -286,6 +289,7 @@ const styles = StyleSheet.create({
     paddingVertical: BUBBLE_INSET_Y,
   },
   botBubble: {
+    borderRadius: 19,
     paddingHorizontal: BOT_BUBBLE_INSET_X,
     paddingVertical: BOT_BUBBLE_INSET_Y,
   },

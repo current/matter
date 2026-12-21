@@ -1,3 +1,5 @@
+import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
+import { useColorScheme } from "react-native";
 import type { MatterBotAvatar } from "@t3tools/contracts";
 import { createContext, use, useMemo } from "react";
 
@@ -19,6 +21,24 @@ export function useBotChat(): BotChatPresentation | null {
   return use(BotChatContext);
 }
 
+const neutralTheme = matterBotChatTheme(null);
+const neutralBubble = { light: "#1c1c1c", dark: "rgba(245, 245, 245, 0.18)" };
+
+export function useBotChatAccent(surface: "bubble" | "button" = "bubble") {
+  const bot = useBotChat();
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  if (!bot?.direct) return null;
+  const theme = matterBotChatTheme(bot.avatar);
+  return theme === neutralTheme && surface === "bubble"
+    ? { bubble: neutralBubble[scheme], ink: "#ffffff" }
+    : theme[scheme];
+}
+
+export const BOT_BUBBLE = {
+  light: { ink: "#1c1c1c", fill: "rgba(28, 28, 28, 0.06)" },
+  dark: { ink: "#f5f5f5", fill: "rgba(245, 245, 245, 0.06)" },
+};
+
 /** The avatar beside a bot's messages, and the gutter its bubbles and cards start past. */
 export const BOT_AVATAR_SIZE = 28;
 export const BOT_AVATAR_GAP = 8;
@@ -26,9 +46,9 @@ export const BOT_GUTTER = BOT_AVATAR_SIZE + BOT_AVATAR_GAP;
 /** A message bubble's text inset, which the avatar and name beside a bot's bubble line up with. */
 export const BUBBLE_INSET_X = 14;
 export const BUBBLE_INSET_Y = 9;
-/** A bot chat's bubbles keep Messages' tighter insets, so a one-line bubble is about 36pt tall. */
-export const BOT_BUBBLE_INSET_X = 12;
-export const BOT_BUBBLE_INSET_Y = 7;
+/** A bot chat's bubbles keep Messages' insets, with 22pt text in a 38pt bubble. */
+export const BOT_BUBBLE_INSET_X = 14;
+export const BOT_BUBBLE_INSET_Y = 8;
 /**
  * A sender's name starts on its bubble's straight edge, not on its text edge as Messages sets it:
  * Chris read the text-edge inset as a name that wasn't aligned over its bubble.

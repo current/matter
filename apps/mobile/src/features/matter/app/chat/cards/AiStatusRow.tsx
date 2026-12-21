@@ -1,4 +1,7 @@
 import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
+import { deriveLiveActivityPhrase } from "@t3tools/client-runtime/matter/live-activity-summary";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { ComposerFold } from "../../composer/ComposerFold";
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/ai-status";
@@ -18,6 +21,7 @@ import Animated, {
   FadeOut,
   LayoutAnimationConfig,
   LinearTransition,
+  ZoomIn,
   ReduceMotion,
   withDelay,
   withTiming,
@@ -33,6 +37,7 @@ import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { MatterBotAvatar } from "../../bots/avatar/MatterBotAvatar";
 import {
+  type BotChatPresentation,
   BOT_AVATAR_SIZE,
   BOT_GUTTER,
   BOT_WORK_INDENT,
@@ -155,6 +160,73 @@ function useHeldValue<T>(value: T, holdMs: number, immediate: (from: T, to: T) =
     return () => clearTimeout(timer);
   }, [value, held, holdMs]);
   return held.value;
+}
+
+const AVATAR_IN = ZoomIn.duration(220)
+  .easing(Easing.out(Easing.cubic))
+  .reduceMotion(ReduceMotion.System);
+
+export function BotWorkingRow(props: {
+  readonly bot: BotChatPresentation;
+  readonly thread: ScopedThreadRef;
+  readonly shell: EnvironmentThreadShell;
+  readonly awaitingUser: boolean;
+  readonly margin: number;
+}) {
+  const { shell } = props;
+  const active = useHoldWhileRevealing(threadRuntimeIsActive(shell.runtime ?? null));
+  return (
+    <ComposerFold open={active && !props.awaitingUser} anchor="bottom">
+      <BotWorkingContent {...props} />
+    </ComposerFold>
+  );
+}
+
+function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof BotWorkingRow>[0]) {
+  const m = useMessages();
+  const gt = useGT();
+  const { reduced } = useMatterMotion();
+  const ground = useChatGround();
+  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
+  const runId = shell.runtime?.activeRunId ?? shell.latestRun?.runId;
+  const phrase = runId
+    ? deriveLiveActivityPhrase(
+        {
+          runs: [{ id: runId }],
+          visibleTurnItems: entries,
+        },
+        shell.title,
+        m,
+      )
+    : null;
+  const label = useHeldValue(
+    shell.source.activityRunWaitingForAccount
+      ? gt`Queued for this account`
+      : (phrase ?? m(MATTER_AI_STATUS_LABELS.thinking)),
+    MATTER_AI_STATUS_PHASE_HOLD_MS,
+    () => false,
+  );
+  return (
+    <View
+      style={[styles.botWorking, { paddingHorizontal: margin }]}
+      accessible
+      accessibilityLabel={label}
+    >
+      <Animated.View entering={reduced ? REDUCED_IN : AVATAR_IN}>
+        <MatterBotAvatar
+          avatar={bot.avatar}
+          identity={bot.id}
+          size={BOT_AVATAR_SIZE}
+          activity="working"
+          motion="static"
+          ground={ground.hex}
+        />
+      </Animated.View>
+      <MText variant="subheadline" color="secondaryInk" numberOfLines={1} style={styles.botPhrase}>
+        {label}
+      </MText>
+    </View>
+  );
 }
 
 /**
@@ -391,6 +463,8 @@ function LiveStatus(props: {
 }
 
 const styles = StyleSheet.create({
+  botWorking: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 8 },
+  botPhrase: { flexShrink: 1, lineHeight: 22 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
   avatar: { width: BOT_AVATAR_SIZE },
   glyphLane: { alignItems: "center", justifyContent: "center" },

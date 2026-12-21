@@ -52,6 +52,8 @@ import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useMatterMotion } from "./chatMotion";
+import { useBotChat } from "./bot/BotChatContext";
+import { BotWorkingRow } from "./cards/AiStatusRow";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
@@ -68,8 +70,9 @@ export function openingDockHeight(
   threadKey: string,
   estimate: number,
   questionRoom: number | null,
+  pillRoom: number | null,
 ): number {
-  return dockHeights.get(threadKey) ?? questionRoom ?? composerHeight ?? estimate;
+  return dockHeights.get(threadKey) ?? questionRoom ?? pillRoom ?? composerHeight ?? estimate;
 }
 
 /**
@@ -115,6 +118,7 @@ export function ChatComposerDock(props: {
   readonly onJumpToLatest: () => void;
 }) {
   const { thread } = props;
+  const bot = useBotChat();
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const replyActive = useMatterReply(threadKey) !== null;
   const { reduced } = useMatterMotion();
@@ -294,12 +298,22 @@ export function ChatComposerDock(props: {
                   run: () => void stopBackgroundWork(),
                 }}
               />
+              {bot?.direct && !composerHidden ? (
+                <BotWorkingRow
+                  bot={bot}
+                  thread={thread}
+                  shell={shell}
+                  awaitingUser={activeApproval !== null || activeUserInput !== null}
+                  margin={margin}
+                />
+              ) : null}
             </View>
           )}
           <View
             style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {
-              if (!composerHidden && pad === 0) composerHeight = event.nativeEvent.layout.height;
+              if (!composerHidden && pad === 0 && !bot?.direct)
+                composerHeight = event.nativeEvent.layout.height;
             }}
           >
             <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>

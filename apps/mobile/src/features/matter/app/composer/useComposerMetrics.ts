@@ -31,9 +31,10 @@ const GLYPH_SCALE_MAX = 1.5;
  * SF Pro; every control keeps at
  * least a 44pt target and grows with the text to a cap, as do the glyphs beside it.
  */
-export function useComposerMetrics() {
+export function useComposerMetrics(pill = false) {
   const { fontScale, height: windowHeight } = useWindowDimensions();
-  const text = rampMetrics(SUBHEADLINE_RAMP, fontScale);
+  const body = rampMetrics(SUBHEADLINE_RAMP, fontScale);
+  const text = pill ? { ...body, fontSize: body.fontSize - 1 } : body;
   const footnote = rampMetrics(FOOTNOTE_RAMP, fontScale);
   const accessibilitySize = contentSizeStep(fontScale) >= ACCESSIBILITY_STEP;
   const control = composerControlHeight(text.lineHeight);

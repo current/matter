@@ -146,7 +146,7 @@ export function ProductCard({
     ) : chosen === item.id ? (
       <StatusPill label={picked(gt)} tone="success" />
     ) : null;
-  if (layout === "carousel" && !large)
+  if (!large && (layout === "carousel" || (layout === undefined && items.length > 1)))
     return (
       <>
         <ScrollView
@@ -448,54 +448,61 @@ export function PlacesCard({
     ) : null;
   return (
     <>
-      <View>
-        {card.payload.items.map((place, index) => (
-          <View key={place.id}>
-            {index > 0 ? <CardSeparator inset={THUMB + 12} /> : null}
-            <View style={large ? styles.itemRowStacked : styles.itemRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={[place.name, placeFacts(place, gt), place.address]
-                  .filter(Boolean)
-                  .join(", ")}
-                onPress={() => {
-                  tapHaptic();
-                  root.navigate("BotCardItem", {
-                    environmentId,
-                    botId: card.botId,
-                    cardId: card.id,
-                    itemId: place.id,
-                    canPick: actions.includes("submit"),
-                  });
-                }}
-                style={({ pressed }) => [
-                  large ? styles.itemPressStacked : styles.itemPress,
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
+      <View style={styles.places}>
+        {card.payload.items.map((place) => (
+          <View
+            key={place.id}
+            style={[large ? styles.itemRowStacked : styles.itemRow, styles.place]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={[place.name, placeFacts(place, gt), place.address]
+                .filter(Boolean)
+                .join(", ")}
+              onPress={() => {
+                tapHaptic();
+                root.navigate("BotCardItem", {
+                  environmentId,
+                  botId: card.botId,
+                  cardId: card.id,
+                  itemId: place.id,
+                  canPick: actions.includes("submit"),
+                });
+              }}
+              style={({ pressed }) => [
+                large ? styles.itemPressStacked : styles.itemPress,
+                { opacity: pressed ? 0.6 : 1 },
+              ]}
+            >
+              {place.imageUrl ? (
                 <RemoteImage
                   url={place.imageUrl}
-                  width={THUMB}
-                  height={THUMB}
-                  radius={10}
+                  width={76}
+                  height={76}
+                  radius={12}
                   fallback="mappin.and.ellipse"
                 />
-                <View style={styles.flex}>
-                  <MText variant="subheadline" weight="600" numberOfLines={large ? 4 : 2}>
-                    {place.name}
-                  </MText>
-                  {place.rating !== undefined ? (
-                    <RatingLine value={place.rating} count={place.reviewCount} />
-                  ) : null}
-                  <MetaText>{placeFacts(place, gt)}</MetaText>
-                </View>
-              </Pressable>
-              {large ? (
-                <View style={styles.accessoryStacked}>{placeAccessory(place, false)}</View>
-              ) : (
-                placeAccessory(place, true)
-              )}
-            </View>
+              ) : null}
+              <View style={styles.flex}>
+                <MText
+                  variant="subheadline"
+                  weight="500"
+                  style={styles.placeTitle}
+                  numberOfLines={large ? 4 : 2}
+                >
+                  {place.name}
+                </MText>
+                {place.rating !== undefined ? (
+                  <RatingLine value={place.rating} count={place.reviewCount} />
+                ) : null}
+                <MetaText variant="footnote">{placeFacts(place, gt)}</MetaText>
+              </View>
+            </Pressable>
+            {large ? (
+              <View style={styles.placeAction}>{placeAccessory(place, false)}</View>
+            ) : (
+              placeAccessory(place, true)
+            )}
           </View>
         ))}
       </View>
@@ -1089,6 +1096,15 @@ const styles = StyleSheet.create({
   inline: { flexDirection: "row", alignItems: "center", gap: 8 },
   struck: { textDecorationLine: "line-through" },
   bleed: { marginHorizontal: -16 },
+  places: { gap: 8 },
+  place: {
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: MatterColors.secondaryFill,
+  },
+  placeTitle: { fontSize: 14 },
+  placeAction: { alignItems: "flex-start" },
   carousel: { paddingHorizontal: 16, gap: 10 },
   tile: { width: TILE, gap: 4 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },

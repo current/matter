@@ -9,7 +9,7 @@ import {
 describe("chatHeaderEdgeMetrics", () => {
   it("clears floating rail and bot titles even when the vertical bar reports no top inset", () => {
     expect(chatTopClearance(0, { kind: "rail", height: 44 })).toBe(58);
-    expect(chatTopClearance(14, { kind: "bot", top: 24, height: null })).toBe(78);
+    expect(chatTopClearance(14, { kind: "bot", top: 24, height: null })).toBe(68);
     expect(chatTopClearance(68, { kind: "bot", top: 24, height: 70 })).toBe(94);
     expect(chatTopClearance(68, { kind: "rail", height: 52 })).toBe(76);
   });
@@ -33,11 +33,15 @@ describe("chatHeaderEdgeMetrics", () => {
   });
 
   it("fades from the top through the pill with no opaque plateau on either ground", () => {
-    for (const rgb of ["244, 244, 244", "0, 0, 0"]) {
-      expect(chatHeaderEdgeFallbackGradient(rgb)).toBe(
-        `linear-gradient(to bottom, rgba(${rgb}, 0.92) 0%, rgba(${rgb}, 0.68) 25%, ` +
-          `rgba(${rgb}, 0.34) 52%, rgba(${rgb}, 0.10) 78%, rgba(${rgb}, 0) 100%)`,
-      );
-    }
+    const light = "244, 244, 244";
+    expect(chatHeaderEdgeFallbackGradient(light, "light")).toBe(
+      `linear-gradient(to bottom, rgba(${light}, 0.76) 0%, rgba(${light}, 0.55) 25%, ` +
+        `rgba(${light}, 0.27) 52%, rgba(${light}, 0.08) 78%, rgba(${light}, 0) 100%)`,
+    );
+    const dark = "0, 0, 0";
+    expect(chatHeaderEdgeFallbackGradient(dark, "dark")).toBe(
+      `linear-gradient(to bottom, rgba(${dark}, 0.92) 0%, rgba(${dark}, 0.68) 25%, ` +
+        `rgba(${dark}, 0.34) 52%, rgba(${dark}, 0.1) 78%, rgba(${dark}, 0) 100%)`,
+    );
   });
 });

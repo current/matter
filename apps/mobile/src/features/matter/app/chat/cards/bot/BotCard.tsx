@@ -17,6 +17,7 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   DynamicColorIOS,
+  Pressable,
   StyleSheet,
   View,
   type ColorValue,
@@ -24,6 +25,8 @@ import {
 
 import { actOnBotCard, useBotCard } from "../../../api/matterBotCards";
 import { errorHaptic, successHaptic } from "../../../ui/haptics";
+import { DisclosureChevron, useAccessibilityLines } from "../../DisclosureChevron";
+import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
 import { MatterColors, useMatterTint } from "../../../ui/tokens";
 import { useBotChat } from "../../bot/BotChatContext";
@@ -90,7 +93,7 @@ export function BotCard(props: {
         ? gt`Couldn’t load this card.`
         : null;
   return (
-    <CardSurface accessibilityLabel={kindLabel(props.cardRef.kind, gt)}>
+    <CardSurface style={styles.card} accessibilityLabel={kindLabel(props.cardRef.kind, gt)}>
       <CardHeader
         symbol={KIND_SYMBOL[props.cardRef.kind]}
         tint={kindTint(props.cardRef.kind, accent)}
@@ -142,8 +145,8 @@ function LiveCard({
   // A notice belongs to the revision it was about; a newer one from the bot replaces it.
   const shownNotice = notice && notice.revision >= card.revision ? notice : null;
   const props = { actions, busy, act, environmentId };
-  return (
-    <CardSurface accessibilityLabel={`${kindLabel(card.kind, gt)}: ${title}`}>
+  const frame = (
+    <CardSurface style={styles.card} accessibilityLabel={`${kindLabel(card.kind, gt)}: ${title}`}>
       <CardHeader
         symbol={
           card.kind === "message_draft"
@@ -176,6 +179,78 @@ function LiveCard({
       {shownNotice ? <CardNotice tone={shownNotice.tone}>{shownNotice.text}</CardNotice> : null}
       <CardBody card={card} {...props} />
     </CardSurface>
+  );
+  if (
+    (card.kind !== "confirm" && card.kind !== "choice") ||
+    (card.state !== "done" && card.state !== "dismissed" && card.state !== "expired")
+  )
+    return frame;
+  return (
+    <SettledReceipt
+      key={card.revision}
+      card={card}
+      fallback={status ? statusLabel(status.key, gt) : title}
+    >
+      {frame}
+    </SettledReceipt>
+  );
+}
+
+function SettledReceipt({
+  card,
+  fallback,
+  children,
+}: {
+  readonly card: Extract<Card, { kind: "confirm" | "choice" }>;
+  readonly fallback: string;
+  readonly children: React.ReactNode;
+}) {
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const lines = useAccessibilityLines();
+  const { result } = card;
+  const expired = card.state === "expired";
+  const denied = result?.action === "cancel" || card.state === "dismissed";
+  let label = fallback;
+  if (card.kind === "confirm" && !expired) {
+    if (result?.action === "cancel")
+      label = gt({ context: "a settled approval the user denied" })`Denied`;
+    else if (result?.action === "confirm") label = gt`Allowed`;
+  } else if (card.kind === "choice" && card.state === "done" && result?.action === "submit") {
+    const answers = card.payload.options
+      .filter((option) => result.ids?.includes(option.id))
+      .map((option) => option.label);
+    if (result.other) answers.push(result.other);
+    label = answers.join(", ") || fallback;
+  }
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={({ pressed }) => [styles.receipt, { opacity: pressed ? 0.55 : 1 }]}
+      >
+        <MSymbol
+          name={expired ? "clock" : denied ? "xmark" : "checkmark"}
+          size={14}
+          weight="semibold"
+          color="secondaryInk"
+        />
+        <MText
+          variant="subheadline"
+          weight="500"
+          numberOfLines={lines}
+          color="secondaryInk"
+          style={styles.answer}
+        >
+          {label}
+        </MText>
+        <DisclosureChevron open={expanded} />
+      </Pressable>
+      {expanded ? children : null}
+    </View>
   );
 }
 
@@ -367,6 +442,23 @@ function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
 }
 
 const styles = StyleSheet.create({
+  card: {
+    borderRadius: 24,
+    borderWidth: 0.5,
+    borderColor: MatterColors.separator,
+    paddingVertical: 20,
+    boxShadow: "0px 3px 10px rgba(0, 0, 0, 0.05)",
+  },
+  receipt: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    minHeight: 44,
+    maxWidth: "100%",
+    gap: 8,
+    paddingHorizontal: 8,
+  },
+  answer: { flexShrink: 1 },
   loading: { minHeight: 44, alignItems: "flex-start", justifyContent: "center" },
 });
 

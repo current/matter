@@ -17494,7 +17494,7 @@
   "11f290aeaac87fbe": "Er verschwindet aus allen Listen. Sie finden ihn unter „Archiviert → Ausgeblendete Chats“.",
   "98db485115db4be7": "Fragen Sie Matter",
   "e3d835dbb39faea7": "Matter fragen",
-  "57d64af0666d0d77": [["name"], " fragen"],
+  "0cf89eefe7345aa4": ["Nachricht an ", ["name"]],
   "2bd509a4655ce4c3": "Typ",
   "aabc395fbeadbb82": ["Modus: ", ["mode"]],
   "aca486b2b8a9cfd3": "Ändert, wie der Agent Ihre nächste Nachricht bearbeitet",

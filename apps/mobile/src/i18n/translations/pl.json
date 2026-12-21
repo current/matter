@@ -18557,7 +18557,7 @@
   "11f290aeaac87fbe": "Nie pojawi się na żadnej liście. Znajdź go w Settled, w Archived Chats.",
   "98db485115db4be7": "Zapytaj o cokolwiek.",
   "e3d835dbb39faea7": "Zapytaj Matter",
-  "57d64af0666d0d77": ["Zapytaj ", ["name"]],
+  "0cf89eefe7345aa4": ["Wiadomość do ", ["name"]],
   "2bd509a4655ce4c3": "Typ",
   "aabc395fbeadbb82": ["Tryb: ", ["mode"]],
   "aca486b2b8a9cfd3": "Zmienia sposób działania agenta przy następnej wiadomości",

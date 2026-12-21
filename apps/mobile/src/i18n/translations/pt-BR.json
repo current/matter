@@ -17423,7 +17423,7 @@
   "11f290aeaac87fbe": "Não aparecerá em nenhuma lista. Encontre-o em Settled, em Chats Arquivados.",
   "98db485115db4be7": "Pergunte a qualquer coisa",
   "e3d835dbb39faea7": "Perguntar Matter",
-  "57d64af0666d0d77": ["Perguntar a ", ["name"]],
+  "0cf89eefe7345aa4": ["Mensagem para ", ["name"]],
   "2bd509a4655ce4c3": "Tipo",
   "aabc395fbeadbb82": ["Modo: ", ["mode"]],
   "aca486b2b8a9cfd3": "Muda como o agente funciona na sua próxima mensagem",

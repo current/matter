@@ -17505,7 +17505,7 @@
   "11f290aeaac87fbe": "La discussion disparaît des listes. Retrouvez-la sous Archivées, dans les discussions archivées.",
   "98db485115db4be7": "Posez une question à Matter",
   "e3d835dbb39faea7": "Demander à Matter",
-  "57d64af0666d0d77": ["Demander à ", ["name"]],
+  "0cf89eefe7345aa4": ["Écrire à ", ["name"]],
   "2bd509a4655ce4c3": "Type",
   "aabc395fbeadbb82": ["Mode : ", ["mode"]],
   "aca486b2b8a9cfd3": "Change la façon dont l’agent traite votre prochain message",

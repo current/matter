@@ -16,8 +16,8 @@ export function chatTopClearance(
 ) {
   if (!title) return barInset;
   const top = title.kind === "rail" ? railTitleTop(barInset) : title.top;
-  // Two default text lines (22 + 16) plus the bot capsule's 8pt insets before first layout.
-  return Math.max(barInset, top + Math.max(TITLE_HEIGHT, title.height ?? 54));
+  // The 40pt capsule shares the bar with 44pt controls.
+  return Math.max(barInset, top + Math.max(TITLE_HEIGHT, title.height ?? TITLE_HEIGHT));
 }
 
 const TOP_EDGE_BLUR_TAIL = 20;
@@ -28,12 +28,13 @@ export function resolveChatHeaderEdgeHeight(barHeight: number): number {
 }
 
 // The header already includes any status bar. Fade over the whole edge, even on a side rail.
-export function chatHeaderEdgeFallbackGradient(rgb: string): string {
+export function chatHeaderEdgeFallbackGradient(rgb: string, appearance: "light" | "dark"): string {
+  const light = appearance === "light";
   const stops = [
-    `rgba(${rgb}, 0.92) 0%`,
-    `rgba(${rgb}, 0.68) 25%`,
-    `rgba(${rgb}, 0.34) 52%`,
-    `rgba(${rgb}, 0.10) 78%`,
+    `rgba(${rgb}, ${light ? 0.76 : 0.92}) 0%`,
+    `rgba(${rgb}, ${light ? 0.55 : 0.68}) 25%`,
+    `rgba(${rgb}, ${light ? 0.27 : 0.34}) 52%`,
+    `rgba(${rgb}, ${light ? 0.08 : 0.1}) 78%`,
     `rgba(${rgb}, 0) 100%`,
   ];
   return `linear-gradient(to bottom, ${stops.join(", ")})`;

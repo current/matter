@@ -74,12 +74,22 @@ export const SENT_ROW_LEAD = 14;
 export function sentSpacing(row: ChatRow | undefined, bot = false) {
   const sent = row?.kind === "user" || row?.kind === "pending" ? row : undefined;
   return {
-    paddingTop: sent?.joinsPrevious ? 2 : SENT_ROW_LEAD,
+    paddingTop:
+      sent?.timeDividerMs !== undefined
+        ? 0
+        : sent?.afterCard
+          ? 10
+          : sent?.joinsPrevious
+            ? 2
+            : SENT_ROW_LEAD,
     paddingBottom: bot || sent?.joinsNext ? 2 : 6,
   };
 }
 
-export type ChatRow =
+export type ChatRow = {
+  readonly timeDividerMs?: number;
+  readonly afterCard?: true;
+} & (
   | (SentSpacing & {
       readonly kind: "user";
       readonly key: string;
@@ -123,7 +133,8 @@ export type ChatRow =
       readonly entry: ChatTurnEntry;
       readonly groupKey: string;
       readonly last: boolean;
-    };
+    }
+);
 
 export function reactionMessageId(entry: ChatTurnEntry, threadId: string) {
   const { item } = entry;
@@ -167,6 +178,7 @@ export interface ChatRowOptions {
    * the live one standing in the status line, and bot cards stay rows of their own.
    */
   readonly bot?: {
+    readonly direct?: boolean;
     readonly phaseOf: (item: TurnItem) => MatterAiStatusPhase | null;
   } | null;
 }
@@ -410,7 +422,8 @@ export function buildChatTranscriptRows(
         return [row];
       });
 
-  const shown = bot === null ? visible : botRows(visible, liveGroup, hidden, botTail);
+  const shown =
+    bot === null ? visible : botRows(visible, liveGroup, hidden, botTail, bot.direct === true);
   return {
     rows: markSentRows(markFinalReplies(shown, options.working)),
     live: liveGroup,
@@ -429,14 +442,36 @@ function botRows(
   liveGroup: ChatWorkGroup | null,
   hidden: Set<string>,
   tail: { ms: number | null },
+  direct: boolean,
 ): ChatRow[] {
   let lastBotMs: number | null = null;
-  const shown = rows.flatMap((row): ChatRow[] => {
+  let previousMs: number | null = null;
+  let afterCard = false;
+  let dayStart = 0;
+  let dayEnd = 0;
+  const shown = rows.flatMap((original): ChatRow[] => {
+    let row = original;
     if (row.kind === "work-group" && row.group === liveGroup && !row.group.open) {
       hidden.add(row.key);
       return [];
     }
-    if (row.kind === "user" || row.kind === "pending") lastBotMs = null;
+    if (direct && row.kind !== "work" && row.kind !== "work-group") {
+      const at = row.kind === "pending" ? row.message.createdAtMs : itemStartMs(row.entry.item);
+      if (previousMs === null || at - previousMs >= 20 * 60_000 || at < dayStart || at >= dayEnd) {
+        // Reuse local day bounds across the cluster on each streamed update, including DST days.
+        const day = new Date(at);
+        dayStart = day.setHours(0, 0, 0, 0);
+        dayEnd = day.setDate(day.getDate() + 1);
+        row = { ...row, timeDividerMs: at };
+        lastBotMs = null;
+      } else if (afterCard) {
+        row = { ...row, afterCard: true };
+      }
+      previousMs = at;
+      afterCard = row.kind === "card";
+    }
+    if (row.kind === "user" || row.kind === "pending" || (direct && row.kind === "card"))
+      lastBotMs = null;
     if (row.kind !== "assistant") return [row];
     const atMs = itemStartMs(row.item);
     const botLead = lastBotMs === null || atMs - lastBotMs >= BOT_GROUP_GAP_MS;
@@ -448,7 +483,8 @@ function botRows(
   for (let index = shown.length - 1; index >= 0; index--) {
     const row = shown[index];
     if (row === undefined) continue;
-    if (row.kind === "user" || row.kind === "pending") continues = false;
+    if (row.kind === "user" || row.kind === "pending" || (direct && row.kind === "card"))
+      continues = false;
     if (row.kind !== "assistant") continue;
     shown[index] = { ...row, botLast: !continues };
     continues = row.botLead !== true;
@@ -496,6 +532,7 @@ function markSentRows(rows: ChatRow[]): ReadonlyArray<ChatRow> {
     const at = ownMessageTime(row);
     const previous = rows[index - 1];
     if (
+      row.timeDividerMs === undefined &&
       at !== null &&
       last !== null &&
       Math.abs(at - last) < BOT_GROUP_GAP_MS &&

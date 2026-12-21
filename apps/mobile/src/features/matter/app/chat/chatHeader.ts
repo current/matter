@@ -580,7 +580,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page", ca
   // The keyboard leaves space for only Dismiss and More below the Duo's menu disc.
   const keyboardUp = useKeyboardState((state) => state.isVisible);
   // Home's chats keep only Back and More on the bar, as Grok Bot's do; git and the PR go in More.
-  const alwaysCompact = minimal || homeNav || (railTitle === "" && keyboardUp);
+  const alwaysCompact =
+    typeof chatTitle === "function" || minimal || homeNav || (railTitle === "" && keyboardUp);
   const count = 1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1) + (computer ? 1 : 0);
   const rightItems = (compact: boolean): NativeStackHeaderItem[] => {
     const moreItems: ReadonlyArray<AppBarMenuItem> = compact
@@ -786,8 +787,6 @@ export function useOpeningChatBar(
   const ground = useChatGround().hex;
   const railTitle = useSideStatusBar() ? "" : undefined;
   const chatTitle = useBotChatTitle(chat, project?.title ?? "") ?? railTitle;
-  // A bot's chat has no git menu; Computer takes its place while the bot may browse.
-  const owner = useBotForChat(chat, shell);
   const asideId = asideSessionIdOfThread(chat?.threadId);
   const aside = useAsideSession(ref?.environmentId ?? EnvironmentId.make("none"), asideId);
   if (chat === null) return null;
@@ -827,16 +826,9 @@ export function useOpeningChatBar(
     unstable_headerRightItems: () =>
       tabletop
         ? []
-        : compact
+        : compact || typeof chatTitle === "function"
           ? [placeholder(gt`More`, "ellipsis")]
-          : owner !== null
-            ? [
-                placeholder(gt`More`, "ellipsis"),
-                ...(owner.bot.enabled && owner.bot.grants.browser
-                  ? [placeholder(gt`Computer`, "display")]
-                  : []),
-              ]
-            : [placeholder(gt`More`, "ellipsis"), placeholder(gt`Git controls`, GIT_SYMBOL)],
+          : [placeholder(gt`More`, "ellipsis"), placeholder(gt`Git controls`, GIT_SYMBOL)],
   } as NativeStackNavigationOptions;
 }
 

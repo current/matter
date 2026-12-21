@@ -1,5 +1,4 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
@@ -24,7 +23,7 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
-import { useBotChat } from "../chat/bot/BotChatContext";
+import { useBotChatAccent } from "../chat/bot/BotChatContext";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
@@ -32,6 +31,7 @@ import { MText } from "../ui/MText";
 import { MatterColors, useMatterTintBubble } from "../ui/tokens";
 import {
   COMPOSER_CHIP_TEXT_MAX_SCALE,
+  botPillGlyphSize,
   botPillMetrics,
   composerCircleLook,
   type ComposerCircleKind,
@@ -171,7 +171,7 @@ export function ComposerPlus(props: {
         >
           <MSymbol
             name="plus"
-            size={Math.round(disc * 0.45)}
+            size={botPillGlyphSize(disc)}
             weight="medium"
             tintColor={PILL_DISC_INK[scheme]}
           />
@@ -377,7 +377,7 @@ export function ComposerMic(props: {
         style={({ pressed }) => [
           styles.center,
           {
-            width: size,
+            width: props.pill ? size - 8 : size,
             height: size,
             opacity: props.disabled ? 0.35 : pressed ? (props.pill ? 0.6 : 0.45) : 1,
           },
@@ -397,7 +397,7 @@ export function ComposerMic(props: {
           >
             <MSymbol
               name="mic.fill"
-              size={Math.round(disc * 0.45)}
+              size={botPillGlyphSize(disc)}
               weight="medium"
               tintColor={PILL_DISC_INK[scheme]}
             />
@@ -443,8 +443,7 @@ export function ComposerVoiceBesideStop(props: {
   );
 }
 
-const CIRCLE_SYMBOL: Record<"phone" | "arrow" | "stop" | "play", SFSymbol> = {
-  phone: "phone.fill",
+const CIRCLE_SYMBOL: Record<"arrow" | "stop" | "play", SFSymbol> = {
   arrow: "arrow.up",
   stop: "stop.fill",
   play: "play.fill",
@@ -497,9 +496,7 @@ export function ComposerCircle(props: {
     };
   }, [leavingStop, props.kind]);
   const pill = props.pill === true;
-  const bot = useBotChat();
-  const botAccent =
-    pill && bot?.direct ? matterBotChatTheme(bot.avatar)[dark ? "dark" : "light"] : null;
+  const botAccent = useBotChatAccent("button");
   const pillAccent = botAccent ? { fill: botAccent.bubble, ink: botAccent.ink } : null;
   const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
   const busy = props.busy === true;
@@ -529,13 +526,13 @@ export function ComposerCircle(props: {
       }),
     );
   };
-  const symbolSize = (glyph: "phone" | "arrow" | "stop" | "play") => {
+  const symbolSize = (glyph: "arrow" | "stop" | "play") => {
     if (!pill) {
       return glyph === "stop" ? Math.round(metrics.circleGlyph * 0.72) : metrics.circleGlyph;
     }
     if (glyph === "stop") return Math.round(circle * 0.36);
     if (glyph === "play") return Math.round(circle * 0.42);
-    return Math.round(circle * 0.45);
+    return botPillGlyphSize(circle);
   };
   const button = (
     <Pressable
@@ -547,7 +544,10 @@ export function ComposerCircle(props: {
       onPress={props.onPress}
       onPressIn={() => pressTo(1)}
       onPressOut={() => pressTo(0)}
-      style={[styles.center, { width: metrics.target, height: metrics.target }]}
+      style={[
+        styles.center,
+        { width: pill ? metrics.target - 8 : metrics.target, height: metrics.target },
+      ]}
     >
       <Animated.View
         style={[
@@ -573,7 +573,10 @@ export function ComposerCircle(props: {
           {look.glyph === "spinner" ? (
             <ActivityIndicator size="small" color={look.ink} />
           ) : look.glyph === "wave" ? (
-            <WaveGlyph size={Math.round(circle * 0.58)} color={look.ink} />
+            <WaveGlyph
+              size={pill ? botPillGlyphSize(circle) : Math.round(circle * 0.58)}
+              color={look.ink}
+            />
           ) : (
             <MSymbol
               name={CIRCLE_SYMBOL[look.glyph]}

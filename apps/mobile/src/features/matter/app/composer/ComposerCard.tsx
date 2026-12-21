@@ -69,10 +69,6 @@ const COMPACT_CHIP_WIDTH = 102;
 let lastRowWidth = 0;
 // Plan and Goal read in the card's blue; dark mode lifts it so the words keep their contrast.
 const MODE_INK = { light: "#3F6496", dark: "#8EAEDB" } as const;
-// Horizontal breathing room around the bot pill's field: 10pt from the + disc, 8pt to the mic disc.
-const PILL_FIELD_LEFT = 8;
-const PILL_FIELD_RIGHT = 6;
-
 export type ComposerVariant = "default" | "bot-pill";
 
 export interface ComposerPrediction {
@@ -99,13 +95,14 @@ export function ComposerCard(props: {
   /** Bot chats use the one-line glass pill; agent chats and drafts keep the two-row card. */
   readonly variant?: ComposerVariant;
 }) {
-  const metrics = useComposerMetrics();
+  const pill = props.variant === "bot-pill";
+  const metrics = useComposerMetrics(pill);
+  const [expanded, setExpanded] = useState(false);
   const bottom = { paddingBottom: useComposerRestPadding() };
   // The card's edges line up with the header's discs and the transcript's text, as in Sleeve.
   const margin = useLayoutMargin();
   const { controller } = props;
   const replying = useMatterReply(props.replyKey) !== null;
-  const pill = props.variant === "bot-pill";
   const pillMetrics = botPillMetrics(metrics.target);
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
@@ -150,27 +147,35 @@ export function ComposerCard(props: {
       <LayoutAnimationConfig skipEntering>
         <ComposerNotices controller={controller} suggestionsOpen={suggestionsOpen} />
         <ComposerSurface
-          radius={pill ? pillMetrics.radius : metrics.radius}
+          radius={pill ? (expanded ? 18 : pillMetrics.radius) : metrics.radius}
           style={props.grow ? styles.grow : undefined}
         >
           {props.replyKey === null ? null : (
             <ReplyFocusBridge replyKey={props.replyKey} editorRef={props.editorRef} />
           )}
-          <Attachments controller={controller} metrics={metrics} />
           {pill ? (
-            <BotPillBody
-              controller={controller}
-              metrics={metrics}
-              editorRef={props.editorRef}
-              hidden={props.hidden}
-              prediction={props.prediction}
-              autoFocus={props.autoFocus}
-              voice={props.voice === true}
-              replying={replying}
-              grow={props.grow === true}
-            />
+            <View
+              style={props.grow ? styles.grow : undefined}
+              onLayout={(event) =>
+                setExpanded(event.nativeEvent.layout.height > pillMetrics.height + 0.5)
+              }
+            >
+              <Attachments controller={controller} metrics={metrics} />
+              <BotPillBody
+                controller={controller}
+                metrics={metrics}
+                editorRef={props.editorRef}
+                hidden={props.hidden}
+                prediction={props.prediction}
+                autoFocus={props.autoFocus}
+                voice={props.voice === true}
+                replying={replying}
+                grow={props.grow === true}
+              />
+            </View>
           ) : (
             <>
+              <Attachments controller={controller} metrics={metrics} />
               <EditorRow
                 controller={controller}
                 metrics={metrics}
@@ -281,7 +286,7 @@ function isDictationShown(controller: ComposerController): boolean {
 
 /**
  * The bot chat's one-line glass pill: leading + disc, growing field, trailing mic disc and
- * monochrome Voice / Send / Stop circle. Multi-line text grows the capsule upward while keeping
+ * accented Voice / Send / Stop circle. Multi-line text grows the capsule upward while keeping
  * the discs anchored at the bottom; dictation swaps the row in place.
  */
 function BotPillBody(props: {
@@ -323,7 +328,7 @@ function BotPillBody(props: {
           />
         </View>
       ) : null}
-      <View style={[styles.pillRow, { padding: pill.pad }]}>
+      <View style={styles.pillRow}>
         {dictationShown ? (
           <View style={styles.fill}>
             <ComposerDictation
@@ -365,7 +370,7 @@ function BotPillBody(props: {
               voice={props.voice}
               replying={props.replying}
             />
-            <View style={styles.pillTrailing}>
+            <View style={[styles.pillTrailing, { paddingRight: pill.pad / 2 }]}>
               {rowMic ? (
                 <ComposerMic
                   pill
@@ -444,7 +449,7 @@ function EditorRow(props: {
     : gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`;
   const fullPlaceholder = pill
     ? botName !== null
-      ? gt({ context: "composer placeholder in a bot's chat" })`Ask ${{ name: botName }}`
+      ? gt({ context: "composer placeholder in a bot's chat" })`Message ${{ name: botName }}`
       : shortPlaceholder
     : gt({ context: "composer" })`Ask Matter anything`;
   const placeholder =
@@ -462,8 +467,8 @@ function EditorRow(props: {
     ghost === null &&
     controller.draft.text.length === 0 &&
     (!pill || botName !== null);
-  const fieldPaddingLeft = pill ? PILL_FIELD_LEFT : metrics.textInset;
-  const fieldPaddingRight = pill ? PILL_FIELD_RIGHT : metrics.textInset;
+  const fieldPaddingLeft = pill ? 0 : metrics.textInset;
+  const fieldPaddingRight = pill ? 4 : metrics.textInset;
   return (
     <View
       style={[
@@ -859,7 +864,7 @@ const styles = StyleSheet.create({
   pillModeRow: { flexDirection: "row", alignItems: "center", paddingTop: 2, marginBottom: -8 },
   pillRow: { flexDirection: "row", alignItems: "flex-end" },
   pillField: { flex: 1, minWidth: 0 },
-  pillTrailing: { flexDirection: "row", alignItems: "center", gap: 4 },
+  pillTrailing: { flexDirection: "row", alignItems: "center" },
   controlTrailing: { flexDirection: "row", alignItems: "center" },
   chips: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
   fill: { flex: 1, minWidth: 0 },

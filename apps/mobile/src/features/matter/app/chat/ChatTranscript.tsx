@@ -1,6 +1,7 @@
+import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
-import { ACCESSIBILITY_FONT_SCALE, BotGroupTailContext } from "./bot/BotChatContext";
+import { ACCESSIBILITY_FONT_SCALE, BOT_BUBBLE, BotGroupTailContext } from "./bot/BotChatContext";
 import {
   pinnedReplyPastEnd,
   sendToTopFinished,
@@ -40,6 +41,7 @@ import {
   PixelRatio,
   StyleSheet,
   View,
+  useColorScheme,
   useWindowDimensions,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -215,6 +217,7 @@ const PIXEL_RATIO = PixelRatio.get();
 const NO_ENTRIES_ATOM = Atom.make<ReadonlyArray<ChatTurnEntry>>([]);
 const NO_SEQUENCE_ATOM = Atom.make(0);
 const BOT_ROWS = { phaseOf: chatItemPhase };
+const DIRECT_ROWS = { ...BOT_ROWS, direct: true };
 const NO_STATUS_ATOM = Atom.make("live" as const);
 const NO_EMPTY_STATUS_ATOM = Atom.make("empty" as const);
 const NO_ERROR_ATOM = Atom.make<ThreadSyncError | null>(null);
@@ -496,7 +499,7 @@ export function ChatTranscript({
     working,
     hideWork,
     artifactThreadId: props.chatArtifacts && !source ? thread.threadId : null,
-    bot: botChat === null ? null : BOT_ROWS,
+    bot: botChat === null ? null : botChat.direct ? DIRECT_ROWS : BOT_ROWS,
   });
   const [shownRows, setShownRows] = useState(built.rows);
   const rows = reuseChatRows(shownRows, built.rows);
@@ -678,12 +681,22 @@ export function ChatTranscript({
 
   const chatMarkdownStyle = useChatMarkdownStyle();
   const { fontScale } = useWindowDimensions();
+  const ink = BOT_BUBBLE[useColorScheme() === "dark" ? "dark" : "light"].ink;
+  const scale = (chatMarkdownStyle.fontSize ?? DEFAULT_BASE_FONT_SIZE) / DEFAULT_BASE_FONT_SIZE;
   // A bot's bubbles keep Messages' leading: Body's 22pt on 17pt text, and about 1.2 times the text
   // at accessibility sizes, where the chat's own, scaled with the text, opens the lines by half again.
-  const markdownStyle =
-    botChat !== null &&
-    chatMarkdownStyle.fontSize !== undefined &&
-    chatMarkdownStyle.lineHeight !== undefined
+  const markdownStyle = botChat?.direct
+    ? {
+        ...chatMarkdownStyle,
+        fontSize: Math.round(15 * scale),
+        lineHeight: Math.round(22 * scale),
+        color: ink,
+        strongColor: ink,
+        mutedColor: ink,
+      }
+    : botChat !== null &&
+        chatMarkdownStyle.fontSize !== undefined &&
+        chatMarkdownStyle.lineHeight !== undefined
       ? {
           ...chatMarkdownStyle,
           lineHeight: Math.min(

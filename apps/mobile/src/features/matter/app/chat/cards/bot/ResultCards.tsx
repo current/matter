@@ -462,6 +462,9 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
   const scale = Math.min(useMatterGlyphScale(), 1.6);
   const large = useAccessibilityTextSize();
   const { now, high, low, forecast, unit } = card.payload;
+  const hourly =
+    forecast?.filter((slot) => slot.high === undefined && slot.low === undefined) ?? [];
+  const daily = forecast?.filter((slot) => slot.high !== undefined || slot.low !== undefined) ?? [];
   const degrees = (value: number) => `${Math.round(value)}°`;
   const feels =
     now?.feelsLike !== undefined ? gt`Feels like ${{ temp: degrees(now.feelsLike) }}` : null;
@@ -470,7 +473,41 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
     low !== undefined ? gt`L ${{ temp: degrees(low) }}` : null,
   ]
     .filter(Boolean)
-    .join(" / ");
+    .join(META_SEPARATOR);
+  const renderSlot = (slot: (typeof hourly)[number], index: number, day: boolean) => (
+    <View
+      key={`${slot.label}-${index}`}
+      accessible
+      accessibilityLabel={[
+        slot.label,
+        conditionLabel(slot.condition, gt),
+        slot.temp !== undefined ? degrees(slot.temp) : null,
+        slot.high !== undefined ? gt`H ${{ temp: degrees(slot.high) }}` : null,
+        slot.low !== undefined ? gt`L ${{ temp: degrees(slot.low) }}` : null,
+        slot.precipChance !== undefined ? `${slot.precipChance}%` : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      style={day ? styles.dailyRow : styles.forecastSlot}
+    >
+      <MText variant="footnote" weight="500" style={day && styles.flex}>
+        {slot.label}
+      </MText>
+      <MSymbol
+        name={WEATHER_SYMBOL[weatherGlyph(slot.condition)]}
+        size={22 * scale}
+        type="multicolor"
+      />
+      <MText variant="subheadline" tabular>
+        {forecastTemperature(slot, now ? undefined : unit)}
+      </MText>
+      {slot.precipChance !== undefined ? (
+        <MText variant="caption2" weight="600" style={{ color: MatterColors.blue }}>
+          {`${slot.precipChance}%`}
+        </MText>
+      ) : null}
+    </View>
+  );
   return (
     <>
       {now ? (
@@ -486,7 +523,7 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
             .filter(Boolean)
             .join(", ")}
         >
-          <MText variant="largeTitle" weight="400" tabular style={styles.temperature}>
+          <MText variant="largeTitle" weight="500" tabular style={styles.temperature}>
             {degrees(now.temp)}
             <MText variant="headline" color="secondaryInk">
               {unit.toUpperCase()}
@@ -496,7 +533,7 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
             <View style={styles.inline}>
               <MSymbol
                 name={WEATHER_SYMBOL[weatherGlyph(now.condition, now.isDay)]}
-                size={26 * scale}
+                size={44 * scale}
                 type="multicolor"
               />
               <MText variant="headline" style={styles.flex}>
@@ -514,47 +551,17 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
       {forecast && forecast.length > 0 ? (
         <View accessibilityLabel={gt`Forecast`}>
           <CardSeparator inset={0} />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.bleed}
-            contentContainerStyle={[styles.bleedContent, styles.forecast]}
-          >
-            {forecast.map((slot, index) => (
-              <View
-                key={`${slot.label}-${index}`}
-                accessible
-                accessibilityLabel={[
-                  slot.label,
-                  conditionLabel(slot.condition, gt),
-                  slot.temp !== undefined ? degrees(slot.temp) : null,
-                  slot.high !== undefined ? gt`H ${{ temp: degrees(slot.high) }}` : null,
-                  slot.low !== undefined ? gt`L ${{ temp: degrees(slot.low) }}` : null,
-                  slot.precipChance ? `${slot.precipChance}%` : null,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-                style={styles.forecastSlot}
-              >
-                <MText variant="footnote" weight="600">
-                  {slot.label}
-                </MText>
-                <MSymbol
-                  name={WEATHER_SYMBOL[weatherGlyph(slot.condition)]}
-                  size={22 * scale}
-                  type="multicolor"
-                />
-                <MText variant="subheadline" tabular>
-                  {forecastTemperature(slot, now ? undefined : unit)}
-                </MText>
-                {slot.precipChance ? (
-                  <MText variant="caption2" weight="600" style={{ color: MatterColors.blue }}>
-                    {`${slot.precipChance}%`}
-                  </MText>
-                ) : null}
-              </View>
-            ))}
-          </ScrollView>
+          {hourly.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.bleed}
+              contentContainerStyle={[styles.bleedContent, styles.forecast]}
+            >
+              {hourly.map((slot, index) => renderSlot(slot, index, false))}
+            </ScrollView>
+          ) : null}
+          {daily.map((slot, index) => renderSlot(slot, index, true))}
         </View>
       ) : null}
     </>
@@ -1754,11 +1761,24 @@ const styles = StyleSheet.create({
   more: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   link: { gap: 8 },
   linkSite: { flexDirection: "row", alignItems: "center", gap: 6 },
-  temperature: { fontSize: 44, lineHeight: 52, letterSpacing: -1.2 },
+  temperature: { fontSize: 40, lineHeight: 48, letterSpacing: -1.2 },
   weatherNow: { flexDirection: "row", alignItems: "center", gap: 14 },
   weatherNowStacked: { flexDirection: "column", alignItems: "stretch", gap: 4 },
-  forecast: { gap: 18, paddingVertical: 12, alignItems: "flex-start" },
-  forecastSlot: { alignItems: "center", gap: 6, minWidth: 44 },
+  forecast: { gap: 8, paddingVertical: 12 },
+  forecastSlot: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 74,
+    minWidth: 48,
+  },
+  dailyRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    minHeight: 44,
+    gap: 12,
+    paddingVertical: 6,
+  },
   metric: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   metricStacked: { flexDirection: "column", alignItems: "flex-start" },
   chartEnds: { flexDirection: "row", justifyContent: "space-between", marginTop: -6 },

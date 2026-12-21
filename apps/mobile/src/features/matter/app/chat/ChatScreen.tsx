@@ -54,6 +54,7 @@ import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
 import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
 import { useChatGround } from "./chatColors";
+import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
@@ -219,6 +220,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       scopedThreadKey(thread.environmentId, thread.threadId),
       COMPOSER_COLLAPSED_CHROME + composerBottomInset,
       shellAwaitsQuestion(shell) ? restPadding : null,
+      botChat?.direct ? COMPOSER_HIT + restPadding : null,
     ),
   );
   const dockHeight = useSharedValue(openingComposerHeight);

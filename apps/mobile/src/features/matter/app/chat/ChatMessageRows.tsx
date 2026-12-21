@@ -2,7 +2,6 @@ import { readAloudController } from "../../../read-aloud/playback";
 import { alertReadAloudError } from "../../../read-aloud/ReadAloudButton";
 import { useReadAloudSettings } from "../../../read-aloud/useReadAloudSettings";
 import { useAtomValue } from "@effect/atom-react";
-import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
 import {
   extractReplyExcerpt,
   resolveReplyRole,
@@ -72,6 +71,8 @@ import {
   BUBBLE_INSET_Y,
   SENDER_NAME_INSET,
   useBotChat,
+  useBotChatAccent,
+  BOT_BUBBLE,
 } from "./bot/BotChatContext";
 import { BubbleFit, fittedBubbleWidth, forgetBubbleFit, ProseFit } from "./bot/BubbleFit";
 import { bubbleMeasureRuns, canFitBubble, glueLinkSeparators } from "./bot/botChatRows";
@@ -148,6 +149,17 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
   const { fontScale } = useWindowDimensions();
   const maximum = useBotBubbleMax(fontScale);
   const frame = { paddingHorizontal: margin };
+  const divider =
+    row.timeDividerMs === undefined ? null : (
+      <MText variant="caption1" align="center" color="secondaryInk" style={styles.timeDivider}>
+        {new Date(row.timeDividerMs).toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })}
+      </MText>
+    );
   const column = { width: columnWidth, alignSelf: "center" as const };
   // A bot's lines and steps start past its avatar column, on its bubbles' edge.
   const botIndent = bot === null || bot.direct ? null : styles.botIndent;
@@ -161,11 +173,14 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
     case "user":
       return (
         <View style={[frame, sentSpacing(row, bot !== null)]}>
+          {divider}
           <View style={column}>
             {isRoomDelivery(row.item.text) ? (
               <ChatRoomDeliveryRow text={row.item.text} />
             ) : (
               <ChatUserRow
+                joinsPrevious={row.joinsPrevious === true}
+                joinsNext={row.joinsNext === true}
                 messageId={row.item.messageId}
                 origin={row.item}
                 reactable={reactionMessageId(row.entry, threadId) !== null}
@@ -193,8 +208,11 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
     case "pending":
       return (
         <View style={[frame, sentSpacing(row, bot !== null)]}>
+          {divider}
           <View style={column}>
             <ChatUserRow
+              joinsPrevious={row.joinsPrevious === true}
+              joinsNext={row.joinsNext === true}
               messageId={row.message.messageId as MessageId}
               itemId={null}
               text={row.message.text}
@@ -214,9 +232,13 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
           style={[
             frame,
             bot !== null
-              ? row.botLead === true
-                ? styles.botLeadFrame
-                : styles.botRunFrame
+              ? divider
+                ? styles.dividerFrame
+                : row.afterCard
+                  ? styles.afterCard
+                  : row.botLead === true
+                    ? styles.botLeadFrame
+                    : styles.botRunFrame
               : [
                   styles.assistantFrame,
                   // Its work is hidden: a turn's gap where the header was keeps back-to-back
@@ -227,6 +249,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                 ],
           ]}
         >
+          {divider}
           <View style={column}>
             {bot === null ? (
               <ChatAssistantRow
@@ -246,6 +269,8 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                   groups={row.groups}
                   bubble={{
                     speaker: bot.name,
+                    lead: row.botLead === true,
+                    last: row.botLast === true,
                     maxTextWidth: Math.max(
                       120,
                       Math.min(
@@ -273,7 +298,13 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       );
     case "card":
       return (
-        <View style={[frame, styles.cardFrame]}>
+        <View
+          style={[
+            frame,
+            bot?.direct ? (divider ? styles.dividerFrame : styles.afterCard) : styles.cardFrame,
+          ]}
+        >
+          {divider}
           <View style={[column, botIndent]}>
             {row.artifact !== undefined ? (
               <ArtifactVersion owner={{ environmentId, threadId }} revision={row.artifact} />
@@ -319,6 +350,8 @@ function plainMessageText(text: string): string {
  * mounted when the server takes the message, and its entrance never replays.
  */
 function ChatUserRow(props: {
+  readonly joinsPrevious: boolean;
+  readonly joinsNext: boolean;
   readonly messageId: MessageId;
   readonly reactable?: boolean;
   readonly origin?: ChatUserItem;
@@ -369,10 +402,9 @@ function ChatUserRow(props: {
     matterReplyBubbleText(presentation.text, props.context),
   ).trim();
   const { height: windowHeight, fontScale } = useWindowDimensions();
-  const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const bot = useBotChat();
   const botChat = bot !== null;
-  const botAccent = bot?.direct ? matterBotChatTheme(bot.avatar)[scheme] : null;
+  const botAccent = useBotChatAccent();
   const preference = useSentBubbleColor();
   const userPreference = sender === null ? preference : null;
   const fill = userPreference ?? botAccent?.bubble ?? (botChat ? tintBubble : null);
@@ -539,6 +571,13 @@ function ChatUserRow(props: {
                 styles.bubble,
                 { maxWidth: bubbleWidth },
                 botChat ? styles.botUserBubble : null,
+                bot?.direct
+                  ? {
+                      borderRadius: 19,
+                      borderTopRightRadius: props.joinsPrevious ? 6 : 19,
+                      borderBottomRightRadius: props.joinsNext ? 6 : 19,
+                    }
+                  : null,
                 fill !== null ? { backgroundColor: fill } : null,
               ]}
             >
@@ -730,14 +769,29 @@ function ChatAssistantRow(props: {
   readonly final: boolean;
   readonly groups: ReadonlyArray<ChatWorkGroup>;
   /** In a bot chat: a bubble fitted to the text, at most this wide, read with the bot's name. */
-  readonly bubble?: { readonly speaker: string; readonly maxTextWidth: number };
+  readonly bubble?: {
+    readonly lead: boolean;
+    readonly last: boolean;
+    readonly speaker: string;
+    readonly maxTextWidth: number;
+  };
 }) {
   const gt = useGT();
   const transcript = useChatTranscript();
   const { item, groups, bubble } = props;
   const stepsOpen = groups.some((group) => group.open);
   // A bot's reply reads as a plain message: its tool calls come back only from its menu.
-  const botChat = useBotChat() !== null;
+  const bot = useBotChat();
+  const botChat = bot !== null;
+  const botFill = BOT_BUBBLE[useColorScheme() === "dark" ? "dark" : "light"].fill;
+  const corners =
+    bot?.direct && bubble
+      ? {
+          borderRadius: 19,
+          borderTopLeftRadius: bubble.lead || bubble.last ? 19 : 6,
+          borderBottomLeftRadius: bubble.last ? 19 : 6,
+        }
+      : null;
   const toggleSteps =
     groups.length === 0
       ? null
@@ -973,7 +1027,11 @@ function ChatAssistantRow(props: {
                       ...(keptFit === undefined ? {} : { width: keptFit + 2 * BOT_BUBBLE_INSET_X }),
                     },
                 bubble !== undefined
-                  ? [styles.botBubble, { backgroundColor: BUBBLE_COLOR }]
+                  ? [
+                      styles.botBubble,
+                      corners,
+                      { backgroundColor: bot?.direct ? botFill : BUBBLE_COLOR },
+                    ]
                   : tableCard
                     ? [styles.tableCard, { backgroundColor: card }]
                     : null,
@@ -1003,6 +1061,16 @@ function ChatAssistantRow(props: {
                       : gt`Shows the steps the agent took`,
                   })}
             >
+              {corners ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    corners,
+                    { borderWidth: 0.5, borderColor: botFill },
+                  ]}
+                />
+              ) : null}
               <MatterStreamingMessageScope streaming={item.streaming} imageWidth={textWidth}>
                 {keptFit === undefined ? (
                   markdownBody
@@ -1389,6 +1457,9 @@ function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
 const styles = StyleSheet.create({
   assistantFrame: { paddingTop: 6, paddingBottom: 10 },
   assistantAfterHiddenWork: { paddingTop: 18 },
+  timeDivider: { marginTop: 14, marginBottom: 8 },
+  dividerFrame: { paddingBottom: 2 },
+  afterCard: { paddingTop: 10, paddingBottom: 2 },
   botLeadFrame: { paddingTop: 14, paddingBottom: 2 },
   botRunFrame: { paddingTop: 2, paddingBottom: 2 },
   cardFrame: { paddingVertical: 6 },

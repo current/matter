@@ -256,7 +256,7 @@ final class T3TopEdgeBlurView: ExpoView {
       alphas = [0.98, 0.78, 0.40, 0.12, 0]
     } else {
       // Dark material lifts OLED black, so it needs a stronger ground tint.
-      let peak: CGFloat = appearance == "light" ? 0.24 : 0.68
+      let peak: CGFloat = appearance == "light" ? 0.18 : 0.68
       alphas = [peak, 0.74 * peak, 0.37 * peak, 0.11 * peak, 0]
     }
 

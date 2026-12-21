@@ -659,6 +659,32 @@ describe("bot chats", () => {
     expect(built.hidden.has("work:c")).toBe(true);
   });
 
+  it("starts new direct reply groups after cards and time dividers", () => {
+    const later = DateTime.makeUnsafe("2026-12-02T10:20:03.000Z");
+    const rows = buildChatRows(
+      entries([
+        assistant("first", 0),
+        assistant("second", 1),
+        cardTool("card", 2),
+        assistant("third", 3),
+        { ...assistant("fourth", 4), startedAt: later, updatedAt: later, completedAt: later },
+      ]),
+      [],
+      { ...bot, bot: { direct: true, phaseOf: () => null } },
+    );
+    expect(rows.map((row) => row.timeDividerMs !== undefined)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(rows[0]).toMatchObject({ botLead: true, botLast: false });
+    expect(rows[1]).toMatchObject({ botLead: false, botLast: true });
+    expect(rows[3]).toMatchObject({ afterCard: true, botLead: true, botLast: true });
+    expect(rows[4]).toMatchObject({ botLead: true, botLast: true });
+  });
+
   it("keeps direct bot work off the timeline until the reader reveals it from a reply", () => {
     const turn = entries([
       user("u", 0),

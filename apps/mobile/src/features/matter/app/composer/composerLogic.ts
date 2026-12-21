@@ -487,12 +487,12 @@ const PILL_CIRCLE_INK = { light: "#FFFFFF", dark: "#000000" } as const;
 const CIRCLE_IDLE_FILL = { light: "#E5E5EA", dark: "#2C2C2E" } as const;
 const CIRCLE_IDLE_INK = { light: "#AEAEB2", dark: "#636366" } as const;
 
-export type ComposerCircleGlyph = "wave" | "phone" | "arrow" | "spinner" | "stop" | "play";
+export type ComposerCircleGlyph = "wave" | "arrow" | "spinner" | "stop" | "play";
 
 /**
  * How the circle looks in each state, so no two read alike: Voice Mode takes the theme's accent
- * at full strength (`voiceFill`, dark enough for its white wave), or in the bot pill the same
- * monochrome filled circle with a phone glyph; a send that can't go yet is a grey disc with a grey
+ * at full strength (`voiceFill`, dark enough for its white wave), or in the bot pill the
+ * bot accent; a send that can't go yet is a grey disc with a grey
  * arrow; ready, sending, stop and resume are the solid ink disc, told apart by their glyph.
  */
 export function composerCircleLook(input: {
@@ -502,7 +502,7 @@ export function composerCircleLook(input: {
   readonly dark: boolean;
   /** Voice Mode's fill: the accent white reads on (`useMatterTintBubble`). */
   readonly voiceFill?: string;
-  /** The bot chat's one-line pill uses a monochrome circle with a phone glyph for Voice Mode. */
+  /** Use the pill's accent for Voice Mode. */
   readonly pill?: boolean;
   /** Per-bot avatar accent for 1:1 bot chat pills (fill + WCAG-safe glyph ink). */
   readonly pillAccent?: { readonly fill: string; readonly ink: string } | null;
@@ -513,8 +513,8 @@ export function composerCircleLook(input: {
   if (input.kind === "voice") {
     if (input.pill) {
       return input.disabled
-        ? { fill: CIRCLE_IDLE_FILL[scheme], ink: CIRCLE_IDLE_INK[scheme], glyph: "phone" }
-        : { fill: pillFill, ink: pillInk, glyph: "phone" };
+        ? { fill: CIRCLE_IDLE_FILL[scheme], ink: CIRCLE_IDLE_INK[scheme], glyph: "wave" }
+        : { fill: pillFill, ink: pillInk, glyph: "wave" };
     }
     return {
       fill: input.disabled ? CIRCLE_IDLE_FILL[scheme] : (input.voiceFill ?? CIRCLE_INK[scheme]),
@@ -538,19 +538,18 @@ export function composerCircleLook(input: {
   return { fill: CIRCLE_INK[scheme], ink: CIRCLE_ON_INK[scheme], glyph };
 }
 
-/** Padding around the bot pill's 44pt targets so the resting capsule is 56pt tall with 28pt ends. */
-export const BOT_PILL_PAD = 6;
-/** Inset of each visible 40pt disc inside its 44pt hit target, keeping it concentric with the 28pt capsule. */
-export const BOT_PILL_DISC_INSET = 2;
+export function botPillGlyphSize(disc: number) {
+  return Math.round((disc * 16) / 28);
+}
 
-/** Concentric geometry for the bot chat's one-line pill capsule at the current target size. */
+/** The discs sit inside the targets. Adjacent mic and send targets share the 8pt gap. */
 export function botPillMetrics(target: number) {
-  const height = target + BOT_PILL_PAD * 2;
+  const pad = 8;
   return {
-    pad: BOT_PILL_PAD,
-    height,
-    radius: Math.round(height / 2),
-    disc: target - BOT_PILL_DISC_INSET * 2,
+    pad,
+    height: target,
+    radius: target / 2,
+    disc: target - 2 * pad,
   };
 }
 

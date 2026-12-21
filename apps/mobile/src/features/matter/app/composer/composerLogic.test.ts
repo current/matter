@@ -536,16 +536,16 @@ describe("composerCircleLook", () => {
     });
   });
 
-  it("uses an inverted monochrome circle with a phone glyph in the bot pill", () => {
+  it("uses an inverted monochrome circle with a waveform in the bot pill", () => {
     expect(look({ kind: "voice", dark: true, pill: true, voiceFill: "#0A60D0" })).toEqual({
       fill: "#FFFFFF",
       ink: "#000000",
-      glyph: "phone",
+      glyph: "wave",
     });
     expect(look({ kind: "voice", dark: false, pill: true, voiceFill: "#0A60D0" })).toEqual({
       fill: "#000000",
       ink: "#FFFFFF",
-      glyph: "phone",
+      glyph: "wave",
     });
     expect(look({ kind: "send", dark: true, pill: true })).toEqual({
       fill: "#FFFFFF",
@@ -560,7 +560,7 @@ describe("composerCircleLook", () => {
     expect(look({ kind: "voice", disabled: true, dark: true, pill: true })).toEqual({
       fill: "#2C2C2E",
       ink: "#636366",
-      glyph: "phone",
+      glyph: "wave",
     });
   });
 
@@ -570,7 +570,7 @@ describe("composerCircleLook", () => {
     expect(look({ kind: "voice", pill: true, pillAccent: purpleAccent })).toEqual({
       fill: "#804ee0",
       ink: "#ffffff",
-      glyph: "phone",
+      glyph: "wave",
     });
     expect(look({ kind: "send", pill: true, dark: true, pillAccent: yellowAccent })).toEqual({
       fill: "#ff9800",
@@ -585,15 +585,15 @@ describe("composerCircleLook", () => {
     expect(look({ kind: "voice", disabled: true, pill: true, pillAccent: purpleAccent })).toEqual({
       fill: "#E5E5EA",
       ink: "#AEAEB2",
-      glyph: "phone",
+      glyph: "wave",
     });
   });
 });
 
 describe("botPillMetrics", () => {
-  it("builds a 56pt resting capsule with concentric 40pt discs at 44pt targets", () => {
-    expect(botPillMetrics(44)).toEqual({ pad: 6, height: 56, radius: 28, disc: 40 });
-    expect(botPillMetrics(56)).toEqual({ pad: 6, height: 68, radius: 34, disc: 52 });
+  it("builds a 44pt resting capsule with concentric 28pt discs", () => {
+    expect(botPillMetrics(44)).toEqual({ pad: 8, height: 44, radius: 22, disc: 28 });
+    expect(botPillMetrics(56)).toEqual({ pad: 8, height: 56, radius: 28, disc: 40 });
   });
 });
 

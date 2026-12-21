@@ -17436,7 +17436,7 @@
   "11f290aeaac87fbe": "Dejará de aparecer en las listas. Búscala en Archivados, dentro de Chats archivados.",
   "98db485115db4be7": "Pregunta lo que quieras a Matter",
   "e3d835dbb39faea7": "Preguntar a Matter",
-  "57d64af0666d0d77": ["Preguntar a ", ["name"]],
+  "0cf89eefe7345aa4": ["Mensaje a ", ["name"]],
   "2bd509a4655ce4c3": "Tipo",
   "aabc395fbeadbb82": ["Modo: ", ["mode"]],
   "aca486b2b8a9cfd3": "Cambia cómo trabaja el agente con tu próximo mensaje",

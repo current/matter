@@ -51,6 +51,7 @@ import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
+import { useBotChat } from "./bot/BotChatContext";
 import { useChatGround } from "./chatColors";
 
 // A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
@@ -312,7 +313,7 @@ function PillCapsule(
   const resize = reduced ? RESIZE_REDUCED : RESIZE;
   const { summary, serverPorts, canStop } = props.content;
   const open = useOpenMatterWork(props);
-  const oldestAgent = oldestMatterWhisperStart(summary.agents);
+  const oldestAgent = useBotChat()?.direct ? null : oldestMatterWhisperStart(summary.agents);
   const solo = summary.segments.length === 1;
   const stopLook = composerCircleLook({
     kind: "stop",

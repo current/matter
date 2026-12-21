@@ -23,7 +23,8 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "../../../voice-input/voiceInputMete
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import { botPillMetrics, composerCircleLook } from "./composerLogic";
+import { useBotChatAccent } from "../chat/bot/BotChatContext";
+import { botPillGlyphSize, botPillMetrics, composerCircleLook } from "./composerLogic";
 import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
 import { useComposerQuietInk } from "./ComposerRow";
 import type { ComposerMetrics } from "./useComposerMetrics";
@@ -120,16 +121,18 @@ export function ComposerDictation(props: {
   const showsWaveform = recording && !metrics.accessibilitySize;
   const pill = props.pill === true;
   const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
-  const glyphSize = pill ? Math.round(circle * 0.45) : metrics.circleGlyph;
+  const glyphSize = pill ? botPillGlyphSize(circle) : metrics.circleGlyph;
   const dark = useColorScheme() === "dark";
   const sendPending = props.sendPending === true;
   const showsSend = props.onSend !== undefined && (props.canSend === true || sendPending);
+  const accent = useBotChatAccent("button");
   const done = composerCircleLook({
     kind: "send",
     disabled: showsSend ? !props.canSend : !props.canConfirm,
     busy: showsSend && sendPending,
     dark,
     pill,
+    pillAccent: accent ? { fill: accent.bubble, ink: accent.ink } : null,
   });
   return (
     <Animated.View

@@ -17154,7 +17154,7 @@
   "11f290aeaac87fbe": "It won’t appear in any list. Find it in Settled, under Archived Chats.",
   "98db485115db4be7": "Ask Matter anything",
   "e3d835dbb39faea7": "Ask Matter",
-  "57d64af0666d0d77": ["Ask ", ["name"]],
+  "0cf89eefe7345aa4": ["Message ", ["name"]],
   "2bd509a4655ce4c3": "Type",
   "aabc395fbeadbb82": ["Mode: ", ["mode"]],
   "aca486b2b8a9cfd3": "Changes how the agent works on your next message",
