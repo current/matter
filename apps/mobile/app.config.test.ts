@@ -158,8 +158,10 @@ it("rejects an invalid Personal Team bundle id", async () => {
 
 it("defaults relay and Clerk config from matter/build-env.mjs when unset", async () => {
   const config = await loadConfig(undefined, { T3CODE_IOS_PERSONAL_TEAM: "1" });
-  expect(config.extra?.relay?.url).toBe("https://relay.t3.codes");
-  expect(config.extra?.clerk?.publishableKey).toBe("pk_live_Y2xlcmsudDMuY29kZXMk");
+  expect(config.extra?.relay?.url).toBe("https://connect.christopherdahl.dev");
+  expect(config.extra?.clerk?.publishableKey).toBe(
+    "pk_test_YmFsYW5jZWQtc3R1cmdlb24tNTMwOS5jbGVyay5hY2NvdW50cy5kZXYk",
+  );
   expect(config.extra?.clerk?.jwtTemplate).toBe("t3-relay");
 });
 
