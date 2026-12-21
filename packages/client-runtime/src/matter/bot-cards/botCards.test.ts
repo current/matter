@@ -4,11 +4,14 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   chartPaths,
   connectorApproval,
+  forecastTemperature,
+  forecastTemperatureBound,
   isNewerBotCard,
   contactVCard,
   recipeIngredientsText,
   reservationIcs,
   shipmentSteps,
+  weatherDisplay,
 } from "./index.ts";
 
 it("settles equal-time approvals without allowing late sending events to undo them", () => {
@@ -127,5 +130,32 @@ describe("chartPaths", () => {
     const { line, baselineY } = chartPaths([1, 3], 100, 40, 0, 5);
     expect(line).toBe("M0,40 L100,20");
     expect(baselineY).toBe(0);
+  });
+});
+
+describe("weatherDisplay and single-bound forecast periods", () => {
+  it("keeps nighttime low-only and high-only slots in daily forecast and converts units", () => {
+    const payload = {
+      place: "Minneapolis, MN",
+      unit: "f" as const,
+      now: { temp: 32, condition: "cloudy" as const },
+      forecast: [
+        { label: "3 PM", temp: 35, condition: "cloudy" as const },
+        { label: "Tonight", low: 24, condition: "cloudy" as const },
+        { label: "Mon", high: 39, low: 22, condition: "partly_cloudy" as const },
+        { label: "Tue", high: 41, condition: "clear" as const },
+      ],
+    };
+
+    const f = weatherDisplay(payload, "f");
+    expect(f.hourly.map((slot) => slot.label)).toEqual(["3 PM"]);
+    expect(f.daily.map((slot) => slot.label)).toEqual(["Tonight", "Mon", "Tue"]);
+    expect(f.daily.map((slot) => forecastTemperatureBound(slot))).toEqual(["low", null, "high"]);
+    expect(f.daily.map((slot) => forecastTemperature(slot))).toEqual(["24°", "39° / 22°", "41°"]);
+
+    const c = weatherDisplay(payload, "c");
+    expect(c.hourly.map((slot) => forecastTemperature(slot))).toEqual(["2°"]);
+    expect(c.daily.map((slot) => forecastTemperature(slot))).toEqual(["-4°", "4° / -6°", "5°"]);
+    expect(forecastTemperature(c.daily[0]!, "c")).toBe("-4°C");
   });
 });

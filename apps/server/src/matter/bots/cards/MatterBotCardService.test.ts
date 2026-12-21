@@ -933,7 +933,7 @@ it.effect(
 );
 
 it.effect(
-  "preserves a higher-capability Gmail send grant when a read-only Google OAuth grant exists for the same email",
+  "routes Gmail operations per capability between direct Google OAuth and legacy Gmail grants",
   () => {
     const h = harness({});
     const runId = RunId.make("run-1");
@@ -949,8 +949,9 @@ it.effect(
     ];
     return Effect.gen(function* () {
       const cards = yield* Cards.MatterBotCardService;
-      const legacySent: string[] = [];
+      const legacyCalls: string[] = [];
       const oauthCalls: string[] = [];
+      let attempt = "attempt-merge-1";
       const makeRegistryFor = (
         entries: typeof readOnlyEntries,
         legacyMode: "read" | "draft" | "send",
@@ -963,6 +964,38 @@ it.effect(
             execute: (entry) =>
               Effect.sync(() => {
                 oauthCalls.push(entry.name);
+                if (entry.name === "gmail_search_messages") {
+                  return {
+                    messages: [
+                      {
+                        threadId: "oauth-thread-1",
+                        internalDate: "1000",
+                        labelIds: [],
+                        payload: { headers: [{ name: "Subject", value: "OAuth search hit" }] },
+                      },
+                    ],
+                    nextOffset: null,
+                  };
+                }
+                if (entry.name === "gmail_read_thread") {
+                  return {
+                    id: "oauth-thread-1",
+                    messages: [
+                      {
+                        id: "msg-1",
+                        internalDate: "1000",
+                        payload: {
+                          headers: [
+                            { name: "Subject", value: "OAuth search hit" },
+                            { name: "From", value: "ada@example.org" },
+                            { name: "To", value: email },
+                          ],
+                          body: { data: Buffer.from("Hello from OAuth").toString("base64url") },
+                        },
+                      },
+                    ],
+                  };
+                }
                 return { id: "oauth-sent" };
               }),
           }),
@@ -972,9 +1005,15 @@ it.effect(
               Layer.mock(MatterBotGmailService)({
                 accounts: () => Effect.succeed({ accounts: [{ email, mode: legacyMode }] }),
                 accountKey: () => Effect.succeed("claude-code-gmail"),
+                search: (_botId, input) =>
+                  Effect.sync(() => {
+                    const target = input.email ?? email;
+                    legacyCalls.push(`search:${target}`);
+                    return { email: target, results: [], nextOffset: null };
+                  }),
                 send: (_botId, input) =>
                   Effect.sync(() => {
-                    legacySent.push(`${input.email}->${input.to}`);
+                    legacyCalls.push(`send:${input.email}->${input.to}`);
                     return { status: "sent" as const };
                   }),
               }),
@@ -987,7 +1026,7 @@ it.effect(
                       {
                         id: runId,
                         userMessageId: "matter-bot:hello",
-                        activeAttemptId: "attempt-merge",
+                        activeAttemptId: attempt,
                       },
                     ],
                   } as never),
@@ -996,10 +1035,32 @@ it.effect(
           ),
         );
 
-      const shadowed = yield* makeRegistryFor(readOnlyEntries, "send");
-      expect((yield* shadowed.accounts(bot)).mailbox).toEqual([{ email, mode: "send" }]);
+      // Legacy send + Google OAuth read: mailbox reports "send", search/read use OAuth, send uses legacy.
+      const hybrid = yield* makeRegistryFor(readOnlyEntries, "send");
+      expect((yield* hybrid.accounts(bot)).mailbox).toEqual([{ email, mode: "send" }]);
+
+      const searched = yield* hybrid.call(bot, threadId, {
+        op: "gmail_search_messages",
+        email: "Dahl1376@UMN.edu",
+        query: "subject:OAuth",
+        offset: 0,
+      });
+      expect(searched).toMatchObject({
+        results: [{ threadId: "thread-f:oauth-thread-1", subject: "OAuth search hit" }],
+      });
+      expect(oauthCalls).toEqual(["gmail_search_messages"]);
+      expect(legacyCalls).toEqual([]);
+
+      const thread = yield* hybrid.call(bot, threadId, {
+        op: "gmail_read_thread",
+        email,
+        threadId: "thread-f:oauth-thread-1",
+      });
+      expect(thread).toMatchObject({ subject: "OAuth search hit" });
+      expect(oauthCalls).toEqual(["gmail_search_messages", "gmail_read_thread"]);
+
       const approval = yield* decodeApproval(
-        yield* shadowed.call(
+        yield* hybrid.call(
           bot,
           threadId,
           { op: "gmail_send_email", email, to: "ada@example.org", subject: "Hi", text: "Body" },
@@ -1021,11 +1082,52 @@ it.effect(
       );
       const sent = yield* cards.act(botId, approval.matterCard.cardId, request("send", 1), "owner");
       expect(sent.card.state).toBe("done");
-      expect(legacySent).toEqual([`${email}->ada@example.org`]);
-      expect(oauthCalls).toEqual([]);
+      expect(legacyCalls).toEqual([`send:${email}->ada@example.org`]);
+      expect(oauthCalls).toEqual(["gmail_search_messages", "gmail_read_thread"]);
 
+      // Legacy read + Google OAuth send: both search and send use Google OAuth.
+      oauthCalls.length = 0;
+      legacyCalls.length = 0;
+      attempt = "attempt-merge-2";
       const upgraded = yield* makeRegistryFor(sendEntries, "read");
       expect((yield* upgraded.accounts(bot)).mailbox).toEqual([{ email, mode: "send" }]);
+
+      yield* upgraded.call(bot, threadId, {
+        op: "gmail_search_messages",
+        email,
+        query: "hello",
+        offset: 0,
+      });
+      const oauthApproval = yield* decodeApproval(
+        yield* upgraded.call(
+          bot,
+          threadId,
+          { op: "gmail_send_email", email, to: "ada@example.org", subject: "Hi 2", text: "Body 2" },
+          {
+            title: null,
+            reviewOnly: true,
+            content: {
+              kind: "email_draft",
+              payload: {
+                from: { kind: "gmail", email },
+                to: ["ada@example.org"],
+                cc: [],
+                subject: "Hi 2",
+                text: "Body 2",
+              },
+            },
+          },
+        ),
+      );
+      const oauthSent = yield* cards.act(
+        botId,
+        oauthApproval.matterCard.cardId,
+        request("send", 1, { actionId: "act-send-oauth-1" }),
+        "owner",
+      );
+      expect(oauthSent.card.state).toBe("done");
+      expect(oauthCalls).toEqual(["gmail_search_messages", "gmail_send_email"]);
+      expect(legacyCalls).toEqual([]);
     }).pipe(Effect.provide(h.layer));
   },
 );
@@ -1147,6 +1249,40 @@ it.effect(
           wind: "4 mph",
         },
         forecast: [{ high: 36, low: 20 }],
+      });
+      const singleBoundWeather = yield* show({
+        card: {
+          kind: "weather",
+          payload: {
+            place: "Minneapolis, MN",
+            unit: "F",
+            high: null,
+            low: 24,
+            now: { temp: 30, condition: "mostly_cloudy", feelsLike: null },
+            forecast: [
+              { label: "Tonight", low: 24, condition: "mostly_cloudy" },
+              {
+                label: "Late Night",
+                high: null,
+                low: "22",
+                condition: "mostly_cloudy",
+                precipChance: "15%",
+              },
+              { label: "Mon", high: 39, low: null, condition: "mostly_clear" },
+            ],
+          },
+        },
+      });
+      expect(singleBoundWeather.payload).toEqual({
+        place: "Minneapolis, MN",
+        unit: "f",
+        low: 24,
+        now: { temp: 30, condition: "cloudy" },
+        forecast: [
+          { label: "Tonight", low: 24, condition: "cloudy" },
+          { label: "Late Night", low: 22, condition: "cloudy", precipChance: 15 },
+          { label: "Mon", high: 39, condition: "clear" },
+        ],
       });
       const shownChart = yield* show({
         card: {

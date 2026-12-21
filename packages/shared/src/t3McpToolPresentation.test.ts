@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { matterCardFromToolItem } from "./matterBotCardOutput.ts";
 import {
   T3_MCP_TOOL_NAMES,
+  isMatterIntegrationTool,
+  resolveMatterToolName,
   resolveT3McpSummaryAction,
   resolveT3McpToolPresentation,
 } from "./t3McpToolPresentation.ts";
@@ -21,6 +24,7 @@ describe("resolveT3McpToolPresentation", () => {
         "t3_code/",
         "t3code:",
         "mcp_t3-code_",
+        "Run mcp_t3-code_",
         "T3 Code ",
         "t3-code · ",
       ]) {
@@ -30,6 +34,34 @@ describe("resolveT3McpToolPresentation", () => {
       }
       expect(resolveT3McpToolPresentation(`mcp__another-server__${tool}`), tool).toBeNull();
     }
+  });
+});
+
+describe("Antigravity Run-prefixed Matter MCP tools", () => {
+  it("resolves Matter integration tools and extracts inline cards across Run prefixes", () => {
+    const ref = { cardId: "mbc_weather123456", kind: "weather", revision: 1 } as const;
+    for (const [label, expected] of [
+      ["Run mcp_t3-code_matter_bot_show", "matter_bot_show"],
+      ["Run mcp_t3-code_matter_bot_gmail_draft_email", "matter_bot_gmail_draft_email"],
+      ["Run mcp_t3-code_matter_bot_web_search", "matter_bot_web_search"],
+      ["Run mcp_t3-code_matter_bot_show completed", "matter_bot_show"],
+      ["  run  mcp_t3-code_matter_bot_show complete ", "matter_bot_show"],
+    ] as const) {
+      expect(resolveMatterToolName(label), label).toBe(expected);
+      expect(isMatterIntegrationTool(label), label).toBe(true);
+      expect(
+        matterCardFromToolItem({ toolName: label, output: { matterCard: ref } }),
+        label,
+      ).toEqual(ref);
+    }
+    expect(resolveMatterToolName("Run mcp__another-server__matter_bot_show")).toBeNull();
+    expect(isMatterIntegrationTool("Run mcp__another-server__matter_bot_show")).toBe(false);
+    expect(
+      matterCardFromToolItem({
+        toolName: "Run mcp__another-server__matter_bot_show",
+        output: { matterCard: ref },
+      }),
+    ).toBeUndefined();
   });
 });
 

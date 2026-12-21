@@ -16,6 +16,7 @@ import {
   sparklinePoints,
   telUrl,
   forecastTemperature,
+  forecastTemperatureBound,
   weatherDisplay,
   weatherGlyph,
   type CardTone,
@@ -482,40 +483,50 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
   ]
     .filter(Boolean)
     .join(META_SEPARATOR);
-  const renderSlot = (slot: (typeof hourly)[number], index: number, day: boolean) => (
-    <View
-      key={`${slot.label}-${index}`}
-      accessible
-      accessibilityLabel={[
-        slot.label,
-        conditionLabel(slot.condition, gt),
-        slot.temp !== undefined ? degrees(slot.temp) : null,
-        slot.high !== undefined ? gt`H ${{ temp: degrees(slot.high) }}` : null,
-        slot.low !== undefined ? gt`L ${{ temp: degrees(slot.low) }}` : null,
-        slot.precipChance !== undefined ? `${slot.precipChance}%` : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      style={day ? styles.dailyRow : styles.forecastSlot}
-    >
-      <MText variant="footnote" weight="500" style={day && styles.flex}>
-        {slot.label}
-      </MText>
-      <MSymbol
-        name={WEATHER_SYMBOL[weatherGlyph(slot.condition)]}
-        size={22 * scale}
-        type="multicolor"
-      />
-      <MText variant="subheadline" tabular>
-        {forecastTemperature(slot, now ? undefined : unit)}
-      </MText>
-      {slot.precipChance !== undefined ? (
-        <MText variant="caption2" weight="600" style={{ color: MatterColors.blue }}>
-          {`${slot.precipChance}%`}
+  const renderSlot = (slot: (typeof hourly)[number], index: number, day: boolean) => {
+    const tempText = forecastTemperature(slot, now ? undefined : unit);
+    const bound = forecastTemperatureBound(slot);
+    const formattedTemp =
+      bound === "low"
+        ? gt`L ${{ temp: tempText }}`
+        : bound === "high"
+          ? gt`H ${{ temp: tempText }}`
+          : tempText;
+    return (
+      <View
+        key={`${slot.label}-${index}`}
+        accessible
+        accessibilityLabel={[
+          slot.label,
+          conditionLabel(slot.condition, gt),
+          slot.temp !== undefined ? degrees(slot.temp) : null,
+          slot.high !== undefined ? gt`H ${{ temp: degrees(slot.high) }}` : null,
+          slot.low !== undefined ? gt`L ${{ temp: degrees(slot.low) }}` : null,
+          slot.precipChance !== undefined ? `${slot.precipChance}%` : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        style={day ? styles.dailyRow : styles.forecastSlot}
+      >
+        <MText variant="footnote" weight="500" style={day && styles.flex}>
+          {slot.label}
         </MText>
-      ) : null}
-    </View>
-  );
+        <MSymbol
+          name={WEATHER_SYMBOL[weatherGlyph(slot.condition)]}
+          size={22 * scale}
+          type="multicolor"
+        />
+        <MText variant="subheadline" tabular>
+          {formattedTemp}
+        </MText>
+        {slot.precipChance !== undefined ? (
+          <MText variant="caption2" weight="600" style={{ color: MatterColors.blue }}>
+            {`${slot.precipChance}%`}
+          </MText>
+        ) : null}
+      </View>
+    );
+  };
   return (
     <>
       {now ? (

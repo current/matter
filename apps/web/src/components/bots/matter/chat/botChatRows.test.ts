@@ -116,10 +116,18 @@ describe("presentBotChatRows", () => {
       user("u1"),
       work("w1"),
       work("card", "mcp__t3-code__matter_bot_show", output),
+      work("antigravity-card", "Run mcp_t3-code_matter_bot_show", output),
+      work("antigravity-card-done", "Run mcp_t3-code_matter_bot_show completed", output),
       work("read", "matter_bot_card_read"),
       failed,
     ];
-    expect(ids(present(rows))).toEqual(["row:u1", "card", "err"]);
+    expect(ids(present(rows))).toEqual([
+      "row:u1",
+      "card",
+      "antigravity-card",
+      "antigravity-card-done",
+      "err",
+    ]);
   });
 
   it("draws only the typing row while a run goes, and opens its steps by its message", () => {

@@ -17,13 +17,23 @@ import {
 describe("isMatterBotCardItem", () => {
   const ref = { cardId: "mbc_abcdefghijkl", kind: "choice", revision: 1 };
   it("matches finished card tools by the card their output names", () => {
-    const tool = (status: string, output: unknown) => ({
+    const tool = (status: string, output: unknown, toolName = "mcp__t3-code__matter_bot_ask") => ({
       type: "dynamic_tool",
-      toolName: "mcp__t3-code__matter_bot_ask",
+      toolName,
       status,
       output,
     });
     expect(isMatterBotCardItem(tool("completed", { matterCard: ref }))).toBe(true);
+    expect(
+      isMatterBotCardItem(
+        tool("completed", { matterCard: ref }, "Run mcp_t3-code_matter_bot_show"),
+      ),
+    ).toBe(true);
+    expect(
+      isMatterBotCardItem(
+        tool("completed", { matterCard: ref }, "Run mcp_t3-code_matter_bot_show completed"),
+      ),
+    ).toBe(true);
     expect(isMatterBotCardItem(tool("running", { matterCard: ref }))).toBe(false);
     expect(isMatterBotCardItem(tool("completed", { ok: true }))).toBe(false);
     expect(isMatterBotCardItem({ type: "command_execution" })).toBe(false);

@@ -109,6 +109,12 @@ function defined(fields: Record<string, unknown>) {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
 
+function definedNonNull(fields: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined && value !== null),
+  );
+}
+
 function hoursEntry(value: unknown) {
   if (Predicate.isObject(value)) return { ...value, days: value.days ?? value.day ?? "Hours" };
   if (typeof value !== "string") return value;
@@ -156,17 +162,43 @@ function numeric(value: unknown) {
 
 const weatherAliases = new Map([
   ["sunny", "clear"],
+  ["mostly_clear", "clear"],
+  ["clear_night", "clear"],
+  ["fair", "clear"],
   ["mostly_sunny", "partly_cloudy"],
   ["partly_sunny", "partly_cloudy"],
+  ["scattered_clouds", "partly_cloudy"],
   ["mostly_cloudy", "cloudy"],
+  ["broken_clouds", "cloudy"],
   ["overcast", "cloudy"],
   ["foggy", "fog"],
+  ["mist", "fog"],
+  ["haze", "fog"],
   ["light_rain", "rain"],
   ["showers", "rain"],
+  ["scattered_showers", "rain"],
+  ["rain_showers", "rain"],
+  ["heavy_showers", "heavy_rain"],
+  ["thunderstorms", "thunderstorm"],
+  ["t_storms", "thunderstorm"],
   ["light_snow", "snow"],
   ["heavy_snow", "snow"],
+  ["snow_showers", "snow"],
+  ["flurries", "snow"],
+  ["freezing_rain", "sleet"],
+  ["wintry_mix", "sleet"],
   ["windy", "wind"],
+  ["breezy", "wind"],
+  ["gusty", "wind"],
 ]);
+
+function normalizeWeatherUnit(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const cleaned = value.trim().toLowerCase().replace(/^°/, "");
+  if (cleaned === "f" || cleaned === "fahrenheit") return "f";
+  if (cleaned === "c" || cleaned === "celsius") return "c";
+  return value;
+}
 
 function weatherReading(value: unknown) {
   if (!Predicate.isObject(value)) return value;
@@ -180,23 +212,27 @@ function weatherReading(value: unknown) {
       : condition;
   const rawHumidity =
     typeof value.humidity === "string" ? value.humidity.trim().replace(/%$/, "") : value.humidity;
+  const rawPrecip = value.precipChance ?? value.precip_chance;
+  const cleanedPrecip =
+    typeof rawPrecip === "string" ? rawPrecip.trim().replace(/%$/, "") : rawPrecip;
   const wind =
     typeof value.wind === "number"
       ? String(value.wind)
       : typeof value.wind === "string"
         ? value.wind.trim() || undefined
         : value.wind;
-  return defined({
+  return definedNonNull({
     ...value,
     temp: numeric(value.temp ?? value.temperature),
     condition: typeof code === "string" ? (weatherAliases.get(code) ?? code) : code,
-    summary: value.summary,
+    summary: typeof value.summary === "string" ? value.summary.trim() || undefined : value.summary,
     feelsLike: numeric(value.feelsLike ?? value.feels_like),
     humidity: numeric(rawHumidity),
     wind,
+    isDay: value.isDay ?? value.is_day,
     high: numeric(value.high),
     low: numeric(value.low),
-    precipChance: numeric(value.precipChance),
+    precipChance: numeric(cleanedPrecip),
   });
 }
 
@@ -273,12 +309,18 @@ function normalizeShow(
     return { kind: card.kind, payload: normalizeChart(payload) };
   }
   if (card.kind === "weather") {
+    const rawObservedAt = payload.observedAt ?? payload.observed_at;
     return {
       kind: card.kind,
-      payload: defined({
+      payload: definedNonNull({
         ...payload,
+        unit: normalizeWeatherUnit(payload.unit),
         high: numeric(payload.high),
         low: numeric(payload.low),
+        source:
+          typeof payload.source === "string" ? payload.source.trim() || undefined : payload.source,
+        observedAt:
+          typeof rawObservedAt === "string" ? rawObservedAt.trim() || undefined : rawObservedAt,
         now: weatherReading(payload.now ?? payload.current),
         forecast: Array.isArray(payload.forecast)
           ? payload.forecast.map(weatherReading)

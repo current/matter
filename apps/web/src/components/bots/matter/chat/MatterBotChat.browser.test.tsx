@@ -1565,4 +1565,134 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       }
     }
   });
+
+  it("renders inline cards for Antigravity Run-prefixed tool calls and single-bound weather forecasts", async () => {
+    await page.viewport(1280, 860);
+    const weatherRef = { cardId: "mbc_weather123456", kind: "weather", revision: 1 } as const;
+    const entries: TimelineEntry[] = [
+      makeMessage("w-1", "user", "What is the weather tonight?", "2026-06-19T20:00:00.000Z"),
+      {
+        id: "event-antigravity-weather",
+        kind: "event",
+        createdAt: "2026-06-19T20:00:05.000Z",
+        projectedItem: {
+          sourceItemId: TurnItemId.make("item-antigravity-weather"),
+          visibility: "local",
+          item: {
+            id: TurnItemId.make("item-antigravity-weather"),
+            runId: RUN_ID,
+            ordinal: 1,
+            parentItemId: null,
+            type: "dynamic_tool",
+            toolName: "Run mcp_t3-code_matter_bot_show",
+            status: "completed",
+            output: { matterCard: weatherRef },
+            createdAt: "2026-06-19T20:00:05.000Z",
+            updatedAt: "2026-06-19T20:00:05.000Z",
+          },
+        },
+      } as unknown as TimelineEntry,
+    ];
+
+    const container = document.createElement("div");
+    container.style.cssText = "height: 600px; width: 900px; display: flex; flex-direction: column;";
+
+    await using screen = await render(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: SCHOOL_BOT,
+            activity: "idle",
+            openSteps: new Set(),
+            toggleSteps: () => {},
+            showAllSteps: false,
+            talk: null,
+          }}
+        >
+          <MessagesTimeline
+            timelineEntries={entries}
+            isWorking={false}
+            listRef={createRef<LegendListRef | null>()}
+            latestRun={null}
+            turnDiffSummaries={[]}
+            runs={[]}
+            routeThreadKey="env-local:thread-school-main"
+            onOpenThread={() => {}}
+            onReplyToResponse={() => true}
+            onForkFromRun={async () => {}}
+            supportsConversationRollback={false}
+            onRevertToTurnCount={() => {}}
+            isRevertingCheckpoint={false}
+            onImageExpand={() => {}}
+            activeThreadEnvironmentId={ENV_ID}
+            markdownCwd={undefined}
+            resolvedTheme="dark"
+            timestampFormat="12-hour"
+            workspaceRoot={undefined}
+            anchorMessageId={null}
+            onAnchorReady={() => {}}
+            onAnchorSizeChanged={() => {}}
+            contentInsetEndAdjustment={0}
+            emptyPlaceholderInset={0}
+            liveFollowEnabled={true}
+            onIsAtEndChange={() => {}}
+          />
+        </MatterBotChatPresentationCtx>
+        <LiveCard
+          config={{ baseUrl: "", headers: {} }}
+          botId={SCHOOL_BOT.id}
+          environmentId={ENV_ID}
+          canOperate={false}
+          card={{
+            id: weatherRef.cardId,
+            botId: SCHOOL_BOT.id,
+            threadId: THREAD_ID,
+            runId: RUN_ID,
+            kind: "weather",
+            revision: 1,
+            state: "open",
+            title: "Minneapolis, MN",
+            result: null,
+            origin: "chat",
+            editedBy: "bot",
+            createdAt: "2026-06-19T20:00:05.000Z",
+            updatedAt: "2026-06-19T20:00:05.000Z",
+            expiresAt: null,
+            payload: {
+              place: "Minneapolis, MN",
+              unit: "f",
+              now: { temp: 30, condition: "cloudy" },
+              forecast: [
+                { label: "Tonight", low: 24, condition: "cloudy" },
+                { label: "Mon", high: 39, low: 22, condition: "partly_cloudy" },
+                { label: "Tue", high: 41, condition: "clear" },
+              ],
+            },
+          }}
+        />
+      </div>,
+      { container, router: false },
+    );
+
+    await expect.element(page.getByText("What is the weather tonight?")).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          screen.container.querySelectorAll('[data-matter-bot-card][data-kind="weather"]').length,
+      )
+      .toBe(2);
+
+    const temps = () =>
+      [...screen.container.querySelectorAll("[data-mbc-forecast-temp]")].map(
+        (node) => node.textContent,
+      );
+    expect(temps()).toEqual(["L 24°", "39° / 22°", "H 41°"]);
+
+    await page.getByRole("button", { name: "°C" }).click();
+    expect(temps()).toEqual(["L -4°", "4° / -6°", "H 5°"]);
+  });
 });

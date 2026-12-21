@@ -1,6 +1,7 @@
 import type { MatterBotWeatherCondition } from "@t3tools/contracts";
 import {
   forecastTemperature,
+  forecastTemperatureBound,
   weatherDisplay,
   weatherGlyph,
   type WeatherGlyph,
@@ -165,6 +166,14 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
           >
             {forecast.map((entry, index) => {
               const Glyph = GLYPHS[weatherGlyph(entry.condition)];
+              const tempText = forecastTemperature(entry, now ? undefined : unit);
+              const bound = forecastTemperatureBound(entry);
+              const formattedTemp =
+                bound === "low"
+                  ? gt`L ${{ temp: tempText }}`
+                  : bound === "high"
+                    ? gt`H ${{ temp: tempText }}`
+                    : tempText;
               return (
                 // oxlint-disable-next-line react/no-array-index-key -- forecast entries have no id; a revision replaces the row
                 <li key={index} data-mbc-forecast-item="">
@@ -175,9 +184,7 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
                     <Glyph aria-hidden />
                     <span className="sr-only">{conditionLabel(entry.condition, gt)}</span>
                   </span>
-                  <span data-mbc-forecast-temp="">
-                    {forecastTemperature(entry, now ? undefined : unit)}
-                  </span>
+                  <span data-mbc-forecast-temp="">{formattedTemp}</span>
                   {entry.precipChance !== undefined ? (
                     <span data-mbc-forecast-precip="">{Math.round(entry.precipChance)}%</span>
                   ) : null}

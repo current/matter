@@ -112,8 +112,10 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
     );
     const mail = yield* gmail.accounts(bot.id);
     const calendars = [...(yield* calendar.accounts(bot.id))];
+    const legacyMailbox = [...mail.accounts];
     const mailbox = [...mail.accounts];
     const routes = new Map<string, string>();
+    const oauthGmailModes = new Map<string, "read" | "draft" | "send">();
     for (const server of servers) {
       const [, service, rawEmail] = server.split("/");
       const email = rawEmail?.trim().toLowerCase();
@@ -126,18 +128,23 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
           : has("gmail_create_draft")
             ? ("draft" as const)
             : ("read" as const);
-        const existingIndex = mailbox.findIndex((a) => a.email.toLowerCase() === email);
-        const existing = existingIndex >= 0 ? mailbox[existingIndex] : undefined;
-        if (existing && GMAIL_MODE_RANK[existing.mode] > GMAIL_MODE_RANK[oauthMode]) continue;
+        const existingOAuthMode = oauthGmailModes.get(email);
         if (
-          existing &&
-          routes.has(email) &&
-          GMAIL_MODE_RANK[existing.mode] === GMAIL_MODE_RANK[oauthMode]
-        )
-          continue;
-        if (existingIndex >= 0) mailbox.splice(existingIndex, 1);
-        routes.set(email, server);
-        mailbox.push({ email, mode: oauthMode });
+          existingOAuthMode === undefined ||
+          GMAIL_MODE_RANK[oauthMode] > GMAIL_MODE_RANK[existingOAuthMode]
+        ) {
+          routes.set(email, server);
+          oauthGmailModes.set(email, oauthMode);
+        }
+        const existingIndex = mailbox.findIndex((a) => a.email.trim().toLowerCase() === email);
+        const existing = existingIndex >= 0 ? mailbox[existingIndex] : undefined;
+        if (existing) {
+          if (GMAIL_MODE_RANK[oauthMode] > GMAIL_MODE_RANK[existing.mode]) {
+            mailbox[existingIndex] = { email, mode: oauthMode };
+          }
+        } else {
+          mailbox.push({ email, mode: oauthMode });
+        }
       }
       if (service === "calendar" && has("calendar_list_events")) {
         const legacy = calendars.findIndex((a) => a.kind === "google" && a.label === email);
@@ -152,10 +159,10 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
         });
       }
     }
-    return { registry, mailbox, calendars, routes };
+    return { registry, legacyMailbox, mailbox, calendars, routes };
   });
   const resolve = Effect.fn("AccountRegistry.resolve")(function* (bot: MatterBot, args: Request) {
-    const { registry, routes, mailbox, calendars } = yield* accounts(bot);
+    const { registry, routes, legacyMailbox, calendars } = yield* accounts(bot);
     const targets =
       "email" in args
         ? [args.email]
@@ -168,17 +175,22 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
       "gmail_search_messages",
       "calendar_list_events",
     ].includes(name);
+    const routeKey = (id: string) => ("email" in args ? id.trim().toLowerCase() : id);
     const policies = [];
     for (const id of targets) {
-      const server = routes.get(id);
-      if (server) {
-        const tool = registry.entries.find((e) => e.server === server && e.name === name);
-        if (!tool) return yield* unavailable();
+      const key = routeKey(id);
+      const server = routes.get(key);
+      const tool = server
+        ? registry.entries.find((e) => e.server === server && e.name === name)
+        : undefined;
+      if (tool && server) {
         policies.push({ server, binding: registry.binding(tool), mode: tool.mode });
+      } else if (!("email" in args) && server) {
+        return yield* unavailable();
       } else {
         const account =
           "email" in args
-            ? mailbox.find((a) => a.email === id)
+            ? legacyMailbox.find((a) => a.email.trim().toLowerCase() === key)
             : calendars.find((a) => a.id === id);
         if (
           !account ||
@@ -211,13 +223,20 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
       params: Record<string, unknown>,
       options?: GoogleOptions,
     ) {
-      const tool = registry.entries.find((e) => e.server === routes.get(id) && e.name === name);
+      const server = routes.get(routeKey(id));
+      const tool = server
+        ? registry.entries.find((e) => e.server === server && e.name === name)
+        : undefined;
       if (!tool) return yield* unavailable();
       return (yield* registry.execute(tool, params, options)) as Record<string, unknown>;
     });
     const invoke = Effect.gen(function* () {
       if ("email" in args) {
-        if (!routes.has(args.email)) {
+        const oauthServer = routes.get(routeKey(args.email));
+        const hasOAuthTool =
+          oauthServer !== undefined &&
+          registry.entries.some((e) => e.server === oauthServer && e.name === name);
+        if (!hasOAuthTool) {
           if (args.op === "gmail_search_messages") return yield* gmail.search(bot.id, args);
           if (args.op === "gmail_read_thread") return yield* gmail.read(bot.id, args);
           return yield* (args.op === "gmail_create_draft" ? gmail.draft : gmail.send)(bot.id, args);
@@ -242,10 +261,7 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
         let options: GoogleOptions = {};
         if (args.replyToThreadId) {
           const reader = registry.entries.find(
-            (e) =>
-              e.server === routes.get(args.email) &&
-              e.name === "gmail_read_thread" &&
-              e.mode === "allow",
+            (e) => e.server === oauthServer && e.name === "gmail_read_thread" && e.mode === "allow",
           );
           if (!reader) return yield* unavailable();
           const data = yield* registry.execute(reader, {

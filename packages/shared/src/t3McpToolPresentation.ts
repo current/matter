@@ -499,7 +499,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = T3_MCP_TOOL_
 export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(T3_MCP_TOOLS));
 
 function normalizeT3McpToolLabel(value: string): string {
-  return value.replace(/\s+(?:complete|completed)\s*$/i, "").trim();
+  return value
+    .replace(/^\s*Run\s+/i, "")
+    .replace(/\s+(?:complete|completed)\s*$/i, "")
+    .trim();
 }
 
 // Timelines resolve every work row's tool name on each update; names repeat across updates.

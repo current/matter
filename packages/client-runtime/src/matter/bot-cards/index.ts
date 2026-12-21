@@ -244,6 +244,15 @@ export function forecastTemperature(
   return text && unit ? text + unit.toUpperCase() : text;
 }
 
+export function forecastTemperatureBound(
+  slot: NonNullable<MatterBotWeatherPayload["forecast"]>[number],
+): "high" | "low" | null {
+  if (slot.temp !== undefined) return null;
+  if (slot.high !== undefined && slot.low === undefined) return "high";
+  if (slot.low !== undefined && slot.high === undefined) return "low";
+  return null;
+}
+
 export type CardStepState = "done" | "current" | "upcoming" | "failed";
 export type CardTone = "success" | "warning" | "danger" | "accent" | "neutral";
 
