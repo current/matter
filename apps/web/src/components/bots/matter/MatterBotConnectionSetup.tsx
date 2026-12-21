@@ -717,13 +717,16 @@ function GoogleSignIn({
     service ?? initialService ?? "gmail",
   );
   const [googleAccess, setGoogleAccess] = useState<"read" | "write">("read");
-  const [googleAuthUrl, setGoogleAuthUrl] = useState<string | null>(null);
+  const [authorization, setAuthorization] = useState<
+    { url: string; before: readonly MatterBotConnection[] } | "complete" | null
+  >(null);
+  const pending = authorization === "complete" ? null : authorization;
+  const googleAuthUrl = pending?.url ?? null;
   const [googleCallbackInput, setGoogleCallbackInput] = useState("");
   const [googleBusy, setGoogleBusy] = useState<"start" | "finish" | null>(null);
   const [googleError, setGoogleError] = useState<string | null>(null);
 
   const [blocked, setBlocked] = useState(false);
-  const [before, setBefore] = useState<readonly MatterBotConnection[]>([]);
   const popup = useRef<Window | null>(null);
   const reload = useEffectEvent(() => google?.onReload());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Google returns in a popup or the system browser on desktop.
@@ -746,25 +749,27 @@ function GoogleSignIn({
     };
   }, [googleAuthUrl]);
 
-  const complete = useEffectEvent(() => {
-    setGoogleAuthUrl(null);
+  const complete = useEffectEvent(() => onComplete?.());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Notify the enclosing picker once the host confirms the browser sign-in.
+  useEffect(() => {
+    if (authorization === "complete") complete();
+  }, [authorization]);
+
+  if (
+    pending &&
+    google?.connections.some(
+      (item) =>
+        !item.listError &&
+        parseGoogleBotConnection(item.server)?.service === googleService &&
+        !pending.before.some(
+          (old) => old.server === item.server && old.updatedAt === item.updatedAt,
+        ),
+    )
+  ) {
+    setAuthorization("complete");
     setGoogleCallbackInput("");
     setGoogleError(null);
-    onComplete?.();
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only a new or renewed grant from the host confirms sign-in after a browser return.
-  useEffect(() => {
-    if (
-      googleAuthUrl &&
-      google?.connections.some(
-        (item) =>
-          !item.listError &&
-          parseGoogleBotConnection(item.server)?.service === googleService &&
-          !before.some((old) => old.server === item.server && old.updatedAt === item.updatedAt),
-      )
-    )
-      complete();
-  }, [googleAuthUrl, google?.connections, googleService, before]);
+  }
 
   if (!google?.configured)
     return (
@@ -784,8 +789,7 @@ function GoogleSignIn({
     setGoogleBusy("start");
     setGoogleError(null);
     setGoogleCallbackInput("");
-    setGoogleAuthUrl(null);
-    setBefore(google.connections);
+    setAuthorization(null);
     const tab = window.desktopBridge
       ? null
       : window.open("about:blank", "_blank", "popup,width=520,height=720");
@@ -796,17 +800,16 @@ function GoogleSignIn({
       if (new URL(url).origin !== "https://accounts.google.com") {
         tab?.close();
         setGoogleError(gt`Unable to open link.`);
-        return;
+      } else {
+        setAuthorization({ url, before: google.connections });
+        if (tab) tab.location.replace(url);
+        else if (window.desktopBridge) await ensureLocalApi().shell.openExternal(url);
       }
-      setGoogleAuthUrl(url);
-      if (tab) tab.location.replace(url);
-      else if (window.desktopBridge) await ensureLocalApi().shell.openExternal(url);
     } catch (error) {
       tab?.close();
       setGoogleError(matterBotErrorMessage(error));
-    } finally {
-      setGoogleBusy(null);
     }
+    setGoogleBusy(null);
   };
 
   const finishGoogle = async () => {
@@ -821,7 +824,7 @@ function GoogleSignIn({
     try {
       const ok = await google.onGoogleFinish(parsed);
       if (ok) {
-        setGoogleAuthUrl(null);
+        setAuthorization(null);
         setGoogleCallbackInput("");
         onComplete?.();
       }
@@ -918,7 +921,7 @@ function GoogleSignIn({
             disabled={!!googleBusy}
             onClick={() => {
               popup.current?.close();
-              setGoogleAuthUrl(null);
+              setAuthorization(null);
               setGoogleError(null);
               setGoogleCallbackInput("");
             }}

@@ -75,7 +75,7 @@ main{padding:2rem}strong{font-size:1.5rem;letter-spacing:-.04em}p{margin:.5rem 0
 </style>
 <main><strong>Matter</strong><p>${
       success
-        ? "Connected to Matter — you can close this tab."
+        ? "Connected to Matter. You can close this tab."
         : "Google sign-in didn’t finish. Return to Matter and try again."
     }</p></main>
 <script>

@@ -55,7 +55,7 @@ describe("BotAvatar", () => {
     await outside.hover();
     const selector = "[data-matter-bot-avatar]:not([data-paused])";
     await vi.waitFor(() => expect(screen.container.querySelectorAll(selector)).toHaveLength(2));
-    const avatars = screen.container.querySelectorAll(selector);
+    const avatars = screen.container.querySelectorAll<HTMLSpanElement>(selector);
     const first = avatars[0]!;
     const second = avatars[1]!;
     const rest = first.innerHTML;

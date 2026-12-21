@@ -8,7 +8,7 @@ import { ThreadHostBadge } from "./ThreadHostBadge.matter";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
-import { useEnvironmentLabel } from "../../state/environments";
+import { useEnvironment, useEnvironmentLabel } from "../../state/environments";
 import {
   linkedThreadItemSource,
   useConnectLinkedEnvironment,
