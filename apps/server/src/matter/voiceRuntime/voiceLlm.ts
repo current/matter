@@ -132,7 +132,7 @@ function streamOnce(
           model: endpoint.model,
           stream: true,
           max_tokens: 200,
-          temperature: 0.3,
+          temperature: 0.55,
           messages: body.messages,
           ...(body.tools.length > 0 ? { tools: body.tools } : {}),
           ...endpoint.extra,

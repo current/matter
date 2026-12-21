@@ -2,7 +2,8 @@
 
 // ElevenLabs v4 Turbo over the Text to Dialogue WebSocket: 136/199 ms warm first audio in the
 // Phase 1 bench, against 553 ms for the old whole-sentence HTTP path. One voice per socket, and a
-// socket takes about 220 ms to open, so a session keeps one warm socket and one spare.
+// socket takes about 220 ms to open, so a session reuses a clean persistent socket across turns
+// (preserving v4 dialogue context stitching) while keeping a warm spare for instant failover.
 const DIALOGUE_URL =
   "wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=eleven_v4_turbo&output_format=pcm_24000";
 const KEEP_ALIVE_MS = 15_000;
@@ -85,7 +86,7 @@ export interface VoiceTtsSpeaker {
   readonly finished: () => Promise<void>;
   /** Stops this speaker; its socket is discarded because it may still stream old audio. */
   cancel(): void;
-  /** Closes the socket once the turn's audio is complete. */
+  /** Returns a cleanly finished socket to the pool for the next turn, or discards it otherwise. */
   release(): void;
 }
 
@@ -97,25 +98,31 @@ export interface VoiceTtsPool {
 
 export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPool {
   let closed = false;
+  let persistent: DialogueSocket | null = null;
   const warm: DialogueSocket[] = [];
   const borrowers = new Set<() => void>();
   let failures = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  const scheduleRetry = () => {
+    if (closed || retry || ++failures >= 6) return;
+    retry = setTimeout(
+      () => {
+        retry = undefined;
+        fill();
+      },
+      250 * 2 ** (failures - 1) + Math.random() * 200,
+    );
+  };
   const fill = () => {
     if (closed || retry || failures >= 6) return;
-    while (warm.length < 2) {
+    const target = persistent || borrowers.size > 0 ? 1 : 2;
+    while (warm.length < target) {
       const entry = openDialogueSocket(apiKey, voiceId);
       warm.push(entry);
       entry.onFailure = () => {
-        warm.splice(warm.indexOf(entry), 1);
-        if (closed || retry || ++failures >= 6) return;
-        retry = setTimeout(
-          () => {
-            retry = undefined;
-            fill();
-          },
-          250 * 2 ** (failures - 1) + Math.random() * 200,
-        );
+        const index = warm.indexOf(entry);
+        if (index >= 0) warm.splice(index, 1);
+        scheduleRetry();
       };
     }
   };
@@ -147,6 +154,37 @@ export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPoo
         else done?.resolve();
       };
       const cancel = () => stop();
+      const release = () => {
+        if (ended) return;
+        const reusable =
+          !closed &&
+          entry !== undefined &&
+          !entry.dead &&
+          phrases.length > 0 &&
+          sent === phrases.length &&
+          finals === phrases.length &&
+          !audioSinceFinal &&
+          persistent === null;
+        if (!reusable) {
+          stop();
+          return;
+        }
+        ended = true;
+        clearTimeout(timer);
+        clearTimeout(budget);
+        borrowers.delete(cancel);
+        const socket = entry!;
+        entry = undefined;
+        persistent = socket;
+        socket.onAudio = () => socket.fail();
+        socket.onFinal = () => undefined;
+        socket.onFailure = () => {
+          if (persistent === socket) persistent = null;
+          scheduleRetry();
+        };
+        done?.resolve();
+        fill();
+      };
       if (!closed) borrowers.add(cancel);
       const arm = () => {
         clearTimeout(timer);
@@ -170,7 +208,8 @@ export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPoo
         }
       };
       const borrow = () => {
-        const socket = warm.shift() ?? openDialogueSocket(apiKey, voiceId);
+        const socket = persistent ?? warm.shift() ?? openDialogueSocket(apiKey, voiceId);
+        if (socket === persistent) persistent = null;
         entry = socket;
         socket.onFailure = () => {
           if (ended) return;
@@ -221,13 +260,18 @@ export function createVoiceTtsPool(apiKey: string, voiceId: string): VoiceTtsPoo
         },
         finished: () => done?.promise ?? Promise.resolve(),
         cancel,
-        release: cancel,
+        release,
       };
     },
     close() {
       closed = true;
       clearTimeout(retry);
       for (const cancel of borrowers) cancel();
+      if (persistent) {
+        const socket = persistent;
+        persistent = null;
+        socket.fail();
+      }
       while (warm.length) warm[0]!.fail();
     },
   };

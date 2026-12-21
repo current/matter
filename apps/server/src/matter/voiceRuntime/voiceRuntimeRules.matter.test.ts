@@ -333,6 +333,22 @@ describe("createVoicePhraseChunker", () => {
     assert.include(joined, "[softly, almost whispering]");
     assert.notInclude(joined, "[laughs]");
   });
+
+  it("holds short mid-clause openings so emotional weight stays in the first spoken phrase", () => {
+    const phrases: Array<[string, boolean]> = [];
+    const chunker = createVoicePhraseChunker((phrase, first) => phrases.push([phrase, first]));
+    for (const token of "[softly] I'm really sorry, that sounds exhausting. Let's just take it one step at a time.".split(
+      /(?<= )/,
+    )) {
+      chunker.push(token);
+    }
+    chunker.flush();
+    assert.deepStrictEqual(phrases[0], [
+      "[softly] I'm really sorry, that sounds exhausting.",
+      true,
+    ]);
+    assert.deepStrictEqual(phrases[1], ["Let's just take it one step at a time.", false]);
+  });
 });
 
 describe("voiceThreadStatus", () => {
@@ -824,10 +840,10 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     }
   });
 
-  it("includes ElevenLabs v4 expressive audio tag guidance in the default voice system prompt", async () => {
+  it("includes grounded humanlike delivery and ElevenLabs v4 tag guidance in voice system prompts", async () => {
     const h = createHarness({
       mode: "ptt",
-      replies: [{ text: "[laughs] Good one." }],
+      replies: [{ text: "[chuckles] Good one." }],
     });
     try {
       h.session.onClientMessage({ type: "ptt-end", throughMicSeq: 1, at: h.now() });
@@ -836,8 +852,13 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       assert.lengthOf(h.llmCalls, 1);
       const systemPrompt = h.llmCalls[0]?.messages[0]?.content ?? "";
       assert.include(systemPrompt, "ElevenLabs v4");
+      assert.include(systemPrompt, "grounded");
+      assert.include(systemPrompt, "never theatrical");
+      assert.include(systemPrompt, "[softly]");
+      assert.include(systemPrompt, "[chuckles]");
       assert.include(systemPrompt, "[whispers]");
       assert.include(systemPrompt, "[sings]");
+      assert.notInclude(systemPrompt, "slightly dry");
     } finally {
       h.session.close();
     }
@@ -1352,6 +1373,108 @@ describe("voice transport", () => {
       pool.close();
       vi.unstubAllGlobals();
       vi.useRealTimers();
+    }
+  });
+  it("reuses a cleanly finished TTS socket across consecutive turns with new_turn on each turn's first phrase", async () => {
+    vi.stubGlobal("WebSocket", SocketFake);
+    SocketFake.sockets = [];
+    const pool = createVoiceTtsPool("fake", "voice-1");
+    try {
+      for (const socket of SocketFake.sockets) socket.dispatchEvent(new Event("open"));
+      await pool.ready;
+      assert.lengthOf(SocketFake.sockets, 2);
+      const primary = SocketFake.sockets[0]!;
+
+      // Turn 1: two phrases on primary socket, finished cleanly and released.
+      const turn1Audio = vi.fn();
+      const speaker1 = pool.speaker(turn1Audio);
+      speaker1.say("First line.");
+      speaker1.say("Second line.");
+      await Promise.resolve();
+      primary.receive({ audio: "AAAAAA==" });
+      primary.receive({ is_final_audio_for_turn: true });
+      primary.receive({ audio: "BBBBBB==" });
+      primary.receive({ is_final_audio_for_turn: true });
+      await speaker1.finished();
+      speaker1.release();
+
+      // Turn 2: reuses the exact same primary socket with new_turn: true on phrase 1, false on phrase 2.
+      const turn2Audio = vi.fn();
+      const speaker2 = pool.speaker(turn2Audio);
+      speaker2.say("Next turn opening.");
+      speaker2.say("Next turn follow-up.");
+      await Promise.resolve();
+      assert.lengthOf(SocketFake.sockets, 2);
+      assert.lengthOf(SocketFake.sockets[1]!.sent, 1); // warm spare only has init
+
+      const frames = primary.sent.map((raw) => JSON.parse(String(raw)) as Record<string, unknown>);
+      const inputFrames = frames.filter((frame) => Array.isArray(frame.inputs));
+      assert.deepEqual(inputFrames, [
+        { inputs: [{ text: "First line. ", voice_id: "voice-1", new_turn: true }] },
+        { inputs: [{ text: "Second line. ", voice_id: "voice-1", new_turn: false }] },
+        { inputs: [{ text: "Next turn opening. ", voice_id: "voice-1", new_turn: true }] },
+        { inputs: [{ text: "Next turn follow-up. ", voice_id: "voice-1", new_turn: false }] },
+      ]);
+
+      primary.receive({ audio: "CCCCCC==" });
+      primary.receive({ is_final_audio_for_turn: true });
+      primary.receive({ audio: "DDDDDD==" });
+      primary.receive({ is_final_audio_for_turn: true });
+      await speaker2.finished();
+      speaker2.release();
+      assert.equal(turn1Audio.mock.calls.length, 2);
+      assert.equal(turn2Audio.mock.calls.length, 2);
+    } finally {
+      pool.close();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("discards a cancelled TTS socket on barge-in and swaps to the warm spare with zero leaked audio", async () => {
+    vi.stubGlobal("WebSocket", SocketFake);
+    SocketFake.sockets = [];
+    const pool = createVoiceTtsPool("fake", "voice-1");
+    try {
+      for (const socket of SocketFake.sockets) socket.dispatchEvent(new Event("open"));
+      await pool.ready;
+      const primary = SocketFake.sockets[0]!;
+      const spare = SocketFake.sockets[1]!;
+
+      const turn1Audio = vi.fn();
+      const speaker1 = pool.speaker(turn1Audio);
+      speaker1.say("I was about to explain...");
+      await Promise.resolve();
+      primary.receive({ audio: "AAAAAA==" });
+      assert.equal(turn1Audio.mock.calls.length, 1);
+
+      // Barge-in cancels turn 1 before final audio; late audio on primary must be ignored.
+      speaker1.cancel();
+      primary.receive({ audio: "BBBBBB==" });
+      assert.equal(turn1Audio.mock.calls.length, 1);
+
+      // Next turn immediately borrows the warm spare (and opens a fresh replacement spare).
+      const turn2Audio = vi.fn();
+      const speaker2 = pool.speaker(turn2Audio);
+      speaker2.say("Got it, switching.");
+      await Promise.resolve();
+      assert.lengthOf(SocketFake.sockets, 3);
+      const spareInputs = spare.sent
+        .map((raw) => JSON.parse(String(raw)) as Record<string, unknown>)
+        .filter((frame) => Array.isArray(frame.inputs));
+      assert.deepEqual(spareInputs, [
+        { inputs: [{ text: "Got it, switching. ", voice_id: "voice-1", new_turn: true }] },
+      ]);
+
+      // Late audio on the discarded primary cannot leak into turn 2.
+      primary.receive({ audio: "CCCCCC==" });
+      assert.equal(turn2Audio.mock.calls.length, 0);
+      spare.receive({ audio: "DDDDDD==" });
+      spare.receive({ is_final_audio_for_turn: true });
+      await speaker2.finished();
+      speaker2.release();
+      assert.equal(turn2Audio.mock.calls.length, 1);
+    } finally {
+      pool.close();
+      vi.unstubAllGlobals();
     }
   });
   it("bounds queued audio and puts flush before other PCM", () => {
