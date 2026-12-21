@@ -3013,7 +3013,6 @@
   "19c9019f9c780bc3": "Użycie",
   "19c94ce4e02c2290": "Zwrot",
   "19cf537d0519677f": "Przechwyć zrzut ekranu",
-  "19d337d9daa26d6c": "Na przykład t3 albo t3/ daje t3/add-search. Zostaw puste, aby nie używać prefiksu.",
   "19d5d598f94b1b88": "Przełożony",
   "19dc308cff111a9d": "Mapa Twoich komputerów",
   "19dd7c79d1e9f4bd": "Ogląda",
@@ -14540,6 +14539,15 @@
   "745e5f986ecdbf3d": "Połączenie zostało zresetowane",
   "7464ee9e2bc32568": "Najczęściej używane",
   "74676ac4a7cd9524": "Prefiks gałęzi",
+  "5402e9ede4bbe494": [
+    "Na przykład ",
+    ["short"],
+    " albo ",
+    ["slash"],
+    " daje ",
+    ["example"],
+    ". Zostaw puste, aby nie używać prefiksu."
+  ],
   "746aed20f0de2083": "Komputer",
   "746f4ad2fe03ee2d": "Otwórz to płótno obok czatu, aby porównać go z podglądem czatu.",
   "74718b8533319acb": "Podąża za modelem generowania tekstu",

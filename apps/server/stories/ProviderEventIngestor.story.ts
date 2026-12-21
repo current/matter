@@ -539,15 +539,15 @@ describe("Regressions: Provider Event Ingestion", () => {
   );
 
   it.effect.each([
-    { name: "follows its parent's renamed branch", renamed: true },
-    { name: "keeps a branch that needs no correction", renamed: false },
-  ])("[PR #20079] a native subagent created in a worktree $name", ({ renamed }) =>
+    { name: "follows its parent's renamed branch", branch: "matter/abcd1234", renamed: true },
+    { name: "follows a renamed legacy branch", branch: "t3/abcd1234", renamed: true },
+    { name: "keeps a branch that needs no correction", branch: "child-feature", renamed: false },
+  ])("[PR #20079] a native subagent created in a worktree $name", ({ branch, renamed }) =>
     Effect.gen(function* () {
       const parent = Thread.ref(`worktree-parent-${renamed ? "renamed" : "kept"}`);
       const child = Thread.ref(`worktree-child-${renamed ? "renamed" : "kept"}`);
-      const branch = renamed ? "t3/abcd1234" : "child-feature";
       const worktree = yield* makeWorktree(branch);
-      // T3 renamed the temporary branch before this child's creation committed.
+      // The parent renamed the temporary branch before this child's creation committed.
       if (renamed) yield* worktree.renameBranch("generated-branch");
       return yield* story(
         Story.when(Thread.create(parent, { branch, worktreePath: worktree.worktreePath })),

@@ -2103,7 +2103,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
       yield* runGit(repoDir, ["remote", "set-head", "origin", "main"]);
       // What a new worktree thread gets: its start point as upstream, nothing published.
-      yield* runGit(repoDir, ["branch", "--track", "t3code/new-thread", "origin/main"]);
+      yield* runGit(repoDir, ["branch", "--track", "matter/new-thread", "origin/main"]);
       yield* runGit(repoDir, ["branch", "--track", "feature/published", "origin/main"]);
       yield* runGit(repoDir, ["branch", "--track", "t3code/pr-300/main", "origin/main"]);
       yield* runGit(repoDir, ["branch", "--track", "feature/fork-merged", "origin/main"]);
@@ -2188,7 +2188,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       const unpublished = yield* manager.branchPullRequest({
         cwd: repoDir,
-        branch: "t3code/new-thread",
+        branch: "matter/new-thread",
       });
       expect(unpublished).toBeNull();
       expect(listedSelectors(calls)).toEqual([]);

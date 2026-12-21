@@ -242,6 +242,18 @@ describe("scoreThreadSearch", () => {
     ).toBe("T3 Code vs Gemini Token Volume");
   });
 
+  it.each(["matter", "t3", "t3code"])(
+    "ignores the %s namespace but finds pasted refs",
+    (prefix) => {
+      const named = thread("Connect", { branch: `${prefix}/fix-login` });
+      const flat = thread("Connect", { branch: `${prefix}-abcd1234` });
+      expect(rankTitles(prefix, [named, flat])).toEqual([]);
+      expect(rankTitles(`${prefix}/fix-login`, [named])).toEqual(["Connect"]);
+      expect(rankTitles(`connect ${prefix}-abcd`, [flat])).toEqual(["Connect"]);
+      expect(rankTitles(`${prefix}-abcd1234`, [flat])).toEqual(["Connect"]);
+    },
+  );
+
   it("matches pull request numbers, branches, and projects with every token somewhere", () => {
     const subject = thread("Trim model lists", {
       branch: "t3/trim-mcp-models",

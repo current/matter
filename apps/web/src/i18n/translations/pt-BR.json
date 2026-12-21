@@ -2870,7 +2870,6 @@
   "19c9019f9c780bc3": "Usar",
   "19c94ce4e02c2290": "Frase",
   "19cf537d0519677f": "Fazer captura de tela",
-  "19d337d9daa26d6c": "Por exemplo, t3 ou t3/ gera t3/add-search. Deixe vazio para não usar prefixo.",
   "19d5d598f94b1b88": "Adiado",
   "19dc308cff111a9d": "Mapa das suas máquinas",
   "19dd7c79d1e9f4bd": "Assistindo",
@@ -13776,6 +13775,15 @@
   "745e5f986ecdbf3d": "A conexão foi redefinida",
   "7464ee9e2bc32568": "Mais usadas",
   "74676ac4a7cd9524": "Prefixo do branch",
+  "5402e9ede4bbe494": [
+    "Por exemplo, ",
+    ["short"],
+    " ou ",
+    ["slash"],
+    " gera ",
+    ["example"],
+    ". Deixe vazio para não usar prefixo."
+  ],
   "746aed20f0de2083": "Máquina",
   "746f4ad2fe03ee2d": "Abra esta tela ao lado de um bate-papo para compará-la com a pré-visualização do bate-papo.",
   "74718b8533319acb": "Segue o modelo de geração de texto",

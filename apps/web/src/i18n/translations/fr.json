@@ -2899,7 +2899,6 @@
   "19c9019f9c780bc3": "Utiliser",
   "19c94ce4e02c2290": "Phrase",
   "19cf537d0519677f": "Prendre une capture d’écran",
-  "19d337d9daa26d6c": "Par exemple, t3 ou t3/ donne t3/add-search. Laissez vide pour ne pas utiliser de préfixe.",
   "19d5d598f94b1b88": "Reporté",
   "19dc308cff111a9d": "Carte de vos machines",
   "19dd7c79d1e9f4bd": "Visionnage",
@@ -13849,6 +13848,15 @@
   "745e5f986ecdbf3d": "La connexion a été réinitialisée",
   "7464ee9e2bc32568": "Les plus utilisées",
   "74676ac4a7cd9524": "Préfixe de branche",
+  "5402e9ede4bbe494": [
+    "Par exemple, ",
+    ["short"],
+    " ou ",
+    ["slash"],
+    " donne ",
+    ["example"],
+    ". Laissez vide pour ne pas utiliser de préfixe."
+  ],
   "746aed20f0de2083": "Machine",
   "746f4ad2fe03ee2d": "Ouvrez ce canevas à côté d’une discussion pour le comparer à son aperçu.",
   "74718b8533319acb": "Suit le modèle de génération de texte",

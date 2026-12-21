@@ -77,6 +77,18 @@ describe("storage cleanup settings", () => {
   });
 });
 
+describe("ServerSettings branch naming", () => {
+  it("defaults to matter only when the prefix is absent", () => {
+    expect(decodeServerSettings({})).toMatchObject({
+      branchNamingMode: "static",
+      branchNamePrefix: "matter",
+    });
+    for (const branchNamePrefix of ["t3", "t3/", "t3code/", "", "team"]) {
+      expect(decodeServerSettings({ branchNamePrefix }).branchNamePrefix).toBe(branchNamePrefix);
+    }
+  });
+});
+
 describe("ServerSettings agent usage limits", () => {
   it("shows usage to agents for settings without a saved value", () => {
     expect(decodeServerSettings({}).agentUsageLimitsVisible).toBe(true);

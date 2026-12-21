@@ -2872,7 +2872,6 @@
   "19c9019f9c780bc3": "Einlösen",
   "19c94ce4e02c2290": "Wortgruppe",
   "19cf537d0519677f": "Screenshot erstellen",
-  "19d337d9daa26d6c": "Zum Beispiel ergibt t3 oder t3/ den Namen t3/add-search. Leer lassen für kein Präfix.",
   "19d5d598f94b1b88": "Verschoben",
   "19dc308cff111a9d": "Karte deiner Rechner",
   "19dd7c79d1e9f4bd": "Zuschauen",
@@ -13802,6 +13801,15 @@
   "745e5f986ecdbf3d": "Verbindung wurde zurückgesetzt",
   "7464ee9e2bc32568": "Am häufigsten genutzt",
   "74676ac4a7cd9524": "Branch-Präfix",
+  "5402e9ede4bbe494": [
+    "Zum Beispiel ergibt ",
+    ["short"],
+    " oder ",
+    ["slash"],
+    " den Namen ",
+    ["example"],
+    ". Leer lassen für kein Präfix."
+  ],
   "746aed20f0de2083": "Rechner",
   "746f4ad2fe03ee2d": "Öffnen Sie diese Designfläche neben einem Chat, um sie mit der Chatvorschau zu vergleichen.",
   "74718b8533319acb": "Folgt dem Modell für Textgenerierung",

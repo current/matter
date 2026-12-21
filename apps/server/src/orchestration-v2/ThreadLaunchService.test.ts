@@ -13,6 +13,7 @@ import {
   ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
+import { formatGeneratedBranchName } from "@t3tools/shared/git";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -126,7 +127,9 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
           ...service,
           generateThreadTitle: () => Effect.succeed({ title: "Generated title" }),
           generateBranchName:
-            options.generateBranchName ?? (() => Effect.succeed({ branch: "generated-branch" })),
+            options.generateBranchName ??
+            (({ naming }) =>
+              Effect.succeed({ branch: formatGeneratedBranchName("generated-branch", naming) })),
         }),
       ),
     ),
@@ -674,7 +677,7 @@ it.live(
           assert.isEmpty(
             yield* outbox.listByCommandId(CommandId.make(`${input.commandId}:release`)),
           );
-          assert.notInclude(yield* git.listLocalBranchNames(repo), "generated-branch");
+          assert.notInclude(yield* git.listLocalBranchNames(repo), "matter/generated-branch");
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),
@@ -752,12 +755,12 @@ it.live("an existing task folder moves every checkout and its threads to the new
         }),
       );
       const settled = yield* preparationSettled(launched.threadId);
-      assert.equal(settled.thread.branch, "generated-branch");
-      assert.equal(yield* current(projectPath), "generated-branch");
-      assert.equal(yield* current(api), "generated-branch");
+      assert.equal(settled.thread.branch, "matter/generated-branch");
+      assert.equal(yield* current(projectPath), "matter/generated-branch");
+      assert.equal(yield* current(api), "matter/generated-branch");
       assert.equal(
         (yield* threads.getThreadProjection(siblingId)).thread.branch,
-        "generated-branch",
+        "matter/generated-branch",
       );
     }),
   ),
@@ -775,8 +778,8 @@ it.live("a thread on one checkout of a task folder renames only that checkout", 
         }),
       );
       const settled = yield* preparationSettled(launched.threadId);
-      assert.equal(settled.thread.branch, "generated-branch");
-      assert.equal(yield* current(api), "generated-branch");
+      assert.equal(settled.thread.branch, "matter/generated-branch");
+      assert.equal(yield* current(api), "matter/generated-branch");
       assert.equal(yield* current(projectPath), branch);
     }),
   ),

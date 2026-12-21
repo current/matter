@@ -23,16 +23,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
         ["init", "-b", "main"],
         ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
         ["update-ref", "refs/remotes/upstream/feature/topic", "HEAD"],
+        ["branch", "t3/renamed"],
         ["symbolic-ref", "refs/remotes/origin/alias", "refs/heads/main"],
         ["update-ref", "refs/mirror/origin/mirrored", "HEAD"],
       ]) {
         yield* driver.execute({ operation: "test.setupRepo", cwd, args });
       }
       const found = yield* Effect.forEach(
-        ["main", "feature/topic", "alias", "mirrored", "t3/renamed", "feature/*"],
+        ["main", "feature/topic", "alias", "mirrored", "t3/renamed", "matter/renamed", "feature/*"],
         (refName) => workflow.hasRefNamed({ cwd, refName }),
       );
-      assert.deepEqual(found, [true, true, true, true, false, false]);
+      assert.deepEqual(found, [true, true, true, true, true, false, false]);
     }).pipe(
       Effect.scoped,
       Effect.provide(

@@ -2855,7 +2855,6 @@
   "19c9019f9c780bc3": "Använd",
   "19c94ce4e02c2290": "Fras",
   "19cf537d0519677f": "Ta skärmbild",
-  "19d337d9daa26d6c": "Till exempel ger t3 eller t3/ resultatet t3/add-search. Lämna tomt för inget prefix.",
   "19d5d598f94b1b88": "Uppskjuten",
   "19dc308cff111a9d": "Karta över dina maskiner",
   "19dd7c79d1e9f4bd": "Tittar",
@@ -13699,6 +13698,15 @@
   "745e5f986ecdbf3d": "Anslutningen återställdes",
   "7464ee9e2bc32568": "Mest använda",
   "74676ac4a7cd9524": "Grenprefix",
+  "5402e9ede4bbe494": [
+    "Till exempel ger ",
+    ["short"],
+    " eller ",
+    ["slash"],
+    " resultatet ",
+    ["example"],
+    ". Lämna tomt för inget prefix."
+  ],
   "746aed20f0de2083": "Dator",
   "746f4ad2fe03ee2d": "Öppna designytan bredvid en chatt för att jämföra den med chattens förhandsvisning.",
   "74718b8533319acb": "Följer modellen för textgenerering",

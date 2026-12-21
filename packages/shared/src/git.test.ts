@@ -4,6 +4,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyGitStatusStreamEvent,
+  buildTemporaryWorktreeBranchName,
+  flattenTemporaryWorktreeBranchName,
   formatGeneratedBranchName,
   isBareGitConfig,
   isTemporaryWorktreeBranch,
@@ -217,10 +219,19 @@ describe("refSearchMatches", () => {
 });
 
 describe("isTemporaryWorktreeBranch", () => {
-  it("matches generated temporary worktree refs", () => {
-    expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/deadbeef`)).toBe(true);
-    expect(isTemporaryWorktreeBranch(` ${WORKTREE_BRANCH_PREFIX}/deadbeef `)).toBe(true);
-    expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/DEADBEEF`)).toBe(true);
+  it("generates Matter refs and recognizes current and legacy temporary names", () => {
+    expect(buildTemporaryWorktreeBranchName(() => "DEADBEEF")).toBe("matter/deadbeef");
+    for (const prefix of ["matter", "t3", "t3code"]) {
+      const branch = ` ${prefix}/DEADBEEF `;
+      expect(isTemporaryWorktreeBranch(branch)).toBe(true);
+      expect(flattenTemporaryWorktreeBranchName(branch)).toBe(`${prefix}-deadbeef`);
+      expect(isTemporaryWorktreeBranch(`${prefix}-deadbeef`)).toBe(true);
+    }
+    const uuid = "0b5e7a1c-3f2d-4e8a-9b6c-1d2e3f4a5b6c";
+    expect(isTemporaryWorktreeBranch(`t3code/${uuid}`)).toBe(true);
+    expect(flattenTemporaryWorktreeBranchName(`t3code/${uuid}`)).toBe("t3code-0b5e7a1c");
+    expect(isTemporaryWorktreeBranch(`matter/${uuid}`)).toBe(false);
+    expect(isTemporaryWorktreeBranch(`t3/${uuid}`)).toBe(false);
   });
 
   it("rejects non-temporary refName names", () => {
