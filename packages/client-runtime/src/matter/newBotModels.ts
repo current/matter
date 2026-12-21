@@ -1,4 +1,5 @@
 import {
+  isProviderAvailable,
   MatterBotGrants,
   matterBotMainThreadId,
   type EnvironmentId,
@@ -9,14 +10,79 @@ import {
   type MatterNewBotModel,
   type MatterNewBotModelReview,
   type MatterSetNewBotModel,
+  type ModelSelection,
   type ProjectId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import * as Equal from "effect/Equal";
 
+import { isReasoningSelect, selectableProviderOptionChoices } from "../modelTraits.ts";
 import type { EnvironmentProject } from "../state/models.ts";
 import { isScratchProject } from "../state/projects.ts";
+
+const PREFERRED_NEW_BOT_DRIVER = "antigravity";
+const PREFERRED_NEW_BOT_MODEL = "gemini-helium";
+const PREFERRED_NEW_BOT_THINKING_LEVEL = "medium";
+
+/**
+ * Default model preference for new Matter Bots when no explicit user override is saved:
+ * prefer an available Antigravity `gemini-helium` instance (at `medium` thinking when
+ * supported), returning `null` so callers fall back to their existing default otherwise.
+ */
+export function preferredNewBotModel(
+  providers: readonly ServerProvider[],
+  isAvailable?: (selection: ModelSelection) => boolean,
+): ModelSelection | null {
+  for (const provider of providers) {
+    if (
+      provider.driver !== PREFERRED_NEW_BOT_DRIVER ||
+      !provider.enabled ||
+      !provider.installed ||
+      provider.status === "disabled" ||
+      provider.status === "error" ||
+      !isProviderAvailable(provider) ||
+      provider.auth.status === "unauthenticated" ||
+      provider.modelsRetained ||
+      provider.modelsIncomplete
+    ) {
+      continue;
+    }
+    const direct = provider.models.filter((model) => model.slug === PREFERRED_NEW_BOT_MODEL);
+    const matches = direct.length
+      ? direct
+      : provider.models.filter((model) => model.aliases?.includes(PREFERRED_NEW_BOT_MODEL));
+    if (matches.length !== 1) continue;
+    const model = matches[0]!;
+    if (
+      model.isLegacy ||
+      model.supportsTextGeneration === false ||
+      provider.updateRequiredModels?.some((item) => item.slug === model.slug) ||
+      (model.subProvider &&
+        !provider.subProviders?.some(
+          (sub) => sub.name === model.subProvider && sub.unavailableReason === undefined,
+        ))
+    ) {
+      continue;
+    }
+    const reasoning = model.capabilities?.optionDescriptors?.find(isReasoningSelect);
+    const medium =
+      reasoning &&
+      selectableProviderOptionChoices(reasoning).some(
+        (choice) => choice.id === PREFERRED_NEW_BOT_THINKING_LEVEL,
+      )
+        ? [{ id: reasoning.id, value: PREFERRED_NEW_BOT_THINKING_LEVEL }]
+        : undefined;
+    const selection: ModelSelection = {
+      instanceId: provider.instanceId,
+      model: model.slug,
+      ...(medium ? { options: medium } : {}),
+    };
+    if (isAvailable && !isAvailable(selection)) continue;
+    return selection;
+  }
+  return null;
+}
 
 // No Project is sent as null. Its catalog can already have project-specific provider rules.
 export function newBotCatalogProject(

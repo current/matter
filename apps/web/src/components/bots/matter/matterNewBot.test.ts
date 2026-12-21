@@ -25,7 +25,7 @@ import {
   matchesNewBotPreference,
   matchesNewBotReview,
 } from "@t3tools/client-runtime/matter/new-bot-models";
-import { newBotModelAvailability, newBotModelPick } from "./matterNewBotModel";
+import { newBotFallbackModel, newBotModelAvailability, newBotModelPick } from "./matterNewBotModel";
 import { readBotDefinition } from "./matterBotDefinitionImport.logic";
 import {
   botFirstDraftRef,
@@ -360,4 +360,103 @@ it("filters a new bot’s exact account, project catalog, backend and available 
   expect(newBotProvidersForCwd([unisolated], null, { requireBotToolIsolation: false })).toEqual([
     unisolated,
   ]);
+});
+
+it("prefers antigravity gemini-helium at medium thinking for new bots unless unavailable or overridden", () => {
+  const codexId = ProviderInstanceId.make("codex");
+  const agyId = ProviderInstanceId.make("antigravity");
+  const existingFallback = { instanceId: codexId, model: "gpt-5" };
+  const antigravity = (
+    overrides?: Partial<ServerProvider>,
+    models?: ServerProvider["models"],
+  ): ServerProvider => ({
+    instanceId: agyId,
+    driver: ProviderDriverKind.make("antigravity"),
+    enabled: true,
+    installed: true,
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    version: null,
+    skills: [],
+    slashCommands: [],
+    models: models ?? [
+      {
+        slug: "gemini-helium",
+        name: "Gemini Helium",
+        isCustom: false,
+        capabilities: {
+          optionDescriptors: [
+            {
+              type: "select",
+              id: "thought_level",
+              role: "reasoning",
+              label: "Thinking",
+              options: [
+                { id: "low", label: "Low" },
+                { id: "medium", label: "Medium" },
+                { id: "high", label: "High" },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+    ...overrides,
+  });
+
+  const live = antigravity();
+  const entries = deriveProviderInstanceEntries([live]);
+  const modelMap = new Map([[agyId, live.models]]);
+  const preferred = newBotFallbackModel(entries, modelMap, existingFallback);
+  expect(preferred).toEqual({
+    instanceId: agyId,
+    model: "gemini-helium",
+    options: [{ id: "thought_level", value: "medium" }],
+  });
+
+  // When no custom default is saved, newBotModelPick resolves to gemini-helium.
+  const scope = { environmentId: EnvironmentId.make("local"), projectId: null };
+  expect(
+    newBotModelPick(null, { ...scope, revision: 0, selection: null, available: true }, preferred),
+  ).toEqual({ selection: preferred, revision: null });
+
+  // When the user saved a custom default or picked manually, their choice wins.
+  const saved = { instanceId: codexId, model: "gpt-5" };
+  const manual = { instanceId: codexId, model: "gpt-5-mini" };
+  expect(
+    newBotModelPick(null, { ...scope, revision: 2, selection: saved, available: true }, preferred),
+  ).toEqual({ selection: saved, revision: 2 });
+  expect(
+    newBotModelPick(manual, { ...scope, revision: 0, selection: null, available: true }, preferred),
+  ).toEqual({ selection: manual, revision: null });
+
+  // Without a medium option, gemini-helium still wins without forcing an invalid option.
+  const noMedium = antigravity(undefined, [
+    { slug: "gemini-helium", name: "Gemini Helium", isCustom: false, capabilities: null },
+  ]);
+  expect(
+    newBotFallbackModel(
+      deriveProviderInstanceEntries([noMedium]),
+      new Map([[agyId, noMedium.models]]),
+      existingFallback,
+    ),
+  ).toEqual({ instanceId: agyId, model: "gemini-helium" });
+
+  // When antigravity or gemini-helium is unavailable, the existing fallback is preserved.
+  expect(
+    newBotFallbackModel(
+      deriveProviderInstanceEntries([antigravity({ enabled: false })]),
+      modelMap,
+      existingFallback,
+    ),
+  ).toEqual(existingFallback);
+  expect(
+    newBotFallbackModel(
+      deriveProviderInstanceEntries([antigravity({ auth: { status: "unauthenticated" } })]),
+      modelMap,
+      existingFallback,
+    ),
+  ).toEqual(existingFallback);
+  expect(newBotFallbackModel(entries, new Map(), existingFallback)).toEqual(existingFallback);
 });

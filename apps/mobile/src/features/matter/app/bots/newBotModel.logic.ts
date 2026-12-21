@@ -2,7 +2,10 @@ import {
   isReasoningControl,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import { newBotProvidersForCwd } from "@t3tools/client-runtime/matter/new-bot-models";
+import {
+  newBotProvidersForCwd,
+  preferredNewBotModel,
+} from "@t3tools/client-runtime/matter/new-bot-models";
 import type {
   MatterNewBotModel,
   ModelSelection,
@@ -83,9 +86,17 @@ export function resolveNewBotModel(
   manual: ModelSelection | null,
   review: MatterNewBotModel | null | undefined,
 ) {
-  const fallback = catalog.choices.find((choice) => choice.isDefault) ?? catalog.choices[0];
-  const selection =
-    manual ?? (review === undefined ? null : (review?.selection ?? fallback?.selection ?? null));
+  const preferred = catalog.catalog
+    ? preferredNewBotModel(
+        catalog.catalog.providers,
+        (candidate) => !!newBotOption(catalog, candidate),
+      )
+    : null;
+  const fallback =
+    preferred ??
+    (catalog.choices.find((choice) => choice.isDefault) ?? catalog.choices[0])?.selection ??
+    null;
+  const selection = manual ?? (review === undefined ? null : (review?.selection ?? fallback));
   const option = selection ? newBotOption(catalog, selection) : null;
   const saved = !manual && !!review?.selection;
   const available = !!option && (!saved || review?.available === true);

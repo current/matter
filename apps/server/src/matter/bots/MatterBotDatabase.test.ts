@@ -200,6 +200,128 @@ it.effect("opening New Bot and clearing a saved model never revive a stale defau
 );
 
 it.effect(
+  "resolveDefault prefers antigravity gemini-helium unless unavailable or overridden by a saved default",
+  () =>
+    Effect.gen(function* () {
+      const env = EnvironmentId.make("north");
+      const codexId = ProviderInstanceId.make("codex");
+      const agyId = ProviderInstanceId.make("antigravity");
+      const codexProvider = {
+        instanceId: codexId,
+        driver: ProviderDriverKind.make("codex"),
+        status: "ready" as const,
+        enabled: true,
+        installed: true,
+        version: "test",
+        auth: { status: "authenticated" as const },
+        checkedAt: "2026-12-13T00:00:00.000Z",
+        slashCommands: [],
+        skills: [],
+        models: [
+          { slug: "field", name: "Field", isCustom: false, isDefault: true, capabilities: null },
+        ],
+      };
+      const antigravityProvider = (enabled: boolean) => ({
+        instanceId: agyId,
+        driver: ProviderDriverKind.make("antigravity"),
+        status: "ready" as const,
+        enabled,
+        installed: true,
+        version: "test",
+        auth: { status: "authenticated" as const },
+        checkedAt: "2026-12-13T00:00:00.000Z",
+        slashCommands: [],
+        skills: [],
+        models: [
+          {
+            slug: "gemini-helium",
+            name: "Gemini Helium",
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  type: "select" as const,
+                  id: "thought_level",
+                  role: "reasoning" as const,
+                  label: "Thinking",
+                  options: [
+                    { id: "low", label: "Low" },
+                    { id: "medium", label: "Medium" },
+                    { id: "high", label: "High" },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      });
+      const makeService = (
+        providers: ReadonlyArray<typeof codexProvider | ReturnType<typeof antigravityProvider>>,
+        antigravityEnabled: boolean,
+      ) =>
+        makeNewBotModel(() => Effect.die("unused")).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Layer.mock(Folders.ManagedProjectFolders)({
+                namedProjectsRoot: "/projects",
+                scratchRoot: Effect.succeedSome("/scratch"),
+              }),
+              Layer.mock(ServerSettingsService)({
+                getSettings: Effect.succeed({
+                  ...DEFAULT_SERVER_SETTINGS,
+                  providerInstances: {
+                    ...DEFAULT_SERVER_SETTINGS.providerInstances,
+                    [agyId]: {
+                      driver: ProviderDriverKind.make("antigravity"),
+                      enabled: antigravityEnabled,
+                    },
+                  },
+                }),
+              }),
+              Layer.mock(ProviderRegistry)({
+                getProviders: Effect.succeed(providers),
+              }),
+            ),
+          ),
+        );
+
+      const withHelium = yield* makeService([codexProvider, antigravityProvider(true)], true);
+      expect(yield* withHelium.resolveDefault(null)).toEqual({
+        instanceId: agyId,
+        model: "gemini-helium",
+        options: [{ id: "thought_level", value: "medium" }],
+      });
+
+      const withoutHelium = yield* makeService([codexProvider, antigravityProvider(false)], false);
+      expect(yield* withoutHelium.resolveDefault(null)).toEqual({
+        instanceId: codexId,
+        model: "field",
+      });
+
+      // Saving a custom default overrides gemini-helium; clearing it restores gemini-helium.
+      const saved = { instanceId: codexId, model: "field" };
+      yield* withHelium.set(env, {
+        environmentId: env,
+        projectId: null,
+        expectedRevision: 0,
+        selection: saved,
+      });
+      expect(yield* withHelium.resolveDefault(null)).toEqual(saved);
+      yield* withHelium.set(env, {
+        environmentId: env,
+        projectId: null,
+        expectedRevision: 1,
+        selection: null,
+      });
+      expect(yield* withHelium.resolveDefault(null)).toEqual({
+        instanceId: agyId,
+        model: "gemini-helium",
+        options: [{ id: "thought_level", value: "medium" }],
+      });
+    }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
+);
+
+it.effect(
   "saves routines alongside their tasks, preserves the binding on legacy edits, and removes it on detach or delete",
   () =>
     Effect.gen(function* () {

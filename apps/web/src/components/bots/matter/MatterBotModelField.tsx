@@ -15,6 +15,7 @@ import { ProviderModelPicker } from "../../chat/ProviderModelPicker";
 import { getTriggerDisplayModelName } from "../../chat/providerIconUtils";
 import { scheduledTaskDefaultModel } from "../../settings/scheduledTasksSettings.logic";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../../settings/settingsLayout";
+import { newBotFallbackModel } from "./matterNewBotModel";
 
 /** The account and model a bot runs on, on its host environment. */
 export function useMatterBotModelChoices(
@@ -36,12 +37,17 @@ export function useMatterBotModelChoices(
   const project =
     projects.find((p) => p.environmentId === environmentId && p.id === projectId) ?? null;
   const { providers, entries } = forProject(projectId, workspaceCwd);
+  const models = getCustomModelOptionsByInstance(settings, providers);
   return {
     forProject,
     settings,
     providers,
     entries,
-    fallback: scheduledTaskDefaultModel(settings, project, entries),
+    fallback: newBotFallbackModel(
+      entries,
+      models,
+      scheduledTaskDefaultModel(settings, project, entries),
+    ),
   };
 }
 

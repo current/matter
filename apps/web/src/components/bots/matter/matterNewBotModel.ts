@@ -1,3 +1,4 @@
+import { preferredNewBotModel } from "@t3tools/client-runtime/matter/new-bot-models";
 import {
   type MatterNewBotModel,
   type ModelSelection,
@@ -19,6 +20,20 @@ export function newBotModelPick(
   if (!review) return { selection: null, revision: null };
   if (!review.selection) return { selection: fallback, revision: null };
   return { selection: review.selection, revision: review.revision };
+}
+
+export function newBotFallbackModel(
+  entries: readonly ProviderInstanceEntry[],
+  models: ReadonlyMap<ProviderInstanceId, ReadonlyArray<{ slug: string }>>,
+  fallback: ModelSelection | null,
+): ModelSelection | null {
+  const isAvailable = newBotModelAvailability(entries, models);
+  return (
+    preferredNewBotModel(
+      entries.filter((entry) => entry.enabled).map((entry) => entry.snapshot),
+      isAvailable,
+    ) ?? fallback
+  );
 }
 
 /** Index once per catalog change. The picker checks each row on every search. */

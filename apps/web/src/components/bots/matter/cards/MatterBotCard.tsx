@@ -89,13 +89,10 @@ function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
         canOperate={host.canOperate}
       />
     );
+  if (load === "missing") return null;
   const Glyph = KIND_GLYPH[cardRef.kind];
   const note =
-    load === "missing"
-      ? gt`This card is no longer on the bot's computer.`
-      : load === "error" || !host.config || !host.botId
-        ? gt`Couldn't load this card.`
-        : null;
+    load === "error" || !host.config || !host.botId ? gt`Couldn't load this card.` : null;
   return (
     <ChatCard
       role="region"

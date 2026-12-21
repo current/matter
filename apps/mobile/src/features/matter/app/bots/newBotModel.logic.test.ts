@@ -238,3 +238,81 @@ it("filters out providers without bot tool isolation for general bots while keep
   );
   expect(project.choices).toHaveLength(1);
 });
+
+it("defaults new bots to antigravity gemini-helium at medium thinking unless unavailable or overridden", () => {
+  const agyId = ProviderInstanceId.make("antigravity");
+  const antigravity = {
+    instanceId: agyId,
+    driver: "antigravity",
+    displayName: "Antigravity",
+    installed: true,
+    enabled: true,
+    auth: { status: "authenticated" },
+    status: "ready",
+    models: [
+      {
+        slug: "gemini-helium",
+        name: "Gemini Helium",
+        isCustom: false,
+        capabilities: {
+          optionDescriptors: [
+            {
+              id: "thought_level",
+              type: "select",
+              role: "reasoning",
+              label: "Thinking",
+              options: ["low", "medium", "high"].map((id) => ({ id, label: id })),
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const withHelium = newBotCatalog(
+    { providers: [provider, antigravity] } as unknown as ServerConfig,
+    projectId,
+    null,
+  );
+  const expectedHelium = {
+    instanceId: agyId,
+    model: "gemini-helium",
+    options: [{ id: "thought_level", value: "medium" }],
+  };
+
+  // No saved default -> prefers gemini-helium at medium thinking.
+  expect(resolveNewBotModel(withHelium, null, { ...review, selection: null })).toMatchObject({
+    selection: expectedHelium,
+    available: true,
+    expectedRevision: null,
+  });
+  expect(resolveNewBotModel(withHelium, null, null)).toMatchObject({
+    selection: expectedHelium,
+    available: true,
+    expectedRevision: null,
+  });
+
+  // Saved custom default and manual picks always win.
+  expect(resolveNewBotModel(withHelium, null, review)).toMatchObject({
+    selection,
+    available: true,
+    expectedRevision: 7,
+  });
+  const manual = { instanceId, model: "writer" };
+  expect(resolveNewBotModel(withHelium, manual, { ...review, selection: null })).toMatchObject({
+    selection: manual,
+    available: true,
+    expectedRevision: null,
+  });
+
+  // When antigravity is disabled or unavailable, existing fallback works unchanged.
+  const disabledHelium = newBotCatalog(
+    { providers: [provider, { ...antigravity, enabled: false }] } as unknown as ServerConfig,
+    projectId,
+    null,
+  );
+  expect(resolveNewBotModel(disabledHelium, null, { ...review, selection: null })).toMatchObject({
+    selection: { instanceId, model: "writer" },
+    available: true,
+    expectedRevision: null,
+  });
+});

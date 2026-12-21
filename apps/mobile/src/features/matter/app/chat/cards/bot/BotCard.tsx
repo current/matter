@@ -89,12 +89,8 @@ export function BotCard(props: {
   const bot = useBotChat();
   const { card, load } = useBotCard(props.environmentId, bot?.id ?? null, props.cardRef.cardId);
   if (card) return <LiveCard card={card} environmentId={props.environmentId} />;
-  const note =
-    load === "missing"
-      ? gt`This card is no longer on the bot’s computer.`
-      : load === "error" || bot === null
-        ? gt`Couldn’t load this card.`
-        : null;
+  if (load === "missing") return null;
+  const note = load === "error" || bot === null ? gt`Couldn’t load this card.` : null;
   return (
     <CardSurface style={styles.card} accessibilityLabel={kindLabel(props.cardRef.kind, gt)}>
       <CardHeader
