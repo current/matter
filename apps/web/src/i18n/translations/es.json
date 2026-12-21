@@ -13584,7 +13584,6 @@
   "72c93eccca3a0af2": "No hay fuentes de uso configuradas.",
   "72cc77d395f94972": "Conectar un servidor",
   "72cd46bcad05b934": "atrás",
-  "72cf60292e0bbd14": ["Leyendo ", ["domain"]],
   "72d4dd9bec240b93": [
     [
       "others",
@@ -24003,9 +24002,7 @@
   "029b34cfccc5572c": "Iniciando una grabación",
   "dba286dd930aec9c": "Finalizando una grabación",
   "b566d0e84990f243": "Usando el navegador",
-  "fa8c2a94e0f7e5f8": ["Buscando ", ["query"], " en la web"],
   "8781de1fc56da606": ["Abriendo ", ["domain"]],
-  "c1997ea2db0695b9": "Leyendo una página web",
   "56aa7e2ed172ec17": "Preparando un mensaje",
   "e5e35865f3ecb44c": "Buscando en una aplicación conectada",
   "5e1b899a04d1933f": "Leyendo datos de una aplicación conectada",

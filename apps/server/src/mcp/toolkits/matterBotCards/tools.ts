@@ -69,6 +69,8 @@ const otherCards = [
 ] as const;
 export const ShowCard = Schema.Union([
   ...otherCards,
+  kind("chart", MatterBotChartPayload),
+  kind("plot", MatterBotChartPayload),
   kind("weather", MatterBotWeatherPayload),
   kind("places", MatterBotPlacesPayload),
   kind("product", MatterBotProductPayload),
@@ -82,11 +84,23 @@ const looseCard = <K extends string>(kind: K) =>
   );
 const showInput = Schema.Union([
   ...otherCards,
+  looseCard("chart"),
+  looseCard("plot"),
   looseCard("weather"),
   looseCard("places"),
   looseCard("product"),
   looseCard("products"),
 ]);
+
+const RenderPlotParameters = Schema.Struct({
+  title: Title,
+  type: MatterBotChartPayload.fields.type,
+  labels: MatterBotChartPayload.fields.labels,
+  series: MatterBotChartPayload.fields.series,
+  caption: MatterBotChartPayload.fields.caption,
+  xLabel: MatterBotChartPayload.fields.xLabel,
+  yLabel: MatterBotChartPayload.fields.yLabel,
+});
 
 /**
  * What a send tool returns once it has posted a draft card instead of sending. Optional, so each
@@ -117,8 +131,8 @@ export const MatterBotCardsToolkit = Toolkit.make(
       Invocation.McpInvocationContext,
     ],
     description:
-      "Show an inline chart for a trend or comparison. Give each series a name and at least one point with an x label or number and finite numeric y. Use one series for a pie.",
-    parameters: MatterBotChartPayload,
+      "Show an inline chart (`bar`, `line`, `area`, `scatter`, `pie`, or `donut`) for a trend or comparison. Provide non-empty `labels` and `series` where each series has a `name` and one finite number in `values` per label. Use one nonnegative series with a positive total for `pie` or `donut`.",
+    parameters: RenderPlotParameters,
     success: MatterBotCardPosted,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_ask", {
@@ -147,7 +161,7 @@ export const MatterBotCardsToolkit = Toolkit.make(
       Invocation.McpInvocationContext,
     ],
     description:
-      "Show a result as a card in your chat instead of prose whenever one fits: `weather` (payload requires place, unit 'f' or 'c', and either now with temp and condition or a nonempty forecast. Always include now: { temp, condition, feelsLike, summary, isDay }, high, low, forecast: [{ label, condition, temp or high and low, precipChance }], source and observedAt when known. Use numeric temperatures and schema condition codes), `place` (a business: hours, phone, directions), `places` (several restaurants, hotels or shops), `product` (items to buy with prices, offers and specs; `layout: carousel` for tiles), `shipment` (package tracking), `flight` (legs, times, status), `contact` (a person or business to reach), `metrics` (1–6 numbers with changes), `comparison` (2–4 options side by side), `quote` (a stock, fund or coin with its chart), `game` (a score or fixture), `images` (pictures you found), `recipe`, `reservation` (a booking the user has), `table`, `event` (a meeting to add to a calendar), `link` (a page, with its title and image), `file` (one of your artifacts or Documents), `checklist` (progress you update with matter_bot_card_update) or `connect` (an MCP server the user must connect). `pickable` on product, places or comparison asks the user to pick one. Fill only what you know; image URLs must be https. Never repeat the card contents in prose. Follow up with at most one short sentence. Examples:\n" +
+      "Show a result as a card in your chat instead of prose whenever one fits: `weather` (payload requires place, unit 'f' or 'c', and either now with temp and condition or a nonempty forecast. Always include now: { temp, condition, feelsLike, summary, humidity, wind, isDay }, high, low, forecast: [{ label, condition, temp or high and low, precipChance }], source and observedAt when known. Use numeric temperatures and schema condition codes), `chart` or `plot` (bar, line, area, scatter, pie, donut with `labels` and `series: [{ name, values }]`), `place` (a business: hours, phone, directions), `places` (several restaurants, hotels or shops), `product` (items to buy with prices, offers and specs; `layout: carousel` for tiles), `shipment` (package tracking), `flight` (legs, times, status), `contact` (a person or business to reach), `metrics` (1–6 numbers with changes), `comparison` (2–4 options side by side), `quote` (a stock, fund or coin with its chart), `game` (a score or fixture), `images` (pictures you found), `recipe`, `reservation` (a booking the user has), `table`, `event` (a meeting to add to a calendar), `link` (a page, with its title and image), `file` (one of your artifacts or Documents), `checklist` (progress you update with matter_bot_card_update) or `connect` (an MCP server the user must connect). `pickable` on product, places or comparison asks the user to pick one. Fill only what you know; image URLs must be https. Never repeat the card contents in prose. Follow up with at most one short sentence. Examples:\n" +
       '{"card":{"kind":"weather","payload":{"place":"Oslo","unit":"c","now":{"temp":3,"condition":"snow"}}}}\n' +
       '{"card":{"kind":"places","payload":{"items":[{"id":"bean","name":"Bean","hours":[{"days":"Mon","hours":"7–5"}]}]}}}\n' +
       '{"card":{"kind":"product","payload":{"items":[{"id":"mug","name":"Mug","price":12,"currency":"USD"}]}}}',

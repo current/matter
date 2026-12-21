@@ -573,7 +573,8 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(avatar.style.height).toBe("28px");
     expect(typingRow.querySelectorAll('[data-bui-motion="pixel"]')).toHaveLength(9);
     expect(typingRow.querySelector("[data-bui-elapsed]")?.textContent).toMatch(/\d/);
-    expect(typingRow.textContent).toContain("Searching X for prompts");
+    expect(typingRow.textContent).toContain("Searching the web");
+    expect(typingRow.textContent).not.toContain("X for prompts");
     expect(typingRow.textContent).not.toContain("School is");
 
     const typingText = typingRow.querySelector<HTMLElement>(".mbc-typing-text")!;

@@ -34,9 +34,8 @@ export const MatterBotCardKind = Schema.Literals([
   "contact",
   "time_slots",
   "chart",
-  "metrics",
-  "chart",
   "plot",
+  "metrics",
   "comparison",
   "places",
   "quote",
@@ -675,6 +674,8 @@ export const MatterBotChartPayload = Schema.Struct({
     }),
   ).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
   caption: Schema.optionalKey(text(500)),
+  xLabel: Schema.optionalKey(label(120)),
+  yLabel: Schema.optionalKey(label(120)),
 }).check(
   Schema.makeFilter(({ labels, series, type }) => {
     if (series.some((s) => s.values.length !== labels.length))
@@ -709,30 +710,6 @@ export const MatterBotMetric = Schema.Struct({
   note: Schema.optionalKey(text(120)),
 });
 export type MatterBotMetric = typeof MatterBotMetric.Type;
-
-const ChartLabel = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
-export const MatterBotChartPayload = Schema.Struct({
-  title: ChartLabel,
-  subtitle: Schema.optionalKey(ChartLabel),
-  chartType: Schema.Literals(["bar", "line", "area", "pie"]),
-  xLabel: Schema.optionalKey(ChartLabel),
-  yLabel: Schema.optionalKey(ChartLabel),
-  series: Schema.Array(
-    Schema.Struct({
-      name: ChartLabel,
-      data: Schema.Array(
-        Schema.Struct({ x: Schema.Union([ChartLabel, Schema.Finite]), y: Schema.Finite }),
-      ).check(
-        Schema.isMinLength(1, { message: "Supply at least one {x, y} point in each series." }),
-        Schema.isMaxLength(500),
-      ),
-    }),
-  ).check(
-    Schema.isMinLength(1, { message: "Supply at least one named series with data." }),
-    Schema.isMaxLength(12),
-  ),
-});
-export type MatterBotChartPayload = typeof MatterBotChartPayload.Type;
 
 export const MatterBotMetricsPayload = Schema.Struct({
   items: Schema.Array(MatterBotMetric).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
@@ -1063,9 +1040,8 @@ export const MatterBotCard = Schema.Union([
   card("contact", MatterBotContactPayload),
   card("time_slots", MatterBotTimeSlotsPayload),
   card("chart", MatterBotChartPayload),
-  card("metrics", MatterBotMetricsPayload),
-  card("chart", MatterBotChartPayload),
   card("plot", MatterBotChartPayload),
+  card("metrics", MatterBotMetricsPayload),
   card("comparison", MatterBotComparisonPayload),
   card("places", MatterBotPlacesPayload),
   card("quote", MatterBotQuotePayload),
@@ -1100,9 +1076,8 @@ export const MatterBotCardContent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("contact"), payload: MatterBotContactPayload }),
   Schema.Struct({ kind: Schema.Literal("time_slots"), payload: MatterBotTimeSlotsPayload }),
   Schema.Struct({ kind: Schema.Literal("chart"), payload: MatterBotChartPayload }),
-  Schema.Struct({ kind: Schema.Literal("metrics"), payload: MatterBotMetricsPayload }),
-  Schema.Struct({ kind: Schema.Literal("chart"), payload: MatterBotChartPayload }),
   Schema.Struct({ kind: Schema.Literal("plot"), payload: MatterBotChartPayload }),
+  Schema.Struct({ kind: Schema.Literal("metrics"), payload: MatterBotMetricsPayload }),
   Schema.Struct({ kind: Schema.Literal("comparison"), payload: MatterBotComparisonPayload }),
   Schema.Struct({ kind: Schema.Literal("places"), payload: MatterBotPlacesPayload }),
   Schema.Struct({ kind: Schema.Literal("quote"), payload: MatterBotQuotePayload }),

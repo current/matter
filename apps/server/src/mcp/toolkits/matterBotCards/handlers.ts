@@ -1,5 +1,6 @@
 import {
   MatterBotCardContent,
+  MatterBotChartPayload,
   OrchestratorMcpFailure,
   type MatterBot,
   type MatterBotCard,
@@ -177,23 +178,79 @@ function weatherReading(value: unknown) {
           .trim()
           .replace(/[\s-]+/g, "_")
       : condition;
-  const details = [
-    value.summary ?? condition,
-    value.humidity != null ? "Humidity " + String(value.humidity).replace(/%?$/, "%") : null,
-    value.wind != null ? "Wind " + String(value.wind) : null,
-  ];
+  const rawHumidity =
+    typeof value.humidity === "string" ? value.humidity.trim().replace(/%$/, "") : value.humidity;
+  const wind =
+    typeof value.wind === "number"
+      ? String(value.wind)
+      : typeof value.wind === "string"
+        ? value.wind.trim() || undefined
+        : value.wind;
   return defined({
     ...value,
     temp: numeric(value.temp ?? value.temperature),
     condition: typeof code === "string" ? (weatherAliases.get(code) ?? code) : code,
-    summary:
-      value.humidity != null || value.wind != null
-        ? details.filter(Boolean).join(" · ").slice(0, 120)
-        : value.summary,
+    summary: value.summary,
     feelsLike: numeric(value.feelsLike ?? value.feels_like),
+    humidity: numeric(rawHumidity),
+    wind,
     high: numeric(value.high),
     low: numeric(value.low),
     precipChance: numeric(value.precipChance),
+  });
+}
+
+function normalizeChart(payload: Record<string, unknown>) {
+  const type = payload.type ?? payload.chartType;
+  const caption = payload.caption ?? payload.subtitle;
+  const rawSeries = payload.series;
+  let labels = payload.labels;
+  let series = rawSeries;
+  if (Array.isArray(rawSeries)) {
+    const usesPoints = rawSeries.some(
+      (entry) =>
+        Predicate.isObject(entry) && Array.isArray(entry.data) && !Array.isArray(entry.values),
+    );
+    if (usesPoints) {
+      const first = rawSeries.find(
+        (entry) => Predicate.isObject(entry) && Array.isArray(entry.data),
+      );
+      if (labels === undefined && Predicate.isObject(first) && Array.isArray(first.data)) {
+        labels = first.data.map((point) =>
+          Predicate.isObject(point) && point.x !== undefined ? String(point.x) : "",
+        );
+      }
+      series = rawSeries.map((entry) => {
+        if (!Predicate.isObject(entry)) return entry;
+        if (Array.isArray(entry.values)) {
+          return defined({ ...entry, values: entry.values.map(numeric) });
+        }
+        if (Array.isArray(entry.data)) {
+          return defined({
+            name: entry.name,
+            values: entry.data.map((point) =>
+              Predicate.isObject(point) ? numeric(point.y) : point,
+            ),
+          });
+        }
+        return entry;
+      });
+    } else {
+      series = rawSeries.map((entry) =>
+        Predicate.isObject(entry) && Array.isArray(entry.values)
+          ? defined({ ...entry, values: entry.values.map(numeric) })
+          : entry,
+      );
+    }
+  }
+  return defined({
+    ...payload,
+    type,
+    labels: Array.isArray(labels)
+      ? labels.map((item) => (typeof item === "number" ? String(item) : item))
+      : labels,
+    series,
+    caption,
   });
 }
 
@@ -203,6 +260,8 @@ function normalizeShow(
   const card = input.card;
   if (!card) return { kind: "places", payload: { items: normalizeItems(input.places, true) } };
   if (
+    card.kind !== "chart" &&
+    card.kind !== "plot" &&
     card.kind !== "places" &&
     card.kind !== "product" &&
     card.kind !== "products" &&
@@ -210,6 +269,9 @@ function normalizeShow(
   )
     return card;
   const payload: Record<string, unknown> = Predicate.isObject(card.payload) ? card.payload : card;
+  if (card.kind === "chart" || card.kind === "plot") {
+    return { kind: card.kind, payload: normalizeChart(payload) };
+  }
   if (card.kind === "weather") {
     return {
       kind: card.kind,
@@ -237,6 +299,7 @@ function normalizeShow(
   };
 }
 
+const decodeChart = Schema.decodeUnknownEffect(Schema.toCodecJson(MatterBotChartPayload));
 const decodeShow = Schema.decodeUnknownEffect(Schema.toCodecJson(ShowCard));
 
 export const layer = Access.toLayer(MatterBotCardsToolkit, {
@@ -247,12 +310,27 @@ export const layer = Access.toLayer(MatterBotCardsToolkit, {
       "The card is in your chat. End your turn now; the user's answer arrives as a message starting [card].",
     ).pipe(Effect.map(({ result }) => result)),
   ),
-  matter_bot_render_plot: Access.actsAsCaller((payload) =>
-    post(
-      { kind: "chart", payload },
-      payload.title,
-      "Chart shown in chat. Summarize the takeaway without repeating the data.",
-    ).pipe(Effect.map(({ result }) => result)),
+  matter_bot_render_plot: Access.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { title, ...rawPayload } = input;
+      const payload = yield* decodeChart(rawPayload).pipe(
+        Effect.mapError(
+          () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- MCP failures only return safe guidance to the model.
+            new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message:
+                "Check the chart payload: each series needs one finite number per label, and pie/donut charts need one nonnegative series with a positive total.",
+            }),
+        ),
+      );
+      const { result } = yield* post(
+        { kind: "chart", payload },
+        title,
+        "Chart shown in chat. Summarize the takeaway without repeating the data.",
+      );
+      return result;
+    }),
   ),
   matter_bot_show: Access.actsAsCaller((input) =>
     Effect.gen(function* () {

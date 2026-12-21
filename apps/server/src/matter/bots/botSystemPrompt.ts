@@ -298,7 +298,7 @@ export function buildBotSystemPrompt(input: BotSystemPromptInput): string {
 
 // Adapted from Rakazo run-instructions.prompt.ts (Apache-2.0). Matter supplies
 // the original message separately, so only its handling belongs in turn context.
-export function draftMode(
+function draftMode(
   previous: string,
   text: string,
 ): "revision" | "composition" | "translation" | "possible-change" | undefined {

@@ -10,7 +10,7 @@ import "./beautiful-ui.css";
    (github.com/TurboKach/ai-native-react-components, MIT © 2026 Turbo). */
 
 /** A light sweep travelling across a text label. */
-export function Shimmer({ children }: { children: React.ReactNode }) {
+function Shimmer({ children }: { children: React.ReactNode }) {
   return (
     <span
       ref={observeVisibleAnimation}

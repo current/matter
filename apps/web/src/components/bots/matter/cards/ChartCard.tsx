@@ -70,6 +70,11 @@ function ChartCanvas({ payload }: { payload: MatterBotChartPayload }) {
       >
         {detail}
       </div>
+      {payload.xLabel || payload.yLabel ? (
+        <div className="mb-1 text-center text-xs text-muted-foreground">
+          {[payload.yLabel, payload.xLabel].filter(Boolean).join(" · ")}
+        </div>
+      ) : null}
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {legend.map(({ label, index }) => (
           <span key={index} className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">

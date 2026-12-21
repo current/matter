@@ -90,6 +90,11 @@ export function ChartCard({ card }: BotCardViewProps<"chart" | "plot">) {
           {detail}
         </MText>
       ) : null}
+      {card.payload.xLabel || card.payload.yLabel ? (
+        <MText variant="caption1" color="secondaryInk">
+          {[card.payload.yLabel, card.payload.xLabel].filter(Boolean).join(" · ")}
+        </MText>
+      ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         {legend.map(({ label, index }) => (
           <View key={index} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>

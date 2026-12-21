@@ -162,27 +162,38 @@ const request = (
   ...extra,
 });
 
-it.effect("persists chart series and rejects empty plots before posting", () =>
+it.effect("persists chart series and rejects invalid plots before posting", () =>
   Effect.gen(function* () {
     const cards = yield* Cards.MatterBotCardService;
-    const data = [
-      { x: "Jan", y: 4 },
-      { x: "Feb", y: 8 },
-    ];
-    for (const chartType of ["bar", "line", "area", "pie"] as const) {
-      const payload = { title: "Sales", chartType, series: [{ name: "Units", data }] };
+    const labels = ["Jan", "Feb"];
+    for (const type of ["bar", "line", "area", "scatter", "pie", "donut"] as const) {
+      const payload = {
+        type,
+        labels,
+        series: [{ name: "Units", values: [4, 8] }],
+        caption: "Monthly units",
+      };
       const content = { kind: "chart" as const, payload };
-      const card = yield* cards.create({ bot, threadId, content, title: payload.title });
+      const card = yield* cards.create({ bot, threadId, content, title: "Sales" });
       expect(yield* cards.get(botId, card.id)).toMatchObject(content);
-      for (const series of [[], [{ name: "Units", data: [] }]]) {
-        expect(() =>
-          decodeChart({
-            ...content,
-            payload: { ...payload, series },
-          }),
-        ).toThrow(/Supply at least one/);
-      }
+      expect(() => decodeChart({ ...content, payload: { ...payload, series: [] } })).toThrow();
+      expect(() =>
+        decodeChart({
+          ...content,
+          payload: { ...payload, series: [{ name: "Units", values: [4] }] },
+        }),
+      ).toThrow(/one value per label/);
     }
+    expect(() =>
+      decodeChart({
+        kind: "chart",
+        payload: {
+          type: "pie",
+          labels,
+          series: [{ name: "Units", values: [-1, 5] }],
+        },
+      }),
+    ).toThrow(/nonnegative/);
   }).pipe(Effect.provide(harness({}).layer)),
 );
 
@@ -1021,7 +1032,7 @@ it.effect(
               temperature: "35",
               summary: "Light snow",
               feels_like: "30",
-              humidity: 50,
+              humidity: "50%",
               wind: "4 mph",
             },
             forecast: [{ label: "Tue", condition: "snow", high: "36", low: "20" }],
@@ -1033,15 +1044,82 @@ it.effect(
           temp: 35,
           condition: "snow",
           feelsLike: 30,
-          summary: "Light snow · Humidity 50% · Wind 4 mph",
+          summary: "Light snow",
+          humidity: 50,
+          wind: "4 mph",
         },
         forecast: [{ high: 36, low: 20 }],
       });
+      const shownChart = yield* show({
+        card: {
+          kind: "plot",
+          payload: {
+            chartType: "line",
+            subtitle: "Quarterly",
+            series: [
+              {
+                name: "Revenue",
+                data: [
+                  { x: "Q1", y: 12 },
+                  { x: "Q2", y: 18 },
+                ],
+              },
+            ],
+          },
+        },
+      });
+      expect(shownChart).toMatchObject({
+        kind: "plot",
+        payload: {
+          type: "line",
+          caption: "Quarterly",
+          labels: ["Q1", "Q2"],
+          series: [{ name: "Revenue", values: [12, 18] }],
+        },
+      });
+      const renderedPlot = yield* tools
+        .handle("matter_bot_render_plot", {
+          title: "Sales",
+          type: "bar",
+          labels: ["Jan", "Feb"],
+          series: [{ name: "Units", values: [4, 8] }],
+          caption: "Unit volume",
+        })
+        .pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.map((parts) => parts.at(-1)?.result),
+          Effect.flatMap(Schema.decodeUnknownEffect(MatterBotCardPosted)),
+          Effect.flatMap(({ matterCard }) => cards.get(botId, matterCard.cardId)),
+        );
+      expect(renderedPlot).toMatchObject({
+        kind: "chart",
+        title: "Sales",
+        payload: {
+          type: "bar",
+          labels: ["Jan", "Feb"],
+          series: [{ name: "Units", values: [4, 8] }],
+          caption: "Unit volume",
+        },
+      });
+      const invalidPlot = yield* tools
+        .handle("matter_bot_render_plot", {
+          type: "pie",
+          labels: ["A", "B"],
+          series: [{ name: "Bad", values: [-1, 2] }],
+        })
+        .pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.map((parts) => parts.at(-1)?.result),
+        );
+      expect(invalidPlot).toMatchObject({ code: "invalid_request" });
       for (const card of [
         { kind: "weather", payload: weather },
         { kind: "weather", payload: { ...weather, current: { humidity: 30 } } },
         { kind: "places", payload: { items: [] } },
         { kind: "products", payload: { items: [] } },
+        { kind: "chart", payload: { type: "bar", labels: ["A"], series: [] } },
       ] as const) {
         expect(yield* call({ card })).toMatchObject({ code: "invalid_request" });
       }

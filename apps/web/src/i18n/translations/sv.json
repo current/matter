@@ -13476,7 +13476,6 @@
   "72c93eccca3a0af2": "Inga användningskällor har konfigurerats.",
   "72cc77d395f94972": "Anslut en server",
   "72cd46bcad05b934": "sedan",
-  "72cf60292e0bbd14": ["Läser ", ["domain"]],
   "72d4dd9bec240b93": [
     [
       "others",
@@ -23803,9 +23802,7 @@
   "029b34cfccc5572c": "Startar en inspelning",
   "dba286dd930aec9c": "Avslutar en inspelning",
   "b566d0e84990f243": "Använder webbläsaren",
-  "fa8c2a94e0f7e5f8": ["Söker på webben efter ", ["query"]],
   "8781de1fc56da606": ["Öppnar ", ["domain"]],
-  "c1997ea2db0695b9": "Läser en webbsida",
   "56aa7e2ed172ec17": "Förbereder ett meddelande",
   "e5e35865f3ecb44c": "Söker i en ansluten app",
   "5e1b899a04d1933f": "Läser från en ansluten app",

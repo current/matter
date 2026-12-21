@@ -13577,7 +13577,6 @@
   "72c93eccca3a0af2": "Keine Nutzungsquellen konfiguriert.",
   "72cc77d395f94972": "Server verbinden",
   "72cd46bcad05b934": "her",
-  "72cf60292e0bbd14": ["Lese ", ["domain"]],
   "72d4dd9bec240b93": [
     [
       "others",
@@ -24023,9 +24022,7 @@
   "029b34cfccc5572c": "Aufnahme starten",
   "dba286dd930aec9c": "Aufnahme abschließen",
   "b566d0e84990f243": "Browser verwenden",
-  "fa8c2a94e0f7e5f8": ["Im Web nach ", ["query"], " suchen"],
   "8781de1fc56da606": [["domain"], " öffnen"],
-  "c1997ea2db0695b9": "Webseite lesen",
   "56aa7e2ed172ec17": "Nachricht vorbereiten",
   "e5e35865f3ecb44c": "Verbundene App durchsuchen",
   "5e1b899a04d1933f": "Aus verbundener App lesen",
