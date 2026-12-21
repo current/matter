@@ -43,7 +43,7 @@ export const layer = Access.toLayer(MatterBotMacAppsToolkit, {
   matter_bot_mac_mail_search: Access.readsAsCaller((input) => invoke("mailSearch", input)),
   matter_bot_mac_mail_read: Access.readsAsCaller((input) => invoke("mailRead", input)),
   matter_bot_mac_mail_draft: Access.actsAsCaller((input, run) => invoke("mailDraft", input, run)),
-  matter_bot_mac_calendar_list: Access.readsAsCaller((input) => invoke("calendarList", input)),
+  matter_bot_mac_calendar_list: Access.readsAsCaller(() => invoke("calendarList", {})),
   matter_bot_mac_calendar_events: Access.readsAsCaller((input) => invoke("calendarEvents", input)),
   matter_bot_mac_calendar_create: Access.actsAsCaller((input, run) =>
     invoke("calendarCreate", input, run),

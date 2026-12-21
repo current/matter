@@ -42,7 +42,7 @@ export const MatterBotMacAppsToolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make(names.calendarList, {
     ...shared,
-    ...operations.calendarList,
+    success: operations.calendarList.success,
     description: `List Apple Calendar IDs, names and write permissions on this Mac. ${untrusted}`,
   })
     .annotate(Tool.Readonly, true)

@@ -2,9 +2,14 @@ import * as NodeVM from "node:vm";
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { McpServer, Tool } from "effect/ai";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import { vi } from "vite-plus/test";
+import { layerInProcessMcpServer, toolkitRegistration } from "../../McpHttpServer.ts";
+import { MATTER_BOT_MAC_APP_TOOLS } from "./names.ts";
 import * as Bots from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
@@ -15,7 +20,48 @@ import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import { makeMcpTestBaseLayer } from "../../../../testkit/McpToolkitSupport.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
-import { layer, MacApps, MatterBotMacAppsToolkit } from "./index.ts";
+import { layer as macAppsHandlers, MacApps, MatterBotMacAppsToolkit } from "./index.ts";
+
+const liveThreads = Layer.effect(
+  Threads.ThreadManagementService,
+  Effect.map(Threads.ThreadManagementService, (real) =>
+    Threads.ThreadManagementService.of({
+      ...real,
+      getThreadShell: (id) => Effect.succeed(liveThreadShell(id)),
+    }),
+  ),
+);
+const services = Layer.mergeAll(Bots.layer, Store.layer, Addons.layer).pipe(
+  Layer.provideMerge([liveThreads, Sessions.layer]),
+  Layer.provide(Environment.layerIdentity),
+  Layer.provide(makeMcpTestBaseLayer({ name: "mac-apps" })),
+);
+
+it.effect("registers every Mac app tool with an object input schema on any host", () =>
+  Effect.gen(function* () {
+    const registered: string[] = [];
+    const server = layerInProcessMcpServer.pipe(
+      Layer.tap((context) =>
+        Effect.sync(() => {
+          const mcp = Context.get(context, McpServer.McpServer);
+          vi.spyOn(mcp, "addTool").mockImplementation(({ tool }) => {
+            registered.push(tool.name);
+            return Effect.void;
+          });
+        }),
+      ),
+    );
+    yield* Layer.build(
+      toolkitRegistration(MatterBotMacAppsToolkit, macAppsHandlers).pipe(
+        Layer.provide([server, MacApps.layer, services]),
+      ),
+    );
+    expect(registered.toSorted()).toEqual(MATTER_BOT_MAC_APP_TOOLS.toSorted());
+    for (const tool of Object.values(MatterBotMacAppsToolkit.tools)) {
+      expect(Tool.getJsonSchema(tool).type, tool.name).toBe("object");
+    }
+  }),
+);
 
 const hostile = '"); Application("Mail").send(draft); //\n` ${throwMe} \\ \u0000 🐝';
 const draft = { to: ["ada@example.test"], subject: "Review", text: hostile };
@@ -125,20 +171,6 @@ it.effect(
             : '{"error":"cancelled"}',
         );
       });
-      const liveThreads = Layer.effect(
-        Threads.ThreadManagementService,
-        Effect.map(Threads.ThreadManagementService, (real) =>
-          Threads.ThreadManagementService.of({
-            ...real,
-            getThreadShell: (id) => Effect.succeed(liveThreadShell(id)),
-          }),
-        ),
-      );
-      const services = Layer.mergeAll(Bots.layer, Store.layer, Addons.layer).pipe(
-        Layer.provideMerge([liveThreads, Sessions.layer]),
-        Layer.provide(Environment.layerIdentity),
-        Layer.provide(makeMcpTestBaseLayer({ name: "mac-apps" })),
-      );
       const layers = Layer.mergeAll(
         services,
         Layer.succeed(
@@ -197,6 +229,10 @@ it.effect(
         );
         expect(requests[1]).toEqual({ operation: "mailDraft", input: draft, confirm: true });
         expect(result).toMatchObject({ code: "capability_denied" });
-      }).pipe(Effect.provide(Access.HandlersLayer.layer(layer).pipe(Layer.provideMerge(layers))));
+      }).pipe(
+        Effect.provide(
+          Access.HandlersLayer.layer(macAppsHandlers).pipe(Layer.provideMerge(layers)),
+        ),
+      );
     }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
 );
