@@ -2,6 +2,8 @@ import type { MatterBot, MatterBotChannelOrigin } from "@t3tools/contracts";
 import { botStateTools, type BotToolPolicy } from "@t3tools/provider-core/server/botPolicy";
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 
+import { MATTER_BOT_MAC_APP_TOOLS } from "../mcp/toolkits/matterBotMacApps/names.ts";
+
 type Profile = Pick<MatterBot, "grants" | "projectId">;
 
 const browserTools = [...T3_MCP_TOOL_NAMES].filter((name) => name.startsWith("preview_"));
@@ -97,6 +99,7 @@ export function resolveBotProviderToolPolicy(
   bot: Profile | null,
   mode: "discussion" | "created" | "daily" | "normal" | MatterBotChannelOrigin,
   connectors: readonly string[] = [],
+  platform?: NodeJS.Platform,
 ): BotToolPolicy {
   if (!bot) return { nativeCodingTools: false, matterTools: [] };
   if (typeof mode === "object") {
@@ -118,6 +121,7 @@ export function resolveBotProviderToolPolicy(
       ...new Set([
         ...discussionTools(bot),
         ...botStateTools,
+        ...(platform === "darwin" ? MATTER_BOT_MAC_APP_TOOLS : []),
         ...connectors,
         "matter_bot_web_search",
         "matter_bot_web_fetch",

@@ -1,3 +1,4 @@
+import { MATTER_BOT_MAC_APP_TOOLS } from "../../mcp/toolkits/matterBotMacApps/names.ts";
 import { botToolDisposition } from "@t3tools/provider-core/server/botPolicy";
 import { resolveBotProviderToolPolicy } from "../../orchestration-v2/BotProviderToolPolicy.ts";
 import { ProjectId } from "@t3tools/contracts";
@@ -39,6 +40,17 @@ const baseBot: BotPromptProfile = {
 };
 
 describe("botSystemPrompt", () => {
+  it("offers Apple apps only to private bots on a Mac", () => {
+    const mac = resolveBotProviderToolPolicy(baseBot, "normal", [], "darwin");
+    const linux = resolveBotProviderToolPolicy(baseBot, "normal", [], "linux");
+    const room = resolveBotProviderToolPolicy(baseBot, "discussion", [], "darwin");
+    for (const tool of MATTER_BOT_MAC_APP_TOOLS) {
+      expect(botToolDisposition({ sessionProfile: "bot", botToolPolicy: mac }, tool)).toBe("allow");
+      expect(linux.matterTools).not.toContain(tool);
+      expect(room.matterTools).not.toContain(tool);
+    }
+  });
+
   it("keeps native access exclusive to ordinary project turns", () => {
     const project = {
       ...baseBot,

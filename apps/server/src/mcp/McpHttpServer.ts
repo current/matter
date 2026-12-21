@@ -16,6 +16,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
@@ -121,6 +122,11 @@ import { BotComputer } from "../matter/bots/computer/BotComputer.ts";
 import { DesktopTool, DesktopToolkit, MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
 import * as GmailHandlers from "./toolkits/matterBotGmail/handlers.ts";
 import * as GmailTools from "./toolkits/matterBotGmail/tools.ts";
+import {
+  MacApps,
+  layer as macAppsHandlers,
+  MatterBotMacAppsToolkit,
+} from "./toolkits/matterBotMacApps/index.ts";
 import * as CalendarHandlers from "./toolkits/matterBotCalendar/handlers.ts";
 import * as CalendarTools from "./toolkits/matterBotCalendar/tools.ts";
 import * as MatterBotEmailHandlers from "./toolkits/matterBotEmail/handlers.ts";
@@ -1930,7 +1936,8 @@ const isBotOnlyTool = (name: string) =>
   name.startsWith("matter_bot_artifact_") ||
   Object.hasOwn(MatterBotCardsToolkit.tools, name) ||
   Object.hasOwn(GmailTools.toolkit.tools, name) ||
-  Object.hasOwn(CalendarTools.toolkit.tools, name);
+  Object.hasOwn(CalendarTools.toolkit.tools, name) ||
+  Object.hasOwn(MatterBotMacAppsToolkit.tools, name);
 
 const layerToolExposure = Layer.effect(
   McpToolExposure.McpToolExposure,
@@ -2408,6 +2415,22 @@ export const layer = layerMcpTransport(
           }),
         ).layer,
       ),
+    ),
+    Layer.unwrap(
+      Effect.gen(function* () {
+        if ((yield* HostProcess.Platform) !== "darwin") return Layer.empty;
+        return toolkitRegistration(MatterBotMacAppsToolkit, macAppsHandlers).pipe(
+          Layer.provide(MacApps.layer),
+          Layer.provide(
+            McpServer.visibility(
+              Effect.gen(function* () {
+                const visible = GmailHandlers.visible(yield* MatterBotService);
+                return ({ method }) => (method === "tools/list" ? visible : Effect.succeed(true));
+              }),
+            ).layer,
+          ),
+        );
+      }),
     ),
     layerGrokBotToolkit.pipe(Layer.provide(BotsPlatformService.layerWithConfig)),
     // Bot Email tools: listed only while matter-bots and matter-email are both on.

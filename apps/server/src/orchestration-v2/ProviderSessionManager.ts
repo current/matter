@@ -758,13 +758,14 @@ export const layerWithOptions = (
           const mode =
             outsideChannel(botRun?.channelOrigin) ??
             (discussion ? "discussion" : daily ? "daily" : "normal");
+          const platform = yield* HostProcess.Platform;
           const botAccess = (
             browser: boolean,
             device: boolean,
             connectors: readonly string[] = [],
           ) => {
             const policy = botScoped
-              ? resolveBotProviderToolPolicy(bot, mode, connectors)
+              ? resolveBotProviderToolPolicy(bot, mode, connectors, platform)
               : undefined;
             const botToolPolicy = policy && {
               ...policy,
