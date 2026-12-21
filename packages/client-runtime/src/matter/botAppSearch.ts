@@ -1,14 +1,176 @@
 import * as Schema from "effect/Schema";
 import { parseGoogleCallbackInput } from "@t3tools/shared/matterBotConnections";
 import {
+  MATTER_BOT_MCP_PRESETS,
   MatterBotPresetResult,
   parseGoogleBotConnection,
+  searchMatterBotMcpPresets,
   type MatterBotConnection,
   type MatterBotMcpPreset,
   type MatterBotPresetInstall,
   type MatterBotConnectionServer,
   type MatterBotConnectionTool,
 } from "@t3tools/contracts";
+
+export const INTEGRATION_GALLERY_CATEGORIES = [
+  "all",
+  "productivity",
+  "communication",
+  "developer",
+  "design",
+  "data",
+  "docs",
+] as const;
+export type IntegrationGalleryCategory = (typeof INTEGRATION_GALLERY_CATEGORIES)[number];
+export type IntegrationSectionCategory = Exclude<IntegrationGalleryCategory, "all">;
+
+const INTEGRATION_SECTION_CATEGORIES: readonly IntegrationSectionCategory[] = [
+  "productivity",
+  "communication",
+  "developer",
+  "design",
+  "data",
+  "docs",
+];
+
+const CORE_INTEGRATION_IDS = [
+  "gmail",
+  "google-calendar",
+  "slack",
+  "notion",
+  "github",
+  "linear",
+] as const;
+
+const RECOMMENDED_INTEGRATION_IDS = [
+  "stripe",
+  "figma",
+  "sentry",
+  "supabase",
+  "vercel",
+  "cloudflare-workers",
+  "cal",
+  "posthog",
+] as const;
+
+const COMMUNICATION_PRESET_IDS: ReadonlySet<string> = new Set([
+  "gmail",
+  "slack",
+  "google-chat",
+  "whatsapp-business",
+  "intercom",
+  "resend",
+  "mailchimp",
+  "klaviyo",
+  "inbox-zero",
+  "gong",
+  "otter",
+  "fireflies",
+]);
+
+const PRESETS_BY_ID = new Map(MATTER_BOT_MCP_PRESETS.map((preset) => [preset.id, preset] as const));
+
+export function integrationPresetGoogleService(presetId: string): "gmail" | "calendar" | null {
+  if (presetId === "gmail") return "gmail";
+  if (presetId === "google-calendar") return "calendar";
+  return null;
+}
+
+export interface ConnectedGoogleAccount {
+  readonly server: string;
+  readonly email: string;
+  readonly readWrite: boolean;
+  readonly listError: string | null;
+}
+
+export function botGoogleServiceAccounts(
+  service: "gmail" | "calendar",
+  connections: readonly MatterBotConnection[],
+): readonly ConnectedGoogleAccount[] {
+  const accounts: ConnectedGoogleAccount[] = [];
+  for (const connection of connections) {
+    const parsed = parseGoogleBotConnection(connection.server);
+    if (parsed?.service !== service) continue;
+    accounts.push({
+      server: connection.server,
+      email: parsed.email,
+      readWrite: connection.tools.some((tool) => tool.readOnly === false),
+      listError: connection.listError,
+    });
+  }
+  return accounts;
+}
+
+export interface BotIntegrationStatus {
+  readonly connected: boolean;
+  readonly count: number;
+  readonly accounts: readonly ConnectedGoogleAccount[];
+}
+
+export function botIntegrationStatus(
+  preset: MatterBotMcpPreset,
+  connections: readonly MatterBotConnection[],
+): BotIntegrationStatus {
+  const service = integrationPresetGoogleService(preset.id);
+  if (service) {
+    const accounts = botGoogleServiceAccounts(service, connections);
+    const activeAccounts = accounts.filter((account) => account.listError === null);
+    if (activeAccounts.length > 0) {
+      return { connected: true, count: activeAccounts.length, accounts };
+    }
+    const mcpConnected = botPresetConnected(preset, connections);
+    return { connected: mcpConnected, count: mcpConnected ? 1 : 0, accounts };
+  }
+  const connected = botPresetConnected(preset, connections);
+  return { connected, count: connected ? 1 : 0, accounts: [] };
+}
+
+export function filterIntegrationPresets(
+  query: string,
+  category: IntegrationGalleryCategory,
+): readonly MatterBotMcpPreset[] {
+  if (category === "all") return searchMatterBotMcpPresets(query);
+  if (category === "communication") {
+    return searchMatterBotMcpPresets(query).filter((preset) =>
+      COMMUNICATION_PRESET_IDS.has(preset.id),
+    );
+  }
+  return searchMatterBotMcpPresets(query, category);
+}
+
+export interface IntegrationCategorySection {
+  readonly category: IntegrationSectionCategory;
+  readonly presets: readonly MatterBotMcpPreset[];
+  readonly total: number;
+}
+
+export interface IntegrationGalleryOverview {
+  readonly core: readonly MatterBotMcpPreset[];
+  readonly recommended: readonly MatterBotMcpPreset[];
+  readonly sections: readonly IntegrationCategorySection[];
+}
+
+export function buildIntegrationGalleryOverview(limitPerCategory = 6): IntegrationGalleryOverview {
+  const core = CORE_INTEGRATION_IDS.map((id) => PRESETS_BY_ID.get(id)).filter(
+    (preset): preset is MatterBotMcpPreset => preset !== undefined,
+  );
+  const recommended = RECOMMENDED_INTEGRATION_IDS.map((id) => PRESETS_BY_ID.get(id)).filter(
+    (preset): preset is MatterBotMcpPreset => preset !== undefined,
+  );
+  const highlighted = new Set([...core, ...recommended].map((preset) => preset.id));
+  const sections: IntegrationCategorySection[] = [];
+  for (const category of INTEGRATION_SECTION_CATEGORIES) {
+    const allInCategory = filterIntegrationPresets("", category);
+    const remaining = allInCategory.filter((preset) => !highlighted.has(preset.id));
+    if (remaining.length === 0) continue;
+    sections.push({
+      category,
+      presets: remaining.slice(0, limitPerCategory),
+      total: allInCategory.length,
+    });
+  }
+  return { core, recommended, sections };
+}
 
 type SearchTool = Pick<MatterBotConnectionTool, "name" | "title">;
 export type BotAppMatch =

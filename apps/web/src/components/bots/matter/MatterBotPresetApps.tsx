@@ -136,7 +136,16 @@ export function usePresetConnect(
     ) : step?.kind === "connected" ? (
       <span role="status" className="text-xs">{gt`Connected`}</span>
     ) : null;
-  return { connect, pending, panel, error };
+  return {
+    connect,
+    pending,
+    panel,
+    error,
+    activePreset: active?.preset ?? null,
+    activeStep: active?.step ?? null,
+    cancel,
+    clearError: () => setError(null),
+  };
 }
 
 export function PresetApps({

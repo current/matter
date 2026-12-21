@@ -23,6 +23,8 @@ export interface MatterBotChatPresentation {
   readonly showAllSteps: boolean;
   /** The page's Talk, which the composer's call circle starts and ends. */
   readonly talk: MatterBotTalk | null;
+  /** Opens the bot's unified Integrations modal from the chat composer menu. */
+  readonly onOpenIntegrations?: (() => void) | null;
 }
 
 /**

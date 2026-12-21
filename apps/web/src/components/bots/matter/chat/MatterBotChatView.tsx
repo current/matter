@@ -23,6 +23,7 @@ export function MatterBotChatView({
   bot,
   activity,
   talk,
+  onOpenIntegrations = null,
   liveComputer = null,
   children,
 }: {
@@ -31,6 +32,8 @@ export function MatterBotChatView({
   activity: MatterBotActivity;
   /** The page's Talk: the composer's empty primary circle calls the bot with it. */
   talk: MatterBotTalk | null;
+  /** Opens the bot's unified Integrations modal from the composer menu. */
+  onOpenIntegrations?: (() => void) | null;
   /** Shown under the typing row while a run uses the bot's computer (its live thumbnail). */
   liveComputer?: ReactNode;
   /** Strips shown above the transcript (computer link, assignments). */
@@ -62,7 +65,15 @@ export function MatterBotChatView({
         </div>
       ) : null}
       <MatterBotChatPresentationCtx
-        value={{ bot, activity, openSteps, toggleSteps, showAllSteps: false, talk }}
+        value={{
+          bot,
+          activity,
+          openSteps,
+          toggleSteps,
+          showAllSteps: false,
+          talk,
+          onOpenIntegrations,
+        }}
       >
         <MatterBotLiveComputerCtx value={liveComputer}>
           <BackgroundThreadContext value>

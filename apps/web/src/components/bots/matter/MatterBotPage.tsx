@@ -69,6 +69,7 @@ import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { continueBotFirstDraft } from "./matterNewBot";
 import { MatterBotCalls } from "./MatterBotCalls";
 import { MatterBotFleetHealth } from "./MatterBotFleetHealth";
+import { MatterBotIntegrationsDialog } from "./MatterBotIntegrationsDialog";
 import { MatterBotMemory } from "./MatterBotMemory";
 import { MatterBotKnowledge } from "./stage/MatterBotKnowledge";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
@@ -162,6 +163,7 @@ export function MatterBotPage({
   const [libraryView, setLibraryView] = useState<BotLibraryView>("artifacts");
   const [artifactPanel, setArtifactPanel] = useState<BotArtifactPanel>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const readDenied = useEnvironmentScopeDenied(hostId, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
@@ -400,6 +402,7 @@ export function MatterBotPage({
     activeSection: section,
     onSegment: openStage,
     onSection: setTab,
+    onOpenIntegrations: ready && host ? () => setIntegrationsOpen(true) : null,
     onExportChat: canExportChat ? () => setExportOpen(true) : null,
     onOpenThread: threadRef && shellLive ? () => openThreadPage(threadRef) : null,
   };
@@ -540,6 +543,7 @@ export function MatterBotPage({
       bot={ready.bot}
       activity={activity}
       talk={talk}
+      onOpenIntegrations={host ? () => setIntegrationsOpen(true) : null}
       liveComputer={
         computerReachable && !computerShowing && !talk?.active && !signInSite ? (
           <MatterBotRunComputerThumbnail
@@ -722,6 +726,17 @@ export function MatterBotPage({
           thread={threadRef}
           projectId={mainShell.projectId}
           title={chats.shell?.title || name}
+        />
+      ) : null}
+      {ready && host ? (
+        <MatterBotIntegrationsDialog
+          open={integrationsOpen}
+          onOpenChange={setIntegrationsOpen}
+          config={ready.config}
+          bot={ready.bot}
+          host={host}
+          topic={topic}
+          onOpenSettings={() => setTab("settings")}
         />
       ) : null}
     </>

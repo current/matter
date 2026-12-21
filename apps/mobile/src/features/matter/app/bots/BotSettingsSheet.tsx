@@ -233,6 +233,18 @@ function BotSettingsForm(props: {
           onPress={() => navigation.push("BotPermissions", { environmentId, botId: bot.id })}
         />
         <MRow
+          title={gt`Integrations`}
+          subtitle={gt`Gmail, Calendar, Slack, Notion & more`}
+          icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
+          onPress={() =>
+            navigation.push("BotConnections", {
+              environmentId,
+              botId: bot.id,
+              initialView: "integrations",
+            })
+          }
+        />
+        <MRow
           title={gt`Connections`}
           icon={{ name: "link", tile: MatterColors.blue }}
           onPress={() => navigation.push("BotConnections", { environmentId, botId: bot.id })}

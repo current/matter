@@ -24,6 +24,7 @@ import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import {
+  BlocksIcon,
   CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -76,6 +77,7 @@ import {
   type ConnectionIntent,
 } from "./matterBotConnectionNavigation";
 import { ConnectionPicker, GoogleConnections, HostToolsLink } from "./MatterBotConnectionSetup";
+import { MatterBotIntegrationsDialog } from "./MatterBotIntegrationsDialog";
 import {
   connectionAccess,
   excludedOnWholeServer,
@@ -216,6 +218,7 @@ export function HostConnections({
   const [picker, setPicker] = useState<ConnectionIntent | null>(() =>
     canEdit && bot.enabled ? (intent ?? (review && !review.server ? { kind: "mcp" } : null)) : null,
   );
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [healthStatus, setHealthStatus] = useState<
     ReadonlyMap<string, { connection: MatterBotConnection; ready: boolean }>
   >(new Map());
@@ -538,10 +541,33 @@ export function HostConnections({
     />
   );
 
+  const browseButton = (
+    <Button
+      type="button"
+      size="xs"
+      variant="default"
+      data-mbc-browse=""
+      disabled={!writable}
+      onClick={() => setIntegrationsOpen(true)}
+    >
+      <BlocksIcon />
+      {gt`Browse integrations…`}
+    </Button>
+  );
+
   const section = (
     <SettingsSection
       title={gt`Connections`}
-      headerAction={empty || !canEdit ? undefined : addButtonFor(gt`Add`, "outline")}
+      headerAction={
+        !canEdit ? undefined : empty ? (
+          browseButton
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {browseButton}
+            {addButtonFor(gt`Add`, "outline")}
+          </div>
+        )
+      }
       description={
         !canEdit
           ? gt`You can view connections on ${{ host: host.label }} but can't change them.`
@@ -605,7 +631,10 @@ export function HostConnections({
               {gt`No MCP servers, Google accounts, or HTTP API connectors on ${{ host: host.label }} are attached to ${{ name }}.`}
             </p>
             {canEdit ? (
-              <div className="mt-2.5">{addButtonFor(gt`Add connection`, "default")}</div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                {browseButton}
+                {addButtonFor(gt`Add connection`, "outline")}
+              </div>
             ) : null}
           </div>
         </div>
@@ -699,6 +728,16 @@ export function HostConnections({
       }}
     >
       {section}
+      <MatterBotIntegrationsDialog
+        open={integrationsOpen}
+        onOpenChange={setIntegrationsOpen}
+        config={config}
+        bot={bot}
+        host={host}
+        topic={topic}
+        canEdit={canEdit}
+        onChanged={() => setReloads((count) => count + 1)}
+      />
       {children}
     </GoogleConnections>
   );

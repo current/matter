@@ -1,5 +1,5 @@
 import { msg, T, useGT } from "gt-react";
-import { FileIcon, FolderIcon, KeyRoundIcon } from "lucide-react";
+import { BlocksIcon, FileIcon, FolderIcon, KeyRoundIcon } from "lucide-react";
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import {
   type CSSProperties,
@@ -34,7 +34,8 @@ export function MatterComposerAttachButton({
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  if (onPickFolder === undefined && onAddSecret === undefined) {
+  const onOpenIntegrations = use(MatterBotChatPresentationCtx)?.onOpenIntegrations ?? null;
+  if (onPickFolder === undefined && onAddSecret === undefined && onOpenIntegrations === null) {
     return (
       <Tooltip>
         <TooltipTrigger
@@ -59,11 +60,13 @@ export function MatterComposerAttachButton({
     );
   }
   const label =
-    onAddSecret === undefined
-      ? gt`Attach files or a folder`
-      : onPickFolder === undefined
-        ? gt`Attach files or a secret`
-        : gt`Attach`;
+    onOpenIntegrations !== null
+      ? gt`Attach or connect apps`
+      : onAddSecret === undefined
+        ? gt`Attach files or a folder`
+        : onPickFolder === undefined
+          ? gt`Attach files or a secret`
+          : gt`Attach`;
   return (
     <Menu>
       <Tooltip>
@@ -103,6 +106,12 @@ export function MatterComposerAttachButton({
             <T context="attach menu item, opens a dialog to add an API key or password to the message">
               Secret…
             </T>
+          </MenuItem>
+        ) : null}
+        {onOpenIntegrations ? (
+          <MenuItem onClick={onOpenIntegrations}>
+            <BlocksIcon />
+            <T context="attach menu item, opens bot integrations dialog">Connect apps…</T>
           </MenuItem>
         ) : null}
       </MenuPopup>

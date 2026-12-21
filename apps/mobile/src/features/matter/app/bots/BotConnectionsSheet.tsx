@@ -124,6 +124,7 @@ export function BotConnectionsSheet() {
       operate={operate && settings}
       settings={settings}
       initialServer={params.server}
+      initialView={params.initialView}
     />
   );
 }
@@ -133,11 +134,13 @@ function ConnectionStack({
   operate,
   settings,
   initialServer,
+  initialView,
 }: {
   readonly entry: MachineBot;
   readonly operate: boolean;
   readonly settings: boolean;
   readonly initialServer?: string | undefined;
+  readonly initialView?: "integrations" | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -173,7 +176,9 @@ function ConnectionStack({
   const unavailable = <BotConnectionsStatus {...mcp} header={gt`Connections`} />;
   return (
     <ShellBarItemsContext value={null}>
-      <Stack.Navigator>
+      <Stack.Navigator
+        initialRouteName={initialView === "integrations" ? "PresetApps" : "Connections"}
+      >
         <Stack.Screen
           name="Connections"
           options={{
@@ -242,16 +247,15 @@ function ConnectionStack({
                         : undefined
                   }
                 >
-                  {manage && state.presetInstall ? (
-                    <MRow
-                      title={gt`1-Click Apps`}
-                      icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
-                      onPress={() => {
-                        Keyboard.dismiss();
-                        stack.push("PresetApps");
-                      }}
-                    />
-                  ) : null}
+                  <MRow
+                    title={gt`Integrations`}
+                    subtitle={gt`Gmail, Calendar, Slack, Notion & 80+ apps`}
+                    icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      stack.push("PresetApps");
+                    }}
+                  />
                   <MRow
                     title={gt`Connect Google`}
                     subtitle={
@@ -383,18 +387,47 @@ function ConnectionStack({
             </MGroupedScreen>
           )}
         </Stack.Screen>
-        <Stack.Screen name="PresetApps" options={pageOptions(gt`1-Click Apps`)}>
+        <Stack.Screen
+          name="PresetApps"
+          options={{
+            ...pageOptions(gt`Integrations`),
+            unstable_headerRightItems: () =>
+              initialView === "integrations"
+                ? [
+                    {
+                      type: "button",
+                      label: gt`Done`,
+                      variant: "done",
+                      onPress: () => navigation.goBack(),
+                    },
+                  ]
+                : [],
+          }}
+        >
           {({ route, navigation: stack }) => (
-            <MGroupedScreen keyboard>
-              {state && operate && manage && bot.enabled ? (
+            <MGroupedScreen
+              keyboard
+              refreshControl={<RefreshControl refreshing={mcp.refreshing} onRefresh={mcp.reload} />}
+            >
+              {state && operate && bot.enabled ? (
                 <BotPresetApps
                   initialQuery={route.params?.query ?? ""}
                   owner={owner}
                   connections={state.connections}
                   disabled={mcp.busy}
+                  googleConfigured={state.googleConfigured === true}
+                  presetsEnabled={manage && state.presetInstall === true}
+                  onConnectGoogle={(service) => {
+                    Keyboard.dismiss();
+                    stack.push("GoogleSetup", { service });
+                  }}
+                  onOpenCustom={() => {
+                    Keyboard.dismiss();
+                    stack.push("ApiSetup");
+                  }}
                   onConnected={() => {
                     mcp.reload();
-                    stack.goBack();
+                    if (stack.canGoBack()) stack.goBack();
                   }}
                 />
               ) : (

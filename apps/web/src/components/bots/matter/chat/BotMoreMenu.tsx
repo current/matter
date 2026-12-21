@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import {
   ActivityIcon,
+  BlocksIcon,
   BrainIcon,
   CalendarClockIcon,
   CheckIcon,
@@ -86,6 +87,8 @@ export interface BotOptionsMenuProps {
   readonly activeSection?: BotPageSection | null;
   readonly onSegment: (segment: BotStageSegment) => void;
   readonly onSection: (section: BotPageSection) => void;
+  /** Opens the unified Integrations modal over the bot chat. */
+  readonly onOpenIntegrations?: (() => void) | null;
   /** Exports the bot's chat transcript as Markdown. */
   readonly onExportChat?: (() => void) | null;
   /** Opens the bot's chat as a full coding thread. */
@@ -101,6 +104,7 @@ export function BotOptionsMenuPopup({
   activeSection = null,
   onSegment,
   onSection,
+  onOpenIntegrations = null,
   onExportChat = null,
   onOpenThread,
   align = "end",
@@ -134,6 +138,13 @@ export function BotOptionsMenuPopup({
       </MenuItem>
     );
   };
+  const integrationsItem = onOpenIntegrations ? (
+    <MenuItem key="integrations" onClick={onOpenIntegrations}>
+      <BlocksIcon />
+      {gt({ context: "bot options menu item, opens app integrations modal" })`Integrations`}
+    </MenuItem>
+  ) : null;
+  const hasSettings = sections.includes("settings");
   return (
     <MenuPopup align={align} data-matter-bot-more="">
       <MenuGroup>
@@ -142,8 +153,11 @@ export function BotOptionsMenuPopup({
           {meta ? <span className="block truncate font-normal">{meta}</span> : null}
         </MenuGroupLabel>
       </MenuGroup>
-      {sections.length > 0 ? <MenuSeparator /> : null}
-      {sections.map(item)}
+      {sections.length > 0 || integrationsItem ? <MenuSeparator /> : null}
+      {sections.map((section) =>
+        section === "settings" ? [item(section), integrationsItem] : item(section),
+      )}
+      {!hasSettings ? integrationsItem : null}
       {segments.length > 0 ? <MenuSeparator /> : null}
       {segments.map((segment) => {
         const Icon = SEGMENT_ICONS[segment];

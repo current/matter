@@ -1,24 +1,27 @@
 import {
-  botPresetConnected,
+  botIntegrationStatus,
+  buildIntegrationGalleryOverview,
   connectBotPreset,
+  filterIntegrationPresets,
+  INTEGRATION_GALLERY_CATEGORIES,
+  integrationPresetGoogleService,
   type BotPresetStep,
+  type IntegrationGalleryCategory,
 } from "@t3tools/client-runtime/matter/bot-app-search";
-import {
-  MATTER_BOT_MCP_CATEGORIES,
-  searchMatterBotMcpPresets,
-  type MatterBotConnection,
-  type MatterBotMcpCategory,
-  type MatterBotMcpPreset,
-} from "@t3tools/contracts";
+import type { MatterBotConnection, MatterBotMcpPreset } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Keyboard, Linking } from "react-native";
+import { Keyboard, Linking, Pressable, ScrollView, StyleSheet } from "react-native";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { botConnections, type ConnectionOwner } from "../api/matterBotConnections";
-import { MMenuRow, MTextFieldRow } from "../settings/kit/MSettingsRows";
+import { MTextFieldRow } from "../settings/kit/MSettingsRows";
 import { MButton } from "../ui/MButton";
 import { MRow, MSection } from "../ui/MList";
+import { MText } from "../ui/MText";
+import { MatterColors } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
+
+const OVERVIEW = buildIntegrationGalleryOverview(6);
 
 export function useBotPresetConnect(owner: ConnectionOwner, onConnected?: () => void) {
   const gt = useGT();
@@ -110,29 +113,113 @@ export function BotPresetApps({
   owner,
   connections,
   disabled,
+  googleConfigured = true,
+  presetsEnabled = true,
+  onConnectGoogle,
+  onOpenCustom,
   onConnected,
 }: {
   initialQuery: string;
   owner: ConnectionOwner;
   connections: readonly MatterBotConnection[];
   disabled: boolean;
+  googleConfigured?: boolean;
+  presetsEnabled?: boolean;
+  onConnectGoogle?: (service: "gmail" | "calendar") => void;
+  onOpenCustom?: () => void;
   onConnected: () => void;
 }) {
   const gt = useGT();
   const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState<MatterBotMcpCategory | "all">("all");
+  const [category, setCategory] = useState<IntegrationGalleryCategory>("all");
   const { connect, pending, panel } = useBotPresetConnect(owner, onConnected);
-  const results = searchMatterBotMcpPresets(query, category === "all" ? undefined : category);
-  const labels = {
-    all: gt`All Apps`,
-    featured: gt`Featured`,
-    productivity: gt`Productivity`,
-    developer: gt`Developer`,
-    design: gt`Design`,
-    data: gt`Data`,
-    docs: gt`Documentation`,
+
+  const labels: Record<IntegrationGalleryCategory, string> = {
+    all: gt({ context: "integrations gallery category filter" })`All`,
+    productivity: gt({ context: "integrations gallery category filter" })`Productivity`,
+    communication: gt({ context: "integrations gallery category filter" })`Communication`,
+    developer: gt({ context: "integrations gallery category filter" })`Developer`,
+    design: gt({ context: "integrations gallery category filter" })`Design`,
+    data: gt({ context: "integrations gallery category filter" })`Data`,
+    docs: gt({ context: "integrations gallery category filter" })`Documentation`,
   };
+
   if (panel) return <MSection>{panel}</MSection>;
+
+  const handlePress = (preset: MatterBotMcpPreset) => {
+    const googleService = integrationPresetGoogleService(preset.id);
+    if (googleService && onConnectGoogle) {
+      if (!googleConfigured) {
+        Dialog.alert(
+          preset.name,
+          gt`Add Google OAuth credentials on this host to enable one-click sign-in.`,
+        );
+        return;
+      }
+      onConnectGoogle(googleService);
+      return;
+    }
+    if (!presetsEnabled) {
+      Dialog.alert(
+        preset.name,
+        gt`1-click app installs aren’t enabled on this host. Add a custom server instead.`,
+      );
+      return;
+    }
+    void connect(preset);
+  };
+
+  const renderPresetRow = (preset: MatterBotMcpPreset) => {
+    const status = botIntegrationStatus(preset, connections);
+    const activeAccounts = status.accounts.filter((account) => account.listError === null);
+    const subtitle =
+      activeAccounts.length === 1
+        ? activeAccounts[0]!.email
+        : activeAccounts.length > 1
+          ? gt`${{ email: activeAccounts[0]!.email }} + ${{ count: activeAccounts.length - 1 }} more`
+          : preset.description;
+    const googleService = integrationPresetGoogleService(preset.id);
+    return (
+      <MRow
+        key={preset.id}
+        title={preset.name}
+        subtitle={subtitle}
+        subtitleLines={2}
+        value={
+          status.connected
+            ? status.count > 1
+              ? gt`Connected · ${{ count: status.count }}`
+              : gt`Connected`
+            : null
+        }
+        onPress={
+          status.connected && googleService && onConnectGoogle
+            ? () => onConnectGoogle(googleService)
+            : undefined
+        }
+        accessory={
+          status.connected ? (
+            "check"
+          ) : (
+            <MButton
+              size="small"
+              variant="tinted"
+              title={gt({ context: "button to add an integration app" })`Add`}
+              accessibilityLabel={gt`Add ${{ name: preset.name }}`}
+              loading={pending === preset.id}
+              disabled={disabled || !!pending}
+              onPress={() => handlePress(preset)}
+            />
+          )
+        }
+      />
+    );
+  };
+
+  const trimmedQuery = query.trim();
+  const filtered =
+    trimmedQuery !== "" || category !== "all" ? filterIntegrationPresets(query, category) : null;
+
   return (
     <>
       <MSection footer={gt`Tools marked read-only run freely. Other tools ask first.`}>
@@ -143,49 +230,104 @@ export function BotPresetApps({
           placeholder={gt`Search Apps`}
           accessibilityLabel={gt`Search Apps`}
         />
-        <MMenuRow
-          title={gt`Category`}
-          selected={category}
-          onSelect={setCategory}
-          choices={[
-            { value: "all", label: labels.all },
-            ...MATTER_BOT_MCP_CATEGORIES.map((value) => ({ value, label: labels[value] })),
-          ]}
-        />
       </MSection>
-      <MSection>
-        {results.length ? (
-          results.map((preset) => {
-            const connected = botPresetConnected(preset, connections);
-            return (
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.pillBar}
+        keyboardShouldPersistTaps="handled"
+      >
+        {INTEGRATION_GALLERY_CATEGORIES.map((cat) => {
+          const active = category === cat;
+          return (
+            <Pressable
+              key={cat}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => setCategory(cat)}
+              style={({ pressed }) => [
+                styles.pill,
+                active ? styles.pillActive : styles.pillInactive,
+                pressed ? styles.pillPressed : null,
+              ]}
+            >
+              <MText
+                variant="footnote"
+                weight={active ? "600" : "500"}
+                style={active ? styles.pillTextActive : styles.pillTextInactive}
+              >
+                {labels[cat]}
+              </MText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {filtered !== null ? (
+        <MSection header={trimmedQuery ? gt`Results` : labels[category]}>
+          {filtered.length ? (
+            filtered.map(renderPresetRow)
+          ) : (
+            <>
+              <MRow title={gt`No Matching Apps`} />
+              {onOpenCustom ? (
+                <MRow
+                  action
+                  title={gt`Add Custom Server…`}
+                  accessory="none"
+                  onPress={onOpenCustom}
+                />
+              ) : null}
+            </>
+          )}
+        </MSection>
+      ) : (
+        <>
+          <MSection header={gt`Core Apps`}>{OVERVIEW.core.map(renderPresetRow)}</MSection>
+          <MSection header={gt`Recommended`}>{OVERVIEW.recommended.map(renderPresetRow)}</MSection>
+          {OVERVIEW.sections.map((section) => (
+            <MSection key={section.category} header={labels[section.category]}>
+              {section.presets.map(renderPresetRow)}
               <MRow
-                key={preset.id}
-                title={preset.name}
-                subtitle={preset.description}
-                subtitleLines={3}
-                value={connected ? gt`Connected` : null}
-                accessory={
-                  connected ? (
-                    "check"
-                  ) : (
-                    <MButton
-                      size="small"
-                      variant="tinted"
-                      title={gt`Connect`}
-                      accessibilityLabel={gt`Connect ${{ name: preset.name }}`}
-                      loading={pending === preset.id}
-                      disabled={disabled || !!pending}
-                      onPress={() => void connect(preset)}
-                    />
-                  )
-                }
+                action
+                title={gt`View All`}
+                accessory="disclosure"
+                onPress={() => setCategory(section.category)}
               />
-            );
-          })
-        ) : (
-          <MRow title={gt`No Matching Apps`} />
-        )}
-      </MSection>
+            </MSection>
+          ))}
+        </>
+      )}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  pillBar: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    gap: 8,
+    alignItems: "center",
+  },
+  pill: {
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  pillActive: {
+    backgroundColor: MatterColors.label,
+  },
+  pillInactive: {
+    backgroundColor: MatterColors.fill,
+  },
+  pillPressed: {
+    opacity: 0.78,
+  },
+  pillTextActive: {
+    color: MatterColors.background,
+  },
+  pillTextInactive: {
+    color: MatterColors.secondaryLabel,
+  },
+});

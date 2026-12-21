@@ -349,6 +349,13 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                   ]
                 : []),
               {
+                id: "bot-integrations",
+                title: gt`Integrations`,
+                icon: "square.grid.2x2",
+                onPress: () =>
+                  root.navigate("BotConnections", { ...botParams, initialView: "integrations" }),
+              },
+              {
                 id: "bot-settings",
                 title: gt`Bot Settings`,
                 icon: "gearshape",
