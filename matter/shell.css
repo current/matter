@@ -494,6 +494,11 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     overflow: hidden;
   }
 
+  /* Outrank html[data-theme-id] [data-chat-header] (0,2,1) in index.css so themed top bars stay
+     transparent over the outer shell frame instead of painting an opaque --toolbar-background. */
+  html[data-theme-id] [data-slot="sidebar-inset"] [data-chat-header],
+  html[data-theme-id] [data-slot="sidebar-inset"] [data-workspace-page-header],
+  html[data-theme-id] [data-slot="sidebar-inset"] [data-right-panel-tabbar],
   [data-slot="sidebar-inset"] [data-chat-header],
   [data-slot="sidebar-inset"] [data-workspace-page-header],
   [data-slot="sidebar-inset"] [data-right-panel-tabbar] {

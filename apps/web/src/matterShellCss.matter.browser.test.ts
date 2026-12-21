@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
+import "./index.css";
 import shellCss from "../../../matter/shell.css?inline";
 import { adaptShellColor, hexToRgb } from "../../../matter/shellTint";
 import { applyMatterShellAppearance, type MatterShellAppearance } from "./matterShellAppearance";
@@ -49,10 +50,11 @@ async function mountShell() {
       style.remove();
       root.classList.remove("dark");
       root.style.removeProperty("--sidebar");
+      root.style.removeProperty("--app-theme-toolbar");
       root.style.removeProperty("--matter-shell-opacity");
       root.style.removeProperty("--matter-shell-tint-light");
       root.style.removeProperty("--matter-shell-tint-dark");
-      for (const key of ["matterShellMaterial", "matterShellTint", "matterShellGrain"]) {
+      for (const key of ["themeId", "matterShellMaterial", "matterShellTint", "matterShellGrain"]) {
         delete root.dataset[key];
       }
     },
@@ -231,5 +233,30 @@ describe("Matter shell stylesheet", () => {
     expect(selectors.filter((selector) => /:has\([^)]*data-terminal-owner/.test(selector))).toEqual(
       [],
     );
+  });
+
+  it("keeps desktop inset headers transparent over the shell frame when a theme is active", async () => {
+    using shell = await mountShell();
+    const root = document.documentElement;
+    root.dataset.themeId = "t3-chat";
+    root.style.setProperty("--app-theme-toolbar", "#fcfcfc");
+    shell.apply({ shellMaterial: "blur" });
+
+    shell.wrapper.insertAdjacentHTML(
+      "beforeend",
+      `<main data-slot="sidebar-inset">` +
+        `<header data-chat-header>chat</header>` +
+        `<header data-workspace-page-header>page</header>` +
+        `<div data-right-panel-tabbar>panel</div>` +
+        `</main>`,
+    );
+
+    const chatHeader = shell.wrapper.querySelector<HTMLElement>("[data-chat-header]")!;
+    const pageHeader = shell.wrapper.querySelector<HTMLElement>("[data-workspace-page-header]")!;
+    const rightPanelTabbar = shell.wrapper.querySelector<HTMLElement>("[data-right-panel-tabbar]")!;
+
+    expect(getComputedStyle(chatHeader).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(pageHeader).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(rightPanelTabbar).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 });
