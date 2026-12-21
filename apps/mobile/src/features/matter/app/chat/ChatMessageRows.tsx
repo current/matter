@@ -788,7 +788,7 @@ function ChatAssistantRow(props: {
     bot?.direct && bubble
       ? {
           borderRadius: 19,
-          borderTopLeftRadius: bubble.lead || bubble.last ? 19 : 6,
+          borderTopLeftRadius: bubble.lead ? 19 : 6,
           borderBottomLeftRadius: bubble.last ? 19 : 6,
         }
       : null;
@@ -1460,7 +1460,7 @@ const styles = StyleSheet.create({
   timeDivider: { marginTop: 14, marginBottom: 8 },
   dividerFrame: { paddingBottom: 2 },
   afterCard: { paddingTop: 10, paddingBottom: 2 },
-  botLeadFrame: { paddingTop: 14, paddingBottom: 2 },
+  botLeadFrame: { paddingTop: 12, paddingBottom: 2 },
   botRunFrame: { paddingTop: 2, paddingBottom: 2 },
   cardFrame: { paddingVertical: 6 },
   workLast: { paddingBottom: 6 },

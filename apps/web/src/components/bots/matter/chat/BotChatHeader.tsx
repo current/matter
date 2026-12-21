@@ -5,16 +5,19 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
-import { ActivityIcon, ChevronRightIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
+import { ActivityIcon, ChevronDownIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { useNowAfter } from "../../../../hooks/useDeadline";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { deriveIslandThreadActivity } from "../../../../island/islandThreadActivity";
 import { environmentThreadDetails } from "../../../../state/threads";
 import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
+import { Menu, MenuTrigger } from "../../../ui/menu";
 import { Toggle } from "../../../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 import { MatterBotAvatar } from "../MatterBotAvatar";
+import { BotOptionsMenuPopup, type BotOptionsMenuProps } from "./BotMoreMenu";
 import type { BotStageSegment } from "./botStageState";
 
 const inactiveThread = Atom.make(null);
@@ -79,7 +82,15 @@ export function useBotStatusLine({
   };
 }
 
-/** The bot identity toggles the bot's stage. */
+/** Centered frosted floating header capsule overlay inside the top of a 1:1 bot chat pane. */
+export function BotFloatingHeader({ children }: { readonly children: ReactNode }) {
+  return <div data-matter-bot-floating-header="">{children}</div>;
+}
+
+/**
+ * Compact frosted bot title pill: avatar + name only (status stays in sr-only + tooltip), with a
+ * subtle hover chevron that opens the Bot Options menu (or toggles the stage in standalone views).
+ */
 export function BotChatHeaderLead({
   bot,
   name,
@@ -90,6 +101,7 @@ export function BotChatHeaderLead({
   meta,
   stageOpen,
   onToggleStage,
+  optionsMenu,
 }: {
   bot: Pick<MatterBot, "id" | "avatar"> | null;
   name: string;
@@ -97,10 +109,12 @@ export function BotChatHeaderLead({
   run?: EnvironmentThreadShell["latestRun"];
   threadRef?: ScopedThreadRef | null;
   status: BotStatusLine | null;
-  /** Handle, computer and model: kept out of the row, shown on hover. */
+  /** Handle, computer and model: kept out of the pill, shown on hover. */
   meta: string;
   stageOpen: boolean;
-  onToggleStage: () => void;
+  onToggleStage?: () => void;
+  /** When supplied, clicking the floating title pill opens the Bot Options menu directly. */
+  optionsMenu?: BotOptionsMenuProps | null;
 }) {
   const phase = useAtomValue(
     threadRef && activity === "working"
@@ -132,8 +146,59 @@ export function BotChatHeaderLead({
           nowMs,
         )
       : matterBotAvatarState(activity, phase);
-  const showInlineStatus = status !== null && !status.quiet;
   const tooltipText = [status?.text, meta].filter(Boolean).join(" · ");
+  const pillContent = (
+    <>
+      {bot ? (
+        <MatterBotAvatar avatar={bot.avatar} identity={bot.id} state={state} size={22} />
+      ) : null}
+      <span className="truncate" data-matter-bot-name="">
+        {name}
+      </span>
+      {status ? (
+        <span
+          className="sr-only"
+          data-matter-bot-status=""
+          data-tone={status.tone}
+          data-matter-bot-state={state}
+          aria-live="polite"
+        >
+          {status.text}
+        </span>
+      ) : null}
+      <span data-matter-bot-chevron="" aria-hidden="true">
+        <ChevronDownIcon size={14} />
+      </span>
+    </>
+  );
+  const triggerClass =
+    "flex min-w-0 cursor-pointer items-center focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  if (optionsMenu) {
+    return (
+      <Menu>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <MenuTrigger
+                render={
+                  <button
+                    type="button"
+                    data-matter-bot-header=""
+                    className={triggerClass}
+                    disabled={!bot}
+                  />
+                }
+              />
+            }
+          >
+            {pillContent}
+          </TooltipTrigger>
+          {tooltipText ? <TooltipPopup side="bottom">{tooltipText}</TooltipPopup> : null}
+        </Tooltip>
+        <BotOptionsMenuPopup {...optionsMenu} align="center" showAllSegments />
+      </Menu>
+    );
+  }
   return (
     <Tooltip>
       <TooltipTrigger
@@ -142,34 +207,14 @@ export function BotChatHeaderLead({
             type="button"
             data-matter-bot-header=""
             data-right-panel-toggle=""
-            className="flex min-w-0 cursor-pointer items-center rounded-md px-1 py-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className={triggerClass}
             aria-expanded={stageOpen}
             disabled={!bot}
             onClick={onToggleStage}
           />
         }
       >
-        {bot ? (
-          <MatterBotAvatar avatar={bot.avatar} identity={bot.id} state={state} size={24} />
-        ) : null}
-        <span className="truncate" data-matter-bot-name="">
-          {name}
-        </span>
-        {status ? (
-          <span
-            className={showInlineStatus ? "flex min-w-0 items-center gap-1.5" : "sr-only"}
-            data-matter-bot-status=""
-            data-tone={status.tone}
-            data-matter-bot-state={state}
-            aria-live="polite"
-          >
-            {showInlineStatus ? <span data-matter-bot-status-dot="" aria-hidden="true" /> : null}
-            <span className="truncate @max-[32rem]/bot-toolbar:sr-only">{status.text}</span>
-          </span>
-        ) : null}
-        <span data-matter-bot-chevron="" aria-hidden="true">
-          <ChevronRightIcon size={15} />
-        </span>
+        {pillContent}
       </TooltipTrigger>
       {tooltipText ? <TooltipPopup side="bottom">{tooltipText}</TooltipPopup> : null}
     </Tooltip>

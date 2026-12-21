@@ -200,7 +200,6 @@ export function BotsScreen() {
     }
     if (
       action !== "open" &&
-      action !== "topics" &&
       action !== "artifacts" &&
       action !== "files" &&
       !writable.has(entry.environmentId)
@@ -223,11 +222,6 @@ export function BotsScreen() {
         openChat({ environmentId: entry.environmentId, threadId: main });
         return;
       }
-      case "topics":
-        if (entry.bot.topicsSupported === true && entry.bot.mainThreadId) {
-          root.navigate("BotTopics", { ...params, mainThreadId: entry.bot.mainThreadId });
-        }
-        return;
       case "artifacts":
         return root.navigate("BotArtifacts", params);
       case "files":

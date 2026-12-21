@@ -36,7 +36,7 @@ export function useBotChatAccent(surface: "bubble" | "button" = "bubble") {
 
 export const BOT_BUBBLE = {
   light: { ink: "#1c1c1c", fill: "rgba(28, 28, 28, 0.06)" },
-  dark: { ink: "#f5f5f5", fill: "rgba(245, 245, 245, 0.06)" },
+  dark: { ink: "#f5f5f5", fill: "#262628" },
 };
 
 /** The avatar beside a bot's messages, and the gutter its bubbles and cards start past. */

@@ -238,7 +238,6 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
     shell.archivedAt === null &&
     threadCanChangeProject(shell) &&
     has("ThreadWorkspace");
-  const mainThreadId = owner?.bot.mainThreadId;
   const botParams =
     owner && canRead ? { environmentId: owner.environmentId, botId: owner.bot.id } : null;
   const { zen } = useMatterNavigationMode();
@@ -257,23 +256,6 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
       icon: zen ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
       onPress: () => setZenMode(!zen),
     },
-    ...(canRead && owner?.bot.topicsSupported === true && mainThreadId && has("BotTopics")
-      ? [
-          {
-            id: "bot-topics",
-            title: gt`Conversations`,
-            icon: "bubble.left.and.bubble.right",
-            onPress: () =>
-              root.navigate("BotTopics", {
-                environmentId: owner.environmentId,
-                botId: owner.bot.id,
-                mainThreadId,
-                currentThreadId: chat.threadId,
-                placement,
-              }),
-          },
-        ]
-      : []),
     ...(owner === null &&
     shell &&
     canRead &&

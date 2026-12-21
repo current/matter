@@ -36,12 +36,17 @@ import { SidebarProvider } from "../../../ui/sidebar";
 import { LiveCard } from "../cards/MatterBotCard";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import { MatterBotTalkButton, type MatterBotTalk } from "../MatterBotTalk";
-import { BotChatHeaderLead, BotStageButton } from "./BotChatHeader";
+import { BotChatHeaderLead, BotFloatingHeader, BotStageButton } from "./BotChatHeader";
 import { BotStage } from "./BotStage";
 import type { BotStageSegment } from "./botStageState";
 import { MatterBotActivityTrail } from "../stage/MatterBotActivityTrail";
 import { BotComposerPrimary } from "./BotComposerCall";
-import { BOT_PAGE_SECTIONS, BotMoreMenu, type BotPageSection } from "./BotMoreMenu";
+import {
+  BOT_MENU_SECTIONS,
+  BotMoreMenu,
+  type BotOptionsMenuProps,
+  type BotPageSection,
+} from "./BotMoreMenu";
 import { MatterBotChatPresentationCtx, botChatPlaceholder } from "./botChatPresentation";
 
 const ENV_ID = EnvironmentId.make("env-local");
@@ -250,7 +255,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(group.map((element) => getComputedStyle(element).borderRadius)).toEqual([
       "19px 19px 19px 6px",
       "6px 19px 19px 6px",
-      "19px",
+      "6px 19px 19px",
     ]);
     expect(botBubble.offsetHeight).toBe(38);
     const botStyle = getComputedStyle(botBubble);
@@ -467,11 +472,18 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     },
   );
 
-  it("renders the working row with a 28px avatar, live activity, pixel loader and elapsed time", async () => {
+  it("renders the working row with a single 28px avatar and shimmering 14px activity label, and bubbles mid-turn sent-message text", async () => {
     await page.viewport(1280, 860);
     const startedAt = "2026-06-19T17:57:55.000Z";
     const activeEntries: TimelineEntry[] = [
-      makeMessage("w-0", "user", "Find prompt tips on X.", startedAt),
+      makeMessage("w-0", "user", "Check my 3 newest emails.", startedAt),
+      {
+        id: "sent-mid-1",
+        kind: "sent-message",
+        createdAt: startedAt,
+        runId: RUN_ID,
+        text: "I'll check Gmail for the three newest messages.",
+      },
       {
         id: "work-live-search",
         kind: "work",
@@ -565,20 +577,40 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     await expect
       .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
       .not.toBeNull();
+
+    // Mid-turn sent-message renders in the exact same rounded bot bubble (never bare text).
+    const sentRow = screen.container.querySelector<HTMLElement>(
+      '[data-timeline-row-kind="sent-message"]',
+    )!;
+    expect(sentRow).not.toBeNull();
+    expect(sentRow.dataset.messageRole).toBe("assistant");
+    const sentBubble = sentRow.querySelector<HTMLElement>("[data-thread-find-text]")!;
+    expect(sentBubble).not.toBeNull();
+    const sentStyle = getComputedStyle(sentBubble);
+    expect(sentStyle.borderRadius).toBe("19px");
+    expect(sentStyle.padding).toBe("8px 14px");
+    expect(sentStyle.fontSize).toBe("15px");
+    expect(sentStyle.lineHeight).toBe("22px");
+    expect(sentStyle.backgroundColor).toBe("rgba(28, 28, 28, 0.06)");
+
+    // Working row has ONLY the single 28px bot avatar + shimmering 14px muted label (no pixel grid, no timer).
     const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
     const avatar = typingRow.querySelector<HTMLElement>("[data-matter-bot-avatar]")!;
-    expect(typingRow.offsetHeight).toBe(40);
+    expect(typingRow.offsetHeight).toBe(36);
     expect(avatar).not.toBeNull();
     expect(avatar.style.width).toBe("28px");
     expect(avatar.style.height).toBe("28px");
-    expect(typingRow.querySelectorAll('[data-bui-motion="pixel"]')).toHaveLength(9);
-    expect(typingRow.querySelector("[data-bui-elapsed]")?.textContent).toMatch(/\d/);
-    expect(typingRow.textContent).toContain("Searching the web");
+    expect(typingRow.querySelectorAll('[data-bui-motion="pixel"]')).toHaveLength(0);
+    expect(typingRow.querySelector("[data-bui-elapsed]")).toBeNull();
+    expect(typingRow.querySelector('[data-mbc-motion="shimmer"]')?.textContent).toBe(
+      "Searching the web",
+    );
     expect(typingRow.textContent).not.toContain("X for prompts");
     expect(typingRow.textContent).not.toContain("School is");
 
     const typingText = typingRow.querySelector<HTMLElement>(".mbc-typing-text")!;
-    expect(getComputedStyle(typingText).fontSize).toBe("15px");
+    expect(getComputedStyle(typingText).fontSize).toBe("14px");
+    expect(getComputedStyle(typingText).lineHeight).toBe("20px");
 
     // Quiet steps toggle stays hidden at rest and reveals on hover.
     const stepsToggle = typingRow.querySelector<HTMLElement>(".mbc-typing-steps")!;
@@ -586,7 +618,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(Number.parseFloat(getComputedStyle(stepsToggle).opacity)).toBe(0);
   });
 
-  it("falls back to the Thinking status with elapsed time when no live step exists", async () => {
+  it("falls back to the Thinking shimmer status without an elapsed timer when no live step exists", async () => {
     await page.viewport(1280, 860);
     const startedAt = "2026-06-19T17:57:55.000Z";
     const entries: TimelineEntry[] = [
@@ -650,10 +682,10 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
       .not.toBeNull();
     const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
-    expect(typingRow.querySelector('[data-bui-motion="shimmer"]')?.textContent).toBe(
+    expect(typingRow.querySelector('[data-mbc-motion="shimmer"]')?.textContent).toBe(
       "Thinking it through",
     );
-    expect(typingRow.querySelector("[data-bui-elapsed]")?.textContent).toMatch(/\d/);
+    expect(typingRow.querySelector("[data-bui-elapsed]")).toBeNull();
   });
 
   it("renders the bot workspace and stage, all 1-click controls, Message placeholder, voice-wave button, and preserves multi-bot room headers", async () => {
@@ -699,10 +731,10 @@ describe("Matter 1:1 Bot Chat presentation", () => {
           name="School"
           meta="@school"
           segments={["computer", "activity", "library"]}
-          sections={["overview", "memory", "settings"]}
-          canPickModel={true}
+          sections={BOT_MENU_SECTIONS}
           onSegment={(s) => toggled.push(`more:${s}`)}
           onSection={(s) => toggled.push(`section:${s}`)}
+          onExportChat={() => toggled.push("export-chat")}
           onOpenThread={() => toggled.push("open-thread")}
         />
       );
@@ -843,7 +875,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
 
     const identity = page.getByRole("button", { name: /^School/ });
     expect(identity.element().querySelector("[data-matter-bot-topic-trigger]")).toBeNull();
-    expect(identity.element().getBoundingClientRect().height).toBe(40);
+    expect(identity.element().getBoundingClientRect().height).toBe(36);
     await identity.hover();
     expect(
       identity.element().querySelector("[data-matter-bot-avatar]")?.hasAttribute("data-paused"),
@@ -1163,34 +1195,23 @@ describe("Matter 1:1 Bot Chat presentation", () => {
         setStageOpen(false);
         setSection(null);
       };
-      const more = (
-        <BotMoreMenu
-          name="School"
-          meta="@school"
-          segments={["computer", "activity", "library"]}
-          sections={BOT_PAGE_SECTIONS}
-          activeSection={section}
-          canPickModel={true}
-          onSegment={openSegment}
-          onSection={openSection}
-          onOpenThread={null}
-        />
-      );
+      const optionsMenu: BotOptionsMenuProps = {
+        name: "School",
+        meta: "@school",
+        segments: ["computer", "activity", "library"],
+        sections: BOT_MENU_SECTIONS,
+        activeSection: section,
+        onSegment: openSegment,
+        onSection: openSection,
+        onExportChat: () => {},
+        onOpenThread: () => {},
+      };
+      const more = <BotMoreMenu {...optionsMenu} />;
       return (
         <SidebarProvider>
           <MatterInsetPage
             label="School"
-            breadcrumb={
-              <BotChatHeaderLead
-                bot={{ id: "bot-school", avatar: SCHOOL_AVATAR }}
-                name="School"
-                activity="idle"
-                status={{ text: "Ready", quiet: true }}
-                meta="@school · Local"
-                stageOpen={panelOpen}
-                onToggleStage={panelOpen ? closePanel : () => openSegment("activity")}
-              />
-            }
+            breadcrumb={null}
             actions={
               panelOpen ? null : (
                 <>
@@ -1202,7 +1223,6 @@ describe("Matter 1:1 Bot Chat presentation", () => {
                       onToggle={() => openSegment(item)}
                     />
                   ))}
-                  {more}
                 </>
               )
             }
@@ -1210,6 +1230,19 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             {(header) => (
               <BotStage
                 header={header}
+                floatingHeader={
+                  <BotFloatingHeader>
+                    <BotChatHeaderLead
+                      bot={{ id: "bot-school", avatar: SCHOOL_AVATAR }}
+                      name="School"
+                      activity="working"
+                      status={{ text: "Working", tone: "success" }}
+                      meta="@school · Local"
+                      stageOpen={panelOpen}
+                      optionsMenu={optionsMenu}
+                    />
+                  </BotFloatingHeader>
+                }
                 chatActions={null}
                 more={panelOpen ? more : null}
                 open={panelOpen}
@@ -1264,8 +1297,22 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     await expect.element(page.getByText("Bot chat stays visible")).toBeVisible();
     expect(screen.container.querySelector('[data-preview-panel-mode="inline"]')).toBeNull();
 
-    // Open Settings from the More menu: opens in the unified inline right panel beside chat.
-    await page.getByRole("button", { name: "More about this bot" }).click();
+    // Centered floating title pill has no visible Working clutter and opens decluttered Bot Options.
+    const floatingPill = screen.container.querySelector<HTMLElement>(
+      "[data-matter-bot-floating-header] [data-matter-bot-header]",
+    )!;
+    expect(floatingPill).not.toBeNull();
+    expect(floatingPill.getBoundingClientRect().height).toBe(36);
+    expect(floatingPill.querySelector("[data-matter-bot-status-dot]")).toBeNull();
+    await page.getByRole("button", { name: /^School/ }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Memory" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Routines" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Export chat" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Open as full thread" })).toBeVisible();
+    expect(screen.container.ownerDocument.querySelector('[role="menuitem"]')?.textContent).not.toBe(
+      "Overview",
+    );
     await page.getByRole("menuitem", { name: "Settings" }).click();
 
     await expect.element(page.getByText("Section content: settings")).toBeVisible();
@@ -1337,7 +1384,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
 
     // Narrow viewport covers chat identically to Computer.
     await page.viewport(720, 860);
-    await page.getByRole("button", { name: "More about this bot" }).click();
+    await page.getByRole("button", { name: /^School/ }).click();
     await page.getByRole("menuitem", { name: "Routines" }).click();
     await expect.element(page.getByText("Section content: routines")).toBeVisible();
     expect(workspace.getAttribute("data-matter-bot-workspace")).toBe("cover");

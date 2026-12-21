@@ -14,8 +14,9 @@
   flex: none;
 }
 
-[data-matter-bot-header]:enabled:is(:hover, :focus-visible) [data-matter-bot-chevron] {
-  width: 18px;
+[data-matter-bot-header]:enabled:is(:hover, :focus-visible, [data-popup-open])
+  [data-matter-bot-chevron] {
+  width: 16px;
   opacity: 1;
   transform: translateX(0);
 }

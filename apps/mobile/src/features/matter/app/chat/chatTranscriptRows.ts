@@ -1,10 +1,11 @@
 import { chatArtifactRevision, type ChatRevision } from "./chatArtifactRows";
 import { hideBotTurnItem } from "@t3tools/shared/orchestrationV2Timeline";
+import { sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-status";
 import type { ThreadHistoryRow } from "@t3tools/client-runtime/state/thread-history-merge";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import { MessageId, type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -373,7 +374,15 @@ export function buildChatTranscriptRows(
       rows.push({ kind: "card", key: `item:${item.id}`, entry, artifact });
       continue;
     }
-    if (isWorkLogItem(item) && !(bot !== null && isMatterBotCardItem(item))) {
+    const sentMessage =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? sentMessageFromToolItem(item)
+        : undefined;
+    if (
+      isWorkLogItem(item) &&
+      sentMessage === undefined &&
+      !(bot !== null && isMatterBotCardItem(item))
+    ) {
       run.push(entry);
       continue;
     }
@@ -645,6 +654,40 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
     return item.text.trim().length > 0 || (item.attachments?.length ?? 0) > 0
       ? { kind: "assistant", key: `item:${item.id}`, entry, item, final: false, groups: NO_GROUPS }
       : null;
+  }
+  if (item.type === "dynamic_tool" && item.status === "completed") {
+    const sentMessage = sentMessageFromToolItem(item);
+    if (sentMessage !== undefined && sentMessage.trim().length > 0) {
+      const synthetic: ChatAssistantItem = {
+        id: item.id,
+        threadId: item.threadId,
+        runId: item.runId,
+        nodeId: item.nodeId,
+        providerThreadId: item.providerThreadId,
+        providerTurnId: item.providerTurnId,
+        nativeItemRef: item.nativeItemRef,
+        parentItemId: item.parentItemId,
+        ordinal: item.ordinal,
+        status: "completed",
+        title: null,
+        startedAt: item.startedAt,
+        completedAt: item.completedAt,
+        updatedAt: item.updatedAt,
+        type: "assistant_message",
+        messageId: MessageId.make(item.id),
+        text: sentMessage,
+        streaming: false,
+        phase: "commentary",
+      };
+      return {
+        kind: "assistant",
+        key: `item:${item.id}`,
+        entry,
+        item: synthetic,
+        final: false,
+        groups: NO_GROUPS,
+      };
+    }
   }
   return null;
 }

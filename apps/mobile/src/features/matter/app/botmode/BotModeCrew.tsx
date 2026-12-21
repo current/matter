@@ -101,7 +101,7 @@ export function BotModeEmptyState(
   );
 }
 
-type CrewAction = "open" | "topics" | "routines" | "memory" | "settings" | "primary" | "unprimary";
+type CrewAction = "open" | "routines" | "memory" | "settings" | "primary" | "unprimary";
 
 /** A page's large title, in the scroll content as a bar's would be. */
 export function BotModeTitle(props: {
@@ -222,11 +222,6 @@ export function BotModeCrew(props: {
         openChat(bot.chat);
         return;
       }
-      case "topics":
-        if (value.topicsSupported === true && value.mainThreadId) {
-          root.navigate("BotTopics", { ...params, mainThreadId: value.mainThreadId });
-        }
-        return;
       case "routines":
       case "memory":
       case "settings":
@@ -390,9 +385,6 @@ function CrewCard(props: {
     { id: "open", title: gt`Open`, image: "bubble.left" },
   ];
   if (bot.online) {
-    if (value.topicsSupported === true && value.mainThreadId) {
-      menu.push({ id: "topics", title: gt`Conversations`, image: "bubble.left.and.bubble.right" });
-    }
     if (props.canEdit) {
       menu.push(
         { id: "routines", title: gt`Routines`, image: "calendar.badge.clock" },

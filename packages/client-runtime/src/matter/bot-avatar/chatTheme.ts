@@ -43,6 +43,9 @@ const DARK_INK = "#141416" as const;
 const WHITE_RGB: Rgb = { r: 255, g: 255, b: 255 };
 const DARK_INK_RGB: Rgb = { r: 20, g: 20, b: 22 };
 const MIN_AA_CONTRAST = 4.5;
+// Only genuinely light/yellow fills (relative luminance >= 0.385) take dark ink.
+// Saturated mid-tones like teal, green, and orange deepen slightly to keep crisp white text.
+const DARK_INK_LUMINANCE_THRESHOLD = 0.385;
 
 const NEUTRAL_THEME: MatterBotChatTheme = {
   light: {
@@ -160,13 +163,16 @@ function ensureReadableAccent(
   let rgb = hslToRgb(h, s, l);
   const whiteCr = contrastRatio(rgb, WHITE_RGB);
   if (whiteCr >= MIN_AA_CONTRAST) return { rgb, l, ink: WHITE_INK };
+  const lum = relativeLuminance(rgb);
   const darkCr = contrastRatio(rgb, DARK_INK_RGB);
-  if (darkCr >= MIN_AA_CONTRAST) return { rgb, l, ink: DARK_INK };
+  if (lum >= DARK_INK_LUMINANCE_THRESHOLD && darkCr >= MIN_AA_CONTRAST) {
+    return { rgb, l, ink: DARK_INK };
+  }
 
-  // Mid-tone dead zone where neither pure white nor near-black reaches 4.5:1: darken slightly
-  // until crisp white ink meets WCAG AA without shifting hue.
+  // Saturated/mid-tone fills (teal, green, orange, cyan) deepen slightly along the same hue until
+  // crisp white ink reaches WCAG AA (>= 4.5:1) instead of falling back to black text.
   while (l > 0.05 && contrastRatio(rgb, WHITE_RGB) < MIN_AA_CONTRAST) {
-    l = clamp01(l - 0.008);
+    l = clamp01(l - 0.006);
     rgb = hslToRgb(h, s, l);
   }
   return { rgb, l, ink: WHITE_INK };

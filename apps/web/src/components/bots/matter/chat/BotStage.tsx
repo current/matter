@@ -32,6 +32,7 @@ function isBotStageSegment(view: BotPanelView): view is BotStageSegment {
  */
 export function BotStage({
   header,
+  floatingHeader,
   chatActions,
   more,
   segments = DEFAULT_SEGMENTS,
@@ -54,6 +55,7 @@ export function BotStage({
   children,
 }: {
   header: ReactNode;
+  floatingHeader?: ReactNode;
   chatActions: ReactNode;
   more: ReactNode;
   segments?: readonly BotStageSegment[];
@@ -112,6 +114,7 @@ export function BotStage({
   return (
     <MatterBotWorkspace
       header={header}
+      floatingHeader={floatingHeader}
       title={title}
       viewKey={view}
       tabs={

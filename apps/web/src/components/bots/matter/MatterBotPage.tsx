@@ -5,14 +5,13 @@ import {
   AuthOrchestrationReadScope,
   matterBotMainThreadId,
   type EnvironmentId,
-  type MatterBotActivity,
   type MatterBotMemoryOwnerScope,
   type MatterBotWithActivity,
   type MessageId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { useGT } from "gt-react";
 import { MonitorIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
@@ -38,8 +37,19 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty
 import { Spinner } from "../../ui/spinner";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { findBot, retainBotsSync, useBotsState } from "../botsStore";
-import { BotChatHeaderLead, BotStageButton, useBotStatusLine } from "./chat/BotChatHeader";
-import { BOT_PAGE_SECTIONS, BotMoreMenu, type BotPageSection } from "./chat/BotMoreMenu";
+import {
+  BotChatHeaderLead,
+  BotFloatingHeader,
+  BotStageButton,
+  useBotStatusLine,
+} from "./chat/BotChatHeader";
+import {
+  BOT_MENU_SECTIONS,
+  BOT_PAGE_SECTIONS,
+  BotMoreMenu,
+  type BotOptionsMenuProps,
+  type BotPageSection,
+} from "./chat/BotMoreMenu";
 import { BotLibrarySwitch, BotStage, BotStageNote, type BotLibraryView } from "./chat/BotStage";
 import { useBotStageState, type BotStageSegment } from "./chat/botStageState";
 import { MatterBotArtifacts } from "./MatterBotArtifacts";
@@ -47,7 +57,8 @@ import { ArtifactOwnerContext } from "./MatterArtifactRoutine";
 import { MatterBotAssignments } from "./MatterBotAssignments";
 import { MatterBotChatView } from "./chat/MatterBotChatView";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
-import { MatterBotChats, useBotChats } from "./MatterBotChats";
+import { useBotChats } from "./MatterBotChats";
+import { MatterBotExportDialog } from "./MatterBotTranscript";
 import { botTopicActivity } from "./matterBotTopics.logic";
 import { MatterBotComputer } from "./MatterBotComputer";
 import { BotComputerChatContext } from "./useBotDocuments";
@@ -102,15 +113,6 @@ export type MatterBotTab =
 
 const STAGE_SEGMENTS: readonly BotStageSegment[] = ["computer", "activity", "library"];
 
-const STATE_LABELS: Record<MatterBotActivity, string | Msg> = {
-  idle: msg({ context: "bot state" })`Idle`,
-  working: msg({ context: "bot state" })`Working`,
-  waiting: msg({ context: "bot state" })`Waiting`,
-  "needs-you": msg({ context: "bot state" })`Needs you`,
-  failed: msg({ context: "bot state" })`Failed`,
-  offline: msg({ context: "bot state" })`Off`,
-};
-
 /** A Matter Bot's page: its chat, with its computer, activity, library and options in one right panel. */
 export function MatterBotPage({
   botId,
@@ -130,7 +132,6 @@ export function MatterBotPage({
   topic?: string | undefined;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const navigate = useNavigate();
   const openThreadPage = useOpenThreadPage();
   const primaryId = usePrimaryEnvironmentId();
@@ -160,6 +161,7 @@ export function MatterBotPage({
   const [takeOverRequest, setTakeOverRequest] = useState<MatterBotTakeOverRequest>();
   const [libraryView, setLibraryView] = useState<BotLibraryView>("artifacts");
   const [artifactPanel, setArtifactPanel] = useState<BotArtifactPanel>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const readDenied = useEnvironmentScopeDenied(hostId, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
@@ -261,10 +263,10 @@ export function MatterBotPage({
   useLiveRefresh(
     () => {
       reload();
-      if (topic !== undefined || chats.open) chats.refresh();
+      if (topic !== undefined) chats.refresh();
     },
     {
-      enabled: connected && canRead && bot?.topicsSupported === true && section === null,
+      enabled: connected && canRead && topic !== undefined && section === null,
       intervalMs: 30_000,
     },
   );
@@ -376,57 +378,49 @@ export function MatterBotPage({
     chatReady && !unavailable && canEdit ? mainThreadId : null,
     () => selectChat(undefined),
   );
-  const switcher =
-    bot?.topicsSupported === true && main && config && chats.mainReady && !unavailable ? (
-      <MatterBotChats
-        key={JSON.stringify([hostId, botId, topic])}
-        chats={chats}
-        main={main}
-        config={config}
-        botId={botId}
-        writable={canEdit && !paused && shellLive}
-        topic={topic}
-        onSelect={selectChat}
-        label={(state) => m(STATE_LABELS[state])}
-      />
-    ) : null;
-  const breadcrumb = (
-    <BotChatHeaderLead
-      threadRef={threadRef}
-      bot={bot}
-      name={name}
-      activity={paused || unavailable ? "offline" : activity}
-      run={chats.shell?.latestRun ?? null}
-      status={bot ? status : null}
-      meta={meta}
-      stageOpen={panelOpen}
-      onToggleStage={panelOpen ? closeStage : () => openStage("activity")}
-    />
-  );
-  const chatActions = (
-    <>
-      {bot && talk ? <MatterBotTalkButton talk={talk} onStart={() => undefined} /> : null}
-      {switcher}
-    </>
-  );
   const segments = bot
     ? ([computerAvailable ? "computer" : null, "activity", "library"] as const).filter(
         (segment) => segment !== null,
       )
     : [];
-  const more = (
-    <BotMoreMenu
-      name={name}
-      meta={meta}
-      segments={segments}
-      sections={sections}
-      activeSection={section}
-      canPickModel={sections.includes("settings")}
-      onSegment={openStage}
-      onSection={setTab}
-      onOpenThread={threadRef && shellLive ? () => openThreadPage(threadRef) : null}
-    />
+  const menuSections = bot ? BOT_MENU_SECTIONS : [];
+  const canExportChat =
+    !!main &&
+    !!threadRef &&
+    !!mainShell &&
+    shellLive &&
+    canRead &&
+    bot?.id === botId &&
+    bot.mainThreadId === main.threadId;
+  const optionsMenu: BotOptionsMenuProps = {
+    name,
+    meta,
+    segments,
+    sections: menuSections,
+    activeSection: section,
+    onSegment: openStage,
+    onSection: setTab,
+    onExportChat: canExportChat ? () => setExportOpen(true) : null,
+    onOpenThread: threadRef && shellLive ? () => openThreadPage(threadRef) : null,
+  };
+  const floatingHeader = (
+    <BotFloatingHeader>
+      <BotChatHeaderLead
+        threadRef={threadRef}
+        bot={bot}
+        name={name}
+        activity={paused || unavailable ? "offline" : activity}
+        run={chats.shell?.latestRun ?? null}
+        status={bot ? status : null}
+        meta={meta}
+        stageOpen={panelOpen}
+        optionsMenu={bot ? optionsMenu : null}
+      />
+    </BotFloatingHeader>
   );
+  const chatActions =
+    bot && talk?.active ? <MatterBotTalkButton talk={talk} onStart={() => undefined} /> : null;
+  const more = <BotMoreMenu {...optionsMenu} />;
   const actions = panelOpen ? null : (
     <>
       {chatActions}
@@ -438,7 +432,6 @@ export function MatterBotPage({
           onToggle={() => openStage(segment)}
         />
       ))}
-      {more}
     </>
   );
 
@@ -618,6 +611,7 @@ export function MatterBotPage({
   const body = (header: ReactNode) => (
     <BotStage
       header={header}
+      floatingHeader={floatingHeader}
       chatActions={panelOpen ? chatActions : null}
       more={panelOpen ? more : null}
       segments={ready ? STAGE_SEGMENTS : []}
@@ -716,9 +710,21 @@ export function MatterBotPage({
   );
 
   const content = (
-    <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions}>
-      {body}
-    </MatterInsetPage>
+    <>
+      <MatterInsetPage label={name} breadcrumb={null} actions={actions}>
+        {body}
+      </MatterInsetPage>
+      {canExportChat && main && threadRef && mainShell ? (
+        <MatterBotExportDialog
+          open={exportOpen}
+          onOpenChange={setExportOpen}
+          main={main}
+          thread={threadRef}
+          projectId={mainShell.projectId}
+          title={chats.shell?.title || name}
+        />
+      ) : null}
+    </>
   );
   return (
     <ArtifactOwnerContext

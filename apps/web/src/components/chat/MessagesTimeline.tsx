@@ -2323,7 +2323,13 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       data-message-id={
         row.kind === "message" || row.kind === "assistant-meta" ? row.message.id : undefined
       }
-      data-message-role={row.kind === "message" ? row.message.role : undefined}
+      data-message-role={
+        row.kind === "message"
+          ? row.message.role
+          : row.kind === "sent-message"
+            ? "assistant"
+            : undefined
+      }
     >
       <BotTimeDivider row={row} />
       <MatterDesignTurnCards row={row} placement="before" />

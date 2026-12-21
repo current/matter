@@ -9,7 +9,7 @@ import { botConversationMarkdown } from "@t3tools/shared/matterBotTranscript";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { FileOutputIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
 import { appAtomRegistry } from "../../../rpc/atomRegistry";
@@ -25,6 +25,7 @@ import { environmentShell, useEnvironmentShellStatus } from "../../../state/shel
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
+import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../../ui/dialog";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { botChatBelongsTo } from "./matterBotTopics.logic";
@@ -37,6 +38,48 @@ interface TranscriptProps {
   projectId: ProjectId;
   title: string;
   onDone: () => void;
+  /** Starts loading the transcript immediately on mount (used inside Export Chat dialog). */
+  autoPrepare?: boolean;
+}
+
+export function MatterBotExportDialog({
+  open,
+  onOpenChange,
+  main,
+  thread,
+  projectId,
+  title,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  main: ScopedThreadRef;
+  thread: ScopedThreadRef;
+  projectId: ProjectId;
+  title: string;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogPopup className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            <T>Export chat</T>
+          </DialogTitle>
+        </DialogHeader>
+        <DialogPanel>
+          {open ? (
+            <MatterBotTranscript
+              main={main}
+              thread={thread}
+              projectId={projectId}
+              title={title}
+              autoPrepare
+              onDone={() => onOpenChange(false)}
+            />
+          ) : null}
+        </DialogPanel>
+      </DialogPopup>
+    </Dialog>
+  );
 }
 
 export function MatterBotTranscript(props: TranscriptProps) {
@@ -61,6 +104,7 @@ function TranscriptExport({
   sessionId,
   title,
   onDone,
+  autoPrepare = false,
 }: TranscriptProps & { sessionId: string }) {
   const gt = useGT();
   const { environmentId, threadId } = thread;
@@ -71,7 +115,9 @@ function TranscriptExport({
   const request = useRef<AbortController | null>(null);
   const [file, setFile] = useState<ReturnType<typeof botConversationMarkdown>>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<"loading" | "copying" | null>(null);
+  const [pending, setPending] = useState<"loading" | "copying" | null>(
+    autoPrepare ? "loading" : null,
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closing Chats or changing the export target retires its private read
   useLayoutEffect(() => () => request.current?.abort(), []);
@@ -100,13 +146,15 @@ function TranscriptExport({
     setPending(null);
     setError(null);
     setFile(null);
+    if (autoPrepare) onDone();
   };
-  const prepare = async () => {
-    if (pending || !allowed()) return;
+  const fetchTranscript = async () => {
+    if (!allowed()) {
+      setPending(null);
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
-    setPending("loading");
-    setError(null);
     const result = await load(
       { environmentId, input: { threadId } },
       { signal: controller.signal },
@@ -134,6 +182,12 @@ function TranscriptExport({
     } catch {
       setError(gt`Could not prepare this chat for export.`);
     }
+  };
+  const prepare = async () => {
+    if (pending || !allowed()) return;
+    setPending("loading");
+    setError(null);
+    await fetchTranscript();
   };
 
   const download = () => {
@@ -166,6 +220,14 @@ function TranscriptExport({
     }
   };
 
+  const startAutoPrepare = useEffectEvent(() => {
+    void Promise.resolve().then(fetchTranscript);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the transcript once when launched inside the Export chat dialog
+  useEffect(() => {
+    if (autoPrepare) startAutoPrepare();
+  }, [autoPrepare]);
+
   if (!pending && !file && !error)
     return (
       <div className="flex border-t pt-2">
@@ -177,7 +239,7 @@ function TranscriptExport({
     );
 
   return (
-    <div className="flex flex-col gap-2 border-t pt-2">
+    <div className={autoPrepare ? "flex flex-col gap-3" : "flex flex-col gap-2 border-t pt-2"}>
       <div className="flex items-center justify-between gap-2">
         <span className="line-clamp-2 min-w-0 text-xs font-medium wrap-anywhere">
           {gt`Export “${{ title }}”?`}

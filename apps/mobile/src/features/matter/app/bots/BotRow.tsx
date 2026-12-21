@@ -31,7 +31,6 @@ export type BotRowAction =
   | "primary"
   | "unprimary"
   | "open"
-  | "topics"
   | "artifacts"
   | "files"
   | "computer"
@@ -125,9 +124,6 @@ export function BotRow(props: {
   ];
   const computer = props.canEdit && bot.enabled && bot.grants.browser;
   if (!props.disconnected) {
-    if (bot.topicsSupported === true && bot.mainThreadId) {
-      menu.push({ id: "topics", title: gt`Conversations`, image: "bubble.left.and.bubble.right" });
-    }
     if (computer) {
       if (bot.signInSite) menu.push({ id: "open", title: gt`Open Chat`, image: "bubble.left" });
       menu.push({ id: "computer", title: gt`Computer`, image: "display" });

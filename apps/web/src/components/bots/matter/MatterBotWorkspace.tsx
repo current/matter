@@ -34,6 +34,7 @@ export function MatterBotWorkspace({
   title,
   viewKey,
   header,
+  floatingHeader,
   tabs,
   renderPanel,
   panelHidden = false,
@@ -48,6 +49,8 @@ export function MatterBotWorkspace({
   /** Identifies the active view inside the panel so focus stays inside it across in-place view switches. */
   viewKey?: string | undefined;
   header: ReactNode;
+  /** Centered floating identity capsule overlay inside the top of the chat pane. */
+  floatingHeader?: ReactNode;
   tabs: ReactNode;
   panelHidden?: boolean;
   floatable?: boolean;
@@ -265,7 +268,11 @@ export function MatterBotWorkspace({
         inert={open && covers}
       >
         {header}
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+          data-matter-bot-has-floating-header={floatingHeader ? "" : undefined}
+        >
+          {floatingHeader}
           <KeepComposerStopVisible value={floatable && (floating || split)}>
             {children}
           </KeepComposerStopVisible>

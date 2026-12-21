@@ -23,7 +23,12 @@ import Animated, {
   LinearTransition,
   ZoomIn,
   ReduceMotion,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
   withDelay,
+  withRepeat,
+  withSequence,
   withTiming,
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
@@ -162,8 +167,9 @@ function useHeldValue<T>(value: T, holdMs: number, immediate: (from: T, to: T) =
   return held.value;
 }
 
-const AVATAR_IN = ZoomIn.duration(220)
-  .easing(Easing.out(Easing.cubic))
+const AVATAR_IN = ZoomIn.springify()
+  .duration(340)
+  .dampingRatio(0.72)
   .reduceMotion(ReduceMotion.System);
 
 export function BotWorkingRow(props: {
@@ -189,6 +195,8 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
   const ground = useChatGround();
   const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
   const runId = shell.runtime?.activeRunId ?? shell.latestRun?.runId;
+  const nowMs = toServerClock(thread.environmentId, useVisibleSecondClock(true));
+  const phase = chatAiStatusPhase(entries, { awaitingUser: false, nowMs });
   const phrase = runId
     ? deriveLiveActivityPhrase(
         {
@@ -206,6 +214,24 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
     MATTER_AI_STATUS_PHASE_HOLD_MS,
     () => false,
   );
+  const shimmerOpacity = useSharedValue(1);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives a gentle Reanimated shimmer opacity loop on the working label while mounted
+  useEffect(() => {
+    if (reduced) {
+      shimmerOpacity.value = 1;
+      return;
+    }
+    shimmerOpacity.value = withRepeat(
+      withSequence(
+        withTiming(0.52, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
+        withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    return () => cancelAnimation(shimmerOpacity);
+  }, [reduced, shimmerOpacity]);
+  const shimmerStyle = useAnimatedStyle(() => ({ opacity: shimmerOpacity.value }));
   return (
     <View
       style={[styles.botWorking, { paddingHorizontal: margin }]}
@@ -218,13 +244,20 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
           identity={bot.id}
           size={BOT_AVATAR_SIZE}
           activity="working"
-          motion="static"
+          state={matterBotAvatarState("working", phase)}
           ground={ground.hex}
         />
       </Animated.View>
-      <MText variant="subheadline" color="secondaryInk" numberOfLines={1} style={styles.botPhrase}>
-        {label}
-      </MText>
+      <Animated.View style={[styles.botPhraseWrap, shimmerStyle]}>
+        <MText
+          variant="subheadline"
+          color="secondaryInk"
+          numberOfLines={1}
+          style={styles.botPhrase}
+        >
+          {label}
+        </MText>
+      </Animated.View>
     </View>
   );
 }
@@ -463,8 +496,9 @@ function LiveStatus(props: {
 }
 
 const styles = StyleSheet.create({
-  botWorking: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 8 },
-  botPhrase: { flexShrink: 1, lineHeight: 22 },
+  botWorking: { minHeight: 36, paddingTop: 8, flexDirection: "row", alignItems: "center", gap: 10 },
+  botPhraseWrap: { flexShrink: 1 },
+  botPhrase: { fontSize: 14, lineHeight: 20 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
   avatar: { width: BOT_AVATAR_SIZE },
   glyphLane: { alignItems: "center", justifyContent: "center" },

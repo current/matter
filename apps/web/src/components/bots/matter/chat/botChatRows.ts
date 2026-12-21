@@ -538,7 +538,7 @@ export function presentBotChatRows(
       const timeDividerAt = timeDividerFor(row.createdAt);
       pushCarrier(row, segment, {
         segmentKey: key,
-        leadsGroup: botAt === null,
+        leadsGroup: leads(row.createdAt),
         ...(timeDividerAt ? { timeDividerAt } : {}),
       });
       continue;

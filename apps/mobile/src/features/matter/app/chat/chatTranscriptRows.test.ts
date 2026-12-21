@@ -902,3 +902,32 @@ it("keeps completed local artifact writes outside folded work and preserves thei
     ),
   ).toBe(false);
 });
+
+it("turns completed mid-turn matter_bot_message_user tool calls into grouped assistant bubbles", () => {
+  const sent: OrchestrationV2TurnItem = {
+    ...base("sent-1", 1),
+    type: "dynamic_tool",
+    toolName: "mcp__t3-code__matter_bot_message_user",
+    input: { message: "I'll check Gmail for the three newest messages." },
+    output: { sentMessage: "I'll check Gmail for the three newest messages." },
+  };
+  const rows = buildChatRows(entries([user("u-1", 0), sent, assistant("a-1", 2)]), [], {
+    ...idle,
+    hideWork: true,
+    bot: { direct: true, phaseOf: () => null },
+  });
+  const replies = rows.filter((row) => row.kind === "assistant");
+  expect(replies).toHaveLength(2);
+  expect(replies[0]).toMatchObject({
+    kind: "assistant",
+    botLead: true,
+    botLast: false,
+    item: { text: "I'll check Gmail for the three newest messages." },
+  });
+  expect(replies[1]).toMatchObject({
+    kind: "assistant",
+    botLead: false,
+    botLast: true,
+    item: { text: "Answer a-1" },
+  });
+});

@@ -4,8 +4,8 @@ import {
   BrainIcon,
   CalendarClockIcon,
   CheckIcon,
-  CpuIcon,
   EllipsisIcon,
+  FileOutputIcon,
   FolderIcon,
   HeartPulseIcon,
   LayoutDashboardIcon,
@@ -44,6 +44,9 @@ export const BOT_PAGE_SECTIONS = [
 /** A part of the bot that opens in its right panel. */
 export type BotPageSection = (typeof BOT_PAGE_SECTIONS)[number];
 
+/** Decluttered top-level Bot Options sections; Overview, Health, Files, Email and Calls stay reachable via URL or Settings/Library. */
+export const BOT_MENU_SECTIONS: readonly BotPageSection[] = ["settings", "memory", "routines"];
+
 export const BOT_SECTION_ICONS: Record<BotPageSection, LucideIcon> = {
   overview: LayoutDashboardIcon,
   memory: BrainIcon,
@@ -75,28 +78,37 @@ export function useBotSectionLabels(): Record<BotPageSection, string> {
   };
 }
 
-/** Everything about a bot that isn't the conversation: its stage, its sections and the full thread. */
-export function BotMoreMenu({
+export interface BotOptionsMenuProps {
+  readonly name: string;
+  readonly meta: string;
+  readonly segments: ReadonlyArray<BotStageSegment>;
+  readonly sections: ReadonlyArray<BotPageSection>;
+  readonly activeSection?: BotPageSection | null;
+  readonly onSegment: (segment: BotStageSegment) => void;
+  readonly onSection: (section: BotPageSection) => void;
+  /** Exports the bot's chat transcript as Markdown. */
+  readonly onExportChat?: (() => void) | null;
+  /** Opens the bot's chat as a full coding thread. */
+  readonly onOpenThread: (() => void) | null;
+}
+
+/** Shared Bot Options menu content used by both the centered floating title pill and the `…` trigger. */
+export function BotOptionsMenuPopup({
   name,
   meta,
   segments,
   sections,
   activeSection = null,
-  canPickModel,
   onSegment,
   onSection,
+  onExportChat = null,
   onOpenThread,
-}: {
-  name: string;
-  meta: string;
-  segments: ReadonlyArray<BotStageSegment>;
-  sections: ReadonlyArray<BotPageSection>;
-  activeSection?: BotPageSection | null;
-  canPickModel: boolean;
-  onSegment: (segment: BotStageSegment) => void;
-  onSection: (section: BotPageSection) => void;
-  /** Opens the bot's chat as a full coding thread. */
-  onOpenThread: (() => void) | null;
+  align = "end",
+  showAllSegments = false,
+}: BotOptionsMenuProps & {
+  readonly align?: "start" | "center" | "end";
+  /** The centered title pill always lists Computer, Activity, and Library on every viewport. */
+  readonly showAllSegments?: boolean;
 }) {
   const gt = useGT();
   const labels = useBotSectionLabels();
@@ -122,9 +134,54 @@ export function BotMoreMenu({
       </MenuItem>
     );
   };
-  // Settings and the model close the list, apart from what the bot does and keeps.
-  const about = sections.filter((section) => section !== "settings" && section !== "health");
-  const upkeep = sections.filter((section) => section === "settings" || section === "health");
+  return (
+    <MenuPopup align={align} data-matter-bot-more="">
+      <MenuGroup>
+        <MenuGroupLabel>
+          <span className="block truncate text-foreground">{name}</span>
+          {meta ? <span className="block truncate font-normal">{meta}</span> : null}
+        </MenuGroupLabel>
+      </MenuGroup>
+      {sections.length > 0 ? <MenuSeparator /> : null}
+      {sections.map(item)}
+      {segments.length > 0 ? <MenuSeparator /> : null}
+      {segments.map((segment) => {
+        const Icon = SEGMENT_ICONS[segment];
+        return (
+          <MenuItem
+            key={segment}
+            data-matter-bot-more-chip={showAllSegments ? undefined : ""}
+            onClick={() => onSegment(segment)}
+          >
+            <Icon />
+            {segmentLabels[segment]}
+          </MenuItem>
+        );
+      })}
+      {onOpenThread || onExportChat ? (
+        <>
+          <MenuSeparator />
+          {onOpenThread ? (
+            <MenuItem onClick={onOpenThread}>
+              <SquareArrowOutUpRightIcon />
+              {gt`Open as full thread`}
+            </MenuItem>
+          ) : null}
+          {onExportChat ? (
+            <MenuItem onClick={onExportChat}>
+              <FileOutputIcon />
+              {gt`Export chat`}
+            </MenuItem>
+          ) : null}
+        </>
+      ) : null}
+    </MenuPopup>
+  );
+}
+
+/** Everything about a bot that isn't the conversation: its options, its stage and its transcript. */
+export function BotMoreMenu(props: BotOptionsMenuProps) {
+  const gt = useGT();
   return (
     <Menu>
       <Tooltip>
@@ -141,44 +198,7 @@ export function BotMoreMenu({
         </TooltipTrigger>
         <TooltipPopup side="bottom">{gt`More`}</TooltipPopup>
       </Tooltip>
-      <MenuPopup align="end" data-matter-bot-more="">
-        <MenuGroup>
-          <MenuGroupLabel>
-            <span className="block truncate text-foreground">{name}</span>
-            {meta ? <span className="block truncate font-normal">{meta}</span> : null}
-          </MenuGroupLabel>
-        </MenuGroup>
-        <MenuSeparator />
-        {/* The stage's segments are header chips; phones fold those chips in here instead. */}
-        {segments.map((segment) => {
-          const Icon = SEGMENT_ICONS[segment];
-          return (
-            <MenuItem key={segment} data-matter-bot-more-chip="" onClick={() => onSegment(segment)}>
-              <Icon />
-              {segmentLabels[segment]}
-            </MenuItem>
-          );
-        })}
-        {about.length > 0 ? <MenuSeparator /> : null}
-        {about.map(item)}
-        {upkeep.length > 0 ? <MenuSeparator /> : null}
-        {upkeep.map(item)}
-        {canPickModel ? (
-          <MenuItem onClick={() => onSection("settings")}>
-            <CpuIcon />
-            {gt`Model…`}
-          </MenuItem>
-        ) : null}
-        {onOpenThread ? (
-          <>
-            <MenuSeparator />
-            <MenuItem onClick={onOpenThread}>
-              <SquareArrowOutUpRightIcon />
-              {gt`Open as thread`}
-            </MenuItem>
-          </>
-        ) : null}
-      </MenuPopup>
+      <BotOptionsMenuPopup {...props} align="end" />
     </Menu>
   );
 }

@@ -67,11 +67,31 @@ describe("matterBotChatTheme", () => {
     }
   });
 
-  it("gives dark saturated bots crisp white ink and light/yellow bots dark ink", () => {
-    for (const color of ["violet", "blue", "red", "brown", "magenta"] as const) {
+  it("gives saturated, teal, and dark bots crisp white ink and light/yellow bots dark ink", () => {
+    for (const color of [
+      "cyan",
+      "green",
+      "orange",
+      "violet",
+      "blue",
+      "red",
+      "brown",
+      "magenta",
+      "gray",
+    ] as const) {
       const theme = matterBotChatTheme({ kind: "mascot", shape: 2, color });
       expect(theme.light.ink).toBe("#ffffff");
       expect(theme.dark.ink).toBe("#ffffff");
+      expect(contrast(theme.light.bubble, theme.light.ink)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.dark.bubble, theme.dark.ink)).toBeGreaterThanOrEqual(4.5);
+    }
+
+    for (const hex of ["#0d9488", "#00a592", "#14b8a6", "#06b6d4", "#0f766e", "#4f46e5"]) {
+      const theme = matterBotChatTheme(hex);
+      expect(theme.light.ink).toBe("#ffffff");
+      expect(theme.dark.ink).toBe("#ffffff");
+      expect(contrast(theme.light.bubble, theme.light.ink)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.dark.bubble, theme.dark.ink)).toBeGreaterThanOrEqual(4.5);
     }
 
     const yellow = matterBotChatTheme({ kind: "mascot", shape: 2, color: "yellow" });
