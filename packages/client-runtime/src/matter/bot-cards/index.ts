@@ -23,6 +23,7 @@ import type {
   MatterBotReservationPayload,
   MatterBotShipmentPayload,
   MatterBotWeatherCondition,
+  MatterBotWeatherPayload,
 } from "@t3tools/contracts";
 
 const readableName = (name: string) =>
@@ -203,6 +204,18 @@ export function weatherGlyph(condition: MatterBotWeatherCondition, isDay = true)
     default:
       return condition;
   }
+}
+
+export function forecastTemperature(
+  slot: NonNullable<MatterBotWeatherPayload["forecast"]>[number],
+  unit?: MatterBotWeatherPayload["unit"],
+) {
+  const temperatures = slot.temp === undefined ? [slot.high, slot.low] : [slot.temp];
+  const text = temperatures
+    .filter((value) => value !== undefined)
+    .map((value) => `${Math.round(value)}°`)
+    .join(" / ");
+  return text && unit ? text + unit.toUpperCase() : text;
 }
 
 export type CardStepState = "done" | "current" | "upcoming" | "failed";
@@ -394,8 +407,8 @@ export function contactVCard(contact: MatterBotContactPayload): string {
     "VERSION:3.0",
     `FN:${vText(contact.name)}`,
     `N:${vText(family)};${vText(business ? "" : given)};;;`,
-    ...(business || contact.org
-      ? [`ORG:${vText(business ? contact.name : (contact.org ?? ""))}`]
+    ...(business || (contact.company ?? contact.org)
+      ? [`ORG:${vText(business ? contact.name : (contact.company ?? contact.org ?? ""))}`]
       : []),
     ...(contact.role ? [`TITLE:${vText(contact.role)}`] : []),
     ...(contact.emails ?? []).map((email) => `EMAIL;TYPE=INTERNET:${email}`),
@@ -414,7 +427,7 @@ export function contactVCard(contact: MatterBotContactPayload): string {
 export function contactText(contact: MatterBotContactPayload): string {
   return [
     contact.name,
-    [contact.role, contact.kind === "business" ? undefined : contact.org]
+    [contact.role, contact.kind === "business" ? undefined : (contact.company ?? contact.org)]
       .filter(Boolean)
       .join(", "),
     ...(contact.emails ?? []),

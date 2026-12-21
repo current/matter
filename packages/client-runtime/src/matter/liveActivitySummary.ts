@@ -12,7 +12,7 @@ import {
   unwrapShellWrapper,
 } from "@t3tools/shared/matterLiveIntent";
 import { fileDisplayName } from "@t3tools/shared/path";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { resolveMatterToolName, resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { mSource, msg, type M } from "gt-i18n";
 
@@ -104,7 +104,6 @@ function searchPhrase(pattern: string | undefined, web: boolean, m: M): string {
 function familyPhrase(name: string, rawName: string, m: M): string | null {
   if (/^device_(?:screenshot|capture)/.test(name)) return m(msg("Capturing screenshot"));
   if (name.startsWith("device_")) return m(msg("Testing on simulator"));
-  if (name.startsWith("preview_")) return m(msg("Verifying in browser"));
   if (name.startsWith("design_")) return m(msg("Updating design"));
   if (name.startsWith("pull_request_")) return m(msg("Reviewing pull request"));
   if (name === "ci_logs") return m(msg("Checking CI logs"));
@@ -257,12 +256,125 @@ function delegation(
   };
 }
 
-function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): LiveActivitySummary {
-  const modelSummary = extractModelToolSummary(item);
-  if (modelSummary !== null) {
-    return { phrase: modelSummary, quality: "intent" };
-  }
+const botActivity: ReadonlyMap<string, string> = new Map([
+  ["tool_search", msg("Finding a tool")],
+  ["matter_bot_list", msg("Checking your bots")],
+  ["matter_bot_create", msg("Creating a bot")],
+  ["matter_bot_update", msg("Updating bot settings")],
+  ["matter_bot_message", msg("Messaging a teammate")],
+  ["matter_bot_message_user", msg("Sending you an update")],
+  ["matter_bot_assign", msg("Assigning work")],
+  ["matter_bot_assignment_status", msg("Checking on a teammate")],
+  ["matter_bot_desktop", msg("Using desktop apps")],
+  ["matter_bot_remember", msg("Saving to memory")],
+  ["matter_bot_memory_search", msg("Searching memory")],
+  ["matter_bot_memory_read", msg("Checking memory")],
+  ["matter_bot_scratchpad_list", msg("Checking notes")],
+  ["matter_bot_scratchpad_add", msg("Saving a note")],
+  ["matter_bot_scratchpad_update", msg("Updating a note")],
+  ["matter_bot_scratchpad_remove", msg("Removing a note")],
+  ["matter_bot_show", msg("Showing a card")],
+  ["matter_bot_ask", msg("Preparing a question")],
+  ["matter_bot_card_read", msg("Checking a card")],
+  ["matter_bot_card_update", msg("Updating a card")],
+  ["matter_bot_artifact_create", msg("Creating a document")],
+  ["matter_bot_artifact_list", msg("Checking documents")],
+  ["matter_bot_artifact_read", msg("Reading a document")],
+  ["matter_bot_artifact_update", msg("Updating a document")],
+  ["matter_bot_attach_file", msg("Attaching a file")],
+  ["matter_bot_routine_create", msg("Preparing a routine")],
+  ["matter_bot_secret_request", msg("Requesting secure access")],
+  ["matter_bot_calendar_list", msg("Checking your calendar")],
+  ["matter_bot_calendar_find_free", msg("Finding a time")],
+  ["matter_bot_calendar_propose", msg("Preparing a calendar event")],
+  ["matter_bot_gmail_accounts", msg("Checking Gmail")],
+  ["matter_bot_gmail_search", msg("Searching Gmail")],
+  ["matter_bot_gmail_read", msg("Checking Gmail")],
+  ["matter_bot_email_list", msg("Checking email")],
+  ["matter_bot_email_read", msg("Reading email")],
+  ["matter_bot_email_draft", msg("Drafting an email")],
+  ["matter_bot_email_send", msg("Preparing an email")],
+  ["matter_bot_gmail_draft", msg("Drafting an email")],
+  ["matter_bot_gmail_send", msg("Preparing an email")],
+  ["matter_bot_slack_post", msg("Preparing a Slack message")],
+  ["matter_bot_telegram_post", msg("Preparing a Telegram message")],
+  ["matter_bot_discord_post", msg("Preparing a Discord message")],
+  ["matter_bot_imessage_send", msg("Preparing an iMessage")],
+  ["matter_room_list", msg("Checking rooms")],
+  ["matter_room_read", msg("Reading the discussion")],
+  ["matter_room_post", msg("Posting to the room")],
+  ["matter_room_reply_file", msg("Sharing a file in the room")],
+  ["matter_bot_connector_search_tools", msg("Finding connected tools")],
+  ["matter_bot_connector_load_tool", msg("Checking a connected tool")],
+  ["preview_status", msg("Checking the browser")],
+  ["preview_open", msg("Verifying in browser")],
+  ["preview_navigate", msg("Opening a page")],
+  ["preview_dialog", msg("Responding to a dialog")],
+  ["preview_snapshot", msg("Reading the page")],
+  ["preview_click", msg("Clicking on the page")],
+  ["preview_press", msg("Pressing a key")],
+  ["preview_type", msg("Typing on the page")],
+  ["preview_hover", msg("Inspecting the page")],
+  ["preview_select", msg("Selecting an option")],
+  ["preview_drag", msg("Dragging an item")],
+  ["preview_upload", msg("Uploading a file")],
+  ["preview_scroll", msg("Scrolling the page")],
+  ["preview_resize", msg("Resizing the browser")],
+  ["preview_evaluate", msg("Inspecting the page")],
+  ["preview_wait_for", msg("Waiting for the page")],
+  ["preview_set_appearance", msg("Changing browser appearance")],
+  ["preview_recording_start", msg("Starting a recording")],
+  ["preview_recording_stop", msg("Finishing a recording")],
+  ["preview_act", msg("Using the browser")],
+]);
 
+function botPhrase(name: string, args: Record<string, unknown>, m: M): string | null {
+  if (name === "matter_bot_web_search") {
+    const query = typeof args.query === "string" ? args.query.replace(/\s+/g, " ").trim() : "";
+    if (
+      !query ||
+      /[:?@=&/]|\b(?:password|secret|token|bearer|api[ _-]?key)\b|[\w-]{32,}/i.test(query)
+    )
+      return m(msg("Searching the web"));
+    return m(msg`Searching the web for ${{ query }}`);
+  }
+  if (name === "matter_bot_web_fetch" || name === "preview_open" || name === "preview_navigate") {
+    const url = args.url;
+    if (typeof url === "string" && /^https?:\/\//i.test(url) && URL.canParse(url)) {
+      const domain = new URL(url).hostname.replace(/^www\./, "");
+      return name === "matter_bot_web_fetch"
+        ? m(msg`Reading ${{ domain }}`)
+        : m(msg`Opening ${{ domain }}`);
+    }
+    if (name === "matter_bot_web_fetch") return m(msg("Reading a web page"));
+  }
+  if (name === "preview_act" && typeof args.action === "string") name = "preview_" + args.action;
+  const phrase = botActivity.get(name);
+  if (phrase) return m(phrase);
+  if (name.startsWith("matter_bot_connector_")) {
+    const id =
+      name === "matter_bot_connector_execute_tool" && typeof args.id === "string" ? args.id : name;
+    const tool =
+      id
+        .toLowerCase()
+        .replace(/^matter_bot_connector_/, "")
+        .split("__")[0] ?? "";
+    if (/(?:^|_)(?:send|post|draft|reply)(?:_|$)/.test(tool)) return m(msg("Preparing a message"));
+    if (tool.includes("gmail")) return m(msg("Checking Gmail"));
+    if (tool.includes("calendar")) return m(msg("Checking your calendar"));
+    if (tool.includes("slack")) return m(msg("Checking Slack"));
+    if (/^(search|find|query)/.test(tool)) return m(msg("Searching a connected app"));
+    if (/^(get|list|read)/.test(tool)) return m(msg("Reading from a connected app"));
+    if (/^(create|update|delete|add)/.test(tool)) return m(msg("Updating a connected app"));
+    return m(msg("Using a connected app"));
+  }
+  if (name.startsWith("preview_")) return m(msg("Using the browser"));
+  if (name.startsWith("matter_room_")) return m(msg("Checking the room"));
+  if (name.startsWith("matter_bot_")) return m(msg("Working on your request"));
+  return null;
+}
+
+function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): LiveActivitySummary {
   const args = toolInputObject(item.input);
   const field = (...names: string[]) => {
     for (const key of names) {
@@ -271,12 +383,22 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
     }
     return undefined;
   };
-  const rawName = (resolveT3McpToolId(item.toolName) ?? item.toolName ?? "")
+  const rawName = (
+    resolveMatterToolName(item.toolName) ??
+    resolveT3McpToolId(item.toolName) ??
+    item.toolName ??
+    ""
+  )
     .replace(/([a-z])([A-Z])/g, "$1_$2")
     .toLowerCase();
   const name = rawName
     .replace(/^mcp__(?:.+?)__|^mcp_t3[-_]code_|^mcp_/, "")
     .replace(/[-. ]+/g, "_");
+  const nested = name === "tool_call" ? field("name") : undefined;
+  const activity = botPhrase(nested ?? name, nested ? toolInputObject(args.arguments) : args, m);
+  if (activity) return { phrase: activity, quality: "tool" };
+  const modelSummary = extractModelToolSummary(item);
+  if (modelSummary !== null) return { phrase: modelSummary, quality: "intent" };
   const paths = collectToolFilePaths(args);
   const path =
     item.viewedImagePath ??

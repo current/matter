@@ -1,4 +1,5 @@
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { hostManagedBotTool } from "@t3tools/provider-core/server/botPolicy";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -33,6 +34,9 @@ it("lists bot core tools instead of coding delegation tools for bot sessions", (
   for (const tool of [
     "matter_bot_ask",
     "matter_bot_show",
+    "matter_bot_web_search",
+    "matter_bot_web_fetch",
+    "matter_bot_message_user",
     "matter_bot_memory_search",
     "matter_bot_memory_read",
     "matter_bot_remember",
@@ -45,6 +49,7 @@ it("lists bot core tools instead of coding delegation tools for bot sessions", (
     McpToolExposure.TOOL_SEARCH,
     McpToolExposure.TOOL_CALL,
   ]) {
+    expect(hostManagedBotTool(tool), tool).toBe(true);
     expect(exposure.isListed("session", tool, "deferred-proxy", "bot")).toBe(true);
   }
   for (const codingTool of ["orchestrator_capabilities", "delegate_task", "task_status"]) {
@@ -92,6 +97,9 @@ it("hides coding-only MCP toolkits from companion bot sessions while respecting 
   for (const allowed of [
     "matter_bot_ask",
     "matter_bot_show",
+    "matter_bot_web_search",
+    "matter_bot_web_fetch",
+    "matter_bot_message_user",
     "matter_bot_memory_search",
     "matter_bot_gmail_accounts",
     "matter_bot_calendar_list",

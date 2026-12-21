@@ -339,7 +339,10 @@ function subtitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
       );
     }
     case "contact":
-      return [card.payload.role, card.payload.org].filter(Boolean).join(" · ") || null;
+      return (
+        [card.payload.role, card.payload.company ?? card.payload.org].filter(Boolean).join(" · ") ||
+        null
+      );
     case "flight":
       return card.payload.passenger ?? null;
     case "metrics":

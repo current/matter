@@ -15,6 +15,7 @@ import {
   shipmentSteps,
   sparklinePoints,
   telUrl,
+  forecastTemperature,
   weatherGlyph,
   type CardTone,
   type WeatherGlyph,
@@ -460,14 +461,16 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
   const gt = useGT();
   const scale = Math.min(useMatterGlyphScale(), 1.6);
   const large = useAccessibilityTextSize();
-  const { now, high, low, forecast } = card.payload;
+  const { now, high, low, forecast, unit } = card.payload;
   const degrees = (value: number) => `${Math.round(value)}°`;
+  const feels =
+    now?.feelsLike !== undefined ? gt`Feels like ${{ temp: degrees(now.feelsLike) }}` : null;
   const range = [
     high !== undefined ? gt`H ${{ temp: degrees(high) }}` : null,
     low !== undefined ? gt`L ${{ temp: degrees(low) }}` : null,
   ]
     .filter(Boolean)
-    .join("  ");
+    .join(" / ");
   return (
     <>
       {now ? (
@@ -475,37 +478,33 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
           style={[styles.weatherNow, large && styles.weatherNowStacked]}
           accessible
           accessibilityLabel={[
-            degrees(now.temp),
-            now.summary ?? conditionLabel(now.condition, gt),
+            degrees(now.temp) + unit.toUpperCase(),
+            feels,
+            now.summary?.trim() || conditionLabel(now.condition, gt),
             range,
           ]
             .filter(Boolean)
             .join(", ")}
         >
-          <MText variant="largeTitle" weight="300" tabular>
+          <MText variant="largeTitle" weight="400" tabular style={styles.temperature}>
             {degrees(now.temp)}
+            <MText variant="headline" color="secondaryInk">
+              {unit.toUpperCase()}
+            </MText>
           </MText>
           <View style={large ? undefined : styles.flex}>
             <View style={styles.inline}>
               <MSymbol
                 name={WEATHER_SYMBOL[weatherGlyph(now.condition, now.isDay)]}
-                size={20 * scale}
+                size={26 * scale}
                 type="multicolor"
               />
               <MText variant="headline" style={styles.flex}>
-                {now.summary ?? conditionLabel(now.condition, gt)}
+                {now.summary?.trim() || conditionLabel(now.condition, gt)}
               </MText>
             </View>
             <MText variant="footnote" color="secondaryInk">
-              {[
-                range,
-                now.feelsLike !== undefined
-                  ? gt`Feels like ${{ temp: degrees(now.feelsLike) }}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .map(keepTogether)
-                .join(META_SEPARATOR)}
+              {[range, feels].filter(Boolean).map(keepTogether).join(META_SEPARATOR)}
             </MText>
           </View>
         </View>
@@ -545,19 +544,14 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
                   size={22 * scale}
                   type="multicolor"
                 />
+                <MText variant="subheadline" tabular>
+                  {forecastTemperature(slot, now ? undefined : unit)}
+                </MText>
                 {slot.precipChance ? (
                   <MText variant="caption2" weight="600" style={{ color: MatterColors.blue }}>
                     {`${slot.precipChance}%`}
                   </MText>
                 ) : null}
-                <MText variant="subheadline" tabular>
-                  {slot.temp !== undefined
-                    ? degrees(slot.temp)
-                    : [slot.high, slot.low]
-                        .filter((value) => value !== undefined)
-                        .map((value) => degrees(value!))
-                        .join(" / ")}
-                </MText>
               </View>
             ))}
           </ScrollView>
@@ -1503,7 +1497,8 @@ export function ShipmentCard({ card }: BotCardViewProps<"shipment">) {
         : s.stage === "delivered"
           ? MatterColors.green
           : tint;
-  const at = s.lastEvent?.at ? formatDateValue(s.lastEvent.at) : null;
+  const latest = s.lastEvent ?? s.stops?.at(-1);
+  const at = latest?.at ? formatDateValue(latest.at) : null;
   return (
     <>
       <View>
@@ -1545,12 +1540,12 @@ export function ShipmentCard({ card }: BotCardViewProps<"shipment">) {
           </View>
         ))}
       </View>
-      {s.lastEvent ? (
+      {latest ? (
         <CardField label={gt({ context: "the latest tracking scan" })`Latest`}>
-          <MText variant="subheadline">{s.lastEvent.text}</MText>
-          {at || s.lastEvent.location ? (
+          <MText variant="subheadline">{latest.text}</MText>
+          {at || latest.location ? (
             <MetaText>
-              {[s.lastEvent.location, at].filter(Boolean).map(keepTogether).join(META_SEPARATOR)}
+              {[latest.location, at].filter(Boolean).map(keepTogether).join(META_SEPARATOR)}
             </MetaText>
           ) : null}
         </CardField>
@@ -1759,9 +1754,10 @@ const styles = StyleSheet.create({
   more: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   link: { gap: 8 },
   linkSite: { flexDirection: "row", alignItems: "center", gap: 6 },
+  temperature: { fontSize: 44, lineHeight: 52, letterSpacing: -1.2 },
   weatherNow: { flexDirection: "row", alignItems: "center", gap: 14 },
   weatherNowStacked: { flexDirection: "column", alignItems: "stretch", gap: 4 },
-  forecast: { gap: 18, paddingVertical: 10 },
+  forecast: { gap: 18, paddingVertical: 12, alignItems: "flex-start" },
   forecastSlot: { alignItems: "center", gap: 6, minWidth: 44 },
   metric: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   metricStacked: { flexDirection: "column", alignItems: "flex-start" },

@@ -267,9 +267,20 @@ export const MatterBotTablePayload = Schema.Struct({
   columns: Schema.Array(MatterBotTableColumn).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
   rows: Schema.Array(
     Schema.Record(Schema.String, Schema.NullOr(Schema.Union([text(2000), Schema.Number]))),
-  ).check(Schema.isMaxLength(200)),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(200)),
 });
 export type MatterBotTablePayload = typeof MatterBotTablePayload.Type;
+
+function hasDetails(kind: string, fields: readonly string[]) {
+  return Schema.makeFilter(
+    (payload: Readonly<Record<string, unknown>>) =>
+      fields.some((key) => {
+        const value = payload[key];
+        if (typeof value === "string") return value.trim().length > 0;
+        return Array.isArray(value) ? value.length > 0 : value != null;
+      }) || `For ${kind}, supply at least one non-empty field in payload: ${fields.join(", ")}.`,
+  );
+}
 
 /** A link preview. The bot fills what it read from the page; clients never fetch it. */
 export const MatterBotLinkPayload = Schema.Struct({
@@ -279,7 +290,7 @@ export const MatterBotLinkPayload = Schema.Struct({
   title: Schema.optionalKey(text(300)),
   imageUrl: Schema.optionalKey(HttpsUrl),
   faviconUrl: Schema.optionalKey(HttpsUrl),
-});
+}).check(hasDetails("link", ["title", "description", "imageUrl"]));
 export type MatterBotLinkPayload = typeof MatterBotLinkPayload.Type;
 
 /** A saved artifact of the bot (latest version unless one is named) or a file in its Documents. */
@@ -427,7 +438,14 @@ export const MatterBotWeatherPayload = Schema.Struct({
   ),
   source: Schema.optionalKey(text(120)),
   observedAt: Schema.optionalKey(Instant),
-});
+}).check(
+  Schema.makeFilter(
+    (payload) =>
+      !!payload.now ||
+      !!payload.forecast?.length ||
+      "For weather, supply payload.now with temp and condition or at least one payload.forecast entry with label and condition. High and low alone are insufficient.",
+  ),
+);
 export type MatterBotWeatherPayload = typeof MatterBotWeatherPayload.Type;
 
 const Coordinates = Schema.Struct({
@@ -464,7 +482,9 @@ const placeFields = {
 };
 
 /** A business or point of interest. Clients link out to maps and never load map tiles. */
-export const MatterBotPlacePayload = Schema.Struct(placeFields);
+export const MatterBotPlacePayload = Schema.Struct(placeFields).check(
+  hasDetails("place", ["address", "category", "rating", "hours", "phone", "website", "openNote"]),
+);
 export type MatterBotPlacePayload = typeof MatterBotPlacePayload.Type;
 
 export const MatterBotPlace = Schema.Struct({ id: OptionId, ...placeFields });
@@ -550,8 +570,11 @@ export const MatterBotShipmentPayload = Schema.Struct({
   item: Schema.optionalKey(text(200)),
   eta: Schema.optionalKey(DateOrInstant),
   lastEvent: Schema.optionalKey(MatterBotShipmentEvent),
+  stops: Schema.optionalKey(Schema.Array(MatterBotShipmentEvent).check(Schema.isMaxLength(30))),
   trackingUrl: Schema.optionalKey(HttpUrl),
-});
+}).check(
+  hasDetails("shipment", ["carrier", "trackingNumber", "item", "eta", "lastEvent", "stops"]),
+);
 export type MatterBotShipmentPayload = typeof MatterBotShipmentPayload.Type;
 
 export const MatterBotFlightEnd = Schema.Struct({
@@ -603,12 +626,15 @@ export const MatterBotContactPayload = Schema.Struct({
   kind: Schema.optionalKey(Schema.Literals(["person", "business"])),
   role: Schema.optionalKey(text(120)),
   org: Schema.optionalKey(text(120)),
+  company: Schema.optionalKey(text(120)),
   emails: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(10))),
   phones: Schema.optionalKey(Schema.Array(label(40)).check(Schema.isMaxLength(10))),
   address: Schema.optionalKey(text(500)),
   website: Schema.optionalKey(HttpUrl),
   notes: Schema.optionalKey(text(2000)),
-});
+}).check(
+  hasDetails("contact", ["emails", "phones", "address", "website", "role", "company", "org"]),
+);
 export type MatterBotContactPayload = typeof MatterBotContactPayload.Type;
 
 /**

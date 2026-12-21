@@ -259,7 +259,7 @@ function subtitle(card: Card, gt: Gt): string | null {
     }
     case "contact":
       return (
-        [card.payload.role, card.payload.org]
+        [card.payload.role, card.payload.company ?? card.payload.org]
           .filter(Boolean)
           .map(keepTogether)
           .join(META_SEPARATOR) || null

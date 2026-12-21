@@ -171,7 +171,7 @@ import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
 import * as PullRequestsHandlers from "./toolkits/pullRequests/handlers.ts";
 import * as ToolSearchHandlers from "./toolkits/toolSearch/handlers.ts";
-import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
+import { botSearchDescription, ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
@@ -1637,6 +1637,38 @@ const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(f
   return yield* registration.pipe(Effect.provideService(McpServer.McpServer, advertisingServer));
 });
 
+// Adapt the final registered handler so tool_search keeps the same tracing and access checks.
+const withSearchSource = Effect.fn("McpHttpServer.withSearchSource")(function* <A, E, R>(
+  tools: Record<string, Tool.Any>,
+  registration: Effect.Effect<A, E, R>,
+) {
+  if (!Object.hasOwn(tools, McpToolExposure.TOOL_SEARCH)) return yield* registration;
+  const server = yield* McpServer.McpServer;
+  const source = McpServer.McpServer.of({
+    ...server,
+    addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
+      if (options.tool.name === McpToolExposure.TOOL_SEARCH) {
+        // A tool source builds the descriptor per request. Bot and coding sessions share a server.
+        const botTool = new McpSchema.Tool({ ...options.tool, description: botSearchDescription });
+        return server.addToolSource({
+          services: options.services,
+          owns: (name) => name === options.tool.name,
+          list: Effect.serviceOption(McpInvocationContext.McpInvocationContext).pipe(
+            Effect.map((scope) => {
+              const caller = Option.getOrUndefined(scope);
+              if (!caller?.thread || caller.client) return [];
+              return [caller.thread.sessionProfile === "bot" ? botTool : options.tool];
+            }),
+          ),
+          call: (_name, args) => options.handle(args),
+        });
+      }
+      return server.addTool(options);
+    }),
+  });
+  return yield* registration.pipe(Effect.provideService(McpServer.McpServer, source));
+});
+
 /** Hands each call the services its registration was built with; the request's own still win. */
 const provideRegistrationServices = <Services>() =>
   McpServer.middleware<{ provides: Services }>()(
@@ -1659,11 +1691,17 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
 ) =>
   Layer.effectDiscard(
-    withToolAnalytics(
-      withToolResultCapture(
-        withToolSpans(
-          withClientInput(
-            withAdvertisedSchemas(toolkit, McpServer.registerToolkit(decodeAsAdvertised(toolkit))),
+    withSearchSource(
+      toolkit.tools,
+      withToolAnalytics(
+        withToolResultCapture(
+          withToolSpans(
+            withClientInput(
+              withAdvertisedSchemas(
+                toolkit,
+                McpServer.registerToolkit(decodeAsAdvertised(toolkit)),
+              ),
+            ),
           ),
         ),
       ),
@@ -1883,6 +1921,8 @@ const isToolRegistrationEnabled = (
 const isBotOnlyTool = (name: string) =>
   name.startsWith("matter_bot_scratchpad_") ||
   name === "matter_bot_update" ||
+  name === "matter_bot_message_user" ||
+  name.startsWith("matter_bot_web_") ||
   name === "matter_bot_assign" ||
   name === "matter_bot_assignment_status" ||
   name === "matter_bot_attach_file" ||

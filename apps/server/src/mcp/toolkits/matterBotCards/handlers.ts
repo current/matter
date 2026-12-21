@@ -122,7 +122,7 @@ export const layer = Access.toLayer(MatterBotCardsToolkit, {
       input.title,
       "pickable" in input.card.payload && input.card.payload.pickable === true
         ? "Shown in your chat. If you need the user's pick to go on, end your turn now; it arrives as a message starting [card]."
-        : "Shown in your chat.",
+        : "Shown in your chat. Do not repeat the card. Keep any follow-up to one short sentence.",
     ).pipe(Effect.map(({ result }) => result)),
   ),
   matter_bot_card_update: Access.actsAsCaller((input) =>

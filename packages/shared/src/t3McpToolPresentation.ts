@@ -485,6 +485,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   t3_thread_send_attachments: tool(["Send", "Sending", "Sent", "attachments"], "attachment-send"),
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
+  matter_bot_message_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),
@@ -556,8 +557,14 @@ function parseT3McpToolName(value: string): string | null {
 const MATTER_TOOL =
   /^matter_(?:(?:artifact|bot|room|task)_[a-z0-9_]+|bot_connector_[a-zA-Z0-9_-]+)$/;
 
+export function resolveMatterToolName(toolName: string | null | undefined) {
+  if (!toolName) return null;
+  const name = resolveT3McpToolName(toolName);
+  return name && MATTER_TOOL.test(name) ? name : null;
+}
+
 export function isMatterIntegrationTool(toolName: string | undefined): boolean {
-  return toolName !== undefined && MATTER_TOOL.test(resolveT3McpToolName(toolName) ?? "");
+  return resolveMatterToolName(toolName) !== null;
 }
 
 export function isT3McpServerName(server: string): boolean {

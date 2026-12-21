@@ -48,7 +48,8 @@ export function ShipmentCard({ card }: BotCardViewProps<"shipment">) {
   const p = card.payload;
   const steps = shipmentSteps(p);
   const delivered = p.stage === "delivered";
-  const repeatsStage = p.lastEvent ? sameAsStage(p.lastEvent.text, stageLabel(p.stage, gt)) : false;
+  const latest = p.lastEvent ?? p.stops?.at(-1);
+  const repeatsStage = latest ? sameAsStage(latest.text, stageLabel(p.stage, gt)) : false;
   return (
     <>
       <div data-mbc-body="">
@@ -75,13 +76,13 @@ export function ShipmentCard({ card }: BotCardViewProps<"shipment">) {
           ))}
         </ol>
         <div data-mbc-fields="">
-          {p.lastEvent ? (
+          {latest ? (
             <CardField label={gt({ context: "the latest tracking scan" })`Latest`}>
               <span data-mbc-stack="">
-                {repeatsStage ? null : <span dir="auto">{p.lastEvent.text}</span>}
-                {p.lastEvent.location || p.lastEvent.at ? (
+                {repeatsStage ? null : <span dir="auto">{latest.text}</span>}
+                {latest.location || latest.at ? (
                   <span data-mbc-subtle={repeatsStage ? undefined : ""} dir="auto">
-                    {[p.lastEvent.location, p.lastEvent.at ? formatCardDate(p.lastEvent.at) : null]
+                    {[latest.location, latest.at ? formatCardDate(latest.at) : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

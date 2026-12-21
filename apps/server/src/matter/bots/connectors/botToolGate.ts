@@ -118,6 +118,7 @@ export const makeGate = Effect.gen(function* () {
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connector_effects (key TEXT PRIMARY KEY,state TEXT NOT NULL,card_id TEXT UNIQUE,result TEXT)`;
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connector_rules (bot TEXT,server TEXT,tool TEXT,site TEXT,binding TEXT,policy TEXT NOT NULL,PRIMARY KEY(bot,server,tool,site,binding))`;
   yield* sql`UPDATE matter_bot_connector_effects SET state='uncertain' WHERE state='executing'`;
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connector_approvals (card_id TEXT PRIMARY KEY, action TEXT NOT NULL)`;
   const attempts = new Map<string, { id: string; counts: Map<string, number> }>();
   function occurrence(thread: string, attempt: string, run: string, id: string, args: Args) {
     const base = hashToolInput({ run, id, args });
@@ -207,10 +208,19 @@ export const makeGate = Effect.gen(function* () {
           const failure = storedFailure(existing) ?? denied();
           return yield* failure;
         }
+        const actionKey = hashToolInput({
+          bot,
+          run,
+          server: entry.server,
+          tool: entry.name,
+          binding,
+        });
+        if (yield* has("denied:" + actionKey)) return yield* denied();
         if (action === "read") return;
         if (!(yield* reserve(key, action === "ask"))) return yield* denied();
         if (action === "ask") {
           const card = yield* ask(key);
+          yield* sql`INSERT INTO matter_bot_connector_approvals(card_id,action) VALUES(${card.id},${actionKey})`;
           const value = pendingResult(card);
           yield* sql`UPDATE matter_bot_connector_effects SET card_id=${card.id},result=${encode(value)} WHERE key=${key}`;
           return { value };
@@ -262,8 +272,13 @@ export const makeGate = Effect.gen(function* () {
       WHERE card_id=${card.id} AND (state='pending_approval' OR (${reopen ? 1 : 0}=1 AND state='failed' AND result='expired'))`;
   const expire = (cardId: string) =>
     sql`UPDATE matter_bot_connector_effects SET state='failed',result='expired' WHERE card_id=${cardId} AND state='pending_approval'`;
-  const close = (cardId: string) =>
-    sql`UPDATE matter_bot_connector_effects SET state='failed' WHERE card_id=${cardId} AND state='pending_approval'`;
+  const close = Effect.fn("BotToolGate.close")(function* (cardId: string, dismissed = false) {
+    const [approval] = yield* sql<{
+      action: string;
+    }>`DELETE FROM matter_bot_connector_approvals WHERE card_id=${cardId} RETURNING action`;
+    if (dismissed && approval) yield* mark("denied:" + approval.action);
+    yield* sql`UPDATE matter_bot_connector_effects SET state='failed' WHERE card_id=${cardId} AND state='pending_approval'`;
+  });
   return {
     execute,
     policy,

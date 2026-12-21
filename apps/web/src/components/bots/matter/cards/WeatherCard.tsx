@@ -1,5 +1,9 @@
 import type { MatterBotWeatherCondition } from "@t3tools/contracts";
-import { weatherGlyph, type WeatherGlyph } from "@t3tools/client-runtime/matter/bot-cards";
+import {
+  forecastTemperature,
+  weatherGlyph,
+  type WeatherGlyph,
+} from "@t3tools/client-runtime/matter/bot-cards";
 import { useGT } from "gt-react";
 import {
   CloudDrizzleIcon,
@@ -81,7 +85,12 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
       {now || high !== undefined || low !== undefined ? (
         <div data-mbc-weather-now="">
           {NowGlyph && now ? (
-            <span data-mbc-weather-glyph="" data-condition={now.condition} aria-hidden>
+            <span
+              data-mbc-weather-glyph=""
+              data-condition={now.condition}
+              data-night={now.isDay === false}
+              aria-hidden
+            >
               <NowGlyph />
             </span>
           ) : null}
@@ -101,8 +110,12 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
             ) : null}
             <span data-mbc-weather-range="">
               {[
-                high !== undefined ? gt`H ${{ temp: degrees(high) }}` : null,
-                low !== undefined ? gt`L ${{ temp: degrees(low) }}` : null,
+                [
+                  high !== undefined ? gt`H ${{ temp: degrees(high) }}` : null,
+                  low !== undefined ? gt`L ${{ temp: degrees(low) }}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" / "),
                 now?.feelsLike !== undefined
                   ? gt`Feels like ${{ temp: degrees(now.feelsLike) }}`
                   : null,
@@ -117,14 +130,6 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
         <ul data-mbc-forecast="" aria-label={gt`Forecast`}>
           {forecast.map((entry, index) => {
             const Glyph = GLYPHS[weatherGlyph(entry.condition)];
-            const temp =
-              entry.temp !== undefined
-                ? degrees(entry.temp)
-                : entry.high !== undefined && entry.low !== undefined
-                  ? `${degrees(entry.high)} / ${degrees(entry.low)}`
-                  : entry.high !== undefined
-                    ? degrees(entry.high)
-                    : "";
             return (
               // oxlint-disable-next-line react/no-array-index-key -- forecast entries have no id; a revision replaces the row
               <li key={index} data-mbc-forecast-item="">
@@ -135,12 +140,12 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
                   <Glyph aria-hidden />
                   <span className="sr-only">{conditionLabel(entry.condition, gt)}</span>
                 </span>
-                <span data-mbc-forecast-temp="">{temp}</span>
-                <span data-mbc-forecast-precip="">
-                  {entry.precipChance !== undefined && entry.precipChance > 0
-                    ? `${Math.round(entry.precipChance)}%`
-                    : " "}
+                <span data-mbc-forecast-temp="">
+                  {forecastTemperature(entry, now ? undefined : unit)}
                 </span>
+                {entry.precipChance ? (
+                  <span data-mbc-forecast-precip="">{Math.round(entry.precipChance)}%</span>
+                ) : null}
               </li>
             );
           })}

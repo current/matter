@@ -1,3 +1,4 @@
+import { fetchWeb, searchWeb } from "../../../matter/bots/botWeb.ts";
 import { outsideChannel } from "../../../orchestration-v2/BotProviderToolPolicy.ts";
 import { CardSendFailed } from "../../../matter/bots/cards/cardActions.ts";
 import * as Layer from "effect/Layer";
@@ -47,6 +48,8 @@ const encodeRoutineRequest = Schema.encodeEffect(MatterBotRoutineCreateRequest);
 const encodeRoutineProposal = Schema.encodeEffect(
   fromJsonStringPretty(MatterBotRoutineCreateRequest),
 );
+const webFailure = (error: { message: string }) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message: error.message });
 const deny = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
 const failure = (error: Store.MatterBotError) =>
@@ -458,6 +461,20 @@ export const memoryReview = Layer.effectDiscard(
 
 export const layer = Access.toLayer(MatterBotsToolkit, {
   ...roomHandlers,
+  matter_bot_web_search: Access.readsAsCaller(({ query, limit }) =>
+    personalBot.pipe(
+      Effect.andThen(searchWeb(query, limit).pipe(Effect.mapError(webFailure))),
+      Effect.map((results) => ({ results })),
+    ),
+  ),
+  matter_bot_web_fetch: Access.readsAsCaller(({ url }) =>
+    personalBot.pipe(Effect.andThen(fetchWeb(url).pipe(Effect.mapError(webFailure)))),
+  ),
+  matter_bot_message_user: Access.actsAsCaller(({ message }) =>
+    personalBot.pipe(
+      Effect.as({ sentMessage: message, message: "Shown in your chat. Don't repeat it." }),
+    ),
+  ),
   matter_bot_list: Access.reads(() =>
     Effect.gen(function* () {
       yield* outsideDiscussion;

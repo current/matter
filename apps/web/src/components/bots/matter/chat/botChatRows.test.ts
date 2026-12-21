@@ -28,7 +28,7 @@ const reply = (id: string, at = "2026-12-13T10:01:00.000Z"): Row =>
     createdAt: at,
     message: { id, role: "assistant", runId: run, createdAt: at },
   }) as unknown as Row;
-const work = (id: string, toolName = "read_file"): Row =>
+const work = (id: string, toolName = "read_file", output?: unknown): Row =>
   ({
     kind: "work",
     id,
@@ -41,7 +41,7 @@ const work = (id: string, toolName = "read_file"): Row =>
         runId: run,
         label: toolName,
         tone: "tool",
-        structuredPayload: { type: "dynamic_tool", toolName },
+        structuredPayload: { type: "dynamic_tool", toolName, status: "completed", output },
       },
     ],
   }) as unknown as Row;
@@ -111,7 +111,14 @@ describe("presentBotChatRows", () => {
         },
       ],
     } as unknown as Row;
-    const rows = [user("u1"), work("w1"), work("card", "mcp__t3__matter_bot_card_email"), failed];
+    const output = { matterCard: { cardId: "mbc_aaaaaaaaaaaaaaaa", kind: "weather", revision: 1 } };
+    const rows = [
+      user("u1"),
+      work("w1"),
+      work("card", "mcp__t3-code__matter_bot_show", output),
+      work("read", "matter_bot_card_read"),
+      failed,
+    ];
     expect(ids(present(rows))).toEqual(["row:u1", "card", "err"]);
   });
 

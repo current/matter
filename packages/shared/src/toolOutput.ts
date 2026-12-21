@@ -313,9 +313,11 @@ export function sentMessageFromToolItem(item: {
   readonly toolName: string | null | undefined;
   readonly output?: unknown;
 }): string | undefined {
+  const name = resolveT3McpToolId(item.toolName);
   if (
     item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
-    resolveT3McpToolId(item.toolName) !== SEND_TO_USER_TOOL_NAME
+    name !== SEND_TO_USER_TOOL_NAME &&
+    name !== "matter_bot_message_user"
   ) {
     return undefined;
   }

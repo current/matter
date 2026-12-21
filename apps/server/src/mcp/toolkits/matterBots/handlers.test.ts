@@ -175,7 +175,17 @@ it.effect(
         expect(yield* search).toMatchObject({ code: "capability_denied" });
         expect(yield* read).toMatchObject({ code: "capability_denied" });
         expect(yield* write).toMatchObject({ code: "capability_denied" });
+        const message = toolkit
+          .handle("matter_bot_message_user", { message: "Checking that now" })
+          .pipe(
+            Stream.unwrap,
+            Stream.runCollect,
+            Effect.map((parts) => parts.at(-1)?.result),
+            Effect.provide(deps),
+          );
+        expect(yield* message).toMatchObject({ code: "capability_denied" });
         owner = bot;
+        expect(yield* message).toMatchObject({ sentMessage: "Checking that now" });
         const profile = {
           description: "Release notes",
           replyMode: "messages" as const,

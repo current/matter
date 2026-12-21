@@ -8,6 +8,7 @@ import { MatterBotGmailService } from "../gmail/MatterBotGmailService.ts";
 import { MatterBotCalendarService } from "../calendar/MatterBotCalendarService.ts";
 import { expect, it } from "@effect/vitest";
 import {
+  MatterBotCardContent,
   matterBotCardActions,
   matterBotMainThreadId,
   RunId,
@@ -876,3 +877,30 @@ it.effect(
     }).pipe(Effect.provide(h.layer));
   },
 );
+
+it("requires visible content on result cards, including a forecast or current conditions", () => {
+  const decode = Schema.decodeUnknownSync(MatterBotCardContent);
+  for (const [kind, payload, detail] of [
+    [
+      "weather",
+      { place: "Twin Cities", unit: "f", high: 22, low: 10, forecast: [] },
+      { forecast: [{ label: "Tue", condition: "snow" }] },
+    ],
+    ["weather", { place: "Twin Cities", unit: "f" }, { now: { temp: 0, condition: "clear" } }],
+    ["place", { name: "Cafe", hours: [], address: " " }, { category: "Cafe" }],
+    ["shipment", { stage: "shipped", stops: [] }, { stops: [{ text: "Departed" }] }],
+    ["link", { url: "https://example.org", title: " " }, { description: "News" }],
+    ["contact", { name: "Pat", emails: [], phones: [] }, { company: "Acme" }],
+    [
+      "table",
+      { columns: [{ key: "a", label: "A", kind: "number" }], rows: [] },
+      { rows: [{ a: 0 }] },
+    ],
+  ] as const) {
+    expect(() => decode({ kind, payload })).toThrow();
+    expect(decode({ kind, payload: { ...payload, ...detail } })).toMatchObject({
+      kind,
+      payload: detail,
+    });
+  }
+});

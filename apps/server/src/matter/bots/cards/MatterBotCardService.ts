@@ -552,7 +552,8 @@ const make = Effect.gen(function* () {
               Effect.gen(function* () {
                 yield* record;
                 yield* write(next);
-                if (next.state === "dismissed" || next.state === "done") yield* gate.close(next.id);
+                if (next.state === "dismissed" || next.state === "done")
+                  yield* gate.close(next.id, next.state === "dismissed");
                 if (next.state === "open" && effect)
                   yield* gate.refresh(next, request.action === "reopen");
                 if (notify) yield* enqueue(next, request.action);

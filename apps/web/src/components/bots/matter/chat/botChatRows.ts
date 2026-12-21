@@ -7,6 +7,7 @@ import {
   gerundizePhrase,
 } from "@t3tools/shared/matterLiveIntent";
 
+import { isMatterBotCardToolItem } from "../cards/matterBotCardEntry";
 import type { TimelineEntry, WorkLogEntry } from "../../../../session-logic";
 import type { MessagesTimelineRow } from "../../../chat/MessagesTimeline.logic";
 import type { MatterBotChatPresentation } from "./botChatPresentation";
@@ -83,10 +84,8 @@ export function botChatSourceRows<T>(rows: ReadonlyArray<T>): ReadonlyArray<T> {
   return (SOURCE_ROWS.get(rows as unknown as ReadonlyArray<Row>) as ReadonlyArray<T>) ?? rows;
 }
 
-const CARD_TOOL = /(^|[_.:])matter_bot_card/;
-
 function workEntryToolName(entry: WorkLogEntry): string {
-  const payload = entry.structuredPayload;
+  const payload = entry.projectedItem?.item ?? entry.structuredPayload;
   if (payload?.type === "dynamic_tool" && payload.toolName) return payload.toolName;
   const data = entry.toolData;
   if (data && typeof data === "object") {
@@ -99,7 +98,8 @@ function workEntryToolName(entry: WorkLogEntry): string {
 
 /** Bot cards are the bot's words to the reader, so they never fold into a run's steps. */
 export function isMatterBotCardEntry(entry: WorkLogEntry): boolean {
-  return CARD_TOOL.test(workEntryToolName(entry));
+  const item = entry.projectedItem?.item ?? entry.structuredPayload;
+  return !!item && isMatterBotCardToolItem(item);
 }
 
 /** What stays in a bot chat with the steps hidden: cards, answered questions and run errors. */
@@ -155,7 +155,11 @@ function verbOf(entry: WorkLogEntry): BotRunVerb | null {
     return null;
   }
   const name = workEntryToolName(entry).toLowerCase();
-  if (CARD_TOOL.test(name)) return null;
+  if (isMatterBotCardEntry(entry) || name.endsWith("matter_bot_message_user")) return null;
+  if (name.endsWith("matter_bot_web_search")) return "web-search";
+  if (name.endsWith("matter_bot_web_fetch")) return "browser";
+  if (name.endsWith("matter_bot_remember") || name.includes("matter_bot_scratchpad_"))
+    return "memory";
   if (name.includes("memory") || name.includes("recall")) return "memory";
   if (name.includes("email") || name.includes("gmail")) return "email";
   if (
@@ -202,11 +206,19 @@ export function workEntryHost(entry: WorkLogEntry): string | null {
     record && typeof record === "object"
       ? URL_KEYS.map((key) => (record as Record<string, unknown>)[key])
       : [];
+  const item = entry.projectedItem?.item ?? entry.structuredPayload;
+  if (
+    item?.type === "dynamic_tool" &&
+    item.input &&
+    typeof item.input === "object" &&
+    "url" in item.input
+  )
+    candidates.unshift(item.input.url);
   candidates.push(entry.detail, entry.label);
   for (const value of candidates) {
     if (typeof value !== "string") continue;
-    const match = value.match(/https?:\/\/([^/\s"')]+)/);
-    if (match?.[1]) return match[1].replace(/^www\./, "");
+    const link = value.match(/https?:\/\/[^\s"')]+/i)?.[0];
+    if (link && URL.canParse(link)) return new URL(link).hostname.replace(/^www\./, "");
   }
   return null;
 }

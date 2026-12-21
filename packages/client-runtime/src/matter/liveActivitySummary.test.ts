@@ -111,6 +111,31 @@ describe("live activity phrases", () => {
     ["mcp__t3__matter_bot_memory_read", {}, "Checking memory"],
     ["mcp_t3-code_tool_call", {}, "Using tool"],
     [
+      "matter_bot_web_search",
+      { query: "Twin Cities weather" },
+      "Searching the web for Twin Cities weather",
+    ],
+    [
+      "matter_bot_web_search",
+      { query: "https://user:secret@weather.gov/?key=123" },
+      "Searching the web",
+    ],
+    [
+      "mcp__t3-code__matter_bot_web_fetch",
+      { url: "https://me:pass@www.weather.gov/path?token=x", description: "Secret content" },
+      "Reading weather.gov",
+    ],
+    ["t3-code.matter_bot_calendar_list", {}, "Checking your calendar"],
+    ["matter_bot_remember", {}, "Saving to memory"],
+    [
+      "matter_bot_connector_execute_tool",
+      { id: "matter_bot_connector_gmail_read__abc" },
+      "Checking Gmail",
+    ],
+    ["tool_call", { name: "matter_bot_gmail_read", arguments: {} }, "Checking Gmail"],
+    ["preview_act", { action: "type", text: "private" }, "Typing on the page"],
+    ["matter_room_post", {}, "Posting to the room"],
+    [
       "mcp_t3-code_tool_call",
       { toolSummary: "Check PR #59890 status" },
       "Checking PR #59890 status",

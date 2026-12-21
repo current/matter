@@ -31,6 +31,48 @@ const words = (s: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
+const record = (value: unknown): value is Args =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+// Ajv's coerceTypes also turns null into zero and numbers into booleans. Only
+// convert unambiguous model inputs, never arguments replayed from an approval.
+export function coerceToolArgs(schema: unknown, value: unknown, depth = 0): unknown {
+  if (!record(schema) || depth > 32) return value;
+  const properties = schema.properties;
+  if (record(value) && record(properties)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        key,
+        Object.hasOwn(properties, key) ? coerceToolArgs(properties[key], child, depth + 1) : child,
+      ]),
+    );
+  }
+  if (Array.isArray(value) && record(schema.items))
+    return value.map((child) => coerceToolArgs(schema.items, child, depth + 1));
+  const types = Array.isArray(schema.type)
+    ? schema.type.filter((t) => t !== "null")
+    : [schema.type];
+  if (types.length !== 1) return value;
+  const type = types[0];
+  if (
+    type === "string" &&
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    (!Number.isInteger(value) || Number.isSafeInteger(value))
+  )
+    return String(value);
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (type === "boolean" && (text === "true" || text === "false")) return text === "true";
+  if (type === "integer" && /^-?\d+$/.test(text) && Number.isSafeInteger(Number(text)))
+    return Number(text);
+  if (type === "number" && /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) {
+    const n = Number(text);
+    if (Number.isSafeInteger(n) || (Number.isFinite(n) && !Number.isInteger(n))) return n;
+  }
+  return value;
+}
+
 export function prepareArgs(inputSchema: Args | undefined, args: unknown): Args | undefined {
   if (!args || typeof args !== "object" || Array.isArray(args)) return;
   if (!inputSchema) return args as Args;
@@ -147,7 +189,10 @@ export function catalog(all: Entry[]) {
     if (!entry) return;
     if (lazy && name === load) return { result: describe(entry) };
     if (lazy && name !== execute) return;
-    const prepared = prepareArgs(entry.inputSchema, lazy ? args.arguments : args);
+    const prepared = prepareArgs(
+      entry.inputSchema,
+      coerceToolArgs(entry.inputSchema, lazy ? args.arguments : args),
+    );
     if (prepared) return { entry, args: prepared };
   }
   return { tools, resolve };

@@ -43,6 +43,42 @@ it("switches at 21 and resolves only an exact account inside the current grant",
   assert.include(JSON.stringify(lazy.resolve(prefix + "search_tools", { group: "account20" })), id);
   assert.include(JSON.stringify(lazy.resolve(prefix + "load_tool", { id })), id);
 });
+it("coerces only unambiguous model scalars before direct and lazy validation", () => {
+  const entry = scopeTool("test", {
+    name: "search",
+    mode: "allow",
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        count: { type: "integer" },
+        enabled: { type: "boolean" },
+        ids: { type: "array", items: { type: "string" } },
+        nested: { type: "object", properties: { ratio: { type: "number" } } },
+      },
+    },
+  });
+  const direct = catalog([entry]);
+  const lazy = catalog(Array(21).fill(entry));
+  const args = { count: "5", enabled: "true", ids: [123], nested: { ratio: "0.25" } };
+  const expected = {
+    entry,
+    args: { count: 5, enabled: true, ids: ["123"], nested: { ratio: 0.25 } },
+  };
+  expect(direct.resolve(entry.id, args)).toEqual(expected);
+  expect(lazy.resolve(prefix + "execute_tool", { id: entry.id, arguments: args })).toEqual(
+    expected,
+  );
+  for (const bad of [
+    { count: "1.5" },
+    { count: "9007199254740993" },
+    { count: null },
+    { enabled: 1 },
+    { enabled: "yes" },
+    { ids: [{}] },
+  ])
+    expect(direct.resolve(entry.id, bad)).toBeUndefined();
+});
 it("blocks missing and off tools, distinguishes vetted reads, and asks after external content", () => {
   const [search, , draft, send] = googleTools({ service: "gmail", access: "write" });
   assert.equal(decision(undefined, { tainted: false }), "deny");
@@ -153,6 +189,25 @@ it.effect(
       assert.equal(
         (yield* gate.policy({ ...call, entry: { ...entry, server: "calendar" } })).action,
         "ask",
+      );
+      const retry = { ...call, run: "denied", args: { url: "https://else.org" } };
+      yield* gate.execute(retry, "ask", invoke, () =>
+        Effect.succeed({ id: "d", kind: "confirm", revision: 1 } as never),
+      );
+      yield* gate.close("d", true);
+      const restarted = yield* makeGate;
+      assert.isTrue(
+        yield* Effect.isFailure(
+          restarted.execute(
+            { ...retry, args: { url: "https://else.org/retry" } },
+            "repeat",
+            invoke,
+            never,
+          ),
+        ),
+      );
+      yield* restarted.execute({ ...retry, run: "later" }, "later", invoke, () =>
+        Effect.succeed({ id: "e", kind: "confirm", revision: 1 } as never),
       );
       yield* gate.saveRule("bot", "mail", "", "", "", "deny");
       assert.equal((yield* gate.policy(call, true)).action, "deny");

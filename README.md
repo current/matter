@@ -128,6 +128,7 @@ persistent teammates with their own memory, on any computer you connect (the mat
 - **routines** — schedules, page and inbox watches, project events and webhooks keep running with the app closed. bots can check quietly and post only what changed. optional daily check-ins follow up on unfinished work. for overnight work, use a [linux server](matter/bot-computer/README.md).
 - **crew and the bot inbox** — bots and rooms live in the sidebar, and the bot inbox lists every card, approval and question waiting on you across computers.
 - **rooms** — group chats with two to six bots, with separate discussions and shared goals.
+- **web research** — bots can search the public web, read pages and send short updates while they work, even when their model has no built-in search.
 - **cards, not walls of text** — on mac, web and ios, bots ask and show through cards: choices, forms, time slots, tables, places, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.
 - **reach them anywhere** — email, slack, telegram, discord and imessage. connect gmail and google calendar directly or through claude code or an mcp server.
 - **connections** — add an api from a phone or computer. review requests in chat and allow an action once or always for that connection.
