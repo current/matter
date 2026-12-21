@@ -273,6 +273,14 @@ export const layer = Layer.unwrap(
           return json(yield* links(yield* shares.create(t, id, input)));
         }),
       ),
+      route("PATCH", share, (t, id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeShare);
+          if (!input) return INVALID_REQUEST;
+          yield* shares.refresh(t, id, input.expectedVersion);
+          return json({ ok: true });
+        }),
+      ),
       route("DELETE", share, (t, id) => shares.revoke(t, id).pipe(Effect.as(json({ ok: true })))),
     );
   }),

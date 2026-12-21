@@ -31,7 +31,7 @@ import { MTextFieldRow } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection, MSwitchRow } from "../ui/MList";
+import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
@@ -71,6 +71,7 @@ export function BotArtifactLink() {
       owner.botId,
       owner.threadId,
       id,
+      version,
       origin,
       customDomain,
       generation,
@@ -82,15 +83,13 @@ export function BotArtifactLink() {
   const [stale, setStale] = useState(false);
   const [slugConflict, setSlugConflict] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
-  const [includeEdits, setIncludeEdits] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<"create" | "revoke" | null>(null);
+  const [busy, setBusy] = useState<"create" | "refresh" | "revoke" | null>(null);
   const pending = useRef(false);
   const [revoked, setRevoked] = useState(false);
   usePreventRemove(busy !== null, () => {});
 
   const active = status.value?.share;
-  const followLatest =
-    status.value?.canFollowLatest === true && (includeEdits ?? active?.followLatest ?? false);
+  const followLatest = status.value?.canFollowLatest === true;
   const slugValue = slugDraft ?? active?.slug ?? "";
   const { slug: parsedSlug, keepsAddress } = artifactLinkDraft(slugValue, active?.slug);
   const slugInvalid = parsedSlug === null;
@@ -114,7 +113,7 @@ export function BotArtifactLink() {
       errorHaptic();
     }
   };
-  const update = async (action: "create" | "revoke") => {
+  const update = async (action: "create" | "refresh" | "revoke") => {
     if (
       pending.current ||
       !operate ||
@@ -125,11 +124,11 @@ export function BotArtifactLink() {
     )
       return;
     if (
-      action === "create" &&
+      action !== "revoke" &&
       (!origin ||
         !grant ||
         !readEnvironmentScope(environmentId, AuthAccessWriteScope) ||
-        slugInvalid ||
+        (action === "create" && slugInvalid) ||
         stale)
     )
       return;
@@ -138,7 +137,10 @@ export function BotArtifactLink() {
     setSlugConflict(false);
     const slug = parsedSlug ?? undefined;
     try {
-      if (action === "create") {
+      if (action === "refresh") {
+        await api.refreshShare(id, version);
+        successHaptic();
+      } else if (action === "create") {
         const result = await api.createShare(id, version, remoteOrigin, followLatest, {
           slug,
           customDomain,
@@ -171,10 +173,14 @@ export function BotArtifactLink() {
         return;
       }
       if (conflict === "version") setStale(true);
-      setIssued(null);
+      if (action !== "refresh") setIssued(null);
       errorHaptic();
       Dialog.alert(
-        action === "create" ? gt`Couldn’t Create the Link` : gt`Couldn’t Revoke the Link`,
+        action === "refresh"
+          ? gt`Couldn’t Share the Link`
+          : action === "create"
+            ? gt`Couldn’t Create the Link`
+            : gt`Couldn’t Revoke the Link`,
         conflict === "version"
           ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
           : action === "create" && isArtifactsUnavailable(error)
@@ -182,7 +188,6 @@ export function BotArtifactLink() {
             : describeArtifactError(error, gt),
       );
     }
-    setIncludeEdits(null);
     setGeneration((value) => value + 1);
     pending.current = false;
     setBusy(null);
@@ -285,7 +290,12 @@ export function BotArtifactLink() {
     canCreate
       ? issued.url
       : null);
-  const createLabel = keepsAddress ? gt`Update Link` : active ? gt`Replace Link` : gt`Create Link`;
+  const createLabel =
+    keepsAddress && active?.version === version
+      ? gt`Update Link`
+      : active
+        ? gt`Replace Link`
+        : gt`Create Link`;
   const availability = stale
     ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
     : !grant || !read
@@ -326,9 +336,11 @@ export function BotArtifactLink() {
         >
           <MRow
             title={
-              active.followLatest
-                ? gt`Includes Future Edits`
-                : gt`Version ${{ version: active.version }} Only`
+              active.version < version
+                ? gt`Version ${{ version: active.version }}`
+                : active.followLatest
+                  ? gt`Includes Future Edits`
+                  : gt`Version ${{ version: active.version }} Only`
             }
             subtitle={[
               availableLink,
@@ -340,6 +352,15 @@ export function BotArtifactLink() {
               .join("\n")}
             detailColor="secondaryInk"
           />
+          {canCreate && active.version < version ? (
+            <MRow
+              title={gt`Update Link`}
+              disabled={busy !== null || stale}
+              action
+              accessory={busy === "refresh" ? "spinner" : "none"}
+              onPress={() => void update("refresh")}
+            />
+          ) : null}
           {availableLink ? (
             <MRow
               title={copiedUrl === availableLink ? gt`Copied Link` : gt`Copy Link`}
@@ -382,14 +403,6 @@ export function BotArtifactLink() {
               setSlugConflict(false);
               setSlugDraft(next);
             }}
-          />
-        ) : null}
-        {canCreate && status.value.canFollowLatest ? (
-          <MSwitchRow
-            title={gt`Include Future Edits`}
-            value={followLatest}
-            disabled={busy !== null}
-            onValueChange={setIncludeEdits}
           />
         ) : null}
         {canCreate ? (

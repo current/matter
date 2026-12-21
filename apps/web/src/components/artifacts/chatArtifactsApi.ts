@@ -75,11 +75,17 @@ export function chatArtifactsApi(config: MatterApiConfig, threadId: string) {
       );
       if (
         share.version !== body.expectedVersion ||
-        share.followLatest ||
+        share.followLatest !== (body.followLatest ?? true) ||
         share.slug !== (body.slug ?? null)
       )
         throw new Error("Unexpected share");
       return share;
+    },
+    refreshShare(id: string, expectedVersion: number) {
+      return matterApiRequest(config, item(id) + "/share", {
+        method: "PATCH",
+        body: { expectedVersion },
+      });
     },
     revoke(id: string) {
       return matterApiRequest(config, item(id) + "/share", { method: "DELETE" });

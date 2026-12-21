@@ -28,7 +28,7 @@ export const MatterArtifactsToolkit = Toolkit.make(
   Tool.make("matter_artifact_update", {
     ...shared,
     description:
-      "Save a new revision with the full title and content. Pass the version you read as expectedVersion. On conflict read again and reconcile edits.",
+      "Save a new revision with the full title and content. An active share automatically refreshes at the same URL. This never creates or reactivates a link. Pass the version you read as expectedVersion. On conflict read again and reconcile edits.",
     parameters: Schema.Struct({
       artifactId: MatterChatArtifact.fields.id,
       ...MatterChatArtifactUpdateRequest.fields,

@@ -102,7 +102,7 @@ it("creates a snapshot only on request, copies its host URL, and never recovers 
   ]);
 });
 
-it("requires consent to publish future saves and to replace a live link with a snapshot", async () => {
+it("confirms future edits before creating or replacing a live link", async () => {
   let share: MatterBotArtifactShare | null = null;
   const writes: unknown[] = [];
   using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
@@ -117,8 +117,7 @@ it("requires consent to publish future saves and to replace a live link with a s
   });
   await using screen = await render(<Fixture />);
   await screen.getByRole("button", { name: "Share artifact" }).click();
-  await expect.element(includeEdits()).not.toBeChecked();
-  await includeEdits().click();
+  await expect.element(page.getByText(/edits by bots and routines/)).toBeVisible();
   await button("Create link").click();
   await expect.element(page.getByText(/edits by bots and routines/)).toBeVisible();
   await button("Cancel").click();
@@ -133,16 +132,14 @@ it("requires consent to publish future saves and to replace a live link with a s
   await expect.element(page.getByText(/Current link · Includes future edits/)).toBeVisible();
   await expect.element(button("Stop sharing")).toBeVisible();
   await button("Replace link").click();
-  await includeEdits().click();
   await expect.element(page.getByText(/edits by bots and routines/)).toBeVisible();
   await button("Cancel").click();
   await button("Replace link").click();
-  await expect.element(includeEdits()).not.toBeChecked();
-  await expect.element(page.getByText(/only version 3/)).toBeVisible();
+  await expect.element(page.getByText(/edits by bots and routines/)).toBeVisible();
   expect(writes).toHaveLength(1);
   await button("Confirm replacement").click();
-  await expect.element(page.getByText(/Current link · Version 3 only/)).toBeVisible();
-  expect(writes[1]).toEqual({ expectedVersion: latest.version });
+  await expect.element(page.getByText(/Current link · Includes future edits/)).toBeVisible();
+  expect(writes[1]).toEqual({ expectedVersion: latest.version, followLatest: true });
 });
 
 it("withholds a link when the host unexpectedly enables future edits", async () => {
@@ -154,7 +151,7 @@ it("withholds a link when the host unexpectedly enables future edits", async () 
       shared = true;
       return Response.json({ ...live, path: linkPath });
     }
-    return Response.json({ canFollowLatest: true, share: shared ? live : null });
+    return Response.json({ share: shared ? live : null });
   });
   await using screen = await render(<Fixture />);
   await screen.getByRole("button", { name: "Share artifact" }).click();

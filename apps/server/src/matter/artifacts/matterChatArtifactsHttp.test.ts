@@ -142,7 +142,7 @@ it("accepts only HTTPS origins", () => {
   ])
     expect(valid(value)).toBe(false);
 });
-it.effect("isolates threads, snapshots, PDF revisions and trash", () =>
+it.effect("isolates threads and PDF revisions while updating active links until trash", () =>
   Effect.gen(function* () {
     const request = yield* setup;
     expect((yield* request(base, "GET", undefined, "")).status).toBe(401);
@@ -165,7 +165,16 @@ it.effect("isolates threads, snapshots, PDF revisions and trash", () =>
     });
     const open = () => request(new URL(share.url).pathname, "GET", undefined, "");
     const page = yield* open();
-    expect(yield* Effect.promise(() => page.text())).toContain(first.content);
+    expect(yield* Effect.promise(() => page.text())).toContain(edit.content);
+    const updated = yield* request(path + "/share");
+    expect(yield* Effect.promise(() => updated.json())).toEqual({
+      share: { ...share, version: 2 },
+    });
+    const retry = (expectedVersion: number, auth = "manager") =>
+      request(path + "/share", "PATCH", { expectedVersion }, auth);
+    expect((yield* retry(2, "operator")).status).toBe(403);
+    expect((yield* retry(1)).status).toBe(409);
+    expect((yield* retry(2)).status).toBe(200);
     const printer = vi.spyOn(Pdf, "renderArtifactPdf").mockResolvedValue(Buffer.from("%PDF-1.7"));
     try {
       const pdf = yield* request(path + "/pdf?version=1");

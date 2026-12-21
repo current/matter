@@ -35,7 +35,7 @@ const make = Effect.gen(function* () {
 
   const publisher = yield* Publisher.optional;
   const artifacts = yield* BotArtifacts.MatterBotArtifacts;
-  // Older hosts replace the token without touching new columns. Bind opt-in to this link alone.
+  // Older hosts can replace the token without updating the link metadata.
   const follows = sql`s.follow_latest_hash = s.token_hash`;
   const servedVersion = sql`CASE WHEN ${follows} THEN a.version ELSE s.version END`;
 
@@ -57,7 +57,7 @@ const make = Effect.gen(function* () {
     const stamp = yield* shareStamp(botId);
     const now = DateTime.formatIso(yield* DateTime.now);
     const [row] = yield* sql<ShareRow & { slug: string | null }>`
-      SELECT CASE WHEN s.slug_hash=s.token_hash THEN s.slug END AS slug, ${servedVersion} AS version, s.expires_at AS expiresAt, ${follows} AS followLatest
+      SELECT CASE WHEN s.slug_hash=s.token_hash THEN s.slug END AS slug, s.version, s.expires_at AS expiresAt, COALESCE(${follows},1) AS followLatest
       FROM matter_bot_artifacts a
       LEFT JOIN matter_bot_artifact_shares s ON s.artifact_id=a.id
         AND s.expires_at>${now} AND s.addon_stamp IS ${stamp}
@@ -100,7 +100,7 @@ const make = Effect.gen(function* () {
   });
   const create = Effect.fn("MatterBotArtifactShares.create")(
     function* (botId: string, id: string, input: MatterBotArtifactShareRequest) {
-      const { expectedVersion, followLatest = false } = input;
+      const { expectedVersion } = input;
       const stamp = yield* shareStamp(botId);
       const head = yield* artifacts.read(botId, id);
       if (head.version !== expectedVersion)
@@ -122,12 +122,12 @@ const make = Effect.gen(function* () {
         publisher,
         previous?.key ?? null,
         key,
-        { ...head, followLatest },
+        { ...head, followLatest: true },
         expiresAt,
         (published) => sql`INSERT INTO matter_bot_artifact_shares(
           artifact_id,version,token_hash,expires_at,addon_stamp,follow_latest_hash,slug,slug_hash,publish_key
         )
-        VALUES(${id},${expectedVersion},${tokenHash},${expiresAt},${stamp},${followLatest ? tokenHash : null},${input.slug ?? null},${input.slug ? tokenHash : null},${published ? key : null})
+        VALUES(${id},${expectedVersion},${tokenHash},${expiresAt},${stamp},${tokenHash},${input.slug ?? null},${input.slug ? tokenHash : null},${published ? key : null})
         ON CONFLICT(artifact_id) DO UPDATE SET version=excluded.version, token_hash=excluded.token_hash,
           expires_at=excluded.expires_at, addon_stamp=excluded.addon_stamp,
           slug=excluded.slug,slug_hash=excluded.slug_hash,follow_latest_hash=excluded.follow_latest_hash,publish_key=excluded.publish_key`,
@@ -137,7 +137,7 @@ const make = Effect.gen(function* () {
         ...(input.slug ? { slug: input.slug } : {}),
         version: expectedVersion,
         expiresAt,
-        followLatest,
+        followLatest: true,
       };
     },
     publisher.serialize,
@@ -148,6 +148,17 @@ const make = Effect.gen(function* () {
         ),
     }),
   );
+
+  const refresh = Effect.fn("MatterBotArtifactShares.refresh")(function* (
+    botId: string,
+    id: string,
+    expectedVersion: number,
+  ) {
+    const head = yield* artifacts.read(botId, id);
+    if (head.version !== expectedVersion) return yield* new MatterBotError({ reason: "conflict" });
+    if (!(yield* status(botId, id)) || !(yield* artifacts.refreshShare(head)))
+      return yield* new MatterBotError({ reason: "not_found" });
+  }, publisher.serialize);
 
   const revoke = Effect.fn("MatterBotArtifactShares.revoke")(
     function* (botId: string, id: string) {
@@ -181,7 +192,7 @@ const make = Effect.gen(function* () {
     return { title, content, kind, version, followLatest: followLatest === 1 };
   });
 
-  return { status, create, revoke, resolve, checkSlug };
+  return { status, create, refresh, revoke, resolve, checkSlug };
 });
 
 export class MatterBotArtifactShares extends Context.Service<

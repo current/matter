@@ -50,7 +50,8 @@ describe("ChatArtifactShare", () => {
     expect(api.revoke).not.toHaveBeenCalled();
   });
 
-  it("renders Replace link and Revoke link when canShare is true and a share exists", async () => {
+  it("retries a stale share without replacing its link", async () => {
+    let version = 1;
     const api = makeApi({
       status: vi.fn(async () => ({
         share: {
@@ -58,11 +59,15 @@ describe("ChatArtifactShare", () => {
           url: "https://matter.local/s/design-doc",
           fallbackUrl: "https://matter.local/s/token-1",
           token: "token-1",
-          version: 2,
-          followLatest: false,
+          version,
+          followLatest: true,
           expiresAt: null,
         },
       })),
+      refreshShare: vi.fn(async () => {
+        version = 2;
+        return { ok: true };
+      }),
     });
     await using _screen = await render(
       <ChatArtifactShare api={api} item={SAMPLE_ITEM} domain={null} canShare={true} />,
@@ -70,6 +75,10 @@ describe("ChatArtifactShare", () => {
 
     await page.getByRole("button", { name: "Share artifact" }).click();
 
+    await page.getByRole("button", { name: "Update link" }).click();
+    await expect.element(page.getByText(/Current link · Includes future edits/)).toBeVisible();
+    expect(api.refreshShare).toHaveBeenCalledWith(SAMPLE_ITEM.id, SAMPLE_ITEM.version);
+    expect(api.share).not.toHaveBeenCalled();
     await expect.element(page.getByRole("button", { name: "Replace link" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Revoke link" })).toBeVisible();
   });

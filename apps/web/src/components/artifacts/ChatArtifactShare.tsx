@@ -68,16 +68,20 @@ function LinkForm({ api, item, domain, canShare }: Props) {
   const share = status.data?.share;
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
-  const change = async (revoke: boolean) => {
+  const change = async (action: "create" | "refresh" | "revoke") => {
     setPending(true);
     setError(null);
     try {
-      if (revoke) {
+      if (action === "refresh") {
+        await api.refreshShare(item.id, item.version);
+        setReload((previous) => previous + 1);
+      } else if (action === "revoke") {
         await api.revoke(item.id);
         status.setData({ share: null });
       } else {
         const created = await api.share(item.id, {
           expectedVersion: item.version,
+          followLatest: true,
           expiresInDays: expiry === "never" ? null : Number(expiry),
           ...(slug ? { slug } : {}),
         });
@@ -86,7 +90,8 @@ function LinkForm({ api, item, domain, canShare }: Props) {
       setDraft(null);
       setConflict(false);
     } catch (cause) {
-      if (isArtifactApiError(cause) && cause.status === 409 && slug) setConflict(true);
+      if (action === "create" && isArtifactApiError(cause) && cause.status === 409 && slug)
+        setConflict(true);
       else setError(gt`Couldn’t update sharing. Check the link status and try again.`);
     }
     setPending(false);
@@ -107,9 +112,11 @@ function LinkForm({ api, item, domain, canShare }: Props) {
         <>
           <div>
             <p className="font-medium text-foreground">
-              {share.followLatest
-                ? gt`Current link · Includes future edits`
-                : gt`Current link · Version ${{ version: share.version }} only`}
+              {share.version < item.version
+                ? gt`Version ${{ older: share.version }} → Version ${{ newer: item.version }}`
+                : share.followLatest
+                  ? gt`Current link · Includes future edits`
+                  : gt`Current link · Version ${{ version: share.version }} only`}
             </p>
             {share.expiresAt
               ? gt`Expires ${{ date: formatDateTimeTimestamp(share.expiresAt, format) }}`
@@ -119,7 +126,7 @@ function LinkForm({ api, item, domain, canShare }: Props) {
         </>
       ) : (
         <>
-          <p>{gt`Anyone with the link can view version ${{ version: item.version }}. Later edits stay private.`}</p>
+          <p>{gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}</p>
           {item.kind !== "doc" ? (
             <p>{gt`Readers see the source code. The app won’t run.`}</p>
           ) : null}
@@ -164,6 +171,11 @@ function LinkForm({ api, item, domain, canShare }: Props) {
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {share && draft === null ? (
             <>
+              {share.version < item.version ? (
+                <Button size="compact" disabled={pending} onClick={() => void change("refresh")}>
+                  {gt`Update link`}
+                </Button>
+              ) : null}
               <Button
                 size="compact"
                 variant="outline"
@@ -174,7 +186,7 @@ function LinkForm({ api, item, domain, canShare }: Props) {
                 size="compact"
                 variant="ghost-destructive"
                 disabled={pending}
-                onClick={() => void change(true)}
+                onClick={() => void change("revoke")}
               >
                 <UnlinkIcon />
                 {gt`Revoke link`}
@@ -196,7 +208,7 @@ function LinkForm({ api, item, domain, canShare }: Props) {
               <Button
                 size="compact"
                 disabled={pending || slug === null || conflict}
-                onClick={() => void change(false)}
+                onClick={() => void change("create")}
               >
                 <Link2Icon />
                 {share ? gt`Confirm replacement` : gt`Create link`}

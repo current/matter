@@ -1,3 +1,4 @@
+import * as Digest from "effect/crypto/Digest";
 import * as Publisher from "../../artifacts/ArtifactSharePublisher.ts";
 import * as Option from "effect/Option";
 import * as Addons from "../../../bots/AddonConfigService.ts";
@@ -127,20 +128,28 @@ const make = Effect.gen(function* () {
   yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_share_slug ON matter_bot_artifact_shares(slug)`;
   yield* sql`CREATE UNIQUE INDEX IF NOT EXISTS matter_bot_share_slug_unique ON matter_bot_artifact_shares(slug) WHERE slug IS NOT NULL AND slug_hash = token_hash`;
   const publisher = yield* Publisher.optional;
+  const digest = Option.getOrUndefined(yield* Effect.serviceOption(Digest.Digest));
   const store = Option.getOrUndefined(yield* Effect.serviceOption(Store.MatterBotStore));
   const addons = Option.getOrUndefined(yield* Effect.serviceOption(Addons.AddonConfigService));
   const activeShare = Effect.fn("MatterBotArtifacts.activeShare")(function* (id: string) {
     const [row] = yield* sql<{
       key: string | null;
       expiresAt: string;
-      followLatest: number | null;
+      tokenHash: string;
       stamp: string | null;
     }>`
-      SELECT CASE WHEN slug_hash=token_hash AND slug IS NOT NULL THEN 'slug/' || slug ELSE publish_key END AS key,
-        expires_at AS expiresAt, follow_latest_hash=token_hash AS followLatest, addon_stamp AS stamp
-      FROM matter_bot_artifact_shares WHERE artifact_id=${id} AND expires_at>${DateTime.formatIso(yield* DateTime.now)}`.pipe(
-      Effect.mapError(storage),
-    );
+      SELECT CASE WHEN slug_hash=token_hash AND slug IS NOT NULL THEN 'slug/' || slug WHEN slug IS NULL THEN publish_key END AS key,
+        expires_at AS expiresAt, token_hash AS tokenHash, addon_stamp AS stamp
+      FROM matter_bot_artifact_shares WHERE artifact_id=${id} AND expires_at>${DateTime.formatIso(yield* DateTime.now)}
+        AND (follow_latest_hash IS NULL OR follow_latest_hash=token_hash)
+        AND (slug_hash IS NULL OR slug_hash=token_hash)`.pipe(Effect.mapError(storage));
+    // A downgraded host can replace the token without clearing the previous remote key.
+    if (
+      row?.key?.startsWith("bot/") &&
+      (!digest ||
+        (yield* digest.digestHex(Digest.sha256, Buffer.from(row.key.slice(4)))) !== row.tokenHash)
+    )
+      return undefined;
     return row;
   });
   const unpublish = Effect.fn("MatterBotArtifacts.unpublish")(function* (id: string) {
@@ -300,6 +309,34 @@ const make = Effect.gen(function* () {
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 
+  const refreshShare = Effect.fn("MatterBotArtifacts.refreshShare")(function* (
+    artifact: MatterBotArtifactDetail,
+  ) {
+    const share = yield* activeShare(artifact.id);
+    if (!share) return false;
+    if (store && addons) {
+      const state = yield* addons.getEnablement("matter-bots").pipe(Effect.mapError(storage));
+      if (!state.enabled) return false;
+      const { lastRestore } = yield* store.get(artifact.botId);
+      const stamp = lastRestore
+        ? `${state.updatedAt ?? ""}/${lastRestore.archivedAt}`
+        : state.updatedAt;
+      if (stamp !== share.stamp) return false;
+    }
+    if (share.key) {
+      yield* publisher.publish({
+        keys: [share.key],
+        revision: { ...artifact, followLatest: true },
+        expiresAt: share.expiresAt,
+      });
+    }
+    yield* sql`UPDATE matter_bot_artifact_shares SET version=${artifact.version},follow_latest_hash=token_hash
+      WHERE artifact_id=${artifact.id} AND token_hash=${share.tokenHash}`.pipe(
+      Effect.mapError(storage),
+    );
+    return true;
+  });
+
   const save = Effect.fn("MatterBotArtifacts.save")(function* (
     botId: string,
     input: WriteInput,
@@ -308,24 +345,9 @@ const make = Effect.gen(function* () {
   ) {
     const artifact = yield* saveRevision(botId, input, mode, runId);
     if ("artifactId" in input) {
-      yield* Effect.gen(function* () {
-        const share = yield* activeShare(artifact.id);
-        if (!share?.key || !share.followLatest) return;
-        if (store && addons) {
-          const state = yield* addons.getEnablement("matter-bots");
-          if (!state.enabled) return;
-          const { lastRestore } = yield* store.get(botId);
-          const stamp = lastRestore
-            ? `${state.updatedAt ?? ""}/${lastRestore.archivedAt}`
-            : state.updatedAt;
-          if (stamp !== share.stamp) return;
-        }
-        yield* publisher.publish({
-          keys: [share.key],
-          revision: { ...artifact, content: input.content, followLatest: true },
-          expiresAt: share.expiresAt,
-        });
-      }).pipe(Effect.catch(() => Effect.logWarning("Failed to refresh a shared bot artifact")));
+      yield* refreshShare({ ...artifact, content: input.content }).pipe(
+        Effect.catch(() => Effect.logWarning("Failed to refresh a shared bot artifact")),
+      );
     }
     return artifact;
   }, publisher.serialize);
@@ -438,6 +460,7 @@ const make = Effect.gen(function* () {
   return {
     list,
     activeShare,
+    refreshShare,
     unpublish,
     listWithTurns,
     read,

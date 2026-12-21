@@ -97,7 +97,7 @@ export const layer = Layer.unwrap(
           )
         : Effect.succeed(artifact);
     const route = <R>(
-      method: "GET" | "POST" | "PUT" | "DELETE",
+      method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
       path:
         | typeof base
         | typeof item
@@ -117,7 +117,7 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          if (path === share && method === "POST") {
+          if (path === share && (method === "POST" || method === "PATCH")) {
             yield* authenticate(
               AuthOrchestrationOperateScope,
               AuthAccessWriteScope,
@@ -199,6 +199,14 @@ export const layer = Layer.unwrap(
             ...(yield* shareUrls(path, result.slug)),
             ...result,
           } satisfies MatterBotArtifactShareResult);
+        }),
+      ),
+      route("PATCH", share, (botId, id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeShare);
+          if (!input) return INVALID_REQUEST;
+          yield* shares.refresh(botId, id, input.expectedVersion);
+          return json({ ok: true });
         }),
       ),
       route("DELETE", share, (botId, id) =>

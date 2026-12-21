@@ -31,7 +31,6 @@ import {
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
-import { Checkbox } from "../../ui/checkbox";
 import { CopyArtifactLink, SlugField } from "../../artifacts/ArtifactLinkFields";
 import { artifactSlug, artifactLink } from "../../artifacts/artifactLinks";
 import { useEnvironmentScopeDenied } from "../../../state/session";
@@ -272,8 +271,9 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [reload, setReload] = useState(0);
-  const status = useMatterBotsQuery(String(reload), (signal) =>
-    matterBotArtifactsApi.shareStatus(config, botId, current.id, signal),
+  const status = useMatterBotsQuery(
+    JSON.stringify([current.id, current.version, reload]),
+    (signal) => matterBotArtifactsApi.shareStatus(config, botId, current.id, signal),
   );
   const [url, setUrl] = useState<string | null>(null);
   const primary = usePrimaryEnvironmentId();
@@ -289,30 +289,30 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   const [pending, setPending] = useState(false);
   const [denied, setDenied] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [includeEdits, setIncludeEdits] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const detailsId = useId();
   const share = status.data?.share;
   const canFollowLatest = status.data?.canFollowLatest === true;
-  const followLatest = canFollowLatest && includeEdits;
   const origin = domain ?? artifactShareOrigin(config.baseUrl);
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
   const activeUrl = share?.slug && origin ? artifactLink(origin, domain, share.slug) : url;
   const canCreate = origin && !blocked && !denied && !(bound && lacksAccess);
-  const change = async (action: "create" | "stop") => {
-    if (pending || (action === "create" && !canCreate)) return;
-    if (action === "create" && (share || followLatest) && !confirming) {
-      if (share) setIncludeEdits(false);
+  const change = async (action: "create" | "refresh" | "stop") => {
+    if (pending || (action !== "stop" && !canCreate)) return;
+    if (action === "create" && (share || canFollowLatest) && !confirming) {
       setConfirming(true);
       return;
     }
     setPending(true);
     setMessage(null);
     setConflict(false);
-    setUrl(null);
+    if (action !== "refresh") setUrl(null);
     try {
-      if (action === "stop") {
+      if (action === "refresh") {
+        await matterBotArtifactsApi.refreshShare(config, botId, current);
+        setReload((n) => n + 1);
+      } else if (action === "stop") {
         await matterBotArtifactsApi.stopSharing(config, botId, current.id);
         setDraft(null);
         status.setData({ share: null, canFollowLatest });
@@ -321,7 +321,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
           config,
           botId,
           current,
-          followLatest,
+          canFollowLatest,
           slug ?? undefined,
           domain,
         );
@@ -330,7 +330,6 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         setUrl(created.url);
         celebrateBot(botId);
       }
-      setIncludeEdits(false);
     } catch (cause) {
       if (isMatterBotConflict(cause) && slug && action === "create") {
         setConflict(true);
@@ -338,7 +337,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         return;
       }
       if (isMatterBotConflict(cause)) onConflict(cause);
-      else if (action === "create" && isArtifactApiError(cause) && cause.status === 403) {
+      else if (action !== "stop" && isArtifactApiError(cause) && cause.status === 403) {
         setDenied(true);
       } else {
         setMessage(
@@ -373,9 +372,11 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
       {share ? (
         <div className="flex flex-col gap-1" role="status">
           <p className="font-medium text-foreground">
-            {share.followLatest
-              ? gt`Current link · Includes future edits`
-              : gt`Current link · Version ${{ version: share.version }} only`}
+            {share.version < current.version
+              ? gt`Version ${{ older: share.version }} → Version ${{ newer: current.version }}`
+              : share.followLatest
+                ? gt`Current link · Includes future edits`
+                : gt`Current link · Version ${{ version: share.version }} only`}
           </p>
           <time
             dateTime={share.expiresAt}
@@ -421,24 +422,13 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
             disabled={pending}
             conflict={conflict}
           />
-          {canFollowLatest && (share || !confirming) ? (
-            <label className="flex items-center gap-2 text-foreground">
-              <Checkbox
-                checked={includeEdits}
-                disabled={pending}
-                onCheckedChange={setIncludeEdits}
-                aria-describedby={detailsId}
-              />
-              <T>Include future edits</T>
-            </label>
-          ) : null}
           <div id={detailsId} role="status" className="flex flex-col gap-1 wrap-anywhere">
             {share && (!slug || slug !== share.slug) ? (
               <p>
                 <T>The old link will stop working.</T>
               </p>
             ) : null}
-            {followLatest ? (
+            {canFollowLatest ? (
               <p>
                 <T>
                   Anyone with the link sees every version as it’s saved, including edits by bots and
@@ -477,6 +467,11 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
               }}
             >
               <T>Cancel</T>
+            </Button>
+          ) : null}
+          {canCreate && !confirming && share && share.version < current.version ? (
+            <Button size="compact" disabled={pending} onClick={() => void change("refresh")}>
+              {gt`Update link`}
             </Button>
           ) : null}
           {canCreate ? (

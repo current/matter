@@ -250,6 +250,12 @@ export const matterBotArtifactsApi = {
       url: canonical,
     };
   },
+  refreshShare(config: MatterApiConfig, botId: string, current: MatterBotArtifact) {
+    return matterApiRequest(config, `${path(botId, current.id)}/share`, {
+      method: "PATCH",
+      body: { expectedVersion: current.version },
+    });
+  },
   async stopSharing(config: MatterApiConfig, botId: string, id: string) {
     const result = await matterApiRequest<{ ok: boolean }>(config, `${path(botId, id)}/share`, {
       method: "DELETE",

@@ -34,6 +34,7 @@ export function artifactClient(owner: ArtifactOwner) {
     read: botArtifacts.read.bind(null, owner),
     update: botArtifacts.update.bind(null, owner),
     createShare: botArtifacts.createShare.bind(null, owner),
+    refreshShare: botArtifacts.refreshShare.bind(null, owner),
     revokeShare: botArtifacts.revokeShare.bind(null, owner),
     shareConflict: botArtifacts.shareConflict.bind(null, owner),
   };

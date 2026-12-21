@@ -62,10 +62,10 @@ const make = Effect.gen(function* () {
     const [row] = yield* sql<{
       slug: string | null;
       token: string;
+      version: number;
       expiresAt: string | null;
-      followLatest: number;
     }>`
-      SELECT slug,token,expires_at AS expiresAt,follow_latest AS followLatest FROM matter_chat_artifact_shares
+      SELECT slug,token,version,expires_at AS expiresAt FROM matter_chat_artifact_shares
       WHERE artifact_id=${id} AND (expires_at IS NULL OR expires_at>${yield* now})`.pipe(
       Effect.mapError(storage),
     );
@@ -149,21 +149,30 @@ const make = Effect.gen(function* () {
   ) {
     return yield* write(threadId, yield* randomUuidV4, input);
   });
+  const refreshShare = Effect.fn("MatterChatArtifacts.refreshShare")(function* (
+    revision: MatterChatArtifactDetail,
+  ) {
+    const share = yield* activeShare(revision.id);
+    if (!share) return false;
+    yield* publisher.publish({
+      keys: [Publisher.chatKey(share)],
+      revision: { ...revision, followLatest: true },
+      expiresAt: share.expiresAt,
+    });
+    // Only advance the live version once the remote accepted it, or the host serves it locally.
+    yield* sql`UPDATE matter_chat_artifact_shares SET version=${revision.version},follow_latest=1
+      WHERE artifact_id=${revision.id} AND token=${share.token}`.pipe(Effect.mapError(storage));
+    return true;
+  });
   const update = Effect.fn("MatterChatArtifacts.update")(function* (
     threadId: string,
     id: string,
     input: MatterChatArtifactUpdateRequest,
   ) {
     const revision = yield* write(threadId, id, input);
-    yield* Effect.gen(function* () {
-      const share = yield* activeShare(id);
-      if (share?.followLatest)
-        yield* publisher.publish({
-          keys: [Publisher.chatKey(share)],
-          revision: { ...revision, followLatest: true },
-          expiresAt: share.expiresAt,
-        });
-    }).pipe(Effect.catch(() => Effect.logWarning("Failed to refresh a shared chat artifact")));
+    yield* refreshShare(revision).pipe(
+      Effect.catch(() => Effect.logWarning("Failed to refresh a shared chat artifact")),
+    );
     return revision;
   }, publisher.serialize);
   const trash = Effect.fn("MatterChatArtifacts.trash")(
@@ -207,6 +216,7 @@ const make = Effect.gen(function* () {
   );
   return {
     activeShare,
+    refreshShare,
     unpublish,
     create,
     update,

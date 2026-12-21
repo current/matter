@@ -291,6 +291,14 @@ export const botArtifacts = {
       followLatest,
     };
   },
+  async refreshShare(owner: ArtifactOwner, id: string, expectedVersion: number) {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "PATCH",
+      path: sharePath(owner, id),
+      body: { expectedVersion },
+    });
+    if (!isOk(reply)) throw new ArtifactsUnavailable();
+  },
   async revokeShare(owner: ArtifactOwner, id: string) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "DELETE",

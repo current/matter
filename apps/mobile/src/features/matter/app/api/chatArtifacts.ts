@@ -178,6 +178,14 @@ export function chatArtifacts({ environmentId, threadId }: ScopedThreadRef) {
       if (!latest) throw new ArtifactsUnavailable();
       return latest.version === version ? "slug" : "version";
     },
+    async refreshShare(id: string, expectedVersion: number) {
+      const reply = await request({
+        method: "PATCH",
+        path: item(id) + "/share",
+        body: { expectedVersion },
+      });
+      if (!isOk(reply)) throw new ArtifactsUnavailable();
+    },
     async revokeShare(id: string) {
       if (!isOk(await request({ method: "DELETE", path: item(id) + "/share" })))
         throw new ArtifactsUnavailable();

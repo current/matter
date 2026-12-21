@@ -627,22 +627,16 @@ it.effect("only an operator with delegation and read access can publish a saved 
     const issued = yield* request("POST", share, input, "manager");
     expect(issued.headers.get("cache-control")).toBe("no-store");
     const link = decodeLink(yield* Effect.promise(() => issued.json()));
-    expect(link.followLatest).toBe(false);
+    expect(link.followLatest).toBe(true);
     expect(link.path).toMatch(/^\/api\/mattr\/shared-artifact\?token=[\w-]{43}$/);
     const token = link.path.split("=")[1]!;
     const rows = yield* sql`SELECT * FROM matter_bot_artifact_shares`;
     expect(rows).toMatchObject([{ token_hash: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
     expect(JSON.stringify(rows)).not.toContain(token);
-    expect((yield* request("PUT", path, edit)).status).toBe(200);
-    expect((yield* request("POST", share, input, "manager")).status).toBe(409);
-    expect(yield* status()).toEqual({
-      share: { version: 1, expiresAt: link.expiresAt, followLatest: false },
-      canFollowLatest: true,
-    });
     const page = yield* open(link.path);
     expect(page.status).toBe(200);
     const html = yield* Effect.promise(() => page.text());
-    expect(html).toContain("Fixed snapshot");
+    expect(html).toContain("Follows latest");
     expect(html).toContain("&lt;script&gt;throw 1&lt;/script&gt;");
     expect(html).toContain("Preview unavailable");
     expect(html).not.toContain("data-preview=");
@@ -658,6 +652,16 @@ it.effect("only an operator with delegation and read access can publish a saved 
     ]) {
       expect((yield* open(invalid)).status).toBe(404);
     }
+    expect((yield* request("PUT", path, edit)).status).toBe(200);
+    expect((yield* request("POST", share, input, "manager")).status).toBe(409);
+    expect(yield* status()).toEqual({
+      share: { version: 2, expiresAt: link.expiresAt, followLatest: true },
+      canFollowLatest: true,
+    });
+    expect((yield* request("PATCH", share, { expectedVersion: 2 }, "operator")).status).toBe(403);
+    expect((yield* request("PATCH", share, { expectedVersion: 2 }, "manager")).status).toBe(200);
+    const live = yield* open(link.path);
+    expect(yield* Effect.promise(() => live.text())).toContain(edit.content);
     const replaced = yield* request("POST", share, { expectedVersion: 2 }, "manager");
     const next = decodeLink(yield* Effect.promise(() => replaced.json()));
     expect((yield* open(link.path)).status).toBe(404);
@@ -710,7 +714,7 @@ it.effect("serves only the latest revision on request without extending link exp
   }).pipe(Effect.provide(Sqlite.layerMemory)),
 );
 
-it.effect("keeps existing snapshots and replacements issued by older hosts pinned", () =>
+it.effect("refreshes legacy shares without reusing replaced credentials from older hosts", () =>
   Effect.gen(function* () {
     const { request, sql } = yield* setup;
     const created = yield* request("POST", base, first);
@@ -723,7 +727,7 @@ it.effect("keeps existing snapshots and replacements issued by older hosts pinne
     const upgraded = yield* setup;
     expect((yield* upgraded.request("PUT", path, edit)).status).toBe(200);
     const page = yield* upgraded.open(snapshot.path);
-    expect(yield* Effect.promise(() => page.text())).toContain("v1");
+    expect(yield* Effect.promise(() => page.text())).toContain(edit.content);
     const following = yield* upgraded.request(
       "POST",
       share,
@@ -770,10 +774,8 @@ it.effect(
       const path = `${base}/${artifact.id}`;
       const issued = yield* request("POST", `${path}/share`, { expectedVersion: 1 }, "manager");
       const link = decodeLink(yield* Effect.promise(() => issued.json()));
-      expect((yield* request("PUT", path, edit)).status).toBe(200);
       const page = yield* open(link.path);
       const html = yield* Effect.promise(() => page.text());
-      expect(html).not.toContain(edit.content);
       expect(html).toContain(
         `data:text/plain;charset=utf-8;base64,${Buffer.from(content).toString("base64")}`,
       );

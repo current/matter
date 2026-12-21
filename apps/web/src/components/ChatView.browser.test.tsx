@@ -1715,7 +1715,7 @@ it("/fork in an embedded side chat forks from its last completed response", asyn
   expect(readComposerDraftPrompt(sideChatRef)).toBe("");
 });
 
-it("opens a chat artifact inline, saves a revision, and recovers from a public slug conflict", async () => {
+it("opens a chat artifact from the library, saves a revision, and recovers from a public slug conflict", async () => {
   await using _viewport = await projectHomeViewport(1440);
   const thread = threadWithHistory("field-guide", 1);
   const domain = "https://docs.example.com";
@@ -1755,7 +1755,7 @@ it("opens a chat artifact inline, saves a revision, and recovers from a public s
         url: domain + "/" + body.slug,
         fallbackUrl: url.origin + "/a/" + body.slug,
         expiresAt: null,
-        followLatest: false,
+        followLatest: true,
       });
     }
     if (init?.method === "PATCH") {
@@ -1778,7 +1778,8 @@ it("opens a chat artifact inline, saves a revision, and recovers from a public s
   );
   await router.load();
   await using _app = await render(<AppRoot router={router} />, { router: false });
-  await page.getByRole("button", { name: /Coastal field guide.*Open/ }).click();
+  await page.getByRole("button", { name: "Artifacts (1)" }).click();
+  await page.getByRole("button", { name: "Coastal field guide" }).click();
   const pane = page.getByRole("complementary", { name: "Artifacts" });
   await pane.getByRole("radio", { name: "Edit" }).click();
   await pane.getByRole("textbox", { name: "Source" }).fill("# Estuaries");
@@ -1801,7 +1802,7 @@ it("opens a chat artifact inline, saves a revision, and recovers from a public s
   expect(writes).toEqual([
     { expectedVersion: 1, title: artifact.title, content: "# Estuaries" },
     { expectedVersion: 2, title: artifact.title, content: "# Estuaries" },
-    { expectedVersion: 3, expiresInDays: null, slug: "guide" },
-    { expectedVersion: 3, expiresInDays: null, slug: "coastal-guide" },
+    { expectedVersion: 3, followLatest: true, expiresInDays: null, slug: "guide" },
+    { expectedVersion: 3, followLatest: true, expiresInDays: null, slug: "coastal-guide" },
   ]);
 });

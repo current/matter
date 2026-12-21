@@ -7,6 +7,8 @@ import { expect, it } from "@effect/vitest";
 import type { MatterBot } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../config.ts";
@@ -130,6 +132,62 @@ it.effect("discovers file secrets at runtime and prefers the environment", () =>
   }).pipe(Effect.provide(dependencies(domain))),
 );
 
+it.effect("refreshes only active chat links and keeps a failed refresh retryable in place", () =>
+  Effect.gen(function* () {
+    const { fetch, calls } = yield* endpoint;
+    const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+    const shares = yield* ChatShares.MatterChatArtifactShares;
+    const { id } = yield* artifacts.create("thread", first);
+    const update = (expectedVersion: number) =>
+      artifacts.update("thread", id, {
+        ...edit,
+        expectedVersion,
+        content: `Revision ${expectedVersion + 1}`,
+      });
+    yield* update(1);
+    expect(fetch).not.toHaveBeenCalled();
+    const link = yield* shares.create("thread", id, { expectedVersion: 2, slug: "report" });
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE matter_chat_artifact_shares SET follow_latest=0 WHERE artifact_id=${id}`;
+    yield* update(2);
+    expect(calls()).toMatchObject(
+      ["Revision 2", "Revision 3"].map((content) => ({
+        method: "POST",
+        body: {
+          keys: ["slug/report"],
+          expiresAt: link.expiresAt,
+          html: expect.stringContaining(content),
+        },
+      })),
+    );
+    expect(yield* shares.status("thread", id)).toMatchObject({ ...link, version: 3 });
+    fetch.mockRejectedValueOnce(new Error("offline"));
+    expect((yield* update(3)).version).toBe(4);
+    expect((yield* artifacts.read("thread", id)).content).toBe("Revision 4");
+    expect((yield* shares.status("thread", id))?.version).toBe(3);
+    yield* shares.refresh("thread", id, 4);
+    expect(calls().at(-1)).toMatchObject({
+      method: "POST",
+      body: {
+        keys: ["slug/report"],
+        expiresAt: link.expiresAt,
+        html: expect.stringContaining("Revision 4"),
+      },
+    });
+    expect(yield* shares.status("thread", id)).toMatchObject({ ...link, version: 4 });
+    yield* shares.revoke("thread", id);
+    fetch.mockClear();
+    yield* update(4);
+    expect((yield* Effect.flip(shares.refresh("thread", id, 5))).reason).toBe("not_found");
+    expect(fetch).not.toHaveBeenCalled();
+    yield* shares.create("thread", id, { expectedVersion: 5, expiresInDays: 1 });
+    yield* TestClock.adjust("1 day");
+    fetch.mockClear();
+    yield* update(5);
+    expect(fetch).not.toHaveBeenCalled();
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect(
   "replaces chat snapshots, refreshes following links and keeps failed deletes retryable",
   () =>
@@ -143,9 +201,8 @@ it.effect(
         "storage",
       );
       expect(yield* shares.status("thread", id)).toBeNull();
-      const fixed = yield* shares.create("thread", id, { expectedVersion: 1 });
+      const initial = yield* shares.create("thread", id, { expectedVersion: 1 });
       yield* artifacts.update("thread", id, edit);
-      expect(calls()).toHaveLength(2);
       yield* shares.create("thread", id, {
         expectedVersion: 2,
         slug: "report",
@@ -154,9 +211,17 @@ it.effect(
       });
       yield* artifacts.update("thread", id, { ...edit, expectedVersion: 2, content: "Third" });
       expect(calls().slice(1)).toMatchObject([
-        { method: "POST", body: { keys: ["t/" + fixed.token], expiresAt: fixed.expiresAt } },
+        { method: "POST", body: { keys: ["t/" + initial.token], expiresAt: initial.expiresAt } },
+        {
+          method: "POST",
+          body: {
+            keys: ["t/" + initial.token],
+            expiresAt: initial.expiresAt,
+            html: expect.stringContaining("Second"),
+          },
+        },
         { method: "POST", body: { keys: ["slug/report"], expiresAt: null } },
-        { method: "DELETE", body: { keys: ["t/" + fixed.token] } },
+        { method: "DELETE", body: { keys: ["t/" + initial.token] } },
         { method: "POST", body: { keys: ["slug/report"], html: expect.stringContaining("Third") } },
       ]);
       fetch.mockRejectedValueOnce(new Error("offline"));
@@ -183,21 +248,30 @@ it.effect(
       const shares = yield* BotShares.MatterBotArtifactShares;
       const { id } = yield* artifacts.write("bot", first);
       const fixed = yield* shares.create("bot", id, { expectedVersion: 1, slug: "report" });
-      const link = yield* shares.create("bot", id, { expectedVersion: 1, followLatest: true });
+      const link = yield* shares.create("bot", id, { expectedVersion: 1 });
       const keys = ["bot/" + link.token];
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE matter_bot_artifact_shares SET follow_latest_hash=NULL WHERE artifact_id=${id}`;
       yield* artifacts.write("bot", { ...edit, artifactId: id });
+      fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
       yield* artifacts.writeAsOperator("bot", {
         ...edit,
         artifactId: id,
         expectedVersion: 2,
         content: "Third",
       });
+      expect(yield* shares.status("bot", id)).toMatchObject({ version: 2 });
+      yield* shares.refresh("bot", id, 3);
       expect(calls()).toMatchObject([
         { method: "POST", body: { keys: ["slug/report"], expiresAt: fixed.expiresAt } },
         { method: "POST", body: { keys } },
         { method: "DELETE", body: { keys: ["slug/report"] } },
         { method: "POST", body: { keys, html: expect.stringContaining("Second") } },
         { method: "POST", body: { keys, html: expect.stringContaining("Third") } },
+        {
+          method: "POST",
+          body: { keys, expiresAt: link.expiresAt, html: expect.stringContaining("Third") },
+        },
       ]);
       fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
       expect((yield* Effect.flip(artifacts.trash("bot", id, 3))).reason).toBe("storage");
