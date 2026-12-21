@@ -1,3 +1,5 @@
+import { addonPresentation } from "~/addons/addonRegistry";
+import { useAddonStore } from "~/addons/addonStore";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
@@ -97,7 +99,8 @@ export function useAvailableSettingsSearchItems() {
   const wslSettingsRowVisible =
     isWslSettingsRowVisible({ state: desktopWsl.data, error: desktopWsl.error }) === true;
 
-  return filterAvailableSettingsSearchItems({
+  const { entries } = useAddonStore();
+  const settings = filterAvailableSettingsSearchItems({
     localEnvironmentDisabled,
     hasCloudPublicConfig: cloudPublicConfig,
     hasEnvironment,
@@ -114,4 +117,16 @@ export function useAvailableSettingsSearchItems() {
     hasSecretProvidersEnvironment,
     hasMcpGatewayEnvironment,
   });
+  return [
+    ...settings,
+    ...entries.map(({ manifest }) => {
+      const { title, description } = addonPresentation(manifest);
+      return {
+        id: `addon-${manifest.id}`,
+        title,
+        to: "/settings/addons" as const,
+        searchTerms: [description, manifest.category, manifest.id],
+      };
+    }),
+  ];
 }

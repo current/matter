@@ -20,6 +20,9 @@ import { isMatterHiddenSetting } from "./matterHiddenSettings";
 
 export type SettingsPath =
   | "/settings/projects"
+  | "/settings/notifications"
+  | "/settings/sidebar"
+  | "/settings/confirmations"
   | "/settings/general"
   | "/settings/diagnostics"
   | "/settings/voice"
@@ -106,6 +109,9 @@ export interface SettingsSearchAvailability {
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
+  "/settings/notifications": msg("Notifications"),
+  "/settings/sidebar": msg("Sidebar"),
+  "/settings/confirmations": msg("Confirmations"),
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
@@ -134,6 +140,12 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
 export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   ...SETTINGS_SECTION_LABELS,
+  "/settings/connections": msg("Machines"),
+  "/settings/keybindings": msg("Keyboard shortcuts"),
+  "/settings/providers": msg("Providers & models"),
+  "/settings/addons": msg("Bots & add-ons"),
+  "/settings/voice": msg("Voice & dictation"),
+  "/settings/tools": msg("MCP servers"),
   "/settings/source-control": msg({ context: "settings navigation item" })`Source control & issues`,
   "/settings/access": msg({ context: "settings navigation item" })`Sharing & access`,
 };
@@ -152,37 +164,36 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/general",
       "/settings/appearance",
-      "/settings/chat",
-      "/settings/diffs",
-      "/settings/keybindings",
+      "/settings/notifications",
       "/settings/voice",
-      "/settings/addons",
-      "/settings/snap-shot",
     ],
   },
   {
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
-      "/settings/tools",
+      "/settings/chat",
       "/settings/threads",
-      "/settings/browser",
-      "/settings/devices",
+      "/settings/addons",
+      "/settings/tools",
       "/settings/scheduled-tasks",
     ],
-  },
-  {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
   },
   {
     heading: msg("Connections"),
     paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
   },
   {
-    heading: msg("More"),
-    headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    heading: msg("Code"),
+    paths: ["/settings/projects", "/settings/worktrees", "/settings/source-control"],
+  },
+  {
+    heading: msg("Tools"),
+    paths: ["/settings/browser", "/settings/devices"],
+  },
+  {
+    heading: msg("Advanced"),
+    paths: ["/settings/maintenance", "/settings/labs"],
   },
 ];
 
@@ -402,7 +413,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "matter-island",
     title: msg("Matter Island"),
-    to: "/settings/general",
+    to: "/settings/notifications",
     targetId: "matter-island",
     desktopOnly: true,
     searchTerms: [
@@ -411,6 +422,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-addons",
+    targetId: "addons",
     title: msg("Add-ons"),
     to: "/settings/addons",
     searchTerms: [
@@ -433,9 +445,8 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "color-scheme",
     title: msg("Color scheme"),
-    to: "/settings/appearance",
+    to: "/settings/general",
     searchTerms: [msg("appearance light dark system mode")],
-    targetId: "appearance",
   },
   {
     id: "theme",
@@ -745,19 +756,19 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "project-grouping",
     title: msg("Project grouping"),
-    to: "/settings/general",
+    to: "/settings/sidebar",
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
     id: "navigation-entries",
     title: msg("Navigation entries"),
-    to: "/settings/general",
+    to: "/settings/sidebar",
     searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
   },
   {
     id: "project-order",
     title: msg("Project order"),
-    to: "/settings/general",
+    to: "/settings/sidebar",
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
@@ -789,7 +800,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "working-shelf",
     title: msg("Working section"),
-    to: "/settings/general",
+    to: "/settings/sidebar",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
@@ -1113,25 +1124,25 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "thread-notifications",
     title: msg("Thread notifications"),
-    to: "/settings/general",
+    to: "/settings/notifications",
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
     id: "agent-completion-sound",
     title: msg("Agent completion sound"),
-    to: "/settings/general",
+    to: "/settings/notifications",
     searchTerms: [msg("notification sound ding arp chime completion task finished audio")],
   },
   {
     id: "subagent-completion-sound",
     title: msg("Subagent completion sound"),
-    to: "/settings/general",
+    to: "/settings/notifications",
     searchTerms: [msg("notification sound ding arp chime subagent delegate task finished audio")],
   },
   {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
-    to: "/settings/general",
+    to: "/settings/notifications",
     searchTerms: [msg("notification toast popup completion input approval failure")],
   },
   {
@@ -1147,7 +1158,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),
-    to: "/settings/general",
+    to: "/settings/sidebar",
     searchTerms: [msg("usage limits bars direction used remaining quota percent")],
   },
   {
@@ -1321,31 +1332,31 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "unpin-confirmation",
     title: msg("Unpin confirmation"),
-    to: "/settings/general",
+    to: "/settings/confirmations",
     searchTerms: [msg("Confirmations"), msg("ask before thread pinned section")],
   },
   {
     id: "archive-confirmation",
     title: msg("Archive confirmation"),
-    to: "/settings/general",
+    to: "/settings/confirmations",
     searchTerms: [msg("Confirmations"), msg("ask before thread second click inline action")],
   },
   {
     id: "delete-confirmation",
     title: msg("Delete confirmation"),
-    to: "/settings/general",
+    to: "/settings/confirmations",
     searchTerms: [msg("Confirmations"), msg("ask before thread chat history")],
   },
   {
     id: "terminal-close-confirmation",
     title: msg("Terminal close confirmation"),
-    to: "/settings/general",
+    to: "/settings/confirmations",
     searchTerms: [msg("Confirmations"), "ask before delete stop process shell console history"],
   },
   {
     id: "quit-confirmation",
     title: msg("Quit shortcut"),
-    to: "/settings/general",
+    to: "/settings/confirmations",
     searchTerms: [
       msg("Confirmations"),
       msg("confirmation desktop app exit direct hold double click press twice"),
@@ -1931,7 +1942,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Artifact sharing"),
     to: "/settings/access",
     targetId: "artifact-domain",
-    searchTerms: [msg("Artifact custom domain")],
+    searchTerms: [
+      msg("Artifact custom domain"),
+      "share links guest publishing hostname privacy bots",
+    ],
   },
   {
     id: "preview-tunnel",
@@ -1964,7 +1978,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
+    searchTerms: [
+      msg("add pair backend host code ssh config agent tunnel saved t3 connect"),
+      "connections computers machines remote matter connect",
+    ],
   },
   {
     id: "load-balancing",
@@ -2014,6 +2031,9 @@ const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id,
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
+  "/settings/notifications": null,
+  "/settings/sidebar": null,
+  "/settings/confirmations": null,
   "/settings/general": null,
   "/settings/voice": null,
   "/settings/addons": null,
@@ -2053,6 +2073,9 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
+  ["notifications", "/settings/notifications"],
+  ["sidebar", "/settings/sidebar"],
+  ["confirmations", "/settings/confirmations"],
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
   ["about", "/settings/about"],
@@ -2224,6 +2247,8 @@ export function searchSettings(
         displayedTitle,
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
         normalizeSearchText(displayedNavLabel),
+        normalizeSearchText(mSource(navLabel)),
+        normalizeSearchText(item.id.replaceAll("-", " ")),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mSource(term))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];

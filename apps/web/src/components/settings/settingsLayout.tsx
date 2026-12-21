@@ -125,7 +125,7 @@ function scrollAndFocusSettingsTarget(target: HTMLElement, highlight = true): vo
       if (
         panel.hasAttribute("data-open") &&
         target.isConnected &&
-        document.activeElement === target
+        target.ownerDocument.activeElement === target
       ) {
         scroll();
       }
@@ -797,9 +797,12 @@ export function SettingsPageContainer({
 
 export function scrollToSettingsTarget(
   targetId: string,
-  { highlight = true }: { readonly highlight?: boolean } = {},
+  {
+    highlight = true,
+    owner = document,
+  }: { readonly highlight?: boolean; readonly owner?: Document } = {},
 ): boolean {
-  const target = document.getElementById(targetId);
+  const target = owner.getElementById(targetId);
   if (!target) return false;
   scrollAndFocusSettingsTarget(target, highlight);
   return true;

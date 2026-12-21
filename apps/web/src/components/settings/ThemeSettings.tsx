@@ -1,5 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import {
   CheckIcon,
+  ChevronRightIcon,
   CopyIcon,
   MoonIcon,
   PaintbrushIcon,
@@ -543,7 +545,6 @@ export function ThemeLibrary({
   theme,
   setTheme,
   appearanceMode,
-  setAppearanceMode,
   customThemes,
   initialAppearance,
   refreshTheme,
@@ -555,7 +556,6 @@ export function ThemeLibrary({
   theme: string;
   setTheme: (theme: string) => boolean;
   appearanceMode: ThemeMode;
-  setAppearanceMode: (mode: ThemeMode) => boolean;
   customThemes: ReadonlyArray<ThemeDefinition>;
   initialAppearance: ThemeAppearance;
   refreshTheme: () => void;
@@ -566,7 +566,12 @@ export function ThemeLibrary({
 }) {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const openThemeEditor = useThemeEditorStore((store) => store.openThemeEditor);
+  const startEditor = useThemeEditorStore((store) => store.openThemeEditor);
+  const openThemeEditor = (session: Parameters<typeof startEditor>[0]) => {
+    // The editor inspects the main workspace and its live theme.
+    void window.desktopBridge?.revealWindow();
+    startEditor(session);
+  };
   const environmentThemes = useEnvironmentThemeDefinitions();
   const [themeRemovalTarget, setThemeRemovalTarget] = useState<{
     theme: ThemeDefinition;
@@ -682,10 +687,6 @@ export function ThemeLibrary({
     return previewColorsOf(card, appearance) ?? card.previews[0]!.colors;
   };
 
-  const setMode = (mode: ThemeMode) => {
-    if (!setAppearanceMode(mode)) notifyThemeSaveFailure();
-  };
-
   const handlePairPick = (cardId: string | null) => (mode: ThemeMode) => {
     if (mode === "system") return;
     assignHalf(mode, cardId);
@@ -703,7 +704,7 @@ export function ThemeLibrary({
 
   const renderWireframe = (mode: ThemeMode) => (
     <ThemeWireframe
-      className="h-[8.75rem]"
+      className="aspect-[1.7] w-24 max-w-full"
       panes={
         mode === "system"
           ? [
@@ -713,51 +714,6 @@ export function ThemeLibrary({
           : [{ colors: wireframeColors(mode === "dark" ? "dark" : "light") }]
       }
     />
-  );
-
-  const renderModeTiles = () => (
-    <div
-      aria-label={gt`Appearance mode`}
-      className="grid w-full grid-cols-3 gap-3"
-      role="group"
-      data-theme-mode-tiles=""
-    >
-      {(["system", "light", "dark"] as const).map((mode) => {
-        const isActive = appearanceMode === mode;
-        return (
-          <button
-            aria-label={
-              mode === "system"
-                ? gt`Follow the system appearance`
-                : mode === "light"
-                  ? gt`Use light mode`
-                  : gt`Use dark mode`
-            }
-            aria-pressed={isActive}
-            className={cn(
-              // The accent ring marks the picked tile; focus is a neutral ring set inside it with a gap.
-              "flex cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-7 focus-visible:outline-foreground/60",
-              isActive
-                ? "border-transparent bg-accent/30 ring-2 ring-inset ring-ring forced-colors:bg-[Highlight]"
-                : "border-border/70 bg-card/60 hover:bg-accent/10",
-            )}
-            key={mode}
-            onClick={() => setMode(mode)}
-            type="button"
-          >
-            {renderWireframe(mode)}
-            <span
-              className={cn(
-                "flex items-center justify-center text-xs font-medium",
-                isActive ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {mode === "system" ? gt`System` : mode === "light" ? gt`Light` : gt`Dark`}
-            </span>
-          </button>
-        );
-      })}
-    </div>
   );
 
   const customThemeCollections = [
@@ -883,10 +839,22 @@ export function ThemeLibrary({
 
   return (
     <div className="space-y-3">
-      <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
-        {setting("color-scheme").title}
-      </h3>
-      {renderModeTiles()}
+      <Link
+        to="/settings/general"
+        hash="color-scheme"
+        className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card px-4 py-3 hover:bg-foreground/4"
+      >
+        {renderWireframe(appearanceMode)}
+        <span className="flex-1 text-base">{setting("color-scheme").title}</span>
+        <span className="text-sm text-muted-foreground">
+          {appearanceMode === "system"
+            ? gt`System`
+            : appearanceMode === "light"
+              ? gt`Light`
+              : gt`Dark`}
+        </span>
+        <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
+      </Link>
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 pt-5 sm:px-4">
         <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
         <div className="flex flex-wrap items-center justify-end gap-2">

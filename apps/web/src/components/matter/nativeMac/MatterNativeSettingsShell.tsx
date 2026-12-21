@@ -2,7 +2,7 @@
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { T, useGT, useMessages } from "gt-react";
-import { ChevronLeftIcon, SearchIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon, PanelLeftIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -11,6 +11,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 
+import { APP_DISPLAY_NAME, APP_VERSION } from "../../../branding";
+import { useOwnerWindow } from "../../../lib/ownerWindow";
 import { requestWorkspaceFocus, workspaceAreaProps } from "../../../lib/workspaceFocus";
 import { GlobalVoiceInputIndicator } from "../../chat/GlobalVoiceInputIndicator";
 import { scrollToSettingsTarget } from "../../settings/settingsLayout";
@@ -45,6 +47,13 @@ const ESCAPE_LAYER_SELECTOR =
 
 const DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
   "/settings/diagnostics": "/settings/maintenance",
+  "/settings/sidebar": "/settings/general",
+  "/settings/confirmations": "/settings/general",
+  "/settings/keybindings": "/settings/general",
+  "/settings/about": "/settings/general",
+  "/settings/diffs": "/settings/source-control",
+  "/settings/snap-shot": "/settings/general",
+  "/settings/archived": "/settings/threads",
   "/settings/open-source-licenses": "/settings/about",
 };
 
@@ -63,15 +72,10 @@ function isSettingsPath(pathname: string): pathname is SettingsPath {
 }
 
 function blurFocusedWithin(container: HTMLElement | null) {
-  const focused = document.activeElement;
+  const focused = container?.ownerDocument.activeElement;
   if (focused instanceof HTMLElement && container?.contains(focused)) focused.blur();
 }
 
-/**
- * Direction A, "Native Mac": Settings takes the window like System Settings. The app's sidebar
- * gives way to a settings source list (Back to app, search, grouped sections) and the page sits
- * in a centered column under a large title.
- */
 export function MatterNativeSettingsShell({
   pathname,
   navPathname,
@@ -83,6 +87,13 @@ export function MatterNativeSettingsShell({
   const m = useMessages();
   const closeAppModal = useCloseAppModal();
   const router = useRouter();
+  const view = useOwnerWindow();
+  const popout = view !== window;
+  const [showSections, setShowSections] = useState(false);
+  const index = useLocation({ select: (location) => location.state.__TSR_index });
+  const [start] = useState(index);
+  const [last, setLast] = useState(index);
+  if (index > last) setLast(index);
   const pageRef = useRef<HTMLElement>(null);
   // Marks the sidebar wrapper for native-mac.css rather than `:has(> [data-mla-settings])`, which
   // made the wrapper a :has() anchor: a sidebar toggle or panel slide restyled the whole page.
@@ -98,36 +109,42 @@ export function MatterNativeSettingsShell({
   };
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [openerArea] = useState(() =>
-    document.activeElement instanceof HTMLElement
-      ? (document.activeElement.closest<HTMLElement>("[data-workspace-area]")?.dataset
+    view.document.activeElement instanceof HTMLElement
+      ? (view.document.activeElement.closest<HTMLElement>("[data-workspace-area]")?.dataset
           .workspaceArea ?? null)
       : null,
   );
 
   const close = (viaKeyboard = false) => {
     blurFocusedWithin(pageRef.current);
+    if (popout) {
+      view.close();
+      return;
+    }
     void closeAppModal();
     if (viaKeyboard && openerArea) requestWorkspaceFocus({ area: openerArea });
   };
-  const closeFromKeyboard = useEffectEvent(() => close(true));
+  const closeFromKeyboard = useEffectEvent(() =>
+    showSections ? setShowSections(false) : close(true),
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the page surface so Esc and shortcuts reach it, not the hidden thread
   useEffect(() => {
-    if (!pageRef.current?.contains(document.activeElement)) {
+    if (!pageRef.current?.contains(view.document.activeElement)) {
       surfaceRef.current?.focus({ preventScroll: true });
     }
-  }, []);
+  }, [view]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- router listener that blurs a field before navigation unmounts it
   useEffect(
     () =>
       router.subscribe("onBeforeLoad", ({ pathChanged }) => {
-        const focused = document.activeElement;
+        const focused = view.document.activeElement;
         if (pathChanged && focused?.matches("input, textarea, [contenteditable]")) {
           blurFocusedWithin(pageRef.current);
         }
       }),
-    [router],
+    [router, view],
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window Escape listener; popups that were open when the key went down keep it
@@ -135,16 +152,28 @@ export function MatterNativeSettingsShell({
     let armed = false;
     const onCapture = (event: KeyboardEvent) => {
       const target = event.target;
+      if (
+        popout &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "w" &&
+        !(target instanceof Element && target.closest("[data-keybinding-capture]"))
+      ) {
+        event.preventDefault();
+        view.close();
+        return;
+      }
       armed =
         event.key === "Escape" &&
         !event.repeat &&
         !event.isComposing &&
-        document.querySelector(ESCAPE_LAYER_SELECTOR) === null &&
+        view.document.querySelector(ESCAPE_LAYER_SELECTOR) === null &&
         !(
           target instanceof Element &&
           target.closest(`${ESCAPE_LAYER_SELECTOR}, [data-keybinding-capture]`)
         ) &&
-        (target === document.body ||
+        (target === view.document.body ||
           (target instanceof Node && pageRef.current?.contains(target) === true));
     };
     const onBubble = (event: KeyboardEvent) => {
@@ -154,13 +183,13 @@ export function MatterNativeSettingsShell({
       event.preventDefault();
       closeFromKeyboard();
     };
-    window.addEventListener("keydown", onCapture, true);
-    window.addEventListener("keydown", onBubble);
+    view.addEventListener("keydown", onCapture, true);
+    view.addEventListener("keydown", onBubble);
     return () => {
-      window.removeEventListener("keydown", onCapture, true);
-      window.removeEventListener("keydown", onBubble);
+      view.removeEventListener("keydown", onCapture, true);
+      view.removeEventListener("keydown", onBubble);
     };
-  }, []);
+  }, [view, popout]);
 
   const titlePath = isSettingsPath(pathname) ? pathname : null;
   const detailCopy = NATIVE_DETAIL_PAGE_COPY[pathname];
@@ -178,7 +207,21 @@ export function MatterNativeSettingsShell({
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
     >
       <div className="mla-settings">
-        <MatterNativeSettingsNav pathname={navPathname} onBack={() => close()} />
+        <MatterNativeSettingsNav
+          pathname={navPathname}
+          onBack={() => close()}
+          onSelect={() => setShowSections(false)}
+          onExpand={() => setShowSections(true)}
+          expanded={showSections}
+        />
+        {showSections ? (
+          <button
+            type="button"
+            className="absolute inset-0 z-4 bg-black/15 md:hidden"
+            aria-label={gt`Close`}
+            onClick={() => setShowSections(false)}
+          />
+        ) : null}
         <div
           ref={surfaceRef}
           role="region"
@@ -188,25 +231,48 @@ export function MatterNativeSettingsShell({
           className="mla-pane"
         >
           <header className="mla-pane-head">
-            {parentPath ? (
-              <Link
-                to={parentPath}
-                className="mla-pane-back"
-                aria-label={backLabel}
-                title={backLabel}
+            <div className="mla-history">
+              <button
+                type="button"
+                className="mla-sections-toggle"
+                aria-label={gt`Settings sections`}
+                aria-expanded={showSections}
+                onClick={() => setShowSections(!showSections)}
               >
-                <ChevronLeftIcon aria-hidden />
-              </Link>
-            ) : null}
+                <PanelLeftIcon aria-hidden />
+              </button>
+              {parentPath && index === start ? (
+                <Link to={parentPath} aria-label={backLabel} title={backLabel}>
+                  <ChevronLeftIcon aria-hidden />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={gt`Back`}
+                  disabled={index <= start}
+                  onClick={() => router.history.back()}
+                >
+                  <ChevronLeftIcon aria-hidden />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label={gt`Forward`}
+                disabled={index >= last || index + 1 >= router.history.length}
+                onClick={() => router.history.forward()}
+              >
+                <ChevronRightIcon aria-hidden />
+              </button>
+            </div>
             <div className="mla-pane-titles">
               <h1 className="mla-pane-title">
                 {titlePath
-                  ? m(SETTINGS_SECTION_LABELS[titlePath])
+                  ? m(SETTINGS_NAV_LABELS[titlePath])
                   : detailCopy
                     ? m(detailCopy.title)
                     : breadcrumb}
               </h1>
-              {subtitle ? <p className="mla-pane-subtitle">{m(subtitle)}</p> : null}
+              {subtitle ? <p className="sr-only">{m(subtitle)}</p> : null}
             </div>
             {actions ? <div className="mla-pane-actions">{actions}</div> : null}
           </header>
@@ -218,14 +284,28 @@ export function MatterNativeSettingsShell({
   );
 }
 
-function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBack: () => void }) {
+function MatterNativeSettingsNav({
+  pathname,
+  onBack,
+  onSelect,
+  expanded,
+  onExpand,
+}: {
+  pathname: string;
+  onBack: () => void;
+  onSelect: () => void;
+  expanded: boolean;
+  onExpand: () => void;
+}) {
+  const view = useOwnerWindow();
   const gt = useGT();
   const m = useMessages();
   const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
-  const activePath = DETAIL_PAGE_PARENTS[pathname] ?? pathname;
+  const parent = DETAIL_PAGE_PARENTS[pathname];
+  const activePath = parent ? (DETAIL_PAGE_PARENTS[parent] ?? parent) : pathname;
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -264,32 +344,37 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
         return;
       }
       event.preventDefault();
-      searchRef.current?.focus();
-      searchRef.current?.select();
+      if (view.matchMedia("(max-width: 767px)").matches) onExpand();
+      view.requestAnimationFrame(() => {
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      });
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    view.addEventListener("keydown", onKeyDown);
+    return () => view.removeEventListener("keydown", onKeyDown);
+  }, [view, onExpand]);
 
   const clear = () => {
     setQuery("");
     setActiveIndex(0);
   };
   const openSection = (to: SettingsPath) => {
-    void navigate({ to, hash: "", replace: true, hashScrollIntoView: false });
+    onSelect();
+    if (pathname !== to) void navigate({ to, hash: "", hashScrollIntoView: false });
   };
   const openResult = (item: SettingsSearchItem) => {
+    onSelect();
     clear();
     const targetId = item.targetId ?? item.id;
     revealSettingsSearchTarget(targetId);
     if (pathname === item.to && currentHash.replace(/^#/, "") === targetId) {
-      scrollToSettingsTarget(targetId);
+      scrollToSettingsTarget(targetId, { owner: view.document });
       return;
     }
     void navigate({
       to: item.to,
       hash: targetId,
-      replace: true,
+
       hashScrollIntoView: false,
       state: { settingsTargetHighlight: true },
     });
@@ -320,16 +405,17 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
   };
 
   return (
-    <nav {...navArea} role="navigation" className="mla-nav mts">
-      <div className="mts-nav">
-        <button type="button" className="mts-ni" data-primary="" onClick={onBack}>
-          <ChevronLeftIcon aria-hidden />
-          <span>
-            <T>Back to app</T>
-          </span>
-          <kbd className="mts-kbd">esc</kbd>
-        </button>
-        <label className="mts-ni mla-nav-search">
+    <nav {...navArea} role="navigation" className="mla-nav" data-expanded={expanded}>
+      <div className="mla-nav-top">
+        {view === window ? (
+          <button type="button" className="mla-return" onClick={onBack}>
+            <ChevronLeftIcon aria-hidden />
+            <span>
+              <T>Back to app</T>
+            </span>
+          </button>
+        ) : null}
+        <label className="mla-nav-search">
           <SearchIcon aria-hidden />
           <input
             ref={searchRef}
@@ -340,7 +426,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
               setActiveIndex(0);
             }}
             onKeyDown={onSearchKeyDown}
-            placeholder={gt`Search settings`}
+            placeholder={gt`Search`}
             aria-label={gt`Search settings`}
             role="combobox"
             aria-autocomplete="list"
@@ -364,9 +450,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
             >
               <XIcon aria-hidden />
             </button>
-          ) : (
-            <kbd className="mts-kbd">/</kbd>
-          )}
+          ) : null}
         </label>
       </div>
       <div className="mla-nav-scroll">
@@ -391,7 +475,8 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
                     role="option"
                     aria-selected={index === activeIndex}
                     tabIndex={-1}
-                    className="mts-ni mla-nav-result"
+                    className="mla-nav-result"
+                    data-destination={item.to}
                     ref={
                       index === activeIndex
                         ? (row) => row?.scrollIntoView({ block: "nearest" })
@@ -404,7 +489,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
                     <Icon aria-hidden />
                     <span className="mla-nav-result-text">
                       <span>{m(item.title)}</span>
-                      <span className="mla-nav-sub">{m(SETTINGS_SECTION_LABELS[item.to])}</span>
+                      <span className="mla-nav-sub">{m(SETTINGS_NAV_LABELS[item.to])}</span>
                     </span>
                   </div>
                 );
@@ -417,7 +502,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
               <div key={group.heading} className="mla-nav-group">
                 <h3
                   id={`mla-nav-group-${index}`}
-                  className={group.headingHidden ? "sr-only" : "mts-sec"}
+                  className={group.headingHidden ? "sr-only" : "mla-group-title"}
                 >
                   {m(group.heading)}
                 </h3>
@@ -433,7 +518,7 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
                       <button
                         key={to}
                         type="button"
-                        className="mts-ni"
+                        data-destination={to}
                         data-settings-section={to}
                         aria-current={isActive ? "page" : undefined}
                         onPointerEnter={() => preloadSection(to)}
@@ -448,6 +533,13 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
                 </div>
               </div>
             ))}
+            <button
+              className="mla-version"
+              type="button"
+              onClick={() => openSection("/settings/about")}
+            >
+              {APP_DISPLAY_NAME} · {APP_VERSION}
+            </button>
           </div>
         )}
       </div>

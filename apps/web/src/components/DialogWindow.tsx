@@ -4,6 +4,13 @@ import { OwnerWindowContext } from "../lib/ownerWindow";
 import { useThreadPopoutStore, useWorkingThreadPopout } from "../threadPopoutStore";
 import { PortalContainerContext } from "./ui/portal-container";
 
+function isOpen(
+  state: ReturnType<typeof useThreadPopoutStore.getState>,
+  popout: NonNullable<ReturnType<typeof useWorkingThreadPopout>>,
+) {
+  return state.settings === popout || state.popouts.some((candidate) => candidate === popout);
+}
+
 /**
  * A dialog hosted once at the root opens in the window the user is working in, and stays there
  * until it opens again: following the user to another window would move a live question and
@@ -20,7 +27,7 @@ export function DialogWindow(props: {
   // The window of the latest opening; `popout` is undefined for the main window.
   const [pin, setPin] = useState({ open, popout: working, windowsClosed: 0 });
   const windowClosed = useThreadPopoutStore(
-    (state) => pin.popout !== undefined && !state.popouts.includes(pin.popout),
+    (state) => pin.popout !== undefined && !isOpen(state, pin.popout),
   );
   if (windowClosed) {
     // What is left of the dialog is in a window that is gone, and the new key below drops it. A
@@ -36,7 +43,7 @@ export function DialogWindow(props: {
   useEffect(() => {
     if (!open || popout === undefined) return;
     const cancelIfClosed = () => {
-      if (!useThreadPopoutStore.getState().popouts.includes(popout)) cancel();
+      if (!isOpen(useThreadPopoutStore.getState(), popout)) cancel();
     };
     cancelIfClosed();
     return useThreadPopoutStore.subscribe(cancelIfClosed);

@@ -11,7 +11,10 @@ import {
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckIcon } from "lucide-react";
+import { SettingsGroup } from "./SettingsGroup";
+import { SettingsDestination, SettingsModePicker } from "./SettingsDestinations";
+import matterIcon from "../../../../../assets/matter/light-192.png";
+import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -45,7 +48,12 @@ import { createModelSelection, pickModelSelection } from "@t3tools/shared/model"
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
-import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
+import {
+  APP_DISPLAY_NAME,
+  APP_VERSION,
+  HOSTED_APP_CHANNEL,
+  HOSTED_APP_CHANNEL_LABEL,
+} from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
@@ -899,26 +907,137 @@ export function GeneralSettingsPanel() {
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
-    readLastEnabledProjectGroupingMode(),
-  );
   const languageValue = SUPPORTED_LOCALES.includes(settings.language)
     ? settings.language
     : SYSTEM_LANGUAGE;
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="notifications" title={gt`Notifications`}>
+      <SettingsSection title={gt`General`} hideTitle>
+        <Link
+          to="/settings/about"
+          className="flex items-center gap-3 rounded-t-2xl px-4 py-3 hover:bg-foreground/4"
+        >
+          <img src={matterIcon} alt="" className="size-11" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-base font-medium">{APP_DISPLAY_NAME}</span>
+            <span className="text-sm text-muted-foreground">{APP_VERSION}</span>
+          </span>
+          <span className="text-sm text-muted-foreground">
+            <T>About</T>
+          </span>
+          <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
+        </Link>
+        <SettingsDestination to="/settings/sidebar" />
+        <SettingsDestination to="/settings/keybindings" />
+        <SettingsDestination to="/settings/confirmations" />
+        <SettingsDestination to="/settings/snap-shot" />
+      </SettingsSection>
+      <SettingsSection id="color-scheme" title={gt`Appearance`}>
+        <SettingsModePicker />
+        <SettingsDestination to="/settings/appearance" label={gt`Colors & themes`} />
+      </SettingsSection>
+      <SettingsSection id="display" title={gt`Display`}>
+        <SettingsRow
+          {...setting("language")}
+          resetAction={
+            settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset language to default`}
+                onClick={() =>
+                  updateSettings({
+                    language: DEFAULT_UNIFIED_SETTINGS.language,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={languageValue}
+              onValueChange={(value) => {
+                if (value) {
+                  updateSettings({ language: value });
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
+                <SelectValue>
+                  {languageValue === SYSTEM_LANGUAGE
+                    ? m(TIMESTAMP_FORMAT_LABELS.locale)
+                    : nativeLanguageName(languageValue)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
+                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
+                </SelectItem>
+                {SUPPORTED_LOCALES.map((locale) => (
+                  <SelectItem hideIndicator key={locale} value={locale}>
+                    {nativeLanguageName(locale)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("time-format")}
+          resetAction={
+            settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset time format to default`}
+                onClick={() =>
+                  updateSettings({
+                    timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.timestampFormat}
+              onValueChange={(value) => {
+                if (value === "locale" || value === "12-hour" || value === "24-hour") {
+                  updateSettings({ timestampFormat: value });
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
+                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value="locale">
+                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
+                </SelectItem>
+                <SelectItem hideIndicator value="12-hour">
+                  {m(TIMESTAMP_FORMAT_LABELS["12-hour"])}
+                </SelectItem>
+                <SelectItem hideIndicator value="24-hour">
+                  {m(TIMESTAMP_FORMAT_LABELS["24-hour"])}
+                </SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+      </SettingsSection>
+    </SettingsPageContainer>
+  );
+}
+
+export function NotificationsSettingsPanel() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsPageContainer>
+      <SettingsSection id="notifications" title={gt`Notifications`} hideTitle>
         <NotificationSettings />
-        <MatterNotificationSoundsSetting />
         <SettingsRow
           {...setting("in-app-notifications")}
-          description={
-            <T>
-              Show a toast when another thread finishes, fails, or needs input or approval while
-              this app has focus.
-            </T>
-          }
+          description={gt`Show alerts from other threads while you’re using Matter.`}
           control={
             <Switch
               checked={settings.inAppNotificationsEnabled}
@@ -928,11 +1047,57 @@ export function GeneralSettingsPanel() {
           }
         />
       </SettingsSection>
+      <MatterNotificationSoundsSetting />
 
       <IslandSettingsSection />
+    </SettingsPageContainer>
+  );
+}
 
-      <SettingsSection id="sidebar" title={gt`Sidebar`}>
+export function SidebarSettingsPanel() {
+  const gt = useGT();
+  const m = useMessages();
+  const setting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
+    readLastEnabledProjectGroupingMode(),
+  );
+  return (
+    <SettingsPageContainer>
+      <SettingsSection id="sidebar" title={gt`Sidebar`} hideTitle>
         <SidebarNavigationSettings />
+        <SettingsRow
+          {...setting("usage-limits-show-used")}
+          description={
+            <T>
+              Fill usage limit bars from 0% to 100% used instead of draining the remaining
+              allowance.
+            </T>
+          }
+          resetAction={
+            settings.usageLimitsShowUsed !== DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset usage limit bar direction to default`}
+                onClick={() =>
+                  updateSettings({
+                    usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.usageLimitsShowUsed}
+              onCheckedChange={(checked) =>
+                updateSettings({ usageLimitsShowUsed: Boolean(checked) })
+              }
+              aria-label={gt`Show usage consumed`}
+            />
+          }
+        />
+
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}
@@ -1044,8 +1209,19 @@ export function GeneralSettingsPanel() {
           }
         />
       </SettingsSection>
+    </SettingsPageContainer>
+  );
+}
 
-      <SettingsSection id="confirmations" title={gt`Confirmations`}>
+export function ConfirmationsSettingsPanel() {
+  const gt = useGT();
+  const m = useMessages();
+  const setting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsPageContainer>
+      <SettingsSection id="confirmations" title={gt`Confirmations`} hideTitle>
         <SettingsRow
           {...setting("unpin-confirmation")}
           description={<T>Ask before unpinning a thread from the pinned section.</T>}
@@ -1191,124 +1367,6 @@ export function GeneralSettingsPanel() {
             }
           />
         ) : null}
-      </SettingsSection>
-
-      <SettingsSection id="display" title={gt`Display`}>
-        <SettingsRow
-          {...setting("usage-limits-show-used")}
-          description={
-            <T>
-              Fill usage limit bars from 0% to 100% used instead of draining the remaining
-              allowance.
-            </T>
-          }
-          resetAction={
-            settings.usageLimitsShowUsed !== DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset usage limit bar direction to default`}
-                onClick={() =>
-                  updateSettings({
-                    usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.usageLimitsShowUsed}
-              onCheckedChange={(checked) =>
-                updateSettings({ usageLimitsShowUsed: Boolean(checked) })
-              }
-              aria-label={gt`Show usage consumed`}
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("language")}
-          description={<T>System default follows your browser or OS language.</T>}
-          resetAction={
-            settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset language to default`}
-                onClick={() =>
-                  updateSettings({
-                    language: DEFAULT_UNIFIED_SETTINGS.language,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={languageValue}
-              onValueChange={(value) => {
-                if (value) {
-                  updateSettings({ language: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
-                <SelectValue>
-                  {languageValue === SYSTEM_LANGUAGE
-                    ? m(TIMESTAMP_FORMAT_LABELS.locale)
-                    : nativeLanguageName(languageValue)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                {SUPPORTED_LOCALES.map((locale) => (
-                  <SelectItem hideIndicator key={locale} value={locale}>
-                    {nativeLanguageName(locale)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          }
-        />
-        <SettingsRow
-          {...setting("time-format")}
-          description={<T>System default follows your browser or OS clock preference.</T>}
-          resetAction={
-            settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset time format to default`}
-                onClick={() =>
-                  updateSettings({
-                    timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={settings.timestampFormat}
-              onValueChange={(value) => {
-                if (value === "locale" || value === "12-hour" || value === "24-hour") {
-                  updateSettings({ timestampFormat: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
-                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="locale">
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                <SelectItem hideIndicator value="12-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["12-hour"])}
-                </SelectItem>
-                <SelectItem hideIndicator value="24-hour">
-                  {m(TIMESTAMP_FORMAT_LABELS["24-hour"])}
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -2137,6 +2195,9 @@ export function ThreadsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <SettingsGroup>
+        <SettingsDestination to="/settings/archived" />
+      </SettingsGroup>
       <SettingsSection id="new-projects" title={gt`New projects`}>
         <SettingsRow
           serverScoped

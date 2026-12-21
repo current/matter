@@ -22,6 +22,10 @@ export interface ThreadPopout {
   readonly stopMirroringStyles: () => void;
 }
 
+type SettingsPopout = Pick<ThreadPopout, "key" | "name" | "window" | "popups"> & {
+  readonly threadRef?: never;
+};
+
 /**
  * Threads shown in their own window. The window is an empty document this page draws into, so a
  * pop-out shares this page's connections, drafts and thread state instead of starting a client.
@@ -30,6 +34,7 @@ export interface ThreadPopout {
  * background page, which would freeze the pop-outs it draws. The desktop app keeps its page running.
  */
 export const useThreadPopoutStore = create<{
+  readonly settings?: SettingsPopout | undefined;
   readonly popouts: ReadonlyArray<ThreadPopout>;
   /**
    * The quote each pop-out last went to, by thread key. The main window keeps a quote in its URL;
@@ -66,10 +71,36 @@ export function useThreadPopout(threadRef: ScopedThreadRef | null): ThreadPopout
  * The pop-out the user is working in, if it is not the main window. The app's dialogs and toasts
  * are hosted once, in the main window's tree; they draw in this window so the user sees them.
  */
-export function useWorkingThreadPopout(): ThreadPopout | undefined {
-  return useThreadPopoutStore((state) =>
-    state.popouts.find((popout) => popout.key === state.workingKey),
-  );
+export function workingPopout(state: ReturnType<typeof useThreadPopoutStore.getState>) {
+  return state.settings?.key === state.workingKey
+    ? state.settings
+    : state.popouts.find((popout) => popout.key === state.workingKey);
+}
+
+export function useWorkingThreadPopout() {
+  return useThreadPopoutStore(workingPopout);
+}
+
+export function trackSettingsPopout(view: Window, name: string, popups: HTMLElement) {
+  const settings = { key: name, window: view, name, popups };
+  watchMainWindowFocus();
+  const focus = () => useThreadPopoutStore.setState({ workingKey: name });
+  view.addEventListener("focus", focus);
+  useThreadPopoutStore.setState((state) => ({
+    settings,
+    workingKey: view.document.hasFocus() ? name : state.workingKey,
+  }));
+  return () => {
+    view.removeEventListener("focus", focus);
+    useThreadPopoutStore.setState((state) =>
+      state.settings !== settings
+        ? state
+        : {
+            settings: undefined,
+            workingKey: state.workingKey === name ? null : state.workingKey,
+          },
+    );
+  };
 }
 
 let watchingMainWindowFocus = false;
@@ -104,10 +135,11 @@ export function showThreadPopoutCitation(
 }
 
 /** The pop-out that has the keyboard, if one does. */
-export function focusedThreadPopout(): ThreadPopout | undefined {
-  return useThreadPopoutStore
-    .getState()
-    .popouts.find((popout) => popout.window.document.hasFocus());
+export function focusedThreadPopout() {
+  const { settings, popouts } = useThreadPopoutStore.getState();
+  return settings?.window.document.hasFocus()
+    ? settings
+    : popouts.find((popout) => popout.window.document.hasFocus());
 }
 
 /**
@@ -227,7 +259,7 @@ function makeNodesWithThisDocument(child: Document): void {
   });
 }
 
-function createPopoutContainer(child: Document): HTMLElement {
+export function createPopoutContainer(child: Document): HTMLElement {
   const container = document.createElement("div");
   child.body.appendChild(container);
   return container;
@@ -250,6 +282,17 @@ function stylesLoaded(child: Document): Promise<unknown> {
         }),
     ),
   );
+}
+
+export function preparePopoutDocument(child: Window, name: string) {
+  makeNodesWithThisDocument(child.document);
+  trackPenPresses(child.document);
+  const stopMirroringDocument = mirrorDocumentStyles(child.document);
+  const stopTrackingWindowButtons = trackWindowButtons(child.document, name);
+  return () => {
+    stopMirroringDocument();
+    stopTrackingWindowButtons();
+  };
 }
 
 const opening = new Set<string>();
@@ -288,14 +331,7 @@ export async function openThreadPopout(
     if (cancelled) return true;
     const child = window.open("about:blank", name, "popup");
     if (child === null) return false;
-    makeNodesWithThisDocument(child.document);
-    trackPenPresses(child.document);
-    const stopMirroringDocument = mirrorDocumentStyles(child.document);
-    const stopTrackingWindowButtons = trackWindowButtons(child.document, name);
-    const stopMirroringStyles = () => {
-      stopMirroringDocument();
-      stopTrackingWindowButtons();
-    };
+    const stopMirroringStyles = preparePopoutDocument(child, name);
     pending = { window: child, stopMirroringStyles };
     // A window closed while it gets ready never reports its styles as loaded.
     const closed = new Promise<"closed">((resolve) => {

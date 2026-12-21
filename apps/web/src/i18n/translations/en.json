@@ -905,7 +905,6 @@
   "0832a03c4dc5eac4": "Created thread",
   "0835c108d19201de": "Run on",
   "083607c9731cf2e5": "dev nightly latest channel artwork pill label hide none",
-  "083cb79551c52a80": "Notifications, Matter Island, and how this device behaves.",
   "083d5ea0ddfdc86c": "Could not read this file.",
   "083e6b4523ae8838": "Blocked by policy",
   "08434be2072a0dad": "No favorites yet",
@@ -1594,6 +1593,7 @@
   ],
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
   "0dde92a0e2d0258a": "Latest",
+  "7be0c393d34092d8": "About",
   "0de1725e6e5341ad": "Table",
   "0de4af5b06607ff7": "Remove this calendar before connecting it through another connector.",
   "0de53300d56102e3": "Keep both",
@@ -6762,6 +6762,7 @@
   "3b547051bce84063": "No repositories",
   "3b592fd681da8758": "Claude Cloud sessions…",
   "3b59c75b4debc8c1": "Add-ons",
+  "ca4c9a2f87404e30": "Machines",
   "3b5b767e7f5cb670": "Duration",
   "3b5beae9541e613b": "device hub simulator emulator ios android install start version",
   "3b5d82748e49b9eb": "Webhook URL (optional)",
@@ -7321,6 +7322,7 @@
       "c": "More info"
     }
   ],
+  "0563364432e71756": "Get notified when a thread finishes, fails, or needs you.",
   "3f2f592f75954336": "Relay Live Activity registration timed out.",
   "3f367090db4eda5f": [
     [
@@ -8096,7 +8098,6 @@
   ],
   "459bdd06ca72b5c2": "No models are available for this provider.",
   "45a0bc211c695e67": "Simlock host not saved everywhere",
-  "45a3d09b9e857a05": "Sound played when a delegated or background subagent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "45aa41d88cb3c394": "Agents never offload. You can still send work to the cloud yourself.",
   "45b09710cf223ed7": "Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.",
   "45b380abd2784dcd": [
@@ -13363,7 +13364,6 @@
   "72c2bd3bc227aba3": "Normal",
   "72c4913365ddfd69": "The ACP operation failed.",
   "72c74536ea4cbbb4": "Done",
-  "72c7fda6ae301e6d": "System default follows your browser or OS language.",
   "72c93eccca3a0af2": "No usage sources configured.",
   "72cc77d395f94972": "Connect a server",
   "72cd46bcad05b934": "ago",
@@ -19657,6 +19657,8 @@
   "a7e9f255bcf28417": "Schedule type",
   "a7ed9f047a895afc": "Skip code blocks when reading",
   "a7f525695195f5b3": "Rename…",
+  "fb2d2e1e5df1ec7b": "Guest links",
+  "f518fe52f08d30bf": "Labs",
   "a7f7db481296601d": "Installed",
   "a7fa3bb3284419c4": "Unassigned",
   "a804b7dd849468fe": [
@@ -21771,7 +21773,6 @@
   "b9738f9cabe3e03e": "Fill panel",
   "b981f5ece0fdc727": "Custom delegation rules",
   "b982e147a6e551d4": "Theme JSON",
-  "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
   "b987a78de71290c0": [
     [
       "count",
@@ -21821,7 +21822,6 @@
   "b9dea822ad35f3e3": "Resume editing",
   "b9dfc7a0e0eda610": "Reopen Closed Tab",
   "b9e49ec03efc8383": "No active thread",
-  "b9ebecdb8db71466": "System default follows your browser or OS clock preference.",
   "b9ee78cea9bfb18a": "Place phone calls",
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
   "b9f28d29b2d048d5": "Confirm terminal closing",
@@ -22501,7 +22501,6 @@
   "bfe26ebd9eb97d4f": "Default",
   "bfe31dadc9126bc6": "Clipboard API is unavailable while copying Codex feedback thread ID.",
   "bfe64d19a9ab2aa8": "Merge readiness",
-  "bfe64f8e17b87a25": "Sound played when a delegated or background subagent task finishes.",
   "bfe8496c33b2169d": "Background compaction",
   "bfea440b9c1f4c9d": "Save changes",
   "bfea4dd5bc63e4db": "Review chat models",
@@ -23747,6 +23746,9 @@
   "ca2186d929e928bc": ["Remove ", ["name"]],
   "ca22903258f8a238": "Open in integrated browser",
   "ca238566fb4e2e4a": "Keyboard shortcuts",
+  "48768b51f1fdc2f4": "Providers & models",
+  "bf941cb6d8b8462e": "Bots & add-ons",
+  "aeea0a349e13c2da": "Voice & dictation",
   "ca25a5a511f44f1f": [
     "Run ",
     {
@@ -23940,7 +23942,6 @@
   "cbee7f0a0dfe2540": "Make default",
   "cbf009f1ebed77fd": "This provider does not support reverting conversation history. Start a new thread instead.",
   "cbf46839bd191a3b": "After 1 hour",
-  "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "cbf6b098e5a0f8d9": "macOS native voice",
   "cbff27b770de81c2": "Setup required",
   "cbff403bb81f8934": ["Child process ", ["name"]],
@@ -26372,6 +26373,7 @@
   "dffcdfb797dc8a95": [["name"], " options"],
   "e0013f727fefa10e": "No Aside chats",
   "e005ab50ede7a5e6": "Connect an environment to set up its providers.",
+  "3b2ce1f38abd643b": "Restore device defaults",
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["View ", ["shortLabel"], " is currently unavailable."],
   "e00d3a5841d2ccdc": "Ask a side question while this thread keeps working.",
@@ -28245,7 +28247,6 @@
   "ef20582ba8216c2d": "Remove from this device…",
   "ef237bd6b17dbad7": [["minutes"], "m left"],
   "ef28651b439c7ef2": "Saved on this device. Select All projects to change it.",
-  "ef2d7754fe4a5215": "Sound played when a main agent task finishes.",
   "ef2f7c9e97179446": ["Allow ", ["server"], " to run ", ["tool"], "?"],
   "ef327596025a8dba": "Artifact",
   "ef3efe4b3c6d8b03": ["Spans with a duration of ", ["duration"], " or longer."],
@@ -28588,7 +28589,6 @@
   "f1f3d81d2a97f0ed": "Initializing...",
   "f201ccf0028e4ba8": "Directories",
   "f2043e87a10cb831": "Edit theme",
-  "f204ab8bdcdd5406": "Sound played when a main agent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "f206891e124c77b0": [
     "This project's ",
     {
@@ -28652,6 +28652,9 @@
   "f2435d6561e39268": "Hide inspector",
   "f243b9fa28e9f596": "High",
   "f2450e56e5c042ec": "Timestamp format",
+  "cc3c72203bb65dd9": "Show alerts from other threads while you’re using Matter.",
+  "25e2dcec9a44c420": "Sounds",
+  "8e800547f03ae784": "Turn on sound in Thread notifications to hear these alerts.",
   "f24a9891c7178b0b": "Change theme",
   "f24aeed70bdc96b3": "The first check records what the page shows now. Later checks run the routine only when that changes, with both versions in the prompt.",
   "f24eb42681d02615": "Delegation pool",
@@ -29993,6 +29996,7 @@
   "ff41ab697e726844": "Matter Assistant",
   "ff4ad0fdb7121f7d": "Decrease provider health interval",
   "ff4af455fac31547": "Clear",
+  "aaed7473fa27f4f7": "Window",
   "ff4b7df4c8768bb9": [["names"], " reacted with thumbs up emoji"],
   "ff4be44b1fd94640": "Stop and archive",
   "ff52b2b875909a63": [

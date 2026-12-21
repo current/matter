@@ -5,6 +5,7 @@ import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
+  movedSettingsPath,
   searchSettings,
   settingsNavGroups,
   SETTINGS_NAV_LABELS,
@@ -44,6 +45,18 @@ const ITEMS: ReadonlyArray<SettingsSearchItem> = [
 ];
 
 describe("searchSettings", () => {
+  it("keeps saved General links pointed at their new pages", () => {
+    for (const [hash, page] of [
+      ["matter-island", "notifications"],
+      ["in-app-notifications", "notifications"],
+      ["navigation-entries", "sidebar"],
+      ["delete-confirmation", "confirmations"],
+    ] as const) {
+      expect(movedSettingsPath("/settings/general", hash)).toBe(`/settings/${page}`);
+    }
+    expect(movedSettingsPath("/settings/general", "language")).toBeNull();
+  });
+
   it("matches titles, sections, and remembered setting details", () => {
     expect(searchSettings("word", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("network", ITEMS).map((item) => item.id)).toEqual(["network-access"]);

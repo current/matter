@@ -12,7 +12,7 @@ import {
 import { hasNotificationSound, previewNotificationSound } from "../../threadNotifications";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings } from "./useScopedSettings";
 
@@ -61,7 +61,6 @@ function SoundPickerControl(props: {
   );
 }
 
-/** Settings → General → Notifications: choose and preview Agent and Subagent completion sounds. */
 export function MatterNotificationSoundsSetting() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
@@ -70,15 +69,15 @@ export function MatterNotificationSoundsSetting() {
   const soundEnabled = hasNotificationSound(mode);
 
   return (
-    <>
+    <SettingsSection
+      title={gt`Sounds`}
+      description={
+        soundEnabled ? undefined : gt`Turn on sound in Thread notifications to hear these alerts.`
+      }
+    >
       <SettingsRow
         {...searchableSetting("agent-completion-sound")}
         devicePreference
-        description={
-          soundEnabled
-            ? gt`Sound played when a main agent task finishes.`
-            : gt`Sound played when a main agent task finishes. Enable sound in Thread notifications above to hear it automatically.`
-        }
         resetAction={
           sounds.agentComplete !== DEFAULT_MATTER_NOTIFICATION_SOUNDS.agentComplete ? (
             <SettingResetButton
@@ -104,11 +103,6 @@ export function MatterNotificationSoundsSetting() {
       <SettingsRow
         {...searchableSetting("subagent-completion-sound")}
         devicePreference
-        description={
-          soundEnabled
-            ? gt`Sound played when a delegated or background subagent task finishes.`
-            : gt`Sound played when a delegated or background subagent task finishes. Enable sound in Thread notifications above to hear it automatically.`
-        }
         resetAction={
           sounds.subagentComplete !== DEFAULT_MATTER_NOTIFICATION_SOUNDS.subagentComplete ? (
             <SettingResetButton
@@ -131,6 +125,6 @@ export function MatterNotificationSoundsSetting() {
           />
         }
       />
-    </>
+    </SettingsSection>
   );
 }

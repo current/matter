@@ -117,6 +117,7 @@ const TITLEBAR_COLOR = "#01000000"; // #00000000 does not work correctly on Linu
 const TITLEBAR_LIGHT_SYMBOL_COLOR = "#1f2937";
 const TITLEBAR_DARK_SYMBOL_COLOR = "#f8fafc";
 const MAIN_WINDOW_BOUNDS_PERSIST_DEBOUNCE_MS = 500;
+const SETTINGS_POPOUT_SIZE = { width: 1125, height: 800 } as const;
 // Wide enough for the right panel to sit beside the chat instead of opening as a sheet.
 const THREAD_POPOUT_SIZE = { width: 1080, height: 800 } as const;
 const DEVELOPMENT_LOAD_RETRY_DELAYS_MS = [100, 250, 500, 1_000, 2_000] as const;
@@ -885,11 +886,14 @@ export const make = Effect.gen(function* () {
         return openWebLink(details);
       }
       const { workAreaSize } = Electron.screen.getDisplayMatching(window.getBounds());
+      const size = details.frameName.startsWith("matter-settings:")
+        ? SETTINGS_POPOUT_SIZE
+        : THREAD_POPOUT_SIZE;
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
-          width: Math.min(THREAD_POPOUT_SIZE.width, workAreaSize.width),
-          height: Math.min(THREAD_POPOUT_SIZE.height, workAreaSize.height),
+          width: Math.min(size.width, workAreaSize.width),
+          height: Math.min(size.height, workAreaSize.height),
           minWidth: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.width,
           minHeight: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.height,
           autoHideMenuBar: true,
@@ -1490,6 +1494,14 @@ export const make = Effect.gen(function* () {
     ),
     dispatchMenuAction: Effect.fn("desktop.window.dispatchMenuAction")(function* (action, options) {
       yield* Effect.annotateCurrentSpan({ action });
+      if (action === "open-settings") {
+        for (const [name, popout] of threadPopouts) {
+          if (name.startsWith("matter-settings:") && !popout.isDestroyed()) {
+            yield* electronWindow.reveal(popout);
+            return;
+          }
+        }
+      }
       yield* dispatchRendererEvent(MENU_ACTION_CHANNEL, action, options);
     }),
     dispatchSnapShotEvent: Effect.fn("desktop.window.dispatchSnapShotEvent")(function* (event) {

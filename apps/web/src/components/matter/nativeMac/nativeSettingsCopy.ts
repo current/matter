@@ -1,4 +1,7 @@
 import {
+  BellIcon,
+  PanelLeftIcon,
+  ShieldQuestionIcon,
   BotIcon,
   CalendarClockIcon,
   EyeOffIcon,
@@ -32,6 +35,9 @@ import type { SettingsPath } from "../../settings/settingsSearch";
 export const NATIVE_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
+  "/settings/notifications": BellIcon,
+  "/settings/sidebar": PanelLeftIcon,
+  "/settings/confirmations": ShieldQuestionIcon,
   "/settings/general": Settings2Icon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,
@@ -71,7 +77,10 @@ export const NATIVE_DETAIL_PAGE_COPY: Readonly<
 
 /** One line under each page title, saying what the page is for. */
 export const NATIVE_SECTION_SUBTITLES: Readonly<Record<SettingsPath, string>> = {
-  "/settings/general": msg("Notifications, Matter Island, and how this device behaves."),
+  "/settings/notifications": msg("Notifications"),
+  "/settings/sidebar": msg("Sidebar"),
+  "/settings/confirmations": msg("Confirmations"),
+  "/settings/general": msg("Display"),
   "/settings/diagnostics": msg("Logs, traces, and health checks for this environment."),
   "/settings/voice": msg("Dictation, spoken replies, and Voice Mode."),
   "/settings/addons": msg("Optional features you can turn on and off."),

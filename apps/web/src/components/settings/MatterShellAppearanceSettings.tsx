@@ -37,7 +37,7 @@ import {
 } from "./MatterAppearanceControls";
 import { MatterComposerAppearanceSettings } from "./MatterComposerAppearanceSettings";
 import { MatterStreamAnimationSetting } from "./MatterStreamAnimationSetting";
-import { SettingResetButton, SettingsRow } from "./settingsLayout";
+import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
@@ -82,278 +82,292 @@ export function MatterShellAppearanceSettings() {
 
   return (
     <>
-      {isMacDesktop && window.desktopBridge?.dockIcon ? (
-        <MatterAppIconSetting dockIcon={window.desktopBridge.dockIcon} />
-      ) : null}
-      {isElectron ? (
-        <SettingsRow
-          {...searchableSetting("shell-material")}
-          description={gt`Choose how the outer window frame and sidebar blend with your desktop.`}
-          resetAction={
-            material !== DEFAULT_UNIFIED_SETTINGS.shellMaterial ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset shell material to default`}
-                onClick={() =>
-                  updateSettings({ shellMaterial: DEFAULT_UNIFIED_SETTINGS.shellMaterial })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={material}
-                onValueChange={(value) => {
-                  if (isShellMaterial(value)) {
-                    updateSettings({ shellMaterial: value });
+      <SettingsSection title={gt`Window`}>
+        {isMacDesktop && window.desktopBridge?.dockIcon ? (
+          <MatterAppIconSetting dockIcon={window.desktopBridge.dockIcon} />
+        ) : null}
+        {isElectron ? (
+          <SettingsRow
+            {...searchableSetting("shell-material")}
+            description={gt`Choose how the outer window frame and sidebar blend with your desktop.`}
+            resetAction={
+              material !== DEFAULT_UNIFIED_SETTINGS.shellMaterial ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset shell material to default`}
+                  onClick={() =>
+                    updateSettings({ shellMaterial: DEFAULT_UNIFIED_SETTINGS.shellMaterial })
                   }
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Shell material`}>
-                  <SelectValue>{m(SHELL_MATERIAL_LABELS[material])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="solid">{gt`Solid (default)`}</SelectItem>
-                  <SelectItem value="transparent">
-                    {m(SHELL_MATERIAL_LABELS.transparent)}
-                  </SelectItem>
-                  <SelectItem value="blur">{m(SHELL_MATERIAL_LABELS.blur)}</SelectItem>
-                  <SelectItem value="liquid-glass">
-                    {m(SHELL_MATERIAL_LABELS["liquid-glass"])}
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-      ) : null}
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-40">
+                <Select
+                  value={material}
+                  onValueChange={(value) => {
+                    if (isShellMaterial(value)) {
+                      updateSettings({ shellMaterial: value });
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full min-w-0"
+                    aria-label={gt`Shell material`}
+                  >
+                    <SelectValue>{m(SHELL_MATERIAL_LABELS[material])}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="solid">{gt`Solid (default)`}</SelectItem>
+                    <SelectItem value="transparent">
+                      {m(SHELL_MATERIAL_LABELS.transparent)}
+                    </SelectItem>
+                    <SelectItem value="blur">{m(SHELL_MATERIAL_LABELS.blur)}</SelectItem>
+                    <SelectItem value="liquid-glass">
+                      {m(SHELL_MATERIAL_LABELS["liquid-glass"])}
+                    </SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+        ) : null}
 
-      {isElectron && material !== "solid" ? (
-        <SettingsRow
-          {...searchableSetting("setting-shell-transparency")}
-          description={gt`How much of your desktop shows through the frame and sidebar.`}
-          resetAction={
-            settings.shellTransparency !== DEFAULT_UNIFIED_SETTINGS.shellTransparency ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset shell transparency to default`}
-                onClick={() =>
-                  updateSettings({
-                    shellTransparency: DEFAULT_UNIFIED_SETTINGS.shellTransparency,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <AppearanceSlider
-              id="shell-transparency"
-              label={gt`Shell transparency`}
-              value={settings.shellTransparency}
-              min={MIN_SHELL_TRANSPARENCY}
-              max={MAX_SHELL_TRANSPARENCY}
-              display={`${settings.shellTransparency}%`}
-              onChange={(shellTransparency) => updateSettings({ shellTransparency })}
-            />
-          }
-        />
-      ) : null}
-
-      {isMacDesktop && material === "blur" ? (
-        <SettingsRow
-          {...searchableSetting("setting-shell-blur")}
-          description={gt`How strongly the desktop behind the frame is blurred.`}
-          resetAction={
-            settings.shellBlur !== DEFAULT_UNIFIED_SETTINGS.shellBlur ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset blur amount to default`}
-                onClick={() => updateSettings({ shellBlur: DEFAULT_UNIFIED_SETTINGS.shellBlur })}
-              />
-            ) : null
-          }
-          control={
-            <AppearanceSlider
-              id="shell-blur"
-              label={gt`Blur amount`}
-              value={settings.shellBlur}
-              min={MIN_SHELL_BLUR}
-              max={MAX_SHELL_BLUR}
-              display={settings.shellBlur === 0 ? gt`Off` : `${settings.shellBlur}%`}
-              onChange={(shellBlur) => updateSettings({ shellBlur })}
-            />
-          }
-        />
-      ) : null}
-
-      {isMacDesktop && material === "liquid-glass" ? (
-        <SettingsRow
-          {...searchableSetting("shell-glass-style")}
-          description={gt`Regular glass frosts what's behind it; Clear keeps it sharp.`}
-          resetAction={
-            settings.shellGlassStyle !== DEFAULT_UNIFIED_SETTINGS.shellGlassStyle ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset glass style to default`}
-                onClick={() =>
-                  updateSettings({ shellGlassStyle: DEFAULT_UNIFIED_SETTINGS.shellGlassStyle })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.shellGlassStyle}
-                onValueChange={(value) => {
-                  if (isShellGlassStyle(value)) {
-                    updateSettings({ shellGlassStyle: value });
+        {isElectron && material !== "solid" ? (
+          <SettingsRow
+            {...searchableSetting("setting-shell-transparency")}
+            description={gt`How much of your desktop shows through the frame and sidebar.`}
+            resetAction={
+              settings.shellTransparency !== DEFAULT_UNIFIED_SETTINGS.shellTransparency ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset shell transparency to default`}
+                  onClick={() =>
+                    updateSettings({
+                      shellTransparency: DEFAULT_UNIFIED_SETTINGS.shellTransparency,
+                    })
                   }
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Glass style`}>
-                  <SelectValue>{m(SHELL_GLASS_STYLE_LABELS[settings.shellGlassStyle])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="regular">{m(SHELL_GLASS_STYLE_LABELS.regular)}</SelectItem>
-                  <SelectItem value="clear">{m(SHELL_GLASS_STYLE_LABELS.clear)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-      ) : null}
+                />
+              ) : null
+            }
+            control={
+              <AppearanceSlider
+                id="shell-transparency"
+                label={gt`Shell transparency`}
+                value={settings.shellTransparency}
+                min={MIN_SHELL_TRANSPARENCY}
+                max={MAX_SHELL_TRANSPARENCY}
+                display={`${settings.shellTransparency}%`}
+                onChange={(shellTransparency) => updateSettings({ shellTransparency })}
+              />
+            }
+          />
+        ) : null}
 
-      <SettingsRow
-        {...searchableSetting("shell-color")}
-        description={gt`Tint the window frame and sidebar. Colors adapt to light and dark so text stays readable.`}
-        resetAction={
-          shellColor !== null ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset shell color to default`}
-              onClick={() => updateSettings({ shellColor: null })}
-            />
-          ) : null
-        }
-        control={
-          <div
-            role="group"
-            aria-label={gt`Shell color`}
-            className="flex flex-wrap items-center gap-2 py-0.5"
-          >
-            <ColorSwatch
-              label={gt`Default`}
-              color={null}
-              selected={shellColor === null}
-              className="bg-sidebar"
-              onSelect={() => updateSettings({ shellColor: null })}
-            />
-            {SHELL_COLOR_PRESETS.map((preset) => (
+        {isMacDesktop && material === "blur" ? (
+          <SettingsRow
+            {...searchableSetting("setting-shell-blur")}
+            description={gt`How strongly the desktop behind the frame is blurred.`}
+            resetAction={
+              settings.shellBlur !== DEFAULT_UNIFIED_SETTINGS.shellBlur ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset blur amount to default`}
+                  onClick={() => updateSettings({ shellBlur: DEFAULT_UNIFIED_SETTINGS.shellBlur })}
+                />
+              ) : null
+            }
+            control={
+              <AppearanceSlider
+                id="shell-blur"
+                label={gt`Blur amount`}
+                value={settings.shellBlur}
+                min={MIN_SHELL_BLUR}
+                max={MAX_SHELL_BLUR}
+                display={settings.shellBlur === 0 ? gt`Off` : `${settings.shellBlur}%`}
+                onChange={(shellBlur) => updateSettings({ shellBlur })}
+              />
+            }
+          />
+        ) : null}
+
+        {isMacDesktop && material === "liquid-glass" ? (
+          <SettingsRow
+            {...searchableSetting("shell-glass-style")}
+            description={gt`Regular glass frosts what's behind it; Clear keeps it sharp.`}
+            resetAction={
+              settings.shellGlassStyle !== DEFAULT_UNIFIED_SETTINGS.shellGlassStyle ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset glass style to default`}
+                  onClick={() =>
+                    updateSettings({ shellGlassStyle: DEFAULT_UNIFIED_SETTINGS.shellGlassStyle })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-40">
+                <Select
+                  value={settings.shellGlassStyle}
+                  onValueChange={(value) => {
+                    if (isShellGlassStyle(value)) {
+                      updateSettings({ shellGlassStyle: value });
+                    }
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Glass style`}>
+                    <SelectValue>
+                      {m(SHELL_GLASS_STYLE_LABELS[settings.shellGlassStyle])}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="regular">{m(SHELL_GLASS_STYLE_LABELS.regular)}</SelectItem>
+                    <SelectItem value="clear">{m(SHELL_GLASS_STYLE_LABELS.clear)}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+        ) : null}
+
+        <SettingsRow
+          {...searchableSetting("shell-color")}
+          description={gt`Tint the window frame and sidebar. Colors adapt to light and dark so text stays readable.`}
+          resetAction={
+            shellColor !== null ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset shell color to default`}
+                onClick={() => updateSettings({ shellColor: null })}
+              />
+            ) : null
+          }
+          control={
+            <div
+              role="group"
+              aria-label={gt`Shell color`}
+              className="flex flex-wrap items-center gap-2 py-0.5"
+            >
               <ColorSwatch
-                key={preset.id}
-                label={m(SHELL_COLOR_LABELS[preset.id] ?? preset.id)}
-                color={preset.color}
-                selected={shellColor === preset.color}
-                style={{ backgroundColor: preset.color }}
-                onSelect={() => updateSettings({ shellColor: preset.color })}
+                label={gt`Default`}
+                color={null}
+                selected={shellColor === null}
+                className="bg-sidebar"
+                onSelect={() => updateSettings({ shellColor: null })}
               />
-            ))}
-            <CustomColorSwatch
-              value={shellColor}
-              selected={isCustomColor}
-              onChange={(next) => updateSettings({ shellColor: next })}
-            />
-          </div>
-        }
-      />
+              {SHELL_COLOR_PRESETS.map((preset) => (
+                <ColorSwatch
+                  key={preset.id}
+                  label={m(SHELL_COLOR_LABELS[preset.id] ?? preset.id)}
+                  color={preset.color}
+                  selected={shellColor === preset.color}
+                  style={{ backgroundColor: preset.color }}
+                  onSelect={() => updateSettings({ shellColor: preset.color })}
+                />
+              ))}
+              <CustomColorSwatch
+                value={shellColor}
+                selected={isCustomColor}
+                onChange={(next) => updateSettings({ shellColor: next })}
+              />
+            </div>
+          }
+        />
 
-      <SettingsRow
-        {...searchableSetting("setting-shell-grain")}
-        description={gt`Add a tactile film grain texture to the outer window shell and sidebar.`}
-        resetAction={
-          settings.shellGrain !== DEFAULT_UNIFIED_SETTINGS.shellGrain ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset shell grain to default`}
-              onClick={() => updateSettings({ shellGrain: DEFAULT_UNIFIED_SETTINGS.shellGrain })}
+        <SettingsRow
+          {...searchableSetting("setting-shell-grain")}
+          description={gt`Add a tactile film grain texture to the outer window shell and sidebar.`}
+          resetAction={
+            settings.shellGrain !== DEFAULT_UNIFIED_SETTINGS.shellGrain ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset shell grain to default`}
+                onClick={() => updateSettings({ shellGrain: DEFAULT_UNIFIED_SETTINGS.shellGrain })}
+              />
+            ) : null
+          }
+          control={
+            <AppearanceSlider
+              id="shell-grain"
+              label={gt`Shell grain`}
+              value={settings.shellGrain}
+              min={MIN_SHELL_GRAIN}
+              max={MAX_SHELL_GRAIN}
+              display={settings.shellGrain === 0 ? gt`Off` : `${settings.shellGrain}%`}
+              onChange={(shellGrain) => updateSettings({ shellGrain })}
             />
-          ) : null
-        }
-        control={
-          <AppearanceSlider
-            id="shell-grain"
-            label={gt`Shell grain`}
-            value={settings.shellGrain}
-            min={MIN_SHELL_GRAIN}
-            max={MAX_SHELL_GRAIN}
-            display={settings.shellGrain === 0 ? gt`Off` : `${settings.shellGrain}%`}
-            onChange={(shellGrain) => updateSettings({ shellGrain })}
-          />
-        }
-      />
+          }
+        />
+      </SettingsSection>
+      <SettingsSection title={gt`Sidebar`}>
+        <MatterSidebarSettings />
+        <MatterAccountMarkSetting />
+      </SettingsSection>
+      <SettingsSection title={gt`Chat`}>
+        <MatterAiStatusSetting />
+        <MatterStreamAnimationSetting />
+        <MatterChatMinimapSetting />
 
-      <MatterSidebarSettings />
-      <MatterAiStatusSetting />
-      <MatterStreamAnimationSetting />
-      <MatterChatMinimapSetting />
-      <MatterComposerAppearanceSettings />
-      <MatterAccountMarkSetting />
-      <SettingsRow
-        {...searchableSetting("matter-gooey-voice")}
-        description={gt`Hover the Dictate button to pop out Voice Mode. Turn off to show both buttons inline.`}
-        devicePreference
-        resetAction={
-          gooeyVoice !== DEFAULT_MATTER_GOOEY_VOICE ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset gooey voice button to default`}
-              onClick={() => setGooeyVoice(DEFAULT_MATTER_GOOEY_VOICE)}
+        <SettingsRow
+          {...searchableSetting("matter-gooey-voice")}
+          description={gt`Hover the Dictate button to pop out Voice Mode. Turn off to show both buttons inline.`}
+          devicePreference
+          resetAction={
+            gooeyVoice !== DEFAULT_MATTER_GOOEY_VOICE ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset gooey voice button to default`}
+                onClick={() => setGooeyVoice(DEFAULT_MATTER_GOOEY_VOICE)}
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={gooeyVoice}
+              onCheckedChange={(checked) => setGooeyVoice(Boolean(checked))}
+              aria-label={gt`Gooey voice button`}
             />
-          ) : null
-        }
-        control={
-          <Switch
-            checked={gooeyVoice}
-            onCheckedChange={(checked) => setGooeyVoice(Boolean(checked))}
-            aria-label={gt`Gooey voice button`}
-          />
-        }
-      />
-      <SettingsRow
-        {...searchableSetting("matter-thread-ribbon")}
-        description={gt`Show thread actions in the top bar and running agents above the composer. Turn off for the classic details card.`}
-        devicePreference
-        resetAction={
-          threadRibbon !== DEFAULT_MATTER_THREAD_RIBBON ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset thread ribbon to default`}
-              onClick={() => setThreadRibbon(DEFAULT_MATTER_THREAD_RIBBON)}
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("matter-thread-ribbon")}
+          description={gt`Show thread actions in the top bar and running agents above the composer. Turn off for the classic details card.`}
+          devicePreference
+          resetAction={
+            threadRibbon !== DEFAULT_MATTER_THREAD_RIBBON ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset thread ribbon to default`}
+                onClick={() => setThreadRibbon(DEFAULT_MATTER_THREAD_RIBBON)}
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={threadRibbon}
+              onCheckedChange={(checked) => setThreadRibbon(Boolean(checked))}
+              aria-label={gt`Thread ribbon`}
             />
-          ) : null
-        }
-        control={
-          <Switch
-            checked={threadRibbon}
-            onCheckedChange={(checked) => setThreadRibbon(Boolean(checked))}
-            aria-label={gt`Thread ribbon`}
-          />
-        }
-      />
-      <SettingsRow
-        {...searchableSetting("matter-status-bar")}
-        description={gt`Show a bar under the page with the chat's branch, context and usage, and Settings. It replaces the sidebar's footer.`}
-        devicePreference
-        resetAction={
-          statusBar !== DEFAULT_MATTER_STATUS_BAR ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset status bar to default`}
-              onClick={() => setStatusBar(DEFAULT_MATTER_STATUS_BAR)}
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("matter-status-bar")}
+          description={gt`Show a bar under the page with the chat's branch, context and usage, and Settings. It replaces the sidebar's footer.`}
+          devicePreference
+          resetAction={
+            statusBar !== DEFAULT_MATTER_STATUS_BAR ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset status bar to default`}
+                onClick={() => setStatusBar(DEFAULT_MATTER_STATUS_BAR)}
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={statusBar}
+              onCheckedChange={(checked) => setStatusBar(Boolean(checked))}
+              aria-label={gt`Status bar`}
             />
-          ) : null
-        }
-        control={
-          <Switch
-            checked={statusBar}
-            onCheckedChange={(checked) => setStatusBar(Boolean(checked))}
-            aria-label={gt`Status bar`}
-          />
-        }
-      />
+          }
+        />
+      </SettingsSection>
+      <SettingsSection title={gt`Composer`}>
+        <MatterComposerAppearanceSettings />
+      </SettingsSection>
     </>
   );
 }

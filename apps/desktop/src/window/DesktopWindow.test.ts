@@ -957,6 +957,21 @@ describe("DesktopWindow", () => {
         );
         assert.deepEqual(openHandler(popout), { action: "deny" });
 
+        const settings = { ...popout, frameName: "matter-settings:1" };
+        assert.deepEqual(openHandler(settings), { action: "deny" });
+        yield* desktopWindow.allowThreadPopout(settings.frameName);
+        vi.mocked(Electron.screen.getDisplayMatching).mockReturnValueOnce({
+          workAreaSize: { width: 1600, height: 1000 },
+        } as Electron.Display);
+        const opened = openHandler(settings);
+        assert.strictEqual(opened.action, "allow");
+        const bounds = opened.action === "allow" ? opened.overrideBrowserWindowOptions : undefined;
+        assert.deepEqual(
+          [bounds?.width, bounds?.height, bounds?.titleBarStyle],
+          [1125, 800, "hiddenInset"],
+        );
+        assert.deepEqual(openHandler(settings), { action: "deny" });
+
         const answerPermission = vi.mocked(
           fakeWindow.window.webContents.session.setPermissionRequestHandler,
         ).mock.lastCall?.[0];

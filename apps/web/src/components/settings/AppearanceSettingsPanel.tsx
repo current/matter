@@ -100,7 +100,6 @@ export function AppearanceSettingsPanel() {
     appearanceMode,
     refreshTheme,
     resolvedTheme,
-    setAppearanceMode,
     setTheme,
     setThemeHalf,
     theme,
@@ -166,7 +165,6 @@ export function AppearanceSettingsPanel() {
             initialAppearance={resolvedTheme}
             refreshTheme={refreshTheme}
             isImportOpen={isImportThemeOpen}
-            setAppearanceMode={setAppearanceMode}
             setTheme={setTheme}
             setThemeHalf={setThemeHalf}
             theme={theme}
@@ -270,9 +268,9 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
-
-        <MatterShellAppearanceSettings />
-
+      </SettingsSection>
+      <MatterShellAppearanceSettings />
+      <SettingsSection title={gt`Layout`}>
         <SettingsRow
           {...searchableSetting("shared-panel-width")}
           description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}
@@ -327,48 +325,6 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
-        <SettingsRow
-          {...searchableSetting("html-preview-width")}
-          description={gt`Let HTML previews in a chat grow wider than its messages, which stay centered.`}
-          resetAction={
-            settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset HTML preview width to default`}
-                onClick={() =>
-                  updateSettings({ htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.htmlPreviewWidth}
-                onValueChange={(value) => {
-                  if (value === "chat" || value === "wide" || value === "full")
-                    updateSettings({ htmlPreviewWidth: value });
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full min-w-0"
-                  aria-label={gt`HTML preview width`}
-                >
-                  <SelectValue>
-                    {m(HTML_PREVIEW_WIDTH_LABELS[settings.htmlPreviewWidth])}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="chat">{gt`Match chat (default)`}</SelectItem>
-                  <SelectItem value="wide">{m(HTML_PREVIEW_WIDTH_LABELS.wide)}</SelectItem>
-                  <SelectItem value="full">{m(HTML_PREVIEW_WIDTH_LABELS.full)}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-        <ThreadDetailsItemsRow />
-        <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}
           description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
@@ -429,11 +385,54 @@ export function AppearanceSettingsPanel() {
         />
         <AdvancedSettings
           targetIds={[
+            searchableSetting("html-preview-width").id,
             searchableSetting("panel-animations").id,
             searchableSetting("environment-identification").id,
             searchableSetting("composer-context").id,
           ]}
         >
+          <SettingsRow
+            {...searchableSetting("html-preview-width")}
+            description={gt`Let HTML previews in a chat grow wider than its messages, which stay centered.`}
+            resetAction={
+              settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset HTML preview width to default`}
+                  onClick={() =>
+                    updateSettings({ htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-40">
+                <Select
+                  value={settings.htmlPreviewWidth}
+                  onValueChange={(value) => {
+                    if (value === "chat" || value === "wide" || value === "full")
+                      updateSettings({ htmlPreviewWidth: value });
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full min-w-0"
+                    aria-label={gt`HTML preview width`}
+                  >
+                    <SelectValue>
+                      {m(HTML_PREVIEW_WIDTH_LABELS[settings.htmlPreviewWidth])}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="chat">{gt`Match chat (default)`}</SelectItem>
+                    <SelectItem value="wide">{m(HTML_PREVIEW_WIDTH_LABELS.wide)}</SelectItem>
+                    <SelectItem value="full">{m(HTML_PREVIEW_WIDTH_LABELS.full)}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+          <ThreadDetailsItemsRow />
+          <SidebarRowLayoutRow />
           <SettingsRow
             {...searchableSetting("panel-animations")}
             description={gt`Set how fast panels open and close.`}

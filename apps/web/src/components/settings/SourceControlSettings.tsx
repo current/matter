@@ -1,3 +1,5 @@
+import { SettingsDestination } from "./SettingsDestinations";
+import { SettingsGroup } from "./SettingsGroup";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { ChevronDownIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
@@ -589,6 +591,9 @@ export function SourceControlSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <SettingsGroup>
+        <SettingsDestination to="/settings/diffs" />
+      </SettingsGroup>
       <ProjectDefaultsSettings category="source-control" />
       {environmentId === null && !configPending ? (
         <SettingsSection id={searchableSetting("source-control").id} title={gt`Server environment`}>

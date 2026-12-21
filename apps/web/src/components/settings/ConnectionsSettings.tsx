@@ -3,7 +3,7 @@ import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { ArtifactDomainRow } from "./ArtifactDomainRow.matter";
 import { SessionPermissions } from "./SessionPermissions";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useState } from "react";
@@ -1499,7 +1499,21 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           </SettingsSection>
 
           {accessServerConfig && accessEnvironmentId ? (
-            <SettingsSection {...searchableSetting("artifact-domain")}>
+            <SettingsSection id="artifact-domain" title={gt`Sharing & access`}>
+              <Link
+                to="/settings/labs"
+                hash="guest-links"
+                search={{ machine: accessEnvironmentId }}
+                className="flex min-h-14 items-center gap-2 rounded-t-2xl px-4 text-base hover:bg-foreground/4"
+              >
+                <span className="flex-1">
+                  <T>Guest links</T>
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  <T>Labs</T>
+                </span>
+                <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
+              </Link>
               <ArtifactDomainRow
                 key={JSON.stringify([
                   accessEnvironmentId,

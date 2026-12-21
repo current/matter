@@ -33,16 +33,18 @@ import {
 } from "../components/settings/settingsSearch";
 
 function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void }) {
+  const gt = useGT();
   const { changedSettingLabels, restoreDefaults } = useSettingsRestore(onRestored);
   return (
     <Button
-      size="xs"
+      size="icon-sm"
       variant="ghost"
+      title={gt`Restore device defaults`}
       disabled={changedSettingLabels.length === 0}
       onClick={() => void restoreDefaults()}
     >
       <RotateCcwIcon className="size-3.5" />
-      <span className="max-sm:sr-only">
+      <span className="sr-only">
         <T>Restore device defaults</T>
       </span>
     </Button>

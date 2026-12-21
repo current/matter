@@ -896,7 +896,6 @@
   "0832a03c4dc5eac4": "Skapade tråd",
   "0835c108d19201de": "Kör på",
   "083607c9731cf2e5": "dev nightly latest kanal grafik pill etikett dölj ingen",
-  "083cb79551c52a80": "Aviseringar, Matter Island och hur den här enheten beter sig.",
   "083d5ea0ddfdc86c": "Kunde inte läsa den här filen.",
   "083e6b4523ae8838": "Blockerad av en policy",
   "08434be2072a0dad": "Inga favoriter än",
@@ -1589,6 +1588,7 @@
   ],
   "0dd9c50df357f591": ["Markera som oläst (", ["count"], ")"],
   "0dde92a0e2d0258a": "Senaste",
+  "7be0c393d34092d8": "Om",
   "0de1725e6e5341ad": "Tabell",
   "0de4af5b06607ff7": "Ta bort kalendern innan du ansluter den via en annan koppling.",
   "0de53300d56102e3": "Behåll båda",
@@ -6794,6 +6794,7 @@
   "3b547051bce84063": "Inga repon",
   "3b592fd681da8758": "Claude Cloud-sessioner…",
   "3b59c75b4debc8c1": "Tillägg",
+  "ca4c9a2f87404e30": "Datorer",
   "3b5b767e7f5cb670": "Varaktighet",
   "3b5beae9541e613b": "enhetshubb simulator emulator ios android installera starta version",
   "3b5d82748e49b9eb": "Webhook-URL (valfritt)",
@@ -7360,6 +7361,7 @@
       "t": "a"
     }
   ],
+  "0563364432e71756": "Få en notis när en tråd är klar, misslyckas eller behöver din hjälp.",
   "3f2f592f75954336": "Tidsgränsen nåddes vid registrering av liveaktivitet hos reläet.",
   "3f367090db4eda5f": [
     [
@@ -8143,7 +8145,6 @@
   ],
   "459bdd06ca72b5c2": "Inga modeller är tillgängliga för den här leverantören.",
   "45a0bc211c695e67": "Simlock-värden sparades inte överallt",
-  "45a3d09b9e857a05": "Sound played when a delegated or background subagent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "45aa41d88cb3c394": "Agenter flyttar aldrig jobbet till molnet. Du kan fortfarande skicka det själv.",
   "45b09710cf223ed7": "Dölj identifierade e-postadresser, IP-adresser och API-nycklar på skärmen. Vissa uppgifter kan fortfarande synas. Text som skickas och kopieras förblir oförändrad.",
   "45b380abd2784dcd": [
@@ -13466,7 +13467,6 @@
   "72c2bd3bc227aba3": "Normal",
   "72c4913365ddfd69": "ACP-åtgärden misslyckades.",
   "72c74536ea4cbbb4": "Klar",
-  "72c7fda6ae301e6d": "Systemstandard följer webbläsarens eller operativsystemets språk.",
   "72c93eccca3a0af2": "Inga användningskällor har konfigurerats.",
   "72cc77d395f94972": "Anslut en server",
   "72cd46bcad05b934": "sedan",
@@ -19817,6 +19817,8 @@
   "a7e9f255bcf28417": "Schematyp",
   "a7ed9f047a895afc": "Hoppa över kodblock vid uppläsning",
   "a7f525695195f5b3": "Byt namn…",
+  "fb2d2e1e5df1ec7b": "Gästlänkar",
+  "f518fe52f08d30bf": "Labb",
   "a7f7db481296601d": "Installerade",
   "a7fa3bb3284419c4": "Inte tilldelat",
   "a804b7dd849468fe": [
@@ -21949,7 +21951,6 @@
   "b9738f9cabe3e03e": "Fyll panelen",
   "b981f5ece0fdc727": "Egna delegeringsregler",
   "b982e147a6e551d4": "Tema-JSON",
-  "b98758fde5f1896b": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan T3 Code är öppen.",
   "b987a78de71290c0": [
     [
       "count",
@@ -21999,7 +22000,6 @@
   "b9dea822ad35f3e3": "Återuppta redigeringen",
   "b9dfc7a0e0eda610": "Öppna stängd flik igen",
   "b9e49ec03efc8383": "Ingen aktiv tråd",
-  "b9ebecdb8db71466": "Systemstandard följer webbläsarens eller operativsystemets klockinställning.",
   "b9ee78cea9bfb18a": "Ring samtal",
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
   "b9f28d29b2d048d5": "Bekräfta stängning av terminaler",
@@ -22688,7 +22688,6 @@
   "bfe26ebd9eb97d4f": "Standard",
   "bfe31dadc9126bc6": "Urklipps-API:t är inte tillgängligt vid kopiering av tråd-ID:t för Codex-feedback.",
   "bfe64d19a9ab2aa8": "Redo för merge",
-  "bfe64f8e17b87a25": "Sound played when a delegated or background subagent task finishes.",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
   "bfea440b9c1f4c9d": "Spara ändringar",
   "bfea4dd5bc63e4db": "Granska chattmodeller",
@@ -23939,6 +23938,9 @@
   "ca2186d929e928bc": ["Ta bort ", ["name"]],
   "ca22903258f8a238": "Öppna i den integrerade webbläsaren",
   "ca238566fb4e2e4a": "Kortkommandon",
+  "48768b51f1fdc2f4": "Leverantörer och modeller",
+  "bf941cb6d8b8462e": "Bottar och tillägg",
+  "aeea0a349e13c2da": "Röst och diktering",
   "ca25a5a511f44f1f": [
     "Kör ",
     {
@@ -24132,7 +24134,6 @@
   "cbee7f0a0dfe2540": "Ange som standard",
   "cbf009f1ebed77fd": "Den här leverantören stöder inte att konversationshistoriken återställs. Starta en ny tråd i stället.",
   "cbf46839bd191a3b": "Efter 1 timme",
-  "cbf6a6bbc17e75e1": "Visa ett popup-meddelande när en annan tråd blir klar, misslyckas eller behöver indata eller godkännande medan appen har fokus.",
   "cbf6b098e5a0f8d9": "Systemröst i macOS",
   "cbff27b770de81c2": "Konfiguration krävs",
   "cbff403bb81f8934": ["Underordnad process ", ["name"]],
@@ -26581,6 +26582,7 @@
   "dffcdfb797dc8a95": ["Alternativ för ", ["name"]],
   "e0013f727fefa10e": "Inga Aside-chattar",
   "e005ab50ede7a5e6": "Anslut en miljö för att konfigurera dess leverantörer.",
+  "3b2ce1f38abd643b": "Återställ enhetens standardinställningar",
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["Visa ", ["shortLabel"], " är inte tillgängligt just nu."],
   "e00d3a5841d2ccdc": "Ställ en sidofråga medan tråden fortsätter arbeta.",
@@ -28468,7 +28470,6 @@
   "ef20582ba8216c2d": "Ta bort från den här enheten…",
   "ef237bd6b17dbad7": [["minutes"], " min kvar"],
   "ef28651b439c7ef2": "Sparad på den här enheten. Välj Alla projekt för att ändra den.",
-  "ef2d7754fe4a5215": "Sound played when a main agent task finishes.",
   "ef2f7c9e97179446": ["Tillåta ", ["server"], " att köra ", ["tool"], "?"],
   "ef327596025a8dba": "Artefakt",
   "ef3efe4b3c6d8b03": ["Spann med en varaktighet på ", ["duration"], " eller längre."],
@@ -28811,7 +28812,6 @@
   "f1f3d81d2a97f0ed": "Initierar...",
   "f201ccf0028e4ba8": "Kataloger",
   "f2043e87a10cb831": "Redigera tema",
-  "f204ab8bdcdd5406": "Sound played when a main agent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "f206891e124c77b0": [
     "Projektets ",
     {
@@ -28875,6 +28875,9 @@
   "f2435d6561e39268": "Dölj inspektör",
   "f243b9fa28e9f596": "High",
   "f2450e56e5c042ec": "Format för tidsstämplar",
+  "cc3c72203bb65dd9": "Visa notiser från andra trådar medan du använder Matter.",
+  "25e2dcec9a44c420": "Ljud",
+  "8e800547f03ae784": "Slå på ljud för trådnotiser för att höra de här aviseringarna.",
   "f24a9891c7178b0b": "Byt tema",
   "f24aeed70bdc96b3": "Den första kontrollen sparar vad sidan visar nu. Senare kontroller kör rutinen bara när innehållet ändras, med båda versionerna i prompten.",
   "f24eb42681d02615": "Konton för delegering",
@@ -30240,6 +30243,7 @@
   "ff41ab697e726844": "Matter-assistenten",
   "ff4ad0fdb7121f7d": "Minska intervall för leverantörens hälsokontroll",
   "ff4af455fac31547": "Rensa",
+  "aaed7473fa27f4f7": "Fönster",
   "ff4b7df4c8768bb9": [["names"], " reagerade med tummen upp-emoji"],
   "ff4be44b1fd94640": "Stoppa och arkivera",
   "ff52b2b875909a63": [

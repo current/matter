@@ -447,11 +447,3 @@ html[data-matter-native]:not(.dark) {
 html.dark[data-matter-native] {
   --mla-focus: color-mix(in srgb, var(--mk-accent) 75%, transparent);
 }
-/* Theme tiles mark the selected tile with a solid accent ring of the same shape, so their focus
-   keeps the soft halo, under 3:1 on purpose. */
-html[data-matter-native] [data-theme-mode-tiles] {
-  --mla-focus: color-mix(in srgb, var(--mk-accent) 38%, transparent);
-}
-html.dark[data-matter-native] [data-theme-mode-tiles] {
-  --mla-focus: color-mix(in srgb, var(--mk-accent) 55%, transparent);
-}

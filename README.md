@@ -35,6 +35,7 @@ Matter runs the coding agents on your machine (claude code, codex, cursor, openc
 
 - **bring your own subscriptions** — each provider runs through its own CLI and sign-in. run them side by side, with several accounts per provider, each thread local or in its own worktree.
 - **desktop, browser and phone** — the mac app hosts everything. pair a browser or phone with a link over your network or tailscale https, and the web app installs as a pwa.
+- **settings** — press ⌘, on mac to open a separate window alongside your work. search for a setting or browse by section. in a browser, settings opens in the same tab.
 - **other machines** — link more computers and run threads on them from the same window.
 
 ### what needs you comes first

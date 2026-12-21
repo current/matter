@@ -114,22 +114,11 @@ html[data-matter-native]
    ====================================================================================== */
 
 /* A section with a hidden title hands its group the heading's scroll target, and with it the
-   heading's 2px inset: the group keeps the page edge. Color scheme and Themes are headings in the
-   group labels' lane, so the library's wrapper adds no inset either. */
+   heading's 2px inset. Keep the group on the page edge. */
 html[data-matter-native]
   [data-mla-settings]
   section
-  > [data-slot="settings-group"][data-settings-scroll-target],
-html[data-matter-native]
-  [data-mla-settings]
-  [data-settings-page-scroll]
-  div:has(> h3.text-base.font-semibold):has(> [data-theme-mode-tiles]),
-html[data-matter-native]
-  [data-mla-settings]
-  [data-settings-page-scroll]
-  [data-theme-mode-tiles]
-  + div
-  > h3.text-base.font-semibold {
+  > [data-slot="settings-group"][data-settings-scroll-target] {
   padding-inline: 0;
 }
 
@@ -156,29 +145,22 @@ html[data-matter-native] [data-mla-settings] [data-theme-card-preview] {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: 14px;
   background: var(--mla-card);
-  box-shadow:
-    0 0 0 1px var(--mla-line),
-    0 2px 8px -2px rgb(0 0 0 / 12%);
-  transition: box-shadow 160ms ease;
+  border: 1px solid var(--mla-line);
 }
 html[data-matter-native]
   [data-mla-settings]
   [data-theme-library-card]:has([data-theme-card-preview] [aria-pressed="true"])
   [data-theme-card-preview] {
-  box-shadow:
-    0 0 0 2px var(--matter-canvas, var(--background)),
-    0 0 0 5px var(--mk-accent),
-    0 2px 8px -2px rgb(0 0 0 / 12%);
+  outline: 2.5px solid var(--mk-accent);
+  outline-offset: 2px;
 }
 html[data-matter-native]
   [data-mla-settings]
   [data-theme-library-card]:hover
   [data-theme-card-preview] {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent),
-    0 2px 8px -2px rgb(0 0 0 / 12%);
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
 /* Name centered under the thumbnail; its actions sit in the thumbnail's corner on hover. The label
    row dissolves so both share the card's grid. */
@@ -220,68 +202,6 @@ html[data-matter-native]
   opacity: 1;
 }
 
-/* ---------- Interface: one long list, split into untitled groups like System Settings ---------- */
-
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-group"][data-slot="settings-group"]:has(> #setting-appearance-contrast) {
-  display: flex;
-  flex-direction: column;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > * {
-  background-color: var(--mla-card);
-  box-shadow:
-    inset 1px 0 var(--mla-card-line),
-    inset -1px 0 var(--mla-card-line);
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(:first-child, #matter-ai-status, #matter-scroll-fade, #chat-width) {
-  border-radius: 13px 13px 0 0;
-  background-image: none;
-  box-shadow:
-    inset 1px 0 var(--mla-card-line),
-    inset -1px 0 var(--mla-card-line),
-    inset 0 1px var(--mla-card-line);
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(#matter-ai-status, #matter-scroll-fade, #chat-width) {
-  margin-top: 20px;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(:last-child, :has(+ #matter-ai-status), :has(+ #matter-scroll-fade), :has(+ #chat-width)) {
-  border-radius: 0 0 13px 13px;
-  box-shadow:
-    inset 1px 0 var(--mla-card-line),
-    inset -1px 0 var(--mla-card-line),
-    inset 0 -1px var(--mla-card-line),
-    var(--mla-card-shadow);
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-group"]:has(> #setting-appearance-contrast)
-  > :is(#matter-ai-status, #matter-scroll-fade, #chat-width):is(
-    :last-child,
-    :has(+ #matter-ai-status),
-    :has(+ #matter-scroll-fade),
-    :has(+ #chat-width)
-  ) {
-  border-radius: 13px;
-  box-shadow:
-    inset 0 0 0 1px var(--mla-card-line),
-    var(--mla-card-shadow);
-}
 @media (prefers-reduced-motion: reduce) {
   html[data-matter-native] [data-mla-settings] [data-theme-card-preview],
   html[data-matter-native] [data-mla-settings] [data-theme-card-actions] {
@@ -475,12 +395,6 @@ html[data-matter-native] [data-mla-settings] [data-keybinding-pill] [data-slot="
 }
 html[data-matter-native] [data-mla-settings] section[id^="keybindings-"] [data-keybinding-capture] {
   width: 9rem;
-}
-
-/* The page title sits above the scroller, so it adds the scroller's both-edge gutter to line up with the groups. */
-html[data-matter-native] [data-mla-settings] .mla-pane-head {
-  max-width: calc(var(--mla-col) + 48px + 2 * var(--app-scrollbar-width));
-  padding-inline: calc(24px + var(--app-scrollbar-width));
 }
 
 /* A destructive action in a settings row (Remove, Revoke others) takes the rows' push button size

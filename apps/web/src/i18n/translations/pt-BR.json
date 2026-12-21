@@ -899,7 +899,6 @@
   "0832a03c4dc5eac4": "Thread criada",
   "0835c108d19201de": "Executar em",
   "083607c9731cf2e5": "dev nightly latest canal arte pílula rótulo ocultar nenhum",
-  "083cb79551c52a80": "Notificações, Matter Island e como este dispositivo se comporta.",
   "083d5ea0ddfdc86c": "Não foi possível ler este arquivo.",
   "083e6b4523ae8838": "Bloqueado por política",
   "08434be2072a0dad": "Nenhum favorito ainda",
@@ -1597,6 +1596,7 @@
   ],
   "0dd9c50df357f591": ["Marcar como não lida (", ["count"], ")"],
   "0dde92a0e2d0258a": "Mais recente",
+  "7be0c393d34092d8": "Sobre",
   "0de1725e6e5341ad": "Tabela",
   "0de4af5b06607ff7": "Remova este calendário antes de conectá-lo por outro conector.",
   "0de53300d56102e3": "Manter ambos",
@@ -6834,6 +6834,7 @@
   "3b547051bce84063": "Nenhum repositório",
   "3b592fd681da8758": "Claude Cloud sessões…",
   "3b59c75b4debc8c1": "Complementos",
+  "ca4c9a2f87404e30": "Máquinas",
   "3b5b767e7f5cb670": "Duração",
   "3b5beae9541e613b": "dispositivo hub simulador emulador ios android instalar iniciar versão",
   "3b5d82748e49b9eb": "URL do webhook (opcional)",
@@ -7397,6 +7398,7 @@
       "t": "a"
     }
   ],
+  "0563364432e71756": "Receba um aviso quando uma conversa terminar, falhar ou precisar da sua atenção.",
   "3f2f592f75954336": "O registro de Live Activity no relay atingiu o tempo limite.",
   "3f367090db4eda5f": [
     [
@@ -8188,7 +8190,6 @@
   ],
   "459bdd06ca72b5c2": "Nenhum modelo disponível para este provedor.",
   "45a0bc211c695e67": "Host Simlock não salvo em todos os ambientes",
-  "45a3d09b9e857a05": "Sound played when a delegated or background subagent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "45aa41d88cb3c394": "Os agentes nunca descarregam. Você ainda pode enviar trabalho para a nuvem.",
   "45b09710cf223ed7": "Oculta na tela os e-mails, endereços IP e chaves de API detectados. Alguns detalhes podem continuar visíveis. O texto enviado e copiado permanece inalterado.",
   "45b380abd2784dcd": [
@@ -13539,7 +13540,6 @@
   "72c2bd3bc227aba3": "Normal",
   "72c4913365ddfd69": "A operação ACP falhou.",
   "72c74536ea4cbbb4": "Concluído",
-  "72c7fda6ae301e6d": "\"Padrão do sistema\" usa o idioma do navegador ou do sistema operacional.",
   "72c93eccca3a0af2": "Nenhuma fonte de uso configurada.",
   "72cc77d395f94972": "Conectar um servidor",
   "72cd46bcad05b934": "atrás",
@@ -19943,6 +19943,8 @@
   "a7e9f255bcf28417": "Tipo de agendamento",
   "a7ed9f047a895afc": "Pular blocos de código ao ler",
   "a7f525695195f5b3": "Renomear…",
+  "fb2d2e1e5df1ec7b": "Links de convidados",
+  "f518fe52f08d30bf": "Laboratório",
   "a7f7db481296601d": "Instaladas",
   "a7fa3bb3284419c4": "Não atribuído",
   "a804b7dd849468fe": [
@@ -22086,7 +22088,6 @@
   "b9738f9cabe3e03e": "Preencher painel",
   "b981f5ece0fdc727": "Regras de delegação personalizadas",
   "b982e147a6e551d4": "JSON do tema",
-  "b98758fde5f1896b": "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o T3 Code está aberto.",
   "b987a78de71290c0": [
     [
       "count",
@@ -22136,7 +22137,6 @@
   "b9dea822ad35f3e3": "Continuar editando",
   "b9dfc7a0e0eda610": "Reabrir aba fechada",
   "b9e49ec03efc8383": "Nenhuma thread ativa",
-  "b9ebecdb8db71466": "\"Padrão do sistema\" usa o formato de horário do navegador ou do sistema operacional.",
   "b9ee78cea9bfb18a": "Telefone Chamadas",
   "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
   "b9f28d29b2d048d5": "Confirmar o fechamento de terminais",
@@ -22830,7 +22830,6 @@
   "bfe26ebd9eb97d4f": "Padrão",
   "bfe31dadc9126bc6": "A API da área de transferência não está disponível ao copiar o ID da thread de feedback do Codex.",
   "bfe64d19a9ab2aa8": "Pronto para merge",
-  "bfe64f8e17b87a25": "Sound played when a delegated or background subagent task finishes.",
   "bfe8496c33b2169d": "Compactação em segundo plano",
   "bfea440b9c1f4c9d": "Salvar alterações",
   "bfea4dd5bc63e4db": "Revisar modelos dos chats",
@@ -24092,6 +24091,9 @@
   "ca2186d929e928bc": ["Remover ", ["name"]],
   "ca22903258f8a238": "Abrir no navegador integrado",
   "ca238566fb4e2e4a": "Atalhos de teclado",
+  "48768b51f1fdc2f4": "Provedores e modelos",
+  "bf941cb6d8b8462e": "Bots e complementos",
+  "aeea0a349e13c2da": "Voz e ditado",
   "ca25a5a511f44f1f": [
     "Executar ",
     {
@@ -24285,7 +24287,6 @@
   "cbee7f0a0dfe2540": "Marcar por predefinição",
   "cbf009f1ebed77fd": "Este provedor não permite reverter o histórico da conversa. Inicie uma nova thread.",
   "cbf46839bd191a3b": "Após 1 hora",
-  "cbf6a6bbc17e75e1": "Mostra um aviso quando outra thread termina, falha ou precisa de uma resposta ou aprovação enquanto o app está em foco.",
   "cbf6b098e5a0f8d9": "macOS voz nativa",
   "cbff27b770de81c2": "Configuração necessária",
   "cbff403bb81f8934": ["Processo filho ", ["name"]],
@@ -26743,6 +26744,7 @@
   "dffcdfb797dc8a95": ["Opções de ", ["name"]],
   "e0013f727fefa10e": "Nenhum chat do Aside",
   "e005ab50ede7a5e6": "Conecte um ambiente para configurar os provedores.",
+  "3b2ce1f38abd643b": "Restaurar os padrões do dispositivo",
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["Ver ", ["shortLabel"], " não está disponível no momento."],
   "e00d3a5841d2ccdc": "Faça uma pergunta paralela enquanto esta thread continua trabalhando.",
@@ -28660,7 +28662,6 @@
   "ef20582ba8216c2d": "Remover deste dispositivo…",
   "ef237bd6b17dbad7": ["Faltam ", ["minutes"], "min"],
   "ef28651b439c7ef2": "Salvo neste dispositivo. Selecione Todos os projetos para alterar.",
-  "ef2d7754fe4a5215": "Sound played when a main agent task finishes.",
   "ef2f7c9e97179446": ["Permitir que ", ["server"], " execute ", ["tool"], "?"],
   "ef327596025a8dba": "Artefato",
   "ef3efe4b3c6d8b03": ["Spans com duração de ", ["duration"], " ou mais."],
@@ -29007,7 +29008,6 @@
   "f1f3d81d2a97f0ed": "Inicializando...",
   "f201ccf0028e4ba8": "Diretórios",
   "f2043e87a10cb831": "Editar tema",
-  "f204ab8bdcdd5406": "Sound played when a main agent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "f206891e124c77b0": [
     "O ",
     {
@@ -29071,6 +29071,9 @@
   "f2435d6561e39268": "Ocultar inspetor",
   "f243b9fa28e9f596": "High",
   "f2450e56e5c042ec": "Formato de horário",
+  "cc3c72203bb65dd9": "Mostrar alertas de outras conversas enquanto você usa o Matter.",
+  "25e2dcec9a44c420": "Sons",
+  "8e800547f03ae784": "Ative o som nas notificações de conversas para ouvir esses alertas.",
   "f24a9891c7178b0b": "Mudar tema",
   "f24aeed70bdc96b3": "A primeira verificação registra o que a página mostra agora. Verificações posteriores executam a rotina somente quando isso muda, com ambas as versões no prompt.",
   "f24eb42681d02615": "pool de delegações",
@@ -30455,6 +30458,7 @@
   "ff41ab697e726844": "Matter Assistente",
   "ff4ad0fdb7121f7d": "Diminuir o intervalo de verificação dos provedores",
   "ff4af455fac31547": "Limpar",
+  "aaed7473fa27f4f7": "Janela",
   "ff4b7df4c8768bb9": [["names"], " reagiu com o emoji de joinha"],
   "ff4be44b1fd94640": "Parar e arquivar",
   "ff52b2b875909a63": [

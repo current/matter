@@ -956,7 +956,6 @@
   "0832a03c4dc5eac4": "Utworzono wątek",
   "0835c108d19201de": "Uruchom na",
   "083607c9731cf2e5": "dev nightly najnowszy kanał grafika znaczek etykieta ukryj brak",
-  "083cb79551c52a80": "Powiadomienia, Matter Island i zachowanie tego urządzenia.",
   "083d5ea0ddfdc86c": "Nie udało się odczytać tego pliku.",
   "083e6b4523ae8838": "Blokada wynikająca z zasad",
   "08434be2072a0dad": "Nie masz jeszcze ulubionych",
@@ -1697,6 +1696,7 @@
   ],
   "0dd9c50df357f591": ["Oznacz jako nieprzeczytane (", ["count"], ")"],
   "0dde92a0e2d0258a": "Najnowsza",
+  "7be0c393d34092d8": "O aplikacji",
   "0de1725e6e5341ad": "Tabela",
   "0de4af5b06607ff7": "Usuń ten kalendarz, zanim połączysz go przez inny łącznik.",
   "0de53300d56102e3": "Zachowaj oba",
@@ -7146,6 +7146,7 @@
   "3b547051bce84063": "Brak repozytoriów",
   "3b592fd681da8758": "Sesje…",
   "3b59c75b4debc8c1": "Dodatki",
+  "ca4c9a2f87404e30": "Komputery",
   "3b5b767e7f5cb670": "Czas trwania",
   "3b5beae9541e613b": "centrum urządzeń symulator emulator ios android instalacja start wersja",
   "3b5d82748e49b9eb": "Adres URL webhooka (opcjonalny)",
@@ -7761,6 +7762,7 @@
       "t": "a"
     }
   ],
+  "0563364432e71756": "Otrzymuj powiadomienia, gdy wątek się zakończy, wystąpi błąd lub potrzebna będzie Twoja reakcja.",
   "3f2f592f75954336": "Rejestracja Live Activity w relay przekroczyła limit czasu.",
   "3f367090db4eda5f": [
     [
@@ -8617,7 +8619,6 @@
   ],
   "459bdd06ca72b5c2": "Brak dostępnych modeli dla tego dostawcy.",
   "45a0bc211c695e67": "Host Simlock nie został zapisany wszędzie",
-  "45a3d09b9e857a05": "Sound played when a delegated or background subagent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "45aa41d88cb3c394": "Agenci nigdy nie odchodzą, ale możesz sam wysłać pracę do chmury.",
   "45b09710cf223ed7": "Ukryj na ekranie wykryte adresy e-mail, adresy IP i klucze API. Niektóre dane mogą pozostać widoczne. Wysyłany i kopiowany tekst pozostaje bez zmian.",
   "45b380abd2784dcd": [
@@ -14285,7 +14286,6 @@
   "72c2bd3bc227aba3": "Normalny",
   "72c4913365ddfd69": "Operacja ACP nie powiodła się.",
   "72c74536ea4cbbb4": "Gotowe",
-  "72c7fda6ae301e6d": "Domyślne ustawienie systemowe podąża za językiem przeglądarki lub systemu.",
   "72c93eccca3a0af2": "Nie skonfigurowano żadnych źródeł użycia.",
   "72cc77d395f94972": "Połącz serwer",
   "72cd46bcad05b934": "temu",
@@ -21014,6 +21014,8 @@
   "a7e9f255bcf28417": "Typ harmonogramu",
   "a7ed9f047a895afc": "Pomijaj bloki kodu podczas czytania",
   "a7f525695195f5b3": "Zmień nazwę…",
+  "fb2d2e1e5df1ec7b": "Linki dla gości",
+  "f518fe52f08d30bf": "Laboratorium",
   "a7f7db481296601d": "Zainstalowane",
   "a7fa3bb3284419c4": "Nieprzypisany",
   "a804b7dd849468fe": [
@@ -23306,7 +23308,6 @@
   "b9738f9cabe3e03e": "Wypełnij panel",
   "b981f5ece0fdc727": "Przepisy dotyczące przekazania uprawnień przez organy celne",
   "b982e147a6e551d4": "JSON motywu",
-  "b98758fde5f1896b": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy T3 Code jest otwarty.",
   "b987a78de71290c0": [
     [
       "count",
@@ -23360,7 +23361,6 @@
   "b9dea822ad35f3e3": "Wznów edycję",
   "b9dfc7a0e0eda610": "Ponownie otwórz zamkniętą kartę",
   "b9e49ec03efc8383": "Brak aktywnego wątku",
-  "b9ebecdb8db71466": "Domyślne ustawienie systemowe podąża za preferencją zegara przeglądarki lub systemu.",
   "b9ee78cea9bfb18a": "Nawiązuj połączenia telefoniczne",
   "b9ef8b708adba03c": "Użyj lokalnej konfiguracji SSH, agenta i tuneli dla backendu.",
   "b9f28d29b2d048d5": "Potwierdzaj zamykanie terminali",
@@ -24121,7 +24121,6 @@
   "bfe26ebd9eb97d4f": "Domyślny",
   "bfe31dadc9126bc6": "Clipboard API jest niedostępne podczas kopiowania identyfikatora wątku opinii Codex.",
   "bfe64d19a9ab2aa8": "Gotowość do scalenia",
-  "bfe64f8e17b87a25": "Sound played when a delegated or background subagent task finishes.",
   "bfe8496c33b2169d": "Kompaktowanie w tle",
   "bfea440b9c1f4c9d": "Zapisz zmiany",
   "bfea4dd5bc63e4db": "Sprawdź modele czatów",
@@ -25498,6 +25497,9 @@
   "ca2186d929e928bc": ["Usuń ", ["name"]],
   "ca22903258f8a238": "Otwórz w zintegrowanej przeglądarce",
   "ca238566fb4e2e4a": "Skróty klawiszowe",
+  "48768b51f1fdc2f4": "Dostawcy i modele",
+  "bf941cb6d8b8462e": "Boty i dodatki",
+  "aeea0a349e13c2da": "Głos i dyktowanie",
   "ca25a5a511f44f1f": [
     "Uruchom ",
     {
@@ -25693,7 +25695,6 @@
   "cbee7f0a0dfe2540": "Domyślna",
   "cbf009f1ebed77fd": "Ten dostawca nie obsługuje przywracania historii rozmowy. Zamiast tego rozpocznij nowy wątek.",
   "cbf46839bd191a3b": "Po godzinie",
-  "cbf6a6bbc17e75e1": "Pokazuj powiadomienie, gdy inny wątek kończy się, kończy się niepowodzeniem lub wymaga danych wejściowych lub zatwierdzenia, gdy ta aplikacja ma fokus.",
   "cbf6b098e5a0f8d9": "macOS głos rodzimy",
   "cbff27b770de81c2": "Wymagana konfiguracja",
   "cbff403bb81f8934": ["Proces potomny ", ["name"]],
@@ -28316,6 +28317,7 @@
   "dffcdfb797dc8a95": ["Opcje ", ["name"]],
   "e0013f727fefa10e": "Brak czatów Aside",
   "e005ab50ede7a5e6": "Połącz środowisko, aby skonfigurować jego dostawców.",
+  "3b2ce1f38abd643b": "Przywróć ustawienia domyślne urządzenia",
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["Wyświetlanie ", ["shortLabel"], " jest obecnie niedostępne."],
   "e00d3a5841d2ccdc": "Zadaj poboczne pytanie, podczas gdy ten wątek dalej pracuje.",
@@ -30284,7 +30286,6 @@
   "ef20582ba8216c2d": "Usuń z tego urządzenia…",
   "ef237bd6b17dbad7": ["Pozostało ", ["minutes"], " min"],
   "ef28651b439c7ef2": "Zapisane na tym urządzeniu. Wybierz Wszystkie projekty, aby to zmienić.",
-  "ef2d7754fe4a5215": "Sound played when a main agent task finishes.",
   "ef2f7c9e97179446": ["Pozwolić ", ["server"], " uruchomić ", ["tool"], "?"],
   "ef327596025a8dba": "Artefakt",
   "ef3efe4b3c6d8b03": ["Spany o czasie trwania ", ["duration"], " lub dłuższym."],
@@ -30644,7 +30645,6 @@
   "f1f3d81d2a97f0ed": "Inicjalizowanie...",
   "f201ccf0028e4ba8": "Katalogi",
   "f2043e87a10cb831": "Edytuj motyw",
-  "f204ab8bdcdd5406": "Sound played when a main agent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "f206891e124c77b0": [
     "Projekt konfiguruje wątki worktree w pliku ",
     {
@@ -30712,6 +30712,9 @@
   "f2435d6561e39268": "Ukryj inspektora",
   "f243b9fa28e9f596": "High",
   "f2450e56e5c042ec": "Format znacznika czasu",
+  "cc3c72203bb65dd9": "Pokazuj alerty z innych wątków podczas korzystania z Matter.",
+  "25e2dcec9a44c420": "Dźwięki",
+  "8e800547f03ae784": "Włącz dźwięk w powiadomieniach o wątkach, aby słyszeć te alerty.",
   "f24a9891c7178b0b": "Zmień motyw",
   "f24aeed70bdc96b3": "Pierwsze sprawdzenie zapisuje to, co strona pokazuje teraz. Później sprawdza uruchamia rutynę tylko wtedy, gdy zmienia się, z obu wersjach w trybie szybkiego.",
   "f24eb42681d02615": "Grupa delegacji",
@@ -32167,6 +32170,7 @@
   "ff41ab697e726844": "Asystentka",
   "ff4ad0fdb7121f7d": "Zmniejsz interwał sprawdzania stanu dostawcy",
   "ff4af455fac31547": "Wyczyść",
+  "aaed7473fa27f4f7": "Okno",
   "ff4b7df4c8768bb9": [["names"], " zareagowali emoji kciuka w górę"],
   "ff4be44b1fd94640": "Zatrzymaj i archiwizuj",
   "ff52b2b875909a63": [

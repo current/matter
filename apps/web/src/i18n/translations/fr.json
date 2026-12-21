@@ -909,7 +909,6 @@
   "0832a03c4dc5eac4": "Fil créé",
   "0835c108d19201de": "Exécuter sur",
   "083607c9731cf2e5": "dev nightly dernière canal illustration pastille libellé masquer aucun",
-  "083cb79551c52a80": "Notifications, Matter Island et comportement de cet appareil.",
   "083d5ea0ddfdc86c": "Impossible de lire ce fichier.",
   "083e6b4523ae8838": "Bloquée par la politique en vigueur",
   "08434be2072a0dad": "Pas encore de favori",
@@ -1622,6 +1621,7 @@
   ],
   "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
   "0dde92a0e2d0258a": "Dernière",
+  "7be0c393d34092d8": "À propos",
   "0de1725e6e5341ad": "Tableau",
   "0de4af5b06607ff7": "Supprimez ce calendrier avant de le connecter via un autre connecteur.",
   "0de53300d56102e3": "Garder les deux",
@@ -6868,6 +6868,7 @@
   "3b547051bce84063": "Aucun dépôt",
   "3b592fd681da8758": "Sessions Claude Cloud…",
   "3b59c75b4debc8c1": "Modules complémentaires",
+  "ca4c9a2f87404e30": "Machines",
   "3b5b767e7f5cb670": "Durée",
   "3b5beae9541e613b": "hub d’appareils simulateur émulateur ios android installer démarrer version",
   "3b5d82748e49b9eb": "URL du webhook (facultatif)",
@@ -7438,6 +7439,7 @@
       "t": "a"
     }
   ],
+  "0563364432e71756": "Recevez une alerte lorsqu’un fil se termine, échoue ou requiert votre attention.",
   "3f2f592f75954336": "Délai dépassé pour l’inscription de la Live Activity auprès du relais.",
   "3f367090db4eda5f": [
     [
@@ -8230,7 +8232,6 @@
   ],
   "459bdd06ca72b5c2": "Aucun modèle n’est disponible pour ce fournisseur.",
   "45a0bc211c695e67": "Hôte Simlock non enregistré partout",
-  "45a3d09b9e857a05": "Sound played when a delegated or background subagent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "45aa41d88cb3c394": "Les agents ne transfèrent jamais de travail. Vous pouvez toujours l’envoyer vous-même dans le cloud.",
   "45b09710cf223ed7": "Masquer à l’écran les adresses e-mail, les adresses IP et les clés API détectées. Certaines informations peuvent rester visibles. Le texte envoyé et copié reste inchangé.",
   "45b380abd2784dcd": [
@@ -13612,7 +13613,6 @@
   "72c2bd3bc227aba3": "Normale",
   "72c4913365ddfd69": "L’opération ACP a échoué.",
   "72c74536ea4cbbb4": "Terminé",
-  "72c7fda6ae301e6d": "L’option Système suit la langue de votre navigateur ou de votre OS.",
   "72c93eccca3a0af2": "Aucune source de suivi de l’utilisation configurée.",
   "72cc77d395f94972": "Connecter un serveur",
   "72cd46bcad05b934": "il y a",
@@ -20028,6 +20028,8 @@
   "a7e9f255bcf28417": "Type de planification",
   "a7ed9f047a895afc": "Ignorer les blocs de code pendant la lecture",
   "a7f525695195f5b3": "Renommer…",
+  "fb2d2e1e5df1ec7b": "Liens invités",
+  "f518fe52f08d30bf": "Laboratoire",
   "a7f7db481296601d": "Installées",
   "a7fa3bb3284419c4": "Non attribué",
   "a804b7dd849468fe": [
@@ -22193,7 +22195,6 @@
   "b9738f9cabe3e03e": "Remplir le panneau",
   "b981f5ece0fdc727": "Règles de délégation personnalisées",
   "b982e147a6e551d4": "JSON du thème",
-  "b98758fde5f1896b": "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que T3 Code est ouvert.",
   "b987a78de71290c0": [
     [
       "count",
@@ -22243,7 +22244,6 @@
   "b9dea822ad35f3e3": "Reprendre la modification",
   "b9dfc7a0e0eda610": "Rouvrir l’onglet fermé",
   "b9e49ec03efc8383": "Aucun fil actif",
-  "b9ebecdb8db71466": "L’option Système suit le format de l’heure de votre navigateur ou de votre OS.",
   "b9ee78cea9bfb18a": "Passer des appels téléphoniques",
   "b9ef8b708adba03c": "Utiliser la configuration SSH locale, l’agent et les tunnels pour le backend.",
   "b9f28d29b2d048d5": "Confirmer la fermeture des terminaux",
@@ -22943,7 +22943,6 @@
   "bfe26ebd9eb97d4f": "Par défaut",
   "bfe31dadc9126bc6": "L’API Presse-papiers n’est pas disponible pour copier l’ID du fil de feedback Codex.",
   "bfe64d19a9ab2aa8": "Prête à fusionner",
-  "bfe64f8e17b87a25": "Sound played when a delegated or background subagent task finishes.",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
   "bfea440b9c1f4c9d": "Enregistrer les modifications",
   "bfea4dd5bc63e4db": "Vérifier les modèles des discussions",
@@ -24207,6 +24206,9 @@
   "ca2186d929e928bc": ["Retirer ", ["name"]],
   "ca22903258f8a238": "Ouvrir dans le navigateur intégré",
   "ca238566fb4e2e4a": "Raccourcis clavier",
+  "48768b51f1fdc2f4": "Fournisseurs et modèles",
+  "bf941cb6d8b8462e": "Bots et extensions",
+  "aeea0a349e13c2da": "Voix et dictée",
   "ca25a5a511f44f1f": [
     "Exécuter ",
     {
@@ -24400,7 +24402,6 @@
   "cbee7f0a0dfe2540": "Définir par défaut",
   "cbf009f1ebed77fd": "Ce fournisseur ne permet pas d’annuler l’historique de conversation. Démarrez plutôt un nouveau fil.",
   "cbf46839bd191a3b": "Après 1 heure",
-  "cbf6a6bbc17e75e1": "Affiche une notification quand un autre fil se termine, échoue ou attend une réponse ou une approbation pendant que l’app est active.",
   "cbf6b098e5a0f8d9": "Voix native de macOS",
   "cbff27b770de81c2": "Configuration requise",
   "cbff403bb81f8934": ["Processus enfant ", ["name"]],
@@ -26868,6 +26869,7 @@
   "dffcdfb797dc8a95": ["Options de ", ["name"]],
   "e0013f727fefa10e": "Aucune discussion Aside",
   "e005ab50ede7a5e6": "Connectez un environnement pour configurer ses fournisseurs.",
+  "3b2ce1f38abd643b": "Rétablir les réglages par défaut de l’appareil",
   "e005ee422730e14b": "SVG",
   "e0080dcb2944e8cd": ["Voir ", ["shortLabel"], " est actuellement indisponible."],
   "e00d3a5841d2ccdc": "Posez une question annexe pendant que ce fil continue de travailler.",
@@ -28791,7 +28793,6 @@
   "ef20582ba8216c2d": "Retirer de cet appareil…",
   "ef237bd6b17dbad7": ["Encore ", ["minutes"], " min"],
   "ef28651b439c7ef2": "Enregistré sur cet appareil. Sélectionnez Tous les projets pour le modifier.",
-  "ef2d7754fe4a5215": "Sound played when a main agent task finishes.",
   "ef2f7c9e97179446": ["Autoriser ", ["server"], " à exécuter ", ["tool"], " ?"],
   "ef327596025a8dba": "Artefact",
   "ef3efe4b3c6d8b03": ["Spans d’une durée de ", ["duration"], " ou plus."],
@@ -29143,7 +29144,6 @@
   "f1f3d81d2a97f0ed": "Initialisation...",
   "f201ccf0028e4ba8": "Dossiers",
   "f2043e87a10cb831": "Modifier le thème",
-  "f204ab8bdcdd5406": "Sound played when a main agent task finishes. Enable sound in Thread notifications above to hear it automatically.",
   "f206891e124c77b0": [
     "Le ",
     {
@@ -29207,6 +29207,9 @@
   "f2435d6561e39268": "Masquer l’inspecteur",
   "f243b9fa28e9f596": "High",
   "f2450e56e5c042ec": "Format de l’horodatage",
+  "cc3c72203bb65dd9": "Afficher les alertes des autres fils pendant que vous utilisez Matter.",
+  "25e2dcec9a44c420": "Sons",
+  "8e800547f03ae784": "Activez le son dans les notifications des fils pour entendre ces alertes.",
   "f24a9891c7178b0b": "Changer de thème",
   "f24aeed70bdc96b3": "La première vérification enregistre l’état actuel de la page. Les suivantes ne lancent la routine qu’en cas de changement et joignent les deux versions à l’invite.",
   "f24eb42681d02615": "Groupe de délégation",
@@ -30590,6 +30593,7 @@
   "ff41ab697e726844": "Matter Assistant",
   "ff4ad0fdb7121f7d": "Diminuer l’intervalle de vérification des fournisseurs",
   "ff4af455fac31547": "Effacer",
+  "aaed7473fa27f4f7": "Fenêtre",
   "ff4b7df4c8768bb9": [["names"], " a réagi avec l’emoji pouce levé"],
   "ff4be44b1fd94640": "Arrêter et archiver",
   "ff52b2b875909a63": [

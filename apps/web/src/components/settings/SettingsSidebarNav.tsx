@@ -10,6 +10,9 @@ import {
 import { flushSync } from "react-dom";
 import {
   CircleAlertIcon,
+  BellIcon,
+  PanelLeftIcon,
+  ShieldQuestionIcon,
   BotIcon,
   PlugIcon,
   createLucideIcon,
@@ -102,6 +105,9 @@ const T3ConnectSidebarAvatar = lazy(() =>
 const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
+  "/settings/notifications": BellIcon,
+  "/settings/sidebar": PanelLeftIcon,
+  "/settings/confirmations": ShieldQuestionIcon,
   "/settings/general": Settings2Icon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,
