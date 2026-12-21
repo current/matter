@@ -168,7 +168,7 @@ export const MatterBotCardsToolkit = Toolkit.make(
     parameters: Schema.Struct({
       title: Title,
       card: Schema.optionalKey(showInput),
-      places: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+      places: Schema.optionalKey(Schema.Array(Schema.Record(Schema.String, Schema.Unknown))),
     }),
     success: MatterBotCardPosted,
   })

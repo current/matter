@@ -209,6 +209,7 @@ export function MatterNativeSettingsShell({
       <div className="mla-settings">
         <MatterNativeSettingsNav
           pathname={navPathname}
+          renderedPathname={pathname}
           onBack={() => close()}
           onSelect={() => setShowSections(false)}
           onExpand={() => setShowSections(true)}
@@ -286,12 +287,14 @@ export function MatterNativeSettingsShell({
 
 function MatterNativeSettingsNav({
   pathname,
+  renderedPathname,
   onBack,
   onSelect,
   expanded,
   onExpand,
 }: {
   pathname: string;
+  renderedPathname: string;
   onBack: () => void;
   onSelect: () => void;
   expanded: boolean;
@@ -304,8 +307,9 @@ function MatterNativeSettingsNav({
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
-  const parent = DETAIL_PAGE_PARENTS[pathname];
-  const activePath = parent ? (DETAIL_PAGE_PARENTS[parent] ?? parent) : pathname;
+  const normalizedPathname = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const parent = DETAIL_PAGE_PARENTS[normalizedPathname];
+  const activePath = parent ? (DETAIL_PAGE_PARENTS[parent] ?? parent) : normalizedPathname;
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -360,14 +364,20 @@ function MatterNativeSettingsNav({
   };
   const openSection = (to: SettingsPath) => {
     onSelect();
-    if (pathname !== to) void navigate({ to, hash: "", hashScrollIntoView: false });
+    if (normalizedPathname !== to || renderedPathname !== to || currentHash !== "") {
+      void navigate({ to, hash: "", hashScrollIntoView: false });
+    }
   };
   const openResult = (item: SettingsSearchItem) => {
     onSelect();
     clear();
     const targetId = item.targetId ?? item.id;
     revealSettingsSearchTarget(targetId);
-    if (pathname === item.to && currentHash.replace(/^#/, "") === targetId) {
+    if (
+      normalizedPathname === item.to &&
+      renderedPathname === item.to &&
+      currentHash.replace(/^#/, "") === targetId
+    ) {
       scrollToSettingsTarget(targetId, { owner: view.document });
       return;
     }

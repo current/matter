@@ -83,3 +83,19 @@ it.effect("reads RSS XML and HTML as text without executing markup", () =>
     expect(page.text).toBe("Light snow today");
   }),
 );
+
+it.effect("fails fast on JS-walled x.com and twitter.com hosts without fetching", () =>
+  Effect.gen(function* () {
+    for (const url of [
+      "https://x.com/user/status/1234567890",
+      "https://www.x.com/user",
+      "https://mobile.x.com/user/status/1234567890",
+      "https://twitter.com/user/status/1234567890",
+      "https://mobile.twitter.com/user",
+    ]) {
+      expect((yield* Effect.flip(fetchWeb(url))).message, url).toBe(
+        "x.com blocks direct page fetch; rely on the search snippets and direct status links you already found.",
+      );
+    }
+  }),
+);

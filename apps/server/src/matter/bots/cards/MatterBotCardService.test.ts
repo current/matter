@@ -933,6 +933,104 @@ it.effect(
 );
 
 it.effect(
+  "preserves a higher-capability Gmail send grant when a read-only Google OAuth grant exists for the same email",
+  () => {
+    const h = harness({});
+    const runId = RunId.make("run-1");
+    const email = "dahl1376@umn.edu";
+    const googleServer = "Google/gmail/" + email + "/sub-readonly";
+    const readOnlyEntries = [
+      scopeTool(googleServer, { name: "gmail_search_messages", readOnly: true, mode: "allow" }),
+      scopeTool(googleServer, { name: "gmail_read_thread", readOnly: true, mode: "allow" }),
+    ];
+    const sendEntries = [
+      ...readOnlyEntries,
+      scopeTool(googleServer, { name: "gmail_send_email", readOnly: false, mode: "ask" }),
+    ];
+    return Effect.gen(function* () {
+      const cards = yield* Cards.MatterBotCardService;
+      const legacySent: string[] = [];
+      const oauthCalls: string[] = [];
+      const makeRegistryFor = (
+        entries: typeof readOnlyEntries,
+        legacyMode: "read" | "draft" | "send",
+      ) =>
+        makeAccounts(() =>
+          Effect.succeed({
+            ...catalog(entries),
+            entries,
+            binding: (entry) => entry.id,
+            execute: (entry) =>
+              Effect.sync(() => {
+                oauthCalls.push(entry.name);
+                return { id: "oauth-sent" };
+              }),
+          }),
+        ).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Layer.mock(MatterBotGmailService)({
+                accounts: () => Effect.succeed({ accounts: [{ email, mode: legacyMode }] }),
+                accountKey: () => Effect.succeed("claude-code-gmail"),
+                send: (_botId, input) =>
+                  Effect.sync(() => {
+                    legacySent.push(`${input.email}->${input.to}`);
+                    return { status: "sent" as const };
+                  }),
+              }),
+              Layer.mock(MatterBotCalendarService)({ accounts: () => Effect.succeed([]) }),
+              Layer.mock(Threads.ThreadManagementService)({
+                getThreadShell: (id) => Effect.succeed(liveThreadShell(id, { activeRunId: runId })),
+                getThreadRecords: () =>
+                  Effect.succeed({
+                    runs: [
+                      {
+                        id: runId,
+                        userMessageId: "matter-bot:hello",
+                        activeAttemptId: "attempt-merge",
+                      },
+                    ],
+                  } as never),
+              }),
+            ),
+          ),
+        );
+
+      const shadowed = yield* makeRegistryFor(readOnlyEntries, "send");
+      expect((yield* shadowed.accounts(bot)).mailbox).toEqual([{ email, mode: "send" }]);
+      const approval = yield* decodeApproval(
+        yield* shadowed.call(
+          bot,
+          threadId,
+          { op: "gmail_send_email", email, to: "ada@example.org", subject: "Hi", text: "Body" },
+          {
+            title: null,
+            reviewOnly: true,
+            content: {
+              kind: "email_draft",
+              payload: {
+                from: { kind: "gmail", email },
+                to: ["ada@example.org"],
+                cc: [],
+                subject: "Hi",
+                text: "Body",
+              },
+            },
+          },
+        ),
+      );
+      const sent = yield* cards.act(botId, approval.matterCard.cardId, request("send", 1), "owner");
+      expect(sent.card.state).toBe("done");
+      expect(legacySent).toEqual([`${email}->ada@example.org`]);
+      expect(oauthCalls).toEqual([]);
+
+      const upgraded = yield* makeRegistryFor(sendEntries, "read");
+      expect((yield* upgraded.accounts(bot)).mailbox).toEqual([{ email, mode: "send" }]);
+    }).pipe(Effect.provide(h.layer));
+  },
+);
+
+it.effect(
   "posts coffee, forecast and product cards on the first call and rejects empty shells",
   () => {
     const layer = Access.HandlersLayer.layer(CardHandlers.layer).pipe(

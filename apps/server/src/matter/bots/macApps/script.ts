@@ -31,6 +31,14 @@ function approve(message, action) {
 }
 
 function short(value) { return String(value || "").slice(0, 512); }
+function opt(read, fallback) {
+  try {
+    const value = read();
+    return value == null ? fallback : value;
+  } catch {
+    return fallback;
+  }
+}
 function preview(value) {
   return value.length > 500 ? value.slice(0, 500) + "…" : value;
 }
@@ -54,14 +62,18 @@ function calendarApp() {
 // Some Calendar dictionaries expose no calendarIdentifier. Never pick the first
 // of several calendars with the same name.
 function calendarKey(calendar) {
-  if (typeof calendar.calendarIdentifier === "function") {
-    const id = calendar.calendarIdentifier();
-    if (id) return id;
-  }
-  if (typeof calendar.id === "function") {
-    const id = calendar.id();
-    if (id) return id;
-  }
+  try {
+    if (typeof calendar.calendarIdentifier === "function") {
+      const id = calendar.calendarIdentifier();
+      if (id) return id;
+    }
+  } catch {}
+  try {
+    if (typeof calendar.id === "function") {
+      const id = calendar.id();
+      if (id) return id;
+    }
+  } catch {}
   return "name:" + calendar.name();
 }
 function selectedCalendar(app, id) {
@@ -116,8 +128,8 @@ function perform(operation, input, confirm) {
         if (found.length !== 1) throw "missing";
         const m = found[0];
         const result = Object.assign(summary(m), body(m.content()), {
-          to: m.toRecipients.address().slice(0, 100).map(short),
-          cc: m.ccRecipients.address().slice(0, 100).map(short)
+          to: opt(() => m.toRecipients.address(), []).slice(0, 100).map(short),
+          cc: opt(() => m.ccRecipients.address(), []).slice(0, 100).map(short)
         });
         if (key(m) !== input.copyId || m.messageId() !== input.messageId) throw "missing";
         return result;
@@ -141,7 +153,7 @@ function perform(operation, input, confirm) {
     case "calendarList": {
       const all = calendarApp().calendars();
       const { items, truncated } = collect(all, 200, c => ({
-        id: calendarKey(c), name: short(c.name()), writable: c.writable()
+        id: calendarKey(c), name: short(c.name()), writable: Boolean(opt(() => c.writable(), false))
       }));
       const calendars = items.filter(c => !c.id.startsWith("name:") ||
         items.filter(other => other.name === c.name).length === 1);
@@ -161,7 +173,8 @@ function perform(operation, input, confirm) {
         })();
         const { items, truncated } = collect(matches, 100, e => ({
           id: e.uid(), title: short(e.summary()), start: e.startDate().toISOString(),
-          end: e.endDate().toISOString(), allDay: e.alldayEvent(), location: short(e.location())
+          end: e.endDate().toISOString(), allDay: Boolean(opt(() => e.alldayEvent(), false)),
+          location: short(opt(() => e.location(), ""))
         }));
         return { events: items.sort((a,b) => a.start.localeCompare(b.start)), truncated };
       }
@@ -189,8 +202,12 @@ function perform(operation, input, confirm) {
       if (operation === "remindersList") {
         const items = list.reminders.whose({ completed: false })();
         const reminders = items.slice(0, 100).map(r => {
-          const due = r.dueDate();
-          return { id: r.id(), title: short(r.name()), due: due ? due.toISOString() : null };
+          const due = opt(() => r.dueDate(), null);
+          return {
+            id: r.id(),
+            title: short(r.name()),
+            due: due && typeof due.toISOString === "function" ? due.toISOString() : null
+          };
         });
         return { lists: [info(list)], reminders, truncated: items.length > 100 };
       }
@@ -218,8 +235,8 @@ function perform(operation, input, confirm) {
       const matchesPhone = values => digits && values.some(v => String(v).replace(/\D/g, "").includes(digits));
       const ids = people.id();
       const names = people.name();
-      const emails = people.emails.value();
-      const phones = digits ? people.phones.value() : [];
+      const emails = opt(() => people.emails.value(), []);
+      const phones = digits ? opt(() => people.phones.value(), []) : [];
       const grouped = emails.length === ids.length && (!digits || phones.length === ids.length);
       const contacts = [];
       for (let i = 0; i < ids.length; i++) {
@@ -227,11 +244,11 @@ function perform(operation, input, confirm) {
             !matchesPhone([].concat(phones[i] || []))) continue;
         const person = people.byId(ids[i]);
         const name = person.name();
-        const addresses = person.emails.value();
-        const numbers = person.phones.value();
+        const addresses = opt(() => person.emails.value(), []);
+        const numbers = opt(() => person.phones.value(), []);
         if (!matches([name]) && !matches(addresses) && !matchesPhone(numbers)) continue;
         if (contacts.length === limit) return { contacts, truncated: true };
-        contacts.push({ name: short(name), organization: short(person.organization()),
+        contacts.push({ name: short(name), organization: short(opt(() => person.organization(), "")),
           emails: addresses.slice(0, 20).map(short), phones: numbers.slice(0, 20).map(short) });
       }
       return { contacts, truncated: false };
@@ -241,7 +258,7 @@ function perform(operation, input, confirm) {
     case "notesCreate": {
       const app = Application("Notes");
       const info = n => ({
-        id: n.id(), title: short(n.name()), folder: short(n.container().name()),
+        id: n.id(), title: short(n.name()), folder: short(opt(() => n.container().name(), "")),
         modifiedAt: n.modificationDate().toISOString()
       });
       if (operation === "notesCreate") {

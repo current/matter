@@ -3,6 +3,16 @@ import * as Schema from "effect/Schema";
 import { Tool } from "effect/ai";
 
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { MatterBotCardsToolkit } from "./toolkits/matterBotCards/tools.ts";
+import { DesktopToolkit, MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
+import * as CalendarTools from "./toolkits/matterBotCalendar/tools.ts";
+import { MatterBotDiscordToolkit } from "./toolkits/matterBotDiscord/tools.ts";
+import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
+import * as GmailTools from "./toolkits/matterBotGmail/tools.ts";
+import * as IMessageTools from "./toolkits/matterBotIMessage/tools.ts";
+import { MatterBotMacAppsToolkit } from "./toolkits/matterBotMacApps/index.ts";
+import { MatterBotSlackToolkit } from "./toolkits/matterBotSlack/tools.ts";
+import { MatterBotTelegramToolkit } from "./toolkits/matterBotTelegram/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
@@ -134,5 +144,69 @@ it("advertises null for t3_queue beforeRunId, which moves a queued message to th
   };
   expect(schema.properties.beforeRunId).toEqual({
     anyOf: [{ type: "string" }, { type: "null" }],
+  });
+});
+
+it("advertises Gemini-valid object roots and typed array items for every matter_bot_* tool", () => {
+  const botToolkits = [
+    MatterBotCardsToolkit,
+    DesktopToolkit,
+    MatterBotsToolkit,
+    GmailTools.toolkit,
+    CalendarTools.toolkit,
+    MatterBotMacAppsToolkit,
+    MatterBotEmailToolkit,
+    IMessageTools.toolkit,
+    MatterBotSlackToolkit,
+    MatterBotTelegramToolkit,
+    MatterBotDiscordToolkit,
+  ] as const;
+
+  const violations: string[] = [];
+  const validateNode = (toolName: string, node: unknown, path: string): void => {
+    if (Array.isArray(node)) {
+      for (const [index, entry] of node.entries()) {
+        validateNode(toolName, entry, `${path}[${index}]`);
+      }
+      return;
+    }
+    if (typeof node !== "object" || node === null) return;
+    const record = node as Record<string, unknown>;
+    if (record.type === "array") {
+      const items = record.items;
+      const hasValidItems =
+        typeof items === "object" &&
+        items !== null &&
+        !Array.isArray(items) &&
+        (typeof (items as Record<string, unknown>).type === "string" ||
+          (Array.isArray((items as Record<string, unknown>).anyOf) &&
+            ((items as Record<string, unknown>).anyOf as unknown[]).length > 0) ||
+          (Array.isArray((items as Record<string, unknown>).oneOf) &&
+            ((items as Record<string, unknown>).oneOf as unknown[]).length > 0));
+      if (!hasValidItems) {
+        violations.push(`${toolName} at ${path}: array schema missing valid items`);
+      }
+    }
+    for (const [key, value] of Object.entries(record)) {
+      validateNode(toolName, value, `${path}.${key}`);
+    }
+  };
+
+  let checked = 0;
+  for (const toolkit of botToolkits) {
+    for (const tool of Object.values(toolkit.tools) as Tool.Any[]) {
+      if (!tool.name.startsWith("matter_bot_")) continue;
+      checked++;
+      const schema = advertisedJsonSchema(tool) as Record<string, unknown>;
+      expect(schema.type, tool.name).toBe("object");
+      validateNode(tool.name, schema, "parameters");
+    }
+  }
+
+  expect(checked).toBeGreaterThan(20);
+  expect(violations).toEqual([]);
+  expect(advertisedOptions(MatterBotCardsToolkit.tools.matter_bot_show, ["places"])).toEqual({
+    type: "array",
+    items: { type: "object" },
   });
 });

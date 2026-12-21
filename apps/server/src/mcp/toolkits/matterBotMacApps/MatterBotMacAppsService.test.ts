@@ -197,6 +197,71 @@ it.effect(
     }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
 );
 
+it.effect(
+  "falls back to name keys when JXA calendar proxies throw on calendarIdentifier() and id()",
+  () =>
+    Effect.gen(function* () {
+      const from = "2026-12-21T00:00:00.000Z";
+      const to = "2026-12-22T00:00:00.000Z";
+      const makeProxyCalendar = (name: string, writable: boolean) => ({
+        calendarIdentifier: () => {
+          throw new Error("Can't convert types.");
+        },
+        id: () => {
+          throw new Error("AppleEvent handler failed.");
+        },
+        name: () => name,
+        writable: () => writable,
+        events: {
+          whose: () => () => [
+            {
+              uid: () => `ev-${name.toLowerCase()}`,
+              summary: () => `${name} Sync`,
+              startDate: () => ({ toISOString: () => from }),
+              endDate: () => ({ toISOString: () => to }),
+              alldayEvent: () => false,
+              location: () => {
+                throw Object.assign(new Error("Can't get object."), { errorNumber: -1728 });
+              },
+            },
+          ],
+        },
+      });
+      const list = [
+        makeProxyCalendar("Home", true),
+        makeProxyCalendar("Work", true),
+        makeProxyCalendar("Holidays", false),
+      ];
+      const apps = withApp(() => ({
+        running: () => true,
+        calendars: Object.assign(() => list, {
+          whose: (filter: { name?: string }) => () => list.filter((c) => c.name() === filter.name),
+        }),
+      }));
+      expect(yield* apps.call("calendarList", {})).toEqual({
+        calendars: [
+          { id: "name:Home", name: "Home", writable: true },
+          { id: "name:Work", name: "Work", writable: true },
+          { id: "name:Holidays", name: "Holidays", writable: false },
+        ],
+        truncated: false,
+      });
+      expect(yield* apps.call("calendarEvents", { calendarId: "name:Work", from, to })).toEqual({
+        events: [
+          {
+            id: "ev-work",
+            title: "Work Sync",
+            start: from,
+            end: to,
+            allDay: false,
+            location: "",
+          },
+        ],
+        truncated: false,
+      });
+    }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
+);
+
 it.effect("keeps safe failure categories when no calendars are readable", () =>
   Effect.gen(function* () {
     for (const [errorNumber, reason] of [

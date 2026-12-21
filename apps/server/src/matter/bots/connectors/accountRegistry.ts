@@ -93,6 +93,8 @@ const fail = (cause?: unknown) =>
         code: "capability_denied",
         message: "Account unavailable or action blocked. Check the connection before retrying.",
       });
+const GMAIL_MODE_RANK = { read: 1, draft: 2, send: 3 } as const;
+
 export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
   discover: Effect.Success<typeof makeRegistry>,
 ) {
@@ -113,18 +115,29 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
     const mailbox = [...mail.accounts];
     const routes = new Map<string, string>();
     for (const server of servers) {
-      const [, service, email] = server.split("/");
+      const [, service, rawEmail] = server.split("/");
+      const email = rawEmail?.trim().toLowerCase();
       if (!email) continue;
       const has = (name: string) =>
         registry.entries.some((e) => e.server === server && e.name === name);
-      if (service === "gmail" && !routes.has(email)) {
-        const legacy = mailbox.findIndex((a) => a.email === email);
-        if (legacy >= 0) mailbox.splice(legacy, 1);
+      if (service === "gmail") {
+        const oauthMode = has("gmail_send_email")
+          ? ("send" as const)
+          : has("gmail_create_draft")
+            ? ("draft" as const)
+            : ("read" as const);
+        const existingIndex = mailbox.findIndex((a) => a.email.toLowerCase() === email);
+        const existing = existingIndex >= 0 ? mailbox[existingIndex] : undefined;
+        if (existing && GMAIL_MODE_RANK[existing.mode] > GMAIL_MODE_RANK[oauthMode]) continue;
+        if (
+          existing &&
+          routes.has(email) &&
+          GMAIL_MODE_RANK[existing.mode] === GMAIL_MODE_RANK[oauthMode]
+        )
+          continue;
+        if (existingIndex >= 0) mailbox.splice(existingIndex, 1);
         routes.set(email, server);
-        mailbox.push({
-          email,
-          mode: has("gmail_send_email") ? "send" : has("gmail_create_draft") ? "draft" : "read",
-        });
+        mailbox.push({ email, mode: oauthMode });
       }
       if (service === "calendar" && has("calendar_list_events")) {
         const legacy = calendars.findIndex((a) => a.kind === "google" && a.label === email);

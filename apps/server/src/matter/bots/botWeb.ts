@@ -27,12 +27,24 @@ function pageUrl(input: string, base?: URL) {
   return url;
 }
 
+const JS_WALLED_SOCIAL_HOST = /(?:^|\.)(?:x|twitter)\.com\.?$/i;
+
+function isJsWalledSocialHost(hostname: string) {
+  return JS_WALLED_SOCIAL_HOST.test(hostname.replace(/^\[|\]$/g, ""));
+}
+
 const readPage = Effect.fn("BotWeb.readPage")(
   function* (input: string, payload?: HttpBody.Uint8Array) {
     const client = yield* HttpClient.HttpClient;
     let url = pageUrl(input);
     for (let redirects = 0; redirects <= 4; redirects++) {
       if (!url) return yield* badUrl();
+      if (!payload && isJsWalledSocialHost(url.hostname)) {
+        return yield* new WebError({
+          message:
+            "x.com blocks direct page fetch; rely on the search snippets and direct status links you already found.",
+        });
+      }
       yield* transport.check(url).pipe(Effect.mapError(badUrl));
       const headers = {
         "user-agent": "Mozilla/5.0 (compatible; MatterBot/1.0)",
