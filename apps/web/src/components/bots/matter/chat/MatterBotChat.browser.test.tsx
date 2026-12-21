@@ -1413,4 +1413,156 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       .poll(() => screen.container.querySelector('[data-preview-panel-mode="inline"]'))
       .toBeNull();
   });
+
+  it("stacks the floating bot title pill above scroll-edge blur and below cover-mode right panel", async () => {
+    await page.viewport(720, 860);
+    const previousScrollEdge = document.documentElement.dataset.matterScrollEdge;
+    document.documentElement.dataset.matterScrollEdge = "blur";
+    try {
+      const entries: TimelineEntry[] = [
+        makeMessage(
+          "z-1",
+          "assistant",
+          "Ready whenever you are.",
+          "2026-06-19T17:02:00.000Z",
+          RunId.make("run-z1"),
+        ),
+      ];
+
+      function StackingHarness() {
+        const [panelOpen, setPanelOpen] = useState(false);
+        return (
+          <SidebarProvider>
+            <MatterInsetPage label="School" breadcrumb={null}>
+              {(header) => (
+                <BotStage
+                  header={header}
+                  floatingHeader={
+                    <BotFloatingHeader>
+                      <BotChatHeaderLead
+                        bot={{ id: "bot-school", avatar: SCHOOL_AVATAR }}
+                        name="School"
+                        activity="idle"
+                        status={{ text: "Ready", quiet: true }}
+                        meta="@school"
+                        stageOpen={panelOpen}
+                        onToggleStage={() => setPanelOpen((open) => !open)}
+                      />
+                    </BotFloatingHeader>
+                  }
+                  chatActions={null}
+                  more={null}
+                  segments={["activity"]}
+                  open={panelOpen}
+                  segment="activity"
+                  section={null}
+                  onSegment={() => setPanelOpen(true)}
+                  onClose={() => setPanelOpen(false)}
+                  storedWidth={null}
+                  onWidthChange={() => {}}
+                  floatable={false}
+                  threadRef={null}
+                  renderComputer={() => null}
+                  activity={<div className="p-4">Activity panel</div>}
+                  libraryView="artifacts"
+                  librarySwitch={null}
+                  renderFiles={null}
+                  knowledge={{ body: null, actions: null }}
+                >
+                  <div
+                    className="flex min-h-0 flex-1 flex-col bg-background"
+                    data-matter-bot-chat=""
+                    data-matter-bot-presentation=""
+                  >
+                    <MatterBotChatPresentationCtx
+                      value={{
+                        bot: SCHOOL_BOT,
+                        activity: "idle",
+                        openSteps: new Set(),
+                        toggleSteps: () => {},
+                        showAllSteps: false,
+                        talk: null,
+                      }}
+                    >
+                      <MessagesTimeline
+                        timelineEntries={entries}
+                        isWorking={false}
+                        listRef={createRef<LegendListRef | null>()}
+                        latestRun={null}
+                        turnDiffSummaries={[]}
+                        runs={[]}
+                        routeThreadKey="env-local:thread-floating-zindex"
+                        onOpenThread={() => {}}
+                        onReplyToResponse={() => true}
+                        onForkFromRun={async () => {}}
+                        supportsConversationRollback={false}
+                        onRevertToTurnCount={() => {}}
+                        isRevertingCheckpoint={false}
+                        onImageExpand={() => {}}
+                        activeThreadEnvironmentId={ENV_ID}
+                        markdownCwd={undefined}
+                        resolvedTheme="dark"
+                        timestampFormat="12-hour"
+                        workspaceRoot={undefined}
+                        anchorMessageId={null}
+                        onAnchorReady={() => {}}
+                        onAnchorSizeChanged={() => {}}
+                        contentInsetEndAdjustment={0}
+                        emptyPlaceholderInset={0}
+                        liveFollowEnabled={true}
+                        onIsAtEndChange={() => {}}
+                        topFadeEnabled={true}
+                      />
+                    </MatterBotChatPresentationCtx>
+                  </div>
+                </BotStage>
+              )}
+            </MatterInsetPage>
+          </SidebarProvider>
+        );
+      }
+
+      await using screen = await render(<StackingHarness />, { router: "/" });
+
+      await expect.element(page.getByText("Ready whenever you are.")).toBeVisible();
+
+      const floatingHeader = screen.container.querySelector<HTMLElement>(
+        "[data-matter-bot-floating-header]",
+      )!;
+      const edgeBlur = screen.container.querySelector<HTMLElement>("[data-matter-edge-blur]")!;
+      const floatingPill = floatingHeader.querySelector<HTMLElement>("[data-matter-bot-header]")!;
+      const firstDivider = screen.container.querySelector<HTMLElement>(".mbc-time-divider")!;
+
+      expect(floatingHeader).not.toBeNull();
+      expect(edgeBlur).not.toBeNull();
+      expect(getComputedStyle(edgeBlur).display).toBe("block");
+
+      const floatingZ = Number.parseInt(getComputedStyle(floatingHeader).zIndex, 10);
+      const edgeBlurZ = Number.parseInt(getComputedStyle(edgeBlur).zIndex, 10);
+      expect(edgeBlurZ).toBe(20);
+      expect(floatingZ).toBeGreaterThan(edgeBlurZ);
+
+      // At scrollTop = 0, the first timestamp divider clears the floating pill cleanly.
+      expect(firstDivider.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        floatingPill.getBoundingClientRect().bottom,
+      );
+
+      // Open the narrow-viewport cover sheet and verify it stacks above the floating pill.
+      await page.getByRole("button", { name: /^School/ }).click();
+      await expect.element(page.getByText("Activity panel")).toBeVisible();
+
+      const coverPanel = screen.container.querySelector<HTMLElement>(
+        '[data-matter-bot-workspace="cover"] > [data-preview-panel-mode="inline"]',
+      )!;
+      expect(coverPanel).not.toBeNull();
+      const coverPanelZ = Number.parseInt(getComputedStyle(coverPanel).zIndex, 10);
+      expect(coverPanelZ).toBeGreaterThan(floatingZ);
+    } finally {
+      if (previousScrollEdge === undefined) {
+        delete document.documentElement.dataset.matterScrollEdge;
+      } else {
+        document.documentElement.dataset.matterScrollEdge = previousScrollEdge;
+      }
+    }
+  });
 });

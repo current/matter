@@ -119,8 +119,8 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
 
 /* Reserve room under the centered floating bot title pill so the first message never collides. */
 [data-matter-bot-has-floating-header] [data-matter-bot-presentation] .messages-timeline-scroll {
-  padding-top: 52px;
-  scroll-padding-top: 56px;
+  padding-top: 58px;
+  scroll-padding-top: 64px;
 }
 
 /* ---------- centered floating bot title pill ---------- */
@@ -129,7 +129,7 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   position: absolute;
   top: 0;
   inset-inline: 0;
-  z-index: 15;
+  z-index: 25;
   display: flex;
   justify-content: center;
   align-items: flex-start;

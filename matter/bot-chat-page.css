@@ -96,7 +96,7 @@ html[data-matter-native]:not(.dark) [data-matter-bot-status][data-tone="warning"
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  z-index: 20;
+  z-index: 30;
   margin-inline-start: 0;
 }
 
