@@ -81,23 +81,25 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
         />
       </span>
       <div className="mbc-typing-body">
-        {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
-        <span className="mbc-typing-text" role="status">
-          {needsYou ? (
-            <span key={statusText}>{statusText}</span>
-          ) : (
-            <span
-              key={statusText}
-              ref={observeVisibleAnimation}
-              className="mbc-typing-shimmer"
-              data-mbc-motion="shimmer"
-            >
-              {statusText}
-            </span>
-          )}
-        </span>
-        {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
-        {computer && !needsYou ? <div className="basis-full pt-1.5">{computer}</div> : null}
+        <div className="mbc-typing-line">
+          {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
+          <span className="mbc-typing-text" role="status">
+            {needsYou ? (
+              <span key={statusText}>{statusText}</span>
+            ) : (
+              <span
+                key={statusText}
+                ref={observeVisibleAnimation}
+                className="mbc-typing-shimmer"
+                data-mbc-motion="shimmer"
+              >
+                {statusText}
+              </span>
+            )}
+          </span>
+          {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
+        </div>
+        {computer && !needsYou ? <div className="mbc-typing-computer">{computer}</div> : null}
       </div>
     </div>
   );

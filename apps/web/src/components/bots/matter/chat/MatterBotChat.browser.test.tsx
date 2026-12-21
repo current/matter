@@ -15,7 +15,7 @@ import * as DateTime from "effect/DateTime";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useGT } from "gt-react";
 import { MessagesSquareIcon } from "lucide-react";
-import { createRef, useState, type CSSProperties } from "react";
+import { createRef, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -31,6 +31,8 @@ import {
   MatterDictateIcon,
 } from "../../../chat/MatterComposerParts.matter";
 import { MessagesTimeline } from "../../../chat/MessagesTimeline";
+import { ScrollToEndButton } from "../../../chat/TimelineOverlays";
+import { useTimelineFollow } from "../../../chat/useTimelineFollow";
 import { Button } from "../../../ui/button";
 import { SidebarProvider } from "../../../ui/sidebar";
 import { LiveCard } from "../cards/MatterBotCard";
@@ -47,7 +49,15 @@ import {
   type BotOptionsMenuProps,
   type BotPageSection,
 } from "./BotMoreMenu";
-import { MatterBotChatPresentationCtx, botChatPlaceholder } from "./botChatPresentation";
+import {
+  MatterBotChatPresentationCtx,
+  MatterBotLiveActivityCtx,
+  MatterBotLiveComputerCtx,
+  botChatPlaceholder,
+} from "./botChatPresentation";
+import { createBotRowsCache, presentBotChatRows } from "./botChatRows";
+import { BotTypingRow } from "./BotTypingRow";
+import { TimelineRowActivityCtx, TimelineRowCtx } from "../../../chat/timelineRowContext";
 
 const ENV_ID = EnvironmentId.make("env-local");
 const THREAD_ID = ThreadId.make("thread-school-main");
@@ -1694,5 +1704,539 @@ describe("Matter 1:1 Bot Chat presentation", () => {
 
     await page.getByRole("button", { name: "°C" }).click();
     expect(temps()).toEqual(["L -4°", "4° / -6°", "H 5°"]);
+  });
+
+  it("scrolls smoothly up and all the way down to the bottom in a long floating-header bot chat without clipping or snapping back", async () => {
+    await page.viewport(1080, 760);
+
+    const makeLongTranscript = (turnCount: number): TimelineEntry[] => {
+      const items: TimelineEntry[] = [];
+      const baseMs = Date.parse("2026-06-19T14:00:00.000Z");
+      for (let i = 0; i < turnCount; i += 1) {
+        const userAt = new Date(baseMs + i * 120_000).toISOString();
+        const botAt = new Date(baseMs + i * 120_000 + 30_000).toISOString();
+        const runId = RunId.make(`run-scroll-${i}`);
+        items.push(
+          makeMessage(
+            `s-u-${i}`,
+            "user",
+            `Turn ${i + 1}: Check my notes and summarize what changed since yesterday.`,
+            userAt,
+          ),
+        );
+        items.push(
+          makeMessage(
+            `s-a-${i}`,
+            "assistant",
+            `Summary for turn ${i + 1}: Reviewed the schedule, pulled the latest notes, and verified every pending action item is ready for your review.`,
+            botAt,
+            runId,
+          ),
+        );
+        if (i === 4 || i === 9) {
+          items.push({
+            id: `event-scroll-card-${i}`,
+            kind: "event",
+            createdAt: botAt,
+            projectedItem: {
+              sourceItemId: TurnItemId.make(`item-scroll-card-${i}`),
+              visibility: "local",
+              item: {
+                id: TurnItemId.make(`item-scroll-card-${i}`),
+                runId,
+                ordinal: i * 2 + 2,
+                parentItemId: null,
+                type: "dynamic_tool",
+                toolName: "matter_bot_show",
+                status: "completed",
+                output: {
+                  matterCard: {
+                    cardId: `mbc_scroll_card_${i}`,
+                    kind: "weather",
+                    revision: 1,
+                  },
+                },
+                createdAt: botAt,
+                updatedAt: botAt,
+              },
+            },
+          } as unknown as TimelineEntry);
+        }
+      }
+      const liveAt = new Date(baseMs + turnCount * 120_000).toISOString();
+      items.push({
+        id: "work-scroll-live",
+        kind: "work",
+        createdAt: liveAt,
+        entry: {
+          id: "item-scroll-live",
+          createdAt: liveAt,
+          runId: RunId.make("run-scroll-live"),
+          label: "Web search",
+          tone: "tool",
+          itemType: "web_search",
+          toolLifecycleStatus: "inProgress",
+          structuredPayload: {
+            id: TurnItemId.make("item-scroll-live"),
+            threadId: THREAD_ID,
+            runId: RunId.make("run-scroll-live"),
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: turnCount * 2 + 1,
+            status: "running",
+            title: null,
+            startedAt: DateTime.makeUnsafe(liveAt),
+            completedAt: null,
+            updatedAt: DateTime.makeUnsafe(liveAt),
+            type: "web_search",
+            patterns: ["North Loop coffee shops"],
+          },
+        },
+      });
+      return items;
+    };
+
+    const routeThreadKey = "env-local:thread-bot-long-scroll";
+
+    function LongBotScrollHarness() {
+      const [entries, setEntries] = useState<TimelineEntry[]>(() => makeLongTranscript(12));
+      const [working, setWorking] = useState(true);
+      const listRef = useRef<LegendListRef | null>(null);
+      const [, setTimelineAnchor] = useState<{
+        readonly threadKey: string | null;
+        readonly messageId: MessageId | null;
+      }>({ threadKey: routeThreadKey, messageId: null });
+      const follow = useTimelineFollow({
+        legendListRef: listRef,
+        composerTimelineInset: 64,
+        routeThreadKey,
+        activeThreadKey: routeThreadKey,
+        isServerThread: false,
+        serverProjection: null,
+        threadStatus: "live",
+        activeActivityRun: null,
+        activeRunningTurnId: working ? RunId.make("run-scroll-live") : null,
+        timelineEntries: entries,
+        timelineAnchorMessageId: null,
+        setTimelineAnchor,
+      });
+
+      const appendReplyAndContinue = () => {
+        const nextAt = "2026-06-19T16:30:00.000Z";
+        setEntries((current) => [
+          ...current,
+          makeMessage(
+            "s-a-appended",
+            "assistant",
+            "Appended final reply: Everything is synced and ready at the very bottom.",
+            nextAt,
+            RunId.make("run-scroll-live"),
+          ),
+        ]);
+        setWorking(true);
+      };
+
+      return (
+        <div
+          className="relative flex h-[540px] w-[760px] flex-col overflow-hidden bg-background"
+          data-matter-bot-has-floating-header=""
+        >
+          <BotFloatingHeader>
+            <BotChatHeaderLead
+              bot={{ id: "bot-school", avatar: SCHOOL_AVATAR }}
+              name="School"
+              activity="working"
+              status={{ text: "Working", tone: "success" }}
+              meta="@school"
+              stageOpen={false}
+            />
+          </BotFloatingHeader>
+          <div
+            className="relative flex min-h-0 flex-1 flex-col bg-background"
+            data-matter-bot-chat=""
+            data-matter-bot-presentation=""
+          >
+            <MatterBotChatPresentationCtx
+              value={{
+                bot: SCHOOL_BOT,
+                activity: "working",
+                openSteps: new Set(),
+                toggleSteps: () => {},
+                showAllSteps: false,
+                talk: null,
+              }}
+            >
+              <MatterAiStatusPhaseCtx value="searching">
+                <MessagesTimeline
+                  timelineEntries={entries}
+                  isWorking={working}
+                  runningRunId={working ? RunId.make("run-scroll-live") : null}
+                  activeTurnStartedAt="2026-06-19T16:00:00.000Z"
+                  listRef={listRef}
+                  latestRun={null}
+                  turnDiffSummaries={[]}
+                  runs={[]}
+                  routeThreadKey={routeThreadKey}
+                  displayThreadKey={routeThreadKey}
+                  onOpenThread={() => {}}
+                  onReplyToResponse={() => true}
+                  onForkFromRun={async () => {}}
+                  supportsConversationRollback={false}
+                  onRevertToTurnCount={() => {}}
+                  isRevertingCheckpoint={false}
+                  onImageExpand={() => {}}
+                  activeThreadEnvironmentId={ENV_ID}
+                  markdownCwd={undefined}
+                  resolvedTheme="dark"
+                  timestampFormat="12-hour"
+                  workspaceRoot={undefined}
+                  anchorMessageId={null}
+                  onAnchorReady={follow.onTimelineAnchorReadyStable}
+                  onAnchorSizeChanged={follow.onTimelineAnchorSizeChangedStable}
+                  contentInsetEndAdjustment={64}
+                  emptyPlaceholderInset={0}
+                  liveFollowEnabled={follow.timelineLiveFollowEnabled}
+                  onIsAtEndChange={follow.onIsAtEndChangeStable}
+                  onViewportAttach={follow.attachTimelineViewport}
+                  onFooterGrow={follow.onTimelineFooterGrowStable}
+                  topFadeEnabled={true}
+                />
+              </MatterAiStatusPhaseCtx>
+            </MatterBotChatPresentationCtx>
+            {follow.showScrollToBottom ? (
+              <ScrollToEndButton
+                summary={null}
+                bottom={68}
+                onScrollToEnd={() => follow.scrollToEnd(false)}
+              />
+            ) : null}
+            <div
+              data-chat-composer-overlay="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 pt-2"
+            >
+              <div className="pointer-events-auto h-12" data-chat-composer-surface="" />
+            </div>
+          </div>
+          <button type="button" data-testid="append-bot-reply" onClick={appendReplyAndContinue}>
+            Append
+          </button>
+          <button
+            type="button"
+            data-testid="probe-legend-metrics"
+            onClick={() => {
+              const state = listRef.current?.getState();
+              if (state) {
+                document.body.dataset.legendContentLength = String(state.contentLength);
+                document.body.dataset.legendScrollLength = String(state.scrollLength);
+              }
+            }}
+          >
+            Probe
+          </button>
+        </div>
+      );
+    }
+
+    await using screen = await render(<LongBotScrollHarness />, { router: false });
+
+    const scroll = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    const overlay = screen.container.querySelector<HTMLElement>("[data-chat-composer-overlay]")!;
+    const floatingPill = screen.container.querySelector<HTMLElement>("[data-matter-bot-header]")!;
+
+    // Initial open settles at the exact bottom with LegendList contentLength matching DOM scrollHeight.
+    await vi.waitFor(() => {
+      expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight + 400);
+      expect(scroll.scrollTop + scroll.clientHeight).toBeGreaterThanOrEqual(
+        scroll.scrollHeight - 2,
+      );
+    });
+    await page.getByTestId("probe-legend-metrics").click();
+    const contentLength = Number(document.body.dataset.legendContentLength);
+    expect(Math.abs(contentLength - scroll.scrollHeight)).toBeLessThanOrEqual(2);
+
+    const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
+    expect(typingRow).not.toBeNull();
+    expect(typingRow.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      overlay.getBoundingClientRect().top + 1,
+    );
+
+    // Scroll all the way up: first divider clears the floating pill cleanly.
+    const bottomBeforeUp = scroll.scrollTop;
+    await userEvent.wheel(scroll, { delta: { y: -420 } });
+    await vi.waitFor(() => expect(scroll.scrollTop).toBeLessThan(bottomBeforeUp - 200));
+
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => {
+      const firstDivider = screen.container.querySelector<HTMLElement>(".mbc-time-divider");
+      expect(firstDivider).not.toBeNull();
+      expect(firstDivider!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        floatingPill.getBoundingClientRect().bottom,
+      );
+    });
+
+    // Scroll smoothly all the way back down to the exact bottom using real wheel events.
+    for (let step = 0; step < 12; step += 1) {
+      if (scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 2) break;
+      const before = scroll.scrollTop;
+      await userEvent.wheel(scroll, { delta: { y: 400 } });
+      await vi.waitFor(() => {
+        expect(
+          scroll.scrollTop > before ||
+            scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 2,
+        ).toBe(true);
+      });
+    }
+    await vi.waitFor(() => {
+      expect(scroll.scrollTop + scroll.clientHeight).toBeGreaterThanOrEqual(
+        scroll.scrollHeight - 2,
+      );
+      expect(screen.container.querySelector("[data-scroll-to-end]")).toBeNull();
+    });
+
+    // Also verify clicking ScrollToEndButton after scrolling up lands at the exact bottom.
+    await userEvent.wheel(scroll, { delta: { y: -480 } });
+    await expect.element(page.getByRole("button", { name: "Scroll to end" })).toBeVisible();
+    await page.getByRole("button", { name: "Scroll to end" }).click();
+    await vi.waitFor(() => {
+      expect(scroll.scrollTop + scroll.clientHeight).toBeGreaterThanOrEqual(
+        scroll.scrollHeight - 2,
+      );
+    });
+
+    // Appending a new reply while working keeps the latest message & working row visible above composer.
+    await page.getByTestId("append-bot-reply").click();
+    await expect
+      .element(
+        page.getByText("Appended final reply: Everything is synced and ready at the very bottom."),
+      )
+      .toBeVisible();
+    await vi.waitFor(() => {
+      expect(scroll.scrollTop + scroll.clientHeight).toBeGreaterThanOrEqual(
+        scroll.scrollHeight - 2,
+      );
+    });
+    const lastTypingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
+    expect(lastTypingRow.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      overlay.getBoundingClientRect().top + 1,
+    );
+  });
+
+  it("keeps the 28px bot avatar vertically aligned with status text across every thinking state and computer thumbnail", async () => {
+    await page.viewport(1280, 860);
+
+    function EmptyComputer() {
+      return null;
+    }
+
+    function LiveComputerPreview() {
+      return (
+        <div
+          data-testid="mock-computer-thumb"
+          style={{ width: 160, height: 112, borderRadius: 10, background: "#222" }}
+        />
+      );
+    }
+
+    const scenarios: ReadonlyArray<{
+      readonly name: string;
+      readonly width: number;
+      readonly phase: "thinking" | "searching" | "input";
+      readonly liveActivity: string | null;
+      readonly awaitingUser: boolean;
+      readonly computer: ReactNode;
+      readonly expectHeight?: number;
+    }> = [
+      {
+        name: "short-thinking",
+        width: 720,
+        phase: "thinking",
+        liveActivity: "Thinking it through",
+        awaitingUser: false,
+        computer: null,
+        expectHeight: 36,
+      },
+      {
+        name: "short-gmail",
+        width: 720,
+        phase: "searching",
+        liveActivity: "Checking Gmail",
+        awaitingUser: false,
+        computer: null,
+        expectHeight: 36,
+      },
+      {
+        name: "long-narrow-with-steps",
+        width: 340,
+        phase: "searching",
+        liveActivity:
+          "Searching the web for North Loop coffee shops and neighborhood espresso bars…",
+        awaitingUser: false,
+        computer: null,
+        expectHeight: 36,
+      },
+      {
+        name: "needs-you",
+        width: 720,
+        phase: "input",
+        liveActivity: null,
+        awaitingUser: true,
+        computer: null,
+        expectHeight: 36,
+      },
+      {
+        name: "empty-computer-element",
+        width: 720,
+        phase: "thinking",
+        liveActivity: "Thinking it through",
+        awaitingUser: false,
+        computer: <EmptyComputer />,
+        expectHeight: 36,
+      },
+      {
+        name: "with-computer-thumbnail",
+        width: 720,
+        phase: "searching",
+        liveActivity: "Browsing example.com",
+        awaitingUser: false,
+        computer: <LiveComputerPreview />,
+      },
+    ];
+
+    const baseWorkingRow = {
+      kind: "working" as const,
+      id: "working-align-test",
+      createdAt: "2026-06-19T18:00:00.000Z",
+    };
+    const [workingRowWithSteps] = presentBotChatRows(
+      [
+        {
+          kind: "work-live",
+          id: "work-align-live",
+          createdAt: "2026-06-19T18:00:01.000Z",
+          groupId: "g-align",
+          expanded: false,
+          active: true,
+          entry: {
+            id: "item-a-w-1",
+            createdAt: "2026-06-19T18:00:01.000Z",
+            runId: RUN_ID,
+            label: "Web search",
+            tone: "tool",
+            itemType: "web_search",
+            toolLifecycleStatus: "inProgress",
+          },
+          groupedEntries: [],
+        },
+        baseWorkingRow,
+      ],
+      { openSteps: new Set(), showAllSteps: false },
+      new Map(),
+      createBotRowsCache(),
+    ).filter((row): row is Extract<typeof row, { kind: "working" }> => row.kind === "working");
+
+    for (const scenario of scenarios) {
+      const container = document.createElement("div");
+      container.style.cssText = `height: 320px; width: ${scenario.width}px; display: flex; flex-direction: column; padding: 16px;`;
+
+      await using screen = await render(
+        <div
+          className="flex min-h-0 flex-1 flex-col bg-background"
+          data-matter-bot-chat=""
+          data-matter-bot-presentation=""
+        >
+          <MatterBotChatPresentationCtx
+            value={{
+              bot: SCHOOL_BOT,
+              activity: scenario.awaitingUser ? "needs-you" : "working",
+              openSteps: new Set(),
+              toggleSteps: () => {},
+              showAllSteps: false,
+              talk: null,
+            }}
+          >
+            <MatterBotLiveComputerCtx value={scenario.computer}>
+              <MatterAiStatusPhaseCtx value={scenario.phase}>
+                <MatterBotLiveActivityCtx value={scenario.liveActivity}>
+                  <TimelineRowCtx
+                    value={
+                      {
+                        listRef: createRef(),
+                        onToggleTurnFold: () => {},
+                      } as never
+                    }
+                  >
+                    <TimelineRowActivityCtx
+                      value={{
+                        isWorking: true,
+                        isCompacting: false,
+                        isRevertingCheckpoint: false,
+                        backgroundWorktreeSetup: null,
+                        awaitingUser: scenario.awaitingUser,
+                        isPreparingWorktree: false,
+                        waitingForAccount: false,
+                        providerStartingLabel: null,
+                        providerStarting: null,
+                        latestRunId: RUN_ID,
+                        liveAnswerPreview: null,
+                      }}
+                    >
+                      <BotTypingRow row={workingRowWithSteps ?? baseWorkingRow} />
+                    </TimelineRowActivityCtx>
+                  </TimelineRowCtx>
+                </MatterBotLiveActivityCtx>
+              </MatterAiStatusPhaseCtx>
+            </MatterBotLiveComputerCtx>
+          </MatterBotChatPresentationCtx>
+        </div>,
+        { container, router: false },
+      );
+
+      await expect
+        .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
+        .not.toBeNull();
+
+      // Wait for finite entrance animations (row/face/phrase) without blocking on infinite shimmer.
+      const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
+      await Promise.all(
+        typingRow
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+          .map((animation) => animation.finished),
+      );
+
+      const avatar = typingRow.querySelector<HTMLElement>("[data-matter-bot-avatar]")!;
+      const statusText = typingRow.querySelector<HTMLElement>(".mbc-typing-text")!;
+      const statusSpan = statusText.firstElementChild as HTMLElement;
+      const stepsBtn = typingRow.querySelector<HTMLElement>(".mbc-typing-steps");
+
+      const avatarRect = avatar.getBoundingClientRect();
+      const textRect = statusText.getBoundingClientRect();
+      const spanRect = statusSpan.getBoundingClientRect();
+
+      const avatarCenterY = avatarRect.top + avatarRect.height / 2;
+      const textCenterY = textRect.top + textRect.height / 2;
+      const spanCenterY = spanRect.top + spanRect.height / 2;
+      const textDelta = Math.abs(avatarCenterY - textCenterY);
+      const spanDelta = Math.abs(avatarCenterY - spanCenterY);
+      const stepsDelta = stepsBtn
+        ? Math.abs(
+            avatarCenterY -
+              (stepsBtn.getBoundingClientRect().top + stepsBtn.getBoundingClientRect().height / 2),
+          )
+        : undefined;
+
+      expect(textDelta, `${scenario.name}: avatar vs .mbc-typing-text`).toBeLessThanOrEqual(1.5);
+      expect(spanDelta, `${scenario.name}: avatar vs status span`).toBeLessThanOrEqual(1.5);
+      if (stepsDelta !== undefined) {
+        expect(stepsDelta, `${scenario.name}: avatar vs steps toggle`).toBeLessThanOrEqual(1.5);
+      }
+      if (scenario.expectHeight !== undefined) {
+        expect(typingRow.offsetHeight, `${scenario.name}: row height`).toBe(scenario.expectHeight);
+      }
+    }
   });
 });

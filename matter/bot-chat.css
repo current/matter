@@ -117,10 +117,14 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   scroll-padding-bottom: 16px;
 }
 
-/* Reserve room under the centered floating bot title pill so the first message never collides. */
+/* Reserve room under the centered floating bot title pill inside LegendList's own header spacer
+   so LegendList's contentSize matches scrollHeight and scrollToEnd never clamps short. */
 [data-matter-bot-has-floating-header] [data-matter-bot-presentation] .messages-timeline-scroll {
-  padding-top: 58px;
   scroll-padding-top: 64px;
+}
+
+[data-matter-bot-has-floating-header] [data-matter-bot-presentation] [data-timeline-list-header] {
+  height: 58px;
 }
 
 /* ---------- centered floating bot title pill ---------- */
@@ -754,7 +758,8 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   transition:
     opacity 140ms var(--matter-msg-ease, ease),
     background-color 120ms ease,
-    color 120ms ease;
+    color 120ms ease,
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -775,6 +780,10 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   color: var(--foreground);
 }
 
+.mbc-typing-steps:active {
+  transform: scale(0.97);
+}
+
 .mbc-typing-steps:focus-visible {
   outline: 2px solid var(--mbc-user-bubble, var(--ring));
   outline-offset: 1px;
@@ -784,15 +793,15 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
 
 .mbc-typing {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   min-height: 36px;
   gap: 10px;
-  padding-block: 0;
+  padding-block: 4px;
   transform-origin: left center;
 }
 
 .mbc-typing-face {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 28px;
@@ -803,29 +812,46 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
 
 .mbc-typing-body {
   display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
-  min-height: 36px;
-  flex-wrap: wrap;
+}
+
+.mbc-typing-line {
+  display: flex;
   align-items: center;
-  column-gap: 6px;
-  row-gap: 2px;
+  min-width: 0;
+  min-height: 28px;
+  gap: 6px;
 }
 
 .mbc-typing-text {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
   min-width: 0;
+  min-height: 28px;
   color: var(--mbc-ink-2);
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
   letter-spacing: 0;
-  max-width: calc(100% - 28px);
 }
 
 .mbc-typing-text > span {
   display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mbc-typing-computer {
+  padding-top: 6px;
+}
+
+.mbc-typing-computer:empty {
+  display: none;
 }
 
 .mbc-typing-shimmer {
@@ -834,15 +860,15 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
 
 @media (prefers-reduced-motion: no-preference) {
   .mbc-typing {
-    animation: mbc-row-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: mbc-row-in 180ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
 
   .mbc-typing-face {
-    animation: mbc-face-in 340ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation: mbc-face-in 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
 
   .mbc-typing-text > span {
-    animation: mbc-phrase-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: mbc-phrase-in 180ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
 
   .mbc-typing-shimmer:not([data-animation-idle]) {
@@ -859,7 +885,7 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
     background-clip: text;
     -webkit-background-clip: text;
     animation:
-      mbc-phrase-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards,
+      mbc-phrase-in 180ms cubic-bezier(0.23, 1, 0.32, 1) backwards,
       mbc-shimmer 2.2s steps(60, end) infinite;
     animation-play-state: running, var(--visible-animation-state, running);
   }
@@ -867,13 +893,13 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
 
 @keyframes mbc-face-in {
   from {
-    transform: scale(0.6);
+    transform: scale(0.9);
     opacity: 0;
   }
 }
 @keyframes mbc-row-in {
   from {
-    transform: scale(0.92);
+    transform: scale(0.96);
     opacity: 0;
   }
 }

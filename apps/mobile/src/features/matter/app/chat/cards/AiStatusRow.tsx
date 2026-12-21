@@ -238,7 +238,7 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
       accessible
       accessibilityLabel={label}
     >
-      <Animated.View entering={reduced ? REDUCED_IN : AVATAR_IN}>
+      <Animated.View entering={reduced ? REDUCED_IN : AVATAR_IN} style={styles.botAvatar}>
         <MatterBotAvatar
           avatar={bot.avatar}
           identity={bot.id}
@@ -497,10 +497,21 @@ function LiveStatus(props: {
 
 const styles = StyleSheet.create({
   botWorking: { minHeight: 36, paddingTop: 8, flexDirection: "row", alignItems: "center", gap: 10 },
-  botPhraseWrap: { flexShrink: 1 },
-  botPhrase: { fontSize: 14, lineHeight: 20 },
+  botAvatar: {
+    width: BOT_AVATAR_SIZE,
+    height: BOT_AVATAR_SIZE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  botPhraseWrap: { flexShrink: 1, minHeight: BOT_AVATAR_SIZE, justifyContent: "center" },
+  botPhrase: { fontSize: 14, lineHeight: 20, includeFontPadding: false },
   row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
-  avatar: { width: BOT_AVATAR_SIZE },
+  avatar: {
+    width: BOT_AVATAR_SIZE,
+    height: BOT_AVATAR_SIZE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   glyphLane: { alignItems: "center", justifyContent: "center" },
   layer: { ...StyleSheet.absoluteFill, justifyContent: "center" },
   // Hugs its label so the elapsed time follows it, left-aligned.
