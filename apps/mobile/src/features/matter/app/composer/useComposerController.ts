@@ -787,6 +787,12 @@ export function useComposerController(input: {
     setResumingQueue(false);
   };
 
+  const directBotChat = botPresentation?.direct === true;
+  const botSendLabel =
+    directBotChat && queuedEdit === null
+      ? gt({ context: "verb, sends the message" })`Send`
+      : sendPresentation.label;
+
   const circle = (() => {
     switch (circleKind) {
       case "stop":
@@ -818,7 +824,7 @@ export function useComposerController(input: {
         };
       case "send":
         return {
-          label: sendBlockedReason ?? sendPresentation.label,
+          label: sendBlockedReason ?? botSendLabel,
           hint: undefined,
           disabled: sending || (!canSend && !holdingSend),
           busy: sending,
@@ -845,7 +851,10 @@ export function useComposerController(input: {
         }
       : null;
   const followUpActions =
-    circleKind === "send" && sendPresentation.offersFollowUpChoice && sendPresentation.action
+    !directBotChat &&
+    circleKind === "send" &&
+    sendPresentation.offersFollowUpChoice &&
+    sendPresentation.action
       ? [sendPresentation.action, sendPresentation.alternate]
           .filter((action): action is ActiveTurnComposerAction => action !== null)
           .map((action) => ({
@@ -1031,10 +1040,10 @@ export function useComposerController(input: {
     composerMenu,
     sendPresentation,
     followUpLabels: {
-      submit: sendPresentation.label,
+      submit: botSendLabel,
       alternate:
-        sendPresentation.alternate === null
-          ? sendPresentation.label
+        directBotChat || sendPresentation.alternate === null
+          ? botSendLabel
           : messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate]),
     },
     handleSend,
@@ -1099,7 +1108,7 @@ export function useComposerController(input: {
       }),
       send: () => handleDictationSend(),
       sendPending: voiceInput.sendPending,
-      sendLabel: sendBlockedReason ?? sendPresentation.label,
+      sendLabel: sendBlockedReason ?? botSendLabel,
       // Shown with or without a draft when dictation is available, so the rest of a typed message
       // can be dictated. Hidden while Voice Mode runs here: its Mute sits just above and the mic
       // is already live.

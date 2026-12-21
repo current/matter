@@ -28,6 +28,7 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { useShortcutModifierState } from "../../shortcutModifierState";
 import { StageBackdropButtonArt, useSidebarStageBackdropVariant } from "../SidebarStageBackdrop";
 import { BotComposerPrimary } from "../bots/matter/chat/BotComposerCall";
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -309,6 +310,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const gt = useGT();
   const m = useMessages();
   const formattingLocale = useFormattingLocale();
+  const botChat = useContext(MatterBotChatPresentationCtx) !== null;
   const keepStopVisible = useContext(KeepComposerStopVisible);
   const [stopPhase, requestStop] = useStopPhase({
     runId,
@@ -480,11 +482,13 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       ? gt`Update queued message`
       : compactsBeforeSend
         ? gt`Compact and send`
-        : isQueuing
-          ? gt`Queue message`
-          : isRunning
-            ? gt`Steer message`
-            : gt`Submit message`;
+        : botChat
+          ? gt({ context: "verb, sends the message" })`Send`
+          : isQueuing
+            ? gt`Queue message`
+            : isRunning
+              ? gt`Steer message`
+              : gt`Submit message`;
   const submitStatus = isEnvironmentUnavailable
     ? gt`Environment disconnected`
     : isSendHeld
@@ -510,7 +514,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     submitStatus ??
     (compactsBeforeSend
       ? gt`Summarize ${{ tokens: compactTokens }} tokens of history, then send`
-      : isRunning && !isEditingQueuedMessage && canSteer
+      : !botChat && isRunning && !isEditingQueuedMessage && canSteer
         ? dispatchTooltip
         : submitLabel);
 
@@ -560,9 +564,9 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         <PlayIcon className="size-4 fill-current" aria-hidden="true" />
       ) : isEditingQueuedMessage ? (
         <CheckIcon className="size-4" aria-hidden="true" />
-      ) : isRunning && isQueuing ? (
+      ) : !botChat && isRunning && isQueuing ? (
         <ListPlusIcon className="size-4" aria-hidden="true" />
-      ) : isRunning ? (
+      ) : !botChat && isRunning ? (
         <CornerUpRightIcon className="size-4" aria-hidden="true" />
       ) : (
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">

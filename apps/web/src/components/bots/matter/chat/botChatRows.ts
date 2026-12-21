@@ -135,6 +135,14 @@ function isStepRow(row: Row): boolean {
   return row.kind === "event" && row.projectedItem.item.type === "subagent";
 }
 
+function isSteerUserRow(row: Row): boolean {
+  return (
+    row.kind === "message" &&
+    row.message.role === "user" &&
+    (row.message.inputIntent === "steer" || row.message.inputIntent === "promoted_queued_to_steer")
+  );
+}
+
 function rowRunId(row: Row): RunId | null {
   switch (row.kind) {
     case "work":
@@ -355,6 +363,7 @@ export function presentBotChatRows(
   }
   const segments = new Map<string, Segment>();
   let key = "";
+  let inLiveRun = false;
   const segmentOf = (segmentKey: string) => {
     let segment = segments.get(segmentKey);
     if (!segment) {
@@ -373,15 +382,22 @@ export function presentBotChatRows(
   };
   for (const [index, row] of rows.entries()) {
     if (row.kind === "message" && row.message.role === "user") {
-      key = row.message.id;
+      // Mid-turn follow-ups stay in the turn they steered so pre-steer work does not split off an
+      // orphan activity line or strand the live typing row above the user's latest message.
+      if (!isSteerUserRow(row)) {
+        key = row.message.id;
+      }
+      if (inLiveRun) segmentOf(key).live = true;
       continue;
     }
     const segment = segmentOf(key);
     if (row.kind === "turn-fold") {
       segment.fold ??= row;
       if (!row.expanded) segment.collapsedFolds.push(row.runId);
-    } else if (row.kind === "working") segment.live = true;
-    else if (isStepRow(row)) {
+    } else if (row.kind === "working") {
+      inLiveRun = true;
+      segment.live = true;
+    } else if (isStepRow(row)) {
       segment.firstStep ??= row;
       segment.lastStepIndex = index;
       segment.runId ??= rowRunId(row);
@@ -458,8 +474,9 @@ export function presentBotChatRows(
   let fold: FoldRow | null = null;
   for (const [index, row] of rows.entries()) {
     if (row.kind === "message" && row.message.role === "user") {
-      flushTyping();
-      key = row.message.id;
+      if (!isSteerUserRow(row)) {
+        key = row.message.id;
+      }
       botAt = null;
       fold = null;
       const timeDividerAt = timeDividerFor(row.message.createdAt ?? row.createdAt);

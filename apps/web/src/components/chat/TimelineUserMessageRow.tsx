@@ -1264,7 +1264,8 @@ function UserTimelineRow({
       </div>
     </div>
   );
-  const steerReceipt = row.steer != null ? <MatterSteerReceipt row={row} inline /> : null;
+  const steerReceipt =
+    !botChat && row.steer != null ? <MatterSteerReceipt row={row} inline /> : null;
   const hasInlineFooterMeta = steerReceipt !== null || note !== null;
   const footerActions =
     !folded || expanded ? (

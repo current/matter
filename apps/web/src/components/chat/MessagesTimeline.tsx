@@ -2592,6 +2592,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
 
 function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "attempt-fold" }> }) {
   const ctx = use(TimelineRowCtx);
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleAttemptFold(row.attemptId),
   );
@@ -2608,7 +2609,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
         onClick={toggle}
         aria-busy={loading}
         aria-label={error ? undefined : row.label}
-        aria-describedby={error ? undefined : reasonId}
+        aria-describedby={error || botChat ? undefined : reasonId}
         className="flex w-full cursor-pointer select-none flex-wrap items-center gap-x-2.5 rounded-md p-1 text-start text-sm leading-relaxed text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         <span className="flex min-w-0 items-center gap-1 wrap-anywhere">
@@ -2616,7 +2617,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
           {error ? ` · ${error}` : ""}
           <Chevron className="size-3.5 shrink-0" />
         </span>
-        {error ? null : (
+        {error || botChat ? null : (
           <span
             id={reasonId}
             data-matter-attempt-note=""

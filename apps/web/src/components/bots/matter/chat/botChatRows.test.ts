@@ -261,4 +261,49 @@ describe("presentBotChatRows", () => {
       "2026-12-13T14:02:00.000Z",
     ]);
   });
+
+  it("keeps a single live typing row at the bottom with no stray Worked line on mid-turn follow-ups", () => {
+    const steerUser = (id: string): Row =>
+      ({
+        kind: "message",
+        id: `row:${id}`,
+        createdAt: "2026-12-13T10:00:40.000Z",
+        message: {
+          id,
+          role: "user",
+          runId: run,
+          inputIntent: "steer",
+          createdAt: "2026-12-13T10:00:40.000Z",
+        },
+      }) as unknown as Row;
+    const thinking: Row = {
+      kind: "thinking",
+      id: "live-activity-row",
+      createdAt: "2026-12-13T10:00:45.000Z",
+    } as unknown as Row;
+
+    // Accepted steer while run is active: working stays after u1 in upstream rows, thinking after u2.
+    const accepted = present([user("u1"), working, work("w1"), steerUser("u2"), thinking]);
+    expect(ids(accepted)).toEqual(["row:u1", "row:u2", "working"]);
+    expect(accepted.some((row) => row.kind === "turn-fold")).toBe(false);
+    expect(botRowInfo(accepted[2]!)?.leadsGroup).toBe(true);
+
+    // Pending steer appended at the tail while run is active: typing row still lands at the bottom.
+    const pending = present([user("u1"), working, work("w1"), thinking, steerUser("u2")]);
+    expect(ids(pending)).toEqual(["row:u1", "row:u2", "working"]);
+    expect(pending.some((row) => row.kind === "turn-fold")).toBe(false);
+
+    // Completed steered run with no pre-steer reply: hides both folds under the final reply.
+    const steerFold = {
+      ...fold(false),
+      id: "turn-fold:run-1:steer:u2",
+      runId: "run-1:steer:u2" as RunId,
+    } as Row;
+    const completed = present([user("u1"), fold(false), steerUser("u2"), steerFold, reply("a1")]);
+    expect(ids(completed)).toEqual(["row:u1", "row:u2", "row:a1"]);
+    expect(botStepsTarget(completed[2]!)).toEqual({
+      segmentKey: "u1",
+      collapsedFoldRunIds: [run, "run-1:steer:u2" as RunId],
+    });
+  });
 });

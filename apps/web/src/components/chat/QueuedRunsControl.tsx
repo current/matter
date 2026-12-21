@@ -42,7 +42,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { use, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { threadEnvironment } from "../../state/threads";
@@ -65,6 +65,7 @@ import { GuestMessageName } from "./guestMessageStyle";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useAutomationMessageHeader } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 
 export interface EditQueuedRunRequest {
   readonly runId: RunId;
@@ -122,6 +123,7 @@ export function QueuedRunsControl({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
   const steerShortcutLabel = props.steerShortcut ? formatShortcutLabel(props.steerShortcut) : null;
   const steerShortcutKeyParts = props.steerShortcut
     ? formatShortcutKeyParts(props.steerShortcut)
@@ -400,21 +402,23 @@ export function QueuedRunsControl({
                     <SharedTooltipTrigger
                       render={<span className="flex shrink-0" />}
                       label={
-                        item.serverIndex === 0 && steerShortcutLabel
-                          ? workflow?.canSendNow
-                            ? gt`Start a turn with this message (${{ shortcut: steerShortcutLabel }})`
-                            : workflow?.promoteSkipsCompaction
-                              ? gt`Skip compaction and send this message (${{ shortcut: steerShortcutLabel }})`
-                              : movesCommandFirst
-                                ? gt`Move this command to the front of the queue (${{ shortcut: steerShortcutLabel }})`
-                                : gt`Send into the current turn (${{ shortcut: steerShortcutLabel }})`
-                          : workflow?.canSendNow
-                            ? gt`Start a turn with this message`
-                            : workflow?.promoteSkipsCompaction
-                              ? gt`Skip compaction and send this message`
-                              : movesCommandFirst
-                                ? gt`Move this command to the front of the queue`
-                                : gt`Send into the current turn`
+                        botChat
+                          ? gt`Send now`
+                          : item.serverIndex === 0 && steerShortcutLabel
+                            ? workflow?.canSendNow
+                              ? gt`Start a turn with this message (${{ shortcut: steerShortcutLabel }})`
+                              : workflow?.promoteSkipsCompaction
+                                ? gt`Skip compaction and send this message (${{ shortcut: steerShortcutLabel }})`
+                                : movesCommandFirst
+                                  ? gt`Move this command to the front of the queue (${{ shortcut: steerShortcutLabel }})`
+                                  : gt`Send into the current turn (${{ shortcut: steerShortcutLabel }})`
+                            : workflow?.canSendNow
+                              ? gt`Start a turn with this message`
+                              : workflow?.promoteSkipsCompaction
+                                ? gt`Skip compaction and send this message`
+                                : movesCommandFirst
+                                  ? gt`Move this command to the front of the queue`
+                                  : gt`Send into the current turn`
                       }
                     >
                       <Button

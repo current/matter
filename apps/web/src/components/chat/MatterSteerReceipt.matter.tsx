@@ -8,6 +8,7 @@ import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { formatChatTimestampTooltip, formatShortTimestamp } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 export function isSteerNotDelivered(row: Extract<TimelineRow, { kind: "message" }>): boolean {
@@ -35,8 +36,9 @@ export function MatterSteerReceipt({
   readonly row: Extract<TimelineRow, { kind: "message" }>;
   readonly inline?: boolean;
 }) {
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
   const steer = row.steer;
-  if (steer == null) return null;
+  if (botChat || steer == null) return null;
   return <MatterSteerReceiptInner row={row} steer={steer} inline={inline} />;
 }
 

@@ -390,7 +390,7 @@ export function buildChatTranscriptRows(
     const row = messageRow(entry, options);
     if (row === null) continue;
     flushRun(false, item);
-    if (row.kind === "user") endTurn();
+    if (row.kind === "user" && !(bot?.direct && isSteerUserItem(row.item))) endTurn();
     if (row.kind === "assistant" && row.item.text.trim().length > 0) {
       own(row.key, unowned);
       unowned = [];
@@ -561,6 +561,10 @@ function markSentRows(rows: ChatRow[]): ReadonlyArray<ChatRow> {
   return rows;
 }
 
+function isSteerUserItem(item: ChatUserItem): boolean {
+  return item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer";
+}
+
 function userSteer(item: ChatUserItem): SteerReceipt | null {
   return steerReceipt({
     inputIntent: item.inputIntent,
@@ -647,7 +651,13 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
     return { kind: "card", key: `item:${item.id}`, entry };
   if (item.type === "user_message") {
     return item.text.trim().length > 0 || item.attachments.length > 0
-      ? { kind: "user", key: `msg:${item.messageId}`, entry, item, steer: userSteer(item) }
+      ? {
+          kind: "user",
+          key: `msg:${item.messageId}`,
+          entry,
+          item,
+          steer: options.bot?.direct ? null : userSteer(item),
+        }
       : null;
   }
   if (item.type === "assistant_message") {

@@ -931,3 +931,42 @@ it("turns completed mid-turn matter_bot_message_user tool calls into grouped ass
     item: { text: "Answer a-1" },
   });
 });
+
+it("suppresses steer receipts and stray pre-steer work rows in direct 1:1 bot chats", () => {
+  const steer: OrchestrationV2TurnItem = {
+    ...user("s-1", 2),
+    inputIntent: "steer",
+  };
+  const liveOptions: ChatRowOptions = {
+    ...idle,
+    working: true,
+    hideWork: true,
+    bot: {
+      direct: true,
+      phaseOf: (item) => (item.type === "command_execution" ? "running" : null),
+    },
+  };
+  const liveRows = buildChatRows(
+    entries([
+      user("u-1", 0),
+      command("c-1", 1),
+      steer,
+      { ...command("c-2", 3), status: "running" },
+    ]),
+    [],
+    liveOptions,
+  );
+  expect(liveRows.map((row) => row.kind)).toEqual(["user", "user"]);
+  expect(liveRows.map((row) => (row.kind === "user" ? row.steer : null))).toEqual([null, null]);
+
+  const finishedRows = buildChatRows(
+    entries([user("u-1", 0), command("c-1", 1), steer, command("c-2", 3), assistant("a-1", 4)]),
+    [],
+    { ...liveOptions, working: false },
+  );
+  expect(finishedRows.map((row) => row.kind)).toEqual(["user", "user", "assistant"]);
+  expect(finishedRows[2]).toMatchObject({
+    kind: "assistant",
+    groups: [{ key: "work:c-1" }, { key: "work:c-2" }],
+  });
+});

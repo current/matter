@@ -192,7 +192,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                 scheduledTaskId={row.item.scheduledTaskId}
                 startedAtMs={DateTime.toEpochMillis(row.item.startedAt ?? row.item.updatedAt)}
                 pending={null}
-                steer={row.steer}
+                steer={bot?.direct ? null : row.steer}
               />
             )}
             {row.entry.visibility === "local" &&
@@ -367,7 +367,8 @@ function ChatUserRow(props: {
 }) {
   const gt = useGT();
   const transcript = useChatTranscript();
-  const receipt = useSteerReceiptText(props.steer, transcript.agentName);
+  const bot = useBotChat();
+  const receipt = useSteerReceiptText(bot?.direct ? null : props.steer, transcript.agentName);
   const [expanded, setExpanded] = useState(false);
   const tintBubble = useMatterTintBubble();
   const presentation = resolveUserMessagePresentation({
@@ -402,7 +403,6 @@ function ChatUserRow(props: {
     matterReplyBubbleText(presentation.text, props.context),
   ).trim();
   const { height: windowHeight, fontScale } = useWindowDimensions();
-  const bot = useBotChat();
   const botChat = bot !== null;
   const botAccent = useBotChatAccent();
   const preference = useSentBubbleColor();

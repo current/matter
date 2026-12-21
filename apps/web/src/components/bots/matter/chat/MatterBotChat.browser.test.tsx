@@ -6,6 +6,8 @@ import {
 import {
   EnvironmentId,
   MessageId,
+  NodeId,
+  RunAttemptId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -25,6 +27,7 @@ import { render } from "../../../../../test/render";
 import { MatterAiStatusPhaseCtx } from "../../../../matterAiStatus";
 import type { TimelineEntry } from "../../../../session-logic";
 import { MatterInsetPage } from "../../../MatterInsetPage";
+import { ComposerPrimaryActions } from "../../../chat/ComposerPrimaryActions";
 import { ComposerSurface, composerMainSurfaceClassName } from "../../../chat/ComposerSurface";
 import {
   MatterComposerAttachButton,
@@ -2238,5 +2241,231 @@ describe("Matter 1:1 Bot Chat presentation", () => {
         expect(typingRow.offsetHeight, `${scenario.name}: row height`).toBe(scenario.expectHeight);
       }
     }
+  });
+
+  it("suppresses Steer receipts, Cut off by a steer, and split Worked/Thinking rows in 1:1 Bot Chat while keeping them in regular chats", async () => {
+    await page.viewport(1280, 860);
+    const startedAt = "2026-06-19T13:22:00.000Z";
+    const steerAt = "2026-06-19T13:23:00.000Z";
+    const steerReadAt = "2026-06-19T13:23:02.000Z";
+    const attemptId = RunAttemptId.make("attempt-superseded-1");
+    const entries: TimelineEntry[] = [
+      makeMessage("u-init", "user", "Let's get started", startedAt, RUN_ID),
+      {
+        id: "work-pre-steer",
+        kind: "work",
+        createdAt: "2026-06-19T13:22:10.000Z",
+        attempt: {
+          id: attemptId,
+          runId: RUN_ID,
+          attemptOrdinal: 1,
+          rootNodeId: NodeId.make("node-root-1"),
+          status: "superseded",
+          completedAt: DateTime.makeUnsafe(steerAt),
+        },
+        entry: {
+          id: "item-pre-steer",
+          createdAt: "2026-06-19T13:22:10.000Z",
+          runId: RUN_ID,
+          label: "Thinking",
+          tone: "thinking",
+          itemType: "reasoning",
+          detail: "Checking context",
+          toolLifecycleStatus: "completed",
+        },
+      },
+      {
+        id: "entry-steer-1",
+        kind: "message",
+        createdAt: steerAt,
+        message: {
+          id: MessageId.make("m-steer-1"),
+          role: "user",
+          text: "check my email",
+          runId: RUN_ID,
+          inputIntent: "steer",
+          createdAt: steerAt,
+          updatedAt: steerReadAt,
+          streaming: false,
+        },
+        projectedItem: {
+          position: 2,
+          visibility: "local",
+          sourceThreadId: THREAD_ID,
+          sourceItemId: TurnItemId.make("item-steer-1"),
+          item: {
+            id: TurnItemId.make("item-steer-1"),
+            threadId: THREAD_ID,
+            runId: RUN_ID,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 2,
+            status: "completed",
+            title: null,
+            startedAt: DateTime.makeUnsafe(steerAt),
+            completedAt: DateTime.makeUnsafe(steerReadAt),
+            updatedAt: DateTime.makeUnsafe(steerReadAt),
+            type: "user_message",
+            messageId: MessageId.make("m-steer-1"),
+            createdBy: "user",
+            creationSource: "web",
+            inputIntent: "steer",
+            text: "check my email",
+            attachments: [],
+          },
+        },
+      },
+    ];
+
+    const timelineProps = {
+      timelineEntries: entries,
+      isWorking: true,
+      runningRunId: RUN_ID,
+      activeTurnStartedAt: startedAt,
+      listRef: createRef<LegendListRef | null>(),
+      latestRun: {
+        runId: RUN_ID,
+        status: "running" as const,
+        startedAt,
+        completedAt: null,
+        turnEnded: false,
+        waitingForAccount: false,
+      },
+      turnDiffSummaries: [],
+      runs: [],
+      onOpenThread: () => {},
+      onReplyToResponse: () => true,
+      onForkFromRun: async () => {},
+      supportsConversationRollback: false,
+      onRevertToTurnCount: () => {},
+      isRevertingCheckpoint: false,
+      onImageExpand: () => {},
+      activeThreadEnvironmentId: ENV_ID,
+      markdownCwd: undefined,
+      resolvedTheme: "dark" as const,
+      timestampFormat: "12-hour" as const,
+      workspaceRoot: undefined,
+      anchorMessageId: null,
+      onAnchorReady: () => {},
+      onAnchorSizeChanged: () => {},
+      contentInsetEndAdjustment: 0,
+      emptyPlaceholderInset: 0,
+      liveFollowEnabled: true,
+      onIsAtEndChange: () => {},
+    };
+
+    // 1. 1:1 Bot Chat: no Steer receipt, no stray > Worked, single live typing row at the bottom, plain "Send" label.
+    const botContainer = document.createElement("div");
+    botContainer.style.cssText =
+      "height: 560px; width: 900px; display: flex; flex-direction: column;";
+    await using botScreen = await render(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: SCHOOL_BOT,
+            activity: "working",
+            openSteps: new Set(),
+            toggleSteps: () => {},
+            showAllSteps: false,
+            talk: null,
+          }}
+        >
+          <MessagesTimeline {...timelineProps} routeThreadKey="env-local:thread-bot-steer" />
+          <ComposerPrimaryActions
+            compact={false}
+            canOperateThread
+            pendingAction={null}
+            isRunning
+            canInterrupt
+            canSteer
+            followUpBehavior="steer"
+            isSendBusy={false}
+            sendDisabledReason={null}
+            isEnvironmentUnavailable={false}
+            isPreparingWorktree={false}
+            hasSendableContent
+            onPreviousPendingQuestion={() => {}}
+            onInterrupt={() => {}}
+            onSubmitMessage={() => {}}
+          />
+        </MatterBotChatPresentationCtx>
+      </div>,
+      { container: botContainer, router: false },
+    );
+
+    await expect.element(page.getByText("check my email")).toBeVisible();
+    await expect
+      .poll(() => botScreen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
+      .not.toBeNull();
+
+    expect(botScreen.container.querySelector("[data-matter-steer-receipt]")).toBeNull();
+    expect(botScreen.container.querySelector("[data-has-steer]")).toBeNull();
+    expect(botScreen.container.textContent).not.toContain("Steer");
+    expect(botScreen.container.textContent).not.toContain("Seen");
+    expect(botScreen.container.textContent).not.toContain("Cut off by a steer");
+    expect(botScreen.container.querySelectorAll("[data-matter-bot-activity]")).toHaveLength(0);
+    expect(botScreen.container.querySelectorAll("[data-matter-bot-typing]")).toHaveLength(1);
+
+    const steerBubble = botScreen.container.querySelector<HTMLElement>(
+      '[data-message-id="m-steer-1"] [data-user-message-bubble]',
+    )!;
+    const typingRow = botScreen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
+    expect(typingRow.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      steerBubble.getBoundingClientRect().bottom - 1,
+    );
+
+    expect(botScreen.getByRole("button", { name: "Send", exact: true }).element()).toBeEnabled();
+
+    // Even when steps are revealed in 1:1 Bot Chat, "Cut off by a steer" stays hidden.
+    await botScreen.rerender(
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-background"
+        data-matter-bot-chat=""
+        data-matter-bot-presentation=""
+      >
+        <MatterBotChatPresentationCtx
+          value={{
+            bot: SCHOOL_BOT,
+            activity: "working",
+            openSteps: new Set(["u-init"]),
+            toggleSteps: () => {},
+            showAllSteps: true,
+            talk: null,
+          }}
+        >
+          <MessagesTimeline {...timelineProps} routeThreadKey="env-local:thread-bot-steer" />
+        </MatterBotChatPresentationCtx>
+      </div>,
+    );
+    await expect
+      .poll(() => botScreen.container.querySelector("[data-superseded-attempt-id]"))
+      .not.toBeNull();
+    expect(botScreen.container.querySelector("[data-matter-attempt-note]")).toBeNull();
+    expect(botScreen.container.textContent).not.toContain("Cut off by a steer");
+
+    // 2. Regular coding chat (no MatterBotChatPresentationCtx) still renders the steer receipt.
+    const codingContainer = document.createElement("div");
+    codingContainer.style.cssText =
+      "height: 560px; width: 900px; display: flex; flex-direction: column;";
+    await using codingScreen = await render(
+      <div className="flex min-h-0 flex-1 flex-col bg-background">
+        <MessagesTimeline {...timelineProps} routeThreadKey="env-local:thread-coding-steer" />
+      </div>,
+      { container: codingContainer, router: false },
+    );
+
+    await expect
+      .poll(() => codingScreen.container.querySelector('[data-matter-steer-receipt="read"]'))
+      .not.toBeNull();
+    expect(codingScreen.container.querySelector("[data-matter-attempt-note]")?.textContent).toBe(
+      "Cut off by a steer",
+    );
   });
 });
