@@ -10,25 +10,27 @@ module.exports = function withMatterAppIcon(config) {
     const { getApplicationNativeTarget, addResourceFileToGroup, getBuildConfigurationsForListId } =
       IOSConfig.XcodeUtils;
     const { uuid, target } = getApplicationNativeTarget({ project, projectName });
-    const name = "MatterLight";
-    const filepath = projectName + "/" + name + ".icon";
-    fs.cpSync(
-      path.resolve(__dirname, "../../../assets/matter", name + ".icon"),
-      path.join(platformProjectRoot, filepath),
-      { recursive: true },
-    );
-    addResourceFileToGroup({
-      filepath,
-      groupName: projectName,
-      project,
-      targetUuid: uuid,
-      isBuildFile: true,
-    });
+    const alternates = ["MatterDarkQuartz", "MatterLight", "MatterLightInk"];
+    for (const name of alternates) {
+      const filepath = projectName + "/" + name + ".icon";
+      fs.cpSync(
+        path.resolve(__dirname, "../../../assets/matter", name + ".icon"),
+        path.join(platformProjectRoot, filepath),
+        { recursive: true },
+      );
+      addResourceFileToGroup({
+        filepath,
+        groupName: projectName,
+        project,
+        targetUuid: uuid,
+        isBuildFile: true,
+      });
+    }
     for (const [, configuration] of getBuildConfigurationsForListId(
       project,
       target.buildConfigurationList,
     )) {
-      configuration.buildSettings.ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = name;
+      configuration.buildSettings.ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = alternates;
     }
     return cfg;
   });

@@ -1,6 +1,6 @@
 # Brand icons
 
-The iOS and Mac apps use `matter/MatterDark.icon` by default. The iOS target includes `matter/MatterLight.icon` as an alternate. Keep both projects independent of the system appearance. The two Mac Dock PNGs in `matter/dock` are the 128 pt @2x renditions from the macOS asset compiler’s ICNS output, exported with `iconutil`. They include the native inset and shadow. `matter/dark-192.png` and `matter/light-192.png` are the Settings previews. Rebuild the native apps after changing these assets.
+The iOS and Mac apps default to `matter/MatterDark.icon` (Luminous Pearl). Sunlit Quartz comes on dark (`MatterDarkQuartz`) and light (`MatterLight`) backgrounds. Pure Jet Ink uses `MatterLightInk`. Keep all four projects independent of system appearance. The Mac Dock PNGs in `matter/dock` are the 128 pt @2x renditions from the macOS asset compiler’s ICNS output, exported with `iconutil`. They include the native inset and shadow. Export the matching `matter/*-192.png` Settings previews with Icon Composer’s iOS Default rendition at 192 pt, 1×, design generation 26. Rebuild the native apps after changing these assets.
 
 The three channel projects supply the other brand exports.
 

@@ -105,19 +105,28 @@ public final class T3NativeControlsModule: Module {
       Prop("appearance") { (view: T3BotBarView, value: String) in view.appearance = value }
     }
 
+    let alternateIcons = [
+      "dark-quartz": "MatterDarkQuartz",
+      "light": "MatterLight",
+      "light-ink": "MatterLightInk",
+    ]
     AsyncFunction("getMatterAppIcon") { () -> String? in
       let app = UIApplication.shared
       guard app.supportsAlternateIcons else { return nil }
-      return app.alternateIconName == "MatterLight" ? "light" : "dark"
+      return alternateIcons.first { $0.value == app.alternateIconName }?.key ?? "dark"
     }.runOnQueue(.main)
 
-    AsyncFunction("setMatterAppIcon") { (light: Bool, promise: Promise) in
+    AsyncFunction("setMatterAppIcon") { (variant: String, promise: Promise) in
       let app = UIApplication.shared
       guard app.supportsAlternateIcons else {
         promise.reject("ERR_ICON_UNAVAILABLE", "Alternate icons are unavailable.")
         return
       }
-      let name = light ? "MatterLight" : nil
+      let name = alternateIcons[variant]
+      guard variant == "dark" || name != nil else {
+        promise.reject("ERR_ICON_UNKNOWN", "Unknown app icon.")
+        return
+      }
       guard app.alternateIconName != name else {
         promise.resolve(nil)
         return

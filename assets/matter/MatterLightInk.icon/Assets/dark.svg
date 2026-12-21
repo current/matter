@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 648 712" width="578" height="635">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0.85" y2="0.25"><stop stop-color="#fffdeb"/><stop offset="1" stop-color="#ffe5d9"/></linearGradient>
+    <radialGradient id="sky" cx="0.67" cy="0.13" r="0.55"><stop stop-color="#ccdcff"/><stop offset="0.36" stop-color="#ccdcff" stop-opacity=".97"/><stop offset="1" stop-color="#ccdcff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rose" cx=".16" cy=".91" r=".54"><stop stop-color="#ffeaf9"/><stop offset=".36" stop-color="#ffeaf9" stop-opacity=".95"/><stop offset="1" stop-color="#ffeaf9" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#base)" fill-rule="evenodd" d="M324 0C354 0 378 12 423 38L551 112C637 161 648 173 648 286V426C648 538 637 551 551 600L423 674C378 700 354 712 324 712S270 700 225 674L97 600C11 551 0 538 0 426V286C0 173 11 161 97 112L225 38C270 12 294 0 324 0ZM41 271V434C41 455 51 470 68 480L241 580C248 584 253 588 257 595L296 656C299 661 307 659 307 653V421C307 400 297 383 279 373L68 254C55 247 41 255 41 271Z"/>
+  <path fill="url(#sky)" fill-rule="evenodd" d="M324 0C354 0 378 12 423 38L551 112C637 161 648 173 648 286V426C648 538 637 551 551 600L423 674C378 700 354 712 324 712S270 700 225 674L97 600C11 551 0 538 0 426V286C0 173 11 161 97 112L225 38C270 12 294 0 324 0ZM41 271V434C41 455 51 470 68 480L241 580C248 584 253 588 257 595L296 656C299 661 307 659 307 653V421C307 400 297 383 279 373L68 254C55 247 41 255 41 271Z"/>
+  <path fill="url(#rose)" fill-rule="evenodd" d="M324 0C354 0 378 12 423 38L551 112C637 161 648 173 648 286V426C648 538 637 551 551 600L423 674C378 700 354 712 324 712S270 700 225 674L97 600C11 551 0 538 0 426V286C0 173 11 161 97 112L225 38C270 12 294 0 324 0ZM41 271V434C41 455 51 470 68 480L241 580C248 584 253 588 257 595L296 656C299 661 307 659 307 653V421C307 400 297 383 279 373L68 254C55 247 41 255 41 271Z"/>
+</svg>

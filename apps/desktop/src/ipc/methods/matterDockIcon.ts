@@ -18,15 +18,18 @@ export const installMatterDockIcon = Effect.fn("desktop.ipc.installMatterDockIco
   const directory = environment.isPackaged
     ? environment.path.join(environment.resourcesPath, "matter-dock")
     : environment.path.join(environment.rootDir, "assets/matter/dock");
-  const read = (): DesktopDockIcon =>
-    systemPreferences.getUserDefault(preference, "string") === "light" ? "light" : "dark";
+  const isDockIcon = Schema.is(DesktopDockIconSchema);
+  const read = (): DesktopDockIcon => {
+    const saved = systemPreferences.getUserDefault(preference, "string");
+    return isDockIcon(saved) ? saved : "dark";
+  };
   const apply = (icon: DesktopDockIcon) =>
     app.setDockIcon(environment.path.join(directory, `${icon}.png`));
 
   // The signed bundle already supplies Dark. Leave its native rendering alone until a switch.
   yield* Effect.gen(function* () {
     const saved = read();
-    if (!environment.isPackaged || saved === "light") yield* apply(saved);
+    if (!environment.isPackaged || saved !== "dark") yield* apply(saved);
   }).pipe(
     Effect.catchCause((cause) => Effect.logWarning("Could not restore Matter Dock icon", cause)),
   );

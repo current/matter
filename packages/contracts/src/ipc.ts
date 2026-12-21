@@ -106,7 +106,7 @@ export const DesktopUpdateStatusSchema = Schema.Literals([
   "error",
 ]);
 export const DesktopRuntimeArchSchema = Schema.Literals(["arm64", "x64", "other"]);
-export const DesktopDockIconSchema = Schema.Literals(["dark", "light"]);
+export const DesktopDockIconSchema = Schema.Literals(["dark", "dark-quartz", "light", "light-ink"]);
 export type DesktopDockIcon = typeof DesktopDockIconSchema.Type;
 export const DesktopThemeSchema = Schema.Literals(["light", "dark", "system"]);
 export const DesktopUpdateChannelSchema = Schema.Literals(["latest", "nightly"]);

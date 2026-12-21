@@ -1,3 +1,4 @@
+import type { DesktopDockIcon as AppIcon } from "@t3tools/contracts";
 import { requireOptionalNativeModule } from "expo";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
@@ -7,15 +8,15 @@ import { MSection } from "../../ui/MList";
 import { MatterSpace } from "../../ui/tokens";
 import { MCheckRow } from "../kit/MSettingsRows";
 
-type AppIcon = "dark" | "light";
-
 const native = requireOptionalNativeModule<{
   getMatterAppIcon?: () => Promise<AppIcon | null>;
-  setMatterAppIcon?: (light: boolean) => Promise<void>;
+  setMatterAppIcon?: (icon: AppIcon) => Promise<void>;
 }>("T3NativeControls");
 
 const previews = {
   dark: require("../../../../../../../../assets/matter/dark-192.png"),
+  "dark-quartz": require("../../../../../../../../assets/matter/dark-quartz-192.png"),
+  "light-ink": require("../../../../../../../../assets/matter/light-ink-192.png"),
   light: require("../../../../../../../../assets/matter/light-192.png"),
 };
 
@@ -44,7 +45,7 @@ export function AppIconSection() {
   const choose = (icon: AppIcon) => {
     if (busy || icon === selected) return;
     setBusy(true);
-    void changeIcon(icon === "light")
+    void changeIcon(icon)
       .then(
         () => setSelected(icon),
         () => Alert.alert(gt`Couldn’t change the app icon.`),
@@ -52,16 +53,23 @@ export function AppIconSection() {
       .finally(() => setBusy(false));
   };
 
+  const dark = gt({ context: "dark appearance" })`Dark`;
+  const light = gt({ context: "light appearance" })`Light`;
+  const quartz = gt`Sunlit Quartz`;
+  const options = [
+    ["dark", gt`Luminous Pearl`, dark],
+    ["dark-quartz", quartz, dark],
+    ["light", quartz, light],
+    ["light-ink", gt`Pure Jet Ink`, light],
+  ] as const;
+
   return (
     <MSection header={gt`App Icon`} iconInset>
-      {(["dark", "light"] as const).map((icon) => (
+      {options.map(([icon, title, subtitle]) => (
         <MCheckRow
           key={icon}
-          title={
-            icon === "dark"
-              ? gt({ context: "dark appearance" })`Dark`
-              : gt({ context: "light appearance" })`Light`
-          }
+          title={title}
+          subtitle={subtitle}
           leading={
             <Image
               source={previews[icon]}
