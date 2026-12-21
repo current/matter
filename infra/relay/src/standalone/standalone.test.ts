@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,7 +13,7 @@ import * as PGliteRelayDb from "../../testkit/PGliteRelayDb.ts";
 import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as Provider from "../environments/ManagedEndpointProvider.ts";
-import { makeHttpEffect } from "../standalone.ts";
+import { makeHttpEffect, maxTunnelsPerUser } from "../standalone.ts";
 import * as CloudflareDirect from "./cloudflareDirect.ts";
 import * as LocalHookInbox from "./localHookInbox.ts";
 import * as StandaloneKeys from "./standaloneKeys.ts";
@@ -24,6 +25,18 @@ const cloudflare = CloudflareDirect.layer({
 });
 
 describe("Standalone Matter Connect", () => {
+  it.effect("defaults to 100 tunnels per user and accepts only positive integer limits", () =>
+    Effect.gen(function* () {
+      const read = (env: Record<string, string>) =>
+        maxTunnelsPerUser.parse(ConfigProvider.fromUnknown(env));
+      expect(yield* read({})).toBe(100);
+      expect(yield* read({ RELAY_MAX_TUNNELS_PER_USER: "1" })).toBe(1);
+      for (const value of ["0", "-1", "1.5", "invalid"]) {
+        expect(yield* Effect.isFailure(read({ RELAY_MAX_TUNNELS_PER_USER: value }))).toBe(true);
+      }
+    }),
+  );
+
   it.effect("serves health from migrated Postgres with persistent signing material", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

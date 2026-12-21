@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as RateLimiter from "effect/persistence/RateLimiter";
 
@@ -31,6 +32,11 @@ import * as StandaloneKeys from "./standalone/standaloneKeys.ts";
 import * as StandaloneTelemetry from "./standalone/standaloneTelemetry.ts";
 
 const secret = (name: string) => Config.NonEmptyString(name).pipe(Config.map(Redacted.make));
+
+export const maxTunnelsPerUser = Config.schema(
+  Schema.NumberFromString.pipe(Schema.check(Schema.isInt(), Schema.isGreaterThan(0))),
+  "RELAY_MAX_TUNNELS_PER_USER",
+).pipe(Config.withDefault(100));
 
 const layerDb = Layer.effect(
   RelayDb.RelayDb,
@@ -125,6 +131,7 @@ const main = Effect.gen(function* () {
     relayIssuer: origin.origin,
     managedEndpointBaseDomain: yield* Config.NonEmptyString("RELAY_TUNNEL_ZONE_NAME"),
     managedEndpointNamespace: "matter",
+    defaultManagedTunnelLimit: yield* maxTunnelsPerUser,
     managedEndpointCleanupMode: "enabled",
     legacyManagedEndpointCleanupMode: "off",
     clerkPublishableKey: yield* Config.NonEmptyString("CLERK_PUBLISHABLE_KEY"),
