@@ -1,3 +1,4 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 import { matterBotCardActions } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { Maximize2Icon } from "lucide-react";
@@ -7,7 +8,8 @@ import { flushSync } from "react-dom";
 import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { Textarea } from "../../../ui/textarea";
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
-import { CardRuleNote, CardSendRules, useSendRules } from "./CardSendRules";
+import { OutgoingDraftCard } from "./OutgoingDraftCard";
+import { CardRuleNote, useSendRules } from "./CardSendRules";
 import {
   caretOffsetAt,
   confirmDiscardEdit,
@@ -63,7 +65,7 @@ export function MessageDraftCard({
   const sendLabel =
     card.state === "failed"
       ? gt({ context: "button that sends a message again" })`Send again`
-      : gt({ context: "verb, button that sends a message" })`Send`;
+      : gt`Approve and send`;
 
   const begin = (focus: FieldFocus) => {
     if (!editable) return;
@@ -243,9 +245,16 @@ export function MessageDraftCard({
     );
   }
 
-  const anyAction = can("discard") || can("edit") || can("send") || can("reopen");
   return (
-    <>
+    <OutgoingDraftCard
+      card={card}
+      actions={actions}
+      act={act}
+      busy={busy}
+      sending={sending}
+      rules={rules}
+      onEdit={() => begin({ field: "text", caret: "end" })}
+    >
       <div data-mbc-body="" ref={bodyRef}>
         {shownNotice ? (
           <p data-mbc-notice={shownNotice.tone} role="status">
@@ -253,6 +262,7 @@ export function MessageDraftCard({
           </p>
         ) : null}
         <div
+          className="text-sm leading-relaxed"
           data-mbc-text=""
           dir="auto"
           data-thread-find-text="true"
@@ -266,52 +276,6 @@ export function MessageDraftCard({
         <p data-mbc-meta="" dir="auto">{gt`To ${{ where }} on ${{ channel }}`}</p>
         <CardRuleNote card={card} environmentId={environmentId} />
       </div>
-      {can("send") ? <CardSendRules card={card} rules={rules} disabled={waiting} /> : null}
-      {anyAction ? (
-        <CardFooter
-          leading={
-            can("discard") ? (
-              <CardButton
-                variant="quiet"
-                disabled={waiting}
-                busy={busy === "discard"}
-                onClick={() => void act({ action: "discard" })}
-              >
-                {gt({ context: "button that drops a draft" })`Discard`}
-              </CardButton>
-            ) : null
-          }
-        >
-          {can("reopen") ? (
-            <CardButton
-              disabled={waiting}
-              busy={busy === "reopen"}
-              onClick={() => void act({ action: "reopen" })}
-            >
-              {gt({ context: "button that opens an expired draft again" })`Reopen`}
-            </CardButton>
-          ) : null}
-          {can("edit") ? (
-            <CardButton
-              data-mbc-edit-start=""
-              disabled={waiting}
-              onClick={() => begin({ field: "text", caret: "end" })}
-            >
-              {gt({ context: "verb, button that edits a draft" })`Edit`}
-            </CardButton>
-          ) : null}
-          {can("send") ? (
-            <CardButton
-              variant="primary"
-              disabled={waiting}
-              busy={busy === "send" || sending}
-              onClick={() => void act({ action: "send", ...rules.flags })}
-            >
-              {sendLabel}
-            </CardButton>
-          ) : null}
-        </CardFooter>
-      ) : null}
-    </>
+    </OutgoingDraftCard>
   );
 }

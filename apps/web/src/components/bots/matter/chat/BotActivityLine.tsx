@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` classes come from the fork stylesheet matter/bot-chat.css, which loads outside Tailwind. */
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { ChevronRightIcon, CircleAlertIcon, CircleDashedIcon } from "lucide-react";
+import { ToolActivityDisclosure } from "../rakazo/ToolActivityDisclosure";
+import { CircleAlertIcon, CircleDashedIcon } from "lucide-react";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { use } from "react";
 
@@ -116,14 +117,7 @@ export function BotActivityLine({
       data-matter-bot-activity={failed ? "failed" : info?.live ? "live" : ""}
     >
       <BotMessageAuthor row={row} />
-      <button
-        type="button"
-        className="mbc-activity-line"
-        aria-expanded={row.expanded}
-        aria-busy={loading}
-        data-scroll-anchor-ignore
-        onClick={toggle}
-      >
+      <ToolActivityDisclosure expanded={row.expanded} loading={loading} onToggle={toggle}>
         {failed ? (
           <CircleAlertIcon aria-hidden="true" className="mbc-activity-glyph" />
         ) : info?.live ? (
@@ -137,9 +131,9 @@ export function BotActivityLine({
         {duration && phrases.length > 0 && !info?.live ? (
           <span className="mbc-activity-duration">· {duration}</span>
         ) : null}
-        <ChevronRightIcon aria-hidden="true" className="mbc-activity-chevron" />
+
         <span className="sr-only">{row.expanded ? gt`Hide steps` : gt`Show steps`}</span>
-      </button>
+      </ToolActivityDisclosure>
     </div>
   );
 }

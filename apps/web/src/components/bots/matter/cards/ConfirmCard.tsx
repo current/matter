@@ -7,7 +7,9 @@ import { use, useState } from "react";
 
 import ChatMarkdown from "../../../ChatMarkdown";
 import { TimelineRowCtx, type TimelineRowSharedState } from "../../../chat/timelineRowContext";
-import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botCardParts";
+import { ConnectionCard } from "../rakazo/ConnectionCard";
+import { RoutineApprovalDetail } from "../rakazo/RoutineApprovalDetail";
+import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
 
 /** Asks the user to approve one thing the bot is about to do. */
 export function ConfirmCard(props: BotCardViewProps<"confirm">) {
@@ -36,9 +38,11 @@ export function Confirmation({
     <>
       <div data-mbc-body="">
         {connector ? (
-          <div className="wrap-anywhere">
-            <span className="font-medium">{connector.action}</span> · {connector.server}
-          </div>
+          <ConnectionCard
+            name={connector.server}
+            title={connector.action}
+            subtitle={connector.server}
+          />
         ) : (
           <div data-mbc-markdown="">
             <ChatMarkdown
@@ -65,11 +69,7 @@ export function Confirmation({
                 onChange={(event) => setSecret(event.target.value)}
               />
             ) : null}
-            {rows?.map((row) => (
-              <CardField key={`${row.label}\u0000${row.value}`} label={row.label}>
-                <span dir="auto">{row.value}</span>
-              </CardField>
-            ))}
+            {rows?.length ? <RoutineApprovalDetail rows={rows} /> : null}
           </div>
         ) : null}
         {connector ? (
@@ -83,6 +83,19 @@ export function Confirmation({
       </div>
       {actions.length > 0 ? (
         <CardFooter>
+          {actions.includes("confirm") && (!payload.secretAction || canManage) ? (
+            <CardButton
+              variant={payload.tone === "danger" ? "danger" : "primary"}
+              disabled={waiting || (!!typing && !secret.trim())}
+              busy={busy === "confirm"}
+              onClick={() => {
+                void act({ action: "confirm", ...(typing ? { secret } : {}) });
+                setSecret("");
+              }}
+            >
+              {payload.confirmLabel}
+            </CardButton>
+          ) : null}
           {actions.includes("cancel") ? (
             <CardButton
               disabled={waiting}
@@ -98,19 +111,6 @@ export function Confirmation({
               onClick={() => void act({ action: "confirm", alwaysAllow: true })}
             >
               {payload.alwaysLabel}
-            </CardButton>
-          ) : null}
-          {actions.includes("confirm") && (!payload.secretAction || canManage) ? (
-            <CardButton
-              variant={payload.tone === "danger" ? "danger" : "primary"}
-              disabled={waiting || (!!typing && !secret.trim())}
-              busy={busy === "confirm"}
-              onClick={() => {
-                void act({ action: "confirm", ...(typing ? { secret } : {}) });
-                setSecret("");
-              }}
-            >
-              {payload.confirmLabel}
             </CardButton>
           ) : null}
         </CardFooter>

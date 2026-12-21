@@ -71,6 +71,8 @@ export const KIND_SYMBOL: Record<MatterBotCardKind, SFSymbol> = {
   contact: "person.crop.circle.fill",
   time_slots: "calendar.badge.clock",
   metrics: "chart.bar.fill",
+  chart: "chart.bar.fill",
+  plot: "chart.bar.fill",
   comparison: "square.split.2x1.fill",
   places: "map.fill",
   quote: "chart.line.uptrend.xyaxis",
@@ -162,6 +164,9 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
       return gt({ context: "noun, a person or business to reach" })`Contact`;
     case "time_slots":
       return gt`Pick a Time`;
+    case "chart":
+    case "plot":
+      return gt`Chart`;
     case "metrics":
       return gt({ context: "numbers the bot reports" })`Metrics`;
     case "comparison":
@@ -591,6 +596,7 @@ export function RemoteImage(props: {
   readonly height: number;
   readonly radius?: number;
   readonly fallback: SFSymbol;
+  readonly illustration?: number;
   readonly alt?: string;
   readonly contentFit?: "cover" | "contain";
 }) {
@@ -615,6 +621,8 @@ export function RemoteImage(props: {
           onError={() => setFailed(true)}
           accessibilityIgnoresInvertColors
         />
+      ) : props.illustration !== undefined ? (
+        <Image source={props.illustration} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
         <MSymbol
           name={props.fallback}

@@ -1,3 +1,4 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 import {
   AuthAccessWriteScope,
   matterBotCardActions,
@@ -201,7 +202,7 @@ function CardRuleNote({
 function sendLabel(card: DraftCard, gt: Gt) {
   return card.state === "failed"
     ? gt({ context: "button that sends a message again" })`Send Again`
-    : gt({ context: "verb, button that sends a message" })`Send`;
+    : gt`Approve and send`;
 }
 
 /** Attachments of an email draft, each opening in Quick Look through the share sheet. */
@@ -573,14 +574,13 @@ function DraftMoreMenu(props: Pick<BotCardViewProps<"email_draft">, "actions" | 
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  fields: { gap: 6 },
-  well: {
-    borderRadius: 14,
-    borderCurve: "continuous",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: MatterColors.secondaryFill,
+  fields: {
+    gap: 8,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: MatterColors.separator,
   },
+  well: { paddingVertical: 4 },
   input: { fontSize: 17, lineHeight: 22, minHeight: 88, textAlignVertical: "top" },
   ruleNote: { gap: 2 },
   actionsLine: {

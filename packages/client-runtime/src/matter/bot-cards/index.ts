@@ -174,6 +174,32 @@ export const attachmentBytesLeft = (
     MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES - files.reduce((sum, f) => sum + f.size, 0),
   );
 
+export function weatherDisplay(
+  payload: MatterBotWeatherPayload,
+  unit: MatterBotWeatherPayload["unit"],
+) {
+  const convert = (value: number) =>
+    unit === payload.unit ? value : unit === "c" ? ((value - 32) * 5) / 9 : (value * 9) / 5 + 32;
+  const now = payload.now;
+  const forecast = (payload.forecast ?? []).map((slot) => ({
+    ...slot,
+    ...(slot.temp === undefined ? {} : { temp: convert(slot.temp) }),
+    ...(slot.high === undefined ? {} : { high: convert(slot.high) }),
+    ...(slot.low === undefined ? {} : { low: convert(slot.low) }),
+  }));
+  return {
+    now: now && {
+      ...now,
+      temp: convert(now.temp),
+      feelsLike: now.feelsLike === undefined ? undefined : convert(now.feelsLike),
+    },
+    high: payload.high === undefined ? undefined : convert(payload.high),
+    low: payload.low === undefined ? undefined : convert(payload.low),
+    hourly: forecast.filter((slot) => slot.high === undefined && slot.low === undefined),
+    daily: forecast.filter((slot) => slot.high !== undefined || slot.low !== undefined),
+  };
+}
+
 /** A weather glyph by meaning; each client maps it to its own symbol set. */
 export type WeatherGlyph =
   | "sun"
@@ -715,3 +741,4 @@ export function flightIcs(
     "",
   ].join("\r\n");
 }
+export { botChartPlot } from "./plot.ts";

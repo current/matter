@@ -16,6 +16,7 @@ import {
   sparklinePoints,
   telUrl,
   forecastTemperature,
+  weatherDisplay,
   weatherGlyph,
   type CardTone,
   type WeatherGlyph,
@@ -461,10 +462,10 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
   const gt = useGT();
   const scale = Math.min(useMatterGlyphScale(), 1.6);
   const large = useAccessibilityTextSize();
-  const { now, high, low, forecast, unit } = card.payload;
-  const hourly =
-    forecast?.filter((slot) => slot.high === undefined && slot.low === undefined) ?? [];
-  const daily = forecast?.filter((slot) => slot.high !== undefined || slot.low !== undefined) ?? [];
+  const [unit, setUnit] = useState(card.payload.unit);
+  const { now, high, low, hourly, daily } = weatherDisplay(card.payload, unit);
+  const humidity = now?.humidity;
+  const wind = now?.wind;
   const degrees = (value: number) => `${Math.round(value)}°`;
   const feels =
     now?.feelsLike !== undefined ? gt`Feels like ${{ temp: degrees(now.feelsLike) }}` : null;
@@ -548,7 +549,34 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
       ) : range ? (
         <MText variant="headline">{range}</MText>
       ) : null}
-      {forecast && forecast.length > 0 ? (
+      <View style={styles.inline}>
+        {humidity !== undefined ? (
+          <MText variant="footnote" color="secondaryInk">
+            {gt`Humidity`} {humidity}%
+          </MText>
+        ) : null}
+        {wind ? (
+          <MText variant="footnote" color="secondaryInk">
+            {gt`Wind`} {wind}
+          </MText>
+        ) : null}
+        {(["f", "c"] as const).map((u) => (
+          <Pressable
+            key={u}
+            accessibilityRole="button"
+            accessibilityState={{ selected: u === unit }}
+            style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}
+            onPress={() => setUnit(u)}
+          >
+            <MText
+              weight="600"
+              variant="subheadline"
+              color={unit === u ? "label" : "secondaryInk"}
+            >{`°${u.toUpperCase()}`}</MText>
+          </Pressable>
+        ))}
+      </View>
+      {hourly.length + daily.length > 0 ? (
         <View accessibilityLabel={gt`Forecast`}>
           <CardSeparator inset={0} />
           {hourly.length > 0 ? (

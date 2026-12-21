@@ -467,7 +467,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     },
   );
 
-  it("renders a Grok-Bot-style live working row with 28px avatar, specific activity text, and no timer", async () => {
+  it("renders the working row with a 28px avatar, live activity, pixel loader and elapsed time", async () => {
     await page.viewport(1280, 860);
     const startedAt = "2026-06-19T17:57:55.000Z";
     const activeEntries: TimelineEntry[] = [
@@ -571,8 +571,8 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(avatar).not.toBeNull();
     expect(avatar.style.width).toBe("28px");
     expect(avatar.style.height).toBe("28px");
-    expect(typingRow.querySelector(".mbc-typing-dots")).toBeNull();
-    expect(typingRow.querySelector(".mbc-typing-timer")).toBeNull();
+    expect(typingRow.querySelectorAll('[data-bui-motion="pixel"]')).toHaveLength(9);
+    expect(typingRow.querySelector("[data-bui-elapsed]")?.textContent).toMatch(/\d/);
     expect(typingRow.textContent).toContain("Searching X for prompts");
     expect(typingRow.textContent).not.toContain("School is");
 
@@ -585,7 +585,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(Number.parseFloat(getComputedStyle(stepsToggle).opacity)).toBe(0);
   });
 
-  it("falls back to clean Thinking status without bot name or timer when no live step exists", async () => {
+  it("falls back to the Thinking status with elapsed time when no live step exists", async () => {
     await page.viewport(1280, 860);
     const startedAt = "2026-06-19T17:57:55.000Z";
     const entries: TimelineEntry[] = [
@@ -649,8 +649,10 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       .poll(() => screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]"))
       .not.toBeNull();
     const typingRow = screen.container.querySelector<HTMLElement>("[data-matter-bot-typing]")!;
-    expect(typingRow.textContent).toBe("Thinking it through");
-    expect(typingRow.querySelector(".mbc-typing-timer")).toBeNull();
+    expect(typingRow.querySelector('[data-bui-motion="shimmer"]')?.textContent).toBe(
+      "Thinking it through",
+    );
+    expect(typingRow.querySelector("[data-bui-elapsed]")?.textContent).toMatch(/\d/);
   });
 
   it("renders the bot workspace and stage, all 1-click controls, Message placeholder, voice-wave button, and preserves multi-bot room headers", async () => {

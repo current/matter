@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { createContext, use, type ButtonHTMLAttributes, type ReactNode } from "react";
 
+import { ChatCardActions } from "../rakazo/ChatCard";
 import type { BotCardAction, BotCardActOutcome } from "./useBotCard";
 
 type Gt = ReturnType<typeof useGT>;
@@ -74,6 +75,8 @@ export const KIND_GLYPH: Record<MatterBotCardKind, LucideIcon> = {
   contact: ContactRoundIcon,
   time_slots: CalendarClockIcon,
   metrics: ChartColumnIcon,
+  chart: ChartColumnIcon,
+  plot: ChartColumnIcon,
   comparison: Columns3Icon,
   places: MapPinIcon,
   quote: TrendingUpIcon,
@@ -123,6 +126,9 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
       return gt({ context: "noun, a person or business to reach" })`Contact`;
     case "time_slots":
       return gt`Pick a time`;
+    case "chart":
+    case "plot":
+      return gt`Chart`;
     case "metrics":
       return gt({ context: "numbers the bot reports" })`Metrics`;
     case "comparison":
@@ -271,10 +277,10 @@ export function CardFooter({
   return (
     <footer data-mbc-footer="">
       {leading ? <div data-mbc-footer-leading="">{leading}</div> : null}
-      <div data-mbc-footer-actions="">
+      <ChatCardActions className="mt-0">
         {extra ? <span data-mbc-footer-extra="">{extra}</span> : null}
         {children}
-      </div>
+      </ChatCardActions>
     </footer>
   );
 }

@@ -130,7 +130,7 @@ persistent teammates with their own memory, on any computer you connect (the mat
 - **crew and the bot inbox** — bots and rooms live in the sidebar, and the bot inbox lists every card, approval and question waiting on you across computers.
 - **rooms** — group chats with two to six bots, with separate discussions and shared goals.
 - **web research** — bots can search the public web, read pages and send short updates while they work, even when their model has no built-in search.
-- **cards, not walls of text** — on mac, web and ios, bots ask and show through cards: choices, forms, time slots, tables, places, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.
+- **cards, not walls of text** — on mac, web and ios, bots ask and show through cards: choices, forms, time slots, tables, places with opening hours, weather in °f or °c, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.
 - **mac apps** — in a private bot chat on a mac, search mail, save drafts, check calendars, add events, manage reminders, look up contacts and work with notes. macos may ask for permission.
 - **connected apps** — search 1-click apps in bot connections or connect from a chat card. review each tool’s permissions and remove access anytime.
 - **reach them anywhere** — email, slack, telegram, discord and imessage. connect gmail and google calendar directly or through claude code or an mcp server.

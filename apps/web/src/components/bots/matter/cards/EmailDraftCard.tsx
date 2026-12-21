@@ -1,3 +1,4 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-chip` and `mk-pill` come from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
 import {
   emailDraftProblem,
@@ -15,7 +16,7 @@ import {
   type MatterBotEmailDraftAttachment,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { EllipsisIcon, Maximize2Icon, PaperclipIcon } from "lucide-react";
+import { Maximize2Icon, PaperclipIcon } from "lucide-react";
 import { useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
@@ -23,10 +24,10 @@ import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { formatBytes } from "../../../../lib/formatBytes";
 import { randomUUID } from "../../../../lib/utils";
 import { Input } from "../../../ui/input";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../../ui/menu";
 import { Textarea } from "../../../ui/textarea";
 import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botCardParts";
-import { CardRuleNote, CardSendRules, useSendRules } from "./CardSendRules";
+import { OutgoingDraftCard } from "./OutgoingDraftCard";
+import { CardRuleNote, useSendRules } from "./CardSendRules";
 import {
   caretOffsetAt,
   confirmDiscardEdit,
@@ -248,59 +249,62 @@ export function EmailDraftCard({
           {shownNotice.text}
         </p>
       ) : null}
-      <CardField label={gt({ context: "email recipients" })`To`}>
-        <span
-          data-mbc-chips=""
-          data-mbc-editable={editable || undefined}
-          onClick={(event) => startFrom("to", event)}
-        >
-          {payload.to.map((address) => (
-            <span key={address} className="mk-chip" dir="ltr">
-              {address}
+      <div className="space-y-2 border-b border-border pb-3">
+        <CardField label={gt({ context: "email recipients" })`To`}>
+          <span
+            data-mbc-chips=""
+            data-mbc-editable={editable || undefined}
+            onClick={(event) => startFrom("to", event)}
+          >
+            {payload.to.map((address) => (
+              <span key={address} className="mk-chip" dir="ltr">
+                {address}
+              </span>
+            ))}
+          </span>
+        </CardField>
+        {payload.cc.length > 0 ? (
+          <CardField label={gt({ context: "email copy recipients" })`Cc`}>
+            <span
+              data-mbc-chips=""
+              data-mbc-editable={editable || undefined}
+              onClick={(event) => startFrom("cc", event)}
+            >
+              {payload.cc.map((address) => (
+                <span key={address} className="mk-chip" dir="ltr">
+                  {address}
+                </span>
+              ))}
             </span>
-          ))}
-        </span>
-      </CardField>
-      {payload.cc.length > 0 ? (
-        <CardField label={gt({ context: "email copy recipients" })`Cc`}>
+          </CardField>
+        ) : null}
+        {supports.bcc && bcc.length > 0 ? (
+          <CardField label={gt({ context: "email blind copy recipients" })`Bcc`}>
+            <span
+              data-mbc-chips=""
+              data-mbc-editable={editable || undefined}
+              onClick={(event) => startFrom("bcc", event)}
+            >
+              {bcc.map((address) => (
+                <span key={address} className="mk-chip" dir="ltr">
+                  {address}
+                </span>
+              ))}
+            </span>
+          </CardField>
+        ) : null}
+        <CardField label={gt({ context: "email subject" })`Subject`}>
           <span
-            data-mbc-chips=""
+            dir="auto"
             data-mbc-editable={editable || undefined}
-            onClick={(event) => startFrom("cc", event)}
+            onClick={(event) => startFrom("subject", event)}
           >
-            {payload.cc.map((address) => (
-              <span key={address} className="mk-chip" dir="ltr">
-                {address}
-              </span>
-            ))}
+            {payload.subject || gt`(no subject)`}
           </span>
         </CardField>
-      ) : null}
-      {supports.bcc && bcc.length > 0 ? (
-        <CardField label={gt({ context: "email blind copy recipients" })`Bcc`}>
-          <span
-            data-mbc-chips=""
-            data-mbc-editable={editable || undefined}
-            onClick={(event) => startFrom("bcc", event)}
-          >
-            {bcc.map((address) => (
-              <span key={address} className="mk-chip" dir="ltr">
-                {address}
-              </span>
-            ))}
-          </span>
-        </CardField>
-      ) : null}
-      <CardField label={gt({ context: "email subject" })`Subject`}>
-        <span
-          dir="auto"
-          data-mbc-editable={editable || undefined}
-          onClick={(event) => startFrom("subject", event)}
-        >
-          {payload.subject || gt`(no subject)`}
-        </span>
-      </CardField>
+      </div>
       <div
+        className="mt-1.5 text-sm leading-relaxed"
         data-mbc-text=""
         dir="auto"
         data-thread-find-text="true"
@@ -334,7 +338,7 @@ export function EmailDraftCard({
     const sendLabel =
       card.state === "failed"
         ? gt({ context: "button that sends a message again" })`Send again`
-        : gt({ context: "verb, button that sends a message" })`Send`;
+        : gt`Approve and send`;
 
     const save = async (then: "keep" | "send") => {
       if (!ready) return;
@@ -482,73 +486,18 @@ export function EmailDraftCard({
     );
   }
 
-  const menu = can("save_draft") || can("discard");
-  const anyAction = menu || can("edit") || can("send") || can("reopen");
   return (
-    <>
+    <OutgoingDraftCard
+      card={card}
+      actions={actions}
+      act={act}
+      busy={busy}
+      sending={sending}
+      rules={rules}
+      onEdit={() => begin({ field: "text", caret: "end" })}
+    >
       {view}
-      {can("send") ? <CardSendRules card={card} rules={rules} disabled={waiting} /> : null}
-      {anyAction ? (
-        <CardFooter
-          leading={
-            menu ? (
-              <Menu>
-                <MenuTrigger
-                  render={
-                    <CardButton data-mbc-icon="" aria-label={gt`More actions`} disabled={waiting} />
-                  }
-                >
-                  <EllipsisIcon aria-hidden />
-                </MenuTrigger>
-                <MenuPopup align="start">
-                  {can("save_draft") ? (
-                    <MenuItem onClick={() => void act({ action: "save_draft" })}>
-                      {gt`Save as draft in the mailbox`}
-                    </MenuItem>
-                  ) : null}
-                  {can("discard") ? (
-                    <MenuItem variant="destructive" onClick={() => void act({ action: "discard" })}>
-                      {gt({ context: "button that drops a draft" })`Discard`}
-                    </MenuItem>
-                  ) : null}
-                </MenuPopup>
-              </Menu>
-            ) : null
-          }
-        >
-          {can("reopen") ? (
-            <CardButton
-              disabled={waiting}
-              busy={busy === "reopen"}
-              onClick={() => void act({ action: "reopen" })}
-            >
-              {gt({ context: "button that opens an expired draft again" })`Reopen`}
-            </CardButton>
-          ) : null}
-          {can("edit") ? (
-            <CardButton
-              data-mbc-edit-start=""
-              disabled={waiting}
-              onClick={() => begin({ field: "text", caret: "end" })}
-            >
-              {gt({ context: "verb, button that edits a draft" })`Edit`}
-            </CardButton>
-          ) : null}
-          {can("send") ? (
-            <CardButton
-              variant="primary"
-              disabled={waiting}
-              busy={busy === "send" || sending}
-              onClick={() => void act({ action: "send", ...rules.flags })}
-            >
-              {card.state === "failed"
-                ? gt({ context: "button that sends a message again" })`Send again`
-                : gt({ context: "verb, button that sends a message" })`Send`}
-            </CardButton>
-          ) : null}
-        </CardFooter>
-      ) : null}
-    </>
+    </OutgoingDraftCard>
   );
 }
 

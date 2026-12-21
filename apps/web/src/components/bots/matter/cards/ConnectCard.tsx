@@ -1,3 +1,5 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
+import { ConnectionCard } from "../rakazo/ConnectionCard";
 import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
@@ -64,10 +66,23 @@ export function ConnectCard({
   return (
     <>
       <div data-mbc-body="">
-        <div data-mbc-text="" dir="auto">
-          {reason}
-        </div>
-        {open ? <p data-mbc-meta="">{metaText}</p> : null}
+        <ConnectionCard
+          title={reason}
+          subtitle={open ? metaText : null}
+          action={
+            open &&
+            (preset && !panel ? (
+              <CardButton
+                variant="primary"
+                busy={!!pending}
+                disabled={busy !== null || !!pending}
+                onClick={() => void connect(preset)}
+              >
+                {gt`Connect ${{ name: preset.name }}`}
+              </CardButton>
+            ) : null)
+          }
+        />
         {open && preset && error ? (
           <p role="alert" data-mbc-meta="">
             {error}
@@ -90,16 +105,6 @@ export function ConnectCard({
             ) : null
           }
         >
-          {preset && !panel ? (
-            <CardButton
-              variant="primary"
-              busy={!!pending}
-              disabled={busy !== null || !!pending}
-              onClick={() => void connect(preset)}
-            >
-              {gt`Connect ${{ name: preset.name }}`}
-            </CardButton>
-          ) : null}
           {!preset || error ? (
             <Link
               data-mbc-button="primary"

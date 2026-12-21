@@ -1,3 +1,9 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
+import { ChatCard, ChatCardHeader } from "../rakazo/ChatCard";
+import { ChatCardStatus } from "../rakazo/ChatCardStatus";
+import { SuccessPop } from "../rakazo/primitives";
+import { AppLogo } from "../rakazo/ConnectionCard";
+import { ChartCard } from "./ChartCard";
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-chip` and `mk-pill` come from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
 import {
   MATTER_BOT_CALENDAR_CONNECT_SERVER,
@@ -91,23 +97,20 @@ function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
         ? gt`Couldn't load this card.`
         : null;
   return (
-    <section
+    <ChatCard
+      role="region"
       data-matter-bot-card=""
       data-kind={cardRef.kind}
       data-load={load}
       aria-label={kindLabel(cardRef.kind, gt)}
       aria-busy={note === null || undefined}
     >
-      <header data-mbc-header="">
-        <span data-mbc-glyph="" aria-hidden>
-          <Glyph />
-        </span>
-        <span data-mbc-heading="">
-          <span data-mbc-title="">{kindLabel(cardRef.kind, gt)}</span>
-        </span>
-      </header>
+      <ChatCardHeader
+        icon={<Glyph className="size-4" aria-hidden />}
+        label={kindLabel(cardRef.kind, gt)}
+      />
       {note ? <p data-mbc-note="">{note}</p> : <div data-mbc-skeleton="" aria-hidden />}
-    </section>
+    </ChatCard>
   );
 }
 
@@ -182,20 +185,21 @@ export function LiveCard({
     return outcome;
   };
   const status = cardStatus(card, gt);
-  const statusPresence = useMatterPresence(status ? [status] : [], () => "status");
+  const success = status?.tone === "success";
+  const statusPresence = useMatterPresence(status && !success ? [status] : [], () => "status");
   // A calendar request reads as the same family as the time and event cards that follow it.
-  const Glyph =
+  const calendar =
     card.kind === "connect" &&
-    card.payload.server.trim().toLowerCase() === MATTER_BOT_CALENDAR_CONNECT_SERVER
-      ? KIND_GLYPH.event
-      : KIND_GLYPH[card.kind];
+    card.payload.server.trim().toLowerCase() === MATTER_BOT_CALENDAR_CONNECT_SERVER;
+  const Glyph = calendar ? KIND_GLYPH.event : KIND_GLYPH[card.kind];
   const title = card.title?.trim() || defaultTitle(card, gt) || kindLabel(card.kind, gt);
   const error = card.state === "failed" ? card.result?.error : undefined;
   // A notice belongs to the revision it was about; a newer one from the bot replaces it.
   const shownNotice = notice && notice.revision >= card.revision ? notice : null;
   const props = { actions, busy, act, botId, environmentId };
   const frame = (
-    <section
+    <ChatCard
+      role="region"
       data-matter-bot-card=""
       data-kind={card.kind}
       data-state={card.state}
@@ -203,9 +207,13 @@ export function LiveCard({
       aria-busy={busy !== null || card.state === "sending" || undefined}
     >
       <header data-mbc-header="">
-        <span data-mbc-glyph="" aria-hidden>
-          <Glyph />
-        </span>
+        {card.kind === "connect" && !calendar ? (
+          <AppLogo name={card.payload.server} />
+        ) : (
+          <span data-mbc-glyph="" aria-hidden>
+            <Glyph />
+          </span>
+        )}
         <span data-mbc-heading="">
           <span data-mbc-title="" dir="auto">
             {title}
@@ -270,7 +278,18 @@ export function LiveCard({
         </p>
       ) : null}
       <CardBody card={card} {...props} />
-    </section>
+      {success &&
+      card.kind !== "confirm" &&
+      card.kind !== "choice" &&
+      !(
+        card.result?.action === "submit" &&
+        (card.kind === "places" || card.kind === "product" || card.kind === "comparison")
+      ) ? (
+        <ChatCardStatus className="mt-1">
+          <SuccessPop label={status.label} />
+        </ChatCardStatus>
+      ) : null}
+    </ChatCard>
   );
   if (
     (card.kind !== "confirm" && card.kind !== "choice") ||
@@ -296,8 +315,14 @@ export function LiveCard({
   return (
     <details key={card.revision} data-mbc-settled="">
       <summary>
-        <Icon aria-hidden />
-        <span dir="auto">{label}</span>
+        {success ? (
+          <SuccessPop label={label} />
+        ) : (
+          <>
+            <Icon aria-hidden />
+            <span dir="auto">{label}</span>
+          </>
+        )}
         <ChevronRightIcon aria-hidden />
       </summary>
       {frame}
@@ -307,8 +332,6 @@ export function LiveCard({
 
 function defaultTitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
   switch (card.kind) {
-    case "email_draft":
-      return card.payload.subject.trim() || null;
     case "link":
       return card.payload.siteName ?? null;
     case "connect": {
@@ -377,6 +400,8 @@ function subtitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
       );
     case "flight":
       return card.payload.passenger ?? null;
+    case "chart":
+    case "plot":
     case "metrics":
       return card.payload.caption ?? null;
     case "quote":
@@ -467,6 +492,9 @@ function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
       return <ContactCard card={card} {...props} />;
     case "time_slots":
       return <TimeSlotsCard card={card} {...props} />;
+    case "chart":
+    case "plot":
+      return <ChartCard card={card} {...props} />;
     case "metrics":
       return <MetricsCard card={card} {...props} />;
     case "comparison":

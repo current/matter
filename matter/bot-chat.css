@@ -607,42 +607,6 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   padding: 2px 0 2px 2px;
 }
 
-.mbc-activity-line {
-  position: relative;
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 20px;
-  align-items: center;
-  gap: 5px;
-  padding: 1px 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--mla-ink-3, var(--mk-muted, var(--mbc-ink-2)));
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.35;
-  text-align: start;
-  cursor: pointer;
-  transition: color 120ms ease;
-}
-
-[data-matter-bot-presentation]
-  [data-timeline-row-kind="turn-fold"]
-  .mbc-activity-line:is(:hover, :focus-visible) {
-  color: var(--foreground);
-}
-
-.mbc-activity-line[aria-busy="true"] {
-  opacity: 0.7;
-}
-
-.mbc-activity-line:focus-visible {
-  outline: 2px solid var(--mbc-user-bubble, var(--ring));
-  outline-offset: 2px;
-}
-
 .mbc-activity-glyph {
   width: 12px;
   height: 12px;
@@ -726,38 +690,6 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   outline-offset: 1px;
 }
 
-.mbc-activity-chevron {
-  width: 11px;
-  height: 11px;
-  flex: none;
-  opacity: 0.72;
-  transition:
-    transform 160ms ease,
-    opacity 120ms ease;
-}
-
-.mbc-activity-line:is(:hover, :focus-visible) .mbc-activity-chevron {
-  opacity: 1;
-}
-
-[data-matter-bot-presentation]
-  [data-timeline-row-kind="turn-fold"]
-  .mbc-activity
-  button.mbc-activity-line[aria-expanded]
-  svg {
-  animation: none;
-}
-
-.mbc-activity-line[aria-expanded="true"] .mbc-activity-chevron {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mbc-activity-chevron {
-    transition: none;
-  }
-}
-
 /* ---------- live status ---------- */
 
 .mbc-typing {
@@ -795,35 +727,11 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
     animation: mbc-face-in 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  .mbc-typing-text > span {
+  .mbc-typing-text > span:not(.flex) {
     animation: mbc-phrase-in 180ms ease-out;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .mbc-typing-text[data-live]:not([data-animation-idle]) {
-    --dim: var(--mbc-divider-ink);
-    background: linear-gradient(
-        90deg,
-        var(--dim) 0%,
-        var(--dim) 25%,
-        var(--mbc-ink) 60%,
-        var(--dim) 75%,
-        var(--dim) 100%
-      )
-      100% 0 / 200% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: mbc-glint 2.2s steps(60, end) infinite;
-    animation-play-state: var(--visible-animation-state, paused);
-  }
-}
-
-@keyframes mbc-glint {
-  to {
-    background-position: -100% 0;
-  }
-}
 @keyframes mbc-face-in {
   from {
     transform: scale(0.6);
@@ -860,7 +768,7 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   max-width: calc(100% - 30px);
 }
 
-.mbc-typing-text > span {
+.mbc-typing-text > span:not(.flex) {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -914,4 +822,57 @@ html[data-matter-native]
   [data-matter-bot-more] [data-matter-bot-more-chip] {
     display: none;
   }
+}
+
+/* Bot links and tables adapted from Rakazo chat-ui (Apache-2.0, see matter/NOTICE). */
+[data-matter-bot-presentation] .chat-markdown a[href^="http"]:not([data-markdown-image-link]) {
+  border-radius: 6px;
+  padding: 1px 4px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  box-decoration-break: clone;
+}
+[data-matter-bot-presentation] .chat-markdown a[href^="http"]:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-matter-bot-presentation]
+  .chat-markdown
+  a[href^="http"]
+  .whitespace-nowrap
+  > span[aria-hidden] {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-inline: 0 4px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--card);
+  padding: 2px;
+  vertical-align: calc((1cap - 18px) / 2);
+}
+[data-matter-bot-presentation]
+  .chat-markdown
+  a[href^="http"]
+  .whitespace-nowrap
+  > span[aria-hidden]
+  > :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: contain;
+}
+[data-matter-bot-presentation] .chat-markdown-table-container :is(th, td) {
+  border-inline: none;
+  padding: 7px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+[data-matter-bot-presentation] .chat-markdown-table-container th {
+  background: var(--muted);
+  font-weight: 500;
 }

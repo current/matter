@@ -1,6 +1,7 @@
 import type { MatterBotWeatherCondition } from "@t3tools/contracts";
 import {
   forecastTemperature,
+  weatherDisplay,
   weatherGlyph,
   type WeatherGlyph,
 } from "@t3tools/client-runtime/matter/bot-cards";
@@ -22,6 +23,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { useState } from "react";
+import { Button } from "../../../ui/button";
 import type { BotCardViewProps } from "./botCardParts";
 
 type Gt = ReturnType<typeof useGT>;
@@ -77,7 +80,10 @@ const degrees = (value: number) => `${Math.round(value)}°`;
 /** Now, today's range and a short forecast row. Display only. */
 export function WeatherCard({ card }: BotCardViewProps<"weather">) {
   const gt = useGT();
-  const { now, high, low, forecast, unit } = card.payload;
+  const [unit, setUnit] = useState(card.payload.unit);
+  const { now, high, low, hourly, daily } = weatherDisplay(card.payload, unit);
+  const humidity = now?.humidity;
+  const wind = now?.wind;
   const NowGlyph = now ? GLYPHS[weatherGlyph(now.condition, now.isDay)] : null;
   const unitLabel = unit === "c" ? "C" : "F";
   return (
@@ -126,31 +132,61 @@ export function WeatherCard({ card }: BotCardViewProps<"weather">) {
           </span>
         </div>
       ) : null}
-      {forecast && forecast.length > 0 ? (
-        <ul data-mbc-forecast="" aria-label={gt`Forecast`}>
-          {forecast.map((entry, index) => {
-            const Glyph = GLYPHS[weatherGlyph(entry.condition)];
-            return (
-              // oxlint-disable-next-line react/no-array-index-key -- forecast entries have no id; a revision replaces the row
-              <li key={index} data-mbc-forecast-item="">
-                <span data-mbc-forecast-label="" dir="auto">
-                  {entry.label}
-                </span>
-                <span data-mbc-weather-glyph="" data-condition={entry.condition}>
-                  <Glyph aria-hidden />
-                  <span className="sr-only">{conditionLabel(entry.condition, gt)}</span>
-                </span>
-                <span data-mbc-forecast-temp="">
-                  {forecastTemperature(entry, now ? undefined : unit)}
-                </span>
-                {entry.precipChance ? (
-                  <span data-mbc-forecast-precip="">{Math.round(entry.precipChance)}%</span>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        {humidity !== undefined ? (
+          <span>
+            {gt`Humidity`} {humidity}%
+          </span>
+        ) : null}
+        {wind ? (
+          <span>
+            {gt`Wind`} {wind}
+          </span>
+        ) : null}
+        <div className="ms-auto flex gap-1">
+          {(["f", "c"] as const).map((u) => (
+            <Button
+              type="button"
+              key={u}
+              size="sm"
+              variant={u === unit ? "secondary" : "ghost"}
+              aria-pressed={unit === u}
+              onClick={() => setUnit(u)}
+            >{`°${u.toUpperCase()}`}</Button>
+          ))}
+        </div>
+      </div>
+      {[hourly, daily].map((forecast) =>
+        forecast.length > 0 ? (
+          <ul
+            key={forecast === hourly ? "hourly" : "daily"}
+            data-mbc-forecast=""
+            aria-label={gt`Forecast`}
+          >
+            {forecast.map((entry, index) => {
+              const Glyph = GLYPHS[weatherGlyph(entry.condition)];
+              return (
+                // oxlint-disable-next-line react/no-array-index-key -- forecast entries have no id; a revision replaces the row
+                <li key={index} data-mbc-forecast-item="">
+                  <span data-mbc-forecast-label="" dir="auto">
+                    {entry.label}
+                  </span>
+                  <span data-mbc-weather-glyph="" data-condition={entry.condition}>
+                    <Glyph aria-hidden />
+                    <span className="sr-only">{conditionLabel(entry.condition, gt)}</span>
+                  </span>
+                  <span data-mbc-forecast-temp="">
+                    {forecastTemperature(entry, now ? undefined : unit)}
+                  </span>
+                  {entry.precipChance !== undefined ? (
+                    <span data-mbc-forecast-precip="">{Math.round(entry.precipChance)}%</span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null,
+      )}
     </div>
   );
 }

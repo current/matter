@@ -1,3 +1,6 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
+import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
+import { productIllustration } from "./productArt";
 /* oxlint-disable react/no-array-index-key -- Card payload rows carry no ids; a new revision replaces the whole list. */
 import {
   formatPrice,
@@ -158,39 +161,74 @@ export function ProductCard({
           snapToInterval={TILE + 10}
           snapToAlignment="start"
         >
-          {items.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={[
-                item.name,
-                item.price !== undefined ? formatPrice(item.price, item.currency) : null,
-                item.store,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              onPress={() => openItem(item.id)}
-              style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <RemoteImage
-                url={item.imageUrl}
-                width={TILE}
-                height={TILE}
-                radius={14}
-                fallback="bag"
-                contentFit="cover"
-              />
-              <MText variant="subheadline" numberOfLines={2}>
-                {item.name}
-              </MText>
-              <PriceLine item={item} />
-              {item.store ? (
-                <MText variant="caption1" color="secondaryInk" numberOfLines={1}>
-                  {item.store}
+          {items.map((item, index) => (
+            <View key={item.id} style={styles.tile}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={[
+                  item.name,
+                  item.price !== undefined ? formatPrice(item.price, item.currency) : null,
+                  item.store,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                onPress={() => openItem(item.id)}
+                style={({ pressed }) => [{ gap: 8, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <RemoteImage
+                  url={item.imageUrl ?? item.images?.[0]}
+                  illustration={productIllustration(item.isHotel, index)}
+                  width={TILE}
+                  height={item.isHotel ? 132 : TILE}
+                  radius={16}
+                  fallback="bag"
+                  contentFit={item.isHotel ? "cover" : "contain"}
+                />
+                {item.inStock !== undefined ? (
+                  <StatusPill
+                    label={item.inStock ? gt`In stock` : gt`Out of stock`}
+                    tone={item.inStock ? "success" : "neutral"}
+                  />
+                ) : null}
+                <MText variant="headline" numberOfLines={2}>
+                  {item.name}
                 </MText>
+                <PriceLine item={item} />
+                {item.rating !== undefined ? (
+                  <RatingLine value={item.rating} count={item.reviewCount} />
+                ) : null}
+                {item.store && !item.url ? (
+                  <MText variant="caption1" color="secondaryInk" numberOfLines={1}>
+                    {item.store}
+                  </MText>
+                ) : null}
+              </Pressable>
+              {item.url ? (
+                <Pressable
+                  accessibilityRole="link"
+                  style={[styles.inline, { minHeight: 44 }]}
+                  onPress={() => void openCardUrl(item.url!)}
+                >
+                  <RemoteImage
+                    url={faviconUrlForOrigin(item.url) ?? undefined}
+                    width={20}
+                    height={20}
+                    radius={5}
+                    fallback="globe"
+                  />
+                  <MText
+                    variant="footnote"
+                    color="secondaryInk"
+                    numberOfLines={1}
+                    style={styles.flex}
+                  >
+                    {item.store ?? hostOf(item.url)}
+                  </MText>
+                  <MSymbol name="arrow.up.right" size={14} color="secondaryInk" />
+                </Pressable>
               ) : null}
               {pickButton(item)}
-            </Pressable>
+            </View>
           ))}
         </ScrollView>
         <NoneOfThese actions={actions} busy={busy} act={act} />
@@ -220,7 +258,8 @@ export function ProductCard({
                 ]}
               >
                 <RemoteImage
-                  url={item.imageUrl}
+                  url={item.imageUrl ?? item.images?.[0]}
+                  illustration={productIllustration(item.isHotel, index)}
                   width={THUMB}
                   height={THUMB}
                   radius={10}
@@ -275,7 +314,7 @@ export function ProductCard({
   );
 }
 
-const TILE = 150;
+const TILE = 208;
 const THUMB = 64;
 
 // ── Places ─────────────────────────────────────────────────────────────────────────────────────
@@ -450,31 +489,28 @@ export function PlacesCard({
     <>
       <View style={styles.places}>
         {card.payload.items.map((place) => (
-          <View
-            key={place.id}
-            style={[large ? styles.itemRowStacked : styles.itemRow, styles.place]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={[place.name, placeFacts(place, gt), place.address]
-                .filter(Boolean)
-                .join(", ")}
-              onPress={() => {
-                tapHaptic();
-                root.navigate("BotCardItem", {
-                  environmentId,
-                  botId: card.botId,
-                  cardId: card.id,
-                  itemId: place.id,
-                  canPick: actions.includes("submit"),
-                });
-              }}
-              style={({ pressed }) => [
-                large ? styles.itemPressStacked : styles.itemPress,
-                { opacity: pressed ? 0.6 : 1 },
-              ]}
-            >
-              {place.imageUrl ? (
+          <View key={place.id} style={{ gap: 8 }}>
+            <View style={[large ? styles.itemRowStacked : styles.itemRow, styles.place]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={[place.name, placeFacts(place, gt), place.address]
+                  .filter(Boolean)
+                  .join(", ")}
+                onPress={() => {
+                  tapHaptic();
+                  root.navigate("BotCardItem", {
+                    environmentId,
+                    botId: card.botId,
+                    cardId: card.id,
+                    itemId: place.id,
+                    canPick: actions.includes("submit"),
+                  });
+                }}
+                style={({ pressed }) => [
+                  large ? styles.itemPressStacked : styles.itemPress,
+                  { opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
                 <RemoteImage
                   url={place.imageUrl}
                   width={76}
@@ -482,27 +518,53 @@ export function PlacesCard({
                   radius={12}
                   fallback="mappin.and.ellipse"
                 />
-              ) : null}
-              <View style={styles.flex}>
-                <MText
-                  variant="subheadline"
-                  weight="500"
-                  style={styles.placeTitle}
-                  numberOfLines={large ? 4 : 2}
-                >
-                  {place.name}
-                </MText>
-                {place.rating !== undefined ? (
-                  <RatingLine value={place.rating} count={place.reviewCount} />
-                ) : null}
-                <MetaText variant="footnote">{placeFacts(place, gt)}</MetaText>
-              </View>
-            </Pressable>
-            {large ? (
-              <View style={styles.placeAction}>{placeAccessory(place, false)}</View>
-            ) : (
-              placeAccessory(place, true)
-            )}
+                <View style={styles.flex}>
+                  <MText
+                    variant="subheadline"
+                    weight="500"
+                    style={styles.placeTitle}
+                    numberOfLines={large ? 4 : 2}
+                  >
+                    {place.name}
+                  </MText>
+                  {place.rating !== undefined ? (
+                    <RatingLine value={place.rating} count={place.reviewCount} />
+                  ) : null}
+                  <MetaText variant="footnote">{placeFacts(place, gt)}</MetaText>
+                </View>
+              </Pressable>
+              {large ? (
+                <View style={styles.placeAction}>{placeAccessory(place, false)}</View>
+              ) : (
+                placeAccessory(place, true)
+              )}
+            </View>
+            {place.address ? (
+              <MText variant="subheadline" selectable>
+                {place.address}
+              </MText>
+            ) : null}
+            {place.hours?.map((row) => (
+              <MText key={row.days + row.hours} variant="footnote" color="secondaryInk">
+                {row.days} · {row.hours}
+              </MText>
+            ))}
+            <CardActions
+              actions={[
+                {
+                  key: "directions",
+                  title: gt`Directions`,
+                  symbol: "car.fill",
+                  onPress: () => void openCardUrl(placeDirectionsUrl(place)),
+                },
+                place.website && {
+                  key: "website",
+                  title: gt({ context: "a web site" })`Website`,
+                  symbol: "safari",
+                  onPress: () => void openCardUrl(place.website!),
+                },
+              ]}
+            />
           </View>
         ))}
       </View>
@@ -1106,7 +1168,7 @@ const styles = StyleSheet.create({
   placeTitle: { fontSize: 14 },
   placeAction: { alignItems: "flex-start" },
   carousel: { paddingHorizontal: 16, gap: 10 },
-  tile: { width: TILE, gap: 4 },
+  tile: { width: TILE, gap: 8 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
   itemPress: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
   // At accessibility sizes the row's Pick or Picked goes under its text, as the text needs the width.

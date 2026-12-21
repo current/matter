@@ -1,14 +1,8 @@
 import { useGT } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { OptionRow, OptionLetter } from "../rakazo/OptionRow";
 import { useState, type KeyboardEvent } from "react";
 
-import {
-  CardButton,
-  CardFooter,
-  OptionKey,
-  optionIndexForKey,
-  type BotCardViewProps,
-} from "./botCardParts";
+import { CardButton, CardFooter, optionIndexForKey, type BotCardViewProps } from "./botCardParts";
 
 /** Lettered options in the Questions card's look; a letter key picks one while the card has focus. */
 export function ChoiceCard({ card, actions, busy, act }: BotCardViewProps<"choice">) {
@@ -62,7 +56,7 @@ export function ChoiceCard({ card, actions, busy, act }: BotCardViewProps<"choic
         </p>
         {payload.multi && open ? <p data-mbc-meta="">{gt`Select all that apply`}</p> : null}
         <div
-          data-matter-qp-options=""
+          className="space-y-0.5"
           role="group"
           aria-label={payload.question}
           data-multi-select={payload.multi ? "" : undefined}
@@ -70,17 +64,15 @@ export function ChoiceCard({ card, actions, busy, act }: BotCardViewProps<"choic
           {payload.options.map((option, index) => {
             const selected = shown.includes(option.id);
             return (
-              <button
+              <OptionRow
                 key={option.id}
-                type="button"
-                data-matter-qp-option=""
-                data-selected={selected ? "" : undefined}
-                aria-pressed={selected}
+                letter={String.fromCharCode(65 + index)}
+                selected={selected}
+                dimmed={!!answered && !selected}
                 disabled={disabled}
                 onClick={() => pick(option.id)}
               >
-                <OptionKey index={index} />
-                <span data-matter-qp-option-text="">
+                <span className="flex flex-col gap-0.5">
                   <span dir="auto">
                     {option.label}
                     {option.id === payload.recommendedId ? (
@@ -88,25 +80,21 @@ export function ChoiceCard({ card, actions, busy, act }: BotCardViewProps<"choic
                     ) : null}
                   </span>
                   {option.detail ? (
-                    <span data-matter-qp-option-description="">{option.detail}</span>
+                    <span className="text-sm text-muted-foreground">{option.detail}</span>
                   ) : null}
                 </span>
-                {payload.multi && selected ? (
-                  <CheckIcon data-matter-qp-check="" aria-hidden />
-                ) : null}
-              </button>
+              </OptionRow>
             );
           })}
           {payload.allowOther && (open || shownOther) ? (
-            <label
-              data-matter-qp-option=""
-              data-matter-qp-custom=""
-              data-selected={shownOther.trim() ? "" : undefined}
-              data-disabled={disabled ? "" : undefined}
-            >
-              <OptionKey index={payload.options.length} />
+            <label className="flex items-center gap-3 rounded-lg py-2 focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset">
+              <OptionLetter
+                letter={String.fromCharCode(65 + payload.options.length)}
+                selected={!!shownOther.trim()}
+              />
               <input
                 type="text"
+                className="min-w-0 flex-1 text-base outline-none"
                 value={shownOther}
                 disabled={disabled}
                 placeholder={gt`Something else…`}

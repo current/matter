@@ -1,3 +1,4 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import {
   botFormInitialValues,
@@ -153,7 +154,7 @@ const submit = (gt: Gt) =>
 
 export function ChoiceCard({ card, actions, busy, act }: BotCardViewProps<"choice">) {
   const gt = useGT();
-  const inset = useLetterInset();
+
   const { payload } = card;
   const answered = card.result?.action === "submit" ? card.result : null;
   const [picked, setPicked] = useState<readonly string[]>([]);
@@ -174,12 +175,11 @@ export function ChoiceCard({ card, actions, busy, act }: BotCardViewProps<"choic
   };
   return (
     <>
-      <MText variant="body">{payload.question}</MText>
+      <MText variant="headline">{payload.question}</MText>
       {payload.multi && open ? <CardMeta>{gt`Select all that apply.`}</CardMeta> : null}
       <View accessibilityRole={payload.multi ? undefined : "radiogroup"}>
         {payload.options.map((option, index) => (
           <View key={option.id}>
-            {index > 0 ? <CardSeparator inset={inset} /> : null}
             <OptionRow
               index={index}
               label={option.label}
@@ -194,7 +194,6 @@ export function ChoiceCard({ card, actions, busy, act }: BotCardViewProps<"choic
         ))}
         {payload.allowOther && (open || shownOther) ? (
           <>
-            <CardSeparator inset={inset} />
             <OtherRow
               index={payload.options.length}
               value={shownOther}

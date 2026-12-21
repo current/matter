@@ -1,6 +1,6 @@
 import type { MatterBotPlace } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { MapPinIcon, CheckIcon } from "lucide-react";
 import { useState } from "react";
 
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
@@ -60,9 +60,12 @@ export function PlacesCard({ card, actions, busy, act }: BotCardViewProps<"place
                 data-mbc-row=""
                 data-selected={picked === place.id ? "" : undefined}
               >
-                {place.imageUrl ? (
-                  <RemoteImage src={place.imageUrl} ratio="1" label={place.name} />
-                ) : null}
+                <RemoteImage
+                  src={place.imageUrl}
+                  ratio="1"
+                  label={place.name}
+                  fallback={<MapPinIcon aria-hidden />}
+                />
                 <span data-mbc-row-text="">
                   <button
                     type="button"
@@ -90,6 +93,31 @@ export function PlacesCard({ card, actions, busy, act }: BotCardViewProps<"place
                       <OpenState place={place} />
                     </span>
                   ) : null}
+                  {place.address ? (
+                    <span dir="auto" className="text-sm wrap-anywhere">
+                      {place.address}
+                    </span>
+                  ) : null}
+                  {place.hours?.map((row) => (
+                    <span
+                      key={row.days + row.hours}
+                      className="text-sm text-muted-foreground"
+                      dir="auto"
+                    >
+                      {row.days} · {row.hours}
+                    </span>
+                  ))}
+                  <span data-mbc-row-actions="" className="mt-1 flex flex-wrap gap-2">
+                    <PlaceActions place={place} primary={false} />
+                    {place.website ? (
+                      <a
+                        href={place.website}
+                        data-mbc-button="secondary"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >{gt({ context: "a web site" })`Website`}</a>
+                    ) : null}
+                  </span>
                 </span>
                 {canPick || picked === place.id ? (
                   <span data-mbc-row-end="">

@@ -3,7 +3,7 @@ import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar"
 import { useGT } from "gt-react";
 import { use } from "react";
 
-import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
+import { LoadingState } from "../rakazo/primitives";
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
 import { TimelineRowActivityCtx, type TimelineRow } from "../../../chat/timelineRowContext";
 import { MatterBotAvatar } from "../MatterBotAvatar";
@@ -48,7 +48,7 @@ function botPhaseFallback(phase: MatterAiStatusPhase, host: string | null, gt: G
 
 /**
  * The live run in a 1:1 bot chat: expressive 28px bot avatar beside the specific live step
- * ("Searching X for prompts", "Checking Gmail", "Thinking") with a horizontal shimmer and no timer.
+ * ("Searching X for prompts", "Checking Gmail", "Thinking") and elapsed time.
  */
 export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
   const gt = useGT();
@@ -82,13 +82,15 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
       </span>
       <div className="mbc-typing-body">
         {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
-        <span
-          className="mbc-typing-text"
-          role="status"
-          ref={needsYou ? undefined : observeVisibleAnimation}
-          data-live={!needsYou || undefined}
-        >
-          <span key={statusText}>{statusText}</span>
+        <span className="mbc-typing-text" role="status">
+          {needsYou ? (
+            <span>{statusText}</span>
+          ) : (
+            <LoadingState
+              label={statusText}
+              startedAt={row.createdAt ? Date.parse(row.createdAt) : undefined}
+            />
+          )}
         </span>
         {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
         {computer && !needsYou ? <div className="basis-full pt-1.5">{computer}</div> : null}

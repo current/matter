@@ -1,3 +1,6 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
+import Animated, { ZoomIn } from "react-native-reanimated";
+import { ChartCard } from "./ChartCard";
 import {
   matterBotCardStatus,
   type BotCardAction,
@@ -162,7 +165,9 @@ function LiveCard({
         caption={subtitle(card, gt)}
         trailing={
           // A pick of a product, place or column is marked on the item itself.
-          status && !(status.key === "picked" && ITEM_PICKED.has(card.kind)) ? (
+          status &&
+          status.tone !== "success" &&
+          !(status.key === "picked" && ITEM_PICKED.has(card.kind)) ? (
             <StatusPill label={statusLabel(status.key, gt)} tone={status.tone} />
           ) : null
         }
@@ -178,6 +183,19 @@ function LiveCard({
       ) : null}
       {shownNotice ? <CardNotice tone={shownNotice.tone}>{shownNotice.text}</CardNotice> : null}
       <CardBody card={card} {...props} />
+      {status?.tone === "success" &&
+      card.kind !== "confirm" &&
+      card.kind !== "choice" &&
+      !ITEM_PICKED.has(card.kind) ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <SuccessPop />
+          <MText variant="subheadline" weight="500">
+            {card.kind === "connect" && status.key === "confirmed"
+              ? gt`Connected`
+              : statusLabel(status.key, gt)}
+          </MText>
+        </View>
+      ) : null}
     </CardSurface>
   );
   if (
@@ -193,6 +211,15 @@ function LiveCard({
     >
       {frame}
     </SettledReceipt>
+  );
+}
+
+const popIn = ZoomIn.duration(300);
+function SuccessPop() {
+  return (
+    <Animated.View entering={popIn}>
+      <MSymbol name="checkmark.circle.fill" size={22} tintColor={MatterColors.green} />
+    </Animated.View>
   );
 }
 
@@ -232,12 +259,16 @@ function SettledReceipt({
         onPress={() => setExpanded(!expanded)}
         style={({ pressed }) => [styles.receipt, { opacity: pressed ? 0.55 : 1 }]}
       >
-        <MSymbol
-          name={expired ? "clock" : denied ? "xmark" : "checkmark"}
-          size={14}
-          weight="semibold"
-          color="secondaryInk"
-        />
+        {!expired && !denied ? (
+          <SuccessPop />
+        ) : (
+          <MSymbol
+            name={expired ? "clock" : "xmark"}
+            size={14}
+            weight="semibold"
+            color="secondaryInk"
+          />
+        )}
         <MText
           variant="subheadline"
           weight="500"
@@ -256,8 +287,6 @@ function SettledReceipt({
 
 function defaultTitle(card: Card, gt: Gt): string | null {
   switch (card.kind) {
-    case "email_draft":
-      return card.payload.subject.trim() || null;
     case "link":
       return card.payload.title ?? card.payload.siteName ?? null;
     case "connect":
@@ -341,6 +370,8 @@ function subtitle(card: Card, gt: Gt): string | null {
       );
     case "flight":
       return card.payload.passenger ?? null;
+    case "chart":
+    case "plot":
     case "metrics":
       return card.payload.caption ? keepPhrases(card.payload.caption) : null;
     case "quote":
@@ -422,6 +453,9 @@ function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
       return <ContactCard card={card} {...props} />;
     case "time_slots":
       return <TimeSlotsCard card={card} {...props} />;
+    case "chart":
+    case "plot":
+      return <ChartCard card={card} {...props} />;
     case "metrics":
       return <MetricsCard card={card} {...props} />;
     case "comparison":
@@ -443,10 +477,11 @@ function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 24,
+    borderRadius: 16,
     borderWidth: 0.5,
     borderColor: MatterColors.separator,
-    paddingVertical: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     boxShadow: "0px 3px 10px rgba(0, 0, 0, 0.05)",
   },
   receipt: {

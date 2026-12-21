@@ -1,3 +1,4 @@
+import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useGT } from "gt-react";
 import { ExternalLinkIcon, LinkIcon } from "lucide-react";
 
@@ -7,7 +8,8 @@ import { hostOf, RemoteImage } from "./botResultParts";
 /** A page the bot points to, as a preview of what it read there; opens in the browser. */
 export function LinkCard({ card }: BotCardViewProps<"link">) {
   const gt = useGT();
-  const { url, description, title, imageUrl, faviconUrl } = card.payload;
+  const { url, description, title, imageUrl } = card.payload;
+  const faviconUrl = card.payload.faviconUrl ?? faviconUrlForOrigin(url);
   const host = hostOf(url);
   const rich = Boolean(title || imageUrl);
   return (

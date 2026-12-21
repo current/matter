@@ -35,6 +35,8 @@ export const MatterBotCardKind = Schema.Literals([
   "time_slots",
   "chart",
   "metrics",
+  "chart",
+  "plot",
   "comparison",
   "places",
   "quote",
@@ -418,6 +420,9 @@ export const MatterBotWeatherPayload = Schema.Struct({
       /** The bot's words for it ("Light rain"); clients name the condition otherwise. */
       summary: Schema.optionalKey(text(120)),
       feelsLike: Schema.optionalKey(finite),
+      humidity: Schema.optionalKey(Percent),
+      /** Wind speed with units and optional direction, e.g. NW 15 mph. */
+      wind: Schema.optionalKey(label(80)),
       /** False at night: clear skies draw a moon. */
       isDay: Schema.optionalKey(Schema.Boolean),
     }),
@@ -512,6 +517,8 @@ export type MatterBotProductOffer = typeof MatterBotProductOffer.Type;
 export const MatterBotProduct = Schema.Struct({
   id: OptionId,
   name: label(300),
+  isHotel: Schema.optionalKey(Schema.Boolean),
+  inStock: Schema.optionalKey(Schema.Boolean),
   url: Schema.optionalKey(HttpUrl),
   imageUrl: Schema.optionalKey(HttpsUrl),
   store: Schema.optionalKey(text(120)),
@@ -657,6 +664,31 @@ export const MatterBotTimeSlotsPayload = Schema.Struct({
   location: Schema.optionalKey(text(500)),
 });
 export type MatterBotTimeSlotsPayload = typeof MatterBotTimeSlotsPayload.Type;
+
+export const MatterBotChartPayload = Schema.Struct({
+  type: Schema.Literals(["bar", "line", "area", "scatter", "pie", "donut"]),
+  labels: Schema.Array(label(100)).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+  series: Schema.Array(
+    Schema.Struct({
+      name: label(100),
+      values: Schema.Array(finite).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+    }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+  caption: Schema.optionalKey(text(500)),
+}).check(
+  Schema.makeFilter(({ labels, series, type }) => {
+    if (series.some((s) => s.values.length !== labels.length))
+      return "Each series needs one value per label.";
+    if (type !== "pie" && type !== "donut") return true;
+    return (
+      (series.length === 1 &&
+        series[0]!.values.every((value) => value >= 0) &&
+        series[0]!.values.some((value) => value > 0)) ||
+      "A pie needs one nonnegative series with a positive total."
+    );
+  }),
+);
+export type MatterBotChartPayload = typeof MatterBotChartPayload.Type;
 
 export const MatterBotMetric = Schema.Struct({
   label: label(80),
@@ -1032,6 +1064,8 @@ export const MatterBotCard = Schema.Union([
   card("time_slots", MatterBotTimeSlotsPayload),
   card("chart", MatterBotChartPayload),
   card("metrics", MatterBotMetricsPayload),
+  card("chart", MatterBotChartPayload),
+  card("plot", MatterBotChartPayload),
   card("comparison", MatterBotComparisonPayload),
   card("places", MatterBotPlacesPayload),
   card("quote", MatterBotQuotePayload),
@@ -1067,6 +1101,8 @@ export const MatterBotCardContent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("time_slots"), payload: MatterBotTimeSlotsPayload }),
   Schema.Struct({ kind: Schema.Literal("chart"), payload: MatterBotChartPayload }),
   Schema.Struct({ kind: Schema.Literal("metrics"), payload: MatterBotMetricsPayload }),
+  Schema.Struct({ kind: Schema.Literal("chart"), payload: MatterBotChartPayload }),
+  Schema.Struct({ kind: Schema.Literal("plot"), payload: MatterBotChartPayload }),
   Schema.Struct({ kind: Schema.Literal("comparison"), payload: MatterBotComparisonPayload }),
   Schema.Struct({ kind: Schema.Literal("places"), payload: MatterBotPlacesPayload }),
   Schema.Struct({ kind: Schema.Literal("quote"), payload: MatterBotQuotePayload }),

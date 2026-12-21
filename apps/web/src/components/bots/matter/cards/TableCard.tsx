@@ -2,6 +2,7 @@ import type { MatterBotTableColumn } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
+import { CopyButton } from "./botResultParts";
 import type { BotCardViewProps } from "./botCardParts";
 
 const COLLAPSED_ROWS = 8;
@@ -24,11 +25,26 @@ export function TableCard({ card }: BotCardViewProps<"table">) {
   const shown = all ? rows : rows.slice(0, COLLAPSED_ROWS);
   return (
     <div data-mbc-body="">
-      {caption ? (
-        <p data-mbc-meta="" dir="auto">
-          {caption}
-        </p>
-      ) : null}
+      <div className="flex items-center justify-between gap-2">
+        {caption ? (
+          <p data-mbc-meta="" dir="auto">
+            {caption}
+          </p>
+        ) : (
+          <span />
+        )}
+        <CopyButton
+          label={gt`Copy table`}
+          value={[
+            columns.map((col) => col.label),
+            ...rows.map((row) => columns.map((col) => row[col.key] ?? "")),
+          ]
+            .map((cells) =>
+              cells.map((value) => String(value).replace(/[\r\n\t]+/g, " ")).join("\t"),
+            )
+            .join("\n")}
+        />
+      </div>
       <div data-mbc-table-scroll="">
         <table data-mbc-table="">
           <thead>

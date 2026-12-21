@@ -1,10 +1,13 @@
+// Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 import type { MatterBotProduct } from "@t3tools/contracts";
 import { formatPrice } from "@t3tools/client-runtime/matter/bot-cards";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ShoppingBagIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useLayoutEffect, useState, type RefObject, type ReactNode } from "react";
 
+import { cn } from "../../../../lib/utils";
+import { productIllustration } from "../rakazo/productArt";
 import { observeResize } from "../../../../lib/observeResize";
 import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botCardParts";
 import {
@@ -69,34 +72,139 @@ function PickedMark() {
   );
 }
 
-/** The carousel's edges, so its arrows show only where there is more to scroll to. */
-function useScrollEdges() {
-  const [edges, setEdges] = useState({ start: true, end: true });
-  const measure = (el: HTMLElement) => {
-    const offset = Math.abs(el.scrollLeft);
-    const start = offset <= 1;
-    const end = offset + el.clientWidth >= el.scrollWidth - 1;
-    setEdges((current) =>
-      current.start === start && current.end === end ? current : { start, end },
+type RowEdges = { start: boolean; end: boolean; rtl: boolean };
+
+function ProductsBlockView({ children }: { children: ReactNode }) {
+  const gt = useGT();
+  const row = useRef<HTMLUListElement>(null);
+  const startArrow = useRef<HTMLButtonElement>(null);
+  const endArrow = useRef<HTMLButtonElement>(null);
+  const refocus = useRef<RefObject<HTMLButtonElement | null>>(null);
+  const [edges, setEdges] = useState<RowEdges>({ start: false, end: false, rtl: false });
+  const measure = () => {
+    const element = row.current;
+    if (!element) return;
+    // Right-to-left rows scroll into negative offsets.
+    const offset = Math.abs(element.scrollLeft);
+    const next = {
+      start: offset > 1,
+      end: offset + element.clientWidth < element.scrollWidth - 1,
+      rtl: directionSign(element) === -1,
+    };
+    // An arrow goes away at its end of the row, so its keyboard focus moves to the other one.
+    const focused = element.ownerDocument.activeElement;
+    if (focused === endArrow.current && !next.end) refocus.current = startArrow;
+    if (focused === startArrow.current && !next.start) refocus.current = endArrow;
+    setEdges((edges) =>
+      edges.start === next.start && edges.end === next.end && edges.rtl === next.rtl ? edges : next,
     );
   };
-  const ref = (el: HTMLElement | null) => {
-    if (!el) return;
-    measure(el);
-    return observeResize(el, () => measure(el));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep arrows aligned with the scroll viewport and tile count.
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    return observeResize(element, measure);
+  }, [measure]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Restore keyboard focus after the focused arrow unmounts.
+  useLayoutEffect(() => {
+    refocus.current?.current?.focus();
+    refocus.current = null;
+  });
+  const page = (toEnd: boolean) => {
+    const element = row.current;
+    if (!element) return;
+    const step = element.clientWidth * (toEnd ? 1 : -1) * directionSign(element);
+    element.scrollBy({
+      left: step,
+      behavior: element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)")
+        .matches
+        ? "instant"
+        : "smooth",
+    });
   };
-  return { edges, ref, measure };
+
+  return (
+    <div className="group relative w-full min-w-0">
+      <ul
+        ref={row}
+        aria-label={gt`Products`}
+        onScroll={measure}
+        style={{ maskImage: edgeFade(edges) }}
+        className="flex list-none snap-x snap-mandatory gap-4 overflow-x-auto [scrollbar-width:none]"
+      >
+        {children}
+      </ul>
+      {edges.start && (
+        <ArrowButton
+          ref={startArrow}
+          label={gt`Earlier products`}
+          side="start"
+          onClick={() => page(false)}
+        />
+      )}
+      {edges.end && (
+        <ArrowButton
+          ref={endArrow}
+          label={gt`More products`}
+          side="end"
+          onClick={() => page(true)}
+        />
+      )}
+    </div>
+  );
+}
+function ArrowButton({
+  ref,
+  label,
+  side,
+  onClick,
+}: {
+  ref: RefObject<HTMLButtonElement | null>;
+  label: string;
+  side: "start" | "end";
+  onClick: () => void;
+}) {
+  const Icon = side === "start" ? ChevronLeftIcon : ChevronRightIcon;
+  return (
+    <button
+      type="button"
+      ref={ref}
+
+      aria-label={label}
+      onClick={onClick}
+      // Centred on the photos. Touch screens swipe instead.
+      className={cn(
+        "absolute top-24 z-10 grid size-9 place-items-center rounded-full border border-border bg-background opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 -translate-y-1/2 [@media(hover:none)]:hidden",
+        side === "start" ? "start-2" : "end-2",
+      )}
+    >
+      <Icon className="rtl:rotate-180" aria-hidden="true" />
+    </button>
+  );
 }
 
-const scrollPage = (el: HTMLElement | null, direction: 1 | -1) => {
-  if (!el) return;
-  const rtl = getComputedStyle(el).direction === "rtl" ? -1 : 1;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollBy({
-    left: direction * rtl * el.clientWidth * 0.8,
-    behavior: reduce ? "instant" : "smooth",
-  });
-};
+function directionSign(element: HTMLElement): number {
+  return getComputedStyle(element).direction === "rtl" ? -1 : 1;
+}
+
+/** Fades the side that has more cards, so the row reads as scrollable. */
+// Cards snap flush to the row's start, so only the cut-off end fades.
+function edgeFade({ end, rtl }: RowEdges): string | undefined {
+  if (!end) return undefined;
+  return `linear-gradient(to ${rtl ? "left" : "right"}, black calc(100% - 3rem), transparent)`;
+}
+
+function Illustration({ item, index }: { item: MatterBotProduct; index: number }) {
+  return (
+    <img
+      src={productIllustration(item.isHotel, index)}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className="size-full object-cover"
+    />
+  );
+}
 
 /**
  * Products the bot found, as inset rows or a row of tiles. Each opens in full (pictures, specs,
@@ -110,8 +218,7 @@ export function ProductCard({ card, actions, busy, act }: BotCardViewProps<"prod
   const waiting = busy !== null;
   const [openId, setOpenId] = useState<string | null>(null);
   const opened = items.find((item) => item.id === openId);
-  const carousel = useScrollEdges();
-  const [track, setTrack] = useState<HTMLElement | null>(null);
+
   const pick = (id: string) => {
     setOpenId(null);
     void act({ action: "submit", ids: [id] });
@@ -134,7 +241,11 @@ export function ProductCard({ card, actions, busy, act }: BotCardViewProps<"prod
       type="button"
       data-mbc-row-open=""
       data-mbc-row-title={attr === "title" ? "" : undefined}
-      data-mbc-tile-name={attr === "tile" ? "" : undefined}
+      className={
+        attr === "tile"
+          ? "line-clamp-2 text-start text-base font-semibold wrap-anywhere"
+          : undefined
+      }
       aria-haspopup="dialog"
       dir="auto"
       onClick={() => setOpenId(item.id)}
@@ -147,65 +258,66 @@ export function ProductCard({ card, actions, busy, act }: BotCardViewProps<"prod
     <>
       <div data-mbc-body="">
         {layout === "carousel" || (!layout && items.length > 1) ? (
-          <div data-mbc-carousel-wrap="" data-more={!carousel.edges.end || undefined}>
-            <ul
-              data-mbc-carousel=""
-              aria-label={gt`Products`}
-              ref={(el) => {
-                setTrack(el);
-                return carousel.ref(el);
-              }}
-              onScroll={(event) => carousel.measure(event.currentTarget)}
-            >
-              {items.map((item) => {
-                const action = pickButton(item);
-                return (
-                  <li
-                    key={item.id}
-                    data-mbc-tile=""
-                    data-selected={picked === item.id ? "" : undefined}
-                  >
-                    <RemoteImage
-                      src={item.imageUrl}
-                      ratio="1"
-                      label={item.name}
-                      fit="contain"
-                      fallback={<ShoppingBagIcon aria-hidden />}
-                    />
-                    <span data-mbc-tile-text="">
-                      {openButton(item, "tile")}
-                      <Price item={item} />
-                      <Meta item={item} />
+          <ProductsBlockView key={items.map((item) => item.id).join(":")}>
+            {items.map((item, index) => {
+              const action = pickButton(item);
+              return (
+                <li
+                  key={item.id}
+                  data-mbc-tile=""
+                  className={cn(
+                    "relative flex max-w-[85%] shrink-0 snap-start flex-col overflow-hidden rounded-2xl bg-card outline outline-border -outline-offset-1",
+                    item.isHotel ? "w-68" : "w-56",
+                    picked === item.id && "outline-2 outline-primary",
+                  )}
+                >
+                  <RemoteImage
+                    src={item.imageUrl ?? item.images?.[0]}
+                    ratio={item.isHotel ? "1.7" : "0.875"}
+                    label={item.name}
+                    fit={item.isHotel ? "cover" : "contain"}
+                    fallback={<Illustration item={item} index={index} />}
+                  />
+                  {item.inStock !== undefined ? (
+                    <span className="pointer-events-none absolute start-3 top-3 rounded-full bg-card px-2.5 py-1 text-xs font-medium text-card-foreground shadow-sm">
+                      {item.inStock ? gt`In stock` : gt`Out of stock`}
                     </span>
-                    {action ? <span data-mbc-tile-actions="">{action}</span> : null}
-                  </li>
-                );
-              })}
-            </ul>
-            {carousel.edges.start ? null : (
-              <button
-                type="button"
-                data-mbc-carousel-arrow="start"
-                aria-label={gt`Earlier products`}
-                onClick={() => scrollPage(track, -1)}
-              >
-                <ChevronLeftIcon aria-hidden />
-              </button>
-            )}
-            {carousel.edges.end ? null : (
-              <button
-                type="button"
-                data-mbc-carousel-arrow="end"
-                aria-label={gt`More products`}
-                onClick={() => scrollPage(track, 1)}
-              >
-                <ChevronRightIcon aria-hidden />
-              </button>
-            )}
-          </div>
+                  ) : null}
+                  <div className="flex flex-1 flex-col gap-1 p-4">
+                    {openButton(item, "tile")}
+                    {item.note ? (
+                      <span
+                        className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground"
+                        dir="auto"
+                      >
+                        {item.note}
+                      </span>
+                    ) : null}
+                    <Price item={item} />
+                    <div className="mt-auto pt-2">
+                      <Meta item={item} />
+                    </div>
+                  </div>
+                  {item.url || action ? (
+                    <div
+                      data-mbc-tile-actions=""
+                      className="flex flex-wrap items-center gap-2 px-4 pb-4"
+                    >
+                      {item.url ? (
+                        <CardLinkButton href={item.url}>{gt({
+                          context: "button that opens a seller's page",
+                        })`View`}</CardLinkButton>
+                      ) : null}
+                      {action}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ProductsBlockView>
         ) : (
           <ul data-mbc-rows="" aria-label={gt`Products`}>
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li
                 key={item.id}
                 data-mbc-row=""
@@ -213,10 +325,10 @@ export function ProductCard({ card, actions, busy, act }: BotCardViewProps<"prod
                 data-selected={picked === item.id ? "" : undefined}
               >
                 <RemoteImage
-                  src={item.imageUrl}
+                  src={item.imageUrl ?? item.images?.[0]}
                   ratio="1"
                   label={item.name}
-                  fallback={<ShoppingBagIcon aria-hidden />}
+                  fallback={<Illustration item={item} index={index} />}
                 />
                 <span data-mbc-row-text="">
                   {openButton(item, "title")}
