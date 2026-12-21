@@ -1,4 +1,5 @@
 import { VoiceLeases, VoiceOutbound } from "./voiceTransport.ts";
+import { VoiceWork } from "./voiceWork.ts";
 import {
   MatterVoiceStart,
   MatterVoiceCommand,
@@ -237,6 +238,7 @@ export function makeVoiceRuntimeRoute(
           const reader = yield* client.reader;
           const write = yield* client.writer;
           let session: VoiceRuntimeSession | null = null;
+          let sessionWork: VoiceWork | null = null;
           const earlyAudio: Uint8Array[] = [];
           let earlyBytes = 0;
           let lastRelease = 0;
@@ -298,6 +300,11 @@ export function makeVoiceRuntimeRoute(
               lastActivity = lease.lastActivity;
               lastRelease = lease.key.micSeq;
             }
+            const activeWork = lease ? lease.work : new VoiceWork();
+            sessionWork = activeWork;
+            const localSessionId =
+              lease?.key.sessionId ??
+              (start.origin === "global" ? start.sessionId : `voice-${auth.sessionId}`);
             const projectNames = [
               ...(botPersona?.name ? [botPersona.name] : []),
               ...(start.activeThreadId == null ? (cachedProjectNames ?? []) : []),
@@ -380,6 +387,134 @@ export function makeVoiceRuntimeRoute(
                       activeThreadId: start.activeThreadId ?? null,
                     }),
                   ),
+                ...(assistant.runtime.checkEmail
+                  ? {
+                      checkEmail: (input) => runPromise(assistant.runtime.checkEmail!(input)),
+                    }
+                  : {}),
+                ...(assistant.runtime.checkCalendar
+                  ? {
+                      checkCalendar: (input) => runPromise(assistant.runtime.checkCalendar!(input)),
+                    }
+                  : {}),
+                ...(assistant.runtime.webSearch
+                  ? {
+                      webSearch: (input) => runPromise(assistant.runtime.webSearch!(input)),
+                    }
+                  : {}),
+                runInBackground: async (input) => {
+                  const taskId = await runPromise(random.uuidV4());
+                  const resolvedTarget =
+                    input.target ??
+                    (input.project || input.driver
+                      ? "new_thread"
+                      : start.activeThreadId
+                        ? "current_thread"
+                        : "bot");
+
+                  if (
+                    resolvedTarget === "current_thread" &&
+                    start.activeThreadId &&
+                    assistant.runtime.scopedAction &&
+                    linked &&
+                    environmentId
+                  ) {
+                    const result = await runPromise(
+                      assistant.runtime
+                        .scopedAction(
+                          voice?.expectedBotId ?? null,
+                          activeWork.dependsOn(start.activeThreadId),
+                          botPersona?.name,
+                        )(
+                          {
+                            type: "global-action",
+                            operation: "send_to_thread",
+                            phase: "execute",
+                            target: { kind: "general" },
+                            sessionId: localSessionId,
+                            turnId: input.turnId,
+                            actionId: taskId,
+                            deadlineMs: Math.floor(
+                              performance.timeOrigin + performance.now() + 5000,
+                            ),
+                            destination: {
+                              threadId: start.activeThreadId,
+                              environmentId,
+                              displayName: botPersona?.name || "Selected chat",
+                            },
+                            text: input.task,
+                          },
+                          linked,
+                        )
+                        .pipe(Effect.timeout("6 seconds")),
+                    );
+                    const receipt = result.receipt;
+                    if (result.outcome === "ok" && receipt?.runId) {
+                      const queued = receipt.delivery === "queued";
+                      return {
+                        ok: true,
+                        taskId,
+                        threadId: receipt.threadId,
+                        runId: receipt.runId,
+                        queued,
+                        spoken: queued
+                          ? "Queued that up. I'll let you know as soon as it's done."
+                          : "On it. I'll run that in the background and let you know when it's done.",
+                      };
+                    }
+                    return {
+                      ok: false,
+                      spoken:
+                        result.outcome === "failed"
+                          ? result.summary
+                          : "I couldn't send that to this chat. Check chat.",
+                    };
+                  }
+
+                  if (resolvedTarget === "bot" && assistant.runtime.dispatchBot) {
+                    const botResult = await runPromise(
+                      assistant.runtime.dispatchBot({
+                        task: input.task,
+                        preferredBot: input.preferredBot ?? null,
+                        ...(linked ? { linkedRequests: linked } : {}),
+                      }),
+                    );
+                    if (botResult.ok) {
+                      return {
+                        ok: true,
+                        taskId,
+                        ...(botResult.threadId ? { threadId: botResult.threadId } : {}),
+                        ...(botResult.runId ? { runId: botResult.runId } : {}),
+                        ...(botResult.queued !== undefined ? { queued: botResult.queued } : {}),
+                        spoken: botResult.spoken,
+                      };
+                    }
+                    if (!botResult.fallbackToNewThread) {
+                      return { ok: false, spoken: botResult.spoken };
+                    }
+                  }
+
+                  const launched = await runPromise(
+                    assistant.runtime.launchThread({
+                      task: input.task,
+                      project: input.project ?? null,
+                      requestedDriver: input.driver ?? null,
+                      activeThreadId: start.activeThreadId ?? null,
+                    }),
+                  );
+                  if (!launched.ok) {
+                    return { ok: false, spoken: launched.spoken };
+                  }
+                  return {
+                    ok: true,
+                    taskId,
+                    ...(launched.threadId ? { threadId: launched.threadId } : {}),
+                    ...(launched.runId ? { runId: launched.runId } : {}),
+                    spoken: input.project
+                      ? `On it. I started a background thread in ${input.project} and I'll let you know when it finishes.`
+                      : "On it. I started a background thread and I'll let you know when it finishes.",
+                  };
+                },
                 steer: async (turnId, text, queue) => {
                   const action = assistant.runtime.scopedAction;
                   if (!lease || !linked || !action || !start.activeThreadId) return null;
@@ -432,12 +567,12 @@ export function makeVoiceRuntimeRoute(
                       ? "I passed that along."
                       : "I sent that to the chat.";
                 },
+                work: activeWork,
+                ...(environmentId ? { environmentId } : {}),
                 ...(lease
                   ? {
-                      work: lease.work,
                       initialTurnId: lease.turnId,
                       history: lease.history,
-                      environmentId,
                     }
                   : {}),
                 send: (message) => {
@@ -605,19 +740,22 @@ export function makeVoiceRuntimeRoute(
                 return;
               }
               if (!session && now - lastActivity > 10000) return;
-              if (!lease || !ready) continue;
-              if (now - lastPong >= 15000) return;
-              if (now - heartbeat >= 5000) {
-                heartbeat = now;
-                send({ type: "ping", micSeq: lease.key.micSeq });
+              if (lease && ready) {
+                if (now - lastPong >= 15000) return;
+                if (now - heartbeat >= 5000) {
+                  heartbeat = now;
+                  send({ type: "ping", micSeq: lease.key.micSeq });
+                }
+                if (now - lastActivity >= 570000 && !warned) {
+                  warned = true;
+                  send({ type: "idle-warning", micSeq: lease.key.micSeq });
+                }
               }
-              if (now - lastActivity >= 570000 && !warned) {
-                warned = true;
-                send({ type: "idle-warning", micSeq: lease.key.micSeq });
+              if (sessionWork && session) {
+                void sessionWork
+                  .refresh(performance.timeOrigin + now, read)
+                  .then(() => session?.tick());
               }
-              void lease.work
-                .refresh(performance.timeOrigin + now, read)
-                .then(() => session?.tick());
             }
           });
           yield* Effect.raceFirst(

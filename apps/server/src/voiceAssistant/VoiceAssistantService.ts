@@ -1,6 +1,11 @@
 import { makeThreadAction } from "../matter/voiceRuntime/threadAction.ts";
 import type { VoiceBotPersona } from "../matter/voiceRuntime/VoiceRuntimeSession.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
+import {
+  makeVoiceDirectTools,
+  type VoiceBotDispatchResult,
+  type VoiceDirectToolResult,
+} from "../matter/voiceRuntime/voiceDirectTools.ts";
 import { readOnly } from "@t3tools/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Clock from "effect/Clock";
@@ -311,6 +316,20 @@ export interface VoiceRuntimeWorkspaceHooks {
     readonly runId?: string;
     readonly threadId?: string;
   }>;
+  readonly checkEmail?: (input: {
+    readonly query?: string;
+    readonly limit?: number;
+  }) => Effect.Effect<VoiceDirectToolResult>;
+  readonly checkCalendar?: (input: {
+    readonly range?: string;
+    readonly query?: string;
+  }) => Effect.Effect<VoiceDirectToolResult>;
+  readonly webSearch?: (input: { readonly query: string }) => Effect.Effect<VoiceDirectToolResult>;
+  readonly dispatchBot?: (input: {
+    readonly task: string;
+    readonly preferredBot?: string | null;
+    readonly linkedRequests?: import("../peer/RemoteDelegation.ts").RemoteDelegation["Service"]["requestsWaiting"];
+  }) => Effect.Effect<VoiceBotDispatchResult>;
 }
 
 const VOICE_ASSISTANT_SYSTEM_PROMPT = `You are Matter, a warm, sharp conversational voice engineering co-pilot built directly into the user's coding agent workspace.
@@ -3214,9 +3233,19 @@ const make = Effect.gen(function* () {
     } satisfies VoiceBotPersona;
   });
 
+  const directTools = yield* makeVoiceDirectTools;
+
   const runtime = {
     environmentId: serverEnvironment.getEnvironmentId,
     botPersona,
+    checkEmail: directTools.checkEmail,
+    checkCalendar: directTools.checkCalendar,
+    webSearch: directTools.webSearch,
+    dispatchBot: (input) =>
+      directTools.dispatchBot({
+        ...input,
+        threadManagement,
+      }),
     work: Effect.fn("VoiceAssistantService.voiceWork")(
       function* (event: MatterVoiceWork, cancel: boolean) {
         if (event.environmentId !== (yield* serverEnvironment.getEnvironmentId)) return null;

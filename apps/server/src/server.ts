@@ -99,6 +99,7 @@ import * as MatterPhoneHttp from "./matter/phone/phoneHttp.ts";
 import * as PhoneCallService from "./matter/phone/PhoneCallService.ts";
 import * as MatterBotConnectionsHttp from "./matter/bots/connections/matterBotConnectionsHttp.ts";
 import * as MatterBotConnections from "./matter/bots/connections/MatterBotConnections.ts";
+import * as MatterBotMacAppsService from "./matter/bots/macApps/MatterBotMacAppsService.ts";
 import * as AddonConfig from "./bots/AddonConfigService.ts";
 import * as MatterBotIMessageHttp from "./matter/bots/imessage/imessageHttp.ts";
 import * as MatterBotSlackHttp from "./matter/bots/slack/matterBotSlackHttp.ts";
@@ -1075,7 +1076,18 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     speechStreamRouteLayer,
     ServerHttp.layerVoiceAssistantRoutes.pipe(
-      Layer.provide(VoiceAssistantService.layer.pipe(Layer.provide(MatterBotStore.layer))),
+      Layer.provide(
+        VoiceAssistantService.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              MatterBotStore.layer,
+              MatterBotConnections.layer,
+              googleLayer,
+              MatterBotMacAppsService.layer,
+            ),
+          ),
+        ),
+      ),
       Layer.provide(VoiceTtsService.layer),
     ),
     layerMatterAddonsAndBots.pipe(Layer.provide(MatterBotStore.layer)),

@@ -14,6 +14,11 @@ export type VoiceWorkSpeech = {
   readonly text: string;
   readonly kind: "answer" | "status";
 };
+export type VoiceWorkAnnouncement = VoiceWorkSpeech & {
+  readonly status: Status;
+  readonly taskId: string;
+  readonly threadId: string;
+};
 const terminal = (status: Status) => ["completed", "failed", "cancelled"].includes(status);
 const lines: Record<Status, string> = {
   queued: "The task is queued.",
@@ -214,12 +219,24 @@ export class VoiceWork {
     this.update(job, snapshot, now);
     return true;
   }
-  takeSpeech(): VoiceWorkSpeech | undefined {
+  takeAnnouncement(): VoiceWorkAnnouncement | undefined {
     const rank = (entry: QueuedSpeech) =>
       entry.event.status === "needsInput" ? 0 : terminal(entry.event.status) ? 1 : 2;
     const next = [...this.speech.values()].sort((a, b) => rank(a) - rank(b))[0];
     if (next) this.speech.delete(next.event.taskId);
-    return next ? { text: next.event.summary, kind: next.kind } : undefined;
+    return next
+      ? {
+          text: next.event.summary,
+          kind: next.kind,
+          status: next.event.status,
+          taskId: next.event.taskId,
+          threadId: next.event.threadId,
+        }
+      : undefined;
+  }
+  takeSpeech(): VoiceWorkSpeech | undefined {
+    const next = this.takeAnnouncement();
+    return next ? { text: next.text, kind: next.kind } : undefined;
   }
   take() {
     return this.takeSpeech()?.text;
