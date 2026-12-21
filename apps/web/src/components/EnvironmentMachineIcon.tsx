@@ -32,7 +32,14 @@ function MacMiniIcon(props: SVGProps<SVGSVGElement>) {
 
 function CloudMachineIcon({ size = 24, ...props }: LucideProps) {
   return (
-    <LucideLike width={size} height={size} {...props}>
+    <LucideLike
+      width={size}
+      height={size}
+      fill="currentColor"
+      fillOpacity={0.16}
+      strokeWidth={1.65}
+      {...props}
+    >
       <path d="M6.75 18.5a4.5 4.5 0 1 1 .53-8.97 5.6 5.6 0 0 1 10.8-.54 4.76 4.76 0 0 1-1.08 9.51Z" />
     </LucideLike>
   );
