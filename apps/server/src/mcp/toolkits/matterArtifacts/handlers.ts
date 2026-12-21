@@ -25,7 +25,10 @@ const caller = Effect.gen(function* () {
 const failure = (e: MatterBotError) =>
   new OrchestratorMcpFailure({
     code: "invalid_request",
-    message: `Artifact operation failed (${e.reason}).`,
+    message:
+      e.reason === "invalid_request" && typeof e.cause === "string"
+        ? e.cause
+        : `Artifact operation failed (${e.reason}).`,
   });
 const summary = ({ content: _, ...artifact }: MatterChatArtifactDetail) => ({ artifact });
 export const layer = Access.toLayer(MatterArtifactsToolkit, {

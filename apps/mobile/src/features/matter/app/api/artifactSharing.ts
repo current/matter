@@ -23,9 +23,16 @@ export function artifactShareUrl(base: string, path: string): string | null {
 }
 
 export function artifactFile(artifact: Pick<MatterBotArtifact, "kind" | "title" | "version">) {
-  const extension = artifact.kind === "doc" ? "md" : artifact.kind === "html" ? "html" : "jsx";
+  const extension =
+    artifact.kind === "doc"
+      ? "md"
+      : artifact.kind === "html"
+        ? "html"
+        : artifact.kind === "ui"
+          ? "json"
+          : "jsx";
   const stem = artifact.title
-    .replace(/\.(?:md|html|jsx)$/i, "")
+    .replace(/\.(?:md|html|jsx|json)$/i, "")
     .replace(/[^\p{L}\p{M}\p{N} _()-]+/gu, " ")
     .trim();
   // Leave room for the version and extension even when every character needs four UTF-8 bytes.
@@ -37,7 +44,9 @@ export function artifactFile(artifact: Pick<MatterBotArtifact, "kind" | "title" 
         ? "text/markdown"
         : artifact.kind === "html"
           ? "text/html"
-          : "text/plain",
+          : artifact.kind === "ui"
+            ? "application/json"
+            : "text/plain",
   };
 }
 

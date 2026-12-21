@@ -38,6 +38,7 @@ export function artifactReplyFile(
     if (kind === "doc") return file("md", "text/markdown", bytes);
     if (kind === "html") return file("html.txt", "text/plain", bytes);
     if (kind === "react") return file("jsx.txt", "text/plain", bytes);
+    if (kind === "ui") return file("json", "application/json", bytes);
     return null;
   }
   if (kind !== "doc") return null;

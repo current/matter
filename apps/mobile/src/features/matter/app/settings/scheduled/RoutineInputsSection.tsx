@@ -89,7 +89,13 @@ export function RoutineInputsSection(props: {
     setPicker({ replace, search: "" });
   });
   const kindLabel = (item: MatterBotArtifact) =>
-    item.kind === "doc" ? gt`Markdown` : item.kind === "html" ? gt`HTML text` : gt`React text`;
+    item.kind === "doc"
+      ? gt`Markdown`
+      : item.kind === "html"
+        ? gt`HTML text`
+        : item.kind === "ui"
+          ? gt`Interactive UI JSON`
+          : gt`React text`;
   const count = files.length;
   const limit = MATTER_ROUTINE_INPUT_LIMIT;
   const choosing = picker && editable ? picker : null;

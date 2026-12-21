@@ -21,7 +21,7 @@ export const MatterArtifactsToolkit = Toolkit.make(
   Tool.make("matter_artifact_create", {
     ...shared,
     description:
-      "Save a shareable deliverable artifact in this chat (doc for Markdown document, html for HTML page, react for interactive React source) that the user can preview, export, or share via link. Starts private; the user clicks Share on the artifact card to publish a link. Returns its ID and version.",
+      "Save a shareable chat artifact (ui: json-render JSON spec, preferred for dashboards/tables/itineraries/calculators with instant preview; doc: Markdown; html; react). Starts private until user clicks Share. Returns ID and version.",
     parameters: MatterChatArtifactCreateRequest,
     success: result,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

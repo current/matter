@@ -566,6 +566,10 @@
       "types": "./src/matterArtifactJsx.ts",
       "import": "./src/matterArtifactJsx.ts"
     },
+    "./matterJsonRenderCatalog": {
+      "types": "./src/matterJsonRenderCatalog.ts",
+      "import": "./src/matterJsonRenderCatalog.ts"
+    },
     "./matterBotTransferDocuments": {
       "types": "./src/matterBotTransferDocuments.ts",
       "import": "./src/matterBotTransferDocuments.ts"
@@ -947,6 +951,7 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
+    "@json-render/core": "0.24.0",
     "@noble/curves": "catalog:",
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
@@ -978,7 +983,8 @@
     "remark-rehype": "catalog:",
     "unicode-segmenter": "0.17.3",
     "unified": "catalog:",
-    "yaml": "catalog:"
+    "yaml": "catalog:",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

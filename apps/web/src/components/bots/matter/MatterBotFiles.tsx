@@ -15,6 +15,7 @@ import {
   FilesIcon,
   FileTextIcon,
   FolderInputIcon,
+  LayoutDashboardIcon,
   MessageSquareIcon,
   SearchIcon,
   XIcon,
@@ -233,8 +234,14 @@ const icons = {
   doc: <FileTextIcon className="size-5" />,
   html: <CodeXmlIcon className="size-5" />,
   react: <AppWindowIcon className="size-5" />,
+  ui: <LayoutDashboardIcon className="size-5" />,
 };
-const formats = { doc: "md markdown", html: "html", react: "react jsx" };
+const formats = {
+  doc: "md markdown",
+  html: "html",
+  react: "react jsx",
+  ui: "ui json interactive dashboard",
+};
 
 function FileList({
   files,
@@ -283,12 +290,17 @@ function FileList({
   const mixed =
     entries.some((file) => file.source === "upload") &&
     entries.some((file) => file.source !== "upload");
-  const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
+  const labels = {
+    doc: gt`Document`,
+    html: gt`HTML page`,
+    react: gt`React app`,
+    ui: gt`Interactive UI`,
+  };
   const types = new Set(files.map(botFileFormat));
   const options: { value: BotFileType | "all"; label: string }[] = [
     { value: "all", label: mixed ? gt`All types` : gt`All` },
   ];
-  for (const kind of ["doc", "html", "react"] as const) {
+  for (const kind of ["doc", "ui", "html", "react"] as const) {
     if (revisions.some((entry) => entry.artifact.kind === kind))
       options.push({ value: kind, label: labels[kind] });
   }

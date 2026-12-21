@@ -11,6 +11,11 @@ import { MButton } from "../ui/MButton";
 import { MText } from "../ui/MText";
 import { MatterColors, useLayoutMargin } from "../ui/tokens";
 import { allowArtifactDocument, type prepareArtifactPreview } from "./artifactPreview";
+import { BotUiArtifactView } from "./BotUiArtifactView";
+
+export function BotUiArtifactPreview(props: { readonly content: string }) {
+  return <BotUiArtifactView content={props.content} />;
+}
 
 export function BotArtifactPreview(props: {
   readonly document: Exclude<ReturnType<typeof prepareArtifactPreview>, string>;

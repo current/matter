@@ -1,6 +1,10 @@
 import { artifactControls } from "@t3tools/shared/matterArtifactJsx";
 import { expect, it } from "vite-plus/test";
-import { allowArtifactDocument, prepareArtifactPreview } from "./artifactPreview";
+import {
+  allowArtifactDocument,
+  prepareArtifactPreview,
+  prepareUiArtifactPreview,
+} from "./artifactPreview";
 
 function openFrame(kind: "html" | "react", content: string) {
   const preview = prepareArtifactPreview(kind, content);
@@ -74,4 +78,28 @@ it("allows only the inline host and its srcdoc through the navigation callback",
   ]) {
     expect(allowArtifactDocument({ url })).toBe(false);
   }
+});
+
+it("validates interactive UI specs for native rendering and rejects unsafe links", () => {
+  const valid = prepareUiArtifactPreview(
+    JSON.stringify({
+      root: "page",
+      state: { query: "" },
+      elements: {
+        page: { type: "Page", props: { title: "Budget" }, children: ["metric"] },
+        metric: { type: "Metric", props: { label: "Spend", value: "$1,240" }, children: [] },
+      },
+    }),
+  );
+  expect(valid.ok).toBe(true);
+
+  const unsafe = prepareUiArtifactPreview(
+    JSON.stringify({
+      root: "link",
+      elements: {
+        link: { type: "Link", props: { label: "Bad", href: "javascript:alert(1)" }, children: [] },
+      },
+    }),
+  );
+  expect(unsafe.ok).toBe(false);
 });

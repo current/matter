@@ -5,6 +5,12 @@ import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "@t3tools/shared/matterMa
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import {
+  parseUiShareSpec,
+  serializeUiSpecForScriptTag,
+  uiShareScript,
+  uiShareStyles,
+} from "./artifactUiShare.ts";
 
 export type Revision = Pick<MatterBotArtifactDetail, "title" | "content" | "kind" | "version"> & {
   followLatest: boolean;
@@ -209,7 +215,7 @@ const icon = (path: string) =>
 const brackets = icon("m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16");
 
 function preparePreview({ kind, content }: Revision) {
-  if (kind === "doc") return null;
+  if (kind === "doc" || kind === "ui") return null;
   try {
     return buildReaderArtifactDocument(kind, content, { bridge: bridgeScript });
   } catch {
@@ -222,7 +228,9 @@ function appBody({ kind, content, title }: Revision, preview: ReturnType<typeof 
     const help =
       kind === "react"
         ? "Only simple JSX with local data and built-in controls can run offline."
-        : "This page needs visible HTML that works without scripts or external files.";
+        : kind === "ui"
+          ? "This UI artifact contains invalid JSON or unsupported components."
+          : "This page needs visible HTML that works without scripts or external files.";
     return `<main class="source" id="source"><p class="notice"><strong>Preview unavailable.</strong> ${help} You can still read, copy or download the source.</p>${code(content)}</main>`;
   }
   return `<div id="stage"><iframe id="frame" title="${escape(title)}" sandbox="${preview.sandbox}" referrerpolicy="no-referrer" srcdoc="${escape(preview.srcDoc)}"></iframe></div>
@@ -238,31 +246,47 @@ export const renderReaderPage = Effect.gen(function* () {
   const styleHash = yield* hash(styles);
   const copyHash = yield* hash(copyScript);
   const previewHash = yield* hash(previewScript);
+  const uiStyleHash = yield* hash(uiShareStyles);
+  const uiScriptHash = yield* hash(uiShareScript);
   return (revision: Revision) => {
     const { kind, content, version } = revision;
     const preview = preparePreview(revision);
-    const scripts = [copyHash, preview && previewHash, preview?.scriptHash].filter(Boolean);
-    const sheets = [styleHash, preview?.styleHash].filter(Boolean);
-    const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox allow-scripts allow-downloads; style-src ${sheets.join(" ")}; script-src ${scripts.join(" ")}`;
+    const uiSpec = kind === "ui" ? parseUiShareSpec(content) : null;
+    const scripts = [
+      copyHash,
+      preview && previewHash,
+      preview?.scriptHash,
+      uiSpec && uiScriptHash,
+    ].filter(Boolean);
+    const sheets = [styleHash, preview?.styleHash, uiSpec && uiStyleHash].filter(Boolean);
+    const sandbox = uiSpec
+      ? "allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
+      : "allow-scripts allow-downloads";
+    const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox ${sandbox}; style-src ${sheets.join(" ")}; script-src ${scripts.join(" ")}`;
     const title = escape(revision.title);
     const meta = `${title} · v${version} · ${revision.followLatest ? "Follows latest" : "Fixed snapshot"}`;
     const stem = revision.title.replace(/[^\p{L}\p{M}\p{N}_ ()-]+/gu, " ").trim();
     const filename = Array.from(stem).slice(0, 55).join("").trimEnd() || "Artifact";
-    const suffix = kind === "doc" ? "md" : kind === "html" ? "html.txt" : "jsx.txt";
+    const suffix =
+      kind === "doc" ? "md" : kind === "html" ? "html.txt" : kind === "ui" ? "json" : "jsx.txt";
     const data = Buffer.from(content).toString("base64");
     const body =
       kind === "doc"
         ? `<main class="document"><h1 dir="auto">${title}</h1><article>${documentBody(revision)}</article></main>`
-        : appBody(revision, preview);
+        : uiSpec
+          ? `<main class="ui-stage" id="ui-stage"><div id="matter-ui-root"></div></main>
+<main class="source" id="source" hidden>${code(content)}</main>
+<script type="application/json" id="matter-ui-spec">${serializeUiSpecForScriptTag(uiSpec)}</script>`
+          : appBody(revision, preview);
     const page = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-<title>${title} · Matter</title><style>${styles}</style></head>
+<title>${title} · Matter</title><style>${styles}</style>${uiSpec ? `<style>${uiShareStyles}</style>` : ""}</head>
 <body${preview ? ' class="is-preview"' : ""}><header class="ribbon"><div class="brand" title="${meta}"><svg aria-hidden="true" width="14" height="16" viewBox="${MATTER_MARK_VIEW_BOX}"><path fill="currentColor" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/></svg><span class="wordmark">Matter</span><span class="sep" aria-hidden="true">/</span><span class="title" dir="auto">${title}</span></div>
-<nav aria-label="Artifact actions">${preview ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}<button type="button" data-copy>${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
+<nav aria-label="Artifact actions">${preview || uiSpec ? `<button type="button" data-toggle aria-pressed="false">${brackets}<span>Source</span></button>` : ""}<button type="button" data-copy>${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
 <a download="${filename} v${version}.${suffix}" href="data:text/plain;charset=utf-8;base64,${data}">${icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")}<span>Download</span></a></nav></header>
 ${body}
-<script>${copyScript}</script>${preview ? `<script>${previewScript}</script>` : ""}</body></html>`;
+<script>${copyScript}</script>${preview ? `<script>${previewScript}</script>` : ""}${uiSpec ? `<script>${uiShareScript}</script>` : ""}</body></html>`;
     return { html: page, csp: policy };
   };
 });

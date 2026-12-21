@@ -363,7 +363,14 @@ export function FileCard({ card, environmentId }: BotCardViewProps<"file">) {
         ? gt`Version ${{ version: ref.version }}`
         : gt`Latest version`;
   const kind = artifact?.kind ?? "doc";
-  const kindWord = kind === "html" ? gt`Page` : kind === "react" ? gt`App` : gt`Document`;
+  const kindWord =
+    kind === "html"
+      ? gt`Page`
+      : kind === "react"
+        ? gt`App`
+        : kind === "ui"
+          ? gt`Interactive UI`
+          : gt`Document`;
   const open = artifact
     ? () => {
         tapHaptic();

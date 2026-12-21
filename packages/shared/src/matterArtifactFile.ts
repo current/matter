@@ -3,7 +3,7 @@ export const PDF_MIME = "application/pdf";
 
 export function artifactFileStem(title: string) {
   const stem = title
-    .replace(/\.(?:md|docx|pdf|csv|xlsx|html|jsx|txt)$/i, "")
+    .replace(/\.(?:md|docx|pdf|csv|xlsx|html|jsx|json|txt)$/i, "")
     .replace(/[^\p{L}\p{M}\p{N}_()-]+/gu, " ")
     .trim();
   // Reserve space for the version and extension even with four-byte UTF-8 characters.

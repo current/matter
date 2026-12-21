@@ -1,6 +1,7 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
 import type { MatterChatArtifact } from "@t3tools/contracts";
+import { extractMatterUiExcerpt } from "@t3tools/shared/matterJsonRenderCatalog";
 import { compactDynamicToolOutput, isChatArtifactWrite } from "@t3tools/shared/toolOutput";
 
 export type ChatArtifactTurnItemRow = Parameters<typeof isCompleteTurnItemRow>[0];
@@ -78,6 +79,9 @@ export function extractArtifactExcerpt(
   if (!content) return "";
   const normalizedTitle = normalizeText(title).toLowerCase();
   let plain: string;
+  if (kind === "ui") {
+    return extractMatterUiExcerpt(content, title, maxChars);
+  }
   if (kind === "html") {
     const cleaned = stripHtmlBlocks(content).replace(
       /<title\b[^>]*>([\s\S]*?)<\/title>/gi,

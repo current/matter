@@ -2,6 +2,7 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotArtifact, MatterBotArtifactCreateRequest } from "@t3tools/contracts";
 import { matterArtifactStarters } from "@t3tools/shared/matterArtifactStarters";
+import { extractMatterUiExcerpt } from "@t3tools/shared/matterJsonRenderCatalog";
 import { useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
@@ -14,6 +15,7 @@ import {
   CodeXmlIcon,
   FileCheck2Icon,
   FileTextIcon,
+  LayoutDashboardIcon,
   LibraryBigIcon,
   PinIcon,
   PinOffIcon,
@@ -51,8 +53,18 @@ import { useBotPins } from "./useBotPins";
 
 type Kind = MatterBotArtifact["kind"];
 export type ArtifactChoice = Kind | MatterBotArtifactCreateRequest;
-const formats = { doc: "md markdown", html: "html", react: "react jsx" };
-const icons = { doc: FileTextIcon, html: CodeXmlIcon, react: AppWindowIcon };
+const formats = {
+  doc: "md markdown",
+  html: "html",
+  react: "react jsx",
+  ui: "ui json interactive dashboard",
+};
+const icons = {
+  doc: FileTextIcon,
+  html: CodeXmlIcon,
+  react: AppWindowIcon,
+  ui: LayoutDashboardIcon,
+};
 const starterIcons = {
   assignments: ClipboardListIcon,
   rubric: FileCheck2Icon,
@@ -60,12 +72,17 @@ const starterIcons = {
   cards: BookOpenCheckIcon,
   packing: BackpackIcon,
 };
-const kinds = ["doc", "html", "react"] as const;
+const kinds = ["doc", "ui", "html", "react"] as const;
 
 export function NewArtifactMenu({ onSelect }: { onSelect: (choice: ArtifactChoice) => void }) {
   const gt = useGT();
   const starters = matterArtifactStarters(useMessages());
-  const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
+  const labels = {
+    doc: gt`Document`,
+    ui: gt`Interactive UI`,
+    html: gt`HTML page`,
+    react: gt`React app`,
+  };
   return (
     <Menu>
       <MenuTrigger render={<Button size="sm" variant="outline" aria-label={gt`New artifact`} />}>
@@ -117,6 +134,7 @@ export function NewArtifactMenu({ onSelect }: { onSelect: (choice: ArtifactChoic
 
 // A scroll through the library must never mount app code or request external resources.
 function excerpt({ kind, title }: MatterBotArtifact, content: string) {
+  if (kind === "ui") return extractMatterUiExcerpt(content, title, 280);
   const start = content.slice(0, 4096);
   if (kind === "doc") {
     const body = start
@@ -173,6 +191,7 @@ export function ArtifactIcon({ kind }: { kind: Kind }) {
         kind === "doc" && "text-(--mk-accent)",
         kind === "html" && "text-(--mk-warning)",
         kind === "react" && "text-(--mk-success)",
+        kind === "ui" && "text-info",
       )}
     >
       <Icon aria-hidden className="size-5.5" strokeWidth={1.6} />
@@ -195,7 +214,13 @@ export function ArtifactRow({
   const locale = useFormattingLocale();
   const timestamp = created ? item.createdAt : item.updatedAt;
   const kind =
-    item.kind === "doc" ? gt`Document` : item.kind === "html" ? gt`HTML page` : gt`React app`;
+    item.kind === "doc"
+      ? gt`Document`
+      : item.kind === "html"
+        ? gt`HTML page`
+        : item.kind === "ui"
+          ? gt`Interactive UI`
+          : gt`React app`;
   return (
     <button
       type="button"
@@ -300,7 +325,12 @@ export function MatterBotArtifactLibrary({
   const [kind, setKind] = useState<Kind | "all">("all");
   const [sort, setSort] = useState<ArtifactOrder>("updated");
   const field = useRef<HTMLInputElement>(null);
-  const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
+  const labels = {
+    doc: gt`Document`,
+    ui: gt`Interactive UI`,
+    html: gt`HTML page`,
+    react: gt`React app`,
+  };
   const orders = [
     { value: "updated", label: gt`Last edited` },
     { value: "created", label: gt`Date created` },
@@ -431,6 +461,7 @@ export function MatterBotArtifactLibrary({
             options={[
               { value: "all", label: gt`All` },
               { value: "doc", label: gt`Documents` },
+              { value: "ui", label: gt`Interactive UI` },
               { value: "html", label: gt`HTML` },
               { value: "react", label: gt`React` },
             ]}

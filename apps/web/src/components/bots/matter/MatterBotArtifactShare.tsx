@@ -59,7 +59,7 @@ function artifactName(title: string) {
 
 export function artifactFile({ kind, title, content }: ArtifactFile) {
   const name = artifactName(title);
-  const suffix = { doc: ".md", html: ".html", react: ".jsx" }[kind];
+  const suffix = { doc: ".md", html: ".html", react: ".jsx", ui: ".json" }[kind];
   return new File([content], name.toLowerCase().endsWith(suffix) ? name : name + suffix, {
     type: "text/plain",
   });
@@ -443,7 +443,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
           </div>
         </div>
       ) : null}
-      {current.kind !== "doc" && (share || canCreate) ? (
+      {current.kind !== "doc" && current.kind !== "ui" && (share || canCreate) ? (
         <p>
           <T>Readers see the source code. The app won’t run.</T>
         </p>

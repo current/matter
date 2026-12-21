@@ -15,6 +15,7 @@ import {
   type MatterBotTrashedArtifact,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -250,13 +251,26 @@ const make = Effect.gen(function* () {
       const bytes = contentBytes + Buffer.byteLength(title);
       const updatedAt = DateTime.formatIso(yield* DateTime.now);
       const creating = "kind" in input;
+      if (creating && input.kind === "ui") {
+        const validated = parseAndValidateMatterUiSpec(content);
+        if (!validated.ok) {
+          return yield* new MatterBotError({ reason: "invalid_request", cause: validated.error });
+        }
+      }
       const id = creating ? yield* randomUuidV4 : input.artifactId;
       let access = { botReadOnly: mode === "protected-create", botAccessVersion: 0 };
       if (!creating) {
-        const [row] =
-          yield* sql<AccessRow>`SELECT ${accessFields} FROM matter_bot_artifacts a ${accessJoin}
+        const [row] = yield* sql<
+          AccessRow & { kind: string }
+        >`SELECT ${accessFields}, a.kind FROM matter_bot_artifacts a ${accessJoin}
           WHERE a.bot_id=${botId} AND a.id=${id}`;
         if (!row) return yield* new MatterBotError({ reason: "not_found" });
+        if (row.kind === "ui") {
+          const validated = parseAndValidateMatterUiSpec(content);
+          if (!validated.ok) {
+            return yield* new MatterBotError({ reason: "invalid_request", cause: validated.error });
+          }
+        }
         access = withAccess(row);
         if (
           mode === "operator" &&

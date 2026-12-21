@@ -1,7 +1,13 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotArtifact, MatterBotArtifactTurn } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { AppWindowIcon, ChevronRightIcon, CodeXmlIcon, FileTextIcon } from "lucide-react";
+import {
+  AppWindowIcon,
+  ChevronRightIcon,
+  CodeXmlIcon,
+  FileTextIcon,
+  LayoutDashboardIcon,
+} from "lucide-react";
 import { createContext, use } from "react";
 
 import { cn } from "../../../lib/utils";
@@ -29,7 +35,12 @@ export const ArtifactChatContext = createContext<{
   onOpen: (item: MatterBotArtifact, version: number, origin?: "files") => void;
 } | null>(null);
 
-const icons = { doc: FileTextIcon, html: CodeXmlIcon, react: AppWindowIcon };
+const icons = {
+  doc: FileTextIcon,
+  html: CodeXmlIcon,
+  react: AppWindowIcon,
+  ui: LayoutDashboardIcon,
+};
 
 export function MatterArtifactTurnCards({ runId }: { runId: string | null | undefined }) {
   const chat = use(ArtifactChatContext);
@@ -64,6 +75,7 @@ function ArtifactCard({ item, turn }: TurnCard) {
             item.kind === "doc" && "text-(--mk-accent)",
             item.kind === "html" && "text-(--mk-warning)",
             item.kind === "react" && "text-(--mk-success)",
+            item.kind === "ui" && "text-info",
           )}
         >
           <Icon className="size-5" aria-hidden />
@@ -80,7 +92,9 @@ function ArtifactCard({ item, turn }: TurnCard) {
               ? gt`Document`
               : item.kind === "html"
                 ? gt`HTML page`
-                : gt`React app`}{" "}
+                : item.kind === "ui"
+                  ? gt`Interactive UI`
+                  : gt`React app`}{" "}
             · {gt`Version ${{ version: turn.version }}`}
             {item.botReadOnly ? <> · {gt`Read-only for bot`}</> : null}
           </span>

@@ -1,5 +1,6 @@
 import { useIsFocused } from "@react-navigation/native";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
+import { extractMatterUiExcerpt } from "@t3tools/shared/matterJsonRenderCatalog";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -176,8 +177,20 @@ export function ArtifactVersion({
     kind: "doc" as const,
     excerpt: "",
   };
-  const type = kind === "doc" ? gt`Document` : kind === "html" ? gt`HTML Page` : gt`React App`;
-  const preview = kind === "doc" ? extractReplyExcerpt(excerpt ?? "").trim() : "";
+  const type =
+    kind === "doc"
+      ? gt`Document`
+      : kind === "html"
+        ? gt`HTML Page`
+        : kind === "ui"
+          ? gt`Interactive UI`
+          : gt`React App`;
+  const preview =
+    kind === "doc"
+      ? extractReplyExcerpt(excerpt ?? "").trim()
+      : kind === "ui"
+        ? extractMatterUiExcerpt(excerpt ?? "", title).trim()
+        : "";
   const detail = !revision
     ? gt`Open`
     : [

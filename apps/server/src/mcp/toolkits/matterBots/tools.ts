@@ -354,7 +354,7 @@ export const MatterBotsToolkit = Toolkit.make(
   Tool.make("matter_bot_artifact_create", {
     ...artifactTool,
     description:
-      "Save a new artifact in your bot's chat. Use doc for Markdown, html for HTML or react for React source. Returns its ID and version 1. Use update for revisions.",
+      "Save a bot chat artifact: ui (json-render JSON spec, instant preview), doc (Markdown), html, or react. Returns ID and version 1; use update for revisions.",
     parameters: MatterBotArtifactCreateRequest,
     success: Schema.Struct({ artifact: MatterBotArtifact }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

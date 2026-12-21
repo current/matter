@@ -280,3 +280,77 @@ it.effect(
       expect(calls().at(-1)).toMatchObject({ method: "DELETE", body: { keys } });
     }).pipe(Effect.provide(services)),
 );
+
+it.effect(
+  "validates ui artifacts on write and publishes a self-contained light/dark interactive share page",
+  () =>
+    Effect.gen(function* () {
+      const { calls } = yield* endpoint;
+      const artifacts = yield* ChatArtifacts.MatterChatArtifacts;
+      const shares = yield* ChatShares.MatterChatArtifactShares;
+
+      const badJson = yield* Effect.flip(
+        artifacts.create("thread", { title: "Broken", kind: "ui", content: "{not-json" }),
+      );
+      expect(badJson.reason).toBe("invalid_request");
+
+      const badUrl = yield* Effect.flip(
+        artifacts.create("thread", {
+          title: "Unsafe Link",
+          kind: "ui",
+          content: JSON.stringify({
+            root: "l",
+            elements: {
+              l: {
+                type: "Link",
+                props: { label: "Click", href: "javascript:alert(1)" },
+                children: [],
+              },
+            },
+          }),
+        }),
+      );
+      expect(badUrl.reason).toBe("invalid_request");
+
+      const validSpec = JSON.stringify({
+        root: "page",
+        state: { search: "" },
+        elements: {
+          page: {
+            type: "Page",
+            props: { title: "Launch Scorecard", subtitle: "Q4 telemetry" },
+            children: ["kpi", "link"],
+          },
+          kpi: {
+            type: "Metric",
+            props: { label: "Uptime", value: "99.98%", delta: "+0.03%", trend: "up" },
+            children: [],
+          },
+          link: {
+            type: "Link",
+            props: { label: "Status", href: "https://status.example.com" },
+            children: [],
+          },
+        },
+      });
+      const created = yield* artifacts.create("thread", {
+        title: "Launch Scorecard",
+        kind: "ui",
+        content: validSpec,
+      });
+      expect(created.kind).toBe("ui");
+
+      yield* shares.create("thread", created.id, { expectedVersion: 1, slug: "scorecard" });
+      const published = calls().at(-1);
+      expect(published?.method).toBe("POST");
+      expect(published?.body.keys).toEqual(["slug/scorecard"]);
+      expect(published?.body.html).toContain('id="matter-ui-spec"');
+      expect(published?.body.html).toContain('id="matter-ui-root"');
+      expect(published?.body.html).toContain("prefers-color-scheme:dark");
+      expect(published?.body.html).toContain("Launch Scorecard v1.json");
+      expect(published?.body.html).toContain("Launch Scorecard");
+      expect(published?.body.csp).toContain("default-src 'none'");
+      expect(published?.body.csp).toContain("script-src 'sha256-");
+      expect(published?.body.csp).toContain("style-src 'sha256-");
+    }).pipe(Effect.provide(services)),
+);

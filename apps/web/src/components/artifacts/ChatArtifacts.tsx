@@ -1,6 +1,12 @@
 import type { MatterChatArtifact } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { AppWindowIcon, CodeXmlIcon, FileTextIcon, FolderOpenIcon } from "lucide-react";
+import {
+  AppWindowIcon,
+  CodeXmlIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  LayoutDashboardIcon,
+} from "lucide-react";
 import {
   createContext,
   lazy,
@@ -52,6 +58,7 @@ const KIND_ICONS = {
   doc: FileTextIcon,
   html: CodeXmlIcon,
   react: AppWindowIcon,
+  ui: LayoutDashboardIcon,
 };
 
 function Card({
@@ -84,6 +91,7 @@ function Card({
             item.kind === "doc" && "text-(--mk-accent)",
             item.kind === "html" && "text-(--mk-warning)",
             item.kind === "react" && "text-(--mk-success)",
+            item.kind === "ui" && "text-info",
           )}
         >
           <Icon className="size-5" aria-hidden="true" />
@@ -92,8 +100,14 @@ function Card({
           <span className="truncate text-sm font-medium">{item.title}</span>
           <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-2xs font-medium">
-              {item.kind === "doc" ? gt`Markdown` : item.kind === "html" ? gt`HTML` : gt`React`} ·{" "}
-              {gt`v${{ version: item.version }}`}
+              {item.kind === "doc"
+                ? gt`Markdown`
+                : item.kind === "html"
+                  ? gt`HTML`
+                  : item.kind === "ui"
+                    ? gt`Interactive UI`
+                    : gt`React`}{" "}
+              · {gt`v${{ version: item.version }}`}
             </span>
             {excerpt ? <span className="truncate">{excerpt}</span> : null}
           </span>

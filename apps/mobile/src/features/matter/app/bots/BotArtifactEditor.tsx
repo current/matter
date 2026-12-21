@@ -76,7 +76,7 @@ import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { prepareArtifactPreview } from "./artifactPreview";
 import { BotArtifactComparison } from "./BotArtifactComparison";
 import { BotArtifactOutline } from "./BotArtifactOutline";
-import { BotArtifactPreview } from "./BotArtifactPreview";
+import { BotArtifactPreview, BotUiArtifactPreview } from "./BotArtifactPreview";
 import { BotArtifactTable } from "./BotArtifactTable";
 import { exceedsArtifactLimit, tableAttachment } from "./BotArtifactTable.logic";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
@@ -492,9 +492,13 @@ function Editor(
         ? editing
           ? gt`HTML Source`
           : gt`HTML Page`
-        : editing
-          ? gt`React Source`
-          : gt`React App`;
+        : kind === "ui"
+          ? editing
+            ? gt`UI JSON`
+            : gt`Interactive UI`
+          : editing
+            ? gt`React Source`
+            : gt`React App`;
 
   const showVersion = useStableCallback((number: number | null) => {
     if ((pending.current && !sharing.current) || live.current.draft || live.current.comparison)
@@ -1324,7 +1328,13 @@ function SavedRevision(props: {
             disabled={!props.canCompare}
           />
         ) : null}
+        {kind === "ui" ? (
+          <View style={styles.page}>
+            <BotUiArtifactPreview content={content} />
+          </View>
+        ) : null}
         {kind !== "doc" &&
+          kind !== "ui" &&
           (preview === "unsupported" ? (
             <MRow
               title={gt`Preview Unavailable`}

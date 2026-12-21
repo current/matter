@@ -7,6 +7,7 @@ import type {
   MatterChatArtifactVersion,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -119,6 +120,14 @@ const make = Effect.gen(function* () {
       const timestamp = yield* now;
       const version = "expectedVersion" in input ? input.expectedVersion + 1 : 1;
       if ("kind" in input) {
+        if (input.kind === "ui") {
+          const validated = parseAndValidateMatterUiSpec(input.content);
+          if (!validated.ok)
+            return yield* new MatterBotError({
+              reason: "invalid_request",
+              cause: validated.error,
+            });
+        }
         const [count] = yield* sql<{
           n: number;
         }>`SELECT COUNT(*) AS n FROM matter_chat_artifacts WHERE thread_id=${threadId}`;
@@ -126,10 +135,19 @@ const make = Effect.gen(function* () {
         yield* sql`INSERT INTO matter_chat_artifacts(id,thread_id,kind,version,created_at,history_bytes) VALUES(${id},${threadId},${input.kind},1,${timestamp},${bytes})`;
       } else {
         const [head] = yield* sql<{
+          kind: string;
           version: number;
           history_bytes: number;
-        }>`SELECT version,history_bytes FROM matter_chat_artifacts WHERE id=${id} AND thread_id=${threadId} AND trashed_at IS NULL`;
+        }>`SELECT kind,version,history_bytes FROM matter_chat_artifacts WHERE id=${id} AND thread_id=${threadId} AND trashed_at IS NULL`;
         if (!head) return yield* failure("not_found");
+        if (head.kind === "ui") {
+          const validated = parseAndValidateMatterUiSpec(input.content);
+          if (!validated.ok)
+            return yield* new MatterBotError({
+              reason: "invalid_request",
+              cause: validated.error,
+            });
+        }
         if (head.version !== input.expectedVersion) return yield* failure("conflict");
         if (version > 1024 || head.history_bytes + bytes > 64 * 1024 * 1024)
           return yield* failure("limit");

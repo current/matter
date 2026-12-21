@@ -144,13 +144,18 @@ function ArtifactLibrary() {
       });
     },
   );
-  const labels = { doc: gt`Document`, html: gt`HTML Page`, react: gt`React App` };
+  const labels = {
+    doc: gt`Document`,
+    ui: gt`Interactive UI`,
+    html: gt`HTML Page`,
+    react: gt`React App`,
+  };
   const starters = matterArtifactStarters(useMessages());
   const choices = [
     {
       key: "blank",
       header: gt`Blank Files`,
-      rows: (["doc", "html", "react"] as const).map((kind) => ({
+      rows: (["doc", "ui", "html", "react"] as const).map((kind) => ({
         key: kind,
         kind,
         title: labels[kind],
@@ -224,7 +229,7 @@ function ArtifactLibrary() {
             },
             tintColor: filter === "all" ? undefined : tint,
             menu: {
-              items: (["all", "doc", "html", "react"] as const).map((kind) => ({
+              items: (["all", "doc", "ui", "html", "react"] as const).map((kind) => ({
                 type: "action",
                 label: kind === "all" ? gt`All Types` : labels[kind],
                 state: filter === kind ? "on" : "off",
@@ -361,7 +366,13 @@ function ArtifactLibrary() {
                     title={title}
                     icon={artifactIcons[kind]}
                     subtitle={[
-                      kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
+                      kind === "doc"
+                        ? gt`Document`
+                        : kind === "html"
+                          ? "HTML"
+                          : kind === "ui"
+                            ? gt`Interactive UI`
+                            : "React",
                       gt`Version ${{ version }}`,
                       ...("botReadOnly" in item && item.botReadOnly ? [gt`Read-only for bot`] : []),
                       new Date(updatedAt).toLocaleString([], {

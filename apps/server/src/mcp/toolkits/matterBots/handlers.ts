@@ -60,7 +60,10 @@ const failure = (error: Store.MatterBotError) =>
         : error.reason === "disabled"
           ? "provider_unavailable"
           : "invalid_request",
-    message: `Matter Bot: ${error.reason}.`,
+    message:
+      error.reason === "invalid_request" && typeof error.cause === "string"
+        ? error.cause
+        : `Matter Bot: ${error.reason}.`,
   });
 const caller = Effect.gen(function* () {
   const service = yield* Service.MatterBotService;

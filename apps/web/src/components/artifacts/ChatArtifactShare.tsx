@@ -127,7 +127,7 @@ function LinkForm({ api, item, domain, canShare }: Props) {
       ) : (
         <>
           <p>{gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}</p>
-          {item.kind !== "doc" ? (
+          {item.kind !== "doc" && item.kind !== "ui" ? (
             <p>{gt`Readers see the source code. The app won’t run.`}</p>
           ) : null}
           <SlugField

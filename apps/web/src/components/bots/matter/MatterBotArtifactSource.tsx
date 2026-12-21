@@ -148,7 +148,9 @@ export function MatterBotArtifactSource({
             ? gt`Write in Markdown…`
             : kind === "html"
               ? gt`Enter HTML…`
-              : gt`Enter React source…`
+              : kind === "ui"
+                ? gt`Enter JSON UI spec…`
+                : gt`Enter React source…`
         }
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {

@@ -1,4 +1,5 @@
 import { buildReaderArtifactDocument } from "@t3tools/shared/matterArtifactDocument";
+import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
 
 const escapeAttribute = (value: string) =>
   value
@@ -28,4 +29,8 @@ export function prepareArtifactPreview(kind: "html" | "react", content: string) 
 
 export function allowArtifactDocument(request: { readonly url: string }) {
   return request.url === "about:blank" || request.url === "about:srcdoc";
+}
+
+export function prepareUiArtifactPreview(content: string) {
+  return parseAndValidateMatterUiSpec(content);
 }

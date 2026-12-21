@@ -74,6 +74,11 @@ interface EditorProps {
 
 const DOCUMENT_MARKDOWN = { inert: true };
 const MatterBotArtifactTable = lazy(() => import("./MatterBotArtifactTable"));
+const JsonRenderArtifactView = lazy(() =>
+  import("../../artifacts/JsonRenderArtifactView").then((module) => ({
+    default: module.JsonRenderArtifactView,
+  })),
+);
 type ArtifactView = "preview" | "source" | "table";
 const MIN_PANE_WIDTH = 424;
 
@@ -392,8 +397,14 @@ export function MatterBotArtifactEditor({
         })
       : [];
   const newTitle =
-    kind === "doc" ? gt`New document` : kind === "html" ? gt`New HTML page` : gt`New React app`;
-  const sourceLabel = kind === "doc" ? gt`Markdown` : gt`Source`;
+    kind === "doc"
+      ? gt`New document`
+      : kind === "html"
+        ? gt`New HTML page`
+        : kind === "ui"
+          ? gt`New interactive UI`
+          : gt`New React app`;
+  const sourceLabel = kind === "doc" ? gt`Markdown` : kind === "ui" ? gt`JSON` : gt`Source`;
   const heading = title.trim() || (id ? gt`Artifact` : newTitle);
   const owner = use(ArtifactOwnerContext);
   const [scheduling, setScheduling] = useState(false);
@@ -805,6 +816,16 @@ export function MatterBotArtifactEditor({
                       className="mx-auto max-w-prose"
                     />
                   </article>
+                ) : kind === "ui" ? (
+                  <Suspense
+                    fallback={
+                      <div className="grid flex-1 place-items-center">
+                        <Spinner />
+                      </div>
+                    }
+                  >
+                    <JsonRenderArtifactView content={content} />
+                  </Suspense>
                 ) : (
                   <MatterArtifactPreview
                     key={JSON.stringify([id, shown?.version])}

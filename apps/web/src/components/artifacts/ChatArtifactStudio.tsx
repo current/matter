@@ -2,7 +2,15 @@ import type { MatterChatArtifact, MatterChatArtifactDetail } from "@t3tools/cont
 import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
 import { useGT } from "gt-react";
 import { ChevronLeftIcon, DownloadIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  lazy,
+  Suspense,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { isArtifactApiError } from "../bots/matter/matterBotArtifactsApi";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -29,6 +37,9 @@ interface Props {
   refresh: () => void;
 }
 const markdown = { inert: true };
+const JsonRenderArtifactView = lazy(() =>
+  import("./JsonRenderArtifactView").then((module) => ({ default: module.JsonRenderArtifactView })),
+);
 
 export default function ChatArtifactStudio({
   canLeave,
@@ -318,6 +329,16 @@ export default function ChatArtifactStudio({
                 className="mx-auto max-w-prose"
               />
             </article>
+          ) : current.kind === "ui" ? (
+            <Suspense
+              fallback={
+                <div className="grid flex-1 place-items-center">
+                  <Spinner />
+                </div>
+              }
+            >
+              <JsonRenderArtifactView content={current.content} />
+            </Suspense>
           ) : (
             <MatterArtifactPreview kind={current.kind} content={current.content} />
           )}

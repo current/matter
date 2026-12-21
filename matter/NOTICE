@@ -1,3 +1,10 @@
+Matter generative UI artifacts (`kind: "ui"`)
+
+Matter uses @json-render/core and @json-render/react from Vercel Labs json-render,
+https://github.com/vercel-labs/json-render.
+Copyright Vercel, Inc. Licensed under the Apache License, Version 2.0,
+reproduced below.
+
 Matter bot chat cards
 
 Portions of the web and mobile card layouts, interactions, styles, and product

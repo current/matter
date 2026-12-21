@@ -398,6 +398,9 @@ describe("artifact sharing", () => {
     expect(file.name).toMatch(/ v4\.md$/);
     expect(file.name).not.toMatch(/[/\u202e]/);
     expect(new TextEncoder().encode(file.name).length).toBeLessThanOrEqual(255);
+
+    const uiFile = artifactFile({ kind: "ui", title: "Launch Dashboard.json", version: 2 });
+    expect(uiFile).toEqual({ name: "Launch Dashboard v2.json", mimeType: "application/json" });
   });
 
   it("publishes custom slugs and preserves the server canonical share URL including custom domains", async () => {

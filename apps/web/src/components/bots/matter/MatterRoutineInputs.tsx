@@ -288,7 +288,13 @@ export function useMatterRoutineInputs({
 
 function FileKind({ kind }: { kind: InputArtifact["kind"] }) {
   const gt = useGT();
-  return kind === "doc" ? gt`Markdown` : kind === "html" ? gt`HTML as text` : gt`React as text`;
+  return kind === "doc"
+    ? gt`Markdown`
+    : kind === "html"
+      ? gt`HTML as text`
+      : kind === "ui"
+        ? gt`Interactive UI JSON`
+        : gt`React as text`;
 }
 
 function InputPicker({

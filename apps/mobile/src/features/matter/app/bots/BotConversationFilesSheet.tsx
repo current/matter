@@ -339,7 +339,12 @@ function ThreadFiles({
     changed: gt`Workspace change`,
     linked: gt`Linked by bot`,
   };
-  const kinds = { doc: gt`Document`, html: gt`HTML Page`, react: gt`React App` };
+  const kinds = {
+    doc: gt`Document`,
+    html: gt`HTML Page`,
+    react: gt`React App`,
+    ui: gt`Interactive UI`,
+  };
   const artifacts = botConversationArtifacts(replies, references.value ?? []).map((artifact) => ({
     ...artifact,
     detail: [kinds[artifact.kind], gt`Version ${{ version: artifact.version }}`].join(" · "),
