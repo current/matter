@@ -1,17 +1,14 @@
-import { Link } from "@tanstack/react-router";
 import {
   CheckIcon,
-  ChevronRightIcon,
   CopyIcon,
-  MoonIcon,
+  MoreHorizontalIcon,
   PaintbrushIcon,
   PenLineIcon,
   PlusIcon,
-  SunIcon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useState, type ReactElement } from "react";
+import { useState } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -41,21 +38,29 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import {
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SettingsModePicker } from "./SettingsDestinations";
+import { SettingsGroup } from "./SettingsGroup";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
 import {
   STANDARD_THEME_CARDS,
   getThemeCardDefinition,
-  previewColorsOf,
   ThemePreviewCircles,
   ThemePreviewCircle,
   type ThemeCardDefinition,
   type ThemeMode,
 } from "./ThemePreviewCircles";
-import { ThemeWireframe } from "./ThemeWireframe";
 import { T, useGT, plural, part } from "gt-react";
 
 const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
@@ -91,20 +96,6 @@ function downloadThemeFile(filename: string, contents: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-function ThemeVariantTooltip({
-  label,
-  children,
-  holdPositionOnExit = false,
-}: {
-  label: string;
-  children: ReactElement;
-  holdPositionOnExit?: boolean;
-}) {
-  return (
-    <SharedTooltipTrigger render={children} label={label} holdPositionOnExit={holdPositionOnExit} />
-  );
-}
-
 function ThemeLibraryCard({
   theme,
   isActive,
@@ -138,327 +129,185 @@ function ThemeLibraryCard({
   };
 }) {
   const gt = useGT();
-  const cardModes = theme.previews.map((preview) => preview.mode);
-  const [radialModeOpen, setRadialModeOpen] = useState<ThemeAppearance | null>(null);
-  const radialModeGroups = (["light", "dark"] as const).map((mode) => {
+  const displayLabel = variantNavigation?.collectionLabel ?? theme.label;
+  const variantGroups = (["light", "dark"] as const).map((mode) => {
     const options =
-      variantNavigation?.options.flatMap((option) => {
-        const preview = option.preview;
-        return preview.mode === mode ? [{ option, preview }] : [];
-      }) ?? [];
-    return {
-      mode,
-      options,
-      selected: options.find(({ option }) => option.activeModes.includes(mode)) ?? options[0],
-    };
+      variantNavigation?.options.filter((option) => option.preview.mode === mode) ?? [];
+    const selected = options.find((option) => option.activeModes.includes(mode)) ?? options[0];
+    return { mode, options, selected };
   });
-  const hasOpenRadialPicker = radialModeGroups.some(
-    (group) => group.mode === radialModeOpen && group.options.length > 1,
+  const effectivePreviews = variantNavigation
+    ? variantGroups.flatMap(({ selected }) => (selected ? [selected.preview] : []))
+    : theme.previews;
+  const effectiveActiveModes: ThemeMode[] = variantNavigation
+    ? variantGroups.flatMap(({ mode, selected }) =>
+        selected?.activeModes.includes(mode) ? [mode] : [],
+      )
+    : [...activeModes];
+  const extraVariantCounts: Partial<Record<ThemeAppearance, number>> | undefined = variantNavigation
+    ? {
+        light: Math.max(0, (variantGroups[0]?.options.length ?? 0) - 1),
+        dark: Math.max(0, (variantGroups[1]?.options.length ?? 0) - 1),
+      }
+    : undefined;
+  const hasMultipleVariants =
+    variantNavigation !== undefined && variantGroups.some((group) => group.options.length > 1);
+  const hasActiveMode = isActive || effectiveActiveModes.length > 0;
+  const hasActions = Boolean(
+    hasMultipleVariants || onEdit || onDuplicate || onDownload || onRemove,
   );
+
+  const handleSelectMode = (mode: ThemeMode) => {
+    if (!variantNavigation || mode === "system") {
+      onUseMode(mode);
+      return;
+    }
+    const group = variantGroups.find((candidate) => candidate.mode === mode);
+    if (!group || !group.selected) return;
+    if (group.options.length > 1 && group.selected.activeModes.includes(mode)) {
+      const currentIdx = group.options.indexOf(group.selected);
+      const nextOption = group.options[(currentIdx + 1) % group.options.length];
+      if (nextOption) {
+        variantNavigation.onSelectAndUse(nextOption.themeIndex, mode);
+        return;
+      }
+    }
+    variantNavigation.onSelectAndUse(group.selected.themeIndex, mode);
+  };
+
   return (
-    <SharedTooltipTrigger
-      render={
-        <div
-          className={cn(
-            "cursor-pointer overflow-hidden rounded-xl border border-border/70 bg-card/60 transition-colors hover:bg-accent/10",
-            isActive && "bg-accent/30",
-          )}
-          data-theme-library-card={theme.id}
-          onClick={onUse}
-          style={isActive ? { boxShadow: "inset 0 0 0 1px var(--ring)" } : undefined}
-        >
-          <div className="relative" data-theme-card-preview="">
-            {variantNavigation ? (
-              <div
-                aria-label={gt`Light and dark theme variants`}
-                className="relative h-20"
-                role="group"
-                onBlurCapture={(event) => {
-                  const nextTarget = event.relatedTarget;
-                  if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) {
-                    setRadialModeOpen(null);
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape" || !hasOpenRadialPicker) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const trigger = event.currentTarget.querySelector<HTMLButtonElement>(
-                    `[data-radial-trigger="${radialModeOpen}"]`,
-                  );
-                  // Focus first: the trigger's onFocus reopen is batched before this close.
-                  if (event.target !== trigger) trigger?.focus();
-                  setRadialModeOpen(null);
-                }}
-                onMouseLeave={() => setRadialModeOpen(null)}
+    <div
+      className={cn(
+        "group/theme-card flex min-w-0 cursor-pointer flex-col rounded-xl border border-border/70 bg-card/70 p-2.5 transition-[border-color,background-color,transform] duration-150 ease-out hover:border-foreground/15 hover:bg-card",
+        hasActiveMode && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+      )}
+      data-theme-active={hasActiveMode ? "" : undefined}
+      data-theme-library-card={theme.id}
+      onClick={onUse}
+    >
+      <div className="relative w-full" data-theme-card-preview="">
+        <ThemePreviewCircles
+          activeModes={effectiveActiveModes}
+          {...(extraVariantCounts ? { extraVariantCounts } : {})}
+          label={displayLabel}
+          onSelectMode={handleSelectMode}
+          previews={effectivePreviews}
+        />
+      </div>
+      <div
+        className="mt-2 flex min-h-5 min-w-0 items-center justify-between gap-1.5"
+        data-theme-card-label=""
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-1.5" data-theme-card-name="">
+          <button
+            aria-label={
+              variantNavigation
+                ? hasActiveMode
+                  ? gt`Use ${{ collection: variantNavigation.collectionLabel }}, ${{ label: theme.label }} variant, currently active`
+                  : gt`Use ${{ collection: variantNavigation.collectionLabel }}, ${{ label: theme.label }} variant`
+                : hasActiveMode
+                  ? gt`Use ${{ label: theme.label }} theme, currently active`
+                  : gt`Use ${{ label: theme.label }} theme`
+            }
+            aria-pressed={hasActiveMode}
+            className="min-w-0 cursor-pointer truncate rounded-sm text-left text-sm leading-4.5 font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+            dir={textDirection(displayLabel)}
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onUse();
+            }}
+          >
+            {displayLabel}
+          </button>
+          {hasActiveMode ? (
+            <CheckIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+          ) : null}
+        </div>
+        {hasActions ? (
+          <div className="flex shrink-0 items-center" data-theme-card-actions="">
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button
+                    aria-label={gt`More actions`}
+                    size="icon-xs"
+                    variant="ghost"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <MoreHorizontalIcon />
+                  </Button>
+                }
+              />
+              <MenuPopup
+                align="end"
+                side="bottom"
+                sideOffset={6}
+                onClick={(event) => event.stopPropagation()}
               >
-                {radialModeGroups.map(({ mode, options, selected }) => {
-                  if (!selected) return null;
-                  const rootOffsetX = mode === "light" ? -52 : 52;
-                  const isOpen = radialModeOpen === mode;
-                  const isActive = selected.option.activeModes.includes(mode);
-                  const modeLabel = mode === "light" ? gt`Light` : gt`Dark`;
-                  return (
-                    <div className="contents" key={mode}>
-                      <ThemeVariantTooltip label={`${modeLabel}: ${selected.option.label}`}>
-                        <button
-                          aria-label={
-                            options.length > 1
-                              ? mode === "light"
-                                ? gt`Choose light variant, ${{ length: options.length }} options, currently ${{ label: selected.option.label }}`
-                                : gt`Choose dark variant, ${{ length: options.length }} options, currently ${{ label: selected.option.label }}`
-                              : mode === "light"
-                                ? gt`Use light variant, currently ${{ label: selected.option.label }}`
-                                : gt`Use dark variant, currently ${{ label: selected.option.label }}`
-                          }
-                          aria-pressed={isActive}
-                          className="absolute left-1/2 top-2 z-20 flex size-14 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-5 focus-visible:outline-foreground/60"
-                          data-radial-trigger={mode}
-                          style={{
-                            transform: `translateX(calc(-50% + ${rootOffsetX}px))`,
-                          }}
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            variantNavigation.onSelectAndUse(selected.option.themeIndex, mode);
-                          }}
-                          onFocus={() => setRadialModeOpen(mode)}
-                          onMouseEnter={() => setRadialModeOpen(mode)}
-                        >
-                          <ThemePreviewCircle
-                            colors={selected.preview.colors}
-                            mode={selected.preview.mode}
-                          />
-                          {isActive ? (
-                            <span
-                              aria-hidden
-                              className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-inset ring-ring"
-                            />
-                          ) : null}
-                          {isActive ? (
-                            <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full border border-border/70 bg-background text-foreground shadow-sm">
-                              {mode === "light" ? (
-                                <SunIcon className="size-2.5" />
-                              ) : (
-                                <MoonIcon className="size-2.5" />
-                              )}
-                            </span>
-                          ) : null}
-                        </button>
-                      </ThemeVariantTooltip>
-                      <span
-                        className="pointer-events-none absolute bottom-0 left-1/2 inline-flex max-w-24 -translate-x-1/2 items-center gap-1 text-2xs font-medium text-foreground"
-                        style={{ marginLeft: rootOffsetX }}
-                      >
-                        <span className="truncate">{selected.option.label}</span>
-                        {options.length > 1 ? (
-                          <span className="shrink-0 rounded-full bg-muted px-1 text-3xs text-muted-foreground">
-                            +{options.length - 1}
-                          </span>
-                        ) : null}
-                      </span>
-                      {options.length > 1
-                        ? options.map(({ option, preview }, optionIndex) => {
-                            const progress = optionIndex / (options.length - 1) - 0.5;
-                            const childOffsetX = rootOffsetX + progress * 68;
-                            const childOffsetY = Math.abs(progress) * 10;
-                            const optionIsActive = option.activeModes.includes(mode);
+                {hasMultipleVariants
+                  ? variantGroups
+                      .filter((group) => group.options.length > 1)
+                      .map((group) => (
+                        <MenuGroup key={group.mode}>
+                          <MenuGroupLabel>
+                            {group.mode === "light" ? gt`Light` : gt`Dark`}
+                          </MenuGroupLabel>
+                          {group.options.map((option) => {
+                            const optionIsActive = option.activeModes.includes(group.mode);
                             return (
-                              <ThemeVariantTooltip
-                                key={option.label}
-                                holdPositionOnExit
-                                label={
-                                  mode === "light"
-                                    ? gt`Use ${{ label: option.label }} for light mode`
-                                    : gt`Use ${{ label: option.label }} for dark mode`
+                              <MenuItem
+                                key={`${group.mode}:${option.themeIndex}:${option.label}`}
+                                onClick={() =>
+                                  variantNavigation?.onSelectAndUse(option.themeIndex, group.mode)
                                 }
                               >
-                                <button
-                                  aria-label={
-                                    mode === "light"
-                                      ? optionIsActive
-                                        ? gt`Use ${{ label: option.label }} for light mode, currently active`
-                                        : gt`Use ${{ label: option.label }} for light mode`
-                                      : optionIsActive
-                                        ? gt`Use ${{ label: option.label }} for dark mode, currently active`
-                                        : gt`Use ${{ label: option.label }} for dark mode`
-                                  }
-                                  aria-pressed={optionIsActive}
-                                  className={cn(
-                                    "absolute left-1/2 top-1 z-30 flex size-7 items-center justify-center rounded-full bg-background shadow-sm outline-none transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                                    optionIsActive
-                                      ? "ring-2 ring-inset ring-ring"
-                                      : "ring-1 ring-border/70",
-                                  )}
-                                  style={{
-                                    opacity: isOpen ? 1 : 0,
-                                    pointerEvents: isOpen ? "auto" : "none",
-                                    transform: `translate(calc(-50% + ${isOpen ? childOffsetX : rootOffsetX}px), ${isOpen ? childOffsetY : 28}px) scale(${isOpen ? 1 : 0.55})`,
-                                    transitionDelay: isOpen ? `${optionIndex * 35}ms` : "0ms",
-                                  }}
-                                  type="button"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    variantNavigation.onSelectAndUse(option.themeIndex, mode);
-                                  }}
-                                  onFocus={() => setRadialModeOpen(mode)}
-                                  onMouseEnter={() => setRadialModeOpen(mode)}
-                                >
-                                  <span className="pointer-events-none scale-[0.43]">
-                                    <ThemePreviewCircle
-                                      colors={preview.colors}
-                                      mode={preview.mode}
-                                    />
-                                  </span>
-                                </button>
-                              </ThemeVariantTooltip>
+                                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                {optionIsActive ? (
+                                  <CheckIcon aria-hidden className="size-3.5 shrink-0" />
+                                ) : null}
+                              </MenuItem>
                             );
-                          })
-                        : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <ThemePreviewCircles
-                label={theme.label}
-                activeModes={activeModes}
-                onSelectMode={onUseMode}
-                previews={theme.previews}
-              />
-            )}
-          </div>
-          <div className="flex items-center gap-2 px-3 pb-3 pt-2" data-theme-card-label="">
-            <div className="min-w-0 flex-1" data-theme-card-name="">
-              <div className="flex items-center gap-1.5">
-                <button
-                  aria-label={
-                    variantNavigation
-                      ? isActive
-                        ? gt`Use ${{ collection: variantNavigation.collectionLabel }}, ${{ label: theme.label }} variant, currently active`
-                        : gt`Use ${{ collection: variantNavigation.collectionLabel }}, ${{ label: theme.label }} variant`
-                      : isActive
-                        ? gt`Use ${{ label: theme.label }} theme, currently active`
-                        : gt`Use ${{ label: theme.label }} theme`
-                  }
-                  aria-pressed={isActive}
-                  className="min-w-0 cursor-pointer truncate rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-                  dir={textDirection(variantNavigation?.collectionLabel ?? theme.label)}
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onUse();
-                  }}
-                >
-                  {variantNavigation?.collectionLabel ?? theme.label}
-                </button>
-              </div>
-            </div>
-            {onEdit || onDuplicate || onDownload || onRemove ? (
-              <div className="flex shrink-0 items-center gap-1" data-theme-card-actions="">
+                          })}
+                        </MenuGroup>
+                      ))
+                  : null}
+                {hasMultipleVariants && (onDuplicate || onEdit || onDownload || onRemove) ? (
+                  <MenuSeparator />
+                ) : null}
                 {onDuplicate ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <Button
-                        aria-label={gt`Duplicate ${{ label: theme.label }}`}
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onDuplicate();
-                        }}
-                      >
-                        <CopyIcon />
-                      </Button>
-                    }
-                    label={
-                      <>
-                        <T>Duplicate theme</T>
-                      </>
-                    }
-                  />
+                  <MenuItem onClick={onDuplicate}>
+                    <CopyIcon />
+                    <T>Duplicate theme</T>
+                  </MenuItem>
                 ) : null}
                 {onEdit ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <Button
-                        aria-label={gt`Edit ${{ label: theme.label }}`}
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onEdit();
-                        }}
-                      >
-                        <PenLineIcon />
-                      </Button>
-                    }
-                    label={
-                      <>
-                        <T>Edit theme</T>
-                      </>
-                    }
-                  />
+                  <MenuItem onClick={onEdit}>
+                    <PenLineIcon />
+                    <T>Edit theme</T>
+                  </MenuItem>
                 ) : null}
                 {onDownload ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <Button
-                        aria-label={gt`Export ${{ label: theme.label }}`}
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onDownload();
-                        }}
-                      >
-                        <UploadIcon />
-                      </Button>
-                    }
-                    label={
-                      <>
-                        <T>Export theme file</T>
-                      </>
-                    }
-                  />
+                  <MenuItem onClick={onDownload}>
+                    <UploadIcon />
+                    <T>Export theme file</T>
+                  </MenuItem>
                 ) : null}
                 {onRemove ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <Button
-                        aria-label={
-                          variantNavigation
-                            ? gt`Remove themes from ${{ collectionLabel: variantNavigation.collectionLabel }}`
-                            : gt`Remove ${{ label: theme.label }}`
-                        }
-                        size="icon-xs"
-                        variant="ghost-destructive"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onRemove();
-                        }}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    }
-                    label={variantNavigation ? gt`Remove themes` : gt`Remove theme`}
-                  />
+                  <>
+                    {onDuplicate || onEdit || onDownload ? <MenuSeparator /> : null}
+                    <MenuItem variant="destructive" onClick={onRemove}>
+                      <Trash2Icon />
+                      {variantNavigation ? gt`Remove themes` : gt`Remove theme`}
+                    </MenuItem>
+                  </>
                 ) : null}
-              </div>
-            ) : null}
+              </MenuPopup>
+            </Menu>
           </div>
-        </div>
-      }
-      label={
-        variantNavigation
-          ? gt`Use the first variants for light and dark`
-          : cardModes.length > 1
-            ? gt`Use for both light and dark`
-            : cardModes[0] === "light"
-              ? gt`Use for light mode only`
-              : gt`Use for dark mode only`
-      }
-    />
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -676,17 +525,6 @@ export function ThemeLibrary({
   const activeThemeForAppearance =
     getThemeDefinition((initialAppearance === "light" ? lightOwner : darkOwner) ?? "") ?? null;
 
-  const cardDefById = (id: string | null): ThemeCardDefinition => {
-    if (id === null) return STANDARD_THEME_CARDS[0]!;
-    const definition = getThemeDefinition(id);
-    return definition ? getThemeCardDefinition(definition) : STANDARD_THEME_CARDS[0]!;
-  };
-
-  const pickColors = (id: string | null, appearance: ThemeAppearance) => {
-    const card = cardDefById(id);
-    return previewColorsOf(card, appearance) ?? card.previews[0]!.colors;
-  };
-
   const handlePairPick = (cardId: string | null) => (mode: ThemeMode) => {
     if (mode === "system") return;
     assignHalf(mode, cardId);
@@ -698,23 +536,6 @@ export function ThemeLibrary({
     if (darkOwner === cardId) rings.push("dark");
     return rings;
   };
-
-  const wireframeColors = (appearance: ThemeAppearance) =>
-    pickColors(appearance === "light" ? lightOwner : darkOwner, appearance);
-
-  const renderWireframe = (mode: ThemeMode) => (
-    <ThemeWireframe
-      className="aspect-[1.7] w-24 max-w-full"
-      panes={
-        mode === "system"
-          ? [
-              { clip: "left", colors: wireframeColors("light") },
-              { clip: "right", colors: wireframeColors("dark") },
-            ]
-          : [{ colors: wireframeColors(mode === "dark" ? "dark" : "light") }]
-      }
-    />
-  );
 
   const customThemeCollections = [
     ...customThemes
@@ -731,10 +552,7 @@ export function ThemeLibrary({
   ];
 
   const renderPairGrid = () => (
-    <div
-      className="grid w-full gap-2"
-      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
-    >
+    <div data-theme-library-grid="" className="grid w-full grid-cols-2 gap-3 p-1 sm:grid-cols-3">
       {STANDARD_THEME_CARDS.map((standardTheme) => (
         <ThemeLibraryCard
           activeModes={pickedModesFor(null)}
@@ -764,7 +582,7 @@ export function ThemeLibrary({
               openThemeEditor({
                 editingThemeId: null,
                 seedThemeId: maintainerTheme.id,
-                seedName: gt`${{ label: maintainerTheme.label }} copy`,
+                seedName: gt`${{ label: card.label }} copy`,
                 initialAppearance,
               })
             }
@@ -838,48 +656,40 @@ export function ThemeLibrary({
   );
 
   return (
-    <div className="space-y-3">
-      <Link
-        to="/settings/general"
-        hash="color-scheme"
-        className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card px-4 py-3 hover:bg-foreground/4"
-      >
-        {renderWireframe(appearanceMode)}
-        <span className="flex-1 text-base">{setting("color-scheme").title}</span>
-        <span className="text-sm text-muted-foreground">
-          {appearanceMode === "system"
-            ? gt`System`
-            : appearanceMode === "light"
-              ? gt`Light`
-              : gt`Dark`}
-        </span>
-        <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
-      </Link>
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 pt-5 sm:px-4">
-        <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() =>
-              openThemeEditor({
-                editingThemeId: null,
-                seedThemeId: activeThemeForAppearance?.id ?? null,
-                seedName: null,
-                initialAppearance,
-              })
-            }
-          >
-            <PaintbrushIcon />
-            <T>Create theme</T>
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
-            <PlusIcon />
-            <T>Add theme</T>
-          </Button>
+    <div className="space-y-4">
+      <SettingsGroup>
+        <SettingsModePicker />
+      </SettingsGroup>
+      <div className="space-y-1.5">
+        <div
+          className="flex min-h-7 flex-wrap items-center justify-between gap-3 pe-1 ps-3.5"
+          data-theme-library-header=""
+        >
+          <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                openThemeEditor({
+                  editingThemeId: null,
+                  seedThemeId: activeThemeForAppearance?.id ?? null,
+                  seedName: null,
+                  initialAppearance,
+                })
+              }
+            >
+              <PaintbrushIcon />
+              <T>Create theme</T>
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
+              <PlusIcon />
+              <T>Add theme</T>
+            </Button>
+          </div>
         </div>
+        {renderPairGrid()}
       </div>
-      {renderPairGrid()}
       <ThemeImportDialog
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();

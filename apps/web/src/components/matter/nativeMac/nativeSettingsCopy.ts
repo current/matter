@@ -71,7 +71,7 @@ export const NATIVE_DETAIL_PAGE_COPY: Readonly<
 > = {
   "/settings/open-source-licenses": {
     title: msg("Open source licenses"),
-    subtitle: msg("Notices for dependencies, assets, and optional tools used by T3 Code."),
+    subtitle: msg("Notices for dependencies, assets, and optional tools used by Matter."),
   },
 };
 

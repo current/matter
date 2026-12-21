@@ -1571,7 +1571,6 @@
   "0dcdd0840deb51ab": "Stäng av enheten",
   "0dcdf6de96d6c4be": "HTML som text",
   "41dd8579851e3461": "JSON för interaktivt gränssnitt",
-  "0dd01e76442106e2": ["Använd ", ["label"], " i mörkt läge"],
   "0dd4b1666157a2cd": "Temat kunde inte läggas till.",
   "0dd8d1a75035a47b": [
     "Att skapa ",
@@ -2595,7 +2594,6 @@
   "17b875b68b15c9d7": "Rulla till slutet",
   "17c269657b2c23a1": "Kortkommando",
   "17c5901350cb0438": "Du har nått arbetsytans gräns för att använda ditt ChatGPT-abonnemang i andra appar.",
-  "17c9ab9aeaeaba26": ["Ta bort ", ["label"]],
   "17cac761b50ad02a": "Felstavning",
   "17cd422cc04c96ad": [["name"], " har ont om minne"],
   "17cfaac40cef8129": "En ram kan inte vara en komponent. Markera ett lager i ramen.",
@@ -6204,6 +6202,7 @@
   "36d30c17a8318d98": "Den här anslutningen behöver behörighet att konfigurera reläet för att konfigurera T3 Connect.",
   "36d77afb9bd70aa2": "Medverkande bottar",
   "36dc108a30229295": "Tillbaka till appen",
+  "e45de14f3f211567": "Meddelanden för beroenden, resurser och valfria verktyg som Matter använder.",
   "36e52cafc2686202": "Anslut till den här miljön för att ändra dess ikon.",
   "36e77667a9ed5c1a": "Lila",
   "36e79f10e316305e": "Förhandsvisningen är begränsad till 1 000 sidor.",
@@ -6569,7 +6568,6 @@
   "39aa9dc1002347fb": "Linjeskarv",
   "39aaa5d9fd739713": "Sudda",
   "39adbae8d6cc5a6e": ["om ", ["duration"]],
-  "39aebd2218bc4d01": ["Använd mörk variant, för närvarande ", ["label"]],
   "39b141dd14c117b1": "Uppdatera påminnelser",
   "39b198b273068df8": "Länkar…",
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
@@ -7047,7 +7045,6 @@
   "3d3b55f8243e458d": "Agenterna ser reglerna och måste motivera sitt val utifrån dem.",
   "3d3c54f5aafdcebf": "0 rader",
   "3d4231acd757707b": "Inspektörens flikar",
-  "3d486eba4278fe9d": ["Använd ", ["label"], " i ljust läge"],
   "3d51a008799623ef": ["Tema-id:t ”", ["id"], "” är reserverat."],
   "3d57efc5e941cd4b": "Trådar",
   "3d5a5aa2b4771c21": "Öppna Systeminställningar",
@@ -9472,7 +9469,6 @@
   ],
   "50ae4184e50fc9f0": "Kontext i inmatningsfältet",
   "50b334d6f70f8d11": "Originalljud",
-  "50be505756e795c2": ["Använd ", ["label"], " i mörkt läge, aktivt nu"],
   "50bf2c8a1914d74d": "Inte längre registrerat på den här servern",
   "50c4ca8304c74866": ["Det gick inte att ta bort ", ["server"]],
   "50c877d9fa8db3ec": "Kopiera inloggningslänk",
@@ -10150,12 +10146,6 @@
   "55fa1bd7e84cc624": "Kunde inte läsa Dokument på den ursprungliga datorn. Kontrollera anslutningen och behörigheterna.",
   "55faeb9d7bd3c7ba": "Kunde inte uppdatera visade filer",
   "55fe09aae5d6cbf0": "Förstärker röstens uttryck och rytm.",
-  "55ff2c88b363c8d0": [
-    "Välj ljus variant, ",
-    ["length"],
-    " alternativ, för närvarande ",
-    ["label"]
-  ],
   "5601350626e8cfe9": "Går inte att läsa in",
   "5608ecc50b01947d": "Undanlagda datorer kan inte ingå i ett svar",
   "5609160185fd6322": [
@@ -15177,7 +15167,6 @@
   "7f209eb6bb209579": "Rutter",
   "7f20f65f130f949c": "Uppdaterar med de senaste meddelandena…",
   "7f29049c25857579": ["Utloggad från ", ["server"]],
-  "7f2b2636c421ddf9": ["Använd ", ["label"], " i ljust läge, aktivt nu"],
   "7f312331e19e4fea": "Livetranskriberingen slutade svara.",
   "7f34034643453512": "Svaren har ändrats. Kontrollera den senaste aktiviteten innan du försöker igen.",
   "7f3c96fb0cbe0533": ["Återställs ", ["time"]],
@@ -15473,7 +15462,6 @@
   "82410ee7e0b0a43f": "Ingen adress som en annan dator kan nå",
   "8241200f5c4b2a64": "Kan inte läggas till i ZIP-filen",
   "82421569f3db4125": "Godkännandet avböjdes. Ditt meddelande ändrades, så det skickades inte.",
-  "8244be81de37ed4b": ["Exportera ", ["label"]],
   "824833fb91b7bd13": "Föregående sida",
   "82489df317cb56f7": "Bred",
   "8249c9272f88abf5": "Söker efter Gmail-anslutningar…",
@@ -16724,7 +16712,6 @@
   "8db11619a211d6a3": "Blandade understrykningar · klicka för att använda samma",
   "8db571695ac50f7f": "Dela upp utgifter",
   "8db7174abbcf7656": "Bevakning av nätgemenskaper",
-  "8dbf2dcb39fe9180": ["Duplicera ", ["label"]],
   "8dc01c69f37e07bb": "Återställ gren",
   "8dcc303435fdb484": [
     [
@@ -21977,7 +21964,6 @@
   "b9581c6450f30308": "Enhetsverktyg",
   "b95a220c0339e4a2": "Presentationsmall",
   "b960676f39859009": "Tokenläge",
-  "b964f298bb5a040b": "Använd för både ljust och mörkt",
   "b9661a1bf2fc8a9b": "Visa samtal",
   "b969a1b480d68ad4": "Arbetsyta",
   "b971c34c2a6001c1": "Hastighet",
@@ -23922,12 +23908,6 @@
     "?"
   ],
   "c9cebcbb002b8170": "Behåll bilagorna på den här datorn",
-  "c9d63f1e7c7749c0": [
-    "Välj mörk variant, ",
-    ["length"],
-    " alternativ, för närvarande ",
-    ["label"]
-  ],
   "c9d86f68f5e2e61f": "Ångra",
   "c9d9f13974e58341": "Den gick i viloläge efter en stund utan användning.",
   "c9da72a875e4c67b": "Urklipps-API:t är inte tillgängligt vid kopiering av versionen.",
@@ -24446,7 +24426,6 @@
   "ce399c8daf2eb57c": "Rensad från Klara.",
   "ce3cd163937e0408": ["Policyn för ", ["organization"], " tillåter inte webhook-uppgifter."],
   "ce3e67b64d87bb9c": "Loggar ut …",
-  "ce4436e92abbcc3a": "Ljusa och mörka temavarianter",
   "ce4546e7cc603908": [
     "Återta ",
     {
@@ -25032,7 +25011,6 @@
   "d2b39805814e7f05": "Ultrafast",
   "d2b5993ea9857052": "Kunde inte lista reläets miljöer:",
   "d2bbafbd1f0b3c3f": "Anpassa",
-  "d2bf02a65704a71e": ["Använd ljus variant, för närvarande ", ["label"]],
   "d2c450be66287f70": "Fästa projekt visas först i projektväljare.",
   "d2c60c72dce56502": "Logga in",
   "d2c79b84220983ed": "Filtrera kommentarer",
@@ -27102,7 +27080,6 @@
   "e492b45d5ecfd544": "Konturbredd",
   "e49538809b0d2537": ["Klona till ", ["machine"]],
   "e4955b221bd7c8ed": "Du har nått gränsen för profiler. Välj en befintlig profil att importera till.",
-  "e49961fa6e1aa29c": ["Ta bort teman från ", ["collectionLabel"]],
   "e49e4b1059a2797c": "rulla position ankare hoppa botten slut senaste meddelande svar början läsa",
   "e4a5c813644623b8": "Redan länkad",
   "e4ac03880ea90309": "Läser in sparade indatafiler…",
@@ -28800,7 +28777,6 @@
   "f1dbe77128fab63a": ["Det gick inte att importera ", ["name"], "."],
   "f1dc2135bd66c2d5": "Skicka",
   "f1dda22dd1fee9bf": "Installera nyare leverantörs-CLI:er när ingen agent arbetar. Kräver uppdateringskontroller för leverantörer; fästa eller manuellt installerade CLI:er lämnas orörda.",
-  "f1e050b52ceeca5b": "Använd de första varianterna för ljust och mörkt",
   "f1e1dc74eb233c16": "Arbetsplan",
   "f1e337dc6545b197": "Urklipps-API:t är inte tillgängligt vid kopiering av felmeddelandet.",
   "f1e5c1be1ac92361": "Godkänn",

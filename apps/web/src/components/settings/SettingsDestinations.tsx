@@ -33,10 +33,10 @@ export function SettingsModePicker() {
   return (
     <div
       data-settings-mode-picker=""
-      className="flex flex-wrap items-start justify-between gap-4 px-4 py-4"
+      className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5"
     >
-      <span className="text-base">{gt`Color scheme`}</span>
-      <div className="flex min-w-0 gap-4" role="group" aria-label={gt`Appearance mode`}>
+      <span className="text-sm font-medium text-foreground">{gt`Color scheme`}</span>
+      <div className="flex min-w-0 flex-wrap gap-3.5" role="group" aria-label={gt`Appearance mode`}>
         {(["light", "dark", "system"] as const).map((mode) => (
           <button
             key={mode}
@@ -49,7 +49,7 @@ export function SettingsModePicker() {
                   ? gt`Use light mode`
                   : gt`Use dark mode`
             }
-            className="flex min-w-0 flex-col items-center gap-2 rounded-lg text-sm text-muted-foreground aria-pressed:font-medium aria-pressed:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-lg text-xs text-muted-foreground aria-pressed:font-medium aria-pressed:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             aria-pressed={appearanceMode === mode}
             onClick={() => {
               if (!setAppearanceMode(mode))
@@ -64,11 +64,11 @@ export function SettingsModePicker() {
           >
             <span
               aria-hidden
-              className="relative block aspect-[1.7] w-24 max-w-full overflow-hidden rounded-lg"
+              className="relative block aspect-[1.6] w-[68px] max-w-full overflow-hidden rounded-lg ring-1 ring-inset ring-black/10 dark:ring-white/14"
             >
               {["light", "dark"].map((half) => (
                 <span key={half} data-mode-half={half} className="absolute inset-0">
-                  <span className="absolute inset-1 flex overflow-hidden rounded border border-white/20">
+                  <span className="absolute inset-1 flex overflow-hidden rounded-sm border border-white/20">
                     <span className="flex w-[30%] flex-col gap-1 bg-white/20 p-1">
                       <span data-preview-lights="" className="size-1 rounded-full" />
                       <span className="h-1 rounded bg-current opacity-35" />

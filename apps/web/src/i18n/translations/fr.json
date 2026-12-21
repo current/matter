@@ -1604,7 +1604,6 @@
   "0dcdd0840deb51ab": "Éteindre l’appareil",
   "0dcdf6de96d6c4be": "HTML en texte brut",
   "41dd8579851e3461": "JSON d’interface interactive",
-  "0dd01e76442106e2": ["Utiliser ", ["label"], " pour le mode sombre"],
   "0dd4b1666157a2cd": "Impossible d’ajouter ce thème.",
   "0dd8d1a75035a47b": [
     "La création de ",
@@ -2639,7 +2638,6 @@
   "17b875b68b15c9d7": "Faire défiler jusqu’à la fin",
   "17c269657b2c23a1": "Raccourci",
   "17c5901350cb0438": "Vous avez atteint la limite de votre espace de travail pour l’utilisation de votre forfait ChatGPT dans d’autres apps.",
-  "17c9ab9aeaeaba26": ["Supprimer ", ["label"]],
   "17cac761b50ad02a": "Faute d’orthographe",
   "17cd422cc04c96ad": [["name"], " manque de mémoire"],
   "17cfaac40cef8129": "Un cadre ne peut pas être un composant. Sélectionnez un calque à l’intérieur.",
@@ -6269,6 +6267,7 @@
   "36d30c17a8318d98": "Cette connexion nécessite l’autorisation de configurer le relais pour configurer T3 Connect.",
   "36d77afb9bd70aa2": "Contributeurs",
   "36dc108a30229295": "Retour à l’application",
+  "e45de14f3f211567": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par Matter.",
   "36e52cafc2686202": "Connectez-vous à cet environnement pour changer son icône.",
   "36e77667a9ed5c1a": "Pourpre",
   "36e79f10e316305e": "Aperçu limité à 1 000 pages.",
@@ -6634,7 +6633,6 @@
   "39aa9dc1002347fb": "Jonction du trait",
   "39aaa5d9fd739713": "Effacer",
   "39adbae8d6cc5a6e": ["dans ", ["duration"]],
-  "39aebd2218bc4d01": ["Utiliser la variante sombre, actuellement ", ["label"]],
   "39b141dd14c117b1": "Actualiser les rappels",
   "39b198b273068df8": "Association…",
   "39b83a62239554fc": "Réinitialiser le sens des barres de limite d’utilisation à la valeur par défaut",
@@ -7116,7 +7114,6 @@
   "3d3b55f8243e458d": "Les agents voient ces règles et doivent fournir un motif qui les respecte.",
   "3d3c54f5aafdcebf": "0 ligne",
   "3d4231acd757707b": "Onglets de l’inspecteur",
-  "3d486eba4278fe9d": ["Utiliser ", ["label"], " pour le mode clair"],
   "3d51a008799623ef": ["L’ID de thème « ", ["id"], " » est réservé."],
   "3d57efc5e941cd4b": "Conversations",
   "3d5a5aa2b4771c21": "Ouvrir Réglages Système",
@@ -9574,7 +9571,6 @@
   ],
   "50ae4184e50fc9f0": "Contexte de la zone de saisie",
   "50b334d6f70f8d11": "Audio brut",
-  "50be505756e795c2": ["Utiliser ", ["label"], " pour le mode sombre, actuellement actif"],
   "50bf2c8a1914d74d": "N’est plus enregistré sur ce serveur",
   "50c4ca8304c74866": ["Impossible de retirer ", ["server"]],
   "50c877d9fa8db3ec": "Copier le lien de connexion",
@@ -10263,12 +10259,6 @@
   "55fa1bd7e84cc624": "Impossible de lire le dossier Documents sur l’ordinateur d’origine. Vérifiez sa connexion et ses autorisations.",
   "55faeb9d7bd3c7ba": "Impossible de mettre à jour les fichiers vus",
   "55fe09aae5d6cbf0": "Renforce l’expressivité de la voix et le rythme de la parole.",
-  "55ff2c88b363c8d0": [
-    "Choisir la variante claire, ",
-    ["length"],
-    " options, actuellement ",
-    ["label"]
-  ],
   "5601350626e8cfe9": "Ne se charge pas",
   "5608ecc50b01947d": "Les machines mises de côté ne peuvent pas aller dans une réponse",
   "5609160185fd6322": [
@@ -15343,7 +15333,6 @@
   "7f209eb6bb209579": "Routes",
   "7f20f65f130f949c": "Mise à jour avec les derniers messages…",
   "7f29049c25857579": ["Déconnecté de ", ["server"]],
-  "7f2b2636c421ddf9": ["Utiliser ", ["label"], " pour le mode clair, actuellement actif"],
   "7f312331e19e4fea": "La transcription en direct ne répond plus.",
   "7f34034643453512": "Les réponses ont changé. Consultez l’activité récente avant de réessayer.",
   "7f3c96fb0cbe0533": ["Réinitialisation ", ["time"]],
@@ -15645,7 +15634,6 @@
   "82410ee7e0b0a43f": "Aucune adresse joignable par une autre machine",
   "8241200f5c4b2a64": "Ajout au ZIP impossible",
   "82421569f3db4125": "Approbation refusée. Votre message a changé, il n’a donc pas été envoyé.",
-  "8244be81de37ed4b": ["Exporter ", ["label"]],
   "824833fb91b7bd13": "Page précédente",
   "82489df317cb56f7": "Large",
   "8249c9272f88abf5": "Recherche de connecteurs Gmail…",
@@ -16910,7 +16898,6 @@
   "8db11619a211d6a3": "Soulignements disparates · cliquer pour uniformiser",
   "8db571695ac50f7f": "Répartir les dépenses",
   "8db7174abbcf7656": "Veille communautaire",
-  "8dbf2dcb39fe9180": ["Dupliquer ", ["label"]],
   "8dc01c69f37e07bb": "Restaurer la branche",
   "8dcc303435fdb484": [
     [
@@ -22221,7 +22208,6 @@
   "b9581c6450f30308": "Outils de l’appareil",
   "b95a220c0339e4a2": "Modèle de présentation",
   "b960676f39859009": "Mode de jetons",
-  "b964f298bb5a040b": "Utiliser pour le mode clair et le mode sombre",
   "b9661a1bf2fc8a9b": "Voir l’appel",
   "b969a1b480d68ad4": "Espace de travail",
   "b971c34c2a6001c1": "Vitesse",
@@ -24190,12 +24176,6 @@
     " ?"
   ],
   "c9cebcbb002b8170": "Garder les pièces jointes sur cette machine",
-  "c9d63f1e7c7749c0": [
-    "Choisir la variante sombre, ",
-    ["length"],
-    " options, actuellement ",
-    ["label"]
-  ],
   "c9d86f68f5e2e61f": "Annuler",
   "c9d9f13974e58341": "Il s’est mis en veille après un moment d’inactivité.",
   "c9da72a875e4c67b": "L’API Presse-papiers n’est pas disponible pour copier la version.",
@@ -24718,7 +24698,6 @@
   "ce399c8daf2eb57c": "Retiré de Clos.",
   "ce3cd163937e0408": ["La politique de ", ["organization"], " n’autorise pas les tâches webhook."],
   "ce3e67b64d87bb9c": "Déconnexion…",
-  "ce4436e92abbcc3a": "Variantes claire et sombre du thème",
   "ce4546e7cc603908": [
     "Récupérer ",
     {
@@ -25307,7 +25286,6 @@
   "d2b39805814e7f05": "Ultrafast",
   "d2b5993ea9857052": "Impossible de lister les environnements gérés par le relais :",
   "d2bbafbd1f0b3c3f": "Personnaliser",
-  "d2bf02a65704a71e": ["Utiliser la variante claire, actuellement ", ["label"]],
   "d2c450be66287f70": "Les projets épinglés apparaissent en premier dans les sélecteurs de projet.",
   "d2c60c72dce56502": "Se connecter",
   "d2c79b84220983ed": "Filtrer les commentaires",
@@ -27393,7 +27371,6 @@
   "e492b45d5ecfd544": "Épaisseur du trait",
   "e49538809b0d2537": ["Cloner sur ", ["machine"]],
   "e4955b221bd7c8ed": "Vous avez atteint la limite de profils. Choisissez un profil existant dans lequel importer.",
-  "e49961fa6e1aa29c": ["Supprimer des thèmes de ", ["collectionLabel"]],
   "e49e4b1059a2797c": "défilement position ancre sauter bas fin dernier message réponse début lire",
   "e4a5c813644623b8": "Déjà associée",
   "e4ac03880ea90309": "Chargement des fichiers d’entrée enregistrés…",
@@ -29127,7 +29104,6 @@
   "f1dbe77128fab63a": ["Échec de l’import de « ", ["name"], " »."],
   "f1dc2135bd66c2d5": "Envoi",
   "f1dda22dd1fee9bf": "Installer les CLI des fournisseurs plus récentes lorsqu'aucun agent ne travaille. Nécessite la vérification des mises à jour des fournisseurs ; les CLI épinglées ou installées manuellement ne sont pas modifiées.",
-  "f1e050b52ceeca5b": "Utiliser les premières variantes pour le mode clair et le mode sombre",
   "f1e1dc74eb233c16": "Plan de travail",
   "f1e337dc6545b197": "L’API Presse-papiers n’est pas disponible pour copier le message d’erreur.",
   "f1e5c1be1ac92361": "Approuver",
