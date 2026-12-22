@@ -307,7 +307,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Reads every bot-hosting machine's roster again; a machine that fails keeps its last list. */
 /** Each bot's newest line, which only the Bots provider's roster carries. */
 async function readLastLines(environmentId: EnvironmentId): Promise<ReadonlyMap<string, string>> {
   const { bots } = await send<BotListResponse>(environmentId, {
@@ -321,6 +320,7 @@ async function readLastLines(environmentId: EnvironmentId): Promise<ReadonlyMap<
   );
 }
 
+/** Reads every bot-hosting machine's roster again; a machine that fails keeps its last list. */
 async function refresh(): Promise<void> {
   const { machines, bots: previous } = state;
   const results = await Promise.allSettled(

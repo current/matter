@@ -221,6 +221,7 @@ function FocusedReplyBody(props: {
             bounces={false}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="always"
+            style={styles.scroll}
           >
             <Text
               style={[
@@ -293,5 +294,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: BOT_BUBBLE_INSET_X,
     paddingVertical: BOT_BUBBLE_INSET_Y,
   },
+  // A growing scroll view fills its parent up to `maxHeight` however short the words are.
+  scroll: { flexGrow: 0 },
   bubbleText: { color: MatterColors.label },
 });
