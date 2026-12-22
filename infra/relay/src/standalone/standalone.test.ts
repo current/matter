@@ -1,19 +1,36 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Verifies real plain-HTTP NodeHttpServer requests behind a TLS proxy.
+import * as NodeHttp from "node:http";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import {
+  RelayAccessTokenType,
+  RelayDpopTokenExchangeGrantType,
+  RelayEnvironmentConnectScope,
+  RelayEnvironmentStatusScope,
+  RelayJwtSubjectTokenType,
+  RelayMobileClientId,
+} from "@t3tools/contracts/relay";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as NetAddress from "effect/net/NetAddress";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpMiddleware from "effect/http/HttpMiddleware";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as PGliteRelayDb from "../../testkit/PGliteRelayDb.ts";
+import * as Crypto from "../../testkit/story/Crypto.ts";
 import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as Provider from "../environments/ManagedEndpointProvider.ts";
-import { makeHttpEffect, maxTunnelsPerUser } from "../standalone.ts";
+import { makeHttpEffect, maxTunnelsPerUser, withPublicOrigin } from "../standalone.ts";
 import * as CloudflareDirect from "./cloudflareDirect.ts";
 import * as LocalHookInbox from "./localHookInbox.ts";
 import * as StandaloneKeys from "./standaloneKeys.ts";
@@ -23,6 +40,43 @@ const cloudflare = CloudflareDirect.layer({
   accountId: "account",
   zoneId: "zone",
 });
+
+const sendPlainHttpRequest = (input: {
+  readonly port: number;
+  readonly method: string;
+  readonly path: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body?: string;
+}) =>
+  Effect.promise(
+    () =>
+      new Promise<{ readonly status: number; readonly body: string }>((resolve, reject) => {
+        const req = NodeHttp.request(
+          {
+            host: "127.0.0.1",
+            port: input.port,
+            method: input.method,
+            path: input.path,
+            headers: input.headers,
+          },
+          (res) => {
+            const chunks: Array<Buffer> = [];
+            res.on("data", (chunk: Buffer) => chunks.push(chunk));
+            res.on("end", () =>
+              resolve({
+                status: res.statusCode ?? 0,
+                body: Buffer.concat(chunks).toString("utf8"),
+              }),
+            );
+          },
+        );
+        req.on("error", reject);
+        if (input.body !== undefined) {
+          req.write(input.body);
+        }
+        req.end();
+      }),
+  );
 
 describe("Standalone Matter Connect", () => {
   it.effect("defaults to 100 tunnels per user and accepts only positive integer limits", () =>
@@ -231,5 +285,172 @@ describe("Standalone Matter Connect", () => {
       yield* service.clear(second);
       expect(yield* service.wake(second)).toBe(false);
     }).pipe(Effect.provide(Layer.merge(FetchHttpClient.layer, NodeServices.layer))),
+  );
+
+  it.effect(
+    "resolves canonical HTTPS public origin and verifies DPoP over plain HTTP behind a reverse proxy",
+    () =>
+      Effect.gen(function* () {
+        const issuer = "https://connect.christopherdahl.dev";
+        const publicOrigin = new URL(issuer);
+
+        // 1. Verify HttpServerRequest.toURL resolves the canonical HTTPS public origin on a real
+        // plain-HTTP NodeHttpServer request with mismatched X-Forwarded-* hops and spoofed Host.
+        const inspectServer = yield* NodeHttpServer.make(() => NodeHttp.createServer(), {
+          host: "127.0.0.1",
+          port: 0,
+        });
+        const inspectPort = NetAddress.isInetAddress(inspectServer.address)
+          ? inspectServer.address.port
+          : 0;
+        expect(inspectPort).toBeGreaterThan(0);
+
+        yield* inspectServer
+          .serve(
+            Effect.gen(function* () {
+              const request = yield* HttpServerRequest.HttpServerRequest;
+              const resolved = HttpServerRequest.toURL(request);
+              return HttpServerResponse.jsonUnsafe({
+                url: Option.isSome(resolved) ? resolved.value.href : null,
+              });
+            }).pipe(withPublicOrigin(publicOrigin)),
+          )
+          .pipe(Effect.provideService(HttpMiddleware.TracerDisabledWhen, () => true));
+
+        const inspected = yield* sendPlainHttpRequest({
+          port: inspectPort,
+          method: "POST",
+          path: "/v1/client/dpop-token",
+          headers: {
+            host: "spoofed.example.test",
+            "x-forwarded-for": "1.2.3.4, 5.6.7.8",
+            "x-forwarded-proto": "https",
+          },
+        });
+        expect(inspected.status).toBe(200);
+        expect(JSON.parse(inspected.body)).toEqual({
+          url: `${issuer}/v1/client/dpop-token`,
+        });
+
+        // 2. Verify full standalone DPoP token exchange succeeds over plain HTTP behind a proxy
+        // and rejects both http:// and spoofed-Host proofs.
+        const fs = yield* FileSystem.FileSystem;
+        const directory = yield* fs.makeTempDirectoryScoped();
+        const keys = yield* StandaloneKeys.load(directory);
+        const db = yield* PGliteRelayDb.makePgliteRelayDb;
+        const boundaries = Layer.mergeAll(
+          cloudflare,
+          Layer.succeed(IdentityProvider.IdentityProvider, {
+            verifySessionToken: () => Effect.succeed({ sub: "user_mobile", aud: "test" }),
+            verifyOAuthToken: () => Effect.succeed({ sub: "user_mobile" }),
+            getUserEmails: () => Effect.succeed({ primaryEmail: null, verifiedEmails: [] }),
+          }),
+          RelayConfiguration.layer({
+            ...keys,
+            relayIssuer: issuer,
+            apns: null,
+            clerkJwtAudience: "test",
+            clerkPublishableKey: "test",
+            clerkSecretKey: Redacted.make("test"),
+            managedEndpointBaseDomain: "example.test",
+            managedEndpointNamespace: "matter",
+            managedEndpointCleanupMode: "enabled",
+          }),
+          FetchHttpClient.layer,
+        ).pipe(Layer.provideMerge(db.layer));
+        const context = yield* Layer.build(boundaries);
+        const handle = yield* makeHttpEffect(directory).pipe(Effect.provide(context));
+        const relayServer = yield* NodeHttpServer.make(() => NodeHttp.createServer(), {
+          host: "127.0.0.1",
+          port: 0,
+        });
+        const relayPort = NetAddress.isInetAddress(relayServer.address)
+          ? relayServer.address.port
+          : 0;
+        expect(relayPort).toBeGreaterThan(0);
+
+        yield* relayServer
+          .serve(handle.pipe(Effect.provide(context)))
+          .pipe(Effect.provideService(HttpMiddleware.TracerDisabledWhen, () => true));
+
+        const dpopKey = Crypto.makeTestDpopKey();
+        const now = yield* DateTime.now;
+        const iat = Math.floor(now.epochMilliseconds / 1_000);
+        const formBody = new URLSearchParams({
+          grant_type: RelayDpopTokenExchangeGrantType,
+          subject_token: "clerk-session-jwt",
+          subject_token_type: RelayJwtSubjectTokenType,
+          requested_token_type: RelayAccessTokenType,
+          resource: issuer,
+          scope: `${RelayEnvironmentConnectScope} ${RelayEnvironmentStatusScope}`,
+          client_id: RelayMobileClientId,
+        }).toString();
+
+        const validRes = yield* sendPlainHttpRequest({
+          port: relayPort,
+          method: "POST",
+          path: "/v1/client/dpop-token",
+          headers: {
+            host: publicOrigin.host,
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": "1.2.3.4, 5.6.7.8",
+            "x-forwarded-proto": "https",
+            dpop: dpopKey.signProof({
+              method: "POST",
+              url: `${issuer}/v1/client/dpop-token`,
+              iat,
+            }),
+          },
+          body: formBody,
+        });
+        expect(validRes.status).toBe(200);
+        expect(JSON.parse(validRes.body)).toMatchObject({
+          token_type: "DPoP",
+          access_token: expect.any(String),
+        });
+
+        const httpProofRes = yield* sendPlainHttpRequest({
+          port: relayPort,
+          method: "POST",
+          path: "/v1/client/dpop-token",
+          headers: {
+            host: publicOrigin.host,
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": "1.2.3.4, 5.6.7.8",
+            "x-forwarded-proto": "https",
+            dpop: dpopKey.signProof({
+              method: "POST",
+              url: "http://connect.christopherdahl.dev/v1/client/dpop-token",
+              iat,
+            }),
+          },
+          body: formBody,
+        });
+        expect(httpProofRes.status).toBe(401);
+
+        const spoofedHostRes = yield* sendPlainHttpRequest({
+          port: relayPort,
+          method: "POST",
+          path: "/v1/client/dpop-token",
+          headers: {
+            host: "spoofed.example.test",
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": "1.2.3.4, 5.6.7.8",
+            "x-forwarded-proto": "https",
+            dpop: dpopKey.signProof({
+              method: "POST",
+              url: "https://spoofed.example.test/v1/client/dpop-token",
+              iat,
+            }),
+          },
+          body: formBody,
+        });
+        expect(spoofedHostRes.status).toBe(401);
+      }).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, async () =>
+          Response.json({ success: true, result: [] }),
+        ),
+        Effect.provide(NodeServices.layer),
+      ),
   );
 });

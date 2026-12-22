@@ -15,7 +15,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Headers from "effect/http/Headers";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as RateLimiter from "effect/persistence/RateLimiter";
 
 import * as AgentActivityPublisher from "./agentActivity/AgentActivityPublisher.ts";
@@ -87,7 +89,40 @@ const layerRateLimiters = Layer.unwrap(
   }),
 ).pipe(Layer.provide(RateLimiter.layer), Layer.provide(RateLimiter.layerStoreMemory));
 
+const parsePublicOrigin = (value: string | URL) => {
+  const origin = value instanceof URL ? value : URL.parse(value);
+  if (!origin || origin.protocol !== "https:" || origin.href !== origin.origin + "/") {
+    return Effect.die("RELAY_PUBLIC_ORIGIN must be an HTTPS origin without a path");
+  }
+  return Effect.succeed(origin);
+};
+
+/**
+ * Anchors incoming plain-HTTP requests behind TLS termination to the validated
+ * public origin so `HttpServerRequest.toURL` resolves canonical HTTPS URLs
+ * regardless of proxy `X-Forwarded-*` chains or `Host` header tampering.
+ */
+export const withPublicOrigin = (origin: URL) => {
+  const protocol = origin.protocol === "https:" ? ("https" as const) : ("http" as const);
+  return <A, E, R>(
+    httpEffect: Effect.Effect<A, E, HttpServerRequest.HttpServerRequest | R>,
+  ): Effect.Effect<A, E, HttpServerRequest.HttpServerRequest | R> =>
+    Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+      httpEffect.pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          request.modify({
+            protocol,
+            headers: Headers.set(request.headers, "host", origin.host),
+          }),
+        ),
+      ),
+    );
+};
+
 export const makeHttpEffect = Effect.fn("Standalone.makeHttpEffect")(function* (directory: string) {
+  const { relayIssuer } = yield* RelayConfiguration.RelayConfiguration;
+  const publicOrigin = yield* parsePublicOrigin(relayIssuer);
   const queues = yield* InProcessQueues.make;
   const runtime = yield* Layer.build(
     RelayRuntime.layerRelayRuntime.pipe(
@@ -104,17 +139,14 @@ export const makeHttpEffect = Effect.fn("Standalone.makeHttpEffect")(function* (
   yield* queues.start.pipe(Effect.provide(runtime));
   const app = RelayRuntime.layerRelayHttpApp.pipe(Layer.provide(Layer.succeedContext(runtime)));
   const handle = yield* RelayRuntime.makeRelayHttpEffect(app);
-  return handle.pipe(Effect.provide(runtime));
+  return handle.pipe(withPublicOrigin(publicOrigin), Effect.provide(runtime));
 });
 
 const main = Effect.gen(function* () {
   const host = yield* Config.NonEmptyString("HOST").pipe(Config.withDefault("127.0.0.1"));
   const port = yield* Config.Port("PORT").pipe(Config.withDefault(3888));
   const directory = yield* Config.NonEmptyString("RELAY_DATA_DIR");
-  const origin = yield* Config.URL("RELAY_PUBLIC_ORIGIN");
-  if (origin.protocol !== "https:" || origin.href !== origin.origin + "/") {
-    return yield* Effect.die("RELAY_PUBLIC_ORIGIN must be an HTTPS origin without a path");
-  }
+  const origin = yield* parsePublicOrigin(yield* Config.URL("RELAY_PUBLIC_ORIGIN"));
   const cloudflare = CloudflareDirect.layer({
     apiToken: yield* secret("CLOUDFLARE_API_TOKEN"),
     accountId: yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID"),
