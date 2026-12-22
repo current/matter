@@ -810,6 +810,19 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   transform-origin: 50%;
 }
 
+/* A pose can lean out of the face's box: let its row paint a little past the chat column.
+   Chromium ignores a clip margin on the lane, which clips one axis only. */
+[data-matter-bot-presentation]
+  :where(.messages-timeline-scroll [style]):has(
+    > .messages-timeline-row-frame > [data-timeline-root] > [data-timeline-row-kind="working"]
+  ) {
+  overflow-clip-margin: 8px;
+}
+
+[data-matter-bot-presentation] [data-timeline-root]:has(> [data-timeline-row-kind="working"]) {
+  overflow-x: visible;
+}
+
 .mbc-typing-body {
   display: flex;
   flex: 1;
