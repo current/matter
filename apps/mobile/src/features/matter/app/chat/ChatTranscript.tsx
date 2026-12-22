@@ -964,7 +964,19 @@ export function ChatTranscript({
   const footer = source
     ? !!source.cards
     : !!(pendingRequests?.approvals.length || pendingRequests?.userInputs.length);
-  const scroll = useChatScroll({
+  // Separate names: one object holding refs beside plain values reads as a ref to React Compiler.
+  const {
+    jump: jumpScroll,
+    visibility: scrollVisibility,
+    registry: scrollRowRegistry,
+    onLayout: onScrollLayout,
+    onScroll: onListScroll,
+    onScrollToTop: onListScrollToTop,
+    head: headRef,
+    marker: markerRef,
+    spacer: spacerRef,
+    roomStyle,
+  } = useChatScroll({
     key: scrollKey,
     rows: metadata,
     ready: !holdsRows && !loading,
@@ -1024,7 +1036,7 @@ export function ChatTranscript({
       row.measureLayout(content, (_x, y) => {
         if (onlyIfAbove && y >= end.scrollY.get() + above + topClearance) return;
         // At the end the list holds its last row still, which would push this one's start away.
-        scroll.jump(Math.max(0, y - above - topClearance - JUMP_CLEARANCE));
+        jumpScroll(Math.max(0, y - above - topClearance - JUMP_CLEARANCE));
       });
     },
     requestReveal: (groupKey) => {
@@ -1050,7 +1062,7 @@ export function ChatTranscript({
         const visible = viewport.height - topClearance - COMPOSER_COLLAPSED_CHROME;
         // A target taller than the screen lands by its top, clear of the header.
         const lead = height < visible * 0.6 ? visible * 0.25 : JUMP_CLEARANCE;
-        scroll.jump(Math.max(0, y - above - topClearance - lead));
+        jumpScroll(Math.max(0, y - above - topClearance - lead));
       });
       return;
     }
@@ -1082,7 +1094,7 @@ export function ChatTranscript({
         view.measureLayout(content, (_x, y, _width, height) => {
           const visible = viewport.height - topClearance - COMPOSER_COLLAPSED_CHROME;
           const lead = height < visible * 0.6 ? visible * 0.25 : JUMP_CLEARANCE;
-          scroll.jump(Math.max(0, y - above - topClearance - lead));
+          jumpScroll(Math.max(0, y - above - topClearance - lead));
         });
         return;
       }
@@ -1174,14 +1186,14 @@ export function ChatTranscript({
       <ChatTranscriptContext value={value}>
         <ChatColumnContext value={column}>
           <ChatEndContext value={end}>
-            <ScrollRowsContext value={scroll.registry}>
+            <ScrollRowsContext value={scrollRowRegistry}>
               <ChatScrollRefContext value={scrollRef}>
                 <View style={styles.flex} onLayout={handleLayout}>
                   <Animated.View
                     style={[
                       styles.flex,
                       styles.clip,
-                      scroll.visibility,
+                      scrollVisibility,
                       readingWidth === null ? reach.frame : { minWidth: readingWidth },
                     ]}
                   >
@@ -1200,8 +1212,8 @@ export function ChatTranscript({
                       offset={props.keyboardOffset}
                       keyboardLiftBehavior="never"
                       onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
-                      onLayout={scroll.onLayout}
-                      onContentSizeChange={scroll.onLayout}
+                      onLayout={onScrollLayout}
+                      onContentSizeChange={onScrollLayout}
                       keyboardDismissMode="interactive"
                       keyboardShouldPersistTaps="always"
                       contentContainerStyle={[
@@ -1217,11 +1229,11 @@ export function ChatTranscript({
                             }
                           : null,
                       ]}
-                      onScroll={scroll.onScroll}
-                      onScrollToTop={scroll.onScrollToTop}
+                      onScroll={onListScroll}
+                      onScrollToTop={onListScrollToTop}
                       scrollEventThrottle={8}
                     >
-                      <View ref={scroll.head} collapsable={false}>
+                      <View ref={headRef} collapsable={false}>
                         <ChatRowPage paned={paned} inset={margin}>
                           <ChatSlideRow>{historyHeader}</ChatSlideRow>
                         </ChatRowPage>
@@ -1298,16 +1310,16 @@ export function ChatTranscript({
                         </ChatSlideRow>
                       </ChatRowPage>
                       <View
-                        ref={scroll.marker}
+                        ref={markerRef}
                         collapsable={false}
                         style={styles.endMarker}
-                        onLayout={scroll.onLayout}
+                        onLayout={onScrollLayout}
                       />
                       <Animated.View
-                        ref={scroll.spacer}
-                        onLayout={scroll.onLayout}
+                        ref={spacerRef}
+                        onLayout={onScrollLayout}
                         collapsable={false}
-                        style={scroll.roomStyle}
+                        style={roomStyle}
                       />
                       <Animated.View collapsable={false} style={composerStyle} />
                       <Animated.View collapsable={false} style={relayoutTailStyle} />
