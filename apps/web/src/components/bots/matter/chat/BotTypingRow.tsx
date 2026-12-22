@@ -2,9 +2,9 @@
 import { useGT } from "gt-react";
 import { use } from "react";
 
-import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
 import type { TimelineRow } from "../../../chat/timelineRowContext";
+import { MatterStatusText } from "../../../matter/MatterStatusText";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import {
   botChatLiveFace,
@@ -75,21 +75,18 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
         />
       </span>
       <div className="mbc-typing-body">
-        <div className="mbc-typing-line">
+        <div className="mbc-typing-line" data-matter-status-scope="">
           {needsYou ? <span className="mbc-typing-alert" aria-hidden="true" /> : null}
           <span className="mbc-typing-text" role="status">
-            {needsYou ? (
-              <span key={statusText}>{statusText}</span>
-            ) : (
-              <span
-                key={statusText}
-                ref={observeVisibleAnimation}
-                className="mbc-typing-shimmer"
-                data-mbc-motion="shimmer"
-              >
-                {statusText}
-              </span>
-            )}
+            {/* Read once per phrase; the words that sweep and glide are for the eye. */}
+            <span className="sr-only">{statusText}</span>
+            <MatterStatusText
+              key={needsYou ? "needs-you" : "live"}
+              className="mbc-typing-status"
+              text={statusText}
+              live={!needsYou}
+              data-mbc-motion={needsYou ? undefined : "shimmer"}
+            />
           </span>
           {!needsYou ? <BotTypingStepsToggle row={row} /> : null}
         </div>

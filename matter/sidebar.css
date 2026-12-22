@@ -639,13 +639,9 @@ button.mfs-lab:hover {
 .mts[data-matter-subagent-step-align="right"] .mts-step {
   max-width: 45%;
   flex: 0 1 auto;
-  justify-items: end;
   margin-left: auto;
-  text-align: right;
 }
 
-.mts[data-matter-subagent-step-align="right"] .mts-step.matter-live > * {
-  width: fit-content;
-  max-width: 100%;
-  justify-self: end;
+.mts[data-matter-subagent-step-align="right"] .mts-step > .mst-text {
+  margin-left: auto;
 }

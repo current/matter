@@ -50,6 +50,7 @@ export function BotShowStepsButton({ message }: { message: object }) {
           aria-label={label}
           aria-pressed={steps.shown}
           data-matter-bot-steps-toggle=""
+          data-matter-status-follow=""
           onClick={(event) => steps.toggle(event.currentTarget)}
         />
       }
@@ -75,6 +76,7 @@ export function BotTypingStepsToggle({ row }: { row: object }) {
           aria-label={label}
           aria-expanded={steps.shown}
           data-matter-bot-steps-toggle=""
+          data-matter-status-follow=""
           onClick={(event) => steps.toggle(event.currentTarget)}
         />
       }

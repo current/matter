@@ -280,6 +280,10 @@
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"
     },
+    "./matter/status-text": {
+      "types": "./src/matter/statusText.ts",
+      "default": "./src/matter/statusText.ts"
+    },
     "./matter/global-voice": {
       "types": "./src/matter/globalVoice.ts",
       "default": "./src/matter/globalVoice.ts"

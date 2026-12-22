@@ -987,14 +987,13 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 }
 
 /* A nested subagent reads as its name, then what it is doing now in the muted ink: the step glints
-   while it runs (shimmer.css), and a new step rises into place once the last one has lifted away. */
+   while it runs, and a new step sweeps over the words that changed (status-text.css). */
 .mts .mts-sub:has(> .mts-step) > .mts-st {
   max-width: 58%;
   flex: 0 1 auto;
 }
 
 .mts .mts-step {
-  display: grid;
   min-width: 0;
   flex: 1 1 0;
   color: var(--mts-muted);
@@ -1021,7 +1020,7 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
 }
 
 /* A new subagent opens its row (siblings below glide down) and its name and step pop in; a
-   finished one shrinks away. Steps swap and glint through `MatterLiveText` (shimmer.css). */
+   finished one shrinks away. Steps change and glint through `MatterStatusText`. */
 @media (prefers-reduced-motion: no-preference) {
   .mts .mts-sub[data-presence="enter"] {
     overflow: clip;
@@ -1078,11 +1077,11 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   }
 
   /* Siblings that start together glint out of step. */
-  .mts .mts-sub:nth-child(3n + 2) .mts-step > [data-matter-shimmer] {
+  .mts .mts-sub:nth-child(3n + 2) > .mts-step {
     --matter-shimmer-phase: 0.44;
   }
 
-  .mts .mts-sub:nth-child(3n) .mts-step > [data-matter-shimmer] {
+  .mts .mts-sub:nth-child(3n) > .mts-step {
     --matter-shimmer-phase: 0.88;
   }
 }

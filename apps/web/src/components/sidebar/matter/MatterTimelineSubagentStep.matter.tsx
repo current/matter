@@ -1,7 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mts-*` classes come from matter/timeline-sidebar.css, which loads outside Tailwind. */
-import { MatterLiveText } from "../../matter/MatterLiveText";
+import { MatterStatusText } from "../../matter/MatterStatusText";
 
-/** A subagent row's step: swaps and glints as `MatterLiveText` does. */
+/** A subagent row's step: changes in place and glints as `MatterStatusText` does. */
 export function MatterSubagentStepText(props: {
   readonly text: string;
   readonly live: boolean;
@@ -9,13 +9,13 @@ export function MatterSubagentStepText(props: {
   readonly hold?: boolean;
 }) {
   return (
-    <MatterLiveText
+    <MatterStatusText
       className="mts-step"
       text={props.text}
       live={props.live}
       hold={props.hold === true}
+      band
       data-tone={props.tone}
-      aria-hidden
     />
   );
 }

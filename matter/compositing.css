@@ -21,8 +21,9 @@ button[class*="will-change-[scale]"]:not(:hover, :focus-visible, :active) {
    rows painted over each spinner then took layers of their own (a sidebar with 70 running chats
    held over 130). Nothing shows the dropped frame; a spinner restarts when it scrolls back.
    `MatterLiveText`'s wrapper only passes the state to its glint (a background, never on a layer),
-   and the wrapper's own animations are a row's entrance or exit, which must not be cut. */
-[data-animation-idle]:not(.matter-live) {
+   and the wrapper's own animations are a row's entrance or exit, which must not be cut.
+   `MatterStatusText`'s glint is a background too, and it carries on where it paused. */
+[data-animation-idle]:not(.matter-live, .mst) {
   animation-name: none !important;
 }
 
