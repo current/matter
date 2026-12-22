@@ -5,6 +5,7 @@ import {
   shapeToBody,
   pointerToGaze,
   type MatterBotAvatarState,
+  type BotMark,
   type Poke,
 } from "@t3tools/client-runtime/matter/bot-avatar";
 
@@ -24,6 +25,17 @@ interface Face {
   poke: Poke | undefined;
 }
 
+interface TitleFace {
+  mark: BotMark;
+  /** What it shows, or null while it is off screen and so not moving. */
+  state(): MatterBotAvatarState | null;
+  celebrate(): void;
+}
+
+/** Two sims of one bot drift apart, so a chat's live row draws the frames of the title's face. */
+const titleFaces = new Map<string, TitleFace>();
+const liveRows = new Set<() => void>();
+
 const RESTING_STATES: ReadonlySet<MatterBotAvatarState> = new Set(["idle", "sleeping"]);
 
 export function registerAvatar(
@@ -39,9 +51,12 @@ export function registerAvatar(
     host.closest<HTMLElement>("[data-matter-bot-row], [data-matter-bot-card], button, a") ?? host;
   // The title pill shows what the bot does, but its face never plays to the pointer.
   const header = row.matches("[data-matter-bot-header]");
+  const isLiveRow = !header && host.closest("[data-matter-bot-typing]") !== null;
+  let leader: TitleFace | null = null;
   let nextPoke: Poke = "spin";
   let face = initial;
   let visible = false;
+  let offscreen = false;
   let hovered = row.matches(":hover");
   let focused = row.matches(":focus-visible");
   let attentive = false;
@@ -88,18 +103,26 @@ export function registerAvatar(
     host.toggleAttribute("data-attentive", attentive);
     mark.update({ isEmphasized: attentive || (active() && face.isEmphasized) });
   }
+  function followTitle() {
+    const title = titleFaces.get(identity);
+    leader = title && !offscreen && title.state() === face.state ? title : null;
+    mark.follow(leader?.mark ?? null);
+    mark.setVisible(!leader && visible && !document.hidden);
+  }
   function sync() {
     const isActive = active();
     host.dataset.state = state;
     host.toggleAttribute("data-paused", !isActive);
     if (!isActive) delete host.dataset.poke;
-    mark.setVisible(visible && !document.hidden);
+    if (isLiveRow) followTitle();
+    else mark.setVisible(visible && !document.hidden);
     mark.update({
       isStatic: face.still || media.matches,
       state,
       isPlaying: isActive && !RESTING_STATES.has(state),
     });
     attention();
+    if (header) for (const follow of liveRows) follow();
   }
   function change(next: MatterBotAvatarState) {
     clearTimeout(transition);
@@ -132,6 +155,7 @@ export function registerAvatar(
   }
   const observer = new IntersectionObserver((entries) => {
     visible = entries.at(-1)?.isIntersecting ?? false;
+    offscreen = !visible;
     sync();
   });
   observer.observe(host);
@@ -150,7 +174,7 @@ export function registerAvatar(
     },
     { signal },
   );
-  host.addEventListener("dblclick", celebrate, { signal });
+  host.addEventListener("dblclick", () => (leader ?? { celebrate }).celebrate(), { signal });
   row.addEventListener(
     "pointerenter",
     () => {
@@ -198,6 +222,13 @@ export function registerAvatar(
     },
     { signal },
   );
+  const title: TitleFace = {
+    mark,
+    state: () => (offscreen ? null : face.state),
+    celebrate,
+  };
+  if (header) titleFaces.set(identity, title);
+  if (isLiveRow) liveRows.add(followTitle);
   change(state);
   return {
     update(next: Face) {
@@ -224,7 +255,13 @@ export function registerAvatar(
       if (gazeFrame) cancelAnimationFrame(gazeFrame);
       events.abort();
       observer.disconnect();
+      liveRows.delete(followTitle);
+      mark.follow(null);
       detach();
+      if (titleFaces.get(identity) === title) {
+        titleFaces.delete(identity);
+        for (const follow of liveRows) follow();
+      }
       clearTimeout(transition);
       clearTimeout(celebration);
     },
