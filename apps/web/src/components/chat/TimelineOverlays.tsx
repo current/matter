@@ -46,9 +46,7 @@ const pillKey = () => "pill";
 function whenFaded(element: Element, done: () => void) {
   const fade = element
     .getAnimations()
-    .find(
-      (running) => running instanceof CSSTransition && running.transitionProperty === "opacity",
-    );
+    .find((running) => "transitionProperty" in running && running.transitionProperty === "opacity");
   if (fade === undefined) return done();
   let current = true;
   const end = () => {
