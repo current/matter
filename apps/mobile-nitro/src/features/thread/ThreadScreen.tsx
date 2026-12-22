@@ -1890,6 +1890,14 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         keys: listed.map((item) => item.key),
         user,
         answer,
+        answers: listed
+          .slice(user + 1)
+          .filter(
+            (item) =>
+              item.type === "assistant-message" &&
+              assistantPhaseOfEntry(item.data.entry) !== "commentary",
+          )
+          .map((item) => item.key),
         card,
         kind:
           tail?.type !== "assistant-message" || phase === "commentary"

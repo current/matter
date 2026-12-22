@@ -35,7 +35,7 @@ import Animated, {
 } from "react-native-reanimated";
 import type { ChatEndState } from "./ChatMotionHeight";
 import { useMatterMotion } from "./chatMotion";
-import { scrollArrival, type ScrollRows } from "./chatScrollRows";
+import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
 import { useSendToTopSetting } from "./sendToTopStore";
 
 // The title carries its own material. A second UIKit edge would blur the lines below it.
@@ -152,6 +152,7 @@ export function useChatScroll(options: {
   const marker = useAnimatedRef<View>();
   const spacer = useAnimatedRef<View>();
   const pending = useSharedValue<ChatScrollEvent>("layout");
+  const unread = useSharedValue<string | null>(null);
   const tick = useSharedValue(0);
   const resume = useSharedValue(0);
   const ignoreMomentum = useSharedValue(false);
@@ -201,8 +202,8 @@ export function useChatScroll(options: {
       return node ? { top: node.pageY - start.pageY, height: node.height } : undefined;
     };
     const id =
-      event === "unread" && answer
-        ? answer
+      event === "unread"
+        ? unread.get()
         : event === "layout" && before.mode === "LIFTING"
           ? before.messageId
           : user;
@@ -213,7 +214,8 @@ export function useChatScroll(options: {
         ? {
             id,
             top: row.top + (id === user ? padding : 0),
-            height: Math.max(0, row.height - (id === user ? padding + trailing : 0)),
+            // An unread answer opens at its first line, however tall it is.
+            height: id === user ? Math.max(0, row.height - padding - trailing) : 0,
           }
         : undefined;
     const held = anchor.get();
@@ -312,15 +314,18 @@ export function useChatScroll(options: {
       restoring.current && state.get().mode !== "FOLLOW"
         ? "restore"
         : scrollArrival(previous.current, rows, restoring.current, key);
+    const target =
+      event === "unread" && previous.current ? unreadRow(previous.current, rows) : null;
     previous.current = rows;
     restoring.current = false;
     runOnUI(() => {
       "worklet";
       if (event !== "layout") pending.set(event);
+      if (target) unread.set(target);
       if (!active && state.get().mode === "LIFTING") pending.set("finish");
       update();
     })();
-  }, [rows, active, ready, loaded, pending, state, update, key]);
+  }, [rows, active, ready, loaded, pending, unread, state, update, key]);
   useAnimatedReaction(
     () => tick.get() + resume.get(),
     () => update(),

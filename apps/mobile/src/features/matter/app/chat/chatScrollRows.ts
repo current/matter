@@ -1,8 +1,12 @@
-import type { ChatScrollEvent, ChatScrollFrame } from "@t3tools/client-runtime/matter/chat-scroll";
+import {
+  unreadChatRow,
+  type ChatScrollEvent,
+  type ChatScrollFrame,
+  type ChatScrollRead,
+} from "@t3tools/client-runtime/matter/chat-scroll";
 import type { ChatRow } from "./chatTranscriptRows";
 
-export interface ScrollRows {
-  user: string | null;
+export interface ScrollRows extends ChatScrollRead {
   local: boolean;
   queued: readonly string[];
   answer: string | null;
@@ -33,6 +37,10 @@ export function transcriptScrollRows(
     local: user?.kind === "pending",
     queued,
     answer: reply ? tail!.key : null,
+    answers: rows
+      .slice(user ? rows.indexOf(user) + 1 : 0)
+      .filter((row) => row.kind === "assistant" && row.item.phase !== "commentary")
+      .map((row) => row.key),
     kind:
       !reply || reply.phase === "commentary"
         ? "work"
@@ -50,6 +58,12 @@ export function rememberSendingPane(messageId: string, paneKey: string) {
   if (senders.size > 256) senders.delete(senders.keys().next().value!);
 }
 
+/** The row a restored chat opens at, or null when nothing readable arrived. */
+export function unreadRow(before: ScrollRows, next: ScrollRows): string | null {
+  if (next.revision === before.revision) return null;
+  return unreadChatRow(before, next, before.answer === next.answer ? next.answer : null);
+}
+
 export function scrollArrival(
   before: ScrollRows | null,
   next: ScrollRows,
@@ -59,7 +73,10 @@ export function scrollArrival(
   const sender = next.user ? senders.get(next.user.replace(/^msg:/, "")) : undefined;
   const elsewhere = sender !== undefined && sender !== paneKey;
   if (!before) return next.local && !elsewhere ? "open" : "layout";
-  if (restored) return next.revision !== before.revision ? "unread" : "restore";
+  if (restored) {
+    if (next.revision === before.revision) return "restore";
+    return unreadRow(before, next) ? "unread" : "layout";
+  }
   if (before.user !== next.user) {
     if (before.local && !next.local) return "failed";
     if (elsewhere) return "layout";

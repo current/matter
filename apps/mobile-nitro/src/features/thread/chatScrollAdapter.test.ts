@@ -16,6 +16,7 @@ const rows = {
   revision: 100,
   user: 0,
   answer: 1,
+  answers: ["answer"],
   card: -1,
   kind: "answer" as const,
   working: false,
@@ -29,6 +30,7 @@ const sent = {
   keys: [...rows.keys, "sent"],
   user: 2,
   answer: -1,
+  answers: [],
   working: true,
   kind: "work" as const,
 };
@@ -157,7 +159,13 @@ describe("Nitro chat scroll bridge", () => {
     session.update(sent);
     session.measure({ ...next, reducedMotion: true });
     expect(session.measure({ ...next, end: 3200 })).toMatchObject({ top: 2600, following: true });
-    session.update({ ...sent, keys: [...sent.keys, "reply"], answer: 3, kind: "answer" });
+    session.update({
+      ...sent,
+      keys: [...sent.keys, "reply"],
+      answer: 3,
+      answers: ["reply"],
+      kind: "answer",
+    });
     expect(session.measure({ ...next, end: 4000, answerTop: 3200 })).toMatchObject({
       top: 3061,
       following: false,
@@ -205,14 +213,55 @@ describe("Nitro chat scroll bridge", () => {
     });
   });
 
-  it("opens on unread growth inside an unchanged answer row", () => {
-    const session = open("growth");
-    session.streamRevision(300);
-    const reopened = new NitroChatScrollSession("growth", false);
-    reopened.update({ ...rows, revision: 400 });
-    expect(reopened.measure({ ...metrics, end: 2700, userTop: 1200 })).toMatchObject({
+  it("opens at the first answer not read to its end, or at a new prompt", () => {
+    const reopen = (pane: string, now: Parameters<NitroChatScrollSession["update"]>[0]) => {
+      open(pane).streamRevision(300);
+      const reopened = new NitroChatScrollSession(pane, false);
+      reopened.update(now);
+      const measured: number[] = [];
+      const host = {
+        setChatController() {},
+        measureChat: (_count: number, message: number) => measured.push(message),
+      };
+      reopened.bind(host as unknown as Parameters<typeof reopened.bind>[0]);
+      // The row it asks for, 1200 down and taller than the view.
+      const { top, seekIndex } = reopened.measure({
+        ...metrics,
+        end: 2700,
+        userTop: 1200,
+        userHeight: 1400,
+      });
+      return { row: now.keys[measured[0]!], top, seekIndex };
+    };
+    const more = { ...rows, keys: ["old", "answer", "second", "third"], answer: 3 };
+
+    expect(reopen("growth", { ...rows, revision: 400 })).toMatchObject({
+      row: "answer",
       top: 1061,
+    });
+    expect(reopen("answers", { ...more, answers: ["answer", "second", "third"] })).toMatchObject({
+      row: "second",
+      top: 1061,
+    });
+    expect(reopen("prompt", { ...more, user: 2, answers: ["third"] })).toMatchObject({
+      row: "second",
+      top: 1200,
+    });
+    expect(reopen("tools", { ...more, answer: 1, kind: "work" })).toMatchObject({
+      row: "old",
+      top: 2100,
+    });
+  });
+
+  it("does not lift a send whose row arrives after the reader scrolled", () => {
+    const session = open("late");
+    session.signal({ kind: "send", messageId: "sent" });
+    session.measure({ ...metrics, event: "input", top: 700 });
+    session.update(sent);
+    expect(session.measure({ ...next, top: 700 })).toMatchObject({
+      top: 700,
       animating: false,
+      label: "Working",
     });
   });
 

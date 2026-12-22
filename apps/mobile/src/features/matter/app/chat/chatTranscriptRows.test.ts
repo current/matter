@@ -1,4 +1,9 @@
-import { rememberSendingPane, scrollArrival, transcriptScrollRows } from "./chatScrollRows";
+import {
+  rememberSendingPane,
+  scrollArrival,
+  transcriptScrollRows,
+  unreadRow,
+} from "./chatScrollRows";
 import {
   MessageId,
   RunId,
@@ -1035,5 +1040,23 @@ describe("native scroll events", () => {
     expect(
       scrollArrival(prose, rows([prompt, { ...message, text: message.text + "!" }]), true),
     ).toBe("unread");
+  });
+  it("reopens at a new prompt, else at the first answer not read to its end", () => {
+    const prompt = user("ask", 1);
+    const read = assistant("read", 2);
+    const before = rows([prompt, read]);
+    const second = assistant("second", 4);
+    const reopen = (items: OrchestrationV2TurnItem[]) => {
+      const next = rows(items);
+      return [scrollArrival(before, next, true), unreadRow(before, next)];
+    };
+    expect(reopen([prompt, read])).toEqual(["restore", null]);
+    expect(reopen([prompt, { ...read, text: read.text + "!" }])).toEqual(["unread", before.answer]);
+    expect(reopen([prompt, read, command("c", 3), second, assistant("third", 5)])).toEqual([
+      "unread",
+      rows([prompt, second]).answer,
+    ]);
+    expect(reopen([prompt, read, command("c", 3)])).toEqual(["layout", null]);
+    expect(reopen([prompt, read, user("more", 3), second])).toEqual(["unread", "msg:m-more"]);
   });
 });
