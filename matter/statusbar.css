@@ -128,7 +128,7 @@
 }
 
 .msb-slot[data-fill] {
-  flex: 0 1 auto;
+  flex: 0 100000 auto;
 }
 
 .msb-slot-inner,
@@ -218,6 +218,33 @@
 
 .msb-side .msb-i .msb-t {
   max-width: 180px;
+}
+
+/* A machine warning's text gives way only after the branch has, and its glyph never does. */
+.msb-slot[data-yield] {
+  min-width: 24px;
+  flex: 0 1 auto;
+}
+
+.msb-slot[data-yield][data-presence] {
+  min-width: 0;
+}
+
+.msb-i[data-yield],
+.msb-i[data-yield] > .msb-inline-slot {
+  flex: 0 1 auto;
+}
+
+.msb-i[data-yield] {
+  max-width: 100%;
+}
+
+.msb-side .msb-i[data-yield] .msb-t {
+  max-width: 240px;
+}
+
+.msb-warn {
+  color: var(--warning-foreground);
 }
 
 /* The branch takes whatever the row leaves free and truncates only past that. */

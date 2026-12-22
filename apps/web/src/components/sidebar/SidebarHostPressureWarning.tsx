@@ -32,11 +32,12 @@ import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { canMoveThreadsAtom, openThreadHandoffDialog } from "../../state/threadHandoff";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { useMatterStatusBarEnabled } from "../matter/statusbar/matterStatusBarStore";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import { SidebarMenuButton, SidebarMenuItem, useSidebarMobile } from "../ui/sidebar";
 
 type GT = ReturnType<typeof useGT>;
 type Strained = {
@@ -49,9 +50,16 @@ type Strained = {
 
 const DISMISSALS_KEY = "t3code:host-pressure-dismissals";
 
-export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
+export interface HostPressureWarning {
+  readonly strained: ReadonlyArray<Strained>;
+  /** The full warning, for the trigger's name and tooltip. */
+  readonly title: string;
+  readonly hide: (choice: HostPressureHide) => void;
+}
+
+/** The warnings to show about connected machines; null while there are none. */
+export function useHostPressureWarning(): HostPressureWarning | null {
   const m = useMessages();
-  const dismissLabelId = useId();
   const configs = useServerConfigs();
   const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
@@ -70,14 +78,28 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   });
   const only = strained.length === 1 ? strained[0]! : null;
   if (strained.length === 0) return null;
+  return {
+    strained,
+    title: m(
+      only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
+    ),
+    // The click time, not the minute tick, so an hour is a full hour.
+    hide: (choice) =>
+      setDismissals((current) => hideHostPressure(current, strained, choice, Date.now())),
+  };
+}
+
+/** Matter's status bar shows the warning instead; it is off on the mobile sheet. */
+export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
+  const statusBarEnabled = useMatterStatusBarEnabled();
+  const { isMobile } = useSidebarMobile();
+  return statusBarEnabled && !isMobile ? null : <SidebarHostPressureItem />;
+});
+
+function SidebarHostPressureItem() {
+  const warning = useHostPressureWarning();
+  if (warning === null) return null;
   // One icon in the footer utility row, so warnings never shift the thread list above.
-  const fullTitle = m(
-    only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
-  );
-  // The click time, not the minute tick, so an hour is a full hour.
-  const hide = (choice: HostPressureHide) =>
-    setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
-  const canHideUntilClear = canHideHostPressureUntilClear(strained);
   return (
     <SidebarMenuItem className="ms-auto shrink-0 [[data-sidebar-update]+&]:ms-0 @max-[14.5rem]:[[data-sidebar-update]+&]:-ms-0.5">
       <Popover>
@@ -88,67 +110,78 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
                 <SidebarMenuButton
                   size="icon"
                   type="button"
-                  aria-label={fullTitle}
-                  data-host-pressure={strained.map((entry) => entry.environmentId).join(" ")}
+                  aria-label={warning.title}
+                  data-host-pressure={warning.strained
+                    .map((entry) => entry.environmentId)
+                    .join(" ")}
                 />
               }
             />
           }
-          label={fullTitle}
+          label={warning.title}
         >
           <span className="inline-flex text-warning-foreground">
             <TriangleAlertIcon className="size-4" />
           </span>
         </SharedTooltipTrigger>
         <PopoverPopup side="top" align="end" padding="compact" width="md">
-          {only === null ? (
-            <MachinesDetails strained={strained} />
-          ) : (
-            <>
-              <KindExplanations
-                kinds={only.kinds}
-                pressure={only.pressure}
-                machineName={only.label}
-              />
-              <AgentList environmentId={only.environmentId} pressure={only.pressure} />
-            </>
-          )}
-          <div
-            role="group"
-            aria-labelledby={dismissLabelId}
-            className="mt-3 border-t border-border/60 pt-2"
-          >
-            <p id={dismissLabelId} className="text-xs text-muted-foreground">
-              <T>Dismiss notice</T>
-            </p>
-            <div className="-mx-2 mt-1 flex flex-col">
-              {canHideUntilClear ? (
-                <Button variant="ghost" size="compact" onClick={() => hide("untilClear")}>
-                  <CircleCheckIcon />
-                  <span className="me-auto">
-                    <T>Until it clears</T>
-                  </span>
-                </Button>
-              ) : null}
-              <Button variant="ghost" size="compact" onClick={() => hide("hour")}>
-                <ClockIcon />
-                <span className="me-auto">
-                  <T>For 1 hour</T>
-                </span>
-              </Button>
-              <Button variant="ghost" size="compact" onClick={() => hide("tomorrow")}>
-                <CalendarClockIcon />
-                <span className="me-auto">
-                  <T>Until tomorrow</T>
-                </span>
-              </Button>
-            </div>
-          </div>
+          <HostPressureDetails warning={warning} />
         </PopoverPopup>
       </Popover>
     </SidebarMenuItem>
   );
-});
+}
+
+/** What is wrong, the agents behind it with their actions, and the ways to dismiss it. */
+export function HostPressureDetails({ warning }: { readonly warning: HostPressureWarning }) {
+  const dismissLabelId = useId();
+  const { strained } = warning;
+  const only = strained.length === 1 ? strained[0]! : null;
+  const canHideUntilClear = canHideHostPressureUntilClear(strained);
+  return (
+    <>
+      {only === null ? (
+        <MachinesDetails strained={strained} />
+      ) : (
+        <>
+          <KindExplanations kinds={only.kinds} pressure={only.pressure} machineName={only.label} />
+          <AgentList environmentId={only.environmentId} pressure={only.pressure} />
+        </>
+      )}
+      <div
+        role="group"
+        aria-labelledby={dismissLabelId}
+        className="mt-3 border-t border-border/60 pt-2"
+      >
+        <p id={dismissLabelId} className="text-xs text-muted-foreground">
+          <T>Dismiss notice</T>
+        </p>
+        <div className="-mx-2 mt-1 flex flex-col">
+          {canHideUntilClear ? (
+            <Button variant="ghost" size="compact" onClick={() => warning.hide("untilClear")}>
+              <CircleCheckIcon />
+              <span className="me-auto">
+                <T>Until it clears</T>
+              </span>
+            </Button>
+          ) : null}
+          <Button variant="ghost" size="compact" onClick={() => warning.hide("hour")}>
+            <ClockIcon />
+            <span className="me-auto">
+              <T>For 1 hour</T>
+            </span>
+          </Button>
+          <Button variant="ghost" size="compact" onClick={() => warning.hide("tomorrow")}>
+            <CalendarClockIcon />
+            <span className="me-auto">
+              <T>Until tomorrow</T>
+            </span>
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
 
 function KindExplanations(props: {
   readonly kinds: ReadonlyArray<HostPressureKind>;
