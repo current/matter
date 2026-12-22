@@ -3,6 +3,7 @@ import {
   type StatusTextGlide,
 } from "@t3tools/client-runtime/matter/status-text";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -92,7 +93,6 @@ export function MatterStatusText(props: {
   const [width, setWidth] = useState(0);
   const line = useRef<ComponentRef<typeof View>>(null);
   const measures = useRef<ComponentRef<typeof View>>(null);
-  const elapsed = useSharedValue(0);
   const over = useSharedValue(1);
 
   // Only the newest phrase is played: whatever came during a change is read as it ends.
@@ -130,34 +130,19 @@ export function MatterStatusText(props: {
   }, [shown, stage]);
 
   const playing = stage.kind === "sweep" || stage.kind === "fade" ? stage : null;
-  const totalMs = stage.kind === "sweep" ? stage.change.totalMs : reducedFadeMs;
-  const hurry = playing !== null && text !== playing.to;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the change's UI-thread clock with the commit that draws its first frame
-  useLayoutEffect(() => {
-    if (playing === null) return;
-    const settle = () => {
-      setShown(playing.to);
-      setStage(REST);
-    };
-    elapsed.set(0);
-    over.set(withTiming(0, { duration: 80, reduceMotion: ReduceMotion.Never }));
-    elapsed.set(run(totalMs, totalMs, settle));
-    return () => cancelAnimation(elapsed);
-  }, [elapsed, over, playing, totalMs]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- speeds the running UI-thread clock up when a newer phrase waits
-  useEffect(() => {
-    if (!hurry || playing === null) return;
-    const settle = () => {
-      setShown(playing.to);
-      setStage(REST);
-    };
-    const left = Math.max(0, totalMs - elapsed.get());
-    elapsed.set(run(totalMs, left / hurryRate, settle));
-  }, [elapsed, hurry, playing, totalMs]);
+  const settle = useCallback((to: string) => {
+    setShown(to);
+    setStage(REST);
+  }, []);
   const resting = stage.kind === "rest";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- brings the resting glint back on the UI thread once the words have settled
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the resting glint on the UI thread as a change starts and once it has settled
   useEffect(() => {
-    if (resting) over.set(withTiming(1, { duration: 160, reduceMotion: ReduceMotion.Never }));
+    over.set(
+      withTiming(resting ? 1 : 0, {
+        duration: resting ? 160 : 80,
+        reduceMotion: ReduceMotion.Never,
+      }),
+    );
   }, [over, resting]);
   const overStyle = useAnimatedStyle(() => ({ opacity: over.get() }));
 
@@ -187,44 +172,78 @@ export function MatterStatusText(props: {
           ))}
         </View>
       ) : null}
-      {stage.kind === "sweep" ? (
-        <Sweep
-          change={stage.change}
-          elapsed={elapsed}
-          draw={(run, ink) =>
-            word(run.text, [
-              styles.run,
-              { left: run.left },
-              run.width === null ? null : { width: run.width },
-              ink ? { color: props.glint } : null,
-            ])
+      {playing ? (
+        <Play
+          to={playing.to}
+          totalMs={playing.kind === "sweep" ? playing.change.totalMs : reducedFadeMs}
+          hurry={text !== playing.to}
+          onSettle={settle}
+        >
+          {(elapsed) =>
+            playing.kind === "sweep" ? (
+              <Sweep
+                change={playing.change}
+                elapsed={elapsed}
+                draw={(run, ink) =>
+                  word(run.text, [
+                    styles.run,
+                    { left: run.left },
+                    run.width === null ? null : { width: run.width },
+                    ink ? { color: props.glint } : null,
+                  ])
+                }
+              />
+            ) : (
+              <>
+                <Fade elapsed={elapsed} to={0}>
+                  {word(shown)}
+                </Fade>
+                <Fade elapsed={elapsed} to={1}>
+                  {word(playing.to)}
+                </Fade>
+              </>
+            )
           }
-        />
-      ) : null}
-      {stage.kind === "fade" ? (
-        <>
-          <Fade elapsed={elapsed} to={0}>
-            {word(shown)}
-          </Fade>
-          <Fade elapsed={elapsed} to={1}>
-            {word(stage.to)}
-          </Fade>
-        </>
+        </Play>
       ) : null}
     </View>
   );
 }
 
-/** The change's clock, in its own milliseconds. */
-function run(toMs: number, duration: number, settle: () => void) {
-  return withTiming(
-    toMs,
-    { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never },
-    (finished) => {
-      "worklet";
-      if (finished) scheduleOnRN(settle);
-    },
-  );
+/**
+ * One change's UI-thread clock, in its own milliseconds. It mounts with the change, so the first
+ * frame reads 0 and never the end of the change before it.
+ */
+function Play(props: {
+  readonly to: string;
+  readonly totalMs: number;
+  /** A newer phrase waits, so what is left plays faster. */
+  readonly hurry: boolean;
+  readonly onSettle: (to: string) => void;
+  readonly children: (elapsed: SharedValue<number>) => ReactNode;
+}) {
+  const { to, totalMs, hurry, onSettle } = props;
+  const elapsed = useSharedValue(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the change's UI-thread clock, faster once a newer phrase waits
+  useLayoutEffect(() => {
+    const left = Math.max(0, totalMs - elapsed.get());
+    elapsed.set(
+      withTiming(
+        totalMs,
+        {
+          duration: hurry ? left / hurryRate : left,
+          easing: Easing.linear,
+          reduceMotion: ReduceMotion.Never,
+        },
+        (finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(onSettle, to);
+        },
+      ),
+    );
+    return () => cancelAnimation(elapsed);
+  }, [elapsed, hurry, onSettle, to, totalMs]);
+  return props.children(elapsed);
 }
 
 function Fade(props: {
@@ -242,6 +261,14 @@ function Fade(props: {
       {props.children}
     </Animated.View>
   );
+}
+
+/**
+ * Where a band of the soft edge starts, as a share of it. The bands sit side by side: a translucent
+ * ink (`secondaryLabel`) would darken where they overlap.
+ */
+function edgeAt(step: number) {
+  return 1 - (step - 0.5) / EDGE_STEPS.length;
 }
 
 function Sweep(props: {
@@ -262,14 +289,14 @@ function Sweep(props: {
       {change.was.length === 0
         ? null
         : EDGE_STEPS.map((step) => {
-            const at = 1 - (step - 0.5) / EDGE_STEPS.length;
+            const last = step === EDGE_STEPS.length;
             return (
               <Window
                 key={`was:${step}`}
                 {...place}
-                opacity={shareOf(step, EDGE_STEPS.length)}
-                left={EDGE_AHEAD - sweep.edgePx * at}
-                right={null}
+                opacity={step / EDGE_STEPS.length}
+                left={EDGE_AHEAD - sweep.edgePx * edgeAt(step)}
+                right={last ? null : EDGE_AHEAD - sweep.edgePx * edgeAt(step + 1)}
               >
                 {layer(change.was, false)}
               </Window>
@@ -278,14 +305,14 @@ function Sweep(props: {
       {change.now.length === 0
         ? null
         : EDGE_STEPS.map((step) => {
-            const at = 1 - (step - 0.5) / EDGE_STEPS.length;
+            const last = step === EDGE_STEPS.length;
             return (
               <Window
                 key={`now:${step}`}
                 {...place}
-                opacity={shareOf(step, EDGE_STEPS.length)}
-                left={null}
-                right={sweep.edgePx * at - EDGE_BEHIND}
+                opacity={step / EDGE_STEPS.length}
+                left={last ? null : sweep.edgePx * edgeAt(step + 1) - EDGE_BEHIND}
+                right={sweep.edgePx * edgeAt(step) - EDGE_BEHIND}
               >
                 {layer(change.now, false)}
               </Window>
