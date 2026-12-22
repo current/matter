@@ -315,14 +315,14 @@ export function createPageScrollController({
         startHoldScroll(key, container);
       }, PAGE_SCROLL_HOLD_DELAY_MS);
     },
-    handleKeyUp(key: string) {
+    handleKeyUp: (key: string) => {
       if (state.activeKey !== key) {
         return;
       }
 
       stop({ cancelDiscreteAnimation: state.holdActive });
     },
-    releaseActiveKey() {
+    releaseActiveKey: () => {
       stop({ cancelDiscreteAnimation: state.holdActive });
     },
     dispose() {

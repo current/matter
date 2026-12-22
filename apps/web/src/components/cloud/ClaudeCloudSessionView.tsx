@@ -18,6 +18,7 @@ import {
 import {
   ArchiveIcon,
   CircleAlertIcon,
+  ClockIcon,
   ExternalLinkIcon,
   MessageCircleQuestionIcon,
   ShieldIcon,
@@ -104,6 +105,7 @@ import {
   useClaudeCloudSessionsState,
   useClaudeCloudTranscript,
 } from "./claudeCloudStore";
+import type { ChatScrollView } from "../chat/chatScrollView";
 import { ClaudeCloudTimeline } from "./ClaudeCloudTimeline";
 import { MatterCloudSourceChip } from "./MatterCloudSourceChip.matter";
 import { useCloudRunChats } from "./useMatterCloudRuns.matter";
@@ -113,10 +115,12 @@ import { CloudSessionRibbon } from "./CloudSessionRibbon.matter";
 import { CloudSessionTitle } from "./CloudSessionTitle.matter";
 import { CloudWhisperPill } from "./CloudWhisperPill.matter";
 import {
+  cloudEchoId,
   cloudEchoMessage,
   cloudSessionSource,
   pendingCloudEchoes,
   userItemIds,
+  withCloudEchoIds,
   type CloudEcho,
 } from "./claudeCloudTranscript.logic";
 
@@ -380,7 +384,10 @@ function CloudSessionBody({
   const waiting = pendingCloudEchoes(echoes, transcript.rows);
   // A sent message the transcript hasn't shown yet is about to start a turn.
   const isWorking = state === "running" || waiting.length > 0;
-  const optimisticMessages = waiting.length === 0 ? NO_MESSAGES : waiting.map(cloudEchoMessage);
+  const shownWaiting = waiting.filter((echo) => !echo.queued);
+  const optimisticMessages =
+    shownWaiting.length === 0 ? NO_MESSAGES : shownWaiting.map(cloudEchoMessage);
+  const rows = withCloudEchoIds(echoes, transcript.rows);
   const lastUserAt = transcript.rows.findLast((row) => row.item.type === "user_message")?.item
     .startedAt;
   const workStartedAt = isWorking
@@ -390,14 +397,17 @@ function CloudSessionBody({
     : null;
   const resolvedInstanceId = Option.getOrUndefined(decodeInstanceId(instanceId));
 
-  const send = async (text: string) => {
+  const send = async (text: string, scroll: ChatScrollView) => {
     const echo: CloudEcho = {
       id: randomUUID(),
       text,
       createdAt: new Date().toISOString(),
       knownUserItemIds: userItemIds(transcript.rows),
+      queued: isWorking,
     };
     setEchoes((current) => [...current, echo]);
+    if (echo.queued) scroll.queue(cloudEchoId(echo));
+    else scroll.send(cloudEchoId(echo));
     setSendError(null);
     const result = await settle(
       sendClaudeCloudFollowUp(config, {
@@ -407,6 +417,7 @@ function CloudSessionBody({
       }),
     );
     if (!result.ok) {
+      scroll.failed(cloudEchoId(echo));
       setEchoes((current) => current.filter((entry) => entry.id !== echo.id));
       setSendError(result.error);
       setDraft((current) => (current.trim() === "" ? text : current));
@@ -544,6 +555,16 @@ function CloudSessionBody({
       description: transcript.error,
     });
   }
+  for (const echo of waiting) {
+    if (!echo.queued) continue;
+    notices.push({
+      id: echo.id,
+      variant: "info",
+      icon: <ClockIcon />,
+      title: <span className="line-clamp-2">{echo.text}</span>,
+      description: gt`Queued`,
+    });
+  }
   const actionError = sendError ?? stopError ?? respondError;
   if (actionError !== null) {
     notices.push({
@@ -574,14 +595,14 @@ function CloudSessionBody({
       {transcript.loaded ? (
         <ClaudeCloudTimeline
           sessionId={sessionId}
-          rows={transcript.rows}
+          rows={rows}
           optimisticMessages={optimisticMessages}
           isWorking={isWorking}
           workStartedAt={workStartedAt}
           awaitingUser={session !== null && matterCloudRunNeedsUser(session, chatFor)}
           onFindClose={() => textareaRef.current?.focus()}
         >
-          {({ scrollToEnd }) => (
+          {({ scroll }) => (
             <CloudComposer
               config={config}
               sessionId={sessionId}
@@ -602,10 +623,7 @@ function CloudSessionBody({
               }
               showStop={isWorking}
               stopping={stopping}
-              onSend={(text) => {
-                scrollToEnd();
-                void send(text);
-              }}
+              onSend={(text) => void send(text, scroll)}
               onStop={() => void stop()}
             />
           )}

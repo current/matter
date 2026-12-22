@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createUpwardScrollDetector, isTimelineScrollTarget } from "./timelineScrollTarget";
+import { isTimelineScrollTarget } from "./timelineScrollTarget";
 
 class ScrollElement extends EventTarget {
   readonly nodeType = 1;
@@ -76,19 +76,5 @@ describe("timeline scroll targets", () => {
     group.scrollTop = scrollTop;
     expect(targetsTimeline(content, timeline, deltaY)).toBe(true);
     expect(targetsTimeline(content, timeline, -deltaY)).toBe(false);
-  });
-});
-
-describe("timeline scroll follow opt-out", () => {
-  it("detects iframe-only upward scrolling after following streaming content", () => {
-    const scrolledUp = createUpwardScrollDetector({ top: 1000, height: 1500 });
-    expect(scrolledUp({ top: 1000, height: 1800 })).toBe(false);
-    expect(scrolledUp({ top: 1300, height: 1800 })).toBe(false);
-    expect(scrolledUp({ top: 1200, height: 1700 })).toBe(false);
-
-    // Sandboxed frames deliver no wheel or touch event to the parent timeline.
-    expect(scrolledUp({ top: 1199.5, height: 1700 })).toBe(false);
-    expect(scrolledUp({ top: 1199, height: 1700 })).toBe(false);
-    expect(scrolledUp({ top: 1198.5, height: 1700 })).toBe(true);
   });
 });

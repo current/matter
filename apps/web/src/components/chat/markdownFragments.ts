@@ -1,5 +1,7 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
 
+import { chatScrollViewAt } from "./chatScrollView";
+
 export const SANITIZED_FRAGMENT_PREFIX = "user-content-";
 
 export function decodeMarkdownFragmentId(href: string): string {
@@ -68,7 +70,11 @@ export function handleMarkdownFragmentClick(
   // Never let the browser follow the fragment or write it to the URL: desktop keeps
   // its route in the hash, so replacing the hash navigates away from the thread.
   event.preventDefault();
-  findMarkdownFragmentTarget(event.currentTarget, href)?.scrollIntoView({ block: "start" });
+  const target = findMarkdownFragmentTarget(event.currentTarget, href);
+  if (!target) return;
+  const chat = chatScrollViewAt(target);
+  if (chat) void chat.reveal(() => chat.offsetOf(target, 0));
+  else target.scrollIntoView({ block: "start" });
 }
 
 type HeadingHastNode = {

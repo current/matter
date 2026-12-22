@@ -665,7 +665,6 @@
   "05cdbd08a5304fe1": "Comparar con la última versión",
   "05ce413720b5a0ef": "Un archivo de plantilla de Matter de hasta 512 KB",
   "05d5d32d5a866e9e": "Tailscale HTTPS",
-  "05d9e1b5134052c8": "Desplazarse al final",
   "05d9f72f0ecd2ea7": ["Explorar ", ["folder"]],
   "05df841368f3c7ec": "Algunos entornos no pudieron informar del uso",
   "05e7a14f18a2bd72": "No se guardó el host de dispositivos",
@@ -2889,7 +2888,6 @@
   "19f516bedbfd712b": ["No se pudo leer este hilo a través de ", ["via"]],
   "19fd1473d84aba97": "Elegir icono del proyecto",
   "1a0156884c000be7": "La pregunta elegida",
-  "1a01ee3bbbc4087b": "Restablecer «Desplazar los mensajes nuevos arriba» al valor predeterminado",
   "1a0b465bc6ae14a6": [["host"], " no respondió en ninguna de las rutas guardadas."],
   "1a0bf0162853daed": "Día",
   "1a0c999db1e9896a": "Añadir proveedor",
@@ -10385,6 +10383,7 @@
   "56f4cf580fe3fccc": "Mayor precisión con un tiempo de procesamiento de referencia más largo para los idiomas seleccionados.",
   "5703a3b19899551e": "Aún no está listo. Termina el paso de arriba.",
   "570979af44ad1b2d": "Mensaje del usuario",
+  "00b9eb5bde360a7a": "Mensaje nuevo",
   "570cc7f3230efa0a": "Más grandes",
   "570fc00b92df0235": "El veloz murciélago hindú comía feliz cardillo y kiwi.",
   "571dc3b42c0c2dfc": "Vincular a este hilo",
@@ -22111,6 +22110,9 @@
     ]
   ],
   "b8bf2de6774922e1": "Aprobar planes automáticamente",
+  "30f2da2de4a96843": "El mensaje que envías sube cerca de la parte superior del chat y la respuesta aparece debajo. Si está desactivado, el chat solo avanza cuando estás al final.",
+  "4f04ce35e40d6673": "Restablecer «Desplazarse a los mensajes nuevos» al valor predeterminado",
+  "d568084976ef3b7f": "Desplazarse a los mensajes nuevos",
   "b8c4f5edd48e6906": ["No se pudo cambiar el acceso de ", ["name"], " a ", ["email"]],
   "b8c60be2df7aa20e": "No se pudo decodificar este contenido en línea.",
   "b8cb8ec76e135d66": "Consulta los ajustes de Gmail del bot original para ver qué bandejas de entrada debes volver a conectar.",
@@ -24834,7 +24836,6 @@
   "cf60d69dc03bf548": "Esta ruta se modificó o se eliminó durante el emparejamiento.",
   "cf6558acffa20924": "T3 Code está preparando este entorno para un acceso seguro a través de T3 Connect.",
   "cf69f70805341c5f": "El chat o el borrador ha cambiado. Vuelve a abrir el PDF e inténtalo de nuevo.",
-  "cf6a0f6158053a3d": "El mensaje que envías sube a la parte superior del chat y la respuesta aparece debajo, sin que el chat se desplace mientras crece.",
   "cf6dd5eb5d624b4b": "Micrófonos, el preferido primero",
   "cf752b8679a723c4": "Completa el inicio de sesión en tu navegador.",
   "cf75eca753221a56": "12 horas",
@@ -26143,7 +26144,6 @@
   "d9bb5198dee0cfb9": "Ocultar cambios de espacios en blanco",
   "d9bbb9ad8b910a4f": "Tu próximo mensaje reinicia el agente. Esta conversación se conserva.",
   "d9c1e8de04cd4040": "Cómo se muestra el compositor sobre el chat.",
-  "d9c65bd06362c65a": "Desplazar los mensajes nuevos arriba",
   "d9d03bb9f1e156ab": ["Cuenta de ", ["label"]],
   "d9d48bb563ba8c06": "Cuadrícula de píxeles",
   "d9d8a9c7240fe119": ["Alertas activadas para ", ["alerts"], "."],
@@ -27627,16 +27627,6 @@
   "e76f9c4c7d0eb93c": "La API del portapapeles no está disponible al leer la entrada de la terminal.",
   "e77138751ebb3336": "Skill del proyecto",
   "e772edf928e3cf7f": "No se pudieron leer las etiquetas.",
-  "e777d2ead82c76d0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " mensaje nuevo"],
-        "other": [["count"], " mensajes nuevos"]
-      }
-    ]
-  ],
   "e78e2b3c49707388": "Sin conexión",
   "e78ee5c16aedcf94": "Activa el complemento Matter Bots en Ajustes para abrir aquí tus bots.",
   "e78f574e0e98f656": "Ocultar terminal",

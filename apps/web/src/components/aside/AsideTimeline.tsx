@@ -19,9 +19,10 @@ import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 import { MatterHostMediaContext } from "../chat/matterHostMedia.matter";
 import { MatterToolImagesContext } from "../chat/matterToolImages.matter";
 import { MessagesTimeline } from "../chat/MessagesTimeline";
-import { ScrollToEndButton } from "../chat/TimelineOverlays";
+import { ChatScrollPill } from "../chat/TimelineOverlays";
 import type { TurnItemSource } from "../chat/timelineRowContext";
-import { useTimelineFollow } from "../chat/useTimelineFollow";
+import type { ChatScrollView } from "../chat/chatScrollView";
+import { useChatScroll } from "../chat/useChatScroll";
 import type { CloudTranscriptRow } from "../cloud/claudeCloudTranscript.logic";
 import { useMatterApiConfig } from "../../addons/matterApi";
 import { asideHostMediaSource } from "./asideMedia";
@@ -57,7 +58,7 @@ export function AsideTimeline(props: {
   readonly isWorking: boolean;
   readonly workStartedAt: string | null;
   readonly awaitingUser: boolean;
-  readonly children: (controls: { readonly scrollToEnd: () => void }) => ReactNode;
+  readonly children: (controls: { readonly scroll: ChatScrollView }) => ReactNode;
 }) {
   const { sessionId, isWorking } = props;
   const gt = useGT();
@@ -71,20 +72,7 @@ export function AsideTimeline(props: {
     visibleTurnItems: props.rows,
     optimisticMessages: props.optimisticMessages,
   });
-  const follow = useTimelineFollow({
-    legendListRef: listRef,
-    composerTimelineInset: 0,
-    routeThreadKey: threadKey,
-    activeThreadKey: threadKey,
-    isServerThread: false,
-    serverProjection: null,
-    threadStatus: "live",
-    activeActivityRun: null,
-    activeRunningTurnId: null,
-    timelineEntries: entries,
-    timelineAnchorMessageId: null,
-    setTimelineAnchor: ignore,
-  });
+  const { scroll, pill } = useChatScroll();
   const config = useMatterApiConfig();
   const hostMedia = config === null ? null : asideHostMediaSource(config);
   const navigate = useNavigate();
@@ -136,28 +124,16 @@ export function AsideTimeline(props: {
                 resolvedTheme={resolvedTheme}
                 timestampFormat={timestampFormat}
                 workspaceRoot={undefined}
-                anchorMessageId={null}
-                onAnchorReady={ignore}
-                onAnchorSizeChanged={ignore}
+                scroll={scroll}
                 contentInsetEndAdjustment={0}
                 emptyPlaceholderInset={0}
-                liveFollowEnabled={follow.timelineLiveFollowEnabled}
-                onIsAtEndChange={follow.onIsAtEndChangeStable}
-                onViewportAttach={follow.attachTimelineViewport}
-                onFooterGrow={follow.onTimelineFooterGrowStable}
               />
             </MatterToolImagesContext>
           </MatterHostMediaContext>
         </SideThreadsOpenContext>
-        {follow.showScrollToBottom ? (
-          <ScrollToEndButton
-            summary={null}
-            bottom={4}
-            onScrollToEnd={() => follow.scrollToEnd(true)}
-          />
-        ) : null}
+        <ChatScrollPill bottom={4} pill={pill} onClick={scroll.latest} />
       </div>
-      {props.children({ scrollToEnd: () => follow.scrollToEnd(true) })}
+      {props.children({ scroll })}
       <ExpandedImageDialogHost threadKey={threadKey} />
     </>
   );

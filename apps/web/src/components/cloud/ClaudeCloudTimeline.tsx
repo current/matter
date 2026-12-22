@@ -15,9 +15,10 @@ import type { ChatMessage } from "~/types";
 import { MessagesTimeline } from "../chat/MessagesTimeline";
 import { ThreadFindBar } from "../chat/ThreadFindBar";
 import { ThreadFindTimelineContext } from "../chat/ThreadFindProvider";
-import { ScrollToEndButton } from "../chat/TimelineOverlays";
+import { ChatScrollPill } from "../chat/TimelineOverlays";
 import type { TurnItemSource } from "../chat/timelineRowContext";
-import { useTimelineFollow } from "../chat/useTimelineFollow";
+import type { ChatScrollView } from "../chat/chatScrollView";
+import { useChatScroll } from "../chat/useChatScroll";
 import type { CloudTranscriptRow } from "./claudeCloudTranscript.logic";
 import { getClaudeCloudTranscriptItem } from "./claudeCloudStore";
 import { useCloudThreadFind } from "./useCloudThreadFind.matter";
@@ -51,7 +52,7 @@ export function ClaudeCloudTimeline(props: {
   readonly awaitingUser: boolean;
   /** Find in thread closed: hands focus back, as a thread's find does to its composer. */
   readonly onFindClose: () => void;
-  readonly children: (controls: { readonly scrollToEnd: () => void }) => ReactNode;
+  readonly children: (controls: { readonly scroll: ChatScrollView }) => ReactNode;
 }) {
   const { sessionId, isWorking } = props;
   const gt = useGT();
@@ -70,20 +71,7 @@ export function ClaudeCloudTimeline(props: {
     visibleTurnItems: props.rows,
     optimisticMessages: props.optimisticMessages,
   });
-  const follow = useTimelineFollow({
-    legendListRef: listRef,
-    composerTimelineInset: 0,
-    routeThreadKey: threadKey,
-    activeThreadKey: threadKey,
-    isServerThread: false,
-    serverProjection: null,
-    threadStatus: "live",
-    activeActivityRun: null,
-    activeRunningTurnId: null,
-    timelineEntries: entries,
-    timelineAnchorMessageId: null,
-    setTimelineAnchor: ignore,
-  });
+  const { scroll, pill } = useChatScroll();
   const renderHtmlRender = useStableCallback(() => (
     <p className="chat-content-lane text-xs text-muted-foreground">
       {gt`Open this session on claude.ai to see this visual.`}
@@ -119,27 +107,19 @@ export function ClaudeCloudTimeline(props: {
               resolvedTheme={resolvedTheme}
               timestampFormat={timestampFormat}
               workspaceRoot={undefined}
-              anchorMessageId={null}
-              onAnchorReady={ignore}
-              onAnchorSizeChanged={ignore}
+              scroll={scroll}
               contentInsetEndAdjustment={0}
               emptyPlaceholderInset={0}
-              liveFollowEnabled={follow.timelineLiveFollowEnabled}
-              onIsAtEndChange={follow.onIsAtEndChangeStable}
-              onViewportAttach={follow.attachTimelineViewport}
-              onFooterGrow={follow.onTimelineFooterGrowStable}
             />
           </SideThreadsOpenContext>
         </ThreadFindTimelineContext>
-        {follow.showScrollToBottom && !find.barProps.open ? (
-          <ScrollToEndButton
-            summary={null}
-            bottom={4}
-            onScrollToEnd={() => follow.scrollToEnd(true)}
-          />
-        ) : null}
+        <ChatScrollPill
+          bottom={4}
+          pill={find.barProps.open ? null : pill}
+          onClick={scroll.latest}
+        />
       </div>
-      {props.children({ scrollToEnd: () => follow.scrollToEnd(true) })}
+      {props.children({ scroll })}
     </>
   );
 }

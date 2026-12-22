@@ -39,6 +39,7 @@ vi.mock(import("../../state/entities"), async (importOriginal) => ({
 }));
 
 import { render } from "../../../test/render";
+import { createChatScrollView } from "./chatScrollView";
 import { useThreadLifecycle } from "./useThreadLifecycle";
 
 const environmentId = EnvironmentId.make("environment:test");
@@ -142,7 +143,7 @@ function RestoreBranchHarness(props: {
     clearUsageLimitsFor: () => undefined,
     beginLocalDispatch: () => undefined,
     resetLocalDispatch: props.resetLocalDispatch ?? (() => undefined),
-    scrollToEnd: () => undefined,
+    scroll: createChatScrollView(),
     persistThreadSettingsForNextTurn: async () => ({ _tag: "Success", value: undefined }) as never,
   });
   props.onShortcuts?.(lifecycle.shortcuts);

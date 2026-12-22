@@ -250,7 +250,7 @@ export function MatterThinkingTimelineRow({
       aria-expanded={row.expanded === true}
       onClick={() => {
         noteWorkGroupToggle(row.expanded === true);
-        ctx.onToggleWorkGroup(groupId, row.id);
+        ctx.onToggleWorkGroup(groupId);
       }}
     >
       {status}

@@ -323,7 +323,7 @@ describe("MatterThinkingTimelineRow and working/thinking coordination", () => {
     const button = screen.container.querySelector("button");
     expect(button).not.toBeNull();
     button?.click();
-    expect(onToggleWorkGroup).toHaveBeenCalledWith("group-failed", "live-activity-row");
+    expect(onToggleWorkGroup).toHaveBeenCalledWith("group-failed");
   });
 
   it("leaves Default mode completely unchanged with upstream Working and Thinking rows", async () => {

@@ -714,7 +714,6 @@
   "05cdbd08a5304fe1": "Porównaj z najnowszą wersją",
   "05ce413720b5a0ef": "Plik szablonu Matter do 512 KB",
   "05d5d32d5a866e9e": "Tailscale HTTPS",
-  "05d9e1b5134052c8": "Przewiń na koniec",
   "05d9f72f0ecd2ea7": ["Przeglądaj ", ["folder"]],
   "05df841368f3c7ec": "Niektóre środowiska nie mogły raportować użycia",
   "05e7a14f18a2bd72": "Host urządzenia nie został zapisany",
@@ -3026,7 +3025,6 @@
   "19f516bedbfd712b": ["Nie udało się odczytać tego wątku przez ", ["via"]],
   "19fd1473d84aba97": "Wybierz ikonę projektu",
   "1a0156884c000be7": "Wybrane pytanie",
-  "1a01ee3bbbc4087b": "Przywróć domyślne ustawienie przewijania nowych wiadomości na górę",
   "1a0b465bc6ae14a6": [["host"], " nie odpowiedział na żadnej zapisanej trasie."],
   "1a0bf0162853daed": "Dzień",
   "1a0c999db1e9896a": "Dodaj dostawcę",
@@ -10907,6 +10905,7 @@
   "56f4cf580fe3fccc": "Wyższa dokładność z dłuższym budżetem przetwarzania referencyjnego dla wybranych języków.",
   "5703a3b19899551e": "Jeszcze niegotowe. Dokończ krok powyżej.",
   "570979af44ad1b2d": "Wiadomość użytkownika",
+  "00b9eb5bde360a7a": "Nowa wiadomość",
   "570cc7f3230efa0a": "Największe",
   "570fc00b92df0235": "Pchnąć w tę łódź jeża lub ośm skrzyń fig.",
   "571dc3b42c0c2dfc": "Powiąż z tym wątkiem",
@@ -23296,6 +23295,9 @@
     ]
   ],
   "b8bf2de6774922e1": "Plany automatycznego zbliżania",
+  "30f2da2de4a96843": "Wysłana wiadomość przesuwa się w pobliże góry czatu, a odpowiedź pojawia się pod nią. Po wyłączeniu czat przewija się tylko wtedy, gdy jesteś na końcu.",
+  "4f04ce35e40d6673": "Przywróć domyślne ustawienie przewijania do nowych wiadomości",
+  "d568084976ef3b7f": "Przewijaj do nowych wiadomości",
   "b8c4f5edd48e6906": ["Nie udało się zmienić dostępu ", ["name"], " do ", ["email"]],
   "b8c60be2df7aa20e": "Nie udało się zdekodować tych osadzonych multimediów.",
   "b8cb8ec76e135d66": "W ustawieniach Gmaila pierwotnego bota sprawdź, które skrzynki odbiorcze trzeba ponownie połączyć.",
@@ -26222,7 +26224,6 @@
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
   "cf6558acffa20924": "T3 Code przygotowuje to środowisko do bezpiecznego dostępu przez T3 Connect.",
   "cf69f70805341c5f": "Czat lub wersja robocza uległy zmianie. Otwórz ponownie plik PDF i spróbuj jeszcze raz.",
-  "cf6a0f6158053a3d": "Wysłana wiadomość przesuwa się na górę czatu, a odpowiedź pojawia się pod nią, bez przewijania czatu, gdy odpowiedź rośnie.",
   "cf6dd5eb5d624b4b": "Mikrofony, preferowane najpierw",
   "cf752b8679a723c4": "Dokończ logowanie w swojej przeglądarce.",
   "cf75eca753221a56": "12-godzinny",
@@ -27633,7 +27634,6 @@
   "d9bb5198dee0cfb9": "Ukryj zmiany białych znaków",
   "d9bbb9ad8b910a4f": "Twoja następna wiadomość zrestartuje agenta. Ta rozmowa zostanie zachowana.",
   "d9c1e8de04cd4040": "Jak kompozytor czatu jest namalowany na rozmowie za nim.",
-  "d9c65bd06362c65a": "Przewijaj nowe wiadomości na górę",
   "d9d03bb9f1e156ab": ["Konto ", ["label"]],
   "d9d48bb563ba8c06": "Siatka pikseli",
   "d9d8a9c7240fe119": ["Alerty włączone dla: ", ["alerts"], "."],
@@ -29187,16 +29187,6 @@
   "e76f9c4c7d0eb93c": "Clipboard API jest niedostępne podczas odczytu danych wejściowych terminala.",
   "e77138751ebb3336": "Umiejętność projektu",
   "e772edf928e3cf7f": "Nie udało się odczytać etykiet.",
-  "e777d2ead82c76d0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nowa wiadomość"],
-        "other": [["count"], " nowe wiadomości"]
-      }
-    ]
-  ],
   "e78e2b3c49707388": "Niepołączony",
   "e78ee5c16aedcf94": "Włącz dodatek Matter Bots w Ustawieniach, aby otwierać tu swoje boty.",
   "e78f574e0e98f656": "Ukryj terminal",

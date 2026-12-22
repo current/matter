@@ -14,16 +14,16 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { useIncrementalTimelineEntries } from "~/hooks/useIncrementalTimelineEntries";
 import { SideThreadsOpenContext } from "~/hooks/useSideThreadTrigger";
-import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { deriveActiveWorkStartedAt, derivePhase } from "~/session-logic";
 import type { ChatFileAttachment } from "~/types";
 
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { MessagesTimeline, type MessagesTimelineHistoryControls } from "./MessagesTimeline";
-import { ScrollToEndButton } from "./TimelineOverlays";
+import { ChatScrollPill } from "./TimelineOverlays";
 import type { TimelineRow, TurnItemSource } from "./timelineRowContext";
-import { useTimelineFollow } from "./useTimelineFollow";
+import type { ChatScrollView } from "./chatScrollView";
+import { useChatScroll } from "./useChatScroll";
 
 // The timeline needs an environment id to key its rows. No environment answers to this one, so a
 // row that would ask the thread's environment for something gets nothing.
@@ -54,7 +54,7 @@ export function ReadOnlyThreadTimeline(props: {
   readonly renderHtmlRender: (row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode;
   readonly renderFooter?: (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => ReactNode;
   /** What stands below the timeline, where the composer would. */
-  readonly children: (controls: { readonly scrollToEnd: () => void }) => ReactNode;
+  readonly children: (controls: { readonly scroll: ChatScrollView }) => ReactNode;
 }) {
   const { threadKey, projection } = props;
   const listRef = useRef<LegendListRef | null>(null);
@@ -77,22 +77,7 @@ export function ReadOnlyThreadTimeline(props: {
   const workStartedAt =
     deriveActiveWorkStartedAt(activityRun, runtime, null) ?? runlessWorkStartedAt;
   const runningRunId = runtime?.activeRunId ?? null;
-  const follow = useTimelineFollow({
-    legendListRef: listRef,
-    composerTimelineInset: 0,
-    routeThreadKey: threadKey,
-    activeThreadKey: threadKey,
-    // Not a server thread: new turns follow the end instead of anchoring near the top.
-    isServerThread: false,
-    serverProjection: null,
-    threadStatus: "live",
-    activeActivityRun: activityRun,
-    activeRunningTurnId: runningRunId,
-    timelineEntries: entries,
-    timelineAnchorMessageId: null,
-    setTimelineAnchor: ignore,
-  });
-  const scrollToEnd = useStableCallback(() => follow.scrollToEnd(true));
+  const { scroll, pill } = useChatScroll();
   return (
     <>
       <div className="relative min-h-0 flex-1">
@@ -122,23 +107,15 @@ export function ReadOnlyThreadTimeline(props: {
             resolvedTheme={resolvedTheme}
             timestampFormat="locale"
             workspaceRoot={undefined}
-            anchorMessageId={null}
-            onAnchorReady={ignore}
-            onAnchorSizeChanged={ignore}
+            scroll={scroll}
             contentInsetEndAdjustment={0}
             emptyPlaceholderInset={0}
-            liveFollowEnabled={follow.timelineLiveFollowEnabled}
-            onIsAtEndChange={follow.onIsAtEndChangeStable}
-            onViewportAttach={follow.attachTimelineViewport}
-            onFooterGrow={follow.onTimelineFooterGrowStable}
             footer={props.renderFooter?.(items) ?? null}
           />
         </SideThreadsOpenContext>
-        {follow.showScrollToBottom ? (
-          <ScrollToEndButton summary={null} bottom={4} onScrollToEnd={scrollToEnd} />
-        ) : null}
+        <ChatScrollPill bottom={4} pill={pill} onClick={scroll.latest} />
       </div>
-      {props.children({ scrollToEnd })}
+      {props.children({ scroll })}
     </>
   );
 }

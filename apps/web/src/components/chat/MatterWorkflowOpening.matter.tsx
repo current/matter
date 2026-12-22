@@ -74,7 +74,6 @@ export function MatterWorkflowOpeningBlock(props: Props) {
   const [motion, setMotion] = useState<"opening" | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const toggleExpanded = (open: boolean, panel: HTMLElement | null = null) => {
-    ctx.onToggleWorkEntry(props.anchorKey);
     if (open) ctx.workGroupViewState.expandedEntries.delete(foldKey);
     else ctx.workGroupViewState.expandedEntries.add(foldKey);
     if (open && batchOpensFromRest(panel)) setMotion("opening");

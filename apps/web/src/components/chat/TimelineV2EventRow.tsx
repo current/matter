@@ -46,7 +46,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
             type="button"
             aria-expanded={disclosure.expanded}
             data-scroll-anchor-ignore
-            onClick={() => ctx.onToggleWorkGroup(disclosure.groupId, row.id)}
+            onClick={() => ctx.onToggleWorkGroup(disclosure.groupId)}
             className="ms-7 flex min-h-6 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
           >
             {disclosure.expanded ? gt`Show less` : gt`Show ${{ count: disclosure.count }} more`}

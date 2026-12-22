@@ -630,7 +630,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "matter-chat-send-to-top",
-    title: msg("New messages scroll to top"),
+    title: msg("Scroll to new messages"),
     to: "/settings/chat",
     searchTerms: ["send to top scroll anchor composer chat message"],
   },

@@ -34,8 +34,9 @@ import {
   MatterDictateIcon,
 } from "../../../chat/MatterComposerParts.matter";
 import { MessagesTimeline } from "../../../chat/MessagesTimeline";
-import { ScrollToEndButton } from "../../../chat/TimelineOverlays";
-import { useTimelineFollow } from "../../../chat/useTimelineFollow";
+import { createChatScrollView } from "../../../chat/chatScrollView";
+import { ChatScrollPill } from "../../../chat/TimelineOverlays";
+import { useChatScroll } from "../../../chat/useChatScroll";
 import { Button } from "../../../ui/button";
 import { SidebarProvider } from "../../../ui/sidebar";
 import { LiveCard } from "../cards/MatterBotCard";
@@ -211,13 +212,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             resolvedTheme="dark"
             timestampFormat="12-hour"
             workspaceRoot={undefined}
-            anchorMessageId={null}
-            onAnchorReady={() => {}}
-            onAnchorSizeChanged={() => {}}
             contentInsetEndAdjustment={0}
             emptyPlaceholderInset={0}
-            liveFollowEnabled={true}
-            onIsAtEndChange={() => {}}
+            scroll={createChatScrollView()}
             topFadeEnabled={true}
           />
         </MatterBotChatPresentationCtx>
@@ -354,13 +351,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
               resolvedTheme="dark"
               timestampFormat="12-hour"
               workspaceRoot={undefined}
-              anchorMessageId={null}
-              onAnchorReady={() => {}}
-              onAnchorSizeChanged={() => {}}
               contentInsetEndAdjustment={64}
               emptyPlaceholderInset={0}
-              liveFollowEnabled={true}
-              onIsAtEndChange={() => {}}
+              scroll={createChatScrollView()}
             />
           </MatterBotChatPresentationCtx>
           <div
@@ -573,13 +566,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
               resolvedTheme="dark"
               timestampFormat="12-hour"
               workspaceRoot={undefined}
-              anchorMessageId={null}
-              onAnchorReady={() => {}}
-              onAnchorSizeChanged={() => {}}
               contentInsetEndAdjustment={0}
               emptyPlaceholderInset={0}
-              liveFollowEnabled={true}
-              onIsAtEndChange={() => {}}
+              scroll={createChatScrollView()}
             />
           </MatterAiStatusPhaseCtx>
         </MatterBotChatPresentationCtx>
@@ -678,13 +667,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             resolvedTheme="dark"
             timestampFormat="12-hour"
             workspaceRoot={undefined}
-            anchorMessageId={null}
-            onAnchorReady={() => {}}
-            onAnchorSizeChanged={() => {}}
             contentInsetEndAdjustment={0}
             emptyPlaceholderInset={0}
-            liveFollowEnabled={true}
-            onIsAtEndChange={() => {}}
+            scroll={createChatScrollView()}
           />
         </MatterBotChatPresentationCtx>
       </div>,
@@ -1033,13 +1018,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             resolvedTheme="light"
             timestampFormat="12-hour"
             workspaceRoot={undefined}
-            anchorMessageId={null}
-            onAnchorReady={() => {}}
-            onAnchorSizeChanged={() => {}}
             contentInsetEndAdjustment={0}
             emptyPlaceholderInset={0}
-            liveFollowEnabled={true}
-            onIsAtEndChange={() => {}}
+            scroll={createChatScrollView()}
           />
           <ComposerSurface.Shell data-matter-composer="">
             <ComposerSurface.Host>
@@ -1540,13 +1521,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
                         resolvedTheme="dark"
                         timestampFormat="12-hour"
                         workspaceRoot={undefined}
-                        anchorMessageId={null}
-                        onAnchorReady={() => {}}
-                        onAnchorSizeChanged={() => {}}
                         contentInsetEndAdjustment={0}
                         emptyPlaceholderInset={0}
-                        liveFollowEnabled={true}
-                        onIsAtEndChange={() => {}}
+                        scroll={createChatScrollView()}
                         topFadeEnabled={true}
                       />
                     </MatterBotChatPresentationCtx>
@@ -1669,13 +1646,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
             resolvedTheme="dark"
             timestampFormat="12-hour"
             workspaceRoot={undefined}
-            anchorMessageId={null}
-            onAnchorReady={() => {}}
-            onAnchorSizeChanged={() => {}}
             contentInsetEndAdjustment={0}
             emptyPlaceholderInset={0}
-            liveFollowEnabled={true}
-            onIsAtEndChange={() => {}}
+            scroll={createChatScrollView()}
           />
         </MatterBotChatPresentationCtx>
         <LiveCard
@@ -1831,24 +1804,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       const [entries, setEntries] = useState<TimelineEntry[]>(() => makeLongTranscript(12));
       const [working, setWorking] = useState(true);
       const listRef = useRef<LegendListRef | null>(null);
-      const [, setTimelineAnchor] = useState<{
-        readonly threadKey: string | null;
-        readonly messageId: MessageId | null;
-      }>({ threadKey: routeThreadKey, messageId: null });
-      const follow = useTimelineFollow({
-        legendListRef: listRef,
-        composerTimelineInset: 64,
-        routeThreadKey,
-        activeThreadKey: routeThreadKey,
-        isServerThread: false,
-        serverProjection: null,
-        threadStatus: "live",
-        activeActivityRun: null,
-        activeRunningTurnId: working ? RunId.make("run-scroll-live") : null,
-        timelineEntries: entries,
-        timelineAnchorMessageId: null,
-        setTimelineAnchor,
-      });
+      const { scroll, pill } = useChatScroll();
 
       const appendReplyAndContinue = () => {
         const nextAt = "2026-06-19T16:30:00.000Z";
@@ -1919,26 +1875,14 @@ describe("Matter 1:1 Bot Chat presentation", () => {
                   resolvedTheme="dark"
                   timestampFormat="12-hour"
                   workspaceRoot={undefined}
-                  anchorMessageId={null}
-                  onAnchorReady={follow.onTimelineAnchorReadyStable}
-                  onAnchorSizeChanged={follow.onTimelineAnchorSizeChangedStable}
                   contentInsetEndAdjustment={64}
                   emptyPlaceholderInset={0}
-                  liveFollowEnabled={follow.timelineLiveFollowEnabled}
-                  onIsAtEndChange={follow.onIsAtEndChangeStable}
-                  onViewportAttach={follow.attachTimelineViewport}
-                  onFooterGrow={follow.onTimelineFooterGrowStable}
+                  scroll={scroll}
                   topFadeEnabled={true}
                 />
               </MatterAiStatusPhaseCtx>
             </MatterBotChatPresentationCtx>
-            {follow.showScrollToBottom ? (
-              <ScrollToEndButton
-                summary={null}
-                bottom={68}
-                onScrollToEnd={() => follow.scrollToEnd(false)}
-              />
-            ) : null}
+            <ChatScrollPill bottom={68} pill={pill} onClick={scroll.latest} />
             <div
               data-chat-composer-overlay="true"
               className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 pt-2"
@@ -2023,10 +1967,10 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       expect(screen.container.querySelector("[data-scroll-to-end]")).toBeNull();
     });
 
-    // Also verify clicking ScrollToEndButton after scrolling up lands at the exact bottom.
+    // Also verify clicking the pill after scrolling up lands at the exact bottom.
     await userEvent.wheel(scroll, { delta: { y: -480 } });
-    await expect.element(page.getByRole("button", { name: "Scroll to end" })).toBeVisible();
-    await page.getByRole("button", { name: "Scroll to end" }).click();
+    await expect.element(page.getByRole("button", { name: "Working" })).toBeVisible();
+    await page.getByRole("button", { name: "Working" }).click();
     await vi.waitFor(() => {
       expect(scroll.scrollTop + scroll.clientHeight).toBeGreaterThanOrEqual(
         scroll.scrollHeight - 2,
@@ -2371,13 +2315,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
       resolvedTheme: "dark" as const,
       timestampFormat: "12-hour" as const,
       workspaceRoot: undefined,
-      anchorMessageId: null,
-      onAnchorReady: () => {},
-      onAnchorSizeChanged: () => {},
       contentInsetEndAdjustment: 0,
       emptyPlaceholderInset: 0,
-      liveFollowEnabled: true,
-      onIsAtEndChange: () => {},
+      scroll: createChatScrollView(),
     };
 
     // 1. 1:1 Bot Chat: no Steer receipt, no stray > Worked, single live typing row at the bottom, plain "Send" label.

@@ -287,18 +287,19 @@ describe("ClaudeCloudSessionView", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.element(page.getByText("Ship it", { exact: true })).toBeVisible();
-    expect(document.querySelector('[data-message-id^="claude-cloud-echo-"]')).not.toBeNull();
+    const sent = () => page.getByText("Ship it", { exact: true }).element();
+    // The server's copy keeps the message's id, so the chat holds its place on it.
+    const sentId = () => sent().closest("[data-message-id]")?.getAttribute("data-message-id");
+    const echoId = sentId();
+    expect(echoId).toMatch(/^claude-cloud-echo-/);
     await expect.element(composer).toHaveValue("");
     expect(server.followUps).toEqual(["Ship it"]);
 
-    server.deliver([userItem("user-2", 4, "Ship it")]);
+    server.deliver([userItem("user-2", 4, "Ship it"), userItem("user-3", 5, "And the docs")]);
     await vi.waitFor(() => expect(release).not.toBeNull());
     release!();
-    await vi.waitFor(() => {
-      expect(document.querySelector('[data-message-id="message-user-2"]')).not.toBeNull();
-      expect(document.querySelector('[data-message-id^="claude-cloud-echo-"]')).toBeNull();
-    });
-    await expect.element(page.getByText("Ship it", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("And the docs", { exact: true })).toBeVisible();
+    expect(sentId()).toBe(echoId);
     expect(page.getByText("Ship it", { exact: true }).elements()).toHaveLength(1);
   });
 

@@ -403,12 +403,21 @@ describe("BotConversationView", () => {
     await server.push(reply(1));
     await expect.element(page.getByText("Fresh 1")).toBeVisible();
 
-    scroller.scrollTop = -400;
+    scroller.scrollTop -= 400;
     const anchor = page.getByText("Report line 20").element();
     const before = anchor.getBoundingClientRect().top;
     await server.push(reply(2));
     await expect.element(page.getByText("Fresh 2")).toBeInTheDocument();
     expect(Math.abs(anchor.getBoundingClientRect().top - before)).toBeLessThanOrEqual(1);
+
+    await userEvent.fill(page.getByRole("textbox"), "Lift me");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => {
+      const row = scroller.querySelector('[data-bot-message="user"]')!;
+      const below = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      expect(below).toBeGreaterThan(0);
+      expect(below).toBeLessThanOrEqual(140);
+    });
   });
 
   it("renders a single breadcrumb when the Bot shares its provider's name", async () => {
