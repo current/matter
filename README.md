@@ -95,7 +95,7 @@ a list and kanban board (sidebar, command palette, `/tasks`) shared by every dev
 - **predictions** — after each turn the empty composer offers your likely next message, for every provider. tab or → takes it.
 - **claude side answers** — send or queue a follow-up while claude is working and get a quick reply from the conversation so far. the tool keeps running and your message still goes through.
 - **replies** — reply to any message. the reply shows above your message and jumps back to the original.
-- **new messages scroll to top** — short exchanges stay together. after a long reply, your next message rises into view with room for the answer below.
+- **scroll to new messages** — your message rises to leave room for the reply. the chat follows tool activity and holds the start of the answer in view. scroll up to read at your own pace.
 - **thread recap** — a short goal, done so far, where it stands and next for any long chat, made only when you ask and copyable for hand-offs.
 - **no surprise archiving** — a merged pull request no longer archives its thread. the open thread asks instead.
 - **streaming text and ai status** — pick how replies arrive (instant, blur reveal, soft fade, rise, smooth pace, ink, line settle, phrase, rareui) and let the working row name what the agent is doing.
