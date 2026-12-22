@@ -46,6 +46,7 @@ import {
 } from "./ComposerRow";
 import { COMPOSER_GROW_SPRING } from "./composerMotion";
 import { useBotChat } from "../chat/bot/BotChatContext";
+import { DUO_STAGE, useDuoStage } from "../chat/bot/duoStage";
 import { ComposerSuggestions } from "./ComposerSuggestions";
 import { ComposerSurface } from "./ComposerSurface";
 import type { ComposerController } from "./useComposerController";
@@ -96,11 +97,13 @@ export function ComposerCard(props: {
   readonly variant?: ComposerVariant;
 }) {
   const pill = props.variant === "bot-pill";
-  const metrics = useComposerMetrics(pill);
+  const stage = useDuoStage() !== null && pill;
+  const metrics = useComposerMetrics(pill, stage);
   const [expanded, setExpanded] = useState(false);
   const bottom = { paddingBottom: useComposerRestPadding() };
   // The card's edges line up with the header's discs and the transcript's text, as in Sleeve.
-  const margin = useLayoutMargin();
+  const layoutMargin = useLayoutMargin();
+  const margin = stage ? DUO_STAGE.composer.leading : layoutMargin;
   const { controller } = props;
   const replying = useMatterReply(props.replyKey) !== null;
   const pillMetrics = botPillMetrics(metrics.target);
@@ -421,6 +424,7 @@ function EditorRow(props: {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
   const quietInk = useComposerQuietInk();
+  const stagePlaceholder = useDuoStage()?.colors?.placeholder;
   const fontFamily = useInterfaceFontFamilies().regular;
   const { controller, metrics, editorRef, hidden, prediction } = props;
   const pill = props.pill === true;
@@ -516,7 +520,9 @@ function EditorRow(props: {
           contentInsetVertical={metrics.editorInset}
           maxLines={metrics.maxLines}
           caretColor={dark ? "#FFFFFF" : "#000000"}
-          placeholderColor={dark ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light}
+          placeholderColor={
+            stagePlaceholder ?? (dark ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light)
+          }
           onContentSizeChange={({ height }) => {
             field.drive(editorFor(height).height - editorClip * 2);
             setContentHeight(height);

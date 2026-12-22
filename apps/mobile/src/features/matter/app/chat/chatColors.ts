@@ -1,6 +1,7 @@
 import { Platform, DynamicColorIOS, useColorScheme } from "react-native";
 
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
+import { useDuoStage, type DuoStage } from "./bot/duoStage";
 
 /** The page's ground, as the chat and Home draw it, and the cards that sit on it. */
 export interface ChatGround {
@@ -20,9 +21,12 @@ const LIGHT: ChatGround = { rgb: "244, 244, 244", hex: "#F4F4F4", card: "#FFFFFF
 
 const PAPER: ChatGround = { rgb: "255, 255, 255", hex: "#FFFFFF", card: "#F4F4F4" };
 
-export function useChatGround(): ChatGround {
+/** `on` names the stage for what draws a chat's ground from outside its `BotChatContext`. */
+export function useChatGround(on?: DuoStage | null): ChatGround {
   const { zen } = useMatterNavigationMode();
-  return useColorScheme() === "dark" ? DARK : zen ? PAPER : LIGHT;
+  const around = useDuoStage();
+  const stage = on === undefined ? around : on;
+  return useColorScheme() === "dark" ? DARK : zen ? PAPER : (stage?.colors?.ground ?? LIGHT);
 }
 
 /** A sent message: a step darker than the grey ground in light mode, a lifted grey in dark. */

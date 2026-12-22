@@ -158,7 +158,14 @@ function enrichedStyle(
       bulletColor: style.mutedColor,
       markerColor: style.mutedColor,
       // The bullet is centred on the gap's edge and scales with the system text size; the gap must too.
-      gapWidth: 12 * fontScale,
+      gapWidth: (style.listBullet?.gap ?? 12) * fontScale,
+      ...(style.listBullet
+        ? {
+            bulletColor: style.listBullet.color,
+            bulletSize: style.listBullet.size,
+            markerMinWidth: style.listBullet.inset,
+          }
+        : {}),
     },
     thematicBreak: { color: style.dividerColor, height: 1, marginTop: 8, marginBottom: 8 },
     table: {

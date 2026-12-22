@@ -34,6 +34,11 @@ export function useBotChatAccent(surface: "bubble" | "button" = "bubble") {
     : theme[scheme];
 }
 
+/** Whether a bot has no colour of its own, so its chat speaks in black and grey. */
+export function isNeutralBot(avatar: MatterBotAvatar): boolean {
+  return matterBotChatTheme(avatar) === neutralTheme;
+}
+
 export const BOT_BUBBLE = {
   light: { ink: "#1c1c1c", fill: "rgba(28, 28, 28, 0.06)" },
   dark: { ink: "#f5f5f5", fill: "#262628" },

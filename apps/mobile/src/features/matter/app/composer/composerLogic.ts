@@ -613,6 +613,12 @@ export const SUBHEADLINE_RAMP: TextRamp = {
   leading: [16, 18, 19, 20, 22, 24, 28, 31, 37, 43, 53, 58],
 };
 
+/** Apple's Body style, xSmall to AX5. */
+export const BODY_RAMP: TextRamp = {
+  sizes: [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53],
+  leading: [19, 20, 21, 22, 24, 26, 29, 34, 40, 48, 56, 62],
+};
+
 /** Apple's Footnote style, xSmall to AX5. */
 export const FOOTNOTE_RAMP: TextRamp = {
   sizes: [12, 12, 12, 13, 15, 17, 19, 23, 27, 33, 38, 44],

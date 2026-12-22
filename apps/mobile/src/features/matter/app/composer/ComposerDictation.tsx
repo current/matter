@@ -23,7 +23,7 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "../../../voice-input/voiceInputMete
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import { useBotChatAccent } from "../chat/bot/BotChatContext";
+import { useStageAccent } from "../chat/bot/duoStage";
 import { botPillGlyphSize, botPillMetrics, composerCircleLook } from "./composerLogic";
 import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
 import { useComposerQuietInk } from "./ComposerRow";
@@ -125,7 +125,7 @@ export function ComposerDictation(props: {
   const dark = useColorScheme() === "dark";
   const sendPending = props.sendPending === true;
   const showsSend = props.onSend !== undefined && (props.canSend === true || sendPending);
-  const accent = useBotChatAccent("button");
+  const accent = useStageAccent("button");
   const done = composerCircleLook({
     kind: "send",
     disabled: showsSend ? !props.canSend : !props.canConfirm,

@@ -50,6 +50,8 @@ import {
   useBotChat,
 } from "../bot/BotChatContext";
 import { BOT_GROUP_GAP_MS } from "../bot/botChatRows";
+import { DUO_STAGE, useDuoStage } from "../bot/duoStage";
+import { StageGlint } from "../bot/StageGlint";
 import { botStatusLine } from "../bot/botChatCopy";
 import { useChatGround } from "../chatColors";
 import { useChatCreationDetail } from "../chatCreation";
@@ -71,6 +73,9 @@ import { useWorkLane } from "./workLane";
 // A short push: the old phase lifts away as the new one rises in under it. The new word starts
 // once the old has faded most of the way, so the line is never blank between them.
 const PUSH = 5;
+// The stage's working face, and how far past the composer's edge it stands.
+const STAGE_FACE = 25.5;
+const STAGE_FACE_INDENT = 6.3;
 const SWAP_OUT_MS = 130;
 const SWAP_IN_DELAY_MS = 50;
 const SWAP_IN: EntryExitAnimationFunction = () => {
@@ -189,6 +194,7 @@ export function BotWorkingRow(props: {
 }
 
 function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof BotWorkingRow>[0]) {
+  const stage = useDuoStage();
   const m = useMessages();
   const gt = useGT();
   const { reduced } = useMatterMotion();
@@ -217,7 +223,7 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
   const shimmerOpacity = useSharedValue(1);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives a gentle Reanimated shimmer opacity loop on the working label while mounted
   useEffect(() => {
-    if (reduced) {
+    if (reduced || stage) {
       shimmerOpacity.value = 1;
       return;
     }
@@ -230,34 +236,49 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
       false,
     );
     return () => cancelAnimation(shimmerOpacity);
-  }, [reduced, shimmerOpacity]);
+  }, [reduced, shimmerOpacity, stage]);
   const shimmerStyle = useAnimatedStyle(() => ({ opacity: shimmerOpacity.value }));
   return (
     <View
-      style={[styles.botWorking, { paddingHorizontal: margin }]}
+      style={[
+        styles.botWorking,
+        { paddingHorizontal: margin },
+        stage ? [styles.stageWorking, { paddingLeft: margin + STAGE_FACE_INDENT }] : null,
+      ]}
       accessible
       accessibilityLabel={label}
     >
-      <Animated.View entering={reduced ? REDUCED_IN : AVATAR_IN} style={styles.botAvatar}>
+      <Animated.View
+        entering={reduced ? REDUCED_IN : AVATAR_IN}
+        style={[styles.botAvatar, stage ? styles.stageFace : null]}
+      >
         <MatterBotAvatar
           avatar={bot.avatar}
           identity={bot.id}
-          size={BOT_AVATAR_SIZE}
+          size={stage ? STAGE_FACE : BOT_AVATAR_SIZE}
           activity="working"
           state={matterBotAvatarState("working", phase)}
           ground={ground.hex}
         />
       </Animated.View>
-      <Animated.View style={[styles.botPhraseWrap, shimmerStyle]}>
-        <MText
-          variant="subheadline"
-          color="secondaryInk"
-          numberOfLines={1}
-          style={styles.botPhrase}
-        >
-          {label}
-        </MText>
-      </Animated.View>
+      {stage ? (
+        <StageGlint
+          text={label}
+          color={stage.colors?.working ?? MatterColors.secondaryInk}
+          glint={stage.colors?.ink ?? MatterColors.label}
+        />
+      ) : (
+        <Animated.View style={[styles.botPhraseWrap, shimmerStyle]}>
+          <MText
+            variant="subheadline"
+            color="secondaryInk"
+            numberOfLines={1}
+            style={styles.botPhrase}
+          >
+            {label}
+          </MText>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -497,6 +518,13 @@ function LiveStatus(props: {
 
 const styles = StyleSheet.create({
   botWorking: { minHeight: 36, paddingTop: 8, flexDirection: "row", alignItems: "center", gap: 10 },
+  stageWorking: {
+    minHeight: DUO_STAGE.workRoom,
+    paddingTop: 0,
+    paddingBottom: 22,
+    gap: 13.5,
+  },
+  stageFace: { width: STAGE_FACE, height: STAGE_FACE },
   botAvatar: {
     width: BOT_AVATAR_SIZE,
     height: BOT_AVATAR_SIZE,

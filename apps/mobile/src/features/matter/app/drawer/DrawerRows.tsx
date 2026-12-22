@@ -84,6 +84,9 @@ const PRESSED = PlatformColor("quaternarySystemFill");
 /** Subtle cool-neutral floating pill fills for Grok-style conversation rows. */
 const CONVERSATION_SELECTED_LIGHT = "rgba(0, 0, 0, 0.06)";
 const CONVERSATION_SELECTED_DARK = "rgba(255, 255, 255, 0.09)";
+const CONVERSATION_SELECTED_LANDSCAPE = "rgba(0, 0, 0, 0.09)";
+/** The flat Duo's landscape sidebar in light mode, set for its cooler ground. */
+const LANDSCAPE_INK = { preview: "#6C6F75", time: "#A2A5AB" } as const;
 export const CONVERSATION_PRESSED = DynamicColorIOS({
   light: "rgba(0, 0, 0, 0.035)",
   dark: "rgba(255, 255, 255, 0.055)",
@@ -104,8 +107,9 @@ export function useSelectionFill() {
 }
 
 /** Subtle floating selection pill fill for spacious conversation rows. */
-export function useConversationSelectionFill(): string {
-  return useColorScheme() === "dark" ? CONVERSATION_SELECTED_DARK : CONVERSATION_SELECTED_LIGHT;
+export function useConversationSelectionFill(landscape: boolean): string {
+  if (useColorScheme() === "dark") return CONVERSATION_SELECTED_DARK;
+  return landscape ? CONVERSATION_SELECTED_LANDSCAPE : CONVERSATION_SELECTED_LIGHT;
 }
 
 /**
@@ -852,6 +856,15 @@ function previewInk(entry: DrawerChat, dark: boolean, tint: string): ColorValue 
   return undefined;
 }
 
+/** The flat Duo's landscape rows stand further apart, their words on the bot tile's margins. */
+export const landscapeConversationRow = {
+  gap: 14.5,
+  marginHorizontal: 10,
+  marginVertical: 6.83,
+  paddingLeft: 11.5,
+  paddingRight: 13,
+} as const;
+
 export const conversationRow = {
   flexDirection: "row",
   alignItems: "center",
@@ -874,14 +887,23 @@ export function ConversationContent(props: {
   status?: ReactNode;
   badge?: ReactNode;
   detailColor?: ColorValue | undefined;
+  landscape: boolean;
 }) {
   const stacked = useAccessibilityTextSize();
+  const light = useColorScheme() !== "dark";
+  const ink = props.landscape && light ? LANDSCAPE_INK : null;
+  const detailColor = props.detailColor ?? ink?.preview;
   const time = useChatRowTimeText(props.time);
   const meta = (
     <>
       {props.badge}
       {time ? (
-        <MText variant="footnote" tabular numberOfLines={1} style={styles.conversationTime}>
+        <MText
+          variant="footnote"
+          tabular
+          numberOfLines={1}
+          style={[styles.conversationTime, ink && { color: ink.time }]}
+        >
           {time}
         </MText>
       ) : null}
@@ -909,10 +931,7 @@ export function ConversationContent(props: {
           variant="subheadline"
           color="secondaryLabel"
           numberOfLines={stacked ? 3 : 1}
-          style={[
-            styles.conversationPreview,
-            props.detailColor ? { color: props.detailColor } : undefined,
-          ]}
+          style={[styles.conversationPreview, detailColor ? { color: detailColor } : undefined]}
         >
           {props.preview}
         </MText>
@@ -924,6 +943,8 @@ export function ConversationContent(props: {
 
 function DrawerChatRowView(props: {
   readonly messenger?: boolean;
+  /** The flat Duo's sidebar held sideways, whose messenger rows stand further apart. */
+  readonly landscape?: boolean;
   readonly outline?: boolean;
   readonly entry: DrawerChat;
   readonly selected: boolean;
@@ -939,7 +960,8 @@ function DrawerChatRowView(props: {
   const stacked = useAccessibilityTextSize();
   const tint = useMatterTint();
   const selectedFill = useSelectionFill();
-  const conversationSelectedFill = useConversationSelectionFill();
+  const landscape = props.landscape === true;
+  const conversationSelectedFill = useConversationSelectionFill(landscape);
   const [menuOpen, setMenuOpen] = useState(false);
   const accessibilityLabel = useChatAccessibilityLabel(props.entry);
   const hasSubagentPill =
@@ -1002,7 +1024,7 @@ function DrawerChatRowView(props: {
       onPress={() => props.onOpen(props.entry)}
       style={
         props.messenger
-          ? conversationRow
+          ? [conversationRow, landscape && landscapeConversationRow]
           : [
               styles.chatRow,
               oneLine ? styles.chatRowOneLine : props.outline ? styles.outlineRow : null,
@@ -1082,7 +1104,7 @@ function DrawerChatRowView(props: {
               preview={preview ?? props.project?.title ?? gt`No Project`}
               time={props.entry.time}
               unread={item.unread}
-              avatar={<ChatTile project={props.project} size={46} round />}
+              avatar={<ChatTile project={props.project} size={landscape ? 45 : 46} round />}
               status={<ChatStatusMark entry={props.entry} size={10} />}
               badge={
                 <>
@@ -1091,6 +1113,7 @@ function DrawerChatRowView(props: {
                 </>
               }
               detailColor={detailColor}
+              landscape={landscape}
             />
           ) : (
             <>

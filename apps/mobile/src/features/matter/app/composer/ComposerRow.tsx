@@ -23,7 +23,7 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 
 import { withMenuActionIconColors } from "../../../../lib/menu-action-colors";
-import { useBotChatAccent } from "../chat/bot/BotChatContext";
+import { useDuoStage, useStageAccent } from "../chat/bot/duoStage";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
@@ -125,6 +125,12 @@ function WaveGlyph(props: { readonly size: number; readonly color: ColorValue })
   );
 }
 
+/** The ink of the pill's + and mic. */
+function usePillDiscInk() {
+  const dark = useColorScheme() === "dark";
+  return useDuoStage()?.colors?.glyph ?? (dark ? PILL_DISC_INK.dark : PILL_DISC_INK.light);
+}
+
 /** Row 2's leading +. Tapping opens the native menu: attachments, then model, mode and access. */
 export function ComposerPlus(props: {
   readonly metrics: ComposerMetrics;
@@ -135,6 +141,7 @@ export function ComposerPlus(props: {
 }) {
   const gt = useGT();
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const discInk = usePillDiscInk();
   const disc = botPillMetrics(props.metrics.target).disc;
   const accessibility: AccessibilityProps = {
     accessible: true,
@@ -169,12 +176,7 @@ export function ComposerPlus(props: {
             },
           ]}
         >
-          <MSymbol
-            name="plus"
-            size={botPillGlyphSize(disc)}
-            weight="medium"
-            tintColor={PILL_DISC_INK[scheme]}
-          />
+          <MSymbol name="plus" size={botPillGlyphSize(disc)} weight="medium" tintColor={discInk} />
         </View>
       ) : (
         /* Sleeve draws its + 12pt wide, a step under the mic. */
@@ -354,6 +356,7 @@ export function ComposerMic(props: {
   const motion = useComposerMotion();
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const size = props.metrics.target;
+  const discInk = usePillDiscInk();
   const disc = botPillMetrics(size).disc;
   return (
     <Animated.View
@@ -399,7 +402,7 @@ export function ComposerMic(props: {
               name="mic.fill"
               size={botPillGlyphSize(disc)}
               weight="medium"
-              tintColor={PILL_DISC_INK[scheme]}
+              tintColor={discInk}
             />
           </View>
         ) : (
@@ -496,7 +499,8 @@ export function ComposerCircle(props: {
     };
   }, [leavingStop, props.kind]);
   const pill = props.pill === true;
-  const botAccent = useBotChatAccent("button");
+  const stage = useDuoStage();
+  const botAccent = useStageAccent("button");
   const pillAccent = botAccent ? { fill: botAccent.bubble, ink: botAccent.ink } : null;
   const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
   const busy = props.busy === true;
@@ -572,6 +576,13 @@ export function ComposerCircle(props: {
         >
           {look.glyph === "spinner" ? (
             <ActivityIndicator size="small" color={look.ink} />
+          ) : look.glyph === "wave" && pill && stage ? (
+            <MSymbol
+              name="phone.fill"
+              size={Math.round(circle * 0.5)}
+              weight="medium"
+              tintColor={look.ink}
+            />
           ) : look.glyph === "wave" ? (
             <WaveGlyph
               size={pill ? botPillGlyphSize(circle) : Math.round(circle * 0.58)}

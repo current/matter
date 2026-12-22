@@ -16,6 +16,7 @@ import {
 import Animated, {
   cancelAnimation,
   makeMutable,
+  ReduceMotion,
   runOnJS,
   runOnUI,
   useAnimatedReaction,
@@ -52,7 +53,7 @@ import {
   BarAvailableWidthContext,
   BarTrailingReserveContext,
 } from "../../../../native/header-shell-items";
-import { useShellPalette } from "../navigation/shellPalette";
+import { useShellPalette, useSidebarSurface } from "../navigation/shellPalette";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { tapHaptic } from "../ui/haptics";
 import { withSteadyClock } from "../ui/steadyClock";
@@ -342,6 +343,10 @@ export function PushRevealDrawer(props: {
   const moving = held.moving;
   const splitMotion = split?.motion ?? null;
   const dragsOn = splitMotion !== null && splitting;
+  // A transform on the stack detaches UIKit's right bar. Keep its full frame even
+  // at rest: rebasing the transform after the stack shrinks takes a second frame.
+  const anchored = dragsOn && props.rail !== null;
+  const rewraps = useDerivedValue(() => anchored);
   // A shut that a chat taking Home's place asked for waits for that chat's rows before it slides.
   const foldMeta = useSidebarFoldMeta(split?.folds ?? null);
   const foldStart = foldMeta.start;
@@ -368,6 +373,7 @@ export function PushRevealDrawer(props: {
     // A slide that waits for the chat taking Home's place to draw its rows.
     const pending = makeMutable(Number.NaN);
     const pendingToken = makeMutable(0);
+    const commitClock = makeMutable(0);
     const requested = makeMutable(false);
     const start = makeMutable(0);
     const settle = (at: number) =>
@@ -418,6 +424,29 @@ export function PushRevealDrawer(props: {
         cancelAnimation(edge);
         edge.set(to);
         runOnJS(requestFold)(nextOpen, "tap", token);
+        return;
+      }
+      if (rewraps.get() && settledAt.get() === edge.get()) {
+        // Beside the rail the chat rewraps to the width the slide ends at, so a slide from rest
+        // starts with the commit that rewraps it (`startSlide`), or without a late one.
+        if (edge.get() !== to) {
+          pending.set(to);
+          pendingToken.set(token);
+          commitClock.set(0);
+          commitClock.set(
+            withTiming(
+              1,
+              { duration: REWRAP_WAIT_MS, reduceMotion: ReduceMotion.Never },
+              (finished) => {
+                "worklet";
+                if (finished && pending.get() === to && pendingToken.get() === token) {
+                  slideTo(to, 0);
+                }
+              },
+            ),
+          );
+        }
+        runOnJS(requestFold)(nextOpen, "gesture", token);
         return;
       }
       // Start on release, before JS commits the fold, including on a reversal.
@@ -594,7 +623,7 @@ export function PushRevealDrawer(props: {
         if (dragging.get()) return;
         const width = openAt.get();
         if (width <= 0) return;
-        const currentHeading = heading.get();
+        const currentHeading = Number.isNaN(pending.get()) ? heading.get() : pending.get();
         const currentlyOpen = Number.isNaN(currentHeading)
           ? edge.get() >= width / 2
           : currentHeading > 0.5;
@@ -680,8 +709,8 @@ export function PushRevealDrawer(props: {
       animations: { opacity: withTiming(0, { duration: 0 }) },
     };
   };
-  // On the flat Duo the strip of page the sidebar pushed aside closes it: placed wherever the edge stands
-  // aside or a drag holds it, so the detector a drag starts on stays for the whole drag (a fold
+  // Upright the strip of page the sidebar pushed aside is too narrow to use, so it closes it: placed
+  // wherever the edge stands aside or a drag holds it, so the detector a drag starts on stays for the whole drag (a fold
   // asked for as it starts would otherwise unmount it under the finger), and off the page at rest.
   const { dragging, stageToken } = slider;
   const stripLive = () => {
@@ -749,10 +778,8 @@ export function PushRevealDrawer(props: {
       transform: [{ translateX: open ? 0 : away }],
     };
   });
-  // A transform on the stack detaches UIKit's right bar. Keep its full frame even
-  // at rest: rebasing the transform after the stack shrinks takes a second frame.
-  const anchored = dragsOn && props.rail !== null;
   const pushStack = dragsOn && !anchored;
+  const sidebarGround = useSidebarSurface(dragsOn && anchored).ground;
   const pageLeft = splitting ? (dragsOn ? 0 : narrowest) : -before;
   const pageStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pushStack ? edge.get() : slides ? offset.get() : 0 }],
@@ -874,7 +901,9 @@ export function PushRevealDrawer(props: {
   const cover = slides && props.rail?.side === "right" ? props.rail : null;
 
   const drawerHidden = overlaying ? revealed : splitting ? dragsOn && folded : !revealed;
-  const splitStrip = dragsOn && !folded;
+  // In landscape the page beside the open sidebar is a whole column, which keeps its own touches.
+  const stripCloses = pushStack && splitMotion !== null;
+  const splitStrip = stripCloses && !folded;
   const pageCovered = revealed || splitStrip;
 
   // Every view between the window and a chat's text counts against the 64 levels XCTest reads
@@ -882,7 +911,10 @@ export function PushRevealDrawer(props: {
   // beside it, and the close strip lies over it. The root paints nothing, so it stays flat.
   return (
     <View style={styles.fill}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sidebarGround]} />
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: sidebarGround }]}
+      />
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: ground }, restStyle]}
@@ -1021,9 +1053,9 @@ export function PushRevealDrawer(props: {
           />
         </GestureDetector>
       ) : null}
-      {dragsOn && splitMotion ? (
-        // The pushed-aside strip closes the sidebar on drag or tap while leaving the toggle,
-        // portrait `< Back` bar, and right-rail landscape `< Back` unobstructed on the first tap.
+      {stripCloses && splitMotion ? (
+        // The pushed-aside strip closes the sidebar on drag or tap while leaving the toggle and
+        // the page's `< Back` unobstructed on the first tap.
         <GestureDetector gesture={slider.strip}>
           <Animated.View
             style={[
@@ -1096,6 +1128,9 @@ export function PushRevealDrawer(props: {
   );
 }
 
+/** How long a tap's slide waits for the chat to rewrap before it starts without it. */
+const REWRAP_WAIT_MS = 200;
+
 /** How far the overlay's shadow reaches past its edge, which waits off screen with it. */
 const OVERLAY_SHADOW = 48;
 
@@ -1105,7 +1140,6 @@ const COVERED_POSE_SETTLE_MS = 50;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sidebarGround: { backgroundColor: MatterColors.sidebar },
   drawer: { position: "absolute", top: 0, bottom: 0, left: 0 },
   page: { position: "absolute", top: 0, bottom: 0, right: 0 },
   pinned: { position: "absolute", top: 0, bottom: 0 },

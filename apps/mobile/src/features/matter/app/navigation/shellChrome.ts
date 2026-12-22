@@ -95,8 +95,9 @@ export const PageHomeContext = createContext(true);
 export interface PageContentWidth {
   /** The width the page has once its edge settles, from the render that starts the slide. */
   readonly width: number;
-  /** Stable reading width on the flat Duo, independent of the fold target. */
+  /** The page with the sidebar shut. */
   readonly shellWidth: number;
+  /** The page beside the open sidebar on the flat Duo, whichever way it stands; else null. */
   readonly openPaneWidth: number | null;
   readonly sliding: boolean;
   /** Beside the system bar, the stack stays put and only its contents move. */

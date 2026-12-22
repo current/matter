@@ -14,13 +14,18 @@ const DUO_RAIL_WIDTH = 84;
  */
 const DUO_BAR_TOP = 24;
 /**
+ * Where the flat Duo's own 44pt discs and title capsule sit in landscape: beside the rail UIKit draws
+ * no bar over the page, so they set their own corner, the same distance in on both sides.
+ */
+export const DUO_LANDSCAPE_DISCS = { inset: 18, top: 25 } as const;
+/**
  * The outer display's corners on its hinge side (the simulator's display mask); its far corners
  * are rounder. A page that slides aside keeps the tighter ones, so it never shows a wedge of
  * drawer at rest.
  */
 const DUO_PAGE_RADIUS = 6.5;
-/** The pinned sidebar, as Mail's and Notes' are: held as a book, and narrower upright. */
-const SIDEBAR_WIDTH = 310;
+/** The Duo's pinned sidebar held sideways, and narrower upright. */
+const SIDEBAR_WIDTH = 320;
 const SIDEBAR_WIDTH_UPRIGHT = 290;
 /** How much wider it gets at the largest text sizes. */
 const SIDEBAR_TEXT_GROWTH = 40;

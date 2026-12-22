@@ -1,6 +1,6 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MATTER_ROOM_THREAD_PREFIX, ThreadId } from "@t3tools/contracts";
 import {
   createContext,
   use,
@@ -38,7 +38,9 @@ import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentThreadShells } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { BotChatInvite } from "../bots/BotChatInvite";
 import { BotTitleHeightContext } from "../chat/ChatHeaderEdge";
+import { useDuoStageFor } from "../chat/bot/duoStage";
 import { useChatGround } from "../chat/chatColors";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
@@ -59,7 +61,7 @@ import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { PageContentWidthContext, useShellChrome } from "../navigation/shellChrome";
-import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
+import { DUO_LANDSCAPE_DISCS, tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { TabletopDeck, useTabletopPad } from "../navigation/TabletopDeck";
 import {
   usePageBarCapacity,
@@ -202,6 +204,11 @@ export function HomeScreen() {
   const layout = useShellLayout();
   const title =
     chrome.sidebarFold && typeof bar.headerTitle === "function" ? bar.headerTitle : null;
+  // The strip under the rail takes the ground of the bot's chat beside it.
+  const stage = useDuoStageFor(
+    title !== null && chrome.chat?.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX) === false,
+  );
+  const stageGround = useChatGround(stage).hex;
   const slide = use(PageContentWidthContext);
   const edge = slide?.contentEdge;
   const visible = slide?.visible;
@@ -244,7 +251,16 @@ export function HomeScreen() {
                 <HomeStack.Screen
                   name="Home"
                   component={HomeContent}
-                  options={title ? { ...bar, headerTitle: "", title: "" } : bar}
+                  options={
+                    title
+                      ? {
+                          ...bar,
+                          headerTitle: "",
+                          title: "",
+                          ...(stage ? { contentStyle: { backgroundColor: stageGround } } : {}),
+                        }
+                      : bar
+                  }
                 />
               </HomeStack.Navigator>
             </HomeLeaveContext>
@@ -257,7 +273,7 @@ export function HomeScreen() {
           style={[
             styles.menu,
             {
-              top: chrome.barTop,
+              top: edge ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
               left: 0,
               width: windowWidth - layout.railWidth,
               alignItems: "center",
@@ -272,6 +288,12 @@ export function HomeScreen() {
             {title({ children: bar.title ?? "" })}
           </View>
         </Animated.View>
+      ) : null}
+      {stage && chrome.chat ? (
+        // Held against the rail while the page slides, as the bar's own items are.
+        <View style={[styles.menu, styles.invite, { right: layout.railWidth }]}>
+          <BotChatInvite chat={chrome.chat} />
+        </View>
       ) : null}
       {disc ? (
         // Over the bar, as a section's disc is: an RN view inside the bar doesn't keep a tap from
@@ -630,6 +652,7 @@ function HomePage() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   menu: { position: "absolute" },
+  invite: { top: 23 },
   greeting: { position: "absolute", left: 0, right: 0, justifyContent: "center" },
   composerDock: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
   composer: { width: "100%" },

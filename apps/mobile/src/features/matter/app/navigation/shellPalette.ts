@@ -1,4 +1,6 @@
-import { useColorScheme } from "react-native";
+import { useColorScheme, type ColorValue } from "react-native";
+
+import { MatterColors } from "../ui/tokens";
 
 /**
  * The shell's own surfaces, taken from Chris's references (Sleeve's Home and drawer, Dockside's
@@ -19,13 +21,6 @@ const LIGHT = {
     "0px 6px 14px rgba(0,0,0,0.06), 0px 1px 2px rgba(0,0,0,0.04), inset 0px 0px 0px 0.75px rgba(0,0,0,0.14), inset 0px 1px 0px rgba(255,255,255,1), inset 0px -1.5px 0px rgba(255,255,255,1)",
   /** The scenes' band under the nav fades their content out above it. */
   sceneFade: "linear-gradient(180deg, rgba(242,242,247,0) 0%, rgba(242,242,247,1) 100%)",
-  /** The same over the sidebar's ground, where its list ends above the tabletop crease. */
-  sidebarFade: "linear-gradient(180deg, rgba(242,242,247,0) 0%, rgba(242,242,247,1) 100%)",
-  /** Smooth bottom dissolve above the floating Liquid Glass filter capsule. */
-  sidebarFootFade:
-    "linear-gradient(180deg, rgba(242,242,247,0) 0%, rgba(242,242,247,0.52) 26%, rgba(242,242,247,0.95) 46%, rgba(242,242,247,1) 60%)",
-  /** Rows scrolling up under the sidebar's header fade out there. */
-  sidebarFadeTop: "linear-gradient(0deg, rgba(242,242,247,0) 0%, rgba(242,242,247,1) 75%)",
 } as const;
 
 const DARK: { readonly [Key in keyof typeof LIGHT]: string } = {
@@ -39,14 +34,33 @@ const DARK: { readonly [Key in keyof typeof LIGHT]: string } = {
   fieldShadow:
     "0px 6px 14px rgba(0,0,0,0.45), inset 0px 0px 0px 0.75px rgba(255,255,255,0.12), inset 0px 1px 0px rgba(255,255,255,0.06)",
   sceneFade: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 100%)",
-  sidebarFade: "linear-gradient(180deg, rgba(28,28,30,0) 0%, rgba(28,28,30,1) 100%)",
-  sidebarFootFade:
-    "linear-gradient(180deg, rgba(28,28,30,0) 0%, rgba(28,28,30,0.52) 26%, rgba(28,28,30,0.95) 46%, rgba(28,28,30,1) 60%)",
-  sidebarFadeTop: "linear-gradient(0deg, rgba(28,28,30,0) 0%, rgba(28,28,30,1) 75%)",
 };
 
 export type ShellPalette = typeof DARK;
 
 export function useShellPalette(): ShellPalette {
   return useColorScheme() === "dark" ? DARK : LIGHT;
+}
+
+/** The sidebar's ground and the fades that dissolve its rows into it. */
+function sidebarSurface(rgb: string, ground: ColorValue) {
+  return {
+    ground,
+    /** Where its list ends above the tabletop crease or a floating capsule. */
+    end: `linear-gradient(180deg, rgba(${rgb},0) 0%, rgba(${rgb},1) 100%)`,
+    /** Smooth bottom dissolve above the floating Liquid Glass filter capsule. */
+    foot: `linear-gradient(180deg, rgba(${rgb},0) 0%, rgba(${rgb},0.52) 26%, rgba(${rgb},0.95) 46%, rgba(${rgb},1) 60%)`,
+    /** Rows scrolling up under the sidebar's header fade out there. */
+    top: `linear-gradient(0deg, rgba(${rgb},0) 0%, rgba(${rgb},1) 75%)`,
+  };
+}
+
+const SIDEBAR_LIGHT = sidebarSurface("242,242,247", MatterColors.sidebar);
+const SIDEBAR_DARK = sidebarSurface("28,28,30", MatterColors.sidebar);
+/** Beside the flat Duo's page in landscape, a cooler step off the page's near white. */
+const SIDEBAR_LANDSCAPE = sidebarSurface("230,233,239", "#E6E9EF");
+
+export function useSidebarSurface(landscape: boolean) {
+  if (useColorScheme() === "dark") return SIDEBAR_DARK;
+  return landscape ? SIDEBAR_LANDSCAPE : SIDEBAR_LIGHT;
 }

@@ -24,6 +24,13 @@ export interface NativeMarkdownTextStyle {
   readonly tableBleed?: number;
   /** The widest a link chip may draw before it truncates; the text's own width when unset. */
   readonly pillMaxWidth?: number;
+  /** A list's dot, its centre's distance from the text's edge, and the gap to the words. */
+  readonly listBullet?: {
+    readonly size: number;
+    readonly color: string;
+    readonly inset: number;
+    readonly gap: number;
+  };
 }
 
 export interface SelectableMarkdownSkill {

@@ -53,6 +53,7 @@ import { useMatterReply } from "../../replies/matterReplies";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useMatterMotion } from "./chatMotion";
 import { useBotChat } from "./bot/BotChatContext";
+import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { BotWorkingRow } from "./cards/AiStatusRow";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
@@ -123,14 +124,19 @@ export function ChatComposerDock(props: {
   const replyActive = useMatterReply(threadKey) !== null;
   const { reduced } = useMatterMotion();
   const windowHeight = useWindowDimensions().height;
-  const margin = useLayoutMargin();
+  const layoutMargin = useLayoutMargin();
+  const stage = useDuoStage();
+  const margin = stage ? DUO_STAGE.composer.leading : layoutMargin;
   // The card keeps to the transcript's column on a page wider than it (the Duo's inner display).
   const composerColumn = {
     width: "100%",
     maxWidth: useChatColumn() + 2 * margin,
   } as const;
   // Beside the bar the card starts or ends on it, as the transcript does.
-  const reach = useBarReach();
+  const barReach = useBarReach();
+  const reach = stage
+    ? { left: 0, right: DUO_STAGE.composer.leading - DUO_STAGE.composer.trailing }
+    : barReach;
   const dockFrame = usePageSlideDock(reach.left, reach.right);
   const composerBottomInset = useComposerBottomInset();
   const restPadding = useComposerRestPadding();
@@ -202,6 +208,26 @@ export function ChatComposerDock(props: {
     props.contentInsetEndAdjustment.set(height);
   };
 
+  const workRoom = stage !== null && !composerHidden;
+  const jump = (
+    <JumpToLatestButton
+      visible={!replyActive && props.jumpVisible && (pad === 0 || keyboardShown)}
+      onPress={props.onJumpToLatest}
+      compact={stage !== null}
+      style={workRoom ? undefined : styles.jump}
+    />
+  );
+  const working =
+    bot?.direct && !composerHidden ? (
+      <BotWorkingRow
+        bot={bot}
+        thread={thread}
+        shell={shell}
+        awaitingUser={activeApproval !== null || activeUserInput !== null}
+        margin={margin}
+      />
+    ) : null;
+
   return (
     <KeyboardStickyView
       pointerEvents="box-none"
@@ -214,11 +240,7 @@ export function ChatComposerDock(props: {
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame, padStyle]}>
         <ChatFocusedReplyStage threadKey={threadKey} style={[composerColumn, styles.centred]} />
         <View onLayout={measureOverlay} style={[styles.overlay, pad > 0 ? styles.grow : null]}>
-          <JumpToLatestButton
-            visible={!replyActive && props.jumpVisible && (pad === 0 || keyboardShown)}
-            onPress={props.onJumpToLatest}
-            style={styles.jump}
-          />
+          {workRoom ? null : jump}
           <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
             <ThreadHandoffCard thread={shell} />
           </View>
@@ -298,17 +320,18 @@ export function ChatComposerDock(props: {
                   run: () => void stopBackgroundWork(),
                 }}
               />
-              {bot?.direct && !composerHidden ? (
-                <BotWorkingRow
-                  bot={bot}
-                  thread={thread}
-                  shell={shell}
-                  awaitingUser={activeApproval !== null || activeUserInput !== null}
-                  margin={margin}
-                />
-              ) : null}
+              {workRoom ? null : working}
             </View>
           )}
+          {workRoom ? (
+            // Always there, so a turn starting or ending never moves the transcript.
+            <View pointerEvents="box-none" style={styles.workRoom}>
+              {replyActive ? null : working}
+              <View pointerEvents="box-none" style={[styles.stageJump, { right: reach.right }]}>
+                {jump}
+              </View>
+            </View>
+          ) : null}
           <View
             style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {
@@ -345,5 +368,7 @@ const styles = StyleSheet.create({
   centred: { alignSelf: "center" },
   // Centred over the composer, clear of its corners and of what folds open above it.
   jump: { position: "absolute", bottom: "100%", marginBottom: 16, alignSelf: "center" },
+  workRoom: { minHeight: DUO_STAGE.workRoom, justifyContent: "flex-end" },
+  stageJump: { position: "absolute", left: 0, bottom: 16, alignItems: "center" },
   request: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
 });

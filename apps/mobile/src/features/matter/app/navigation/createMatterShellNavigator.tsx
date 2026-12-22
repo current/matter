@@ -78,6 +78,7 @@ import {
   SidebarOverlayContext,
   type MatterSection,
 } from "./shellChrome";
+import { DUO_LANDSCAPE_DISCS } from "./shellLayout";
 import { createSidebarFolds } from "./sidebarFold";
 import { TabletopDeck } from "./TabletopDeck";
 import { useShellPalette } from "./shellPalette";
@@ -277,19 +278,22 @@ function MatterShellNavigator({
   const foldPosture =
     layout.hinge?.axis === "horizontal" ? ("upright" as const) : ("book" as const);
   const foldSource = pushes ? { folds, posture: foldPosture } : null;
+  // In landscape the page beside the open sidebar is a whole column, so the sidebar stays until its
+  // toggle or a drag shuts it. Upright there is no room for both, so choosing a page shuts it.
+  const sidebarStays = pushes && foldPosture === "book";
   const sidebarEdge = useSharedValue(0);
   const foldReduced = drawer.reducedMotion;
   const fold = (next: boolean) => {
     if (next === folds.get(foldPosture)) return;
-    // On the flat Duo the sidebar slides over the page, which the keyboard would cover it with.
-    if (!next && KeyboardController.isVisible()) void KeyboardController.dismiss();
-    if (foldReduced) prepareChatRelayout();
+    // Upright the sidebar leaves no page to type in, and the keyboard would cover its foot.
+    if (!next && !sidebarStays && KeyboardController.isVisible()) void KeyboardController.dismiss();
+    if (foldReduced || sidebarStays) prepareChatRelayout();
     folds.set(foldPosture, next);
   };
   // On the flat Duo, a chat taking Home's place shuts the sidebar in the commit that mounts it, so it lays
   // out once, at the page's new width; the slide waits for its rows (`PushRevealDrawer`).
   const shutForChat = (chat: ChatParams) => {
-    if (!pushes || folds.get(foldPosture)) return;
+    if (!pushes || sidebarStays || folds.get(foldPosture)) return;
     if (!foldReduced) prepareSidebarTransition();
     prepareChatRelayout();
     folds.set(foldPosture, true, { chat: chatOpeningKey(chat.environmentId, chat.threadId) });
@@ -308,8 +312,11 @@ function MatterShellNavigator({
     }
     const current = currentFold.current;
     if (open !== folds.get(current.foldPosture)) return;
-    if (open && KeyboardController.isVisible()) void KeyboardController.dismiss();
-    if (current.foldReduced) prepareChatRelayout();
+    if (open && current.foldPosture === "upright" && KeyboardController.isVisible()) {
+      void KeyboardController.dismiss();
+    }
+    // In landscape the chat takes the width the fold leaves it, in the commit that folds.
+    if (current.foldReduced || current.foldPosture === "book") prepareChatRelayout();
     folds.set(current.foldPosture, !open, start, uiToken);
   });
   const bookFoldable = wide && layout.collapsible;
@@ -447,13 +454,14 @@ function MatterShellNavigator({
   };
 
   const closeDrawer = () => {
-    if (pushes) fold(true);
-    else drawer.closeAfterMount();
+    if (pushes) {
+      if (!sidebarStays) fold(true);
+    } else drawer.closeAfterMount();
   };
   // A chat's rows mount after its page does; a slide under way then would stall halfway.
   const closeWhenDrawn = useEffectEvent((params: object) => {
     if (
-      !(pushes && !folds.get(foldPosture)) &&
+      !(pushes && !sidebarStays && !folds.get(foldPosture)) &&
       !shouldWaitForDrawerClose({
         offset: pageOffset.get(),
         revealed: drawer.reveal.get(),
@@ -598,8 +606,9 @@ function MatterShellNavigator({
       // A new Home closes the drawer once it has drawn (above). On the flat Duo the sidebar folds in the
       // same commit, so the new page first shows at its new width in the slide's first frame.
       if (inPage && section === "HomeTab") setHomeChat(undefined);
-      if (pushes) fold(true);
-      else if (!(inPage && section === "HomeTab")) drawer.close();
+      if (pushes) {
+        if (!sidebarStays) fold(true);
+      } else if (!(inPage && section === "HomeTab")) drawer.close();
     },
     openChat: inPage
       ? (next: ChatParams) => {
@@ -922,7 +931,12 @@ function MatterShellNavigator({
                     line: light,
                     motion: pushes ? sidebarFold : null,
                     drags: pushes ? pageDrags : "none",
-                    toggle: { left: insets.left + margin, top: layout.barTop },
+                    toggle: sidebarStays
+                      ? {
+                          left: insets.left + DUO_LANDSCAPE_DISCS.inset,
+                          top: DUO_LANDSCAPE_DISCS.top,
+                        }
+                      : { left: insets.left + margin, top: layout.barTop },
                     hasBack: !focusedFirstPage,
                     hideToggle: !focusedFirstPage || focusedSearching,
                   }

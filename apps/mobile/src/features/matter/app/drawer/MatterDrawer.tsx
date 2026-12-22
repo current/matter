@@ -47,7 +47,8 @@ import {
   useShellChrome,
   type MatterSection,
 } from "../navigation/shellChrome";
-import { useShellPalette } from "../navigation/shellPalette";
+import { DUO_LANDSCAPE_DISCS } from "../navigation/shellLayout";
+import { useShellPalette, useSidebarSurface } from "../navigation/shellPalette";
 import { TABLETOP_EDGE_FADE, useTabletopBarBottom } from "../navigation/TabletopDeck";
 import { useShellLayout, useTabletopDeck } from "../navigation/useShellLayout";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -110,7 +111,6 @@ export function MatterDrawer() {
   // On the Duo (upright and landscape), top header buttons sit in UIKit's status-tap band, which
   // would otherwise scroll the list to its top when tapped (as ChatTranscript's).
   const suppressScrollToTop = useShellLayout().suppressScrollToTop;
-  const palette = useShellPalette();
   const dark = useColorScheme() === "dark";
   const tint = useMatterTint();
   const glyphScale = useMatterGlyphScale();
@@ -134,7 +134,14 @@ export function MatterDrawer() {
     [drawerOffset],
   );
 
-  const edge = mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN ? 16 : 20;
+  // The flat Duo held sideways: its header sits level with the toggle beside it.
+  const landscape = chrome.sidebarFold?.posture === "book";
+  const surface = useSidebarSurface(landscape);
+  const edge = landscape
+    ? DUO_LANDSCAPE_DISCS.inset
+    : mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN
+      ? 16
+      : 20;
   // Half-open as a book the sidebar reaches across the crease, whose band stands in for its
   // trailing margin: a selected row's pill ends where the band starts.
   const crease = Math.max(0, insets.right - chatPillMargin(edge));
@@ -432,16 +439,16 @@ export function MatterDrawer() {
   return (
     <>
       {replyCapture}
-      <View style={[styles.fill, { backgroundColor: MatterColors.sidebar }]}>
+      <View style={[styles.fill, { backgroundColor: surface.ground }]}>
         {pushes ? (
           <View
             style={{
-              marginTop: chrome.barTop,
+              marginTop: landscape ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
               paddingHorizontal: edge,
               flexDirection: "row",
               justifyContent: "flex-end",
-              gap: 10,
-              minHeight: 48,
+              gap: landscape ? 8 : 10,
+              minHeight: landscape ? 44 : 48,
               alignItems: "center",
             }}
           >
@@ -494,7 +501,7 @@ export function MatterDrawer() {
               pointerEvents="none"
               style={[
                 styles.softEdge,
-                { top: 0, right: crease, experimental_backgroundImage: palette.sidebarFadeTop },
+                { top: 0, right: crease, experimental_backgroundImage: surface.top },
               ]}
             />
           </View>
@@ -503,13 +510,13 @@ export function MatterDrawer() {
           renderScrollComponent={NativeScrollView}
           scrollsToTop={!suppressScrollToTop}
           data={noChats ? [] : entries}
-          estimatedItemSize={pushes ? 74 : 42}
+          estimatedItemSize={landscape ? 86 : pushes ? 74 : 42}
           onScrollBeginDrag={closeOpenChatRow}
-          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}`}
+          extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}:${landscape}`}
           recycleItems={false}
           keyExtractor={(entry) => entry.key}
           contentContainerStyle={{
-            paddingTop: pushes ? 14 : 4,
+            paddingTop: landscape ? 24.3 : pushes ? 14 : 4,
             paddingBottom: listBottom + pressureClearance,
           }}
           style={[styles.fill, { marginRight: crease, marginBottom: crew ? 0 : deck }]}
@@ -521,6 +528,7 @@ export function MatterDrawer() {
                   nowMs={nowMs}
                   edge={edge}
                   selectedKey={selectedKey}
+                  landscape={landscape}
                   onAll={() => chrome.openSection("BotsTab")}
                 />
               ) : null}
@@ -675,6 +683,7 @@ export function MatterDrawer() {
             const row = (
               <DrawerChatRow
                 messenger={pushes}
+                landscape={landscape}
                 outline={!pushes && crew && entry.grouped}
                 entry={entry}
                 selecting={bulk.selectionMode}
@@ -712,7 +721,7 @@ export function MatterDrawer() {
                 bottom: 0,
                 right: crease,
                 height: crewFoot + 114,
-                experimental_backgroundImage: palette.sidebarFootFade,
+                experimental_backgroundImage: surface.foot,
               },
             ]}
           />
@@ -752,7 +761,7 @@ export function MatterDrawer() {
               {
                 bottom: deck,
                 right: insets.right,
-                experimental_backgroundImage: palette.sidebarFade,
+                experimental_backgroundImage: surface.end,
               },
             ]}
           />
@@ -767,7 +776,7 @@ export function MatterDrawer() {
                 bottom: 0,
                 right: insets.right,
                 height: floor + CAPSULE_HEIGHT + 12,
-                experimental_backgroundImage: palette.sidebarFade,
+                experimental_backgroundImage: surface.end,
               },
             ]}
           />

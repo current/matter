@@ -15,6 +15,7 @@ import {
   useBotForChat,
   type BotNeedsYouReason,
 } from "../api/matterBots";
+import { useDuoLandscapePage } from "../chat/bot/duoStage";
 import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
@@ -68,6 +69,7 @@ function BotChatTitle(props: {
   const gt = useGT();
   const state = useBotStateWords(props.activity, props.reason);
   const line = state ?? props.subtitle;
+  const landscape = useDuoLandscapePage();
   return (
     <Pressable
       style={styles.capsule}
@@ -80,11 +82,11 @@ function BotChatTitle(props: {
         .join(", ")}
     >
       <GlassControl radius={999}>
-        <View style={styles.row}>
+        <View style={[styles.row, landscape ? styles.landscapeRow : null]}>
           <MatterBotAvatar
             avatar={props.avatar}
             identity={props.id}
-            size={24}
+            size={landscape ? 26 : 24}
             activity="idle"
             motion="static"
           />
@@ -93,7 +95,7 @@ function BotChatTitle(props: {
             weight="500"
             numberOfLines={1}
             maxFontSizeMultiplier={1.4}
-            style={styles.text}
+            style={[styles.text, landscape ? styles.landscapeText : null]}
           >
             {props.name}
           </MText>
@@ -113,5 +115,7 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingRight: 16,
   },
+  landscapeRow: { gap: 10, minHeight: 44, paddingLeft: 11.5, paddingRight: 14 },
+  landscapeText: { fontSize: 17, lineHeight: 22 },
   text: { fontSize: 14, flexShrink: 1, minWidth: 0 },
 });

@@ -72,7 +72,10 @@ type SentSpacing = {
 
 export const SENT_ROW_LEAD = 14;
 
-export function sentSpacing(row: ChatRow | undefined, bot = false) {
+/** A bot's bubbles on the flat Duo in landscape: each row holds the gap above it, none below. */
+export const STAGE_BUBBLE_GAP = 8;
+
+export function sentSpacing(row: ChatRow | undefined, bot = false, stage = false) {
   const sent = row?.kind === "user" || row?.kind === "pending" ? row : undefined;
   return {
     paddingTop:
@@ -81,9 +84,11 @@ export function sentSpacing(row: ChatRow | undefined, bot = false) {
         : sent?.afterCard
           ? 10
           : sent?.joinsPrevious
-            ? 2
+            ? stage
+              ? STAGE_BUBBLE_GAP
+              : 2
             : SENT_ROW_LEAD,
-    paddingBottom: bot || sent?.joinsNext ? 2 : 6,
+    paddingBottom: stage ? 0 : bot || sent?.joinsNext ? 2 : 6,
   };
 }
 

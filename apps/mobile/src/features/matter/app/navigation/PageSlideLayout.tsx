@@ -8,7 +8,7 @@ import { PageContentWidthContext } from "./shellChrome";
 /**
  * Every page beside the pinned sidebar, as its stack's `screenLayout`. While the sidebar's width
  * slides, the page's content takes its new width as the slide starts, so it lays out once, and its
- * leading edge rides the sidebar. The transcript owns a separate fixed reading width.
+ * leading edge rides the sidebar.
  */
 export function pageSlideLayout({ children }: { readonly children: ReactElement }) {
   return <PageSlideLayout>{children}</PageSlideLayout>;

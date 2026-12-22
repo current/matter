@@ -1,7 +1,9 @@
 import { useWindowDimensions } from "react-native";
 
+import { DUO_STAGE } from "../chat/bot/duoStage";
 import {
   ACCESSIBILITY_STEP,
+  BODY_RAMP,
   SUBHEADLINE_RAMP,
   FOOTNOTE_RAMP,
   composerControlHeight,
@@ -28,16 +30,19 @@ const GLYPH_SCALE_MAX = 1.5;
 
 /**
  * The composer's sizes at the user's text size. The field's text is Subheadline, Sleeve's 15pt
- * SF Pro; every control keeps at
+ * SF Pro (Body on a bot's `stage`, whose one line is taller too); every control keeps at
  * least a 44pt target and grows with the text to a cap, as do the glyphs beside it.
  */
-export function useComposerMetrics(pill = false) {
+export function useComposerMetrics(pill = false, stage = false) {
   const { fontScale, height: windowHeight } = useWindowDimensions();
-  const body = rampMetrics(SUBHEADLINE_RAMP, fontScale);
-  const text = pill ? { ...body, fontSize: body.fontSize - 1 } : body;
+  const body = rampMetrics(stage ? BODY_RAMP : SUBHEADLINE_RAMP, fontScale);
+  const text = pill && !stage ? { ...body, fontSize: body.fontSize - 1 } : body;
   const footnote = rampMetrics(FOOTNOTE_RAMP, fontScale);
   const accessibilitySize = contentSizeStep(fontScale) >= ACCESSIBILITY_STEP;
-  const control = composerControlHeight(text.lineHeight);
+  const control = Math.max(
+    stage ? DUO_STAGE.composer.height : 0,
+    composerControlHeight(text.lineHeight),
+  );
   const glyphScale = Math.min(GLYPH_SCALE_MAX, text.fontSize / SUBHEADLINE_RAMP.sizes[3]!);
   const target = Math.min(control, ROW_TARGET_MAX);
   const circle = target - CIRCLE_INSET * 2;

@@ -5,6 +5,8 @@ import type { View } from "react-native";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
 import type { PendingThreadRequestFocus } from "../../../threads/threadRequestFocus";
+import type { DuoStage } from "./bot/duoStage";
+import type { ChatSlide } from "./chatSlide";
 import type { MessageReactions } from "./useMessageReactions";
 import type { ChatTurnEntry } from "./chatTranscriptRows";
 import type {
@@ -21,6 +23,8 @@ export interface ChatTranscriptValue {
   readonly columnWidth: number;
   /** How far a reply's wide table scrolls past the column on each side: to the page's edges. */
   readonly tableBleed: number;
+  readonly slide: ChatSlide | null;
+  readonly stage: DuoStage | null;
   readonly markdownStyle: NativeMarkdownTextStyle;
   readonly links: Pick<
     SelectableMarkdownTextProps,

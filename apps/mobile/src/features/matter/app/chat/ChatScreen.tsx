@@ -58,6 +58,8 @@ import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
+import { DUO_STAGE, useDuoStageFor } from "./bot/duoStage";
+import { DUO_LANDSCAPE_DISCS } from "../navigation/shellLayout";
 import { ChatDeckBar } from "./ChatDeckBar";
 import { ChatFocusedReplyBackdrop } from "./ChatFocusedReply";
 import { useChatCreationDetail } from "./chatCreation";
@@ -213,6 +215,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   };
   const composerBottomInset = useComposerBottomInset();
   const restPadding = useComposerRestPadding();
+  const stage = useDuoStageFor(botChat?.direct === true);
   // The dock measures itself on its first layout; until then the height it had before, or what
   // the question it opens on leaves of it.
   const [openingComposerHeight] = useState(() =>
@@ -220,7 +223,9 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       scopedThreadKey(thread.environmentId, thread.threadId),
       COMPOSER_COLLAPSED_CHROME + composerBottomInset,
       shellAwaitsQuestion(shell) ? restPadding : null,
-      botChat?.direct ? COMPOSER_HIT + restPadding : null,
+      botChat?.direct
+        ? (stage ? DUO_STAGE.composer.height + DUO_STAGE.workRoom : COMPOSER_HIT) + restPadding
+        : null,
     ),
   );
   const dockHeight = useSharedValue(openingComposerHeight);
@@ -241,7 +246,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const openLinked = useOpenLinkedChat();
   const focusRequest = normalizeThreadRequestFocus(props.chat);
-  const ground = useChatGround().hex;
+  const ground = useChatGround(stage).hex;
   // Side chats and other threads a chat links to open as chats of their own.
   const openLinkedThread = (target: ThreadInspectorTarget) => {
     if (target.type !== "thread") return;
@@ -300,7 +305,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             </BotChatArtifacts>
             {!showsRailTitle ? (
               capsuleBar && chrome?.sidebarFold ? (
-                <ChatHeaderEdge height={chrome.barTop + 44} />
+                <ChatHeaderEdge height={(stage ? DUO_LANDSCAPE_DISCS.top : chrome.barTop) + 44} />
               ) : (
                 <ChatHeaderEdge />
               )

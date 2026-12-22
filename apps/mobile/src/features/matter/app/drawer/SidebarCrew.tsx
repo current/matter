@@ -7,6 +7,7 @@ import {
   CONVERSATION_PRESSED,
   ConversationContent,
   conversationRow,
+  landscapeConversationRow,
   useConversationSelectionFill,
 } from "./DrawerRows";
 import { chatRowTime } from "./chatPreview";
@@ -15,6 +16,7 @@ import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { chatKey } from "../navigation/chatPlacement";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useShellChrome } from "../navigation/shellChrome";
+import { useSidebarSurface } from "../navigation/shellPalette";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -29,17 +31,22 @@ export function SidebarCrew({
   selectedKey,
   items,
   nowMs,
+  landscape,
   onAll,
 }: {
   edge: number;
   selectedKey: string | null;
   items: readonly MatterThreadItem[];
   nowMs: number;
+  /** The flat Duo held sideways, where the primary bot heads the list as a tile. */
+  landscape: boolean;
   onAll: () => void;
 }) {
   const gt = useGT();
   const tint = useMatterTint();
-  const selectedFill = useConversationSelectionFill();
+  const selectedFill = useConversationSelectionFill(landscape);
+  const ground = useSidebarSurface(landscape).ground;
+  const accessibilitySize = useAccessibilityTextSize();
   const dark = useColorScheme() === "dark";
   const { data, rooms, online, labels } = useBotModeContext();
   const root = useMatterRootNavigation();
@@ -71,7 +78,7 @@ export function SidebarCrew({
   const timeline = new Map(items.map((item) => [item.key, item]));
   return (
     <View>
-      {bots.map((bot) => {
+      {bots.map((bot, index) => {
         const chat = bot.chat;
         const key = chatKey(chat);
         const item = key ? timeline.get(key) : undefined;
@@ -83,10 +90,16 @@ export function SidebarCrew({
         const detail =
           bot.activity === "idle" && bot.online ? (bot.lastLine ?? bot.status) : bot.status;
         const attention = bot.online && bot.activity === "needs-you";
+        // Each computer has a primary bot of its own; the first alone heads the list.
+        const tile =
+          landscape && !accessibilitySize && index === 0 && bot.entry.bot.primary === true;
         return (
           <Pressable
             key={bot.key}
             accessibilityRole="button"
+            accessibilityLabel={
+              tile ? [bot.name, gt`Primary bot`, bot.status].join(", ") : undefined
+            }
             accessibilityState={{ selected }}
             onPressIn={() => {
               if (chat) preloadChat(chat);
@@ -98,7 +111,8 @@ export function SidebarCrew({
               open(chat);
             }}
             style={({ pressed }) => [
-              conversationRow,
+              tile ? styles.tile : conversationRow,
+              landscape && !tile && landscapeConversationRow,
               {
                 backgroundColor: selected
                   ? selectedFill
@@ -108,29 +122,50 @@ export function SidebarCrew({
               },
             ]}
           >
-            <ConversationContent
-              avatar={
-                <MatterBotAvatar
-                  avatar={bot.entry.bot.avatar}
-                  identity={bot.entry.bot.id}
-                  size={46}
-                  activity={bot.activity}
-                  motion="static"
-                />
-              }
-              status={
-                attention ? (
-                  <View style={styles.attention} />
-                ) : bot.activity === "working" ? (
-                  <ActivityIndicator size="small" color={tint} />
-                ) : null
-              }
-              title={bot.name}
-              unread={item?.unread ?? false}
-              preview={duplicate ? machine + " · " + detail : detail}
-              detailColor={attention ? (dark ? "#ffbe38" : "#794300") : undefined}
-              time={item ? chatRowTime(item.activityAt, nowMs) : null}
-            />
+            {tile ? (
+              <>
+                <View>
+                  <MatterBotAvatar
+                    avatar={bot.entry.bot.avatar}
+                    identity={bot.entry.bot.id}
+                    size={74}
+                    activity={bot.activity}
+                  />
+                  <View style={[styles.star, { borderColor: dark ? "#3A3A3C" : "#F8F8FA" }]}>
+                    <MSymbol name="star.fill" size={11} weight="semibold" color="white" />
+                  </View>
+                  {attention ? <View style={[styles.attention, styles.tileAttention]} /> : null}
+                </View>
+                <MText variant="footnote" numberOfLines={1} style={styles.tileName}>
+                  {bot.name}
+                </MText>
+              </>
+            ) : (
+              <ConversationContent
+                landscape={landscape}
+                avatar={
+                  <MatterBotAvatar
+                    avatar={bot.entry.bot.avatar}
+                    identity={bot.entry.bot.id}
+                    size={landscape ? 45 : 46}
+                    activity={bot.activity}
+                    motion="static"
+                  />
+                }
+                status={
+                  attention ? (
+                    <View style={[styles.attention, { borderColor: ground }]} />
+                  ) : bot.activity === "working" ? (
+                    <ActivityIndicator size="small" color={tint} />
+                  ) : null
+                }
+                title={bot.name}
+                unread={item?.unread ?? false}
+                preview={duplicate ? machine + " · " + detail : detail}
+                detailColor={attention ? (dark ? "#ffbe38" : "#794300") : undefined}
+                time={item ? chatRowTime(item.activityAt, nowMs) : null}
+              />
+            )}
           </Pressable>
         );
       })}
@@ -256,6 +291,32 @@ export function CrewFooter({
 }
 
 const styles = StyleSheet.create({
+  tile: {
+    alignSelf: "center",
+    alignItems: "center",
+    width: 96,
+    minHeight: 120,
+    paddingTop: 11,
+    paddingBottom: 7,
+    paddingHorizontal: 6,
+    marginBottom: 9.5,
+    borderRadius: 16,
+    borderCurve: "continuous",
+  },
+  tileName: { marginTop: 9.6 },
+  tileAttention: { position: "absolute", top: 2, right: 2 },
+  star: {
+    position: "absolute",
+    right: -3.7,
+    bottom: -4,
+    width: 27.3,
+    height: 27.3,
+    borderRadius: 14,
+    borderWidth: 3,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FF8D01",
+  },
   line: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 7 },
   allBotsRow: {
     flexDirection: "row",
@@ -271,7 +332,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: "#F58C00",
     borderWidth: 2,
-    borderColor: MatterColors.sidebar,
+    borderColor: "transparent",
   },
   detail: { fontSize: 12, color: MatterColors.secondaryLabel },
   room: { flex: 1, fontSize: 15, color: MatterColors.label },

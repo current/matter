@@ -19,6 +19,8 @@ import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace } from "../ui/tokens";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
 
+const COMPACT_DISC = 33;
+
 const JUMP_EASE = Easing.out(Easing.cubic);
 
 /**
@@ -28,11 +30,15 @@ const JUMP_EASE = Easing.out(Easing.cubic);
 export function JumpToLatestButton(props: {
   readonly visible: boolean;
   readonly onPress: () => void;
+  /** The small chevron disc of a bot's chat on the flat Duo; its target keeps 44pt. */
+  readonly compact?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const gt = useGT();
   const { reduced } = useMatterMotion();
   const { visible } = props;
+  const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
+  const frame = { width: size, height: size };
   const parentOpaque = use(GlassOpaqueContext);
   const [mounted, setMounted] = useState(visible);
   const [glassOpaque, setGlassOpaque] = useState(visible);
@@ -74,10 +80,7 @@ export function JumpToLatestButton(props: {
   }));
 
   return (
-    <Animated.View
-      pointerEvents={visible ? "auto" : "none"}
-      style={[styles.frame, props.style, presence]}
-    >
+    <Animated.View pointerEvents={visible ? "auto" : "none"} style={[frame, props.style, presence]}>
       {mounted ? (
         <GlassOpaqueContext value={parentOpaque && glassOpaque}>
           <Pressable
@@ -85,6 +88,7 @@ export function JumpToLatestButton(props: {
             accessibilityLabel={gt`Jump to latest message`}
             accessibilityElementsHidden={!visible}
             importantForAccessibility={visible ? "yes" : "no-hide-descendants"}
+            hitSlop={(MatterSpace.hit - size) / 2}
             onPress={() => {
               tapHaptic();
               props.onPress();
@@ -93,8 +97,13 @@ export function JumpToLatestButton(props: {
               !NATIVE_LIQUID_GLASS_SUPPORTED && pressed ? styles.pressed : null
             }
           >
-            <GlassControl radius={MatterSpace.hit / 2} style={styles.circle}>
-              <MSymbol name="arrow.down" size={17} weight="semibold" color="label" />
+            <GlassControl radius={size / 2} style={[styles.circle, frame]}>
+              <MSymbol
+                name={props.compact ? "chevron.down" : "arrow.down"}
+                size={props.compact ? 13 : 17}
+                weight="semibold"
+                color="label"
+              />
             </GlassControl>
           </Pressable>
         </GlassOpaqueContext>
@@ -104,10 +113,7 @@ export function JumpToLatestButton(props: {
 }
 
 const styles = StyleSheet.create({
-  frame: { width: MatterSpace.hit, height: MatterSpace.hit },
   circle: {
-    width: MatterSpace.hit,
-    height: MatterSpace.hit,
     alignItems: "center",
     justifyContent: "center",
   },

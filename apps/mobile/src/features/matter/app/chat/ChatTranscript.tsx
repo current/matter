@@ -108,6 +108,8 @@ import { MATTER_CHAT_CARDS, MatterChatFooterCards } from "./cards";
 import { AiStatusRow } from "./cards/AiStatusRow";
 import { chatItemPhase } from "./cards/chatAiStatus";
 import { useBotChat } from "./bot/BotChatContext";
+import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
+import { DUO_LANDSCAPE_DISCS } from "../navigation/shellLayout";
 import { ChatRowView } from "./ChatMessageRows";
 import {
   afterCommitMount,
@@ -385,7 +387,10 @@ export function ChatTranscript({
   const m = useMessages();
   const { thread } = props;
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
-  const margin = useLayoutMargin();
+  const stage = useDuoStage();
+  const layoutMargin = useLayoutMargin();
+  const margin = stage ? DUO_STAGE.leading : layoutMargin;
+  const trailing = stage ? DUO_STAGE.trailing : layoutMargin;
   const reach = useUnderBarReach();
   // Beside the bar the column starts or ends on it, a margin wider.
   const barReach = useBarReach();
@@ -400,17 +405,14 @@ export function ChatTranscript({
       height: Math.round(window.height),
     };
   });
-  // The viewport fills the pane for hit testing and the scroll indicator. Only its
-  // content keeps a fixed measure as the sidebar moves.
+  // On the flat Duo the list keeps the whole page's width, so nothing clips a row while the
+  // sidebar slides. In landscape its rows take the pane's width as the slide starts; upright they
+  // keep the page's, and the page slides off.
   const pageSlide = use(PageContentWidthContext);
-  const readingWidth =
-    pageSlide?.openPaneWidth == null
-      ? null
-      : pageSlide.contentEdge
-        ? pageSlide.openPaneWidth
-        : pageSlide.shellWidth;
+  const readingWidth = pageSlide?.openPaneWidth == null ? null : pageSlide.shellWidth;
+  const paned = pageSlide?.contentEdge != null;
   const lead = readingWidth === null ? barReach.left + barReach.right : 0;
-  const pageWidth = readingWidth ?? pageSlide?.width ?? null;
+  const pageWidth = (paned ? null : readingWidth) ?? pageSlide?.width ?? null;
   const picking = pageSlide?.pickEdge != null;
   // The list stands on the page's bottom at a height no page reaches, its top clipped: a page that
   // grows or shrinks (the device folding or turning) moves only the clip, so the end stays put in
@@ -527,7 +529,7 @@ export function ChatTranscript({
     setPin({ key: null, phase: PIN_NONE });
   }
 
-  const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, useChatColumn()));
+  const columnWidth = Math.max(0, Math.min(width + lead - margin - trailing, useChatColumn()));
   const [laidWidth, setLaidWidth] = useState(columnWidth);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists the end so the sidebar's fold can free its shells before the render that gives it a new width
   useEffect(() => listChatEnd(end), [end]);
@@ -651,7 +653,11 @@ export function ChatTranscript({
     showsRailTitle
       ? { kind: "rail", height: railHeight }
       : botChat !== null && chrome?.sidebarFold
-        ? { kind: "bot", top: chrome.barTop, height: botHeight }
+        ? {
+            kind: "bot",
+            top: stage ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
+            height: botHeight,
+          }
         : null,
   );
   // Rows loading while the drawer closes wait for the slide to finish before mounting.
@@ -681,18 +687,21 @@ export function ChatTranscript({
 
   const chatMarkdownStyle = useChatMarkdownStyle();
   const { fontScale } = useWindowDimensions();
-  const ink = BOT_BUBBLE[useColorScheme() === "dark" ? "dark" : "light"].ink;
+  const botTone = BOT_BUBBLE[useColorScheme() === "dark" ? "dark" : "light"];
+  const ink = stage?.colors?.ink ?? botTone.ink;
   const scale = (chatMarkdownStyle.fontSize ?? DEFAULT_BASE_FONT_SIZE) / DEFAULT_BASE_FONT_SIZE;
   // A bot's bubbles keep Messages' leading: Body's 22pt on 17pt text, and about 1.2 times the text
   // at accessibility sizes, where the chat's own, scaled with the text, opens the lines by half again.
   const markdownStyle = botChat?.direct
     ? {
         ...chatMarkdownStyle,
-        fontSize: Math.round(15 * scale),
-        lineHeight: Math.round(22 * scale),
+        fontSize: Math.round((stage ? DUO_STAGE.fontSize : 15) * scale),
+        lineHeight: Math.round((stage ? DUO_STAGE.lineHeight : 22) * scale),
         color: ink,
         strongColor: ink,
         mutedColor: ink,
+        ...(stage ? { listBullet: DUO_STAGE.listBullet } : {}),
+        ...(stage?.colors ? { linkColor: ink } : {}),
       }
     : botChat !== null &&
         chatMarkdownStyle.fontSize !== undefined &&
@@ -748,6 +757,11 @@ export function ChatTranscript({
     threadId: thread.threadId,
     margin,
     columnWidth: laidWidth,
+    slide:
+      paned && pageSlide
+        ? { pane: laidWidth + margin + trailing, visible: pageSlide.visible }
+        : null,
+    stage,
     // Aside keeps its scrollable tables inside the same inset as the transcript cards.
     tableBleed: source === null ? Math.max(0, (width - lead - laidWidth) / 2) : 0,
     markdownStyle,
@@ -1254,7 +1268,7 @@ export function ChatTranscript({
   const pinKey = pin.key;
   const pinIndex =
     pinKey === null ? -1 : shown.findIndex((item) => item.row.key === pinKey && !item.leaving);
-  const sentLead = sentSpacing(shown[pinIndex]?.row, botChat !== null).paddingTop;
+  const sentLead = sentSpacing(shown[pinIndex]?.row, botChat !== null, stage !== null).paddingTop;
   const pinRowRef = useAnimatedRef<View>();
   // The exchange before the sent message starts at its user message; the message may stay below it.
   let turnKey: string | null = null;
@@ -1582,6 +1596,8 @@ export function ChatTranscript({
     pin.phase !== PIN_NONE && pinIndex >= 0 ? pinIndex + 1 : pinned ? endIndex : 1;
   const relayoutTailStyle = useAnimatedStyle(() => ({ height: end.relayoutTail.get() }));
   const column = { width: laidWidth, alignSelf: "center" as const };
+  // The rows' own page inside the wider list: it and their column change in the same commit.
+  const rowPage = paned ? { width: laidWidth + 2 * margin } : null;
   return (
     <ChatThreadContext value={thread}>
       <ChatTranscriptContext value={value}>
@@ -1603,7 +1619,11 @@ export function ChatTranscript({
                     style={[styles.list, { height: listHeight }]}
                     applyWorkaroundForContentInsetHitTestBug
                     contentInsetAdjustmentBehavior="never"
-                    scrollIndicatorInsets={{ top: above + topClearance, bottom: 0 }}
+                    scrollIndicatorInsets={{
+                      top: above + topClearance,
+                      bottom: 0,
+                      right: paned && pageSlide ? pageSlide.shellWidth - pageSlide.width : 0,
+                    }}
                     offset={props.keyboardOffset}
                     // A pinned turn's message stays put as the keyboard comes and goes; its room
                     // takes up the change.
@@ -1634,7 +1654,7 @@ export function ChatTranscript({
                     onScroll={onScroll}
                     scrollEventThrottle={8}
                   >
-                    <View ref={headRef} collapsable={false}>
+                    <View ref={headRef} collapsable={false} style={rowPage}>
                       {historyHeader}
                     </View>
                     {shown.map(({ row, leaving }) => (
@@ -1659,6 +1679,7 @@ export function ChatTranscript({
                         }
                       >
                         <View
+                          style={rowPage}
                           ref={(view) => {
                             if (view === null) {
                               rowViews.delete(row.key);
@@ -1676,16 +1697,18 @@ export function ChatTranscript({
                       </ChatShell>
                     ))}
                     <ChatShell leavesRoom={working}>
-                      {source === null ? (
-                        <MatterChatFooterCards
-                          environmentId={thread.environmentId}
-                          threadId={thread.threadId}
-                        />
-                      ) : (
-                        source.cards
-                      )}
+                      <View style={rowPage}>
+                        {source === null ? (
+                          <MatterChatFooterCards
+                            environmentId={thread.environmentId}
+                            threadId={thread.threadId}
+                          />
+                        ) : (
+                          source.cards
+                        )}
+                      </View>
                     </ChatShell>
-                    <View collapsable={false} style={{ paddingHorizontal: margin }}>
+                    <View collapsable={false} style={[{ paddingHorizontal: margin }, rowPage]}>
                       <View style={column}>
                         {reactionsFailed ? (
                           <MText variant="footnote" color="secondaryInk" accessibilityRole="alert">
