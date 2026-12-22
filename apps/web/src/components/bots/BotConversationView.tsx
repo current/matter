@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -43,6 +44,8 @@ import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { MessageCopyButton } from "../chat/MessageCopyButton";
+import { ChatScrollPill } from "../chat/TimelineOverlays";
+import { useChatScroll } from "../chat/useChatScroll";
 import { FileChip } from "../contextChipParts";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -51,6 +54,7 @@ import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useClientSettings } from "../../hooks/useSettings";
+import { useScrollToNewMessagesSetting } from "../../scrollToNewMessages";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import {
   WorkspaceBreadcrumb,
@@ -85,6 +89,9 @@ import {
 const PAGE_SIZE = 50;
 
 const isMatterApiError = Schema.is(MatterApiError);
+
+/** Kept while the provider's copy replaces a message sent here. */
+const rowIdOf = (message: BotMessage) => message.clientNonce ?? message.remoteId;
 
 const messagesQuery = (providerId: string, conversationId: string) =>
   `providerId=${encodeURIComponent(providerId)}&conversationId=${encodeURIComponent(conversationId)}&limit=${PAGE_SIZE}`;
@@ -445,11 +452,36 @@ function BotConversationBody({
   const isEmpty =
     conversation.loaded && conversation.messages.length === 0 && pending.length === 0 && !isWorking;
 
-  const send = (text: string) => {
-    // The transcript scrolls bottom-up (column-reverse), so the newest message sits at 0.
-    scrollRef.current?.scrollTo({ top: 0 });
-    conversation.send(text, capabilities.creditSpendWarning);
-  };
+  const { scroll, pill } = useChatScroll();
+  const [scrollToNewMessages] = useScrollToNewMessagesSetting();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the scroller to the view that owns its position
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const inset = scroller?.querySelector<HTMLElement>("[data-chat-scroll-inset]");
+    const room = scroller?.querySelector<HTMLElement>("[data-chat-scroll-room]");
+    if (scroller && inset && room) return scroll.attach({ scroller, inset, room });
+  }, [scroll]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the scroller for this commit's messages before paint
+  useLayoutEffect(() => {
+    scroll.update({
+      key: `bot:${provider.providerId}:${conversationId}`,
+      rows: conversation.messages.map((message) => {
+        const id = rowIdOf(message);
+        const own =
+          message.role === "user" &&
+          otherBotAuthor(message) === null &&
+          scheduledTriggerDetail(message.markdown) === null;
+        return { id, kind: own ? "user" : "prose", messageId: own ? id : undefined };
+      }),
+      working: isWorking,
+      needsInput: pending.length > 0,
+      enabled: scrollToNewMessages,
+      syncing: !conversation.loaded,
+    });
+  });
+
+  const send = (text: string) =>
+    scroll.send(conversation.send(text, capabilities.creditSpendWarning));
 
   const editFailed = (message: BotMessage) => {
     conversation.discard(message);
@@ -497,7 +529,7 @@ function BotConversationBody({
       <div
         ref={scrollRef}
         data-bot-transcript-scroll=""
-        className="topbar-scroll-fade scrollbar-gutter-both flex min-h-0 flex-1 flex-col-reverse overflow-y-auto"
+        className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
       >
         {/* The composer's lane minus the scroll gutters, so both edges line up with the composer. */}
         <div
@@ -557,7 +589,7 @@ function BotConversationBody({
                     : undefined;
                   return (
                     <div
-                      key={lead.clientNonce ?? lead.remoteId}
+                      key={rowIdOf(lead)}
                       className={cn(
                         "group/run flex min-w-0 flex-col",
                         lead.role === "user" && !lead.authorBotId ? "gap-1" : "gap-2",
@@ -566,7 +598,7 @@ function BotConversationBody({
                     >
                       {run.map((message, index) => (
                         <BotMessageRow
-                          key={message.clientNonce ?? message.remoteId}
+                          key={rowIdOf(message)}
                           message={message}
                           bot={bot}
                           author={author}
@@ -578,9 +610,10 @@ function BotConversationBody({
                               ? undefined
                               : conversation.failures[message.clientNonce]
                           }
-                          onRetry={() =>
-                            conversation.retry(message, capabilities.creditSpendWarning)
-                          }
+                          onRetry={() => {
+                            scroll.send(rowIdOf(message), "retry");
+                            conversation.retry(message, capabilities.creditSpendWarning);
+                          }}
                           onEdit={() => editFailed(message)}
                         />
                       ))}
@@ -598,27 +631,36 @@ function BotConversationBody({
                   </div>
                 ) : null}
                 {pending.map((request) => (
-                  <BotPendingRequestCard
-                    key={request.requestId}
-                    config={config}
-                    request={request}
-                    supported={
-                      request.kind === "approval" ? capabilities.approvals : capabilities.questions
-                    }
-                    officialAppUrl={bot.officialAppUrl ?? provider.officialAppUrl}
-                    appName={provider.displayName}
-                  />
+                  <div key={request.requestId} data-request-id={request.requestId}>
+                    <BotPendingRequestCard
+                      config={config}
+                      request={request}
+                      supported={
+                        request.kind === "approval"
+                          ? capabilities.approvals
+                          : capabilities.questions
+                      }
+                      officialAppUrl={bot.officialAppUrl ?? provider.officialAppUrl}
+                      appName={provider.displayName}
+                    />
+                  </div>
                 ))}
               </>
             )}
           </div>
         </div>
+        {/* Over the column's bottom padding, which the composer covers. */}
+        <div aria-hidden data-chat-scroll-inset="" className="-mt-36 h-36" />
+        <div aria-hidden data-chat-scroll-room="" />
       </div>
 
       <div
         data-bot-composer-overlay="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
       >
+        <div className="relative">
+          <ChatScrollPill bottom={4} pill={pill} onClick={scroll.latest} />
+        </div>
         <div className="chat-composer-lane w-full">
           <div className="pointer-events-auto mx-auto w-full max-w-(--chat-content-max-width)">
             {capabilities.sendMessage ? (
@@ -836,6 +878,7 @@ function useBotConversation(config: MatterApiConfig, providerId: string, convers
       clientNonce,
       confirmUsage,
     );
+    return clientNonce;
   };
 
   /** Sends a failed message again under the same nonce, so a late echo still reconciles. */
@@ -961,6 +1004,7 @@ function BotMessageRow({
     return (
       <div
         className="flex flex-col items-end gap-1"
+        data-timeline-row-id={rowIdOf(message)}
         data-bot-message={message.role}
         data-delivery-state={message.deliveryState}
       >
@@ -1000,6 +1044,7 @@ function BotMessageRow({
   return (
     <div
       className="relative flex min-w-0 flex-col gap-1.5 px-1 py-0.5"
+      data-timeline-row-id={rowIdOf(message)}
       data-bot-message={message.role}
       data-bot-other-author={otherBot ? "" : undefined}
     >
@@ -1102,6 +1147,7 @@ function BotScheduledTriggerRow({ message, detail }: { message: BotMessage; deta
   return (
     <div
       className="flex flex-col gap-1.5"
+      data-timeline-row-id={rowIdOf(message)}
       data-bot-message={message.role}
       data-bot-scheduled-trigger=""
     >

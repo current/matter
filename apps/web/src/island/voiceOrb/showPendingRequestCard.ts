@@ -1,3 +1,4 @@
+import { chatScrollViewAt } from "../../components/chat/chatScrollView";
 import { getVoiceAssistantState, talkWaitingRequest } from "../voiceAssistantStore";
 import { voiceThreadRelay, type VoiceRelayRequest } from "../voiceThreadRelay";
 
@@ -117,18 +118,16 @@ const chatIn = (
   },
   scrollToEnd: () => chat()?.querySelector<HTMLElement>("[data-scroll-to-end]")?.click(),
   jumpToEnd: () => {
-    const scroller = chat()?.querySelector<HTMLElement>(".messages-timeline-scroll");
-    if (!scroller || scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1) {
-      return false;
-    }
-    scroller.scrollTo({ top: scroller.scrollHeight, behavior: "auto" });
+    const scroller = chat()?.querySelector(".messages-timeline-scroll");
+    const view = scroller && chatScrollViewAt(scroller);
+    if (!view || view.isAtEnd()) return false;
+    view.latest();
     return true;
   },
   reveal: (card) => {
-    card.scrollIntoView({
-      block: "center",
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
+    // A card in the composer is outside the chat's scroller, and always in view.
+    const view = chatScrollViewAt(card);
+    void view?.reveal(() => view.offsetOf(card, 0.5), { animated: true });
     // Focus lands on the card, not on one of its buttons, so a stray Enter decides nothing.
     if (!card.hasAttribute("tabindex")) card.tabIndex = -1;
     card.focus({ preventScroll: true });

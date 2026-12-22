@@ -1,3 +1,4 @@
+import type { ChatScrollView } from "../../chat/chatScrollView";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBot, MatterBotRoomMessage } from "@t3tools/contracts";
 import { useGT } from "gt-react";
@@ -11,15 +12,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-gro
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { type roomPostPins, roomSearchMatches } from "./matterBotRoomView";
 
-export function scrollToRoomPost(log: HTMLElement, row: HTMLElement, behavior: ScrollBehavior) {
-  const rect = row.getBoundingClientRect();
-  const lead = Math.max(12, (log.clientHeight - rect.height) / 2);
-  log.scrollBy({ top: rect.top - log.getBoundingClientRect().top - lead, behavior });
-}
-
 export function MatterBotRoomSearch({
   input,
   scroller,
+  scroll,
   messages,
   bots,
   partial,
@@ -27,6 +23,7 @@ export function MatterBotRoomSearch({
 }: {
   input: RefObject<HTMLInputElement | null>;
   scroller: RefObject<HTMLDivElement | null>;
+  scroll: ChatScrollView;
   messages: readonly MatterBotRoomMessage[];
   bots: readonly MatterBot[];
   partial: boolean;
@@ -71,9 +68,9 @@ export function MatterBotRoomSearch({
     const row = document.getElementById(`mbr-${id}`);
     if (!log || !row || !log.contains(row)) return;
     row.setAttribute("data-room-match", "");
-    scrollToRoomPost(log, row, "instant");
+    void scroll.reveal(() => scroll.offsetOf(row, 0.5));
     return () => row.removeAttribute("data-room-match");
-  }, [id, scroller]);
+  }, [id, scroll, scroller]);
 
   return (
     <div data-thread-find-bar="" className="mx-auto w-full max-w-lg shrink-0 px-3 pt-3">
@@ -148,7 +145,7 @@ export function MatterBotRoomSearch({
             onClick={() => {
               input.current?.focus({ preventScroll: true });
               if (count) setSelected(matches[0]!.id);
-              else scroller.current?.scrollTo({ top: 0 });
+              else void scroll.reveal(() => 0);
             }}
           >
             {count ? gt`First match` : partial ? gt`Earliest loaded message` : gt`Go to start`}

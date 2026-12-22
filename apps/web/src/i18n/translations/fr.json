@@ -675,7 +675,6 @@
   "05cdbd08a5304fe1": "Comparer avec la dernière version",
   "05ce413720b5a0ef": "Un fichier modèle Matter de 512 Ko maximum",
   "05d5d32d5a866e9e": "Tailscale HTTPS",
-  "05d9e1b5134052c8": "Faire défiler jusqu’à la fin",
   "05d9f72f0ecd2ea7": ["Parcourir ", ["folder"]],
   "05df841368f3c7ec": "Certains environnements n’ont pas pu signaler leur utilisation",
   "05e7a14f18a2bd72": "Hôte d’appareils non enregistré",
@@ -2912,7 +2911,6 @@
   "19f516bedbfd712b": ["Impossible de lire ce fil via ", ["via"]],
   "19fd1473d84aba97": "Choisir l’icône du projet",
   "1a0156884c000be7": "La question sélectionnée",
-  "1a01ee3bbbc4087b": "Réinitialiser « Faire défiler les nouveaux messages en haut » par défaut",
   "1a0b465bc6ae14a6": [["host"], " n’a répondu sur aucune route enregistrée."],
   "1a0bf0162853daed": "Jour",
   "1a0c999db1e9896a": "Ajouter un fournisseur",
@@ -10407,6 +10405,7 @@
   "56f4cf580fe3fccc": "Précision supérieure, avec un temps de traitement de référence plus long pour les langues sélectionnées.",
   "5703a3b19899551e": "Pas encore prêt. Terminez l’étape ci-dessus.",
   "570979af44ad1b2d": "Message de l’utilisateur",
+  "00b9eb5bde360a7a": "Nouveau message",
   "570cc7f3230efa0a": "Plus grandes affichées",
   "570fc00b92df0235": "Portez ce vieux whisky au juge blond qui fume.",
   "571dc3b42c0c2dfc": "Associer à ce fil",
@@ -22170,6 +22169,9 @@
     ]
   ],
   "b8bf2de6774922e1": "Approuver automatiquement les plans",
+  "30f2da2de4a96843": "Un message envoyé remonte vers le haut du chat et la réponse s’affiche en dessous. Si l’option est désactivée, le chat ne suit que lorsque vous êtes à la fin.",
+  "4f04ce35e40d6673": "Réinitialiser « Faire défiler jusqu’aux nouveaux messages » par défaut",
+  "d568084976ef3b7f": "Faire défiler jusqu’aux nouveaux messages",
   "b8c4f5edd48e6906": ["Impossible de modifier l’accès de ", ["name"], " à ", ["email"]],
   "b8c60be2df7aa20e": "Impossible de décoder ce média intégré.",
   "b8cb8ec76e135d66": "Consultez les paramètres Gmail du bot d’origine pour savoir quelles boîtes de réception reconnecter.",
@@ -24900,7 +24902,6 @@
   "cf60d69dc03bf548": "Cette route a été modifiée ou supprimée pendant l’association.",
   "cf6558acffa20924": "T3 Code prépare cet environnement pour un accès sécurisé via T3 Connect.",
   "cf69f70805341c5f": "La conversation ou le brouillon a changé. Rouvrez le PDF et réessayez.",
-  "cf6a0f6158053a3d": "Un message envoyé remonte en haut du chat et la réponse s’affiche en dessous, sans que le chat défile pendant qu’elle s’allonge.",
   "cf6dd5eb5d624b4b": "Microphones, par ordre de préférence",
   "cf752b8679a723c4": "Terminez la connexion dans votre navigateur.",
   "cf75eca753221a56": "12 heures",
@@ -26220,7 +26221,6 @@
   "d9bb5198dee0cfb9": "Masquer les modifications d’espaces",
   "d9bbb9ad8b910a4f": "Votre prochain message redémarre l’agent. Cette conversation est conservée.",
   "d9c1e8de04cd4040": "Aspect de la zone de saisie par-dessus la conversation.",
-  "d9c65bd06362c65a": "Faire défiler les nouveaux messages en haut",
   "d9d03bb9f1e156ab": ["Compte ", ["label"]],
   "d9d48bb563ba8c06": "Grille de pixels",
   "d9d8a9c7240fe119": ["Alertes activées pour : ", ["alerts"], "."],
@@ -27709,16 +27709,6 @@
   "e76f9c4c7d0eb93c": "L’API Presse-papiers n’est pas disponible pour lire la saisie du terminal.",
   "e77138751ebb3336": "Skill du projet",
   "e772edf928e3cf7f": "Impossible de lire les labels.",
-  "e777d2ead82c76d0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nouveau message"],
-        "other": [["count"], " nouveaux messages"]
-      }
-    ]
-  ],
   "e78e2b3c49707388": "Non connecté",
   "e78ee5c16aedcf94": "Activez le module Matter Bots dans les Réglages pour ouvrir vos bots ici.",
   "e78f574e0e98f656": "Masquer le terminal",

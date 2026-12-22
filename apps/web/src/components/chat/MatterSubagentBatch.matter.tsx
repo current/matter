@@ -126,7 +126,6 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
     ? formatShortTimestamp(startedIso, ctx.timestampFormat)
     : null;
   const toggleExpanded = (open: boolean) => {
-    ctx.onToggleWorkEntry(row.id);
     if (open) ctx.workGroupViewState.expandedEntries.add(groupId);
     else ctx.workGroupViewState.expandedEntries.delete(groupId);
     if (open && batchOpensFromRest(panelRef.current)) setMotion("opening");

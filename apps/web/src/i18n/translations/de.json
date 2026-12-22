@@ -668,7 +668,6 @@
   "05cdbd08a5304fe1": "Mit neuester Version vergleichen",
   "05ce413720b5a0ef": "Eine Matter-Vorlagendatei bis 512 KB",
   "05d5d32d5a866e9e": "Tailscale HTTPS",
-  "05d9e1b5134052c8": "Zum Ende scrollen",
   "05d9f72f0ecd2ea7": [["folder"], " durchsuchen"],
   "05df841368f3c7ec": "Einige Umgebungen konnten keine Nutzung melden",
   "05e7a14f18a2bd72": "Geräte-Host nicht gespeichert",
@@ -2885,7 +2884,6 @@
   "19f516bedbfd712b": ["Dieser Thread konnte nicht über ", ["via"], " gelesen werden"],
   "19fd1473d84aba97": "Projektsymbol auswählen",
   "1a0156884c000be7": "Die gewählte Frage",
-  "1a01ee3bbbc4087b": "Neue Nachrichten nach oben scrollen auf Standard zurücksetzen",
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "1a0bf0162853daed": "Tag",
   "1a0c999db1e9896a": "Anbieter hinzufügen",
@@ -10372,6 +10370,7 @@
   "56f4cf580fe3fccc": "Höhere Genauigkeit bei längerer Referenz-Verarbeitungszeit für deine ausgewählten Sprachen.",
   "5703a3b19899551e": "Noch nicht bereit. Schließe den Schritt oben ab.",
   "570979af44ad1b2d": "Benutzernachricht",
+  "00b9eb5bde360a7a": "Neue Nachricht",
   "570cc7f3230efa0a": "Größte angezeigt",
   "570fc00b92df0235": "Victor jagt zwölf Boxkämpfer quer über den großen Sylter Deich.",
   "571dc3b42c0c2dfc": "Mit diesem Thread verknüpfen",
@@ -22109,6 +22108,9 @@
     ]
   ],
   "b8bf2de6774922e1": "Pläne automatisch genehmigen",
+  "30f2da2de4a96843": "Eine gesendete Nachricht rückt an den oberen Rand des Chats, und die Antwort erscheint darunter. Ist die Option aus, folgt der Chat nur, wenn du am Ende bist.",
+  "4f04ce35e40d6673": "„Zu neuen Nachrichten scrollen“ auf Standard zurücksetzen",
+  "d568084976ef3b7f": "Zu neuen Nachrichten scrollen",
   "b8c4f5edd48e6906": [
     "Zugriff von ",
     ["name"],
@@ -24884,7 +24886,6 @@
   "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
   "cf6558acffa20924": "T3 Code bereitet diese Umgebung für den sicheren Zugriff über T3 Connect vor.",
   "cf69f70805341c5f": "Der Chat oder der Entwurf hat sich geändert. Öffne die PDF-Datei erneut und versuche es noch einmal.",
-  "cf6a0f6158053a3d": "Eine gesendete Nachricht rückt an den oberen Rand des Chats, und die Antwort erscheint darunter, ohne dass der Chat beim Wachsen mitscrollt.",
   "cf6dd5eb5d624b4b": "Mikrofone, bevorzugte zuerst",
   "cf752b8679a723c4": "Schließe die Anmeldung in deinem Browser ab.",
   "cf75eca753221a56": "12-Stunden-Format",
@@ -26204,7 +26205,6 @@
   "d9bb5198dee0cfb9": "Leerzeichenänderungen ausblenden",
   "d9bbb9ad8b910a4f": "Deine nächste Nachricht startet den Agenten neu. Diese Unterhaltung bleibt erhalten.",
   "d9c1e8de04cd4040": "Legt fest, wie das Eingabefeld über dem Gespräch dahinter angezeigt wird.",
-  "d9c65bd06362c65a": "Neue Nachrichten nach oben scrollen",
   "d9d03bb9f1e156ab": [["label"], " Konto"],
   "d9d48bb563ba8c06": "Pixelraster",
   "d9d8a9c7240fe119": ["Hinweise aktiviert für ", ["alerts"], "."],
@@ -27688,16 +27688,6 @@
   "e76f9c4c7d0eb93c": "Die Zwischenablage-API ist beim Lesen der Terminaleingabe nicht verfügbar.",
   "e77138751ebb3336": "Projekt-Skill",
   "e772edf928e3cf7f": "Die Labels konnten nicht gelesen werden.",
-  "e777d2ead82c76d0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " neue Nachricht"],
-        "other": [["count"], " neue Nachrichten"]
-      }
-    ]
-  ],
   "e78e2b3c49707388": "Nicht verbunden",
   "e78ee5c16aedcf94": "Schalte das Add-on Matter Bots in den Einstellungen ein, um deine Bots hier zu öffnen.",
   "e78f574e0e98f656": "Terminal ausblenden",
