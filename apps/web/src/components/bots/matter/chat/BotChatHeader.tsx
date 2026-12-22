@@ -1,15 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
-import { toServerClock } from "@t3tools/client-runtime/clock";
+import { deadlineAfter, toServerClock } from "@t3tools/client-runtime/clock";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { liveAvatarState, matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
+import {
+  liveAvatarState,
+  matterBotAvatarState,
+  type MatterBotAvatarState,
+} from "@t3tools/client-runtime/matter/bot-avatar";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { ActivityIcon, ChevronRightIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { useNowAfter } from "../../../../hooks/useDeadline";
+import { useDeadlinePassed, useNowAfter } from "../../../../hooks/useDeadline";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
 import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
 import { Menu, MenuTrigger } from "../../../ui/menu";
@@ -27,6 +31,28 @@ import { matterBotLiveFaceAtom } from "./botChatPresentation";
 import type { BotStageSegment } from "./botStageState";
 
 const noLiveFace = Atom.make(null);
+/** The live row can go before the run's result arrives; past this the face stops waiting for it. */
+const RESULT_WAIT_MS = 2000;
+
+/** The live face, kept after its row goes until the run's result is in, for `RESULT_WAIT_MS` at most. */
+function useLiveFace(
+  threadKey: string | null,
+  liveFace: MatterBotAvatarState | null,
+  awaitingResult: boolean,
+) {
+  const [last, setLast] = useState({ threadKey, liveFace, face: liveFace, untilMs: 0 });
+  if (last.threadKey !== threadKey || last.liveFace !== liveFace) {
+    setLast((previous) => ({
+      threadKey,
+      liveFace,
+      face: liveFace ?? (previous.threadKey === threadKey ? previous.face : null),
+      untilMs: deadlineAfter(RESULT_WAIT_MS),
+    }));
+  }
+  const holding = liveFace === null && last.face !== null && awaitingResult;
+  const expired = useDeadlinePassed(holding ? last.untilMs : null);
+  return liveFace ?? (holding && !expired ? last.face : null);
+}
 
 type StatusTone = "success" | "accent" | "warning" | "danger";
 
@@ -123,10 +149,11 @@ export function BotChatHeaderLead({
   optionsMenu?: BotOptionsMenuProps | null;
 }) {
   // The chat's own face while its live row shows, so the two can't disagree.
-  const liveFace = useAtomValue(
-    threadRef && activity !== "offline"
-      ? matterBotLiveFaceAtom(scopedThreadKey(threadRef))
-      : noLiveFace,
+  const threadKey = threadRef && activity !== "offline" ? scopedThreadKey(threadRef) : null;
+  const liveFace = useLiveFace(
+    threadKey,
+    useAtomValue(threadKey ? matterBotLiveFaceAtom(threadKey) : noLiveFace),
+    activity === "working" || (activity === "idle" && !run?.completedAt),
   );
   const offset = threadRef ? toServerClock(threadRef.environmentId, 0) : 0;
   const nowMs =
