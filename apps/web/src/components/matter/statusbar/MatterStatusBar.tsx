@@ -533,11 +533,12 @@ function HostPressureItem({
   instant: boolean;
   leaving: boolean;
 }) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const only = warning.strained.length === 1 ? warning.strained[0]! : null;
   const text =
     only === null
-      ? warning.title
+      ? gt`${{ count: warning.strained.length }} machines`
       : only.environmentId === shownHostId
         ? null
         : shortHostLabel(only.label);
