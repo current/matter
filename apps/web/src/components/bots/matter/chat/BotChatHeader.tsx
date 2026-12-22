@@ -264,7 +264,7 @@ export function BotStageButton({
           <LibraryBigIcon />
         )}
         {panel ? (
-          <span className={active ? "truncate" : "truncate @max-[30rem]/bot-toolbar:hidden"}>
+          <span className={active ? "truncate" : "truncate @max-[34rem]/bot-toolbar:hidden"}>
             {label}
           </span>
         ) : null}
@@ -315,7 +315,7 @@ export function BotSectionButton({
       >
         <Icon />
         {panel ? (
-          <span className={active ? "truncate" : "truncate @max-[30rem]/bot-toolbar:hidden"}>
+          <span className={active ? "truncate" : "truncate @max-[34rem]/bot-toolbar:hidden"}>
             {label}
           </span>
         ) : null}

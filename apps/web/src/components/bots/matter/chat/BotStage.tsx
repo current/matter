@@ -1,12 +1,14 @@
 import type { MessageId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { use, useRef, type ReactNode } from "react";
+import { use, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { usePanelAnimationSettings, usePanelPresence } from "../../../../panelAnimations";
+import { observeResize } from "../../../../lib/observeResize";
 import { cn } from "../../../../lib/utils";
 import { requestMatterMessageReveal } from "../../../chat/matterMessageReply.matter";
 import { MatterSegmented } from "../../../matter/kit/MatterSegmented";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../../ui/empty";
+import { ScrollArea } from "../../../ui/scroll-area";
 import { ArtifactStageContext } from "../MatterBotArtifacts";
 import { MatterBotWorkspace, type ComputerLayout } from "../MatterBotWorkspace";
 import { BotSectionButton, BotStageButton } from "./BotChatHeader";
@@ -122,12 +124,7 @@ export function BotStage({
         <>
           {chatActions}
           <div className="flex min-w-0 flex-1 items-center">
-            <div
-              role="group"
-              aria-label={gt`Stage`}
-              data-right-panel-tab-list=""
-              className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
-            >
+            <BotStageTabs view={view} label={gt`Stage`}>
               {segments.map((segmentValue) => (
                 <BotStageButton
                   key={segmentValue}
@@ -148,7 +145,7 @@ export function BotStage({
               {activeSection && !(onSettings && activeSection === "settings") ? (
                 <BotSectionButton panel section={activeSection} active onToggle={onClose} />
               ) : null}
-            </div>
+            </BotStageTabs>
           </div>
           {more}
         </>
@@ -218,6 +215,47 @@ export function BotStage({
       {artifacts?.strips}
       {children}
     </MatterBotWorkspace>
+  );
+}
+
+/** The right panel's scrolling tab strip, for the stage's tabs. */
+function BotStageTabs({
+  view,
+  label,
+  children,
+}: {
+  view: BotPanelView;
+  label: string;
+  children: ReactNode;
+}) {
+  const strip = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the open tab's DOM node into view when it changes or the strip or its labels resize
+  useLayoutEffect(() => {
+    const tabs = strip.current;
+    const viewport = tabs?.parentElement;
+    if (!tabs || !viewport) return;
+    return observeResize([viewport, tabs], () =>
+      tabs
+        .querySelector(
+          `[data-matter-bot-stage-toggle="${view}"], [data-matter-bot-section-tab="${view}"]`,
+        )
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+    );
+  }, [view]);
+  return (
+    <ScrollArea
+      radius="none"
+      hideScrollbars
+      scrollFade
+      className="min-w-0 flex-1"
+      role="group"
+      aria-label={label}
+      data-right-panel-tab-list=""
+    >
+      <div ref={strip} className="flex h-full w-max min-w-full items-center gap-0.5">
+        {children}
+      </div>
+    </ScrollArea>
   );
 }
 
