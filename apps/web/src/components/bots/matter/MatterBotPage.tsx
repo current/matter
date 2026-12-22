@@ -40,6 +40,7 @@ import { findBot, retainBotsSync, useBotsState } from "../botsStore";
 import {
   BotChatHeaderLead,
   BotFloatingHeader,
+  BotSectionButton,
   BotStageButton,
   useBotStatusLine,
 } from "./chat/BotChatHeader";
@@ -435,6 +436,9 @@ export function MatterBotPage({
           onToggle={() => openStage(segment)}
         />
       ))}
+      {ready ? (
+        <BotSectionButton section="settings" active={false} onToggle={() => setTab("settings")} />
+      ) : null}
     </>
   );
 
@@ -624,6 +628,7 @@ export function MatterBotPage({
       segment={stageSegment}
       section={section}
       onSegment={openStage}
+      onSettings={ready ? () => setTab("settings") : null}
       onClose={closeStage}
       storedWidth={stage.width}
       onWidthChange={(width) => setStage({ width })}
