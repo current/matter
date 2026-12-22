@@ -32,6 +32,7 @@ import {
   useVoiceRelayLabel,
   voicePresence,
 } from "./useVoiceOverlaySnapshot";
+import { chatScrollViewAt } from "../../components/chat/chatScrollView";
 import { VoiceEndButton, VoiceExceptionLine, VoiceMuteButton } from "./VoiceControls";
 import { VoiceOrb } from "./VoiceOrb";
 import { PAUSED_ORB } from "./VoiceOrbOverlay";
@@ -370,13 +371,11 @@ function VoiceChatOrb(props: {
         <button
           type="button"
           aria-label={gt`Scroll to end`}
-          // The chat's own Scroll to end, hidden while docked, so it lands the way it always does.
+          // Stands in for the chat's own pill, which is hidden while docked.
           onClick={() => {
             const canvas = root?.closest("[data-chat-canvas]");
-            const pill = canvas?.querySelector<HTMLElement>("[data-scroll-to-end]");
-            if (pill) return pill.click();
-            const scroller = canvas?.querySelector<HTMLElement>(".messages-timeline-scroll");
-            scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+            const scroller = canvas?.querySelector(".messages-timeline-scroll");
+            if (scroller) chatScrollViewAt(scroller)?.latest();
           }}
           className="pointer-events-auto -me-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >

@@ -1,7 +1,9 @@
-import { T } from "gt-react";
+import { msg, T, useMessages } from "gt-react";
 import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "../ui/button";
+import type { ChatScrollPill as ChatScrollPillKind } from "./chatScrollView";
 
 export function WorkspaceFileDropOverlay() {
   return (
@@ -25,37 +27,51 @@ export function WorkspaceFileDropOverlay() {
   );
 }
 
+const PILL_LABELS = {
+  input: msg("Needs your input"),
+  new: msg("New message"),
+  working: msg("Working"),
+  latest: msg("Jump to latest"),
+} as const;
+
 /**
- * Sits `bottom` pixels up, clear of the composer and its attached banners. The summary names
- * what waits at the end of the timeline, which is out of view while it shows.
+ * Sits `bottom` pixels up, clear of the composer and its attached banners. The label says what
+ * waits at the end of the chat.
  */
-export function ScrollToEndButton(props: {
+export function ChatScrollPill(props: {
   readonly bottom: number;
-  readonly summary: string | null;
-  readonly onScrollToEnd: () => void;
+  readonly pill: ChatScrollPillKind;
+  readonly onClick: () => void;
 }) {
+  const m = useMessages();
+  const [focused, setFocused] = useState(false);
+  // A pointer never focuses the button. Under keyboard focus it stays until focus moves on.
+  const shown = props.pill ?? (focused ? "latest" : null);
   return (
-    <div
-      className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
-      style={{ bottom: props.bottom }}
-    >
-      <Button
-        data-scroll-to-end="true"
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={props.onScrollToEnd}
-        className="pointer-events-auto"
-        size="xs"
-        variant="glass"
-      >
-        <ChevronDownIcon className="size-3.5" />
-        <T>Scroll to end</T>
-        {props.summary === null ? null : (
-          <span className="text-muted-foreground">
-            <span aria-hidden>· </span>
-            {props.summary}
-          </span>
-        )}
-      </Button>
-    </div>
+    <>
+      <span role="status" className="sr-only">
+        {props.pill && m(PILL_LABELS[props.pill])}
+      </span>
+      {shown === null ? null : (
+        <div
+          className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
+          style={{ bottom: props.bottom }}
+        >
+          <Button
+            data-scroll-to-end="true"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={props.onClick}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            className="pointer-events-auto"
+            size="xs"
+            variant="glass"
+          >
+            <ChevronDownIcon className="size-3.5" />
+            {m(PILL_LABELS[shown])}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }

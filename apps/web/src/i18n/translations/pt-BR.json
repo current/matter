@@ -665,7 +665,6 @@
   "05cdbd08a5304fe1": "Comparar com a versão mais recente",
   "05ce413720b5a0ef": "Um arquivo de modelo do Matter de até 512 KB",
   "05d5d32d5a866e9e": "Tailscale HTTPS",
-  "05d9e1b5134052c8": "Rolar até o fim",
   "05d9f72f0ecd2ea7": ["Navegar por ", ["folder"]],
   "05df841368f3c7ec": "Alguns ambientes não conseguiram informar o uso",
   "05e7a14f18a2bd72": "Host de dispositivos não salvo",
@@ -2883,7 +2882,6 @@
   "19f516bedbfd712b": ["Não foi possível ler esta thread por ", ["via"]],
   "19fd1473d84aba97": "Escolher ícone do projeto",
   "1a0156884c000be7": "A pergunta selecionada",
-  "1a01ee3bbbc4087b": "Redefinir rolar novas mensagens para o topo para o padrão",
   "1a0b465bc6ae14a6": [["host"], " não respondeu em nenhuma rota salva."],
   "1a0bf0162853daed": "Dia",
   "1a0c999db1e9896a": "Adicionar provedor",
@@ -10345,6 +10343,7 @@
   "56f4cf580fe3fccc": "Maior precisão com um tempo de processamento de referência mais longo para os idiomas selecionados.",
   "5703a3b19899551e": "Ainda não está pronto. Conclua a etapa acima.",
   "570979af44ad1b2d": "Mensagem do usuário",
+  "00b9eb5bde360a7a": "Nova mensagem",
   "570cc7f3230efa0a": "Maiores",
   "570fc00b92df0235": "Um pequeno jabuti xereta viu dez cegonhas felizes.",
   "571dc3b42c0c2dfc": "Vincular a esta thread",
@@ -22068,6 +22067,9 @@
     ]
   ],
   "b8bf2de6774922e1": "Auto-aprovar planos",
+  "30f2da2de4a96843": "A mensagem enviada sobe para perto do topo do chat e a resposta aparece abaixo dela. Quando desativado, o chat só acompanha se você estiver no fim.",
+  "4f04ce35e40d6673": "Redefinir rolar até novas mensagens para o padrão",
+  "d568084976ef3b7f": "Rolar até novas mensagens",
   "b8c4f5edd48e6906": ["Não foi possível alterar o acesso de ", ["name"], " a ", ["email"]],
   "b8c60be2df7aa20e": "Não foi possível decodificar esta mídia em linha.",
   "b8cb8ec76e135d66": "Nas configurações do Gmail do bot original, veja quais caixas de entrada precisam ser reconectadas.",
@@ -24791,7 +24793,6 @@
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
   "cf6558acffa20924": "O T3 Code está preparando este ambiente para acesso seguro pelo T3 Connect.",
   "cf69f70805341c5f": "O chat ou o rascunho mudou. Abra o PDF de novo e tente novamente.",
-  "cf6a0f6158053a3d": "A mensagem enviada sobe para o topo do chat e a resposta aparece abaixo dela, sem o chat rolar enquanto ela cresce.",
   "cf6dd5eb5d624b4b": "Microfones, preferido primeiro",
   "cf752b8679a723c4": "Conclua o login no seu navegador.",
   "cf75eca753221a56": "12 horas",
@@ -26109,7 +26110,6 @@
   "d9bb5198dee0cfb9": "Ocultar alterações de espaço em branco",
   "d9bbb9ad8b910a4f": "Sua próxima mensagem reinicia o agente. Esta conversa é mantida.",
   "d9c1e8de04cd4040": "Como o compositor de bate-papo é pintado sobre a conversa por trás dele.",
-  "d9c65bd06362c65a": "Rolar novas mensagens para o topo",
   "d9d03bb9f1e156ab": ["Conta do ", ["label"]],
   "d9d48bb563ba8c06": "Grade de pixel",
   "d9d8a9c7240fe119": ["Alertas ativados para ", ["alerts"], "."],
@@ -27594,16 +27594,6 @@
   "e76f9c4c7d0eb93c": "A API da área de transferência não está disponível ao ler a entrada do terminal.",
   "e77138751ebb3336": "Skill do projeto",
   "e772edf928e3cf7f": "Não foi possível ler os rótulos.",
-  "e777d2ead82c76d0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nova mensagem"],
-        "other": [["count"], " novas mensagens"]
-      }
-    ]
-  ],
   "e78e2b3c49707388": "Não conectado",
   "e78ee5c16aedcf94": "Ative o complemento Matter Bots em Ajustes para abrir seus bots aqui.",
   "e78f574e0e98f656": "Ocultar terminal",

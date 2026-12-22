@@ -221,12 +221,6 @@ export function useMatterMessageReveal(input: {
         window.clearTimeout(observerTimer);
         observerTimer = null;
       }
-      if (typeof element.scrollIntoView === "function") {
-        element.scrollIntoView({
-          block: "center",
-          behavior: animated ? "smooth" : "instant",
-        });
-      }
       highlightedElement = element;
       delete element.dataset.matterReplyHighlight;
       // Force reflow when re-highlighting the same message so the one-shot animation restarts.

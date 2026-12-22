@@ -48,7 +48,6 @@ function ResumeButton(props: {
   const { onResume } = useComposerResume({
     environmentId: EnvironmentId.make("environment:test"),
     routeThreadKey: "environment:test:thread:a",
-    currentRouteThreadKeyRef: { current: "environment:test:thread:a" },
     activeThread: { id: threadA } as never,
     resumableRunId: RunId.make("run:interrupted"),
     hasHeldQueuedRuns: false,
@@ -62,7 +61,6 @@ function ResumeButton(props: {
     composerRef: props.composerRef,
     persistThreadSettingsForNextTurn: props.persistSettings,
     clearUsageLimitsFor: () => undefined,
-    scrollToEnd: () => undefined,
     setThreadError: () => undefined,
   });
   return (

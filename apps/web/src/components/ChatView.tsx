@@ -4,7 +4,7 @@ import {
 } from "@t3tools/client-runtime/composer-shortcut-context";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -14,7 +14,7 @@ import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
-import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
+import { ChatScrollPill, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import {
@@ -117,7 +117,6 @@ import {
   type ChatFileAttachment,
   type EnvironmentId,
   isOrchestrationV2WorkActive,
-  type MessageId,
   type ModelSelection,
   type PreviewAnnotationPayload,
   ProviderInstanceId,
@@ -222,6 +221,7 @@ import {
   findLatestTaskList,
   isLatestRunSettled,
   type TimelineEntry,
+  waitsOutsideTimeline,
 } from "../session-logic";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
@@ -422,7 +422,6 @@ import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
 import { MatterWhisperPill } from "./chat/MatterWhisperPill.matter";
 import { MatterThreadPhoneCall } from "./chat/MatterPhoneCallRow.matter";
 import { MatterComposerLimitBand } from "./chat/MatterComposerLimitBand.matter";
-import { useMatterSendToTopEnabled } from "./chat/matterSendToTop.matter";
 import {
   readMatterLineagePopover,
   toggleMatterLineagePopover,
@@ -509,7 +508,7 @@ import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import { useDelayedStatus } from "../hooks/useDelayedStatus";
-import { useTimelineFollow } from "./chat/useTimelineFollow";
+import { useChatScroll, useChatScrollKeys } from "./chat/useChatScroll";
 import {
   type EnvironmentUnavailableState,
   useSystemComposerBanners,
@@ -1415,34 +1414,6 @@ export default function ChatView(props: ChatViewProps) {
       ? null
       : visibleThreadError;
 
-  const [timelineAnchor, setTimelineAnchor] = useState<{
-    readonly threadKey: string | null;
-    readonly messageId: MessageId | null;
-  }>({ threadKey: activeThreadKey, messageId: null });
-  if (timelineAnchor.threadKey !== activeThreadKey) {
-    setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
-  }
-  const timelineAnchorMessageId = timelineAnchor.messageId;
-  // Matter: send-to-top keeps the reserved room after the turn ends, so nothing settles.
-  const matterSendToTop = useMatterSendToTopEnabled();
-  // LegendList never recomputes anchored end-space geometry, leaving phantom scroll range after content fits.
-  const anchorRunSettled = (() => {
-    if (timelineAnchorMessageId === null || matterSendToTop) return false;
-    const anchorRun = serverProjection?.runs.find(
-      (run) => run.userMessageId === timelineAnchorMessageId,
-    );
-    if (anchorRun === undefined) return false;
-    return (
-      anchorRun.status !== "preparing" &&
-      anchorRun.status !== "queued" &&
-      anchorRun.status !== "starting" &&
-      anchorRun.status !== "running" &&
-      anchorRun.status !== "waiting"
-    );
-  })();
-  if (anchorRunSettled) {
-    setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
-  }
   const storedRightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
@@ -2069,10 +2040,9 @@ export default function ChatView(props: ChatViewProps) {
           plans: serverProjection.plans,
         }),
   };
-  const needsChatViewWorkEntries =
-    timelineAnchorMessageId !== null || anchoredTimelineMessages.length > 0;
-  // ThreadTimeline derives the full work log. ChatView only needs work rows for scroll
-  // anchoring and feedback placement; otherwise keep user messages and question cards (for answer folding).
+  const needsChatViewWorkEntries = anchoredTimelineMessages.length > 0;
+  // ThreadTimeline derives the full work log. ChatView only needs work rows for
+  // feedback placement; otherwise keep user messages and question cards (for answer folding).
   const serverTimelineRows = serverVisibleTurnItems.filter(
     (row): row is OrchestrationV2ProjectedTurnItem =>
       isCompleteTurnItemRow(row) &&
@@ -2815,35 +2785,11 @@ export default function ChatView(props: ChatViewProps) {
     return result;
   };
 
-  const {
-    showScrollToBottom,
-    timelineLiveFollowEnabled,
-    onComposerPageScrollKeyDownStable,
-    onComposerPageScrollKeyUpStable,
-    onComposerPageScrollReleaseStable,
-    scrollToEnd,
-    onTimelineAnchorReadyStable,
-    onTimelineAnchorSizeChangedStable,
-    onTimelineFooterGrowStable,
-    onIsAtEndChangeStable,
-    anchorNewTurn,
-    attachTimelineViewport,
-    attachComposerOverlay: attachFollowComposerOverlay,
-  } = useTimelineFollow({
-    legendListRef,
-    loadOldestHistory: serverThreadHistory.hasMoreHistory ? loadOldestTimelineHistory : undefined,
-    composerTimelineInset,
-    routeThreadKey,
-    activeThreadKey,
-    isServerThread,
-    serverProjection,
-    threadStatus,
-    activeActivityRun,
-    activeRunningTurnId,
-    timelineEntries,
-    timelineAnchorMessageId,
-    setTimelineAnchor,
-  });
+  const { scroll, pill } = useChatScroll(embedded ? "side" : poppedOut ? "popout" : "main");
+  const pageKeys = useChatScrollKeys(
+    scroll,
+    serverThreadHistory.hasMoreHistory ? loadOldestTimelineHistory : undefined,
+  );
 
   useFocusComposerOnThreadOpen(
     activeThreadRef,
@@ -3066,13 +3012,7 @@ export default function ChatView(props: ChatViewProps) {
       stack ? [composerOverlayElement, stack] : composerOverlayElement,
       updateHeight,
     );
-  }, [
-    composerOverlayElement,
-    isDraftHeroState,
-    publishComposerOverlayHeightStable,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The scroll-to-bottom button changes the overlay's height without resizing the observed node first.
-    showScrollToBottom,
-  ]);
+  }, [composerOverlayElement, isDraftHeroState, publishComposerOverlayHeightStable, pill !== null]);
   const readActiveThreadReferenceCopyTarget = useActiveCopyReferenceReader({
     panelRef: embedded ? null : activeThreadRef,
     workspaceRoot: gitCwd ?? activeProjectCwd ?? null,
@@ -3201,7 +3141,7 @@ export default function ChatView(props: ChatViewProps) {
     clearUsageLimitsFor,
     beginLocalDispatch,
     resetLocalDispatch,
-    scrollToEnd,
+    scroll,
     persistThreadSettingsForNextTurn,
   });
   const goalNow = botSendBlocked && threadGoal ? { ...threadGoal, actions: null } : threadGoal;
@@ -3551,6 +3491,7 @@ export default function ChatView(props: ChatViewProps) {
     : EMPTY_PROVIDER_SKILLS;
   const threadFindEnabled = isServerThread && serverConfig?.threadFind === true;
   const isThreadFindActive = useThreadFindOpen(activeThreadRef, threadFindEnabled);
+  const shownPill = isThreadFindActive ? null : pill;
   const openThreadFindStable = useStableCallback((threadRef: ScopedThreadRef) => {
     if (threadFindEnabled && scopedThreadKey(threadRef) === activeThreadKey) {
       openThreadFind(activeThreadKey);
@@ -3837,7 +3778,6 @@ export default function ChatView(props: ChatViewProps) {
   const { onResume, isResuming } = useComposerResume({
     environmentId,
     routeThreadKey,
-    currentRouteThreadKeyRef,
     activeThread,
     resumableRunId,
     hasHeldQueuedRuns,
@@ -3851,7 +3791,6 @@ export default function ChatView(props: ChatViewProps) {
     composerRef,
     persistThreadSettingsForNextTurn,
     clearUsageLimitsFor,
-    scrollToEnd,
     setThreadError,
   });
   const { onSend, captureDetachedSend } = useComposerSend({
@@ -3928,7 +3867,7 @@ export default function ChatView(props: ChatViewProps) {
     setFeedbackSubmissionsByThreadKey,
     setThreadError,
     setKeepFullHistory,
-    anchorNewTurn,
+    scroll,
     acknowledgeActiveThreadWoke,
     onSideChat: sideChat.available ? sendSideChatStable : undefined,
     sideChatDisabledReason,
@@ -3958,35 +3897,11 @@ export default function ChatView(props: ChatViewProps) {
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
-  // Read from the projection the footer renders, so the scroll below sees the new message.
   const pendingGuestMessageIds =
     serverProjection?.thread.guestShare?.messages.flatMap((message) =>
       message.status === "pending" ? [message.id] : [],
     ) ?? [];
   const pendingGuestMessageCount = pendingGuestMessageIds.length;
-  const pendingGuestMessageKey = pendingGuestMessageIds.join(",");
-  const previousPendingGuestMessagesRef = useRef({
-    threadKey: routeThreadKey,
-    key: pendingGuestMessageKey,
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the timeline list to the end when a new pending guest message joins its footer
-  useEffect(() => {
-    const previous = previousPendingGuestMessagesRef.current;
-    previousPendingGuestMessagesRef.current = {
-      threadKey: routeThreadKey,
-      key: pendingGuestMessageKey,
-    };
-    // Opening another thread is not a new message; its own scroll position wins.
-    if (previous.threadKey !== routeThreadKey) return;
-    // Pending guest messages sit in the list footer, which the list does not follow on its own.
-    // The follow flag reflects the owner's position before the footer grew; a live measure may not.
-    // Any new id counts, even when another one was resolved in the same update.
-    const previousIds = new Set(previous.key.split(","));
-    const hasNewMessage = pendingGuestMessageKey
-      .split(",")
-      .some((id) => id !== "" && !previousIds.has(id));
-    if (hasNewMessage && timelineLiveFollowEnabled) scrollToEnd(true);
-  }, [routeThreadKey, pendingGuestMessageKey, timelineLiveFollowEnabled, scrollToEnd]);
   const onExpandTimelineImage = (preview: ExpandedImagePreview) => {
     openExpandedImagePreview(routeThreadKey, preview, true);
   };
@@ -4190,24 +4105,9 @@ export default function ChatView(props: ChatViewProps) {
     queuedRunCount > 0 ||
     optimisticUserMessages.some(
       (message) =>
-        message.inputIntent === "queued_turn" &&
+        waitsOutsideTimeline(message) &&
         !serverProjection?.messages.some((committed) => committed.id === message.id),
     );
-  const scrollToEndSummary =
-    [
-      childInputNow?.waitingLabel ?? null,
-      queuedRunCount === 0
-        ? null
-        : gt`${plural(
-            { count: queuedRunCount },
-            {
-              one: gtPart`${{ count: queuedRunCount }} queued`,
-              other: gtPart`${{ count: queuedRunCount }} queued`,
-            },
-          )}`,
-    ]
-      .filter((part) => part !== null)
-      .join(" · ") || null;
   // Servers that stream the child's work as turn items already show it in the timeline; only
   // threads from older servers, which hold just the launch prompt, read the transcript here.
   const showNativeChildWorkInline =
@@ -4654,7 +4554,11 @@ export default function ChatView(props: ChatViewProps) {
                           onOpenToolDiff: parentPanel?.openToolDiff ?? onOpenToolDiffStable,
                           onCancelWorktreeSetup: onCancelWorktreeSetupStable,
                           retryableWorkspacePreparationRunIds,
-                          onRetryWorkspacePreparation: onRetryWorkspacePreparationStable,
+                          onRetryWorkspacePreparation: (runId) => {
+                            const sent = serverProjection?.runs.find((run) => run.id === runId);
+                            if (sent) scroll.send(sent.userMessageId, "retry");
+                            onRetryWorkspacePreparationStable(runId);
+                          },
                         })}
                     onCiteAssistantText={citeAssistantTextStable}
                     getShortcutContext={getShortcutContextStable}
@@ -4737,14 +4641,8 @@ export default function ChatView(props: ChatViewProps) {
                     timestampFormat={timestampFormat}
                     workspaceRoot={activeWorkspaceRoot}
                     skills={timelineSkills}
-                    anchorMessageId={timelineAnchorMessageId}
-                    onAnchorReady={onTimelineAnchorReadyStable}
-                    onAnchorSizeChanged={onTimelineAnchorSizeChangedStable}
+                    scroll={scroll}
                     contentInsetEndAdjustment={composerTimelineInset}
-                    liveFollowEnabled={timelineLiveFollowEnabled}
-                    onIsAtEndChange={onIsAtEndChangeStable}
-                    onViewportAttach={attachTimelineViewport}
-                    onFooterGrow={onTimelineFooterGrowStable}
                     hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
                     emptyPlaceholderInset={composerReservedHeight}
                     topFadeEnabled={!hasTimelineTopBanner}
@@ -4755,13 +4653,11 @@ export default function ChatView(props: ChatViewProps) {
                 </ChatArtifactTurnContext>
               </WorkspaceMutationIdContext>
 
-              {showScrollToBottom && !isThreadFindActive && (
-                <ScrollToEndButton
-                  bottom={scrollToEndClearance + 4}
-                  summary={scrollToEndSummary}
-                  onScrollToEnd={() => scrollToEnd(true)}
-                />
-              )}
+              <ChatScrollPill
+                bottom={scrollToEndClearance + 4}
+                pill={shownPill}
+                onClick={scroll.latest}
+              />
             </div>
 
             <div
@@ -4770,10 +4666,7 @@ export default function ChatView(props: ChatViewProps) {
                 2,
                 showProviderSubagentBar ? "Subagent" : undefined,
               )}
-              ref={(overlay: HTMLDivElement | null) => {
-                setComposerOverlayElement(overlay);
-                attachFollowComposerOverlay(overlay);
-              }}
+              ref={setComposerOverlayElement}
               inert={isRevertingCheckpoint}
               data-chat-composer-overlay="true"
               className={composerOverlayClassName}
@@ -4968,7 +4861,7 @@ export default function ChatView(props: ChatViewProps) {
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
-                                scrollToEndShown={showScrollToBottom && !isThreadFindActive}
+                                scrollToEndShown={shownPill !== null}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS
@@ -5035,9 +4928,9 @@ export default function ChatView(props: ChatViewProps) {
                                 composerImagesRef={composerImagesRef}
                                 composerFilesRef={composerFilesRef}
                                 composerTerminalContextsRef={composerTerminalContextsRef}
-                                onPageScrollKeyDown={onComposerPageScrollKeyDownStable}
-                                onPageScrollKeyUp={onComposerPageScrollKeyUpStable}
-                                onPageScrollRelease={onComposerPageScrollReleaseStable}
+                                onPageScrollKeyDown={pageKeys.onKeyDown}
+                                onPageScrollKeyUp={pageKeys.onKeyUp}
+                                onPageScrollRelease={pageKeys.onRelease}
                                 onCompactContext={onComposerCompactContextStable}
                                 onSend={onComposerSendStable}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}

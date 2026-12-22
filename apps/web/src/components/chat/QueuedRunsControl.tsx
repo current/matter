@@ -49,6 +49,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useQuietThreadProjection, useQuietThreadShellSelector } from "../../state/entities";
 import { useEnvironmentLabel } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { waitsOutsideTimeline } from "../../session-logic";
 import { isImageAttachment, type ChatImageAttachment, type ChatMessage } from "../../types";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
@@ -162,7 +163,7 @@ export function QueuedRunsControl({
     }),
   );
   const optimisticQueued = props.optimisticMessages.filter(
-    (message) => message.inputIntent === "queued_turn" && !acknowledgedMessageIds.has(message.id),
+    (message) => waitsOutsideTimeline(message) && !acknowledgedMessageIds.has(message.id),
   );
   const items = [
     ...queued.map(({ run, text, attachments, context, message }, serverIndex) => ({
@@ -239,7 +240,7 @@ export function QueuedRunsControl({
   useImperativeHandle(ref, () => ({
     steerNext(repeat) {
       const next = queued[0];
-      if (!next) return optimisticQueued.length > 0;
+      if (!next) return optimisticQueued.some((message) => message.inputIntent === "queued_turn");
       // Keep the chord whenever a queued head exists, even if blocked or being edited,
       // so it cannot fall through to submit the composer draft or insert a line break.
       if (

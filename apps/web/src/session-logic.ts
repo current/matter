@@ -626,6 +626,11 @@ export interface TimelineEntriesProjection {
   readonly entries: TimelineEntry[];
 }
 
+/** Sent into a running turn: it waits by the composer until the server puts it in the chat. */
+export function waitsOutsideTimeline(message: Pick<ChatMessage, "inputIntent">): boolean {
+  return message.inputIntent === "queued_turn" || message.inputIntent === "steer";
+}
+
 export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
 ): TimelineEntry[] {
@@ -880,7 +885,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   }
 
   for (const message of input.optimisticMessages) {
-    if (message.inputIntent !== "queued_turn" && !retainedMessageIds.has(message.id)) {
+    if (!waitsOutsideTimeline(message) && !retainedMessageIds.has(message.id)) {
       retainedMessageIds.add(message.id);
       entries.push({
         id: message.id,

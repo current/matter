@@ -46,6 +46,8 @@ export interface CloudEcho {
   readonly createdAt: string;
   /** User messages already in the transcript when it was sent; none of them can be its echo. */
   readonly knownUserItemIds: ReadonlySet<string>;
+  /** Sent into a running turn, so it waits by the composer until the transcript has it. */
+  readonly queued?: boolean;
 }
 
 const normalize = (text: string) => text.trim().replaceAll(/\s+/g, " ");
@@ -59,9 +61,15 @@ export function pendingCloudEchoes(
   echoes: ReadonlyArray<CloudEcho>,
   rows: ReadonlyArray<CloudTranscriptRow>,
 ): ReadonlyArray<CloudEcho> {
-  if (echoes.length === 0) return echoes;
-  const claimed = new Set<string>();
-  return echoes.filter((echo) => {
+  return matchCloudEchoes(echoes, rows).waiting;
+}
+
+function matchCloudEchoes(
+  echoes: ReadonlyArray<CloudEcho>,
+  rows: ReadonlyArray<CloudTranscriptRow>,
+) {
+  const claimed = new Map<string, CloudEcho>();
+  const waiting = echoes.filter((echo) => {
     const text = normalize(echo.text);
     const match = rows.find(
       ({ item }) =>
@@ -71,14 +79,40 @@ export function pendingCloudEchoes(
         normalize(item.text) === text,
     );
     if (match === undefined) return true;
-    claimed.add(match.item.id);
+    claimed.set(match.item.id, echo);
     return false;
+  });
+  return { waiting, claimed };
+}
+
+/** Kept while the app runs, so a chat reopened later still knows its messages by the same ids. */
+const echoIdByItemId = new Map<string, MessageId>();
+
+/**
+ * The transcript with each message sent from here under the id it was sent with, so it stays one
+ * message when the server's copy arrives.
+ */
+export function withCloudEchoIds(
+  echoes: ReadonlyArray<CloudEcho>,
+  rows: ReadonlyArray<CloudTranscriptRow>,
+): ReadonlyArray<CloudTranscriptRow> {
+  for (const [itemId, echo] of matchCloudEchoes(echoes, rows).claimed) {
+    echoIdByItemId.set(itemId, cloudEchoId(echo));
+  }
+  if (echoIdByItemId.size === 0) return rows;
+  return rows.map((row) => {
+    const messageId = echoIdByItemId.get(row.item.id);
+    return messageId === undefined || row.item.type !== "user_message"
+      ? row
+      : { ...row, item: { ...row.item, messageId } };
   });
 }
 
+export const cloudEchoId = (echo: CloudEcho) => MessageId.make(`claude-cloud-echo-${echo.id}`);
+
 export function cloudEchoMessage(echo: CloudEcho): ChatMessage {
   return {
-    id: MessageId.make(`claude-cloud-echo-${echo.id}`),
+    id: cloudEchoId(echo),
     role: "user",
     text: echo.text,
     runId: null,

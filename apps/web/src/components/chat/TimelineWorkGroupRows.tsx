@@ -118,7 +118,6 @@ export const WorkGroupSection = memo(function WorkGroupSection({
           workEntry={workEntry}
           workspaceRoot={workspaceRoot}
           displayLabel={displayLabel}
-          groupAnchorKey={anchorKey}
         />
       ))}
     </section>
@@ -200,7 +199,7 @@ function ExpandedWorkGroupEntries({
   groupedEntries: ReadonlyArray<TimelineWorkEntry>;
   workspaceRoot: string | undefined;
 }) {
-  const { workGroupViewState: viewState, onToggleWorkEntry } = use(TimelineRowCtx);
+  const { workGroupViewState: viewState } = use(TimelineRowCtx);
   const gt = useGT();
   const [initialScrollIndex] = useState(() =>
     resolveWorkGroupScrollIndex(entries, viewState.scrollPositions.get(anchorKey)),
@@ -226,7 +225,6 @@ function ExpandedWorkGroupEntries({
   const groupView = {
     state: viewState,
     viewedImages,
-    onToggleEntry: () => onToggleWorkEntry(anchorKey),
   };
   const updateScrollFades = useStableCallback(() => {
     const element = listRef.current?.getScrollableNode();
@@ -490,7 +488,7 @@ export function WorkingTimelineRow({
             label={label}
             expanded={agents.expanded}
             agents={agents}
-            onToggle={() => onToggleWorkGroup(agents.groupId, row.id)}
+            onToggle={() => onToggleWorkGroup(agents.groupId)}
           />
         ) : (
           <span className="relative inline-flex min-w-0 whitespace-nowrap">{label}</span>
@@ -618,7 +616,7 @@ export function ThinkingTimelineRow({
       aria-expanded={row.expanded === true}
       onClick={() => {
         noteWorkGroupToggle(row.expanded === true);
-        ctx.onToggleWorkGroup(groupId, row.id);
+        ctx.onToggleWorkGroup(groupId);
       }}
     >
       {activity}
@@ -789,7 +787,7 @@ export function LiveWorkEntryTimelineRow({
       aria-expanded={row.expanded}
       onClick={() => {
         noteWorkGroupToggle(row.expanded);
-        ctx.onToggleWorkGroup(row.groupId, row.id);
+        ctx.onToggleWorkGroup(row.groupId);
       }}
     >
       {shownThoughtLine ? (
@@ -877,7 +875,7 @@ export function WorkGroupToggleTimelineRow({
       timestampFormat={ctx.timestampFormat}
       onToggle={() => {
         noteWorkGroupToggle(row.expanded);
-        ctx.onToggleWorkGroup(row.groupId, row.id);
+        ctx.onToggleWorkGroup(row.groupId);
       }}
     />
   );

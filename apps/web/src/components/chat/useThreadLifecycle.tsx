@@ -93,6 +93,7 @@ import { Atom } from "effect/reactivity";
 import { environmentThreadDetails } from "../../state/threads";
 import { type SideThreadOpenIntent, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { isSubagentTarget, openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
+import type { ChatScrollView } from "./chatScrollView";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 
@@ -147,7 +148,7 @@ interface ThreadLifecycleInput {
   readonly clearUsageLimitsFor: (threadKey: string) => void;
   readonly beginLocalDispatch: LocalDispatchState["beginLocalDispatch"];
   readonly resetLocalDispatch: LocalDispatchState["resetLocalDispatch"];
-  readonly scrollToEnd: (animated?: boolean) => void;
+  readonly scroll: ChatScrollView;
   readonly persistThreadSettingsForNextTurn: (input: {
     threadId: ThreadId;
     createdAt: string;
@@ -197,7 +198,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     clearUsageLimitsFor,
     beginLocalDispatch,
     resetLocalDispatch,
-    scrollToEnd,
+    scroll,
     persistThreadSettingsForNextTurn,
   } = input;
   const gt = useGT();
@@ -588,7 +589,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         streaming: false,
       },
     ]);
-    scrollToEnd();
+    scroll.send(messageId);
     // Commands settle into a result, so this always runs.
     const settingsResult = await persistThreadSettingsForNextTurn({
       threadId,
@@ -612,6 +613,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
             },
           });
     if (result._tag === "Failure") {
+      scroll.failed(messageId);
       setOptimisticUserMessages((messages) =>
         messages.filter((message) => message.id !== messageId),
       );

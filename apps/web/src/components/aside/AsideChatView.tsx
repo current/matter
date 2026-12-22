@@ -15,6 +15,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CircleAlertIcon,
+  ClockIcon,
   SquarePenIcon,
   CornerLeftUpIcon,
   ExternalLinkIcon,
@@ -32,9 +33,11 @@ import { usePrimaryEnvironment } from "../../state/environments";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { MatterQuestionsCard } from "../chat/MatterQuestionsCard.matter";
 import {
+  cloudEchoId,
   cloudEchoMessage,
   pendingCloudEchoes,
   userItemIds,
+  withCloudEchoIds,
   type CloudEcho,
 } from "../cloud/claudeCloudTranscript.logic";
 import { Badge } from "../ui/badge";
@@ -73,6 +76,7 @@ import {
   useAsideTranscript,
 } from "./asideStore";
 import { useMarkAsideSeen } from "./asideSeen";
+import type { ChatScrollView } from "../chat/chatScrollView";
 import { AsideTimeline } from "./AsideTimeline";
 
 const NO_MESSAGES: ReadonlyArray<never> = [];
@@ -405,7 +409,10 @@ function AsideChatBody({
   const running = activity === "running";
   const isWorking =
     transcript.error === null && (running || (waiting.length > 0 && activity !== "failed"));
-  const optimisticMessages = waiting.length === 0 ? NO_MESSAGES : waiting.map(cloudEchoMessage);
+  const shownWaiting = waiting.filter((echo) => !echo.queued);
+  const optimisticMessages =
+    shownWaiting.length === 0 ? NO_MESSAGES : shownWaiting.map(cloudEchoMessage);
+  const rows = withCloudEchoIds(echoes, transcript.rows);
   const workStartedAt = isWorking
     ? (transcript.workStartedAt ?? waiting.at(-1)?.createdAt ?? session?.updatedAt ?? null)
     : null;
@@ -423,7 +430,7 @@ function AsideChatBody({
     setQuestionIndex(0);
   }
 
-  const send = async (text: string, mode: "resume" | "queue" | "steer") => {
+  const send = async (text: string, mode: "resume" | "queue" | "steer", scroll: ChatScrollView) => {
     if (!config || sending) return false;
     setSending(true);
     const echo: CloudEcho = {
@@ -431,12 +438,16 @@ function AsideChatBody({
       text,
       createdAt: new Date().toISOString(),
       knownUserItemIds: userItemIds(transcript.rows),
+      queued: mode !== "resume",
     };
     setEchoes((current) => [...current, echo]);
+    if (echo.queued) scroll.queue(cloudEchoId(echo));
+    else scroll.send(cloudEchoId(echo));
     setSendError(null);
     const result = await settle(sendAsideMessage(config, { sessionId, prompt: text, mode }));
     setSending(false);
     if (!result.ok) {
+      scroll.failed(cloudEchoId(echo));
       setEchoes((current) => current.filter((entry) => entry.id !== echo.id));
       setSendError(result.error);
       return false;
@@ -510,6 +521,16 @@ function AsideChatBody({
       ),
     });
   }
+  for (const echo of waiting) {
+    if (!echo.queued) continue;
+    notices.push({
+      id: echo.id,
+      variant: "info",
+      icon: <ClockIcon />,
+      title: <span className="line-clamp-2">{echo.text}</span>,
+      description: gt`Queued`,
+    });
+  }
   const actionError = sendError ?? stopError;
   if (actionError !== null) {
     notices.push({
@@ -563,13 +584,13 @@ function AsideChatBody({
       {transcript.loaded || waiting.length > 0 ? (
         <AsideTimeline
           sessionId={sessionId}
-          rows={transcript.rows}
+          rows={rows}
           optimisticMessages={optimisticMessages}
           isWorking={isWorking}
           workStartedAt={workStartedAt}
           awaitingUser={activity === "needs_input"}
         >
-          {({ scrollToEnd }) =>
+          {({ scroll }) =>
             readOnly && parentId !== null ? (
               <>
                 {notices.length > 0 ? <ComposerBannerStack items={notices} /> : null}
@@ -594,8 +615,7 @@ function AsideChatBody({
                 stopping={stopping}
                 sending={sending}
                 onSend={(text, interrupt) => {
-                  scrollToEnd();
-                  void send(text, asideSendMode(activity, interrupt)).then((sent) => {
+                  void send(text, asideSendMode(activity, interrupt), scroll).then((sent) => {
                     if (!sent) setDraft((current) => (current.trim() === "" ? text : current));
                   });
                 }}

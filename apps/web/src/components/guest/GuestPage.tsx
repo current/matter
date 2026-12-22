@@ -51,6 +51,7 @@ import { HostImageUrlContext } from "../chat/hostImageUrl";
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import { GuestMessageName, guestBubbleClassName } from "../chat/guestMessageStyle";
 import type { MessagesTimelineHistoryControls } from "../chat/MessagesTimeline";
+import type { ChatScrollView } from "../chat/chatScrollView";
 import { ReadOnlyThreadTimeline } from "../chat/ReadOnlyThreadTimeline";
 import { OwnerMessageAuthorContext } from "../chat/TimelineRowParts";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -597,7 +598,7 @@ function GuestThread({
             );
           }}
         >
-          {({ scrollToEnd }) => (
+          {({ scroll }) => (
             <div
               className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}
               data-matter-guest-composer=""
@@ -617,11 +618,12 @@ function GuestThread({
                 </p>
               ) : (
                 <GuestComposer
+                  guestName={guestName}
                   shareId={shareId}
                   model={model}
                   access={access}
                   running={hasLiveRun(projection)}
-                  onSent={scrollToEnd}
+                  scroll={scroll}
                 />
               )}
             </div>
@@ -747,19 +749,20 @@ function StagedImage({ file }: { readonly file: File }) {
 }
 
 function GuestComposer({
+  guestName,
   shareId,
   model,
   access,
   running,
-  onSent,
+  scroll,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly model: GuestThreadModel;
   readonly access: Exclude<ThreadGuestShareAccess, "view">;
   /** A full-access guest can stop the turn that is running. */
   readonly running: boolean;
-  /** The guest's own message comes into view even if they had scrolled up, as the owner's does. */
-  readonly onSent: () => void;
+  readonly guestName: GuestShareView["guestName"];
+  readonly scroll: ChatScrollView;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -795,15 +798,16 @@ function GuestComposer({
     form.append("shareId", shareId);
     form.append("text", trimmed);
     for (const staged of sentFiles) form.append("file", staged.file, staged.file.name);
+    const cancel =
+      guestName && scroll.expectGuest(guestName, trimmed, access !== "full" || running);
     const failure = await postGuest(guestPath("messages", shareId), form);
     setSending(false);
     setError(failure);
     // Keep anything typed or attached while the request was in flight.
     if (failure === null) {
-      onSent();
       if (textEdits.current === sentTextEdit) setText("");
       setFiles((current) => current.filter((staged) => !sentFiles.includes(staged)));
-    }
+    } else if (cancel) cancel();
   };
   const [stopping, setStopping] = useState(false);
   const stop = async () => {

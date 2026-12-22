@@ -36,7 +36,7 @@ import {
 import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { T, useGT, plural, part as gtPart } from "gt-react";
+import { T, useGT } from "gt-react";
 import {
   ArchiveIcon,
   CircleHelpIcon,
@@ -84,6 +84,7 @@ import {
   useMatterPresence,
 } from "../../../lib/matterPresence";
 import { observeResize } from "../../../lib/observeResize";
+import { useScrollToNewMessagesSetting } from "../../../scrollToNewMessages";
 import { isMacPlatform } from "../../../lib/utils";
 import { observeVisibleAnimation } from "../../../lib/visibleAnimation";
 import { registerCommands } from "../../../shortcuts/dispatcher";
@@ -131,14 +132,12 @@ import {
   extractReplyExcerpt,
   requestMatterMessageReveal,
 } from "../../chat/matterMessageReply.matter";
-import {
-  createPageScrollController,
-  getTimelinePageScrollKey,
-} from "../../chat/pageScrollController";
-import { ScrollToEndButton } from "../../chat/TimelineOverlays";
+import { getTimelinePageScrollKey, isTimelineScrollKey } from "../../chat/pageScrollController";
+import { ChatScrollPill } from "../../chat/TimelineOverlays";
+import { useChatScroll, useChatScrollKeys } from "../../chat/useChatScroll";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
-import { MatterBotRoomPins, MatterBotRoomSearch, scrollToRoomPost } from "./MatterBotRoomSearch";
+import { MatterBotRoomPins, MatterBotRoomSearch } from "./MatterBotRoomSearch";
 import { useBotPins } from "./useBotPins";
 import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
 import { addRoomFiles, currentRoomDraft } from "./matterRoomUploads";
@@ -177,7 +176,7 @@ import { isMatterBotConflict, matterBotErrorMessage, matterBotsApi } from "./mat
 
 type Bot = MatterBotWithActivity;
 /** Pages the transcript from the composer with Page Up and Page Down, as chat does. */
-type RoomPager = ReturnType<typeof createPageScrollController>;
+type RoomPager = ReturnType<typeof useChatScrollKeys>;
 type RoomFind = {
   open: () => void;
   close: () => void;
@@ -807,6 +806,7 @@ function RoomPage({
             pinsOpen={pinsOpen}
             onPin={(id, pinned) => setPinned(postPins.key(id), pinned)}
             sent={optimistic.at(-1)?.id ?? null}
+            needsYou={needsYou}
             members={members}
             allBots={bots.data ?? []}
             retired={retiredBots.data ?? []}
@@ -1150,6 +1150,7 @@ function RoomTranscript({
   pinsOpen,
   onPin,
   sent,
+  needsYou,
   members,
   allBots,
   retired,
@@ -1171,6 +1172,7 @@ function RoomTranscript({
   onPin: (id: string, pinned: boolean) => void;
   /** The last message sent from this window, or null before the first. */
   sent: string | null;
+  needsYou: boolean;
   members: Bot[];
   allBots: Bot[];
   /** Retired bots, for the names of past speakers and recipients. */
@@ -1179,12 +1181,12 @@ function RoomTranscript({
 }) {
   const gt = useGT();
   const scroller = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
+  const { scroll, pill } = useChatScroll();
+  const pageKeys = useChatScrollKeys(scroll);
+  const [scrollToNewMessages] = useScrollToNewMessagesSetting();
   /** A quote or pin jump flashes the source once. */
   const [flash, setFlash] = useState<string | null>(null);
-  /** How many messages there were when the reader left the end; null while they are at it. */
-  const [leftAt, setLeftAt] = useState<number | null>(null);
-  const [search, setSearch] = useState<{ top: number; count: number } | null>(null);
+  const [search, setSearch] = useState<{ top: number; count: number; atEnd: boolean } | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const openSearch = () => {
     if (search) {
@@ -1194,10 +1196,11 @@ function RoomTranscript({
     }
     const el = scroller.current;
     if (!el) return;
-    stick.current = false;
+    const atEnd = scroll.isAtEnd();
+    scroll.release();
     previousFocus.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSearch({ top: el.scrollTop, count: messages.length });
+    setSearch({ top: el.scrollTop, count: messages.length, atEnd });
   };
   const openFromShortcut = useEffectEvent(openSearch);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the inset room owns chat's Find key while its surface is focused
@@ -1221,11 +1224,8 @@ function RoomTranscript({
   const closeSearch = () => {
     const el = scroller.current;
     if (!search || !el) return;
-    el.scrollTop = search.top;
-    stick.current =
-      leftAt === null &&
-      (search.count === messages.length || el.scrollHeight - el.clientHeight - search.top < 48);
-    if (!stick.current && leftAt === null) setLeftAt(search.count);
+    if (search.atEnd && search.count === messages.length) scroll.latest();
+    else void scroll.reveal(() => search.top);
     setSearch(null);
     const previous = previousFocus.current;
     previousFocus.current = null;
@@ -1246,7 +1246,7 @@ function RoomTranscript({
       search ||
       pinsOpen ||
       !read?.unreadCount ||
-      leftAt !== null ||
+      pill !== null ||
       detail.messages.at(-1)?.seq !== lastSeq
     )
       return;
@@ -1254,12 +1254,11 @@ function RoomTranscript({
       const el = scroller.current;
       if (
         !el ||
-        !stick.current ||
         acknowledged.current >= lastSeq ||
         !document.hasFocus() ||
         document.visibilityState !== "visible" ||
         !el.clientHeight ||
-        el.scrollHeight - el.scrollTop - el.clientHeight >= 48
+        !scroll.isAtEnd()
       )
         return;
       acknowledged.current = lastSeq;
@@ -1277,7 +1276,7 @@ function RoomTranscript({
       window.removeEventListener("focus", acknowledge);
       document.removeEventListener("visibilitychange", acknowledge);
     };
-  }, [config, detail, leftAt, search, pinsOpen]);
+  }, [config, detail, pill, scroll, search, pinsOpen]);
   const answering =
     detail.room.archivedAt || detail.room.state === "stopped"
       ? []
@@ -1300,10 +1299,9 @@ function RoomTranscript({
     const log = scroller.current;
     const target = log?.ownerDocument.getElementById(`mbr-${id}`);
     if (!log || !target || !log.contains(target)) return;
-    const still = pinsOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Focus goes with the jump, so Tab and a screen reader continue from the source.
     target.focus({ preventScroll: true });
-    scrollToRoomPost(log, target, still ? "instant" : "smooth");
+    void scroll.reveal(() => scroll.offsetOf(target, 0.5), { animated: !pinsOpen });
     // A keyboard jump wears the focus ring for as long as it stays; only a pointer jump flashes.
     if (!byKeyboard) setFlash(id);
     return target;
@@ -1332,67 +1330,51 @@ function RoomTranscript({
     );
   };
   const last = messages.at(-1)?.id ?? "";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the newest message in view while the reader is at the bottom
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the scroller to the view that owns its position
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new message or typing row is what grows the log
-  }, [last, answering.length]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a message sent from this window comes into view wherever the reader was, as in a chat; one sent from another window waits behind Scroll to end
+    const inset = el?.querySelector<HTMLElement>("[data-chat-scroll-inset]");
+    const room = el?.querySelector<HTMLElement>("[data-chat-scroll-room]");
+    if (el && inset && room) return scroll.attach({ scroller: el, inset, room });
+  }, [scroll]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a message sent from this window lifts to the top; one sent from another window doesn't
   useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el || sent === null) return;
-    stick.current = true;
-    el.scrollTop = el.scrollHeight;
-  }, [sent]);
+    if (sent !== null) scroll.send(sent);
+  }, [scroll, sent]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the scroller for this commit's posts before paint
+  useLayoutEffect(() => {
+    scroll.update({
+      key: `room:${environmentId}:${detail.room.id}`,
+      rows: [
+        ...messages.map(({ id, speaker }) => ({
+          id,
+          kind: speaker === "user" ? ("user" as const) : ("prose" as const),
+          messageId: speaker === "user" ? id : undefined,
+        })),
+        ...answering.map(({ id }) => ({ id, kind: "status" as const })),
+      ],
+      working: answering.length > 0,
+      needsInput: needsYou,
+      enabled: scrollToNewMessages,
+      syncing: false,
+    });
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Position a long unread section at its first reply before the reader reaches the end.
   useLayoutEffect(() => {
     if (firstUnread == null) return;
-    const el = scroller.current;
-    const marker = el?.querySelector("[data-matter-unread]");
-    if (!el || !marker || marker.getBoundingClientRect().top >= el.getBoundingClientRect().top)
-      return;
-    stick.current = false;
-    el.scrollTop += marker.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
-  }, [firstUnread]);
-  const measured = useRef({ log: 0, viewport: 0 });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a resize observer: a narrower window or a taller composer moves the end of the log, and a reader who was there stays there
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    return observeResize(el.firstElementChild ? [el, el.firstElementChild] : el, () => {
-      if (logResized(measured, el) && stick.current) el.scrollTop = el.scrollHeight;
+    const marker = scroller.current?.querySelector("[data-matter-unread]");
+    const top = marker ? scroll.offsetOf(marker, 0) : null;
+    if (!marker || top === null || top >= scroll.readState().top) return;
+    void scroll.reveal(() => {
+      const at = scroll.offsetOf(marker, 0);
+      return at === null ? null : at - 12;
     });
-  }, []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the composer chat's Page Up/Down pager for this log
-  useEffect(() => {
-    const controller = createPageScrollController({
-      getContainer: () => scroller.current,
-      getScrollPaddingBottomPx: () => 0,
-    });
-    pagerRef.current = controller;
-    return () => {
-      controller.dispose();
-      if (pagerRef.current === controller) pagerRef.current = null;
-    };
-  }, [pagerRef]);
-  const scrollToEnd = () => {
-    const el = scroller.current;
-    if (!el) return;
-    // A pointer never focuses the button; from the keyboard, focus goes on to the newest message
-    // instead of being lost when the button leaves.
-    if (document.activeElement?.matches("[data-scroll-to-end]")) {
-      document.getElementById(`mbr-${last}`)?.focus({ preventScroll: true });
-    }
-    stick.current = true;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ top: el.scrollHeight, behavior: still ? "instant" : "smooth" });
-  };
-  const arrived = leftAt === null ? 0 : messages.length - leftAt;
+  }, [firstUnread, scroll]);
+  useImperativeHandle(pagerRef, () => pageKeys);
   return (
     <div
       className="mbr-transcript"
-      data-away={leftAt === null || search ? undefined : ""}
+      data-away={pill === null || search ? undefined : ""}
       onKeyDown={(event) => {
         if (
           search &&
@@ -1411,29 +1393,14 @@ function RoomTranscript({
         <MatterBotRoomSearch
           input={searchInput}
           scroller={scroller}
+          scroll={scroll}
           messages={messages}
           bots={[...allBots, ...retired]}
           partial={detail.messages.length < detail.room.lastSeq}
           onClose={closeSearch}
         />
       ) : null}
-      <div
-        ref={scroller}
-        className="mbr-scroll"
-        onScroll={(event) => {
-          if (search) return;
-          const el = event.currentTarget;
-          // A reflow can scroll the log by itself; that is not the reader leaving the end.
-          if (logResized(measured, el) && stick.current) {
-            el.scrollTop = el.scrollHeight;
-            setLeftAt(null);
-            return;
-          }
-          const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-          stick.current = atEnd;
-          setLeftAt((was) => (atEnd ? null : (was ?? messages.length)));
-        }}
-      >
+      <div ref={scroller} className="mbr-scroll">
         <ol
           className="mbr-log"
           aria-label={gt`Room transcript`}
@@ -1566,6 +1533,7 @@ function RoomTranscript({
                 key={message.id}
                 className="mbr-msg group/post"
                 data-user=""
+                data-timeline-row-id={message.id}
                 data-grouped={grouped || undefined}
                 id={`mbr-${message.id}`}
                 tabIndex={-1}
@@ -1646,25 +1614,11 @@ function RoomTranscript({
             ) : null;
           })}
         </ol>
+        <div aria-hidden className="shrink-0" data-chat-scroll-inset="" />
+        <div aria-hidden className="shrink-0" data-chat-scroll-room="" />
       </div>
       {/* Chat's own button: a quote jump or reading back leaves newer replies below the fold. */}
-      {leftAt === null || search ? null : (
-        <ScrollToEndButton
-          bottom={4}
-          summary={
-            arrived > 0
-              ? gt`${plural(
-                  { count: arrived },
-                  {
-                    one: gtPart`${{ count: arrived }} new message`,
-                    other: gtPart`${{ count: arrived }} new messages`,
-                  },
-                )}`
-              : null
-          }
-          onScrollToEnd={scrollToEnd}
-        />
-      )}
+      <ChatScrollPill bottom={4} pill={search ? null : pill} onClick={scroll.latest} />
     </div>
   );
 }
@@ -1754,7 +1708,11 @@ function RoomDelivery(props: DeliveryProps & { quote: ReactNode; onDecision: Dec
     waitingPresence.exited("waiting");
   }
   return (
-    <li className="mbr-msg" data-typing={typing ? "" : undefined}>
+    <li
+      className="mbr-msg"
+      data-typing={typing ? "" : undefined}
+      data-timeline-row-id={delivery.id}
+    >
       <span className="mbr-av">
         <MatterBotAvatar
           avatar={bot.avatar}
@@ -1898,6 +1856,7 @@ function BotMessage({
   return (
     <li
       className="mbr-msg group/post"
+      data-timeline-row-id={message.id}
       data-grouped={grouped || undefined}
       id={`mbr-${message.id}`}
       tabIndex={-1}
@@ -1951,13 +1910,6 @@ function BotMessage({
       </div>
     </li>
   );
-}
-
-/** Whether the log's or its viewport's height changed since the last look, which it records. */
-function logResized(measured: { current: { log: number; viewport: number } }, el: HTMLElement) {
-  const was = measured.current;
-  measured.current = { log: el.scrollHeight, viewport: el.clientHeight };
-  return was.log !== el.scrollHeight || was.viewport !== el.clientHeight;
 }
 
 function uniqueBots(deliveries: readonly MatterBotRoomDelivery[]) {
@@ -2239,7 +2191,7 @@ function RoomComposer({
     void submit(draft, recipients, paused ? heldIds : []);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "PageUp" || event.key === "PageDown") {
+    if (isTimelineScrollKey(event.key)) {
       // As in chat: a field with nothing left to scroll that way pages the transcript instead.
       const field = event.currentTarget;
       const key = getTimelinePageScrollKey({
@@ -2256,13 +2208,12 @@ function RoomComposer({
         scrollTop: field.scrollTop,
         shiftKey: event.shiftKey,
       });
-      if (key !== "PageUp" && key !== "PageDown") return pagerRef.current?.releaseActiveKey();
-      event.preventDefault();
-      pagerRef.current?.handleKeyDown(key);
+      if (key === null) return pagerRef.current?.onRelease();
+      if (pagerRef.current?.onKeyDown(key, event.repeat)) event.preventDefault();
       return;
     }
     if (["Control", "Meta", "Alt", "Shift"].includes(event.key)) {
-      pagerRef.current?.releaseActiveKey();
+      pagerRef.current?.onRelease();
     }
     // A key that confirms an input method's word is not Enter or Tab for the room.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -2695,10 +2646,10 @@ function RoomComposer({
             // Suggestions belong to the field: they close when focus leaves it.
             onBlur={() => {
               setDismissed({ text, caret });
-              pagerRef.current?.releaseActiveKey();
+              pagerRef.current?.onRelease();
             }}
             onKeyDown={onKeyDown}
-            onKeyUp={(event) => pagerRef.current?.handleKeyUp(event.key)}
+            onKeyUp={(event) => pagerRef.current?.onKeyUp(event.key)}
           />
           {acceptsContext ? (
             <>
