@@ -1,3 +1,4 @@
+import { isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
@@ -163,7 +164,8 @@ import {
   renderCodexInlineDirectivesAsMarkdown,
   splitCodexArtifactTemplateMarkdown,
 } from "@t3tools/shared/codexMarkdownDirectives";
-import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@t3tools/shared/chatList";
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
+import { useFeedScroll, type FeedScrollCommand } from "./useFeedScroll";
 import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -434,10 +436,6 @@ import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { openSettings } from "../settings/settings-navigation";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
 import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
-import {
-  THREAD_FEED_MAINTAIN_SCROLL_AT_END,
-  THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
-} from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
@@ -460,6 +458,7 @@ const TURN_FOLD_HEIGHT = 42;
 // Rows re-measure within a few frames of a width change.
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
+const NO_QUEUE = Atom.make(null);
 const VIEWED_IMAGE_GAP = 8;
 const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
 const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
@@ -518,8 +517,7 @@ export interface ThreadFeedProps {
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
-  readonly freeze: SharedValue<boolean>;
-  readonly anchorMessageId: MessageId | null;
+  readonly scrollCommand: RefObject<FeedScrollCommand | null>;
   /** A message to scroll to once it is in the feed; see `onJumpedToMessage`. */
   readonly jumpToMessageId?: MessageId | null;
   readonly onJumpedToMessage?: () => void;
@@ -527,7 +525,6 @@ export interface ThreadFeedProps {
   readonly openAtLastUserMessage?: boolean;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
-  readonly sendingWithKeyboard?: boolean;
   readonly fitShortFeedToViewport?: boolean;
   readonly contentBottomInset?: number;
   readonly historyControls?: ThreadFeedHistoryControls;
@@ -536,7 +533,7 @@ export interface ThreadFeedProps {
   readonly layoutVariant?: LayoutVariant;
   readonly usesAutomaticContentInsets?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
-  readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
+  readonly onPill: (pill: ChatScrollState["pill"]) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
@@ -3682,7 +3679,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     },
     [readsHere],
   );
-  const { listRef, onIsAtEndChange, onHeaderMaterialVisibilityChange } = props;
+  const { listRef, onHeaderMaterialVisibilityChange } = props;
   const workflowOpening = useWorkflowOpening(props.detailRef);
   const guestShare = useThreadGuestShare(props.detailRef);
   const deviceType = useDeviceType();
@@ -4523,9 +4520,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ) {
       setLandedListKey(feedThreadKey);
     }
-    // Offset 0 before the first positioning, and the gaps while rows measure in, are not the
-    // user leaving the end; only a scroll away stops end following.
-    onIsAtEndChange?.(settling || state.isAtEnd || state.isFollowingEnd);
   };
   const handleMetricsChange = () => reportMetrics(loadedListKey === feedThreadKey);
   const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
@@ -4653,7 +4647,36 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       }),
     [groupedRows, props.preparingWorktree, props.awaitingUser],
   );
-  const groupedFeed = matterAiStatus.rows;
+  const queue = useAtomValue(
+    props.detailRef ? environmentThreadDetails.queueWorkflowAtom(props.detailRef) : NO_QUEUE,
+  );
+  const busy = props.activeWorkStartedAt !== null || !!props.runlessWorkActive;
+  const queued = useMemo(() => {
+    const ids = new Set<string>(queue?.queuedRuns.map((run) => run.messageId));
+    for (const message of props.queuedMessages)
+      if (isQueuedChatSend(busy, message.dispatchMode)) ids.add(message.messageId);
+    return ids;
+  }, [queue, props.queuedMessages, busy]);
+  const groupedFeed = useMemo(
+    () =>
+      queued.size
+        ? matterAiStatus.rows.filter((row) => row.type !== "message" || !queued.has(row.message.id))
+        : matterAiStatus.rows,
+    [matterAiStatus.rows, queued],
+  );
+  const scroll = useFeedScroll(props, {
+    rows: groupedFeed,
+    key: feedThreadKey,
+    header: headerSizeRef,
+    top: anchorTopInset,
+    native: usesNativeAutomaticInsets,
+    ready: loadedListKey === feedThreadKey,
+    reduced: reduceMotion,
+    focused,
+    queued: [...queued],
+  });
+
+  const retainedKeys = [retainedMediaRowId, scroll.user].filter((id): id is string => !!id);
   const gapSeamsByRow = useMemo(
     () =>
       historyGapSeamsByRow(
@@ -4703,6 +4726,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const list = listRef.current;
     if (!list) return;
     let cancelled = false;
+    scroll.update("input");
     const positioning =
       index === -1
         ? undefined
@@ -4712,14 +4736,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   index,
                   viewPosition: 0,
                   // A native content inset already clears the bars.
-                  viewOffset:
-                    (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET,
+                  viewOffset: usesNativeAutomaticInsets ? 0 : anchorTopInset,
                   animated: false,
                 }
               : { index, viewPosition: 0.2, animated: false },
           );
     void Promise.resolve(positioning).then(() => {
       if (cancelled || listRef.current !== list) return;
+      scroll.update("input");
       if (jumpsToOpenAnchor) {
         setOpenAnchorMessageId(null);
         setLandedListKey(feedThreadKey);
@@ -4737,6 +4761,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   }, [jumpToMessageId, jumpIndex]);
 
   const viewportRef = useRef<ViewInstance>(null);
+  const moveReader = scroll.update;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this feed so read aloud can scroll the word it reads into view
   useEffect(
     () =>
@@ -4748,14 +4773,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         offset: () => listRef.current?.getState().scroll ?? 0,
         scrollBy: (delta) => {
           const list = listRef.current;
-          if (list)
-            void list.scrollToOffset({
-              offset: Math.max(0, list.getState().scroll + delta),
-              animated: true,
-            });
+          if (list) moveReader("jump", Math.max(0, list.getState().scroll + delta));
         },
       }),
-    [listRef],
+    [listRef, moveReader],
   );
 
   const handleViewportLayout = (event: LayoutChangeEvent) => {
@@ -4766,18 +4787,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     setViewportHeight((current) => (Math.abs(current - nextHeight) > 1 ? nextHeight : current));
   };
 
-  const anchoredEndSpace = resolveChatListAnchoredEndSpace(
-    presentedFeed,
-    props.anchorMessageId,
-    (entry) => (entry.type === "message" ? entry.id : null),
-    { anchorOffset: anchorTopInset + CHAT_LIST_ANCHOR_OFFSET },
-  );
   const contentTopInsetOffset = usesNativeAutomaticInsets ? anchorTopInset : 0;
   const historyAutoLoadSuppressed =
-    settling ||
-    loadedListKey !== feedThreadKey ||
-    jumpToMessageId !== null ||
-    anchoredEndSpace !== undefined;
+    settling || loadedListKey !== feedThreadKey || jumpToMessageId !== null;
   const dispatchHistoryAutoLoad = (
     type: "scroll" | "intent-up" | "sync" | "layout-settled",
     nativeEvent?: NativeScrollEvent,
@@ -4861,6 +4873,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       nativeEvent.contentOffset.y + (usesNativeAutomaticInsets ? barInset : 0) > 6,
     );
     handleMetricsChange();
+    if (scroll.dragging.current) scroll.update("scroll", nativeEvent.contentOffset.y);
     readAloudFeedScrolled();
     const dragOrigin = keyboardDismissDragOriginRef.current;
     if (
@@ -4879,6 +4892,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
   };
   const handleTotalSizeChange = () => {
+    scroll.schedule();
     handleMetricsChange();
     scheduleHistoryAutoLoadSettle();
   };
@@ -4894,10 +4908,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     if (!state) return;
     handleMetricsChange();
     const stops = [
-      state.listen("isAtEnd", handleMetricsChange),
-      state.listen("isFollowingEnd", handleMetricsChange),
       state.listen("totalSize", handleTotalSizeChange),
-      state.listen("footerSize", handleMetricsChange),
+      state.listen("footerSize", handleTotalSizeChange),
       state.listen("headerSize", handleHeaderSizeChange),
     ];
     return () => {
@@ -5044,12 +5056,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     });
   };
 
-  const captureDisclosurePosition = (anchorKey: string, pauseLiveFollow = false) => {
+  const captureDisclosurePosition = (anchorKey: string) => {
     const list = listRef.current;
-    const working = props.activeWorkStartedAt !== null || props.runlessWorkActive === true;
-    if (list && (pauseLiveFollow || !(working && list.getState().isFollowingEnd))) {
+    if (list) {
       list.cancelScroll();
-      list.anchorVisibleContent({ key: anchorKey });
+      scroll.update("input");
     }
     if (list && !reduceMotion) {
       const state = list.getState();
@@ -5093,6 +5104,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     if (disclosureMotionRef.current && !disclosureMotionRef.current.playing) {
       settleDisclosureAfterLayout();
     }
+    scroll.schedule();
     const reflowAnchor = reflowAnchorRef.current;
     if (reflowAnchor?.key !== info.itemKey) return;
     // Positions update after this callback; correct once the batch has settled.
@@ -5112,13 +5124,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         cancelAnimationFrame(reflowSettleFrameRef.current);
         reflowSettleFrameRef.current = null;
       }
-      void Promise.resolve(
-        list.scrollToOffset({
-          offset:
-            position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
-          animated: false,
-        }),
-      ).finally(() => {
+      scroll.update(
+        "reflow",
+        position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
+      );
+      scroll.schedule();
+      void Promise.resolve().then(() => {
         if (!reflowScrollPendingRef.current) return;
         reflowSettleFrameRef.current = requestAnimationFrame(() => {
           reflowSettleFrameRef.current = null;
@@ -5163,7 +5174,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   const onToggleWorkGroup = (groupId: string, anchorKey: string) => {
-    preserveDisclosurePosition(anchorKey, true);
+    preserveDisclosurePosition(anchorKey);
     setInteractionState((current) => ({
       ...current,
       expandedWorkGroups: {
@@ -5193,7 +5204,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   const onToggleToolRow = (rowId: string, anchorKey: string, groupId?: string) => {
-    preserveDisclosurePosition(anchorKey, true);
+    preserveDisclosurePosition(anchorKey);
     toggleWorkRow(rowId, groupId);
   };
 
@@ -5323,7 +5334,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       list?.clearCaches({ mode: "sizes" });
     }
     if (list && reflowAnchor) {
-      list.anchorVisibleContent({ key: reflowAnchor.key });
       const state = list.getState();
       const position = state.positionByKey(reflowAnchor.key);
       if (position !== undefined) {
@@ -5497,18 +5507,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               contentInsetAdjustmentBehavior="never"
               automaticallyAdjustsScrollIndicatorInsets={usesNativeAutomaticInsets}
               scrollIndicatorInsets={{ top: anchorTopInset, bottom: 0 }}
-              {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
               contentInsetEndAdjustment={props.contentInsetEndAdjustment}
               keyboardOffset={props.keyboardOffset}
               {...(usesNativeAutomaticInsets ? { contentInset: { top: anchorTopInset } } : {})}
-              freeze={props.freeze}
-              // A send with the keyboard open scrolls to the end once the keyboard has closed; following
-              // the new row while it closes jumps the feed against the keyboard.
-              maintainScrollAtEnd={
-                jumpReady || props.sendingWithKeyboard ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END
-              }
-              maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
-              maintainVisibleContentPosition
+              maintainScrollAtEnd={false}
+              maintainVisibleContentPosition={false}
               data={groupedFeed}
               extraData={listExtraData}
               renderItem={renderItem}
@@ -5529,21 +5532,19 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               }}
               getFixedItemSize={getFixedItemSize}
               drawDistance={500}
-              {...(retainedMediaRowId ? { alwaysRender: { keys: [retainedMediaRowId] } } : {})}
+              {...(retainedKeys.length ? { alwaysRender: { keys: retainedKeys } } : {})}
               keyboardShouldPersistTaps="always"
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
               // Android scrolls a tapped selectable message into view when it takes focus, which reads
               // as a user scroll and drops end following before the keyboard closes.
               scrollsChildToFocus={false}
-              keyboardLiftBehavior={props.sendingWithKeyboard ? "persistent" : "whenAtEnd"}
+              keyboardLiftBehavior="never"
               // Seed the initial viewport before native onLayout.
               {...(viewportHeight > 0 && viewportWidth > 0
                 ? { estimatedListSize: { height: viewportHeight, width: viewportWidth } }
                 : {})}
               scrollToOverflowEnabled
               estimatedItemSize={240}
-              alignItemsAtEnd
-              initialScrollAtEnd
               onReady={() => {
                 setLoadedListKey(feedThreadKey);
                 reportMetrics(true);
@@ -5558,8 +5559,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               }}
               onItemSizeChanged={handleItemSizeChanged}
               onScroll={handleScroll}
+              onScrollToTop={() => scroll.update("input", -contentTopInsetOffset)}
               onScrollBeginDrag={(event) => {
                 isDraggingRef.current = true;
+                scroll.beginDrag();
+                scroll.update("input", event.nativeEvent.contentOffset.y);
                 keyboardDismissDragOriginRef.current =
                   Platform.OS === "ios" && KeyboardController.isVisible()
                     ? event.nativeEvent.contentOffset.y
@@ -5572,7 +5576,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   reflowSettleFrameRef.current = null;
                 }
               }}
+              onMomentumScrollBegin={() => {
+                scroll.beginMomentum();
+              }}
+              onMomentumScrollEnd={() => {
+                scroll.setDragging(false);
+              }}
               onScrollEndDrag={() => {
+                scroll.setDragging(false);
                 isDraggingRef.current = false;
                 keyboardDismissDragOriginRef.current = null;
               }}
@@ -5597,27 +5608,28 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 </>
               }
               ListFooterComponent={
-                props.pendingHandoff ||
-                props.statusLines?.length ||
-                gapSeamsByRow.has(null) ||
-                props.footer ? (
-                  <>
-                    {gapControls(null)}
-                    {props.pendingHandoff ? (
-                      <ThreadHandoffDivider
-                        environmentId={props.environmentId}
-                        endpoints={props.pendingHandoff}
-                        iconColor={iconSubtleColor}
-                        surfaceColor={screenColor}
-                        label={gt`Context handoff pending`}
-                      />
-                    ) : null}
-                    {props.statusLines?.map((line) => (
-                      <ThreadStatusLine key={line.key} line={line} iconColor={iconSubtleColor} />
-                    ))}
-                    {props.footer}
-                  </>
-                ) : null
+                <>
+                  {gapControls(null)}
+                  {props.pendingHandoff ? (
+                    <ThreadHandoffDivider
+                      environmentId={props.environmentId}
+                      endpoints={props.pendingHandoff}
+                      iconColor={iconSubtleColor}
+                      surfaceColor={screenColor}
+                      label={gt`Context handoff pending`}
+                    />
+                  ) : null}
+                  {props.statusLines?.map((line) => (
+                    <ThreadStatusLine key={line.key} line={line} iconColor={iconSubtleColor} />
+                  ))}
+                  {props.footer}
+                  <View
+                    style={{ height: scroll.room }}
+                    onLayout={(event) => {
+                      scroll.setApplied(event.nativeEvent.layout.height);
+                    }}
+                  />
+                </>
               }
               contentContainerStyle={{
                 ...(props.fitShortFeedToViewport ? { minHeight: "100%" } : {}),

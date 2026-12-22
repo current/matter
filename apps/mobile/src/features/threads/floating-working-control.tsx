@@ -1,3 +1,5 @@
+import { useJumpLabel } from "../matter/app/chat/useJumpLabel";
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { formatWorkingDurationLabel } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -67,6 +69,7 @@ export function FloatingWorkingControl(props: {
   readonly extensionStatus?: { readonly label: string; readonly onPress: () => void } | null;
   readonly devicePreview: { readonly count: number; readonly onPress: () => void } | null;
   readonly browserPreview: { readonly count: number; readonly onPress: () => void } | null;
+  readonly pill: ChatScrollState["pill"];
   readonly showScrollToEnd: boolean;
   readonly onScrollToEnd: () => void;
   readonly agents: SubagentPillSegment | null;
@@ -76,6 +79,7 @@ export function FloatingWorkingControl(props: {
   readonly lift?: SharedValue<number>;
 }) {
   const gt = useGT();
+  const jumpLabel = useJumpLabel(props.pill);
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const [overlayWidth, setOverlayWidth] = useState(windowWidth);
@@ -353,7 +357,11 @@ export function FloatingWorkingControl(props: {
             style={arrowTransformStyle}
           >
             <Animated.View style={arrowContentStyle}>
-              <ScrollToEndButton disabled={!props.showScrollToEnd} onPress={props.onScrollToEnd} />
+              <ScrollToEndButton
+                pill={props.pill}
+                disabled={!props.showScrollToEnd}
+                onPress={props.onScrollToEnd}
+              />
             </Animated.View>
           </AnimatedGlassView>
         </UniwindGlassContainer>
@@ -374,7 +382,7 @@ export function FloatingWorkingControl(props: {
             style={[arrowTransformStyle, arrowContentStyle]}
           >
             <ControlPill
-              accessibilityLabel={gt`Scroll to end`}
+              accessibilityLabel={jumpLabel}
               className="h-11 w-11 android:h-11 android:w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
               disabled={!props.showScrollToEnd}
               icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
@@ -389,11 +397,11 @@ export function FloatingWorkingControl(props: {
           isInteractive
           className="h-11 w-11 items-center justify-center rounded-full"
         >
-          <ScrollToEndButton onPress={props.onScrollToEnd} />
+          <ScrollToEndButton pill={props.pill} onPress={props.onScrollToEnd} />
         </ThemedGlassView>
       ) : (
         <ControlPill
-          accessibilityLabel={gt`Scroll to end`}
+          accessibilityLabel={jumpLabel}
           className="h-11 w-11 android:h-11 android:w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
           icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
           onPress={props.onScrollToEnd}
@@ -626,11 +634,15 @@ function StatusLabelRow(props: {
   );
 }
 
-function ScrollToEndButton(props: { readonly disabled?: boolean; readonly onPress: () => void }) {
-  const gt = useGT();
+function ScrollToEndButton(props: {
+  readonly pill: ChatScrollState["pill"];
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+}) {
+  const jumpLabel = useJumpLabel(props.pill);
   return (
     <ControlPill
-      accessibilityLabel={gt`Scroll to end`}
+      accessibilityLabel={jumpLabel}
       className="h-11 w-11 bg-transparent"
       disabled={props.disabled}
       icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}

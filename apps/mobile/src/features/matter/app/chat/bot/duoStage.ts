@@ -34,8 +34,6 @@ export const DUO_STAGE = {
   fontSize: 17,
   lineHeight: 24,
   bubbleRadius: 20,
-  /** Scrolled this far from the end, the chat offers its jump button. */
-  jumpAfter: 100,
   /** The corner on the side a bubble shares with the next of its run. */
   joinedRadius: 8,
   timeGapAbove: 22,

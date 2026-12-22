@@ -1,3 +1,4 @@
+import { rememberSendingPane, scrollArrival, transcriptScrollRows } from "./chatScrollRows";
 import {
   MessageId,
   RunId,
@@ -968,5 +969,71 @@ it("suppresses steer receipts and stray pre-steer work rows in direct 1:1 bot ch
   expect(finishedRows[2]).toMatchObject({
     kind: "assistant",
     groups: [{ key: "work:c-1" }, { key: "work:c-2" }],
+  });
+});
+
+describe("native scroll events", () => {
+  const rows = (items: OrchestrationV2TurnItem[], queued: string[] = []) =>
+    transcriptScrollRows(buildChatRows(entries(items), [], running), queued, false);
+  it("lifts a local echo once, distinguishes a failure and ignores delivery and older history", () => {
+    const item = user("local", 1);
+    const start = rows([]);
+    const sent = transcriptScrollRows(
+      buildChatRows(
+        [],
+        [
+          {
+            messageId: item.messageId,
+            text: item.text,
+            context: undefined,
+            attachmentCount: 0,
+            createdAtMs: 0,
+            acknowledged: false,
+            queued: false,
+          },
+        ],
+        running,
+      ),
+      [],
+      false,
+    );
+    const delivered = rows([item]);
+    expect(scrollArrival(null, sent, false)).toBe("open");
+    expect(scrollArrival(start, sent, false)).toBe("send");
+    expect(scrollArrival(sent, start, false)).toBe("failed");
+    expect(scrollArrival(sent, delivered, false)).toBe("layout");
+    expect(scrollArrival(delivered, rows([user("old", 0), item]), false)).toBe("layout");
+    expect(scrollArrival(start, delivered, false)).toBe("remote");
+  });
+  it("lifts a shared outbox row only in its sending pane", () => {
+    const before = rows([]);
+    const after = rows([user("split", 1)]);
+    rememberSendingPane("m-split", "page:thread");
+    expect(scrollArrival(before, { ...after, local: true }, false, "pushed:thread")).toBe("layout");
+    expect(scrollArrival(before, after, false, "page:thread")).toBe("send");
+    expect(scrollArrival(after, after, false, "page:thread")).toBe("layout");
+  });
+  it("chooses the first queued prompt in a combined run and ignores queue reordering", () => {
+    const start = rows([]);
+    const queued = rows([], ["msg:m-a", "msg:m-b"]);
+    const next = rows([
+      { ...user("a", 1), inputIntent: "queued_turn" },
+      { ...user("b", 2), inputIntent: "queued_turn" },
+    ]);
+    expect(scrollArrival(start, queued, false)).toBe("queue");
+    expect(scrollArrival(queued, rows([], ["msg:m-b", "msg:m-a"]), false)).toBe("layout");
+    expect(next.user).toBe("msg:m-a");
+    expect(scrollArrival(queued, next, false)).toBe("dequeue");
+  });
+  it("routes labelled work, possible answers and final prose and restores unread growth", () => {
+    const prompt = user("local", 1);
+    const message = assistant("reply", 2, true);
+    const prose = rows([prompt, message]);
+    expect(prose.kind).toBe("prose");
+    expect(rows([prompt, { ...message, phase: "commentary" }]).kind).toBe("work");
+    expect(rows([prompt, { ...message, phase: "final_answer" }]).kind).toBe("answer");
+    expect(
+      scrollArrival(prose, rows([prompt, { ...message, text: message.text + "!" }]), true),
+    ).toBe("unread");
   });
 });

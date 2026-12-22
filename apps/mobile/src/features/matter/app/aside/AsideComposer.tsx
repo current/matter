@@ -38,7 +38,6 @@ export function AsideComposer(props: {
   readonly sessionId: string;
   readonly activity: AsideActivity;
   readonly sendBlocked: boolean;
-  readonly onSent: () => void;
 }) {
   const gt = useGT();
   const metrics = useComposerMetrics();
@@ -68,7 +67,6 @@ export function AsideComposer(props: {
         prompt,
         asideSendMode(props.activity, interrupt),
       );
-      props.onSent();
     } catch (cause) {
       errorHaptic();
       // The message goes back in the field unless something new was typed meanwhile.

@@ -19,6 +19,7 @@ import { useThreadComposerSource } from "./useThreadComposerSource";
 export type { ComposerThreadRef } from "./composerSource";
 
 export interface MatterChatComposerProps {
+  readonly paneKey?: string;
   /** The thread's machine; on Home, the machine to start on (the project picker may change it). */
   readonly environmentId: EnvironmentId | null;
   /** Absent on Home: the first send creates the thread. */
@@ -30,7 +31,7 @@ export interface MatterChatComposerProps {
   /** The card fills its parent's height, a pad the field sits at the top of (the tabletop deck). */
   readonly grow?: boolean;
   /** The message is on its way: the thread it went to, which on Home is the new one. */
-  readonly onSent: (thread: ComposerThreadRef) => void;
+  readonly onSent?: (thread: ComposerThreadRef) => void;
 }
 
 /** The new interface's composer, for a thread's chat or, without a thread, Home's new chat. */
@@ -58,6 +59,7 @@ function ThreadComposerHost(
   },
 ) {
   const loaded = useThreadComposerSource({
+    paneKey: props.paneKey,
     environmentId: props.environmentId,
     threadId: props.threadId,
     readOnly: props.readOnly,
@@ -95,7 +97,7 @@ function ThreadComposerBody(
     thread,
     hidden: props.hidden,
     editorRef,
-    onSent: props.onSent,
+    onSent: props.onSent ?? (() => undefined),
   });
   const prediction = useMatterComposerPrediction({
     props: {
@@ -156,7 +158,7 @@ function DraftComposerHost(props: MatterChatComposerProps) {
     thread: null,
     hidden: props.hidden,
     editorRef,
-    onSent: props.onSent,
+    onSent: props.onSent ?? (() => undefined),
   });
   return (
     <PlainGlassContext value={false}>

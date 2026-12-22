@@ -37,7 +37,6 @@ import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics
 import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { useBarInset } from "../../../../components/ui/useBarInset";
-import { PIN_RISING, type SendPinState } from "./chatSendToTop";
 import { RAIL_BLEED } from "../navigation/PageSlideLayout";
 import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
 import { useHomeNavigation } from "../navigation/homeNavigation";
@@ -71,13 +70,12 @@ export function useSideStatusBar() {
 export const BotTitleHeightContext = createContext<number | null>(null);
 
 export function RailChatTitle(props: {
-  sendPin: SendPinState;
   onHeight: (height: number) => void;
   thread: ScopedThreadRef;
   dragging: SharedValue<boolean>;
   momentum: SharedValue<boolean>;
 }) {
-  const { thread, dragging, momentum, sendPin } = props;
+  const { thread, dragging, momentum } = props;
   const shell = useQuietThreadShell(thread);
   const project = useProject(
     shell?.projectId == null
@@ -103,7 +101,7 @@ export function RailChatTitle(props: {
       pinned: end?.pinned.get() ?? true,
       dragging: dragging.get(),
       momentum: momentum.get(),
-      rising: sendPin.phase.get() === PIN_RISING,
+      rising: end?.lifting.get() ?? false,
     }),
     (next, previous) => {
       if (reader || next.rising) hidden.set(false);

@@ -32,7 +32,6 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
-  type AnimatedRef,
   type AnimationObject,
   type EntryExitAnimationFunction,
   type SharedValue,
@@ -40,7 +39,7 @@ import Animated, {
 
 import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
-import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
+import { withSteadyClock } from "../ui/steadyClock";
 import { useChatGround } from "./chatColors";
 import { swapFadeFrame, type SwapFadeState } from "./chatSwapFade";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
@@ -96,35 +95,6 @@ export function afterCommitMount(start: () => void) {
   }, 0);
 }
 
-/**
- * The room below the rows, taking `share` of every step of a spring heading to `to`: it moves by
- * the spring's own steps in the same frame, so however their springs overlap, the rows above stay
- * exactly still.
- */
-function roomFollower(end: ChatEndState, share: number, to: number): SteadyFollower {
-  "worklet";
-  return {
-    step: (delta) => {
-      end.room.value -= share * delta;
-    },
-    // Cut short, the rest of its change never reaches the room.
-    cut: (current) => {
-      end.roomGoal.value -= share * (current - to);
-    },
-  };
-}
-
-/** Scrolls a chat's list; its transcript sets it. */
-export interface ListScroll {
-  readonly list: AnimatedRef<Animated.ScrollView>;
-  /** How far the list reaches over the page: its anchor is the first row with any part in there. */
-  readonly over: number;
-}
-
-/**
- * Where the reader is, kept on the UI thread by the transcript's scroll handler. A shell reads it
- * the moment it starts to shrink, in the same worklet that starts the spring.
- */
 export interface ChatEndState {
   /** The reader follows the end: rows above it move, the end holds still. */
   readonly pinned: SharedValue<boolean>;
@@ -133,19 +103,14 @@ export interface ChatEndState {
   /** How far the reader has scrolled up from the end. */
   readonly fromEnd: SharedValue<number>;
   readonly insetBottom: SharedValue<number>;
+  /** Temporary clearance while collapsing rows would otherwise clamp the native offset. */
+  readonly shrinking: SharedValue<number>;
   readonly layoutVersion: SharedValue<number>;
-  /** Bumped to drop every hold at once (a drag begins, a jump to the end). */
-  readonly epoch: SharedValue<number>;
-  /** Room below the end the running holds have claimed, so two never claim the same room. */
-  readonly holding: SharedValue<number>;
+  readonly latest: SharedValue<number>;
+  readonly release: SharedValue<number>;
+  readonly lifting: SharedValue<boolean>;
   /** False while a chat opens: its rows lay out free, following their content as it settles. */
   readonly settled: SharedValue<boolean>;
-  /** Room below the rows that rows shut while the turn ran (`ChatRoom`); moved by linked springs. */
-  readonly room: SharedValue<number>;
-  /** What `room` comes to once the springs moving it land. */
-  readonly roomGoal: SharedValue<number>;
-  /** The room's release, springing from the room it shuts to nothing; its hold keeps the end still. */
-  readonly release: ChatShellMotion;
   /** Until when (`Date.now()`) the newest leaving row's content still shows. */
   readonly leavingUntil: SharedValue<number>;
   /** Bumped before a new width: every open shell lays out free until the chat settles again. */
@@ -155,7 +120,6 @@ export interface ChatEndState {
    * offset on top of the anchor's move, so the end would land below the screen.
    */
   readonly relayoutTail: SharedValue<number>;
-  readonly scroll: SharedValue<ListScroll | null>;
   /** The rows as the flat Duo's sidebar slides. */
   readonly slide: ChatSlideState;
   /** How many shells are springing open toward more content: a reply still revealing. */
@@ -169,17 +133,15 @@ export function makeChatEndState(): ChatEndState {
     scrollY: makeMutable(0),
     fromEnd: makeMutable(0),
     insetBottom: makeMutable(0),
+    shrinking: makeMutable(0),
     layoutVersion: makeMutable(0),
-    epoch: makeMutable(0),
-    holding: makeMutable(0),
+    latest: makeMutable(0),
+    release: makeMutable(0),
+    lifting: makeMutable(false),
     settled: makeMutable(false),
-    room: makeMutable(0),
-    roomGoal: makeMutable(0),
-    release: makeShellMotion(0),
     leavingUntil: makeMutable(0),
     relayout: makeMutable(0),
     relayoutTail: makeMutable(0),
-    scroll: makeMutable<ListScroll | null>(null),
     slide: makeChatSlideState(),
     revealing: makeMutable(0),
   };
@@ -269,8 +231,6 @@ function startRelayout(end: ChatEndState, page: number) {
   "worklet";
   noteSlideRows(end.slide, page, end.scrollY.value);
   end.settled.value = false;
-  end.epoch.value += 1;
-  end.holding.value = 0;
   end.relayout.value += 1;
   end.relayoutTail.value = RELAYOUT_TAIL;
 }
@@ -385,171 +345,9 @@ export function takeChatRelayout(end: ChatEndState): boolean {
   return readyEnds.delete(end);
 }
 
-/**
- * Lists a shell's hold with the transcript, which draws every hold after its end marker; returns
- * the unlisting.
- */
-export const ChatTailsContext = createContext<{
-  register: (motion: ChatShellMotion) => () => void;
-} | null>(null);
-
-/**
- * One shell's height and the hold that keeps the end still while it shrinks. A shell's own view
- * and its tail (after the end, `ChatShellTail`) read only these, which one worklet writes
- * together, so both land in the same commit.
- */
-export interface ChatShellMotion {
-  readonly height: SharedValue<number>;
-  /** Height plus tail while a shrink at the pinned end holds the content's size; 0 when free. */
-  readonly held: SharedValue<number>;
-  /** How much of the hold may sit below the end before the content no longer scrolls. */
-  readonly budget: SharedValue<number>;
-  /** The part of the transcript's room below the end (`holding`) this hold took. */
-  readonly claim: SharedValue<number>;
-  readonly epoch: SharedValue<number>;
-}
-
-/** A shell's motion starting at `height`; unmeasured by default, following its content. */
-export function makeShellMotion(height = NOT_MEASURED): ChatShellMotion {
-  return {
-    height: makeMutable(height),
-    held: makeMutable(0),
-    budget: makeMutable(0),
-    claim: makeMutable(0),
-    epoch: makeMutable(0),
-  };
-}
-
-/**
- * Starts a hold as `motion` shrinks from `from` while the reader is pinned to the end. UIKit
- * clamps the offset as the content shrinks and the list's anchor moves it again, so a shrink at
- * the end would scroll twice its size; the tail keeps the content's size while the anchor moves
- * the rows, and leaves once the shrink is done, below the end where nobody sees it go.
- */
-function holdForShrink(motion: ChatShellMotion, end: ChatEndState, from: number, to: number) {
-  "worklet";
-  if (to >= from || !end.pinned.value || end.dragging.value) return;
-  if (motion.held.value > 0 && motion.epoch.value === end.epoch.value) return;
-  const budget = end.scrollY.value - end.insetBottom.value - end.holding.value;
-  if (budget <= 0) return;
-  motion.budget.value = budget;
-  motion.claim.value = Math.min(budget, from - to);
-  motion.epoch.value = end.epoch.value;
-  motion.held.value = from;
-  end.holding.value += motion.claim.value;
-}
-
-/**
- * Drops a hold a frame after its last step has drawn, once the anchor has moved the rows for that
- * step. A step set outside a frame (a shell snapping, or Reduce Motion's one step) draws in the
- * next one, whose frame callbacks run before it: released there, its tail would never draw.
- */
-function releaseHold(motion: ChatShellMotion, end: ChatEndState) {
-  "worklet";
-  if (motion.held.value <= 0) return;
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      if (motion.held.value <= 0) return;
-      if (motion.epoch.value === end.epoch.value) {
-        end.holding.value = Math.max(0, end.holding.value - motion.claim.value);
-      }
-      motion.held.value = 0;
-    }),
-  );
-}
-
-/**
- * Starts a height change next frame, with every other change made this frame: a turn's folds, its
- * status row and its reply move as one.
- */
 function inFrame(start: () => void) {
   "worklet";
   requestAnimationFrame(start);
-}
-
-/** Sets a height at once; a shrink at the pinned end holds for one frame. */
-export function snapShell(motion: ChatShellMotion, end: ChatEndState, to: number) {
-  "worklet";
-  const from = motion.height.value;
-  if (from !== NOT_MEASURED) holdForShrink(motion, end, from, to);
-  motion.height.value = to;
-  if (from !== to) end.layoutVersion.value += 1;
-  releaseHold(motion, end);
-}
-
-/**
- * How much of a shell's change the room below the rows takes while the reader is at the end: all
- * of a card's shrink, and as much of a growth as the room holds. Never beside a hold of the shell's
- * own, whose tail counts on the shell alone.
- */
-function roomShare(
-  end: ChatEndState,
-  motion: ChatShellMotion,
-  from: number,
-  to: number,
-  leavesRoom: boolean,
-) {
-  "worklet";
-  const holds = motion.held.value > 0 && motion.epoch.value === end.epoch.value;
-  if (!end.pinned.value || end.dragging.value || holds) return 0;
-  if (to < from) return leavesRoom ? 1 : 0;
-  const room = end.roomGoal.value;
-  return room > 0 ? Math.min(1, room / (to - from)) : 0;
-}
-
-/** Shuts the room below the rows down to `keep`: the rows above move down into it as one. */
-export function releaseRoom(end: ChatEndState, keep: number) {
-  "worklet";
-  const room = end.roomGoal.value - keep;
-  const motion = end.release;
-  if (room <= 0 || motion.height.value > 0) return;
-  end.roomGoal.value = keep;
-  end.layoutVersion.value += 1;
-  motion.height.value = room;
-  holdForShrink(motion, end, room, 0);
-  inFrame(() => {
-    motion.height.value = withSteadyClock(
-      withSpring(0, SHELL_SPRING, (finished) => {
-        if (finished) releaseHold(motion, end);
-      }),
-      roomFollower(end, -1, 0),
-      SHELL_STEP,
-    );
-  });
-}
-
-/**
- * Below the rows and the status line, the room rows left as they shut or shrank while the turn
- * ran: the next rows grow into it and the rows above stay put. The status line rides on the rows.
- * What the reply leaves stays as the turn ends, so nothing settles after the reply lands.
- */
-export function ChatRoom(props: { readonly end: ChatEndState }) {
-  const { end } = props;
-  const register = use(ChatTailsContext)?.register;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists the release's hold with the transcript, which draws it after the end marker
-  useEffect(() => register?.(end.release), [register, end]);
-  const style = useAnimatedStyle(() => ({ height: Math.max(0, end.room.value) }));
-  return <Animated.View collapsable={false} style={style} />;
-}
-
-/**
- * The room a shrinking shell holds below the end. It sits after the transcript's end marker, so
- * the anchor that keeps the end still never sees it.
- */
-export function ChatShellTail(props: { readonly motion: ChatShellMotion }) {
-  const end = use(ChatEndContext);
-  const { motion } = props;
-  const epoch = end?.epoch;
-  const style = useAnimatedStyle(() => {
-    const shrunk = motion.held.value - Math.max(0, motion.height.value);
-    const live =
-      motion.held.value > 0 &&
-      motion.epoch.value === epoch?.value &&
-      shrunk > 0 &&
-      shrunk <= motion.budget.value;
-    return { height: live ? shrunk : 0 };
-  });
-  return <Animated.View collapsable={false} style={style} />;
 }
 
 /** What a swap inside a shell needs to start its fades with the shell's spring. */
@@ -576,33 +374,25 @@ export function ChatShell(props: {
   readonly open?: boolean;
   /** Grows open and fades in: a row that arrived while the chat showed. */
   readonly appear?: boolean;
-  /** While the turn runs, shutting or shrinking at the end leaves its room for the next rows. */
-  readonly leavesRoom?: boolean;
   /** Runs once a closed shell has shut, so the caller can unmount it. */
   readonly onClosed?: () => void;
   readonly children: ReactNode;
 }) {
   const { reduced } = useMatterMotion();
   const end = use(ChatEndContext);
-  const tails = use(ChatTailsContext);
-  const register = tails?.register;
   const { onClosed } = props;
-  const leavesRoom = props.leavesRoom === true;
   const open = props.open ?? true;
   const [startsHidden] = useState(() => props.appear === true || !open);
-  const [motion] = useState(() => makeShellMotion(startsHidden ? 0 : NOT_MEASURED));
+  const [motion] = useState(() => ({ height: makeMutable(startsHidden ? 0 : NOT_MEASURED) }));
   const content = useSharedValue(NOT_MEASURED);
   const contentRef = useAnimatedRef<View>();
   const goal = useSharedValue(NOT_MEASURED);
   const shown = useSharedValue(startsHidden ? 0 : 1);
   const target = useSharedValue(open ? 1 : 0);
-  // The spring waiting for next frame: which settle queued it and the room it claimed.
+  // The spring waiting for next frame: which settle queued it.
   const generation = useSharedValue(0);
-  const queuedClaim = useSharedValue(0);
   const springs = useSharedValue(0);
   const firstLayout = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists this shell's hold with the transcript, which draws it after the end marker
-  useEffect(() => register?.(motion), [register, motion]);
   const chatSettled = end?.settled;
   const relayout = end?.relayout;
   // Once the chat has settled, a row that laid out free holds its height, so its changes spring.
@@ -637,11 +427,18 @@ export function ChatShell(props: {
       if (before === null || now === before || target.get() === 0) return;
       if (motion.height.get() === NOT_MEASURED) return;
       generation.set(generation.get() + 1);
-      if (end !== null) end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
-      queuedClaim.set(0);
+
       goal.set(content.get());
-      motion.held.set(0);
+
       motion.height.set(NOT_MEASURED);
+    },
+  );
+
+  useAnimatedReaction(
+    () => motion.height.get(),
+    (height, prior) => {
+      if (end && height !== prior && prior !== null && height !== NOT_MEASURED)
+        end.layoutVersion.set(end.layoutVersion.get() + 1);
     },
   );
 
@@ -661,28 +458,31 @@ export function ChatShell(props: {
     goal.set(to);
     if (end !== null) end.layoutVersion.set(end.layoutVersion.get() + 1);
     // Settling again before the last spring started replaces it (a reply that measures again as
-    // it lays out): the room that one claimed goes back.
+    // it lays out).
     generation.set(generation.get() + 1);
-    if (end !== null) end.roomGoal.set(end.roomGoal.get() - queuedClaim.get());
-    queuedClaim.set(0);
+
     const from = motion.height.get();
     // While a chat opens, its rows lay out free and follow their content as it settles.
     if (from === NOT_MEASURED && isOpen && end !== null && !end.settled.get()) return;
     if (from === NOT_MEASURED || end === null) {
-      if (end === null) motion.height.set(to);
-      else snapShell(motion, end, to);
+      motion.height.set(to);
       if (!isOpen && onClosed) runOnJS(onClosed)();
       return;
     }
+    const shrink = Math.max(0, from - to);
+    if (shrink) end.shrinking.set(end.shrinking.get() + shrink);
+    const releaseSpace = () => {
+      if (shrink) end.shrinking.set(Math.max(0, end.shrinking.get() - shrink));
+    };
     if (reduced) {
-      holdForShrink(motion, end, from, to);
       // The fade plays first; the height then takes its size in one step.
       motion.height.set(
         withDelay(
           isOpen ? 0 : MATTER_REDUCED_FADE_MS,
           withTiming(to, { duration: 0, reduceMotion: ReduceMotion.Never }, (finished) => {
+            releaseSpace();
             if (!finished) return;
-            releaseHold(motion, end);
+
             if (!isOpen && onClosed) runOnJS(onClosed)();
           }),
           ReduceMotion.Never,
@@ -690,38 +490,28 @@ export function ChatShell(props: {
       );
       return;
     }
-    // A shrink claims its room now, so a growth starting beside it next frame (the reply its fold
-    // makes way for) finds the room before either moves.
-    const claimed = to < from ? roomShare(end, motion, from, to, leavesRoom) : 0;
     const turn = generation.get();
-    queuedClaim.set(claimed * (from - to));
-    end.roomGoal.set(end.roomGoal.get() + queuedClaim.get());
     inFrame(() => {
-      if (generation.get() !== turn) return;
+      if (generation.get() !== turn) {
+        releaseSpace();
+        return;
+      }
       springs.set(springs.get() + 1);
       if (handsOff) fadeTo(1, Math.max(0, end.leavingUntil.get() - Date.now()));
-      queuedClaim.set(0);
+
       // Read as the spring starts: a spring it takes over from has moved on a frame since.
       const start = motion.height.get();
-      const share = to < from ? claimed : roomShare(end, motion, start, to, leavesRoom);
-      if (share === 0) holdForShrink(motion, end, start, to);
-      else if (to > start) end.roomGoal.set(end.roomGoal.get() + share * (start - to));
       const grows = isOpen && to > start;
       if (grows) end.revealing.set(end.revealing.get() + 1);
       const done = (finished?: boolean) => {
+        releaseSpace();
         if (grows) end.revealing.set(Math.max(0, end.revealing.get() - 1));
         if (!finished) return;
         end.layoutVersion.set(end.layoutVersion.get() + 1);
-        releaseHold(motion, end);
+
         if (!isOpen && onClosed) runOnJS(onClosed)();
       };
-      motion.height.set(
-        withSteadyClock(
-          withSpring(to, SHELL_SPRING, done),
-          share > 0 ? roomFollower(end, share, to) : undefined,
-          SHELL_STEP,
-        ),
-      );
+      motion.height.set(withSteadyClock(withSpring(to, SHELL_SPRING, done), undefined, SHELL_STEP));
     });
   };
 
