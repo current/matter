@@ -36,12 +36,17 @@ describe("lifting the sent message", () => {
       expect(step(halfway, { now: 200 })).toMatchObject({ top: 5861, mode: "HOLD", room: 401 });
     },
   );
-  it("uses the shorter viewport and allows a tall bubble's top to pass above it", () => {
+  it("uses the shorter viewport and gives up the peek before a tall message's first line", () => {
     expect(step(start, { viewport: 400 }, "open").top).toBe(5900);
-    expect(step(start, { message: { ...message, height: 800 }, end: 6800 }, "open")).toMatchObject({
-      top: 6320,
+    const near = { ...message, height: 440 };
+    expect(step(start, { message: near, end: 6440 }, "open")).toMatchObject({
+      top: 5960,
       room: 120,
     });
+    const tall = { message: { ...message, height: 800 }, kind: "work", working: true } as const;
+    const sent = step(start, { ...tall, end: 6850 }, "open");
+    expect(sent).toMatchObject({ mode: "HOLD", top: 6000, room: 0, pill: "working" });
+    expect(step(sent, { ...tall, end: 7400 }).top).toBe(6000);
   });
   it("leaves the first and already visible messages in place", () => {
     for (const top of [0, 180])
@@ -198,6 +203,17 @@ describe("identity and layout changes", () => {
       mode: "FOLLOW",
     });
   });
+  it("keeps following for the reader through the run's end and what loads after it", () => {
+    const latest = step(work, {}, "latest");
+    const done = step(latest, { working: false, kind: "answer", answerTop: 6700, end: 7900 });
+    expect(done).toMatchObject({ mode: "FOLLOW", top: 7300, pill: null });
+    expect(step(done, { working: false, end: 8200 }).top).toBe(7600);
+  });
+  it("shows an answer that lands with the run's end after following its tools", () => {
+    const answered = { working: false, kind: "answer", answerTop: 6700 } as const;
+    expect(step(work, { ...answered, end: 7900 }).top).toBe(6561);
+    expect(step(work, { ...answered, end: 6900 }).top).toBe(6300);
+  });
   it("does not double-count the anchor on a fresh send", () => {
     const lifted = step(start, { anchorDelta: 180, now: 0 }, "send");
     expect(lifted.top).toBe(5400);
@@ -278,4 +294,13 @@ it("holds prose in a running thread opened during tool work", () => {
     mode: "ANSWER_HOLD",
     top: 6561,
   });
+});
+it("follows a thread opened in the middle of its answer until the reader moves or sends", () => {
+  const answering = { kind: "answer", working: true, answerTop: 6100 } as const;
+  const opened = step(initialChatScroll(), { ...answering, end: 9000 });
+  expect(opened.top).toBe(8400);
+  const grown = step(opened, { ...answering, end: 9300 });
+  expect(grown).toMatchObject({ mode: "FOLLOW", top: 8700 });
+  expect(step(grown, { ...answering, working: false, end: 9500 }).top).toBe(8900);
+  expect(step(grown, { ...answering, top: 8000, end: 9300 }, "input").mode).toBe("FREE");
 });
