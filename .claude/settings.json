@@ -1,4 +1,22 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.local)",
+      "Read(~/.antimatter/evals.env)",
+      "Read(~/.antimatter-signing/**)",
+      "Read(~/.t3/userdata/secrets/**)",
+      "Read(~/.antimatter/userdata/secrets/**)",
+      "Read(~/.t3/userdata/*-secrets.json)",
+      "Read(~/.antimatter/userdata/*-secrets.json)",
+      "Edit(~/.t3/userdata/**/*.sqlite*)",
+      "Edit(~/.antimatter/userdata/**/*.sqlite*)"
+    ]
+  },
   "deniedMcpServers": [
     {
       "serverName": "aws-mcp"
@@ -165,7 +183,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node matter/hooks/guard-subagents.mjs"
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/matter/hooks/guard-subagents.mjs"]
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/matter/hooks/guard-commands.mjs"]
           }
         ]
       }
