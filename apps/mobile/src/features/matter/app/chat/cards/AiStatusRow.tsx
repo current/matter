@@ -1,4 +1,4 @@
-import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
+import { matterBotAvatarState, matterBotLiveFace } from "@t3tools/client-runtime/matter/bot-avatar";
 import { deriveLiveActivityPhrase } from "@t3tools/client-runtime/matter/live-activity-summary";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { ComposerFold } from "../../composer/ComposerFold";
@@ -454,7 +454,7 @@ function LiveStatus(props: {
               identity={bot.id}
               size={BOT_AVATAR_SIZE}
               activity="working"
-              state={matterBotAvatarState(phase === "input" ? "needs-you" : "working", phase)}
+              state={matterBotLiveFace(phase)}
               ground={ground.hex}
             />
           </View>

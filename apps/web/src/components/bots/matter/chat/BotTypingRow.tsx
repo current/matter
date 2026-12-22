@@ -1,13 +1,13 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` classes come from the fork stylesheet matter/bot-chat.css, which loads outside Tailwind. */
-import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import { useGT } from "gt-react";
 import { use } from "react";
 
 import { observeVisibleAnimation } from "../../../../lib/visibleAnimation";
 import { MatterAiStatusPhaseCtx, type MatterAiStatusPhase } from "../../../../matterAiStatus";
-import { TimelineRowActivityCtx, type TimelineRow } from "../../../chat/timelineRowContext";
+import type { TimelineRow } from "../../../chat/timelineRowContext";
 import { MatterBotAvatar } from "../MatterBotAvatar";
 import {
+  botChatLiveFace,
   MatterBotChatPresentationCtx,
   MatterBotLiveActivityCtx,
   MatterBotLiveComputerCtx,
@@ -57,26 +57,20 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
   const liveActivity = use(MatterBotLiveActivityCtx);
   const host = use(MatterBotLiveHostCtx);
   const computer = use(MatterBotLiveComputerCtx);
-  const { awaitingUser } = use(TimelineRowActivityCtx);
   if (!presentation) return null;
   const { bot } = presentation;
-  const shownPhase: MatterAiStatusPhase = awaitingUser
-    ? "input"
-    : row.compacting
-      ? "compacting"
-      : phase;
-  const needsYou = shownPhase === "input";
+  const needsYou = phase === "input";
   const statusText =
-    needsYou || shownPhase === "compacting"
-      ? botPhaseFallback(shownPhase, host, gt)
-      : (liveActivity ?? botPhaseFallback(shownPhase, host, gt));
+    needsYou || phase === "compacting"
+      ? botPhaseFallback(phase, host, gt)
+      : (liveActivity ?? botPhaseFallback(phase, host, gt));
   return (
     <div className="mbc-typing" data-matter-bot-typing={needsYou ? "needs-you" : ""}>
       <span className="mbc-typing-face" aria-hidden="true">
         <MatterBotAvatar
           avatar={bot.avatar}
           identity={bot.id}
-          state={matterBotAvatarState(needsYou ? "needs-you" : "working", shownPhase)}
+          state={botChatLiveFace(presentation, phase)}
           size={28}
         />
       </span>

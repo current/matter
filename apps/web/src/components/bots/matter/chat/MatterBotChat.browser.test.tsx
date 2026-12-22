@@ -891,8 +891,8 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     expect(identity.element().getBoundingClientRect().height).toBe(36);
     await identity.hover();
     expect(
-      identity.element().querySelector("[data-matter-bot-avatar]")?.hasAttribute("data-paused"),
-    ).toBe(true);
+      identity.element().querySelector("[data-matter-bot-avatar]")?.hasAttribute("data-attentive"),
+    ).toBe(false);
     await expect.element(identity).toHaveAttribute("aria-expanded", "false");
     await identity.click();
     await expect.element(identity).toHaveAttribute("aria-expanded", "true");

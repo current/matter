@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { liveAvatarState, matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
@@ -10,8 +11,6 @@ import type { ReactNode } from "react";
 
 import { useNowAfter } from "../../../../hooks/useDeadline";
 import { useNowMinute } from "../../../../hooks/useNowMinute";
-import { deriveIslandThreadActivity } from "../../../../island/islandThreadActivity";
-import { environmentThreadDetails } from "../../../../state/threads";
 import { formatRelativeTime, formatRelativeTimeLabel } from "../../../../timestampFormat";
 import { Menu, MenuTrigger } from "../../../ui/menu";
 import { Toggle } from "../../../ui/toggle";
@@ -24,9 +23,10 @@ import {
   type BotOptionsMenuProps,
   type BotPageSection,
 } from "./BotMoreMenu";
+import { matterBotLiveFaceAtom } from "./botChatPresentation";
 import type { BotStageSegment } from "./botStageState";
 
-const inactiveThread = Atom.make(null);
+const noLiveFace = Atom.make(null);
 
 type StatusTone = "success" | "accent" | "warning" | "danger";
 
@@ -122,23 +122,18 @@ export function BotChatHeaderLead({
   /** When supplied, clicking the floating title pill opens the Bot Options menu directly. */
   optionsMenu?: BotOptionsMenuProps | null;
 }) {
-  const phase = useAtomValue(
-    threadRef && activity === "working"
-      ? environmentThreadDetails.threadAtom(threadRef)
-      : inactiveThread,
-    (thread) =>
-      thread
-        ? deriveIslandThreadActivity(thread.projection, {
-            awaitingUser: false,
-            preparingWorktree: false,
-          }).phase
-        : undefined,
+  // The chat's own face while its live row shows, so the two can't disagree.
+  const liveFace = useAtomValue(
+    threadRef && activity !== "offline"
+      ? matterBotLiveFaceAtom(scopedThreadKey(threadRef))
+      : noLiveFace,
   );
   const offset = threadRef ? toServerClock(threadRef.environmentId, 0) : 0;
   const nowMs =
     useNowAfter(run?.completedAt ? Date.parse(run.completedAt) + 8000 - offset : null) + offset;
   const state =
-    (activity === "idle" || activity === "failed") && run?.completedAt
+    liveFace ??
+    ((activity === "idle" || activity === "failed") && run?.completedAt
       ? liveAvatarState(
           {
             settledAtMs: Date.parse(run.completedAt),
@@ -151,7 +146,7 @@ export function BotChatHeaderLead({
           },
           nowMs,
         )
-      : matterBotAvatarState(activity, phase);
+      : matterBotAvatarState(activity));
   const tooltipText = [status?.text, meta].filter(Boolean).join(" · ");
   const pillContent = (
     <>

@@ -37,6 +37,7 @@ export function registerAvatar(
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   const row =
     host.closest<HTMLElement>("[data-matter-bot-row], [data-matter-bot-card], button, a") ?? host;
+  // The title pill shows what the bot does, but its face never plays to the pointer.
   const header = row.matches("[data-matter-bot-header]");
   let nextPoke: Poke = "spin";
   let face = initial;
@@ -59,7 +60,7 @@ export function registerAvatar(
     body: shapeToBody(matterBotAvatarShapeKey(face.shape)),
     appearance: makeAppearance(face.ink),
     isPlaying: false,
-    isStatic: header || face.still || media.matches,
+    isStatic: face.still || media.matches,
     isEmphasized: face.isEmphasized,
     isVisible: false,
     maxFrameRate: 30,
@@ -67,7 +68,7 @@ export function registerAvatar(
   const detach = mark.attach({ host, canvas });
   const events = new AbortController();
   const { signal } = events;
-  const active = () => visible && !document.hidden && !media.matches && !face.still && !header;
+  const active = () => visible && !document.hidden && !media.matches && !face.still;
 
   function followPointer() {
     gazeFrame = 0;
@@ -75,7 +76,7 @@ export function registerAvatar(
     mark.gaze([x * 0.4, y * 0.4]);
   }
   function attention() {
-    const next = active() && state === "idle" && (hovered || focused);
+    const next = active() && !header && state === "idle" && (hovered || focused);
     if ((!next || !hovered) && gazeFrame) {
       cancelAnimationFrame(gazeFrame);
       gazeFrame = 0;
@@ -94,7 +95,7 @@ export function registerAvatar(
     if (!isActive) delete host.dataset.poke;
     mark.setVisible(visible && !document.hidden);
     mark.update({
-      isStatic: header || face.still || media.matches,
+      isStatic: face.still || media.matches,
       state,
       isPlaying: isActive && !RESTING_STATES.has(state),
     });
@@ -139,7 +140,7 @@ export function registerAvatar(
   row.addEventListener(
     "click",
     () => {
-      if (!active()) return;
+      if (!active() || header) return;
       if (face.poke) mark.poke(face.poke);
       else {
         host.dataset.poke = nextPoke;

@@ -3,6 +3,7 @@ import {
   createContext,
   use,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type AnimationEvent,
@@ -10,8 +11,12 @@ import {
 } from "react";
 import { useGT, useMessages } from "gt-react";
 
+import { useAtomSet } from "@effect/atom-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/ai-status";
+import type { MatterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { useMatterLiveActivity } from "../../hooks/useMatterLiveActivity";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
@@ -38,6 +43,8 @@ import { noteWorkGroupToggle } from "./matterWorklog.matter";
 import { ThinkingTimelineRow, WorkingTimelineRow } from "./TimelineWorkGroupRows";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import {
+  botChatLiveFace,
+  matterBotLiveFaceAtom,
   MatterBotChatPresentationCtx,
   MatterBotLiveActivityCtx,
   MatterBotLiveHostCtx,
@@ -60,6 +67,7 @@ const AIS = {
   check: "matter-ais-check",
 } as const;
 
+const unreadLiveFace = Atom.make<MatterBotAvatarState | null>(null);
 const LivePhraseCtx = createContext<string | null>(null);
 
 /** Upstream's activity provider plus the live turn's AI status phase, derived only while it runs. */
@@ -77,15 +85,31 @@ export function MatterTimelineActivityProvider({
   // A bot chat folds its work rows away; the phase still reads them.
   const m = useMessages();
   const sourceRows = botChatSourceRows(rows);
-  const botChat = use(MatterBotChatPresentationCtx) !== null;
+  const presentation = use(MatterBotChatPresentationCtx);
+  const botChat = presentation !== null;
   const phase =
     value.isWorking || value.awaitingUser
       ? deriveMatterAiStatusPhase(sourceRows, {
           awaitingUser: value.awaitingUser,
-          compacting: value.isCompacting,
+          // A bot's one live row says compacting before anything after it.
+          compacting:
+            value.isCompacting ||
+            (botChat && rows.some((row) => row.kind === "working" && row.compacting)),
           preparingWorktree: value.isPreparingWorktree,
         })
       : "thinking";
+  const setLiveFace = useAtomSet(
+    botChat && threadRef ? matterBotLiveFaceAtom(scopedThreadKey(threadRef)) : unreadLiveFace,
+  );
+  const liveFace =
+    presentation && rows.some((row) => row.kind === "working")
+      ? botChatLiveFace(presentation, phase)
+      : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the title pill outside the chat shows this face in the same paint
+  useLayoutEffect(() => {
+    setLiveFace(liveFace);
+    return () => setLiveFace(null);
+  }, [liveFace, setLiveFace]);
   const thinkingCoordination = deriveMatterThinkingCoordination(rows, {
     awaitingUser: value.awaitingUser,
     isPreparingWorktree: value.isPreparingWorktree,
