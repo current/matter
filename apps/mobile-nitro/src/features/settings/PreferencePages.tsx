@@ -15,6 +15,7 @@ import {
 import type { ComposerEnterBehavior, FollowUpBehavior } from "../../state/preferences.logic.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { openCommandPalette } from "../keyboard/CommandPalette.tsx";
+import { setScrollToNewMessages, useScrollToNewMessages } from "../thread/chatScrollSetting.ts";
 import { ActionRow, ChoiceRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 const ENTER_BEHAVIOR_OPTIONS: ReadonlyArray<{
@@ -206,6 +207,7 @@ export function ChatScreen() {
   const m = useMessages();
   const preferences = useAtomValue(preferencesAtom);
   const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
+  const scrollToNewMessages = useScrollToNewMessages();
   return (
     <SettingsPage>
       <GroupedSection title={m(msg("While the agent is running"))}>
@@ -222,6 +224,14 @@ export function ChatScreen() {
       <Note>
         {m(msg("Long-press on send, which uses the other option once, is not available yet."))}
       </Note>
+      <GroupedSection title={m(msg("Scrolling"))}>
+        <ToggleRow
+          title={m(msg("Scroll to new messages"))}
+          description={m(msg("Keep your message in view as the reply starts."))}
+          value={scrollToNewMessages}
+          onChange={(enabled) => void setScrollToNewMessages(enabled)}
+        />
+      </GroupedSection>
       <GroupedSection title={m(msg("Opening threads"))}>
         <ToggleRow
           title={m(msg("Open threads at your last message"))}

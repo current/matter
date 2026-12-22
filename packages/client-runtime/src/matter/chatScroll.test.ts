@@ -247,3 +247,24 @@ describe("native measurements and gestures", () => {
     expect(step(ready, { now: 540, mountedRoom: 401 })).toMatchObject({ top: 5861, mode: "HOLD" });
   });
 });
+
+it("keeps each queued send tied to the input that followed it", () => {
+  const pending = step(start, { queuedIds: ["a", "b"] }, "queue");
+  const moved = step(pending, { queuedIds: ["a", "b"], top: 5000 }, "input");
+  const first = step(moved, { queuedIds: ["b"] }, "dequeue");
+  expect(first.mode).toBe("FREE");
+  const second = step(first, { message: { ...message, id: "b" }, queuedIds: [] }, "dequeue");
+  expect(second.mode).toBe("FREE");
+  const replacement = step(moved, { queuedIds: ["c"] }, "queue");
+  expect(
+    step(replacement, { message: { ...message, id: "c" }, queuedIds: [] }, "dequeue").mode,
+  ).toBe("LIFTING");
+});
+it("holds prose in a running thread opened during tool work", () => {
+  const opened = step(initialChatScroll(), { kind: "work", working: true, end: 6700 });
+  expect(opened.top).toBe(6100);
+  expect(step(opened, { kind: "answer", answerTop: 6700, end: 8000 })).toMatchObject({
+    mode: "ANSWER_HOLD",
+    top: 6561,
+  });
+});

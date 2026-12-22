@@ -115,6 +115,7 @@ import {
 } from "../../state/threads.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { vcsEnvironment } from "../../state/vcs.ts";
+import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { notifyClipboardWriteStart, subscribeClipboardWriteStart } from "../../platform/native.ts";
 import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { appearanceTypographyAtom } from "../../ui/fonts.ts";
@@ -144,6 +145,13 @@ import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
+import {
+  assistantPhaseOfEntry,
+  isPendingInlineAgentRequestEntry,
+  NitroChatScrollSession,
+} from "./chatScrollAdapter.logic.ts";
+import { useScrollToNewMessages } from "./chatScrollSetting.ts";
+import { chatScrollPaneKey, consumeChatScrollOpen } from "./chatScrollSignals.ts";
 import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Composer.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
@@ -459,6 +467,20 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     (targets) => targets.find((entry) => entry.environmentId === environmentId)?.label,
   );
   const [threadRef] = useState<ScopedThreadRef>(() => ({ environmentId, threadId }));
+  const scrollPaneKey = chatScrollPaneKey(
+    threadRef,
+    inspectorPreview === undefined ? "main" : "inspector",
+  );
+  const [scrollSession] = useState(
+    () => new NitroChatScrollSession(scrollPaneKey, consumeChatScrollOpen(threadRef)),
+  );
+  useEffect(
+    () =>
+      onAppStateChange((state) => {
+        if (state === "background") scrollSession.signal({ kind: "finish" });
+      }),
+    [scrollSession],
+  );
   useAtomMount(threadStreamHaptics(threadRef));
 
   const thread = useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef));
@@ -497,6 +519,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const missingWorkspace = useMissingWorkspace(shell);
   const resume = async () => {
     if (missingWorkspace !== null) return;
+    scrollSession.signal({ kind: "retry" });
     await resumeThreadRun(
       threadRef,
       appAtomRegistry.get(composerSettingsAtom(threadRef)).modelSelection ?? null,
@@ -1312,7 +1335,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     >
       {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
       {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
-      <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
+      <KeyboardInset
+        ref={scrollSession.bind}
+        layout={{ flex: 1 }}
+        style={{ background: theme.screen }}
+      >
         <NavigationBar
           minimization="automatic"
           title={{
@@ -1376,6 +1403,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         />
         <ThreadTimelinePane
           threadRef={threadRef}
+          scrollSession={scrollSession}
           projection={projection}
           guestShare={guestShare}
           shellPreparing={shell?.runtime?.status === "preparing"}
@@ -1387,6 +1415,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           latestRun={latestRun}
           runlessWorkStartedAt={runlessWorkStartedAt}
           activeWorkStartedAt={activeWorkStartedAt}
+          working={activeWorkStartedAt !== null || runControls.busy}
+          hasDockedNeedsInput={approval !== null || userInput !== null}
           hasSubagents={hasSubagents}
           cwd={cwd}
           canQuoteBase={hasComposer && canOperate}
@@ -1466,6 +1496,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             workspaceMissing={missingWorkspace !== null}
             run={composerRun}
             accessory={composerAccessory}
+            onChatScroll={scrollSession.signal}
           />
         )}
       </KeyboardInset>
@@ -1475,6 +1506,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
 
 interface ThreadTimelinePaneProps {
   readonly threadRef: ScopedThreadRef;
+  readonly scrollSession: NitroChatScrollSession;
   readonly projection: ThreadStructure | null;
   readonly guestShare: ReturnType<typeof useThreadGuestShare>;
   readonly shellPreparing: boolean;
@@ -1484,6 +1516,8 @@ interface ThreadTimelinePaneProps {
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly runlessWorkStartedAt: string | null;
   readonly activeWorkStartedAt: string | null;
+  readonly working: boolean;
+  readonly hasDockedNeedsInput: boolean;
   readonly hasSubagents: boolean;
   readonly cwd: string | null;
   readonly canQuoteBase: boolean;
@@ -1501,6 +1535,7 @@ interface ThreadTimelinePaneProps {
 const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelinePaneProps) {
   const {
     threadRef,
+    scrollSession,
     projection,
     guestShare,
     shellPreparing,
@@ -1510,6 +1545,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     latestRun,
     runlessWorkStartedAt,
     activeWorkStartedAt,
+    working,
+    hasDockedNeedsInput,
     hasSubagents,
     cwd,
     canQuoteBase,
@@ -1522,6 +1559,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const m = useMessages();
   const locale = useLocale();
   const embedWidth = useTimelineEmbedWidth();
+  const scrollToNewMessages = useScrollToNewMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
 
   const items = useAtomValue(
@@ -1575,10 +1613,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const { expandedRuns, failedAnchorsByRun } = foldExpansionState;
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(new Set());
-  // Latched from the first rows: the user message the thread opens at, or null for its end.
-  const [openAnchorKey, setOpenAnchorKey] = useState<string | null | undefined>(() =>
-    openAtLastUserMessage ? undefined : null,
-  );
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -1813,22 +1847,67 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       });
     }
 
-    const lastUserMessage = listed.findLast((item) => item.type === "user-message");
-    // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
-    if (openAnchorKey === undefined && presented.length > 0) {
-      const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
-      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
-      setOpenAnchorKey(anchor?.key ?? null);
-      // The anchor reaches the list before its first rows, so it never paints the end first.
-      if (anchor) return;
-    } else if (
-      typeof openAnchorKey === "string" &&
-      lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
-    ) {
-      // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
-    }
+    let unsubscribeStream: (() => void) | undefined;
+    const publishMeasurements = () => {
+      let user = listed.findLastIndex(
+        (item) => item.type === "user-message" || item.type === "automation-message",
+      );
+      const lastUser = listed[user];
+      if (lastUser?.type === "user-message" && lastUser.data.entry.type === "message") {
+        const { runId, inputIntent } = lastUser.data.entry.message;
+        if (runId && inputIntent === "queued_turn") {
+          const first = listed.findIndex(
+            (row) =>
+              row.type === "user-message" &&
+              row.data.entry.type === "message" &&
+              row.data.entry.message.runId === runId &&
+              row.data.entry.message.inputIntent === "queued_turn",
+          );
+          if (first >= 0) user = first;
+        }
+      }
+      const answer = listed.findLastIndex(
+        (item, index) => index > user && item.type === "assistant-message",
+      );
+      const card = listed.findLastIndex(
+        (item) =>
+          item.type === "activity-group" && isPendingInlineAgentRequestEntry(item.data.entry),
+      );
+      const tail = listed.at(-1);
+      const phase =
+        tail?.type === "assistant-message" ? assistantPhaseOfEntry(tail.data.entry) : undefined;
+      const message =
+        tail?.type === "assistant-message" && tail.data.entry.type === "message"
+          ? tail.data.entry.message
+          : undefined;
+      const itemId = message?.projectedItem?.item.id;
+      const live =
+        message?.streaming && itemId !== undefined
+          ? environmentThreadDetails.assistantMessageTextAtom(threadRef, itemId)
+          : null;
+      scrollSession.update({
+        revision: ((live ? appAtomRegistry.get(live) : null) ?? message?.text ?? "").length,
+        keys: listed.map((item) => item.key),
+        user,
+        answer,
+        card,
+        kind:
+          tail?.type !== "assistant-message" || phase === "commentary"
+            ? "work"
+            : phase === "final_answer"
+              ? "answer"
+              : "prose",
+        working: working || preparingWorktree,
+        needsInput: hasDockedNeedsInput || card >= 0,
+        enabled: scrollToNewMessages,
+        openAtLastUserMessage,
+        m,
+      });
+      if (live)
+        unsubscribeStream = appAtomRegistry.subscribe(live, (text) => {
+          if (text !== null) scrollSession.streamRevision(text.length);
+        });
+    };
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
     let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1918,19 +1997,23 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         void waitForScrollIdle().then(() => {
           if (!cancelled) {
             rows.replaceData(listed);
+            publishMeasurements();
             schedulePrewarm();
           }
         });
         return () => {
           cancelled = true;
+          unsubscribeStream?.();
           if (prewarmTimer !== undefined) clearTimeout(prewarmTimer);
         };
       }
       rows.replaceData(listed);
     }
+    publishMeasurements();
     schedulePrewarm();
     return () => {
       cancelled = true;
+      unsubscribeStream?.();
       if (prewarmTimer !== undefined) clearTimeout(prewarmTimer);
     };
   }, [
@@ -1944,14 +2027,13 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     feedCache,
     foldExpansion,
     guestShare?.guestName,
+    hasDockedNeedsInput,
     hasMoreHistory,
     childThreadInputs,
     hasSubagents,
     historyError,
     historyLoading,
     items,
-    openAnchorKey,
-    openAtLastUserMessage,
     latestRun,
     locale,
     m,
@@ -1962,13 +2044,18 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     projection,
     rows,
     runlessWorkStartedAt,
+    openAtLastUserMessage,
+    scrollSession,
+    scrollToNewMessages,
     setupTurnStarted,
     syncingMessages,
     theme,
     threadId,
+    threadRef,
     toolCallVisibility,
     windowsDrivePaths,
     windowsHost,
+    working,
     worktreeSetupProps,
   ]);
 
@@ -2036,7 +2123,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         dataSource={rows}
         renderers={renderers}
         estimatedItemSize={140}
-        {...(openAnchorKey ? { anchorItem: { type: "user-message", key: openAnchorKey } } : {})}
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
@@ -2047,7 +2133,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         layout={{ flex: 1 }}
       />
     ),
-    [rows, openAnchorKey, contentSidesLeft, contentSidesRight],
+    [rows, contentSidesLeft, contentSidesRight],
   );
 
   const showEmptyPlaceholder =

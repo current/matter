@@ -34,6 +34,7 @@ export type ChatScrollFrame = {
   viewport: number;
   /** Native views commit the spacer asynchronously. Omit when the adapter writes it synchronously. */
   mountedRoom?: number | undefined;
+  queuedIds?: readonly string[] | undefined;
   end: number;
   top: number;
   message?: (Box & { id: string }) | undefined;
@@ -74,6 +75,7 @@ export type ChatScrollState = {
   viewport: number;
   quietUntil: number;
   queued: "none" | "pending" | "moved";
+  movedQueues: readonly string[];
   unread: boolean;
   explicitFollow: boolean;
   working: boolean;
@@ -94,6 +96,7 @@ export function initialChatScroll(): ChatScrollState {
     viewport: 0,
     quietUntil: 0,
     queued: "none",
+    movedQueues: [],
     unread: false,
     explicitFollow: false,
     working: false,
@@ -151,6 +154,12 @@ export function chatScroll(
     working: frame.working ?? previous.working,
     cardVisible: !!frame.card,
   };
+  if (first && frame.working && message) state.messageId = message.id;
+  const moved = message && previous.movedQueues.includes(message.id);
+  if (frame.queuedIds && previous.movedQueues.length) {
+    const ids = frame.queuedIds;
+    state.movedQueues = previous.movedQueues.filter((id) => ids.includes(id));
+  }
   if (event === "queue" && state.queued === "none") state.queued = "pending";
   if (event === "latest") {
     state.top = bottom;
@@ -161,6 +170,7 @@ export function chatScroll(
   }
   if (event === "input" || event === "scroll") {
     if (state.queued !== "none") state.queued = "moved";
+    if (frame.queuedIds) state.movedQueues = frame.queuedIds;
     // Rubber-band offsets must never manufacture more room or turn the rebound into a drag up.
     state.top = Math.min(
       Math.max(0, frame.end - viewport + previous.room),
@@ -194,7 +204,7 @@ export function chatScroll(
         !wasAtEnd ||
         (message && message.top > frame.top + viewport + tuning.remote) ||
         frame.now < state.quietUntil)) ||
-    (event === "dequeue" && previous.queued === "moved")
+    (event === "dequeue" && (frame.queuedIds ? moved : previous.queued === "moved"))
   ) {
     state.mode = "FREE";
     state.unread = true;

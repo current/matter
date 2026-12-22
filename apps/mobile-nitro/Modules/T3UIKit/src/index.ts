@@ -12,7 +12,7 @@ export {
   type ComposerChip,
   type ComposerEditorState,
 } from "./ComposerEditorView.nitro";
-export { KeyboardInsetView } from "./KeyboardInsetView.nitro";
+export { KeyboardInsetView, type ChatMetrics, type ChatPosition } from "./KeyboardInsetView.nitro";
 export {
   NavigationBarItems,
   type NavigationAction,
