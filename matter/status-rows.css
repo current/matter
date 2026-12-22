@@ -141,6 +141,12 @@
 [data-matter-status-rows] [data-matter-subagent-state][data-tone="failed"] {
   color: var(--destructive-foreground);
 }
+/* What it waits for is said in its words, so when it began stays quiet. */
+[data-matter-status-rows]
+  [data-matter-subagent-state][data-tone="attention"]
+  [data-matter-subagent-state-label] {
+  color: var(--matter-wl-time-ink);
+}
 /* A settled row under its own heading has finished; only other outcomes need the word. */
 [data-matter-status-rows]
   [data-matter-subagent-state][data-tone="event"][data-outcome="done"]

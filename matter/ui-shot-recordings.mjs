@@ -130,6 +130,7 @@ const statusRows = recording(
   statusOpening,
   [
     tool("execute", "git fetch origin", "", { runMs: 40 }),
+    say("The branch is current. Running the chat tests next."),
     tool("execute", "vp test run src/chat", "Tests  61 passed (61)", { runMs: 80 }),
     statusStep("compaction"),
     statusStep("capture"),
@@ -219,12 +220,16 @@ export const ASKING_AGENT = {
   childThreadId: "thread:subagent:asking",
   title: "Release the captures to the shared drive",
 };
-export const STATUS_ROW_AGENTS = [
-  PILL_AGENT,
-  CAPTURE_AGENT,
-  { ...LONG_AGENT, status: "failed", result: null },
-  { ...ASKING_AGENT, status: "waiting", result: null },
-];
+export const STATUS_ROW_AGENTS = {
+  "status-rows": [PILL_AGENT, CAPTURE_AGENT],
+  "status-rows-mixed": [
+    PILL_AGENT,
+    CAPTURE_AGENT,
+    { ...LONG_AGENT, status: "failed", result: null },
+    { ...ASKING_AGENT, status: "waiting", result: null },
+  ],
+  "status-rows-running": [],
+};
 const agentNotice = ({ childThreadId, title }) =>
   notice({ kind: "background_task", work: "subagent", childThreadId }, `${title} finished`);
 export const STATUS_ROW_ITEMS = {
@@ -246,7 +251,7 @@ Object.assign(STATUS_ROW_ITEMS, {
   "row:command-failed": {
     ...STATUS_ROW_ITEMS["row:command"],
     outcome: "failed",
-    summary: 'Command "Run the web tests that did not start on the Mac" failed with exit code 1',
+    summary: 'Command "Run the web tests that did not start on the Mac" failed (exit 1)',
   },
   "row:waiting": {
     type: "subagent",
