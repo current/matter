@@ -82,9 +82,15 @@ export function MatterBotVoiceField({
     chosen?.name ?? (value && picked?.id === value ? picked.name : (value ?? null));
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5" data-matter-bot-voice="">
+    <div
+      className="flex flex-wrap items-center gap-1.5 @min-[32rem]/settings-row:max-w-80 @min-[32rem]/settings-row:justify-end"
+      data-matter-bot-voice=""
+    >
       {unavailable ? (
-        <span className="text-muted-foreground text-xs" data-matter-bot-voice-note="">
+        <span
+          className="text-muted-foreground text-xs @min-[32rem]/settings-row:text-end"
+          data-matter-bot-voice-note=""
+        >
           {value
             ? gt`Its own voice needs an ElevenLabs key where it runs.`
             : gt`Add an ElevenLabs key in Settings → Voice to choose one.`}
