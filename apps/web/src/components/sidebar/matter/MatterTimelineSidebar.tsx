@@ -36,7 +36,7 @@ import {
   usePullRequestsSupported,
 } from "../../../state/environments";
 import { useUiStateStore } from "../../../uiStateStore";
-import { EnvironmentMachineIcon } from "../../EnvironmentMachineIcon";
+import { CloudMachineIcon, EnvironmentMachineIcon } from "../../EnvironmentMachineIcon";
 import { providerLogoColor } from "../../chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { readIssueListPreferences } from "../../issue/issueListPreferences";
@@ -103,7 +103,6 @@ import {
   ChevronDownGlyph,
   ChevronGlyph,
   ClockGlyph,
-  CloudGlyph,
   CloseGlyph,
   ComposeGlyph,
   GearGlyph,
@@ -652,7 +651,7 @@ function TimelineRow({
         <MatterRowTitle model={model} item={item} className="mts-t" />
         {!cloud && !launching ? <SidebarThreadHostPressureIcon {...item.ref} /> : null}
         {cloud ? (
-          <CloudGlyph className="mts-goal" role="img" aria-label={gt`Claude Cloud`} />
+          <CloudMachineIcon className="mts-goal" role="img" aria-label={gt`Claude Cloud`} />
         ) : null}
         {item.interactionMode === "goal" ? (
           <TargetGlyph className="mts-goal" role="img" aria-label={gt`Goal mode`} />

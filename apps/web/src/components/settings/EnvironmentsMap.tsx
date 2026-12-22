@@ -23,7 +23,6 @@ import {
   ArrowUpDownIcon,
   CheckIcon,
   CircleHelpIcon,
-  CloudIcon,
   GlobeIcon,
   MaximizeIcon,
   MinusIcon,
@@ -70,7 +69,7 @@ import { preparedConnectionsAtom, useEnvironmentsWithScope } from "~/state/sessi
 import { useAtomCommand } from "~/state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { connectionPhaseDotClassName } from "../ConnectionStatusDot";
-import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { CloudMachineIcon, EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -2158,7 +2157,7 @@ const FleetScene = memo(function FleetScene({
                 "gap-2 rounded-lg border border-dashed border-foreground/30 bg-card/60 px-2.5 hover:border-foreground/55",
               )}
             >
-              <CloudIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <CloudMachineIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">
                 <span
                   className="block truncate text-xs leading-4 font-semibold text-foreground"

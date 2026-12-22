@@ -52,7 +52,7 @@ import { openAccount } from "./T3ConnectProfilePage.tsx";
 
 export const MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
   server: "server.rack",
-  cloud: "cloud",
+  cloud: "cloud.fill",
   linux: "terminal",
   desktop: "desktopcomputer",
   laptop: "laptopcomputer",

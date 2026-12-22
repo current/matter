@@ -1,3 +1,4 @@
+import { CloudMachineIcon } from "../EnvironmentMachineIcon";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
@@ -34,7 +35,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
-  CloudIcon,
   HistoryIcon,
   MessagesSquareIcon,
   TerminalIcon,
@@ -396,7 +396,7 @@ function CloudRunLineageRow({
         }
         onClick={() => closeMatterLineagePopover()}
       >
-        <CloudIcon aria-hidden data-matter-lineage-row-glyph />
+        <CloudMachineIcon aria-hidden data-matter-lineage-row-glyph />
         <span data-matter-lineage-row-title>{run.title}</span>
         <MatterLiveText
           data-matter-lineage-row-meta=""
@@ -1168,7 +1168,7 @@ function LiveCloudLine({
             }
             onClick={() => closeMatterLineagePopover()}
           >
-            <CloudIcon aria-hidden data-matter-live-glyph />
+            <CloudMachineIcon aria-hidden data-matter-live-glyph />
             <span data-matter-live-line-title>{run.title}</span>
             <MatterLiveText
               data-matter-live-line-step=""
@@ -1745,7 +1745,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                 data-needs={data.cloudRuns.some((run) => run.waitsOn === "user") || undefined}
                 style={{ zIndex: 0 }}
               >
-                <CloudIcon />
+                <CloudMachineIcon />
               </span>
             ) : null}
           </span>

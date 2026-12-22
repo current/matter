@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mts-*` classes come from the fork stylesheet matter/timeline-sidebar.css, which loads outside Tailwind. */
+import { CloudMachineIcon } from "../../EnvironmentMachineIcon";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -7,7 +8,7 @@ import type { AnimationEvent } from "react";
 import type { MatterPresencePhase } from "../../../lib/matterPresence";
 import { attachSidebarRowMotion } from "./matterSidebarMotion";
 import { compactAge } from "./matterFinalSidebar.logic";
-import { CloudGlyph, SubagentConnectorGlyph } from "./MatterTimelineIcons";
+import { SubagentConnectorGlyph } from "./MatterTimelineIcons";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { shortenSubagentTitle } from "./matterSubagentShortTitle";
 import { MatterSubagentStepText } from "./MatterTimelineSubagentStep.matter";
@@ -102,7 +103,7 @@ export function MatterTimelineCloudRunRow({
       />
       <SubagentConnectorGlyph className="mts-conn" />
       <span className="mts-pi">
-        <CloudGlyph />
+        <CloudMachineIcon aria-hidden />
       </span>
       <span className="mts-st">{shortTitle}</span>
       <MatterSubagentStepText

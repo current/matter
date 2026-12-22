@@ -71,7 +71,6 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CloudDownloadIcon,
-  CloudIcon,
   CloudUploadIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
@@ -303,7 +302,7 @@ import {
   CommandPaletteVirtualizedResults,
   scrollCommandPaletteRowIntoView,
 } from "./CommandPaletteResults";
-import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { CloudMachineIcon, EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
@@ -2343,7 +2342,7 @@ function OpenCommandPaletteDialog(props: {
         value: "action:claude-cloud-new-chat",
         searchTerms: ["claude", "cloud", "new", "chat", "thread", "remote", "vm"],
         title: gt`New cloud chat`,
-        icon: <CloudIcon className={ITEM_ICON_CLASS} />,
+        icon: <CloudMachineIcon className={ITEM_ICON_CLASS} />,
         run: async () => {
           const draft = await handleNewThread(
             scopeProjectRef(cloudProject.environmentId, cloudProject.id),

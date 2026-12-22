@@ -1,7 +1,7 @@
+import { CloudMachineIcon } from "../components/EnvironmentMachineIcon";
 import type { AddonManifest, AddonRuntimeStatusKind } from "@t3tools/contracts";
 import {
   BotIcon,
-  CloudIcon,
   GlobeIcon,
   MailIcon,
   MessageCircleIcon,
@@ -89,7 +89,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
     description: msg(
       "Offload heavy work to Claude Cloud VMs on your Claude subscription, send follow-ups, and pull sessions back into local worktree threads.",
     ),
-    Icon: CloudIcon,
+    Icon: CloudMachineIcon,
     statusLabels: {
       enabled_unconfigured: msg("Check accounts"),
       auth_required: msg("Needs a claude.ai login"),

@@ -415,7 +415,7 @@ function threadRowContextsEqual(left: ThreadRowContext, right: ThreadRowContext)
 
 export const ENVIRONMENT_MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
   server: "server.rack",
-  cloud: "cloud",
+  cloud: "cloud.fill",
   linux: "terminal",
   desktop: "desktopcomputer",
   laptop: "laptopcomputer",

@@ -37,7 +37,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { useMatterTint } from "../ui/tokens";
 
 const ROUTE_SYMBOLS: Record<ConnectionRouteKind, SFSymbol> = {
-  relay: "cloud",
+  relay: "cloud.fill",
   loopback: "desktopcomputer",
   lan: "wifi",
   tailnet: "point.3.connected.trianglepath.dotted",

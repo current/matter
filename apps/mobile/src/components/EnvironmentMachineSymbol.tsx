@@ -5,7 +5,7 @@ import { SymbolView, type AppSymbolName } from "./ui/AppSymbol";
 
 export const ENVIRONMENT_MACHINE_SYMBOLS = {
   server: "server.rack",
-  cloud: "cloud",
+  cloud: "cloud.fill",
   linux: "terminal",
   desktop: "desktopcomputer",
   laptop: "laptopcomputer",

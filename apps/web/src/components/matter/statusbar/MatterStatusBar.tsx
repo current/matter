@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `msb-*` classes come from the fork stylesheet matter/statusbar.css, which loads outside Tailwind. */
+import { CloudMachineIcon } from "../../EnvironmentMachineIcon";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -12,7 +13,7 @@ import {
 import { EnvironmentId, type PhoneCall, type ScopedThreadRef } from "@t3tools/contracts";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { CloudIcon, GitBranchIcon, PhoneIcon } from "lucide-react";
+import { GitBranchIcon, PhoneIcon } from "lucide-react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -446,7 +447,7 @@ function LinkedHostItem({ via, target }: { via: EnvironmentId; target: Environme
       label={gt`Running on ${{ label }} (via linked environment)`}
       onClick={() => void navigate({ to: "/settings/connections" })}
     >
-      <CloudIcon aria-hidden />
+      <CloudMachineIcon aria-hidden />
       <span className="msb-t">{label}</span>
     </Item>
   );
@@ -494,7 +495,7 @@ function HostItem({ environmentId }: { environmentId: EnvironmentId | undefined 
       label={`${fullLabel} · ${status}`}
       onClick={() => void navigate({ to: "/settings/connections" })}
     >
-      {remote && <CloudIcon aria-hidden />}
+      {remote && <CloudMachineIcon aria-hidden />}
       {tone !== null && <span className="msb-dot" data-tone={tone} aria-hidden />}
       <MatterLiveText
         className="msb-t"
