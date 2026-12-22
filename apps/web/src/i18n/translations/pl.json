@@ -17373,6 +17373,18 @@
   "8a52f98a7c002b34": "Komentarze do wierszy są zapisywane z całej zmiany",
   "8a630a7b74af33d2": "Tryb głosowy",
   "8a63f26157d11a06": ["Okno kontekstowe ", ["percent"], "% pełne"],
+  "8f9fffc1bb483d73": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " maszyny"],
+        "many": [["count"], " maszyn"],
+        "one": [["count"], " maszyna"],
+        "other": [["count"], " maszyny"]
+      }
+    ]
+  ],
   "8a671ec441369708": "Odświeżenie nie powiodło się. Ponów próbę",
   "8a7223f16f4cb7a3": [
     [
