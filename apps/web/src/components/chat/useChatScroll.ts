@@ -27,6 +27,7 @@ export function useChatScrollKeys(
 
   const onKeyDown = useStableCallback((key: TimelineScrollKey, repeat: boolean) => {
     if (key === "PageUp" || key === "PageDown") {
+      scroll.stopReveal();
       pages.handleKeyDown(key);
       return true;
     }

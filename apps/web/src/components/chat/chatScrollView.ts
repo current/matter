@@ -139,6 +139,27 @@ function findLine(row: Element, line: Line): Range | null {
   return null;
 }
 
+/**
+ * Keeps every place the reader could be scrolled to in range until we have measured again. When
+ * content shrinks the browser would otherwise move them itself, and that looks like scrolling.
+ */
+function addScrollFloor(scroller: HTMLElement) {
+  const floor = scroller.ownerDocument.createElement("div");
+  floor.setAttribute("aria-hidden", "true");
+  Object.assign(floor.style, {
+    position: "absolute",
+    top: "0",
+    left: "0",
+    width: "1px",
+    height: "100%",
+    visibility: "hidden",
+    pointerEvents: "none",
+  });
+  if (getComputedStyle(scroller).position === "static") scroller.style.position = "relative";
+  scroller.append(floor);
+  return floor;
+}
+
 export type ChatScrollView = ReturnType<typeof createChatScrollView>;
 
 const views = new WeakMap<Element, ChatScrollView>();
@@ -155,6 +176,7 @@ export function chatScrollViewAt(element: Element): ChatScrollView | null {
 /** Puts the shared controller on a DOM scroller. Nothing else may write its scroll position. */
 export function createChatScrollView(pane = "main") {
   let elements: ChatScrollElements | null = null;
+  let floor: HTMLElement | null = null;
   let model: ChatScrollModel | null = null;
   let state = initialChatScroll();
   let opened = false;
@@ -479,6 +501,8 @@ export function createChatScrollView(pane = "main") {
     const room = state.top > 0 ? Math.ceil(state.room) : Math.floor(state.room);
     const height = `${room}px`;
     if (dom.room.style.height !== height) dom.room.style.height = height;
+    const reach = `${Math.max(0, state.top, state.end - state.viewport)}px`;
+    if (floor && floor.style.top !== reach) floor.style.top = reach;
     if (Math.abs(dom.scroller.scrollTop - state.top) >= 0.5) dom.scroller.scrollTop = state.top;
     written = dom.scroller.scrollTop;
   };
@@ -505,17 +529,21 @@ export function createChatScrollView(pane = "main") {
     }
   };
 
-  /** Any movement we didn't write is the reader's, unless the content shrank under them. */
+  /** The reader moved or jumped, so a message still being measured stays where it lands. */
+  const takeOver = () => {
+    placing = null;
+    if (!sending) return;
+    state = { ...state, messageId: sending.id };
+    sending = null;
+  };
+
+  /** Any movement we didn't write is the reader's. */
   const readScroll = (dom: ChatScrollElements, measured: Measured) => {
     const top = dom.scroller.scrollTop;
     const moved = top - written;
     if (Math.abs(moved) < 1) return;
-    const max = dom.scroller.scrollHeight - dom.scroller.clientHeight;
-    // The content fell short of our position, so the browser moved it. The content may have grown
-    // again since, which leaves the scroller short of the end without the reader's doing.
-    if (max < written - 0.5 && (placing || state.mode !== "FREE" || top >= max - 1)) return;
     reveal?.abort();
-    placing = null;
+    takeOver();
     state = chatScroll(
       state,
       frameFor(dom, measured, top, undefined),
@@ -628,6 +656,7 @@ export function createChatScrollView(pane = "main") {
     }
 
     readScroll(dom, measured);
+    if (event === "latest") takeOver();
     if (event || sending || entering) placing = null;
     if (placing) {
       place(dom, measured, current);
@@ -686,7 +715,7 @@ export function createChatScrollView(pane = "main") {
 
   /** The reader took over: a gesture, or a jump they asked for. */
   const release = () => {
-    placing = null;
+    takeOver();
     const dom = elements;
     if (!dom || !opened) return;
     const measured = measure(dom);
@@ -700,7 +729,7 @@ export function createChatScrollView(pane = "main") {
     if (!dom || !opened) return;
     const measured = measure(dom);
     if (measured.viewport <= 0) return;
-    placing = null;
+    takeOver();
     const bottom = Math.max(0, measured.end - measured.viewport);
     const next = Math.max(0, Math.min(top, Math.max(bottom, state.top)));
     state = chatScroll(state, frameFor(dom, measured, next, undefined), event);
@@ -738,6 +767,7 @@ export function createChatScrollView(pane = "main") {
     own.clear();
     pendingGuests.clear();
     reveal?.abort();
+    if (floor) floor.style.top = "0";
     window.clearTimeout(pillTimer);
     pillTimer = 0;
     if (pill.label !== null) showPill(null, true);
@@ -759,6 +789,7 @@ export function createChatScrollView(pane = "main") {
       detach?.();
       elements = next;
       views.set(next.scroller, view);
+      floor = addScrollFloor(next.scroller);
       written = next.scroller.scrollTop;
       const host = viewOf(next);
       const doc = next.scroller.ownerDocument;
@@ -835,6 +866,8 @@ export function createChatScrollView(pane = "main") {
         reveal?.abort();
         if (frame) host.cancelAnimationFrame(frame);
         views.delete(next.scroller);
+        floor?.remove();
+        floor = null;
         frame = 0;
         elements = null;
         opened = false;
@@ -939,6 +972,8 @@ export function createChatScrollView(pane = "main") {
       sync("latest");
     },
     release,
+    /** Ends a jump still on its way, or waiting for what it needs. */
+    stopReveal: () => reveal?.abort(),
     isAtEnd: () => {
       if (!elements) return false;
       const measured = measure(elements);

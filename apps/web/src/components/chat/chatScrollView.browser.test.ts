@@ -158,12 +158,37 @@ describe("sending", () => {
     expect(chat.y("mine")).toBe(80);
   });
 
-  it("shows the end of a message taller than the chat with room for the reply", async () => {
+  it("keeps the first line of a message taller than the chat in view as work starts", async () => {
     using chat = mountChat(history);
     await frames();
+    chat.set({ working: true });
     await send(chat, "mine", 900);
     await atRest(chat);
-    expect(chat.endY()).toBeCloseTo(VIEW - chatScrollTuning.replyRoom, 0);
+    expect(chat.y("mine")).toBeCloseTo(0, 0);
+    chat.append(["tools", "work", 200]);
+    await frames();
+    chat.grow("tools", 400);
+    await frames();
+    expect(chat.y("mine")).toBeCloseTo(0, 0);
+    expect(chat.view.readPill()).toBe("working");
+  });
+
+  it("stays with a reader who scrolls before the sent row is measured", async () => {
+    using chat = mountChat(history);
+    await frames();
+    chat.view.send("mine");
+    chat.scroller.scrollTop -= 300;
+    await frame();
+    const read = chat.scroller.scrollTop;
+    chat.append(["mine", "user", 60]);
+    await frames(20);
+    expect(chat.scroller.scrollTop).toBe(read);
+    // The server's copy is still ours, not news.
+    chat.row("mine").remove();
+    chat.remove("mine");
+    chat.append(["server", "user", 60]);
+    await vi.waitFor(() => expect(chat.view.readPill()).toBe("latest"));
+    expect(chat.scroller.scrollTop).toBe(read);
   });
 
   it("retargets when the layout changes mid-lift", async () => {
@@ -330,6 +355,19 @@ describe("a running turn", () => {
     await frames();
     expect(chat.view.readState().mode).toBe("FOLLOW");
     expect(chat.endY()).toBeCloseTo(VIEW, 0);
+  });
+
+  it("keeps a reader's scroll that lands before it can look at rows that shrank", async () => {
+    using chat = mountChat([...history, ["u", "user", 60], ["tool", "work", 400]]);
+    chat.set({ working: true });
+    await atRest(chat);
+
+    chat.grow("tool", 50);
+    void chat.scroller.scrollTop;
+    chat.scroller.scrollTop -= 480;
+    await frames();
+    expect(chat.endY() - VIEW).toBeCloseTo(130, 0);
+    expect(chat.view.readState().mode).toBe("FREE");
   });
 
   it("shows a whole approval card", async () => {
