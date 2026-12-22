@@ -116,7 +116,8 @@ const chatIn = (
     const view = card.closest(".messages-timeline-scroll")?.getBoundingClientRect();
     return rect.bottom > (view?.top ?? 0) && rect.top < (view?.bottom ?? window.innerHeight);
   },
-  scrollToEnd: () => chat()?.querySelector<HTMLElement>("[data-scroll-to-end]")?.click(),
+  scrollToEnd: () =>
+    chat()?.querySelector<HTMLElement>("[data-scroll-to-end]:not([inert])")?.click(),
   jumpToEnd: () => {
     const scroller = chat()?.querySelector(".messages-timeline-scroll");
     const view = scroller && chatScrollViewAt(scroller);

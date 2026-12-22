@@ -1011,7 +1011,7 @@ export default function ChatView(props: ChatViewProps) {
   const [composerReservedHeight, setComposerReservedHeight] = useState(0);
   const composerReservedHeightRef = useRef(0);
   const composerExpandedHeightRef = useRef(0);
-  const [scrollToEndClearance, setScrollToEndClearance] = useState(0);
+  const scrollPillSlotRef = useRef<HTMLDivElement>(null);
   const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
   const multipleModelSelections = useAtomValue(fanoutSelectionsAtom);
@@ -2963,12 +2963,15 @@ export default function ChatView(props: ChatViewProps) {
     );
     const button =
       composerOverlayElement?.parentElement?.querySelector<HTMLElement>("[data-scroll-to-end]");
+    const buttonBox = button?.getBoundingClientRect();
+    // The pill's entrance scales its box; its layout width doesn't.
+    const buttonGrowth = button && buttonBox ? (button.offsetWidth - buttonBox.width) / 2 : 0;
     const clearance =
-      composerOverlayElement && mainSurface && button
+      composerOverlayElement && mainSurface && buttonBox
         ? resolveScrollToEndClearance({
             overlayHeight: nextHeight,
             mainSurfaceTop: mainSurface.getBoundingClientRect().top,
-            button: button.getBoundingClientRect(),
+            button: { left: buttonBox.left - buttonGrowth, right: buttonBox.right + buttonGrowth },
             attachments: Array.from(
               composerOverlayElement.querySelectorAll<HTMLElement>(
                 '[data-composer-banner-surface="attached"]',
@@ -2977,7 +2980,8 @@ export default function ChatView(props: ChatViewProps) {
             ),
           })
         : nextHeight;
-    setScrollToEndClearance(clearance);
+    // Written here rather than kept in state, so the pill moves in the frame the composer does.
+    scrollPillSlotRef.current?.style.setProperty("--chat-scroll-pill-bottom", `${clearance + 4}px`);
   };
   const publishComposerOverlayHeightStable = useStableCallback(publishComposerOverlayHeight);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the composer overlay element before paint for a new thread or composer mount
@@ -3012,7 +3016,12 @@ export default function ChatView(props: ChatViewProps) {
       stack ? [composerOverlayElement, stack] : composerOverlayElement,
       updateHeight,
     );
-  }, [composerOverlayElement, isDraftHeroState, publishComposerOverlayHeightStable, pill !== null]);
+  }, [
+    composerOverlayElement,
+    isDraftHeroState,
+    publishComposerOverlayHeightStable,
+    pill.label !== null,
+  ]);
   const readActiveThreadReferenceCopyTarget = useActiveCopyReferenceReader({
     panelRef: embedded ? null : activeThreadRef,
     workspaceRoot: gitCwd ?? activeProjectCwd ?? null,
@@ -4653,11 +4662,13 @@ export default function ChatView(props: ChatViewProps) {
                 </ChatArtifactTurnContext>
               </WorkspaceMutationIdContext>
 
-              <ChatScrollPill
-                bottom={scrollToEndClearance + 4}
-                pill={shownPill}
-                onClick={scroll.latest}
-              />
+              <div ref={scrollPillSlotRef} className="contents">
+                <ChatScrollPill
+                  bottom="var(--chat-scroll-pill-bottom, 4px)"
+                  pill={shownPill}
+                  onClick={scroll.latest}
+                />
+              </div>
             </div>
 
             <div
@@ -4861,7 +4872,7 @@ export default function ChatView(props: ChatViewProps) {
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
-                                scrollToEndShown={shownPill !== null}
+                                scrollToEndShown={shownPill !== null && shownPill.label !== null}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS

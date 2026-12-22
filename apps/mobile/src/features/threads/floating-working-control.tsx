@@ -37,8 +37,9 @@ const CONTROL_HEIGHT = 44;
 const CONTROL_GAP = 10;
 const COMPOSER_CAPSULE_INSET = 6;
 const GLASS_MERGE_SPACING = 12;
-const CONTROL_ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
-const CONTROL_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+// Opacity only, so these play under Reduce Motion too.
+const CONTROL_ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.Never);
+const CONTROL_EXITING = FadeOut.duration(130).reduceMotion(ReduceMotion.Never);
 const CONTROL_TIMING = {
   duration: 240,
   easing: Easing.out(Easing.cubic),
@@ -81,7 +82,6 @@ export function FloatingWorkingControl(props: {
   const gt = useGT();
   const jumpLabel = useJumpLabel(props.pill);
   const { width: windowWidth } = useWindowDimensions();
-  const reducedMotion = useReducedMotion();
   const [overlayWidth, setOverlayWidth] = useState(windowWidth);
   const [queueWidth, setQueueWidth] = useState(0);
   const [actionWidth, setActionWidth] = useState(0);
@@ -166,7 +166,8 @@ export function FloatingWorkingControl(props: {
 
   // Pressing "Scroll to end" hides it, so it must act on release, not press-in: React Native's
   // responder stays on a view removed mid-touch, and the next tap (often Send) is lost.
-  if (!hasCapsule && !props.showScrollToEnd) {
+  // Glass stays mounted and dematerializes instead, since UIKit draws no glass under a fade.
+  if (!hasCapsule && !props.showScrollToEnd && !NATIVE_LIQUID_GLASS_SUPPORTED) {
     return null;
   }
 
@@ -324,8 +325,8 @@ export function FloatingWorkingControl(props: {
       className="absolute left-0 right-0 z-20 items-center"
       style={[{ top: -CONTROL_OVERLAY_OFFSET }, liftStyle]}
       onLayout={(event) => setOverlayWidth(event.nativeEvent.layout.width)}
-      entering={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_ENTERING}
-      exiting={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_EXITING}
+      entering={useGlass || extensionOnly ? undefined : CONTROL_ENTERING}
+      exiting={useGlass || extensionOnly ? undefined : CONTROL_EXITING}
     >
       {hasCapsule && useGlass ? (
         <UniwindGlassContainer
@@ -394,10 +395,20 @@ export function FloatingWorkingControl(props: {
         <ThemedGlassView
           colorScheme={props.colorScheme}
           radius={22}
+          materialized={props.showScrollToEnd}
           isInteractive
+          pointerEvents={props.showScrollToEnd ? "auto" : "none"}
+          accessibilityElementsHidden={!props.showScrollToEnd}
+          importantForAccessibility={props.showScrollToEnd ? "auto" : "no-hide-descendants"}
           className="h-11 w-11 items-center justify-center rounded-full"
         >
-          <ScrollToEndButton pill={props.pill} onPress={props.onScrollToEnd} />
+          <Animated.View style={arrowContentStyle}>
+            <ScrollToEndButton
+              pill={props.pill}
+              disabled={!props.showScrollToEnd}
+              onPress={props.onScrollToEnd}
+            />
+          </Animated.View>
         </ThemedGlassView>
       ) : (
         <ControlPill

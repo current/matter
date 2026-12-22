@@ -80,6 +80,21 @@
   white-space: nowrap;
 }
 
+/* The text that leaves no longer sizes the box, and neither text shows past it mid-glide. */
+.matter-live[data-glide] {
+  position: relative;
+  overflow-x: clip;
+}
+
+.matter-live[data-glide] > * {
+  overflow: visible;
+}
+
+.matter-live[data-glide] > .matter-live-out {
+  position: absolute;
+  width: max-content;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .matter-live-in {
     animation: matter-live-in 150ms ease-out 40ms backwards;
