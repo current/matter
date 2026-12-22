@@ -106,6 +106,8 @@ export function MatterVoiceChatOrb(props: {
   readonly thread: VoiceAssistantThreadScope | null;
   /** Ending: the orb fades out, then its room closes, so the timeline glides back down. */
   readonly leaving?: boolean;
+  /** The orb stands docked in its line, which offers Scroll to end in place of the chat's pill. */
+  readonly onDockedChange?: ((docked: boolean) => void) | undefined;
 }) {
   const [marker, setMarker] = useState<HTMLElement | null>(null);
   // ChatView's slot above the composer shelf: there the orb is in the overlay's flow, so the
@@ -119,7 +121,12 @@ export function MatterVoiceChatOrb(props: {
       <span ref={setMarker} hidden />
       {slot
         ? createPortal(
-            <VoiceChatOrb thread={props.thread} inFlow leaving={props.leaving ?? false} />,
+            <VoiceChatOrb
+              thread={props.thread}
+              inFlow
+              leaving={props.leaving ?? false}
+              onDockedChange={props.onDockedChange}
+            />,
             slot,
           )
         : null}
@@ -225,6 +232,7 @@ function VoiceChatOrb(props: {
   readonly thread: VoiceAssistantThreadScope | null;
   readonly inFlow: boolean;
   readonly leaving: boolean;
+  readonly onDockedChange?: ((docked: boolean) => void) | undefined;
 }) {
   const gt = useGT();
   const state = useVoiceAssistantState();
@@ -308,15 +316,13 @@ function VoiceChatOrb(props: {
         : orbButton;
     target?.focus({ preventScroll: true });
   }, [refocus, root]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks the ancestor canvas host so index.css avoids a non-subject :has() on [data-chat-canvas]
+  const { onDockedChange } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- docking follows the timeline's scroll position in the DOM, and the chat's pill must step aside before the docked line paints
   useLayoutEffect(() => {
-    const canvas = root?.closest<HTMLElement>("[data-chat-canvas]");
-    if (!canvas || !docked) return;
-    canvas.dataset.voiceDockedHost = "";
-    return () => {
-      delete canvas.dataset.voiceDockedHost;
-    };
-  }, [root, docked]);
+    if (!docked) return;
+    onDockedChange?.(true);
+    return () => onDockedChange?.(false);
+  }, [docked, onDockedChange]);
   const orb = (size: number) => (
     <button
       type="button"

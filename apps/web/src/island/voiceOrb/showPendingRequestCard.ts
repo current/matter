@@ -8,7 +8,7 @@ export interface RequestCardChat<Card> {
   readonly findCard: () => Card | null;
   /** Whether any of the card is in the part of the chat you can see. */
   readonly onScreen: (card: Card) => boolean;
-  /** Sends the chat to its end, where a waiting card sits, the chat's own way when it offers one. */
+  /** Sends the chat to its end, where a waiting card sits. */
   readonly scrollToEnd: () => void;
   /** Puts the chat at its end directly; false when it is there already. */
   readonly jumpToEnd: () => boolean;
@@ -116,8 +116,11 @@ const chatIn = (
     const view = card.closest(".messages-timeline-scroll")?.getBoundingClientRect();
     return rect.bottom > (view?.top ?? 0) && rect.top < (view?.bottom ?? window.innerHeight);
   },
-  scrollToEnd: () =>
-    chat()?.querySelector<HTMLElement>("[data-scroll-to-end]:not([inert])")?.click(),
+  // Not through the pill: Find, a docked orb and its own exit all take it away.
+  scrollToEnd: () => {
+    const scroller = chat()?.querySelector(".messages-timeline-scroll");
+    if (scroller) chatScrollViewAt(scroller)?.latest();
+  },
   jumpToEnd: () => {
     const scroller = chat()?.querySelector(".messages-timeline-scroll");
     const view = scroller && chatScrollViewAt(scroller);

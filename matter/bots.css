@@ -1086,12 +1086,6 @@ a.mbr-who:hover {
   cursor: default;
 }
 
-/* The suggestions open over the transcript's foot, where Scroll to end sits: while they are open
-   the button steps aside, so a tap on a suggestion never jumps the transcript. */
-.mbr-transcript:has(+ .mbr-composer-wrap .mbr-mentions) .chat-scroll-to-bottom {
-  display: none;
-}
-
 /* New room: the member list scrolls inside the sheet once a crew is large. */
 .mbr-pick {
   display: flex;

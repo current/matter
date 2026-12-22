@@ -434,6 +434,7 @@ function RoomPage({
   };
   const editable = controls !== undefined && canOperate && !archived;
   const composerInput = useRef<HTMLTextAreaElement>(null);
+  const [mentioning, setMentioning] = useState(false);
   const findRoom = useRef<RoomFind>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const reply = (message: MatterBotRoomMessage) => {
@@ -810,6 +811,7 @@ function RoomPage({
             members={members}
             allBots={bots.data ?? []}
             retired={retiredBots.data ?? []}
+            mentioning={mentioning}
             pagerRef={pagerRef}
           />
           {!canOperate || !canRead || !sessionId ? (
@@ -856,6 +858,7 @@ function RoomPage({
               retired={retired}
               onOpenSettings={() => setSettingsOpen(true)}
               onSent={posted}
+              onMentioning={setMentioning}
             />
           )}
           <AlertDialog
@@ -1154,6 +1157,7 @@ function RoomTranscript({
   members,
   allBots,
   retired,
+  mentioning,
   pagerRef,
 }: {
   environmentId: EnvironmentId;
@@ -1177,6 +1181,8 @@ function RoomTranscript({
   allBots: Bot[];
   /** Retired bots, for the names of past speakers and recipients. */
   retired: readonly MatterBot[];
+  /** The composer's suggestions are open, over the transcript's foot. */
+  mentioning: boolean;
   pagerRef: { current: RoomPager | null };
 }) {
   const gt = useGT();
@@ -1618,7 +1624,11 @@ function RoomTranscript({
         <div aria-hidden className="shrink-0" data-chat-scroll-room="" />
       </div>
       {/* Chat's own button: a quote jump or reading back leaves newer replies below the fold. */}
-      <ChatScrollPill bottom={4} pill={search ? null : pill} onClick={scroll.latest} />
+      <ChatScrollPill
+        bottom={4}
+        pill={search || mentioning ? null : pill}
+        onClick={scroll.latest}
+      />
     </div>
   );
 }
@@ -1944,6 +1954,7 @@ function RoomComposer({
   onStale,
   onOpenSettings,
   onSent,
+  onMentioning,
 }: {
   config: MatterApiConfig;
   sessionId: string;
@@ -1970,6 +1981,7 @@ function RoomComposer({
   onStale: () => void;
   onOpenSettings: () => void;
   onSent: (message: MatterBotRoomMessage) => void;
+  onMentioning: (open: boolean) => void;
 }) {
   const gt = useGT();
   const listId = useId();
@@ -2094,6 +2106,13 @@ function RoomComposer({
             bot: null,
           },
         ].filter((o) => o.handle.startsWith(query) || o.label.toLowerCase().startsWith(query));
+  const mentioning = options.length > 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the transcript's pill, beside this composer, steps aside before the suggestions paint
+  useLayoutEffect(() => {
+    if (!mentioning) return;
+    onMentioning(true);
+    return () => onMentioning(false);
+  }, [mentioning, onMentioning]);
   const body = text.trim();
   const needsModifier = composerRequiresModifier(
     useEnvironmentSettings(environmentId, (settings) => settings.sendShortcut),

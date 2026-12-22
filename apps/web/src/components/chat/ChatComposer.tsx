@@ -580,6 +580,8 @@ export interface ChatComposerProps {
   bannerItems: readonly ComposerBannerStackItem[];
   /** The Scroll to end button is showing just above the composer, where the level pill floats. */
   scrollToEndShown?: boolean;
+  /** Voice Mode's orb docked over the composer, or left it. */
+  onVoiceDockedChange?: ((docked: boolean) => void) | undefined;
   resumeCompactionTokens: number | null;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
@@ -5256,6 +5258,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         {voiceOrbPresence !== "gone" ? (
           <MatterVoiceChatOrb
             leaving={voiceOrbPresence === "leaving"}
+            onDockedChange={props.onVoiceDockedChange}
             thread={
               // Only once the thread has loaded, or the session keeps a placeholder title.
               routeKind === "server" && activeThreadId !== null && activeThread
