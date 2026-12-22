@@ -2,13 +2,17 @@ package com.margelo.nitro.app.t3uikit
 
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
+import android.animation.ValueAnimator
 import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
-import android.widget.ImageView
+import android.widget.Button
+import android.widget.TextView
+import android.text.StaticLayout
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.margelo.nitro.core.Callback
+import com.margelo.nitro.core.callSync
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
@@ -27,11 +31,13 @@ private constructor(
   private val host: KeyboardInsetHostView,
   override val nativeState: ViewState,
 ) : HybridKeyboardInsetViewSpec(), NativeView, ViewOperations by nativeState {
-  override var anchorsToEnd: Boolean
-    get() = host.anchorsToEnd
-    set(value) {
-      host.anchorsToEnd = value
-    }
+  override fun setChatController(controller: Callback<(ChatMetrics) -> ChatPosition>?) {
+    host.controller = controller
+  }
+
+  override fun measureChat(count: Double, user: Double, answer: Double, card: Double, anchor: Double) {
+    host.measureChat(count.toInt(), user.toInt(), answer.toInt(), card.toInt(), anchor.toInt())
+  }
 
   override var contentRise: Double
     get() = host.contentRise.toDouble()
@@ -54,10 +60,8 @@ private constructor(
 private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) {
   private val density = context.resources.displayMetrics.density
   private val scrollToEndSizePx = (40 * density).roundToInt()
-  private val scrollToEndThresholdPx = (320 * density).roundToInt()
   private val scrollToEndMarginPx = (16 * density).roundToInt()
   private val scrollToEndButton = makeScrollToEndButton(context)
-  private var scrollToEndShown = false
 
   private var imeWindowPx = 0
   private var navWindowPx = 0
@@ -65,14 +69,208 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
   private var imeBottomPx = 0
   private var boundList: EndAnchoredList? = null
 
-  var anchorsToEnd: Boolean = false
-    set(value) {
-      if (field == value) return
-      field = value
-      boundList?.anchorsToEnd = value
-      if (!value) setScrollToEndVisible(false)
-      applyInsetsToChildren()
+  var controller: Callback<(ChatMetrics) -> ChatPosition>? = null
+  private var recycler: RecyclerView? = null
+  private var count = 0
+  private var user = -1
+  private var answer = -1
+  private var card = -1
+  private var anchor = -1
+  private var room = 0
+  private var covered = 0
+  private var applying = false
+  private var reader = false
+  private var scheduled = false
+  private var offset = 0
+  private var referenceId = RecyclerView.NO_ID
+  private var referenceTop = 0
+  private var lineView: View? = null
+  private var character = 0
+  private var lineTop = 0
+  private var seek = false
+  private var nextEvent = "layout"
+
+  fun measureChat(count: Int, user: Int, answer: Int, card: Int, anchor: Int) {
+    this.count = count
+    this.user = user
+    this.answer = answer
+    this.card = card
+    this.anchor = anchor
+    schedule()
+  }
+
+  private fun schedule() {
+    if (scheduled || controller == null || !isAttachedToWindow) return
+    scheduled = true
+    postOnAnimation {
+      scheduled = false
+      measurePosition()
     }
+  }
+
+  override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+    if (controller != null && recycler?.hasFocus() == true &&
+      event.action == android.view.KeyEvent.ACTION_DOWN) {
+      when (event.keyCode) {
+        android.view.KeyEvent.KEYCODE_MOVE_END -> {
+          nextEvent = "latest"
+          schedule()
+          return true
+        }
+        android.view.KeyEvent.KEYCODE_MOVE_HOME, android.view.KeyEvent.KEYCODE_PAGE_UP,
+        android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+          nextEvent = "input"
+          schedule()
+        }
+      }
+    }
+    return super.dispatchKeyEvent(event)
+  }
+
+  private fun rememberLine(view: View, y: Int): Boolean {
+    if (y >= view.height) return false
+    val layout = view.tag as? StaticLayout
+    if (layout != null && layout.lineCount > 0) {
+      val line = layout.getLineForVertical(y.coerceAtLeast(0))
+      lineView = view
+      character = layout.getLineStart(line)
+      lineTop = layout.getLineTop(line)
+      return true
+    }
+    if (view is ViewGroup) {
+      for (i in 0 until view.childCount) {
+        val child = view.getChildAt(i)
+        if (rememberLine(child, y - child.top)) {
+          lineTop += child.top
+          return true
+        }
+      }
+    }
+    return false
+  }
+
+  private fun lineShift(cell: View?): Int {
+    var view = lineView ?: return 0
+    val layout = view.tag as? StaticLayout ?: return 0
+    if (character > layout.text.length) return 0
+    var y = layout.getLineTop(layout.getLineForOffset(character))
+    while (view !== cell) {
+      y += view.top
+      view = view.parent as? View ?: return 0
+    }
+    return y - lineTop
+  }
+
+  private val listener = object : RecyclerView.OnScrollListener() {
+    override fun onScrollStateChanged(list: RecyclerView, newState: Int) {
+      if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+        reader = true
+        nextEvent = "input"
+        schedule()
+      } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+        reader = false
+      }
+    }
+
+    override fun onScrolled(list: RecyclerView, dx: Int, dy: Int) {
+      offset += dy
+      if (applying) return
+      // RecyclerView reports real consumed deltas for wheel, keyboard, accessibility
+      // and touch. Snapshot/layout notifications have zero delta.
+      if (dy != 0 && nextEvent != "input" && !seek) nextEvent = "scroll"
+      schedule()
+    }
+  }
+
+  private val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedule() }
+
+  private fun measurePosition() {
+    val callback = controller ?: return
+    val list = recycler ?: return
+    val manager = list.layoutManager as? LinearLayoutManager ?: return
+    if (count == 0 || manager.itemCount != count || list.childCount == 0) return
+    if (list.isComputingLayout || list.hasPendingAdapterUpdates() || (seek && list.isLayoutRequested)) {
+      schedule()
+      return
+    }
+    val viewport = list.height - list.paddingTop - list.paddingBottom + room
+    if (viewport <= 0) return
+    val first = manager.findFirstVisibleItemPosition()
+    val visible = manager.findViewByPosition(first) ?: return
+    val reference = manager.findViewByPosition(anchor)?.takeIf {
+      list.getChildItemId(it) == referenceId && referenceId != RecyclerView.NO_ID
+    }
+    // Coordinates are local to attached rows until the first row is reached. A
+    // stable cell bridges zero-delta relayouts, including a history prepend.
+    val relative = visible.top - list.paddingTop
+    offset = when {
+      first == 0 -> -relative
+      seek -> viewport - relative
+      reference != null -> referenceTop - (reference.top - list.paddingTop)
+      else -> offset
+    }
+    if (first > 0 && offset < viewport) offset = viewport
+    seek = false
+    val last = manager.findViewByPosition(count - 1)
+    val end = offset + (last?.bottom ?: list.getChildAt(list.childCount - 1).bottom) - list.paddingTop
+    fun dp(px: Int) = px.toDouble() / density
+    fun cell(index: Int) = if (index < 0) null else manager.findViewByPosition(index)
+    fun top(view: View?) = if (view == null) -1.0 else dp(offset + view.top - list.paddingTop)
+    val message = cell(user)
+    val request = cell(card)
+    val event = nextEvent
+    nextEvent = "layout"
+    val selected = (list.findFocus() as? TextView)?.hasSelection() == true
+    val metrics = ChatMetrics(event, dp(viewport), dp(offset), dp(end), last != null,
+      selected, dp(lineShift(reference)),
+      top(message), dp(message?.height ?: 0), top(cell(answer)),
+      top(request), dp(request?.height ?: 0), first.toDouble(), top(visible), top(cell(anchor)),
+      !ValueAnimator.areAnimatorsEnabled())
+    val command = runCatching { callback.callSync(metrics) }.getOrNull() ?: return
+    if (command.seekIndex >= 0) {
+      seek = true
+      manager.scrollToPositionWithOffset(command.seekIndex.toInt(), viewport - 1)
+      schedule()
+      return
+    }
+    anchor = first
+    referenceId = list.getChildItemId(visible)
+    referenceTop = offset + relative
+    lineView = null
+    rememberLine(visible, -relative)
+    applying = true
+    try {
+      val nextRoom = (command.room * density).roundToInt()
+      if (room != nextRoom) {
+        room = nextRoom
+        boundList?.setExtraBottomPaddingPx(covered + room)
+      }
+      if (event == "latest" || command.animating) {
+        reader = false
+        list.stopScroll()
+      }
+      if (!reader && (!selected || event == "latest") && event != "input" && event != "scroll") {
+        val delta = (command.top * density).roundToInt() - offset
+        if (last == null && command.following) {
+          seek = true
+          manager.scrollToPositionWithOffset(count - 1, 0)
+          schedule()
+        } else if (delta != 0) {
+          val before = offset
+          list.scrollBy(0, delta)
+          if (offset != before) schedule()
+        }
+      }
+    } finally {
+      applying = false
+    }
+    if (command.animating) schedule()
+    if (scrollToEndButton.text.toString() != command.label) {
+      scrollToEndButton.text = command.label
+      scrollToEndButton.visibility = if (command.label.isEmpty()) View.GONE else View.VISIBLE
+      positionScrollToEndButton()
+    }
+  }
 
   var contentRise: Float = 0f
     set(value) {
@@ -84,7 +282,8 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
   init {
     addView(scrollToEndButton)
     scrollToEndButton.setOnClickListener {
-      boundList?.scrollToEnd(animated = true)
+      nextEvent = "latest"
+      schedule()
     }
 
     ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
@@ -106,42 +305,23 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     )
   }
 
-  private fun makeScrollToEndButton(context: Context): ImageButton {
+  private fun makeScrollToEndButton(context: Context): Button {
     val isDark =
       (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
         Configuration.UI_MODE_NIGHT_YES
     val bg = GradientDrawable().apply {
-      shape = GradientDrawable.OVAL
+      cornerRadius = scrollToEndSizePx / 2f
       setColor(if (isDark) 0xFF1F1F23.toInt() else 0xFFFFFFFF.toInt())
       setStroke((1 * density).roundToInt().coerceAtLeast(1), if (isDark) 0xFF3F3F46.toInt() else 0xFFE4E4E7.toInt())
     }
-    return ImageButton(context).apply {
+    return Button(context).apply {
       background = bg
-      scaleType = ImageView.ScaleType.CENTER_INSIDE
+      isAllCaps = false
+      setSingleLine()
+      setPadding(scrollToEndMarginPx, 0, scrollToEndMarginPx, 0)
+      setTextColor(if (isDark) 0xFFFAFAFA.toInt() else 0xFF18181B.toInt())
       elevation = 6f * density
-      alpha = 0f
       visibility = View.GONE
-      contentDescription = "Scroll to bottom"
-      val iconRes = context.resources.getIdentifier("ic_t3_arrow_down", "drawable", context.packageName)
-      if (iconRes != 0) {
-        val drawable = context.resources.getDrawable(iconRes, context.theme)?.mutate()
-        drawable?.setTint(if (isDark) 0xFFFAFAFA.toInt() else 0xFF18181B.toInt())
-        setImageDrawable(drawable)
-      }
-    }
-  }
-
-  private fun setScrollToEndVisible(show: Boolean) {
-    if (scrollToEndShown == show) return
-    scrollToEndShown = show
-    scrollToEndButton.animate().cancel()
-    if (show) {
-      scrollToEndButton.visibility = View.VISIBLE
-      scrollToEndButton.animate().alpha(1f).setDuration(150).start()
-    } else {
-      scrollToEndButton.animate().alpha(0f).setDuration(120).withEndAction {
-        if (!scrollToEndShown) scrollToEndButton.visibility = View.GONE
-      }.start()
     }
   }
 
@@ -179,33 +359,29 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     return (imeWindowPx - belowView - lowestGap + (8 * density).roundToInt()).coerceAtLeast(0)
   }
 
-  private fun findEndAnchoredList(root: ViewGroup): EndAnchoredList? {
+  private fun findList(root: ViewGroup): HybridListView.ListViewShell? {
     for (i in 0 until root.childCount) {
       val child = root.getChildAt(i)
-      if (child === scrollToEndButton) continue
-      if (child is HybridListView.ListViewShell) {
-        return child.endAnchoredList
-      }
-      if (child is ViewGroup) {
-        val found = findEndAnchoredList(child)
-        if (found != null) return found
-      }
+      if (child is HybridListView.ListViewShell) return child
+      if (child is ViewGroup && child !is KeyboardInsetHostView) findList(child)?.let { return it }
     }
     return null
   }
 
   private fun syncBoundList() {
-    val found = findEndAnchoredList(this)
-    if (found !== boundList) {
-      boundList?.setOnScrollDistanceFromEndChanged(null)
-      boundList = found
-      if (found != null) {
-        found.anchorsToEnd = anchorsToEnd
-        found.setOnScrollDistanceFromEndChanged { distPx ->
-          setScrollToEndVisible(anchorsToEnd && distPx > scrollToEndThresholdPx)
-        }
-      }
-    }
+    val shell = findList(this)
+    boundList = shell?.endAnchoredList
+    val list = shell?.getChildAt(0) as? RecyclerView
+    if (recycler === list) return
+    recycler?.removeOnScrollListener(listener)
+    recycler?.removeOnLayoutChangeListener(layoutListener)
+    recycler = list
+    list?.addOnScrollListener(listener)
+    list?.addOnLayoutChangeListener(layoutListener)
+    offset = 0
+    referenceId = RecyclerView.NO_ID
+    lineView = null
+    room = 0
   }
 
   private fun computeComposerOverlayHeightPx(): Int {
@@ -248,26 +424,22 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       }
     }
 
-    // Pad the scrolling list's bottom by composer overlay height + active IME height so messages stay visible.
-    val extraListBottom = overlayHeight + imeBottomPx
-    boundList?.setExtraBottomPaddingPx(extraListBottom)
-
-    positionScrollToEndButton(overlayHeight)
+    covered = if (controller != null) coveredPx else overlayHeight + imeBottomPx
+    boundList?.setExtraBottomPaddingPx(covered + room)
+    positionScrollToEndButton()
+    schedule()
   }
 
-  private fun positionScrollToEndButton(overlayHeight: Int) {
-    if (width <= 0 || height <= 0) return
-    val left = width - scrollToEndSizePx - scrollToEndMarginPx
-    val bottomClearance = overlayHeight + imeBottomPx + (12 * density).roundToInt()
-    val top = (height - bottomClearance - scrollToEndSizePx).coerceAtLeast(0)
+  private fun positionScrollToEndButton() {
+    if (width <= 0 || height <= 0 || scrollToEndButton.visibility == View.GONE) return
+    val top = (height - covered - scrollToEndSizePx - (12 * density).roundToInt()).coerceAtLeast(0)
     scrollToEndButton.measure(
-      MeasureSpec.makeMeasureSpec(scrollToEndSizePx, MeasureSpec.EXACTLY),
+      MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST),
       MeasureSpec.makeMeasureSpec(scrollToEndSizePx, MeasureSpec.EXACTLY),
     )
-    scrollToEndButton.layout(left, top, left + scrollToEndSizePx, top + scrollToEndSizePx)
-    if (indexOfChild(scrollToEndButton) != childCount - 1) {
-      scrollToEndButton.bringToFront()
-    }
+    val left = (width - scrollToEndButton.measuredWidth) / 2
+    scrollToEndButton.layout(left, top, left + scrollToEndButton.measuredWidth, top + scrollToEndSizePx)
+    if (indexOfChild(scrollToEndButton) != childCount - 1) scrollToEndButton.bringToFront()
   }
 
   override fun onAttachedToWindow() {

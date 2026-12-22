@@ -176,6 +176,7 @@ import {
   assistantCitationDraftWithinLimit,
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
+import { type ChatScrollSignal, recordChatScrollOpen } from "./chatScrollSignals.ts";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
@@ -599,6 +600,7 @@ export const Composer = memo(function Composer(props: {
   readonly workspaceMissing?: boolean;
   /** Shown above the draft, like apps/mobile's new-task context controls. */
   readonly accessory?: React.ReactNode;
+  readonly onChatScroll?: (signal: ChatScrollSignal) => void;
   readonly onFocusChange?: (focused: boolean) => void;
   /** An existing thread's run: Stop, Resume, the send-mode menu and approvals a send declines. */
   readonly run?: {
@@ -1344,6 +1346,7 @@ export const Composer = memo(function Composer(props: {
       }
       reviewComments.commit();
       settle(null);
+      recordChatScrollOpen(started.ref);
       navigation.push("Thread", {
         ...started.ref,
         title: m(msg("Side chat")),
@@ -1386,6 +1389,7 @@ export const Composer = memo(function Composer(props: {
       followUp === undefined &&
       compaction.compactsOnSend(reviewComments.text);
     setSentOverSuggestion(composerKey, props.run?.promptSuggestion?.runId ?? null);
+    const dispatched: { messageId: string | null } = { messageId: null };
     const result = await sendMessage({
       ...props.threadRef,
       text: reviewComments.text,
@@ -1396,6 +1400,13 @@ export const Composer = memo(function Composer(props: {
       ...(freshContext ? { freshContext: true } : {}),
       ...(compactFirst ? { compactFirst: true } : {}),
       modelSelection: picks.selection,
+      onDispatch: ({ messageId, dispatchMode }) => {
+        dispatched.messageId = messageId;
+        props.onChatScroll?.({
+          kind: dispatchMode === "queue" || dispatchMode === "steer" ? "queue" : "send",
+          messageId,
+        });
+      },
     });
     const failure =
       result === null
@@ -1405,6 +1416,9 @@ export const Composer = memo(function Composer(props: {
           : null;
     if (failure !== null) {
       setSentOverSuggestion(composerKey, null);
+      if (dispatched.messageId !== null) {
+        props.onChatScroll?.({ kind: "failed", messageId: dispatched.messageId });
+      }
     } else {
       reviewComments.commit();
       if (freshContext) setFreshSessionPending(composerKey, false);

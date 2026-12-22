@@ -1,5 +1,6 @@
 import {
   type ActiveTurnComposerAction,
+  type ComposerDispatchMode,
   resolveComposerDispatchMode,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -378,6 +379,11 @@ export function sendMessage(
     readonly compactFirst?: boolean;
     /** The model the composer shows; without it, the composer's pick. */
     readonly modelSelection?: ModelSelection | null;
+    /** Notifies callers synchronously with the generated messageId and resolved dispatch mode. */
+    readonly onDispatch?: (info: {
+      readonly messageId: MessageId;
+      readonly dispatchMode: ComposerDispatchMode;
+    }) => void;
   },
 ) {
   const thread = appAtomRegistry.get(environmentThreadDetails.threadAtom(input));
@@ -419,13 +425,15 @@ export function sendMessage(
         },
       })
     : null;
+  const messageId = MessageId.make(randomUUID());
+  input.onDispatch?.({ messageId, dispatchMode });
   const send = () =>
     runAtomCommand(appAtomRegistry, threadEnvironment.startTurn, {
       environmentId: input.environmentId,
       input: {
         threadId: input.threadId,
         message: {
-          messageId: MessageId.make(randomUUID()),
+          messageId,
           role: "user",
           text: restoreAttachmentOnlyBootstrapPrompt(
             input.text,

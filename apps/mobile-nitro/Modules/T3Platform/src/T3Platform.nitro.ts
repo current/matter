@@ -90,6 +90,10 @@ export declare class T3Platform extends HybridObject {
   /** ES256 over `signingInput`, as the raw 64-byte `r‖s` pair. */
   signDpop(privateKey: ArrayBuffer, signingInput: ArrayBuffer): ArrayBuffer;
 
+  /** Shared with the Expo client's document store when upgrading in place. */
+  readChatScrollSetting(): string | undefined;
+  writeChatScrollSetting(contents: string): Promise<void>;
+
   /** The cache file at `path` (relative to the app's cache directory), or `undefined`. Off the main thread. */
   readCacheFile(path: string): Promise<string | undefined>;
 

@@ -161,6 +161,14 @@ class HybridT3Platform : HybridT3PlatformSpec() {
     return ArrayBuffer.copy(ByteBuffer.wrap(derToRaw(signer.sign())))
   }
 
+  private val chatScrollFile
+    get() = File(AndroidHost.context.filesDir, "matter-chat-send-to-top.json")
+
+  override fun readChatScrollSetting(): String? = runCatching { chatScrollFile.readText() }.getOrNull()
+
+  override fun writeChatScrollSetting(contents: String): Promise<Unit> =
+    writeFileData(chatScrollFile) { it.writeText(contents) }
+
   override fun readCacheFile(path: String): Promise<String?> =
     Promise.async {
       val file = cacheFile(path)
@@ -176,8 +184,10 @@ class HybridT3Platform : HybridT3PlatformSpec() {
   }
 
   private fun writeCacheData(path: String, write: (File) -> Unit): Promise<Unit> =
+    writeFileData(cacheFile(path), write)
+
+  private fun writeFileData(file: File, write: (File) -> Unit): Promise<Unit> =
     Promise.async {
-      val file = cacheFile(path)
       file.parentFile?.mkdirs()
       val temp = File(file.parentFile, "${file.name}.tmp.${System.nanoTime()}")
       try {

@@ -162,7 +162,7 @@ export function useChatScroll(options: {
   const positioned = useSharedValue(false);
   const visibility = useAnimatedStyle(() => ({ opacity: positioned.get() ? 1 : 0 }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
-  const { user, answer, kind } = rows;
+  const { user, answer, kind, queued } = rows;
   const wake = () => {
     "worklet";
     if (scheduled.get() || !mounted.get()) return;
@@ -223,6 +223,7 @@ export function useChatScroll(options: {
     const frame = {
       now: Date.now(),
       mountedRoom: room.height,
+      queuedIds: queued,
       top,
       viewport,
       end: last.pageY - start.pageY,

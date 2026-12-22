@@ -131,6 +131,7 @@ export function useFeedScroll(
           answerTop: reply === undefined ? undefined : reply + base - top,
           anchorDelta,
           mountedRoom: applied.current,
+          queuedIds: queued,
           working: props.activeWorkStartedAt !== null || props.runlessWorkActive,
           needsInput: props.awaitingUser,
           enabled,
