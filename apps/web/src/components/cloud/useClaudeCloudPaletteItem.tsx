@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { CloudIcon } from "lucide-react";
+import { CloudMachineIcon } from "../EnvironmentMachineIcon";
 import { useEffect } from "react";
 
 import { useMatterApiConfig } from "../../addons/matterApi";
@@ -40,7 +40,7 @@ export function useClaudeCloudPaletteItem(enabled: boolean): CommandPaletteSubme
         searchTerms: [session.title, session.repository ?? "", session.branch ?? "", "cloud"],
         title: session.title,
         description: source ? `${state} · ${source}` : state,
-        icon: <CloudIcon className={ITEM_ICON_CLASS} />,
+        icon: <CloudMachineIcon className={ITEM_ICON_CLASS} />,
         run: async () => {
           await navigate({
             to: "/cloud/$sessionId",
@@ -55,8 +55,8 @@ export function useClaudeCloudPaletteItem(enabled: boolean): CommandPaletteSubme
     value: "action:claude-cloud-sessions",
     searchTerms: ["claude", "cloud", "sessions", "remote", "open"],
     title: gt`Claude Cloud sessions…`,
-    icon: <CloudIcon className={ITEM_ICON_CLASS} />,
-    addonIcon: <CloudIcon className={ADDON_ICON_CLASS} />,
+    icon: <CloudMachineIcon className={ITEM_ICON_CLASS} />,
+    addonIcon: <CloudMachineIcon className={ADDON_ICON_CLASS} />,
     groups: [{ value: "claude-cloud-sessions", label: gt`Claude Cloud`, items }],
   };
 }

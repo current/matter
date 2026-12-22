@@ -10,7 +10,7 @@ import {
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { CloudIcon } from "lucide-react";
+import { CloudMachineIcon } from "../EnvironmentMachineIcon";
 import { type ComponentProps, useSyncExternalStore } from "react";
 
 import { fetchClaudeCloudStatus, launchClaudeCloudSession } from "../../addons/claudeCloudApi";
@@ -208,7 +208,7 @@ export function MatterCloudWorkspaceLabel({
   const gt = useGT();
   return (
     <span className="inline-flex items-center gap-1.5">
-      <CloudIcon className={iconClassName ?? "size-3"} />
+      <CloudMachineIcon className={iconClassName ?? "size-3"} />
       {gt({ context: "workspace where a new chat runs: Claude Cloud" })`Cloud`}
     </span>
   );

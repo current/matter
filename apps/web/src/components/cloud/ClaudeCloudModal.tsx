@@ -1,3 +1,4 @@
+import { CloudMachineIcon } from "../EnvironmentMachineIcon";
 import {
   CLAUDE_CLOUD_ADDON_ID,
   CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
@@ -9,7 +10,7 @@ import {
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var, plural, part } from "gt-react";
-import { CloudIcon, TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -221,7 +222,7 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
       <DialogPopup className="max-w-xl" data-claude-cloud-dialog={mode}>
         <DialogHeader>
           <DialogTitle className="flex items-center">
-            <CloudIcon className="me-2 size-4" />
+            <CloudMachineIcon className="me-2 size-4" />
             {titles[mode]}
           </DialogTitle>
           <DialogDescription>{descriptions[mode]}</DialogDescription>

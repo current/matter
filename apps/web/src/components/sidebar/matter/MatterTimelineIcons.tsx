@@ -231,12 +231,6 @@ export const StalledGlyph = (props: IconProps) => (
   </Glyph>
 );
 
-export const CloudGlyph = (props: IconProps) => (
-  <Glyph {...props}>
-    <path d="M4.6 12.75h6.9a2.75 2.75 0 0 0 .35-5.48 4 4 0 0 0-7.6.9 2.3 2.3 0 0 0 .35 4.58z" />
-  </Glyph>
-);
-
 /**
  * One filled silhouette per row keeps the translucent trunk and tick from blending twice.
  */

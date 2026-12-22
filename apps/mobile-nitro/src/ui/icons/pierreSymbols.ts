@@ -58,7 +58,7 @@ import pierre_circle_question_fill from "./pierre-android/circle_question_fill.s
 import pierre_circle_slash from "./pierre-android/circle_slash.svg";
 import pierre_circle_x from "./pierre-android/circle_x.svg";
 import pierre_circle_x_fill from "./pierre-android/circle_x_fill.svg";
-import pierre_cloud from "./pierre-android/cloud.svg";
+import pierre_cloud_fill from "./pierre-android/cloud_fill.svg";
 import pierre_code from "./pierre-android/code.svg";
 import pierre_color_mode_dark from "./pierre-android/color_mode_dark.svg";
 import pierre_color_mode_light from "./pierre-android/color_mode_light.svg";
@@ -254,7 +254,7 @@ export const pierreSymbolIcons: Record<string, ImageLoader> = {
   "circle.fill": pierre_circle_fill,
   "circle.inset.filled": pierre_issue,
   clock: pierre_circle_clock,
-  cloud: pierre_cloud,
+  "cloud.fill": pierre_cloud_fill,
   command: pierre_keyboard,
   cpu: pierre_cpu,
   cube: pierre_box,

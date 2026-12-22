@@ -569,7 +569,7 @@ function CloudVoiceStatus(props: {
   const usable = useAtomValue(cloudVoiceConnectionAtom(props.destination.environmentId)) !== null;
   return (
     <GroupedRow
-      icon="cloud"
+      icon="cloud.fill"
       title={`${CLOUD_SPEECH_LABELS[props.destination.provider]}${
         props.destination.provider === "openrouter" ? ` · ${props.destination.model}` : ""
       }`}
@@ -613,7 +613,7 @@ function EnvironmentMethodSections(props: {
       {props.cloudCapable ? (
         <GroupedSection title={m(msg("Cloud provider"))}>
           <GroupedRow
-            icon="cloud"
+            icon="cloud.fill"
             title={m(msg("Cloud provider"))}
             subtitle={
               props.activeCloud

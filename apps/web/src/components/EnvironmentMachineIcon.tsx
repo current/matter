@@ -30,7 +30,7 @@ function MacMiniIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-function CloudMachineIcon({ size = 24, ...props }: LucideProps) {
+export function CloudMachineIcon({ size = 24, ...props }: LucideProps) {
   return (
     <LucideLike
       width={size}

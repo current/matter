@@ -1,3 +1,4 @@
+import { CloudMachineIcon } from "../EnvironmentMachineIcon";
 import {
   ProviderInstanceId,
   claudeCloudPermissionLevelForMode,
@@ -17,7 +18,6 @@ import {
 import {
   ArchiveIcon,
   CircleAlertIcon,
-  CloudIcon,
   ExternalLinkIcon,
   MessageCircleQuestionIcon,
   ShieldIcon,
@@ -187,7 +187,7 @@ export function ClaudeCloudSessionView({
                 className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground"
                 data-matter-project-crumb
               >
-                <CloudIcon aria-hidden className="size-3.5 shrink-0" />
+                <CloudMachineIcon aria-hidden className="size-3.5 shrink-0" />
                 <WorkspaceBreadcrumbText>
                   {session?.repository?.split("/").pop() ?? gt`Claude Cloud`}
                 </WorkspaceBreadcrumbText>
