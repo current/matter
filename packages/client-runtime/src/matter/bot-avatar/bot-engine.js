@@ -12968,6 +12968,9 @@ function d$(e) {
     d = null,
     f = null,
     p = null,
+    leader = null,
+    unfollow = null,
+    painted = new Set(),
     m = () => {
       let e = l?.canvas,
         { appearance: n, fill: r, isProof: i, resolution: a } = t,
@@ -12976,8 +12979,13 @@ function d$(e) {
         s <= 0 ||
         XQ(
           e,
-          KQ(o.frame(), n, s, t.id, { isProof: i, displaySize: c > 0 ? c : s, extent: `100%` }),
+          KQ((leader ?? o).frame(), n, s, t.id, {
+            isProof: i,
+            displaySize: c > 0 ? c : s,
+            extent: `100%`,
+          }),
         );
+      for (let e of painted) e();
     },
     h = () => {
       if (i()) {
@@ -13221,6 +13229,11 @@ function d$(e) {
       },
       setVisible: (e) => {
         t.isVisible !== e && ((t = { ...t, isVisible: e }), u?.setVisible(e));
+      },
+      frame: () => o.frame(),
+      onPaint: (e) => (painted.add(e), () => painted.delete(e)),
+      follow: (e) => {
+        e !== leader && (unfollow?.(), (leader = e), (unfollow = e?.onPaint(m) ?? null), m());
       },
     }
   );

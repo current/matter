@@ -49,6 +49,10 @@ export interface BotMark extends Gestures {
   setPlaying(playing: boolean): void;
   setVisible(visible: boolean): void;
   gaze(point: Gaze | null): void;
+  frame(): unknown;
+  onPaint(listener: () => void): () => void;
+  /** Draws the leader's frames, as it paints them, instead of this mark's own. */
+  follow(leader: BotMark | null): void;
 }
 export function createBotMark(options: Options): BotMark;
 interface Sim extends Gestures {
