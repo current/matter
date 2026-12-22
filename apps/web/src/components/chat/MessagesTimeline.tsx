@@ -1656,13 +1656,15 @@ function routeListScroll(list: LegendListRef, scroll: ChatScrollView): LegendLis
   return {
     ...list,
     scrollToOffset: (options) => reveal(() => options.offset, options.animated ?? true),
-    scrollToIndex: ({ index, animated, viewOffset = 0, viewPosition = 0 }) =>
-      reveal(() => {
-        const row = list.getState().data[index] as MessagesTimelineRow | undefined;
+    scrollToIndex: ({ index, animated, viewOffset = 0, viewPosition = 0 }) => {
+      // History that loads on the way moves the row to another index.
+      const row = list.getState().data[index] as MessagesTimelineRow | undefined;
+      return reveal(() => {
         const top = row && scroll.offsetOfRow(row.id, viewPosition);
         if (top === null || top === undefined) return null;
         return top - Math.max(0, viewOffset - scroll.topInset());
-      }, animated ?? true),
+      }, animated ?? true);
+    },
     scrollToEnd: async () => scroll.latest(),
   };
 }
