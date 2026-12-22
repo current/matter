@@ -1,16 +1,17 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View, type ColorValue } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
   ReduceMotion,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
-  withRepeat,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
 
+import { MatterStatusText, type StatusTextOverProps } from "../../ui/MatterStatusText";
 import { MText } from "../../ui/MText";
 import { useMatterMotion } from "../chatMotion";
 
@@ -21,6 +22,9 @@ const GLINT_BEHIND = 80;
 // Steps from the grey to the full ink. Each is a copy of the words cut to a window that moves.
 const GLINT_STEPS = [1, 2, 3, 4, 5];
 
+// The glint's clock counts points and starts over only after hours, far past any turn.
+const GLINT_RUN = 10_000_000;
+
 /** The working line: grey words a dark glint keeps crossing. Reduce Motion holds them grey. */
 export function StageGlint(props: {
   readonly text: string;
@@ -28,42 +32,54 @@ export function StageGlint(props: {
   readonly glint: ColorValue;
 }) {
   const { reduced } = useMatterMotion();
-  const [width, setWidth] = useState(0);
-  const centre = useSharedValue(-GLINT_AHEAD);
+  return (
+    <MatterStatusText
+      text={props.text}
+      color={props.color}
+      glint={props.glint}
+      style={styles.words}
+      {...(reduced ? {} : { over: Glint })}
+    />
+  );
+}
+
+function Glint(props: StatusTextOverProps) {
+  const { width } = props;
+  const run = useSharedValue(0);
+  // Where on the clock the current pass began, and how far a pass travels.
+  const pass = useSharedValue({ from: 0, distance: width + GLINT_AHEAD + GLINT_BEHIND });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the glint's UI-thread loop for as long as the words are up
   useEffect(() => {
-    if (reduced || width === 0) return;
-    const distance = width + GLINT_AHEAD + GLINT_BEHIND;
-    centre.set(-GLINT_AHEAD);
-    centre.set(
-      withRepeat(
-        withTiming(width + GLINT_BEHIND, {
-          duration: (distance / GLINT_SPEED) * 1000,
-          easing: Easing.linear,
-          reduceMotion: ReduceMotion.Never,
-        }),
-        -1,
-        false,
-      ),
+    run.set(
+      withTiming(GLINT_RUN, {
+        duration: (GLINT_RUN / GLINT_SPEED) * 1000,
+        easing: Easing.linear,
+        reduceMotion: ReduceMotion.Never,
+      }),
     );
-    return () => cancelAnimation(centre);
-  }, [centre, reduced, width]);
-  return (
-    <View style={styles.line} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      <MText numberOfLines={1} style={[styles.words, { color: props.color }]}>
+    return () => cancelAnimation(run);
+  }, [run]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the UI-thread loop the new phrase's width, keeping the glint where it is
+  useEffect(() => {
+    pass.modify((value) => {
+      "worklet";
+      const at = (run.get() - value.from) % value.distance;
+      value.from = run.get() - at;
+      value.distance = width + GLINT_AHEAD + GLINT_BEHIND;
+      return value;
+    });
+  }, [pass, run, width]);
+  const centre = useDerivedValue(() => {
+    const { from, distance } = pass.get();
+    return ((run.get() - from) % distance) - GLINT_AHEAD;
+  });
+  return GLINT_STEPS.map((step) => (
+    <GlintStep key={step} step={step} centre={centre} width={width}>
+      <MText numberOfLines={1} style={[styles.words, { width, color: props.color }]}>
         {props.text}
       </MText>
-      {reduced || width === 0
-        ? null
-        : GLINT_STEPS.map((step) => (
-            <GlintStep key={step} step={step} centre={centre} width={width}>
-              <MText numberOfLines={1} style={[styles.words, { width, color: props.glint }]}>
-                {props.text}
-              </MText>
-            </GlintStep>
-          ))}
-    </View>
-  );
+    </GlintStep>
+  ));
 }
 
 function GlintStep(props: {
@@ -100,7 +116,6 @@ function GlintStep(props: {
 }
 
 const styles = StyleSheet.create({
-  line: { flexShrink: 1 },
   words: { fontSize: 17, lineHeight: 24, includeFontPadding: false },
   clip: { overflow: "hidden" },
   window: { position: "absolute", top: 0, bottom: 0, left: 0, overflow: "hidden" },
