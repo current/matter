@@ -238,7 +238,7 @@ function moveRowFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
   next.focus();
 }
 
-function needsLabel(kind: MatterTimelineNeedsKind, gt: GT, count = 1): string {
+export function needsLabel(kind: MatterTimelineNeedsKind, gt: GT, count = 1): string {
   switch (kind) {
     case "decision":
       return gt({
@@ -602,6 +602,14 @@ function TimelineRow({
     context.projectScoped || item.projectKey === null
       ? undefined
       : context.projectByKey.get(item.projectKey);
+  // The closed sidebar's rail shows this pin with the project's icon, so a list scoped to one
+  // project, whose rows lead with the provider, has no glyph in common with it.
+  const railPin =
+    item.pinned &&
+    !leaving &&
+    !item.settled &&
+    !item.snoozed &&
+    (project !== undefined || item.projectKey === null);
   return (
     <div
       ref={revealKey !== null ? (row) => context.revealActiveRow(row, revealKey) : undefined}
@@ -633,7 +641,11 @@ function TimelineRow({
           .join(", ")}
       </span>
       <span className="mts-l1">
-        <span className="mts-pi" aria-hidden>
+        <span
+          className="mts-pi"
+          data-matter-morph-id={railPin ? `thread:${item.key}` : undefined}
+          aria-hidden
+        >
           {project !== undefined ? (
             <TimelineProjectIcon
               project={project}

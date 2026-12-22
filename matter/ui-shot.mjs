@@ -22,7 +22,8 @@ const IDLE_MS = 15 * 60_000;
 const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
-Scenes: chat, chat-scrolled, subagents, bot, bot-running, bot-room, settings
+Scenes: chat, chat-scrolled, subagents, bot, bot-running, bot-room, settings,
+        pins (pinned chats from two projects; start the app with this scene)
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
@@ -92,7 +93,7 @@ function chromiumPath() {
 }
 
 /** Starts the app on throwaway data and signs a browser in. `close` ends all it started. */
-async function startApp() {
+async function startApp({ scene }) {
   const home = NodeFS.realpathSync(
     NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-ui-shot-")),
   );
@@ -122,6 +123,14 @@ async function startApp() {
     const baseDir = NodePath.join(home, "t3");
     const project = NodePath.join(home, "aurora");
     prepareHome({ home, baseDir, project });
+    const pinsProject = scene === "pins" ? NodePath.join(home, "borealis") : undefined;
+    if (pinsProject !== undefined) {
+      NodeFS.mkdirSync(pinsProject);
+      NodeFS.writeFileSync(
+        NodePath.join(pinsProject, "favicon.svg"),
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0f766e"/><path d="M7 22 13 9l5 9 3-5 4 9z" fill="#fff"/></svg>',
+      );
+    }
 
     // The developer's own app settings, keys and home stay out: no provider can find a sign-in.
     const env = {
@@ -205,7 +214,7 @@ async function startApp() {
     const { request } = context;
     await request.post(`${server}/api/auth/browser-session`, { data: { credential } });
     const [seeded] = await Promise.all([
-      seed({ request, server, project }).finally(() => log("seeded")),
+      seed({ request, server, project, pinsProject }).finally(() => log("seeded")),
       compiling.then(async () => {
         await page.goto("/", { waitUntil: "load" });
         await page.getByText("New thread").first().waitFor({ timeout: 90_000 });
@@ -307,7 +316,7 @@ async function openRpc(server, ticket) {
 }
 
 /** Chats, bots and a room, made through the app's own API. */
-async function seed({ request, server, project }) {
+async function seed({ request, server, project, pinsProject }) {
   const call = async (method, path, data) => {
     const response = await request.fetch(`${server}${path}`, { method, data });
     if (!response.ok())
@@ -317,18 +326,22 @@ async function seed({ request, server, project }) {
   const post = (path, data) => call("POST", path, data);
   const rpc = await openRpc(server, (await post("/api/auth/websocket-ticket")).ticket);
   const { environmentId } = await call("GET", "/.well-known/t3/environment");
-  const projectId = NodeCrypto.randomUUID();
-  await post("/api/projects/mutate", {
-    type: "project.create",
-    commandId: NodeCrypto.randomUUID(),
-    projectId,
-    title: "Aurora",
-    workspaceRoot: project,
-  });
+  const createProject = async (title, workspaceRoot) => {
+    const id = NodeCrypto.randomUUID();
+    await post("/api/projects/mutate", {
+      type: "project.create",
+      commandId: NodeCrypto.randomUUID(),
+      projectId: id,
+      title,
+      workspaceRoot,
+    });
+    return id;
+  };
+  const projectId = await createProject("Aurora", project);
 
   // Until its first probe ends, a provider advertises only a placeholder model.
   const advertised = (run) => until("the replay provider's models", run, 60_000, 250);
-  const thread = async (title, instanceId, model, ...messages) => {
+  const launch = async (options, title, instanceId, model, ...messages) => {
     const threadId = NodeCrypto.randomUUID();
     const [first, ...rest] = messages;
     await advertised(() =>
@@ -340,6 +353,7 @@ async function seed({ request, server, project }) {
         modelSelection: { instanceId, model },
         runtimeMode: "full-access",
         interactionMode: "default",
+        ...options,
         workspaceStrategy: { type: "root" },
         initialMessage: { text: first, attachments: [] },
       }),
@@ -359,6 +373,7 @@ async function seed({ request, server, project }) {
     }
     return threadId;
   };
+  const thread = (...args) => launch({}, ...args);
   const bot = async (name, shape, color, rolePrompt) =>
     (
       await advertised(() =>
@@ -408,6 +423,28 @@ async function seed({ request, server, project }) {
     }),
   ]);
   const [chat, subagents] = await chats;
+  if (pinsProject !== undefined) {
+    const borealis = await createProject("Borealis", pinsProject);
+    const other = (title, options, model = "short") =>
+      launch({ projectId: borealis, ...options }, title, "replay-v1", model, `${title}, please.`);
+    const pinned = [
+      await other("Approve the staging deploy", { runtimeMode: "approval-required" }, "approval"),
+      subagents,
+      chat,
+      await other("Tidy the onboarding copy"),
+    ];
+    for (const title of ["Rename the export button", "Speed up search", "Fix the footer links"])
+      await other(title);
+    for (const title of ["Update the changelog", "Check the crash reports"])
+      await thread(title, "replay-v1", "short", `${title}, please.`);
+    for (const [index, threadId] of pinned.entries())
+      await rpc("orchestration.dispatchCommand", {
+        type: "thread.pin",
+        commandId: NodeCrypto.randomUUID(),
+        threadId,
+        orderKey: `a${index}`,
+      });
+  }
   return {
     // Where each scene is, and words on its page that show once it has loaded.
     scenes: {
@@ -418,6 +455,9 @@ async function seed({ request, server, project }) {
       "bot-running": [`/bots/matter/${juno.id}`, "Starting with the changes"],
       "bot-room": [`/bots/matter/rooms/${room.id}`, "Support is quiet"],
       settings: ["/settings/appearance", "Color scheme"],
+      ...(pinsProject === undefined
+        ? {}
+        : { pins: [`/${environmentId}/${chat}`, "ready for review"] }),
     },
     liveUntil: Date.now() + LIVE_RUN_MS - 60_000,
   };
@@ -643,7 +683,7 @@ async function main() {
       await app?.close();
     })().finally(() => process.exit()));
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => stop(signal));
-  const starting = startApp();
+  const starting = startApp(options);
   starting.catch(() => {});
   app = { close: () => starting.then((up) => up.close()) };
   try {

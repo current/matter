@@ -24,6 +24,7 @@ import {
   useMatterNeedsYouCount,
 } from "./MatterAttentionCycling.matter";
 import { CrewRailFaces } from "./MatterCrewBots";
+import { MatterRailPins, useRailRoom } from "./MatterRailPins";
 import { useMatterSidebarMorph } from "./matterSidebarMorph";
 import { useCrewBots } from "./MatterRailParts";
 import { MatterTip } from "./MatterSidebarParts";
@@ -84,7 +85,7 @@ function RailItem({
 /**
  * The closed sidebar on desktop widths: a column of the Timeline's glyphs on the window frame,
  * centred on the open sidebar's icon column, so closing it leaves its way in rather than nothing.
- * No thread rows: a project icon can't tell its threads apart.
+ * Of the threads only the pinned ones show, under the bots.
  */
 export function MatterSidebarRail() {
   const { isMobile, open } = useSidebar();
@@ -95,6 +96,7 @@ export function MatterSidebarRail() {
 
 export function MatterSidebarRailContent({ open }: { open: boolean }) {
   const railRef = useRef<HTMLElement | null>(null);
+  const room = useRailRoom(railRef);
   useMatterSidebarMorph(railRef, open);
   const gt = useGT();
   const inbox = useDecisionInboxEnabled();
@@ -113,6 +115,8 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
   );
   const crew = useCrewBots();
   const { setOpen } = useSidebar();
+  const issuesShown = issuesSupported && !hiddenEntries.includes("issues");
+  const pullRequestsShown = pullRequestsSupported && !hiddenEntries.includes("pullRequests");
   const onAutomations = pathname === "/settings/scheduled-tasks";
   const onSettings = pathname.startsWith("/settings") && !onAutomations;
 
@@ -195,7 +199,7 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
           <DesignGlyph data-matter-morph-id="design" />
         </RailItem>
       ) : null}
-      {issuesSupported && !hiddenEntries.includes("issues") ? (
+      {issuesShown ? (
         <RailItem
           label={gt({ context: "sidebar link to the list of issues" })`Issues`}
           current={pathname === "/issues"}
@@ -204,7 +208,7 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
           <BoardGlyph data-matter-morph-id="issues" />
         </RailItem>
       ) : null}
-      {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+      {pullRequestsShown ? (
         <RailItem
           label={gt`Pull requests`}
           current={pathname === "/pull-requests"}
@@ -227,6 +231,12 @@ export function MatterSidebarRailContent({ open }: { open: boolean }) {
         loaded={crew.loaded}
         writable={crew.native.writable}
         setPinned={crew.setPinned}
+        onMore={() => setOpen(true)}
+      />
+      <MatterRailPins
+        room={room}
+        pageCount={2 + Number(designEnabled) + Number(issuesShown) + Number(pullRequestsShown)}
+        crewCount={crew.rows.length}
         onMore={() => setOpen(true)}
       />
       <RailItem
