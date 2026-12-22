@@ -38,6 +38,7 @@ import { environmentThreadDetails } from "../../../../../state/threads";
 import { useVisibleSecondClock } from "../../../../threads/use-visible-second-clock";
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { selectionHaptic } from "../../ui/haptics";
+import { MatterStatusText } from "../../ui/MatterStatusText";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { MatterBotAvatar } from "../../bots/avatar/MatterBotAvatar";
@@ -270,14 +271,13 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
         />
       ) : (
         <Animated.View style={[styles.botPhraseWrap, shimmerStyle]}>
-          <MText
+          <MatterStatusText
+            text={label}
             variant="subheadline"
-            color="secondaryInk"
-            numberOfLines={1}
+            color={MatterColors.secondaryInk}
+            glint={MatterColors.label}
             style={styles.botPhrase}
-          >
-            {label}
-          </MText>
+          />
         </Animated.View>
       )}
     </View>
@@ -531,7 +531,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  botPhraseWrap: { flexShrink: 1, minHeight: BOT_AVATAR_SIZE, justifyContent: "center" },
+  botPhraseWrap: {
+    flex: 1,
+    minHeight: BOT_AVATAR_SIZE,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   botPhrase: { fontSize: 14, lineHeight: 20, includeFontPadding: false },
   row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
   avatar: {

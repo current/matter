@@ -22,6 +22,7 @@ import type { ChatRowActionSet } from "../chats/chatRowActions";
 import { useSidebarSurface } from "../navigation/shellPalette";
 import { preloadChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
+import { MatterStatusText } from "../ui/MatterStatusText";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
@@ -36,6 +37,7 @@ import type { ChatPreview, ChatRowTime } from "./chatPreview";
 import { chatPreviewText, subagentCountText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
 import { projectTileSymbol, projectTileTint } from "./projectTile";
+import { useNestedLiveStep } from "./useNestedLiveStep";
 
 export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
 
@@ -836,10 +838,11 @@ function useChatStateWords(entry: DrawerChat): string | null {
 }
 
 /** What VoiceOver reads for a chat, in the sidebar and its icon rail: title, preview, time, state. */
-function useChatAccessibilityLabel(entry: DrawerChat): string {
+function useChatAccessibilityLabel(entry: DrawerChat, step?: string | null): string {
   const gt = useGT();
   const messages = useMessages();
-  const preview = useChatPreviewText(entry.preview);
+  const said = useChatPreviewText(entry.preview);
+  const preview = step ?? said;
   const time = useChatRowTimeText(entry.time);
   const state = useChatStateWords(entry);
   const orchestrate = useOrchestrateLabel();
@@ -904,6 +907,8 @@ export const conversationRow = {
 export function ConversationContent(props: {
   title: string;
   preview: string;
+  /** Draws the preview in place of plain words, where they change live. */
+  live?: LiveStep | null;
   time: ChatRowTime | null;
   unread?: boolean;
   avatar: ReactNode;
@@ -950,21 +955,41 @@ export function ConversationContent(props: {
           </MText>
           {!stacked ? meta : null}
         </View>
-        <MText
-          variant="subheadline"
-          color="secondaryLabel"
-          numberOfLines={stacked ? 3 : 1}
-          style={[styles.conversationPreview, detailColor ? { color: detailColor } : undefined]}
-        >
-          {props.preview}
-        </MText>
+        {props.live && !stacked ? (
+          <View style={styles.liveLine}>
+            <MatterStatusText
+              text={props.preview}
+              variant="subheadline"
+              color={detailColor ?? MatterColors.secondaryLabel}
+              glint={MatterColors.label}
+              style={styles.conversationPreview}
+              animate={props.live.shows}
+            />
+          </View>
+        ) : (
+          <MText
+            variant="subheadline"
+            color="secondaryLabel"
+            numberOfLines={stacked ? 3 : 1}
+            style={[styles.conversationPreview, detailColor ? { color: detailColor } : undefined]}
+          >
+            {props.preview}
+          </MText>
+        )}
         {stacked ? <View style={styles.stackedMeta}>{meta}</View> : null}
       </View>
     </>
   );
 }
 
-function DrawerChatRowView(props: {
+interface LiveStep {
+  /** What the subagent does now; null keeps the row's own words. */
+  readonly phrase: string | null;
+  /** Whether the sidebar shows, so a change is worth drawing. */
+  readonly shows: boolean;
+}
+
+interface DrawerChatRowProps {
   readonly messenger?: boolean;
   /** The flat Duo's sidebar held sideways, whose messenger rows stand further apart. */
   readonly landscape?: boolean;
@@ -977,7 +1002,15 @@ function DrawerChatRowView(props: {
   readonly actionSet: ChatRowActionSet | undefined;
   readonly act: (id: string) => void;
   readonly onOpen: (entry: DrawerChat) => void;
-}) {
+}
+
+/** A subagent's row, whose second line says what it is doing. */
+function NestedChatRow(props: DrawerChatRowProps) {
+  return <DrawerChatRowView {...props} live={useNestedLiveStep(props.entry)} />;
+}
+
+function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep | null }) {
+  const { live } = props;
   const dark = useColorScheme() === "dark";
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
@@ -987,7 +1020,7 @@ function DrawerChatRowView(props: {
   const conversationSelectedFill = useConversationSelectionFill(landscape);
   const ground = useSidebarSurface(landscape).ground;
   const [menuOpen, setMenuOpen] = useState(false);
-  const accessibilityLabel = useChatAccessibilityLabel(props.entry);
+  const accessibilityLabel = useChatAccessibilityLabel(props.entry, live?.phrase);
   const hasSubagentPill =
     props.entry.workingSubagents > 0 &&
     !(
@@ -996,7 +1029,8 @@ function DrawerChatRowView(props: {
       !props.entry.preview.commands &&
       !props.entry.preview.other
     );
-  const detail = useChatPreviewText(previewForRowLine(props.entry.preview, hasSubagentPill));
+  const said = useChatPreviewText(previewForRowLine(props.entry.preview, hasSubagentPill));
+  const detail = live?.phrase ?? said;
   const preview = props.outline && props.entry.preview.kind === "reply" ? null : detail;
   const timedDetail = preview !== null && !stacked;
   const time = useChatRowTimeText(props.entry.time);
@@ -1126,6 +1160,7 @@ function DrawerChatRowView(props: {
             <ConversationContent
               title={item.title}
               preview={preview ?? props.project?.title ?? gt`No Project`}
+              live={live}
               time={props.entry.time}
               unread={item.unread}
               avatar={<ChatTile project={props.project} size={landscape ? 45 : 46} round />}
@@ -1173,17 +1208,27 @@ function DrawerChatRowView(props: {
                 </View>
                 {preview === null ? null : (
                   <View style={timedDetail ? styles.detailLine : undefined}>
-                    <MText
-                      style={[
-                        timedDetail ? styles.label : undefined,
-                        detailColor ? { color: detailColor } : undefined,
-                      ]}
-                      variant="caption1"
-                      color="secondaryLabel"
-                      numberOfLines={stacked ? 3 : 1}
-                    >
-                      {preview}
-                    </MText>
+                    {live && !stacked ? (
+                      <MatterStatusText
+                        text={preview}
+                        variant="caption1"
+                        color={detailColor ?? MatterColors.secondaryLabel}
+                        glint={MatterColors.label}
+                        animate={live.shows}
+                      />
+                    ) : (
+                      <MText
+                        style={[
+                          timedDetail ? styles.label : undefined,
+                          detailColor ? { color: detailColor } : undefined,
+                        ]}
+                        variant="caption1"
+                        color="secondaryLabel"
+                        numberOfLines={stacked ? 3 : 1}
+                      >
+                        {preview}
+                      </MText>
+                    )}
                     {timedDetail ? timeText : null}
                   </View>
                 )}
@@ -1251,7 +1296,15 @@ function looks(entry: DrawerChat) {
   ]);
 }
 
-export const DrawerChatRow = memo(DrawerChatRowView, (before, after) => {
+function DrawerChatRowSwitch(props: DrawerChatRowProps) {
+  return props.entry.nested ? (
+    <NestedChatRow {...props} />
+  ) : (
+    <DrawerChatRowView {...props} live={null} />
+  );
+}
+
+export const DrawerChatRow = memo(DrawerChatRowSwitch, (before, after) => {
   for (const name of Object.keys({ ...before, ...after }) as Array<keyof typeof before>) {
     if (name === "entry") continue;
     if (!Object.is(before[name], after[name])) return false;
@@ -1347,6 +1400,7 @@ const styles = StyleSheet.create({
   },
   conversationStatus: { position: "absolute", bottom: -1, right: -1 },
   detailLine: { flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 1 },
+  liveLine: { flexDirection: "row" },
   stackedMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   headerMeta: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
