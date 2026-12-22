@@ -118,6 +118,7 @@ import {
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
+import { matterBotTimelineGapClass } from "./matterTimelineGap.matter";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
@@ -2288,6 +2289,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
     (row.kind === "work-toggle" || row.kind === "work-live" || row.kind === "thinking") &&
     row.expanded === true;
   const botStepsMenu = useBotStepsRowMenu(row);
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
 
   return (
     <div
@@ -2317,7 +2319,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           row.kind === "assistant-meta"
           ? "group/assistant"
           : null,
-        row.gapClass,
+        botChat ? matterBotTimelineGapClass(row) : row.gapClass,
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}

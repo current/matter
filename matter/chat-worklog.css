@@ -242,6 +242,11 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
 [data-matter-compaction-divider] {
   padding-block: 0;
 }
+/* A waiting approval is a card in the list's own gaps, not one spaced by its margins. */
+[data-timeline-row-kind="work"]:not([data-matter-bot-presentation] *)
+  [data-v2-item-type="approval_request"][role="group"] {
+  margin-block: 0;
+}
 /* Its timestamp ends on the rows' time column, keeping the chevron slot the rows reserve. */
 [data-timeline-row-kind="turn-fold"] [data-slot="tooltip-trigger"] {
   margin-inline-end: var(--matter-wl-chevron-slot);

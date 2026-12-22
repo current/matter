@@ -24,13 +24,17 @@ const GAP_CLASS = {
 
 type EventRow = Extract<MessagesTimelineRow, { kind: "event" }>;
 
-const isOpenRequest = ({ item }: EventRow["projectedItem"]) =>
+const isOpenRequest = (item: EventRow["projectedItem"]["item"] | undefined) =>
+  item !== undefined &&
   item.type.endsWith("_request") &&
   (item.status === "pending" || item.status === "running" || item.status === "waiting");
 
 function rowShape(row: MessagesTimelineRow): RowShape {
   switch (row.kind) {
-    case "work":
+    case "work": {
+      const item = row.groupedEntries[0]?.projectedItem?.item;
+      return item?.type === "approval_request" && isOpenRequest(item) ? "block" : "activity";
+    }
     case "work-live":
     case "work-toggle":
     case "thinking":
@@ -42,7 +46,7 @@ function rowShape(row: MessagesTimelineRow): RowShape {
       return "activity";
     case "event":
       return row.resourceSummary ||
-        isOpenRequest(row.projectedItem) ||
+        isOpenRequest(row.projectedItem.item) ||
         isMatterBotCardToolItem(row.projectedItem.item)
         ? "block"
         : "activity";
@@ -73,4 +77,27 @@ export function matterTimelineGapClass(
   if (row.kind === "message" && row.groupedWithNext) return undefined;
   const shape = endsOnOwnEdge(row) ? "block" : rowShape(row);
   return GAP_CLASS[shape][next ? rowShape(next) : shape === "activity" ? "activity" : "block"];
+}
+
+/**
+ * A bot chat spaces its bubbles itself and hides steps after the gaps are decided, so only a turn's
+ * open steps share the rows' pitch there. Everything else keeps the gap it has without the table.
+ */
+export function matterBotTimelineGapClass(row: MessagesTimelineRow): string | undefined {
+  switch (row.kind) {
+    case "work":
+    case "work-live":
+    case "work-toggle":
+    case "thinking":
+      break;
+    case "event":
+      if (row.projectedItem.item.type !== "subagent") return "pb-2";
+      break;
+    case "context-compaction":
+      if (row.active) return undefined;
+      break;
+    default:
+      return undefined;
+  }
+  return row.gapClass === GAP_CLASS.activity.activity ? row.gapClass : "pb-2";
 }
