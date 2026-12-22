@@ -173,6 +173,8 @@ const TIMELINE_LIST_HEADER = <div data-timeline-list-header="" className="h-3 sm
 const TIMELINE_LIST_FADE_HEADER = (
   <div data-timeline-list-header="" className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
 );
+const ROOM_STYLE = { position: "absolute" } as const;
+
 function TimelineListFooter({
   composerInset,
   status,
@@ -192,8 +194,10 @@ function TimelineListFooter({
         <div aria-hidden style={{ height: composerInset }} />
         <div aria-hidden className="h-3 sm:h-4" />
       </div>
-      {/* Out of flow: the list measures its footer, and must not hear of the room's changes. */}
-      <div aria-hidden data-chat-scroll-room="" className="absolute inset-x-0 top-full" />
+      {/* Out of flow: the list measures its footer, and must not hear of the room's changes. Set
+          inline because in flow the room would grow any scroller that isn't bounded, which asks
+          for more room every frame. */}
+      <div aria-hidden data-chat-scroll-room="" className="inset-x-0 top-full" style={ROOM_STYLE} />
     </div>
   );
 }
