@@ -361,6 +361,7 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
 /* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,
    in the chat's reading column. */
 .mbr-scroll {
+  overflow-anchor: none;
   display: flex;
   min-height: 0;
   flex: 1;

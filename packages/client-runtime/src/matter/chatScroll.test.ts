@@ -236,6 +236,17 @@ describe("native measurements and gestures", () => {
       top: 6400,
     });
   });
+  it("preserves the full animation when web layout blocks the first paint", () => {
+    const sent = step(start, { now: 0, deferLift: true }, "send");
+    const layout = step(sent, { now: 600, deferLift: true });
+    expect(layout).toMatchObject({ top: 5400, room: 401, mode: "LIFTING" });
+    const painted = step(layout, { now: 750 });
+    expect(painted.lift?.start).toBe(750);
+    const midway = step(painted, { now: 850, deferLift: true });
+    expect(midway.top).toBeGreaterThan(5400);
+    expect(midway.top).toBeLessThan(5861);
+    expect(step(midway, { now: 950 })).toMatchObject({ top: 5861, mode: "HOLD" });
+  });
   it("starts a lift only after the native spacer mounts", () => {
     const startLift = step(start, { now: 0, mountedRoom: 0 }, "send");
     expect(startLift).toMatchObject({ top: 5400, room: 401, mode: "LIFTING" });

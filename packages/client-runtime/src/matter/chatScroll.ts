@@ -34,6 +34,8 @@ export type ChatScrollFrame = {
   viewport: number;
   /** Native views commit the spacer asynchronously. Omit when the adapter writes it synchronously. */
   mountedRoom?: number | undefined;
+  /** Reserve space during synchronous layout, then start the clock on the first paint. */
+  deferLift?: boolean | undefined;
   queuedIds?: readonly string[] | undefined;
   end: number;
   top: number;
@@ -244,7 +246,7 @@ export function chatScroll(
     }
     state.mode = "LIFTING";
     state.lift = {
-      start: frame.mountedRoom === undefined ? frame.now : null,
+      start: null,
       from: Math.max(target - viewport, Math.min(target + viewport, frame.top)),
       target,
       forward: target >= frame.top,
@@ -271,8 +273,12 @@ export function chatScroll(
       state.lift = { ...lift, from, target: nextTarget };
       return present(state, frame);
     }
-    const start = lift.start ?? frame.now;
-    const progress = instant ? 1 : Math.max(0, Math.min(1, (frame.now - start) / tuning.duration));
+    const start = lift.start ?? (frame.deferLift ? null : frame.now);
+    const progress = instant
+      ? 1
+      : start === null
+        ? 0
+        : Math.max(0, Math.min(1, (frame.now - start) / tuning.duration));
     const current = from + (nextTarget - from) * (1 - (1 - progress) ** 3);
     const limit = lift === previous.lift ? state.top : from;
     state.top = Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
