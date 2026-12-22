@@ -1,4 +1,0 @@
-relay.example.com {
-  request_header CF-Connecting-IP {remote_host}
-  reverse_proxy 127.0.0.1:3888
-}
