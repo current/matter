@@ -5,6 +5,8 @@ export const chatScrollTuning = {
   duration: 200,
   proseOverflow: 80,
   pill: 40,
+  /** Once up, the pill stays until this close to the end, so it never flickers at its threshold. */
+  pillLeave: 32,
   bottom: 8,
   remote: 300,
   quietMs: 1000,
@@ -117,7 +119,8 @@ function present(s: ChatScrollState, f: ChatScrollFrame) {
   }
   if (hidden <= chatScrollTuning.bottom) s.unread = false;
   s.pill =
-    s.mode === "LIFTING" || hidden <= chatScrollTuning.pill
+    s.mode === "LIFTING" ||
+    hidden <= (s.pill === null ? chatScrollTuning.pill : chatScrollTuning.pillLeave)
       ? null
       : f.needsInput
         ? "input"
