@@ -901,6 +901,12 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   }
 }
 
+/* The typing row's copy that fades out when a run ends (botLandingMotion.ts): Web Animations
+   move it, so its own entrance and glint must not start again. */
+[data-mbc-landing-ghost] :is(.mbc-typing, .mbc-typing-face, .mbc-typing-status) {
+  animation: none;
+}
+
 @keyframes mbc-face-in {
   from {
     transform: scale(0.9);

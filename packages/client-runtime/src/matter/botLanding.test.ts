@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  BOT_LANDING,
+  BOT_LANDING_READABLE_MS,
+  botLandingBlockDelayMs,
+  botLandingChange,
+  botLandingEnd,
+  type BotLandingRow,
+} from "./botLanding.ts";
+
+const other = (id: string): BotLandingRow => ({ id, kind: "other" });
+const reply = (id: string): BotLandingRow => ({ id, kind: "reply" });
+const typing: BotLandingRow = { id: "working", kind: "typing" };
+
+describe("botLandingChange", () => {
+  it("moves a reply that lands while its run is watched", () => {
+    expect(botLandingChange([other("u1"), typing], [other("u1"), reply("a1"), typing])).toEqual({
+      arrived: ["a1"],
+      typingLeft: false,
+      typingEntered: false,
+    });
+  });
+
+  it("reports the reply and the run's end when they arrive together", () => {
+    expect(botLandingChange([other("u1"), typing], [other("u1"), reply("a1")])).toEqual({
+      arrived: ["a1"],
+      typingLeft: true,
+      typingEntered: false,
+    });
+  });
+
+  it("moves nothing when a chat opens, switches, pages history or syncs", () => {
+    const open = [other("u1"), reply("a1"), typing];
+    expect(botLandingChange([], open).arrived).toEqual([]);
+    expect(botLandingChange([other("x1"), typing], open).arrived).toEqual([]);
+    expect(botLandingChange([other("u1"), typing], [reply("a0"), other("u1"), typing])).toEqual({
+      arrived: [],
+      typingLeft: false,
+      typingEntered: false,
+    });
+    const synced = [other("u1"), reply("a1"), other("u2"), reply("a2"), other("u3"), reply("a3")];
+    expect(botLandingChange([other("u1"), typing], synced).arrived).toEqual([]);
+    // No run was live: the reply was not being watched arriving.
+    expect(botLandingChange([other("u1")], [other("u1"), reply("a1")]).arrived).toEqual([]);
+  });
+});
+
+describe("timing", () => {
+  it("makes a long reply readable as soon as a short one", () => {
+    expect(botLandingBlockDelayMs(0, 1)).toBe(BOT_LANDING.blockLeadMs);
+    expect(botLandingBlockDelayMs(49, 50) + BOT_LANDING.blockFadeMs).toBe(BOT_LANDING_READABLE_MS);
+    expect(BOT_LANDING_READABLE_MS).toBeLessThanOrEqual(450);
+  });
+
+  it("hands over only while the reply is still landing", () => {
+    expect(botLandingEnd(110)).toBe("handover");
+    expect(botLandingEnd(BOT_LANDING.roomMs)).toBe("close");
+    expect(botLandingEnd(null)).toBe("close");
+  });
+});

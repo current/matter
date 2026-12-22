@@ -14,6 +14,16 @@ const DONE = {
   type: "emit_inbound",
   frame: { kind: "response", method: "session/prompt", result: { stopReason: "end_turn" } },
 };
+/** `endMs` is how long after a turn's last frame its run ends. */
+const recordingEndingAfter = (endMs, ...turns) =>
+  turns
+    .flatMap((turn) => [
+      PROMPT,
+      ...turn.flat(),
+      endMs === undefined ? DONE : { ...DONE, afterMs: endMs },
+    ])
+    .map((entry) => JSON.stringify(entry))
+    .join("\n");
 const recording = (...turns) =>
   turns
     .flatMap((turn) => [PROMPT, ...turn.flat(), DONE])
@@ -308,6 +318,34 @@ const milo = recording([
 ]);
 const juno = recording(live("Starting with the changes since 2.3, then the build."));
 
+/** A reply that streams in over a few chunks, as a model writes it. */
+const stream = (text, everyMs = 45) =>
+  (text.match(/(?:\S+\s*){1,7}/g) ?? [text]).map((chunk, index) =>
+    frame(
+      { sessionUpdate: "agent_message_chunk", content: { type: "text", text: chunk } },
+      undefined,
+      index === 0 ? undefined : everyMs,
+    ),
+  );
+const LANDING_LONG =
+  "Three things came in overnight:\n\n- **Ada** wants the 2.4 notes by noon\n- The build on Linux went green at 6:12\n- Support asked whether sizes carry over\n\n```sh\nvp run build --target linux\n```\n\nI answered support already. The notes are the only thing that needs you.";
+const LANDING_SHORT = "Nothing new since this morning. Inbox is clear.";
+// Each send lands a reply and ends the run 110 ms later, the way a bot's turn usually ends: by
+// turns an interim line and a streamed long reply, then a short one. Repeats for a served app.
+const nova = recordingEndingAfter(
+  110,
+  [say("Ready when you are.")],
+  ...Array.from({ length: 12 }, () => [
+    [
+      tool("search", "Checking Gmail", "3 new", { runMs: 1_300 }),
+      say("Looking now."),
+      tool("read", "Read inbox/overnight.md", "ok", { runMs: 1_300 }),
+      stream(LANDING_LONG),
+    ],
+    [tool("search", "Checking Gmail", "0 new", { runMs: 1_500 }), say(LANDING_SHORT)],
+  ]).flat(),
+);
+
 const SUBAGENTS = [
   ["api", "Review the API routes", ["Read src/api/routes.ts", "Read src/api/auth.ts"]],
   ["ui", "Audit the settings page", ["Read src/ui/Settings.tsx", "Read src/ui/theme.ts"]],
@@ -389,6 +427,7 @@ export const RECORDINGS = {
     rex,
     milo,
     juno,
+    nova,
     short,
     approval,
   },

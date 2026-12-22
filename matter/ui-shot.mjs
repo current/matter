@@ -31,7 +31,7 @@ const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
 Scenes: chat, chat-scrolled, subagents, status-rows, status-rows-mixed,
-        status-rows-running, bot, bot-running, bot-room, settings,
+        status-rows-running, bot, bot-running, bot-landing, bot-room, settings,
         pins (pinned chats from two projects; start the app with this scene)
         (or --path </route> for any other page)
 
@@ -618,10 +618,11 @@ async function seed({ request, server, project, pinsProject, database }) {
       return id;
     }),
   );
-  const [rex, milo, juno] = await Promise.all([
+  const [rex, milo, juno, nova] = await Promise.all([
     bot("Rex", 3, "blue", "Keep releases on track."),
     bot("Milo", 5, "orange", "Watch the support inbox."),
     bot("Juno", 8, "green", "Prepare release builds."),
+    bot("Nova", 2, "violet", "Watch the inbox."),
   ]);
   const { room } = await post("/api/mattr/native-bot-rooms", {
     title: "Release room",
@@ -630,6 +631,7 @@ async function seed({ request, server, project, pinsProject, database }) {
   await Promise.all([
     say(rex.id, "How is 2.4 looking?").then(() => say(rex.id, "Please add it to the notes.")),
     say(juno.id, "Can you get the 2.4 build ready?"),
+    say(nova.id, "Are you there?"),
     post(`/api/mattr/native-bot-rooms/${room.id}/messages`, {
       text: "Where are we on the release?",
       clientNonce: NodeCrypto.randomUUID(),
@@ -670,6 +672,8 @@ async function seed({ request, server, project, pinsProject, database }) {
       "status-rows-running": [`/${environmentId}/${statusRowsRunning}`, "Everything checks out"],
       bot: [`/bots/matter/${rex.id}`, "I can tag the release"],
       "bot-running": [`/bots/matter/${juno.id}`, "Starting with the changes"],
+      // Each message sent here lands a reply and ends the run: film it with --do.
+      "bot-landing": [`/bots/matter/${nova.id}`, /Ready when you are|Inbox is clear|needs you/],
       "bot-room": [`/bots/matter/rooms/${room.id}`, "Support is quiet"],
       settings: ["/settings/appearance", "Color scheme"],
       ...(pinsProject === undefined

@@ -280,6 +280,10 @@
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"
     },
+    "./matter/bot-landing": {
+      "types": "./src/matter/botLanding.ts",
+      "default": "./src/matter/botLanding.ts"
+    },
     "./matter/status-text": {
       "types": "./src/matter/statusText.ts",
       "default": "./src/matter/statusText.ts"
