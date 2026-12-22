@@ -10,7 +10,7 @@ import { runOnJS, useAnimatedReaction } from "react-native-reanimated";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { useAppActive } from "../../lib/appState";
 import { useSendToTopSetting } from "../matter/app/chat/sendToTopStore";
-import { scrollArrival, type ScrollRows } from "../matter/app/chat/chatScrollRows";
+import { scrollArrival, unreadRow, type ScrollRows } from "../matter/app/chat/chatScrollRows";
 import type { ThreadFeedProps } from "./ThreadFeed";
 import type { GroupedThreadFeedRow } from "./pending-thread-feed";
 
@@ -51,6 +51,7 @@ export function useFeedScroll(
   const restored = useRef(!!saved.rows);
   const applied = useRef(0);
   const pending = useRef<ChatScrollEvent>("layout");
+  const unread = useRef<string | null>(null);
   const frame = useRef<number | null>(null);
   const dragging = useRef(false);
   const ignoreMomentum = useRef(false);
@@ -62,11 +63,17 @@ export function useFeedScroll(
   const answer = tail?.type === "message" && tail.message.role === "assistant" ? tail : null;
   const projected = answer?.message.projectedItem?.item;
   const phase = projected?.type === "assistant_message" ? projected.phase : null;
+  const answers = rows.slice(user ? rows.indexOf(user) + 1 : 0).flatMap((row) => {
+    if (row.type !== "message" || row.message.role !== "assistant") return [];
+    const item = row.message.projectedItem?.item;
+    return item?.type === "assistant_message" && item.phase === "commentary" ? [] : [row.id];
+  });
   const current: ScrollRows = {
     user: user?.id ?? null,
     local: user?.type === "message" && !!user.pendingMessage,
     queued,
     answer: answer?.id ?? null,
+    answers,
     kind:
       !answer || phase === "commentary" ? "work" : phase === "final_answer" ? "answer" : "prose",
     revision: (tail?.id ?? "") + ":" + (answer?.message.text.length ?? 0),
@@ -100,12 +107,13 @@ export function useFeedScroll(
           : intent === "jump"
             ? "input"
             : (intent ?? pending.current);
-      const id = event === "unread" && current.answer ? current.answer : current.user;
+      const id = event === "unread" ? unread.current : current.user;
       const row = position(id);
       const size = id ? metrics.sizes.get(id) : undefined;
       const message =
         id && row !== undefined && size !== undefined
-          ? { id, top: row + base - top, height: size }
+          ? // An unread answer opens at its first line, however tall it is.
+            { id, top: row + base - top, height: id === current.user ? size : 0 }
           : undefined;
       if (!message && id && ["send", "dequeue", "remote", "open", "unread"].includes(event)) return;
       const anchor = session.current.anchor;
@@ -194,7 +202,8 @@ export function useFeedScroll(
         ? "restore"
         : scrollArrival(session.current.rows, current, restored.current, key);
     if (action !== "layout") pending.current = action;
-    else if (restored.current) pending.current = "restore";
+    if (action === "unread" && session.current.rows)
+      unread.current = unreadRow(session.current.rows, current);
     restored.current = false;
     session.current.rows = current;
     update();

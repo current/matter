@@ -352,6 +352,21 @@ export function chatScroll(
   return present(state, frame);
 }
 
+/** Row keys of the prompt and of the answers after it, commentary left out. */
+export type ChatScrollRead = { user: string | null; answers: readonly string[] };
+
+/** The row a reopened chat shows first: a new prompt, else the first answer not read to its end. */
+export function unreadChatRow(
+  before: ChatScrollRead,
+  next: ChatScrollRead,
+  grown: string | null | undefined,
+) {
+  if (next.user !== before.user) return next.user;
+  const read = before.answers.at(-1);
+  const index = read === undefined ? -1 : next.answers.indexOf(read);
+  return next.answers[index + 1] ?? (read && read === grown ? read : null);
+}
+
 export function isQueuedChatSend(working: boolean, dispatchMode: string | null | undefined) {
   return working && (dispatchMode === "queue" || dispatchMode === "steer");
 }

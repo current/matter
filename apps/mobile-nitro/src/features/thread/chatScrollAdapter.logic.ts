@@ -4,6 +4,7 @@ import {
   initialChatScroll,
   parseStoredSendToTop,
   SEND_TO_TOP_STORAGE_KEY,
+  unreadChatRow,
   type ChatScrollEvent,
   type ChatScrollFrame,
   type ChatScrollState,
@@ -50,6 +51,8 @@ interface Timeline {
   revision: number;
   user: number;
   answer: number;
+  /** Keys of the answers after the prompt, commentary left out. */
+  answers: readonly string[];
   card: number;
   kind: ChatScrollFrame["kind"];
   working: boolean;
@@ -61,6 +64,8 @@ interface Timeline {
 
 interface SavedPosition {
   state: ChatScrollState;
+  user: string | null;
+  answers: readonly string[];
   tail: string | undefined;
   revision: number;
   visibleKey: string | undefined;
@@ -90,10 +95,13 @@ export class NitroChatScrollSession {
   private state: ChatScrollState;
   private visibleKey: string | undefined;
   private visibleTop: number;
-  private readonly dispatched = new Map<string, "send" | "dequeue">();
+  private readonly dispatched = new Map<string, "send" | "dequeue" | "layout">();
   private pending: ChatScrollEvent = "layout";
   private opening = true;
   private anchor = -1;
+  /** The row measured as the message: the prompt, or what a reopened chat opens at. */
+  private message = -1;
+  private unread = false;
   private seekingCard = false;
 
   streamRevision(revision: number) {
@@ -128,7 +136,22 @@ export class NitroChatScrollSession {
     const rows = this.timeline;
     if (!rows) return;
     this.anchor = this.visibleKey === undefined ? -1 : rows.keys.indexOf(this.visibleKey);
-    this.host?.measureChat(rows.keys.length, rows.user, rows.answer, rows.card, this.anchor);
+    const target = this.opening && !this.fromComposer ? this.unreadRow(rows) : null;
+    this.unread = target !== null;
+    this.message = target === null ? rows.user : rows.keys.indexOf(target);
+    this.host?.measureChat(rows.keys.length, this.message, rows.answer, rows.card, this.anchor);
+  }
+
+  private changed(rows: Timeline, before: SavedPosition) {
+    return before.tail !== rows.keys.at(-1) || rows.revision > before.revision;
+  }
+
+  private unreadRow(rows: Timeline) {
+    const before = saved.get(this.pane);
+    if (before?.state.mode !== "FOLLOW" || !this.changed(rows, before)) return null;
+    const next = { user: rows.keys[rows.user] ?? null, answers: rows.answers };
+    const tail = rows.keys.at(-1);
+    return unreadChatRow(before, next, before.tail === tail ? tail : null);
   }
 
   signal = (signal: ChatScrollSignal) => {
@@ -175,23 +198,25 @@ export class NitroChatScrollSession {
     const end = metrics.endKnown
       ? metrics.end
       : Math.max(metrics.end, top + viewport + chatScrollTuning.pill + 1);
-    const id = rows.keys[rows.user];
+    const id = rows.keys[this.message];
     let action = this.pending;
     if (this.opening && id && action === "layout") {
       const previous = saved.get(this.pane);
       if (this.fromComposer && id) action = "open";
       else if (previous) {
-        action =
-          previous.state.mode === "FOLLOW" &&
-          id &&
-          (previous.tail !== rows.keys.at(-1) || rows.revision > previous.revision)
-            ? "unread"
-            : "restore";
+        if (this.unread) action = "unread";
+        else if (previous.state.mode !== "FOLLOW" || !this.changed(rows, previous))
+          action = "restore";
       } else if (rows.openAtLastUserMessage && id) action = "open";
     }
     const reader = event === "input" || event === "scroll";
     const queueBeforeInput = reader && action === "queue";
-    if (reader || event === "latest") action = event;
+    if (reader || event === "latest") {
+      action = event;
+      // A send whose row has not arrived must not lift against a newer move.
+      for (const [key, kind] of this.dispatched)
+        if (kind === "send") this.dispatched.set(key, "layout");
+    }
     // RecyclerView only attaches visible cells. Bring a distant target into its layout
     // before asking the controller to compute a lift from the measured box.
     const now = Date.now();
@@ -215,7 +240,7 @@ export class NitroChatScrollSession {
                 action === "send" ||
                 action === "retry" ||
                 (action === "dequeue" && !this.state.movedQueues.includes(id)))
-            ? rows.user
+            ? this.message
             : -1;
     if (seek >= 0) {
       this.seekingCard = seekCard;
@@ -249,7 +274,11 @@ export class NitroChatScrollSession {
       top,
       end,
       anchorDelta: delta,
-      message: id && userHeight > 0 ? { id, top: userTop, height: userHeight } : undefined,
+      message:
+        id && userHeight > 0
+          ? // An unread answer opens at its first line, however tall it is.
+            { id, top: userTop, height: this.message === rows.user ? userHeight : 0 }
+          : undefined,
       answerTop: metrics.answerTop >= 0 ? metrics.answerTop : undefined,
       card:
         metrics.cardHeight > 0 ? { top: metrics.cardTop, height: metrics.cardHeight } : undefined,
@@ -270,6 +299,8 @@ export class NitroChatScrollSession {
       if (saved.size >= 64 && !saved.has(this.pane)) saved.delete(saved.keys().next().value!);
       saved.set(this.pane, {
         state: this.state,
+        user: rows.keys[rows.user] ?? null,
+        answers: rows.answers,
         tail: rows.keys.at(-1),
         revision: rows.revision,
         visibleKey: this.visibleKey,
