@@ -110,7 +110,7 @@ export function MatterSubagentRowContent(props: {
     | {
         readonly label: string;
         readonly timestamp: string;
-        readonly status?: OrchestrationV2TurnItem["status"];
+        readonly status?: OrchestrationV2TurnItem["status"] | null;
       }
     | undefined;
   /** Calm creation timestamp shown for standalone running rows in the timeline. */

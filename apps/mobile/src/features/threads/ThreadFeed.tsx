@@ -4686,7 +4686,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           row.type === "guest-pending" || row.type === "pending-fold"
             ? undefined
             : feedEntryHistoryEndOrdinal(row),
-        (row) => (row.type === "run-fold" && !row.expanded ? row.runId : undefined),
+        (row) => (row.type === "run-fold" && !row.expanded ? [row.runId] : []),
       ),
     [props.historyControls?.gaps, groupedFeed],
   );
