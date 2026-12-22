@@ -59,6 +59,7 @@ import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../home/ThreadListRow.tsx";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
+import { recordChatScrollOpen } from "../thread/chatScrollSignals.ts";
 import { useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
@@ -353,6 +354,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
       } else {
         // The stack holds the replace while the draft's editor keeps the keyboard up.
         dismissKeyboard();
+        recordChatScrollOpen({ environmentId, threadId: draft.threadId });
         navigation.replace("Thread", {
           environmentId,
           threadId: draft.threadId,

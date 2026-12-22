@@ -128,6 +128,18 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     return try ArrayBuffer.copy(data: signature.rawRepresentation)
   }
 
+  private static var chatScrollFile: URL {
+    URL.documentsDirectory.appendingPathComponent("matter-chat-send-to-top.json")
+  }
+
+  func readChatScrollSetting() throws -> String? {
+    try? String(contentsOf: Self.chatScrollFile, encoding: .utf8)
+  }
+
+  func writeChatScrollSetting(contents: String) throws -> any Promise<Void> {
+    .async { try Data(contents.utf8).write(to: Self.chatScrollFile, options: .atomic) }
+  }
+
   func readCacheFile(path: String) throws -> any Promise<String?> {
     return .async {
       let url = try Self.cacheURL(path)

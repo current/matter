@@ -2422,7 +2422,10 @@ internal class MarkdownTextView(context: Context) : View(context) {
   private var callbacks: MarkdownCallbacks? = null
   private var segment: TextSegment? = null
   private var boundStyle: MarkdownStyle? = null
-  private var renderedLayout: StaticLayout? = null
+  // The enclosing timeline can resolve the same character after a width change.
+  private var renderedLayout: StaticLayout?
+    get() = tag as? StaticLayout
+    set(value) { tag = value }
   private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
   private var downX = 0f
   private var downY = 0f
