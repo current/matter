@@ -7,7 +7,7 @@ import { createPageScrollController, type TimelineScrollKey } from "./pageScroll
 /** One pane's scroller. Its position is remembered per thread, apart from any other pane's. */
 export function useChatScroll(pane?: string) {
   const [scroll] = useState(() => createChatScrollView(pane));
-  const pill = useSyncExternalStore(scroll.subscribe, scroll.readPill);
+  const pill = useSyncExternalStore(scroll.subscribe, scroll.readShownPill);
   return { scroll, pill };
 }
 

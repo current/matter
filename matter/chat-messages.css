@@ -268,3 +268,33 @@
     animation: none;
   }
 }
+
+/* ======================================================================================
+   The pill over the composer (Jump to latest, Working, New message, Needs your input)
+   ====================================================================================== */
+
+/* On the pill itself: an ancestor's opacity would cut its backdrop-filter off from the chat and
+   turn the glass flat. Transitions, so a pill turned back mid-way leaves from what is on screen. */
+[data-scroll-to-end][data-phase] {
+  --matter-scroll-pill-away: translateY(8px) scale(0.92);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    transform: var(--matter-scroll-pill-away);
+  }
+}
+[data-scroll-to-end][data-phase="exit"] {
+  opacity: 0;
+  transform: var(--matter-scroll-pill-away);
+  transition: 130ms ease-out;
+  transition-property: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-scroll-to-end][data-phase] {
+    --matter-scroll-pill-away: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { useJumpLabel } from "./useJumpLabel";
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
-import { use, useEffect, useState } from "react";
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { use, useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -19,11 +19,16 @@ import { tapHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace } from "../ui/tokens";
-import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
+import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, matterSpring, useMatterMotion } from "./chatMotion";
 
 const COMPACT_DISC = 33;
 
 const JUMP_EASE = Easing.out(Easing.cubic);
+const JUMP_FADE = {
+  duration: MATTER_REDUCED_FADE_MS,
+  easing: JUMP_EASE,
+  reduceMotion: ReduceMotion.Never,
+} as const;
 
 export function JumpToLatestButton(props: {
   readonly pill: ChatScrollState["pill"];
@@ -34,7 +39,10 @@ export function JumpToLatestButton(props: {
 }) {
   const { reduced } = useMatterMotion();
   const visible = props.pill !== null;
-  const label = useJumpLabel(props.pill);
+  // A leaving pill keeps the label it had.
+  const [lastPill, setLastPill] = useState(props.pill);
+  if (props.pill !== null && props.pill !== lastPill) setLastPill(props.pill);
+  const label = useJumpLabel(props.pill ?? lastPill);
   const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
   const frame = { minWidth: size, height: size };
   const parentOpaque = use(GlassOpaqueContext);
@@ -50,20 +58,12 @@ export function JumpToLatestButton(props: {
   useEffect(() => {
     if (!mounted && !visible) return;
     opacity.set(
-      withTiming(
-        visible ? 1 : 0,
-        {
-          duration: MATTER_REDUCED_FADE_MS,
-          easing: JUMP_EASE,
-          reduceMotion: ReduceMotion.Never,
-        },
-        (finished) => {
-          "worklet";
-          if (!finished) return;
-          if (visible) scheduleOnRN(setGlassOpaque, true);
-          else scheduleOnRN(setMounted, false);
-        },
-      ),
+      withTiming(visible ? 1 : 0, JUMP_FADE, (finished) => {
+        "worklet";
+        if (!finished) return;
+        if (visible) scheduleOnRN(setGlassOpaque, true);
+        else scheduleOnRN(setMounted, false);
+      }),
     );
     scale.set(
       reduced
@@ -96,9 +96,7 @@ export function JumpToLatestButton(props: {
             }
           >
             <GlassControl radius={size / 2} style={[styles.circle, frame]}>
-              <MText variant="footnote" weight="600">
-                {label}
-              </MText>
+              <JumpLabel label={label} />
               <MSymbol
                 name={props.compact ? "chevron.down" : "arrow.down"}
                 size={props.compact ? 13 : 17}
@@ -113,7 +111,79 @@ export function JumpToLatestButton(props: {
   );
 }
 
+/**
+ * Words that cross-fade while the capsule's width glides to the new ones. Driven by shared values:
+ * an exit animation here would keep the whole dock on screen as its chat closes.
+ */
+function JumpLabel(props: { readonly label: string }) {
+  const { reduced } = useMatterMotion();
+  const [words, setWords] = useState<readonly string[]>([props.label]);
+  if (words.at(-1) !== props.label) setWords([words.at(-1)!, props.label]);
+  const widths = useRef(new Map<string, number>());
+  const width = useSharedValue<number | null>(null);
+  const glide = () => {
+    const next = widths.current.get(props.label);
+    if (next === undefined) return;
+    width.set(width.get() === null || reduced ? next : matterSpring(next, false));
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- words still on screen from the last swap report no new layout when they come back
+  useEffect(glide, [props.label, reduced, width]);
+  const slot = useAnimatedStyle(() => ({ width: width.get() ?? undefined }));
+  return (
+    <Animated.View style={[styles.label, slot]}>
+      {/* Sizes the capsule until the words are measured. */}
+      <MText variant="footnote" weight="600" numberOfLines={1} style={styles.sizer}>
+        {props.label}
+      </MText>
+      <View pointerEvents="none" style={styles.words}>
+        {words.map((text) => (
+          <JumpWord
+            key={text}
+            text={text}
+            shown={text === props.label}
+            instant={words.length === 1}
+            onWidth={(measured) => {
+              widths.current.set(text, measured);
+              if (text === props.label) glide();
+            }}
+          />
+        ))}
+      </View>
+    </Animated.View>
+  );
+}
+
+function JumpWord(props: {
+  readonly text: string;
+  readonly shown: boolean;
+  readonly instant: boolean;
+  readonly onWidth: (width: number) => void;
+}) {
+  const { shown } = props;
+  const opacity = useSharedValue(props.instant ? 1 : 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the word's opacity when the label changes
+  useEffect(() => {
+    opacity.set(withTiming(shown ? 1 : 0, JUMP_FADE));
+  }, [opacity, shown]);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  return (
+    <Animated.View
+      style={[styles.word, fade]}
+      onLayout={(event) => props.onWidth(event.nativeEvent.layout.width)}
+    >
+      <MText variant="footnote" weight="600" numberOfLines={1}>
+        {props.text}
+      </MText>
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  label: { overflow: "hidden" },
+  sizer: { opacity: 0 },
+  // Wider than the capsule, so words longer than the last ones are measured whole.
+  words: { position: "absolute", top: 0, bottom: 0, left: -200, right: -200 },
+  word: { position: "absolute", alignSelf: "center" },
   circle: {
     flexDirection: "row",
     gap: 6,

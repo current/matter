@@ -48,7 +48,11 @@ export interface ChatScrollElements {
   readonly onReadUp?: (() => void) | undefined;
 }
 
-export type ChatScrollPill = ChatScrollState["pill"];
+export interface ChatScrollPill {
+  readonly label: ChatScrollState["pill"];
+  /** Counts the changes that come with a chat opening, which show at once rather than animate. */
+  readonly opens: number;
+}
 
 interface RowBox {
   readonly top: number;
@@ -91,6 +95,8 @@ const PLACE_MS = 1000;
 const MEASURE_WAIT_MS = 150;
 /** Long enough that a pill a chunk of text raised and the next scroll settled is never seen. */
 const PILL_DELAY_MS = 120;
+/** A reader back across the threshold this soon turns the leaving pill around. */
+const PILL_RETURN_MS = 200;
 
 /** By pane and thread, so two panes on one thread keep their own places. */
 const remembered = new Map<string, Remembered>();
@@ -187,19 +193,22 @@ export function createChatScrollView(pane = "main") {
   let reveal: AbortController | null = null;
   let detach: (() => void) | null = null;
 
-  let pill: ChatScrollPill = null;
+  let pill: ChatScrollPill = { label: null, opens: 0 };
   let pillTimer = 0;
+  let pillLeft = -Infinity;
   const listeners = new Set<() => void>();
-  const showPill = (next: ChatScrollPill) => {
-    pill = next;
+  const showPill = (label: ChatScrollPill["label"], opening = false) => {
+    if (label === null) pillLeft = opening ? -Infinity : now();
+    pill = { label, opens: opening ? pill.opens + 1 : pill.opens };
     for (const listener of listeners) listener();
   };
-  const publishPill = () => {
+  const publishPill = (opening: boolean) => {
     const next = state.pill;
-    if (next === null || pill !== null) {
+    const returning = state.mode === "FREE" && now() - pillLeft < PILL_RETURN_MS;
+    if (next === null || pill.label !== null || opening || returning) {
       window.clearTimeout(pillTimer);
       pillTimer = 0;
-      if (next !== pill) showPill(next);
+      if (next !== pill.label) showPill(next, opening);
     } else if (pillTimer === 0) {
       pillTimer = window.setTimeout(() => {
         pillTimer = 0;
@@ -483,10 +492,10 @@ export function createChatScrollView(pane = "main") {
     });
   };
 
-  const settle = (dom: ChatScrollElements, measured: Measured) => {
+  const settle = (dom: ChatScrollElements, measured: Measured, opening = false) => {
     write(dom);
     capture(dom, measured);
-    publishPill();
+    publishPill(opening);
     if (state.mode === "LIFTING") schedule();
     window.clearTimeout(quietTimer);
     const quiet = state.quietUntil - now();
@@ -590,7 +599,7 @@ export function createChatScrollView(pane = "main") {
       placing = { ...placing, top: state.top };
       schedule();
     }
-    settle(dom, measured);
+    settle(dom, measured, true);
   };
 
   function sync(event?: ChatScrollEvent, painting = false) {
@@ -731,7 +740,7 @@ export function createChatScrollView(pane = "main") {
     reveal?.abort();
     window.clearTimeout(pillTimer);
     pillTimer = 0;
-    if (pill !== null) showPill(null);
+    if (pill.label !== null) showPill(null, true);
   };
 
   const view = {
@@ -741,7 +750,8 @@ export function createChatScrollView(pane = "main") {
         listeners.delete(listener);
       };
     },
-    readPill: () => pill,
+    readPill: () => pill.label,
+    readShownPill: () => pill,
     readState: () => state,
     topInset: () => elements?.topInset?.() ?? 0,
 
