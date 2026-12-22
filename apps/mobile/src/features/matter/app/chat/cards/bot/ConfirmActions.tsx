@@ -33,6 +33,14 @@ export function ConfirmActions({
       ) : null}
       <CardButtons
         buttons={[
+          actions.includes("dismiss") && {
+            key: "dismiss",
+            title: gt({ context: "button that dismisses a card" })`Dismiss`,
+            variant: "plain",
+            disabled: waiting,
+            loading: busy === "dismiss",
+            onPress: () => void act({ action: "dismiss" }),
+          },
           actions.includes("cancel") && {
             key: "cancel",
             title: payload.cancelLabel,

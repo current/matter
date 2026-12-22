@@ -82,7 +82,20 @@ export function Confirmation({
         ) : null}
       </div>
       {actions.length > 0 ? (
-        <CardFooter>
+        <CardFooter
+          leading={
+            actions.includes("dismiss") ? (
+              <CardButton
+                variant="quiet"
+                disabled={waiting}
+                busy={busy === "dismiss"}
+                onClick={() => void act({ action: "dismiss" })}
+              >
+                {gt({ context: "button that dismisses a card" })`Dismiss`}
+              </CardButton>
+            ) : null
+          }
+        >
           {actions.includes("confirm") && (!payload.secretAction || canManage) ? (
             <CardButton
               variant={payload.tone === "danger" ? "danger" : "primary"}
