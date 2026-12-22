@@ -1,11 +1,15 @@
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { ChatAssistantMarkdown } from "./ChatMessageRows";
 import { chatPlainTextMarkdown } from "./chatReplyExcerpt";
-import { useChatTranscript, type ChatTextSelection } from "./ChatTranscriptContext";
+import {
+  ChatColumnContext,
+  useChatTranscript,
+  type ChatTextSelection,
+} from "./ChatTranscriptContext";
 import { selectionHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
@@ -22,6 +26,7 @@ export function ChatSelectTextSheet(props: {
   const gt = useGT();
   const tint = useMatterTint();
   const transcript = useChatTranscript();
+  const { width: columnWidth } = use(ChatColumnContext);
   // The sheet keeps its message while it slides away.
   const [shown, setShown] = useState(props.selection);
   if (props.selection !== null && props.selection !== shown) setShown(props.selection);
@@ -63,7 +68,7 @@ export function ChatSelectTextSheet(props: {
         <NativeScrollView
           contentContainerStyle={[styles.content, { paddingHorizontal: transcript.margin }]}
         >
-          <View style={{ width: "100%", maxWidth: transcript.columnWidth, alignSelf: "center" }}>
+          <View style={{ width: "100%", maxWidth: columnWidth, alignSelf: "center" }}>
             {shown === null ? null : (
               <ChatAssistantMarkdown
                 markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}

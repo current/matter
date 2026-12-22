@@ -82,6 +82,15 @@ public final class T3NativeControlsModule: Module {
       Prop("deep") { (view: T3TopEdgeBlurView, value: Bool) in view.deep = value }
     }
 
+    View(T3MessageMenuView.self) {
+      ViewName("MessageMenu")
+      Events("onSelect")
+      Prop("items") { (view: T3MessageMenuView, value: [[String: Any]]) in view.items = value }
+      Prop("reactLabel") { (view: T3MessageMenuView, value: String) in view.reactLabel = value }
+      Prop("corners") { (view: T3MessageMenuView, value: [Double]) in view.corners = value.map { CGFloat($0) } }
+      Prop("platter") { (view: T3MessageMenuView, value: UIColor?) in view.platter = value }
+    }
+
     View(T3BotBarView.self) {
       ViewName("BotBar")
       Events("onBarEvent")

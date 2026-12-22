@@ -2268,7 +2268,7 @@ function BotMessage({
           </View>
         )}
         {props.quote}
-        <ChatMessageMenu items={props.menu} style={styles.botMenu}>
+        <ChatMessageMenu items={props.menu} platter={ground} style={styles.botMenu}>
           {bot && bot.mainThreadId !== null ? (
             <BotMarkdown
               menu={props.menu}

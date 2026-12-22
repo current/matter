@@ -14,15 +14,24 @@ import type {
   SelectableMarkdownTextProps,
 } from "../../../../native/SelectableMarkdownText.types";
 
+export interface ChatColumn {
+  /** The readable column's width: the screen less its margins, capped on wide screens. */
+  readonly width: number;
+  /** How far a reply's wide table scrolls past the column on each side: to the page's edges. */
+  readonly tableBleed: number;
+}
+
 /** What every transcript row shares. Stable while text streams, so rows never re-render for it. */
 export interface ChatTranscriptValue {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly margin: number;
-  /** The readable column's width: the screen less its margins, capped on wide screens. */
-  readonly columnWidth: number;
-  /** How far a reply's wide table scrolls past the column on each side: to the page's edges. */
-  readonly tableBleed: number;
+  /**
+   * On the flat Duo's stage, the column beside the open sidebar, whichever way the sidebar stands:
+   * what a row decides by, so a fold renders none of them again. The views it sizes read
+   * `ChatColumnContext`.
+   */
+  readonly stageColumn: ChatColumn;
   readonly slide: ChatSlide | null;
   readonly stage: DuoStage | null;
   readonly markdownStyle: NativeMarkdownTextStyle;
@@ -68,6 +77,12 @@ export interface ChatTextSelection {
 }
 
 export const ChatTranscriptContext = createContext<ChatTranscriptValue | null>(null);
+
+/**
+ * The column the rows lay out in, apart from what they share: the flat Duo's sidebar changes it on
+ * every fold, and each reader renders again before the slide can start.
+ */
+export const ChatColumnContext = createContext<ChatColumn>({ width: 0, tableBleed: 0 });
 
 /** With work details hidden, the live turn's steps, which a tap on its status line unfolds. */
 export interface ChatLiveWorkToggle {

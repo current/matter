@@ -67,14 +67,18 @@ import { useLastChat } from "../navigation/lastChatStore";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
-import { PageContentWidthContext, useShellChrome } from "../navigation/shellChrome";
+import {
+  PageContentWidthContext,
+  PageSlideContext,
+  useShellChrome,
+} from "../navigation/shellChrome";
 import { DUO_LANDSCAPE_DISCS, tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { TabletopDeck, useTabletopPad } from "../navigation/TabletopDeck";
 import {
   usePageBarCapacity,
   useTabletopDeck,
   useShellLayout,
-  usePageWidth,
+  usePageWidthPick,
 } from "../navigation/useShellLayout";
 import { withSteadyClock } from "../ui/steadyClock";
 import { MatterSpace, useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
@@ -256,13 +260,13 @@ export function HomeScreen() {
     title !== null && chrome.chat?.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX) === false,
   );
   const stageGround = useChatGround(stage).hex;
-  const slide = use(PageContentWidthContext);
+  const slide = use(PageSlideContext);
   const edge = slide?.contentEdge;
   const visible = slide?.visible;
-  const pageWidth = usePageWidth();
   const windowWidth = useWindowDimensions().width;
   // Upright the clock, Island and More occupy the trailing end even on the narrow page.
   const reserve = layout.statusBand ? 204 : 0;
+  const pageWidth = usePageWidthPick((width) => (reserve ? width : 0));
   const [titleHeight, setTitleHeight] = useState<number | null>(null);
   const titleWidth = Math.min(320, windowWidth - chrome.sidebarWidth - reserve - 2 * margin);
   const titleStyle = useAnimatedStyle(() => {
@@ -419,6 +423,7 @@ function HomeLayer(props: {
   // An upright pick mounts the chat wide under Home. Keep Home at its old width until the
   // rows replace it, even when the fold commits before the navigation action.
   const page = use(PageContentWidthContext);
+  const pageSlide = use(PageSlideContext);
   const picking = page?.pickEdge != null;
   const leavingNow = leaving !== null && !picking;
   const picked = useRef(false);
@@ -537,9 +542,11 @@ function HomeLayer(props: {
         style={[StyleSheet.absoluteFill, picking ? { width: page.narrowest } : null, style]}
       >
         <PageContentWidthContext value={picking ? null : page}>
-          <GlassOpaqueContext value={parentOpaque && !props.fading}>
-            <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
-          </GlassOpaqueContext>
+          <PageSlideContext value={picking ? null : pageSlide}>
+            <GlassOpaqueContext value={parentOpaque && !props.fading}>
+              <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
+            </GlassOpaqueContext>
+          </PageSlideContext>
         </PageContentWidthContext>
       </Animated.View>
     </LayoutAnimationConfig>

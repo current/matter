@@ -134,15 +134,19 @@ export function withTapSpring(
       },
       onFrame: (state, now) => {
         if (state.waiting) {
-          // The step Reanimated takes as it starts draws nothing, so it holds; the first frame
-          // that draws it shows one frame of progress.
           const gap = now - state.startedAt;
-          if (gap <= 0) return false;
-          state.waiting = false;
-          state.young = true;
-          state.start = now - Math.min(MAX_FRAME_MS, gap);
+          // The sidebar starts in the mount that lays the page out, so the step Reanimated takes
+          // as it starts is drawn with it, one frame in. Elsewhere that step draws nothing.
+          const ahead = frequency === SIDEBAR_OMEGA ? MAX_FRAME_MS : 0;
+          if (gap <= 0 && ahead === 0) return false;
+          const drawn = Math.min(MAX_FRAME_MS, gap);
+          state.start = now - drawn - ahead;
+          if (gap > 0) {
+            state.waiting = false;
+            state.young = true;
+          }
           // A tap can land partway through a frame. Only infer cadence from a full interval.
-          if (gap >= MIN_FRAME_MS - 0.5) state.frameMs = Math.max(MIN_FRAME_MS, now - state.start);
+          if (gap >= MIN_FRAME_MS - 0.5) state.frameMs = Math.max(MIN_FRAME_MS, drawn);
         } else if (state.young) {
           // The sidebar's rewrap commit can land on frame 1 or frame 2; absorb that single early
           // commit stall once, then follow wall time through any later display jitter.

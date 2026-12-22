@@ -40,7 +40,7 @@ import {
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 import { MenuDisc } from "../home/MenuDisc";
 import { useChatGround } from "../chat/chatColors";
-import { PageContentWidthContext } from "../navigation/shellChrome";
+import { PageSlideContext, PageContentWidthContext } from "../navigation/shellChrome";
 import {
   useSidebarFolded,
   useSidebarFoldMeta,
@@ -709,7 +709,8 @@ export function PushRevealDrawer(props: {
   const slideTarget = target;
   const startSlideOnMount = () => {
     "worklet";
-    slider.startSlide(slideTarget, waits, stage, foldUiToken, foldJsVersion);
+    if (reducedMotion) slider.placeAt(slideTarget, true, false, foldUiToken, foldJsVersion);
+    else slider.startSlide(slideTarget, waits, stage, foldUiToken, foldJsVersion);
     return {
       initialValues: { opacity: 0 },
       animations: { opacity: withTiming(0, { duration: 0 }) },
@@ -796,6 +797,7 @@ export function PushRevealDrawer(props: {
   // clips, covers or falls short of its edge, and a width changing every frame lays every row out.
   const stackWidth = shellWidth - (anchored ? 0 : narrowest) - pageFold + under;
   const visible = useDerivedValue(() => shellWidth - edge.get() - pageFold);
+  const contentEdge = anchored ? edge : null;
   const pageContent =
     splitting && (held.known || dragsOn)
       ? {
@@ -805,10 +807,15 @@ export function PushRevealDrawer(props: {
           sliding: moving,
           narrowest: shellWidth - widest - pageFold,
           visible,
-          contentEdge: anchored ? edge : null,
+          contentEdge,
           pickEdge: waits ? edge : null,
         }
       : null;
+  const pinned = pageContent !== null;
+  const pageSlide = useMemo(
+    () => (pinned ? { visible, contentEdge } : null),
+    [pinned, visible, contentEdge],
+  );
   const barTrailingReserve = pageContent?.sliding && props.rail === null ? target - narrowest : 0;
   const barAvailableWidth =
     splitting && shellWidth > 0 ? Math.max(0, stackWidth - barTrailingReserve - under) : null;
@@ -979,19 +986,21 @@ export function PushRevealDrawer(props: {
             style={splitting ? [styles.pinned, { left: pageFold, width: stackWidth }] : styles.fill}
           >
             <NativeColumnSlidingContext value={moving}>
-              <PageContentWidthContext value={pageContent}>
-                {/* The bar lays out for the content's width in the slide's first frame: closing,
+              <PageSlideContext value={pageSlide}>
+                <PageContentWidthContext value={pageContent}>
+                  {/* The bar lays out for the content's width in the slide's first frame: closing,
                     its trailing items ride in with the page's edge. Beside a vertical bar UIKit
                     folds the bar's empty item row into it, and an item added mid-slide brings
                     that row back, a bar's height off the transcript's end. */}
-                <BarTrailingReserveContext value={barTrailingReserve}>
-                  <BarAnchoredLeadingContext value={anchored ? target : 0}>
-                    <BarAvailableWidthContext value={barAvailableWidth}>
-                      {props.children}
-                    </BarAvailableWidthContext>
-                  </BarAnchoredLeadingContext>
-                </BarTrailingReserveContext>
-              </PageContentWidthContext>
+                  <BarTrailingReserveContext value={barTrailingReserve}>
+                    <BarAnchoredLeadingContext value={anchored ? target : 0}>
+                      <BarAvailableWidthContext value={barAvailableWidth}>
+                        {props.children}
+                      </BarAvailableWidthContext>
+                    </BarAnchoredLeadingContext>
+                  </BarTrailingReserveContext>
+                </PageContentWidthContext>
+              </PageSlideContext>
             </NativeColumnSlidingContext>
           </View>
           {split?.line && !dragsOn ? (
@@ -1105,7 +1114,7 @@ export function PushRevealDrawer(props: {
           token={foldUiToken}
         />
       ) : null}
-      {splitting && moving && !reducedMotion ? (
+      {splitting && moving ? (
         <Animated.View
           key={held.slide}
           pointerEvents="none"

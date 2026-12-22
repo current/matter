@@ -110,7 +110,7 @@ export function usePageBarCapacity(): number {
   const layout = useShellLayout();
   // While the sidebar's width slides the bar lays out for the width the page's content takes in the
   // slide's first frame (`PushRevealDrawer`): closing, its wide layout rides in with the page's edge.
-  const slide = use(PageContentWidthContext);
+  const slide = layout.statusBand ? use(PageContentWidthContext) : null;
   const pageNarrow = usePageWidthPick((width) => width < ROOMY_STATUS_BAND);
   const narrow = slide?.sliding ? slide.width < ROOMY_STATUS_BAND : pageNarrow;
   const chrome = use(ShellChromeContext);

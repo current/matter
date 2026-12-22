@@ -10,14 +10,14 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { part, plural, useGT } from "gt-react-native";
-import { useCallback, useRef, useState } from "react";
+import { use, useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { relativeTime } from "../../../../lib/time";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useChatDesignActivity, useDesignWork } from "../api/matterDesign";
 import { useChatGround } from "../chat/chatColors";
-import { useChatTranscript } from "../chat/ChatTranscriptContext";
+import { ChatColumnContext, useChatTranscript } from "../chat/ChatTranscriptContext";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { tapHaptic } from "../ui/haptics";
 import { MChevron } from "../ui/MList";
@@ -58,7 +58,8 @@ function useFocusRefreshKey(): number {
  * Renders nothing when Matter Design is off or the turn touched no canvas.
  */
 export function ChatDesignTurnCards({ runId }: { readonly runId: string }) {
-  const { environmentId, threadId, columnWidth, externalEntries } = useChatTranscript();
+  const { environmentId, threadId, externalEntries } = useChatTranscript();
+  const { width: columnWidth } = use(ChatColumnContext);
   // Only the footer requests data. A request per mounted message would fan out on long chats.
   const { activities } = useChatDesignActivity(
     environmentId,
@@ -91,7 +92,8 @@ export function ChatFooterDesignCards(props: {
   readonly threadId: ThreadId;
   readonly entries: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
 }) {
-  const { columnWidth, externalEntries } = useChatTranscript();
+  const { externalEntries } = useChatTranscript();
+  const { width: columnWidth } = use(ChatColumnContext);
   const shell = useQuietThreadShell({
     environmentId: props.environmentId,
     threadId: props.threadId,

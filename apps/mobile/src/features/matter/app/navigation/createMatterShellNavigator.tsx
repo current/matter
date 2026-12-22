@@ -70,6 +70,7 @@ import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
 import { tapHaptic } from "../ui/haptics";
 import { duoComposeIcon } from "./duoRailIcons";
+import { HiddenPageHold } from "./HiddenPageHold";
 import { MatterBottomNav } from "./MatterBottomNav";
 import { chatOpensInPage } from "./chatPlacement";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
@@ -734,12 +735,15 @@ function MatterShellNavigator({
           ? { leading: [], toolbar: [], backOnDeck: true }
           : null;
   // Each page takes its own items, so a section on its way out never shows another's Back.
-  const withPageBar = (route: (typeof state.routes)[number], content: ReactNode) =>
-    homeNav ? (
-      <ShellBarItemsContext value={homeBar(route)}>{content}</ShellBarItemsContext>
-    ) : (
-      content
-    );
+  const withPageBar = (route: (typeof state.routes)[number], content: ReactNode) => (
+    <HiddenPageHold hidden={route.key !== focused.key}>
+      {homeNav ? (
+        <ShellBarItemsContext value={homeBar(route)}>{content}</ShellBarItemsContext>
+      ) : (
+        content
+      )}
+    </HiddenPageHold>
+  );
 
   // A section's page: its scene, with the menu disc on its first page and the tabletop deck.
   const page = (route: (typeof state.routes)[number], index: number) => {

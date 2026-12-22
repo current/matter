@@ -1,7 +1,7 @@
 import { use } from "react";
 import { useColorScheme } from "react-native";
 
-import { PageContentWidthContext } from "../../navigation/shellChrome";
+import { PageSlideContext } from "../../navigation/shellChrome";
 import { isNeutralBot, useBotChat, useBotChatAccent } from "./BotChatContext";
 
 /**
@@ -79,7 +79,7 @@ const STAGE_DARK: DuoStage = { colors: null, neutral: DUO_STAGE_NEUTRAL.dark };
 
 /** Whether the page is the flat Duo's beside its rail, where the sidebar slides over a still stack. */
 export function useDuoLandscapePage(): boolean {
-  return use(PageContentWidthContext)?.contentEdge != null;
+  return use(PageSlideContext)?.contentEdge != null;
 }
 
 /** The stage a chat stands on when `direct` (a bot's own conversation); null in any other pose. */

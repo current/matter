@@ -112,6 +112,12 @@ export interface PageContentWidth {
 
 export const PageContentWidthContext = createContext<PageContentWidth | null>(null);
 
+/** What follows the sidebar's edge frame by frame, for what needs only that: a fold leaves it as it is. */
+export const PageSlideContext = createContext<Pick<
+  PageContentWidth,
+  "contentEdge" | "visible"
+> | null>(null);
+
 /**
  * What the shell keeps clear on each side: the Duo's vertical bar, a landscape notch. The shell
  * keeps them itself rather than through its screen's native inset (see `ShellSafeArea`).

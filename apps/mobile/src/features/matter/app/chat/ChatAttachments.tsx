@@ -143,7 +143,7 @@ function ChatAttachmentImage(props: {
   const retried = useRef(false);
   const identifier = filePreviewSourceIdentifier(props.item);
   return (
-    <ChatMessageMenu items={menu} style={props.size}>
+    <ChatMessageMenu items={menu} corners={styles.thumb} style={props.size}>
       <Pressable
         accessibilityRole="imagebutton"
         accessibilityLabel={gt`Open ${{ name: props.name }}`}
@@ -222,7 +222,7 @@ function ChatAttachmentFile(props: {
     formatAttachmentSize(attachment.sizeBytes, messages, locale),
   ].join(" · ");
   return (
-    <ChatMessageMenu items={menu} style={{ maxWidth: props.width }}>
+    <ChatMessageMenu items={menu} corners={styles.file} style={{ maxWidth: props.width }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={gt`Open ${{ name: attachment.name }}`}

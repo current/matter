@@ -110,6 +110,8 @@ import { chatItemPhase } from "./cards/chatAiStatus";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { DUO_LANDSCAPE_DISCS } from "../navigation/shellLayout";
+import { dropSlideTable, landSlideTable, moveSlideTable, nextSlideId } from "./chatSlideTable";
+import { ChatColumnBox, ChatRowPage } from "./ChatColumn";
 import { ChatRowView } from "./ChatMessageRows";
 import {
   afterCommitMount,
@@ -117,6 +119,7 @@ import {
   ChatRoom,
   ChatShell,
   ChatShellTail,
+  ChatSlideRow,
   ChatTailsContext,
   beginChatRelayout,
   isRelaying,
@@ -162,8 +165,10 @@ import {
   type SendPinState,
 } from "./chatSendToTop";
 import {
+  ChatColumnContext,
   ChatLiveWorkContext,
   ChatTranscriptContext,
+  type ChatColumn,
   type ChatTextSelection,
   type ChatTranscriptValue,
 } from "./ChatTranscriptContext";
@@ -567,6 +572,37 @@ export function ChatTranscript({
   }, [columnWidth, laidWidth, end]);
   const slidePane = paned && pageSlide ? laidWidth + margin + trailing : null;
   const slideVisible = pageSlide?.visible;
+  const slideEdge = pageSlide?.contentEdge;
+  const slideWidth = pageSlide?.shellWidth ?? 0;
+  const staged = stage !== null;
+  const { height: pageHeight } = useWindowDimensions();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stands the rewrapped rows where the old wrap had them, on the UI thread, before the frame that draws them
+  useLayoutEffect(() => {
+    runOnUI(() => {
+      "worklet";
+      if (slidePane === null || !slideEdge) {
+        dropSlideTable(end.slide);
+        end.slide.pane.set(-1);
+        return;
+      }
+      landSlideTable(end, slidePane, slideWidth - slideEdge.get(), pageHeight, staged);
+    })();
+  }, [end, slidePane, slideEdge, slideWidth, pageHeight, staged]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the rows with the sidebar's edge on the UI thread, in the frame the edge moves
+  useEffect(() => {
+    if (!slideEdge) return;
+    const id = nextSlideId();
+    runOnUI(() => {
+      "worklet";
+      slideEdge.addListener(id, (edge) => moveSlideTable(end.slide, slideWidth - edge));
+    })();
+    return () => {
+      runOnUI(() => {
+        "worklet";
+        slideEdge.removeListener(id);
+      })();
+    };
+  }, [end, slideEdge, slideWidth]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets the settle timer see a slide a finger holds open
   useEffect(() => {
     if (slidePane === null || !slideVisible) return;
@@ -780,23 +816,24 @@ export function ChatTranscript({
         }
       : undefined,
   );
+  const openPane = pageSlide?.openPaneWidth ?? null;
+  const stageColumn: ChatColumn = {
+    width: openPane === null ? laidWidth : Math.max(0, openPane - margin - trailing),
+    tableBleed: 0,
+  };
+  const column: ChatColumn = {
+    width: laidWidth,
+    // Aside keeps its scrollable tables inside the same inset as the transcript cards.
+    tableBleed: source === null ? Math.max(0, (width - lead - laidWidth) / 2) : 0,
+  };
   const value: ChatTranscriptValue = {
     reactions,
     environmentId: thread.environmentId,
     threadId: thread.threadId,
     margin,
-    columnWidth: laidWidth,
-    slide:
-      slidePane !== null && slideVisible
-        ? {
-            pane: slidePane,
-            visible: slideVisible,
-            gutter: margin + trailing,
-          }
-        : null,
+    stageColumn,
+    slide: paned && slideVisible ? { visible: slideVisible } : null,
     stage,
-    // Aside keeps its scrollable tables inside the same inset as the transcript cards.
-    tableBleed: source === null ? Math.max(0, (width - lead - laidWidth) / 2) : 0,
     markdownStyle,
     links,
     canReply: props.canReply,
@@ -1658,199 +1695,214 @@ export function ChatTranscript({
   const anchorIndex =
     pin.phase !== PIN_NONE && pinIndex >= 0 ? pinIndex + 1 : pinned ? endIndex : 1;
   const relayoutTailStyle = useAnimatedStyle(() => ({ height: end.relayoutTail.get() }));
-  const column = { width: laidWidth, alignSelf: "center" as const };
-  // The rows' own page inside the wider list: it and their column change in the same commit.
-  const rowPage = paned ? { width: laidWidth + 2 * margin } : null;
   return (
     <ChatThreadContext value={thread}>
       <ChatTranscriptContext value={value}>
-        <ChatEndContext value={end}>
-          <ChatTailsContext value={{ register: registerTail }}>
-            <ChatScrollRefContext value={scrollRef}>
-              <View style={styles.flex} onLayout={handleLayout}>
-                <Animated.View
-                  style={[
-                    styles.flex,
-                    styles.clip,
-                    readingWidth === null ? reach.frame : { minWidth: readingWidth },
-                    sendToTop ? fadeStyle : null,
-                  ]}
-                >
-                  <KeyboardChatScrollView
-                    ref={listRef}
-                    ScrollViewComponent={CHAT_SCROLL_VIEW}
-                    style={[styles.list, { height: listHeight }]}
-                    applyWorkaroundForContentInsetHitTestBug
-                    contentInsetAdjustmentBehavior="never"
-                    scrollIndicatorInsets={{
-                      top: above + topClearance,
-                      bottom: 0,
-                      right: paned && pageSlide ? pageSlide.shellWidth - pageSlide.width : 0,
-                    }}
-                    offset={props.keyboardOffset}
-                    // A pinned turn's message stays put as the keyboard comes and goes; its room
-                    // takes up the change.
-                    keyboardLiftBehavior={pin.phase !== PIN_NONE ? "never" : "whenAtEnd"}
-                    // Lifting nothing, the keyboard moves no row and sends no scroll event, so
-                    // the inset a resting pin reads its end from comes from here too.
-                    onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
-                    onLayout={handleListLayout}
-                    keyboardDismissMode="interactive"
-                    keyboardShouldPersistTaps="always"
-                    // Pinned, the end marker holds still; scrolled up, the first row in view does
-                    // (never the header, so earlier messages join above what the reader sees).
-                    maintainVisibleContentPosition={{ minIndexForVisible: anchorIndex }}
-                    contentContainerStyle={[
-                      styles.content,
-                      readingWidth === null
-                        ? reach.content
-                        : { width: readingWidth, alignSelf: "flex-start" },
-                      { paddingTop: above + topClearance },
-                      lead > 0
-                        ? {
-                            paddingLeft: reach.content.paddingLeft - barReach.left,
-                            paddingRight: reach.content.paddingRight - barReach.right,
-                          }
-                        : null,
-                      onScreen ? null : styles.opening,
-                    ]}
-                    onScroll={onScroll}
-                    scrollEventThrottle={8}
-                  >
-                    <View ref={headRef} collapsable={false} style={rowPage}>
-                      {historyHeader}
-                    </View>
-                    {shown.map(({ row, leaving }) => (
-                      <ChatShell
-                        key={row.key}
-                        appear={arrival.arrived.has(row.key)}
-                        // Cards, and steps of a group the reader hasn't folded, leave their room
-                        // for the turn's next rows as they shut or shrink; steps folding for a
-                        // reply leave it even when the reply ends the turn.
-                        leavesRoom={
-                          (working || leaving) &&
-                          (row.kind === "card" || (row.kind === "work" && !folds.has(row.groupKey)))
-                        }
-                        open={!leaving}
-                        onClosed={
-                          leaving
-                            ? () =>
-                                setShown((current) =>
-                                  current.filter((item) => !(item.leaving && item.row === row)),
-                                )
-                            : undefined
-                        }
-                      >
-                        <View
-                          style={rowPage}
-                          ref={(view) => {
-                            if (view === null) {
-                              rowViews.delete(row.key);
-                              return;
-                            }
-                            rowViews.set(row.key, view);
-                            // Never detached here: React detaches every ref before attaching again
-                            // each commit, and the pin's frames would read nothing between.
-                            if (row.key === pinKey) pinRowRef(view);
-                            if (row.key === turnKey) turnRowRef(view);
-                          }}
-                        >
-                          <ChatRowView row={row} />
-                        </View>
-                      </ChatShell>
-                    ))}
-                    <ChatShell leavesRoom={working}>
-                      <View style={rowPage}>
-                        {source === null ? (
-                          <MatterChatFooterCards
-                            environmentId={thread.environmentId}
-                            threadId={thread.threadId}
-                          />
-                        ) : (
-                          source.cards
-                        )}
-                      </View>
-                    </ChatShell>
-                    <View collapsable={false} style={[{ paddingHorizontal: margin }, rowPage]}>
-                      <View style={column}>
-                        {reactionsFailed ? (
-                          <MText variant="footnote" color="secondaryInk" accessibilityRole="alert">
-                            {gt`Couldn’t load reactions.`}
-                          </MText>
-                        ) : null}
-                        <ChatLiveWorkContext value={liveWork}>
-                          <BotGroupTailContext value={built.botTailMs}>
-                            {source === null ? <AiStatusRow thread={thread} /> : source.status}
-                          </BotGroupTailContext>
-                        </ChatLiveWorkContext>
-                      </View>
-                    </View>
-                    <ChatRoom end={end} />
-                    {sendToTop ? (
-                      <Animated.View ref={reserveRef} collapsable={false} style={reserveStyle} />
-                    ) : null}
-                    <ComposerRoom height={contentInsetEndAdjustment} motion={composerRoom} />
-                    <View ref={markerRef} collapsable={false} style={styles.endMarker} />
-                    {/* Drawn from the first frame: the dock's first measure can shrink the room. */}
-                    <ChatShellTail motion={composerRoom} />
-                    {tails.map((tail) => (
-                      <ChatShellTail key={tail.id} motion={tail.motion} />
-                    ))}
-                    <Animated.View collapsable={false} style={relayoutTailStyle} />
-                  </KeyboardChatScrollView>
-                </Animated.View>
-                {sendToTop ? (
-                  <Animated.View pointerEvents="none" style={[styles.commit, tickStyle]} />
-                ) : null}
-                {rows.length === 0 || holdsRows ? (
-                  // Over the list, not inside it: an end-aligned list would sink it under the composer.
-                  <View
-                    pointerEvents="none"
+        <ChatColumnContext value={column}>
+          <ChatEndContext value={end}>
+            <ChatTailsContext value={{ register: registerTail }}>
+              <ChatScrollRefContext value={scrollRef}>
+                <View style={styles.flex} onLayout={handleLayout}>
+                  <Animated.View
                     style={[
-                      styles.empty,
-                      {
-                        top: topClearance,
-                        bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset,
-                      },
+                      styles.flex,
+                      styles.clip,
+                      readingWidth === null ? reach.frame : { minWidth: readingWidth },
+                      sendToTop ? fadeStyle : null,
                     ]}
                   >
-                    {loading || holdsRows ? (
-                      <OpeningSpinner />
-                    ) : failedCreation !== null ? (
-                      <MEmptyState
-                        symbol="exclamationmark.triangle"
-                        title={gt`Could not start task`}
-                        description={failedCreation.reason}
-                      />
-                    ) : zen && status !== "deleted" ? null : (
-                      <MEmptyState
-                        symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
-                        title={status === "deleted" ? gt`Chat Deleted` : gt`No Messages Yet`}
-                        description={
-                          status === "deleted"
-                            ? gt`This chat was deleted on its machine.`
-                            : props.discussionId
-                              ? gt`Send a message in the discussion to start.`
-                              : gt`Send a message to start.`
-                        }
-                      />
-                    )}
-                  </View>
-                ) : null}
-                {showsRailTitle ? (
-                  <RailChatTitle
-                    sendPin={sendPin}
-                    onHeight={setRailHeight}
-                    thread={thread}
-                    dragging={end.dragging}
-                    momentum={momentum}
-                  />
-                ) : null}
-                <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
-              </View>
-            </ChatScrollRefContext>
-          </ChatTailsContext>
-        </ChatEndContext>
+                    <KeyboardChatScrollView
+                      ref={listRef}
+                      ScrollViewComponent={CHAT_SCROLL_VIEW}
+                      style={[styles.list, { height: listHeight }]}
+                      applyWorkaroundForContentInsetHitTestBug
+                      contentInsetAdjustmentBehavior="never"
+                      scrollIndicatorInsets={{
+                        top: above + topClearance,
+                        bottom: 0,
+                        right: paned && pageSlide ? pageSlide.shellWidth - pageSlide.width : 0,
+                      }}
+                      offset={props.keyboardOffset}
+                      // A pinned turn's message stays put as the keyboard comes and goes; its room
+                      // takes up the change.
+                      keyboardLiftBehavior={pin.phase !== PIN_NONE ? "never" : "whenAtEnd"}
+                      // Lifting nothing, the keyboard moves no row and sends no scroll event, so
+                      // the inset a resting pin reads its end from comes from here too.
+                      onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
+                      onLayout={handleListLayout}
+                      keyboardDismissMode="interactive"
+                      keyboardShouldPersistTaps="always"
+                      // Pinned, the end marker holds still; scrolled up, the first row in view does
+                      // (never the header, so earlier messages join above what the reader sees).
+                      maintainVisibleContentPosition={{ minIndexForVisible: anchorIndex }}
+                      contentContainerStyle={[
+                        styles.content,
+                        readingWidth === null
+                          ? reach.content
+                          : { width: readingWidth, alignSelf: "flex-start" },
+                        { paddingTop: above + topClearance },
+                        lead > 0
+                          ? {
+                              paddingLeft: reach.content.paddingLeft - barReach.left,
+                              paddingRight: reach.content.paddingRight - barReach.right,
+                            }
+                          : null,
+                        onScreen ? null : styles.opening,
+                      ]}
+                      onScroll={onScroll}
+                      scrollEventThrottle={8}
+                    >
+                      <View ref={headRef} collapsable={false}>
+                        <ChatRowPage paned={paned} inset={margin}>
+                          <ChatSlideRow>{historyHeader}</ChatSlideRow>
+                        </ChatRowPage>
+                      </View>
+                      {shown.map(({ row, leaving }) => (
+                        <ChatShell
+                          key={row.key}
+                          appear={arrival.arrived.has(row.key)}
+                          // Cards, and steps of a group the reader hasn't folded, leave their room
+                          // for the turn's next rows as they shut or shrink; steps folding for a
+                          // reply leave it even when the reply ends the turn.
+                          leavesRoom={
+                            (working || leaving) &&
+                            (row.kind === "card" ||
+                              (row.kind === "work" && !folds.has(row.groupKey)))
+                          }
+                          open={!leaving}
+                          onClosed={
+                            leaving
+                              ? () =>
+                                  setShown((current) =>
+                                    current.filter((item) => !(item.leaving && item.row === row)),
+                                  )
+                              : undefined
+                          }
+                        >
+                          <ChatRowPage
+                            paned={paned}
+                            inset={margin}
+                            ref={(view) => {
+                              if (view === null) {
+                                rowViews.delete(row.key);
+                                return;
+                              }
+                              rowViews.set(row.key, view);
+                              // Never detached here: React detaches every ref before attaching again
+                              // each commit, and the pin's frames would read nothing between.
+                              if (row.key === pinKey) pinRowRef(view);
+                              if (row.key === turnKey) turnRowRef(view);
+                            }}
+                          >
+                            <ChatRowView row={row} />
+                          </ChatRowPage>
+                        </ChatShell>
+                      ))}
+                      <ChatShell leavesRoom={working}>
+                        <ChatRowPage paned={paned} inset={margin}>
+                          {source === null ? (
+                            <MatterChatFooterCards
+                              environmentId={thread.environmentId}
+                              threadId={thread.threadId}
+                            />
+                          ) : (
+                            source.cards
+                          )}
+                        </ChatRowPage>
+                      </ChatShell>
+                      <ChatRowPage paned={paned} inset={margin}>
+                        <ChatSlideRow>
+                          <View collapsable={false} style={{ paddingHorizontal: margin }}>
+                            <ChatColumnBox>
+                              {reactionsFailed ? (
+                                <MText
+                                  variant="footnote"
+                                  color="secondaryInk"
+                                  accessibilityRole="alert"
+                                >
+                                  {gt`Couldn’t load reactions.`}
+                                </MText>
+                              ) : null}
+                              <ChatLiveWorkContext value={liveWork}>
+                                <BotGroupTailContext value={built.botTailMs}>
+                                  {source === null ? (
+                                    <AiStatusRow thread={thread} />
+                                  ) : (
+                                    source.status
+                                  )}
+                                </BotGroupTailContext>
+                              </ChatLiveWorkContext>
+                            </ChatColumnBox>
+                          </View>
+                        </ChatSlideRow>
+                      </ChatRowPage>
+                      <ChatRoom end={end} />
+                      {sendToTop ? (
+                        <Animated.View ref={reserveRef} collapsable={false} style={reserveStyle} />
+                      ) : null}
+                      <ComposerRoom height={contentInsetEndAdjustment} motion={composerRoom} />
+                      <View ref={markerRef} collapsable={false} style={styles.endMarker} />
+                      {/* Drawn from the first frame: the dock's first measure can shrink the room. */}
+                      <ChatShellTail motion={composerRoom} />
+                      {tails.map((tail) => (
+                        <ChatShellTail key={tail.id} motion={tail.motion} />
+                      ))}
+                      <Animated.View collapsable={false} style={relayoutTailStyle} />
+                    </KeyboardChatScrollView>
+                  </Animated.View>
+                  {sendToTop ? (
+                    <Animated.View pointerEvents="none" style={[styles.commit, tickStyle]} />
+                  ) : null}
+                  {rows.length === 0 || holdsRows ? (
+                    // Over the list, not inside it: an end-aligned list would sink it under the composer.
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.empty,
+                        {
+                          top: topClearance,
+                          bottom: COMPOSER_COLLAPSED_CHROME + props.keyboardOffset,
+                        },
+                      ]}
+                    >
+                      {loading || holdsRows ? (
+                        <OpeningSpinner />
+                      ) : failedCreation !== null ? (
+                        <MEmptyState
+                          symbol="exclamationmark.triangle"
+                          title={gt`Could not start task`}
+                          description={failedCreation.reason}
+                        />
+                      ) : zen && status !== "deleted" ? null : (
+                        <MEmptyState
+                          symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
+                          title={status === "deleted" ? gt`Chat Deleted` : gt`No Messages Yet`}
+                          description={
+                            status === "deleted"
+                              ? gt`This chat was deleted on its machine.`
+                              : props.discussionId
+                                ? gt`Send a message in the discussion to start.`
+                                : gt`Send a message to start.`
+                          }
+                        />
+                      )}
+                    </View>
+                  ) : null}
+                  {showsRailTitle ? (
+                    <RailChatTitle
+                      sendPin={sendPin}
+                      onHeight={setRailHeight}
+                      thread={thread}
+                      dragging={end.dragging}
+                      momentum={momentum}
+                    />
+                  ) : null}
+                  <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
+                </View>
+              </ChatScrollRefContext>
+            </ChatTailsContext>
+          </ChatEndContext>
+        </ChatColumnContext>
       </ChatTranscriptContext>
     </ChatThreadContext>
   );

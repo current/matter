@@ -24,7 +24,6 @@ import Animated, {
   ReduceMotion,
   runOnJS,
   runOnUI,
-  scrollTo,
   defineAnimation,
   useAnimatedReaction,
   useAnimatedRef,
@@ -45,6 +44,14 @@ import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
 import { useChatGround } from "./chatColors";
 import { swapFadeFrame, type SwapFadeState } from "./chatSwapFade";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
+import {
+  ChatSlideRowContext,
+  dropSlideTable,
+  makeChatSlideState,
+  noteSlideRows,
+  useSlideRow,
+  type ChatSlideState,
+} from "./chatSlideTable";
 
 const NOT_MEASURED = -1;
 const PIXEL_RATIO = PixelRatio.get();
@@ -107,50 +114,11 @@ function roomFollower(end: ChatEndState, share: number, to: number): SteadyFollo
   };
 }
 
-/** A block whose place on the screen is held while rows above it change height. */
-export interface ReadingAnchor {
-  readonly view: AnimatedRef<View>;
-  readonly top: number;
-}
-
-/** Scrolls a chat's list; its transcript sets it, since a block doesn't hold the list. */
+/** Scrolls a chat's list; its transcript sets it. */
 export interface ListScroll {
   readonly list: AnimatedRef<Animated.ScrollView>;
   /** How far the list reaches over the page: its anchor is the first row with any part in there. */
   readonly over: number;
-}
-
-/**
- * For a reader scrolled up, the list's anchor holds a row above the page, so a block that grows
- * under it would push the line they read. Scrolls by that growth in the frame that draws it.
- */
-export function keepReadingLine(end: ChatEndState, top: number, growth: number) {
-  "worklet";
-  const reading = end.reading.value;
-  const scroll = end.scroll.value;
-  if (growth === 0 || end.pinned.value || end.dragging.value) return;
-  if (reading === null || scroll === null || top >= reading.top) return;
-  if (top < Math.min(-scroll.over, end.anchorTop.value)) return;
-  const next = end.scrollY.value + growth;
-  end.scrollY.value = next;
-  scrollTo(scroll.list, 0, next, false);
-}
-
-/** Notes the top of the row the list anchors on, the one that reaches in over the list's own top. */
-export function offerListAnchor(end: ChatEndState, over: number, top: number, bottom: number) {
-  "worklet";
-  if (top < -over && bottom > -over) end.anchorTop.value = Math.min(end.anchorTop.value, top);
-}
-
-/** What the header covers: a block under it is not the one being read. */
-const READING_TOP = 64;
-
-/** Takes `view` as the reading anchor if its top is nearer the reader's first line. */
-export function offerReadingAnchor(end: ChatEndState, view: AnimatedRef<View>, top: number) {
-  "worklet";
-  const rank = (y: number) => (y >= READING_TOP ? y : 1e6 - y);
-  const taken = end.reading.value;
-  if (taken === null || rank(top) < rank(taken.top)) end.reading.value = { view, top };
 }
 
 /**
@@ -187,11 +155,9 @@ export interface ChatEndState {
    * offset on top of the anchor's move, so the end would land below the screen.
    */
   readonly relayoutTail: SharedValue<number>;
-  /** The first block a reader scrolled up can see, and where it stood as the rows began to rewrap. */
-  readonly reading: SharedValue<ReadingAnchor | null>;
   readonly scroll: SharedValue<ListScroll | null>;
-  /** Where the row the list anchors on stood as the rows began to rewrap. */
-  readonly anchorTop: SharedValue<number>;
+  /** The rows as the flat Duo's sidebar slides. */
+  readonly slide: ChatSlideState;
   /** How many shells are springing open toward more content: a reply still revealing. */
   readonly revealing: SharedValue<number>;
 }
@@ -213,9 +179,8 @@ export function makeChatEndState(): ChatEndState {
     leavingUntil: makeMutable(0),
     relayout: makeMutable(0),
     relayoutTail: makeMutable(0),
-    reading: makeMutable<ReadingAnchor | null>(null),
     scroll: makeMutable<ListScroll | null>(null),
-    anchorTop: makeMutable(0),
+    slide: makeChatSlideState(),
     revealing: makeMutable(0),
   };
 }
@@ -293,26 +258,26 @@ export function useHoldWhileRevealing(active: boolean): boolean {
   return active || held;
 }
 
-/** More than any rewrap shrinks the rows by. */
-const RELAYOUT_TAIL = 4000;
+/** More than any rewrap shrinks the rows by, a long chat at the largest text included. */
+const RELAYOUT_TAIL = 20000;
 
 /**
  * Lets every open shell lay out free and holds room below the end, before rows take a new width:
  * they then rewrap in one layout pass, whose move the list's anchor takes in the same commit.
  */
-function startRelayout(end: ChatEndState) {
+function startRelayout(end: ChatEndState, page: number) {
   "worklet";
+  noteSlideRows(end.slide, page, end.scrollY.value);
   end.settled.value = false;
   end.epoch.value += 1;
   end.holding.value = 0;
-  end.reading.value = null;
-  end.anchorTop.value = 0;
   end.relayout.value += 1;
   end.relayoutTail.value = RELAYOUT_TAIL;
 }
 
 function endRelayout(end: ChatEndState) {
   "worklet";
+  dropSlideTable(end.slide);
   end.settled.value = true;
   end.relayoutTail.value = 0;
 }
@@ -369,7 +334,7 @@ export function keepRelaying(end: ChatEndState, wait: number = RELAYOUT_MS) {
 
 /** Frees `end`'s shells for a new width; see `startRelayout`. */
 export function beginChatRelayout(end: ChatEndState, ms = RELAYOUT_MS) {
-  runOnUI(startRelayout)(end);
+  runOnUI(startRelayout)(end, Dimensions.get("window").height);
   keepRelaying(end, ms);
 }
 
@@ -627,7 +592,7 @@ export function ChatShell(props: {
   const [startsHidden] = useState(() => props.appear === true || !open);
   const [motion] = useState(() => makeShellMotion(startsHidden ? 0 : NOT_MEASURED));
   const content = useSharedValue(NOT_MEASURED);
-  const contentRef = useAnimatedRef<Animated.View>();
+  const contentRef = useAnimatedRef<View>();
   const goal = useSharedValue(NOT_MEASURED);
   const shown = useSharedValue(startsHidden ? 0 : 1);
   const target = useSharedValue(open ? 1 : 0);
@@ -825,6 +790,8 @@ export function ChatShell(props: {
     const height = motion.height.get();
     return {
       height: height === NOT_MEASURED ? ("auto" as const) : Math.max(0, height),
+      // Free, the row is as tall as its content, and a bubble on its way can reach past both.
+      overflow: height === NOT_MEASURED ? ("visible" as const) : ("hidden" as const),
       opacity: shown.get(),
     };
   });
@@ -841,12 +808,16 @@ export function ChatShell(props: {
       ? { position: "relative" }
       : { position: "absolute", top: 0, left: 0, right: 0 },
   );
+  const shift = useSharedValue(0);
+  const row = useSlideRow(end?.slide, contentRef, shift);
+  const slid = useAnimatedStyle(() => ({ transform: [{ translateY: shift.get() }] }));
   return (
+    // The slide moves the inner view: the list anchors its scroll to the outer one's frame.
     <Animated.View collapsable={false} style={props.style}>
-      <Animated.View collapsable={false} style={[styles.clip, clip]}>
+      <Animated.View collapsable={false} style={[styles.clip, clip, slid]}>
         <Animated.View ref={contentRef} style={free} onLayout={handleLayout}>
           <ChatShellSwapContext value={{ remeasure, springs }}>
-            {props.children}
+            <ChatSlideRowContext value={row}>{props.children}</ChatSlideRowContext>
           </ChatShellSwapContext>
         </Animated.View>
         <Animated.View
@@ -860,6 +831,19 @@ export function ChatShell(props: {
           ]}
         />
       </Animated.View>
+    </Animated.View>
+  );
+}
+
+/** What stands in the list outside a shell: the Duo's sidebar slides it with the rows. */
+export function ChatSlideRow(props: { readonly children: ReactNode }) {
+  const view = useAnimatedRef<View>();
+  const shift = useSharedValue(0);
+  useSlideRow(use(ChatEndContext)?.slide, view, shift);
+  const slid = useAnimatedStyle(() => ({ transform: [{ translateY: shift.get() }] }));
+  return (
+    <Animated.View ref={view} collapsable={false} style={slid}>
+      {props.children}
     </Animated.View>
   );
 }

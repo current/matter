@@ -26,11 +26,10 @@ const GLASS_BAR = {
 export function useLargeTitle(): boolean {
   const column = PAGE_COLUMN + 2 * useLayoutMargin();
   const layout = useShellLayout();
-  const narrow = usePageWidthPick((width) => width <= column);
   // In Duo landscape the sidebar slides over an anchored full-width navigation bar; flipping to a
   // large title + stacked search bar hides the title and search icon behind the open sidebar.
-  if (layout.split && layout.collapsible && layout.rail !== null) return false;
-  return narrow;
+  const anchored = layout.split && layout.collapsible && layout.rail !== null;
+  return usePageWidthPick((width) => !anchored && width <= column);
 }
 
 /**

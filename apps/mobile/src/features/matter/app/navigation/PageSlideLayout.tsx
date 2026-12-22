@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue } from "react-native-reanimated";
 
 import { composerDockFrame } from "../home/homeLayout";
-import { PageContentWidthContext } from "./shellChrome";
+import { PageContentWidthContext, PageSlideContext } from "./shellChrome";
 
 /**
  * Every page beside the pinned sidebar, as its stack's `screenLayout`. While the sidebar's width
@@ -68,8 +68,7 @@ export function usePageSlideShift(maxWidth: number) {
  * every tick, independent of the width the transcript has already taken.
  */
 export function usePageSlideDock(left = 0, right = 0) {
-  const slide = use(PageContentWidthContext);
-  const visible = slide?.visible;
+  const visible = use(PageSlideContext)?.visible;
   return useAnimatedStyle(() => composerDockFrame(visible?.get(), left, right));
 }
 

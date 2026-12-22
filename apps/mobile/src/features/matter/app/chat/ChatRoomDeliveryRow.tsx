@@ -5,7 +5,7 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { use, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { readEnvironmentScope } from "../../../../state/session";
@@ -15,7 +15,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint } from "../ui/tokens";
 import { BUBBLE_COLOR } from "./chatColors";
-import { useChatTranscript } from "./ChatTranscriptContext";
+import { ChatColumnContext, useChatTranscript } from "./ChatTranscriptContext";
 
 export function useOpenDiscussion(environmentId: EnvironmentId) {
   const root = useMatterRootNavigation();
@@ -80,7 +80,7 @@ export function ChatRoomDeliveryRow(props: { readonly text: string }) {
   const roomId = transcript.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)
     ? transcript.discussionId
     : delivery.roomId;
-  const maxWidth = Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION);
+  const maxWidth = Math.round(use(ChatColumnContext).width * BUBBLE_MAX_FRACTION);
   return (
     <View ref={row} collapsable={false} style={styles.row}>
       <Pressable

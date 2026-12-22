@@ -30,5 +30,5 @@ export function useChatGround(on?: DuoStage | null): ChatGround {
 }
 
 /** A sent message: a step darker than the grey ground in light mode, a lifted grey in dark. */
-export const BUBBLE_HEX = { light: "#E4E4E4", dark: "#262628" } as const;
+const BUBBLE_HEX = { light: "#E4E4E4", dark: "#262628" } as const;
 export const BUBBLE_COLOR = Platform.OS === "ios" ? DynamicColorIOS(BUBBLE_HEX) : BUBBLE_HEX.light;

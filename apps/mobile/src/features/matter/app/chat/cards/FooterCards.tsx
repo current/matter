@@ -8,6 +8,7 @@ import { useSelectedThreadPendingRequests } from "../../../../../state/use-threa
 import { environmentThreadDetails } from "../../../../../state/threads";
 import { useChatCreationDetail } from "../chatCreation";
 import { useChatThread } from "../ChatThreadContext";
+import { ChatColumnBox } from "../ChatColumn";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import { ChatFooterDesignCards } from "../../canvas/ChatDesignTurnCards";
 import { PendingApproval } from "./ApprovalCard";
@@ -26,7 +27,7 @@ export function MatterChatFooterCards(props: {
 }) {
   const thread = useChatThread();
   const { detailRef } = useChatCreationDetail(thread);
-  const { margin, columnWidth } = useChatTranscript();
+  const { margin } = useChatTranscript();
   const pending = useSelectedThreadPendingRequests();
   const entries = useAtomValue(
     detailRef === null
@@ -51,7 +52,7 @@ export function MatterChatFooterCards(props: {
 
   return (
     <View style={{ paddingHorizontal: margin }}>
-      <View style={[styles.column, { width: columnWidth }]}>
+      <ChatColumnBox style={styles.column}>
         <ChatFooterDesignCards
           environmentId={props.environmentId}
           threadId={props.threadId}
@@ -62,11 +63,11 @@ export function MatterChatFooterCards(props: {
         ))}
         {orphanInput ? <PendingQuestions /> : null}
         <ChildApprovals thread={thread} />
-      </View>
+      </ChatColumnBox>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  column: { alignSelf: "center", gap: 12 },
+  column: { gap: 12 },
 });

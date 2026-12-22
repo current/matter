@@ -117,16 +117,22 @@ describe("withTapSpring", () => {
   });
 
   it("draws nothing as it starts, then one frame of progress on its first drawn frame", () => {
-    const spring = withTapSpring(290, undefined, SIDEBAR_OMEGA) as unknown as TapSpringFrames;
+    const spring = tapSpring(290);
     spring.onStart(spring, 0, 1000, undefined);
     // Reanimated steps a new animation once at its start time, before any frame draws it.
     spring.onFrame(spring, 1000);
     expect(spring.current).toBe(0);
     spring.onFrame(spring, 1033);
-    expect(spring.current / 290).toBeCloseTo(0.037, 2);
+    expect(spring.current / 290).toBeCloseTo(0.046, 2);
+  });
+
+  it("starts the sidebar one frame in, then goes on a frame at a time through the mount", () => {
+    const spring = withTapSpring(290, undefined, SIDEBAR_OMEGA) as unknown as TapSpringFrames;
     spring.onStart(spring, 0, 1000, undefined);
-    spring.onFrame(spring, 1000 + 1000 / 120);
-    expect(spring.current / 290).toBeCloseTo(0.0106, 3);
+    spring.onFrame(spring, 1000);
+    expect(spring.current / 290).toBeCloseTo(0.037, 2);
+    spring.onFrame(spring, 1033);
+    expect(spring.current / 290).toBeCloseTo(0.126, 2);
   });
 
   it("absorbs an early stall at the observed cadence and keeps the same sidebar curve", () => {
@@ -136,7 +142,7 @@ describe("withTapSpring", () => {
       spring.onStart(spring, 0, 1000, undefined);
       for (let i = 1; i <= hz / 2; i++) {
         spring.onFrame(spring, 1000 + frame * (i + (i > 1 ? 3 : 0)));
-        const phase = (18.4 * i) / hz;
+        const phase = 18.4 * (i / hz + 1 / 60);
         expect(spring.current).toBeCloseTo(310 * (1 - (1 + phase) * Math.exp(-phase)), 5);
       }
     }
@@ -151,7 +157,7 @@ describe("withTapSpring", () => {
     const mounted1 = 1020 + 37;
     for (const elapsed of [0, frame, 3 * frame, 8 * frame, 11 * frame]) {
       spring1.onFrame(spring1, mounted1 + elapsed);
-      const phase = (SIDEBAR_OMEGA * (2 * frame + elapsed)) / 1000;
+      const phase = (SIDEBAR_OMEGA * (3 * frame + elapsed)) / 1000;
       expect(spring1.current).toBeCloseTo(290 * (1 - (1 + phase) * Math.exp(-phase)), 5);
     }
     // Stall on frame 2 (after a clean frame 1), followed by a later stall that stays on wall time:
@@ -162,7 +168,7 @@ describe("withTapSpring", () => {
     const mounted2 = 1020 + frame + 28;
     for (const elapsed of [0, frame, 3 * frame, 8 * frame]) {
       spring2.onFrame(spring2, mounted2 + elapsed);
-      const phase = (SIDEBAR_OMEGA * (3 * frame + elapsed)) / 1000;
+      const phase = (SIDEBAR_OMEGA * (4 * frame + elapsed)) / 1000;
       expect(spring2.current).toBeCloseTo(290 * (1 - (1 + phase) * Math.exp(-phase)), 5);
     }
   });
