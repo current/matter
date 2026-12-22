@@ -10,11 +10,18 @@ import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
-import { LIVE_RUN_MS, RECORDINGS } from "./ui-shot-recordings.mjs";
+import {
+  CALM_AGENTS,
+  CALM_ITEMS,
+  CALM_TURNS,
+  LIVE_RUN_MS,
+  RECORDINGS,
+} from "./ui-shot-recordings.mjs";
 
 const CHECKOUT = NodePath.dirname(import.meta.dirname);
 const SERVER_DIR = NodePath.join(CHECKOUT, "apps/server");
@@ -22,7 +29,8 @@ const IDLE_MS = 15 * 60_000;
 const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
-Scenes: chat, chat-scrolled, subagents, bot, bot-running, bot-room, settings
+Scenes: chat, chat-scrolled, subagents, calm, calm-running, bot, bot-running, bot-room,
+        settings
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
@@ -205,7 +213,12 @@ async function startApp() {
     const { request } = context;
     await request.post(`${server}/api/auth/browser-session`, { data: { credential } });
     const [seeded] = await Promise.all([
-      seed({ request, server, project }).finally(() => log("seeded")),
+      seed({
+        request,
+        server,
+        project,
+        database: NodePath.join(baseDir, "userdata/statev2.sqlite"),
+      }).finally(() => log("seeded")),
       compiling.then(async () => {
         await page.goto("/", { waitUntil: "load" });
         await page.getByText("New thread").first().waitFor({ timeout: 90_000 });
@@ -306,8 +319,118 @@ async function openRpc(server, ticket) {
     });
 }
 
+/**
+ * Turns a calm scene's placeholder steps into the rows only a real provider sends (finished agents
+ * and commands, a compaction), in the throwaway database, before any page has opened the chat.
+ */
+async function addCalmRows(database, scene, threadId) {
+  const db = new NodeSqlite.DatabaseSync(database, { timeout: 10_000 });
+  const items = "orchestration_v2_projection_turn_items";
+  const runs = "orchestration_v2_projection_runs";
+  const rowsOf = (table) =>
+    db
+      .prepare(
+        `SELECT rowid AS id, payload_json FROM ${table} WHERE thread_id = ? ORDER BY ordinal`,
+      )
+      .all(threadId)
+      .map(({ id, payload_json }) => ({ id, payload: JSON.parse(payload_json) }));
+  const turns = CALM_TURNS[scene];
+  await until(`the ${scene} chat`, () => {
+    const saved = rowsOf(runs);
+    if (saved.length < turns.length) return false;
+    return scene === "calm"
+      ? saved.every(({ payload }) => payload.status === "completed")
+      : rowsOf(items).some(({ payload }) => String(payload.input).includes("knip"));
+  });
+  // The last run's checkpoint follows its end.
+  await NodeTimersPromises.setTimeout(1_500);
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const saved = rowsOf(items);
+  for (const [index, run] of rowsOf(runs).entries()) {
+    const [ago, seconds] = turns[index];
+    const start = now - ago * 1000;
+    const end = seconds === null ? now : start + seconds * 1000;
+    const own = saved.filter(({ payload }) => payload.runId === run.payload.id);
+    const steps = own.filter(({ payload }) => payload.type !== "checkpoint").length;
+    for (const [place, { id, payload }] of own.entries()) {
+      const at = iso(start + ((end - start) * Math.min(place, steps - 1)) / Math.max(1, steps - 1));
+      const base = Object.fromEntries(
+        "id threadId runId nodeId providerThreadId providerTurnId nativeItemRef parentItemId ordinal status title"
+          .split(" ")
+          .map((key) => [key, payload[key]]),
+      );
+      const row = CALM_ITEMS[payload.input ?? payload.text];
+      const next = {
+        ...(row ? { ...base, title: null, ...row } : payload),
+        startedAt: at,
+        completedAt: payload.completedAt && at,
+        updatedAt: at,
+      };
+      db.prepare(
+        `UPDATE ${items} SET type = ?, updated_at = ?, payload_json = ? WHERE rowid = ?`,
+      ).run(next.type, at, JSON.stringify(next), id);
+    }
+    db.prepare(
+      `UPDATE ${runs} SET requested_at = ?, completed_at = ?, payload_json = ? WHERE rowid = ?`,
+    ).run(
+      iso(start),
+      seconds === null ? null : iso(end),
+      JSON.stringify({
+        ...run.payload,
+        requestedAt: iso(start),
+        startedAt: iso(start),
+        completedAt: seconds === null ? null : iso(end),
+      }),
+      run.id,
+    );
+    if (index > 0) continue;
+    for (const { childThreadId, title, result } of scene === "calm" ? CALM_AGENTS : []) {
+      const agent = {
+        id: `node:${childThreadId}`,
+        threadId,
+        runId: run.payload.id,
+        parentNodeId: run.payload.rootNodeId,
+        origin: "provider_native",
+        createdBy: "agent",
+        driver: "claudeAgent",
+        providerInstanceId: "claudeAgent",
+        providerThreadId: null,
+        childThreadId,
+        nativeTaskRef: null,
+        prompt: title,
+        title,
+        model: null,
+        status: "completed",
+        result,
+        startedAt: iso(start),
+        completedAt: iso(end),
+        updatedAt: iso(end),
+      };
+      db.prepare(
+        `INSERT INTO orchestration_v2_projection_subagents (subagent_id, thread_id, run_id,
+          parent_node_id, provider, child_thread_id, origin, status, started_at, completed_at,
+          updated_at, payload_json, driver, provider_instance_id)
+          VALUES (?, ?, ?, ?, 'claudeAgent', ?, ?, 'completed', ?, ?, ?, ?, 'claudeAgent', 'claudeAgent')`,
+      ).run(
+        agent.id,
+        threadId,
+        agent.runId,
+        agent.parentNodeId,
+        childThreadId,
+        agent.origin,
+        agent.startedAt,
+        agent.completedAt,
+        agent.updatedAt,
+        JSON.stringify(agent),
+      );
+    }
+  }
+  db.close();
+}
+
 /** Chats, bots and a room, made through the app's own API. */
-async function seed({ request, server, project }) {
+async function seed({ request, server, project, database }) {
   const call = async (method, path, data) => {
     const response = await request.fetch(`${server}${path}`, { method, data });
     if (!response.ok())
@@ -390,6 +513,22 @@ async function seed({ request, server, project }) {
       "Review the release branch and split the work up.",
     ),
   ]);
+  const calmChats = Promise.all(
+    [
+      ["calm", "calm:pill", "calm:command"],
+      ["calm-running", "calm:command"],
+    ].map(async ([scene, ...rest]) => {
+      const id = await thread(
+        "Fix the scroll pill",
+        "replay-v1",
+        scene,
+        "Fix what is left of the scroll pill, and give us one command for UI captures.",
+        ...rest,
+      );
+      await addCalmRows(database, scene, id);
+      return id;
+    }),
+  );
   const [rex, milo, juno] = await Promise.all([
     bot("Rex", 3, "blue", "Keep releases on track."),
     bot("Milo", 5, "orange", "Watch the support inbox."),
@@ -408,12 +547,15 @@ async function seed({ request, server, project }) {
     }),
   ]);
   const [chat, subagents] = await chats;
+  const [calm, calmRunning] = await calmChats;
   return {
     // Where each scene is, and words on its page that show once it has loaded.
     scenes: {
       chat: [`/${environmentId}/${chat}`, "ready for review"],
       "chat-scrolled": [`/${environmentId}/${chat}`, "ready for review"],
       subagents: [`/${environmentId}/${subagents}`, "3 subagents"],
+      calm: [`/${environmentId}/${calm}`, "Nothing is left open"],
+      "calm-running": [`/${environmentId}/${calmRunning}`, "Everything checks out"],
       bot: [`/bots/matter/${rex.id}`, "I can tag the release"],
       "bot-running": [`/bots/matter/${juno.id}`, "Starting with the changes"],
       "bot-room": [`/bots/matter/rooms/${room.id}`, "Support is quiet"],
@@ -427,7 +569,10 @@ async function capture(app, options) {
   const { page, seeded } = app;
   const [path, words] = options.path ? [options.path] : (seeded.scenes[options.scene] ?? []);
   if (path === undefined) throw new Error(`Unknown scene ${options.scene}.\n\n${HELP}`);
-  if (Date.now() > seeded.liveUntil && ["subagents", "bot-running"].includes(options.scene))
+  if (
+    Date.now() > seeded.liveUntil &&
+    ["subagents", "bot-running", "calm-running"].includes(options.scene)
+  )
     throw new Error("The seeded live runs have ended. Run --stop, then --serve again.");
   NodeFS.mkdirSync(options.out, { recursive: true });
   await page.setViewportSize({ width: options.width, height: options.height });

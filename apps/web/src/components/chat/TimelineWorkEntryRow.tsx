@@ -776,6 +776,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       data-matter-disclosure={disclosure.phase ?? undefined}
       data-matter-decision-in={decisionArrived ? "" : undefined}
       data-v2-item-type={workEntry.projectedItem?.item.type}
+      data-calm-outcome={
+        workEntry.projectedItem?.item.type === "notification"
+          ? workEntry.projectedItem.item.outcome
+          : undefined
+      }
       data-v2-item-visibility={workEntry.projectedItem?.visibility}
       onClick={
         canExpandProjectedItem

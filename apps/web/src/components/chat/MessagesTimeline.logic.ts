@@ -630,7 +630,16 @@ type MessagesTimelineRowContent =
       thought?: WorkLogEntry;
     }
   | {
+      /** Prototype (matterCalm.matter.tsx): neighbouring status rows on one line. */
+      kind: "calm-fold";
+      id: string;
+      createdAt: string;
+      parts: ReadonlyArray<{ readonly text: string; readonly tone?: "failed" | undefined }>;
+      expanded: boolean;
+    }
+  | {
       kind: "working";
+      calm?: { readonly id: string; readonly count: number; readonly expanded: boolean };
       agents?: TurnAgents & { groupId: string; expanded: boolean };
       id: string;
       createdAt: string | null;
@@ -673,6 +682,7 @@ type MessagesTimelineRowContent =
     }
   | {
       kind: "turn-fold";
+      calmLone?: boolean;
       agents?: TurnAgents | undefined;
       deferredWorkItemIds?: ReadonlyArray<string>;
       id: string;
@@ -3387,6 +3397,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
   if (a.kind !== b.kind || a.id !== b.id || a.gapClass !== b.gapClass) return false;
 
   switch (a.kind) {
+    case "calm-fold":
+      return false;
     case "working":
       return (
         a.createdAt === (b as typeof a).createdAt &&

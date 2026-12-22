@@ -147,6 +147,12 @@ import {
   HomeWidgetTimelineRow,
   McpAppTimelineRow,
 } from "./TimelineAssistantRows";
+import {
+  CalmEarlierSteps,
+  CalmFoldTimelineRow,
+  foldCalmRows,
+  useCalmFolds,
+} from "./matterCalm.matter";
 import { useMatterBotChatRows } from "../bots/matter/chat/useBotChatRows";
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import { BotActivityLine } from "../bots/matter/chat/BotActivityLine";
@@ -710,7 +716,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     toolCallVisibility,
     revealedMessageId,
   });
-  const rows = useMatterBotChatRows(useStableRows(rawRows, listIdentityKey), timelineEntries);
+  const ownRows = useMatterBotChatRows(useStableRows(rawRows, listIdentityKey), timelineEntries);
+  const calmFolds = useCalmFolds();
+  const rows = calmFolds ? foldCalmRows(ownRows, paintedExpandedWorkGroupIds) : ownRows;
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -1846,6 +1854,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
     (row.kind === "work-toggle" || row.kind === "work-live" || row.kind === "thinking") &&
     row.expanded === true;
   const botStepsMenu = useBotStepsRowMenu(row);
+  const { onToggleWorkGroup } = use(TimelineRowCtx);
   const botChat = use(MatterBotChatPresentationCtx) !== null;
 
   return (
@@ -1880,6 +1889,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}
+      data-calm-lone={row.kind === "turn-fold" && row.calmLone ? "" : undefined}
       data-message-id={
         row.kind === "message" || row.kind === "assistant-meta" ? row.message.id : undefined
       }
@@ -1931,7 +1941,19 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "home-widget" ? <HomeWidgetTimelineRow /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
-      {row.kind === "working" ? <MatterWorkingTimelineRow row={row} /> : null}
+      {row.kind === "calm-fold" ? (
+        <CalmFoldTimelineRow row={row} onToggle={onToggleWorkGroup} />
+      ) : null}
+      {row.kind === "working" ? (
+        row.calm ? (
+          <div data-calm-working="">
+            <MatterWorkingTimelineRow row={row} />
+            <CalmEarlierSteps calm={row.calm} onToggle={onToggleWorkGroup} />
+          </div>
+        ) : (
+          <MatterWorkingTimelineRow row={row} />
+        )
+      ) : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
       <MatterDesignTurnCards row={row} placement="after" />

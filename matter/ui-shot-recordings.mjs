@@ -111,6 +111,111 @@ const chat = recording(
   ],
 );
 
+/** Rows the replay agent cannot send: steps and prompts with these words become them once stored. */
+const calmStep = (key) => tool("execute", `calm:${key}`, "", { runMs: 20, afterMs: 20 });
+const calmOpening = [
+  tool("read", "Read src/chat/ScrollPill.tsx"),
+  tool("search", "Search for scrollToEnd", "3 results"),
+  say(
+    "The scroll pill has five defects left. One agent is fixing those, and another is making a single command for UI captures. I'll report back as they finish.",
+  ),
+];
+const calm = recording(
+  calmOpening,
+  [
+    tool("execute", "git fetch origin", "", { runMs: 40 }),
+    tool("execute", "vp test run src/chat", "Tests  61 passed (61)", { runMs: 80 }),
+    calmStep("compaction"),
+    calmStep("capture"),
+    say(
+      "Both agents are done. The scroll pill now fades when mentions open, leaves in place, and gives focus back to the composer. Captures take one command, which starts the app on throwaway data and writes a light and a dark picture.",
+    ),
+  ],
+  [
+    tool("read", "Read test-results/web.txt", "Tests  412 passed (412)"),
+    say(
+      "The web tests that could not start on the Mac pass here too, so both changes can land together. Nothing is left open.",
+    ),
+  ],
+);
+const CALM_LIVE = {
+  kind: "execute",
+  title: "vp test run scripts/dev-replay-agent.test.ts && vp run knip",
+  rawInput: {
+    command: "vp test run scripts/dev-replay-agent.test.ts && vp run knip",
+    description: "Run the replay agent tests and unused-code check together",
+  },
+};
+const calmRunning = recording(calmOpening, [
+  tool("read", "Read src/chat/MessagesTimeline.tsx"),
+  tool("search", "Search for data-scroll-anchor", "8 results"),
+  tool("execute", "vp run check src/chat", "Found 0 warnings and 0 errors."),
+  think(
+    "Everything checks out: the types pass across the full range on Mac for the first two commits, and the added files pass too. What is left is the replay agent tests and the unused-code check.",
+  ),
+  // Replay cuts long pauses short, so a step that stays running keeps reporting that it does.
+  frame({
+    sessionUpdate: "tool_call",
+    toolCallId: "calm-live",
+    status: "in_progress",
+    ...CALM_LIVE,
+  }),
+  ...Array.from({ length: LIVE_MS / STEP_MS }, () =>
+    frame(
+      { sessionUpdate: "tool_call_update", toolCallId: "calm-live", status: "in_progress" },
+      undefined,
+      STEP_MS,
+    ),
+  ),
+]);
+const CALM_PILL = {
+  childThreadId: "thread:subagent:calm-pill",
+  title: "Scroll pill leftovers",
+  result:
+    "All five pill defects are fixed, none skipped, and pushed to matter/pill-leftovers. The types and the 61 chat tests pass.",
+};
+const CALM_CAPTURE = {
+  childThreadId: "thread:subagent:calm-capture",
+  title: "One command for UI captures on Matter Cloud 1",
+  result:
+    "node matter/ui-shot.mjs works for all seven scenes and takes about a minute the first time.",
+};
+export const CALM_AGENTS = [CALM_PILL, CALM_CAPTURE];
+const calmNotice = (source, summary) => ({
+  type: "notification",
+  source,
+  outcome: "completed",
+  summary,
+});
+const calmAgent = ({ childThreadId, title }) =>
+  calmNotice({ kind: "background_task", work: "subagent", childThreadId }, `${title} finished`);
+export const CALM_ITEMS = {
+  "calm:pill": calmAgent(CALM_PILL),
+  "calm:capture": calmAgent(CALM_CAPTURE),
+  "calm:compaction": {
+    type: "compaction",
+    driver: "claudeAgent",
+    beforeTokenCount: 310_000,
+    afterTokenCount: 26_800,
+  },
+  "calm:command": calmNotice(
+    { kind: "background_command" },
+    'Command "Run the web tests that did not start on the Mac" finished',
+  ),
+};
+/** When each turn began, in seconds before now, and how long it ran. */
+export const CALM_TURNS = {
+  calm: [
+    [2_400, 94],
+    [1_500, 159],
+    [600, 14],
+  ],
+  "calm-running": [
+    [2_400, 94],
+    [868, null],
+  ],
+};
+
 const rex = recording(
   [
     tool("read", "Read CHANGELOG.md", "## 2.4.0"),
@@ -179,5 +284,8 @@ const subagents = recording([
 ]);
 
 /** Model name to recording, by the protocol its agent speaks. */
-export const RECORDINGS = { v1: { chat, rex, milo, juno }, v2: { subagents } };
+export const RECORDINGS = {
+  v1: { chat, calm, "calm-running": calmRunning, rex, milo, juno },
+  v2: { subagents },
+};
 export const LIVE_RUN_MS = LIVE_MS;
