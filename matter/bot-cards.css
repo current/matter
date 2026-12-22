@@ -834,9 +834,13 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   margin-top: 2px;
 }
 
+[data-mbc-footer]:has(> [data-mbc-footer-leading]) {
+  justify-content: flex-end;
+}
+
 [data-mbc-footer-leading] {
   display: flex;
-  min-width: 0;
+  min-width: min-content;
   flex: 1;
   align-items: center;
   gap: 6px;
