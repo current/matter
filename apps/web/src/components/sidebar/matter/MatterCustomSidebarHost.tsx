@@ -5,6 +5,7 @@ import { useSidebar } from "../../ui/sidebar";
 import { usePublishRailPins } from "./MatterRailPins";
 import { MatterSidebarMenus } from "./MatterSidebarActions.matter";
 import { MatterTimelineSidebar } from "./MatterTimelineSidebar";
+import { useMatterInboxProjectFilter } from "./matterSidebarStore";
 import { useTimelineFolds } from "./matterTimelineFolds";
 import { useMatterSidebarModel, type MatterSidebarModel } from "./useMatterSidebarModel";
 
@@ -17,12 +18,14 @@ export function MatterCustomSidebarHost({
   const model = useMatterSidebarModel();
   const { isMobile, open, setOpen } = useSidebar();
   const [folds, setFolds] = useTimelineFolds();
+  const [projectFilter, setProjectFilter] = useMatterInboxProjectFilter();
   usePublishRailPins(model);
   // A rail pin's menu opens over the closed sidebar, and titles are edited in their row.
   const startRename: MatterSidebarModel["actions"]["startRename"] = (item) => {
     if (!isMobile && !open) {
       setOpen(true);
       if (folds["pinned"] === false) setFolds({ ...folds, pinned: true });
+      if (projectFilter !== item.projectKey) setProjectFilter(null);
     }
     model.actions.startRename(item);
   };
