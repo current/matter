@@ -386,10 +386,7 @@ async function addStatusRows(database, scene, threadId) {
       run.id,
     );
     if (index > 0) continue;
-    for (const { childThreadId, title, result, status = "completed" } of scene ===
-    "status-rows-running"
-      ? []
-      : STATUS_ROW_AGENTS) {
+    for (const { childThreadId, title, result, status = "completed" } of STATUS_ROW_AGENTS[scene]) {
       const agent = {
         id: `node:${scene}:${childThreadId}`,
         threadId,
