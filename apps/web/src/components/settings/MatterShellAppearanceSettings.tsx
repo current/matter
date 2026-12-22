@@ -36,6 +36,7 @@ import {
   SHELL_COLOR_LABELS,
 } from "./MatterAppearanceControls";
 import { MatterComposerAppearanceSettings } from "./MatterComposerAppearanceSettings";
+import { MatterStatusRowsSetting } from "./MatterStatusRowsSetting";
 import { MatterStreamAnimationSetting } from "./MatterStreamAnimationSetting";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -301,6 +302,7 @@ export function MatterShellAppearanceSettings() {
       </SettingsSection>
       <SettingsSection title={gt`Chat`}>
         <MatterAiStatusSetting />
+        <MatterStatusRowsSetting />
         <MatterStreamAnimationSetting />
         <MatterChatMinimapSetting />
 

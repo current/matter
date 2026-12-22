@@ -106,7 +106,13 @@ export function MatterSubagentRowContent(props: {
   readonly attention?: boolean | undefined;
   readonly status: Status;
   /** A finished-task notice: what happened and when, in place of the duration. */
-  readonly event?: { readonly label: string; readonly timestamp: string } | undefined;
+  readonly event?:
+    | {
+        readonly label: string;
+        readonly timestamp: string;
+        readonly status?: OrchestrationV2TurnItem["status"];
+      }
+    | undefined;
   /** Calm creation timestamp shown for standalone running rows in the timeline. */
   readonly startedTimestamp?: string | null | undefined;
   readonly mode?: MatterSubagentRowMode | undefined;
@@ -173,8 +179,10 @@ export function MatterSubagentRowContent(props: {
             : tone === "idle"
               ? gt({ context: "subagent status" })`Idle`
               : "";
+  // The row tells what happened then; the agent may have run again since.
+  const outcome = props.event?.status ? matterSubagentTone(props.event.status) : tone;
   const stateTone =
-    tone === "failed"
+    outcome === "failed"
       ? "failed"
       : props.attention
         ? "attention"
@@ -204,7 +212,7 @@ export function MatterSubagentRowContent(props: {
           </span>
         )}
       </span>
-      <span data-matter-subagent-state data-tone={stateTone}>
+      <span data-matter-subagent-state data-tone={stateTone} data-outcome={outcome}>
         <MatterLiveText data-matter-subagent-state-label text={stateLabel} hold={leaving} />
         {props.event ? (
           <span data-matter-subagent-time>{props.event.timestamp}</span>

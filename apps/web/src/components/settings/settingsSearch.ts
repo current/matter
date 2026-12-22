@@ -585,6 +585,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["working indicator inline live status thinking searching editing timer"],
   },
   {
+    id: "matter-status-rows",
+    title: msg("Status rows"),
+    to: "/settings/appearance",
+    searchTerms: ["one line quiet rows worked for steps agents finished compacted fold activity"],
+  },
+  {
     id: "matter-stream-animation",
     title: msg("Streaming text"),
     to: "/settings/appearance",

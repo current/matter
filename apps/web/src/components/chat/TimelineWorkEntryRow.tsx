@@ -96,6 +96,7 @@ import {
 import { rebrandTimelineServerText } from "./matterRebrandTimelineText";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { workEntryDurationMs } from "./matterWorkDuration.matter";
+import { useMatterQuietOutcome } from "./matterStatusRows.matter";
 import { useApprovalDecisionArrival, useMatterDisclosure } from "./matterWorklog.matter";
 import { handleSubagentLinkClick } from "../../lib/sideChatPane";
 import { MatterToolImagesContext } from "./matterToolImages.matter";
@@ -522,6 +523,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     !wrapLabel && item?.type === "notification" && item.summary === previewText
       ? commandNotificationLabel(item)
       : undefined;
+  const quietCommand = useMatterQuietOutcome(item);
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   const decisionArrived = useApprovalDecisionArrival(workEntry.id, pendingApproval !== undefined);
@@ -867,7 +869,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                   <span ref={labelRef} className="truncate">
                     {commandNotice.label}
                   </span>
-                  <span className="shrink-0">{commandNotice.suffix}</span>
+                  <span
+                    data-matter-outcome={item?.type === "notification" ? item.outcome : undefined}
+                    className="shrink-0"
+                  >
+                    {quietCommand ? '"' : commandNotice.suffix}
+                  </span>
                 </>
               ) : threadLabel ? (
                 <ThreadReadLabel label={threadLabel} linked={ctx.threadRef !== null} />

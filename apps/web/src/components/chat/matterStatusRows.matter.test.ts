@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import {
+  createStatusRowsProjector,
+  layOutStatusRows,
+  statusLineFolds,
+} from "./matterStatusRows.matter";
+
+const row = (value: { kind: MessagesTimelineRow["kind"]; id: string } & Record<string, unknown>) =>
+  ({ createdAt: "2026-12-22T10:00:00.000Z", ...value }) as unknown as MessagesTimelineRow;
+const reply = (id: string, text = id) => row({ kind: "message", id, message: { id, text } });
+const turn = (id: string, expanded = false) =>
+  row({ kind: "turn-fold", id, runId: `run:${id}`, label: "Worked for 14s", expanded });
+const compaction = (id: string) => row({ kind: "context-compaction", id, active: false });
+const agent = (id: string, status: string) =>
+  row({
+    kind: "event",
+    id,
+    projectedItem: { item: { id, type: "subagent", status, childThreadId: `thread:${id}` } },
+  });
+const idsOf = (rows: ReadonlyArray<MessagesTimelineRow>) => rows.map(({ id }) => id);
+const closed: ReadonlySet<string> = new Set();
+
+describe("layOutStatusRows", () => {
+  it("folds the steps between two replies and leaves out what waits on the user", () => {
+    const rows = [
+      reply("a"),
+      turn("turn"),
+      agent("done", "completed"),
+      agent("running", "running"),
+      agent("asks", "completed"),
+      compaction("one"),
+      reply("b"),
+    ];
+    const input = {
+      style: "one-line",
+      expandedIds: closed,
+      requests: new Map([["thread:asks", "approval"]]),
+    } as const;
+    expect(idsOf(layOutStatusRows(rows, input))).toEqual([
+      "a",
+      "status-line:turn",
+      "running",
+      "asks",
+      "one",
+      "b",
+    ]);
+    expect(idsOf(layOutStatusRows(rows, { ...input, style: "quiet" }))).toEqual(idsOf(rows));
+  });
+
+  it("opens to its turn's steps in one click, unless it holds several turns", () => {
+    const line = (...members: MessagesTimelineRow[]) => {
+      const [first] = layOutStatusRows(members, { style: "one-line", expandedIds: closed });
+      if (first?.kind !== "status-line") throw new Error("no line");
+      return first;
+    };
+    expect(statusLineFolds(line(turn("one"), compaction("c"))).runIds).toEqual(["run:one"]);
+    expect(statusLineFolds(line(turn("one"), turn("two"))).runIds).toEqual([]);
+    // Find and citations open the turn; its line follows.
+    expect(line(turn("one", true), compaction("c")).expanded).toBe(true);
+  });
+
+  it("puts a running turn's settled steps behind its live row", () => {
+    const rows = [reply("a"), agent("done", "completed"), row({ kind: "working", id: "live" })];
+    const [, live, ...rest] = layOutStatusRows(rows, { style: "one-line", expandedIds: closed });
+    expect(live?.kind === "working" && idsOf(live.steps?.members ?? [])).toEqual(["done"]);
+    expect(rest).toEqual([]);
+  });
+
+  it("keeps settled rows' identity while a reply streams", () => {
+    const project = createStatusRowsProjector();
+    const input = { style: "one-line", expandedIds: closed } as const;
+    const settled = [reply("a"), turn("turn"), compaction("c")];
+    const before = project([...settled, reply("b", "Both")], input);
+    const after = project([...settled, reply("b", "Both agents")], input);
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+    expect(after[1]?.kind).toBe("status-line");
+    expect(after[2]).not.toBe(before[2]);
+  });
+});

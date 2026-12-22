@@ -577,7 +577,22 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   /** The space under the row, which depends on the row after it. */
   readonly gapClass?: string | undefined;
   readonly historyEndOrdinal?: number | undefined;
+  /** The open "Worked for" or superseded attempt row this row shows under. */
+  readonly openFoldId?: string | undefined;
+  /** Matter: the row's place in the open status line above it. */
+  readonly lineIndex?: number | undefined;
+  /** Matter: a fold row with no other status row beside it. */
+  readonly alone?: boolean | undefined;
 };
+
+/** Matter: settled status rows drawn as one line (matterStatusRows.matter.ts). */
+export interface StatusLine {
+  readonly id: string;
+  readonly members: ReadonlyArray<MessagesTimelineRow>;
+  /** Opened by its own toggle, not only by a fold inside it. */
+  readonly held: boolean;
+  readonly expanded: boolean;
+}
 
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
   switch (row.kind) {
@@ -629,8 +644,11 @@ type MessagesTimelineRowContent =
       active: boolean;
       thought?: WorkLogEntry;
     }
+  | ({ kind: "status-line"; createdAt: string } & StatusLine)
   | {
       kind: "working";
+      /** Matter: the turn's settled steps, folded behind the live row. */
+      steps?: StatusLine;
       agents?: TurnAgents & { groupId: string; expanded: boolean };
       id: string;
       createdAt: string | null;
@@ -2094,13 +2112,24 @@ export function deriveMessagesTimelineRows(
     }
   }
   const collapsedSupersededEntryIds = new Set<string>();
+  const openFoldIdByEntryId = new Map<string, string>();
   for (const fold of supersededFoldsByAnchorEntryId.values()) {
     if (!input.expandedAttemptIds?.has(fold.attemptId)) {
       for (const entryId of fold.hiddenEntryIds) {
         collapsedSupersededEntryIds.add(entryId);
       }
+    } else {
+      for (const entryId of fold.hiddenEntryIds)
+        openFoldIdByEntryId.set(entryId, `attempt-fold:${fold.attemptId}`);
     }
   }
+  for (const fold of foldsByAnchorEntryId.values()) {
+    if (!input.expandedRunIds?.has(fold.runId)) continue;
+    for (const entryId of fold.hiddenEntryIds)
+      openFoldIdByEntryId.set(entryId, `turn-fold:${fold.runId}`);
+  }
+  /** Where in `nextRows` each entry's rows start, and the open fold they show under. */
+  const openFoldStarts = new Map<number, string | undefined>();
   if (input.pendingApprovalRequestIds?.size) {
     for (const entry of timelineEntries) {
       if (entry.kind === "work" && isPendingApproval(entry.entry)) {
@@ -2418,6 +2447,8 @@ export function deriveMessagesTimelineRows(
     if (!timelineEntry) {
       continue;
     }
+    if (openFoldIdByEntryId.size > 0)
+      openFoldStarts.set(nextRows.length, openFoldIdByEntryId.get(timelineEntry.id));
 
     if (input.isWorking && index === activeTurnHeaderIndex) {
       appendWorkingRow();
@@ -2930,6 +2961,15 @@ export function deriveMessagesTimelineRows(
     }
   }
 
+  if (openFoldStarts.size > 0) {
+    let openFoldId: string | undefined;
+    for (const [index, row] of nextRows.entries()) {
+      if (openFoldStarts.has(index)) openFoldId = openFoldStarts.get(index);
+      if (openFoldId !== undefined && row.id !== openFoldId && row.kind !== "working")
+        nextRows[index] = { ...row, openFoldId };
+    }
+  }
+
   const latestTimelineEntry = timelineEntries.at(-1);
   const replyIsStreaming =
     latestTimelineEntry?.kind === "message" &&
@@ -3383,14 +3423,30 @@ export function computeStableMessagesTimelineRows(
   return anyChanged ? { byId: rebuiltIndex ?? previous.byId, result } : previous;
 }
 
+function sameStatusLine(a: StatusLine | undefined, b: StatusLine | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return (
+    a.id === b.id &&
+    a.held === b.held &&
+    a.expanded === b.expanded &&
+    a.members.length === b.members.length &&
+    a.members.every((member, index) => member === b.members[index])
+  );
+}
+
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
   if (a.kind !== b.kind || a.id !== b.id || a.gapClass !== b.gapClass) return false;
+  if (a.openFoldId !== b.openFoldId || a.lineIndex !== b.lineIndex || a.alone !== b.alone)
+    return false;
 
   switch (a.kind) {
+    case "status-line":
+      return sameStatusLine(a, b as typeof a);
     case "working":
       return (
         a.createdAt === (b as typeof a).createdAt &&
         a.compacting === (b as typeof a).compacting &&
+        sameStatusLine(a.steps, (b as typeof a).steps) &&
         shallow(a.agents, (b as typeof a).agents)
       );
     case "thinking": {

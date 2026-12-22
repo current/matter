@@ -1,0 +1,336 @@
+/* Settings → Appearance → Status rows. Every status row in the timeline is a glyph, words, then its
+   time and chevron right behind them; details wait after those for hover or focus, so showing them
+   moves nothing. "One line" also folds neighbouring rows (matterStatusRows.matter.ts). Bot chats and
+   upstream's tests carry no attribute and keep their rows. */
+
+[data-matter-status-rows] {
+  --msr-lane: 14px;
+  --msr-gap: 8px;
+  /* Message text sits 4px inside the row box. */
+  --msr-edge: 4px;
+  --msr-words: calc(var(--msr-edge) + var(--msr-lane) + var(--msr-gap));
+  --msr-ink: var(--muted-foreground);
+}
+
+/* ---------- commands, tools, notices and lifecycle rows ---------- */
+
+[data-matter-status-rows] [data-matter-wl-line] {
+  gap: 0;
+  padding-inline-start: 2px;
+}
+[data-matter-status-rows] [data-matter-wl-line] > .items-baseline {
+  flex: 0 1 auto;
+  gap: var(--msr-gap);
+}
+[data-matter-status-rows] [data-matter-wl-line] > .items-baseline > .flex-1 {
+  flex: 0 1 auto;
+}
+[data-matter-status-rows] [data-matter-wl-glyph],
+[data-matter-status-rows] [data-matter-wl-glyph] > .min-w-6 {
+  width: var(--msr-lane);
+  min-width: var(--msr-lane);
+}
+[data-matter-status-rows] [data-matter-wl-line] :is(.text-secondary-label, .text-foreground\/80) {
+  color: var(--msr-ink);
+}
+[data-matter-status-rows]
+  [data-matter-wl-line]:hover
+  :is(.text-secondary-label, .text-foreground\/80) {
+  color: var(--foreground);
+}
+[data-matter-status-rows] [data-matter-wl-line] > [data-matter-wl-duration] {
+  order: 1;
+  min-width: 0;
+  margin-inline: 8px 0;
+  text-align: start;
+}
+[data-matter-status-rows] [data-matter-wl-line] > [data-matter-wl-chevron] {
+  order: 2;
+  margin-inline-start: 2px;
+}
+[data-matter-status-rows] [data-matter-wl-line] > button {
+  order: 2;
+  margin-inline-start: 8px;
+}
+[data-matter-status-rows] [data-matter-wl-line] > .text-xs {
+  position: static;
+  order: 3;
+  min-width: 0;
+  flex: 0 1000 auto;
+  margin-inline: 8px 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--matter-wl-time-ink);
+}
+[data-matter-status-rows] [data-matter-wl-line] [data-matter-outcome="failed"] {
+  color: var(--destructive-foreground);
+}
+/* A notice says when it came; how long its command ran is the detail. */
+[data-matter-status-rows] [data-v2-item-type="notification"] > [data-matter-wl-line] > .text-xs {
+  order: 1;
+  flex: none;
+  opacity: 1;
+}
+[data-matter-status-rows]
+  [data-v2-item-type="notification"]
+  > [data-matter-wl-line]
+  > [data-matter-wl-duration] {
+  order: 3;
+  opacity: 0;
+}
+[data-matter-status-rows]
+  [data-v2-item-type="notification"]:is(:hover, :focus-within)
+  > [data-matter-wl-line]
+  > [data-matter-wl-duration] {
+  opacity: 1;
+}
+
+/* ---------- compaction ---------- */
+
+@media (hover: hover) {
+  [data-matter-status-rows] [data-matter-compaction-divider]:not(:hover) .text-xs {
+    opacity: 0;
+  }
+}
+
+/* ---------- subagents, batches and workflow openings ---------- */
+
+[data-matter-status-rows] [data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]),
+[data-matter-status-rows] [data-subagent-group] > button:has(> [data-matter-subagent-marks]) {
+  gap: 0;
+  padding: 2px 0;
+  padding-inline-start: var(--msr-edge);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+[data-matter-status-rows]
+  button[data-v2-item-type="subagent"]:has(> [data-matter-subagent-text]):hover,
+[data-matter-status-rows] [data-subagent-group] > button:has(> [data-matter-subagent-marks]):hover {
+  background: transparent;
+}
+[data-matter-status-rows]
+  [data-v2-item-type="subagent"]:has(> [data-matter-subagent-text])
+  > [data-matter-subagent-mark] {
+  width: var(--msr-lane);
+  margin-inline-end: var(--msr-gap);
+}
+[data-matter-status-rows] [data-matter-subagent-marks] {
+  min-width: var(--msr-lane);
+  margin-inline-end: var(--msr-gap);
+  padding: 0;
+}
+[data-matter-status-rows]
+  :is([data-matter-subagent-text], [data-matter-subagent-title], [data-matter-subagent-heading]) {
+  display: contents;
+}
+[data-matter-status-rows] [data-matter-subagent-state] {
+  order: 1;
+  margin-inline: 8px 0;
+}
+[data-matter-status-rows] [data-matter-subagent-state] [data-matter-subagent-time] {
+  display: inline;
+}
+[data-matter-status-rows] [data-matter-subagent-state] > [data-matter-subagent-state-label]:empty {
+  display: none;
+}
+[data-matter-status-rows] [data-matter-subagent-state]:not([data-tone="attention"]) {
+  color: var(--matter-wl-time-ink);
+}
+[data-matter-status-rows] [data-matter-subagent-state][data-tone="failed"] {
+  color: var(--destructive-foreground);
+}
+/* A settled row under its own heading has finished; only other outcomes need the word. */
+[data-matter-status-rows]
+  [data-matter-subagent-state][data-tone="event"][data-outcome="done"]
+  [data-matter-subagent-state-label] {
+  display: none;
+}
+[data-matter-status-rows]
+  :is([data-matter-subagent-chevron], [data-matter-subagent-text] ~ [data-matter-wl-chevron]) {
+  order: 2;
+  margin-inline-start: 2px;
+}
+[data-matter-status-rows] [data-matter-subagent-meta],
+[data-matter-status-rows] [data-matter-subagent-detail]:not([data-attention]) {
+  order: 3;
+  min-width: 0;
+  flex: 0 1000 auto;
+  margin-inline-start: 6px;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+}
+[data-matter-status-rows] [data-matter-subagent-detail]:not([data-attention]) {
+  flex: 1 1000 0;
+}
+[data-matter-status-rows] [data-matter-subagent-detail]:not([data-attention])::before {
+  content: none;
+}
+[data-matter-status-rows]
+  [data-v2-item-type="subagent"]:is(:hover, :focus-visible)
+  :is([data-matter-subagent-meta], [data-matter-subagent-detail]) {
+  opacity: 1;
+}
+/* What a subagent waits for, and a running member's step, are its words. */
+[data-matter-status-rows] [data-matter-subagent-detail][data-attention] {
+  flex: 0 10 auto;
+  margin-inline-start: 0.3em;
+  padding: 0;
+}
+[data-matter-status-rows]
+  [data-subagent-group]
+  > :not(button)
+  > div:has([data-matter-subagent-text]) {
+  padding-inline-start: calc(var(--msr-lane) + var(--msr-gap));
+}
+[data-matter-status-rows]
+  [data-subagent-group]
+  > :not(button)
+  > div:has([data-matter-subagent-text])::before {
+  inset-inline-start: 10.5px;
+}
+
+/* ---------- "Worked for" and a replaced attempt ---------- */
+
+/* Among glyph rows the words keep the word column; alone they start on the text margin. */
+[data-matter-status-rows]
+  :is([data-timeline-row-kind="turn-fold"], [data-timeline-row-kind="attempt-fold"])
+  button[aria-expanded] {
+  padding-inline: var(--msr-words) 0;
+  color: var(--msr-ink);
+}
+[data-matter-status-rows] [data-matter-status-alone] button[aria-expanded] {
+  padding-inline-start: var(--msr-edge);
+}
+[data-matter-status-rows]
+  :is([data-timeline-row-kind="turn-fold"], [data-timeline-row-kind="attempt-fold"])
+  button[aria-expanded]:hover {
+  color: var(--foreground);
+}
+[data-matter-status-rows] [data-timeline-row-kind="turn-fold"] [data-slot="tooltip-trigger"] {
+  position: static;
+  margin-inline: 4px 0;
+  font-size: 11px;
+  color: var(--matter-wl-time-ink);
+}
+@media (hover: hover) {
+  [data-matter-status-rows]
+    [data-timeline-row-kind="attempt-fold"]
+    button:not(:hover, :focus-visible)
+    [data-matter-attempt-note] {
+    opacity: 0;
+  }
+}
+
+/* ---------- the live row ---------- */
+
+[data-matter-status-rows] [data-timeline-row-kind="working"] .border-b > .px-1 {
+  gap: var(--msr-gap);
+  padding-inline: var(--msr-edge) 0;
+}
+[data-matter-status-rows="quiet"] [data-timeline-row-kind="working"] .border-b > .px-1::before {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-inline: calc((var(--msr-lane) - 6px) / 2);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--foreground) 72%, transparent);
+  content: "";
+}
+[data-matter-status-rows] [data-timeline-row-kind="working"] .matter-ais {
+  gap: var(--msr-gap);
+  padding-inline: var(--msr-edge) 0;
+}
+[data-matter-status-rows] [data-timeline-row-kind="working"] .matter-ais-icon {
+  width: var(--msr-lane);
+}
+[data-matter-status-rows] [data-timeline-row-kind="working"] .matter-live {
+  --matter-live-base: color-mix(in srgb, var(--foreground) 72%, var(--background));
+  color: var(--matter-live-base);
+}
+[data-matter-status-rows] [data-timeline-row-kind="working"] [data-matter-shimmer-static] {
+  font-size: 11px;
+  color: var(--matter-wl-time-ink);
+}
+/* The live row leads, so the step under it holds still on one line. */
+[data-matter-status-rows] [data-timeline-row-kind="work-live"] [data-matter-shimmer] {
+  background: none;
+  color: var(--msr-ink);
+  animation: none;
+  -webkit-text-fill-color: currentColor;
+}
+[data-matter-status-rows]
+  [data-timeline-row-kind="work-live"]
+  [aria-expanded="false"]
+  .line-clamp-4 {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+/* ---------- one line ---------- */
+
+[data-matter-status-line] {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding-inline-start: var(--msr-edge);
+  border-radius: 6px;
+  color: var(--msr-ink);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+[data-matter-status-line]:hover {
+  color: var(--foreground);
+}
+[data-matter-status-line]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent);
+  outline-offset: -1px;
+}
+[data-matter-status-line] > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-matter-status-line] > svg {
+  opacity: 0.7;
+  transition: transform 160ms var(--matter-wl-ease);
+}
+[data-matter-status-line][aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+[data-matter-status-line] [data-tone="failed"] {
+  color: var(--destructive-foreground);
+}
+[data-matter-live-line] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+[data-matter-live-line] > .border-b {
+  min-width: 0;
+  border: 0;
+}
+[data-matter-live-line] > [data-matter-status-line] {
+  flex: 0 1 auto;
+  margin-inline-start: 6px;
+  padding: 0;
+}
+[data-matter-live-line] > [data-matter-status-line]::before {
+  content: "·";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-matter-status-line] > svg {
+    transition: none;
+  }
+}
