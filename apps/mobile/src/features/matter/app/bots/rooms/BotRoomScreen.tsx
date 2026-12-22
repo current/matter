@@ -1089,7 +1089,19 @@ function RoomPage(props: {
     },
   );
   const active = useAppActive();
-  const scroll = useChatScroll({
+  // Separate names: one object holding refs beside plain values reads as a ref to React Compiler.
+  const {
+    jump: jumpScroll,
+    visibility: scrollVisibility,
+    registry: scrollRowRegistry,
+    onLayout: onScrollLayout,
+    onScroll: onListScroll,
+    onScrollToTop: onListScrollToTop,
+    head: headRef,
+    marker: markerRef,
+    spacer: spacerRef,
+    roomStyle,
+  } = useChatScroll({
     key: "room:" + scope,
     rows: {
       user,
@@ -1261,7 +1273,7 @@ function RoomPage(props: {
       followingEnd.current = false;
       setAtEnd(false);
     }
-    scroll.jump(offset);
+    jumpScroll(offset);
     return true;
   });
 
@@ -1522,9 +1534,9 @@ function RoomPage(props: {
   const column = { width: "100%" as const, maxWidth: PAGE_COLUMN, alignSelf: "center" as const };
   return (
     <View style={[styles.page, { backgroundColor: ground.hex }]}>
-      <Animated.View style={[styles.flex, scroll.visibility]}>
+      <Animated.View style={[styles.flex, scrollVisibility]}>
         <ChatScrollRefContext value={scrollRef}>
-          <ScrollRowsContext value={scroll.registry}>
+          <ScrollRowsContext value={scrollRowRegistry}>
             <KeyboardChatScrollView
               ref={list}
               ScrollViewComponent={CHAT_SCROLL_VIEW}
@@ -1543,13 +1555,13 @@ function RoomPage(props: {
                 paddingBottom: dockHeight + dockBottom + 12,
                 flexGrow: 1,
               }}
-              onContentSizeChange={scroll.onLayout}
-              onLayout={scroll.onLayout}
-              onScroll={scroll.onScroll}
-              onScrollToTop={scroll.onScrollToTop}
+              onContentSizeChange={onScrollLayout}
+              onLayout={onScrollLayout}
+              onScroll={onListScroll}
+              onScrollToTop={onListScrollToTop}
               scrollEventThrottle={8}
             >
-              <View ref={scroll.head} collapsable={false} />
+              <View ref={headRef} collapsable={false} />
               <View
                 style={[column, styles.log]}
                 onLayout={(event) => setLogWidth(Math.floor(event.nativeEvent.layout.width))}
@@ -1583,12 +1595,12 @@ function RoomPage(props: {
                   onPreview={setPreview}
                 />
               </View>
-              <View ref={scroll.marker} collapsable={false} onLayout={scroll.onLayout} />
+              <View ref={markerRef} collapsable={false} onLayout={onScrollLayout} />
               <Animated.View
-                ref={scroll.spacer}
-                onLayout={scroll.onLayout}
+                ref={spacerRef}
+                onLayout={onScrollLayout}
                 collapsable={false}
-                style={scroll.roomStyle}
+                style={roomStyle}
               />
             </KeyboardChatScrollView>
           </ScrollRowsContext>
@@ -1623,7 +1635,7 @@ function RoomPage(props: {
                 }}
                 onStart={() => {
                   setPostJump(null);
-                  scroll.jump(0);
+                  jumpScroll(0);
                 }}
                 onClose={closeSearch}
               />
