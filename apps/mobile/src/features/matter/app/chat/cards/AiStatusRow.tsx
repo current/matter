@@ -338,7 +338,6 @@ export function AiStatusRow(props: {
     <ChatShell
       appear={!atRest}
       open={live}
-      leavesRoom
       onClosed={() => {
         setShown(null);
         setAtRest(false);

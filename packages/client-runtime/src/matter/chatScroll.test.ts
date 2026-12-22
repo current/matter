@@ -121,7 +121,7 @@ describe("reading and streaming", () => {
     expect(card.top).toBe(6250);
     expect(step(card, { end: 6700 }).top).toBe(6250);
     expect(step(work, { card: { top: 6500, height: 900 }, end: 7400 }).top).toBe(6500);
-    const free = step(work, { top: 5500 }, "input");
+    const free = step(work, { top: 5500, end: 6700 }, "input");
     expect(
       step(free, { needsInput: true, card: { top: 6500, height: 100 }, end: 6700 }),
     ).toMatchObject({ top: 5500, pill: "input" });
@@ -212,5 +212,38 @@ describe("identity and layout changes", () => {
     expect(step(lifting, request).top).toBe(5750);
     expect(step(free, request).top).toBe(5150);
     expect(step(lifting, { viewport: 0 })).toBe(lifting);
+  });
+});
+
+describe("native measurements and gestures", () => {
+  it("ignores rubber-band travel and its rebound at the end", () => {
+    const rubber = step(work, { top: 6250, end: 6700 }, "scroll");
+    expect(rubber).toMatchObject({ mode: "FOLLOW", top: 6100, room: 0 });
+    const settled = step(rubber, { top: 6100, end: 6700 }, "scroll");
+    expect(step(settled, { end: 7000, now: 3200 })).toMatchObject({ mode: "FOLLOW", top: 6400 });
+  });
+  it("adds prepended history to an in-progress drag exactly once", () => {
+    const drag = step(work, { top: 4500, end: 6700 }, "input");
+    const next = step(drag, { top: 4480, end: 7500, anchorDelta: 800 }, "scroll");
+    expect(next).toMatchObject({ mode: "FREE", top: 5280 });
+    expect(step(next, { end: 7500 }).top).toBe(5280);
+  });
+  it("keeps the bottom visible through a rewrap or keyboard within the quiet period", () => {
+    expect(step(work, { end: 7000, anchorDelta: 120 }).top).toBe(6400);
+    const back = step(work, { end: 6700, top: 6100 }, "scroll");
+    expect(step(back, { end: 6700, viewport: 300, now: 2100 })).toMatchObject({
+      mode: "FOLLOW",
+      top: 6400,
+    });
+  });
+  it("starts a lift only after the native spacer mounts", () => {
+    const startLift = step(start, { now: 0, mountedRoom: 0 }, "send");
+    expect(startLift).toMatchObject({ top: 5400, room: 401, mode: "LIFTING" });
+    const waiting = step(startLift, { now: 310, mountedRoom: 0 });
+    expect(waiting.top).toBe(5400);
+    const ready = step(waiting, { now: 340, mountedRoom: 401 });
+    expect(ready.lift?.start).toBe(340);
+    expect(step(ready, { now: 440, mountedRoom: 401 }).mode).toBe("LIFTING");
+    expect(step(ready, { now: 540, mountedRoom: 401 })).toMatchObject({ top: 5861, mode: "HOLD" });
   });
 });

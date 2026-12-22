@@ -1,3 +1,9 @@
+import { chatScrollTuning, type ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
+import { makeChatEndState } from "../../chat/ChatMotionHeight";
+import { CHAT_SCROLL_VIEW, ChatScrollRefContext } from "../../chat/useChatScroll";
+import { MeasuredRow, ScrollRowsContext, useChatScroll } from "../../chat/useChatScroll";
+import { JumpToLatestButton } from "../../chat/JumpToLatestButton";
+import { useAppActive } from "../../../../../lib/appState";
 import {
   roomDisplayTitle,
   roomRoot,
@@ -35,7 +41,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentPropsWithRef,
   type ComponentRef,
   type ReactElement,
   type Ref,
@@ -56,10 +61,17 @@ import {
   KeyboardChatScrollView,
   KeyboardStickyView,
   useKeyboardState,
-  type KeyboardChatScrollViewProps,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
-import Animated, { Easing, FadeIn, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  ReduceMotion,
+  useAnimatedRef,
+  useAnimatedReaction,
+  useSharedValue,
+  runOnJS,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useBarInset } from "../../../../../components/ui/useBarInset";
@@ -73,7 +85,6 @@ import { resolveMarkdownLinkPresentation } from "../../../../../lib/markdownLink
 import { tryOpenWebLink } from "../../../../../lib/openExternalUrl";
 import { useDeadlinePassed } from "../../../../../lib/clock";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
-import { NativeScrollViewMarker } from "../../../../../native/NativeScrollViewMarker";
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
 import { appAtomRegistry } from "../../../../../state/atom-registry";
 import { useProject, useQuietThreadShell } from "../../../../../state/entities";
@@ -187,7 +198,6 @@ type RoomExport = (host: EnvironmentId, roomId: string) => void;
 type PostJump = { readonly id: string; readonly revision: number; readonly fromQuote: boolean };
 
 const AVATAR = 28;
-const END_SLOP = 64;
 const FAST_MS = 1_500;
 const SLOW_MS = 6_000;
 
@@ -900,25 +910,6 @@ function RoomTitle(props: {
   );
 }
 
-// The composer floats over the list; only the bottom needs a native scroll edge.
-const ROOM_SCROLL_EDGES = {
-  top: "hidden",
-  bottom: "soft",
-  left: "hidden",
-  right: "hidden",
-} as const;
-
-function RoomScrollView({ ref, ...props }: ComponentPropsWithRef<typeof Animated.ScrollView>) {
-  return (
-    <NativeScrollViewMarker style={styles.flex} scrollEdgeEffects={ROOM_SCROLL_EDGES}>
-      <Animated.ScrollView ref={ref} {...props} />
-    </NativeScrollViewMarker>
-  );
-}
-const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
-  KeyboardChatScrollViewProps["ScrollViewComponent"]
->;
-
 function RoomDock(props: { readonly bottom: number; readonly children: ReactElement }) {
   const frame = usePageSlideDock();
   return (
@@ -994,7 +985,6 @@ function RoomPage(props: {
   const [pinSheet, setPinSheet] = useState<"open" | "closing" | null>(null);
   const [postJump, setPostJump] = useState<PostJump | null>(null);
   const [atEnd, setAtEnd] = useState(true);
-  const readingOffset = useRef(0);
   const [search, setSearch] = useState<{
     query: string;
     selected: string | null;
@@ -1073,6 +1063,58 @@ function RoomPage(props: {
     ...sent.filter((message) => !detail.messages.some((known) => known.id === message.id)),
   ];
 
+  const dockBottom = Math.max(insets.bottom, 12);
+  const [end] = useState(makeChatEndState);
+  const [pill, setPill] = useState<ChatScrollState["pill"]>(null);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const momentum = useSharedValue(false);
+  const top = useSharedValue(barInset + 12);
+  const bottom = useSharedValue(dockHeight + dockBottom + 12);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the room's measured chrome to the UI thread
+  useLayoutEffect(() => {
+    top.set(barInset + 12);
+    bottom.set(dockHeight + dockBottom + 12);
+  }, [top, bottom, barInset, dockHeight, dockBottom]);
+  const user = messages.findLast((message) => message.speaker === "user")?.id ?? null;
+  const tail = messages.at(-1);
+  const reply = tail && tail.speaker !== "user" ? tail.id : null;
+  const reportRead = useStableCallback((atBottom: boolean) => {
+    followingEnd.current = atBottom;
+    setAtEnd(atBottom);
+  });
+  useAnimatedReaction(
+    () => end.fromEnd.get() <= chatScrollTuning.bottom,
+    (value, previous) => {
+      if (value !== previous) runOnJS(reportRead)(value);
+    },
+  );
+  const active = useAppActive();
+  const scroll = useChatScroll({
+    key: "room:" + scope,
+    rows: {
+      user,
+      local: sent.some((message) => message.id === user),
+      queued: [],
+      answer: reply,
+      kind: reply ? "answer" : "work",
+      revision: tail?.id ?? "",
+    },
+    ready: !search,
+    active: focused && active,
+    working: room.inFlight > 0,
+    selected: false,
+    card: null,
+    needsInput: false,
+    padding: 0,
+    trailing: 0,
+    end,
+    composer: bottom,
+    contentTop: top,
+    scrollRef,
+    momentum,
+    onPill: setPill,
+    onDrag: () => setPostJump(null),
+  });
   // Retired bots are read only when the transcript names someone the machine no longer lists.
   const named = messages.flatMap((message) => [message.speaker, ...message.recipients]);
   const unlisted = [
@@ -1126,6 +1168,7 @@ function RoomPage(props: {
       return;
     }
     if (search) return;
+    end.release.set(end.release.get() + 1);
     followingEnd.current = false;
     setSearch({ query: "", selected: null });
   });
@@ -1188,8 +1231,6 @@ function RoomPage(props: {
     setPostJump(null);
     followingEnd.current = atEnd;
     setSearch(null);
-    if (atEnd) list.current?.scrollToEnd({ animated: false });
-    else list.current?.scrollTo({ y: readingOffset.current, animated: false });
   };
   const jumpToQuote = useStableCallback((source: MatterBotRoomMessage) => {
     if (
@@ -1216,11 +1257,11 @@ function RoomPage(props: {
     const offset = Math.max(0, y - 56);
     // Don't follow or acknowledge arrivals between the jump and the native scroll event.
     // A short log already at its end may not emit a scroll event at all.
-    if (!search && readingOffset.current - offset >= END_SLOP) {
+    if (!search) {
       followingEnd.current = false;
       setAtEnd(false);
     }
-    list.current?.scrollTo({ y: offset, animated: false });
+    scroll.jump(offset);
     return true;
   });
 
@@ -1252,7 +1293,6 @@ function RoomPage(props: {
 
   const sentMessage = (message: MatterBotRoomMessage) => {
     setPostJump(null);
-    followingEnd.current = true;
     setSent((current) => [...current, message]);
     props.onChanged();
   };
@@ -1476,92 +1516,84 @@ function RoomPage(props: {
     );
   };
 
-  // A new message or typing row: keep it in view while the reader is at the end.
-  const tail = `${messages.at(-1)?.id ?? ""}:${room.inFlight}`;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to its end when the log grows
-  useEffect(() => {
-    if (tail && !search && followingEnd.current) list.current?.scrollToEnd({ animated: true });
-  }, [tail, search]);
-
-  const dockBottom = Math.max(insets.bottom, 12);
   // The room between the bar and the card, less the keyboard: the composer's lists keep to it.
   const lift = keyboard > 0 ? Math.max(0, keyboard - (insets.bottom - 8)) : 0;
   const maxStack = Math.max(0, windowHeight - barInset - 8 - lift - dockBottom - composerHeight);
   const column = { width: "100%" as const, maxWidth: PAGE_COLUMN, alignSelf: "center" as const };
   return (
     <View style={[styles.page, { backgroundColor: ground.hex }]}>
-      <KeyboardChatScrollView
-        ref={list}
-        ScrollViewComponent={ROOM_SCROLL_VIEW}
-        style={styles.flex}
-        contentInsetAdjustmentBehavior="never"
-        scrollIndicatorInsets={{ top: barInset, bottom: dockHeight + dockBottom }}
-        // The empty room keeps its welcome in place; a log lifts with the keyboard.
-        keyboardLiftBehavior={messages.length === 0 ? "never" : "whenAtEnd"}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        offset={insets.bottom}
-        contentContainerStyle={{
-          paddingHorizontal: margin,
-          paddingTop: barInset + 12,
-          paddingBottom: dockHeight + dockBottom + 12,
-          flexGrow: 1,
-        }}
-        onContentSizeChange={() => {
-          if (!search && followingEnd.current) list.current?.scrollToEnd({ animated: false });
-        }}
-        onScroll={(event) => {
-          const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
-          if (search) return;
-          readingOffset.current = Math.max(0, contentOffset.y);
-          const fromEnd =
-            contentSize.height +
-            (contentInset?.bottom ?? 0) -
-            contentOffset.y -
-            layoutMeasurement.height;
-          const next = fromEnd < END_SLOP;
-          if (followingEnd.current !== next) {
-            followingEnd.current = next;
-            setAtEnd(next);
-          }
-        }}
-        onScrollBeginDrag={() => setPostJump(null)}
-        scrollEventThrottle={8}
-      >
-        <View
-          style={[column, styles.log]}
-          onLayout={(event) => setLogWidth(Math.floor(event.nativeEvent.layout.width))}
-        >
-          <RoomLog
-            reactions={props.reactions}
-            logWidth={logWidth}
-            postPins={props.postPins}
-            postJump={postJump}
-            onJump={jumpToQuote}
-            matchId={matchId}
-            matchAttachmentId={result.attachmentId}
-            onMatchLayout={revealMatch}
-            retired={retired}
-            onReply={
-              detail.acceptsContext && !readOnly && !archived && !sending
-                ? (message) => {
-                    closeSearch();
-                    composer.current?.replyTo(message);
+      <Animated.View style={[styles.flex, scroll.visibility]}>
+        <ChatScrollRefContext value={scrollRef}>
+          <ScrollRowsContext value={scroll.registry}>
+            <KeyboardChatScrollView
+              ref={list}
+              ScrollViewComponent={CHAT_SCROLL_VIEW}
+              removeClippedSubviews={false}
+              style={styles.flex}
+              contentInsetAdjustmentBehavior="never"
+              scrollIndicatorInsets={{ top: barInset, bottom: dockHeight + dockBottom }}
+              keyboardLiftBehavior="never"
+              onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
+              keyboardDismissMode="interactive"
+              keyboardShouldPersistTaps="handled"
+              offset={insets.bottom}
+              contentContainerStyle={{
+                paddingHorizontal: margin,
+                paddingTop: barInset + 12,
+                paddingBottom: dockHeight + dockBottom + 12,
+                flexGrow: 1,
+              }}
+              onContentSizeChange={scroll.onLayout}
+              onLayout={scroll.onLayout}
+              onScroll={scroll.onScroll}
+              onScrollToTop={scroll.onScrollToTop}
+              scrollEventThrottle={8}
+            >
+              <View ref={scroll.head} collapsable={false} />
+              <View
+                style={[column, styles.log]}
+                onLayout={(event) => setLogWidth(Math.floor(event.nativeEvent.layout.width))}
+              >
+                <RoomLog
+                  reactions={props.reactions}
+                  logWidth={logWidth}
+                  postPins={props.postPins}
+                  postJump={postJump}
+                  onJump={jumpToQuote}
+                  matchId={matchId}
+                  matchAttachmentId={result.attachmentId}
+                  onMatchLayout={revealMatch}
+                  retired={retired}
+                  onReply={
+                    detail.acceptsContext && !readOnly && !archived && !sending
+                      ? (message) => {
+                          closeSearch();
+                          composer.current?.replyTo(message);
+                        }
+                      : undefined
                   }
-                : undefined
-            }
-            detail={detail}
-            current={props.current && focused}
-            onRetry={props.onRetry}
-            messages={messages}
-            members={props.members}
-            machineBots={props.machineBots}
-            environmentId={environmentId}
-            onContinue={props.current ? props.onContinue : undefined}
-            onPreview={setPreview}
-          />
-        </View>
-      </KeyboardChatScrollView>
+                  detail={detail}
+                  current={props.current && focused}
+                  onRetry={props.onRetry}
+                  messages={messages}
+                  members={props.members}
+                  machineBots={props.machineBots}
+                  environmentId={environmentId}
+                  onContinue={props.current ? props.onContinue : undefined}
+                  onPreview={setPreview}
+                />
+              </View>
+              <View ref={scroll.marker} collapsable={false} onLayout={scroll.onLayout} />
+              <Animated.View
+                ref={scroll.spacer}
+                onLayout={scroll.onLayout}
+                collapsable={false}
+                style={scroll.roomStyle}
+              />
+            </KeyboardChatScrollView>
+          </ScrollRowsContext>
+        </ChatScrollRefContext>
+      </Animated.View>
       {/* The log scrolls under the bar; the page colour behind the title keeps it readable. */}
       <ChatHeaderEdge />
       <RoomDock bottom={insets.bottom}>
@@ -1569,6 +1601,11 @@ function RoomPage(props: {
           pointerEvents="box-none"
           style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
         >
+          <JumpToLatestButton
+            pill={search ? null : pill}
+            onPress={() => end.latest.set(end.latest.get() + 1)}
+            style={{ position: "absolute", bottom: "100%", marginBottom: 12, alignSelf: "center" }}
+          />
           {search ? (
             <View onLayout={(event) => setSearchHeight(Math.ceil(event.nativeEvent.layout.height))}>
               <RoomSearch
@@ -1586,7 +1623,7 @@ function RoomPage(props: {
                 }}
                 onStart={() => {
                   setPostJump(null);
-                  list.current?.scrollTo({ y: 0, animated: false });
+                  scroll.jump(0);
                 }}
                 onClose={closeSearch}
               />
@@ -2012,44 +2049,46 @@ function RoomLog(props: {
                 }}
               />
             ) : null}
-            {message.speaker === "user" ? (
-              <UserMessage
-                matched={jumped || (matched && !props.matchAttachmentId)}
-                matchAttachmentId={
-                  (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
-                }
-                chips={reactions.chips}
-                menu={menu}
-                quote={quote}
-                ref={jump?.fromQuote ? quoteTarget : null}
-                onPreview={props.onPreview}
-                environmentId={props.environmentId}
-                width={Math.min(300, Math.floor(available * 0.82))}
-                message={message}
-                grouped={grouped}
-                caption={caption(message)}
-              />
-            ) : (
-              <BotMessage
-                matched={jumped || (matched && !props.matchAttachmentId)}
-                matchAttachmentId={
-                  (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
-                }
-                chips={reactions.chips}
-                width={available - AVATAR - 10}
-                menu={menu}
-                quote={quote}
-                ref={jump?.fromQuote ? quoteTarget : null}
-                message={message}
-                bot={botFor(message.speaker)}
-                formerName={formerFor(message.speaker)?.name}
-                grouped={grouped}
-                handedTo={message.recipients.length > 0 ? handles(message.recipients) : null}
-                environmentId={props.environmentId}
-                onOpenChat={openChatOf}
-                onPreview={props.onPreview}
-              />
-            )}
+            <MeasuredRow id={message.id}>
+              {message.speaker === "user" ? (
+                <UserMessage
+                  matched={jumped || (matched && !props.matchAttachmentId)}
+                  matchAttachmentId={
+                    (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
+                  }
+                  chips={reactions.chips}
+                  menu={menu}
+                  quote={quote}
+                  ref={jump?.fromQuote ? quoteTarget : null}
+                  onPreview={props.onPreview}
+                  environmentId={props.environmentId}
+                  width={Math.min(300, Math.floor(available * 0.82))}
+                  message={message}
+                  grouped={grouped}
+                  caption={caption(message)}
+                />
+              ) : (
+                <BotMessage
+                  matched={jumped || (matched && !props.matchAttachmentId)}
+                  matchAttachmentId={
+                    (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
+                  }
+                  chips={reactions.chips}
+                  width={available - AVATAR - 10}
+                  menu={menu}
+                  quote={quote}
+                  ref={jump?.fromQuote ? quoteTarget : null}
+                  message={message}
+                  bot={botFor(message.speaker)}
+                  formerName={formerFor(message.speaker)?.name}
+                  grouped={grouped}
+                  handedTo={message.recipients.length > 0 ? handles(message.recipients) : null}
+                  environmentId={props.environmentId}
+                  onOpenChat={openChatOf}
+                  onPreview={props.onPreview}
+                />
+              )}
+            </MeasuredRow>
             {missed.map((delivery) => {
               const bot = botFor(delivery.botId);
               return bot ? (

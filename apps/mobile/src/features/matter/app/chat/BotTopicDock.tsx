@@ -1,3 +1,4 @@
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { useAtomMount } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
@@ -62,7 +63,7 @@ export function ReadOnlyBotDock({
   discussionId,
   shell,
   paused,
-  jumpVisible,
+  pill,
   onJumpToLatest,
   canOperate,
   onHeight,
@@ -70,7 +71,7 @@ export function ReadOnlyBotDock({
   shell: EnvironmentThreadShell;
   paused: boolean;
   discussionId: string | null;
-  jumpVisible: boolean;
+  pill: ChatScrollState["pill"];
   onJumpToLatest: () => void;
   canOperate: boolean;
   onHeight: (height: number) => void;
@@ -95,7 +96,7 @@ export function ReadOnlyBotDock({
       onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
       <JumpToLatestButton
-        visible={jumpVisible}
+        pill={pill}
         onPress={onJumpToLatest}
         style={{ position: "absolute", bottom: "100%", marginBottom: 16 }}
       />

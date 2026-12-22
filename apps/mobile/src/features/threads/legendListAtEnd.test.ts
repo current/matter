@@ -5,11 +5,6 @@ import * as NodeVM from "node:vm";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  THREAD_FEED_MAINTAIN_SCROLL_AT_END,
-  THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
-} from "./threadFeedEndFollow";
-
 const require = NodeModule.createRequire(import.meta.url);
 
 interface ListInternals {
@@ -67,8 +62,7 @@ function createFeedList(scroll: number, rowsLength = contentSize - insetBottom) 
       props: {
         data: [{}],
         contentInset: { top: insetTop, bottom: insetBottom },
-        maintainScrollAtEnd: THREAD_FEED_MAINTAIN_SCROLL_AT_END,
-        maintainScrollAtEndThreshold: THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
+        maintainScrollAtEnd: false,
         onEndReachedThreshold: 0.5,
       },
     },

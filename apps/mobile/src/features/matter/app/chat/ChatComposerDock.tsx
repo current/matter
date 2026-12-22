@@ -1,3 +1,12 @@
+import { isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
+import { Atom } from "effect/reactivity";
+import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
+import { useChatCreationDetail } from "./chatCreation";
+import { QueuedPreview } from "./QueuedPreview";
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { ReadAloudBar } from "../../../read-aloud/ReadAloudBar";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
@@ -27,7 +36,7 @@ import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
 import { useEnvironmentScope } from "../../../../state/session";
-import { threadEnvironment } from "../../../../state/threads";
+import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useSelectedThreadRequests } from "../../../../state/use-selected-thread-requests";
 import { useSelectedThreadPendingRequests } from "../../../../state/use-thread-detail";
@@ -52,12 +61,30 @@ import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
 import { useChatGround } from "./chatColors";
-import { useMatterMotion } from "./chatMotion";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { BotWorkingRow } from "./cards/AiStatusRow";
 import { ChatWorkPill } from "./ChatWorkPill";
 import { JumpToLatestButton } from "./JumpToLatestButton";
+
+const NO_QUEUE = Atom.make(null);
+
+function QueuedMessage({ thread, busy }: { thread: ScopedThreadRef; busy: boolean }) {
+  const navigation = useNavigation();
+  const { detailRef } = useChatCreationDetail(thread);
+  const queue = useAtomValue(
+    detailRef ? environmentThreadDetails.queueWorkflowAtom(detailRef) : NO_QUEUE,
+  );
+  const pending = useThreadOutboxMessages()[
+    scopedThreadKey(thread.environmentId, thread.threadId)
+  ]?.find((message) => isQueuedChatSend(busy, message.dispatchMode));
+  const first = queue?.queuedRuns[0];
+  if (first)
+    return (
+      <QueuedPreview text={first.text} onPress={() => navigation.navigate("ThreadQueue", thread)} />
+    );
+  return pending ? <QueuedPreview text={pending.text} /> : null;
+}
 
 /** Each chat's dock height when it last laid out, and the bare composer's, kept for its next open. */
 const dockHeights = new Map<string, number>();
@@ -112,19 +139,18 @@ const PANEL_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
  * keyboard up, as Messages does, and brings a reader scrolled away back to the new message.
  */
 export function ChatComposerDock(props: {
+  readonly pane: string;
   readonly thread: ScopedThreadRef;
   /** The dock's height over the list's end, set on every layout. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
-  readonly scrollMessageToEnd: (options: { readonly animated: boolean }) => void;
   readonly fromEnd: SharedValue<number>;
-  readonly jumpVisible: boolean;
+  readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
 }) {
   const { thread } = props;
   const bot = useBotChat();
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const replyActive = useMatterReply(threadKey) !== null;
-  const { reduced } = useMatterMotion();
   const windowHeight = useWindowDimensions().height;
   const layoutMargin = useLayoutMargin();
   const stage = useDuoStage();
@@ -219,7 +245,7 @@ export function ChatComposerDock(props: {
   const workRoom = stage !== null && !composerHidden;
   const jump = (
     <JumpToLatestButton
-      visible={!replyActive && props.jumpVisible && (pad === 0 || keyboardShown)}
+      pill={!replyActive && (pad === 0 || keyboardShown) ? props.pill : null}
       onPress={props.onJumpToLatest}
       compact={stage !== null}
       style={workRoom ? undefined : styles.jump}
@@ -312,6 +338,7 @@ export function ChatComposerDock(props: {
             </Animated.View>
           ) : null}
           <LiveCallLane thread={thread} />
+          <QueuedMessage thread={thread} busy={threadRuntimeIsActive(shell.runtime ?? null)} />
           {replyActive ? null : (
             <OrchestrateAsksLane thread={thread} latestRun={shell.latestRun ?? null} />
           )}
@@ -354,12 +381,12 @@ export function ChatComposerDock(props: {
             {workRoom ? <StageComposerFade /> : null}
             <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>
               <MatterChatComposer
+                paneKey={props.pane + ":" + threadKey}
                 environmentId={thread.environmentId}
                 threadId={thread.threadId}
                 readOnly={!canOperateThread}
                 hidden={composerHidden}
                 grow={pad > 0}
-                onSent={() => props.scrollMessageToEnd({ animated: !reduced })}
               />
             </View>
           </View>

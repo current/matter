@@ -1,4 +1,11 @@
 import {
+  chatScroll,
+  initialChatScroll,
+  type ChatScrollEvent,
+  type ChatScrollState,
+} from "@t3tools/client-runtime/matter/chat-scroll";
+import { JumpToLatestButton } from "../matter/app/chat/JumpToLatestButton";
+import {
   StackActions,
   useIsFocused,
   useNavigation,
@@ -291,11 +298,11 @@ export function LinkedThreadView(props: {
           locale,
         });
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  // Follows new items only while the reader is already at the end.
-  const atEnd = useRef(true);
+  const position = useRef(initialChatScroll());
+  const [pill, setPill] = useState<ChatScrollState["pill"]>(null);
+  const momentum = useRef(false);
   const showHistoryError =
     view !== null && view.thread.historyCursor !== null && view.history.failed;
-  const lastLayoutHadHistoryError = useRef(false);
   const linkedThreadKey = `${target.viaEnvironmentId}:${target.environmentId}:${target.threadId}`;
   const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
     INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
@@ -346,7 +353,6 @@ export function LinkedThreadView(props: {
     });
     historyAutoLoadRef.current = next.state;
     if (next.effect?.type === "load" && next.effect.target.kind === "top") {
-      atEnd.current = false;
       view.loadEarlier();
     }
   };
@@ -371,7 +377,7 @@ export function LinkedThreadView(props: {
         previousHistoryCursorRef.current = null;
         contentInsetsRef.current = { top: 0, bottom: 0 };
         cancelAutoLoadSettleFrame();
-        atEnd.current = true;
+        position.current = initialChatScroll();
         scrollMetricsRef.current = { scrollOffset: 0, viewportSize: 0, contentSize: 0 };
         historyAutoLoadRef.current = transitionThreadHistoryAutoLoad(historyAutoLoadRef.current, {
           type: "reset",
@@ -405,6 +411,34 @@ export function LinkedThreadView(props: {
     [historyHasMore, historyLeadingItemId, historyLoading, linkedThreadKey, showHistoryError],
   );
   const working = projection !== null && isLinkedThreadWorking(projection);
+  const move = (event: ChatScrollEvent = "layout", prepend = false) => {
+    const metrics = scrollMetricsRef.current;
+    if (!projection || !metrics.viewportSize || !metrics.contentSize) return;
+    const before = position.current;
+    const next = chatScroll(
+      before,
+      {
+        now: Date.now(),
+        top: metrics.scrollOffset,
+        end: metrics.contentSize,
+        viewport: metrics.viewportSize,
+        working,
+        kind: "work",
+        enabled: false,
+        anchorDelta: prepend ? metrics.contentSize - before.end : 0,
+      },
+      event,
+    );
+    position.current = next;
+    if (next.pill !== before.pill) setPill(next.pill);
+    if (
+      event !== "input" &&
+      event !== "scroll" &&
+      Math.abs(next.top - metrics.scrollOffset) > 0.5
+    ) {
+      scroll.current?.scrollTo({ y: next.top - contentInsetsRef.current.top, animated: false });
+    }
+  };
   const connection = useConnectLinkedEnvironment(target);
   const connectState = connection.state;
   const openThread = useOpenLinkedThread();
@@ -448,16 +482,22 @@ export function LinkedThreadView(props: {
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
           contentContainerClassName="gap-3 px-5 pb-3 pt-3"
-          // An earlier page lands above what is being read without moving it.
-          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
           scrollEventThrottle={16}
           onLayout={({ nativeEvent }) => {
             scrollMetricsRef.current = {
               ...scrollMetricsRef.current,
               viewportSize: Math.max(0, nativeEvent.layout.height - contentInsetsRef.current.top),
             };
+            move();
+          }}
+          onMomentumScrollBegin={() => {
+            momentum.current = true;
+          }}
+          onMomentumScrollEnd={() => {
+            momentum.current = false;
           }}
           onScrollBeginDrag={() => {
+            move("input");
             isDraggingRef.current = true;
             hasInitializedScrollRef.current = true;
           }}
@@ -471,22 +511,14 @@ export function LinkedThreadView(props: {
             contentInsetsRef.current = { top: topInset, bottom: bottomInset };
             const scrollOffset = contentOffset.y + topInset;
             const previousOffset = scrollMetricsRef.current.scrollOffset;
-            const scrollingUp = isDraggingRef.current && scrollOffset < previousOffset - 1;
             const metrics = {
               scrollOffset,
               viewportSize: Math.max(0, layoutMeasurement.height - topInset),
               contentSize: contentSize.height + bottomInset,
             };
             scrollMetricsRef.current = metrics;
-            if (scrollingUp) {
-              atEnd.current = false;
-            } else if (
-              historyAutoLoadRef.current.phase === "idle" ||
-              historyAutoLoadRef.current.phase === "paused-error"
-            ) {
-              atEnd.current =
-                contentSize.height + bottomInset - layoutMeasurement.height - contentOffset.y < 80;
-            }
+            if ((isDraggingRef.current || momentum.current) && scrollOffset !== previousOffset)
+              move("scroll");
             if (view?.thread.historyCursor == null && historyAutoLoadRef.current.phase === "idle") {
               return;
             }
@@ -511,9 +543,6 @@ export function LinkedThreadView(props: {
                 currentHistoryCursor !== previousHistoryCursorRef.current);
             previousFeedStartIdRef.current = firstFeedId;
             previousHistoryCursorRef.current = currentHistoryCursor;
-            // A page error can resize the top of a short feed whose reader is also near the end.
-            const historyErrorChanged = lastLayoutHadHistoryError.current !== showHistoryError;
-            lastLayoutHadHistoryError.current = showHistoryError;
             if (historyAutoLoadRef.current.phase === "settling") {
               cancelAutoLoadSettleFrame();
               autoLoadSettleFrameRef.current = requestAnimationFrame(() => {
@@ -523,19 +552,7 @@ export function LinkedThreadView(props: {
                 }
               });
             }
-            if (historyPrepended) {
-              atEnd.current = false;
-              hasInitializedScrollRef.current = true;
-              return;
-            }
-            if (
-              atEnd.current &&
-              !historyErrorChanged &&
-              (historyAutoLoadRef.current.phase === "idle" ||
-                historyAutoLoadRef.current.phase === "paused-error")
-            ) {
-              scroll.current?.scrollToEnd({ animated: false });
-            }
+            move("layout", historyPrepended);
             hasInitializedScrollRef.current = true;
           }}
         >
@@ -561,7 +578,7 @@ export function LinkedThreadView(props: {
                     loading={view.history.loading}
                     disabled={view.history.loading}
                     onPress={() => {
-                      atEnd.current = false;
+                      move("input");
                       view.loadEarlier();
                     }}
                   />
@@ -592,6 +609,11 @@ export function LinkedThreadView(props: {
           className="gap-2 px-3 pt-1.5"
           style={{ paddingBottom: Math.max(insets.bottom, 10) + 6 }}
         >
+          <JumpToLatestButton
+            pill={pill}
+            onPress={() => move("latest")}
+            style={{ position: "absolute", bottom: "100%", marginBottom: 12, alignSelf: "center" }}
+          />
           <LinkedThreadComposer
             label={label}
             via={via}

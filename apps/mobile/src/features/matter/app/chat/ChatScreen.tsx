@@ -1,3 +1,4 @@
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { useAtomMount } from "@effect/atom-react";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
@@ -16,7 +17,7 @@ import { readAloudController } from "../../../read-aloud/playback";
 import { use, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
-import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
+import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
 import { useBotForChat, useMachineBot } from "../api/matterBots";
 import { BotChatContext, useBotChatPresentation } from "./bot/BotChatContext";
@@ -65,10 +66,8 @@ import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge, useSideStatusBar } from "./ChatHeaderEdge";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
-import { endPin, makeSendPinState } from "./chatSendToTop";
 import { ChatTranscript } from "./ChatTranscript";
 import { PlainGlassContext } from "../ui/GlassSurface";
-import { useSendToTopSetting } from "./sendToTopStore";
 import { chatVisitTracker } from "./chatVisit";
 
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
@@ -80,7 +79,7 @@ const TRANSCRIPT_DOCK_GAP = 14;
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
   if (asideSessionIdOfThread(route.params.threadId) !== null)
-    return <AsideChat chat={route.params} placement="pushed" />;
+    return <AsideChat key={chatKey(route.params)} chat={route.params} placement="pushed" />;
   return <PushedChat key={chatKey(route.params)} chat={route.params} />;
 }
 
@@ -113,11 +112,11 @@ export function PageChat(props: { readonly chat: ChatParams }) {
       }}
     >
       {asideSessionIdOfThread(props.chat.threadId) !== null ? (
-        <AsideChat chat={props.chat} placement="page" />
+        <AsideChat key={chatKey(props.chat)} chat={props.chat} placement="page" />
       ) : (
         <>
           <PageChatHeader chat={props.chat} />
-          <ChatBody chat={props.chat} placement="page" />
+          <ChatBody key={chatKey(props.chat)} chat={props.chat} placement="page" />
         </>
       )}
     </NavigationRouteContext.Provider>
@@ -190,31 +189,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? selectedThreadCwd;
   const listRef = useRef<KeyboardChatScrollViewRef | null>(null);
   const [end] = useState(makeChatEndState);
-  const [sendPin] = useState(makeSendPinState);
   const stage = useDuoStageFor(botChat?.direct === true);
-  const sendToTop = useSendToTopSetting().value;
-  // A reader already at the end stays there as a sent message grows in; one scrolled away is
-  // brought back, and holds below the end go first so the scroll ends on the content's end.
-  const scrollToEnd = (animated: boolean, always: boolean) => {
-    const scroll = () => listRef.current?.scrollToEnd({ animated });
-    runOnUI(() => {
-      "worklet";
-      // Jumping to the latest lets go of a pinned turn: no blank room is kept under the reply, and
-      // the chat follows its end again.
-      endPin(sendPin);
-      const following = end.pinned.get();
-      end.pinned.set(true);
-      if (following && !always) return;
-      end.epoch.set(end.epoch.get() + 1);
-      end.holding.set(0);
-      runOnJS(scroll)();
-    })();
-  };
-  // A sent message that scrolls to the top places itself (`ChatTranscript`'s pin); the stage keeps
-  // it by the composer, over the working row.
-  const scrollMessageToEnd = (options: { readonly animated: boolean }) => {
-    if (!sendToTop || stage !== null) scrollToEnd(options.animated, false);
-  };
+  const latest = () => end.latest.set(end.latest.get() + 1);
   const composerBottomInset = useComposerBottomInset();
   const restPadding = useComposerRestPadding(stage !== null);
   // The dock measures itself on its first layout; until then the height it had before, or what
@@ -245,7 +221,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     deck > 0
       ? deck - COMPOSER_COLLAPSED_CHROME
       : composerKeyboardOffset(restPadding, stage !== null);
-  const [farFromEnd, setFarFromEnd] = useState(false);
+  const [pill, setPill] = useState<ChatScrollState["pill"]>(null);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const openLinked = useOpenLinkedChat();
   const focusRequest = normalizeThreadRequestFocus(props.chat);
@@ -297,13 +273,11 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     discussionId={discussion}
                     listRef={listRef}
                     contentInsetEndAdjustment={contentInsetEndAdjustment}
-                    openingComposerHeight={openingRoom}
                     keyboardOffset={keyboardOffset}
                     end={end}
-                    sendToTop={sendToTop}
-                    sendPin={sendPin}
+                    pane={props.placement}
                     onPreview={setPreview}
-                    onFarFromEndChange={setFarFromEnd}
+                    onPill={setPill}
                   />
                 </BotChatAssignments>
               </BotChatArtifacts>
@@ -324,8 +298,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                 <ChatDeckBar
                   chat={props.chat}
                   placement={props.placement}
-                  jumpVisible={farFromEnd}
-                  onJumpToLatest={() => scrollToEnd(true, true)}
+                  pill={pill}
+                  onJumpToLatest={latest}
                 />
               ) : null}
               {readOnly ? (
@@ -334,20 +308,20 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     shell={shell}
                     paused={owner?.bot.enabled === false}
                     discussionId={discussion}
-                    jumpVisible={deck === 0 && farFromEnd}
-                    onJumpToLatest={() => scrollToEnd(true, true)}
+                    pill={deck === 0 ? pill : null}
+                    onJumpToLatest={latest}
                     canOperate={canReply && (!reserved || discussion !== null)}
                     onHeight={(height) => dockHeight.set(height)}
                   />
                 )
               ) : (
                 <ChatComposerDock
+                  pane={props.placement}
                   thread={thread}
                   contentInsetEndAdjustment={dockHeight}
-                  scrollMessageToEnd={scrollMessageToEnd}
                   fromEnd={end.fromEnd}
-                  jumpVisible={farFromEnd}
-                  onJumpToLatest={() => scrollToEnd(true, true)}
+                  pill={pill}
+                  onJumpToLatest={latest}
                 />
               )}
               {conversations && owner.bot.mainThreadId === thread.threadId ? (

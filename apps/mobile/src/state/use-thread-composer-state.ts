@@ -657,7 +657,7 @@ export function useThreadComposerState(input: {
       text: string,
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
-    onWillEnqueue?: () => void,
+    onWillEnqueue?: (id: MessageId) => void,
   ) => {
     if (
       selectedThreadShell &&
@@ -974,7 +974,7 @@ export function useThreadComposerState(input: {
         await onSendCommand("/goal clear", modeSend.switchTo);
       }
     }
-    onWillEnqueue?.();
+    onWillEnqueue?.(messageId);
     clearThreadComposerError(threadKey);
     const enqueuePromise = enqueueThreadOutboxMessage({
       environmentId: selectedThreadShell.environmentId,
