@@ -10,7 +10,12 @@ import { runOnJS, useAnimatedReaction } from "react-native-reanimated";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { useAppActive } from "../../lib/appState";
 import { useSendToTopSetting } from "../matter/app/chat/sendToTopStore";
-import { scrollArrival, unreadRow, type ScrollRows } from "../matter/app/chat/chatScrollRows";
+import {
+  replyKind,
+  scrollArrival,
+  unreadRow,
+  type ScrollRows,
+} from "../matter/app/chat/chatScrollRows";
 import type { ThreadFeedProps } from "./ThreadFeed";
 import type { GroupedThreadFeedRow } from "./pending-thread-feed";
 
@@ -63,19 +68,22 @@ export function useFeedScroll(
   const answer = tail?.type === "message" && tail.message.role === "assistant" ? tail : null;
   const projected = answer?.message.projectedItem?.item;
   const phase = projected?.type === "assistant_message" ? projected.phase : null;
-  const answers = rows.slice(user ? rows.indexOf(user) + 1 : 0).flatMap((row) => {
-    if (row.type !== "message" || row.message.role !== "assistant") return [];
+  const readRow = (row: GroupedThreadFeedRow): ScrollRows["rows"][number] => {
+    if (row.type !== "message" || row.message.role !== "assistant")
+      return { id: row.id, kind: row === user ? "user" : "work" };
     const item = row.message.projectedItem?.item;
-    return item?.type === "assistant_message" && item.phase === "commentary" ? [] : [row.id];
-  });
+    return {
+      id: row.id,
+      kind: replyKind(item?.type === "assistant_message" ? item.phase : null),
+    };
+  };
   const current: ScrollRows = {
     user: user?.id ?? null,
     local: user?.type === "message" && !!user.pendingMessage,
     queued,
     answer: answer?.id ?? null,
-    answers,
-    kind:
-      !answer || phase === "commentary" ? "work" : phase === "final_answer" ? "answer" : "prose",
+    rows: rows.map(readRow),
+    kind: answer ? replyKind(phase) : "work",
     revision: (tail?.id ?? "") + ":" + (answer?.message.text.length ?? 0),
   };
   const advanceRef = useRef<(() => void) | null>(null);

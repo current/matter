@@ -2,6 +2,7 @@ import {
   chatScroll,
   chatScrollTuning,
   initialChatScroll,
+  unreadChatRow,
   type ChatScrollEvent,
   type ChatScrollFrame,
   type ChatScrollState,
@@ -18,6 +19,8 @@ export interface ChatScrollRow {
   readonly guest?: { readonly name: string; readonly text: string } | undefined;
   /** How much an answer says, so one that grew while the chat was closed counts as new. */
   readonly length?: number | undefined;
+  /** Keeps its id as it moves to the newest work, so it can't tell what is new. */
+  readonly moves?: boolean | undefined;
 }
 
 export interface ChatScrollModel {
@@ -82,7 +85,7 @@ interface Remembered {
   readonly state: ChatScrollState;
   readonly anchor: { readonly rowId: string; readonly offset: number } | null;
   readonly line: Line | null;
-  /** Each row's length. */
+  /** Each row's length, leaving out those that move. */
   readonly rows: ReadonlyMap<string, number>;
 }
 
@@ -581,20 +584,24 @@ export function createChatScrollView(pane = "main") {
       anchors = [{ rowId: saved.anchor.rowId, element: null, range: null, top: anchorBox.top }];
     }
     state = { ...saved.state, top };
-    const fresh = current.rows.filter(
-      (row) => row.kind !== "status" && (row.length ?? 0) > (saved.rows.get(row.id) ?? -1),
-    );
+    const unread =
+      saved.state.mode === "FOLLOW"
+        ? unreadChatRow(
+            current.rows,
+            saved.rows,
+            (row) => (row.length ?? 0) > (saved.rows.get(row.id) ?? 0),
+          )
+        : null;
     if (saved.state.mode === "LIFTING") {
       const target = userRow(state.messageId);
       state = chatScroll(state, frameFor(dom, measured, top, target), "finish");
-    } else if (saved.state.mode === "FOLLOW" && fresh.length > 0) {
-      const message = fresh.findLast((row) => row.kind === "user");
-      const answer = fresh.find((row) => row.kind === "answer" || row.kind === "prose");
-      const target = message ?? answer;
+    } else if (unread === "end") {
+      state = chatScroll(state, frameFor(dom, measured, top, undefined), "latest");
+    } else if (unread) {
       state = chatScroll(
         state,
-        frameFor(dom, measured, top, target, !message),
-        target ? "unread" : "layout",
+        frameFor(dom, measured, top, unread, unread.kind !== "user"),
+        "unread",
       );
     } else {
       state = chatScroll(
@@ -747,7 +754,11 @@ export function createChatScrollView(pane = "main") {
       state,
       anchor: first ? { rowId: first.rowId, offset: state.top - first.top } : null,
       line: line ? readLine(line, state.top) : null,
-      rows: new Map(model.rows.map((row) => [row.id, row.length ?? 0])),
+      rows: new Map(
+        model.rows
+          .filter((row) => row.kind !== "status" && !row.moves)
+          .map((row) => [row.id, row.length ?? 0]),
+      ),
     });
     if (remembered.size > MAX_REMEMBERED) {
       const oldest = remembered.keys().next().value;

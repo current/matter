@@ -352,19 +352,26 @@ export function chatScroll(
   return present(state, frame);
 }
 
-/** Row keys of the prompt and of the answers after it, commentary left out. */
-export type ChatScrollRead = { user: string | null; answers: readonly string[] };
+export type ChatScrollReadRow = {
+  readonly id: string;
+  readonly kind: "user" | "work" | "prose" | "answer" | "status";
+};
 
-/** The row a reopened chat shows first: a new prompt, else the first answer not read to its end. */
-export function unreadChatRow(
-  before: ChatScrollRead,
-  next: ChatScrollRead,
-  grown: string | null | undefined,
-) {
-  if (next.user !== before.user) return next.user;
-  const read = before.answers.at(-1);
-  const index = read === undefined ? -1 : next.answers.indexOf(read);
-  return next.answers[index + 1] ?? (read && read === grown ? read : null);
+/**
+ * The row a reopened chat shows first: the newest new prompt, else the newest new answer, else the
+ * newest new prose. Only what follows the last row it showed before is new, since paging and folds
+ * change the rows above. "end" when none of those rows are left; null when nothing new has words.
+ */
+export function unreadChatRow<Row extends ChatScrollReadRow>(
+  rows: readonly Row[],
+  before: { has(id: string): boolean },
+  grew: (row: Row) => boolean,
+): Row | "end" | null {
+  const last = rows.findLastIndex((row) => before.has(row.id));
+  if (last === -1) return "end";
+  const fresh = rows.slice(grew(rows[last]!) ? last : last + 1);
+  const newest = (kind: Row["kind"]) => fresh.findLast((row) => row.kind === kind);
+  return newest("user") ?? newest("answer") ?? newest("prose") ?? null;
 }
 
 export function isQueuedChatSend(working: boolean, dispatchMode: string | null | undefined) {
