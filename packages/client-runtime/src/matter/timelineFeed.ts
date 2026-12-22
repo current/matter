@@ -523,6 +523,16 @@ function sortMatterPinned<T extends MatterThreadItem>(items: ReadonlyArray<T>): 
 }
 
 /**
+ * Every pinned thread the feed lists, in Pinned's order. One that waits on you is filed under Needs
+ * you in the feed but is still a pin here.
+ */
+export function matterPinnedThreads<T extends MatterThreadItem>(items: ReadonlyArray<T>): T[] {
+  return sortMatterPinned(
+    items.filter((item) => item.pinned && item.botId == null && !item.settled && !item.snoozed),
+  );
+}
+
+/**
  * The feed in reading order: waiting on you, pinned, working, then by day, week and month, with
  * snoozed and settled threads last so nothing put away vanishes. Empty sections are left out, and
  * so are bots' conversations: their Crew row carries their state.

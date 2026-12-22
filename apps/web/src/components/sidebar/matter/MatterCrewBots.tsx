@@ -797,6 +797,12 @@ const RAIL_FACES = 5;
 /** On a short window the rail keeps three faces, so Settings never clips. */
 const RAIL_FACES_SHORT = 3;
 
+/** The slots Crew's faces take on the closed sidebar's rail, its "+N" included. */
+export function crewRailSlots(rowCount: number, short: boolean): number {
+  const cap = short ? RAIL_FACES_SHORT : RAIL_FACES;
+  return rowCount > cap ? cap + 1 : rowCount;
+}
+
 function RailFace({
   row,
   writable,

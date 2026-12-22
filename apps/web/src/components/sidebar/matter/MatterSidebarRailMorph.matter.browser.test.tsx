@@ -55,6 +55,7 @@ vi.mock(
 
 import { SidebarChromeHeader } from "../SidebarChrome";
 import { MatterAttentionCycling } from "./MatterAttentionCycling.matter";
+import { usePublishRailPins } from "./MatterRailPins";
 import { MatterSidebarRailContent } from "./MatterSidebarRail";
 import { MatterTimelineSidebar } from "./MatterTimelineSidebar";
 import { toMatterThreadItem } from "./matterSidebar.logic";
@@ -219,18 +220,47 @@ function createSidebarModel(): MatterSidebarModel {
   };
 }
 
+/** Pinned threads of one project, in Pinned's order. */
+function withPinnedThreads(titles: ReadonlyArray<string>): MatterSidebarModel {
+  const model = createSidebarModel();
+  const pinned = titles.map((title, index) =>
+    toMatterThreadItem(
+      makeThreadFixture({
+        environmentId,
+        id: `thread-pin-${index}` as ThreadId,
+        projectId: ProjectId.make(MATTER_PROJECT.key),
+        title,
+        createdAt: NOW_ISO,
+        latestUserMessageAt: NOW_ISO,
+        pinnedAt: NOW_ISO,
+        pinOrderKey: `a${index}`,
+      }),
+      MATTER_PROJECT,
+      NOW_ISO,
+    ),
+  );
+  return {
+    ...model,
+    items: [...pinned.toReversed(), ...model.items],
+    activeThreadKey: pinned[0]!.key,
+  };
+}
+
 function MorphHarness({
+  model: seededModel,
   defaultOpen = true,
   withStatusBar = false,
   withTitlebar = false,
   onReady,
 }: {
+  model?: MatterSidebarModel;
   defaultOpen?: boolean;
   withStatusBar?: boolean;
   withTitlebar?: boolean;
   onReady: (api: { setOpen: (next: boolean) => void }) => void;
 }) {
-  const [model] = useState(createSidebarModel);
+  const [ownModel] = useState(createSidebarModel);
+  const model = seededModel ?? ownModel;
   return (
     <AppAtomRegistryProvider>
       <SidebarProvider
@@ -262,6 +292,7 @@ function MorphHarnessInner({
   onReady: (api: { setOpen: (next: boolean) => void }) => void;
 }) {
   const { open, setOpen } = useSidebar();
+  usePublishRailPins(model);
   onReady({ setOpen });
   return (
     <>
@@ -1454,6 +1485,81 @@ describe("MatterSidebarRail shared-element FLIP morph", () => {
     expect(railSearch.style.opacity).toBe("");
     expect(openSearch.style.transform).toBe("");
     expect(openSearch.style.opacity).toBe("");
+  });
+
+  it("keeps pinned threads on the rail in Pinned's order and glides each icon from its row and back", async () => {
+    await page.viewport(1200, 800);
+    using _env = stubCrewServer([]);
+    const model = withPinnedThreads(["Ship the beta", "Ship the docs", "Fix login"]);
+    const harness = (current: MatterSidebarModel) => (
+      <MorphHarness
+        model={current}
+        onReady={(api) => {
+          control = api;
+        }}
+      />
+    );
+    let control: { setOpen: (next: boolean) => void } | null = null;
+    await using screen = await render(harness(model), { router: "/tasks" });
+    const wrapper = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')!;
+    const rail = wrapper.querySelector<HTMLElement>("[data-matter-sidebar-rail]")!;
+    const pins = () =>
+      [...rail.querySelectorAll<HTMLElement>('[data-matter-morph-id^="thread:"]')].map((mark) =>
+        mark.closest("button")!,
+      );
+    const ids = pins().map(
+      (pin) => pin.querySelector<HTMLElement>("[data-matter-morph-id]")!.dataset.matterMorphId!,
+    );
+    expect(pins().map((pin) => pin.getAttribute("aria-label")!.split(",")[0])).toEqual([
+      "Ship the beta",
+      "Ship the docs",
+      "Fix login",
+    ]);
+    expect(pins()[0]!.getAttribute("aria-current")).toBe("page");
+    const expectSingleCopies = () => {
+      for (const id of ids) expect(countVisibleMorphCopies(wrapper, id)).toBe(1);
+    };
+    const rowCenters = ids.map((id) =>
+      rectCenter(
+        wrapper
+          .querySelector(
+            `[data-matter-sidebar="timeline"] [data-matter-morph-id="${CSS.escape(id)}"]`,
+          )!
+          .getBoundingClientRect(),
+      ),
+    );
+
+    await act(async () => control!.setOpen(false));
+    seekAllAnimations(wrapper, 0);
+    pins().forEach((pin, index) => {
+      const mark = rectCenter(pin.querySelector("[data-matter-morph-id]")!.getBoundingClientRect());
+      expect(Math.abs(mark.x - rowCenters[index]!.x)).toBeLessThan(1.5);
+      expect(Math.abs(mark.y - rowCenters[index]!.y)).toBeLessThan(1.5);
+    });
+    expect(wrapper.querySelectorAll(".msr-morph-pill")).toHaveLength(1);
+    expectSingleCopies();
+    seekAllAnimations(wrapper, 120);
+    expectSingleCopies();
+    await act(async () => control!.setOpen(true));
+    seekAllAnimations(wrapper, 60);
+    expectSingleCopies();
+    await act(async () => control!.setOpen(false));
+    finishAllAnimations(wrapper);
+    await flushMicrotasks();
+    expectSingleCopies();
+    expect(wrapper.dataset.matterMorph).toBeUndefined();
+    expect(wrapper.querySelector(".msr-morph-pill")).toBeNull();
+
+    pins()[1]!.click();
+    expect(model.actions.openThread).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Ship the docs" }),
+    );
+
+    await page.viewport(1200, 380);
+    await expect.poll(() => rail.querySelector(".mcb-rail-more")?.textContent).toBe("+2");
+    finishAllAnimations(wrapper);
+    await expect.poll(() => pins().length).toBe(1);
+    expect(rail.scrollHeight).toBeLessThanOrEqual(rail.clientHeight);
   });
 
   it("skips all FLIP animations and swaps cleanly under prefers-reduced-motion: reduce", async () => {

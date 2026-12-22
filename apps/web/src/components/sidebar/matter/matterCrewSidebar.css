@@ -921,6 +921,38 @@
   background: var(--info);
 }
 
+/* A pinned thread's mark (MatterRailPins.tsx) says with the dot what a bot's ring says. */
+.mcb-badge[data-tone="running"] {
+  background: var(--mk-success);
+}
+
+.mcb-badge[data-tone="background"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--mk-success);
+}
+
+.mcb-badge[data-tone="failed"] {
+  background: var(--mk-danger);
+}
+
+/* The letter that parts two pins of one project, on the corner the primary bot's star takes. */
+.mrp-tag {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  min-width: 11px;
+  height: 11px;
+  place-items: center;
+  border-radius: 3.5px;
+  background: var(--popover);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--msr-ink) 40%, transparent);
+  color: color-mix(in srgb, var(--msr-ink) 72%, transparent);
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 11px;
+}
+
 @media (min-width: 768px) {
   .msr .mcb-rail-face[aria-current="page"] {
     background: var(--msr-active);

@@ -351,6 +351,34 @@ const subagents = recording([
   }).flat(),
 ]);
 
+const short = recording([say("Done. Nothing else needed changing.")]);
+const approval = recording([
+  say("The script is ready. It needs your approval to run."),
+  frame({
+    sessionUpdate: "tool_call",
+    toolCallId: "deploy",
+    kind: "execute",
+    title: "scripts/deploy.sh staging",
+    status: "pending",
+    rawInput: { command: "scripts/deploy.sh staging" },
+  }),
+  {
+    type: "emit_inbound",
+    frame: {
+      kind: "request",
+      method: "session/request_permission",
+      params: {
+        sessionId: "<session-id>",
+        toolCall: { toolCallId: "deploy", kind: "execute", title: "scripts/deploy.sh staging" },
+        options: [
+          { optionId: "allow", name: "Allow", kind: "allow_once" },
+          { optionId: "deny", name: "Deny", kind: "reject_once" },
+        ],
+      },
+    },
+  },
+]);
+
 /** Model name to recording, by the protocol its agent speaks. */
 export const RECORDINGS = {
   v1: {
@@ -361,6 +389,8 @@ export const RECORDINGS = {
     rex,
     milo,
     juno,
+    short,
+    approval,
   },
   v2: { subagents },
 };

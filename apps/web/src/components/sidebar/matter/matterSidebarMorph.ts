@@ -162,10 +162,19 @@ function collectMorphMap(root: ParentNode): Map<string, MorphElement> {
   return result;
 }
 
-function collectExpandRevealTargets(timelineRoot: HTMLElement): HTMLElement[] {
+/** A row's highlight: a nav row or rail button is the link itself, a thread row only holds it. */
+function activePillHost(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>('[aria-current="page"], .mts-row[data-active]');
+}
+
+function collectExpandRevealTargets(
+  timelineRoot: HTMLElement,
+  glidingElements: ReadonlyArray<Element>,
+): HTMLElement[] {
   const targets: HTMLElement[] = [];
-  const pushAll = (selector: string) => {
-    for (const node of timelineRoot.querySelectorAll<HTMLElement>(selector)) {
+  const holdsGliding = (node: Element) => glidingElements.some((gliding) => node.contains(gliding));
+  const pushAll = (selector: string, root: ParentNode = timelineRoot) => {
+    for (const node of root.querySelectorAll<HTMLElement>(selector)) {
       const rect = node.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) targets.push(node);
     }
@@ -174,8 +183,24 @@ function collectExpandRevealTargets(timelineRoot: HTMLElement): HTMLElement[] {
   pushAll(".mts-nav .mts-ni > span");
   pushAll(".mts-nav .mts-ni > .mts-kbd");
   pushAll(".mts-act");
-  pushAll(".mts-list > :not(.mfs-crew)");
+  // Fading a section or row would fade the pinned icon gliding into it, so reveal around the icon.
+  for (const section of timelineRoot.querySelectorAll<HTMLElement>(".mts-list > :not(.mfs-crew)")) {
+    if (!holdsGliding(section)) {
+      if (section.getBoundingClientRect().height > 0) targets.push(section);
+      continue;
+    }
+    pushAll(".mts-sec", section);
+    for (const row of section.querySelectorAll<HTMLElement>(".mlf-rows > li")) {
+      if (holdsGliding(row)) pushAll(".mts-l1 > :not(.mts-pi, .mts-more), .mts-l2, .mlf-subs", row);
+      else if (row.getBoundingClientRect().height > 0) targets.push(row);
+    }
+  }
   pushAll(".mfs-crew .mfs-crew-head");
+  for (const mark of timelineRoot.querySelectorAll<HTMLElement>(
+    ".mfs-crew :is(.mcb-face, .mcb-tile)",
+  )) {
+    if (!holdsGliding(mark) && mark.getBoundingClientRect().height > 0) targets.push(mark);
+  }
   pushAll(".mfs-crew .mcb-txt");
   pushAll(".mfs-crew .mcb-more");
   pushAll(".mfs-crew .mcb-sep");
@@ -645,8 +670,8 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
     } | null = null;
 
     for (const pair of matchedPairs) {
-      const openRow = pair.openEl.closest<HTMLElement>('[aria-current="page"]');
-      const railBtn = pair.railEl.closest<HTMLElement>('[aria-current="page"]');
+      const openRow = activePillHost(pair.openEl);
+      const railBtn = activePillHost(pair.railEl);
       if (!openRow || !railBtn) continue;
       const openRowStyle = getComputedStyle(openRow);
       const railBtnStyle = getComputedStyle(railBtn);
@@ -1210,7 +1235,10 @@ export function useMatterSidebarMorph(railRef: RefObject<HTMLElement | null>, op
         );
       }
 
-      const revealTargets = collectExpandRevealTargets(timelineRoot);
+      const revealTargets = collectExpandRevealTargets(
+        timelineRoot,
+        matchedPairs.map((pair) => pair.openEl),
+      );
       const startOpacity = liveContentOpacity ?? 0;
       const startTransform = liveContentTransform ?? "translate3d(-5px, 0px, 0px)";
       const delay = wasReversing ? 0 : Math.min(45, Math.round(duration * 0.18));
