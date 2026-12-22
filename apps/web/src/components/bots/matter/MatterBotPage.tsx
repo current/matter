@@ -546,6 +546,7 @@ export function MatterBotPage({
       threadRef={threadRef}
       bot={ready.bot}
       activity={activity}
+      needsSignIn={topic === undefined && !!signInSite}
       talk={talk}
       onOpenIntegrations={host ? () => setIntegrationsOpen(true) : null}
       liveComputer={

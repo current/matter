@@ -22,6 +22,7 @@ export function MatterBotChatView({
   threadRef,
   bot,
   activity,
+  needsSignIn = false,
   talk,
   onOpenIntegrations = null,
   liveComputer = null,
@@ -30,6 +31,7 @@ export function MatterBotChatView({
   threadRef: ScopedThreadRef;
   bot: MatterBotChatIdentity;
   activity: MatterBotActivity;
+  needsSignIn?: boolean;
   /** The page's Talk: the composer's empty primary circle calls the bot with it. */
   talk: MatterBotTalk | null;
   /** Opens the bot's unified Integrations modal from the composer menu. */
@@ -68,6 +70,7 @@ export function MatterBotChatView({
         value={{
           bot,
           activity,
+          needsSignIn,
           openSteps,
           toggleSteps,
           showAllSteps: false,

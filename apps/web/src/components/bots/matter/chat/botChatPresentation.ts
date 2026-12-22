@@ -1,4 +1,10 @@
+import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-status";
+import {
+  matterBotLiveFace,
+  type MatterBotAvatarState,
+} from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MatterBotActivity, MatterBotAvatar } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import type { useGT } from "gt-react";
 import { createContext, type ReactNode } from "react";
 
@@ -16,6 +22,8 @@ export interface MatterBotChatIdentity {
 export interface MatterBotChatPresentation {
   readonly bot: MatterBotChatIdentity;
   readonly activity: MatterBotActivity;
+  /** The run waits for the user to sign in on the bot's computer. */
+  readonly needsSignIn?: boolean;
   /** Live runs whose steps the reader opened, by the user message that started them. */
   readonly openSteps: ReadonlySet<string>;
   readonly toggleSteps: (segmentKey: string) => void;
@@ -32,6 +40,22 @@ export interface MatterBotChatPresentation {
  * one-line hooks and draw the messenger look; everywhere else it is null and nothing changes.
  */
 export const MatterBotChatPresentationCtx = createContext<MatterBotChatPresentation | null>(null);
+
+/** The face of the chat's live turn, for its live row and the title pill alike. */
+export function botChatLiveFace(
+  presentation: MatterBotChatPresentation,
+  phase: MatterAiStatusPhase,
+): MatterBotAvatarState {
+  return matterBotLiveFace(presentation.needsSignIn ? "input" : phase);
+}
+
+/**
+ * The face an open bot chat's live row wears, by scoped thread key, for the title pill outside
+ * the chat; null while no live row shows.
+ */
+export const matterBotLiveFaceAtom = Atom.family((_threadKey: string) =>
+  Atom.make<MatterBotAvatarState | null>(null).pipe(Atom.keepAlive),
+);
 
 /** A live picture of the bot's computer, drawn under the typing row while a run uses it. */
 export const MatterBotLiveComputerCtx = createContext<ReactNode>(null);

@@ -1,4 +1,5 @@
 import type { MatterBotActivity } from "@t3tools/contracts";
+import type { MatterAiStatusPhase } from "../aiStatus.ts";
 export const avatarStates = [
   "idle",
   "listening",
@@ -110,6 +111,10 @@ export function liveAvatarState(live: AvatarLive, now: number): MatterBotAvatarS
   if (live.settledAtMs != null && now >= live.settledAtMs && now - live.settledAtMs < 8000)
     return live.outcome === "success" ? "finished" : live.outcome === "error" ? "failed" : "idle";
   return "idle";
+}
+/** The face a bot wears during a live turn, wherever that turn is drawn. */
+export function matterBotLiveFace(phase: MatterAiStatusPhase): MatterBotAvatarState {
+  return matterBotAvatarState(phase === "input" ? "needs-you" : "working", phase);
 }
 export function matterBotAvatarState(
   activity: MatterBotActivity,
