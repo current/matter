@@ -869,11 +869,17 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                   <span ref={labelRef} className="truncate">
                     {commandNotice.label}
                   </span>
-                  <span
-                    data-matter-outcome={item?.type === "notification" ? item.outcome : undefined}
-                    className="shrink-0"
-                  >
-                    {quietCommand ? '"' : commandNotice.suffix}
+                  <span className="shrink-0">
+                    {commandNotice.suffix.slice(0, 1)}
+                    {quietCommand ? null : (
+                      <span
+                        data-matter-outcome={
+                          item?.type === "notification" ? item.outcome : undefined
+                        }
+                      >
+                        {commandNotice.suffix.slice(1)}
+                      </span>
+                    )}
                   </span>
                 </>
               ) : threadLabel ? (
