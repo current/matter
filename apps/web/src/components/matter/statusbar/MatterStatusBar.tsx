@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `msb-*` classes come from the fork stylesheet matter/statusbar.css, which loads outside Tailwind. */
+import { useAtomValue } from "@effect/atom-react";
 import { CloudMachineIcon } from "../../EnvironmentMachineIcon";
 import {
   scopedThreadKey,
@@ -13,7 +14,7 @@ import {
 import { EnvironmentId, type PhoneCall, type ScopedThreadRef } from "@t3tools/contracts";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { GitBranchIcon, PhoneIcon } from "lucide-react";
+import { GitBranchIcon, PhoneIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -44,6 +45,7 @@ import {
   usePrimaryEnvironmentId,
 } from "../../../state/environments";
 import { useLinkedEnvironments } from "../../../state/peerLinks";
+import { environmentPresentations } from "../../../state/presentation";
 import { useEnvironmentQuery } from "../../../state/query";
 import { vcsEnvironment } from "../../../state/vcs";
 import {
@@ -55,6 +57,11 @@ import { AgentElapsed } from "../../chat/AgentElapsed";
 import { usePhoneCallStatusText } from "../../chat/MatterPhoneCallRow.matter";
 import { ThreadDetailsContext } from "../../chat/ThreadDetailsUsage";
 import { MatterLiveText } from "../MatterLiveText";
+import {
+  HostPressureDetails,
+  type HostPressureWarning,
+  useHostPressureWarning,
+} from "../../sidebar/SidebarHostPressureWarning";
 import { MatterProviderMark } from "../../sidebar/matter/MatterRailParts";
 import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
 import { GearGlyph } from "../../sidebar/matter/MatterTimelineIcons";
@@ -193,12 +200,15 @@ function PopoverItem({
 function StatusBarSlot({
   phase,
   fill,
+  yields,
   held,
   onPresenceEnd,
   children,
 }: {
   phase: MatterPresencePhase;
   fill?: boolean;
+  /** Gives up its text once the filling item has no width left, keeping its glyph. */
+  yields?: boolean;
   held?: boolean;
   onPresenceEnd?: (phase: "enter" | "exit") => void;
   children: ReactNode;
@@ -220,6 +230,7 @@ function StatusBarSlot({
       }
       className="msb-slot"
       data-fill={fill ? "" : undefined}
+      data-yield={yields ? "" : undefined}
       data-presence={phase === "steady" ? undefined : phase}
       data-held={heldNow ? "" : undefined}
       inert={leaving || heldNow || undefined}
@@ -504,6 +515,64 @@ function HostItem({ environmentId }: { environmentId: EnvironmentId | undefined 
         data-live={connecting ? "" : undefined}
       />
     </Item>
+  );
+}
+
+/**
+ * A machine low on memory, disk or CPU, in place of the sidebar's icon. Beside its own host's
+ * name the glyph is enough; any other machine is named, and several are counted.
+ */
+function HostPressureItem({
+  warning,
+  shownHostId,
+  instant,
+  leaving,
+}: {
+  warning: HostPressureWarning;
+  shownHostId: EnvironmentId | null;
+  instant: boolean;
+  leaving: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const only = warning.strained.length === 1 ? warning.strained[0]! : null;
+  const text =
+    only === null
+      ? warning.title
+      : only.environmentId === shownHostId
+        ? null
+        : shortHostLabel(only.label);
+  const textPresence = useMatterPresence(text === null ? [] : [text], () => "text", { instant });
+  return (
+    <Popover open={!leaving && open} onOpenChange={setOpen}>
+      <MatterTip label={warning.title} side="top">
+        <PopoverTrigger
+          render={
+            <button type="button" className="msb-i" aria-label={warning.title} data-yield="" />
+          }
+        >
+          <TriangleAlertIcon aria-hidden className="msb-warn" />
+          {textPresence.entries.map((entry) => (
+            <StatusBarInlineSlot
+              key={entry.key}
+              phase={entry.phase}
+              onPresenceEnd={(phase) =>
+                phase === "exit" ? textPresence.exited(entry.key) : textPresence.entered(entry.key)
+              }
+            >
+              <MatterLiveText
+                key={instant ? entry.item : undefined}
+                className="msb-t"
+                text={entry.item}
+                hold={leaving || entry.phase === "exit"}
+              />
+            </StatusBarInlineSlot>
+          ))}
+        </PopoverTrigger>
+      </MatterTip>
+      <PopoverPopup side="top" align="start" sideOffset={6} padding="compact" width="md">
+        <HostPressureDetails warning={warning} />
+      </PopoverPopup>
+    </Popover>
   );
 }
 
@@ -963,6 +1032,64 @@ function useHeldStatusSlot<T>(
   return { mounted: true, shown: ready ? item : held.item };
 }
 
+const HOST_PRESSURE_SETTLE_MS = 1000;
+
+/**
+ * Whether the machines have had time to report. Pressure follows each machine's connection as its
+ * own event, and a calm one leaves no trace, so warnings from the first moments appear in place.
+ */
+function useHostPressureSettled(): boolean {
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const phases = [...presentations.values()].map(({ connection }) => connection.phase);
+  const answered = phases.includes("connected") && !phases.includes("connecting");
+  const [settled, setSettled] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits out the first reports, which arrive just after the machines connect
+  useEffect(() => {
+    if (!answered || settled) return;
+    const timer = setTimeout(() => setSettled(true), HOST_PRESSURE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [answered, settled]);
+  return settled;
+}
+
+function StatusBarHostPressureSlot({
+  environmentId,
+}: {
+  environmentId: EnvironmentId | undefined;
+}) {
+  const warning = useHostPressureWarning();
+  const settled = useHostPressureSettled();
+  const primary = usePrimaryEnvironmentId();
+  const { linkedEnvironmentId } = useParams({ strict: false });
+  const shownHostId = linkedEnvironmentId
+    ? EnvironmentId.make(linkedEnvironmentId)
+    : (environmentId ?? primary);
+  const presence = useMatterPresence(warning === null ? [] : [warning], () => "host-pressure", {
+    instant: !settled,
+  });
+  return (
+    <>
+      {presence.entries.map((entry) => (
+        <StatusBarSlot
+          key={entry.key}
+          phase={entry.phase}
+          yields
+          onPresenceEnd={(phase) =>
+            phase === "exit" ? presence.exited(entry.key) : presence.entered(entry.key)
+          }
+        >
+          <HostPressureItem
+            warning={entry.item}
+            shownHostId={shownHostId}
+            instant={!settled}
+            leaving={entry.phase === "exit"}
+          />
+        </StatusBarSlot>
+      ))}
+    </>
+  );
+}
+
 function StatusBarBranchSlot({ ready, item }: { ready: boolean; item: BranchSlotData | null }) {
   const slot = useHeldStatusSlot(ready, item);
   if (!slot.mounted) return null;
@@ -1174,6 +1301,7 @@ function StatusBarItems() {
         <StatusBarSlot phase="steady">
           <HostItem environmentId={hostEnvironmentId} />
         </StatusBarSlot>
+        <StatusBarHostPressureSlot environmentId={hostEnvironmentId} />
         <StatusBarBranchSlot ready={branchReady} item={branchItem} />
         <StatusBarPhoneSlot ready={phoneReady} item={phoneItem} />
       </Side>
