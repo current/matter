@@ -182,7 +182,7 @@
 }
 /* What a subagent waits for, and a running member's step, are its words. */
 [data-matter-status-rows] [data-matter-subagent-detail][data-attention] {
-  flex: 0 10 auto;
+  flex: none;
   margin-inline-start: 0.3em;
   padding: 0;
 }
