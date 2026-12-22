@@ -190,6 +190,12 @@ node matter/live-ui.mjs
 
 serves ui changes on `127.0.0.1:5799`. press `cmd+r` in the installed app to load them without interrupting running chats.
 
+```bash
+node matter/live-main.mjs start
+```
+
+keeps the installed app's ui on the newest `main`: each web change that lands is built, checked and served, ready on the next `cmd+r`.
+
 ### iphone with a free apple id
 
 ```bash
