@@ -3280,6 +3280,10 @@
     " como lista para revisión"
   ],
   "1d9025a3281ba443": "Off",
+  "0513d01f56431c80": "Una línea",
+  "7133e2f939bdd027": "Los pasos terminados entre dos respuestas comparten una línea. Haz clic en ella para ver cada paso.",
+  "face7986df80782f": "Filas discretas",
+  "2b50b520e987302e": "Cada paso conserva su propia fila, con detalles al pasar el cursor o enfocarla.",
   "1d90e83ff6260ec8": "Aceptar ediciones automáticamente",
   "1d9431e5869fe2a9": "Plazo vencido",
   "1d97fd51ea7cfe62": "Leer archivos",
@@ -21203,6 +21207,8 @@
   "b194c0c461e28712": ["Comentarios enviados a OpenAI.\n\nID del hilo: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Dile a ", ["name"], " qué hacer en su lugar"],
   "b1a2de7c00fdf427": "Barra de estado",
+  "5923437c6ed8abbd": "Restablecer las filas de estado al valor predeterminado",
+  "be44968a391d7557": "Filas de estado",
   "b1aa1415f4b1aef4": "Leer preguntas pendientes",
   "b1aab7dd48680521": ["Combinar con «", ["label"], "»"],
   "b1af34ecfb358375": [["description"], " no es un JSON válido."],
@@ -29459,6 +29465,121 @@
   "f5ab5f07f6647836": ["El perfil de conexión ", ["connectionId"], " no está disponible."],
   "f5abe37d221769d7": "Nuevo grupo…",
   "f5b10ff70104d5c9": "Abrir sala",
+  "43893d92fdc218c6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " intento reemplazado"],
+        "other": [["count"], " intentos reemplazados"]
+      }
+    ]
+  ],
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente falló"],
+        "other": [["count"], " agentes fallaron"]
+      }
+    ]
+  ],
+  "ef3b276fb4f8af3a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente terminó"],
+        "other": [["count"], " agentes terminaron"]
+      }
+    ]
+  ],
+  "afd77005eae51bbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente detenido"],
+        "other": [["count"], " agentes detenidos"]
+      }
+    ]
+  ],
+  "770fae9e94749d4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comando falló"],
+        "other": [["count"], " comandos fallaron"]
+      }
+    ]
+  ],
+  "b564562c17a93232": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comando terminó"],
+        "other": [["count"], " comandos terminaron"]
+      }
+    ]
+  ],
+  "9ba9a091eda8b14b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comando detenido"],
+        "other": [["count"], " comandos detenidos"]
+      }
+    ]
+  ],
+  "f69d86995c69de98": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " paso, falló"],
+        "other": [["count"], " pasos, algunos fallaron"]
+      }
+    ]
+  ],
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " paso"],
+        "other": [["count"], " pasos"]
+      }
+    ]
+  ],
+  "88ccbecdba23e145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " novedad"],
+        "other": [["count"], " novedades"]
+      }
+    ]
+  ],
+  "56e97ab4080a17f8": "falló la compactación",
+  "6609ca142611e705": "Falló la compactación",
+  "8ff9a3ee1a56a84f": "contexto compactado",
+  "10d1dffd1c7dacb4": "Contexto compactado",
+  "15d953ca7b8f98ab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " paso anterior"],
+        "other": [["count"], " pasos anteriores"]
+      }
+    ]
+  ],
+  "5f9cfc31ee6d9abe": [["count"], " con error"],
   "f5b167437a81996d": "buscando",
   "f5b66c481aa3e4df": "Editar",
   "f5b77408477aa949": "En Basic Information, genera un token de la app con el permiso connections:write.",

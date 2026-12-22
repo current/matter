@@ -42,6 +42,7 @@ function rowShape(row: MessagesTimelineRow): NextShape {
     case "turn-fold":
     case "attempt-fold":
     case "working":
+    case "status-line":
     case "worktree-setup":
     case "context-compaction":
       return "activity";

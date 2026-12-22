@@ -10,11 +10,19 @@ import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
-import { LIVE_RUN_MS, RECORDINGS } from "./ui-shot-recordings.mjs";
+import {
+  ASKING_AGENT,
+  STATUS_ROW_AGENTS,
+  STATUS_ROW_ITEMS,
+  STATUS_ROW_TURNS,
+  LIVE_RUN_MS,
+  RECORDINGS,
+} from "./ui-shot-recordings.mjs";
 
 const CHECKOUT = NodePath.dirname(import.meta.dirname);
 const SERVER_DIR = NodePath.join(CHECKOUT, "apps/server");
@@ -22,7 +30,8 @@ const IDLE_MS = 15 * 60_000;
 const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
-Scenes: chat, chat-scrolled, subagents, bot, bot-running, bot-room, settings
+Scenes: chat, chat-scrolled, subagents, status-rows, status-rows-mixed,
+        status-rows-running, bot, bot-running, bot-room, settings
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
@@ -205,7 +214,12 @@ async function startApp() {
     const { request } = context;
     await request.post(`${server}/api/auth/browser-session`, { data: { credential } });
     const [seeded] = await Promise.all([
-      seed({ request, server, project }).finally(() => log("seeded")),
+      seed({
+        request,
+        server,
+        project,
+        database: NodePath.join(baseDir, "userdata/statev2.sqlite"),
+      }).finally(() => log("seeded")),
       compiling.then(async () => {
         await page.goto("/", { waitUntil: "load" });
         await page.getByText("New thread").first().waitFor({ timeout: 90_000 });
@@ -306,8 +320,192 @@ async function openRpc(server, ticket) {
     });
 }
 
+/**
+ * Turns a status row scene's placeholder steps into the rows only a real provider sends (finished agents
+ * and commands, a compaction), in the throwaway database, before any page has opened the chat.
+ */
+async function addStatusRows(database, scene, threadId) {
+  const db = new NodeSqlite.DatabaseSync(database, { timeout: 10_000 });
+  const items = "orchestration_v2_projection_turn_items";
+  const runs = "orchestration_v2_projection_runs";
+  const rowsOf = (table) =>
+    db
+      .prepare(
+        `SELECT rowid AS id, payload_json FROM ${table} WHERE thread_id = ? ORDER BY ordinal`,
+      )
+      .all(threadId)
+      .map(({ id, payload_json }) => ({ id, payload: JSON.parse(payload_json) }));
+  const turns = STATUS_ROW_TURNS[scene];
+  await until(`the ${scene} chat`, () => {
+    const saved = rowsOf(runs);
+    if (saved.length < turns.length) return false;
+    return scene !== "status-rows-running"
+      ? saved.every(({ payload }) => payload.status === "completed")
+      : rowsOf(items).some(({ payload }) => String(payload.input).includes("knip"));
+  });
+  // The last run's checkpoint follows its end.
+  await NodeTimersPromises.setTimeout(1_500);
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const saved = rowsOf(items);
+  for (const [index, run] of rowsOf(runs).entries()) {
+    const [ago, seconds] = turns[index];
+    const start = now - ago * 1000;
+    const end = seconds === null ? now : start + seconds * 1000;
+    const own = saved.filter(({ payload }) => payload.runId === run.payload.id);
+    const steps = own.filter(({ payload }) => payload.type !== "checkpoint").length;
+    for (const [place, { id, payload }] of own.entries()) {
+      const at = iso(start + ((end - start) * Math.min(place, steps - 1)) / Math.max(1, steps - 1));
+      const base = Object.fromEntries(
+        "id threadId runId nodeId providerThreadId providerTurnId nativeItemRef parentItemId ordinal status title"
+          .split(" ")
+          .map((key) => [key, payload[key]]),
+      );
+      const row = STATUS_ROW_ITEMS[payload.input ?? payload.text];
+      const next = {
+        ...(row ? { ...base, title: null, ...row } : payload),
+        startedAt: at,
+        completedAt: payload.completedAt && at,
+        updatedAt: at,
+      };
+      db.prepare(
+        `UPDATE ${items} SET type = ?, updated_at = ?, payload_json = ? WHERE rowid = ?`,
+      ).run(next.type, at, JSON.stringify(next), id);
+    }
+    db.prepare(
+      `UPDATE ${runs} SET requested_at = ?, completed_at = ?, payload_json = ? WHERE rowid = ?`,
+    ).run(
+      iso(start),
+      seconds === null ? null : iso(end),
+      JSON.stringify({
+        ...run.payload,
+        requestedAt: iso(start),
+        startedAt: iso(start),
+        completedAt: seconds === null ? null : iso(end),
+      }),
+      run.id,
+    );
+    if (index > 0) continue;
+    for (const { childThreadId, title, result, status = "completed" } of scene ===
+    "status-rows-running"
+      ? []
+      : STATUS_ROW_AGENTS) {
+      const agent = {
+        id: `node:${scene}:${childThreadId}`,
+        threadId,
+        runId: run.payload.id,
+        parentNodeId: run.payload.rootNodeId,
+        origin: "provider_native",
+        createdBy: "agent",
+        driver: "claudeAgent",
+        providerInstanceId: "claudeAgent",
+        providerThreadId: null,
+        childThreadId,
+        nativeTaskRef: null,
+        prompt: title,
+        title,
+        model: null,
+        status,
+        result,
+        startedAt: iso(start),
+        completedAt: status === "waiting" ? null : iso(end),
+        updatedAt: iso(end),
+      };
+      db.prepare(
+        `INSERT INTO orchestration_v2_projection_subagents (subagent_id, thread_id, run_id,
+          parent_node_id, provider, child_thread_id, origin, status, started_at, completed_at,
+          updated_at, payload_json, driver, provider_instance_id)
+          VALUES (?, ?, ?, ?, 'claudeAgent', ?, ?, ?, ?, ?, ?, ?, 'claudeAgent', 'claudeAgent')`,
+      ).run(
+        agent.id,
+        threadId,
+        agent.runId,
+        agent.parentNodeId,
+        childThreadId,
+        agent.origin,
+        agent.status,
+        agent.startedAt,
+        agent.completedAt,
+        agent.updatedAt,
+        JSON.stringify(agent),
+      );
+    }
+  }
+  if (scene === "status-rows-mixed") addAskingAgent(db, threadId, iso(now));
+  db.close();
+}
+
+/** The subagent's own thread, copied from its parent's, with a request it can't go on without. */
+function addAskingAgent(db, parentThreadId, at) {
+  const { childThreadId, title } = ASKING_AGENT;
+  const copy = (table, change) => {
+    const { payload_json, ...columns } = db
+      .prepare(`SELECT * FROM ${table} WHERE thread_id = ? LIMIT 1`)
+      .get(parentThreadId);
+    const row = change(columns, JSON.parse(payload_json));
+    const names = Object.keys(row);
+    db.prepare(
+      `INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
+    ).run(...Object.values(row));
+  };
+  const runId = `run:${childThreadId}`;
+  copy("orchestration_v2_projection_threads", (columns, payload) => ({
+    ...columns,
+    thread_id: childThreadId,
+    title,
+    active_provider_thread_id: null,
+    payload_json: JSON.stringify({
+      ...payload,
+      id: childThreadId,
+      title,
+      createdBy: "agent",
+      activeProviderThreadId: null,
+      lineage: { parentThreadId, relationshipToParent: "subagent", rootThreadId: parentThreadId },
+    }),
+  }));
+  copy("orchestration_v2_projection_runs", (columns, payload) => ({
+    ...columns,
+    run_id: runId,
+    thread_id: childThreadId,
+    status: "waiting",
+    completed_at: null,
+    payload_json: JSON.stringify({
+      ...payload,
+      id: runId,
+      threadId: childThreadId,
+      status: "waiting",
+      completedAt: null,
+      checkpointId: null,
+    }),
+  }));
+  const request = {
+    id: `request:${childThreadId}`,
+    nodeId: `node:${childThreadId}`,
+    providerTurnId: null,
+    nativeRequestRef: null,
+    kind: "command",
+    status: "pending",
+    responseCapability: { type: "live", providerSessionId: `session:${childThreadId}` },
+    createdAt: at,
+    resolvedAt: null,
+  };
+  db.prepare(
+    `INSERT INTO orchestration_v2_projection_runtime_requests
+      (runtime_request_id, thread_id, node_id, kind, status, created_at, payload_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    request.id,
+    childThreadId,
+    request.nodeId,
+    request.kind,
+    request.status,
+    at,
+    JSON.stringify(request),
+  );
+}
+
 /** Chats, bots and a room, made through the app's own API. */
-async function seed({ request, server, project }) {
+async function seed({ request, server, project, database }) {
   const call = async (method, path, data) => {
     const response = await request.fetch(`${server}${path}`, { method, data });
     if (!response.ok())
@@ -390,6 +588,23 @@ async function seed({ request, server, project }) {
       "Review the release branch and split the work up.",
     ),
   ]);
+  const statusChats = Promise.all(
+    [
+      ["status-rows", "row:pill", "row:command"],
+      ["status-rows-mixed", "row:pill", "Try both again."],
+      ["status-rows-running", "row:command"],
+    ].map(async ([scene, ...rest]) => {
+      const id = await thread(
+        "Fix the scroll pill",
+        "replay-v1",
+        scene,
+        "Fix what is left of the scroll pill, and give us one command for UI captures.",
+        ...rest,
+      );
+      await addStatusRows(database, scene, id);
+      return id;
+    }),
+  );
   const [rex, milo, juno] = await Promise.all([
     bot("Rex", 3, "blue", "Keep releases on track."),
     bot("Milo", 5, "orange", "Watch the support inbox."),
@@ -408,12 +623,16 @@ async function seed({ request, server, project }) {
     }),
   ]);
   const [chat, subagents] = await chats;
+  const [statusRows, statusRowsMixed, statusRowsRunning] = await statusChats;
   return {
     // Where each scene is, and words on its page that show once it has loaded.
     scenes: {
       chat: [`/${environmentId}/${chat}`, "ready for review"],
       "chat-scrolled": [`/${environmentId}/${chat}`, "ready for review"],
       subagents: [`/${environmentId}/${subagents}`, "3 subagents"],
+      "status-rows": [`/${environmentId}/${statusRows}`, "Nothing is left open"],
+      "status-rows-mixed": [`/${environmentId}/${statusRowsMixed}`, "One agent is done"],
+      "status-rows-running": [`/${environmentId}/${statusRowsRunning}`, "Everything checks out"],
       bot: [`/bots/matter/${rex.id}`, "I can tag the release"],
       "bot-running": [`/bots/matter/${juno.id}`, "Starting with the changes"],
       "bot-room": [`/bots/matter/rooms/${room.id}`, "Support is quiet"],
@@ -427,7 +646,10 @@ async function capture(app, options) {
   const { page, seeded } = app;
   const [path, words] = options.path ? [options.path] : (seeded.scenes[options.scene] ?? []);
   if (path === undefined) throw new Error(`Unknown scene ${options.scene}.\n\n${HELP}`);
-  if (Date.now() > seeded.liveUntil && ["subagents", "bot-running"].includes(options.scene))
+  if (
+    Date.now() > seeded.liveUntil &&
+    ["subagents", "bot-running", "status-rows-running"].includes(options.scene)
+  )
     throw new Error("The seeded live runs have ended. Run --stop, then --serve again.");
   NodeFS.mkdirSync(options.out, { recursive: true });
   await page.setViewportSize({ width: options.width, height: options.height });

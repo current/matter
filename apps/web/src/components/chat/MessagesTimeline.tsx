@@ -101,8 +101,21 @@ import {
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
   type MessagesTimelineRow,
+  type StatusLine,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
+import { useMatterStatusRowsStyle } from "../../matterStatusRows";
+import {
+  StatusLineTimelineRow,
+  useStatusLineCascade,
+  WithEarlierSteps,
+} from "./MatterStatusLine.matter";
+import {
+  foldedHistoryRunId,
+  statusLineFolds,
+  statusLineHolding,
+  useMatterStatusRows,
+} from "./matterStatusRows.matter";
 import { matterBotTimelineGapClass } from "./matterTimelineGap.matter";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
@@ -542,6 +555,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
     });
   };
 
+  const onToggleStatusLine = (line: StatusLine) => {
+    const { runIds, attemptIds, groupIds } = statusLineFolds(line);
+    const toggled = <Id,>(existing: ReadonlySet<Id>, ids: ReadonlyArray<Id>) =>
+      ids.length === 0
+        ? existing
+        : line.expanded
+          ? new Set([...existing].filter((id) => !ids.includes(id)))
+          : new Set([...existing, ...ids]);
+    setExpandedWorkGroupIds((existing) => toggled(existing, [line.id, ...groupIds]));
+    setExpandedRunIds((existing) => toggled(existing, runIds));
+    setExpandedAttemptIds((existing) => toggled(existing, attemptIds));
+  };
+
   // An interrupted run opens its fold; a newer run closes the previous run's.
   const [observedLatestRun, setObservedLatestRun] = useState({
     identity: listIdentityKey,
@@ -710,7 +736,24 @@ const ConversationTimeline = memo(function ConversationTimeline({
     toolCallVisibility,
     revealedMessageId,
   });
-  const rows = useMatterBotChatRows(useStableRows(rawRows, listIdentityKey), timelineEntries);
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
+  const statusRowsSetting = useMatterStatusRowsStyle();
+  const statusRowsStyle = botChat ? null : statusRowsSetting;
+  const rows = useMatterStatusRows(
+    useMatterBotChatRows(useStableRows(rawRows, listIdentityKey), timelineEntries),
+    statusRowsStyle,
+    paintedExpandedWorkGroupIds,
+    subagentRequests,
+  );
+  // A match inside a folded line opens it, once per jump; the reader can fold it again.
+  const findJumpKey = activeFindMatch ? `${findNavigationId}:${activeFindMatch.entryId}` : null;
+  const [openedFindJump, setOpenedFindJump] = useState<string | null>(null);
+  if (statusRowsStyle === "one-line" && openedFindJump !== findJumpKey) {
+    setOpenedFindJump(findJumpKey);
+    const line = activeFindMatch && statusLineHolding(rows, activeFindMatch.entryId);
+    if (line && !line.expanded)
+      setExpandedWorkGroupIds((existing) => new Set(existing).add(line.id));
+  }
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -939,7 +982,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     historyControls?.gaps,
     rows,
     timelineRowHistoryEndOrdinal,
-    (row) => (row.kind === "turn-fold" && !row.expanded ? row.runId : undefined),
+    foldedHistoryRunId,
   );
   const historyAutoLoadSuppressed =
     settlingListIdentity !== null || findActive || citationPositioning;
@@ -1199,6 +1242,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onToggleTurnFold,
     onToggleAttemptFold,
     onToggleWorkGroup,
+    onToggleStatusLine,
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,
@@ -1560,6 +1604,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             data-assistant-citation-viewport="true"
             data-thread-find-key={listIdentityKey}
             data-timeline-loading={loading ? "true" : undefined}
+            data-matter-status-rows={statusRowsStyle ?? undefined}
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
             data-thread-find-highlights={findActive ? "" : undefined}
           >
@@ -1847,14 +1892,16 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
     row.expanded === true;
   const botStepsMenu = useBotStepsRowMenu(row);
   const botChat = use(MatterBotChatPresentationCtx) !== null;
+  const cascade = useStatusLineCascade(row.lineIndex);
 
   return (
     <div
       {...botStepsMenu}
+      {...cascade}
       className={cn(
         isWorkLogRow || isWorkLogEvent
           ? undefined
-          : row.kind === "turn-fold" || row.kind === "working"
+          : row.kind === "turn-fold" || row.kind === "working" || row.kind === "status-line"
             ? "pb-1.5"
             : row.kind === "message" && row.groupedWithNext
               ? "pb-1"
@@ -1880,6 +1927,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}
+      data-matter-status-alone={row.alone ? "" : undefined}
       data-message-id={
         row.kind === "message" || row.kind === "assistant-meta" ? row.message.id : undefined
       }
@@ -1931,7 +1979,12 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "home-widget" ? <HomeWidgetTimelineRow /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
-      {row.kind === "working" ? <MatterWorkingTimelineRow row={row} /> : null}
+      {row.kind === "status-line" ? <StatusLineTimelineRow row={row} /> : null}
+      {row.kind === "working" ? (
+        <WithEarlierSteps steps={row.steps}>
+          <MatterWorkingTimelineRow row={row} />
+        </WithEarlierSteps>
+      ) : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
       <MatterDesignTurnCards row={row} placement="after" />

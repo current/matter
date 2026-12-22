@@ -48,6 +48,7 @@ const shared = {
   activeThreadEnvironmentId: "env-test",
   pendingApprovals: new Map(),
   onToggleWorkGroup: vi.fn(),
+  onToggleStatusLine: vi.fn(),
 } as unknown as TimelineRowSharedState;
 
 function WorkingRow({ phase, queued = false }: { phase: MatterAiStatusPhase; queued?: boolean }) {

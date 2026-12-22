@@ -3431,6 +3431,10 @@
     " jako gotowy do przeglądu"
   ],
   "1d9025a3281ba443": "Off",
+  "0513d01f56431c80": "Jeden wiersz",
+  "7133e2f939bdd027": "Zakończone kroki między dwiema odpowiedziami zajmują jeden wiersz. Kliknij go, aby zobaczyć każdy krok.",
+  "face7986df80782f": "Spokojne wiersze",
+  "2b50b520e987302e": "Każdy krok zachowuje własny wiersz, a szczegóły pojawiają się po najechaniu lub ustawieniu fokusu.",
   "1d90e83ff6260ec8": "Automatyczne akceptowanie zmian",
   "1d9431e5869fe2a9": "Po terminie",
   "1d97fd51ea7cfe62": "Czytanie plików",
@@ -22325,6 +22329,8 @@
   "b194c0c461e28712": ["Opinia wysłana do OpenAI.\n\nIdentyfikator wątku: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Powiedz ", ["name"], ", co zrobić zamiast tego"],
   "b1a2de7c00fdf427": "Pasek stanu",
+  "5923437c6ed8abbd": "Przywróć domyślne wiersze stanu",
+  "be44968a391d7557": "Wiersze stanu",
   "b1aa1415f4b1aef4": "Przeczytaj oczekujące pytania",
   "b1aab7dd48680521": ["Scal z „", ["label"], "”"],
   "b1af34ecfb358375": [["description"], " nie jest prawidłowym formatem JSON."],
@@ -31084,6 +31090,143 @@
   "f5ab5f07f6647836": ["Profil połączenia ", ["connectionId"], " jest niedostępny."],
   "f5abe37d221769d7": "Nowa grupa…",
   "f5b10ff70104d5c9": "Otwórz pokój",
+  "43893d92fdc218c6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " zastąpione próby"],
+        "many": [["count"], " zastąpionych prób"],
+        "one": [["count"], " zastąpiona próba"],
+        "other": [["count"], " zastąpionej próby"]
+      }
+    ]
+  ],
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " agenty: błąd"],
+        "many": [["count"], " agentów: błąd"],
+        "one": [["count"], " agent: błąd"],
+        "other": [["count"], " agenta: błąd"]
+      }
+    ]
+  ],
+  "ef3b276fb4f8af3a": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " agenty zakończyły"],
+        "many": [["count"], " agentów zakończyło"],
+        "one": [["count"], " agent zakończył"],
+        "other": [["count"], " agenta zakończyło"]
+      }
+    ]
+  ],
+  "afd77005eae51bbc": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " agenty zatrzymane"],
+        "many": [["count"], " agentów zatrzymanych"],
+        "one": [["count"], " agent zatrzymany"],
+        "other": [["count"], " agenta zatrzymanego"]
+      }
+    ]
+  ],
+  "770fae9e94749d4c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " polecenia: błąd"],
+        "many": [["count"], " poleceń: błąd"],
+        "one": [["count"], " polecenie: błąd"],
+        "other": [["count"], " polecenia: błąd"]
+      }
+    ]
+  ],
+  "b564562c17a93232": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " polecenia zakończone"],
+        "many": [["count"], " poleceń zakończonych"],
+        "one": [["count"], " polecenie zakończone"],
+        "other": [["count"], " polecenia zakończonego"]
+      }
+    ]
+  ],
+  "9ba9a091eda8b14b": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " polecenia zatrzymane"],
+        "many": [["count"], " poleceń zatrzymanych"],
+        "one": [["count"], " polecenie zatrzymane"],
+        "other": [["count"], " polecenia zatrzymanego"]
+      }
+    ]
+  ],
+  "f69d86995c69de98": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " kroki, niektóre nieudane"],
+        "many": [["count"], " kroków, niektóre nieudane"],
+        "one": [["count"], " krok, nieudany"],
+        "other": [["count"], " kroku, niektóre nieudane"]
+      }
+    ]
+  ],
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " kroki"],
+        "many": [["count"], " kroków"],
+        "one": [["count"], " krok"],
+        "other": [["count"], " kroku"]
+      }
+    ]
+  ],
+  "88ccbecdba23e145": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " aktualizacje"],
+        "many": [["count"], " aktualizacji"],
+        "one": [["count"], " aktualizacja"],
+        "other": [["count"], " aktualizacji"]
+      }
+    ]
+  ],
+  "56e97ab4080a17f8": "kompaktowanie nie powiodło się",
+  "6609ca142611e705": "Kompaktowanie nie powiodło się",
+  "8ff9a3ee1a56a84f": "kontekst skompaktowany",
+  "10d1dffd1c7dacb4": "Kontekst skompaktowany",
+  "15d953ca7b8f98ab": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wcześniejsze kroki"],
+        "many": [["count"], " wcześniejszych kroków"],
+        "one": [["count"], " wcześniejszy krok"],
+        "other": [["count"], " wcześniejszego kroku"]
+      }
+    ]
+  ],
+  "5f9cfc31ee6d9abe": ["Nieudane: ", ["count"]],
   "f5b167437a81996d": "wyszukiwanie",
   "f5b66c481aa3e4df": "Edytuj",
   "f5b77408477aa949": "W Basic Information wygeneruj token aplikacji z zakresem connections:write.",

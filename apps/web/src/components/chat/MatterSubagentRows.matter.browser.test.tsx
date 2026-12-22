@@ -147,6 +147,7 @@ function timelineCtx(options?: {
     onFileDownload: () => {},
     openPullRequest: () => {},
     onToggleWorkGroup: () => {},
+    onToggleStatusLine: () => {},
     onCancelWorktreeSetup: null,
     retryableWorkspacePreparationRunIds: new Set(),
     onRetryWorkspacePreparation: null,

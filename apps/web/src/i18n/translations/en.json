@@ -3249,6 +3249,10 @@
     " as ready for review"
   ],
   "1d9025a3281ba443": "Off",
+  "0513d01f56431c80": "One line",
+  "7133e2f939bdd027": "Finished steps between two replies share one line. Click it to see each step.",
+  "face7986df80782f": "Quiet rows",
+  "2b50b520e987302e": "Each step keeps its own row, with details when you hover or focus it.",
   "1d90e83ff6260ec8": "Auto-accept edits",
   "1d9431e5869fe2a9": "Overdue",
   "1d97fd51ea7cfe62": "Read files",
@@ -20857,6 +20861,8 @@
   "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Tell ", ["name"], " what to do instead"],
   "b1a2de7c00fdf427": "Status bar",
+  "5923437c6ed8abbd": "Reset status rows to default",
+  "be44968a391d7557": "Status rows",
   "b1aa1415f4b1aef4": "Read pending questions",
   "b1aab7dd48680521": ["Merge into “", ["label"], "”"],
   "b1af34ecfb358375": [["description"], " is not valid JSON."],
@@ -28997,6 +29003,121 @@
   "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
   "f5abe37d221769d7": "New group…",
   "f5b10ff70104d5c9": "Open room",
+  "43893d92fdc218c6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " replaced attempt"],
+        "other": [["count"], " replaced attempts"]
+      }
+    ]
+  ],
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent failed"],
+        "other": [["count"], " agents failed"]
+      }
+    ]
+  ],
+  "ef3b276fb4f8af3a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent finished"],
+        "other": [["count"], " agents finished"]
+      }
+    ]
+  ],
+  "afd77005eae51bbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent stopped"],
+        "other": [["count"], " agents stopped"]
+      }
+    ]
+  ],
+  "770fae9e94749d4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " command failed"],
+        "other": [["count"], " commands failed"]
+      }
+    ]
+  ],
+  "b564562c17a93232": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " command finished"],
+        "other": [["count"], " commands finished"]
+      }
+    ]
+  ],
+  "9ba9a091eda8b14b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " command stopped"],
+        "other": [["count"], " commands stopped"]
+      }
+    ]
+  ],
+  "f69d86995c69de98": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " step, failed"],
+        "other": [["count"], " steps, some failed"]
+      }
+    ]
+  ],
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " step"],
+        "other": [["count"], " steps"]
+      }
+    ]
+  ],
+  "88ccbecdba23e145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " update"],
+        "other": [["count"], " updates"]
+      }
+    ]
+  ],
+  "56e97ab4080a17f8": "compaction failed",
+  "6609ca142611e705": "Compaction failed",
+  "8ff9a3ee1a56a84f": "context compacted",
+  "10d1dffd1c7dacb4": "Context compacted",
+  "15d953ca7b8f98ab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " earlier step"],
+        "other": [["count"], " earlier steps"]
+      }
+    ]
+  ],
+  "5f9cfc31ee6d9abe": [["count"], " failed"],
   "f5b167437a81996d": "searching",
   "f5b66c481aa3e4df": "Edit",
   "f5b77408477aa949": "Under Basic Information, generate an app-level token with the connections:write scope.",

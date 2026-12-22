@@ -8,6 +8,7 @@ import {
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
+import { withFoldedStatusRows } from "./matterStatusRows.matter";
 import type { ThreadFindPositionReader } from "./threadFind";
 import { attachThreadFindTimeline } from "./threadFindStore";
 import { readThreadFindPosition } from "./threadFindPosition";
@@ -46,6 +47,7 @@ export function useThreadFindPositionReader({
   useLayoutEffect(() => {
     if (!timelineViewportElement) return;
     const read: ThreadFindPositionReader = (query) => {
+      const allRows = withFoldedStatusRows(rows);
       const foldRunIds =
         findFoldRunIds ??
         timelineTurnFoldRunIdsByEntryId(
@@ -64,12 +66,12 @@ export function useThreadFindPositionReader({
         timelineViewportElement,
         query,
         (rowId) => {
-          const rowIndex = rows.findIndex((row) => row.id === rowId);
+          const rowIndex = allRows.findIndex((row) => row.id === rowId);
           // Folds keep some plans and replies visible below them, so the earliest entry wins.
           const earlier = (a: TimelineEntry | undefined, b: TimelineEntry) =>
             a && timelineEntries.indexOf(a) < timelineEntries.indexOf(b) ? a : b;
           let folded: TimelineEntry | undefined;
-          for (const row of rows.slice(Math.max(0, rowIndex))) {
+          for (const row of allRows.slice(Math.max(0, rowIndex))) {
             if (row.kind !== "turn-fold" && row.kind !== "attempt-fold") {
               const entry = entryById.get(row.id);
               if (entry && (entry.kind === "message" || entry.kind === "proposed-plan"))

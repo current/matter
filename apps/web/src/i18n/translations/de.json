@@ -3279,6 +3279,10 @@
     ]
   ],
   "1d9025a3281ba443": "Off",
+  "0513d01f56431c80": "Eine Zeile",
+  "7133e2f939bdd027": "Abgeschlossene Schritte zwischen zwei Antworten teilen sich eine Zeile. Klicke darauf, um jeden Schritt zu sehen.",
+  "face7986df80782f": "Ruhige Zeilen",
+  "2b50b520e987302e": "Jeder Schritt behält seine eigene Zeile. Details erscheinen beim Darüberfahren oder Fokussieren.",
   "1d90e83ff6260ec8": "Änderungen automatisch annehmen",
   "1d9431e5869fe2a9": "Überfällig",
   "1d97fd51ea7cfe62": "Dateien lesen",
@@ -21204,6 +21208,8 @@
   "b194c0c461e28712": ["Feedback an OpenAI gesendet.\n\nThread-ID: `", ["feedbackId"], "`"],
   "b19edc3c67394520": ["Sag ", ["name"], ", was stattdessen zu tun ist"],
   "b1a2de7c00fdf427": "Statusleiste",
+  "5923437c6ed8abbd": "Statuszeilen auf Standard zurücksetzen",
+  "be44968a391d7557": "Statuszeilen",
   "b1aa1415f4b1aef4": "Offene Fragen lesen",
   "b1aab7dd48680521": ["Mit „", ["label"], "“ zusammenführen"],
   "b1af34ecfb358375": [["description"], " ist kein gültiges JSON."],
@@ -29514,6 +29520,121 @@
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "f5abe37d221769d7": "Neue Gruppe…",
   "f5b10ff70104d5c9": "Raum öffnen",
+  "43893d92fdc218c6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ersetzter Versuch"],
+        "other": [["count"], " ersetzte Versuche"]
+      }
+    ]
+  ],
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Agent fehlgeschlagen"],
+        "other": [["count"], " Agenten fehlgeschlagen"]
+      }
+    ]
+  ],
+  "ef3b276fb4f8af3a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Agent fertig"],
+        "other": [["count"], " Agenten fertig"]
+      }
+    ]
+  ],
+  "afd77005eae51bbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Agent gestoppt"],
+        "other": [["count"], " Agenten gestoppt"]
+      }
+    ]
+  ],
+  "770fae9e94749d4c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Befehl fehlgeschlagen"],
+        "other": [["count"], " Befehle fehlgeschlagen"]
+      }
+    ]
+  ],
+  "b564562c17a93232": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Befehl fertig"],
+        "other": [["count"], " Befehle fertig"]
+      }
+    ]
+  ],
+  "9ba9a091eda8b14b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Befehl gestoppt"],
+        "other": [["count"], " Befehle gestoppt"]
+      }
+    ]
+  ],
+  "f69d86995c69de98": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Schritt, fehlgeschlagen"],
+        "other": [["count"], " Schritte, einige fehlgeschlagen"]
+      }
+    ]
+  ],
+  "4101f92b3ad7578c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Schritt"],
+        "other": [["count"], " Schritte"]
+      }
+    ]
+  ],
+  "88ccbecdba23e145": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Meldung"],
+        "other": [["count"], " Meldungen"]
+      }
+    ]
+  ],
+  "56e97ab4080a17f8": "Komprimierung fehlgeschlagen",
+  "6609ca142611e705": "Komprimierung fehlgeschlagen",
+  "8ff9a3ee1a56a84f": "Kontext komprimiert",
+  "10d1dffd1c7dacb4": "Kontext komprimiert",
+  "15d953ca7b8f98ab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " früherer Schritt"],
+        "other": [["count"], " frühere Schritte"]
+      }
+    ]
+  ],
+  "5f9cfc31ee6d9abe": [["count"], " fehlgeschlagen"],
   "f5b167437a81996d": "sucht",
   "f5b66c481aa3e4df": "Bearbeiten",
   "f5b77408477aa949": "Erzeuge unter Basic Information einen App-Token mit dem Scope connections:write.",

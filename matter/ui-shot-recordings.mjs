@@ -117,6 +117,168 @@ const chat = recording(
   ],
 );
 
+/** Rows the replay agent cannot send: steps and prompts with these words become them once stored. */
+const statusStep = (key) => tool("execute", `row:${key}`, "", { runMs: 20, afterMs: 20 });
+const statusOpening = [
+  tool("read", "Read src/chat/ScrollPill.tsx"),
+  tool("search", "Search for scrollToEnd", "3 results"),
+  say(
+    "The scroll pill has five defects left. One agent is fixing those, and another is making a single command for UI captures. I'll report back as they finish.",
+  ),
+];
+const statusRows = recording(
+  statusOpening,
+  [
+    tool("execute", "git fetch origin", "", { runMs: 40 }),
+    tool("execute", "vp test run src/chat", "Tests  61 passed (61)", { runMs: 80 }),
+    statusStep("compaction"),
+    statusStep("capture"),
+    say(
+      "Both agents are done. The scroll pill now fades when mentions open, leaves in place, and gives focus back to the composer. Captures take one command, which starts the app on throwaway data and writes a light and a dark picture.",
+    ),
+  ],
+  [
+    tool("read", "Read test-results/web.txt", "Tests  412 passed (412)"),
+    say(
+      "The web tests that could not start on the Mac pass here too, so both changes can land together. Nothing is left open.",
+    ),
+  ],
+);
+const statusRowsMixed = recording(
+  statusOpening,
+  [
+    tool("execute", "vp test run src/chat", "Tests  61 passed (61)", { runMs: 80 }),
+    statusStep("agent-failed"),
+    statusStep("command-failed"),
+    statusStep("compaction"),
+    say(
+      "The capture agent stopped before it finished, and the web tests did not start on the Mac. I'm trying both again on Matter Cloud 1.",
+    ),
+  ],
+  [
+    statusStep("capture"),
+    statusStep("command"),
+    statusStep("waiting"),
+    say("One agent is done. The other one needs you before it can go on."),
+  ],
+);
+const LIVE_COMMAND = {
+  kind: "execute",
+  title: "vp test run scripts/dev-replay-agent.test.ts && vp run knip",
+  rawInput: {
+    command: "vp test run scripts/dev-replay-agent.test.ts && vp run knip",
+    description: "Run the replay agent tests and unused-code check together",
+  },
+};
+const statusRowsRunning = recording(statusOpening, [
+  tool("read", "Read src/chat/MessagesTimeline.tsx"),
+  tool("search", "Search for data-scroll-anchor", "8 results"),
+  tool("execute", "vp run check src/chat", "Found 0 warnings and 0 errors."),
+  think(
+    "Everything checks out: the types pass across the full range on Mac for the first two commits, and the added files pass too. What is left is the replay agent tests and the unused-code check.",
+  ),
+  // Replay cuts long pauses short, so a step that stays running keeps reporting that it does.
+  frame({
+    sessionUpdate: "tool_call",
+    toolCallId: "live-command",
+    status: "in_progress",
+    ...LIVE_COMMAND,
+  }),
+  ...Array.from({ length: LIVE_MS / STEP_MS }, () =>
+    frame(
+      { sessionUpdate: "tool_call_update", toolCallId: "live-command", status: "in_progress" },
+      undefined,
+      STEP_MS,
+    ),
+  ),
+]);
+const PILL_AGENT = {
+  childThreadId: "thread:subagent:pill",
+  title: "Scroll pill leftovers",
+  result:
+    "All five pill defects are fixed, none skipped, and pushed to matter/pill-leftovers. The types and the 61 chat tests pass.",
+};
+const CAPTURE_AGENT = {
+  childThreadId: "thread:subagent:capture",
+  title: "One command for UI captures on Matter Cloud 1",
+  result:
+    "node matter/ui-shot.mjs works for all seven scenes and takes about a minute the first time.",
+};
+const notice = (source, summary) => ({
+  type: "notification",
+  source,
+  outcome: "completed",
+  summary,
+});
+const LONG_AGENT = {
+  childThreadId: "thread:subagent:long",
+  title: "Check every scene on the Mac, on both cloud hosts and in a fresh checkout",
+};
+/** Has its own thread, which waits for an approval. */
+export const ASKING_AGENT = {
+  childThreadId: "thread:subagent:asking",
+  title: "Release the captures to the shared drive",
+};
+export const STATUS_ROW_AGENTS = [
+  PILL_AGENT,
+  CAPTURE_AGENT,
+  { ...LONG_AGENT, status: "failed", result: null },
+  { ...ASKING_AGENT, status: "waiting", result: null },
+];
+const agentNotice = ({ childThreadId, title }) =>
+  notice({ kind: "background_task", work: "subagent", childThreadId }, `${title} finished`);
+export const STATUS_ROW_ITEMS = {
+  "row:pill": agentNotice(PILL_AGENT),
+  "row:capture": agentNotice(CAPTURE_AGENT),
+  "row:compaction": {
+    type: "compaction",
+    driver: "claudeAgent",
+    beforeTokenCount: 310_000,
+    afterTokenCount: 26_800,
+  },
+  "row:command": notice(
+    { kind: "background_command" },
+    'Command "Run the web tests that did not start on the Mac" finished',
+  ),
+};
+Object.assign(STATUS_ROW_ITEMS, {
+  "row:agent-failed": { ...agentNotice(LONG_AGENT), outcome: "failed" },
+  "row:command-failed": {
+    ...STATUS_ROW_ITEMS["row:command"],
+    outcome: "failed",
+    summary: 'Command "Run the web tests that did not start on the Mac" failed with exit code 1',
+  },
+  "row:waiting": {
+    type: "subagent",
+    status: "waiting",
+    subagentId: `node:status-rows-mixed:${ASKING_AGENT.childThreadId}`,
+    origin: "provider_native",
+    driver: "claudeAgent",
+    providerInstanceId: "claudeAgent",
+    childThreadId: ASKING_AGENT.childThreadId,
+    prompt: ASKING_AGENT.title,
+    title: ASKING_AGENT.title,
+    result: null,
+  },
+});
+/** When each turn began, in seconds before now, and how long it ran. */
+export const STATUS_ROW_TURNS = {
+  "status-rows": [
+    [2_400, 94],
+    [1_500, 159],
+    [600, 14],
+  ],
+  "status-rows-mixed": [
+    [2_400, 94],
+    [1_500, 159],
+    [600, 74],
+  ],
+  "status-rows-running": [
+    [2_400, 94],
+    [868, null],
+  ],
+};
+
 const rex = recording(
   [
     tool("read", "Read CHANGELOG.md", "## 2.4.0"),
@@ -185,5 +347,16 @@ const subagents = recording([
 ]);
 
 /** Model name to recording, by the protocol its agent speaks. */
-export const RECORDINGS = { v1: { chat, rex, milo, juno }, v2: { subagents } };
+export const RECORDINGS = {
+  v1: {
+    chat,
+    "status-rows": statusRows,
+    "status-rows-mixed": statusRowsMixed,
+    "status-rows-running": statusRowsRunning,
+    rex,
+    milo,
+    juno,
+  },
+  v2: { subagents },
+};
 export const LIVE_RUN_MS = LIVE_MS;
