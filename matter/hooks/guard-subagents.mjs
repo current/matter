@@ -2,7 +2,7 @@
 // PreToolUse guard for Matter's subagent & delegation rules (matter/CONTEXT.md).
 // Deterministic, 0 context tokens: blocks disallowed Codex delegation and Sonnet/Haiku coding subagents.
 
-import * as NodeFS from "node:fs";
+import { runGuard } from "./run-guard.mjs";
 
 // Chris allowed codex-max (his $200 plan) on 2026-12-06; Claude still writes UI and architecture.
 const DISALLOWED_PROVIDERS = new Set(["codex", "codex-alt", "claude-alt-2"]);
@@ -55,31 +55,4 @@ export function evaluateGuard(payload) {
   return { allow: true };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  let raw = "";
-  try {
-    raw = NodeFS.readFileSync(0, "utf8");
-  } catch {
-    process.exit(0);
-  }
-  if (!raw.trim()) process.exit(0);
-  let payload;
-  try {
-    payload = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-  const decision = evaluateGuard(payload);
-  if (!decision.allow) {
-    process.stdout.write(
-      JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: "PreToolUse",
-          permissionDecision: "deny",
-          permissionDecisionReason: decision.reason,
-        },
-      }),
-    );
-  }
-  process.exit(0);
-}
+runGuard(import.meta.filename, evaluateGuard);
