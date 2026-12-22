@@ -172,6 +172,8 @@ For web-only changes Chris can skip installs: with the installed Matter open, `n
 
 ## Testing UI changes
 
+For proof captures of a web change, run `node matter/ui-shot.mjs --scene <chat|chat-scrolled|subagents|bot|bot-running|bot-room|settings>` instead of starting a dev server, pairing a browser and seeding chats by hand. It starts this checkout's web app on throwaway data with replayed chats and bots (no model calls), writes a light and a dark PNG to `.t3/ui-shot/`, prints their paths and cleans up. `--selector` crops, `--width` sets the window, `--path /tasks` opens any other page, and `--frames 600 --do step.mjs` films a motion into one contact sheet. For more than one capture keep it up with `--serve` (stop it with `--stop`): later captures take seconds and show your edits. Look at the PNGs before you report them. A bug in a scene's data is fixed in `matter/ui-shot-recordings.mjs`, for everyone.
+
 When Live UI can't show the change, test in the separate **Matter (Dev)** desktop window, not the browser or the in-app preview panel:
 
 - Start it from your own shell in the checkout you changed: `vp run dev:desktop` (if `vp` is not on PATH: `mise exec node@26.13.1 -- node_modules/.bin/vp run dev:desktop`). It runs beside the live app with its own data (`~/.t3/dev` in the main checkout, `<worktree>/.t3/userdata` in a linked worktree) and hot-reloads web changes.

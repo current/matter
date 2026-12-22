@@ -8,7 +8,9 @@
  */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
+import * as NodeURL from "node:url";
 
 interface LogicalFrame {
   readonly kind: "notification" | "request" | "response";
@@ -95,6 +97,10 @@ export const V2_SCENARIOS = [
 
 const PROTOCOL_V2 = process.argv.includes("--acp-v2");
 
+// `--recordings <dir>` offers that folder's `<model>.ndjson` files instead, at their own pace.
+const recordingsFlag = process.argv.indexOf("--recordings");
+const RECORDINGS = recordingsFlag === -1 ? undefined : process.argv[recordingsFlag + 1];
+
 // Session setup and vendor state stay out: they would replace the replay agent's own models.
 const REPLAYED_UPDATES = new Set([
   "agent_message_chunk",
@@ -116,7 +122,7 @@ const FRAME_DELAY_MS = 250;
 // Tests shorten every wait with T3_DEV_REPLAY_MAX_DELAY_MS.
 const delayCapSetting = Number(process.env.T3_DEV_REPLAY_MAX_DELAY_MS);
 const DELAY_CAP_MS = delayCapSetting >= 0 ? delayCapSetting : Infinity;
-const MAX_RECORDED_DELAY_MS = Math.min(2_000, DELAY_CAP_MS);
+const MAX_RECORDED_DELAY_MS = Math.min(RECORDINGS === undefined ? 2_000 : 60_000, DELAY_CAP_MS);
 const MAX_BACKGROUND_DELAY_MS = Math.min(60_000, DELAY_CAP_MS);
 const WORDS_PER_CHUNK = 3;
 
@@ -229,7 +235,18 @@ function runAgent(): void {
     readonly id: string;
     readonly name: string;
     readonly file: string;
-  }> = PROTOCOL_V2 ? V2_SCENARIOS : SCENARIOS;
+  }> =
+    RECORDINGS !== undefined
+      ? NodeFS.readdirSync(RECORDINGS)
+          .filter((file) => file.endsWith(".ndjson"))
+          .map((file) => ({
+            id: file.slice(0, -".ndjson".length),
+            name: file.slice(0, -".ndjson".length),
+            file: NodeURL.pathToFileURL(NodePath.join(RECORDINGS, file)).href,
+          }))
+      : PROTOCOL_V2
+        ? V2_SCENARIOS
+        : SCENARIOS;
   const defaultScenario = scenarios[0]!;
   const turnsByScenario = new Map<string, ReadonlyArray<ReplayTurn>>();
   const loadTurns = (scenarioId: string) => {
