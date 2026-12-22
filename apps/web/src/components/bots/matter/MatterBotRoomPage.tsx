@@ -1246,7 +1246,7 @@ function RoomTranscript({
       search ||
       pinsOpen ||
       !read?.unreadCount ||
-      pill !== null ||
+      pill.label !== null ||
       detail.messages.at(-1)?.seq !== lastSeq
     )
       return;
@@ -1374,7 +1374,7 @@ function RoomTranscript({
   return (
     <div
       className="mbr-transcript"
-      data-away={pill === null || search ? undefined : ""}
+      data-away={pill.label === null || search ? undefined : ""}
       onKeyDown={(event) => {
         if (
           search &&
