@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   ReduceMotion,
@@ -118,9 +118,11 @@ export function ChatSwipeToReply(props: {
   const badgeStyle = useAnimatedStyle(() => {
     const progress = swipeReplyProgress(dragX.get());
     const scale = reduced ? 1 : (0.85 + 0.15 * progress) * badgePop.get();
+    const offset = swipeReplyOffset(dragX.get());
     return {
       opacity: progress,
-      transform: [{ translateX: Math.min(8, swipeReplyOffset(dragX.get()) * 0.2) }, { scale }],
+      // The badge rides in the message's own view, so it takes the message's travel back off.
+      transform: [{ translateX: Math.min(8, offset * 0.2) - offset }, { scale }],
     };
   });
 
@@ -128,27 +130,25 @@ export function ChatSwipeToReply(props: {
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.container, props.style]}>
+      <Animated.View
+        style={[
+          styles.container,
+          props.align === "trailing" ? styles.alignTrailing : null,
+          props.style,
+          contentStyle,
+        ]}
+      >
         <Animated.View pointerEvents="none" style={[styles.badge, badgeStyle]}>
           <MSymbol name="arrowshape.turn.up.left.fill" size={14} weight="semibold" color="label" />
         </Animated.View>
-        <Animated.View
-          style={[
-            styles.content,
-            props.align === "trailing" ? styles.alignTrailing : null,
-            contentStyle,
-          ]}
-        >
-          {props.children}
-        </Animated.View>
-      </View>
+        {props.children}
+      </Animated.View>
     </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
   container: { position: "relative", justifyContent: "center", width: "100%" },
-  content: { width: "100%" },
   alignTrailing: { alignItems: "flex-end" },
   badge: {
     position: "absolute",

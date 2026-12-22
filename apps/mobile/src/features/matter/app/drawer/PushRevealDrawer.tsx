@@ -419,10 +419,16 @@ export function PushRevealDrawer(props: {
       pendingToken.set(0);
       if (reduced.get()) {
         stageToken.set(0);
-        heading.set(to);
-        settledAt.set(to);
-        cancelAnimation(edge);
-        edge.set(to);
+        if (rewraps.get() && settledAt.get() === edge.get()) {
+          // The commit that rewraps the chat puts the edge there with it (`placeAt`).
+          pending.set(to);
+          pendingToken.set(token);
+        } else {
+          heading.set(to);
+          settledAt.set(to);
+          cancelAnimation(edge);
+          edge.set(to);
+        }
         runOnJS(requestFold)(nextOpen, "tap", token);
         return;
       }

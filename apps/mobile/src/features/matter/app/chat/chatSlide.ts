@@ -9,13 +9,18 @@ export interface ChatSlide {
   readonly pane: number;
   /** The width showing, frame by frame; `pane` at rest. */
   readonly visible: SharedValue<number>;
+  /** What the pane keeps clear on both sides of its column. */
+  readonly gutter: number;
 }
 
-/** Keeps a row on the live pane: `share` 1 for its trailing edge, a half for its centre. */
-export function useChatSlideRide(slide: ChatSlide | null, share: number) {
-  const pane = slide?.pane ?? 0;
+/**
+ * The live column's width, for what stands on its trailing edge or its centre. It reads nothing the
+ * slide's own render changes, so the commit that rewraps the rows leaves it where it was.
+ */
+export function useChatSlideColumn(slide: ChatSlide | null, width: number | "auto") {
+  const gutter = slide?.gutter ?? 0;
   const visible = slide?.visible;
   return useAnimatedStyle(() => ({
-    transform: [{ translateX: visible === undefined ? 0 : (visible.get() - pane) * share }],
+    width: visible === undefined ? width : Math.max(0, visible.get() - gutter),
   }));
 }

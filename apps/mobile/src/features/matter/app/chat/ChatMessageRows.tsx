@@ -37,7 +37,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedRef } from "react-native-reanimated";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { splitMarkdownDetails } from "../../../../lib/markdownDetails";
@@ -77,7 +77,15 @@ import { BubbleFit, fittedBubbleWidth, forgetBubbleFit, ProseFit } from "./bot/B
 import { bubbleMeasureRuns, canFitBubble, glueLinkSeparators } from "./bot/botChatRows";
 import { BotMessageFrame } from "./bot/BotMessageFrame";
 import { DUO_STAGE, stageBubbleWidth, useStageAccent } from "./bot/duoStage";
-import { StageBubble, useStageBubble } from "./bot/StageBubble";
+import {
+  StageBlock,
+  StageBubble,
+  StageSentBubble,
+  StageSlideRow,
+  SENT_SLACK,
+  useStageBubble,
+} from "./bot/StageBubble";
+import { slideBlocks } from "./bot/slideBlocks";
 import { MATTER_BOT_CARD_RECEIPT, MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
 import { useWorkLane } from "./cards/workLane";
@@ -113,7 +121,7 @@ import {
   sentSpacing,
   STAGE_BUBBLE_GAP,
 } from "./chatTranscriptRows";
-import { useChatSlideRide } from "./chatSlide";
+import { useChatSlideColumn } from "./chatSlide";
 import type {
   ChatAssistantItem,
   ChatPendingMessage,
@@ -151,7 +159,7 @@ const NO_TEXT_ATOM = Atom.make<string | null>(null);
 /** One transcript row. Only a streaming reply re-renders per token; every other row is stable. */
 export function ChatRowView(props: { readonly row: ChatRow }) {
   const { row } = props;
-  const { margin, columnWidth, environmentId, threadId, stage } = useChatTranscript();
+  const { margin, columnWidth, environmentId, threadId, slide, stage } = useChatTranscript();
   const bot = useBotChat();
   const { fontScale } = useWindowDimensions();
   const maximum = useBotBubbleMax(fontScale);
@@ -166,6 +174,15 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
   // A bot's steps nest under its activity line, their glyph on the line's words.
   const lane = useWorkLane();
   const stepIndent = bot === null ? null : { paddingLeft: workLeft + lane.lane + lane.gap };
+  const slidRef = useAnimatedRef<View>();
+  const slid = (content: ReactNode) =>
+    stage && slide ? (
+      <StageSlideRow slide={slide} content={slidRef}>
+        {content}
+      </StageSlideRow>
+    ) : (
+      content
+    );
   // A bot chat keeps Messages' rhythm: a run from one sender sits close, a new sender stands apart.
   switch (row.kind) {
     case "user":
@@ -313,13 +330,15 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
           ]}
         >
           {divider}
-          <View style={[column, botIndent]}>
-            {row.artifact !== undefined ? (
-              <ArtifactVersion owner={{ environmentId, threadId }} revision={row.artifact} />
-            ) : (
-              <ChatCard entry={row.entry} />
-            )}
-          </View>
+          {slid(
+            <View ref={slidRef} collapsable={false} style={[column, botIndent]}>
+              {row.artifact !== undefined ? (
+                <ArtifactVersion owner={{ environmentId, threadId }} revision={row.artifact} />
+              ) : (
+                <ChatCard entry={row.entry} />
+              )}
+            </View>,
+          )}
         </View>
       );
     case "work-group":
@@ -349,9 +368,10 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
 
 /** What the reader sent, on the pane's trailing edge. */
 function SentColumn(props: { readonly width: number; readonly children: ReactNode }) {
-  const ride = useChatSlideRide(useChatTranscript().slide, 1);
+  const { slide } = useChatTranscript();
+  const live = useChatSlideColumn(slide, props.width);
   return (
-    <Animated.View style={[{ width: props.width, alignSelf: "center" }, ride]}>
+    <Animated.View style={[{ alignSelf: slide === null ? "center" : "flex-start" }, live]}>
       {props.children}
     </Animated.View>
   );
@@ -368,7 +388,7 @@ function recentDay(at: Date): "today" | "yesterday" | null {
 function ChatTimeDivider(props: { readonly atMs: number }) {
   const gt = useGT();
   const { slide, stage } = useChatTranscript();
-  const ride = useChatSlideRide(slide, 0.5);
+  const live = useChatSlideColumn(slide, "auto");
   const at = new Date(props.atMs);
   if (stage === null) {
     return (
@@ -385,7 +405,7 @@ function ChatTimeDivider(props: { readonly atMs: number }) {
   const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const day = recentDay(at);
   return (
-    <Animated.View style={ride}>
+    <Animated.View style={[slide === null ? null : styles.slidingDivider, live]}>
       <MText
         variant="footnote"
         align="center"
@@ -541,6 +561,25 @@ function ChatUserRow(props: {
         ? gt({ context: "a sent chat message waiting for the running turn to end" })`Queued`
         : gt`Sending…`;
   const pendingAttachments = props.pending?.attachmentCount ?? 0;
+  const bubbleRef = useAnimatedRef<View>();
+  const stageCorners = {
+    borderRadius: DUO_STAGE.bubbleRadius,
+    borderTopRightRadius: props.joinsPrevious ? DUO_STAGE.joinedRadius : DUO_STAGE.bubbleRadius,
+    borderBottomRightRadius: props.joinsNext ? DUO_STAGE.joinedRadius : DUO_STAGE.bubbleRadius,
+  };
+  const framed = (bubble: ReactNode) =>
+    transcript.stage && transcript.slide && fill !== null ? (
+      <StageSentBubble
+        slide={transcript.slide}
+        content={bubbleRef}
+        fill={fill}
+        corners={stageCorners}
+      >
+        {bubble}
+      </StageSentBubble>
+    ) : (
+      bubble
+    );
 
   return (
     <View style={styles.userRow}>
@@ -595,105 +634,104 @@ function ChatUserRow(props: {
           align="trailing"
           onReply={() => startUserReply?.()}
         >
-          <ChatMessageMenu
-            items={menu}
-            preview={
-              tall
-                ? {
-                    runs: [{ kind: "text", text: bubbleText.slice(0, PREVIEW_SOURCE_CHARS) }],
-                    width: Math.min(shownWidth, bubbleWidth),
-                    fontSize: transcript.markdownStyle.fontSize,
-                    fontFamily: transcript.markdownStyle.fontFamily,
-                    bubble:
-                      fill !== null
-                        ? { light: fill, dark: fill, ink: bubbleInk ?? MatterColors.white }
-                        : BUBBLE_HEX,
-                  }
-                : null
-            }
-            style={{ maxWidth: bubbleWidth }}
-          >
-            <View
-              onLayout={(event) => setShownWidth(Math.ceil(event.nativeEvent.layout.width))}
-              {...chatMessageAccessibility(
-                receipt === null
-                  ? gt`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText }}`
-                  : gt({
-                      context: "a steer message read by VoiceOver, then its delivery receipt",
-                    })`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText.replace(/[.!?…]+$/u, "") }}. ${{ receipt: receipt.spoken }}`,
-                long
-                  ? [
-                      ...menu,
-                      {
-                        id: "fold",
-                        title: folded ? gt`Show more` : gt`Show less`,
-                        onPress: () => setExpanded((open) => !open),
-                      },
-                    ]
-                  : menu,
-              )}
-              style={[
-                styles.bubble,
-                { maxWidth: bubbleWidth },
-                botChat ? styles.botUserBubble : null,
-                transcript.stage
+          {framed(
+            <ChatMessageMenu
+              items={menu}
+              preview={
+                tall
                   ? {
-                      borderRadius: DUO_STAGE.bubbleRadius,
-                      borderTopRightRadius: props.joinsPrevious
-                        ? DUO_STAGE.joinedRadius
-                        : DUO_STAGE.bubbleRadius,
-                      borderBottomRightRadius: props.joinsNext
-                        ? DUO_STAGE.joinedRadius
-                        : DUO_STAGE.bubbleRadius,
+                      runs: [{ kind: "text", text: bubbleText.slice(0, PREVIEW_SOURCE_CHARS) }],
+                      width: Math.min(shownWidth, bubbleWidth),
+                      fontSize: transcript.markdownStyle.fontSize,
+                      fontFamily: transcript.markdownStyle.fontFamily,
+                      bubble:
+                        fill !== null
+                          ? { light: fill, dark: fill, ink: bubbleInk ?? MatterColors.white }
+                          : BUBBLE_HEX,
                     }
-                  : bot?.direct
-                    ? {
-                        borderRadius: 19,
-                        borderTopRightRadius: props.joinsPrevious ? 6 : 19,
-                        borderBottomRightRadius: props.joinsNext ? 6 : 19,
-                      }
-                    : null,
-                fill !== null ? { backgroundColor: fill } : null,
-              ]}
+                  : null
+              }
+              style={{ maxWidth: bubbleWidth }}
             >
-              <Text
-                // Fabric re-measures scaled text only when a prop changes, and reports no new lines when
-                // only its bubble's width does, so a live text size or window change remounts it.
-                key={`${fontScale}:${bubbleWidth}`}
+              <View
+                ref={bubbleRef}
+                onLayout={(event) => setShownWidth(Math.ceil(event.nativeEvent.layout.width))}
+                {...chatMessageAccessibility(
+                  receipt === null
+                    ? gt`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText }}`
+                    : gt({
+                        context: "a steer message read by VoiceOver, then its delivery receipt",
+                      })`${{ sender: sender ?? gt({ context: "who sent a chat message, read by VoiceOver" })`You` }}: ${{ message: bubbleText.replace(/[.!?…]+$/u, "") }}. ${{ receipt: receipt.spoken }}`,
+                  long
+                    ? [
+                        ...menu,
+                        {
+                          id: "fold",
+                          title: folded ? gt`Show more` : gt`Show less`,
+                          onPress: () => setExpanded((open) => !open),
+                        },
+                      ]
+                    : menu,
+                )}
                 style={[
-                  styles.bubbleText,
-                  {
-                    fontSize: transcript.markdownStyle.fontSize,
-                    lineHeight: transcript.markdownStyle.lineHeight,
-                    fontFamily: transcript.markdownStyle.fontFamily,
-                  },
-                  bubbleInk !== null ? { color: bubbleInk } : null,
+                  styles.bubble,
+                  { maxWidth: bubbleWidth },
+                  botChat ? styles.botUserBubble : null,
+                  transcript.stage
+                    ? stageCorners
+                    : bot?.direct
+                      ? {
+                          borderRadius: 19,
+                          borderTopRightRadius: props.joinsPrevious ? 6 : 19,
+                          borderBottomRightRadius: props.joinsNext ? 6 : 19,
+                        }
+                      : null,
+                  fill !== null ? { backgroundColor: fill } : null,
                 ]}
-                {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
               >
-                {bubbleText}
-              </Text>
-              {long ? (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
-                  onPress={() => {
-                    selectionHaptic();
-                    setExpanded((open) => !open);
-                  }}
-                  style={styles.foldButton}
+                <Text
+                  // Fabric re-measures scaled text only when a prop changes, and reports no new lines when
+                  // only its bubble's width does, so a live text size or window change remounts it.
+                  key={`${fontScale}:${bubbleWidth}`}
+                  style={[
+                    styles.bubbleText,
+                    {
+                      fontSize: transcript.markdownStyle.fontSize,
+                      lineHeight: transcript.markdownStyle.lineHeight,
+                      fontFamily: transcript.markdownStyle.fontFamily,
+                    },
+                    bubbleInk !== null ? { color: bubbleInk } : null,
+                    transcript.stage ? styles.stageSentText : null,
+                  ]}
+                  {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
                 >
-                  <MText
-                    variant="subheadline"
-                    weight="600"
-                    {...(bubbleInk !== null ? { style: { color: bubbleInk } } : { color: "blue" })}
+                  {bubbleText}
+                </Text>
+                {transcript.stage ? <View style={styles.stageSlack} /> : null}
+                {long ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+                    onPress={() => {
+                      selectionHaptic();
+                      setExpanded((open) => !open);
+                    }}
+                    style={styles.foldButton}
                   >
-                    {folded ? gt`Show more` : gt`Show less`}
-                  </MText>
-                </Pressable>
-              ) : null}
-            </View>
-          </ChatMessageMenu>
+                    <MText
+                      variant="subheadline"
+                      weight="600"
+                      {...(bubbleInk !== null
+                        ? { style: { color: bubbleInk } }
+                        : { color: "blue" })}
+                    >
+                      {folded ? gt`Show more` : gt`Show less`}
+                    </MText>
+                  </Pressable>
+                ) : null}
+              </View>
+            </ChatMessageMenu>,
+          )}
         </ChatSwipeToReply>
       ) : null}
       {reactions.chips}
@@ -1024,11 +1062,13 @@ function ChatAssistantRow(props: {
     fontScale > ACCESSIBILITY_FONT_SCALE && measureRuns?.some((run) => run.code)
       ? null
       : measureRuns;
+  // A streaming reply fades its words in as one view; it falls into blocks once it is whole.
+  const slideAs = item.streaming ? "whole" : "blocks";
   const markdownBody = (
     <ChatAssistantMarkdown
       markdown={text}
       tableBleed={bubble === undefined ? transcript.tableBleed : 0}
-      {...(bubble === undefined ? {} : { bubbleTextWidth: textWidth })}
+      {...(bubble === undefined ? {} : { bubbleTextWidth: textWidth, slideAs })}
       {...(toggleSteps === null || botChat ? {} : { onTextPress: toggleSteps })}
     />
   );
@@ -1040,10 +1080,12 @@ function ChatAssistantRow(props: {
     parsed.length > 0 || !hasText
       ? parsed
       : [{ kind: "quote", text: source.includes("![") ? gt`Image` : source.trim() }];
+  const bubbleRef = useAnimatedRef<View>();
   const framed = (menuView: ReactNode) =>
     stage && transcript.slide && bubble ? (
       <StageBubble
         slide={transcript.slide}
+        content={bubbleRef}
         natural={stageBubble.natural}
         whole={fontScale > ACCESSIBILITY_FONT_SCALE}
         fill={botFill}
@@ -1102,6 +1144,7 @@ function ChatAssistantRow(props: {
               style={bubble === undefined ? { width: outerWidth } : { maxWidth: outerWidth }}
             >
               <View
+                ref={bubbleRef}
                 {...(bubble === undefined
                   ? {}
                   : {
@@ -1293,6 +1336,8 @@ export function ChatAssistantMarkdown(props: {
    * a line, and inline code reads in the text's own ink.
    */
   readonly bubbleTextWidth?: number;
+  /** What moves its height with the flat Duo's sidebar: each block, in its own view, or all of it. */
+  readonly slideAs?: "blocks" | "whole";
 }) {
   const transcript = useChatTranscript();
   const bubbleTextWidth = props.bubbleTextWidth;
@@ -1329,7 +1374,23 @@ export function ChatAssistantMarkdown(props: {
     linkCustomization: (href: string) =>
       withChipIcon(transcript.links.linkCustomization?.(href), chipIcons.get(href)),
   };
-  return splitMarkdownDetails(markdown, m).map((block) =>
+  const { slide } = transcript;
+  const blocks = props.slideAs === "blocks" && slide ? slideBlocks(markdown) : null;
+  if (blocks && slide) {
+    return blocks.map((block, index) => (
+      // A finished reply's blocks neither move nor go.
+      // oxlint-disable-next-line react/no-array-index-key
+      <StageBlock key={index} slide={slide} gap={block.gap}>
+        <SelectableMarkdownText
+          markdown={renderCodexInlineDirectivesAsMarkdown(block.markdown)}
+          textStyle={textStyle}
+          models={models}
+          {...links}
+        />
+      </StageBlock>
+    ));
+  }
+  const whole = splitMarkdownDetails(markdown, m).map((block) =>
     block.kind === "details" ? (
       <ChatDetailsFold
         key={`details:${block.sourceOffset}`}
@@ -1353,6 +1414,13 @@ export function ChatAssistantMarkdown(props: {
         {...(onTextPress === undefined ? {} : { onTextPress: () => onTextPress() })}
       />
     ) : null,
+  );
+  return props.slideAs && slide ? (
+    <StageBlock slide={slide} gap={0}>
+      {whole}
+    </StageBlock>
+  ) : (
+    whole
   );
 }
 
@@ -1574,6 +1642,11 @@ const styles = StyleSheet.create({
   // A step's row is taller than its line: the last gives the difference back, so the next bubble
   // sits as close below the steps as the line sits below the bubble before them.
   botStepLast: { marginBottom: -3 },
+  // Text measures no taller than the room it is given, and the flat Duo's slide holds a bubble at
+  // its old height while the text rewraps. The slack gives the text room and takes it back.
+  stageSentText: { marginBottom: -SENT_SLACK },
+  stageSlack: { height: SENT_SLACK, flexShrink: 0 },
+  slidingDivider: { alignSelf: "flex-start" },
   userRow: { alignItems: "flex-end", gap: 6 },
   bubble: {
     backgroundColor: BUBBLE_COLOR,

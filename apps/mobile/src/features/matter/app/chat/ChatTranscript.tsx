@@ -121,6 +121,7 @@ import {
   beginChatRelayout,
   isRelaying,
   keepRelaying,
+  listChatSlide,
   listChatEnd,
   makeShellMotion,
   takeChatRelayout,
@@ -552,6 +553,13 @@ export function ChatTranscript({
       requestAnimationFrame(() => runOnJS(setLaidWidth)(next));
     })(columnWidth);
   }, [columnWidth, laidWidth, end]);
+  const slidePane = paned && pageSlide ? laidWidth + margin + trailing : null;
+  const slideVisible = pageSlide?.visible;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets the settle timer see a slide a finger holds open
+  useEffect(() => {
+    if (slidePane === null || !slideVisible) return;
+    return listChatSlide(end, () => Math.abs(slideVisible.get() - slidePane) >= 0.5);
+  }, [end, slidePane, slideVisible]);
   // The chat opens on the newest rows that fill its first page, set in the render that first has
   // rows (any earlier row would mount only to leave). Once that page has drawn, the window grows a
   // few rows at a time to WINDOW_ROWS; earlier ones join as the reader asks for them.
@@ -767,8 +775,12 @@ export function ChatTranscript({
     margin,
     columnWidth: laidWidth,
     slide:
-      paned && pageSlide
-        ? { pane: laidWidth + margin + trailing, visible: pageSlide.visible }
+      slidePane !== null && slideVisible
+        ? {
+            pane: slidePane,
+            visible: slideVisible,
+            gutter: margin + trailing,
+          }
         : null,
     stage,
     // Aside keeps its scrollable tables inside the same inset as the transcript cards.
@@ -1056,6 +1068,14 @@ export function ChatTranscript({
   const reserveRef = useAnimatedRef<View>();
   const contentTop = useSharedValue(above + topClearance);
 
+  const momentum = useSharedValue(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the list to the blocks' worklets on the UI thread
+  useEffect(() => {
+    runOnUI(() => {
+      "worklet";
+      end.scroll.set({ list: scrollRef, over: above });
+    })();
+  }, [end, scrollRef, above]);
   const pinEnd = useFrameCallback(() => {
     if (!end.pinned.get() || end.dragging.get() || sendPin.phase.get() !== PIN_NONE) return;
     const list = measure(scrollRef);
@@ -1078,7 +1098,6 @@ export function ChatTranscript({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the pin's frame callback only while rows rewrap, once Reanimated has registered it
   useEffect(() => pinEnd.setActive(pinning), [pinEnd, pinning]);
   const far = useSharedValue(false);
-  const momentum = useSharedValue(false);
   const { onFarFromEndChange } = props;
   const reportFar = (isFar: boolean) => {
     "worklet";

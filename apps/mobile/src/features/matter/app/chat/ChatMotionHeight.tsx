@@ -24,6 +24,7 @@ import Animated, {
   ReduceMotion,
   runOnJS,
   runOnUI,
+  scrollTo,
   defineAnimation,
   useAnimatedReaction,
   useAnimatedRef,
@@ -32,6 +33,7 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
+  type AnimatedRef,
   type AnimationObject,
   type EntryExitAnimationFunction,
   type SharedValue,
@@ -105,6 +107,52 @@ function roomFollower(end: ChatEndState, share: number, to: number): SteadyFollo
   };
 }
 
+/** A block whose place on the screen is held while rows above it change height. */
+export interface ReadingAnchor {
+  readonly view: AnimatedRef<View>;
+  readonly top: number;
+}
+
+/** Scrolls a chat's list; its transcript sets it, since a block doesn't hold the list. */
+export interface ListScroll {
+  readonly list: AnimatedRef<Animated.ScrollView>;
+  /** How far the list reaches over the page: its anchor is the first row with any part in there. */
+  readonly over: number;
+}
+
+/**
+ * For a reader scrolled up, the list's anchor holds a row above the page, so a block that grows
+ * under it would push the line they read. Scrolls by that growth in the frame that draws it.
+ */
+export function keepReadingLine(end: ChatEndState, top: number, growth: number) {
+  "worklet";
+  const reading = end.reading.value;
+  const scroll = end.scroll.value;
+  if (growth === 0 || end.pinned.value || end.dragging.value) return;
+  if (reading === null || scroll === null || top >= reading.top) return;
+  if (top < Math.min(-scroll.over, end.anchorTop.value)) return;
+  const next = end.scrollY.value + growth;
+  end.scrollY.value = next;
+  scrollTo(scroll.list, 0, next, false);
+}
+
+/** Notes the top of the row the list anchors on, the one that reaches in over the list's own top. */
+export function offerListAnchor(end: ChatEndState, over: number, top: number, bottom: number) {
+  "worklet";
+  if (top < -over && bottom > -over) end.anchorTop.value = Math.min(end.anchorTop.value, top);
+}
+
+/** What the header covers: a block under it is not the one being read. */
+const READING_TOP = 64;
+
+/** Takes `view` as the reading anchor if its top is nearer the reader's first line. */
+export function offerReadingAnchor(end: ChatEndState, view: AnimatedRef<View>, top: number) {
+  "worklet";
+  const rank = (y: number) => (y >= READING_TOP ? y : 1e6 - y);
+  const taken = end.reading.value;
+  if (taken === null || rank(top) < rank(taken.top)) end.reading.value = { view, top };
+}
+
 /**
  * Where the reader is, kept on the UI thread by the transcript's scroll handler. A shell reads it
  * the moment it starts to shrink, in the same worklet that starts the spring.
@@ -139,6 +187,11 @@ export interface ChatEndState {
    * offset on top of the anchor's move, so the end would land below the screen.
    */
   readonly relayoutTail: SharedValue<number>;
+  /** The first block a reader scrolled up can see, and where it stood as the rows began to rewrap. */
+  readonly reading: SharedValue<ReadingAnchor | null>;
+  readonly scroll: SharedValue<ListScroll | null>;
+  /** Where the row the list anchors on stood as the rows began to rewrap. */
+  readonly anchorTop: SharedValue<number>;
   /** How many shells are springing open toward more content: a reply still revealing. */
   readonly revealing: SharedValue<number>;
 }
@@ -160,6 +213,9 @@ export function makeChatEndState(): ChatEndState {
     leavingUntil: makeMutable(0),
     relayout: makeMutable(0),
     relayoutTail: makeMutable(0),
+    reading: makeMutable<ReadingAnchor | null>(null),
+    scroll: makeMutable<ListScroll | null>(null),
+    anchorTop: makeMutable(0),
     revealing: makeMutable(0),
   };
 }
@@ -249,6 +305,8 @@ function startRelayout(end: ChatEndState) {
   end.settled.value = false;
   end.epoch.value += 1;
   end.holding.value = 0;
+  end.reading.value = null;
+  end.anchorTop.value = 0;
   end.relayout.value += 1;
   end.relayoutTail.value = RELAYOUT_TAIL;
 }
@@ -264,8 +322,19 @@ const RELAYOUT_MS = 500;
 /** How long a fold's render may take to bring the width its chats were freed for. */
 const RELAYOUT_WAIT_MS = 1200;
 const COVERED_RELAYOUT_MS = 150;
+const SLIDING_CHECK_MS = 100;
 // Kept per end, not per transcript: a chat that mounts again mid-relayout still settles.
 const relaying = new Map<ChatEndState, ReturnType<typeof setTimeout>>();
+/** Whether the pane beside each chat is still on its way; a finger can hold it there. */
+const sliding = new Map<ChatEndState, () => boolean>();
+
+/** Keeps `end`'s rows from settling while its pane still slides; returns the unlisting. */
+export function listChatSlide(end: ChatEndState, isSliding: () => boolean): () => void {
+  sliding.set(end, isSliding);
+  return () => {
+    if (sliding.get(end) === isSliding) sliding.delete(end);
+  };
+}
 // Rows rewrapping at a new width hold the posture cover until they hold their heights again.
 let relayHold: (() => void) | null = null;
 
@@ -284,6 +353,10 @@ export function keepRelaying(end: ChatEndState, wait: number = RELAYOUT_MS) {
   relaying.set(
     end,
     setTimeout(() => {
+      if (sliding.get(end)?.()) {
+        keepRelaying(end, SLIDING_CHECK_MS);
+        return;
+      }
       relaying.delete(end);
       readyEnds.delete(end);
       runOnUI(endRelayout)(end);
