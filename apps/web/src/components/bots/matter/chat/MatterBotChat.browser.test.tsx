@@ -1406,9 +1406,9 @@ describe("Matter 1:1 Bot Chat presentation", () => {
 
     // Jump directly to Memory from the right panel's More menu, preserving container query hook.
     await page.getByRole("button", { name: "More about this bot" }).click();
-    await expect
-      .element(page.getByRole("menuitem", { name: "Settings" }))
-      .toHaveAttribute("aria-current", "page");
+    await expect.element(page.getByRole("menuitem", { name: "Memory" })).toBeVisible();
+    // Settings has its own tab at this width, so More leaves it out with Computer and Library.
+    expect(page.getByRole("menuitem", { name: "Settings" }).elements()).toHaveLength(0);
     await page.getByRole("menuitem", { name: "Memory" }).click();
     await expect.element(page.getByText("Section content: memory")).toBeVisible();
     expect(
