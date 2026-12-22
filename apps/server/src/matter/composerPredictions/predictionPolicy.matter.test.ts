@@ -52,24 +52,10 @@ const routeIds = (input: Parameters<typeof predictionRoutes>[0]) =>
 
 describe("predictionRoutes", () => {
   const providers = [
-    provider("claude-alt", "claudeAgent"),
     provider("claudeAgent", "claudeAgent"),
-    provider("claude-alt-2", "claudeAgent"),
+    provider("claude-alt", "claudeAgent"),
     provider("codex", "codex"),
   ];
-
-  it("never routes to claude-alt, even when nothing is excluded or the thread runs on it", () => {
-    for (const threadInstanceId of [null, ProviderInstanceId.make("claude-alt")]) {
-      assert.deepStrictEqual(
-        routeIds({ providers, threadInstanceId, excludedInstanceIds: [], nowMs }),
-        [
-          "claude:claudeAgent:claude-sonnet-5-5",
-          "claude:claude-alt-2:claude-sonnet-5-5",
-          "codex:codex:gpt-5.5-mini",
-        ],
-      );
-    }
-  });
 
   it("never routes to lutheos, even when the thread runs on it", () => {
     const withLutheos = [provider("lutheos", "claudeAgent"), ...providers];
@@ -78,7 +64,7 @@ describe("predictionRoutes", () => {
         routeIds({ providers: withLutheos, threadInstanceId, excludedInstanceIds: [], nowMs }),
         [
           "claude:claudeAgent:claude-sonnet-5-5",
-          "claude:claude-alt-2:claude-sonnet-5-5",
+          "claude:claude-alt:claude-sonnet-5-5",
           "codex:codex:gpt-5.5-mini",
         ],
       );
@@ -89,18 +75,18 @@ describe("predictionRoutes", () => {
     assert.deepStrictEqual(
       routeIds({
         providers,
-        threadInstanceId: ProviderInstanceId.make("claude-alt-2"),
+        threadInstanceId: ProviderInstanceId.make("claude-alt"),
         excludedInstanceIds: [ProviderInstanceId.make("claudeAgent")],
         nowMs,
       }),
-      ["claude:claude-alt-2:claude-sonnet-5-5", "codex:codex:gpt-5.5-mini"],
+      ["claude:claude-alt:claude-sonnet-5-5", "codex:codex:gpt-5.5-mini"],
     );
   });
 
   it("falls back to a small Codex model, or nothing, when no Claude account can run", () => {
     const unusable = [
       provider("claudeAgent", "claudeAgent", { auth: { status: "unauthenticated" } }),
-      provider("claude-alt-2", "claudeAgent", {
+      provider("claude-alt", "claudeAgent", {
         usageLimits: {
           checkedAt: "2026-11-26T11:00:00.000Z",
           windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: 100 }],
@@ -135,7 +121,6 @@ describe("predictionRoutes", () => {
 
   it("selects the cheapest fast models (haiku / gpt-6-luna) for tier='fast' while keeping exclusions", () => {
     const fastProviders = [
-      provider("claude-alt", "claudeAgent"),
       provider("lutheos", "claudeAgent"),
       provider("claudeAgent", "claudeAgent"),
       provider("codex", "codex", {
@@ -149,7 +134,7 @@ describe("predictionRoutes", () => {
     assert.deepStrictEqual(
       routeIds({
         providers: fastProviders,
-        threadInstanceId: ProviderInstanceId.make("claude-alt"),
+        threadInstanceId: null,
         excludedInstanceIds: [],
         tier: "fast",
         nowMs,

@@ -65,7 +65,7 @@ describe("matter/hooks/guard-subagents", () => {
       evaluateGuard({
         tool_name: "mcp__t3-code__delegate_task",
         tool_input: {
-          target: { providerInstanceId: "claude-alt", model: "claude-opus-5-5" },
+          target: { providerInstanceId: "claude-alt", model: "claude-opus-5-6" },
           role: "implementation",
         },
       }).allow,

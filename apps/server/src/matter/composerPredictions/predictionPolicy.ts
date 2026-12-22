@@ -11,11 +11,8 @@ import { buildPredictionTranscript, type PredictionMessage } from "./predictionT
 
 const PREDICTION_CLAUDE_MODEL = "claude-sonnet-5-5";
 const FAST_CLAUDE_MODEL = "claude-haiku-5-5";
-/**
- * Never spent on predictions, whatever the settings say: `claude-alt` is Chris's protected account,
- * and `lutheos` is a third-party model he tests by hand, so chat text must never reach it.
- */
-const NEVER_PREDICT_WITH: ReadonlySet<string> = new Set(["claude-alt", "lutheos"]);
+/** A third-party model Chris tests by hand: chat text must never reach it, whatever the settings say. */
+const NEVER_PREDICT_WITH: ReadonlySet<string> = new Set(["lutheos"]);
 const SMALL_CODEX_MODEL = /mini|spark|nano|flash/i;
 const FAST_CODEX_MODEL = /luna|mini|spark|nano|flash/i;
 const PREFERRED_FAST_CODEX_MODEL = "gpt-6-luna";
@@ -36,7 +33,7 @@ const usable = (provider: ServerProvider, nowMs: number, model: string | undefin
 
 /**
  * Where a prediction may run, best first: Claude instances (the thread's own account first), then
- * a Codex instance with a small model. Excluded instances, `claude-alt` and `lutheos` never appear.
+ * a Codex instance with a small model. Excluded instances and `lutheos` never appear.
  */
 export function predictionRoutes(input: {
   readonly providers: ReadonlyArray<ServerProvider>;

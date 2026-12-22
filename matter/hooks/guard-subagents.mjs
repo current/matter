@@ -27,14 +27,14 @@ export function evaluateGuard(payload) {
     ) {
       return {
         allow: false,
-        reason: `Matter workflow guard: "${provider}" is disallowed for delegation in Matter (matter/CONTEXT.md). Balance across claudeAgent and claude-alt (claude-opus-5-5).`,
+        reason: `Matter workflow guard: "${provider}" is disallowed for delegation in Matter (matter/CONTEXT.md). Use Claude (claude-opus-5-6), antigravity or codex-max.`,
       };
     }
 
     if (model && CHEAP_CLAUDE_RE.test(model) && role !== "research") {
       return {
         allow: false,
-        reason: `Matter workflow guard: Claude coding subagents must use claude-opus-5-5, never "${model}" (matter/CONTEXT.md).`,
+        reason: `Matter workflow guard: Claude coding subagents must use claude-opus-5-6, never "${model}" (matter/CONTEXT.md).`,
       };
     }
     return { allow: true };
@@ -46,7 +46,7 @@ export function evaluateGuard(payload) {
     if (model && CHEAP_CLAUDE_RE.test(model) && !READ_ONLY_AGENT_TYPES.has(subagentType)) {
       return {
         allow: false,
-        reason: `Matter workflow guard: Claude coding subagents must use opus (claude-opus-5-5), never "${model}" (matter/CONTEXT.md). Use subagent_type="Explore" for read-only lookups.`,
+        reason: `Matter workflow guard: Claude coding subagents must run claude-opus-5-6, never "${model}" (matter/CONTEXT.md). Omit model so the subagent inherits yours, or use delegate_task. Use subagent_type="Explore" for read-only lookups.`,
       };
     }
     return { allow: true };
