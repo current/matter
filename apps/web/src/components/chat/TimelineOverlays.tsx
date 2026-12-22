@@ -61,7 +61,7 @@ function whenFaded(element: Element, done: () => void) {
 /** Sits `bottom` up, clear of the composer. The label says what waits at the end of the chat. */
 export function ChatScrollPill(props: {
   readonly bottom: number | string;
-  /** Null while something else hides it, such as find in thread. */
+  /** Null while something else takes its place, such as find in thread, even over keyboard focus. */
   readonly pill: ChatScrollPillState | null;
   readonly onClick: () => void;
 }) {
@@ -69,7 +69,7 @@ export function ChatScrollPill(props: {
   const label = props.pill?.label ?? null;
   const [focused, setFocused] = useState(false);
   // A pointer never focuses the button. Under keyboard focus it stays until focus moves on.
-  const shown = label ?? (focused ? "latest" : null);
+  const shown = props.pill && (label ?? (focused ? "latest" : null));
   const [opens, setOpens] = useState(props.pill?.opens);
   const opened = props.pill !== null && props.pill.opens !== opens;
   if (opened) setOpens(props.pill?.opens);
