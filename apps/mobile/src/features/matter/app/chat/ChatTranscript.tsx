@@ -426,6 +426,18 @@ export function ChatTranscript({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the scroll handler reads the clipped part on the UI thread
   useLayoutEffect(() => hidden.set(above), [hidden, above]);
   const width = pageWidth ?? viewport.width;
+  const measuredWidth = useRef(viewport.width);
+  const measures = pageWidth === null;
+  // The page can keep its size as the shell stops naming its width (half-open upright), so no
+  // layout event follows to say what it measures.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- takes the width native last measured
+  useLayoutEffect(() => {
+    if (!measures) return;
+    const measured = measuredWidth.current;
+    setViewport((current) =>
+      Math.abs(current.width - measured) > 1 ? { ...current, width: measured } : current,
+    );
+  }, [measures]);
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [selecting, setSelecting] = useState<ChatTextSelection | null>(null);
   const [pinned, setPinned] = useState(true);
@@ -1610,6 +1622,7 @@ export function ChatTranscript({
       width: Math.round(event.nativeEvent.layout.width),
       height: Math.round(event.nativeEvent.layout.height),
     };
+    measuredWidth.current = next.width;
     setViewport((current) =>
       (pageWidth === null && Math.abs(current.width - next.width) > 1) ||
       Math.abs(current.height - next.height) > 1
