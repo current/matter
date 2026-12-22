@@ -81,6 +81,7 @@ export type ChatScrollState = {
   queued: "none" | "pending" | "moved";
   movedQueues: readonly string[];
   unread: boolean;
+  /** The end is the reader's own place, so only the reader or a new message ends the follow. */
   explicitFollow: boolean;
   working: boolean;
   kind: ChatScrollFrame["kind"];
@@ -102,7 +103,7 @@ export function initialChatScroll(): ChatScrollState {
     queued: "none",
     movedQueues: [],
     unread: false,
-    explicitFollow: false,
+    explicitFollow: true,
     working: false,
     kind: undefined,
     cardVisible: false,
@@ -147,9 +148,9 @@ export function chatScroll(
   const message = frame.message;
   const delta = frame.anchorDelta ?? 0;
   const first = !previous.viewport;
-  const rest = message
-    ? Math.max(0, message.top - Math.min(peek, viewport - tuning.replyRoom - message.height))
-    : 0;
+  const spare = message ? viewport - tuning.replyRoom - message.height : 0;
+  const rest = message ? Math.max(0, message.top - Math.max(0, Math.min(peek, spare))) : 0;
+  const words = frame.kind === "answer" || frame.kind === "prose";
   const state: ChatScrollState = {
     ...previous,
     top: Math.max(0, (first ? frame.top : previous.top) + delta),
@@ -159,7 +160,11 @@ export function chatScroll(
     working: frame.working ?? previous.working,
     cardVisible: !!frame.card,
   };
-  if (first && frame.working && message) state.messageId = message.id;
+  if (first && frame.working && message && !words) {
+    // The turn's answer is still to come, so it is held like one the reader sent here.
+    state.messageId = message.id;
+    state.explicitFollow = false;
+  }
   const moved = message && previous.movedQueues.includes(message.id);
   if (frame.queuedIds && previous.movedQueues.length) {
     const ids = frame.queuedIds;
@@ -231,6 +236,7 @@ export function chatScroll(
     state.kind = frame.kind;
     if (frame.enabled === false) {
       state.mode = wasAtEnd ? "FOLLOW" : "FREE";
+      state.explicitFollow = wasAtEnd;
       state.top = wasAtEnd ? bottom : state.top;
       state.unread = !wasAtEnd;
       return present(state, frame);
@@ -289,10 +295,10 @@ export function chatScroll(
     state.lift = { start, from, target: nextTarget, forward };
     if (progress === 1 || state.top === nextTarget) {
       state.mode = "HOLD";
-      if (frame.kind === "work" && frame.working && bottom > state.top) {
+      if (frame.kind === "work" && frame.working && bottom > state.top && spare >= 0) {
         state.mode = "FOLLOW";
         state.top = bottom;
-      } else if (frame.kind === "answer" || frame.kind === "prose") {
+      } else if (words) {
         state.mode = "ANSWER_HOLD";
       }
     }
@@ -300,8 +306,12 @@ export function chatScroll(
   }
   if (state.mode === "FREE" || event === "restore" || event === "queue")
     return present(state, frame);
-  if (previous.working && frame.working === false && !frame.card) {
-    if (state.mode === "FOLLOW") state.mode = "HOLD";
+  const answerRest = words && frame.answerTop !== undefined ? frame.answerTop - peek : Infinity;
+  if (previous.working && frame.working === false && !frame.card && !state.explicitFollow) {
+    if (state.mode === "FOLLOW") {
+      state.mode = "HOLD";
+      if (answerRest < Infinity) state.top = Math.max(state.top, Math.min(bottom, answerRest));
+    }
     return present(state, frame);
   }
   if (frame.now < state.quietUntil && !first) {
@@ -323,23 +333,18 @@ export function chatScroll(
       state.mode =
         previous.end - previous.top - previous.viewport > tuning.proseOverflow ? "FREE" : "HOLD";
     }
-    if (state.mode === "HOLD" && (frame.kind === "answer" || frame.kind === "prose"))
-      state.mode = "ANSWER_HOLD";
+    if (state.mode === "HOLD" && words) state.mode = "ANSWER_HOLD";
     if (
       state.mode === "HOLD" &&
       frame.kind === "work" &&
       frame.working !== false &&
       bottom > state.top &&
+      spare >= 0 &&
       frame.end > previous.end + delta
     )
       state.mode = "FOLLOW";
-    if (
-      state.mode === "FOLLOW" &&
-      (frame.kind === "answer" || frame.kind === "prose") &&
-      frame.answerTop !== undefined &&
-      bottom >= frame.answerTop - peek
-    ) {
-      state.top = Math.max(state.top, frame.answerTop - peek);
+    if (state.mode === "FOLLOW" && bottom >= answerRest) {
+      state.top = Math.max(state.top, answerRest);
       state.mode = "ANSWER_HOLD";
     }
   }
