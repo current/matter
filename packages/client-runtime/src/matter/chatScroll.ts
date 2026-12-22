@@ -1,0 +1,311 @@
+export const chatScrollTuning = {
+  peek: 139,
+  share: 1 / 4,
+  replyRoom: 120,
+  duration: 200,
+  proseOverflow: 80,
+  pill: 40,
+  bottom: 8,
+  remote: 300,
+  quietMs: 1000,
+} as const;
+
+export const SEND_TO_TOP_STORAGE_KEY = "mattr:chat-send-to-top:v1";
+export const DEFAULT_SEND_TO_TOP = true;
+
+export function parseStoredSendToTop(raw: string | null): boolean {
+  try {
+    const stored: unknown = raw === null ? null : JSON.parse(raw);
+    if (stored && typeof stored === "object" && SEND_TO_TOP_STORAGE_KEY in stored) {
+      const choice = stored[SEND_TO_TOP_STORAGE_KEY];
+      if (typeof choice === "boolean") return choice;
+    }
+    return typeof stored === "boolean" ? stored : DEFAULT_SEND_TO_TOP;
+  } catch {
+    return DEFAULT_SEND_TO_TOP;
+  }
+}
+
+type Box = { top: number; height: number };
+
+// Positions are in content coordinates. The spacer is never part of end.
+export type ChatScrollFrame = {
+  now: number;
+  viewport: number;
+  end: number;
+  top: number;
+  message?: (Box & { id: string }) | undefined;
+  answerTop?: number | undefined;
+  kind?: "work" | "answer" | "prose" | undefined;
+  working?: boolean | undefined;
+  selected?: boolean | undefined;
+  needsInput?: boolean | undefined;
+  reducedMotion?: boolean | undefined;
+  enabled?: boolean | undefined;
+  anchorDelta?: number | undefined;
+  card?: Box | undefined;
+};
+
+export type ChatScrollEvent =
+  | "layout"
+  | "send"
+  | "open"
+  | "retry"
+  | "queue"
+  | "dequeue"
+  | "remote"
+  | "failed"
+  | "input"
+  | "scroll"
+  | "latest"
+  | "finish"
+  | "restore"
+  | "unread";
+
+export type ChatScrollState = {
+  mode: "LIFTING" | "HOLD" | "FOLLOW" | "ANSWER_HOLD" | "FREE";
+  top: number;
+  room: number;
+  pill: "input" | "new" | "working" | "latest" | null;
+  messageId: string | null;
+  end: number;
+  viewport: number;
+  quietUntil: number;
+  queued: "none" | "pending" | "moved";
+  unread: boolean;
+  explicitFollow: boolean;
+  working: boolean;
+  kind: ChatScrollFrame["kind"];
+  cardVisible: boolean;
+  lift: { start: number; from: number; target: number; forward: boolean } | null;
+};
+
+export function initialChatScroll(): ChatScrollState {
+  "worklet";
+  return {
+    mode: "FOLLOW",
+    top: 0,
+    room: 0,
+    pill: null,
+    messageId: null,
+    end: 0,
+    viewport: 0,
+    quietUntil: 0,
+    queued: "none",
+    unread: false,
+    explicitFollow: false,
+    working: false,
+    kind: undefined,
+    cardVisible: false,
+    lift: null,
+  };
+}
+
+function present(s: ChatScrollState, f: ChatScrollFrame) {
+  "worklet";
+  const hidden = f.end - s.top - f.viewport;
+  if (s.mode !== "LIFTING") {
+    s.lift = null;
+    s.room = Math.max(0, -hidden);
+  }
+  if (hidden <= chatScrollTuning.bottom) s.unread = false;
+  s.pill =
+    s.mode === "LIFTING" || hidden <= chatScrollTuning.pill
+      ? null
+      : f.needsInput
+        ? "input"
+        : s.unread
+          ? "new"
+          : f.working
+            ? "working"
+            : "latest";
+  return s;
+}
+
+export function chatScroll(
+  previous: ChatScrollState,
+  frame: ChatScrollFrame,
+  event: ChatScrollEvent = "layout",
+): ChatScrollState {
+  "worklet";
+
+  if (frame.viewport <= 0) return previous;
+  const tuning = chatScrollTuning;
+  const viewport = frame.viewport;
+  const bottom = Math.max(0, frame.end - viewport);
+  const peek = Math.min(tuning.peek, viewport * tuning.share);
+  const message = frame.message;
+  const delta = frame.anchorDelta ?? 0;
+  const first = !previous.viewport;
+  const rest = message
+    ? Math.max(0, message.top - Math.min(peek, viewport - tuning.replyRoom - message.height))
+    : 0;
+  const state: ChatScrollState = {
+    ...previous,
+    top: Math.max(0, (first ? frame.top : previous.top) + delta),
+    end: frame.end,
+    viewport,
+    kind: frame.kind ?? previous.kind,
+    working: frame.working ?? previous.working,
+    cardVisible: !!frame.card,
+  };
+  if (event === "queue" && state.queued === "none") state.queued = "pending";
+  if (event === "latest") {
+    state.top = bottom;
+    state.mode = "FOLLOW";
+    state.explicitFollow = true;
+    state.quietUntil = 0;
+    return present(state, frame);
+  }
+  if (event === "input" || event === "scroll") {
+    if (state.queued !== "none") state.queued = "moved";
+    state.top = Math.max(0, frame.top);
+    state.quietUntil = frame.now + tuning.quietMs;
+    state.mode = "FREE";
+    state.explicitFollow = false;
+    if (event === "scroll" && state.top >= previous.top && bottom - state.top <= tuning.bottom) {
+      state.mode = previous.room > 0 || state.top > bottom ? "HOLD" : "FOLLOW";
+      state.explicitFollow = state.mode === "FOLLOW";
+    }
+    return present(state, frame);
+  }
+  if (event === "failed" || frame.selected) {
+    if (state.mode === "LIFTING") state.top = Math.max(0, frame.top);
+    if (event === "failed" || state.mode === "LIFTING") state.mode = "FREE";
+    return present(state, frame);
+  }
+  const own = event === "send" || event === "retry" || event === "open" || event === "dequeue";
+  const remote = event === "remote";
+  const wasAtEnd = first || previous.end - previous.viewport - previous.top <= tuning.bottom;
+  if (event === "dequeue") state.queued = "none";
+  if (
+    (remote &&
+      (previous.mode === "FREE" ||
+        !wasAtEnd ||
+        (message && message.top > frame.top + viewport + tuning.remote) ||
+        frame.now < state.quietUntil)) ||
+    (event === "dequeue" && previous.queued === "moved")
+  ) {
+    state.mode = "FREE";
+    state.unread = true;
+    return present(state, frame);
+  }
+  const repeat = event === "send" && message?.id === previous.messageId;
+  if ((own || remote || event === "unread") && message && !repeat) {
+    const visible =
+      message.top >= frame.top && message.top + message.height <= frame.top + viewport;
+    if (
+      event === "retry" &&
+      message.top < frame.top + viewport &&
+      message.top + message.height > frame.top
+    )
+      return present(state, frame);
+    state.messageId = message.id;
+    state.explicitFollow = false;
+    state.unread = false;
+    state.kind = frame.kind;
+    if (frame.enabled === false) {
+      state.mode = wasAtEnd ? "FOLLOW" : "FREE";
+      state.top = wasAtEnd ? bottom : state.top;
+      state.unread = !wasAtEnd;
+      return present(state, frame);
+    }
+    state.quietUntil = 0;
+    const target = rest;
+    if (
+      visible &&
+      frame.top + viewport - message.top - message.height > viewport / 2 &&
+      event !== "unread" &&
+      event !== "open"
+    ) {
+      state.mode = "HOLD";
+      state.top = frame.top;
+      return present(state, frame);
+    }
+    state.mode = "LIFTING";
+    state.lift = {
+      start: frame.now,
+      from: Math.max(target - viewport, Math.min(target + viewport, frame.top)),
+      target,
+      forward: target >= frame.top,
+    };
+  }
+  if (state.mode === "LIFTING" && frame.card) {
+    state.mode = "HOLD";
+    state.top = frame.top;
+  }
+  if (state.mode === "LIFTING" && state.lift) {
+    const lift = state.lift;
+    const forward = lift.forward;
+    const nextTarget = message && message.id === state.messageId ? rest : lift.target + delta;
+    const from = lift === previous.lift ? lift.from + delta : lift.from;
+    const instant =
+      frame.reducedMotion ||
+      event === "open" ||
+      event === "finish" ||
+      event === "restore" ||
+      event === "unread";
+    const progress = instant
+      ? 1
+      : Math.max(0, Math.min(1, (frame.now - lift.start) / tuning.duration));
+    const current = from + (nextTarget - from) * (1 - (1 - progress) ** 3);
+    const limit = lift === previous.lift ? state.top : from;
+    state.top = Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
+    state.room = Math.max(0, Math.max(state.top, nextTarget) + viewport - frame.end);
+    state.lift = { start: lift.start, from, target: nextTarget, forward };
+    if (progress === 1 || state.top === nextTarget) {
+      state.mode = "HOLD";
+      if (frame.kind === "work" && frame.working && bottom > state.top) {
+        state.mode = "FOLLOW";
+        state.top = bottom;
+      } else if (frame.kind === "answer" || frame.kind === "prose") {
+        state.mode = "ANSWER_HOLD";
+      }
+    }
+    return present(state, frame);
+  }
+  if (state.mode === "FREE" || event === "restore" || event === "queue")
+    return present(state, frame);
+  if (previous.working && frame.working === false && !frame.card) {
+    if (state.mode === "FOLLOW") state.mode = "HOLD";
+    return present(state, frame);
+  }
+  if (frame.now < state.quietUntil && !first) return present(state, frame);
+  if (frame.card) {
+    const card = frame.card;
+    state.top =
+      card.height > viewport || card.top < state.top
+        ? card.top
+        : Math.max(state.top, card.top + card.height - viewport);
+    return present(state, frame);
+  }
+  if (previous.cardVisible) return present(state, frame);
+
+  if (frame.enabled !== false && !state.explicitFollow && !first && state.messageId !== null) {
+    if (state.mode === "ANSWER_HOLD" && frame.kind === "work" && previous.kind === "prose") {
+      state.mode =
+        previous.end - previous.top - previous.viewport > tuning.proseOverflow ? "FREE" : "HOLD";
+    }
+    if (state.mode === "HOLD" && (frame.kind === "answer" || frame.kind === "prose"))
+      state.mode = "ANSWER_HOLD";
+    if (
+      state.mode === "HOLD" &&
+      frame.kind === "work" &&
+      frame.working !== false &&
+      bottom > state.top &&
+      frame.end > previous.end + delta
+    )
+      state.mode = "FOLLOW";
+    if (
+      state.mode === "FOLLOW" &&
+      (frame.kind === "answer" || frame.kind === "prose") &&
+      frame.answerTop !== undefined &&
+      bottom >= frame.answerTop - peek
+    ) {
+      state.top = Math.max(state.top, frame.answerTop - peek);
+      state.mode = "ANSWER_HOLD";
+    }
+  }
+  if (state.mode === "FOLLOW" && (!delta || state.explicitFollow)) state.top = bottom;
+  return present(state, frame);
+}
