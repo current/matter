@@ -360,6 +360,10 @@
       "types": "./src/matterVoiceHttp.ts",
       "default": "./src/matterVoiceHttp.ts"
     },
+    "./matter/chat-scroll": {
+      "types": "./src/matter/chatScroll.ts",
+      "default": "./src/matter/chatScroll.ts"
+    },
     "./matter/send-to-top": {
       "types": "./src/matter/sendToTop.ts",
       "default": "./src/matter/sendToTop.ts"

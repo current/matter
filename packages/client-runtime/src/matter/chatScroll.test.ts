@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  chatScroll,
+  initialChatScroll,
+  parseStoredSendToTop,
+  SEND_TO_TOP_STORAGE_KEY,
+  type ChatScrollFrame,
+  type ChatScrollEvent,
+  type ChatScrollState,
+} from "./chatScroll.ts";
+
+const message = { id: "a", top: 6000, height: 60 };
+function step(
+  s: ChatScrollState,
+  patch: Partial<ChatScrollFrame> = {},
+  event: ChatScrollEvent = "layout",
+) {
+  return chatScroll(
+    s,
+    { now: 2000, viewport: 600, end: 6060, top: s.top, message, ...patch },
+    event,
+  );
+}
+const start = step(initialChatScroll(), { end: 6000 });
+const held = step(start, {}, "open");
+const work = step(held, { kind: "work", working: true, end: 6700 });
+describe("lifting the sent message", () => {
+  it.each([0, 299, 301, 5000])(
+    "reserves the landing space before animating from %i px away",
+    (distance) => {
+      const lift = step(start, { top: 5400 - distance, now: 0 }, "send");
+      expect(lift).toMatchObject({ mode: "LIFTING", room: 401, pill: null });
+      expect(5861 - lift.top).toBeLessThanOrEqual(600);
+      const halfway = step(lift, { now: 100 });
+      expect(halfway.top).toBeGreaterThan((lift.top + 5861) / 2);
+      expect(step(halfway, { now: 200 })).toMatchObject({ top: 5861, mode: "HOLD", room: 401 });
+    },
+  );
+  it("uses the shorter viewport and allows a tall bubble's top to pass above it", () => {
+    expect(step(start, { viewport: 400 }, "open").top).toBe(5900);
+    expect(step(start, { message: { ...message, height: 800 }, end: 6800 }, "open")).toMatchObject({
+      top: 6320,
+      room: 120,
+    });
+  });
+  it("leaves the first and already visible messages in place", () => {
+    for (const top of [0, 180])
+      expect(
+        step(initialChatScroll(), { message: { ...message, top }, end: top + 60 }, "send"),
+      ).toMatchObject({ mode: "HOLD", top: 0 });
+  });
+  it("retargets without turning around or starting a second animation", () => {
+    const a = step(start, { now: 0 }, "send");
+    const b = step(a, { now: 160 }, "send");
+    expect(b.lift?.start).toBe(0);
+    const c = step(b, { now: 170, message: { ...message, top: 5900 } });
+    expect(c.top).toBeGreaterThanOrEqual(b.top);
+    expect(step(c, { now: 200, viewport: 400 })).toMatchObject({ mode: "HOLD", top: 5900 });
+    expect(step(a, {}, "finish").top).toBe(5861);
+    expect(
+      step(a, { now: 50, message: { ...message, id: "b", top: 6100 } }, "send").messageId,
+    ).toBe("b");
+  });
+  it("cancels for input and failures, retries only offscreen", () => {
+    const a = step(start, {}, "send");
+    for (const event of ["failed", "input"] as const) {
+      const b = step(a, { top: 5600 }, event);
+      expect(step(b, { end: 8300 })).toMatchObject({ mode: "FREE", top: 5600 });
+      expect(step(b, {}, "retry").top).toBe(5600);
+      expect(step(b, { top: 200 }, "retry").mode).toBe("LIFTING");
+    }
+  });
+  it("skips animation on open, reduced motion or restoring unread content", () => {
+    expect(step(start, { reducedMotion: true }, "send").top).toBe(held.top);
+    expect(step(start, {}, "unread").top).toBe(held.top);
+  });
+});
+describe("reading and streaming", () => {
+  it("consumes room one for one and follows only overflowing work", () => {
+    expect(step(held, { end: 6160, kind: "work" })).toMatchObject({ room: 301, top: 5861 });
+    expect(work).toMatchObject({ mode: "FOLLOW", top: 6100, room: 0 });
+    expect(step(held, { end: 7100, kind: "answer" })).toMatchObject({
+      mode: "ANSWER_HOLD",
+      top: 5861,
+    });
+  });
+  it("holds the answer at the peek after following tools", () => {
+    const short = step(work, { end: 6900, kind: "answer", answerTop: 6700 });
+    expect(short.top).toBe(6300);
+    const long = step(short, { end: 7800, kind: "answer", answerTop: 6700 });
+    expect(long).toMatchObject({ mode: "ANSWER_HOLD", top: 6561 });
+    expect(step(long, { kind: "answer", end: 8100 }).top).toBe(6561);
+    expect(step(long, { working: false, anchorDelta: -700, end: 7100 }).top).toBe(5861);
+  });
+  it.each([80, 81])("resumes work only when at most 80px of prose was hidden (%i)", (hidden) => {
+    const prose = step(held, { kind: "prose", end: 6461 + hidden });
+    const next = step(prose, { kind: "work", end: 6800 });
+    expect(next.mode).toBe(hidden === 80 ? "FOLLOW" : "FREE");
+    expect(step(next, { kind: "prose", end: 7900, answerTop: 6800 }).top).toBe(
+      hidden === 80 ? 6661 : 5861,
+    );
+  });
+  it("protects selection, user input, and the quiet period", () => {
+    expect(step(work, { selected: true, end: 7500 }).top).toBe(work.top);
+    const free = step(work, { top: 5300 }, "input");
+    expect(step(free, { now: 5000, end: 5800 }).mode).toBe("FREE");
+    const back = step(free, { top: 6092, end: 6700 }, "scroll");
+    expect(back.mode).toBe("FOLLOW");
+    expect(step(back, { now: 2999, end: 6900 }).top).toBe(6092);
+    expect(step(back, { now: 3000, end: 6900, kind: "answer" }).top).toBe(6300);
+    expect(step(held, {}, "scroll").mode).toBe("HOLD");
+  });
+  it("preserves the visible anchor on prepend, end, shrink and restore", () => {
+    expect(step(held, { anchorDelta: 1000, end: 7060 }).top).toBe(6861);
+    expect(step(work, { working: false, end: 6300 })).toMatchObject({ top: 6100, room: 400 });
+    expect(step(held, { viewport: 800 }, "restore")).toMatchObject({ room: 601, top: 5861 });
+    expect(step(work, { viewport: 500, end: 6700 }).top).toBe(6200);
+  });
+  it("moves only enough for cards, then resumes without a dismissal jump", () => {
+    const card = step(work, { card: { top: 6600, height: 250 }, end: 7000 });
+    expect(card.top).toBe(6250);
+    expect(step(card, { end: 6700 }).top).toBe(6250);
+    expect(step(work, { card: { top: 6500, height: 900 }, end: 7400 }).top).toBe(6500);
+    const free = step(work, { top: 5500 }, "input");
+    expect(
+      step(free, { needsInput: true, card: { top: 6500, height: 100 }, end: 6700 }),
+    ).toMatchObject({ top: 5500, pill: "input" });
+  });
+  it("does not steal a queued turn back from the reader", () => {
+    const queued = step(start, { end: 6000 }, "queue");
+    expect(step(queued, {}, "dequeue").mode).toBe("LIFTING");
+    const moved = step(queued, { top: 5100 }, "input");
+    expect(step(moved, {}, "dequeue")).toMatchObject({ mode: "FREE", top: 5100, pill: "new" });
+  });
+  it("bounds remote lifts and never overrides FREE", () => {
+    for (const gap of [300, 301]) {
+      const next = step(
+        start,
+        { message: { ...message, top: 6000 + gap }, end: 6060 + gap },
+        "remote",
+      );
+      expect(next.mode).toBe(gap === 300 ? "LIFTING" : "FREE");
+    }
+    expect(step(step(start, {}, "input"), { now: 5000 }, "remote").mode).toBe("FREE");
+  });
+  it("excludes blank room from pill thresholds and obeys explicit latest", () => {
+    const free = step(held, {}, "input");
+    expect(step(free, { end: 6501 }).pill).toBeNull();
+    expect(step(free, { end: 6502 }).pill).toBe("latest");
+    expect(step(free, { end: 6502, working: true }).pill).toBe("working");
+    expect(step(free, {}, "latest")).toMatchObject({
+      mode: "FOLLOW",
+      top: 5460,
+      room: 0,
+      pill: null,
+    });
+  });
+  it("honors the saved switch and the reader's previous position", () => {
+    expect(parseStoredSendToTop(JSON.stringify({ [SEND_TO_TOP_STORAGE_KEY]: false }))).toBe(false);
+    expect(parseStoredSendToTop(null)).toBe(true);
+    expect(step(start, { enabled: false }, "send").top).toBe(5460);
+    expect(step(step(start, { top: 500 }, "input"), { enabled: false }, "send")).toMatchObject({
+      mode: "FREE",
+      top: 500,
+      pill: "new",
+    });
+  });
+});
+
+describe("identity and layout changes", () => {
+  it("keeps the original clock when the optimistic row is acknowledged under a server id", () => {
+    const lift = step(start, { now: 0 }, "send");
+    const accepted = step(lift, { now: 100, message: { ...message, id: "server" } });
+    expect(accepted.lift?.start).toBe(0);
+    expect(step(accepted, { now: 200, message: { ...message, id: "server" } }).top).toBe(5861);
+  });
+  it("retains the room visible to a reader while releasing the rest", () => {
+    const released = step(held, { top: 5700 }, "input");
+    expect(released).toMatchObject({ top: 5700, room: 240, mode: "FREE" });
+    expect(step(released, { top: 5400 }, "scroll")).toMatchObject({ room: 0, mode: "FREE" });
+  });
+  it("does not rearm on a tiny upward scroll at the bottom or a layout clamp", () => {
+    const released = step(work, { top: 6100, end: 6700 }, "input");
+    const up = step(released, { top: 6097, end: 6700 }, "scroll");
+    expect(up.mode).toBe("FREE");
+    expect(step(up, { top: 5000, end: 5600, now: 4000 })).toMatchObject({
+      mode: "FREE",
+      top: 6097,
+      room: 1097,
+    });
+  });
+  it("releases a lift for selection and holds a user jump through the answer", () => {
+    const lift = step(start, {}, "send");
+    expect(step(lift, { selected: true, top: 5500 })).toMatchObject({ mode: "FREE", top: 5500 });
+    const latest = step(held, { end: 7200 }, "latest");
+    expect(step(latest, { end: 8000, kind: "answer", answerTop: 6500 })).toMatchObject({
+      top: 7400,
+      mode: "FOLLOW",
+    });
+  });
+  it("does not double-count the anchor on a fresh send", () => {
+    const lifted = step(start, { anchorDelta: 180, now: 0 }, "send");
+    expect(lifted.top).toBe(5400);
+    expect(
+      step(lifted, { now: 200, anchorDelta: 40, message: { ...message, top: 6040 } }).top,
+    ).toBe(5901);
+  });
+  it("handles overlapping approval and lift without moving a FREE pane", () => {
+    const lifting = step(start, {}, "send");
+    const request = { card: { top: 6050, height: 300 }, end: 6350 };
+    const free = step(lifting, { top: 5150 }, "input");
+    expect(step(lifting, request).top).toBe(5750);
+    expect(step(free, request).top).toBe(5150);
+    expect(step(lifting, { viewport: 0 })).toBe(lifting);
+  });
+});
