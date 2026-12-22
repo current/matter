@@ -31,7 +31,8 @@ import { useChatGround } from "./chatColors";
 
 /**
  * Message text in the theme's markdown colors, at the reader's chosen size. The theme tunes them
- * for its canvas; on the chat's ground links keep their contrast and rules keep their weight.
+ * for its canvas; on the chat's ground, or the `bubble` the text sits in, links keep their contrast
+ * and rules keep their weight.
  */
 /** Whether a reply holds a GFM table: a delimiter row such as `| --- | :-: |`. */
 export function hasMarkdownTable(markdown: string): boolean {
@@ -41,7 +42,7 @@ export function hasMarkdownTable(markdown: string): boolean {
   );
 }
 
-export function useChatMarkdownStyle(): NativeMarkdownTextStyle {
+export function useChatMarkdownStyle(bubble?: string): NativeMarkdownTextStyle {
   const { appearance, monoFontFamily } = useAppearancePreferences();
   const fontFamilies = useInterfaceFontFamilies();
   const typography = resolveNativeMarkdownTypography(appearance.baseFontSize);
@@ -57,7 +58,7 @@ export function useChatMarkdownStyle(): NativeMarkdownTextStyle {
     color: theme["--color-md-body"],
     strongColor: theme["--color-md-strong"],
     mutedColor: theme["--color-md-body"],
-    linkColor: themeColorWithContrast(theme["--color-md-link"], [ground, canvas]),
+    linkColor: themeColorWithContrast(theme["--color-md-link"], [bubble ?? ground, canvas]),
     inlineCodeColor: theme["--color-foreground-secondary"],
     codeColor: theme["--color-md-code-text"],
     codeBackgroundColor: codeFill,

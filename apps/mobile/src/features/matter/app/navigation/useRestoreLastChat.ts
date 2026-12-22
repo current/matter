@@ -7,6 +7,7 @@ import { environmentCatalog } from "../../../../connection/catalog";
 import { useThreadShell } from "../../../../state/entities";
 import { useEnvironmentShellReadiness } from "../../../../state/shell";
 import {
+  endLastChatReopening,
   lastChatRestoreStep,
   pendingLastChat,
   setLastChat,
@@ -74,12 +75,14 @@ export function useRestoreLastChat(
 
   const act = useEffectEvent((next: "restore" | "give-up") => {
     const chat = stored.value;
+    let opened: ChatParams | null = null;
     if (next === "restore" && chat && chrome.openChat && pendingLastChat() === chat) {
       reopening.current = true;
       preopenLastChat(chat);
       chrome.openChat(chat);
+      opened = chat;
     }
-    settleLastChatRestore();
+    settleLastChatRestore(opened);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening the chat is a navigation, once the shell's thread arrives from the cache or the machine
   useEffect(() => {
@@ -90,6 +93,7 @@ export function useRestoreLastChat(
   const record = useEffectEvent((chat: ChatParams | null) => {
     if (reopening.current && chat === null) return;
     reopening.current = false;
+    endLastChatReopening();
     setLastChat(chat);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the chat in Home's place to this device's file; only after the launch's restore settled, so it never clears what it is about to reopen

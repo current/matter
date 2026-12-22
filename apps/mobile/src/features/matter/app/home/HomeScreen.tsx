@@ -1,6 +1,12 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
-import { EnvironmentId, MATTER_ROOM_THREAD_PREFIX, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  isMatterBotTopicThreadId,
+  MATTER_ROOM_THREAD_PREFIX,
+  matterBotMainThreadId,
+  ThreadId,
+} from "@t3tools/contracts";
 import {
   createContext,
   use,
@@ -57,6 +63,7 @@ import {
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
+import { useLastChat } from "../navigation/lastChatStore";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
@@ -95,6 +102,8 @@ let lastComposerHeight = 0;
  * keyboard, or after this long: a chat opening cold can take most of a second to mount.
  */
 const HOME_LEAVE_LIMIT_MS = 1500;
+/** How long a launch keeps Home bare for the chat it reopens before offering Home itself. */
+const LAUNCH_BARE_LIMIT_MS = 2500;
 const HOME_FADE_MS = 220;
 /** The greeting goes as Home starts leaving, before the chat's rows show through it. */
 const GREETING_LEAVE_MS = 150;
@@ -121,14 +130,18 @@ const WindowTopInset = createContext(0);
 interface HomeLeave {
   readonly key: string;
   readonly fading: boolean;
+  /** Over the chat a launch reopens, Home is only that chat's ground. */
+  readonly bare: boolean;
 }
 /** The greeting's share of Home's opacity while Home leaves for a chat. */
 const HomeGreetingShown = createContext<SharedValue<number> | null>(null);
 const HomeLeaveContext = createContext<{
   readonly leave: HomeLeave | null;
+  /** The ground to draw in place of Home's page while a launch reopens a chat. */
+  readonly bare: string | null;
   readonly fade: () => void;
   readonly left: () => void;
-}>({ leave: null, fade: () => {}, left: () => {} });
+}>({ leave: null, bare: null, fade: () => {}, left: () => {} });
 
 /**
  * Home's bar stays shown, empty and clear under the greeting: UIKit always animates a hidden bar
@@ -160,6 +173,30 @@ function rememberChatBar(bar: ChatBar) {
   if (chatBars.size > CHAT_BARS_KEPT && oldest !== undefined) chatBars.delete(oldest);
 }
 
+/** By id alone: a launch knows it before the bots or the thread's shell have loaded. */
+const isBotChat = (threadId: string | undefined) =>
+  threadId !== undefined &&
+  (threadId.startsWith(matterBotMainThreadId("")) || isMatterBotTopicThreadId(threadId));
+
+/**
+ * The chat this launch is about to reopen in Home's place (null inside while its record is read),
+ * or null once Home stands for itself: a greeting and composer shown first would only be swapped.
+ */
+function useLaunchChat(): { readonly chat: ChatParams | null } | null {
+  const last = useLastChat();
+  const inPage = useShellChrome().openChat !== null;
+  const [late, setLate] = useState(false);
+  const chat = last.settled ? last.reopening : last.value;
+  const launching = inPage && !late && (chat !== null || !last.loaded);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the bare page on a timer, so a slow machine still leaves Home to type on
+  useEffect(() => {
+    if (!launching) return;
+    const timer = setTimeout(() => setLate(true), LAUNCH_BARE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [launching]);
+  return launching ? { chat } : null;
+}
+
 /**
  * Home's place in the shell: one native screen, so a chat opened here keeps its native bar.
  */
@@ -174,9 +211,14 @@ export function HomeScreen() {
   if (chatBar !== null && chatBar.key !== shown) setChatBar(null);
   const [leave, setLeave] = useState<HomeLeave | null>(null);
   const [lastShown, setLastShown] = useState(shown);
+  const launch = useLaunchChat();
   if (lastShown !== shown) {
     setLastShown(shown);
-    setLeave(lastShown === null && shown !== null ? { key: shown, fading: false } : null);
+    setLeave(
+      lastShown === null && shown !== null
+        ? { key: shown, fading: false, bare: launch !== null }
+        : null,
+    );
   }
   // The vertical bar carries the toggle as a bar item, and a pinned sidebar its own toggle. In
   // tabletop the page's deck carries it, under the crease.
@@ -187,7 +229,12 @@ export function HomeScreen() {
   const capacity = usePageBarCapacity();
   const opening = useOpeningChatBar(chrome.chat, disc !== null, capacity);
   // The screen reaches under the Duo's vertical bar, where only its own ground shows.
-  const ground = useChatGround().hex;
+  const homeGround = useChatGround().hex;
+  const bareGround = useChatGround(
+    useDuoStageFor(isBotChat((chrome.chat ?? launch?.chat)?.threadId)),
+  ).hex;
+  const bare = (shown === null ? launch !== null : leave?.bare === true) ? bareGround : null;
+  const ground = bare ?? homeGround;
   // Choose the items in the same commit as the width. Waiting for the chat's layout effect
   // would rebuild the native bar a second time on the first moving frames.
   const current = shown === null ? null : chatBar?.key === shown ? chatBar : chatBars.get(shown);
@@ -243,6 +290,7 @@ export function HomeScreen() {
             <HomeLeaveContext
               value={{
                 leave,
+                bare,
                 fade: () => setLeave((current) => current && { ...current, fading: true }),
                 left: () => setLeave(null),
               }}
@@ -335,7 +383,9 @@ function HomeContent() {
           onFade={home.fade}
           onLeft={home.left}
         >
-          {chrome.zen ? (
+          {home.bare !== null ? (
+            <View style={[styles.fill, { backgroundColor: home.bare }]} />
+          ) : chrome.zen ? (
             <ZenLanding>
               <HomePage />
             </ZenLanding>

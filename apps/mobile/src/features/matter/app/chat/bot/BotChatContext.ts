@@ -39,9 +39,10 @@ export function isNeutralBot(avatar: MatterBotAvatar): boolean {
   return matterBotChatTheme(avatar) === neutralTheme;
 }
 
+/** `surface` is `fill` as it lands on the chat's ground, to measure contrast against. */
 export const BOT_BUBBLE = {
-  light: { ink: "#1c1c1c", fill: "rgba(28, 28, 28, 0.06)" },
-  dark: { ink: "#f5f5f5", fill: "#262628" },
+  light: { ink: "#1c1c1c", fill: "rgba(28, 28, 28, 0.06)", surface: "#E7E7E7" },
+  dark: { ink: "#f5f5f5", fill: "#262628", surface: "#262628" },
 };
 
 /** The avatar beside a bot's messages, and the gutter its bubbles and cards start past. */

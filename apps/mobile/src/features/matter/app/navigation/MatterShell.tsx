@@ -14,7 +14,7 @@ import { ASIDE_ADDON_ID } from "@t3tools/contracts";
 import { useAddonMachines } from "../api/matterHttp";
 import { MATTER_DESIGN_ADDON_ID } from "../api/matterDesign";
 import { archivePages, MatterArchivedTab } from "../archive/routes";
-import { useLoadMatterBots, MATTER_BOTS_ADDON_ID } from "../api/matterBots";
+import { useHasMatterBots, useLoadMatterBots, MATTER_BOTS_ADDON_ID } from "../api/matterBots";
 import { useLoadMatterPhone } from "../api/matterPhone";
 import { useCallAnnouncements } from "../phone/useCallAnnouncements";
 import { useMatterWidgetFeed } from "../widgets/widgetFeed";
@@ -191,7 +191,8 @@ export function MatterShell() {
   const manifests = useAddonMachines();
   const design = manifests.enabled(MATTER_DESIGN_ADDON_ID);
   const bots = manifests.enabled(MATTER_BOTS_ADDON_ID);
-  useLoadMatterBots(bots.machines);
+  useLoadMatterBots(bots.machines, manifests.machines);
+  const hasBots = useHasMatterBots();
   const aside = manifests.enabled(ASIDE_ADDON_ID);
   useLoadAsideMachines(aside.machines);
   useLoadMatterPhone(manifests);
@@ -260,7 +261,7 @@ export function MatterShell() {
             }}
           />
         ) : null}
-        {bots.machines.length > 0 && !tabs ? (
+        {hasBots && !tabs ? (
           <Shell.Screen
             name="BotsTab"
             component={MatterBotsTab}

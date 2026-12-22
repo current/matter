@@ -51,6 +51,7 @@ import { LiveCallLane } from "../phone/LiveCallLane";
 import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
+import { useChatGround } from "./chatColors";
 import { useMatterMotion } from "./chatMotion";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
@@ -350,6 +351,7 @@ export function ChatComposerDock(props: {
                 composerHeight = event.nativeEvent.layout.height;
             }}
           >
+            {workRoom ? <StageComposerFade /> : null}
             <View style={[composerColumn, styles.centred, pad > 0 ? styles.grow : null]}>
               <MatterChatComposer
                 environmentId={thread.environmentId}
@@ -369,6 +371,24 @@ export function ChatComposerDock(props: {
         </View>
       </Animated.View>
     </KeyboardStickyView>
+  );
+}
+
+/** The words dissolve as they reach the pill's top edge, and nothing shows under it. */
+function StageComposerFade() {
+  const { rgb } = useChatGround();
+  const { above, stops } = DUO_STAGE.composerFade;
+  const gradient = stops.map(([at, alpha]) => `rgba(${rgb}, ${alpha}) ${at * 100}%`).join(", ");
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -above }]}>
+      <View
+        style={{
+          height: 2 * above,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${gradient})`,
+        }}
+      />
+      <View style={[styles.grow, { backgroundColor: `rgb(${rgb})` }]} />
+    </View>
   );
 }
 

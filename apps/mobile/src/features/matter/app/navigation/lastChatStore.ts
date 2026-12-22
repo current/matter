@@ -61,9 +61,11 @@ type Snapshot = {
   readonly value: ChatParams | null;
   /** This launch's restore has run (or given up); the shell remounting must not run it again. */
   readonly settled: boolean;
+  /** The chat this launch reopens, until it shows. */
+  readonly reopening: ChatParams | null;
 };
 
-let snapshot: Snapshot = { loaded: false, value: null, settled: false };
+let snapshot: Snapshot = { loaded: false, value: null, settled: false, reopening: null };
 let loading: Promise<void> | null = null;
 let writing: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
@@ -118,8 +120,13 @@ export function setLastChat(value: ChatParams | null) {
     .catch(() => undefined);
 }
 
-export function settleLastChatRestore() {
-  if (!snapshot.settled) emit({ ...snapshot, settled: true });
+export function settleLastChatRestore(reopening: ChatParams | null = null) {
+  if (!snapshot.settled) emit({ ...snapshot, settled: true, reopening });
+}
+
+/** The reopened chat is on screen: Home is Home again from here. */
+export function endLastChatReopening() {
+  if (snapshot.reopening !== null) emit({ ...snapshot, reopening: null });
 }
 
 /** The chat last showing in Home's place; `loaded` is false until the file has been read. */

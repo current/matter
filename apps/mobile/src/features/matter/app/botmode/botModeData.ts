@@ -71,6 +71,8 @@ export interface BotModeInput {
   readonly bots: readonly MachineBot[];
   /** Machines connected and answering. */
   readonly online: ReadonlySet<EnvironmentId>;
+  /** Machines this launch is still connecting to: their bots rest until one answers. */
+  readonly connecting?: ReadonlySet<EnvironmentId>;
   /** Machines this device may operate. */
   readonly writable: ReadonlySet<EnvironmentId>;
   /** A connected bot's live activity (`liveBotActivity`). */
@@ -101,12 +103,13 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
     .map((entry): BotModeBot => {
       const { bot, environmentId } = entry;
       const online = input.online.has(environmentId);
-      const activity = online ? input.activity(entry) : "offline";
+      const connecting = !online && bot.enabled && input.connecting?.has(environmentId) === true;
+      const activity = online ? input.activity(entry) : connecting ? "idle" : "offline";
       const main = bot.mainThreadId;
       const reply =
         main === null ? undefined : input.replies.get(scopedThreadKey(environmentId, main));
       const lastLine = entry.lastLine ?? (reply ? oneLine(reply.text) : null);
-      const status = input.status(activity, online);
+      const status = input.status(activity, online || connecting);
       return {
         key: botPinKey(environmentId, bot.id),
         entry,

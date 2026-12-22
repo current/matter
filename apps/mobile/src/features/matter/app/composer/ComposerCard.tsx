@@ -524,7 +524,7 @@ function EditorRow(props: {
           scrollEnabled={editor.scrollEnabled}
           contentInsetVertical={metrics.editorInset}
           maxLines={metrics.maxLines}
-          caretColor={dark ? "#FFFFFF" : "#000000"}
+          caretColor={(pill && stage?.neutral.caret) || (dark ? "#FFFFFF" : "#000000")}
           placeholderColor={
             stagePlaceholder ?? (dark ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light)
           }

@@ -34,6 +34,7 @@ import type {
   MatterBotUpdateRequest,
   ScheduledTask,
 } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import { AppState } from "react-native";
 import { FetchHttpClient } from "effect/http";
@@ -43,6 +44,7 @@ import { AtomRegistry } from "effect/reactivity";
 import { fetch as expoFetch } from "expo/fetch";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
+import { environmentCatalog } from "../../../../connection/catalog";
 import { connectionAtomRuntime } from "../../../../connection/runtime";
 import { uuidv4 } from "../../../../lib/uuid";
 import { appAtomRegistry } from "../../../../state/atom-registry";
@@ -61,6 +63,7 @@ import {
   topicModelIdentity,
   topicModelRequest,
 } from "./matterBotTopicModels";
+import { loadRosterCache, saveRosterCache } from "./matterBotsCache";
 import { newBotRequests, type NewBotRequest } from "./matterNewBotModel";
 
 export const MATTER_BOTS_ADDON_ID = "matter-bots";
@@ -273,6 +276,8 @@ interface BotsState {
     readonly label: string;
   }>;
   readonly bots: ReadonlyArray<MachineBot>;
+  /** Listed from the last launch: these machines have not answered in this one. */
+  readonly awaiting: ReadonlySet<EnvironmentId>;
   /** Machines with the add-on on have answered at least once. */
   readonly loaded: boolean;
   readonly failed: ReadonlyArray<string>;
@@ -280,10 +285,19 @@ interface BotsState {
   readonly failedIds: ReadonlyArray<EnvironmentId>;
 }
 
-let state: BotsState = { machines: [], bots: [], loaded: false, failed: [], failedIds: [] };
+let state: BotsState = {
+  machines: [],
+  bots: [],
+  awaiting: new Set(),
+  loaded: false,
+  failed: [],
+  failedIds: [],
+};
 const listeners = new Set<() => void>();
 function setState(next: BotsState) {
+  const changed = next.machines !== state.machines || next.bots !== state.bots;
   state = next;
+  if (changed) saveRosterCache({ machines: next.machines, bots: next.bots });
   for (const listener of listeners) listener();
 }
 function subscribe(listener: () => void) {
@@ -311,6 +325,7 @@ async function refresh(): Promise<void> {
   const { machines, bots: previous } = state;
   const results = await Promise.allSettled(
     machines.map(async ({ environmentId }) => {
+      if (state.awaiting.has(environmentId)) return null;
       const [{ bots }, lines] = await Promise.all([
         send<{ bots: ReadonlyArray<MatterBotWithActivity> }>(environmentId, {
           method: "GET",
@@ -324,7 +339,7 @@ async function refresh(): Promise<void> {
   if (state.machines !== machines || state.bots !== previous) return;
   const bots = machines.flatMap((machine, index) => {
     const result = results[index]!;
-    if (result.status === "rejected") {
+    if (result.status === "rejected" || result.value === null) {
       return state.bots.filter((entry) => entry.environmentId === machine.environmentId);
     }
     const { bots, lines } = result.value;
@@ -390,6 +405,7 @@ const createTopic = botTopicCreator(uuidv4);
 const decodeTopics = Schema.decodeUnknownSync(MatterBotTopics);
 const decodeChat = Schema.decodeUnknownSync(ScopedThreadRef);
 const decodeBot = Schema.decodeUnknownSync(MatterBotWithActivity);
+const decodeCachedBot = Schema.decodeUnknownOption(MatterBotWithActivity);
 
 // Read this bot only. A local edit or another roster refresh wins over an older response.
 async function refreshBot(environmentId: EnvironmentId, id: string) {
@@ -450,6 +466,26 @@ export function currentNewBotHost(prepared: PreparedConnection, label: string) {
       prepared
   );
 }
+
+/**
+ * The last launch's roster, until each machine answers: a bot's chat opens as that bot's, and its
+ * row is in the sidebar, from the first frame. A sign-in that waited then says nothing about now.
+ */
+void loadRosterCache().then((cached) => {
+  if (cached === null || state.machines.length > 0) return;
+  const bots = cached.bots.flatMap((entry): MachineBot[] => {
+    const bot = Option.getOrNull(decodeCachedBot(entry.bot));
+    if (bot === null) return [];
+    const { signInSite: _site, signInAt: _at, ...rest } = bot;
+    return [{ ...entry, bot: rest }];
+  });
+  setState({
+    ...state,
+    machines: cached.machines,
+    bots,
+    awaiting: new Set(cached.machines.map((machine) => machine.environmentId)),
+  });
+});
 
 const newBot = newBotRequests(BOTS_PATH, send);
 
@@ -702,17 +738,36 @@ function endedBotRuns(): string {
  */
 export function useLoadMatterBots(
   machines: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>,
+  /** Every machine whose add-ons are known, those without bots included. */
+  answered: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
 ) {
-  const key = machines.map((machine) => `${machine.environmentId}=${machine.label}`).join(",");
-  const current = useEffectEvent(() => machines);
+  // A machine removed from this device takes its bots with it.
+  const savedKey = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) =>
+    catalog.isReady
+      ? [...catalog.entries].flatMap(([id, entry]) => (entry.enabled ? [id] : [])).join(",")
+      : null,
+  );
+  const key = [
+    machines.map((machine) => `${machine.environmentId}=${machine.label}`).join(","),
+    answered.map((machine) => machine.environmentId).join(","),
+    savedKey,
+  ].join("|");
+  const current = useEffectEvent(() => ({ machines, answered, savedKey }));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each bot-hosting machine's roster over HTTP when that set changes
   useEffect(() => {
-    const list = current().map(({ environmentId, label }) => ({ environmentId, label }));
+    const { machines: hosts, answered: known, savedKey: saved } = current();
+    const list = hosts.map(({ environmentId, label }) => ({ environmentId, label }));
+    const kept = state.machines.filter(
+      ({ environmentId: id }) =>
+        state.awaiting.has(id) &&
+        !known.some((machine) => machine.environmentId === id) &&
+        (saved === null || saved.split(",").includes(id)),
+    );
+    const shown = new Set([...list, ...kept].map((machine) => machine.environmentId));
     setState({
-      machines: list,
-      bots: state.bots.filter((entry) =>
-        list.some((machine) => machine.environmentId === entry.environmentId),
-      ),
+      machines: [...list, ...kept],
+      bots: state.bots.filter((entry) => shown.has(entry.environmentId)),
+      awaiting: new Set(kept.map((machine) => machine.environmentId)),
       loaded: list.length === 0 ? false : state.loaded,
       failed: [],
       failedIds: [],
@@ -754,6 +809,10 @@ export function useBotSignInCount(): number {
 
 export function waitingBotComputers() {
   return state.bots.filter(({ bot }) => bot.signInSite);
+}
+
+export function useHasMatterBots(): boolean {
+  return useSyncExternalStore(subscribe, () => state.machines.length > 0);
 }
 
 export function useMatterBots(): BotsState {

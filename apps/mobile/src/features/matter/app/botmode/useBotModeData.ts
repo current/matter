@@ -55,6 +55,12 @@ export function useBotModeContext() {
       )
       .map((machine) => machine.environmentId),
   );
+  const connecting = new Set(
+    [...roster.awaiting].filter((id) => {
+      const phase = available.get(id);
+      return phase === "available" || phase === "connecting";
+    }),
+  );
   const bots = roster.bots.filter((entry) => labels.has(entry.environmentId));
   const hosts = [...new Set(bots.map((entry) => entry.environmentId))];
   const rooms = useMatterBotRooms(hosts);
@@ -83,6 +89,7 @@ export function useBotModeContext() {
   const data: BotModeData = buildBotModeData({
     bots,
     online,
+    connecting,
     writable,
     activity: (entry) => liveBotActivity(entry, shells),
     items,

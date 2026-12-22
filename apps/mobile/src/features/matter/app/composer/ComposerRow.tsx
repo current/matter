@@ -501,7 +501,9 @@ export function ComposerCircle(props: {
   const pill = props.pill === true;
   const stage = useDuoStage();
   const botAccent = useStageAccent("button");
-  const pillAccent = botAccent ? { fill: botAccent.bubble, ink: botAccent.ink } : null;
+  // A call in a red bot's colour would read as End Call.
+  const accent = pill && stage && kind === "voice" ? stage.neutral.button : botAccent;
+  const pillAccent = accent ? { fill: accent.bubble, ink: accent.ink } : null;
   const circle = pill ? botPillMetrics(metrics.target).disc : metrics.circle;
   const busy = props.busy === true;
   const voiceFill = useMatterTintBubble();

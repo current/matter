@@ -50,6 +50,8 @@ const PLATTER_INSET = 12;
 const BUBBLE_INSET = { horizontal: 14, vertical: 9 } as const;
 /** The platter never reaches the window's edges. */
 const WINDOW_GUTTER = 8;
+/** UIKit's own limit in a window wider than a phone's: it crops a wider preview around its centre. */
+const PREVIEW_MAX_WIDTH = 343;
 /** The most lines a preview shows, and the share of the window it may take, so the menu fits. */
 const PREVIEW_MAX_LINES = 12;
 const PREVIEW_MIN_LINES = 3;
@@ -119,6 +121,7 @@ function ChatMenuPreview(props: { readonly preview: ChatMessagePreview }) {
   const family = fontFamily !== undefined && fontFamily !== SYSTEM_FAMILY ? fontFamily : undefined;
   // SwiftUI scales a named face with Dynamic Type itself; the system face at a fixed size doesn't.
   const size = family === undefined ? fontSize * fontScale : fontSize;
+  const widest = Math.min(windowWidth - WINDOW_GUTTER * 2, PREVIEW_MAX_WIDTH);
   const insetY = bubble ? BUBBLE_INSET.vertical : PLATTER_INSET;
   const lines = Math.min(
     PREVIEW_MAX_LINES,
@@ -156,7 +159,7 @@ function ChatMenuPreview(props: { readonly preview: ChatMessagePreview }) {
     ...(bubble
       ? [
           padding(BUBBLE_INSET),
-          frame({ width, alignment: "topLeading" }),
+          frame({ width: Math.min(width, widest), alignment: "topLeading" }),
           // The fill takes the whole platter, which keeps the system's corners.
           background(dark ? bubble.dark : bubble.light),
           ...(bubble.ink === undefined ? [] : [foregroundStyle(bubble.ink)]),
@@ -164,7 +167,7 @@ function ChatMenuPreview(props: { readonly preview: ChatMessagePreview }) {
       : [
           padding({ all: PLATTER_INSET }),
           frame({
-            maxWidth: Math.min(width + PLATTER_INSET * 2, windowWidth - WINDOW_GUTTER * 2),
+            maxWidth: Math.min(width + PLATTER_INSET * 2, widest),
             alignment: "topLeading",
           }),
         ]),

@@ -1080,6 +1080,20 @@ function ChatAssistantRow(props: {
     parsed.length > 0 || !hasText
       ? parsed
       : [{ kind: "quote", text: source.includes("![") ? gt`Image` : source.trim() }];
+  // A bubble lifts as itself; one too tall for that lifts as a cut copy. A reply that streams in
+  // keeps lifting as itself, since adding a preview rebuilds the menu's SwiftUI view.
+  const { height: windowHeight } = useWindowDimensions();
+  const scale = Math.max(fontScale, 1);
+  const [streamedIn] = useState(item.streaming);
+  const lifts =
+    bubble !== undefined &&
+    (streamedIn ||
+      !textExceedsHeight(text, {
+        width: textWidth,
+        fontSize: transcript.markdownStyle.fontSize * scale,
+        lineHeight: transcript.markdownStyle.lineHeight * scale,
+        limit: windowHeight * TALL_REPLY_FRACTION,
+      }));
   const bubbleRef = useAnimatedRef<View>();
   const framed = (menuView: ReactNode) =>
     stage && transcript.slide && bubble ? (
@@ -1134,13 +1148,30 @@ function ChatAssistantRow(props: {
           {framed(
             <ChatMessageMenu
               items={menu}
-              preview={{
-                runs,
-                width:
-                  bubble === undefined ? textWidth : Math.min(shownWidth ?? textWidth, textWidth),
-                fontSize: transcript.markdownStyle.fontSize,
-                fontFamily: transcript.markdownStyle.fontFamily,
-              }}
+              preview={
+                lifts
+                  ? null
+                  : {
+                      runs,
+                      width:
+                        bubble === undefined
+                          ? textWidth
+                          : Math.min(shownWidth ?? textWidth, textWidth) + 2 * BOT_BUBBLE_INSET_X,
+                      fontSize: transcript.markdownStyle.fontSize,
+                      fontFamily: transcript.markdownStyle.fontFamily,
+                      ...(bubble === undefined
+                        ? {}
+                        : {
+                            bubble: bot?.direct
+                              ? {
+                                  light: stage?.colors?.bubble ?? botTone.surface,
+                                  dark: botTone.surface,
+                                  ink: stage?.colors?.ink ?? botTone.ink,
+                                }
+                              : BUBBLE_HEX,
+                          }),
+                    }
+              }
               style={bubble === undefined ? { width: outerWidth } : { maxWidth: outerWidth }}
             >
               <View
@@ -1324,6 +1355,8 @@ function useMessageMenu(
 
 /** Past this share of the window a message no longer lifts whole; its opening lines lift instead. */
 const TALL_FRACTION = 0.5;
+/** The same for a reply's bubble, before the gaps between its blocks. Past it UIKit squashes the lift. */
+const TALL_REPLY_FRACTION = 0.6;
 
 export function ChatAssistantMarkdown(props: {
   readonly markdown: string;

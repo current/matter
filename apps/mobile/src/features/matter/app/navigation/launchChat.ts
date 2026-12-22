@@ -10,6 +10,7 @@ import { shouldHandleAppLink } from "../../../../lib/appLinking";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentShell } from "../../../../state/shell";
 import { whenMatterInterfaceKnown } from "../matterInterfaceStore";
+import { loadRosterCache } from "../api/matterBotsCache";
 import { loadLastChat, pendingLastChat } from "./lastChatStore";
 import { readHomeNavigation } from "./homeNavigation";
 import { getMatterNavigation, loadMatterNavigation } from "./matterNavigationStore";
@@ -49,6 +50,7 @@ export function startLaunchChatPreopen(startClassic: (() => () => void) | undefi
 
   const start = async () => {
     const saved = Promise.all([loadLastChat(), loadMatterNavigation()]);
+    void loadRosterCache();
     const [matter, url] = await Promise.all([
       new Promise<boolean>(whenMatterInterfaceKnown),
       Linking.getInitialURL(),

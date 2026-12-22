@@ -695,11 +695,11 @@ export function ChatTranscript({
   const nextShown = withLeavingRows(shown, windowed);
   if (!sameShown(shown, nextShown)) setShown(nextShown);
 
-  const chatMarkdownStyle = useChatMarkdownStyle();
   const { regular, semibold } = useInterfaceFontFamilies();
   const { fontScale } = useWindowDimensions();
   const botTone = BOT_BUBBLE[useColorScheme() === "dark" ? "dark" : "light"];
   const ink = stage?.colors?.ink ?? botTone.ink;
+  const chatMarkdownStyle = useChatMarkdownStyle(botChat?.direct ? botTone.surface : undefined);
   const scale = (chatMarkdownStyle.fontSize ?? DEFAULT_BASE_FONT_SIZE) / DEFAULT_BASE_FONT_SIZE;
   // A bot's bubbles keep Messages' leading: Body's 22pt on 17pt text, and about 1.2 times the text
   // at accessibility sizes, where the chat's own, scaled with the text, opens the lines by half again.
@@ -713,12 +713,12 @@ export function ChatTranscript({
         mutedColor: ink,
         ...(stage
           ? {
+              linkColor: ink,
               listBullet: DUO_STAGE.listBullet,
               boldFontFamily: semibold,
               boldFontWeight: semibold === regular ? undefined : ("normal" as const),
             }
           : {}),
-        ...(stage?.colors ? { linkColor: ink } : {}),
       }
     : botChat !== null &&
         chatMarkdownStyle.fontSize !== undefined &&
@@ -1022,10 +1022,10 @@ export function ChatTranscript({
       if (free && before === false) runOnJS(keepEndAfterRelayout)();
     },
   );
-  const onStage = stage !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bot stage can turn on after the first scroll to the end, and the list's anchor misses the room it adds under the transcript
+  const inBotChat = botChat !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a cold chat draws as an agent's until the bot list loads, and the list's anchor misses what the bot's look then adds and drops
   useLayoutEffect(() => {
-    if (!onStage) return;
+    if (!inBotChat) return;
     afterCommitMount(() =>
       runOnUI(() => {
         "worklet";
@@ -1037,7 +1037,7 @@ export function ChatTranscript({
         );
       })(),
     );
-  }, [onStage, end, sendPin, keepEnd]);
+  }, [inBotChat, end, sendPin, keepEnd]);
   const handleListLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     const previous = listSize.current;
@@ -1292,7 +1292,9 @@ export function ChatTranscript({
       }
       reportFar(
         phase === PIN_NONE
-          ? !end.pinned.get() && fromEnd > event.layoutMeasurement.height - hidden.get()
+          ? !end.pinned.get() &&
+              fromEnd >
+                (stage ? DUO_STAGE.jumpAfter : event.layoutMeasurement.height - hidden.get())
           : phase === PIN_RESTING &&
               pinnedReplyPastEnd(fromEnd - pinnedSpacer(sendPin.reserve.get(), inset)),
       );
