@@ -108,6 +108,12 @@ const chat = recording(
     say(
       "The release note is in `CHANGELOG.md`:\n\n> **Interface and code text have their own sizes.** Your current size is kept for both.\n\nNothing else is left. Lint and types are clean, and the change is ready for review.",
     ),
+    // A status row under a finished reply, as when the context is compacted at a turn's end.
+    frame({
+      sessionUpdate: "compaction_update",
+      compactionId: "compaction-1",
+      status: "completed",
+    }),
   ],
 );
 

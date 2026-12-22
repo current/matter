@@ -181,6 +181,19 @@
 .chat-markdown > :last-child {
   margin-bottom: 0;
 }
+/* A quote's or loose list's own paragraph would put its margin outside the reply. */
+[data-message-role="assistant"]:not([data-matter-bot-presentation] *)
+  .chat-markdown
+  > :is(blockquote:first-child, :is(ul, ol):first-child > li:first-child)
+  > p:first-child {
+  margin-top: 0;
+}
+[data-message-role="assistant"]:not([data-matter-bot-presentation] *)
+  .chat-markdown
+  > :is(blockquote:last-child, :is(ul, ol):last-child > li:last-child)
+  > p:last-child {
+  margin-bottom: 0;
+}
 
 /* Rows 28px: 4px above and below a 20px line. */
 .chat-markdown :is(th, td),
@@ -231,6 +244,12 @@
 }
 [data-matter-assistant-meta].mt-1\.5 {
   margin-top: 4px;
+}
+/* Under a reply it is exactly the 22px that matterTimelineGap.matter.ts leaves out of the gap, so
+   its 24px buttons reach 1px past it each way. A bot chat places it beside the bubble instead. */
+[data-matter-assistant-meta].mt-1\.5:not([data-matter-bot-presentation] *) {
+  height: 22px;
+  margin-top: 0;
 }
 [data-matter-assistant-meta] > button {
   order: 1;

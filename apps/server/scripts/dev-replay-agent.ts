@@ -112,6 +112,7 @@ const REPLAYED_UPDATES = new Set([
   "plan_removed",
   "session_info_update",
   "usage_update",
+  "compaction_update",
 ]);
 
 // Only requests that ask the user. A replayed terminal/create would run a real command.
