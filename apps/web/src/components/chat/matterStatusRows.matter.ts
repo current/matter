@@ -92,10 +92,17 @@ const withGap = (row: Row, next: Row | undefined): Row => {
   return gapClass === row.gapClass ? row : { ...row, gapClass };
 };
 
-/** The rows an open line shows, spaced for what now follows them. */
-function openedRows(rows: ReadonlyArray<Row>, following: Row | undefined): Row[] {
-  return rows.map((row, lineIndex) => ({
-    ...(lineIndex === rows.length - 1 ? withGap(row, following) : row),
+/**
+ * The rows an open line shows, spaced for what follows them. The line already says how long its
+ * only turn worked and folds it, so that turn's open "Worked for" row is left out.
+ */
+function openedRows(line: StatusLine, rows: ReadonlyArray<Row>, following: Row | undefined): Row[] {
+  if (!line.expanded) return [];
+  const turns = line.members.filter((row) => row.kind === "turn-fold");
+  const said = turns.length === 1 && turns[0]!.expanded ? turns[0] : undefined;
+  const shown = rows.filter((row) => row !== said);
+  return shown.map((row, lineIndex) => ({
+    ...withGap(row, shown[lineIndex + 1] ?? following),
     lineIndex,
   }));
 }
@@ -129,11 +136,8 @@ export function layOutStatusRows(
       if (members.length === 0) next.push(row);
       else {
         const steps = lineOf(members);
-        const shown = steps.expanded ? [...before.rows, ...after.rows] : [];
-        next.push(
-          { ...withGap(row, shown[0] ?? following), steps } as Row,
-          ...openedRows(shown, following),
-        );
+        const shown = openedRows(steps, [...before.rows, ...after.rows], following);
+        next.push({ ...withGap(row, shown[0] ?? following), steps } as Row, ...shown);
       }
       index = after.end;
       continue;
@@ -147,8 +151,8 @@ export function layOutStatusRows(
         createdAt: first.createdAt ?? "",
         historyEndOrdinal: before.members.at(-1)!.historyEndOrdinal,
       };
-      next.push(withGap(base, line.expanded ? first : row));
-      if (line.expanded) next.push(...openedRows(before.rows, row));
+      const shown = openedRows(line, before.rows, row);
+      next.push(withGap(base, shown[0] ?? row), ...shown);
     } else next.push(...markAlone(before));
     if (row) next.push(row);
     index = before.end + 1;

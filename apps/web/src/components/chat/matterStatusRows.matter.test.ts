@@ -59,6 +59,11 @@ describe("layOutStatusRows", () => {
     expect(statusLineFolds(line(turn("one"), turn("two"))).runIds).toEqual([]);
     // Find and citations open the turn; its line follows.
     expect(line(turn("one", true), compaction("c")).expanded).toBe(true);
+    // The line stands for its only turn's row, so opening it doesn't say the time twice.
+    const opened = (...members: MessagesTimelineRow[]) =>
+      idsOf(layOutStatusRows(members, { style: "one-line", expandedIds: closed })).slice(1);
+    expect(opened(turn("one", true), compaction("c"))).toEqual(["c"]);
+    expect(opened(turn("one", true), turn("two"))).toEqual(["one", "two"]);
   });
 
   it("puts a running turn's settled steps behind its live row", () => {
