@@ -98,6 +98,10 @@ html[data-matter-native] [data-right-panel-tab-list] [data-active-tab="true"] {
   font-weight: 500;
 }
 
+html[data-matter-native] [data-right-panel-tab-list] [data-active-tab]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
 html[data-matter-native]
   [data-right-panel-tab-list]
   [data-selected-tab]:not([data-active-tab="true"]) {
