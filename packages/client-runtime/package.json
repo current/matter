@@ -316,6 +316,10 @@
       "types": "./src/matter/botPresets.ts",
       "default": "./src/matter/botPresets.ts"
     },
+    "./matter/bot-resting-line": {
+      "types": "./src/matter/botRestingLine.ts",
+      "default": "./src/matter/botRestingLine.ts"
+    },
     "./matter/bot-templates": {
       "types": "./src/matter/botTemplates.ts",
       "default": "./src/matter/botTemplates.ts"

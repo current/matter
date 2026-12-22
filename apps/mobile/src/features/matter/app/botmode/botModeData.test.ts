@@ -1,4 +1,5 @@
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
+import { defaultBotInstructions } from "@t3tools/client-runtime/matter/bot-presets";
 import { buildMatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import {
   EnvironmentId,
@@ -68,7 +69,14 @@ function input(bots: readonly MachineBot[], overrides: Partial<BotModeInput> = {
     loaded: true,
     canAddBot: true,
     status: (activity) => activity,
-    text: { main: "Main", chats: "Chats", untitled: "New Chat" },
+    text: {
+      main: "Main",
+      chats: "Chats",
+      untitled: "New Chat",
+      resting: (line) =>
+        line.kind === "line" ? line.text : line.kind === "preset" ? line.label : "No messages yet",
+      signIn: (site) => `Sign in needed on ${site}`,
+    },
     ...overrides,
   };
 }
@@ -105,6 +113,26 @@ function atlasChats(count: number) {
 }
 
 describe("buildBotModeData", () => {
+  it("says what a resting bot last heard or said, else what it is for, and never its prompt", () => {
+    const ada = machineBot("ada", "Ada", "idle");
+    const kim = machineBot("kim", "Kim", "idle");
+    const max = machineBot("max", "Max", "working");
+    const data = buildBotModeData(
+      input([
+        { ...ada, lastLine: "The build is green." },
+        { ...kim, bot: { ...kim.bot, rolePrompt: defaultBotInstructions.research } },
+        { ...max, lastLine: "On it." },
+        machineBot("zed", "Zed", "idle"),
+      ]),
+    );
+    expect(Object.fromEntries(data.crew.map((bot) => [bot.name, bot.detail]))).toEqual({
+      Ada: "The build is green.",
+      Kim: "Researcher",
+      Max: "working",
+      Zed: "No messages yet",
+    });
+  });
+
   it("puts pinned bots first, then those that need you, then by name", () => {
     const bots = [
       machineBot("zed", "Zed", "idle"),

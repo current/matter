@@ -5,6 +5,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  isMatterBotFamilyThread,
   matterBotMainThreadId,
   MatterBotFleetHealthResponse,
   MatterBotHostStatus,
@@ -16,6 +17,7 @@ import {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import type {
+  BotListResponse,
   EnvironmentId,
   MatterBot,
   MatterBotActivity,
@@ -45,6 +47,7 @@ import { connectionAtomRuntime } from "../../../../connection/runtime";
 import { uuidv4 } from "../../../../lib/uuid";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useQuietThreadShell } from "../../../../state/entities";
+import { environmentThreadShells } from "../../../../state/threads";
 import { environmentSession, readEnvironmentScope } from "../../../../state/session";
 import {
   botConversationTarget,
@@ -260,6 +263,8 @@ export interface MachineBot {
   readonly environmentId: EnvironmentId;
   readonly machineLabel: string;
   readonly bot: MatterBotWithActivity;
+  /** Its conversation's newest line, as its host last read it. */
+  readonly lastLine?: string;
 }
 
 interface BotsState {
@@ -289,15 +294,32 @@ function subscribe(listener: () => void) {
 }
 
 /** Reads every bot-hosting machine's roster again; a machine that fails keeps its last list. */
+/** Each bot's newest line, which only the Bots provider's roster carries. */
+async function readLastLines(environmentId: EnvironmentId): Promise<ReadonlyMap<string, string>> {
+  const { bots } = await send<BotListResponse>(environmentId, {
+    method: "GET",
+    path: "/api/mattr/bots/bots?providerId=matter",
+  });
+  return new Map(
+    bots.flatMap(({ remoteBotId, metadata: { lastMessagePreview: line } }) =>
+      typeof line === "string" && line !== "" ? [[remoteBotId, line] as const] : [],
+    ),
+  );
+}
+
 async function refresh(): Promise<void> {
   const { machines, bots: previous } = state;
   const results = await Promise.allSettled(
-    machines.map((machine) =>
-      send<{ bots: ReadonlyArray<MatterBotWithActivity> }>(machine.environmentId, {
-        method: "GET",
-        path: BOTS_PATH,
-      }),
-    ),
+    machines.map(async ({ environmentId }) => {
+      const [{ bots }, lines] = await Promise.all([
+        send<{ bots: ReadonlyArray<MatterBotWithActivity> }>(environmentId, {
+          method: "GET",
+          path: BOTS_PATH,
+        }),
+        readLastLines(environmentId).catch(() => null),
+      ]);
+      return { bots, lines };
+    }),
   );
   if (state.machines !== machines || state.bots !== previous) return;
   const bots = machines.flatMap((machine, index) => {
@@ -305,9 +327,18 @@ async function refresh(): Promise<void> {
     if (result.status === "rejected") {
       return state.bots.filter((entry) => entry.environmentId === machine.environmentId);
     }
-    return result.value.bots
+    const { bots, lines } = result.value;
+    return bots
       .filter((bot) => bot.archivedAt === null)
-      .map((bot) => ({ environmentId: machine.environmentId, machineLabel: machine.label, bot }));
+      .map((bot): MachineBot => {
+        const { environmentId, label: machineLabel } = machine;
+        const lastLine = lines
+          ? lines.get(bot.id)
+          : previous.find(
+              (entry) => entry.environmentId === environmentId && entry.bot.id === bot.id,
+            )?.lastLine;
+        return { environmentId, machineLabel, bot, ...(lastLine ? { lastLine } : {}) };
+      });
   });
   setState({
     ...state,
@@ -648,6 +679,23 @@ export const matterBotsActions = {
   },
 };
 
+const ENDED = new Set(["completed", "failed", "interrupted", "cancelled"]);
+
+/** The newest finished run of each bot chat, as one comparable key. */
+function endedBotRuns(): string {
+  return appAtomRegistry
+    .get(environmentThreadShells.threadShellsAtom)
+    .flatMap(({ id, lineage, latestRun }) =>
+      isMatterBotFamilyThread({ id, lineage }) &&
+      lineage.relationshipToParent !== "subagent" &&
+      latestRun &&
+      ENDED.has(latestRun.status)
+        ? [latestRun.runId]
+        : [],
+    )
+    .join();
+}
+
 /**
  * Keeps the bots store on the machines that host bots. The shell mounts it once, so the Bots
  * section, the drawer and a bot's chat header all read one roster.
@@ -678,7 +726,21 @@ export function useLoadMatterBots(
       )
         void refresh();
     }, 15_000);
-    return () => clearInterval(timer);
+    // A run that ends in a bot's chat leaves a new last line, which only its host can say.
+    let ended = endedBotRuns();
+    let reading: ReturnType<typeof setTimeout> | undefined;
+    const stop = appAtomRegistry.subscribe(environmentThreadShells.threadShellsAtom, () => {
+      const next = endedBotRuns();
+      if (next === ended) return;
+      ended = next;
+      clearTimeout(reading);
+      reading = setTimeout(() => void refresh(), 300);
+    });
+    return () => {
+      clearInterval(timer);
+      clearTimeout(reading);
+      stop();
+    };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the machines by value: their list is a new array every render
   }, [key]);
 }

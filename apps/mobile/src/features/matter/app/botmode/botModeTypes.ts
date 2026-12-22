@@ -24,8 +24,10 @@ export interface BotModeBot {
   readonly activity: MatterBotActivity;
   /** The activity in words: "Working", "Needs you", "Idle"… */
   readonly status: string;
-  /** The newest reply this device has read for the bot's main chat, on one line. */
+  /** Its conversation's newest line: its host's word, else the reply this device has read. */
   readonly lastLine: string | null;
+  /** What its row says under the name: what it waits on or is doing, else its resting line. */
+  readonly detail: string;
   /** The bot's main chat, or null while it is being set up. */
   readonly chat: ChatParams | null;
   /** Its machine is connected and readable. */

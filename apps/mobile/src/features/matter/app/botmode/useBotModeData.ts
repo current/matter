@@ -4,7 +4,7 @@ import {
   AuthOrchestrationReadScope,
   type MatterBotActivity,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { useColorScheme } from "react-native";
 
@@ -25,6 +25,7 @@ import type { BotModeData } from "./botModeTypes";
  */
 export function useBotModeContext() {
   const gt = useGT();
+  const m = useMessages();
   const dark = useColorScheme() === "dark";
   const roster = useMatterBots();
   const shells = useThreadShells();
@@ -102,6 +103,13 @@ export function useBotModeContext() {
       main: gt({ context: "a bot’s primary conversation" })`Main`,
       chats: gt`Chats`,
       untitled: gt`New Chat`,
+      resting: (line) =>
+        line.kind === "line"
+          ? line.text
+          : line.kind === "preset"
+            ? m(line.label)
+            : gt`No messages yet`,
+      signIn: (site) => gt`Sign in needed on ${{ site }}`,
     },
   });
 

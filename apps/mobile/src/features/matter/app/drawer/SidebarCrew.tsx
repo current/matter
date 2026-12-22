@@ -86,8 +86,7 @@ export function SidebarCrew({
           (other) => other.name === bot.name && other.key !== bot.key,
         );
         const machine = labels.get(bot.entry.environmentId) ?? bot.entry.machineLabel;
-        const detail =
-          bot.activity === "idle" && bot.online ? (bot.lastLine ?? bot.status) : bot.status;
+        const { detail } = bot;
         const attention = bot.online && bot.activity === "needs-you";
         const running = bot.online && (bot.activity === "working" || bot.activity === "waiting");
         // Each computer has a primary bot of its own; the first alone heads the list.
@@ -97,9 +96,7 @@ export function SidebarCrew({
           <Pressable
             key={bot.key}
             accessibilityRole="button"
-            accessibilityLabel={
-              tile ? [bot.name, gt`Primary bot`, bot.status].join(", ") : undefined
-            }
+            accessibilityLabel={tile ? [bot.name, gt`Primary bot`, detail].join(", ") : undefined}
             accessibilityState={{ selected }}
             onPressIn={() => {
               if (chat) preloadChat(chat);

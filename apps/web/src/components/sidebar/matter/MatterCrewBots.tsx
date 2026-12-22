@@ -10,12 +10,11 @@ import {
   MATTER_ROOM_THREAD_PREFIX,
   matterBotFamilyBotId,
   matterBotMainThreadId,
-  matterBotRoleKey,
   type BotIdentity,
   type ContextMenuItem,
 } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
-import { botRoles, defaultBotInstructions } from "@t3tools/client-runtime/matter/bot-presets";
+import { botRestingLine } from "@t3tools/client-runtime/matter/bot-resting-line";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { useId, useState, type CSSProperties, type MouseEvent } from "react";
 
@@ -374,15 +373,6 @@ function metadataText(bot: BotIdentity, key: string): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-/** Each unedited preset's fingerprint, matched against the `roleKey` the host sends. */
-const PRESET_BY_ROLE_KEY = new Map(
-  botRoles.flatMap((entry) =>
-    entry.value === "custom"
-      ? []
-      : [[matterBotRoleKey(defaultBotInstructions[entry.value]), entry.label] as const],
-  ),
-);
-
 /**
  * Line two: latest line, else unedited preset, else "No messages yet", never the instructions. A
  * host without `roleKey` can't say there are none: its last topic, else its computer when Crew
@@ -402,12 +392,12 @@ function useCrewLine(multiHost: boolean) {
     );
   };
   const restingOf = (row: CrewRow, digest: BotDigest): [string, boolean] => {
-    const preview = metadataText(row.bot, "lastMessagePreview");
-    if (preview) return [preview, false];
-    const roleKey = metadataText(row.bot, "roleKey");
-    const preset = roleKey ? PRESET_BY_ROLE_KEY.get(roleKey) : undefined;
-    if (preset) return [m(preset), true];
-    if (roleKey) return [gt`No messages yet`, true];
+    const resting = botRestingLine(
+      metadataText(row.bot, "lastMessagePreview"),
+      metadataText(row.bot, "roleKey"),
+    );
+    if (resting?.kind === "line") return [resting.text, false];
+    if (resting) return [resting.kind === "preset" ? m(resting.label) : gt`No messages yet`, true];
     if (digest.topic) return [digest.topic, false];
     const computer = multiHost && !row.sharesName ? computerOf(row.bot) : null;
     return [computer ?? gt`Main`, true];

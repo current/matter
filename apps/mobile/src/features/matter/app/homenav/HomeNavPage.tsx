@@ -311,7 +311,7 @@ export function HomeNavPage() {
                   />
                 }
                 // At rest the bot's last reply; while it works or waits, what it is doing.
-                detail={entry.state.tone === "idle" ? (bot.lastLine ?? undefined) : undefined}
+                detail={entry.state.tone === "idle" ? bot.detail : undefined}
               />
             );
           }

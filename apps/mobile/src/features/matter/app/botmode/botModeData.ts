@@ -3,10 +3,19 @@ import {
   pinnedBotsFirst,
   primaryBotsFirst,
 } from "@t3tools/client-runtime/matter/bot-pins";
+import {
+  botRestingLine,
+  type BotRestingLine,
+} from "@t3tools/client-runtime/matter/bot-resting-line";
 import { roomGroups } from "@t3tools/client-runtime/matter/room-discussions";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
-import type { EnvironmentId, MatterBotActivity, MatterBotAvatar } from "@t3tools/contracts";
+import {
+  matterBotRoleKey,
+  type EnvironmentId,
+  type MatterBotActivity,
+  type MatterBotAvatar,
+} from "@t3tools/contracts";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import type { MachineBot } from "../api/matterBots";
@@ -78,7 +87,13 @@ export interface BotModeInput {
   readonly canAddBot: boolean;
   /** The activity in words, localized by the caller. */
   readonly status: (activity: MatterBotActivity, online: boolean) => string;
-  readonly text: { readonly main: string; readonly chats: string; readonly untitled: string };
+  readonly text: {
+    readonly main: string;
+    readonly chats: string;
+    readonly untitled: string;
+    readonly resting: (line: BotRestingLine) => string;
+    readonly signIn: (site: string) => string;
+  };
 }
 
 export function buildBotModeData(input: BotModeInput): BotModeData {
@@ -90,14 +105,22 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
       const main = bot.mainThreadId;
       const reply =
         main === null ? undefined : input.replies.get(scopedThreadKey(environmentId, main));
+      const lastLine = entry.lastLine ?? (reply ? oneLine(reply.text) : null);
+      const status = input.status(activity, online);
       return {
         key: botPinKey(environmentId, bot.id),
         entry,
         name: bot.name,
         face: botModeFace(bot.avatar, input.ground),
         activity,
-        status: input.status(activity, online),
-        lastLine: reply ? oneLine(reply.text) : null,
+        status,
+        lastLine,
+        detail:
+          activity !== "idle"
+            ? activity === "needs-you" && bot.signInSite
+              ? input.text.signIn(bot.signInSite)
+              : status
+            : input.text.resting(botRestingLine(lastLine, matterBotRoleKey(bot.rolePrompt))!),
         chat: main === null ? null : { environmentId, threadId: main },
         online,
         writable: online && bot.enabled && input.writable.has(environmentId),
