@@ -111,7 +111,7 @@ import {
   WithEarlierSteps,
 } from "./MatterStatusLine.matter";
 import {
-  foldedHistoryRunId,
+  foldedHistoryRunIds,
   statusLineFolds,
   statusLineHolding,
   useMatterStatusRows,
@@ -751,8 +751,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   if (statusRowsStyle === "one-line" && openedFindJump !== findJumpKey) {
     setOpenedFindJump(findJumpKey);
     const line = activeFindMatch && statusLineHolding(rows, activeFindMatch.entryId);
-    if (line && !line.expanded)
-      setExpandedWorkGroupIds((existing) => new Set(existing).add(line.id));
+    if (line && !line.expanded) onToggleStatusLine(line);
   }
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
@@ -982,7 +981,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     historyControls?.gaps,
     rows,
     timelineRowHistoryEndOrdinal,
-    foldedHistoryRunId,
+    foldedHistoryRunIds,
   );
   const historyAutoLoadSuppressed =
     settlingListIdentity !== null || findActive || citationPositioning;

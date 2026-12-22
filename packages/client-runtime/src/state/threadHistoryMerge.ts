@@ -746,13 +746,13 @@ export function applyHistoryRangeMeta(
 
 /**
  * A folded row can cover multiple seams. A seam past the last rendered item goes in the footer.
- * A gap inside one run stays hidden while `collapsedRun` reports that run's fold collapsed.
+ * A gap inside one run stays hidden while `collapsedRuns` reports that run's fold collapsed.
  */
 export function historyGapSeamsByRow<Row extends { readonly id: string }>(
   seams: ReadonlyArray<ThreadHistoryGapSeam> | undefined,
   rows: ReadonlyArray<Row>,
   endOrdinal: (row: Row) => number | undefined,
-  collapsedRun?: (row: Row) => string | undefined,
+  collapsedRuns?: (row: Row) => ReadonlyArray<string>,
 ): ReadonlyMap<string | null, ReadonlyArray<string>> {
   const byRow = new Map<string | null, string[]>();
   if (!seams?.length) return byRow;
@@ -771,7 +771,7 @@ export function historyGapSeamsByRow<Row extends { readonly id: string }>(
       if (ordinal !== undefined && ordinal >= seam.ordinal) break;
     }
     const row = rows[index];
-    if (seam.runId !== undefined && row !== undefined && collapsedRun?.(row) === seam.runId) {
+    if (seam.runId !== undefined && row && collapsedRuns?.(row).includes(seam.runId)) {
       continue;
     }
     const key = row?.id ?? null;

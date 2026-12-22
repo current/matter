@@ -115,8 +115,8 @@ describe("threadHistoryMerge", () => {
 
   it("hides a gap inside one run while that run's fold is collapsed", () => {
     const fold = (expanded: boolean) => [
-      { id: "prompt", endOrdinal: 10, run: undefined },
-      { id: "fold", endOrdinal: 90, run: expanded ? undefined : "run-1" },
+      { id: "prompt", endOrdinal: 10, runs: [] },
+      { id: "fold", endOrdinal: 90, runs: expanded ? [] : ["run-1"] },
     ];
     const seams = [
       { seamItemId: "in-run", ordinal: 50, runId: "run-1" },
@@ -127,7 +127,7 @@ describe("threadHistoryMerge", () => {
         seams,
         fold(expanded),
         (row) => row.endOrdinal,
-        (row) => row.run,
+        (row) => row.runs,
       ),
     ];
     expect(place(false)).toEqual([["fold", ["jump"]]]);

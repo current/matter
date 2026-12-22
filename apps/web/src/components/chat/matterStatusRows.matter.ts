@@ -5,16 +5,32 @@ import { useMatterStatusRowsStyle, type MatterStatusRowsStyle } from "../../matt
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import {
   computeStableMessagesTimelineRows,
+  timelineRowHistoryEndOrdinal,
   type MessagesTimelineRow,
   type StableMessagesTimelineRowsState,
   type StatusLine,
 } from "./MessagesTimeline.logic";
+import type { WorkLogEntry } from "../../session-logic";
 import { matterTimelineGapClass } from "./matterTimelineGap.matter";
 
 type Row = MessagesTimelineRow;
 type Requests = ReadonlyMap<string, unknown> | undefined;
 
 const SETTLED = new Set(["completed", "failed", "cancelled", "interrupted"]);
+
+const TOOL_ITEMS = new Set([
+  "command_execution",
+  "file_change",
+  "file_search",
+  "web_search",
+  "dynamic_tool",
+]);
+
+/** A finished tool call, which stands alone only while its turn has no others to group with. */
+const isSettledTool = ({ itemType, toolLifecycleStatus }: WorkLogEntry) =>
+  itemType !== undefined &&
+  TOOL_ITEMS.has(itemType) &&
+  (toolLifecycleStatus === "completed" || toolLifecycleStatus === "failed");
 
 /** A settled row that only reports a step. Live rows and rows waiting on the user are not. */
 function isStatusRow(row: Row, requests: Requests): boolean {
@@ -30,8 +46,9 @@ function isStatusRow(row: Row, requests: Requests): boolean {
     case "work":
       return (
         row.groupedEntries.length > 0 &&
-        row.groupedEntries.every(({ itemType, projectedItem }) => {
-          if (itemType !== "notification") return false;
+        row.groupedEntries.every((entry) => {
+          const { itemType, projectedItem } = entry;
+          if (itemType !== "notification") return isSettledTool(entry);
           const item = projectedItem?.item;
           return !(
             item?.type === "notification" &&
@@ -121,9 +138,11 @@ export function layOutStatusRows(
 ): Row[] {
   const lineOf = (members: ReadonlyArray<Row>): StatusLine => {
     const id = `status-line:${members[0]!.id}`;
-    const held = input.expandedIds.has(id);
-    // A fold opened from elsewhere (find, a citation, a stopped turn) opens its line too.
-    return { id, members, held, expanded: held || members.some(isOpenFold) };
+    // A line with one turn is open while that turn is, whoever opened or closed it (find, a
+    // citation, a stopped turn, your next message).
+    const oneTurn = members.filter((row) => row.kind === "turn-fold").length === 1;
+    const held = !oneTurn && input.expandedIds.has(id);
+    return { id, members, expanded: held || members.some(isOpenFold) };
   };
   const next: Row[] = [];
   for (let index = 0; index < rows.length;) {
@@ -149,7 +168,10 @@ export function layOutStatusRows(
         ...line,
         kind: "status-line" as const,
         createdAt: first.createdAt ?? "",
-        historyEndOrdinal: before.members.at(-1)!.historyEndOrdinal,
+        historyEndOrdinal: before.members.reduce<number | undefined>((end, member) => {
+          const ordinal = timelineRowHistoryEndOrdinal(member);
+          return ordinal === undefined ? end : Math.max(end ?? ordinal, ordinal);
+        }, undefined),
       };
       const shown = openedRows(line, before.rows, row);
       next.push(withGap(base, shown[0] ?? row), ...shown);
@@ -200,9 +222,12 @@ export function statusLineTally(members: ReadonlyArray<Row>) {
             agents.set(item.childThreadId ?? item.id, outcomeOf(item.status));
         break;
       case "work":
-        for (const { id, projectedItem } of row.groupedEntries) {
+        for (const { id, projectedItem, toolLifecycleStatus } of row.groupedEntries) {
           const item = projectedItem?.item;
-          if (item?.type !== "notification") continue;
+          if (item?.type !== "notification") {
+            steps[toolLifecycleStatus === "failed" ? "failed" : "finished"] += 1;
+            continue;
+          }
           const { source } = item;
           const outcome = outcomeOf(item.outcome);
           if (item.outcome === "updated") updates += 1;
@@ -265,11 +290,12 @@ export function statusLineFolds(line: StatusLine) {
   };
 }
 
-/** The run whose missing history a folded row already stands for. */
-export function foldedHistoryRunId(row: Row): string | undefined {
+/** The runs whose missing history a folded row already stands for. */
+export function foldedHistoryRunIds(row: Row): string[] {
   const line = lineIn(row);
-  const fold = line && !line.expanded ? line.members.find((m) => m.kind === "turn-fold") : row;
-  return fold?.kind === "turn-fold" && !fold.expanded ? fold.runId : undefined;
+  return (line && !line.expanded ? line.members : [row]).flatMap((member) =>
+    member.kind === "turn-fold" && !member.expanded ? [member.runId] : [],
+  );
 }
 
 /** Each row, followed by the rows its closed line holds. */

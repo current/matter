@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { timelineRowHistoryEndOrdinal, type MessagesTimelineRow } from "./MessagesTimeline.logic";
 import {
   createStatusRowsProjector,
+  foldedHistoryRunIds,
   layOutStatusRows,
   statusLineFolds,
 } from "./matterStatusRows.matter";
@@ -64,6 +65,34 @@ describe("layOutStatusRows", () => {
       idsOf(layOutStatusRows(members, { style: "one-line", expandedIds: closed })).slice(1);
     expect(opened(turn("one", true), compaction("c"))).toEqual(["c"]);
     expect(opened(turn("one", true), turn("two"))).toEqual(["one", "two"]);
+    // Your next message closes the turn, and its line with it.
+    const [closedLine] = layOutStatusRows([turn("one"), compaction("c")], {
+      style: "one-line",
+      expandedIds: new Set(["status-line:one"]),
+    });
+    expect(closedLine).toMatchObject({ kind: "status-line", expanded: false });
+  });
+
+  it("covers its members' missing history and lone tool calls", () => {
+    const tool = (id: string, itemType: string, status: string, ordinal: number) =>
+      row({
+        kind: "work",
+        id,
+        groupedEntries: [
+          { id, itemType, toolLifecycleStatus: status, projectedItem: { item: { ordinal } } },
+        ],
+      });
+    const rows = [
+      turn("one"),
+      turn("two"),
+      tool("done", "command_execution", "completed", 7),
+      tool("running", "command_execution", "inProgress", 8),
+      tool("ask", "approval_request", "completed", 9),
+    ];
+    const laidOut = layOutStatusRows(rows, { style: "one-line", expandedIds: closed });
+    expect(idsOf(laidOut)).toEqual(["status-line:one", "running", "ask"]);
+    expect(timelineRowHistoryEndOrdinal(laidOut[0]!)).toBe(7);
+    expect(foldedHistoryRunIds(laidOut[0]!)).toEqual(["run:one", "run:two"]);
   });
 
   it("puts a running turn's settled steps behind its live row", () => {

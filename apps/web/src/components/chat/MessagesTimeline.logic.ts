@@ -589,8 +589,6 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
 export interface StatusLine {
   readonly id: string;
   readonly members: ReadonlyArray<MessagesTimelineRow>;
-  /** Opened by its own toggle, not only by a fold inside it. */
-  readonly held: boolean;
   readonly expanded: boolean;
 }
 
@@ -3427,7 +3425,6 @@ function sameStatusLine(a: StatusLine | undefined, b: StatusLine | undefined): b
   if (a === undefined || b === undefined) return a === b;
   return (
     a.id === b.id &&
-    a.held === b.held &&
     a.expanded === b.expanded &&
     a.members.length === b.members.length &&
     a.members.every((member, index) => member === b.members[index])
