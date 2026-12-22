@@ -17,7 +17,13 @@ import { Menu, MenuTrigger } from "../../../ui/menu";
 import { Toggle } from "../../../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 import { MatterBotAvatar } from "../MatterBotAvatar";
-import { BotOptionsMenuPopup, type BotOptionsMenuProps } from "./BotMoreMenu";
+import {
+  BOT_SECTION_ICONS,
+  BotOptionsMenuPopup,
+  useBotSectionLabels,
+  type BotOptionsMenuProps,
+  type BotPageSection,
+} from "./BotMoreMenu";
 import type { BotStageSegment } from "./botStageState";
 
 const inactiveThread = Atom.make(null);
@@ -279,6 +285,47 @@ export function BotStageButton({
               ? gt`Hide the library`
               : gt`Artifacts and files`}
       </TooltipPopup>
+    </Tooltip>
+  );
+}
+
+/** `BotStageButton` for one of the bot's sections. */
+export function BotSectionButton({
+  section,
+  active,
+  panel = false,
+  onToggle,
+}: {
+  section: BotPageSection;
+  active: boolean;
+  panel?: boolean;
+  onToggle: () => void;
+}) {
+  const label = useBotSectionLabels()[section];
+  const Icon = BOT_SECTION_ICONS[section];
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Toggle
+            variant="ghost"
+            size={panel ? "compact" : "sm"}
+            aria-label={label}
+            pressed={active}
+            data-active-tab={panel ? active : undefined}
+            data-matter-bot-section-tab={section}
+            onPressedChange={onToggle}
+          />
+        }
+      >
+        <Icon />
+        {panel ? (
+          <span className={active ? "truncate" : "truncate @max-[30rem]/bot-toolbar:hidden"}>
+            {label}
+          </span>
+        ) : null}
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">{label}</TooltipPopup>
     </Tooltip>
   );
 }

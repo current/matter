@@ -229,7 +229,7 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
 }
 
 @media (max-width: 640px) {
-  [data-workspace-page-header] [data-matter-bot-stage-toggle] {
+  [data-workspace-page-header] :is([data-matter-bot-stage-toggle], [data-matter-bot-section-tab]) {
     display: none !important;
   }
 }
@@ -968,7 +968,7 @@ html[data-matter-native]
   display: none;
 }
 
-/* Wide screens keep Computer, Activity and Library in the workspace header; narrow screens fold them into More. */
+/* Wide screens keep Computer, Activity, Library and Settings in the workspace header; narrow screens fold them into More. */
 @media (min-width: 641px) {
   [data-matter-bot-more] [data-matter-bot-more-chip] {
     display: none;
