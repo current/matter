@@ -566,8 +566,18 @@
   overflow: hidden;
 }
 
+/* As on .mts-sub, the fill starts past the trunk, 10px before the mark, and the strip over the
+   trunk still opens the row. */
 .mts .mfs-crew .mcb-tree-item > .mcb-clip > .mfs-sub {
-  margin: 1px 0;
+  width: calc(100% - 12.75px);
+  margin: 1px 0 1px 12.75px;
+  padding-left: 10px;
+}
+
+.mts .mfs-crew .mcb-tree-item > .mcb-clip > .mfs-sub::before {
+  position: absolute;
+  inset: 0 0 0 -12.75px;
+  content: "";
 }
 
 @media (prefers-reduced-motion: no-preference) {

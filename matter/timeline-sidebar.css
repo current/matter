@@ -96,6 +96,7 @@ html.dark[data-matter-shell-material]:not([data-matter-shell-material="solid"]) 
       .mts-fold,
       .mts-row,
       .mts-sub,
+      .mts-sub > .mts-hit,
       .mts-m,
       .mts-set,
       .mts-help,
@@ -897,18 +898,33 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   margin-top: 1px;
 }
 
-.mts .mts-sub:hover {
+/* The fill and focus ring start past the trunk, 10px before the text, so the connector leads into
+   them. The strip over the trunk still opens the thread. */
+.mts .mts-sub > .mts-hit {
+  left: 21px;
+}
+
+.mts .mts-sub > .mts-hit::after {
+  position: absolute;
+  inset: 0 0 0 -21px;
+  content: "";
+}
+
+.mts .mts-sub:hover > .mts-hit {
   background: var(--mts-hover);
 }
 
-.mts .mts-sub:has(> .mts-hit:active) {
+.mts .mts-sub > .mts-hit:active {
   background: var(--mts-press);
 }
 
 .mts .mts-sub[data-active] {
+  color: var(--mts-ink);
+}
+
+.mts .mts-sub[data-active] > .mts-hit {
   background: var(--mts-selected);
   box-shadow: var(--mts-selected-shadow);
-  color: var(--mts-ink);
 }
 
 /* Span the 2px sibling margin. The first row starts 1px below its parent, so trim
