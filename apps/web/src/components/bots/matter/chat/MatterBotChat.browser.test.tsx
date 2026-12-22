@@ -1262,6 +1262,7 @@ describe("Matter 1:1 Bot Chat presentation", () => {
                 segment={segment}
                 section={section}
                 onSegment={openSegment}
+                onSettings={() => openSection("settings")}
                 onClose={closePanel}
                 storedWidth={null}
                 onWidthChange={() => {}}
@@ -1375,6 +1376,19 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     // Switch smoothly in-place from Settings -> Computer without closing the panel.
     await page.getByRole("button", { name: "Computer" }).click();
     await expect.element(page.getByText("Computer panel")).toBeVisible();
+
+    // Settings keeps its tab after Library: unselected here, opens in place, closes when selected.
+    const tabs = () =>
+      [...tabBar.querySelectorAll("[data-active-tab]")].map(
+        (tab) => `${tab.getAttribute("aria-label")}:${tab.getAttribute("aria-pressed")}`,
+      );
+    expect(tabs()).toEqual(["Computer:true", "Activity:false", "Library:false", "Settings:false"]);
+    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    await settings.click();
+    await expect.element(page.getByText("Section content: settings")).toBeVisible();
+    expect(tabs()).toEqual(["Computer:false", "Activity:false", "Library:false", "Settings:true"]);
+    await page.getByRole("button", { name: "Computer" }).click();
+    await expect.element(page.getByText("Computer panel")).toBeVisible();
     expect(screen.container.querySelector('[data-preview-panel-mode="inline"]')).toBe(panel);
     expect(
       screen.container
@@ -1405,6 +1419,13 @@ describe("Matter 1:1 Bot Chat presentation", () => {
         .querySelector('[data-matter-bot-section-tab="memory"]')
         ?.getAttribute("data-active-tab"),
     ).toBe("true");
+    expect(tabs()).toEqual([
+      "Computer:false",
+      "Activity:false",
+      "Library:false",
+      "Settings:false",
+      "Memory:true",
+    ]);
 
     // Escape closes the unified right panel cleanly back to chat.
     await userEvent.keyboard("{Escape}");
@@ -1420,8 +1441,10 @@ describe("Matter 1:1 Bot Chat presentation", () => {
     await expect.element(page.getByText("Section content: routines")).toBeVisible();
     expect(workspace.getAttribute("data-matter-bot-workspace")).toBe("cover");
 
-    // Clicking the active section tab pill closes the panel.
-    await page.getByRole("button", { name: "Routines" }).click();
+    // Clicking the active section tab pill closes the panel, Settings included.
+    await settings.click();
+    await expect.element(page.getByText("Section content: settings")).toBeVisible();
+    await settings.click();
     await expect
       .poll(() => screen.container.querySelector('[data-preview-panel-mode="inline"]'))
       .toBeNull();

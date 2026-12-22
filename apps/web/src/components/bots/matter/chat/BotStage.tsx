@@ -7,12 +7,10 @@ import { cn } from "../../../../lib/utils";
 import { requestMatterMessageReveal } from "../../../chat/matterMessageReply.matter";
 import { MatterSegmented } from "../../../matter/kit/MatterSegmented";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../../ui/empty";
-import { Toggle } from "../../../ui/toggle";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 import { ArtifactStageContext } from "../MatterBotArtifacts";
 import { MatterBotWorkspace, type ComputerLayout } from "../MatterBotWorkspace";
-import { BotStageButton } from "./BotChatHeader";
-import { BOT_SECTION_ICONS, useBotSectionLabels, type BotPageSection } from "./BotMoreMenu";
+import { BotSectionButton, BotStageButton } from "./BotChatHeader";
+import { useBotSectionLabels, type BotPageSection } from "./BotMoreMenu";
 import type { BotStageSegment } from "./botStageState";
 
 export type BotLibraryView = "artifacts" | "files" | "knowledge";
@@ -40,6 +38,7 @@ export function BotStage({
   segment: selectedSegment,
   section: selectedSection = null,
   onSegment,
+  onSettings = null,
   onClose,
   storedWidth,
   onWidthChange,
@@ -63,6 +62,8 @@ export function BotStage({
   segment: BotStageSegment;
   section?: BotPageSection | null;
   onSegment: (segment: BotStageSegment) => void;
+  /** Opens the settings section, which then keeps a tab after the segments. */
+  onSettings?: (() => void) | null;
   onClose: () => void;
   storedWidth: number | null;
   onWidthChange: (width: number) => void;
@@ -136,12 +137,16 @@ export function BotStage({
                   onToggle={() => (segmentValue === view ? onClose() : onSegment(segmentValue))}
                 />
               ))}
-              {activeSection ? (
-                <BotSectionTabButton
-                  section={activeSection}
-                  label={sectionLabels[activeSection]}
-                  onClose={onClose}
+              {onSettings ? (
+                <BotSectionButton
+                  panel
+                  section="settings"
+                  active={view === "settings"}
+                  onToggle={view === "settings" ? onClose : onSettings}
                 />
+              ) : null}
+              {activeSection && !(onSettings && activeSection === "settings") ? (
+                <BotSectionButton panel section={activeSection} active onToggle={onClose} />
               ) : null}
             </div>
           </div>
@@ -213,39 +218,6 @@ export function BotStage({
       {artifacts?.strips}
       {children}
     </MatterBotWorkspace>
-  );
-}
-
-function BotSectionTabButton({
-  section,
-  label,
-  onClose,
-}: {
-  section: BotPageSection;
-  label: string;
-  onClose: () => void;
-}) {
-  const Icon = BOT_SECTION_ICONS[section];
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Toggle
-            variant="ghost"
-            size="compact"
-            aria-label={label}
-            pressed={true}
-            data-active-tab={true}
-            data-matter-bot-section-tab={section}
-            onPressedChange={onClose}
-          />
-        }
-      >
-        <Icon />
-        <span className="truncate">{label}</span>
-      </TooltipTrigger>
-      <TooltipPopup side="bottom">{label}</TooltipPopup>
-    </Tooltip>
   );
 }
 
