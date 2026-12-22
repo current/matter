@@ -1108,6 +1108,9 @@ function RoomPage(props: {
       local: sent.some((message) => message.id === user),
       queued: [],
       answer: reply,
+      answers: messages
+        .slice(messages.findLastIndex((message) => message.speaker === "user") + 1)
+        .map((message) => message.id),
       kind: reply ? "answer" : "work",
       revision: tail?.id ?? "",
     },
