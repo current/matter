@@ -1041,7 +1041,7 @@ describe("native scroll events", () => {
       scrollArrival(prose, rows([prompt, { ...message, text: message.text + "!" }]), true),
     ).toBe("unread");
   });
-  it("reopens at a new prompt, else at the first answer not read to its end", () => {
+  it("reopens at a new prompt, else at the newest answer not read to its end", () => {
     const prompt = user("ask", 1);
     const read = assistant("read", 2);
     const before = rows([prompt, read]);
@@ -1054,8 +1054,11 @@ describe("native scroll events", () => {
     expect(reopen([prompt, { ...read, text: read.text + "!" }])).toEqual(["unread", before.answer]);
     expect(reopen([prompt, read, command("c", 3), second, assistant("third", 5)])).toEqual([
       "unread",
-      rows([prompt, second]).answer,
+      rows([prompt, assistant("third", 5)]).answer,
     ]);
+    const older = [user("older", 0), assistant("older-reply", 0)];
+    expect(reopen([...older, prompt, read, command("c", 3)])).toEqual(["layout", null]);
+    expect(reopen([...older, assistant("only", 5)])).toEqual(["latest", "end"]);
     expect(reopen([prompt, read, command("c", 3)])).toEqual(["layout", null]);
     expect(reopen([prompt, read, user("more", 3), second])).toEqual(["unread", "msg:m-more"]);
   });

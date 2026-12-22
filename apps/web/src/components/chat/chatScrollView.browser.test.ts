@@ -496,6 +496,70 @@ describe("reading", () => {
     expect(chat.y("answer")).toBeCloseTo(PEEK, 0);
   });
 
+  describe("reopening a chat that was followed", () => {
+    const reopen = async (change: (chat: ReturnType<typeof mountChat>) => void) => {
+      const chat = mountChat([...history, ["read", "answer", 100]], "one");
+      await frames();
+      chat.set({ key: "two" });
+      await frames();
+      // The key changes with the rows, as one render does.
+      chat.set({ key: "away" });
+      change(chat);
+      chat.set({ key: "one" });
+      await frames();
+      return chat;
+    };
+
+    it("stays at the end when only older history arrived", async () => {
+      using chat = await reopen((it) =>
+        it.prepend(["old-ask", "user", 60], ["old-answer", "answer", 900], ["old", "prose", 700]),
+      );
+      expect(chat.endY()).toBeCloseTo(VIEW, 0);
+      expect(chat.view.readState().mode).toBe("FOLLOW");
+    });
+
+    it("opens at the newest of several unread turns", async () => {
+      using chat = await reopen((it) => {
+        it.prepend(["old-ask", "user", 60], ["old-answer", "answer", 900]);
+        for (const turn of ["a", "b", "c"])
+          it.append([`${turn}-work`, "work", 300], [`${turn}-answer`, "answer", 900]);
+        it.append(["note", "prose", 40]);
+      });
+      expect(chat.y("c-answer")).toBeCloseTo(PEEK, 0);
+    });
+
+    it("opens at the newest prose while no answer has come", async () => {
+      using chat = await reopen((it) =>
+        it.append(["one-note", "prose", 900], ["tools", "work", 300], ["two-note", "prose", 900]),
+      );
+      expect(chat.y("two-note")).toBeCloseTo(PEEK, 0);
+    });
+
+    it("opens at the end when nothing it showed is left", async () => {
+      using chat = await reopen((it) => {
+        it.remove("read", ...history.map(([id]) => id));
+        it.append(["prompt", "user", 60], ["x", "answer", 900], ["y", "answer", 900]);
+      });
+      expect(chat.endY()).toBeCloseTo(VIEW, 0);
+    });
+  });
+
+  it("finds the new answer above a live row that kept its id", async () => {
+    using chat = mountChat(history, "one");
+    const rows = (...ids: string[]): ChatScrollRow[] => [
+      ...history.map(([id, kind]) => ({ id, kind })),
+      ...ids.map((id) => ({ id, kind: "answer" as const })),
+      { id: "live", kind: "work", moves: true },
+    ];
+    chat.append(["answer", "answer", 900], ["live", "work", 40]);
+    chat.set({ rows: rows() });
+    await frames();
+    chat.set({ key: "two" });
+    chat.set({ key: "one", rows: rows("answer") });
+    await frames();
+    expect(chat.y("answer")).toBeCloseTo(PEEK, 0);
+  });
+
   it("returns to the line read inside a long message drawn again at another width", async () => {
     using chat = mountChat([...history.slice(0, 4), ["long", "prose", 0]], "one");
     const long = chat.row("long");

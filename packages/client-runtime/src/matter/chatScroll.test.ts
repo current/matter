@@ -4,8 +4,10 @@ import {
   initialChatScroll,
   parseStoredSendToTop,
   SEND_TO_TOP_STORAGE_KEY,
+  unreadChatRow,
   type ChatScrollFrame,
   type ChatScrollEvent,
+  type ChatScrollReadRow,
   type ChatScrollState,
 } from "./chatScroll.ts";
 
@@ -78,6 +80,32 @@ describe("lifting the sent message", () => {
   it("skips animation on open, reduced motion or restoring unread content", () => {
     expect(step(start, { reducedMotion: true }, "send").top).toBe(held.top);
     expect(step(start, {}, "unread").top).toBe(held.top);
+  });
+});
+describe("the row a reopened chat shows first", () => {
+  const row = (id: string, kind: ChatScrollReadRow["kind"] = "answer") => ({ id, kind });
+  const read = new Set(["ask", "read"]);
+  const reopen = (rows: ChatScrollReadRow[], grown?: string) => {
+    const found = unreadChatRow(rows, read, ({ id }) => id === grown);
+    return found === null || found === "end" ? found : found.id;
+  };
+  const older = [row("older-ask", "user"), row("older")];
+  const seen = [row("ask", "user"), row("read")];
+  it("never counts a row before the last one read", () => {
+    expect(reopen([...older, ...seen])).toBeNull();
+    expect(reopen([...older, ...seen, row("tool", "work")])).toBeNull();
+    expect(reopen([...older, ...seen], "ask")).toBeNull();
+    expect(reopen([...older, ...seen], "read")).toBe("read");
+  });
+  it("prefers a new prompt, then the newest answer, then the newest prose", () => {
+    const turns = [...seen, row("p1", "prose"), row("a1"), row("a2"), row("p2", "prose")];
+    expect(reopen(turns)).toBe("a2");
+    expect(reopen([...turns, row("ask-2", "user"), row("a3")])).toBe("ask-2");
+    expect(reopen([...seen, row("p1", "prose"), row("p2", "prose")])).toBe("p2");
+  });
+  it("goes by the last row left, and to the end when none is", () => {
+    expect(reopen([...older, row("ask", "user"), row("a1"), row("a2")])).toBe("a2");
+    expect(reopen([...older, row("a1")])).toBe("end");
   });
 });
 describe("reading and streaming", () => {

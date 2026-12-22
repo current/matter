@@ -16,7 +16,7 @@ const rows = {
   revision: 100,
   user: 0,
   answer: 1,
-  answers: ["answer"],
+  kinds: ["user", "answer"] as ("user" | "work" | "answer")[],
   card: -1,
   kind: "answer" as const,
   working: false,
@@ -30,7 +30,7 @@ const sent = {
   keys: [...rows.keys, "sent"],
   user: 2,
   answer: -1,
-  answers: [],
+  kinds: ["work", "answer", "user"] as (typeof rows)["kinds"],
   working: true,
   kind: "work" as const,
 };
@@ -163,7 +163,7 @@ describe("Nitro chat scroll bridge", () => {
       ...sent,
       keys: [...sent.keys, "reply"],
       answer: 3,
-      answers: ["reply"],
+      kinds: [...sent.kinds, "answer"],
       kind: "answer",
     });
     expect(session.measure({ ...next, end: 4000, answerTop: 3200 })).toMatchObject({
@@ -213,7 +213,7 @@ describe("Nitro chat scroll bridge", () => {
     });
   });
 
-  it("opens at the first answer not read to its end, or at a new prompt", () => {
+  it("opens at the newest answer not read to its end, at a new prompt, or at the end", () => {
     const reopen = (pane: string, now: Parameters<NitroChatScrollSession["update"]>[0]) => {
       open(pane).streamRevision(300);
       const reopened = new NitroChatScrollSession(pane, false);
@@ -239,17 +239,39 @@ describe("Nitro chat scroll bridge", () => {
       row: "answer",
       top: 1061,
     });
-    expect(reopen("answers", { ...more, answers: ["answer", "second", "third"] })).toMatchObject({
-      row: "second",
+    expect(
+      reopen("answers", { ...more, kinds: ["user", "answer", "answer", "answer"] }),
+    ).toMatchObject({
+      row: "third",
       top: 1061,
     });
-    expect(reopen("prompt", { ...more, user: 2, answers: ["third"] })).toMatchObject({
+    expect(
+      reopen("prompt", { ...more, user: 2, kinds: ["work", "answer", "user", "answer"] }),
+    ).toMatchObject({
       row: "second",
       top: 1200,
     });
-    expect(reopen("tools", { ...more, answer: 1, kind: "work" })).toMatchObject({
+    expect(
+      reopen("tools", {
+        ...more,
+        answer: 1,
+        kinds: ["user", "answer", "work", "work"],
+        kind: "work",
+      }),
+    ).toMatchObject({
       row: "old",
       top: 2100,
+    });
+  });
+
+  it("opens at the end when none of the rows it showed are left", () => {
+    open("gone").streamRevision(300);
+    const reopened = new NitroChatScrollSession("gone", false);
+    reopened.update({ ...rows, keys: ["prompt", "later"] });
+    expect(reopened.measure({ ...metrics, end: 2700, userTop: 1200 })).toMatchObject({
+      top: 2100,
+      following: true,
+      seekIndex: -1,
     });
   });
 

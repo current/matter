@@ -2,17 +2,22 @@ import {
   unreadChatRow,
   type ChatScrollEvent,
   type ChatScrollFrame,
-  type ChatScrollRead,
+  type ChatScrollReadRow,
 } from "@t3tools/client-runtime/matter/chat-scroll";
 import type { ChatRow } from "./chatTranscriptRows";
 
-export interface ScrollRows extends ChatScrollRead {
+export interface ScrollRows {
+  user: string | null;
+  rows: readonly ChatScrollReadRow[];
   local: boolean;
   queued: readonly string[];
   answer: string | null;
   kind: ChatScrollFrame["kind"];
   revision: string;
 }
+
+export const replyKind = (phase: string | null | undefined) =>
+  phase === "commentary" ? "work" : phase === "final_answer" ? "answer" : "prose";
 
 export function transcriptScrollRows(
   rows: readonly ChatRow[],
@@ -37,16 +42,11 @@ export function transcriptScrollRows(
     local: user?.kind === "pending",
     queued,
     answer: reply ? tail!.key : null,
-    answers: rows
-      .slice(user ? rows.indexOf(user) + 1 : 0)
-      .filter((row) => row.kind === "assistant" && row.item.phase !== "commentary")
-      .map((row) => row.key),
-    kind:
-      !reply || reply.phase === "commentary"
-        ? "work"
-        : reply.phase === "final_answer"
-          ? "answer"
-          : "prose",
+    rows: rows.map((row) => ({
+      id: row.key,
+      kind: row === user ? "user" : row.kind === "assistant" ? replyKind(row.item.phase) : "work",
+    })),
+    kind: reply ? replyKind(reply.phase) : "work",
     revision: (tail?.key ?? "") + ":" + (reply?.text.length ?? 0),
   };
 }
@@ -58,10 +58,15 @@ export function rememberSendingPane(messageId: string, paneKey: string) {
   if (senders.size > 256) senders.delete(senders.keys().next().value!);
 }
 
-/** The row a restored chat opens at, or null when nothing readable arrived. */
+/** The row a restored chat opens at, "end" when all it showed is gone, null for nothing to read. */
 export function unreadRow(before: ScrollRows, next: ScrollRows): string | null {
   if (next.revision === before.revision) return null;
-  return unreadChatRow(before, next, before.answer === next.answer ? next.answer : null);
+  const row = unreadChatRow(
+    next.rows,
+    new Set(before.rows.map(({ id }) => id)),
+    ({ id }) => id === before.answer && id === next.answer,
+  );
+  return row === null || row === "end" ? row : row.id;
 }
 
 export function scrollArrival(
@@ -75,7 +80,8 @@ export function scrollArrival(
   if (!before) return next.local && !elsewhere ? "open" : "layout";
   if (restored) {
     if (next.revision === before.revision) return "restore";
-    return unreadRow(before, next) ? "unread" : "layout";
+    const row = unreadRow(before, next);
+    return row === "end" ? "latest" : row ? "unread" : "layout";
   }
   if (before.user !== next.user) {
     if (before.local && !next.local) return "failed";

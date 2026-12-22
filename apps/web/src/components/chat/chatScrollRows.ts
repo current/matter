@@ -26,6 +26,8 @@ export function chatScrollRow(row: MessagesTimelineRow): ChatScrollRow {
     case "mcp-app":
     case "sent-message":
       return { id, kind: "answer" };
+    case "work-live":
+      return { id, kind: "work", moves: row.active };
     default:
       return { id, kind: "work" };
   }

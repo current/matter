@@ -7,6 +7,7 @@ import {
   unreadChatRow,
   type ChatScrollEvent,
   type ChatScrollFrame,
+  type ChatScrollReadRow,
   type ChatScrollState,
 } from "@t3tools/client-runtime/matter/chat-scroll";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
@@ -51,8 +52,8 @@ interface Timeline {
   revision: number;
   user: number;
   answer: number;
-  /** Keys of the answers after the prompt, commentary left out. */
-  answers: readonly string[];
+  /** What each key's row is; only the prompt at `user` counts as one. */
+  kinds: readonly ChatScrollReadRow["kind"][];
   card: number;
   kind: ChatScrollFrame["kind"];
   working: boolean;
@@ -64,9 +65,7 @@ interface Timeline {
 
 interface SavedPosition {
   state: ChatScrollState;
-  user: string | null;
-  answers: readonly string[];
-  tail: string | undefined;
+  keys: readonly string[];
   revision: number;
   visibleKey: string | undefined;
   visibleTop: number;
@@ -101,7 +100,7 @@ export class NitroChatScrollSession {
   private anchor = -1;
   /** The row measured as the message: the prompt, or what a reopened chat opens at. */
   private message = -1;
-  private unread = false;
+  private unread: string | null = null;
   private seekingCard = false;
 
   streamRevision(revision: number) {
@@ -137,21 +136,25 @@ export class NitroChatScrollSession {
     if (!rows) return;
     this.anchor = this.visibleKey === undefined ? -1 : rows.keys.indexOf(this.visibleKey);
     const target = this.opening && !this.fromComposer ? this.unreadRow(rows) : null;
-    this.unread = target !== null;
-    this.message = target === null ? rows.user : rows.keys.indexOf(target);
+    this.unread = target;
+    this.message = target === null || target === "end" ? rows.user : rows.keys.indexOf(target);
     this.host?.measureChat(rows.keys.length, this.message, rows.answer, rows.card, this.anchor);
   }
 
   private changed(rows: Timeline, before: SavedPosition) {
-    return before.tail !== rows.keys.at(-1) || rows.revision > before.revision;
+    return before.keys.at(-1) !== rows.keys.at(-1) || rows.revision > before.revision;
   }
 
   private unreadRow(rows: Timeline) {
     const before = saved.get(this.pane);
     if (before?.state.mode !== "FOLLOW" || !this.changed(rows, before)) return null;
-    const next = { user: rows.keys[rows.user] ?? null, answers: rows.answers };
     const tail = rows.keys.at(-1);
-    return unreadChatRow(before, next, before.tail === tail ? tail : null);
+    const row = unreadChatRow(
+      rows.keys.map((id, index) => ({ id, kind: rows.kinds[index]! })),
+      new Set(before.keys),
+      ({ id }) => id === tail && id === before.keys.at(-1),
+    );
+    return row === null || row === "end" ? row : row.id;
   }
 
   signal = (signal: ChatScrollSignal) => {
@@ -200,6 +203,7 @@ export class NitroChatScrollSession {
       : Math.max(metrics.end, top + viewport + chatScrollTuning.pill + 1);
     const id = rows.keys[this.message];
     let action = this.pending;
+    if (this.opening && action === "layout" && this.unread === "end") action = "latest";
     if (this.opening && id && action === "layout") {
       const previous = saved.get(this.pane);
       if (this.fromComposer && id) action = "open";
@@ -253,7 +257,7 @@ export class NitroChatScrollSession {
         seekIndex: seek,
       };
     }
-    if (id || reader || event === "latest") this.opening = false;
+    if (id || reader || action === "latest") this.opening = false;
     this.pending = "layout";
     const delta =
       reader || selected
@@ -299,9 +303,7 @@ export class NitroChatScrollSession {
       if (saved.size >= 64 && !saved.has(this.pane)) saved.delete(saved.keys().next().value!);
       saved.set(this.pane, {
         state: this.state,
-        user: rows.keys[rows.user] ?? null,
-        answers: rows.answers,
-        tail: rows.keys.at(-1),
+        keys: rows.keys,
         revision: rows.revision,
         visibleKey: this.visibleKey,
         visibleTop: this.visibleTop,
