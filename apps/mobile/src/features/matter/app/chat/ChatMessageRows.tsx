@@ -920,7 +920,7 @@ function ChatAssistantRow(props: {
       itemId: item.id,
       text: read(),
     });
-  const menu = useMessageMenu(
+  const messageMenu = useMessageMenu(
     reactions.items,
     read,
     true,
@@ -932,6 +932,7 @@ function ChatAssistantRow(props: {
         }
       : null,
   );
+  const menu = [...messageMenu];
   const speech = useReadAloudSettings();
   const support = useV2ItemSupport({
     environmentId,
@@ -1243,7 +1244,7 @@ function useMessageMenu(
   read: () => string,
   markdown: boolean,
   reply: { readonly onPress: () => void; readonly disabled: boolean } | null,
-): ChatMessageMenuItem[] {
+): readonly ChatMessageMenuItem[] {
   const gt = useGT();
   const { onSelectText } = useChatTranscript();
   const items: ChatMessageMenuItem[] = [
