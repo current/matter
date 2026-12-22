@@ -2155,7 +2155,7 @@ describe("retained v2 feed presentation", () => {
           (entry) =>
             entry.type === "activity-group" && entry.activities[0]?.projectedItem.item.id === "a",
         )?.continuesWorkLog,
-      ).toBeUndefined();
+      ).toBe(true);
     },
   );
 

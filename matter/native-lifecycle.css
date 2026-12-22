@@ -24,11 +24,6 @@ html[data-matter-native]
   svg:not(.opacity-70, .opacity-70 *, .text-destructive, .text-destructive *, .text-foreground) {
   color: var(--mla-ink-3);
 }
-/* The compaction row takes an event row's gap, not a message's, so a run of rows keeps one
-   rhythm. */
-html[data-matter-native] [data-timeline-row-kind="context-compaction"] {
-  padding-bottom: 8px;
-}
 
 /* A thread this turn created, as a resource: the approval panel's raised card, its glyph on the
    rows' lane instead of a grey tile (the card hangs 3px out on the left so the lane lines up), and the

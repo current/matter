@@ -31,7 +31,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     const disclosure = row.agentDisclosure;
     const Chevron = disclosure?.expanded ? ChevronUpIcon : ChevronDownIcon;
     return (
-      <WorkLogBlock continues={row.continuesWorkLog}>
+      <WorkLogBlock continues>
         {(row.subagents ?? [row.projectedItem]).map(({ item: child }) => (
           <V2LifecycleRow
             key={child.id}
@@ -105,7 +105,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     />
   );
   return item.type === "run_interrupt_result" ? (
-    <WorkLogBlock continues={row.continuesWorkLog}>{lifecycleRow}</WorkLogBlock>
+    <WorkLogBlock continues>{lifecycleRow}</WorkLogBlock>
   ) : (
     lifecycleRow
   );

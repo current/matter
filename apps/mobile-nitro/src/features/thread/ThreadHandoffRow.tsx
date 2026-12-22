@@ -59,6 +59,16 @@ function handoffEndpointsAtom(
 
 const DIVIDER_LABEL = { flexShrink: 1 } as const;
 
+const DIVIDER_PADDING = { paddingTop: 8, paddingBottom: 8 } as const;
+/** A divider that is a row of the work log, at that log's 32pt row and 4pt closing space. */
+const DIVIDER_ROW_CONT = { minHeight: 32, paddingTop: 4, paddingBottom: 4 } as const;
+const DIVIDER_ROW_END = { minHeight: 36, paddingTop: 4, paddingBottom: 8 } as const;
+
+export function contextDividerSpacing(continuesWorkLog: boolean | undefined) {
+  if (continuesWorkLog === undefined) return DIVIDER_PADDING;
+  return continuesWorkLog ? DIVIDER_ROW_CONT : DIVIDER_ROW_END;
+}
+
 /** A divider's label; while active it shimmers in medium weight, like apps/mobile's. */
 export function ContextDividerLabel(props: {
   readonly label: string;
@@ -87,6 +97,8 @@ export function ThreadContextDivider(props: {
   readonly icon?: string;
   readonly failed?: boolean;
   readonly active?: boolean;
+  /** Set for a row of the work log, which spaces it like the rows around it. */
+  readonly continuesWorkLog?: boolean | undefined;
   readonly children?: ReactNode;
 }) {
   const theme = useTheme();
@@ -95,10 +107,10 @@ export function ThreadContextDivider(props: {
     <View
       layout={{
         gap: 4,
+        justifyContent: "center",
         paddingLeft: 16,
         paddingRight: 16,
-        paddingTop: 8,
-        paddingBottom: 8,
+        ...contextDividerSpacing(props.continuesWorkLog),
       }}
     >
       <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -213,6 +225,7 @@ export function ThreadModelSwitchDivider(props: {
 export function ThreadHandoffRow(props: {
   readonly environmentId: EnvironmentId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+  readonly continuesWorkLog: boolean;
 }) {
   const m = useMessages();
   const { item } = props.projectedItem;
@@ -228,6 +241,7 @@ export function ThreadHandoffRow(props: {
       endpoints={endpoints}
       label={m(msg("Context handoff"))}
       failed={item.status === "failed"}
+      continuesWorkLog={props.continuesWorkLog}
     />
   );
 }
@@ -237,6 +251,7 @@ export function ThreadHandoffDivider(props: {
   readonly endpoints: HandoffEndpoints;
   readonly label: string;
   readonly failed?: boolean;
+  readonly continuesWorkLog?: boolean | undefined;
 }) {
   const theme = useTheme();
   const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
@@ -260,6 +275,7 @@ export function ThreadHandoffDivider(props: {
       label={props.label}
       icon="arrow.left.arrow.right"
       failed={props.failed === true}
+      continuesWorkLog={props.continuesWorkLog}
     >
       <View
         layout={{

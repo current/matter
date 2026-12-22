@@ -87,6 +87,7 @@ import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { matterTimelineGapClass } from "./matterTimelineGap.matter";
 import { withMatterDuration, workEntriesSpanMs } from "./matterWorkDuration.matter";
 import { isMatterBotCardEntry } from "../bots/matter/chat/botChatRows";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
@@ -573,7 +574,8 @@ type AgentDisclosure = {
 const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
-  readonly continuesWorkLog?: boolean;
+  /** The space under the row, which depends on the row after it. */
+  readonly gapClass?: string | undefined;
   readonly historyEndOrdinal?: number | undefined;
 };
 
@@ -2995,10 +2997,7 @@ export function deriveMessagesTimelineRows(
   const newestUserMessageIndex = result.findLastIndex(
     (row) => row.kind === "message" && row.message.role === "user",
   );
-  return result.map((row, index) => {
-    if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {
-      return { ...row, continuesWorkLog: true };
-    }
+  const grouped = result.map((row, index): MessagesTimelineRow => {
     if (row.kind !== "message" || row.message.role !== "user") return row;
     const steer = resolveTimelineRowSteer(row, index === newestUserMessageIndex);
     if (resolveUserMessagePresentation(row.message).attribution !== null) {
@@ -3018,6 +3017,10 @@ export function deriveMessagesTimelineRows(
       ...(steer === null ? {} : { steer }),
     };
   });
+  return grouped.map((row, index) => ({
+    ...row,
+    gapClass: matterTimelineGapClass(row, grouped[index + 1]),
+  }));
 }
 
 function resolveTimelineRowSteer(
@@ -3071,19 +3074,6 @@ function timelineRowIsOwnUserMessage(
 
 function messageIsSteer(message: ChatMessage): boolean {
   return message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer";
-}
-
-function timelineRowIsWorkLog(row: MessagesTimelineRow | undefined): boolean {
-  return (
-    row !== undefined &&
-    (row.kind === "work" ||
-      row.kind === "work-toggle" ||
-      row.kind === "work-live" ||
-      row.kind === "thinking" ||
-      (row.kind === "event" &&
-        (row.projectedItem.item.type === "run_interrupt_result" ||
-          row.projectedItem.item.type === "subagent")))
-  );
 }
 
 function attachCreatedThreadSummaries(
@@ -3394,7 +3384,7 @@ export function computeStableMessagesTimelineRows(
 }
 
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
-  if (a.kind !== b.kind || a.id !== b.id || a.continuesWorkLog !== b.continuesWorkLog) return false;
+  if (a.kind !== b.kind || a.id !== b.id || a.gapClass !== b.gapClass) return false;
 
   switch (a.kind) {
     case "working":

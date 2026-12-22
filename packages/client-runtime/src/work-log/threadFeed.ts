@@ -2894,13 +2894,8 @@ function isWorkLogFeedRow(row: ThreadFeedEntry | undefined): boolean {
     (row.type === "work-toggle" ||
       row.type === "thinking" ||
       (row.type === "activity-group" &&
-        !isContextCompactionActivityGroup(row) &&
-        !isContextHandoffActivityGroup(row) &&
         row.activities.every(
-          (activity) =>
-            !activity.prominent &&
-            activity.projectedItem.item.type !== "notification" &&
-            activity.projectedItem.item.type !== "subagent",
+          (activity) => !activity.prominent && activity.projectedItem.item.type !== "notification",
         )))
   );
 }

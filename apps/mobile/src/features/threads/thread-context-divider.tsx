@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { cn } from "../../lib/cn";
+import { THREAD_WORK_ROW_MIN_HEIGHT } from "../../lib/layout";
 import { ShimmeringWorkContent } from "./thread-work-log";
 
 export function ThreadContextDivider(props: {
@@ -11,10 +13,19 @@ export function ThreadContextDivider(props: {
   iconColor: ColorValue;
   active?: boolean;
   failed?: boolean;
+  /** Set for a row of the work log: it keeps that log's row height and margin. */
+  continuesWorkLog?: boolean;
   children?: ReactNode;
 }) {
+  const { continuesWorkLog } = props;
   return (
-    <View className="mb-3 flex-row items-center gap-3 px-1 py-1">
+    <View
+      className={cn(
+        "flex-row items-center gap-3 px-1 py-1",
+        continuesWorkLog === undefined ? "mb-3" : continuesWorkLog ? undefined : "mb-1",
+      )}
+      style={continuesWorkLog === undefined ? undefined : { minHeight: THREAD_WORK_ROW_MIN_HEIGHT }}
+    >
       <View className="h-px min-w-4 flex-1 bg-separator" />
       <View className="shrink flex-row flex-wrap items-center justify-center gap-1.5">
         {/* One row, so a long label wraps beside its icon instead of under it. */}

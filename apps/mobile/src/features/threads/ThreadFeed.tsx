@@ -2608,6 +2608,7 @@ function renderFeedEntry(
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
         surfaceColor={props.screenColor}
+        continuesWorkLog={entry.continuesWorkLog ?? false}
       />
     );
   }
@@ -2677,6 +2678,7 @@ function renderFeedEntry(
         iconColor={iconSubtleColor}
         active={active}
         failed={item.status === "failed"}
+        continuesWorkLog={entry.continuesWorkLog ?? false}
       />
     );
   }
@@ -2735,6 +2737,7 @@ function renderFeedEntry(
           icon="arrow.down.right.and.arrow.up.left"
           iconColor={iconSubtleColor}
           active={active}
+          continuesWorkLog={false}
         />
       );
     }

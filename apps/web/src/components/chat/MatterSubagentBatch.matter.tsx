@@ -133,7 +133,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
     setExpanded(open);
   };
   return (
-    <WorkLogBlock continues={row.continuesWorkLog}>
+    <WorkLogBlock continues>
       <Collapsible
         open={expanded}
         onOpenChange={toggleExpanded}

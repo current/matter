@@ -2317,6 +2317,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           row.kind === "assistant-meta"
           ? "group/assistant"
           : null,
+        row.gapClass,
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}
@@ -2335,7 +2336,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       <MatterDesignTurnCards row={row} placement="before" />
       {isWorkLogRow ? (
         <WorkLogBlock
-          continues={row.continuesWorkLog}
+          continues
           layout={
             isExpandedToolGroup
               ? "group-content"

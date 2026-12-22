@@ -3306,7 +3306,7 @@ it("keeps the working header in place across worktree setup handoff", () => {
     supportsConversationRollback: false,
     worktreeSetup: snapshot,
   });
-  expect(withoutMessages).toEqual([
+  expect(withoutMessages).toMatchObject([
     { kind: "working", id: "working-indicator-row", createdAt: snapshot.startedAt },
     {
       kind: "worktree-setup",

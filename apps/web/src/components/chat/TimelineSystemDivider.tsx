@@ -13,6 +13,8 @@ export function TimelineSystemDivider(props: {
   readonly icon?: LucideIcon;
   readonly actionLabel?: string;
   readonly onAction?: () => void;
+  /** A timeline row of its own, which the list already spaces. */
+  readonly isRow?: boolean;
 }) {
   const Icon = props.icon;
   const danger = props.tone === "danger";
@@ -52,7 +54,7 @@ export function TimelineSystemDivider(props: {
   );
 
   return (
-    <div className="py-1">
+    <div className={props.isRow ? undefined : "py-1"}>
       {props.onAction ? (
         <SharedTooltipTrigger
           render={

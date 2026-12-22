@@ -118,6 +118,7 @@ import { useMcpSignIn } from "./McpSignInSheet.tsx";
 import { ThreadGuestPendingMessage } from "./ThreadGuestShareBar.tsx";
 import {
   ContextDividerLabel,
+  contextDividerSpacing,
   ThreadHandoffRow,
   ThreadModelSwitchDivider,
   ThreadMovedDivider,
@@ -1854,7 +1855,7 @@ function Subagents({
   );
   const reach = useLinkedThreadReach(threadRef.environmentId, agents);
   return (
-    <View layout={ACTIVITY_GROUP_END}>
+    <View layout={entry.continuesWorkLog ? ACTIVITY_GROUP_CONT : ACTIVITY_GROUP_END}>
       {agents.map((agent) => {
         const target = subagentThreadTarget(
           agent,
@@ -1913,6 +1914,7 @@ function ContextDivider(props: {
   readonly label: string;
   readonly failed: boolean;
   readonly active: boolean;
+  readonly continuesWorkLog: boolean;
 }) {
   const theme = useTheme();
   const color = props.failed ? theme.danger : theme.muted;
@@ -1924,8 +1926,7 @@ function ContextDivider(props: {
         gap: 8,
         paddingLeft: 16,
         paddingRight: 16,
-        paddingTop: 8,
-        paddingBottom: 8,
+        ...contextDividerSpacing(props.continuesWorkLog),
       }}
     >
       <View layout={{ flex: 1, height: 1 }} style={{ background: theme.separator }} />
@@ -1956,6 +1957,7 @@ const ActivityGroup = memo(function ActivityGroup(props: {
       <ThreadHandoffRow
         environmentId={threadRef.environmentId}
         projectedItem={first.projectedItem}
+        continuesWorkLog={entry.continuesWorkLog ?? false}
       />
     );
   }
@@ -1986,6 +1988,7 @@ const ActivityGroup = memo(function ActivityGroup(props: {
         }
         failed={item.status === "failed"}
         active={props.row.compactionActive}
+        continuesWorkLog={entry.continuesWorkLog ?? false}
       />
     );
   }

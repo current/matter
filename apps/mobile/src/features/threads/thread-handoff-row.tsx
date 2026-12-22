@@ -141,6 +141,7 @@ export function ThreadHandoffRow(props: {
   projectedItem: OrchestrationV2ProjectedTurnItem;
   iconColor: ColorValue;
   surfaceColor: string;
+  continuesWorkLog: boolean;
 }) {
   const gt = useGT();
   const { item } = props.projectedItem;
@@ -159,6 +160,7 @@ export function ThreadHandoffRow(props: {
       surfaceColor={props.surfaceColor}
       label={gt`Context handoff`}
       failed={item.status === "failed"}
+      continuesWorkLog={props.continuesWorkLog}
     />
   );
 }
@@ -170,6 +172,7 @@ export function ThreadHandoffDivider(props: {
   surfaceColor: string;
   label: string;
   failed?: boolean;
+  continuesWorkLog?: boolean;
 }) {
   const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const { endpoints } = props;
@@ -196,6 +199,7 @@ export function ThreadHandoffDivider(props: {
       icon="arrow.left.arrow.right"
       iconColor={props.iconColor}
       failed={props.failed}
+      continuesWorkLog={props.continuesWorkLog}
     >
       <View className="flex-row flex-wrap items-center justify-center gap-1.5">
         {endpoints.from.map((endpoint, index) => (

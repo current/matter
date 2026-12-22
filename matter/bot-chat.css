@@ -296,6 +296,14 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
   padding-bottom: 6px;
 }
 
+/* The activity line and the typing row answer a bubble, so they skip the work rows' pitch. */
+[data-matter-bot-presentation] [data-timeline-row-kind="turn-fold"] {
+  padding-bottom: 10px;
+}
+[data-matter-bot-presentation] [data-timeline-row-kind="working"] {
+  padding-bottom: 6px;
+}
+
 [data-matter-bot-presentation] [data-message-role="user"].pb-1 {
   padding-bottom: 4px;
 }

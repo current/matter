@@ -225,18 +225,26 @@ html:not(.dark) [data-matter-wl-glyph] svg:not(.opacity-70, .opacity-70 *) {
   }
 }
 
-/* "Worked for" sits in the flow like any work row, without upstream's rule under it. */
-[data-timeline-row-kind="turn-fold"] .border-b {
+/* "Worked for", "Working for" and a superseded attempt sit in the flow like any work row: a 24px
+   line in 28px, without upstream's rule or the space it kept. */
+:is(
+    [data-timeline-row-kind="turn-fold"],
+    [data-timeline-row-kind="working"],
+    [data-timeline-row-kind="attempt-fold"]
+  )
+  > .border-b {
   border-bottom-width: 0;
+}
+[data-timeline-row-kind="turn-fold"] > .border-b {
+  padding-block: 2px;
+}
+[data-timeline-row-kind="attempt-fold"] > .border-b,
+[data-matter-compaction-divider] {
+  padding-block: 0;
 }
 /* Its timestamp ends on the rows' time column, keeping the chevron slot the rows reserve. */
 [data-timeline-row-kind="turn-fold"] [data-slot="tooltip-trigger"] {
   margin-inline-end: var(--matter-wl-chevron-slot);
-}
-/* "Working for" heads the live turn with no rule, and its rows sit right under it. */
-[data-timeline-row-kind="working"] > .border-b {
-  border-bottom-width: 0;
-  padding-bottom: 0;
 }
 
 /* The turn fold swaps a right chevron for a down one; a click turns the new one in from the
@@ -485,12 +493,6 @@ html:not(.dark) [data-matter-subagent-count][data-tone="attention"] {
 [data-matter-subagent-mark]:not([data-live]) :is(svg, img) {
   filter: grayscale(1);
   opacity: 0.75;
-}
-
-/* A lone subagent's timeline row gets no padding (upstream leaves it to WorkLogBlock, which only
-   wraps a batch), so give it the batch's trailing 8px before the next row. */
-[data-timeline-row-kind="event"]:has(> [data-v2-item-type="subagent"]) {
-  padding-bottom: 8px;
 }
 
 /* One subagent: one 24px work row, its name like a verb and its latest step like a target. */

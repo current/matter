@@ -242,7 +242,7 @@ function RareUiWorkingRow({ row }: { row: Extract<TimelineRow, { kind: "working"
   const phrase = use(LivePhraseCtx);
   const { createdAt } = row;
   return (
-    <div className="border-b border-border/60 pb-2 pt-1">
+    <div className="border-b border-border/60 py-0.5">
       <MatterAiStatus
         icon={config.icon}
         label={row.compacting ? m(config.label) : (phrase ?? m(config.label))}

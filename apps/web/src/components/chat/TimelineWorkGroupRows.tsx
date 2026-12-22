@@ -414,7 +414,7 @@ export function WorkDisclosure({
       data-scroll-anchor-ignore
       onClick={onToggle}
       aria-busy={loading}
-      className="flex min-w-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+      className="flex min-h-6 min-w-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
     >
       <span className="inline-flex min-w-0 items-center">
         {label}
@@ -446,7 +446,7 @@ export function WorkingTimelineRow({
     return (
       <div
         role="status"
-        className="border-b border-border/60 px-1 pt-1 pb-2 text-sm leading-6 text-muted-foreground"
+        className="border-b border-border/60 px-1 py-0.5 text-sm leading-6 text-muted-foreground"
       >
         <T>Queued until another agent on this account finishes.</T>
       </div>
@@ -477,12 +477,12 @@ export function WorkingTimelineRow({
   );
   const agents = row.agents;
   return (
-    <div className="border-b border-border/60 pb-2 pt-1">
+    <div className="border-b border-border/60 py-0.5">
       <div
         ref={observeVisibleAnimation}
         className={cn(
           "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground tabular-nums",
-          agents ? "min-h-6 items-center" : "h-6 items-baseline px-1",
+          agents ? "min-h-6 items-center" : "h-6 items-center px-1",
         )}
       >
         {agents ? (
