@@ -101,7 +101,7 @@ function enrichedStyle(
     strong: {
       color: style.strongColor,
       fontFamily: style.boldFontFamily,
-      fontWeight: boldFontWeight,
+      fontWeight: style.boldFontWeight ?? boldFontWeight,
     },
     link: { color: style.linkColor, underline: true },
     code: {
@@ -164,6 +164,7 @@ function enrichedStyle(
             bulletColor: style.listBullet.color,
             bulletSize: style.listBullet.size,
             markerMinWidth: style.listBullet.inset,
+            itemSpacing: style.listBullet.itemGap,
           }
         : {}),
     },

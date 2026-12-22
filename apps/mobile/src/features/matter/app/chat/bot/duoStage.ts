@@ -13,8 +13,10 @@ export const DUO_STAGE = {
   leading: 16,
   /** From the reader's own bubbles to the status rail. */
   trailing: 4,
-  /** The composer's one line and its gaps to the pane's edge and the rail. */
-  composer: { leading: 18, trailing: 6, height: 50 },
+  /** The composer's one line and its gaps to the pane's edge, the rail and the screen's bottom. */
+  composer: { leading: 18, trailing: 6, height: 50, bottom: 18.3 },
+  /** How far down the header's blur starts to clear, past its discs. */
+  headerEdge: 100,
   /** Kept clear over the composer, where the working row and the jump button stand. */
   workRoom: 47.5,
   fontSize: 17,
@@ -24,8 +26,8 @@ export const DUO_STAGE = {
   joinedRadius: 8,
   timeGapAbove: 22,
   timeGapBelow: 16,
-  /** A list's dot, its centre's inset, and the words after it. */
-  listBullet: { size: 5, color: "#B8B8B8", inset: 8.5, gap: 17.5 },
+  /** A list's dot, its centre's inset, the words after it and the gap to the next item. */
+  listBullet: { size: 5, color: "#B8B8B8", inset: 8.5, gap: 17.5, itemGap: 8 },
 } as const;
 
 /** The stage's own colours in light mode. Dark mode keeps the app's. */

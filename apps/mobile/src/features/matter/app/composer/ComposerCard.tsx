@@ -100,7 +100,7 @@ export function ComposerCard(props: {
   const stage = useDuoStage() !== null && pill;
   const metrics = useComposerMetrics(pill, stage);
   const [expanded, setExpanded] = useState(false);
-  const bottom = { paddingBottom: useComposerRestPadding() };
+  const bottom = { paddingBottom: useComposerRestPadding(stage) };
   // The card's edges line up with the header's discs and the transcript's text, as in Sleeve.
   const layoutMargin = useLayoutMargin();
   const margin = stage ? DUO_STAGE.composer.leading : layoutMargin;
@@ -214,16 +214,18 @@ export function composerRestPadding(inset: number): number {
 
 /**
  * The card's gap to the screen's bottom edge without the keyboard. On the Duo it rests where UIKit
- * floats a bottom bar, level with the last button of the vertical bar beside it.
+ * floats a bottom bar, level with the last button of the vertical bar beside it. On a bot's `stage` it has its own.
  */
-export function useComposerRestPadding(): number {
+export function useComposerRestPadding(stage = false): number {
   const inset = useComposerBottomInset();
-  return useDuoBottomBarInset() ?? composerRestPadding(inset);
+  const bar = useDuoBottomBarInset();
+  return stage ? DUO_STAGE.composer.bottom : (bar ?? composerRestPadding(inset));
 }
 
 /** KeyboardStickyView translates the whole dock, keeping the measured card and its lanes together. */
-export function composerKeyboardOffset(restPadding: number) {
-  return restPadding - KEYBOARD_GAP;
+export function composerKeyboardOffset(restPadding: number, stage = false) {
+  // On the Duo's stage the pill keeps its resting gap over the keys.
+  return stage ? 0 : restPadding - KEYBOARD_GAP;
 }
 
 function ReplyFocusBridge(props: {
@@ -424,7 +426,8 @@ function EditorRow(props: {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
   const quietInk = useComposerQuietInk();
-  const stagePlaceholder = useDuoStage()?.colors?.placeholder;
+  const stage = useDuoStage();
+  const stagePlaceholder = stage?.colors?.placeholder;
   const fontFamily = useInterfaceFontFamilies().regular;
   const { controller, metrics, editorRef, hidden, prediction } = props;
   const pill = props.pill === true;
@@ -453,7 +456,9 @@ function EditorRow(props: {
     : gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`;
   const fullPlaceholder = pill
     ? botName !== null
-      ? gt({ context: "composer placeholder in a bot's chat" })`Message ${{ name: botName }}`
+      ? stage
+        ? gt`Ask ${{ name: botName }}`
+        : gt({ context: "composer placeholder in a bot's chat" })`Message ${{ name: botName }}`
       : shortPlaceholder
     : gt({ context: "composer" })`Ask Matter anything`;
   const placeholder =

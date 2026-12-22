@@ -14,6 +14,9 @@ export function pageSlideLayout({ children }: { readonly children: ReactElement 
   return <PageSlideLayout>{children}</PageSlideLayout>;
 }
 
+/** The vertical bar's width: a blur under the header runs on beneath it, so it never ends in a line. */
+export const RAIL_BLEED = 84;
+
 function PageSlideLayout({ children }: { readonly children: ReactElement }) {
   const slide = use(PageContentWidthContext);
   const edge = slide?.contentEdge;
@@ -22,7 +25,10 @@ function PageSlideLayout({ children }: { readonly children: ReactElement }) {
   }));
   return (
     <Animated.View
-      style={[styles.fill, edge && slide ? [styles.clip, { width: slide.shellWidth }] : null]}
+      style={[
+        styles.fill,
+        edge && slide ? [styles.clip, { width: slide.shellWidth + RAIL_BLEED }] : null,
+      ]}
     >
       <Animated.View
         style={[

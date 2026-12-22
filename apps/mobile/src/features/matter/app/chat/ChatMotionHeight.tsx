@@ -114,6 +114,8 @@ export interface ChatEndState {
   readonly pinned: SharedValue<boolean>;
   readonly dragging: SharedValue<boolean>;
   readonly scrollY: SharedValue<number>;
+  /** How far the reader has scrolled up from the end. */
+  readonly fromEnd: SharedValue<number>;
   readonly insetBottom: SharedValue<number>;
   readonly layoutVersion: SharedValue<number>;
   /** Bumped to drop every hold at once (a drag begins, a jump to the end). */
@@ -146,6 +148,7 @@ export function makeChatEndState(): ChatEndState {
     pinned: makeMutable(true),
     dragging: makeMutable(false),
     scrollY: makeMutable(0),
+    fromEnd: makeMutable(0),
     insetBottom: makeMutable(0),
     layoutVersion: makeMutable(0),
     epoch: makeMutable(0),

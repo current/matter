@@ -25,7 +25,7 @@ import {
   createElement,
   type ReactNode,
 } from "react";
-import { AppState, Pressable, useColorScheme, View, Text } from "react-native";
+import { AppState, Pressable, StyleSheet, useColorScheme, View, Text } from "react-native";
 import Animated, { useReducedMotion, FadeIn } from "react-native-reanimated";
 import Svg, {
   G,
@@ -72,10 +72,27 @@ function nativeNode(node: SvgNode, index: number): ReactNode {
     ...node.children.map(nativeNode),
   );
 }
+/** The canvas against the body it leaves room around. */
+const BLEED = 1.365;
+
+interface Engine {
+  identity: string;
+  compact: boolean;
+  body: string;
+  state: MatterBotAvatarState;
+  sim: ReturnType<typeof createBotSim>;
+  player: ReturnType<typeof createStatePlayer>;
+  steppedAt: number;
+}
+/** One engine a bot, so its moving `bleed` faces (the tile, the working row) change together. */
+const sharedEngines = new Map<string, Engine>();
+
 export interface MatterBotAvatarProps {
   avatar: Value;
   identity: string;
   size: number;
+  /** The body fills `size` itself, and its ears and looks draw past it, over white eyes. */
+  bleed?: boolean;
   activity: MatterBotActivity;
   motion?: AvatarMotionMode;
   ground?: string;
@@ -86,6 +103,7 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
   avatar,
   identity,
   size,
+  bleed = false,
   activity,
   motion = "lazy",
   pokeable,
@@ -95,20 +113,11 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
   const reduced = useReducedMotion();
   const animate = visible && !reduced && motion !== "static";
   const mascot = avatar.kind === "mascot" ? avatar : defaultMatterBotAvatar(identity);
-  const ink = matterBotAvatarColorHex(
-    state === "sleeping" ? "gray" : mascot.color,
-    useColorScheme() === "dark",
-  );
+  const dark = useColorScheme() === "dark";
+  const ink = matterBotAvatarColorHex(state === "sleeping" ? "gray" : mascot.color, dark);
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const body = shapeToBody(matterBotAvatarShapeKey(mascot.shape));
-  const engine = useRef<{
-    identity: string;
-    compact: boolean;
-    body: string;
-    state: MatterBotAvatarState;
-    sim: ReturnType<typeof createBotSim>;
-    player: ReturnType<typeof createStatePlayer>;
-  } | null>(null);
+  const engine = useRef<Engine | null>(null);
   const played = useRef(0);
   const [poke, setPoke] = useState(0);
   const [frame, setFrame] = useState(() =>
@@ -116,21 +125,24 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Step the engine only while the native screen is foregrounded.
   useEffect(() => {
-    const compact = size < 48;
+    const compact = size < 48 && !bleed;
     if (
       !engine.current ||
       engine.current.identity !== identity ||
       engine.current.compact !== compact
     ) {
+      const shared = bleed && motion !== "static";
       const sim = createBotSim({ body });
-      engine.current = {
+      engine.current = (shared ? sharedEngines.get(identity) : undefined) ?? {
         identity,
         compact,
         body,
         state,
         sim,
         player: createStatePlayer(sim, state, { seed: avatarHash(identity), isCompact: compact }),
+        steppedAt: 0,
       };
+      if (shared) sharedEngines.set(identity, engine.current);
     }
     const live = engine.current;
     const { sim, player } = live;
@@ -155,8 +167,9 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
     }
     function tick(now: number) {
       if (now - last >= 32) {
-        const dt = Math.min((now - last) / 1000, 0.1);
+        const dt = Math.min(Math.max(0, now - Math.max(last, live.steppedAt)) / 1000, 0.1);
         last = now;
+        live.steppedAt = now;
         const before = player.state;
         player.advance(dt);
         if (before !== player.state) start = now;
@@ -189,15 +202,20 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
       cancelAnimationFrame(raf);
       clearTimeout(timer);
     };
-  }, [animate, body, id, identity, ink, motion, poke, size, state]);
+  }, [animate, bleed, body, id, identity, ink, motion, poke, size, state]);
+  const canvas = bleed ? size * BLEED : size;
   const face = (
     <Animated.View
       entering={animate && motion === "live" ? FadeIn.duration(420) : undefined}
       style={{ width: size, height: size }}
     >
+      {bleed && !dark ? (
+        <View style={[styles.eyes, { inset: size * 0.2, borderRadius: size * 0.3 }]} />
+      ) : null}
       <Svg
-        width={size}
-        height={size}
+        width={canvas}
+        height={canvas}
+        style={bleed ? { margin: (size - canvas) / 2 } : undefined}
         viewBox={`${size * 0.08} ${size * 0.08} ${size * 0.84} ${size * 0.84}`}
       >
         {frame.children.map(nativeNode)}
@@ -226,6 +244,8 @@ export const MatterBotAvatar = memo(function MatterBotAvatar({
     <View pointerEvents="none">{face}</View>
   );
 });
+const styles = StyleSheet.create({ eyes: { position: "absolute", backgroundColor: "#F8F8F8" } });
+
 function subscribeAppState(onChange: () => void) {
   const subscription = AppState.addEventListener("change", onChange);
   return () => subscription.remove();

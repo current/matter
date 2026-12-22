@@ -157,13 +157,7 @@ export function conversationActivity(
   )
     return "needs-you";
   const status = shell.runtime?.status ?? shell.source.status;
-  if (
-    shell.blockedOnThreadWait ||
-    status === "waiting" ||
-    status === "queued" ||
-    shell.source.status === "queued"
-  )
-    return "waiting";
+  if (shell.blockedOnThreadWait || status === "waiting" || status === "queued") return "waiting";
   if (
     shell.remoteWorking ||
     (shell.runningSubagentCount ?? 0) > 0 ||
@@ -172,7 +166,11 @@ export function conversationActivity(
     status === "starting"
   )
     return "working";
-  if (backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks)) return "waiting";
+  if (
+    shell.source.status === "queued" ||
+    backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks)
+  )
+    return "waiting";
   return reported ?? (status === "failed" ? "failed" : "idle");
 }
 

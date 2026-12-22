@@ -31,7 +31,11 @@ describe("parseStoredInterfaceFont", () => {
 describe("interfaceFontFamily", () => {
   it("leaves the system font to React Native", () => {
     expect(interfaceFontFamily("system", "600")).toBeUndefined();
-    expect(interfaceFontFamilies("system")).toEqual({ regular: "System", bold: "System" });
+    expect(interfaceFontFamilies("system")).toEqual({
+      regular: "System",
+      semibold: "System",
+      bold: "System",
+    });
   });
 
   it("names the bundled file for each weight", () => {
@@ -43,6 +47,7 @@ describe("interfaceFontFamily", () => {
     expect(interfaceFontFamily("geist", "bold")).toBe("Geist-Bold");
     expect(interfaceFontFamilies("inter")).toEqual({
       regular: "Inter-Regular",
+      semibold: "Inter-SemiBold",
       bold: "Inter-Bold",
     });
   });

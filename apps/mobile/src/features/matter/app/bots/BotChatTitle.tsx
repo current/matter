@@ -87,6 +87,7 @@ function BotChatTitle(props: {
             avatar={props.avatar}
             identity={props.id}
             size={landscape ? 26 : 24}
+            bleed={landscape}
             activity="idle"
             motion="static"
           />

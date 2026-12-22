@@ -850,7 +850,9 @@ export function liveBotActivity(
     )
   )
     return "needs-you";
-  const status = (shell: EnvironmentThreadShell) => shell.latestRun?.status ?? "idle";
+  // The run at work, not the newest: a message queued behind it is the newest until its turn.
+  const status = (shell: EnvironmentThreadShell) =>
+    shell.runtime?.status ?? shell.latestRun?.status ?? "idle";
   if (family.some((shell) => WORKING.has(status(shell)) && !shell.blockedOnThreadWait))
     return "working";
   if (family.some((shell) => WAITING.has(status(shell)) || shell.blockedOnThreadWait))

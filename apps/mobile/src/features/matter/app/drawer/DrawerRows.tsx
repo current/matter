@@ -19,6 +19,7 @@ import {
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
 import type { ChatRowActionSet } from "../chats/chatRowActions";
+import { useSidebarSurface } from "../navigation/shellPalette";
 import { preloadChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
@@ -673,6 +674,8 @@ export function ChatStatusMark(props: {
   readonly entry: Pick<DrawerChat, "state"> & { readonly item: { readonly unread: boolean } };
   /** The dot's diameter; the spinner and ring take a step more. */
   readonly size: number;
+  /** The row's ground, for a mark over an avatar: a spinner's thin strokes need it behind them. */
+  readonly ground?: ColorValue;
 }) {
   const { state, item } = props.entry;
   const { size } = props;
@@ -687,7 +690,9 @@ export function ChatStatusMark(props: {
     case "running": {
       // UIKit's spinner has one small size (20pt); scaled to stay crisp and unmistakable.
       const box = Math.max(14, size + 5);
-      return (
+      return props.ground ? (
+        <RunningBadge ground={props.ground} />
+      ) : (
         <View style={[styles.spinner, { width: box, height: box }]}>
           <ActivityIndicator
             size="small"
@@ -698,6 +703,7 @@ export function ChatStatusMark(props: {
       );
     }
     case "background": {
+      if (props.ground) return <RunningBadge ground={props.ground} waiting />;
       const ring = Math.max(10, size + 2);
       return (
         <View
@@ -714,6 +720,23 @@ export function ChatStatusMark(props: {
     case "idle":
       return item.unread ? dot(MatterColors.blue) : null;
   }
+}
+
+/** The running spinner on a disc of the row's ground, legible over an avatar of any colour. */
+export function RunningBadge(props: { readonly ground: ColorValue; readonly waiting?: boolean }) {
+  return (
+    <View style={[styles.runningBadge, { backgroundColor: props.ground }]}>
+      {props.waiting ? (
+        <View style={styles.waitingRing} />
+      ) : (
+        <ActivityIndicator
+          size="small"
+          color={MatterColors.green}
+          style={{ transform: [{ scale: 0.8 }] }}
+        />
+      )}
+    </View>
+  );
 }
 
 /** Line two's words for a chat; null leaves the row one line, its mark carrying the state. */
@@ -962,6 +985,7 @@ function DrawerChatRowView(props: {
   const selectedFill = useSelectionFill();
   const landscape = props.landscape === true;
   const conversationSelectedFill = useConversationSelectionFill(landscape);
+  const ground = useSidebarSurface(landscape).ground;
   const [menuOpen, setMenuOpen] = useState(false);
   const accessibilityLabel = useChatAccessibilityLabel(props.entry);
   const hasSubagentPill =
@@ -1105,7 +1129,7 @@ function DrawerChatRowView(props: {
               time={props.entry.time}
               unread={item.unread}
               avatar={<ChatTile project={props.project} size={landscape ? 45 : 46} round />}
-              status={<ChatStatusMark entry={props.entry} size={10} />}
+              status={<ChatStatusMark entry={props.entry} size={10} ground={ground} />}
               badge={
                 <>
                   {item.orchestrator ? <OrchestrateMark /> : null}
@@ -1337,4 +1361,19 @@ const styles = StyleSheet.create({
   },
   faviconRim: { borderWidth: StyleSheet.hairlineWidth, borderColor: MatterColors.separator },
   spinner: { alignItems: "center", justifyContent: "center" },
+  runningBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    margin: -3,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  waitingRing: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1.75,
+    borderColor: MatterColors.green,
+  },
 });

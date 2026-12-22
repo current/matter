@@ -17,6 +17,9 @@ import { useGlassStyle } from "./glassStyleStore";
  */
 export const GlassOpaqueContext = createContext(true);
 
+/** UIKit's own rim and light whatever the Glass Style setting: the flat Duo's landscape shell. */
+export const PlainGlassContext = createContext(false);
+
 // UIKit also skips glass installed while the device folds or unfolds, so glass that mounts while
 // the window changes size waits until it has kept its size a moment.
 const SETTLE_MS = 600;
@@ -91,7 +94,8 @@ export function GlassSurface({
   ...props
 }: GlassSurfaceProps) {
   const glass = useGlassEffect();
-  const preference = useGlassStyle().value;
+  const setting = useGlassStyle().value;
+  const preference = use(PlainGlassContext) ? "regular" : setting;
   const system = useColorScheme();
   const dark = (colorScheme && colorScheme !== "auto" ? colorScheme : system) === "dark";
   const appearance = glassAppearance({

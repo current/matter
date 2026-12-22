@@ -1,11 +1,11 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
-import type { ReactNode } from "react";
 import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
+import { Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
 import {
   CONVERSATION_PRESSED,
   ConversationContent,
+  RunningBadge,
   conversationRow,
   landscapeConversationRow,
   useConversationSelectionFill,
@@ -43,7 +43,6 @@ export function SidebarCrew({
   onAll: () => void;
 }) {
   const gt = useGT();
-  const tint = useMatterTint();
   const selectedFill = useConversationSelectionFill(landscape);
   const ground = useSidebarSurface(landscape).ground;
   const accessibilitySize = useAccessibilityTextSize();
@@ -90,6 +89,7 @@ export function SidebarCrew({
         const detail =
           bot.activity === "idle" && bot.online ? (bot.lastLine ?? bot.status) : bot.status;
         const attention = bot.online && bot.activity === "needs-you";
+        const running = bot.online && (bot.activity === "working" || bot.activity === "waiting");
         // Each computer has a primary bot of its own; the first alone heads the list.
         const tile =
           landscape && !accessibilitySize && index === 0 && bot.entry.bot.primary === true;
@@ -128,13 +128,24 @@ export function SidebarCrew({
                   <MatterBotAvatar
                     avatar={bot.entry.bot.avatar}
                     identity={bot.entry.bot.id}
-                    size={74}
-                    activity={bot.activity}
+                    size={71}
+                    bleed
+                    // The working row's face, whose expression the two share.
+                    activity={bot.activity === "waiting" ? "working" : bot.activity}
                   />
                   <View style={[styles.star, { borderColor: dark ? "#3A3A3C" : "#F8F8FA" }]}>
                     <MSymbol name="star.fill" size={11} weight="semibold" color="white" />
                   </View>
-                  {attention ? <View style={[styles.attention, styles.tileAttention]} /> : null}
+                  {attention ? (
+                    <View style={[styles.attention, styles.tileAttention]} />
+                  ) : running ? (
+                    <View style={styles.tileRunning}>
+                      <RunningBadge
+                        ground={selected ? (dark ? "#3A3A3C" : "#F8F8FA") : ground}
+                        waiting={bot.activity === "waiting"}
+                      />
+                    </View>
+                  ) : null}
                 </View>
                 <MText variant="footnote" numberOfLines={1} style={styles.tileName}>
                   {bot.name}
@@ -148,15 +159,17 @@ export function SidebarCrew({
                     avatar={bot.entry.bot.avatar}
                     identity={bot.entry.bot.id}
                     size={landscape ? 45 : 46}
-                    activity={bot.activity}
+                    bleed={landscape}
+                    // The badge says a run goes; a still face would freeze its typing dots.
+                    activity={running ? "idle" : bot.activity}
                     motion="static"
                   />
                 }
                 status={
                   attention ? (
                     <View style={[styles.attention, { borderColor: ground }]} />
-                  ) : bot.activity === "working" ? (
-                    <ActivityIndicator size="small" color={tint} />
+                  ) : running ? (
+                    <RunningBadge ground={ground} waiting={bot.activity === "waiting"} />
                   ) : null
                 }
                 title={bot.name}
@@ -230,13 +243,11 @@ export function CrewFooter({
   edge,
   trailing,
   bottom,
-  controls,
 }: {
   items: readonly SidebarNav[];
   edge: number;
   trailing: number;
   bottom: number;
-  controls: ReactNode;
 }) {
   const tint = useMatterTint();
   const stacked = useAccessibilityTextSize();
@@ -246,7 +257,6 @@ export function CrewFooter({
       style={{ paddingLeft: edge, paddingRight: trailing, paddingBottom: bottom, paddingTop: 8 }}
     >
       <GlassControl radius={25} style={styles.bar}>
-        {controls}
         {items.map((nav) => (
           <Pressable
             accessibilityRole="button"
@@ -265,24 +275,22 @@ export function CrewFooter({
           >
             <MSymbol
               name={nav.icon}
-              size={controls || stacked ? 18 : 15}
+              size={stacked ? 18 : 15}
               tintColor={nav.selected ? tint : MatterColors.label}
             />
-            {controls ? null : (
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-                maxFontSizeMultiplier={1.3}
-                style={[
-                  styles.actionLabel,
-                  stacked && styles.stackedLabel,
-                  { color: nav.selected ? tint : MatterColors.label },
-                ]}
-              >
-                {nav.title}
-              </Text>
-            )}
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              maxFontSizeMultiplier={1.3}
+              style={[
+                styles.actionLabel,
+                stacked && styles.stackedLabel,
+                { color: nav.selected ? tint : MatterColors.label },
+              ]}
+            >
+              {nav.title}
+            </Text>
           </Pressable>
         ))}
       </GlassControl>
@@ -304,6 +312,7 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
   },
   tileName: { marginTop: 9.6 },
+  tileRunning: { position: "absolute", top: 0, right: 0 },
   tileAttention: { position: "absolute", top: 2, right: 2 },
   star: {
     position: "absolute",

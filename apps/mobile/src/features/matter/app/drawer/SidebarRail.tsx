@@ -1,7 +1,7 @@
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
-
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
@@ -32,6 +32,7 @@ export interface SidebarNav {
 
 const PRESSED = MatterColors.secondaryFill;
 const TAB_PITCH = 52;
+const KEYBOARD_SINK = 2 * TAB_PITCH;
 const CAPSULE = MatterSpace.hit + 2 * GLASS_PLATTER.inset;
 
 export function DuoActionRail(props: {
@@ -43,10 +44,15 @@ export function DuoActionRail(props: {
   const inset = useDuoBottomBarInset() ?? CAPSULE / 2;
   const title = gt`New chat`;
   const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
+  const keyboard = useReanimatedKeyboardAnimation();
+  // The tabs' top stands above the keys, where the keyboard's own rail goes.
+  const sink = useAnimatedStyle(() => ({
+    transform: [{ translateY: keyboard.progress.get() * KEYBOARD_SINK }],
+  }));
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
-      style={[styles.actions, { [props.side]: CAPSULE / 2, bottom: inset }]}
+      style={[styles.actions, { [props.side]: CAPSULE / 2, bottom: inset }, sink]}
     >
       <RailTabs navs={props.navs} />
       <Pressable
@@ -71,7 +77,7 @@ export function DuoActionRail(props: {
           </GlassControl>
         </Animated.View>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 function RailIndicator({ index }: { readonly index: number }) {

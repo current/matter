@@ -107,10 +107,12 @@ const SYSTEM_FAMILY = "System";
 /** Families for views that take one name per weight (the markdown view, the composer). */
 export function interfaceFontFamilies(id: InterfaceFontId): {
   readonly regular: string;
+  readonly semibold: string;
   readonly bold: string;
 } {
   return {
     regular: interfaceFontFamily(id) ?? SYSTEM_FAMILY,
+    semibold: interfaceFontFamily(id, 600) ?? SYSTEM_FAMILY,
     bold: interfaceFontFamily(id, 700) ?? SYSTEM_FAMILY,
   };
 }

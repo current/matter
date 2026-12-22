@@ -256,8 +256,9 @@ function BotWorkingContent({ bot, thread, shell, margin }: Parameters<typeof Bot
           avatar={bot.avatar}
           identity={bot.id}
           size={stage ? STAGE_FACE : BOT_AVATAR_SIZE}
+          bleed={stage !== null}
           activity="working"
-          state={matterBotAvatarState("working", phase)}
+          state={matterBotAvatarState("working", stage ? undefined : phase)}
           ground={ground.hex}
         />
       </Animated.View>

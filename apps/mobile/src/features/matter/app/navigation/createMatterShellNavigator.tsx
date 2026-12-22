@@ -52,6 +52,7 @@ import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer
 import { HeaderDisc } from "../home/HeaderDisc";
 import { shouldWaitForDrawerClose } from "../home/homeOpening";
 import { MenuDisc } from "../home/MenuDisc";
+import { PlainGlassContext } from "../ui/GlassSurface";
 import { MatterKeyCommands } from "../keyboard/MatterKeyCommands";
 import { MSymbol } from "../ui/MSymbol";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
@@ -909,90 +910,94 @@ function MatterShellNavigator({
 
   return (
     <NavigationContent>
-      <ShellChromeContext value={chrome}>
-        {/* One tree for every navigation, split or not, so folding the Duo, turning it or
+      <PlainGlassContext value={sidebarStays}>
+        <ShellChromeContext value={chrome}>
+          {/* One tree for every navigation, split or not, so folding the Duo, turning it or
             switching navigations keeps every section's place: under the Tab Bar the drawer stays
             shut and empty, and the nav rides the page. */}
-        <MatterKeyCommands>
-          <PushRevealDrawer
-            motion={drawer}
-            drawer={barPinned ? botBar : wide || (pageDrawer && !overlayDrawer) ? sidebar : null}
-            overlay={
-              overlayDrawer ? <SidebarOverlayContext value>{sidebar}</SidebarOverlayContext> : null
-            }
-            split={
-              wide
-                ? {
-                    sidebar: layout.sidebarWidth,
-                    folds: foldSource,
-                    fold: layout.fold,
-                    ground: pageGround,
-                    // In light mode every page is nearly the sidebar's grey, as Settings' two panes.
-                    line: light,
-                    motion: pushes ? sidebarFold : null,
-                    drags: pushes ? pageDrags : "none",
-                    toggle: sidebarStays
-                      ? {
-                          left: insets.left + DUO_LANDSCAPE_DISCS.inset,
-                          top: DUO_LANDSCAPE_DISCS.top,
-                        }
-                      : { left: insets.left + margin, top: layout.barTop },
-                    hasBack: !focusedFirstPage,
-                    hideToggle: !focusedFirstPage || focusedSearching,
-                  }
-                : null
-            }
-            edge={sidebarEdge}
-            requestFold={requestFold}
-            noteSidebarDrag={folds.noteDrag}
-            radius={layout.pageRadius}
-            rail={
-              // The Glass Bar's pages reach under the Duo's bar too, floating or beside its pinned
-              // sidebar, so UIKit folds their bars' empty item row into it and the large title
-              // rises to the top, level with the sidebar's search, as in Files.
-              (verticalBar || botMode) && layout.rail !== null && railGround !== null
-                ? { side: layout.rail, width: layout.railWidth, color: railGround }
-                : null
-            }
-            // Named as the sidebar toggle it covers: the vertical bar's, the upright split's, or the
-            // tabletop deck's.
-            closeLabel={verticalBar || pushes || deck > 0 ? gt`Hide Sidebar` : gt`Close menu`}
-            dragOpens={pageDrawer ? pageDrags : "none"}
-          >
-            <ShellBarItemsContext value={shellBar}>{scenes}</ShellBarItemsContext>
-            {navShows ? (
-              <MatterBottomNav
-                items={state.routes.map((route) => {
-                  const { options } = descriptors[route.key]!;
-                  return {
-                    key: route.key,
-                    title: options.title,
-                    icon: options.icon,
-                    selectedIcon: options.selectedIcon,
-                    badge: options.badge,
-                  };
-                })}
-                selectedIndex={state.index}
-                onSelect={select}
-                metrics={nav}
-              />
-            ) : null}
-          </PushRevealDrawer>
-        </MatterKeyCommands>
-        {/* Outside the page, which clips, so the open menu's blur covers the whole window, the
+          <MatterKeyCommands>
+            <PushRevealDrawer
+              motion={drawer}
+              drawer={barPinned ? botBar : wide || (pageDrawer && !overlayDrawer) ? sidebar : null}
+              overlay={
+                overlayDrawer ? (
+                  <SidebarOverlayContext value>{sidebar}</SidebarOverlayContext>
+                ) : null
+              }
+              split={
+                wide
+                  ? {
+                      sidebar: layout.sidebarWidth,
+                      folds: foldSource,
+                      fold: layout.fold,
+                      ground: pageGround,
+                      // In light mode every page is nearly the sidebar's grey, as Settings' two panes.
+                      line: light,
+                      motion: pushes ? sidebarFold : null,
+                      drags: pushes ? pageDrags : "none",
+                      toggle: sidebarStays
+                        ? {
+                            left: insets.left + DUO_LANDSCAPE_DISCS.inset,
+                            top: DUO_LANDSCAPE_DISCS.top,
+                          }
+                        : { left: insets.left + margin, top: layout.barTop },
+                      hasBack: !focusedFirstPage,
+                      hideToggle: !focusedFirstPage || focusedSearching,
+                    }
+                  : null
+              }
+              edge={sidebarEdge}
+              requestFold={requestFold}
+              noteSidebarDrag={folds.noteDrag}
+              radius={layout.pageRadius}
+              rail={
+                // The Glass Bar's pages reach under the Duo's bar too, floating or beside its pinned
+                // sidebar, so UIKit folds their bars' empty item row into it and the large title
+                // rises to the top, level with the sidebar's search, as in Files.
+                (verticalBar || botMode) && layout.rail !== null && railGround !== null
+                  ? { side: layout.rail, width: layout.railWidth, color: railGround }
+                  : null
+              }
+              // Named as the sidebar toggle it covers: the vertical bar's, the upright split's, or the
+              // tabletop deck's.
+              closeLabel={verticalBar || pushes || deck > 0 ? gt`Hide Sidebar` : gt`Close menu`}
+              dragOpens={pageDrawer ? pageDrags : "none"}
+            >
+              <ShellBarItemsContext value={shellBar}>{scenes}</ShellBarItemsContext>
+              {navShows ? (
+                <MatterBottomNav
+                  items={state.routes.map((route) => {
+                    const { options } = descriptors[route.key]!;
+                    return {
+                      key: route.key,
+                      title: options.title,
+                      icon: options.icon,
+                      selectedIcon: options.selectedIcon,
+                      badge: options.badge,
+                    };
+                  })}
+                  selectedIndex={state.index}
+                  onSelect={select}
+                  metrics={nav}
+                />
+              ) : null}
+            </PushRevealDrawer>
+          </MatterKeyCommands>
+          {/* Outside the page, which clips, so the open menu's blur covers the whole window, the
             Duo's vertical bar included. */}
-        {barFloats ? botBar : null}
-        {barTabs && layout.rail ? (
-          <DuoActionRail
-            side={layout.rail}
-            navs={actions}
-            onNewChat={() => chrome.openSection("HomeTab")}
-          />
-        ) : null}
-        {verticalBar && layout.rail ? (
-          <DuoKeyboardRail side={layout.rail} store={keyboardRail} />
-        ) : null}
-      </ShellChromeContext>
+          {barFloats ? botBar : null}
+          {barTabs && layout.rail ? (
+            <DuoActionRail
+              side={layout.rail}
+              navs={actions}
+              onNewChat={() => chrome.openSection("HomeTab")}
+            />
+          ) : null}
+          {verticalBar && layout.rail ? (
+            <DuoKeyboardRail side={layout.rail} store={keyboardRail} />
+          ) : null}
+        </ShellChromeContext>
+      </PlainGlassContext>
     </NavigationContent>
   );
 }

@@ -96,6 +96,7 @@ export function SidebarIconButton({
   readonly onPress: () => void;
   readonly tint?: ColorValue;
   readonly expanded?: boolean;
+  readonly size?: number;
   readonly ref?: Ref<ComponentRef<typeof View>>;
 }) {
   const press = usePressScale({ scale: 0.94 });
@@ -113,7 +114,11 @@ export function SidebarIconButton({
       style={styles.button}
     >
       <Animated.View style={press.style}>
-        <DuoRailGlyph name={props.icon} size={19} tintColor={props.tint ?? MatterColors.label} />
+        <DuoRailGlyph
+          name={props.icon}
+          size={props.size ?? 19}
+          tintColor={props.tint ?? MatterColors.label}
+        />
       </Animated.View>
     </Pressable>
   );

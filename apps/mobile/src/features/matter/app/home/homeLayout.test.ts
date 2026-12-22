@@ -12,13 +12,13 @@ describe("composerDockFrame", () => {
     for (const edge of [0, 110.5, 280, 162, 0]) {
       const frame = composerDockFrame(799 - edge, 0, 20);
       expect(frame).not.toHaveProperty("transform");
-      expect(edge + frame.left + (frame.width ?? 0)).toBe(819);
+      expect(edge + frame.left + Number(frame.width)).toBe(819);
     }
   });
 
   it("keeps the leading bar margin and releases the width outside a split", () => {
     expect(composerDockFrame(490, 20, 0)).toMatchObject({ left: -20, width: 510 });
-    expect(composerDockFrame(undefined, 20, 0).width).toBeUndefined();
+    expect(composerDockFrame(undefined, 20, 0).width).toBe("auto");
   });
 });
 

@@ -18,18 +18,21 @@ export interface NativeMarkdownTextStyle {
   readonly fontFamily: string;
   readonly headingFontFamily: string;
   readonly boldFontFamily: string;
+  /** "normal" draws `boldFontFamily` as it is, where bold would step a semibold face up. */
+  readonly boldFontWeight?: "normal";
   readonly monoFontFamily: string;
   readonly headingFontSizes?: ReadonlyArray<number>;
   /** How far a table wider than the text may scroll past it on each side, into the margins. */
   readonly tableBleed?: number;
   /** The widest a link chip may draw before it truncates; the text's own width when unset. */
   readonly pillMaxWidth?: number;
-  /** A list's dot, its centre's distance from the text's edge, and the gap to the words. */
+  /** A list's dot, its centre's distance from the text's edge, and the gap to the words and between items. */
   readonly listBullet?: {
     readonly size: number;
     readonly color: string;
     readonly inset: number;
     readonly gap: number;
+    readonly itemGap: number;
   };
 }
 

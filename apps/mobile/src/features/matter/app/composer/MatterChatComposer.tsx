@@ -8,6 +8,7 @@ import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { useMatterComposerPrediction } from "../../predictions/useMatterComposerPrediction";
 import { VoiceChatStage } from "../voice/VoiceChatStage";
 import { useVoiceModeInChat } from "../voice/voiceModeStore";
+import { PlainGlassContext } from "../ui/GlassSurface";
 import { ComposerCard } from "./ComposerCard";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
 import type { ComposerThreadRef } from "./composerSource";
@@ -158,15 +159,17 @@ function DraftComposerHost(props: MatterChatComposerProps) {
     onSent: props.onSent,
   });
   return (
-    <ComposerCard
-      controller={controller}
-      editorRef={editorRef}
-      readOnly={false}
-      hidden={props.hidden}
-      prediction={null}
-      replyKey={null}
-      autoFocus={false}
-      grow={props.grow === true}
-    />
+    <PlainGlassContext value={false}>
+      <ComposerCard
+        controller={controller}
+        editorRef={editorRef}
+        readOnly={false}
+        hidden={props.hidden}
+        prediction={null}
+        replyKey={null}
+        autoFocus={false}
+        grow={props.grow === true}
+      />
+    </PlainGlassContext>
   );
 }

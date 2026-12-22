@@ -38,6 +38,7 @@ import { GlassLayer } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
 import { useBarInset } from "../../../../components/ui/useBarInset";
 import { PIN_RISING, type SendPinState } from "./chatSendToTop";
+import { RAIL_BLEED } from "../navigation/PageSlideLayout";
 import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
 import { useHomeNavigation } from "../navigation/homeNavigation";
 
@@ -209,7 +210,7 @@ export function ChatHeaderEdge(props: {
   const totalHeight = resolveChatHeaderEdgeHeight(props.height ?? bar);
   if (totalHeight <= 0) return null;
   // A gesture may move the edge before React commits a new page width.
-  const extra = slide?.openPaneWidth != null ? slide.shellWidth - slide.width : 0;
+  const extra = slide?.openPaneWidth != null ? slide.shellWidth - slide.width + RAIL_BLEED : 0;
   const edgeStyle = [styles.edge, { height: totalHeight }, extra > 0 ? { right: -extra } : null];
   if (NativeTopEdgeBlur !== null) {
     return (

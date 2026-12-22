@@ -115,6 +115,7 @@ export function ChatComposerDock(props: {
   /** The dock's height over the list's end, set on every layout. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly scrollMessageToEnd: (options: { readonly animated: boolean }) => void;
+  readonly fromEnd: SharedValue<number>;
   readonly jumpVisible: boolean;
   readonly onJumpToLatest: () => void;
 }) {
@@ -139,7 +140,7 @@ export function ChatComposerDock(props: {
     : barReach;
   const dockFrame = usePageSlideDock(reach.left, reach.right);
   const composerBottomInset = useComposerBottomInset();
-  const restPadding = useComposerRestPadding();
+  const restPadding = useComposerRestPadding(stage !== null);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const requests = useSelectedThreadRequests();
@@ -160,6 +161,12 @@ export function ChatComposerDock(props: {
   const keyboard = useReanimatedKeyboardAnimation();
   // Always applied: Reanimated keeps the last height an animated style set after it leaves the
   // style, so the dock would stay the pad's height once the Duo unfolds.
+  const { fromEnd } = props;
+  // The stage's working row belongs to the transcript: it scrolls away under the composer.
+  const workingStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.max(0, fromEnd.get()) }],
+    opacity: 1 - Math.min(1, Math.max(0, fromEnd.get()) / DUO_STAGE.workRoom),
+  }));
   const padStyle = useAnimatedStyle(() => ({
     minHeight: tabletopPadOverKeyboard(pad, -keyboard.height.get()),
   }));
@@ -234,7 +241,9 @@ export function ChatComposerDock(props: {
       style={StyleSheet.absoluteFill}
       offset={{
         closed: 0,
-        opened: composerHidden ? composerBottomInset : composerKeyboardOffset(restPadding),
+        opened: composerHidden
+          ? composerBottomInset
+          : composerKeyboardOffset(restPadding, stage !== null),
       }}
     >
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame, padStyle]}>
@@ -326,7 +335,9 @@ export function ChatComposerDock(props: {
           {workRoom ? (
             // Always there, so a turn starting or ending never moves the transcript.
             <View pointerEvents="box-none" style={styles.workRoom}>
-              {replyActive ? null : working}
+              <Animated.View pointerEvents="box-none" style={workingStyle}>
+                {replyActive ? null : working}
+              </Animated.View>
               <View pointerEvents="box-none" style={[styles.stageJump, { right: reach.right }]}>
                 {jump}
               </View>

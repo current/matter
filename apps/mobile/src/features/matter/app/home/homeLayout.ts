@@ -11,7 +11,8 @@ export function composerDockFrame(visible: number | undefined, left: number, rig
   return {
     left: -left,
     right: -right,
-    width: visible === undefined ? undefined : Math.max(0, visible + left + right),
+    // "auto", never undefined: Reanimated leaves the last width on the view, so a fold kept it.
+    width: visible === undefined ? ("auto" as const) : Math.max(0, visible + left + right),
   };
 }
 

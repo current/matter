@@ -139,6 +139,7 @@ import {
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { chatTopClearance, TITLE_HEIGHT } from "./chatHeaderEdgeMetrics";
+import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
 import { BotTitleHeightContext, RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
 import { chatOpeningKey, chatPageComplete, chatPageDrawn, chatPageGone } from "./chatOpening";
@@ -388,6 +389,7 @@ export function ChatTranscript({
   const { thread } = props;
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const stage = useDuoStage();
+  const pinsSends = sendToTop && stage === null;
   const layoutMargin = useLayoutMargin();
   const margin = stage ? DUO_STAGE.leading : layoutMargin;
   const trailing = stage ? DUO_STAGE.trailing : layoutMargin;
@@ -510,7 +512,7 @@ export function ChatTranscript({
   // The message this device sent rests under the bar while its reply grows below it. A chat that
   // opens on one (Home's send) pins it too.
   const [pin, setPin] = useState<{ readonly key: string | null; readonly phase: number }>(() => {
-    const key = sendToTop ? sentRowToPin(NO_ROWS, rows, Date.now()) : null;
+    const key = pinsSends ? sentRowToPin(NO_ROWS, rows, Date.now()) : null;
     return { key, phase: key === null ? PIN_NONE : PIN_RISING };
   });
   if (arrival.rows !== rows) {
@@ -521,11 +523,11 @@ export function ChatTranscript({
       hidden: built.hidden,
       arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived, now, arrival.hidden),
     });
-    const sent = sendToTop ? sentRowToPin(arrival.rows, rows, now) : null;
+    const sent = pinsSends ? sentRowToPin(arrival.rows, rows, now) : null;
     if (sent !== null && sent !== pin.key) setPin({ key: sent, phase: PIN_RISING });
   }
   // Turned off, or its message gone (a send that failed): the chat follows its end again.
-  if (pin.key !== null && (!sendToTop || !rows.some((row) => row.key === pin.key))) {
+  if (pin.key !== null && (!pinsSends || !rows.some((row) => row.key === pin.key))) {
     setPin({ key: null, phase: PIN_NONE });
   }
 
@@ -686,6 +688,7 @@ export function ChatTranscript({
   if (!sameShown(shown, nextShown)) setShown(nextShown);
 
   const chatMarkdownStyle = useChatMarkdownStyle();
+  const { regular, semibold } = useInterfaceFontFamilies();
   const { fontScale } = useWindowDimensions();
   const botTone = BOT_BUBBLE[useColorScheme() === "dark" ? "dark" : "light"];
   const ink = stage?.colors?.ink ?? botTone.ink;
@@ -700,7 +703,13 @@ export function ChatTranscript({
         color: ink,
         strongColor: ink,
         mutedColor: ink,
-        ...(stage ? { listBullet: DUO_STAGE.listBullet } : {}),
+        ...(stage
+          ? {
+              listBullet: DUO_STAGE.listBullet,
+              boldFontFamily: semibold,
+              boldFontWeight: semibold === regular ? undefined : ("normal" as const),
+            }
+          : {}),
         ...(stage?.colors ? { linkColor: ink } : {}),
       }
     : botChat !== null &&
@@ -1001,6 +1010,22 @@ export function ChatTranscript({
       if (free && before === false) runOnJS(keepEndAfterRelayout)();
     },
   );
+  const onStage = stage !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bot stage can turn on after the first scroll to the end, and the list's anchor misses the room it adds under the transcript
+  useLayoutEffect(() => {
+    if (!onStage) return;
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (sendPin.phase.get() !== PIN_NONE) return;
+            if (end.pinned.get() && !end.dragging.get()) runOnJS(keepEnd)();
+          }),
+        );
+      })(),
+    );
+  }, [onStage, end, sendPin, keepEnd]);
   const handleListLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     const previous = listSize.current;
@@ -1206,6 +1231,10 @@ export function ChatTranscript({
         end.relayoutTail.get() +
         event.contentInset.bottom -
         (event.contentOffset.y + event.layoutMeasurement.height);
+      // A chat that follows its end only ever closes the distance: growth never opens it.
+      const away = end.fromEnd.get();
+      if (end.dragging.get() || momentum.get() || !end.pinned.get()) end.fromEnd.set(fromEnd);
+      else if (Math.abs(fromEnd) < Math.abs(away)) end.fromEnd.set(fromEnd);
       const phase = sendPin.phase.get();
       const inset = Math.max(0, event.contentInset.bottom);
       if (end.dragging.get() || momentum.get()) {

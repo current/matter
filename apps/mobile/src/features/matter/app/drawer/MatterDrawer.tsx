@@ -81,6 +81,7 @@ import {
 import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
 import { CrewFooter, SidebarCrew } from "./SidebarCrew";
 import { SidebarDestinations } from "./SidebarDestinations";
+import { SidebarFoot } from "./SidebarFoot";
 import { SidebarHeader, SidebarIconButton } from "./SidebarHeader";
 import type { SidebarNav } from "./SidebarRail";
 
@@ -88,6 +89,8 @@ import type { SidebarNav } from "./SidebarRail";
 const NARROW_COLUMN = 320;
 /** The New chat capsule, floating over the list's end where no vertical bar holds New chat. */
 const CAPSULE_HEIGHT = 44;
+/** The foot's 44pt row centred level with the composer beside it, flat and held sideways. */
+const LANDSCAPE_FOOT = 18;
 /** The destinations the Duo's vertical bar holds as its tab bar, beside Home. */
 const BAR_TABS: ReadonlySet<string> = new Set(["TasksTab", "PullRequestsTab", "SettingsTab"]);
 /** Default per-project visible cap on dense project lists (active, needs-you & selected always stay visible). */
@@ -450,6 +453,8 @@ export function MatterDrawer() {
               gap: landscape ? 8 : 10,
               minHeight: landscape ? 44 : 48,
               alignItems: "center",
+              // Over the list's top fade, which would cut the discs' shadows off at the row's foot.
+              zIndex: 2,
             }}
           >
             <SidebarCallButton />
@@ -457,12 +462,18 @@ export function MatterDrawer() {
               <SidebarIconButton
                 icon="magnifyingglass"
                 label={gt`Search`}
+                size={landscape ? 21.5 : undefined}
                 tint={searching ? tint : undefined}
                 onPress={search}
               />
             </GlassControl>
             <GlassControl radius={22}>
-              <SidebarIconButton icon="plus" label={gt`New chat`} onPress={newChat} />
+              <SidebarIconButton
+                icon="plus"
+                label={gt`New chat`}
+                size={landscape ? 21.5 : undefined}
+                onPress={newChat}
+              />
             </GlassControl>
           </View>
         ) : (
@@ -737,20 +748,18 @@ export function MatterDrawer() {
           </View>
         ) : crew ? (
           <View pointerEvents="box-none" style={styles.floatingFoot}>
-            <CrewFooter
-              edge={edge}
-              trailing={trailing}
-              items={footer}
-              bottom={crewFoot}
-              controls={
-                pushes ? (
-                  <>
-                    <View style={styles.footerSlot}>{filterButton}</View>
-                    {more ? <View style={styles.footerSlot}>{more}</View> : null}
-                  </>
-                ) : null
-              }
-            />
+            {pushes ? (
+              <SidebarFoot
+                navs={columnNavs.filter((nav) => !nav.badge && nav.key !== "SettingsTab")}
+                filter={filterMenu}
+                edge={edge}
+                trailing={landscape ? 11.5 + crease : trailing}
+                bottom={landscape ? LANDSCAPE_FOOT : crewFoot}
+                onAccount={() => chrome.openSection("SettingsTab")}
+              />
+            ) : (
+              <CrewFooter edge={edge} trailing={trailing} items={footer} bottom={crewFoot} />
+            )}
           </View>
         ) : deck > 0 ? (
           // Rows scrolling down to the crease fade out there instead of being cut.
@@ -973,7 +982,6 @@ const styles = StyleSheet.create({
   filterChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   capsuleSlot: { position: "absolute" },
   floatingFoot: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  footerSlot: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
   edgeFade: { position: "absolute", left: 0, height: TABLETOP_EDGE_FADE },
   /** Takes no layout, so a soft edge can hang off it over the list beside it. */
   fadeAnchor: { height: 0, zIndex: 1 },

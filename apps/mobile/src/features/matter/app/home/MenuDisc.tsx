@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, type ComponentRef } from "react";
+import { use, useEffect, useRef, type ComponentRef } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -19,6 +19,7 @@ import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { useSidebarButtonStyle } from "../navigation/sidebarButtonStyleStore";
 import { tapHaptic } from "../ui/haptics";
+import { ShellChromeContext } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
 import { MSymbol } from "../ui/MSymbol";
@@ -26,6 +27,7 @@ import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
+import { StageSidebarGlyph } from "./StageSidebarGlyph";
 
 const BADGE_SPRING = {
   duration: 240,
@@ -87,6 +89,7 @@ export function MenuDisc(props: {
   const sidebarStyle = useSidebarButtonStyle().value;
   const duo = isDuoDevice(useDeviceType());
   const sidebar = props.sidebar || drawer.kind === "sidebar" || duo;
+  const landscape = use(ShellChromeContext)?.sidebarFold?.posture === "book";
   const disc = useRef<ComponentRef<typeof View>>(null);
   const screenReader = useScreenReaderEnabled();
   const revealed = useDrawerRevealed(drawer);
@@ -129,7 +132,11 @@ export function MenuDisc(props: {
         }}
       >
         {sidebar && sidebarStyle === "sidebar" ? (
-          <MSymbol name="sidebar.left" size={19} weight="medium" tintColor={palette.ink} />
+          landscape ? (
+            <StageSidebarGlyph open={revealed} color={palette.ink} />
+          ) : (
+            <MSymbol name="sidebar.left" size={19} weight="medium" tintColor={palette.ink} />
+          )
         ) : (
           <MenuMorphGlyph
             offset={drawer.offset}
