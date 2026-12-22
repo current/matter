@@ -121,6 +121,8 @@ export function BotOptionsMenuPopup({
     activity: gt({ context: "bot stage segment" })`Activity`,
     library: gt({ context: "bot stage segment" })`Library`,
   };
+  // The header or the panel's tabs show these beside the … menu on wide screens.
+  const chip = showAllSegments ? undefined : "";
   const item = (section: BotPageSection) => {
     const Icon = BOT_SECTION_ICONS[section];
     const active = activeSection === section;
@@ -128,6 +130,7 @@ export function BotOptionsMenuPopup({
       <MenuItem
         key={section}
         aria-current={active ? "page" : undefined}
+        data-matter-bot-more-chip={section === "settings" ? chip : undefined}
         onClick={() => onSection(section)}
       >
         <Icon />
@@ -158,13 +161,13 @@ export function BotOptionsMenuPopup({
         section === "settings" ? [item(section), integrationsItem] : item(section),
       )}
       {!hasSettings ? integrationsItem : null}
-      {segments.length > 0 ? <MenuSeparator /> : null}
+      {segments.length > 0 ? <MenuSeparator data-matter-bot-more-chip={chip} /> : null}
       {segments.map((segment) => {
         const Icon = SEGMENT_ICONS[segment];
         return (
           <MenuItem
             key={segment}
-            data-matter-bot-more-chip={showAllSegments ? undefined : ""}
+            data-matter-bot-more-chip={chip}
             onClick={() => onSegment(segment)}
           >
             <Icon />
