@@ -755,6 +755,7 @@ function SubagentTimelineLink(props: {
             open === null ? (
               <div
                 data-v2-item-type="subagent"
+                data-calm-outcome={props.event?.status ?? undefined}
                 aria-description={statusLabel}
                 className="group/subagent"
                 tabIndex={0}
@@ -765,6 +766,7 @@ function SubagentTimelineLink(props: {
               <button
                 type="button"
                 data-v2-item-type="subagent"
+                data-calm-outcome={props.event?.status ?? undefined}
                 aria-label={gt`Open ${{ title: props.title }}`}
                 aria-description={statusLabel}
                 {...trigger(open, { panel })}

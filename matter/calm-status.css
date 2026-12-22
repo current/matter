@@ -52,15 +52,20 @@ html[data-calm] [data-timeline-row-kind]:not([data-timeline-row-kind="message"])
   }
 }
 
-/* Agents: host, result and "Finished" wait for hover or focus; failed and needs-you words stay. */
-html[data-calm] button[data-v2-item-type="subagent"]:not(:hover, :focus-visible) {
+/* Agents: host, result and "Finished" wait for hover or focus; every other outcome stays. */
+html[data-calm] [data-v2-item-type="subagent"]:not(:hover, :focus-visible) {
   & [data-matter-subagent-meta],
   &
     [data-matter-subagent-text][data-tone="done"]
     [data-matter-subagent-detail]:not([data-attention]),
-  & [data-matter-subagent-state][data-tone="event"] [data-matter-subagent-state-label] {
+  &[data-calm-outcome="completed"]
+    [data-matter-subagent-state][data-tone="event"]
+    [data-matter-subagent-state-label] {
     display: none;
   }
+}
+html[data-calm] [data-calm-outcome="failed"] [data-matter-subagent-state-label] {
+  color: var(--destructive-foreground);
 }
 
 /* Commands: the time they finished at rest; how long they took and "finished" on hover. */
