@@ -502,7 +502,9 @@ export function createChatScrollView(pane = "main") {
     const moved = top - written;
     if (Math.abs(moved) < 1) return;
     const max = dom.scroller.scrollHeight - dom.scroller.clientHeight;
-    if (max < written - 0.5 && top >= max - 1) return;
+    // The content fell short of our position, so the browser moved it. The content may have grown
+    // again since, which leaves the scroller short of the end without the reader's doing.
+    if (max < written - 0.5 && (placing || state.mode !== "FREE" || top >= max - 1)) return;
     reveal?.abort();
     placing = null;
     state = chatScroll(

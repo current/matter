@@ -318,6 +318,20 @@ describe("a running turn", () => {
     });
   });
 
+  it("keeps following when rows shrink and grow again before it can look", async () => {
+    using chat = mountChat([...history, ["u", "user", 60], ["tool", "work", 200]]);
+    chat.set({ working: true });
+    await atRest(chat);
+
+    chat.grow("h58", 20);
+    // Any layout read makes the browser pull the scroller up to the shorter content.
+    void chat.scroller.scrollTop;
+    chat.grow("tool", 230);
+    await frames();
+    expect(chat.view.readState().mode).toBe("FOLLOW");
+    expect(chat.endY()).toBeCloseTo(VIEW, 0);
+  });
+
   it("shows a whole approval card", async () => {
     using chat = await running();
     chat.append(["approval", "work", 600]);
