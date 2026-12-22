@@ -42,6 +42,12 @@ import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { decide, readWorkspace } from "../.github/scripts/ci-changes.cjs";
+import {
+  dependencyScope,
+  generators,
+  I18N_APPS,
+  runsOneStepAtATime,
+} from "../matter/check/checkChanged.ts";
 import { vitePlusCommand } from "./check-changed-command.ts";
 
 const GiB = 1024 ** 3;
@@ -314,10 +320,12 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   const concurrency = Option.getOrElse(
     yield* override("concurrency", input.concurrency, "CHECK_CHANGED_CONCURRENCY"),
     () =>
-      defaultConcurrency(
-        NodeOS.availableParallelism(),
-        platform === "darwin" ? NodeOS.totalmem() : process.availableMemory(),
-      ),
+      runsOneStepAtATime(Math.min(NodeOS.totalmem(), process.constrainedMemory() || Infinity))
+        ? 1
+        : defaultConcurrency(
+            NodeOS.availableParallelism(),
+            platform === "darwin" ? NodeOS.totalmem() : process.availableMemory(),
+          ),
   );
   const timeoutSeconds = Option.getOrElse(
     yield* override("timeout", input.timeout, "CHECK_CHANGED_TIMEOUT"),
@@ -373,14 +381,14 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
 
   // Output is piped, so keep the colors a terminal would get.
   const env = process.stdout.isTTY ? { FORCE_COLOR: "1" } : {};
-  const vp = (args: ReadonlyArray<string>, cwd = root) =>
+  const vp = (args: ReadonlyArray<string>, cwd = root, extraEnv: Record<string, string> = {}) =>
     Effect.scoped(
       Effect.gen(function* () {
         const [command, commandArgs] = vitePlusCommand(args, platform);
         const handle = yield* spawner.spawn(
           ChildProcess.make(command, commandArgs, {
             cwd,
-            env,
+            env: { ...env, ...extraEnv },
             extendEnv: true,
             forceKillAfter: "5 seconds",
           }),
@@ -443,6 +451,17 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       files: digests,
     } satisfies InputSnapshot;
   });
+  const packages = readWorkspace();
+  const { affected, outputs } = decide(files, packages, false);
+  // A failure here is left for the step that loads the same config to report.
+  yield* Effect.forEach(
+    generators({ code: files.some((file) => CODE.test(file)), affected }),
+    ({ cwd, args }) =>
+      fs
+        .exists(inRoot(cwd))
+        .pipe(Effect.flatMap((found) => (found ? vp(args, inRoot(cwd)) : Effect.void))),
+    { concurrency },
+  );
   const before = yield* snapshot;
   const changedSet = new Set(files);
   const ignoredInputs = new Set(
@@ -450,9 +469,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       (file) => !changedSet.has(file) && !INSTALL_STATE.includes(file),
     ),
   );
-
-  const packages = readWorkspace();
-  const { affected, outputs } = decide(files, packages, false);
 
   // Changed test files, and the test files beside a changed source file
   // (foo.ts -> foo.test.ts, foo.browser.test.tsx). Vitest's import-graph
@@ -617,6 +633,12 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     "--no-error-on-unmatched-pattern",
     ...checkPaths,
   ];
+  const lintNodeOptions = [
+    yield* Config.String("NODE_OPTIONS").pipe(Config.withDefault("")),
+    `--import ${new URL("../matter/check/fastClassLint.ts", import.meta.url).href}`,
+  ]
+    .join(" ")
+    .trim();
   const compilerFiles = compilerApps.reduce((count, app) => count + app.names.length, 0);
   const presentSet = new Set(present);
 
@@ -655,9 +677,15 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
           {
             name: "check",
             id: checkArgs,
-            // Type-aware, so it reads every type input, not only the files it lints.
-            scope: (file: string) => TYPECHECK_INPUT.test(file) || ignoredInputs.has(file),
-            run: (workers: number) => ({ name: "check", run: vp(checkArgs), weight: workers }),
+            // Type-aware, so it reads every type input, not only the files it lints. The Tailwind
+            // rules read the web app's stylesheets.
+            scope: (file: string) =>
+              TYPECHECK_INPUT.test(file) || file.endsWith(".css") || ignoredInputs.has(file),
+            run: (workers: number) => ({
+              name: "check",
+              run: vp(checkArgs, root, { NODE_OPTIONS: lintNodeOptions }),
+              weight: workers,
+            }),
           } satisfies PlannedStep,
         ]
       : []),
@@ -692,7 +720,13 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ...(affected.includes("@t3tools/shared") || files.includes("scripts/generate-html-render.ts")
       ? [command("HTML preview assets", ["run", "html-render:generate", "--check"])]
       : []),
-    ...(runI18n ? [command("i18n", ["run", "i18n:check"])] : []),
+    ...(runI18n
+      ? I18N_APPS.map(({ dir, reads }) =>
+          command(`i18n (${dir})`, ["exec", "node", "scripts/i18n-check.ts", dir], {
+            scope: dependencyScope(packages, reads),
+          }),
+        )
+      : []),
     ...(nodeTests.length > 0
       ? [
           command(`node --test (${nodeTests.length} files)`, [
@@ -811,6 +845,11 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     summary.push(
       `  not cached, files changed during the run: ${changed.map(({ step }) => step.name).join(", ")}`,
     );
+    const moved = [...new Set([...before.files.keys(), ...after.files.keys()])].filter(
+      (file) => before.files.get(file) !== after.files.get(file),
+    );
+    summary.push(...moved.slice(0, 5).map((file) => `    ${file}`));
+    if (moved.length > 5) summary.push(`    and ${moved.length - 5} more`);
   }
   yield* Console.log(`\n${summary.join("\n")}`);
 
