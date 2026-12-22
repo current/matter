@@ -309,7 +309,10 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
               </BotChatArtifacts>
               {!showsRailTitle ? (
                 capsuleBar && chrome?.sidebarFold ? (
-                  <ChatHeaderEdge height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44} />
+                  <ChatHeaderEdge
+                    height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44}
+                    deep={stage !== null}
+                  />
                 ) : (
                   <ChatHeaderEdge />
                 )

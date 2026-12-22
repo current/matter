@@ -74,10 +74,33 @@ final class T3TopEdgeBlurView: ExpoView {
     BandSpec(rampReach: 0.60, lightIntensity: 0.56, darkIntensity: 0.48),
   ]
 
+  /// Light blurs that each cover their words whole and stop short, so no sharp copy shows through
+  /// and the radius steps up toward the top. Values fitted to the reference recording's stills.
+  private static let deepBandSpecs: [BandSpec] = [
+    BandSpec(rampReach: 0.92, lightIntensity: 0.013, darkIntensity: 0.013),
+    BandSpec(rampReach: 0.74, lightIntensity: 0.022, darkIntensity: 0.022),
+    BandSpec(rampReach: 0.62, lightIntensity: 0.035, darkIntensity: 0.035),
+    BandSpec(rampReach: 0.48, lightIntensity: 0.050, darkIntensity: 0.050),
+    BandSpec(rampReach: 0.32, lightIntensity: 0.060, darkIntensity: 0.060),
+  ]
+  /// Each deep band's soft foot, as a share of the whole edge.
+  private static let deepRamp: CGFloat = 0.12
+  /// Between the page and a reply's fill, so the veil greys the words and leaves both grounds.
+  private static let deepLightVeil = UIColor(white: 0.957, alpha: 1)
+
   var appearance: String = "dark" {
     didSet {
       guard appearance != oldValue else { return }
       updateVisuals(rearm: true)
+    }
+  }
+
+  /// Blurs the words without a sharp copy under them and leaves the ground its colour: the flat
+  /// Duo's bot chat.
+  var deep: Bool = false {
+    didSet {
+      guard deep != oldValue else { return }
+      makeBands()
     }
   }
 
@@ -87,7 +110,7 @@ final class T3TopEdgeBlurView: ExpoView {
     }
   }
 
-  private let bands: [BlurBand] = bandSpecs.map { BlurBand(spec: $0) }
+  private var bands: [BlurBand] = []
   private let veilLayer = CAGradientLayer()
   private var observers: [NSObjectProtocol] = []
   private weak var observedWindow: UIWindow?
@@ -101,10 +124,7 @@ final class T3TopEdgeBlurView: ExpoView {
     clipsToBounds = false
     backgroundColor = .clear
 
-    for band in bands {
-      band.maskImageView.image = Self.alphaMask
-      addSubview(band.effectView)
-    }
+    makeBands()
     veilLayer.startPoint = CGPoint(x: 0.5, y: 0)
     veilLayer.endPoint = CGPoint(x: 0.5, y: 1)
     layer.addSublayer(veilLayer)
@@ -169,6 +189,33 @@ final class T3TopEdgeBlurView: ExpoView {
     }
   }
 
+  private func makeBands() {
+    for band in bands {
+      band.teardown()
+      band.effectView.removeFromSuperview()
+    }
+    bands = (deep ? Self.deepBandSpecs : Self.bandSpecs).map { BlurBand(spec: $0) }
+    for (index, band) in bands.enumerated() {
+      band.maskImageView.image = deep
+        ? Self.stepMask(ramp: Self.deepRamp / band.spec.rampReach)
+        : Self.alphaMask
+      insertSubview(band.effectView, at: index)
+    }
+    setNeedsLayout()
+    updateVisuals(rearm: true)
+  }
+
+  private static func stepMask(ramp: CGFloat) -> UIImage {
+    let size = CGSize(width: 1, height: 256)
+    return UIGraphicsImageRenderer(size: size).image { context in
+      for row in 0..<256 {
+        let t = min(max((1 - CGFloat(row) / 255) / ramp, 0), 1)
+        UIColor.black.withAlphaComponent(t * t * (3 - 2 * t)).setFill()
+        context.fill(CGRect(x: 0, y: row, width: 1, height: 1))
+      }
+    }
+  }
+
   override func didMoveToWindow() {
     super.didMoveToWindow()
     observeWindowTraits()
@@ -226,9 +273,10 @@ final class T3TopEdgeBlurView: ExpoView {
   private func updateVisuals(rearm: Bool) {
     let reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
     let isDark = appearance != "light"
-    let style: UIBlurEffect.Style = isDark
-      ? .systemUltraThinMaterialDark
-      : .systemUltraThinMaterialLight
+    // The plain styles tint far less than the materials for the same blur.
+    let style: UIBlurEffect.Style = deep
+      ? (isDark ? .dark : .light)
+      : (isDark ? .systemUltraThinMaterialDark : .systemUltraThinMaterialLight)
     let canAnimate = window != nil && UIApplication.shared.applicationState != .background
 
     for band in bands {
@@ -252,18 +300,23 @@ final class T3TopEdgeBlurView: ExpoView {
 
   private func updateVeil() {
     let alphas: [CGFloat]
-    if UIAccessibility.isReduceTransparencyEnabled {
+    let isLight = appearance == "light"
+    let reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
+    if reduceTransparency {
       alphas = [0.98, 0.78, 0.40, 0.12, 0]
+    } else if deep {
+      alphas = [0.72, 0.66, 0.50, 0.08, 0]
     } else {
       // Dark material lifts OLED black, so it needs a stronger ground tint.
-      let peak: CGFloat = appearance == "light" ? 0.18 : 0.68
+      let peak: CGFloat = isLight ? 0.18 : 0.68
       alphas = [peak, 0.74 * peak, 0.37 * peak, 0.11 * peak, 0]
     }
+    let color = deep && isLight && !reduceTransparency ? Self.deepLightVeil : groundColor
 
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
-    veilLayer.colors = alphas.map { groundColor.withAlphaComponent($0).cgColor }
+    veilLayer.colors = alphas.map { color.withAlphaComponent($0).cgColor }
     veilLayer.locations = [0, 0.25, 0.52, 0.78, 1]
   }
 

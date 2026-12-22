@@ -45,6 +45,7 @@ import { useHomeNavigation } from "../navigation/homeNavigation";
 interface NativeTopEdgeBlurProps extends ViewProps {
   readonly appearance: "light" | "dark";
   readonly groundColor: string;
+  readonly deep: boolean;
 }
 
 function resolveTopEdgeBlur() {
@@ -202,6 +203,8 @@ export function RailChatTitle(props: {
 export function ChatHeaderEdge(props: {
   /** Header bar height to cover when the vertical bar owns the status bar (Duo landscape). */
   readonly height?: number;
+  /** Blurs the words with no sharp copy under them: the Duo's stage. */
+  readonly deep?: boolean;
 }) {
   const ground = useChatGround();
   const appearance = useColorScheme() === "dark" ? "dark" : "light";
@@ -220,6 +223,7 @@ export function ChatHeaderEdge(props: {
         importantForAccessibility="no-hide-descendants"
         appearance={appearance}
         groundColor={ground.hex}
+        deep={props.deep ?? false}
         style={edgeStyle}
       />
     );

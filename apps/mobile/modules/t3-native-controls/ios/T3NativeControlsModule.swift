@@ -79,6 +79,7 @@ public final class T3NativeControlsModule: Module {
       ViewName("TopEdgeBlur")
       Prop("appearance") { (view: T3TopEdgeBlurView, value: String) in view.appearance = value }
       Prop("groundColor") { (view: T3TopEdgeBlurView, value: UIColor) in view.groundColor = value }
+      Prop("deep") { (view: T3TopEdgeBlurView, value: Bool) in view.deep = value }
     }
 
     View(T3BotBarView.self) {

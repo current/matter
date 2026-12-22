@@ -374,13 +374,20 @@ export function ChatComposerDock(props: {
   );
 }
 
+/** Taller than any keyboard the dock rides on. */
+const UNDER_KEYBOARD = 600;
+
 /** The words dissolve as they reach the pill's top edge, and nothing shows under it. */
 function StageComposerFade() {
   const { rgb } = useChatGround();
   const { above, stops } = DUO_STAGE.composerFade;
   const gradient = stops.map(([at, alpha]) => `rgba(${rgb}, ${alpha}) ${at * 100}%`).join(", ");
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -above }]}>
+    <View
+      pointerEvents="none"
+      // Past the dock, so the words don't show through the keyboard's glass either.
+      style={[StyleSheet.absoluteFill, { top: -above, bottom: -UNDER_KEYBOARD }]}
+    >
       <View
         style={{
           height: 2 * above,
