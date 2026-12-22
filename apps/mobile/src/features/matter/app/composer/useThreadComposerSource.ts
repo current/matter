@@ -1,3 +1,4 @@
+import { rememberSendingPane } from "../chat/chatScrollRows";
 import { useAtomValue } from "@effect/atom-react";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { FORK_UNAVAILABLE, type ForkLatest } from "@t3tools/client-runtime/state/composer-dispatch";
@@ -134,6 +135,7 @@ export interface ComposerThreadState {
  * Null until the thread's shell has loaded.
  */
 export function useThreadComposerSource(input: {
+  readonly paneKey?: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly readOnly: boolean;
@@ -322,7 +324,9 @@ export function useThreadComposerSource(input: {
           );
         }
       : undefined;
-    const messageId = await composer.onSendMessage(followUp, beforeDispatch);
+    const messageId = await composer.onSendMessage(followUp, beforeDispatch, (id) =>
+      rememberSendingPane(id, input.paneKey ?? threadKey),
+    );
     if (messageId === null) return { sent: false };
     setUsageLimits(null);
     return { sent: true, thread: ref };

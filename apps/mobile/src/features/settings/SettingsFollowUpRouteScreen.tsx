@@ -1,3 +1,4 @@
+import { setSendToTop, useSendToTopSetting } from "../matter/app/chat/sendToTopStore";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
@@ -39,6 +40,7 @@ export function SettingsFollowUpRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
+  const scroll = useSendToTopSetting();
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
@@ -88,6 +90,13 @@ export function SettingsFollowUpRouteScreen() {
         </Text>
       </View>
       <SettingsSection title={gt`Opening threads`}>
+        <SettingsSwitchRow
+          label={gt`Scroll to new messages`}
+          subtitle={gt`Keep your message in view as the reply starts.`}
+          value={scroll.value}
+          disabled={!scroll.loaded}
+          onValueChange={setSendToTop}
+        />
         <SettingsSwitchRow
           label={gt`Open threads at your last message`}
           subtitle={gt`Show your last message at the top with the reply below it, instead of jumping to the end.`}

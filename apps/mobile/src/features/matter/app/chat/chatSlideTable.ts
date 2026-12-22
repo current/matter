@@ -5,7 +5,6 @@ import {
   makeMutable,
   measure,
   runOnUI,
-  scrollTo,
   type SharedValue,
 } from "react-native-reanimated";
 
@@ -100,8 +99,6 @@ interface SlideTable {
   readonly to: PaneStop;
   readonly rows: ReadonlyArray<MovingRow>;
   rest: number;
-  /** How far the list has yet to scroll for the line being read; until it does the rows stand it. */
-  owed: number;
 }
 
 /** What the slide moves, kept on the UI thread. */
@@ -119,6 +116,7 @@ export interface ChatSlideState {
     readonly y: number;
   } | null>;
   /** The line the last slide held and where that left the list: unscrolled, the next holds it too. */
+  readonly readingTarget: SharedValue<number | null>;
   readonly kept: SharedValue<{ readonly part: number; readonly y: number } | null>;
 }
 
@@ -128,6 +126,7 @@ export function makeChatSlideState(): ChatSlideState {
     table: makeMutable<SlideTable | null>(null),
     pane: makeMutable(-1),
     reading: makeMutable<ChatSlideState["reading"]["value"]>(null),
+    readingTarget: makeMutable<number | null>(null),
     kept: makeMutable<ChatSlideState["kept"]["value"]>(null),
   };
 }
@@ -258,7 +257,7 @@ export function noteSlideRows(state: ChatSlideState, page: number, y: number) {
 function restRows(table: SlideTable) {
   "worklet";
   for (const { shift, parts } of table.rows) {
-    if (shift.value !== -table.owed) shift.value = -table.owed;
+    if (shift.value !== 0) shift.value = 0;
     for (const { part } of parts) {
       if (part.kind === "fill") part.fill.value = null;
       else if (part.shift.value !== null) part.shift.value = null;
@@ -272,7 +271,6 @@ export function dropSlideTable(state: ChatSlideState) {
   const table = state.table.value;
   if (table === null) return;
   state.table.value = null;
-  table.owed = 0;
   restRows(table);
 }
 
@@ -307,13 +305,13 @@ export function moveSlideTable(state: ChatSlideState, edge: number) {
       ? 0
       : 1 - Math.min(1, Math.max(0, way));
   if (rest === 0) {
-    if (table.rest !== 0 || table.owed !== 0) restRows(table);
+    if (table.rest !== 0) restRows(table);
     table.rest = 0;
     return;
   }
   table.rest = rest;
   for (const { shift, away, parts } of table.rows) {
-    shift.value = rest * away - table.owed;
+    shift.value = rest * away;
     // How far a bubble's live edge cuts into the words it holds.
     let cutX = 0;
     for (const moving of parts) {
@@ -347,35 +345,6 @@ export function moveSlideTable(state: ChatSlideState, edge: number) {
       part.shift.value = { x, y: down, innerX: -x, innerY: -cutY };
     }
   }
-}
-
-/** How many frames a landing waits for its rows to mount before it scrolls anyway. */
-const MOUNT_FRAMES = 6;
-
-/**
- * Scrolls the list to `to` the frame after the rows' new wrap has mounted, and stands the rows down
- * in the same frame. The mount itself moves the list by what grew over the row it anchors (`grown`),
- * a row it picks by the offset it finds, so no scroll sent ahead of it can always come out right.
- */
-function payScroll(end: ChatEndState, table: SlideTable, from: number, to: number, grown: number) {
-  "worklet";
-  let frames = 0;
-  const pay = () => {
-    const state = end.slide;
-    const scroll = end.scroll.value;
-    if (state.table.value !== table || scroll === null) return;
-    frames += 1;
-    const mounted = Math.abs(grown) <= REST || Math.abs(end.scrollY.value - from) > REST;
-    if (!mounted && frames < MOUNT_FRAMES) {
-      requestAnimationFrame(pay);
-      return;
-    }
-    end.scrollY.value = to;
-    scrollTo(scroll.list, 0, to, false);
-    for (const { shift } of table.rows) shift.value += table.owed;
-    table.owed = 0;
-  };
-  requestAnimationFrame(pay);
 }
 
 /**
@@ -439,19 +408,7 @@ export function landSlideTable(
     above += grown;
   }
   const pinned = end.pinned.value;
-  const scroll = end.scroll.value;
-  const holds =
-    !pinned && held !== null && reading !== null && scroll !== null && !end.dragging.value;
-  const to = holds ? reading!.y + held! - reading!.shift : end.scrollY.value;
-  const mounted = holds && Math.abs(end.scrollY.value - reading!.y) > REST;
-  let grownOver = 0;
-  if (holds && !mounted) {
-    // The mount will hold the first row that reaches in over the list's top.
-    for (const { was, grown } of measured) {
-      if (was.top + was.height > -scroll!.over) break;
-      grownOver += grown;
-    }
-  }
+
   const anchor = pinned || held === null ? above : held;
   const back = before !== null && before.from.pane === pane;
   const table: SlideTable = {
@@ -461,10 +418,13 @@ export function landSlideTable(
       row.shift === null ? [] : [{ shift: row.shift, away: anchor - over, parts }],
     ),
     rest: 0,
-    owed: to - end.scrollY.value - grownOver,
   };
   state.table.value = table;
   moveSlideTable(state, edge);
-  state.kept.value = holds ? { part: reading!.part, y: to } : null;
-  if (holds) payScroll(end, table, reading!.y, to, grownOver);
+  if (!pinned && held !== null && reading !== null && !end.dragging.value) {
+    const y = reading.y + held - reading.shift;
+    state.kept.value = { part: reading.part, y };
+    state.readingTarget.value = y;
+    end.layoutVersion.value += 1;
+  } else state.kept.value = null;
 }

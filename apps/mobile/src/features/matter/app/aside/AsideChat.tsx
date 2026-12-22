@@ -1,3 +1,5 @@
+import { QueuedPreview } from "../chat/QueuedPreview";
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
@@ -9,12 +11,7 @@ import {
   KeyboardStickyView,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
-import Animated, {
-  runOnJS,
-  runOnUI,
-  useSharedValue,
-  type SharedValue,
-} from "react-native-reanimated";
+import Animated, { useSharedValue, type SharedValue } from "react-native-reanimated";
 
 import { usePageSlideDock } from "../navigation/PageSlideLayout";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
@@ -28,9 +25,7 @@ import { AiStatusRow } from "../chat/cards/AiStatusRow";
 import { useChatGround } from "../chat/chatColors";
 import { nativeMenuItems, PageChatBarContext, pageChatBar, sf } from "../chat/chatHeader";
 import { ChatHeaderEdge } from "../chat/ChatHeaderEdge";
-import { useMatterMotion } from "../chat/chatMotion";
 import { ChatRevealContext, makeChatEndState } from "../chat/ChatMotionHeight";
-import { makeSendPinState } from "../chat/chatSendToTop";
 import { ChatTranscript, type ChatTranscriptSource } from "../chat/ChatTranscript";
 import { JumpToLatestButton } from "../chat/JumpToLatestButton";
 import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
@@ -95,20 +90,9 @@ export function AsideChat(props: {
   useMarkAsideSeen(session);
   useAsideChatHeader(props.chat, props.placement, sessionId, session);
 
-  const { reduced } = useMatterMotion();
   const listRef = useRef<KeyboardChatScrollViewRef | null>(null);
   const [end] = useState(makeChatEndState);
-  const [sendPin] = useState(makeSendPinState);
-  const scrollToEnd = (animated: boolean) => {
-    const scroll = () => listRef.current?.scrollToEnd({ animated });
-    runOnUI(() => {
-      "worklet";
-      end.pinned.set(true);
-      end.epoch.set(end.epoch.get() + 1);
-      end.holding.set(0);
-      runOnJS(scroll)();
-    })();
-  };
+  const latest = () => end.latest.set(end.latest.get() + 1);
   const composerBottomInset = useComposerBottomInset();
   const collapsedHeight = useAsideComposerHeight();
   const [openingDockHeight] = useState(() => dockHeights.get(key) ?? collapsedHeight);
@@ -116,7 +100,7 @@ export function AsideChat(props: {
   // The deck's bar isn't drawn for Aside chats, so the keyboard lifts the end by the inset alone.
   const deck = useTabletopDeck();
   const keyboardOffset = deck > 0 ? deck - COMPOSER_COLLAPSED_CHROME : composerBottomInset;
-  const [farFromEnd, setFarFromEnd] = useState(false);
+  const [pill, setPill] = useState<ChatScrollState["pill"]>(null);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const ground = useChatGround().hex;
   const images = new Map<string, Array<(typeof state.images)[number]>>();
@@ -127,6 +111,7 @@ export function AsideChat(props: {
   if (shots.source !== state.images || shots.environmentId !== environmentId)
     setShots({ source: state.images, environmentId, images });
 
+  const queued = state.pending.find((message) => message.queued);
   const source: ChatTranscriptSource = {
     entries: asideEntriesAtomFor(environmentId, sessionId),
     pending: state.pending,
@@ -169,21 +154,15 @@ export function AsideChat(props: {
             canReply={false}
             listRef={listRef}
             contentInsetEndAdjustment={dockHeight}
-            openingComposerHeight={openingDockHeight}
             keyboardOffset={keyboardOffset}
             end={end}
-            sendToTop={false}
-            sendPin={sendPin}
+            pane={props.placement}
             onPreview={setPreview}
-            onFarFromEndChange={setFarFromEnd}
+            onPill={setPill}
           />
           <ChatHeaderEdge />
-          <AsideComposerDock
-            dockKey={key}
-            height={dockHeight}
-            jumpVisible={farFromEnd}
-            onJumpToLatest={() => scrollToEnd(true)}
-          >
+          <AsideComposerDock dockKey={key} height={dockHeight} pill={pill} onJumpToLatest={latest}>
+            {queued ? <QueuedPreview text={queued.text} /> : null}
             {state.error !== null ? (
               <View style={{ paddingHorizontal: margin, paddingBottom: 8 }}>
                 <MatterNotice
@@ -212,7 +191,6 @@ export function AsideChat(props: {
                 sessionId={sessionId}
                 activity={activity}
                 sendBlocked={!state.loaded || state.error !== null}
-                onSent={() => scrollToEnd(!reduced)}
               />
             )}
           </AsideComposerDock>
@@ -227,7 +205,7 @@ export function AsideChat(props: {
 function AsideComposerDock(props: {
   readonly dockKey: string;
   readonly height: SharedValue<number>;
-  readonly jumpVisible: boolean;
+  readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
   readonly children: React.ReactNode;
 }) {
@@ -249,7 +227,7 @@ function AsideComposerDock(props: {
       <Animated.View pointerEvents="box-none" style={[styles.dock, dockFrame]}>
         <View onLayout={measure} style={styles.overlay}>
           <JumpToLatestButton
-            visible={props.jumpVisible}
+            pill={props.pill}
             onPress={props.onJumpToLatest}
             style={styles.jump}
           />

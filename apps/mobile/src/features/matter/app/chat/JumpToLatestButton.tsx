@@ -1,4 +1,5 @@
-import { useGT } from "gt-react-native";
+import { useJumpLabel } from "./useJumpLabel";
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { use, useEffect, useState } from "react";
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
@@ -15,6 +16,7 @@ import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassControl } from "../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { tapHaptic } from "../ui/haptics";
+import { MText } from "../ui/MText";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace } from "../ui/tokens";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
@@ -23,22 +25,18 @@ const COMPACT_DISC = 33;
 
 const JUMP_EASE = Easing.out(Easing.cubic);
 
-/**
- * Shown once the reader is more than a screen above the newest message. It springs in from 0.9
- * and fades away at the end; under Reduce Motion it only fades. It rests while it is still.
- */
 export function JumpToLatestButton(props: {
-  readonly visible: boolean;
+  readonly pill: ChatScrollState["pill"];
   readonly onPress: () => void;
-  /** The small chevron disc of a bot's chat on the flat Duo; its target keeps 44pt. */
+  /** Compact Duo controls still have a 44pt hit target. */
   readonly compact?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }) {
-  const gt = useGT();
   const { reduced } = useMatterMotion();
-  const { visible } = props;
+  const visible = props.pill !== null;
+  const label = useJumpLabel(props.pill);
   const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
-  const frame = { width: size, height: size };
+  const frame = { minWidth: size, height: size };
   const parentOpaque = use(GlassOpaqueContext);
   const [mounted, setMounted] = useState(visible);
   const [glassOpaque, setGlassOpaque] = useState(visible);
@@ -85,7 +83,7 @@ export function JumpToLatestButton(props: {
         <GlassOpaqueContext value={parentOpaque && glassOpaque}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt`Jump to latest message`}
+            accessibilityLabel={label}
             accessibilityElementsHidden={!visible}
             importantForAccessibility={visible ? "yes" : "no-hide-descendants"}
             hitSlop={(MatterSpace.hit - size) / 2}
@@ -98,6 +96,9 @@ export function JumpToLatestButton(props: {
             }
           >
             <GlassControl radius={size / 2} style={[styles.circle, frame]}>
+              <MText variant="footnote" weight="600">
+                {label}
+              </MText>
               <MSymbol
                 name={props.compact ? "chevron.down" : "arrow.down"}
                 size={props.compact ? 13 : 17}
@@ -114,6 +115,9 @@ export function JumpToLatestButton(props: {
 
 const styles = StyleSheet.create({
   circle: {
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },

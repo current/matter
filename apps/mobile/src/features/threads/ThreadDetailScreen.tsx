@@ -1,3 +1,4 @@
+import { rememberSendingPane } from "../matter/app/chat/chatScrollRows";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
@@ -48,7 +49,8 @@ import {
   type CodexFeedbackSubmission,
   resolveLatestForkTarget,
 } from "@t3tools/client-runtime/state/threads";
-import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
+import type { FeedScrollCommand } from "./useFeedScroll";
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { resolveProviderMentionSkillsForCwd } from "@t3tools/client-runtime/providerSkills";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { NativeLayoutObserver } from "../../native/NativeLayoutObserver";
@@ -118,7 +120,6 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import {
-  KeyboardController,
   KeyboardStickyView,
   useKeyboardState,
   useReanimatedKeyboardAnimation,
@@ -133,7 +134,6 @@ import Animated, {
   useAnimatedRef,
   useAnimatedStyle,
   useDerivedValue,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -264,7 +264,6 @@ import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
-import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { OrchestrationV2ProviderSession } from "@t3tools/contracts";
@@ -371,7 +370,7 @@ export interface ThreadDetailScreenProps {
       text: string,
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
-    onWillEnqueue?: () => void,
+    onWillEnqueue?: (id: MessageId) => void,
   ) => Promise<MessageId | null>;
   readonly onChangeInteractionMode?: ThreadComposerProps["onChangeInteractionMode"];
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
@@ -701,10 +700,8 @@ function ThreadDetailBody(
       setComposerHeight(height);
     }, COMPOSER_HEIGHT_SETTLE_MS);
   };
-  const [anchorMessageId, setAnchorMessageId] = useState<MessageId | null>(null);
-  const [isAtEnd, setIsAtEnd] = useState(true);
-  const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
-  if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
+  const scrollCommand = useRef<FeedScrollCommand | null>(null);
+  const [pill, setPill] = useState<ChatScrollState["pill"]>(null);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
   const composerBottomInset = useComposerBottomInset();
   const composerKeyboardOffset = composerBottomInset;
@@ -1475,8 +1472,6 @@ function ThreadDetailBody(
   const userInputPanelsTop = useSharedValue(0);
   const userInputCardTop = useSharedValue(0);
   const composerPopoverHeight = useSharedValue(0);
-  const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
-  const reduceMotion = useReducedMotion();
   const floatingCoverageTarget = showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0;
   const floatingControlCoverage = useDerivedValue(
     () => withTiming(floatingCoverageTarget, { duration: 180, reduceMotion: ReduceMotion.System }),
@@ -1619,18 +1614,6 @@ function ThreadDetailBody(
   ) => {
     const scope = threadScope.current.signal;
     const targetThreadKey = selectedThreadKey;
-    const hasUserMessage =
-      selectedThreadFeed !== undefined
-        ? selectedThreadFeed.some(
-            (entry) => entry.type === "message" && entry.message.role === "user",
-          )
-        : props.pendingCreationMessage != null ||
-          (props.selectedThreadDetailRef !== null &&
-            appAtomRegistry
-              .get(
-                environmentThreadDetails.quietVisibleTurnItemsAtom(props.selectedThreadDetailRef),
-              )
-              .some(({ item }) => item.type === "user_message"));
     // Runs only once the send path has validated the draft and is about to deliver it, so an
     // empty submit, a queued-message edit, or `/feedback` leaves approvals alone.
     const approvalsToDecline = props.activePendingApprovals;
@@ -1667,52 +1650,12 @@ function ThreadDetailBody(
             );
           }
         : undefined;
-    let dismissingKeyboard = false;
-    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
-      if (
-        scope.aborted ||
-        Platform.OS !== "ios" ||
-        !hasUserMessage ||
-        !isAtEnd ||
-        !KeyboardController.isVisible()
-      )
-        return;
-      setSendingWithKeyboard(true);
-      dismissingKeyboard = true;
-    });
-    if (messageId === null || scope.aborted) {
-      return messageId;
-    }
-
-    clearUsageLimitsFor(targetThreadKey);
-
-    const nextAnchorMessageId = resolveThreadFeedSubmissionAnchor({
-      currentAnchorMessageId: anchorMessageId,
-      submittedMessageId: messageId,
-      hasStartedTurn: props.selectedThread.latestRun !== null,
-      hasUserMessage,
-      queuedMessageCount: props.selectedThreadQueueCount,
-      deliveryDeferred: props.connectionStateLabel !== "connected",
-    });
-    setAnchorMessageId(nextAnchorMessageId);
-    if (!dismissingKeyboard) composerEditorRef.current?.blur();
-    const followSubmission =
-      contentPresentationKind === "ready" &&
-      (dismissingKeyboard || nextAnchorMessageId === messageId);
-    if (dismissingKeyboard || followSubmission) {
-      // Commit the optimistic row before UIKit chooses the closing scroll offset.
-      requestAnimationFrame(() => {
-        if (scope.aborted) return;
-        // Scrolling freezes the keyboard inset, so wait until dismissal has removed it.
-        void KeyboardController.dismiss()
-          .then(() => {
-            if (!followSubmission || scope.aborted) return;
-            return scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false });
-          })
-          .catch(() => {
-            if (!scope.aborted) freeze.set(false);
-          });
-      });
+    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, (id) =>
+      rememberSendingPane(id, targetThreadKey),
+    );
+    if (messageId !== null && !scope.aborted) {
+      clearUsageLimitsFor(targetThreadKey);
+      composerEditorRef.current?.blur();
     }
     return messageId;
   };
@@ -1779,12 +1722,11 @@ function ThreadDetailBody(
 
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
-    void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
-      freeze.set(false);
-    });
+    scrollCommand.current?.("latest");
   };
 
-  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
+  const showScrollToEndButton =
+    !props.draftMode && contentPresentationKind === "ready" && pill !== null;
   const { themeAppearance, themeVariables } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
 
@@ -1793,14 +1735,9 @@ function ThreadDetailBody(
     feedLongPressTimerRef.current = null;
   };
 
-  // Android drops a text selection once its row scrolls away and is recycled, so a long press
-  // releases end following as a scroll would. cancelScroll alone re-arms following after a pause
-  // in output; the held anchor keeps the row still until a scroll or scroll to end releases it.
   const releaseEndFollowForSelection = () => {
     clearFeedLongPress();
-    const list = listRef.current;
-    list?.cancelScroll();
-    list?.anchorVisibleContent();
+    scrollCommand.current?.("input");
   };
 
   const handleFeedTouchStart = (event: GestureResponderEvent) => {
@@ -1900,14 +1837,12 @@ function ThreadDetailBody(
     activeWorkStartedAt: props.activeWorkStartedAt,
     runlessWorkActive: props.runlessWorkActive ?? false,
     listRef,
-    freeze,
-    anchorMessageId,
+    scrollCommand,
     openAtLastUserMessage,
     jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
     onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
     contentInsetEndAdjustment: combinedContentInsetEndAdjustment,
     keyboardOffset: composerKeyboardOffset,
-    sendingWithKeyboard,
     fitShortFeedToViewport: questionInFlow && !isKeyboardVisible,
     contentBottomInset: questionInFlow
       ? 0
@@ -1919,7 +1854,7 @@ function ThreadDetailBody(
     layoutVariant,
     usesAutomaticContentInsets: props.usesAutomaticContentInsets,
     onHeaderMaterialVisibilityChange: props.onHeaderMaterialVisibilityChange,
-    onIsAtEndChange: setIsAtEnd,
+    onPill: setPill,
     skills: selectedProviderSkills,
     onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
     onAttachPreviewFile:
@@ -2084,6 +2019,7 @@ function ThreadDetailBody(
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
+                    pill={pill}
                     showScrollToEnd={showScrollToEndButton}
                     onScrollToEnd={handleScrollToEnd}
                     // Matter's Whisper Pill lists this turn's agents instead.

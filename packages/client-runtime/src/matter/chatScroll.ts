@@ -32,6 +32,8 @@ type Box = { top: number; height: number };
 export type ChatScrollFrame = {
   now: number;
   viewport: number;
+  /** Native views commit the spacer asynchronously. Omit when the adapter writes it synchronously. */
+  mountedRoom?: number | undefined;
   end: number;
   top: number;
   message?: (Box & { id: string }) | undefined;
@@ -77,7 +79,7 @@ export type ChatScrollState = {
   working: boolean;
   kind: ChatScrollFrame["kind"];
   cardVisible: boolean;
-  lift: { start: number; from: number; target: number; forward: boolean } | null;
+  lift: { start: number | null; from: number; target: number; forward: boolean } | null;
 };
 
 export function initialChatScroll(): ChatScrollState {
@@ -159,11 +161,19 @@ export function chatScroll(
   }
   if (event === "input" || event === "scroll") {
     if (state.queued !== "none") state.queued = "moved";
-    state.top = Math.max(0, frame.top);
+    // Rubber-band offsets must never manufacture more room or turn the rebound into a drag up.
+    state.top = Math.min(
+      Math.max(0, frame.end - viewport + previous.room),
+      Math.max(0, frame.top + delta),
+    );
     state.quietUntil = frame.now + tuning.quietMs;
     state.mode = "FREE";
     state.explicitFollow = false;
-    if (event === "scroll" && state.top >= previous.top && bottom - state.top <= tuning.bottom) {
+    if (
+      event === "scroll" &&
+      state.top >= previous.top + delta &&
+      bottom - state.top <= tuning.bottom
+    ) {
       state.mode = previous.room > 0 || state.top > bottom ? "HOLD" : "FOLLOW";
       state.explicitFollow = state.mode === "FOLLOW";
     }
@@ -224,7 +234,7 @@ export function chatScroll(
     }
     state.mode = "LIFTING";
     state.lift = {
-      start: frame.now,
+      start: frame.mountedRoom === undefined ? frame.now : null,
       from: Math.max(target - viewport, Math.min(target + viewport, frame.top)),
       target,
       forward: target >= frame.top,
@@ -245,14 +255,19 @@ export function chatScroll(
       event === "finish" ||
       event === "restore" ||
       event === "unread";
-    const progress = instant
-      ? 1
-      : Math.max(0, Math.min(1, (frame.now - lift.start) / tuning.duration));
+    const required = Math.max(0, nextTarget + viewport - frame.end);
+    if (!instant && lift.start === null && (frame.mountedRoom ?? required) + 0.5 < required) {
+      state.room = Math.max(required, state.top + viewport - frame.end);
+      state.lift = { ...lift, from, target: nextTarget };
+      return present(state, frame);
+    }
+    const start = lift.start ?? frame.now;
+    const progress = instant ? 1 : Math.max(0, Math.min(1, (frame.now - start) / tuning.duration));
     const current = from + (nextTarget - from) * (1 - (1 - progress) ** 3);
     const limit = lift === previous.lift ? state.top : from;
     state.top = Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
     state.room = Math.max(0, Math.max(state.top, nextTarget) + viewport - frame.end);
-    state.lift = { start: lift.start, from, target: nextTarget, forward };
+    state.lift = { start, from, target: nextTarget, forward };
     if (progress === 1 || state.top === nextTarget) {
       state.mode = "HOLD";
       if (frame.kind === "work" && frame.working && bottom > state.top) {
@@ -270,7 +285,10 @@ export function chatScroll(
     if (state.mode === "FOLLOW") state.mode = "HOLD";
     return present(state, frame);
   }
-  if (frame.now < state.quietUntil && !first) return present(state, frame);
+  if (frame.now < state.quietUntil && !first) {
+    if (state.mode === "FOLLOW" && viewport !== previous.viewport) state.top = bottom;
+    return present(state, frame);
+  }
   if (frame.card) {
     const card = frame.card;
     state.top =
@@ -306,6 +324,10 @@ export function chatScroll(
       state.mode = "ANSWER_HOLD";
     }
   }
-  if (state.mode === "FOLLOW" && (!delta || state.explicitFollow)) state.top = bottom;
+  if (state.mode === "FOLLOW") state.top = bottom;
   return present(state, frame);
+}
+
+export function isQueuedChatSend(working: boolean, dispatchMode: string | null | undefined) {
+  return working && (dispatchMode === "queue" || dispatchMode === "steer");
 }

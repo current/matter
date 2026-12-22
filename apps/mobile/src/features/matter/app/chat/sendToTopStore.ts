@@ -2,7 +2,7 @@ import {
   DEFAULT_SEND_TO_TOP,
   SEND_TO_TOP_STORAGE_KEY,
   parseStoredSendToTop,
-} from "@t3tools/client-runtime/matter/send-to-top";
+} from "@t3tools/client-runtime/matter/chat-scroll";
 import { useSyncExternalStore } from "react";
 
 import { writeFileAtomically } from "../../../../lib/atomic-file";
@@ -56,7 +56,7 @@ export function setSendToTop(value: boolean) {
     .catch(() => undefined);
 }
 
-/** This device's "New messages scroll to top"; `loaded` is false until the file has been read. */
+/** This device's "Scroll to new messages"; `loaded` is false until the file has been read. */
 export function useSendToTopSetting(): Snapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

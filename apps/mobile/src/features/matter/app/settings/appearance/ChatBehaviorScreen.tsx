@@ -11,16 +11,14 @@ import { MGroupedScreen } from "../../ui/MScreen";
 import { MCheckRow } from "../kit/MSettingsRows";
 import { useDevicePreferences } from "./useDevicePreferences";
 
-/** This device's "New messages scroll to top", as the desktop's Settings → Chat has it. */
+/** This device's "Scroll to new messages", as the desktop's Settings → Chat has it. */
 function SendToTopSection() {
   const gt = useGT();
   const { loaded, value } = useSendToTopSetting();
   return (
-    <MSection
-      footer={gt`A message you send moves to the top of the chat and the reply appears below it, without the chat scrolling as it grows.`}
-    >
+    <MSection footer={gt`Keep your message in view as the reply starts.`}>
       <MSwitchRow
-        title={gt`New Messages Scroll to Top`}
+        title={gt`Scroll to new messages`}
         value={value}
         disabled={!loaded}
         onValueChange={setSendToTop}

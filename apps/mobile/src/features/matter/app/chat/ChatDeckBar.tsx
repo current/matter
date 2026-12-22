@@ -1,3 +1,4 @@
+import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { useGT } from "gt-react-native";
 import { use } from "react";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -27,7 +28,7 @@ import { JumpToLatestButton } from "./JumpToLatestButton";
 export function ChatDeckBar(props: {
   readonly chat: ChatParams;
   readonly placement: "pushed" | "page";
-  readonly jumpVisible: boolean;
+  readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
 }) {
   const gt = useGT();
@@ -59,7 +60,7 @@ export function ChatDeckBar(props: {
       }
       center={
         <JumpToLatestButton
-          visible={props.jumpVisible && !keyboardShown}
+          pill={keyboardShown ? null : props.pill}
           onPress={props.onJumpToLatest}
         />
       }
