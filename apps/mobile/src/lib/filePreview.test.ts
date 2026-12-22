@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { inlineFilePreviewKind, isPdfFile } from "./filePreview";
+import { scopedThreadKey } from "./scopedEntities";
 import { ThreadInlineFilePreview } from "../features/threads/ThreadInlineFilePreview";
 import {
   ThreadMediaRetainContext,
@@ -57,6 +58,23 @@ const audio = vi.hoisted(() => ({
   navigate: vi.fn(),
   query: vi.fn(),
 }));
+interface FeedListProps {
+  data: ThreadFeedEntry[];
+  renderItem(info: { item: ThreadFeedEntry; index: number }): ReactNode;
+  onReady(): void;
+  keyboardLiftBehavior: string;
+  maintainScrollAtEnd: boolean;
+  maintainVisibleContentPosition: boolean;
+}
+const feedList = vi.hoisted(() => ({
+  props: null as FeedListProps | null,
+  keyboard: { height: { get: (): number => 0 }, progress: { get: (): number => 0 } },
+  react: (_last: number | null): number => 0,
+}));
+vi.mock("../features/matter/app/chat/sendToTopStore", () => ({
+  useSendToTopSetting: () => ({ loaded: true, value: true }),
+}));
+vi.mock("../features/matter/app/bots/BotChatArtifacts", () => ({ ArtifactVersion: () => null }));
 vi.mock("../features/read-aloud/ReadAloudButton", () => ({
   ReadAloudButton: () => null,
   useReadAloudHighlight: () => null,
@@ -195,6 +213,7 @@ vi.mock("../state/server", async () => {
 });
 vi.mock("../state/session", () => ({
   readEnvironmentScope: () => true,
+  useEnvironmentScope: () => true,
   usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: "https://example.com" } }),
 }));
 vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
@@ -239,16 +258,16 @@ vi.mock("../native/SelectableMarkdownText", () => ({
   },
 }));
 vi.mock("@legendapp/list/keyboard", () => ({
-  KeyboardAwareLegendList: (props: {
-    data: ThreadFeedEntry[];
-    renderItem(info: { item: ThreadFeedEntry; index: number }): ReactNode;
-  }) =>
-    props.data.map((item, index) =>
+  KeyboardAwareLegendList: (props: FeedListProps) => {
+    feedList.props = props;
+    return props.data.map((item, index) =>
       createElement("div", { key: item.id }, props.renderItem({ item, index })),
-    ),
+    );
+  },
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { dismiss: vi.fn() },
+  useReanimatedKeyboardAnimation: () => feedList.keyboard,
 }));
 vi.mock("react-native-nitro-modules", () => ({
   NitroModules: { hasHybridObject: () => false },
@@ -264,6 +283,17 @@ vi.mock("react-native-reanimated", () => {
     FadeIn: transition,
     FadeInDown: transition,
     FadeInUp: transition,
+    runOnJS: (callback: unknown) => callback,
+    useAnimatedReaction: (
+      prepare: () => number,
+      react: (value: number, last: number | null) => void,
+    ) => {
+      feedList.react = (last) => {
+        const value = prepare();
+        react(value, last);
+        return value;
+      };
+    },
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
@@ -606,57 +636,63 @@ describe("inline file previews", () => {
   });
 });
 
-describe("ThreadFeed previews", () => {
-  it("opens a tapped workspace image on its own gallery page, in message order", async () => {
+describe("ThreadFeed", () => {
+  const environmentId = EnvironmentId.make("environment-1");
+  const threadId = ThreadId.make("thread-1");
+  const timestamp = "2026-10-20T00:00:00.000Z";
+  type FeedProps = Parameters<typeof ThreadFeed>[0];
+
+  function feedOf(text: string, listRef: FeedProps["listRef"] = { current: null }): FeedProps {
+    const id = MessageId.make("message-1");
+    return {
+      environmentId,
+      threadId,
+      detailRef: null,
+      threadTitle: "preview",
+      workspaceRoot: "/repo",
+      feed: [
+        {
+          type: "message",
+          id,
+          createdAt: timestamp,
+          message: {
+            id,
+            role: "assistant",
+            text,
+            attachments: [],
+            createdAt: timestamp,
+            updatedAt: timestamp,
+            runId: null,
+            streaming: false,
+            visibility: "local",
+            sourceThreadId: threadId,
+          },
+        },
+      ],
+      queuedMessages: [],
+      dispatchingMessageId: null,
+      onEditPendingMessage: null,
+      contentPresentation: { kind: "ready" },
+      latestRun: null,
+      activeWorkStartedAt: null,
+      listRef,
+      scrollCommand: { current: null },
+      onPill: vi.fn(),
+      contentInsetEndAdjustment: { get: () => 0 } as FeedProps["contentInsetEndAdjustment"],
+      keyboardOffset: 0,
+    };
+  }
+
+  beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    const threadId = ThreadId.make("thread-1");
-    const messageId = MessageId.make("message-1");
-    const timestamp = "2026-10-20T00:00:00.000Z";
+  });
+
+  it("opens a tapped workspace image on its own gallery page, in message order", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     try {
       await act(async () =>
-        root.render(
-          createElement(ThreadFeed, {
-            environmentId: EnvironmentId.make("environment-1"),
-            threadId,
-            detailRef: null,
-            threadTitle: "preview",
-            workspaceRoot: "/repo",
-            feed: [
-              {
-                type: "message",
-                id: messageId,
-                createdAt: timestamp,
-                message: {
-                  id: messageId,
-                  role: "assistant",
-                  text: "![Red](./red.png)\n\n![Blue](./blue.png)",
-                  attachments: [],
-                  createdAt: timestamp,
-                  updatedAt: timestamp,
-                  runId: null,
-                  streaming: false,
-                  visibility: "local",
-                  sourceThreadId: threadId,
-                },
-              },
-            ],
-            queuedMessages: [],
-            dispatchingMessageId: null,
-            onEditPendingMessage: null,
-            contentPresentation: { kind: "ready" },
-            latestRun: null,
-            activeWorkStartedAt: null,
-            listRef: { current: null },
-            freeze: { value: false } as Parameters<typeof ThreadFeed>[0]["freeze"],
-            contentInsetEndAdjustment: { value: 0 } as Parameters<
-              typeof ThreadFeed
-            >[0]["contentInsetEndAdjustment"],
-            anchorMessageId: null,
-            keyboardOffset: 0,
-          }),
-        ),
+        root.render(createElement(ThreadFeed, feedOf("![Red](./red.png)\n\n![Blue](./blue.png)"))),
       );
       await act(async () =>
         container.querySelector<HTMLButtonElement>(`[aria-label="Red"]`)!.click(),
@@ -668,6 +704,62 @@ describe("ThreadFeed previews", () => {
       );
     } finally {
       await act(async () => root.unmount());
+    }
+  });
+
+  it("moves with the keyboard itself, only while at the end, and lets nothing else", async () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    let keyboard = 0;
+    feedList.keyboard.height.get = () => -keyboard;
+    let scroll = 1400;
+    const scrollToOffset = vi.fn(async ({ offset }: { offset: number }) => {
+      scroll = offset;
+    });
+    const list = {
+      cancelScroll: vi.fn(),
+      scrollToOffset,
+      getState: () => ({
+        dataKey: scopedThreadKey(environmentId, threadId),
+        scroll,
+        scrollLength: 600,
+        contentLength: 2000 + keyboard,
+        start: 0,
+        sizes: new Map(),
+        positionByKey: () => 0,
+        listen: () => () => {},
+      }),
+    };
+    const listRef = { current: list } as unknown as FeedProps["listRef"];
+    const props = feedOf("Done.", listRef);
+    const root = createRoot(document.createElement("div"));
+    const openKeyboard = (height: number) => {
+      const last = keyboard;
+      keyboard = height;
+      feedList.react(last);
+      vi.advanceTimersToNextFrame();
+    };
+    try {
+      await act(async () => root.render(createElement(ThreadFeed, props)));
+      await act(async () => feedList.props!.onReady());
+      expect(feedList.props).toMatchObject({
+        keyboardLiftBehavior: "never",
+        maintainScrollAtEnd: false,
+        maintainVisibleContentPosition: false,
+      });
+
+      openKeyboard(300);
+      expect(scroll).toBe(1700);
+      openKeyboard(0);
+      expect(scroll).toBe(1400);
+
+      scroll = 900;
+      props.scrollCommand.current!("input");
+      scrollToOffset.mockClear();
+      openKeyboard(300);
+      expect(scrollToOffset).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => root.unmount());
+      vi.useRealTimers();
     }
   });
 });
