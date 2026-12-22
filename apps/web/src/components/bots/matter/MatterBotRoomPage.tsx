@@ -1625,7 +1625,7 @@ function RoomTranscript({
       </div>
       {/* Chat's own button: a quote jump or reading back leaves newer replies below the fold. */}
       <ChatScrollPill
-        bottom={4}
+        bottom={12}
         pill={search || mentioning ? null : pill}
         onClick={scroll.latest}
       />

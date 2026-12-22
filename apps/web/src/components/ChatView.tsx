@@ -4668,6 +4668,7 @@ export default function ChatView(props: ChatViewProps) {
                   bottom="var(--chat-scroll-pill-bottom, 4px)"
                   pill={shownPill}
                   onClick={scroll.latest}
+                  focusComposer={focusComposerStable}
                 />
               </div>
             </div>

@@ -355,7 +355,7 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
 
 /* Away from the end, the button gets a band of its own, so no line of the log hides under it. */
 .mbr-transcript[data-away] {
-  padding-bottom: 40px;
+  padding-bottom: 48px;
 }
 
 /* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,

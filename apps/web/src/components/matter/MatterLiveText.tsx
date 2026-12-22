@@ -56,6 +56,9 @@ export function MatterLiveText({
     element.animate([{ width: `${from}px` }, { width: `${to}px` }], {
       id: GLIDE,
       duration: 200,
+      // A longer text lifts away whole before the box closes over it (matter-live-out, 110ms).
+      delay: to < from ? 110 : 0,
+      fill: "backwards",
       easing: "cubic-bezier(0.32, 0.72, 0, 1)",
     });
   }, [glide, shown]);

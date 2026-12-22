@@ -162,8 +162,8 @@ const DOCKED_ORB_SIZE = 28;
  */
 function useChatRunsUnderOrb(root: HTMLElement | null): boolean {
   const [under, setUnder] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the timeline's scroll position and layout, which live in the DOM
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the timeline's scroll position and layout, which live in the DOM; before paint, so the chat's pill leaves before the room lifts it
+  useLayoutEffect(() => {
     const canvas = root?.closest<HTMLElement>("[data-chat-canvas]");
     if (!root || !canvas) return;
     // The timeline can mount a new scroller or list under the same chat (a model change starts a
@@ -197,6 +197,12 @@ function useChatRunsUnderOrb(root: HTMLElement | null): boolean {
         );
       });
     };
+    // A chat already running past the room's foot is scrolled away, whatever it follows next.
+    const opening = canvas.querySelector(".messages-timeline-scroll");
+    if (opening && chatRunsUnderOrb(dockTimeline(opening), root.getBoundingClientRect().bottom)) {
+      // oxlint-disable-next-line react/set-state-in-effect -- only the laid-out chat tells, and a frame later the pill has already jumped
+      setUnder(true);
+    }
     schedule();
     // Scroll events don't bubble; caught on their way down, they reach here from any scroller.
     canvas.addEventListener("scroll", schedule, { capture: true, passive: true });

@@ -1,6 +1,6 @@
 import { msg, T, useMessages } from "gt-react";
 import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
-import { useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useState } from "react";
 
 import { useMatterPresence } from "../../lib/matterPresence";
 import { MatterLiveText } from "../matter/MatterLiveText";
@@ -58,12 +58,60 @@ function whenFaded(element: Element, done: () => void) {
   };
 }
 
+/** Keeps a leaving pill where it stood when the composer below it changes height, until it returns. */
+function holdPlace(slot: HTMLElement | null) {
+  if (slot === null) return;
+  const { bottom } = slot.style;
+  slot.style.bottom = getComputedStyle(slot).bottom;
+  return () => {
+    slot.style.bottom = bottom;
+  };
+}
+
+const POINTER_EVENTS = [
+  "pointerdown",
+  "pointerup",
+  "mousedown",
+  "mouseup",
+  "click",
+  "dblclick",
+] as const;
+const DOUBLE_CLICK_MS = 500;
+
+/** Drops a double-click's second click where the pill was, so it can't reach the chat behind. */
+function dropSecondClick(pill: Element) {
+  const { left, right, top, bottom } = pill.getBoundingClientRect();
+  const page = pill.ownerDocument;
+  const listening = new AbortController();
+  const drop = (event: MouseEvent) => {
+    const { clientX: x, clientY: y } = event;
+    if (x < left || x > right || y < top || y > bottom) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  for (const type of POINTER_EVENTS) {
+    page.addEventListener(type, drop, { capture: true, signal: listening.signal });
+  }
+  setTimeout(() => listening.abort(), DOUBLE_CLICK_MS);
+}
+
+/** Focus leaves the pill for the message field nearest it, or for nothing in a read-only chat. */
+function focusNearestField(pill: HTMLElement) {
+  for (let area = pill.parentElement; area !== null; area = area.parentElement) {
+    const field = area.querySelector<HTMLElement>("textarea:enabled");
+    if (field) return field.focus({ preventScroll: true });
+  }
+  pill.blur();
+}
+
 /** Sits `bottom` up, clear of the composer. The label says what waits at the end of the chat. */
 export function ChatScrollPill(props: {
   readonly bottom: number | string;
   /** Null while something else takes its place, such as find in thread, even over keyboard focus. */
   readonly pill: ChatScrollPillState | null;
   readonly onClick: () => void;
+  /** Takes focus after a keyboard press. By default the nearest text field does. */
+  readonly focusComposer?: () => void;
 }) {
   const m = useMessages();
   const label = props.pill?.label ?? null;
@@ -78,6 +126,15 @@ export function ChatScrollPill(props: {
     pillKey,
     { instant: opened },
   );
+  const press = (event: ReactMouseEvent<HTMLElement>) => {
+    const pill = event.currentTarget;
+    const byKeyboard = event.detail === 0;
+    if (!byKeyboard) dropSecondClick(pill);
+    props.onClick();
+    if (!byKeyboard) return;
+    if (props.focusComposer) props.focusComposer();
+    else focusNearestField(pill);
+  };
   return (
     <>
       <span role="status" className="sr-only">
@@ -89,6 +146,7 @@ export function ChatScrollPill(props: {
         return (
           <div
             key={key}
+            ref={leaving ? holdPlace : undefined}
             className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
             style={{ bottom: props.bottom }}
           >
@@ -100,7 +158,7 @@ export function ChatScrollPill(props: {
               data-phase={phase === "steady" ? undefined : phase}
               inert={leaving}
               onPointerDown={(event) => event.preventDefault()}
-              onClick={props.onClick}
+              onClick={press}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               className={leaving ? undefined : "pointer-events-auto"}
