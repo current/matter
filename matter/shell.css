@@ -3,6 +3,7 @@
 @import "./kit-controls.css";
 @import "./compositing.css";
 @import "./shimmer.css";
+@import "./status-text.css";
 @import "./sidebar.css";
 @import "./timeline-sidebar.css";
 @import "./timeline-feed.css";

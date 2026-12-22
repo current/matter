@@ -4,6 +4,11 @@ import { observeResize } from "./observeResize";
 const SPEED_EM_PER_S = 12.8;
 const EXTRA_TRAVEL_EM = 12.3;
 
+/** The glint's period for a label this wide. */
+export function matterShimmerSeconds(widthPx: number, fontSizePx: number) {
+  return (widthPx / fontSizePx + EXTRA_TRAVEL_EM) / SPEED_EM_PER_S;
+}
+
 /**
  * Ref callback for a `data-matter-shimmer` element: sets its glint's period from its width, so
  * every label glints at one speed. Measured once (a new period mid-glint jumps the band), so text
@@ -22,8 +27,7 @@ export function measureShimmer(element: HTMLElement | null) {
     const entry = entries.at(-1);
     const width = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
     if (width <= 0) return;
-    const seconds = (width / fontSize + EXTRA_TRAVEL_EM) / SPEED_EM_PER_S;
-    element.style.setProperty("--matter-shimmer-time", `${seconds}s`);
+    element.style.setProperty("--matter-shimmer-time", `${matterShimmerSeconds(width, fontSize)}s`);
     stop();
   });
   return stop;
