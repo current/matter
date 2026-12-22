@@ -462,10 +462,6 @@
       "types": "./src/image.ts",
       "import": "./src/image.ts"
     },
-    "./chatList": {
-      "types": "./src/chatList.ts",
-      "import": "./src/chatList.ts"
-    },
     "./nodeRuntime": {
       "types": "./src/nodeRuntime.ts",
       "import": "./src/nodeRuntime.ts"
