@@ -62,6 +62,7 @@ import {
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import { withInstallDefaults } from "./matter/defaults/matterInstallDefaults.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
@@ -526,7 +527,8 @@ const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServ
 export const readServerSettingsFromDisk = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
-  const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
+  const policy = yield* ManagedPolicy.ManagedPolicy;
+  const managed = withInstallDefaults(policy.settings, settingsPath);
   const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
   return managed.applyLocks(
     Option.isNone(raw) ? managed.defaults : decodeSettingsFile(raw.value, managed).settings,
@@ -537,7 +539,8 @@ export const readServerSettingsFromDisk = Effect.gen(function* () {
 export const readServerSettingsFileFailure = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
-  const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
+  const policy = yield* ManagedPolicy.ManagedPolicy;
+  const managed = withInstallDefaults(policy.settings, settingsPath);
   const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
   if (Option.isNone(raw)) return Option.none<{ settingsPath: string; reason: string }>();
   const { failure } = decodeSettingsFile(raw.value, managed);
@@ -975,10 +978,11 @@ const make = Effect.gen(function* () {
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
   const sql = yield* SqlClient.SqlClient;
   const {
-    settings: managed,
+    settings: policySettings,
     providers: managedProviders,
     summary: managedPolicy,
   } = yield* ManagedPolicy.ManagedPolicy;
+  const managed = withInstallDefaults(policySettings, settingsPath);
   // Locks are laid over every settings value that leaves this service, never persisted.
   const toEffective = (settings: ServerSettings) =>
     resolveTextGenerationProvider(
