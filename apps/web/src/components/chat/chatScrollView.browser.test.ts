@@ -54,6 +54,7 @@ function mountChat(start: ReadonlyArray<readonly [string, Kind, number]>, key = 
     id,
     kind,
     messageId: kind === "user" ? id : undefined,
+    speaking: id === "speaking",
   });
   const chat = {
     view,
@@ -467,6 +468,29 @@ describe("reading", () => {
     chat.guest("mine", "Sam", "Continue");
     await atRest(chat);
     expect(chat.y("mine")).toBeCloseTo(PEEK, 0);
+  });
+
+  it("lifts each thing you say, also after an answer that fills the chat", async () => {
+    using chat = mountChat(history);
+    await frames();
+    const say = async (id: string) => {
+      chat.append(["speaking", "user", 60]);
+      await atRest(chat);
+      chat.remove("speaking");
+      chat.append([id, "user", 60]);
+      await atRest(chat);
+      expect(chat.y(id)).toBeCloseTo(PEEK, 0);
+    };
+    await say("first");
+    chat.append(["answer", "prose", HEIGHT]);
+    await say("second");
+    chat.append(["another", "prose", HEIGHT]);
+    chat.scroller.scrollTop -= 400;
+    await frames();
+    const top = chat.scroller.scrollTop;
+    chat.append(["speaking", "user", 60]);
+    await atRest(chat);
+    expect(chat.scroller.scrollTop).toBe(top);
   });
 
   it("follows a nearby remote message only from the end", async () => {

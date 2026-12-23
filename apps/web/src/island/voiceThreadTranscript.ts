@@ -28,7 +28,8 @@ interface TranscriptMessage {
 }
 
 const EMPTY: ReadonlyArray<ChatMessage> = [];
-const LIVE_ID = "voice:live";
+/** The bubble that grows while you speak. */
+export const VOICE_LIVE_ID = "voice:live";
 const SAVE_DELAY_MS = 800;
 
 const byThread = new Map<string, ReadonlyArray<TranscriptMessage>>();
@@ -297,7 +298,7 @@ function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessa
   const saved = byThread.get(threadId) ?? [];
   const messages: ReadonlyArray<TranscriptMessage> =
     live?.threadId === threadId
-      ? [...saved, { id: LIVE_ID, role: "user", text: live.text, at: live.at }]
+      ? [...saved, { id: VOICE_LIVE_ID, role: "user", text: live.text, at: live.at }]
       : saved;
   const view =
     messages.length === 0
