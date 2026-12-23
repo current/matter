@@ -17564,5 +17564,6 @@
   "95a02b4cae88d58c": "Run chats and subagents on Claude Cloud's machines with your Claude subscription. They work like any other chat.",
   "dbee400c24d2bb5b": "Matter allows edits, reads and local commands itself.",
   "764c9544ab22b9b1": "Couldn't open the cloud session",
-  "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you."
+  "9a97eca8c455a200": "Questions, plans and anything that reaches outside the session still go to the chat's agent or to you.",
+  "6f91b0e86a01a0cb": "This computer’s copy, not the cloud machine"
 }
