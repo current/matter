@@ -1,6 +1,18 @@
-import type { PhoneSettingsPatch, PhoneSettingsResponse } from "@t3tools/contracts";
+import {
+  phoneSetupMissing,
+  type PhoneSettingsPatch,
+  type PhoneSettingsResponse,
+} from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
-import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { SecretInput } from "../components/settings/SecretInput";
 import { Button } from "../components/ui/button";
@@ -103,7 +115,16 @@ function Field({
  * its key, how the provider reaches this Mac, the numbers calls may show and ring, and the
  * one-time terms. Secrets are write-only; the server only says whether each is set.
  */
-export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
+export function PhoneAddonSettings({
+  canWrite,
+  listedReady,
+  onReadyChange,
+}: {
+  canWrite: boolean;
+  /** What the add-on's row says now; a different answer here asks for the row again. */
+  listedReady: boolean;
+  onReadyChange: () => void;
+}) {
   const gt = useGT();
   const config = useMatterApiConfig();
   const [state, setState] = useState<PhoneSettingsResponse | null>(null);
@@ -112,7 +133,9 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
   const applyState = (next: PhoneSettingsResponse) => {
     latest.current = next;
     setState(next);
+    if ((phoneSetupMissing(next) === null) !== listedReady) onReadyChange();
   };
+  const onLoaded = useEffectEvent(applyState);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<ErrorSlot, string>>>({});
   const setError = (slot: ErrorSlot, message: string | null) =>
@@ -141,10 +164,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
     if (config === null) return;
     const controller = new AbortController();
     void getPhoneSettings(config, controller.signal)
-      .then((next) => {
-        latest.current = next;
-        setState(next);
-      })
+      .then(onLoaded)
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setLoadError(errorText(cause));
       });
@@ -236,22 +256,20 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
     }
   };
 
-  const engineKeyMissing =
-    settings.engine === "gemini" ? !state.geminiConfigured : !state.deepgramConfigured;
-  // The first thing still missing, named so the status line says what to do next.
-  const missing =
-    settings.consentAcceptedAt === null
-      ? gt`Accept the terms below`
-      : settings.accountId === "" ||
-          !state.tokenConfigured ||
-          (settings.provider === "signalwire" && settings.space === "")
-        ? gt`Add your ${{ provider: PROVIDER_NAMES[settings.provider] }} account`
-        : settings.fromNumber === ""
-          ? gt`Choose the number calls come from`
-          : engineKeyMissing
-            ? gt`Add the voice key`
-            : null;
+  const missing = phoneSetupMissing(state);
   const ready = missing === null;
+  // Named so the status line says what to do next.
+  const step =
+    missing === null
+      ? ""
+      : {
+          consent: gt`Accept the terms below`,
+          account: gt`Add your ${{ provider: PROVIDER_NAMES[settings.provider] }} account`,
+          token: settings.provider === "twilio" ? gt`Add the auth token` : gt`Add the API token`,
+          number: gt`Choose the number calls come from`,
+          "voice-key": gt`Add the voice key`,
+          "public-url": gt`Set a public URL or start Tailscale`,
+        }[missing];
 
   return (
     <div className="flex flex-col gap-5 pb-3 text-sm" data-phone-settings="">
@@ -264,11 +282,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
           aria-hidden="true"
           className={cn("size-1.5 shrink-0 rounded-full", ready ? "bg-success" : "bg-warning")}
         />
-        {ready ? (
-          <T>Agents can place calls.</T>
-        ) : (
-          gt`${{ step: missing }} before agents can place calls.`
-        )}
+        {ready ? <T>Agents can place calls.</T> : gt`${{ step }} before agents can place calls.`}
       </p>
 
       {settings.consentAcceptedAt === null ? (

@@ -91,6 +91,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
     ),
     Icon: CloudMachineIcon,
     statusLabels: {
+      connecting: msg("Checking"),
       enabled_unconfigured: msg("Check accounts"),
       auth_required: msg("Needs a claude.ai login"),
     },
@@ -102,8 +103,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
     ),
     Icon: GlobeIcon,
     statusLabels: {
-      enabled_unconfigured: msg("Needs Aside"),
-      app_unavailable: msg("Aside not installed"),
+      connecting: msg("Checking"),
     },
   },
   "matter-design": {
@@ -119,6 +119,7 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       "Agents call businesses for you: menus, hold music and the conversation. Each call asks you first.",
     ),
     Icon: PhoneIcon,
+    statusLabels: { connecting: msg("Checking") },
   },
 };
 

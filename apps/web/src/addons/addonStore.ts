@@ -1,5 +1,7 @@
 import {
+  ASIDE_ADDON_ID,
   MATTER_ADDON_MANIFESTS,
+  MATTER_PHONE_ADDON_ID,
   type AddonConfig,
   type AddonConfigResponse,
   type AddonEntry,
@@ -71,10 +73,18 @@ export function hasLegacyVoiceAssistantPreference(): boolean {
   }
 }
 
+/** Only the server knows whether these are set up. */
+const SERVER_CHECKED_ADDON_IDS: ReadonlyArray<string> = [
+  "claude-cloud",
+  ASIDE_ADDON_ID,
+  MATTER_PHONE_ADDON_ID,
+];
+
 const localStatus = (manifest: AddonManifest, enabled: boolean): AddonRuntimeStatus =>
   !enabled
     ? { kind: "disabled" }
-    : manifest.contributions.includes("bots-provider")
+    : manifest.contributions.includes("bots-provider") ||
+        SERVER_CHECKED_ADDON_IDS.includes(manifest.id)
       ? { kind: "connecting" }
       : { kind: "connected" };
 

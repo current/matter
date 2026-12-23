@@ -202,6 +202,29 @@ export const PhoneSettingsResponse = Schema.Struct({
 });
 export type PhoneSettingsResponse = typeof PhoneSettingsResponse.Type;
 
+export type PhoneSetupStep =
+  | "consent"
+  | "account"
+  | "token"
+  | "number"
+  | "voice-key"
+  | "public-url";
+
+/** The first thing calls still wait on, or null once an agent can place one. */
+export function phoneSetupMissing(state: PhoneSettingsResponse): PhoneSetupStep | null {
+  const { settings } = state;
+  if (settings.consentAcceptedAt === null) return "consent";
+  if (settings.accountId === "" || (settings.provider === "signalwire" && settings.space === "")) {
+    return "account";
+  }
+  if (!state.tokenConfigured) return "token";
+  if (settings.fromNumber === "") return "number";
+  if (!(settings.engine === "gemini" ? state.geminiConfigured : state.deepgramConfigured)) {
+    return "voice-key";
+  }
+  return settings.publicBaseUrl === "" && !state.funnel.available ? "public-url" : null;
+}
+
 export const PhoneSettingsPatch = Schema.Struct({
   provider: Schema.optionalKey(PhoneProvider),
   engine: Schema.optionalKey(PhoneVoiceEngine),
