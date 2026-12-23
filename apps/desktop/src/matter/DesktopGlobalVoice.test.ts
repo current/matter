@@ -61,7 +61,7 @@ it("keeps the working shortcut on registration failure and rejects equivalent re
     () => {},
   );
   const custom = (accelerator: string) => ({ kind: "custom", accelerator }) as const;
-  const island = DEFAULT_ISLAND_SETTINGS;
+  const island = { ...DEFAULT_ISLAND_SETTINGS, enabled: true };
   expect(bind("right-option", { ...island, shortcut: "option" }).ok).toBe(false);
   expect(bind("right-option", island).ok).toBe(true);
   for (const key of ["Shift+CommandOrControl+D", "⌘⇧Space", "Escape", "Alt+Ctrl+S"])

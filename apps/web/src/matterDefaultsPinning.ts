@@ -23,7 +23,15 @@ export type LocalStorageDefaultPin =
     });
 
 /** Per-device localStorage defaults pinned once on existing profiles when a default changes. */
-export const LOCAL_STORAGE_DEFAULT_PINS: readonly LocalStorageDefaultPin[] = [];
+export const LOCAL_STORAGE_DEFAULT_PINS: readonly LocalStorageDefaultPin[] = [
+  {
+    id: "island-enabled-v1",
+    kind: "json-object",
+    storageKey: "mattr:island:settings:v1",
+    path: ["enabled"],
+    legacyDefault: true,
+  },
+];
 
 const CLIENT_SETTINGS_STORAGE_KEY = "t3code:client-settings:v1";
 

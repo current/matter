@@ -13,9 +13,9 @@ describe("islandSettingsStore", () => {
     updateIslandSettings(DEFAULT_ISLAND_SETTINGS);
   });
 
-  it("defaults to enabled with the Control shortcut, notch status, and voiceAssistant defaults", () => {
+  it("defaults to off with the Control shortcut, notch status, and voiceAssistant defaults", () => {
     expect(getIslandSettings()).toEqual({
-      enabled: true,
+      enabled: false,
       shortcut: "control",
       showNotifications: true,
       voiceOverlay: "orb",
@@ -29,7 +29,7 @@ describe("islandSettingsStore", () => {
     const next = updateIslandSettings({ shortcut: "option", showNotifications: false });
     expect(next.shortcut).toBe("option");
     expect(next.showNotifications).toBe(false);
-    expect(next.enabled).toBe(true);
+    expect(next.enabled).toBe(false);
     expect(next.voiceAssistant.ttsProvider).toBe("openai");
     expect(next.voiceAssistant.ttsVoice).toBe("coral");
     expect(next.voiceAssistant.ttsSpeed).toBe(1.2);
