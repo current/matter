@@ -9482,7 +9482,8 @@ var GX = 0.92;
 function KX(e) {
   return e / HI;
 }
-var qX = 13,
+// The longest display frame the clock learns the pace of and sleeps between: a 60 Hz one, with room.
+var qX = 18,
   JX = 3,
   YX = 3,
   XX = 0.25,
@@ -9587,11 +9588,14 @@ function nZ() {
           let t = (n - r.last) / 1e3;
           r.last = n;
           let i = n + r.client.frameMs;
-          if (r.realignAfterTick) {
-            r.realignAfterTick = !1;
-            for (let t of e.values())
-              t === r || t.realignAfterTick || (t.dueAt > n + 1 && t.dueAt < i && (i = t.dueAt));
-          }
+          // Marks with one frame rate keep one beat: started apart, two of them would wake every
+          // display frame between them.
+          for (let t of e.values())
+            t === r ||
+              t.realignAfterTick ||
+              (!r.realignAfterTick && t.client.frameMs !== r.client.frameMs) ||
+              (t.dueAt > n + 1 && t.dueAt < i && (i = t.dueAt));
+          r.realignAfterTick = !1;
           r.dueAt = i;
           try {
             r.client.tick(t) || (e.get(r.client) === r && e.delete(r.client));
