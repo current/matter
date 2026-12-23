@@ -68,6 +68,7 @@ export function CanvasResourceDialog({
     >
       <DialogPopup className="max-w-md">
         <form
+          className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
             if (busy || !fields.title.trim()) return;
