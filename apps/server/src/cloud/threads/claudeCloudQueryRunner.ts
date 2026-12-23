@@ -45,7 +45,7 @@ import type {
   ClaudeCloudThreadBackend,
   ClaudeCloudThreadBinding,
 } from "./claudeCloudThreadBackend.ts";
-import { makeClaudeCloudTurns } from "./claudeCloudTurns.ts";
+import { makeClaudeCloudTurns, makeOpenToolCalls } from "./claudeCloudTurns.ts";
 
 /** Reads slow down while a turn is quiet, and stop once it is settled. */
 const LIVE_POLL_MS = 1_500;
@@ -152,6 +152,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
     const turns = makeClaudeCloudTurns(binding.turn);
     const prompts = new Map<string, Fiber.Fiber<void>>();
     const runningTasks = new Set<string>(binding.turn?.tasks);
+    const openCalls = makeOpenToolCalls(binding.turn?.calls);
     let marks: ReadonlyArray<EventMark> = [];
     let turnActive = binding.turn?.active ?? false;
     let settledReads = 0;
@@ -164,7 +165,12 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       backend.writeBinding({
         ...binding,
         seen: [...seen],
-        turn: { active: turnActive, tasks: [...runningTasks], ...turns.state() },
+        turn: {
+          active: turnActive,
+          tasks: [...runningTasks],
+          calls: openCalls.events(),
+          ...turns.state(),
+        },
       }),
     );
 
@@ -312,8 +318,17 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
       if (firstRead) {
         firstRead = false;
         // A prompt that was already waiting when this query opened shows again.
-        if (!binding.skipToResult)
+        if (!binding.skipToResult) {
+          for (const event of openCalls.events()) {
+            const call = claudeCloudSdkMessage(event, {
+              nativeThreadId,
+              cwd: input.options.cwd,
+              launchPrompt: null,
+            });
+            if (call !== null) yield* Queue.offer(messages, call);
+          }
           yield* followRequests(page.filter((event) => !fresh.includes(event)));
+        }
       }
       if (fresh.length === 0) return 0;
       const deliver: Array<SDKMessage> = [];
@@ -332,6 +347,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("ClaudeCloudQueryRunner.make
           launchPrompt = { offered: launchPrompt.offered, remote: id };
         }
         track(event);
+        openCalls.follow(event);
         const message = turns.read(
           event,
           claudeCloudSdkMessage(event, {

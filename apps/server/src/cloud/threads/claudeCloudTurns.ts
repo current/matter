@@ -33,6 +33,25 @@ const sentText = (event: ClaudeCloudEvent): string | null => {
     : null;
 };
 
+/** The thread's own tool calls that wait for a result, each as the message that made the call. */
+export const makeOpenToolCalls = (left: ReadonlyArray<ClaudeCloudEvent> = []) => {
+  const calls = new Map<string, ClaudeCloudEvent>();
+  const follow = (event: ClaudeCloudEvent) => {
+    if (event.type === "result") calls.clear();
+    if (event.parent_tool_use_id != null) return;
+    for (const block of blocksOf(event)) {
+      if (block.type === "tool_result") calls.delete(String(block.tool_use_id));
+      else if (block.type === "tool_use" && block.name !== "WrapUp")
+        calls.set(String(block.id), {
+          ...event,
+          message: { ...(event.message as object), content: [block] },
+        });
+    }
+  };
+  for (const event of left) follow(event);
+  return { follow, events: () => [...calls.values()] };
+};
+
 interface UnreadPrompt {
   readonly offered: string;
   logged: boolean;

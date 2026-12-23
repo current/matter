@@ -407,6 +407,11 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       yield* after.settle;
       expect(cloud.posted.length).toBe(posted);
       expect(texts(after.messages)).toEqual(["Done."]);
+      // The result's own call was read before the restart, so it is told again.
+      expect(after.messages.slice(0, 2)).toMatchObject([
+        { type: "assistant", message: { content: [{ id: "tool-1", name: "Bash" }] } },
+        { type: "user", message: { content: [{ tool_use_id: "tool-1" }] } },
+      ]);
       expect(results(after.messages)).toMatchObject([
         { user_message_uuids: [NEXT], origin: { kind: "human" } },
       ]);

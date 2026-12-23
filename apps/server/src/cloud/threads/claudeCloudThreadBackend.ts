@@ -45,6 +45,8 @@ export const ClaudeCloudThreadBinding = Schema.Struct({
           text: Schema.optionalKey(Schema.String),
         }),
       ),
+      /** Tool calls whose results are still to come, which a reopened thread has to be told again. */
+      calls: Schema.optionalKey(Schema.Array(Schema.Record(Schema.String, Schema.Unknown))),
     }),
   ),
 });
