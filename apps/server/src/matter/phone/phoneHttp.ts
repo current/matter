@@ -1,6 +1,8 @@
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   AuthSettingsWriteScope,
   PhoneCallEvent,
   PhoneFunnelRequest,
@@ -56,15 +58,15 @@ export const layer = Layer.unwrap(
     const route = <R>(
       method: "GET" | "POST" | "PUT",
       suffix: string,
-      scope: AuthEnvironmentScope,
+      scopes: AuthEnvironmentScope | readonly [AuthEnvironmentScope, ...AuthEnvironmentScope[]],
       handler: Effect.Effect<HttpServerResponse.HttpServerResponse, Phone.PhoneError, R>,
     ) =>
       HttpRouter.add(
         method,
         `${base}${suffix}`,
         Effect.gen(function* () {
+          yield* typeof scopes === "string" ? authenticate(scopes) : authenticate(...scopes);
           if (!(yield* phone.enabled)) return json({ error: "disabled" }, 404);
-          yield* authenticate(scope);
           return yield* handler.pipe(
             Effect.catchTags({
               PhoneError: (error) =>
@@ -82,7 +84,8 @@ export const layer = Layer.unwrap(
       route(
         "PUT",
         "/settings",
-        AuthSettingsWriteScope,
+        // The settings decide where the call provider's credentials are sent.
+        [AuthSettingsWriteScope, AuthProvidersManageScope],
         Effect.gen(function* () {
           const patch = yield* readJson(decodePatch);
           return patch ? json(yield* phone.updateSettings(patch)) : INVALID_REQUEST;
@@ -91,7 +94,8 @@ export const layer = Layer.unwrap(
       route(
         "POST",
         "/funnel",
-        AuthSettingsWriteScope,
+        // Opens a port to the internet, as preview tunnels do.
+        [AuthSettingsWriteScope, AuthAccessWriteScope],
         Effect.gen(function* () {
           const body = yield* readJson(decodeFunnel);
           return body ? json({ funnel: yield* phone.setFunnel(body.on) }) : INVALID_REQUEST;
