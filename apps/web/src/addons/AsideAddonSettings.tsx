@@ -7,6 +7,7 @@ import { asideErrorText } from "../components/aside/asideStore";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
+import { loadAddons } from "./addonStore";
 import { fetchAsideStatus, updateAsideSettings } from "./asideApi";
 import { useMatterApiConfig } from "./matterApi";
 
@@ -45,6 +46,7 @@ export function AsideAddonSettings({ canWrite }: { canWrite: boolean }) {
     if (result.ok) {
       setStatus(result.value);
       setError(null);
+      void loadAddons(config);
     } else {
       setError(result.error);
     }

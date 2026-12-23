@@ -18,6 +18,7 @@ import {
   PHONE_BLOCKED_REASON,
   phoneResultMessageId,
   phoneResultUpdateMessageId,
+  type AddonRuntimeStatus,
   type PhoneCall,
   type PhoneCallEvent,
   type PhoneCallOutcome,
@@ -525,6 +526,7 @@ export class PhoneCallService extends Context.Service<
   PhoneCallService,
   {
     readonly enabled: Effect.Effect<boolean>;
+    readonly addonStatus: Effect.Effect<AddonRuntimeStatus>;
     readonly getSettings: Effect.Effect<PhoneSettingsResponse>;
     readonly updateSettings: (
       patch: PhoneSettingsPatch,
@@ -756,6 +758,36 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     Effect.orElseSucceed(() => ({})),
     Effect.map(settingsFromConfig),
   );
+
+  const addonStatus = Effect.gen(function* () {
+    const settings = yield* loadSettings;
+    if (
+      settings.consentAcceptedAt === null ||
+      settings.accountId === "" ||
+      (settings.provider === "signalwire" && settings.space === "") ||
+      settings.fromNumber === ""
+    ) {
+      return { kind: "enabled_unconfigured" } satisfies AddonRuntimeStatus;
+    }
+    const [secrets, deepgram] = yield* Effect.all(
+      [
+        Effect.promise(readSecrets),
+        settings.engine === "deepgram" ? tts.resolveDeepgramApiKey() : Effect.succeed(null),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const hasEngineKey =
+      settings.engine === "gemini" ? secrets.geminiApiKey !== undefined : deepgram !== null;
+    if (secrets.token === undefined || !hasEngineKey) {
+      return { kind: "enabled_unconfigured" } satisfies AddonRuntimeStatus;
+    }
+    // The provider needs a way back in; Funnel itself opens when a call starts.
+    if (settings.publicBaseUrl.trim() === "") {
+      const funnel = yield* Effect.promise(() => readFunnelStatus(runTailscale));
+      if (!funnel.available) return { kind: "enabled_unconfigured" } satisfies AddonRuntimeStatus;
+    }
+    return { kind: "connected" } satisfies AddonRuntimeStatus;
+  });
 
   const getSettings = Effect.gen(function* () {
     const settings = yield* loadSettings;
@@ -2424,6 +2456,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   return PhoneCallService.of({
     enabled,
+    addonStatus,
     getSettings,
     updateSettings,
     setFunnel,

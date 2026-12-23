@@ -16,6 +16,7 @@ import {
 import { Spinner } from "../components/ui/spinner";
 import { Switch } from "../components/ui/switch";
 import { cn } from "../lib/utils";
+import { loadAddons } from "./addonStore";
 import { useMatterApiConfig } from "./matterApi";
 import {
   confirmCallerIdVerification,
@@ -179,6 +180,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
         const body =
           typeof patch === "function" ? patch((latest.current ?? state).settings) : patch;
         applyState(await updatePhoneSettings(config, body));
+        void loadAddons(config);
       } catch (cause) {
         setError(slot, errorText(cause));
       }
@@ -230,6 +232,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
         }),
       );
       setVerify({ number: "", verificationId: null, code: "", shownCode: null, busy: false });
+      void loadAddons(config);
     } catch (cause) {
       setVerify((v) => ({ ...v, busy: false }));
       setError("verify", errorText(cause));
@@ -250,7 +253,9 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
           ? gt`Choose the number calls come from`
           : engineKeyMissing
             ? gt`Add the voice key`
-            : null;
+            : settings.publicBaseUrl.trim() === "" && !funnel.available
+              ? gt`Turn on Tailscale or add a public address`
+              : null;
   const ready = missing === null;
 
   return (
