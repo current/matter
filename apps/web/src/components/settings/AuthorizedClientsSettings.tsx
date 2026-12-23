@@ -65,6 +65,7 @@ import { readEnvironmentScope } from "~/state/session";
 import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { ManagedControl } from "../ManagedPolicy";
+import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { openUseInAnotherApp } from "../mcp/useInAnotherAppDialogStore";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
@@ -397,11 +398,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 ) : null}
               </DialogPanel>
               <DialogFooter variant="bare">
-                <Button
-                  data-mns-cancel=""
-                  variant="outline"
-                  onClick={() => setIsRevealDialogOpen(false)}
-                >
+                <Button variant="outline" onClick={() => setIsRevealDialogOpen(false)}>
                   <T>Done</T>
                 </Button>
                 {canCopyToClipboard ? (
@@ -721,15 +718,17 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <Button
-        size="xs-multiline"
-        className="max-w-full"
-        variant="outline"
-        onClick={() => openUseInAnotherApp(environmentId)}
-      >
-        <PlugIcon className="size-3" />
-        <T>Use in another app (MCP)</T>
-      </Button>
+      {hasCloudPublicConfig() ? (
+        <Button
+          size="xs-multiline"
+          className="max-w-full"
+          variant="outline"
+          onClick={() => openUseInAnotherApp(environmentId)}
+        >
+          <PlugIcon className="size-3" />
+          <T>Use in another app (MCP)</T>
+        </Button>
+      ) : null}
       <Button
         size="xs-multiline"
         className="max-w-full"
@@ -889,7 +888,6 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
           </DialogPanel>
           <DialogFooter variant="bare">
             <Button
-              data-mns-cancel=""
               variant="outline"
               disabled={isCreatingPairingLink}
               onClick={() => setDialogOpen(false)}

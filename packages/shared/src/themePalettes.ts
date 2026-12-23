@@ -243,6 +243,36 @@ export const T3_CODE_DARK_THEME_COLORS: ThemeColors = {
   terminalScrollbarHover: "#363636",
 };
 
+/** Matter's default: T3 Code's palette with the mark's ink where its blue was (matter/ink.css).
+    The mobile apps still read T3 Code's, since they write white words on the accent. */
+export const MATTER_LIGHT_THEME_COLORS: ThemeColors = {
+  ...T3_CODE_LIGHT_THEME_COLORS,
+  focus: "#55555b",
+  accent: "#1a1a1c",
+  update: "#1a1a1c",
+  updateForeground: "#1a1a1c",
+  updateSurface: "#ebebec",
+  messageAction: "#1a1a1c",
+  messageActionHover: "#343437",
+  terminalCursor: "#1a1a1c",
+  terminalSelection: "#d8d8d9",
+};
+
+export const MATTER_DARK_THEME_COLORS: ThemeColors = {
+  ...T3_CODE_DARK_THEME_COLORS,
+  focus: "#a3a3ab",
+  accent: "#ededef",
+  accentForeground: "#161618",
+  update: "#ededef",
+  updateForeground: "#ededef",
+  updateSurface: "#27272a",
+  messageAction: "#ededef",
+  messageActionForeground: "#161618",
+  messageActionHover: "#ffffff",
+  terminalCursor: "#ededef",
+  terminalSelection: "#403f42",
+};
+
 /** Colors every tinted theme shares. */
 const TINTED_LIGHT = {
   text: "oklch(0.222003 0.03479 328.979)",

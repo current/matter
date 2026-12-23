@@ -180,6 +180,7 @@ vi.mock("./IslandMacPanel.ts", () => ({
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
+import { MacPermissions } from "../permissions/MacPermissions.ts";
 import * as DesktopIsland from "./DesktopIsland.ts";
 import { installDesktopIslandIpc } from "./DesktopIslandIpc.ts";
 import { makeIslandSnapshot } from "./islandTestFixtures.ts";
@@ -296,12 +297,16 @@ describe("DesktopIslandIpc payload validation", () => {
 });
 
 describe("DesktopIsland crash recovery and did-finish-load cancellation", () => {
-  const desktopEnvLayer = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+  const environmentLayer = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
     platform: "darwin",
     isDevelopment: true,
     dirname: "/repo/dist",
     path: { join: (...parts: string[]) => parts.join("/") },
   } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
+  const desktopEnvLayer = Layer.merge(
+    environmentLayer,
+    Layer.succeed(MacPermissions, {} as unknown as MacPermissions["Service"]),
+  );
 
   it.effect(
     "recovers cleanly after render-process-gone by tearing down and recreating the window",
@@ -398,12 +403,15 @@ describe("DesktopIsland crash recovery and did-finish-load cancellation", () => 
   it.effect("is a no-op on non-macOS platforms without creating windows or IPC listeners", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const linuxEnvLayer = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
-          platform: "linux",
-          isDevelopment: true,
-          dirname: "/repo/dist",
-          path: { join: (...parts: string[]) => parts.join("/") },
-        } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
+        const linuxEnvLayer = Layer.mergeAll(
+          Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+            platform: "linux",
+            isDevelopment: true,
+            dirname: "/repo/dist",
+            path: { join: (...parts: string[]) => parts.join("/") },
+          } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]),
+          Layer.succeed(MacPermissions, {} as unknown as MacPermissions["Service"]),
+        );
         const island = yield* DesktopIsland.DesktopIsland.pipe(
           Effect.provide(DesktopIsland.layer.pipe(Layer.provide(linuxEnvLayer))),
         );

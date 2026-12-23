@@ -228,12 +228,7 @@ function RoutineReview({
                   />
                 ) : null}
                 {key ? (
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    data-mns-push=""
-                    onClick={() => mark(key, !reviewed)}
-                  >
+                  <Button variant="outline" size="xs" onClick={() => mark(key, !reviewed)}>
                     {reviewed ? gt`Undo` : gt`Mark reviewed`}
                   </Button>
                 ) : null}
@@ -326,12 +321,7 @@ function OriginalMessage({
   return (
     <>
       {available ? (
-        <Button
-          variant="outline"
-          size="xs"
-          data-mns-push=""
-          onClick={open}
-        >{gt`View original message`}</Button>
+        <Button variant="outline" size="xs" onClick={open}>{gt`View original message`}</Button>
       ) : (
         <span className="text-xs text-muted-foreground">{gt`Original message unavailable`}</span>
       )}

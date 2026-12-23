@@ -6,6 +6,10 @@
     "scheme": "ReactNitro"
   },
   "bundler": {
-    "plugins": ["./bundler/matterRebrand.ts", "./bundler/stripImportMetaEnv.ts"]
+    "plugins": [
+      "./bundler/matterRebrand.ts",
+      "./bundler/matterConnect.ts",
+      "./bundler/stripImportMetaEnv.ts"
+    ]
   }
 }

@@ -138,13 +138,13 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
         {(chatGptLimit || onRetry || onDismiss) && (
           <AlertAction>
             {workspaceLimit ? (
-              <Button variant="default" size="sm" onClick={copyAdminRequest}>
+              <Button variant="default" size="xs" onClick={copyAdminRequest}>
                 <T>Copy request for admin</T>
               </Button>
             ) : chatGptLimit ? (
-              <ChatGptUsageButton variant="default" size="sm" />
+              <ChatGptUsageButton variant="default" size="xs" />
             ) : onRetry ? (
-              <Button variant="outline" size="sm" disabled={retrying} onClick={onRetry}>
+              <Button variant="outline" size="xs" disabled={retrying} onClick={onRetry}>
                 <T>Try again</T>
               </Button>
             ) : null}

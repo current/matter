@@ -201,7 +201,6 @@ function QuickChat({ bot }: { readonly bot: NativeCrewBot }) {
       <DialogFooter>
         <Button
           variant="outline"
-          data-mns-cancel=""
           render={<Link {...matterBotLink(bot)} onClick={closeMatterBotQuickChat} />}
         >
           {gt`Open chat`}

@@ -208,7 +208,6 @@ function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices 
   return (
     <>
       <Button
-        data-mns-cancel=""
         variant="outline"
         disabled={choices.saving}
         onClick={() => void choices.answer(false)}

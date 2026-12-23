@@ -60,6 +60,7 @@ import {
   takeWslImagePaste,
   writeClipboardPng,
   restartAudioService,
+  guidePermissions,
   openSystemSettings,
   checkSystemPermission,
   pasteAsText,
@@ -186,6 +187,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(receiveProviderAuthCallback);
   yield* ipc.handle(cancelProviderAuthCallback);
   yield* ipc.handle(openSystemSettings);
+  yield* ipc.handle(guidePermissions);
   yield* ipc.handle(checkSystemPermission);
   yield* ipc.handle(appleSpeechAvailable);
   yield* ipc.handle(appleSpeechPrepare);

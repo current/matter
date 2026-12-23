@@ -15,8 +15,8 @@ export function MatterCompletionSoundsSection() {
   const sounds = useMatterMobileNotificationSounds();
 
   const choices: ReadonlyArray<MChoice<MatterMobileCompletionSoundId>> = [
-    { value: "arp", label: gt`Arp` },
-    { value: "ding", label: gt`Ding` },
+    { value: "arp", label: gt({ context: "completion notification sound name" })`Chime` },
+    { value: "ding", label: gt({ context: "completion notification sound name" })`Tap` },
     { value: "off", label: gt`Off` },
   ];
 

@@ -7,7 +7,7 @@ import {
   type MatterApiConfig,
 } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
-import { useEnvironments } from "../../../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
@@ -41,6 +41,7 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
   const mac = useMatterApiConfig(selected);
   const macName = environments.find((e) => e.environmentId === selected)?.label ?? selected;
   const active = Boolean(current?.bridgeId);
+  const onThisMac = usePrimaryEnvironmentId() === selected;
   const perform = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -249,8 +250,16 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
                   variant="outline"
                   size="sm"
                   disabled={busy || !mac}
-                  onClick={() =>
+                  onClick={(event) =>
                     void perform(async () => {
+                      const guide = window.desktopBridge?.guidePermissions;
+                      if (pane === "disk" && onThisMac && guide) {
+                        // A keyboard press has no point on screen to fly from.
+                        const from = event.detail
+                          ? { from: { x: event.clientX, y: event.clientY } }
+                          : {};
+                        if (await guide({ permissions: ["full-disk-access"], ...from })) return;
+                      }
                       if (mac) await post(mac, macPath + "/settings", { pane });
                     })
                   }

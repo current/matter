@@ -51,7 +51,7 @@ export function ProviderSubagentBar(props: {
           </span>
           {props.actions}
           {props.onOpenParent ? (
-            <Button size="sm" variant="ghost" onClick={props.onOpenParent}>
+            <Button size="xs" variant="outline" onClick={props.onOpenParent}>
               <ArrowUpLeftIcon />
               <span className="@max-[320px]/composer-surface:sr-only">
                 <T>Open parent</T>

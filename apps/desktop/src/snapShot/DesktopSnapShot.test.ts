@@ -482,7 +482,8 @@ const layerTest = (
     DesktopClientSettings.DesktopClientSettingsReadError
   > = Effect.succeed(initialSettings),
 ) =>
-  MacPermissions.layer.pipe(
+  // A real guide would open System Settings.
+  Layer.mock(MacPermissions.MacPermissions, { guide: () => Effect.succeed(false) }).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.succeed(

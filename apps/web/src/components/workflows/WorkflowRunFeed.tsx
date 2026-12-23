@@ -182,7 +182,7 @@ export function WorkflowChip({ name }: { readonly name: string }) {
 const WORKFLOW_TONE_CLASS: Record<WorkflowRunTone, string> = {
   input: "text-warning-foreground",
   failed: "text-destructive",
-  working: "text-info-foreground",
+  working: "text-success-foreground",
   quiet: "text-muted-foreground",
   done: "text-success-foreground",
 };
@@ -199,7 +199,7 @@ export function WorkflowStateWord({ node }: { readonly node: WorkflowRunNode }) 
       )}
     >
       {state.tone === "working" ? (
-        <span aria-hidden className="size-1.5 rounded-full bg-info" />
+        <span aria-hidden className="size-1.5 rounded-full bg-success" />
       ) : state.tone === "done" ? (
         <CheckIcon aria-hidden className="size-3" />
       ) : null}
@@ -556,7 +556,7 @@ export function WorkflowRunFeed({
             {ended ? null : (
               <Button
                 size="xs"
-                variant="ghost-destructive"
+                variant="destructive-outline"
                 disabled={busy || !canCancel}
                 title={gt`Cancel run`}
                 onClick={() => void cancelRun()}
@@ -723,9 +723,9 @@ export function WorkflowRunFeed({
 
 type StepTone = "working" | "input" | "quiet" | "done" | "failed" | "ended";
 
-// Colour says what is live: blue for work under way, amber for a person's turn. Done is quiet.
+// Colour says what is live: green for work under way, amber for a person's turn. Done is quiet.
 const RING: Record<StepTone, string> = {
-  working: "stroke-info",
+  working: "stroke-success",
   input: "stroke-warning",
   quiet: "stroke-muted-foreground/60",
   done: "stroke-muted-foreground/45",
@@ -734,7 +734,7 @@ const RING: Record<StepTone, string> = {
 };
 
 const VERB_TONE = {
-  working: "text-info-foreground",
+  working: "text-success-foreground",
   input: "text-warning-foreground",
   quiet: "text-muted-foreground",
   failed: "text-destructive",
@@ -762,7 +762,7 @@ function StepMark({
         <span
           className={cn(
             "absolute inset-0.5 rounded-full border-2 opacity-0 motion-safe:animate-step-ping",
-            tone === "input" ? "border-warning" : "border-info",
+            tone === "input" ? "border-warning" : "border-success",
           )}
         />
       ) : null}
@@ -785,7 +785,7 @@ function StepMark({
                 ? "fill-warning"
                 : tone === "quiet"
                   ? "fill-muted-foreground/60"
-                  : "fill-info"
+                  : "fill-success"
             }
           />
         ) : tone === "done" ? (
@@ -896,7 +896,7 @@ function TimelineRow({
                   : tone === "input"
                     ? "border-warning bg-warning"
                     : tone === "working"
-                      ? "border-info bg-info"
+                      ? "border-success bg-success"
                       : "border-muted-foreground/50 bg-background",
             )}
           />
@@ -1763,7 +1763,7 @@ function WorkflowBeatCard({
         return (
           <FeedCard tone="quiet" label={beat.name}>
             <CardHead
-              mark={<span aria-hidden className="size-1.5 rounded-full bg-info" />}
+              mark={<span aria-hidden className="size-1.5 rounded-full bg-success" />}
               name={beat.name}
               sub={`${gt`running for ${{ duration: length }}`}${tries}`}
             />
@@ -1959,7 +1959,7 @@ function WorkflowPauseCard({
           </>
         }
         action={
-          <Button size="compact" disabled={disabled} onClick={onResume}>
+          <Button size="xs" disabled={disabled} onClick={onResume}>
             <T>Resume</T>
           </Button>
         }
@@ -2079,7 +2079,7 @@ function WorkflowQuestionCard({
           {view.links.map((link) => (
             <Button
               key={`${link.label}:${link.url}`}
-              size="sm"
+              size="xs"
               variant="outline"
               render={<a href={link.url} target="_blank" rel="noreferrer" />}
             >
@@ -2093,7 +2093,7 @@ function WorkflowQuestionCard({
         {view.choices.map((choice, index) => (
           <div key={choice.value} data-matter-choice="" className="flex flex-col items-start gap-1">
             <Button
-              size="sm"
+              size="xs"
               variant={index === 0 ? "default" : "outline"}
               disabled={busy || !canAnswer}
               onClick={() => void choose(choice)}

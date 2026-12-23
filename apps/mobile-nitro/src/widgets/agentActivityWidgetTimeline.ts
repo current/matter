@@ -1,6 +1,7 @@
 import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
 import { msg, part, plural } from "gt-i18n";
 
+import { hasCloudPublicConfig } from "../cloud/config.ts";
 import { m, type MessageResolver } from "../i18n/messages.ts";
 
 export const AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS = 10 * 60_000;
@@ -138,7 +139,11 @@ export function buildAgentActivityWidgetPayload(
         title: "Matter",
         subtitle:
           source.kind === "signed-out"
-            ? resolve(msg`Sign in to ${{ product: "T3 Connect" }} to see agents`)
+            ? resolve(
+                hasCloudPublicConfig
+                  ? msg`Sign in to ${{ product: "T3 Connect" }} to see agents`
+                  : msg`Open ${{ product: "T3 Code" }} to see your agents`,
+              )
             : source.kind === "unavailable"
               ? resolve(msg`Couldn't reach ${{ product: "T3 Connect" }}`)
               : source.kind === "loading"

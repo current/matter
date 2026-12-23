@@ -331,7 +331,7 @@ html[data-matter-native] [data-matter-update-run-actions] {
   box-shadow: inset 0 1px var(--mla-line);
 }
 
-/* Its outline buttons are the shared push button (native-mac.css); a ghost button stays quiet. */
+/* Its outline buttons are the shared push button (kit-buttons.css); a ghost button stays quiet. */
 
 /* ======================================================================================
    Release notes: headed by the app icon, like Software Update

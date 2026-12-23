@@ -775,8 +775,7 @@ export function AddProviderInstanceDialog({
 
             <WizardFooter>
               <Button
-                data-mns-cancel=""
-                variant={wizardStep === 0 ? "ghost-muted" : "outline"}
+                variant="outline"
                 size="sm"
                 disabled={isSaving || isPreparingRegistryAgent}
                 onClick={() => {

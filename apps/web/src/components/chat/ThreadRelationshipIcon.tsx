@@ -98,11 +98,11 @@ export function ThreadRelationshipIcon({
             status === "in_progress" ||
             status === "pending" ||
             status === "waiting"
-            ? "bg-info"
+            ? "bg-success"
             : status === "failed" || status === "error"
               ? "bg-destructive"
               : status === "completed"
-                ? "bg-success"
+                ? "bg-muted-foreground/70"
                 : "bg-muted-foreground/45",
         )}
         aria-hidden="true"

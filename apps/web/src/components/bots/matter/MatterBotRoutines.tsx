@@ -182,7 +182,6 @@ function BotRoutineList({
               <Button
                 size="xs"
                 variant="outline"
-                data-mns-push=""
                 disabled={!canAdd}
                 onClick={() => setEditing("new")}
               >
@@ -243,7 +242,6 @@ function BotRoutineList({
                         <Button
                           variant="outline"
                           size="xs"
-                          data-mns-push=""
                           aria-label={gt`Review ${{ title: task.title }}`}
                           onClick={() => reviews.select(id)}
                         >

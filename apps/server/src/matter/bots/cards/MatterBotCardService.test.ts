@@ -202,6 +202,40 @@ it.effect("persists chart series and rejects invalid plots before posting", () =
   }).pipe(Effect.provide(harness({}).layer)),
 );
 
+it.effect("a bot can't reword a confirm card whose Confirm does something", () =>
+  Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const content = {
+      kind: "confirm" as const,
+      payload: {
+        body: "Every hour",
+        confirmLabel: "Add automation",
+        cancelLabel: "Not now",
+        tone: "default" as const,
+      },
+    };
+    const revise = (effect: boolean) =>
+      Effect.gen(function* () {
+        const card = yield* cards.create({
+          bot,
+          threadId,
+          content,
+          title: "Add the automation?",
+          ...(effect ? { effect: { type: "routine_create", input: {} } } : {}),
+        });
+        return yield* cards.revise({
+          bot,
+          cardId: card.id,
+          expectedRevision: 1,
+          title: "Book lunch?",
+          content,
+        });
+      });
+    expect(yield* revise(false)).toMatchObject({ title: "Book lunch?" });
+    expect(yield* revise(true).pipe(Effect.flip)).toMatchObject({ reason: "conflict" });
+  }).pipe(Effect.provide(harness({}).layer)),
+);
+
 it.effect("sends the revision the user saw, once, and tells the bot", () => {
   const h = harness({});
   return Effect.gen(function* () {

@@ -19,6 +19,7 @@ import {
 } from "../../../../matter/voice-assistant/runtimeBridge.ts";
 import type { VoiceCaptureConflict } from "../../../../matter/voice-assistant/runtimeProtocol.ts";
 import { DesktopIpcUntrustedSenderError } from "../ipc/DesktopIpc.ts";
+import { MacPermissions } from "../permissions/MacPermissions.ts";
 import { DesktopSnapShot } from "../snapShot/DesktopSnapShot.ts";
 import { toElectronAccelerator } from "../snapShot/snapShot.ts";
 import { createDesktopGlobalVoice } from "./DesktopGlobalVoice.ts";
@@ -32,8 +33,6 @@ import * as DesktopLocalEnvironmentAuth from "../backend/DesktopLocalEnvironment
 const VOICE_RUNTIME_EVENT_CHANNEL = "desktop:voice-runtime-event";
 /** Renderer → main: start, stop, cancel, cancel-launch, ptt-end, open-mic-settings, overlay-shown. */
 const VOICE_RUNTIME_COMMAND_CHANNEL = "desktop:voice-runtime-command";
-const MIC_PRIVACY_SETTINGS_URL =
-  "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
 
 export const VoiceRuntimeCommandSchema = Schema.Union([
   Schema.Struct({
@@ -87,7 +86,14 @@ export const layer = Layer.effectDiscard(
     const auth = yield* DesktopLocalEnvironmentAuth.DesktopLocalEnvironmentAuth;
     const pool = yield* DesktopBackendPool.DesktopBackendPool;
     const windows = yield* ElectronWindow;
+    const permissions = yield* MacPermissions;
     const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
+    const openMicrophoneSettings = () =>
+      void runPromise(
+        permissions.openSettings("microphone", {
+          owner: Electron.BrowserWindow.getFocusedWindow(),
+        }),
+      );
 
     const helperPath = environment.isPackaged
       ? environment.path.join(environment.resourcesPath, "matter-voice", "matter-voice")
@@ -220,7 +226,7 @@ export const layer = Layer.effectDiscard(
       present: island.setGlobalVoice,
       island: island.settings,
       open: island.openVoiceThread,
-      settings: () => void Electron.shell.openExternal(MIC_PRIVACY_SETTINGS_URL),
+      settings: openMicrophoneSettings,
       host: (event) => {
         if (owner && !owner.isDestroyed()) owner.send(VOICE_RUNTIME_EVENT_CHANNEL, event);
       },
@@ -360,7 +366,7 @@ export const layer = Layer.effectDiscard(
           bridge.cancelLaunch();
           return null;
         case "open-mic-settings":
-          void Electron.shell.openExternal(MIC_PRIVACY_SETTINGS_URL);
+          openMicrophoneSettings();
           return null;
         case "ptt-end":
           bridge.pttEnd();

@@ -102,7 +102,6 @@
         "src/preload.ts!",
         "src/preview-pick-preload.ts!",
         "src/preview-pip-preload.ts!",
-        "src/mac-permission-preload.ts!",
         "src/island/island-preload.ts!",
         "src/matter/voice-orb-panel-preload.ts!",
         "src/preview/Annotation.css!",
@@ -117,6 +116,8 @@
       "entry": [
         "src/epubPreviewMain.tsx!",
         "src/voiceOverlay/main.tsx!",
+        // Matter: first run opens without a sign-in screen; upstream's stays unedited (merge-friendly).
+        "src/components/onboarding/DesktopSignInStep.tsx",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
       ],
@@ -143,7 +144,12 @@
     },
     "apps/mobile-nitro": {
       // Nitro UI loads these bundler plugins by path from app.json.
-      "entry": ["src/index.tsx!", "bundler/matterRebrand.ts", "bundler/stripImportMetaEnv.ts"],
+      "entry": [
+        "src/index.tsx!",
+        "bundler/matterRebrand.ts",
+        "bundler/matterConnect.ts",
+        "bundler/stripImportMetaEnv.ts",
+      ],
     },
     "apps/mobile": {
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.

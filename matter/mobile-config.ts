@@ -1,6 +1,6 @@
 import { BRAND_ASSET_PATHS } from "../scripts/lib/brand-assets.ts";
 import { interfaceFontFiles } from "../packages/client-runtime/src/matter/interfaceFont.ts";
-import { BUILD_ENV } from "./build-env.mjs";
+import { connectBuildEnv } from "./build-env.mjs";
 
 // Fork-only mobile config: Matter branding and free Apple ID ("Personal Team") signing, applied
 // on top of upstream's app.config.ts so upstream merges stay a three-line conflict at most.
@@ -66,6 +66,15 @@ function withInterfaceFonts(options: unknown) {
   return { ...record, ios: { ...ios, fonts: [...fonts, ...interfaceFontFiles()] } };
 }
 
+/** Upstream's Agent Activity widget only shows what the relay sends, so without one it stays blank. */
+function withoutRelayWidgets(options: unknown): unknown {
+  const record = options as { readonly widgets?: ReadonlyArray<{ readonly name?: string }> };
+  return {
+    ...record,
+    widgets: record.widgets?.filter((widget) => widget.name !== "AgentActivity"),
+  };
+}
+
 function rebrandDeep<T>(value: T): T {
   if (typeof value === "string") return rebrandMatterMobileText(value) as T;
   if (Array.isArray(value)) return value.map(rebrandDeep) as T;
@@ -90,12 +99,9 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
     string,
     unknown
   >;
-  const existingRelay = (
-    extraRecord.relay !== null && typeof extraRecord.relay === "object" ? extraRecord.relay : {}
-  ) as Record<string, unknown>;
-  const existingClerk = (
-    extraRecord.clerk !== null && typeof extraRecord.clerk === "object" ? extraRecord.clerk : {}
-  ) as Record<string, unknown>;
+  // Upstream reads each value on its own; Matter carries all of them or none.
+  const connect = connectBuildEnv(options.env);
+  const hasConnect = connect.T3CODE_RELAY_URL !== undefined;
   const existingEas = (
     extraRecord.eas !== null && typeof extraRecord.eas === "object" ? extraRecord.eas : {}
   ) as Record<string, unknown>;
@@ -104,23 +110,12 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
       ? existingEas.observe
       : {}
   ) as Record<string, unknown>;
-  const relayUrl =
-    (typeof existingRelay.url === "string" && existingRelay.url.trim()) ||
-    BUILD_ENV.T3CODE_RELAY_URL;
   const mergedExtra = {
     ...extraRecord,
-    relay: {
-      ...existingRelay,
-      url: relayUrl,
-    },
+    relay: { url: connect.T3CODE_RELAY_URL ?? null },
     clerk: {
-      ...existingClerk,
-      publishableKey:
-        (typeof existingClerk.publishableKey === "string" && existingClerk.publishableKey.trim()) ||
-        BUILD_ENV.T3CODE_CLERK_PUBLISHABLE_KEY,
-      jwtTemplate:
-        (typeof existingClerk.jwtTemplate === "string" && existingClerk.jwtTemplate.trim()) ||
-        BUILD_ENV.T3CODE_CLERK_JWT_TEMPLATE,
+      publishableKey: connect.T3CODE_CLERK_PUBLISHABLE_KEY ?? null,
+      jwtTemplate: connect.T3CODE_CLERK_JWT_TEMPLATE ?? null,
     },
     observability: {
       tracesUrl: null,
@@ -148,30 +143,32 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
           ]
         : plugin[0] === "expo-font"
           ? [plugin[0], withInterfaceFonts(plugin[1])]
-          : plugin[0] === "expo-camera"
-            ? [
-                plugin[0],
-                {
-                  ...plugin[1],
-                  cameraPermission:
-                    "Allow Matter to use your camera to scan pairing QR codes and capture photos and videos for your messages.",
-                },
-              ]
-            : plugin[0] === "expo-splash-screen"
+          : plugin[0] === "expo-widgets" && !hasConnect
+            ? [plugin[0], withoutRelayWidgets(plugin[1])]
+            : plugin[0] === "expo-camera"
               ? [
                   plugin[0],
                   {
-                    backgroundColor: "#ffffff",
-                    image: MATTER_SPLASH_LIGHT,
-                    imageWidth: 120,
-                    resizeMode: "contain",
-                    dark: {
-                      backgroundColor: "#000000",
-                      image: MATTER_SPLASH_DARK,
-                    },
+                    ...plugin[1],
+                    cameraPermission:
+                      "Allow Matter to use your camera to scan pairing QR codes and capture photos and videos for your messages.",
                   },
                 ]
-              : plugin,
+              : plugin[0] === "expo-splash-screen"
+                ? [
+                    plugin[0],
+                    {
+                      backgroundColor: "#ffffff",
+                      image: MATTER_SPLASH_LIGHT,
+                      imageWidth: 120,
+                      resizeMode: "contain",
+                      dark: {
+                        backgroundColor: "#000000",
+                        image: MATTER_SPLASH_DARK,
+                      },
+                    },
+                  ]
+                : plugin,
   );
   // The Live Activity and widget extension. First in the list, its Xcode mod runs after every other
   // (expo-widgets' embed phase included). Every build includes it; `T3CODE_IOS_VOICE_ACTIVITY=0`
@@ -232,7 +229,13 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
       },
       ...(options.isIosPersonalTeamBuild
         ? { appleTeamId: personalTeamId }
-        : { appleTeamId, associatedDomains }),
+        : {
+            appleTeamId,
+            // Sign-in through T3 Code's own account service is never part of a Matter build.
+            associatedDomains: (associatedDomains as ReadonlyArray<string> | undefined)?.filter(
+              (domain) => !/:clerk\.t3\.codes$/.test(domain),
+            ),
+          }),
     },
     android: { ...branded.android, icon: MATTER_APP_ICON },
     web: { ...branded.web, favicon: MATTER_APP_ICON },

@@ -20,7 +20,6 @@
   "apps/desktop/src/ipc/methods/notificationBadge.test.ts",
   "apps/desktop/src/ipc/methods/preview.test.ts",
   "apps/desktop/src/ipc/methods/window.test.ts",
-  "apps/desktop/src/permissions/MacSettingsWindow.test.ts",
   "apps/desktop/src/preview/BrowserImport/BrowserImport.test.ts",
   "apps/desktop/src/preview/BrowserImport/ChromiumKeys.test.ts",
   "apps/desktop/src/preview/BrowserSession.test.ts",

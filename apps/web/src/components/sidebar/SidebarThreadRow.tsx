@@ -768,7 +768,7 @@ export function resolveThreadStatusPresentation(
           ? {
               label: gt({ context: "thread status: needs user input" })`Input`,
               icon: "input" as const,
-              className: "text-indigo-600 dark:text-indigo-300",
+              className: "text-warning-foreground",
             }
           : input.status === "action"
             ? {
@@ -777,7 +777,7 @@ export function resolveThreadStatusPresentation(
                     "thread status: the agent waits until the user does something outside the thread",
                 })`Needs you`,
                 icon: "action" as const,
-                className: "text-indigo-600 dark:text-indigo-300",
+                className: "text-warning-foreground",
               }
             : input.status === "request"
               ? {

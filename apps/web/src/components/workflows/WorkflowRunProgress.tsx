@@ -14,7 +14,7 @@ const QUIET_MS = 15 * 60_000;
 const DOT_TONE: Record<WorkflowRunTone, string> = {
   input: "bg-warning border-warning",
   failed: "bg-destructive border-destructive",
-  working: "bg-info border-info",
+  working: "bg-success border-success",
   quiet: "bg-muted-foreground border-muted-foreground",
   done: "bg-success border-success",
 };

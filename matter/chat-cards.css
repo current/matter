@@ -32,28 +32,6 @@
   border-radius: 10px;
 }
 
-:is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action] {
-  height: 24px;
-  border-radius: 6px;
-  transition:
-    background-color 120ms var(--matter-cards-ease),
-    border-color 120ms var(--matter-cards-ease),
-    color 120ms var(--matter-cards-ease),
-    opacity 120ms var(--matter-cards-ease),
-    transform 120ms var(--matter-cards-ease);
-}
-
-:is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action][data-slot="button"] {
-  padding-inline: 8px;
-}
-
-:is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action]:active:not(:disabled, [aria-disabled="true"]) {
-  transform: scale(0.97);
-}
-
 [data-v2-item-type="approval_request"][data-work-entry-id][data-matter-decision-in],
 [data-matter-approval-responding="true"],
 [data-matter-child-approval] [role="alert"] {
@@ -113,39 +91,6 @@
 
 :is([data-matter-error-banner], [data-matter-status-banner]) [data-slot="alert"] > div {
   gap: 8px;
-}
-
-:is([data-matter-error-banner], [data-matter-status-banner])
-  [data-slot="alert"]
-  [data-slot="button"] {
-  height: 24px;
-  border-radius: 6px;
-  font-size: 12px;
-  transition:
-    background-color 120ms var(--matter-cards-ease),
-    border-color 120ms var(--matter-cards-ease),
-    opacity 120ms var(--matter-cards-ease),
-    transform 120ms var(--matter-cards-ease);
-}
-
-:is([data-matter-error-banner], [data-matter-status-banner])
-  [data-slot="alert"]
-  [data-slot="button"]:not([data-matter-banner-dismiss]) {
-  padding-inline: 8px;
-}
-
-:is([data-matter-error-banner], [data-matter-status-banner])
-  [data-slot="alert"]
-  [data-slot="button"][data-matter-banner-dismiss] {
-  width: 24px;
-  min-width: 24px;
-  padding: 0;
-}
-
-:is([data-matter-error-banner], [data-matter-status-banner])
-  [data-slot="alert"]
-  [data-slot="button"]:active:not(:disabled) {
-  transform: scale(0.97);
 }
 
 [data-composer-banner-surface="detached"]::before {
@@ -272,14 +217,6 @@
       [data-starting-style],
       [data-ending-style]
     ) {
-    transform: none;
-  }
-
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-    [data-matter-approval-action]:active,
-  :is([data-matter-error-banner], [data-matter-status-banner])
-    [data-slot="alert"]
-    [data-slot="button"]:active {
     transform: none;
   }
 }

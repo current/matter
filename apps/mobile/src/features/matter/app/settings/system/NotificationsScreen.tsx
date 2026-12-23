@@ -208,7 +208,7 @@ export function NotificationsScreen() {
         <MEmptyState
           symbol="bell.slash"
           title={gt`Notifications Unavailable`}
-          description={gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
+          description={gt`This version doesn't send notifications.`}
         />
         <MatterCompletionSoundsSection />
       </MGroupedScreen>

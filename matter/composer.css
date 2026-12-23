@@ -170,19 +170,19 @@ html[data-theme-id] [data-matter-composer] {
   [data-slot="composer-banner-actions"]
   [data-slot="button"] {
   height: 24px;
-  border-radius: 8px;
+  border-radius: var(--mk-btn-r-sm);
   font-size: 12.5px;
 }
 
-/* Quiet actions get the limit band's raised button so a notice row reads the same everywhere. */
+/* Quiet actions take the secondary button so a notice row reads the same everywhere. */
 [data-matter-composer]
   [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
   [data-slot="composer-banner-actions"]
   [data-slot="button"]:not([class*="bg-primary"], [class*="bg-destructive"]) {
   padding-inline: 9px;
-  border: 1px solid var(--mc-card-line);
-  background-color: var(--mc-notice-button, var(--mc-card));
-  box-shadow: var(--mc-card-shadow);
+  border-color: transparent;
+  background-color: var(--mk-btn-second);
+  box-shadow: none;
   color: var(--mc-text);
 }
 
@@ -190,10 +190,7 @@ html[data-theme-id] [data-matter-composer] {
   [data-composer-banner-surface="attached"]:not(:has(> [data-matter-questions]))
   [data-slot="composer-banner-actions"]
   [data-slot="button"]:not([class*="bg-primary"], [class*="bg-destructive"]):hover {
-  background-color: var(
-    --mc-notice-button-hover,
-    color-mix(in srgb, var(--mc-card) 92%, var(--mc-text))
-  );
+  background-color: var(--mk-btn-second-hover);
 }
 
 /* Title · detail, with the glyph in the notice's colour at the tray's 13px. */
@@ -286,32 +283,24 @@ html[data-theme-id] [data-matter-composer] {
 [data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="warning"]) {
   --mc-notice-shelf: #f8ede2;
   --mc-notice-line: rgb(199 120 42 / 20%);
-  --mc-notice-button: #ffffff;
-  --mc-notice-button-hover: #fbf6f1;
 }
 
 .dark
   [data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="warning"]) {
   --mc-notice-shelf: #33291d;
   --mc-notice-line: rgb(211 154 82 / 16%);
-  --mc-notice-button: #262626;
-  --mc-notice-button-hover: #2e2e2e;
 }
 
 [data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="error"]) {
   --mc-notice-shelf: #f9e9e7;
   --mc-notice-line: rgb(200 60 48 / 18%);
   --mc-notice-ink: #c8412f;
-  --mc-notice-button: #ffffff;
-  --mc-notice-button-hover: #fbf3f2;
 }
 
 .dark [data-matter-composer]:has([data-composer-banner-surface="attached"][data-variant="error"]) {
   --mc-notice-shelf: #36211f;
   --mc-notice-line: rgb(230 110 96 / 16%);
   --mc-notice-ink: #e8796b;
-  --mc-notice-button: #262626;
-  --mc-notice-button-hover: #2e2e2e;
 }
 
 [data-matter-composer]:has(
@@ -421,7 +410,7 @@ html[data-theme-id] [data-matter-composer] {
   color: inherit;
 }
 
-/* Upstream's Secure key, the footer's one filled button: keeps its accent fill and words. */
+/* Upstream's Secure key, the footer's one filled button: keeps its fill and words. */
 [data-matter-composer]
   [data-chat-composer-footer]
   > button[data-slot="button"][data-variant="default"],
@@ -430,8 +419,8 @@ html[data-theme-id] [data-matter-composer] {
   > button[data-slot="button"][data-variant="default"]:hover {
   margin-inline-end: 4px;
   padding-inline: 10px;
-  color: var(--primary-foreground);
-  background-color: var(--primary);
+  color: var(--mk-btn-primary-ink);
+  background-color: var(--mk-btn-primary);
   font-weight: 500;
 }
 

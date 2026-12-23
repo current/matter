@@ -81,7 +81,6 @@ import {
   makeSnapShotAccessibilityProcessPool,
 } from "./SnapShotAccessibilityProcess.ts";
 import * as MacPermissions from "../permissions/MacPermissions.ts";
-import { MAC_PERMISSION_SETTINGS_URLS } from "../permissions/MacPermission.ts";
 import { showWindowsCaptureOverlay } from "./WindowsCaptureFeedback.ts";
 
 import {
@@ -106,7 +105,6 @@ const FLASH_ANIMATION_DURATION_MS = 180;
 const FLASH_STATIC_DURATION_MS = 60;
 const FLASH_FRAME_INTERVAL_MS = 16;
 const FLASH_PEAK_OPACITY = 0.08;
-const MAC_SCREEN_CAPTURE_SETTINGS_URL = MAC_PERMISSION_SETTINGS_URLS["screen-recording"];
 const MAC_SCREEN_CAPTURE_PERMISSION_MESSAGE =
   "Allow Screen Recording in System Settings, then restart T3 Code.";
 const MAC_ACCESSIBILITY_PERMISSION_MESSAGE =
@@ -370,24 +368,15 @@ function snapShotAppName(
   return appName.replace(/\.exe$/i, "").trim() || appName;
 }
 
-async function requestMacScreenCapturePermission(): Promise<string | null> {
-  let status: ReturnType<typeof Electron.systemPreferences.getMediaAccessStatus>;
+/** Asking once puts the app in the Screen Recording list, switched off. */
+async function askForMacScreenCapture(): Promise<void> {
   try {
-    status = Electron.systemPreferences.getMediaAccessStatus("screen");
-    if (status === "granted") return null;
-    if (status === "not-determined") {
-      try {
-        await Electron.desktopCapturer.getSources({
-          types: ["screen"],
-          thumbnailSize: { width: 1, height: 1 },
-        });
-      } catch {}
-      status = Electron.systemPreferences.getMediaAccessStatus("screen");
-      if (status === "granted") return null;
-    }
+    if (Electron.systemPreferences.getMediaAccessStatus("screen") !== "not-determined") return;
+    await Electron.desktopCapturer.getSources({
+      types: ["screen"],
+      thumbnailSize: { width: 1, height: 1 },
+    });
   } catch {}
-  await Electron.shell.openExternal(MAC_SCREEN_CAPTURE_SETTINGS_URL).catch(() => undefined);
-  return MAC_SCREEN_CAPTURE_PERMISSION_MESSAGE;
 }
 
 function currentMacPermissions(): NonNullable<DesktopSnapShotState["macPermissions"]> {
@@ -420,21 +409,6 @@ function currentMacSnapShotPermissionMessage(includeAccessibility: boolean): str
     },
     includeAccessibility,
   );
-}
-
-async function requestMacSnapShotPermissions(
-  includeAccessibility: boolean,
-): Promise<string | null> {
-  const accessibilityGranted =
-    !includeAccessibility || Electron.systemPreferences.isTrustedAccessibilityClient(true);
-  const screenMessage = await requestMacScreenCapturePermission();
-  if (!accessibilityGranted && screenMessage) {
-    return MAC_BOTH_PERMISSIONS_MESSAGE;
-  }
-  if (!accessibilityGranted) {
-    return MAC_ACCESSIBILITY_PERMISSION_MESSAGE;
-  }
-  return screenMessage;
 }
 
 function snapShotImageSize(png: Buffer, fallback: Electron.Rectangle): Electron.Size {
@@ -1380,20 +1354,11 @@ export const make = Effect.gen(function* () {
   ) {
     if (environment.platform !== "darwin") return;
     const owner = Electron.BrowserWindow.getFocusedWindow();
-    yield* Effect.promise(() => requestMacSnapShotPermissions(includeAccessibility));
-    if (Electron.systemPreferences.getMediaAccessStatus("screen") !== "granted") {
-      yield* permissions.showHelper("screen-recording", owner);
-    } else if (
-      includeAccessibility &&
-      !Electron.systemPreferences.isTrustedAccessibilityClient(false)
-    ) {
-      yield* Effect.promise(() =>
-        Electron.shell
-          .openExternal(MAC_PERMISSION_SETTINGS_URLS.accessibility)
-          .catch(() => undefined),
-      );
-      yield* permissions.showHelper("accessibility", owner);
-    }
+    yield* Effect.promise(askForMacScreenCapture);
+    yield* permissions.guide(
+      includeAccessibility ? ["screen-recording", "accessibility"] : ["screen-recording"],
+      { owner },
+    );
   }, configurationMutex.withPermits(1));
 
   const setup = Effect.fn("desktop.snapShot.setup")(function* (action: DesktopSnapShotSetupAction) {
@@ -1484,19 +1449,10 @@ export const make = Effect.gen(function* () {
           reason: "unsupported-session",
         });
       const owner = Electron.BrowserWindow.getFocusedWindow();
-      if (action === "allow-accessibility") {
-        const granted = Electron.systemPreferences.isTrustedAccessibilityClient(true);
-        if (!granted && environment.isPackaged) {
-          yield* Effect.promise(() =>
-            Electron.shell
-              .openExternal(MAC_PERMISSION_SETTINGS_URLS.accessibility)
-              .catch(() => undefined),
-          );
-        }
-      } else yield* Effect.promise(requestMacScreenCapturePermission);
-      yield* permissions.showHelper(
-        action === "allow-accessibility" ? "accessibility" : "screen-recording",
-        owner,
+      if (action === "allow-screen-recording") yield* Effect.promise(askForMacScreenCapture);
+      yield* permissions.guide(
+        [action === "allow-accessibility" ? "accessibility" : "screen-recording"],
+        { owner },
       );
     } else if (action !== "retry-shortcut") {
       if (!hasGnomeSetup())

@@ -12,9 +12,11 @@ import {
   PickFolderOptionsSchema,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   REMOTE_CAPABLE_EDITOR_IDS,
-  SystemSettingsPaneSchema,
+  GuidePermissionsInputSchema,
+  SystemPermissionSchema,
   type DesktopEnvironmentBootstrap,
   type PickedThemeFile,
+  type SystemPermission,
 } from "@t3tools/contracts";
 import { PROJECT_FAVICON_EXTENSIONS } from "@t3tools/shared/projectFavicon";
 import { resolveEditorCommand } from "@t3tools/shared/editor";
@@ -556,22 +558,40 @@ export const writeClipboardPng = DesktopIpc.makeIpcMethod({
   }),
 });
 
+/** Full Disk Access also shows in whether Safari's data opens. */
+const systemPermissionCheck = Effect.map(
+  safariPermissionCheck,
+  (safari) => async (permission: SystemPermission) =>
+    permission === "full-disk-access" && (await safari()),
+);
+
 export const openSystemSettings = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL,
-  payload: SystemSettingsPaneSchema,
+  payload: SystemPermissionSchema,
   result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.openSystemSettings")(function* (pane) {
-    const shell = yield* ElectronShell.ElectronShell;
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    if (environment.platform !== "darwin") return false;
+  handler: Effect.fn("desktop.ipc.window.openSystemSettings")(function* (permission) {
+    const permissions = yield* MacPermissions.MacPermissions;
+    return yield* permissions.openSettings(permission, {
+      owner: Electron.BrowserWindow.getFocusedWindow(),
+      isGranted: yield* systemPermissionCheck,
+    });
+  }),
+});
+
+export const guidePermissions = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.GUIDE_PERMISSIONS_CHANNEL,
+  payload: GuidePermissionsInputSchema,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.window.guidePermissions")(function* ({ permissions, from }) {
+    const service = yield* MacPermissions.MacPermissions;
     const owner = Electron.BrowserWindow.getFocusedWindow();
-    const opened = yield* shell.openSystemSettings(pane);
-    if (opened && environment.isPackaged) {
-      const permissions = yield* MacPermissions.MacPermissions;
-      const isGranted = yield* safariPermissionCheck;
-      yield* permissions.showHelper(pane, owner, isGranted);
-    }
-    return opened;
+    const content = owner?.getContentBounds();
+    const zoom = owner?.webContents.getZoomFactor() ?? 1;
+    return yield* service.guide(permissions, {
+      owner,
+      from: from && content && { x: content.x + from.x * zoom, y: content.y + from.y * zoom },
+      isGranted: yield* systemPermissionCheck,
+    });
   }),
 });
 
@@ -757,13 +777,13 @@ export const pickThemeFiles = DesktopIpc.makeIpcMethod({
 
 export const checkSystemPermission = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.CHECK_SYSTEM_PERMISSION_CHANNEL,
-  payload: SystemSettingsPaneSchema,
+  payload: SystemPermissionSchema,
   result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.checkSystemPermission")(function* () {
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    if (environment.platform !== "darwin") return false;
-    const check = yield* safariPermissionCheck;
-    return yield* Effect.promise(check);
+  handler: Effect.fn("desktop.ipc.window.checkSystemPermission")(function* (permission) {
+    const permissions = yield* MacPermissions.MacPermissions;
+    if (yield* permissions.isGranted(permission)) return true;
+    const check = yield* systemPermissionCheck;
+    return yield* Effect.promise(() => check(permission));
   }),
 });
 

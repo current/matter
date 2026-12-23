@@ -58,9 +58,8 @@ export function PullRequestResolveThreadButton({
   return (
     <Button
       size="xs"
-      variant="ghost"
+      variant="outline"
       className="shrink-0"
-      data-matter-pr-push=""
       disabled={pending}
       onClick={() => void toggle()}
     >

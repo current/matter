@@ -19,6 +19,7 @@ import * as Network from "expo-network";
 import { AppState } from "react-native";
 
 import { authClientMetadata } from "../lib/authClientMetadata";
+import { hasCloudPublicConfig } from "../features/cloud/publicConfig";
 import * as Runtime from "../lib/runtime";
 import * as MobileStorage from "../persistence/mobile-storage";
 import { appAtomRegistry } from "../state/atom-registry";
@@ -83,7 +84,9 @@ const layerCapabilities = Layer.effectContext(
             return yield* new ConnectionBlockedError({
               reason: "authentication",
               ...translatableDetail(
-                msg`Sign in to ${{ product: "T3 Connect" }} to connect this environment.`,
+                hasCloudPublicConfig()
+                  ? msg`Sign in to ${{ product: "T3 Connect" }} to connect this environment.`
+                  : msg`This machine was added through ${{ product: "T3 Connect" }}, which this version doesn't include. Pair it again with a link.`,
               ),
             });
           }

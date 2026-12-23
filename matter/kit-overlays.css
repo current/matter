@@ -215,17 +215,6 @@ html[data-matter-native]:not(.dark) [data-theme-editor-panel]:not([data-slot]),
   border-top-width: 0;
 }
 
-/* The button beside the primary action (Cancel) is outlined in every footer, like the alert's;
-   a wizard's Back further left stays a ghost. */
-:is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"])
-  :is(
-    [data-slot="button"],
-    [data-slot="dialog-close"],
-    [data-slot="alert-dialog-close"]
-  ).border-transparent:has(+ button:last-child) {
-  border-color: var(--mk-field-line, var(--mk-pop-ring));
-}
-
 /* Wells drawn with the page background (code and JSON editors) would be pure black on the dark
    dialog surface; they take the kit's in-popup fill instead. */
 .dark

@@ -1246,7 +1246,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             }
           />
         ) : desktopServerExposureState ? (
-          gt`Only this machine can connect, plus your own devices when T3 Connect is on.`
+          hasCloudPublicConfig() ? (
+            gt`Only this machine can connect, plus your own devices when T3 Connect is on.`
+          ) : (
+            gt`Only this machine can connect.`
+          )
         ) : (
           gt`Loading…`
         )
@@ -1501,21 +1505,23 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
 
           {accessServerConfig && accessEnvironmentId ? (
             <SettingsSection id="artifact-domain" title={gt`Sharing & access`}>
-              <Link
-                to="/settings/labs"
-                hash="guest-links"
-                search={{ machine: accessEnvironmentId }}
-                data-settings-destination=""
-                className="flex min-h-14 items-center gap-2 rounded-t-2xl px-4 text-base hover:bg-foreground/4"
-              >
-                <span className="flex-1">
-                  <T>Guest links</T>
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  <T>Labs</T>
-                </span>
-                <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
-              </Link>
+              {hasCloudPublicConfig() ? (
+                <Link
+                  to="/settings/labs"
+                  hash="guest-links"
+                  search={{ machine: accessEnvironmentId }}
+                  data-settings-destination=""
+                  className="flex min-h-14 items-center gap-2 rounded-t-2xl px-4 text-base hover:bg-foreground/4"
+                >
+                  <span className="flex-1">
+                    <T>Guest links</T>
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    <T>Labs</T>
+                  </span>
+                  <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
+                </Link>
+              ) : null}
               <ArtifactDomainRow
                 key={JSON.stringify([
                   accessEnvironmentId,
@@ -1617,12 +1623,13 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 <AlertDialogDescription>
                   {pendingDesktopServerExposureMode === "network-accessible"
                     ? gt`Let your other devices connect to T3 Code over the network. Pair devices to give them access. T3 Code will restart.`
-                    : gt`Devices connected over your local network will disconnect. Existing tunnels, such as T3 Connect or Tailscale HTTPS, keep working. T3 Code will restart.`}
+                    : hasCloudPublicConfig()
+                      ? gt`Devices connected over your local network will disconnect. Existing tunnels, such as T3 Connect or Tailscale HTTPS, keep working. T3 Code will restart.`
+                      : gt`Devices connected over your local network will disconnect. Existing tunnels, such as Tailscale HTTPS, keep working. T3 Code will restart.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingDesktopServerExposure}
                   render={<Button variant="outline" disabled={isUpdatingDesktopServerExposure} />}
                 >
@@ -1689,7 +1696,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingWslBackend}
                   render={<Button variant="outline" disabled={isUpdatingWslBackend} />}
                 >
@@ -1778,7 +1784,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingTailscaleServe}
                   render={<Button variant="outline" disabled={isUpdatingTailscaleServe} />}
                 >
@@ -1862,7 +1867,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </DialogPanel>
               <DialogFooter>
                 <DialogClose
-                  data-mns-cancel=""
                   disabled={isUpdatingTailscaleServe}
                   render={<Button variant="outline" disabled={isUpdatingTailscaleServe} />}
                 >

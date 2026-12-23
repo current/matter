@@ -8,7 +8,7 @@ import { Dialog, DialogPopup, DialogTitle, DialogPanel, DialogHeader } from "../
 import type { BotCardViewProps } from "./botCardParts";
 
 const colors = [
-  "var(--info)",
+  "var(--matter-chart-1, var(--info))",
   "var(--success)",
   "var(--warning)",
   "var(--color-violet-500)",

@@ -6,7 +6,7 @@ There are two ways to use Matter on a phone. The web app works on any phone and 
 
 ## The web app
 
-1. On the machine that runs your agents, open **Settings → Machines → Sharing & access** and turn on **Matter Connect** or **Tailscale HTTPS**. **Network access** also works on the same Wi-Fi.
+1. On the machine that runs your agents, open **Settings → Machines → Sharing & access** and turn on **Tailscale HTTPS**. **Network access** also works on the same Wi-Fi.
 2. Under **Authorized clients**, click **Create link**.
 3. Scan the QR code with your phone, or open the link there.
 4. To get an icon on your Home Screen, use your browser's Add to Home Screen.
@@ -24,7 +24,7 @@ T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.yourname.matter \
 vp run ios:release --device
 ```
 
-Then open the app and scan a pairing code from **Settings → Machines → Sharing & access** on your Mac, or sign in to Matter Connect.
+Then open the app and scan a pairing code from **Settings → Machines → Sharing & access** on your Mac.
 
 ## Good to know
 

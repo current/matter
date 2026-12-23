@@ -1133,8 +1133,22 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
   pcm: Schema.Uint8Array,
 });
 
-export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
-export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
+/** A macOS privacy permission, named after its list in System Settings. */
+export const SystemPermissionSchema = Schema.Literals([
+  "accessibility",
+  "microphone",
+  "screen-recording",
+  "full-disk-access",
+  "input-monitoring",
+]);
+export type SystemPermission = typeof SystemPermissionSchema.Type;
+
+export const GuidePermissionsInputSchema = Schema.Struct({
+  permissions: Schema.Array(SystemPermissionSchema),
+  /** The click that asked, as `clientX`/`clientY`; the app's tile flies from it to the guide. */
+  from: Schema.optionalKey(Schema.Struct({ x: Schema.Finite, y: Schema.Finite })),
+});
+export type GuidePermissionsInput = typeof GuidePermissionsInputSchema.Type;
 
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
@@ -1261,8 +1275,14 @@ export interface DesktopBridge {
   writeClipboardPng: (png: Uint8Array) => Promise<void>;
   /** Consumes a native Ctrl+V in a WSL desktop window when Chromium supplied no paste data. */
   takeWslImagePaste?: () => Promise<Uint8Array | null>;
-  openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
-  checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
+  openSystemSettings: (permission: SystemPermission) => Promise<boolean>;
+  checkSystemPermission: (permission: SystemPermission) => Promise<boolean>;
+  /**
+   * Walks the user through the permissions still missing, with a guide beside System Settings.
+   * Resolves as the first shows, or to false when none is missing; read the outcome with
+   * `checkSystemPermission`. Absent from older desktop apps.
+   */
+  guidePermissions?: (input: GuidePermissionsInput) => Promise<boolean>;
   probeRemoteEditors: () => Promise<readonly EditorId[]>;
   /**
    * Pastes the clipboard in the focused page of the main window, or of the thread pop-out
@@ -1520,7 +1540,7 @@ export interface LocalApi {
   };
   shell: {
     openExternal: (url: string) => Promise<void>;
-    openSystemSettings: (pane: SystemSettingsPane) => Promise<void>;
+    openSystemSettings: (permission: SystemPermission) => Promise<void>;
   };
   contextMenu: {
     show: <T extends string>(

@@ -227,9 +227,7 @@ export function MatterNewBotModelField({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogClose
-                render={
-                  <Button type="button" variant="outline" size="sm-multiline" data-mns-cancel="" />
-                }
+                render={<Button type="button" variant="outline" size="sm-multiline" />}
               >
                 <T>Cancel</T>
               </AlertDialogClose>

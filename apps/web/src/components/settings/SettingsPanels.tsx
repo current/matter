@@ -163,6 +163,7 @@ import { PullRequestLinksOpenInAppSetting } from "./IntegrationsSettings";
 import { MatterWorktreeSpaceSetting } from "./MatterWorktreeSpaceSetting";
 import { StorageCleanupSections } from "./StorageSettings";
 import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
+import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
@@ -573,7 +574,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded
       ? [gt`Only when a thread needs you`]
       : []),
-    ...(isElectron && !settings.hostRequestNotificationsEnabled
+    ...(isElectron && hasCloudPublicConfig() && !settings.hostRequestNotificationsEnabled
       ? [gt`T3 Connect join requests`]
       : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
@@ -1090,7 +1091,7 @@ export function NotificationsSettingsPanel() {
             />
           }
         />
-        {isElectron ? (
+        {isElectron && hasCloudPublicConfig() ? (
           <SettingsRow
             {...setting("host-request-notifications")}
             description={
@@ -2753,9 +2754,9 @@ export function AboutSettingsPanel() {
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}
-            description={gt`See your agents, import projects, and set up your phone.`}
+            description={gt`Go through agents, projects, look and extras again.`}
             control={
-              // The agents hash opens setup itself, past the first-run sign-in step.
+              // The hash names the environment, so setup opens for this one.
               <Button
                 size="sm"
                 variant="outline"

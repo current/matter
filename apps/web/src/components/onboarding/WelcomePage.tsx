@@ -136,45 +136,20 @@ const SCAN_LIMIT_MESSAGE = msg(
   "Scan limit reached. Some projects or conversations may be missing.",
 );
 
-/**
- * First-run page for one computer: its agents, the projects found in agent history, and the
- * phone app. Every part is optional except one ready agent to start chatting.
- */
-export function WelcomePage({
+/** Finding, picking and importing projects, and leaving setup: shared with the first-run flow. */
+export function useWelcomeImport({
   environmentId,
-  onDone,
-  onCancel,
+  projectsOpen,
   reviewProjects = false,
-  setupInstanceId,
+  onDone,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
-  // Leaves without importing or finishing setup, such as back to Settings.
-  readonly onCancel?: (() => void) | undefined;
+  // Without the projects on screen, starting skips them and keeps saved picks.
+  readonly projectsOpen: boolean;
   readonly reviewProjects?: boolean;
-  // An agent to start setting up on arrival, such as from a chat banner's Set up button.
-  readonly setupInstanceId?: ProviderInstanceId | undefined;
+  readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
 }) {
-  const environments = useEnvironmentIdentities();
   const gt = useGT();
-  const label =
-    environments.find((environment) => environment.environmentId === environmentId)?.label ??
-    gt`this computer`;
-  const { readyCount } = useWelcomeAgents(environmentId);
-  const agentReady = readyCount > 0;
-  // Projects and the phone wait for an agent, unless Settings opened the page to import projects.
-  const projectsOpen = agentReady || reviewProjects;
-  // The phone and `t3` on PATH belong to the primary computer, so only it offers them.
-  const isPrimary = usePrimaryEnvironmentId() === environmentId;
-  // The same access Settings → Sharing & access checks.
-  const canReadRelay = useEnvironmentScope(environmentId, AuthRelayReadScope);
-  const canWriteRelay = useEnvironmentScope(environmentId, AuthRelayWriteScope);
-  const showPhone = welcomeOffersPhone({
-    isPrimary,
-    cloud: hasCloudPublicConfig(),
-    canShare: canReadRelay && canWriteRelay,
-    policy: useManagedPolicy(environmentId),
-  });
   const [storedSelection, storeSelection] = useLocalStorage(
     welcomeImportSelectionKey(environmentId),
     null,
@@ -302,10 +277,74 @@ export function WelcomePage({
     projectImport.setSelectedKeys(new Set(selected.map((candidate) => candidate.key)));
     void projectImport.runImport(selected);
   };
+  return {
+    scan: scans[0],
+    scanRequested,
+    requestScan: () => setScanRequested(true),
+    projectImport,
+    selected,
+    newCount,
+    isImporting,
+    isHeld: () => isImporting || holdPageRef.current,
+    start,
+    finish,
+  };
+}
+
+/**
+ * First-run page for one computer: its agents, the projects found in agent history, and the
+ * phone app. Every part is optional except one ready agent to start chatting.
+ */
+export function WelcomePage({
+  environmentId,
+  onDone,
+  onCancel,
+  reviewProjects = false,
+  setupInstanceId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
+  // Leaves without importing or finishing setup, such as back to Settings.
+  readonly onCancel?: (() => void) | undefined;
+  readonly reviewProjects?: boolean;
+  // An agent to start setting up on arrival, such as from a chat banner's Set up button.
+  readonly setupInstanceId?: ProviderInstanceId | undefined;
+}) {
+  const environments = useEnvironmentIdentities();
+  const gt = useGT();
+  const label =
+    environments.find((environment) => environment.environmentId === environmentId)?.label ??
+    gt`this computer`;
+  const { readyCount } = useWelcomeAgents(environmentId);
+  const agentReady = readyCount > 0;
+  // Projects and the phone wait for an agent, unless Settings opened the page to import projects.
+  const projectsOpen = agentReady || reviewProjects;
+  // The phone and `t3` on PATH belong to the primary computer, so only it offers them.
+  const isPrimary = usePrimaryEnvironmentId() === environmentId;
+  // The same access Settings → Sharing & access checks.
+  const canReadRelay = useEnvironmentScope(environmentId, AuthRelayReadScope);
+  const canWriteRelay = useEnvironmentScope(environmentId, AuthRelayWriteScope);
+  const showPhone = welcomeOffersPhone({
+    isPrimary,
+    cloud: hasCloudPublicConfig(),
+    canShare: canReadRelay && canWriteRelay,
+    policy: useManagedPolicy(environmentId),
+  });
+  const {
+    scan,
+    scanRequested,
+    requestScan,
+    projectImport,
+    selected,
+    newCount,
+    isImporting,
+    isHeld,
+    start,
+  } = useWelcomeImport({ environmentId, projectsOpen, reviewProjects, onDone });
   const cancelable = onCancel !== undefined;
   const cancel = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-    if (isImporting || holdPageRef.current) return;
+    if (isHeld()) return;
     onCancel?.();
   });
   // On window so popups and the sign-in terminal, which handle Escape on document, go first.
@@ -332,7 +371,7 @@ export function WelcomePage({
               label={label}
               isPrimary={isPrimary}
               setupInstanceId={setupInstanceId}
-              onImportSourceEnabled={() => scans[0]?.refresh()}
+              onImportSourceEnabled={() => scan?.refresh()}
             />
             <MatterT3ImportWelcome key={environmentId} environmentId={environmentId} />
             <MatterDelegationWelcome environmentId={environmentId} />
@@ -343,7 +382,7 @@ export function WelcomePage({
                 {scanRequested ? (
                   <ProjectsSection
                     environmentId={environmentId}
-                    scan={scans[0]}
+                    scan={scan}
                     projectImport={projectImport}
                     isImporting={isImporting}
                     initiallyReviewing={reviewProjects}
@@ -352,7 +391,7 @@ export function WelcomePage({
                   <FindProjectsSection
                     environmentId={environmentId}
                     disabled={isImporting}
-                    onFind={() => setScanRequested(true)}
+                    onFind={requestScan}
                   />
                 )}
               </div>
@@ -396,7 +435,7 @@ export function WelcomePage({
                 </Button>
               </div>
             </div>
-            <TelemetryNotice />
+            <TelemetryNotice className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70" />
           </div>
         </div>
       </div>
@@ -445,9 +484,9 @@ function WelcomeHeadline({
   );
 }
 
-function TelemetryNotice() {
+export function TelemetryNotice({ className }: { readonly className: string }) {
   return (
-    <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
+    <p className={className}>
       <T>
         Matter collects no usage data.{" "}
         <a
@@ -473,7 +512,10 @@ export function WelcomeSection({
   readonly children: ReactNode;
 }) {
   return (
-    <section className="grid gap-x-10 border-b border-border/60 py-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
+    <section
+      data-welcome-section=""
+      className="grid gap-x-10 border-b border-border/60 py-4 sm:grid-cols-[6rem_minmax(0,1fr)]"
+    >
       <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start">
         <h2 className="text-sm leading-10 text-muted-foreground">{title}</h2>
       </div>
@@ -548,12 +590,13 @@ const isImportSource = Schema.is(AgentSessionSource);
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 
 /** The headline, with Set up all, and the agents: one first-class agent open at a time. */
-function AgentsSection({
+export function AgentsSection({
   environmentId,
   label,
   isPrimary,
   setupInstanceId,
   onImportSourceEnabled,
+  renderHeadline,
 }: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
@@ -561,6 +604,8 @@ function AgentsSection({
   readonly setupInstanceId: ProviderInstanceId | undefined;
   // The project scan only reads agents that are on, so turning one on can find more history.
   readonly onImportSourceEnabled: () => void;
+  // Replaces the headline; it places the Set up all action itself.
+  readonly renderHeadline?: (action: ReactNode) => ReactNode;
 }) {
   const { serverConfig, checking, readyCount, firstClass, found, available } =
     useWelcomeAgents(environmentId);
@@ -769,27 +814,32 @@ function AgentsSection({
       : null,
   ].filter((note) => note !== null);
 
+  const setUpAll =
+    toSetUp.length > 1 ? (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={
+          !canSetUp || toSetUp.every((provider) => setup.queue.includes(provider.instanceId))
+        }
+        onClick={() => setup.start(toSetUp.map((provider) => provider.instanceId))}
+      >
+        <T>Set up all</T>
+      </Button>
+    ) : null;
+
   return (
     <>
-      <WelcomeHeadline
-        readyCount={readyCount}
-        label={isPrimary ? null : label}
-        action={
-          toSetUp.length > 1 ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={
-                !canSetUp || toSetUp.every((provider) => setup.queue.includes(provider.instanceId))
-              }
-              onClick={() => setup.start(toSetUp.map((provider) => provider.instanceId))}
-            >
-              <T>Set up all</T>
-            </Button>
-          ) : null
-        }
-      />
-      <div className="mt-10 border-t border-border/60">
+      {renderHeadline ? (
+        renderHeadline(setUpAll)
+      ) : (
+        <WelcomeHeadline
+          readyCount={readyCount}
+          label={isPrimary ? null : label}
+          action={setUpAll}
+        />
+      )}
+      <div className="mt-10 border-t border-border/60" data-welcome-agents="">
         <WelcomeSection title={gt`Agents`}>
           {firstClass.map((provider) => (
             <SetupAgentRow
@@ -852,7 +902,7 @@ function AgentsSection({
               <ChevronDownIcon className="ml-auto size-4 text-muted-foreground group-data-panel-open:rotate-180" />
             </CollapsibleTrigger>
             <CollapsiblePanel>
-              <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2" data-welcome-more-agents="">
                 {available.map((provider) => (
                   <AgentRow
                     key={provider.instanceId}
@@ -943,7 +993,7 @@ function AgentLogoStack({
 }
 
 /** Asks before reading agent history: one click finds projects and can also allow usage stats. */
-function FindProjectsSection({
+export function FindProjectsSection({
   environmentId,
   disabled,
   onFind,
@@ -957,7 +1007,7 @@ function FindProjectsSection({
     useImportSourcesLabel(environmentId);
   const { providers, serverConfig } = useWelcomeAgents(environmentId);
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
-  const [includeUsage, setIncludeUsage] = useState(true);
+  const [includeUsage, setIncludeUsage] = useState(false);
   const usageCheckboxId = `welcome-usage-access-${environmentId}`;
   const find = async () => {
     onFind();
@@ -984,7 +1034,10 @@ function FindProjectsSection({
   if (importSourceCount === 0) return null;
   return (
     <WelcomeSection title={gt`Projects`}>
-      <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 py-1">
+      <div
+        data-welcome-find=""
+        className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 py-1"
+      >
         <RowIcon>
           <FolderSearchIcon className="size-4" />
         </RowIcon>
@@ -994,8 +1047,7 @@ function FindProjectsSection({
           </span>
           <span className="block text-xs text-muted-foreground">
             <T>
-              T3 Code can read your <Var>{importSourcesLabel}</Var> session history to find the
-              folders you worked in, and their git remotes.
+              T3 Code reads your <Var>{importSourcesLabel}</Var> history to find them.
             </T>
           </span>
         </span>
@@ -1013,16 +1065,14 @@ function FindProjectsSection({
           />
         </RowIcon>
         <span className="text-muted-foreground">
-          <T>
-            Also show my usage stats from these agents, which can read their sign-in to check limits
-          </T>
+          <T>Also show my usage limits. T3 Code reads each agent's sign-in to check them.</T>
         </span>
       </label>
     </WelcomeSection>
   );
 }
 
-function ProjectsSection({
+export function ProjectsSection({
   environmentId,
   scan,
   projectImport,

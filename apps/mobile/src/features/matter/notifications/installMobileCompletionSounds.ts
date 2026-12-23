@@ -35,7 +35,7 @@ interface WatchedMobileEnvironment {
 
 /**
  * Watches live environment snapshots while the mobile app is in the foreground and plays
- * the configured Cymatics completion sounds (Arp for main agent tasks, Ding for subagent tasks).
+ * the chosen completion sounds, one for main agent tasks and one for subagent tasks.
  */
 export function installMobileCompletionSounds(): () => void {
   const watched = new Map<EnvironmentId, WatchedMobileEnvironment>();

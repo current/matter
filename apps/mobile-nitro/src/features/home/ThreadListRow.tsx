@@ -1,3 +1,4 @@
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
@@ -1498,7 +1499,7 @@ function ThreadListRowView(props: ThreadRowData) {
       snoozeEntries,
       canMoveUp: item.canMoveUp,
       canMoveDown: item.canMoveDown,
-      canShareWithGuest: canShareWithGuest(sharePermitted, config),
+      canShareWithGuest: canShareWithGuest(hasCloudPublicConfig && sharePermitted, config),
       canMoveWorkspace,
       canContinueElsewhere,
       canTurnIntoProject:

@@ -30,7 +30,3 @@ Anyone with the link can read the artifact and your later edits to it, as long a
 If you publish links to your own domain, a link made before an update may miss pictures or sound. Share the artifact again to refresh it.
 
 Revoking the link or moving the artifact to Trash ends access.
-
-## Share a whole thread
-
-To let someone watch or join a live thread in their browser, use a [guest link](./guest-links.md) instead.

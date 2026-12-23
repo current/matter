@@ -323,7 +323,7 @@ function DeviceHostEditorForm({
         ) : null}
       </DialogPanel>
       <DialogFooter>
-        <Button data-mns-cancel="" type="button" variant="ghost" disabled={busy} onClick={onClose}>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
           <T>Cancel</T>
         </Button>
         <Button

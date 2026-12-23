@@ -1,7 +1,7 @@
 /* Native Mac: page chrome and full-page empty states, scoped under html[data-matter-native].
 
    Page headers sit in the shell's 38pt top row, like a Mac window's toolbar, beside the chat
-   header's thread ribbon; their buttons are chips of the ribbon's shape in the kit's fill, and an inset page's actions end
+   header's thread ribbon; their buttons are chips of the ribbon's shape and fill, and an inset page's actions end
    in a toolbar separator before Close, as the ribbon does before the panel toggles. A page with
    nothing to show is a ContentUnavailableView: a large faint glyph, a title, one line of copy.
    The first-run hero keeps the draft hero's display type, so both read as one sentence. */
@@ -18,20 +18,6 @@ html[data-matter-native] :is([data-workspace-page-header], [data-matter-work-too
 }
 html[data-matter-native] [data-matter-work-toolbar] {
   --mla-chip-h: 28px;
-}
-/* In the top row a page header's chips take the thread ribbon's lighter fill (--mr-chip and
-   --mr-chip-hover in thread-ribbon.css), so both toolbars of the row read alike; its segmented
-   controls and a list toolbar keep the kit's fill, level with the page's other tracks and fields. */
-html[data-matter-native]
-  [data-workspace-page-header]
-  :is(
-    [data-slot="button"],
-    [data-slot="menu-trigger"],
-    [data-slot="tooltip-trigger"],
-    [data-slot="select-trigger"]
-  ) {
-  --mk-fill: color-mix(in srgb, var(--foreground) 3.5%, transparent);
-  --mk-fill-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 html[data-matter-native]
   :is([data-workspace-page-header], [data-matter-work-toolbar])

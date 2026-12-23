@@ -358,6 +358,18 @@ export const afterForwarding = <P, A, E, R, R2>(
     forwarded,
   );
 
+/** `declaration` behind one more check of the caller, made here even when the call goes to a linked environment. */
+export const checkedFirst = <P, A, E, R>(
+  check: RemoteCheck<P>,
+  declaration: Declaration<(params: P) => Effect.Effect<A, E, R>>,
+) => {
+  const remote = remoteCheckOf(declaration) as RemoteCheck<P> | undefined;
+  return declare(
+    (params: P) => check(params).pipe(Effect.andThen(checkedHandler(declaration)(params))),
+    remote && ((params: P) => check(params).pipe(Effect.andThen(remote(params)))),
+  );
+};
+
 const fullAccessRequired =
   "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.";
 const changesEnvironment = "change projects or environment settings";

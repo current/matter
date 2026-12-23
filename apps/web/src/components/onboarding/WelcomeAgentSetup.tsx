@@ -116,7 +116,7 @@ export function AgentRowLayout({
           </div>
         ) : null}
       </div>
-      <div className="shrink-0">{trailing}</div>
+      <div className="flex shrink-0 items-center">{trailing}</div>
     </div>
   );
 }

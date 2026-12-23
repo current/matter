@@ -147,10 +147,7 @@ function ReviewDefinition({ name, customInstructions, delegate, onApply }: Impor
         )}
       </DialogPanel>
       <DialogFooter>
-        <DialogClose
-          data-mns-cancel=""
-          render={<Button type="button" variant="outline" />}
-        >{gt`Cancel`}</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{gt`Cancel`}</DialogClose>
         <Button
           type="button"
           disabled={!draft}

@@ -23,6 +23,7 @@ import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
 import { Text, TextInput, View } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { copyText, openUrl } from "../../platform/native.ts";
 import {
@@ -108,7 +109,7 @@ export async function removeEnvironment(environmentId: EnvironmentId): Promise<b
   const name = presentation.entry.target.label;
   let removeIndex = 1;
   let choice: number;
-  if (hasRelayRoute(presentation.entry)) {
+  if (hasCloudPublicConfig && hasRelayRoute(presentation.entry)) {
     const registration = Discovery.relayEnvironmentRegistration(
       appAtomRegistry.get(relayEnvironmentDiscovery.stateValueAtom),
       environmentId,
@@ -479,7 +480,9 @@ export function ConnectionEnvironmentRow(props: {
           {relay ? (
             <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
               {m(
-                msg`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`,
+                hasCloudPublicConfig
+                  ? msg`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`
+                  : msg`Added through ${{ product: "T3 Connect" }}.`,
               )}
             </Text>
           ) : (

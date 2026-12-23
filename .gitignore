@@ -59,3 +59,6 @@ trajector-doctor-*/
 
 # matter-voice helper build output
 /matter/voice-native/build/
+
+# permission guide build output
+/matter/permission-guide/build/
