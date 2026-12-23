@@ -159,7 +159,37 @@ const visitor = {
   },
 };
 
-module.exports = function matterMobileRebrand() {
+// A server's error is worded for agents too, so it changes only where a person reads it: the plain
+// `error.message` these two functions hand to the app, as matter/rebrand.ts does on the web.
+const SHOWN_ERRORS = /\/errors\/translatable\.ts$/;
+const SHOWS_MESSAGE = new Set(["errorDisplayMessage", "thrownErrorMessage"]);
+const rewordShownErrors = (program, template) => {
+  const reword = template.expression("__matterMachineText(MESSAGE)");
+  program.traverse({
+    FunctionDeclaration(path) {
+      if (!SHOWS_MESSAGE.has(path.node.id?.name)) return;
+      path.traverse({
+        MemberExpression(member) {
+          const branch = member.parentPath;
+          if (!branch.isConditionalExpression() || member.key === "test") return;
+          if (!branch.parentPath.isReturnStatement() || member.node.property.name !== "message")
+            return;
+          member.replaceWith(reword({ MESSAGE: member.node }));
+          member.skip();
+        },
+      });
+    },
+  });
+  program.unshiftContainer(
+    "body",
+    template.statement(
+      'import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";',
+      { sourceType: "module" },
+    )(),
+  );
+};
+
+module.exports = function matterMobileRebrand({ template }) {
   // Tests assert upstream's English copy.
   if (process.env.VITEST) return { name: "matter-mobile-rebrand", visitor: {} };
 
@@ -169,6 +199,7 @@ module.exports = function matterMobileRebrand() {
       Program(program, state) {
         const filename = state.filename?.split("\\").join("/") ?? "";
         if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
+        if (SHOWN_ERRORS.test(filename)) rewordShownErrors(program, template);
         program.traverse(visitor, {
           keepArchive: REAL_ARCHIVE_SOURCE.test(filename),
           isScheduledTaskFile: SCHEDULED_TASK_FILE.test(filename),
