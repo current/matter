@@ -11,7 +11,6 @@ import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
@@ -21,6 +20,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import * as StateFile from "../matter/stateFile.ts";
 
 export const ADDONS_CONFIG_FILENAME = "mattr-addons.json";
 
@@ -39,7 +39,7 @@ const StoredAddonsFile = Schema.Struct({
 type StoredAddonsFile = typeof StoredAddonsFile.Type;
 
 const StoredAddonsJson = fromJsonStringPretty(StoredAddonsFile);
-const decodeStoredAddons = Schema.decodeUnknownEffect(StoredAddonsJson);
+const decodeStoredAddons = Schema.decodeUnknownSync(StoredAddonsFile);
 const encodeStoredAddons = Schema.encodeEffect(StoredAddonsJson);
 
 const EMPTY_FILE: StoredAddonsFile = { version: 1, addons: {} };
@@ -57,7 +57,7 @@ export interface AddonEnablementChange {
 }
 
 export class AddonConfigError extends Schema.TaggedError<AddonConfigError>()("AddonConfigError", {
-  reason: Schema.Literals(["unknown_addon", "secret_config_key", "write_failed"]),
+  reason: Schema.Literals(["unknown_addon", "secret_config_key", "read_failed", "write_failed"]),
   detail: Schema.optional(Schema.String),
 }) {}
 
@@ -94,9 +94,12 @@ const findSecretKey = (config: AddonConfig): string | null => {
 
 export const make = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
-  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const filePath = path.join(serverConfig.stateDir, ADDONS_CONFIG_FILENAME);
+  const stateFile = yield* StateFile.make({
+    filePath: path.join(serverConfig.stateDir, ADDONS_CONFIG_FILENAME),
+    empty: EMPTY_FILE,
+    decode: decodeStoredAddons,
+  });
   const manifests = MATTER_ADDON_MANIFESTS;
 
   const writeLock = yield* Semaphore.make(1);
@@ -107,18 +110,15 @@ export const make = Effect.gen(function* () {
 
   // The file is read once; cache hits are untraced so pollers checking enablement add no spans.
   const readFile = Effect.fn("AddonConfigService.load")(function* () {
-    const raw = yield* fileSystem.readFileString(filePath).pipe(Effect.orElseSucceed(() => null));
-    const decoded =
-      raw === null
-        ? EMPTY_FILE
-        : yield* decodeStoredAddons(raw).pipe(
-            Effect.tapError((error) =>
-              Effect.logWarning("mattr-addons.json is unreadable; using defaults.", error),
-            ),
-            Effect.orElseSucceed(() => EMPTY_FILE),
-          );
-    yield* Ref.set(cache, decoded);
-    return decoded;
+    const decoded = yield* stateFile.read.pipe(
+      Effect.mapError(
+        (error) => new AddonConfigError({ reason: "read_failed", detail: error.message }),
+      ),
+    );
+    // A save that landed during this read is newer than what it read.
+    return yield* Ref.updateAndGet(cache, (cached) => cached ?? decoded).pipe(
+      Effect.map((cached) => cached ?? decoded),
+    );
   });
   const load = () =>
     Ref.get(cache).pipe(
@@ -134,17 +134,13 @@ export const make = Effect.gen(function* () {
         (error) => new AddonConfigError({ reason: "write_failed", detail: String(error) }),
       ),
     );
-    yield* fileSystem
-      .makeDirectory(serverConfig.stateDir, { recursive: true })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    yield* fileSystem
-      .writeFileString(filePath, `${encoded}\n`, { mode: 0o600 })
+    yield* stateFile
+      .write(`${encoded}\n`)
       .pipe(
         Effect.mapError(
           (error) => new AddonConfigError({ reason: "write_failed", detail: error.message }),
         ),
       );
-    yield* fileSystem.chmod(filePath, 0o600).pipe(Effect.orElseSucceed(() => undefined));
     yield* Ref.set(cache, next);
   });
 
@@ -171,7 +167,9 @@ export const make = Effect.gen(function* () {
   });
 
   const listEnablement = Effect.gen(function* () {
-    const file = yield* load();
+    const file = yield* load().pipe(
+      Effect.catch((error) => Effect.logWarning(error.detail).pipe(Effect.as(EMPTY_FILE))),
+    );
     return manifests.map((manifest) => toEnablement(manifest, file.addons[manifest.id]));
   });
 

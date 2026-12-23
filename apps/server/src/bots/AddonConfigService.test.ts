@@ -77,6 +77,60 @@ describe("AddonConfigService", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("never saves over add-ons it could not read", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const file = yield* configFilePath;
+      const asides = fileSystem
+        .readDirectory(path.dirname(file))
+        .pipe(Effect.map((names) => names.filter((name) => name.includes(".corrupt-"))));
+      yield* fileSystem.makeDirectory(path.dirname(file), { recursive: true });
+
+      // Damaged: moved aside on the next save, with its contents and owner-only.
+      yield* fileSystem.writeFileString(file, '{"version":1,"addons":{"grok-bot"', { mode: 0o644 });
+      yield* (yield* restarted).setEnabled({ id: "grok-bot", enabled: true });
+      const [aside] = yield* asides;
+      const asidePath = path.join(path.dirname(file), aside!);
+      assert.strictEqual(
+        yield* fileSystem.readFileString(asidePath),
+        '{"version":1,"addons":{"grok-bot"',
+      );
+      for (const saved of [asidePath, file])
+        assert.strictEqual((yield* fileSystem.stat(saved)).mode & 0o777, 0o600);
+      assert.isTrue(yield* (yield* restarted).isEnabled("grok-bot"));
+
+      // Saved by a newer Matter, as after a downgrade: left exactly as it is.
+      const newer = '{"version":2,"addons":[{"id":"grok-bot","on":true}]}';
+      yield* fileSystem.writeFileString(file, newer);
+      const downgraded = yield* restarted;
+      assert.isFalse(yield* downgraded.isEnabled("grok-bot"));
+      const refused = yield* downgraded
+        .setEnabled({ id: "grok-bot", enabled: false })
+        .pipe(Effect.flip);
+      assert.include(refused.detail, "newer version of Matter");
+      assert.strictEqual(yield* fileSystem.readFileString(file), newer);
+      assert.lengthOf(yield* asides, 1);
+
+      // Unreadable for now (a directory stands in for a disk error): the save fails, and the
+      // service reads the file again once it can.
+      yield* fileSystem.remove(file);
+      yield* fileSystem.makeDirectory(file);
+      const blocked = yield* restarted;
+      const failed = yield* blocked
+        .setEnabled({ id: "grok-bot", enabled: false })
+        .pipe(Effect.flip);
+      assert.strictEqual(failed.reason, "read_failed");
+      yield* fileSystem.remove(file, { recursive: true });
+      yield* fileSystem.writeFileString(
+        file,
+        '{"version":1,"addons":{"claude-cloud":{"enabled":true}}}',
+      );
+      yield* blocked.setEnabled({ id: "grok-bot", enabled: true });
+      assert.isTrue(yield* (yield* restarted).isEnabled("claude-cloud"));
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("never lets a migration override the user's own choice", () =>
     Effect.gen(function* () {
       const service = yield* AddonConfigService.AddonConfigService;
