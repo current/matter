@@ -14,14 +14,12 @@ import {
   hasDesktopNotifications,
   hasNotificationSound,
   playNotificationSound,
-  setNotificationBadge,
 } from "../../../../threadNotifications";
 import { toastManager } from "../../../ui/toast";
 import { useMatterBotHostIds, type NativeCrewBot } from "../matterBotHosts";
 import { botNotifyLevel, type BotInboxItem, useBotInbox } from "./botInbox";
 import { retainBotInbox } from "./botInboxStore";
 import { botInboxChatLink, botInboxItemTitle } from "./botInboxMeta";
-import { matterBotBadgeBase, setMatterBotBadge } from "./matterBotBadge";
 import { isMatterBotQuickChatOpen, useMatterBotQuickChatKey } from "./matterBotQuickChatStore";
 
 const QuickChat = onDemand(() =>
@@ -94,26 +92,6 @@ function BotNotifier() {
       item.snoozedUntil === null &&
       botNotifyLevel(inbox.hosts, item.environmentId, item.botId) !== "off",
   );
-  const badge = new Set(awake.map((item) => `${item.environmentId}\u0000${item.botId}`)).size;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the dock badge lives in the desktop shell
-  useEffect(() => {
-    if (setMatterBotBadge(badge)) setNotificationBadge(matterBotBadgeBase());
-  }, [badge]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bots' badge shows only while the window is in the background
-  useEffect(() => {
-    const apply = () => setNotificationBadge(matterBotBadgeBase());
-    // Desktop notification modes clear the badge on focus already (ThreadNotificationCoordinator).
-    const clear = () => {
-      if (!hasDesktopNotifications(getClientSettings().notificationMode)) apply();
-    };
-    window.addEventListener("blur", apply);
-    window.addEventListener("focus", clear);
-    return () => {
-      window.removeEventListener("blur", apply);
-      window.removeEventListener("focus", clear);
-    };
-  }, []);
 
   const present = (input: {
     readonly key: string;
@@ -188,7 +166,7 @@ function BotNotifier() {
       notification.close();
       shown.current.delete(key);
     }
-    const onInbox = router.state.location.pathname === "/bots/inbox";
+    const onInbox = router.state.location.pathname === "/needs-you";
     const fresh = (item: BotInboxItem) =>
       item.kind === "card" || item.kind === "signin"
         ? primed.current.has(item.environmentId)
@@ -205,7 +183,7 @@ function BotNotifier() {
         onIsland: item.kind === "approval" || item.kind === "question",
         title: gt`${{ name: item.bot.name }} needs you`,
         body: botInboxItemTitle(item, gt),
-        open: () => void router.navigate({ to: "/bots/inbox", search: { item: item.id } }),
+        open: () => void router.navigate({ to: "/needs-you", search: { item: item.id } }),
       });
     }
     for (const [environmentId, host] of inbox.hosts) {

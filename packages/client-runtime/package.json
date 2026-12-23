@@ -177,6 +177,10 @@
       "types": "./src/matter/decisionInbox.ts",
       "default": "./src/matter/decisionInbox.ts"
     },
+    "./matter/needs-you": {
+      "types": "./src/matter/needsYou.ts",
+      "default": "./src/matter/needsYou.ts"
+    },
     "./matter/timeline-feed": {
       "types": "./src/matter/timelineFeed.ts",
       "default": "./src/matter/timelineFeed.ts"

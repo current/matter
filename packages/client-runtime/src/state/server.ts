@@ -1418,6 +1418,39 @@ export function createServerEnvironmentAtoms<R, E>(
       sources.map(({ environmentId, atom }) => ({ environmentId, result: get(atom) })),
     ).pipe(Atom.withLabel(`environment-data:server:workflows:live-across:${environmentIdsKey}`));
   });
+  // The runs are read only while the counts say one waits on a person, or can't be had.
+  const workflowsCountsLive = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:server:workflows:counts-live",
+    tag: WS_METHODS.workflowsCounts,
+  });
+  const workflowsWaitingAcross = Atom.family((environmentIdsKey: string) => {
+    const sources = (JSON.parse(environmentIdsKey) as EnvironmentId[]).map((environmentId) => ({
+      environmentId,
+      counts: workflowsCountsLive({ environmentId, input: {} }),
+      runs: workflowsLive({ environmentId, input: {} }),
+    }));
+    return Atom.make((get) =>
+      sources.map(({ environmentId, counts, runs }) => {
+        const counted = get(counts);
+        if (AsyncResult.isInitial(counted)) {
+          return { environmentId, status: "loading" as const, snapshot: null };
+        }
+        if (AsyncResult.isSuccess(counted) && counted.value.needsYou === 0) {
+          return { environmentId, status: "ready" as const, snapshot: null };
+        }
+        const listed = get(runs);
+        return {
+          environmentId,
+          status: AsyncResult.isFailure(listed)
+            ? ("error" as const)
+            : AsyncResult.isInitial(listed)
+              ? ("loading" as const)
+              : ("ready" as const),
+          snapshot: Option.getOrNull(AsyncResult.value(listed)),
+        };
+      }),
+    ).pipe(Atom.withLabel(`environment-data:server:workflows:waiting-across:${environmentIdsKey}`));
+  });
   // One change of a run or file at a time per target, so a double click does not act twice.
   const workflowRunConcurrency = {
     mode: "singleFlight" as const,
@@ -1706,6 +1739,7 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     workflowsLive,
     workflowsLiveAcross,
+    workflowsWaitingAcross,
     workflowRun: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:workflows:run",
       tag: WS_METHODS.workflowsGet,

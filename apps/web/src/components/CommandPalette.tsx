@@ -1,4 +1,4 @@
-import { useDecisionInboxEnabled } from "./decisions/decisionHosts";
+import { useNeedsYouCount } from "./needsYou/needsYouStore";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -88,7 +88,7 @@ import {
   MonitorUpIcon,
   PinIcon,
   PinOffIcon,
-  ListChecksIcon,
+  InboxIcon,
   PlugIcon,
   RadioIcon,
   SquarePenIcon,
@@ -458,7 +458,7 @@ function OpenCommandPaletteDialog(props: {
   const router = useRouter();
   const navigate = useNavigate();
   const matterDesignEnabled = useMatterDesignEnabled();
-  const inboxEnabled = useDecisionInboxEnabled();
+  const needsYouCount = useNeedsYouCount();
   const matterBotItems = useMatterBotsPaletteItems();
   const designCompare = useDesignCompareStore((state) => state.candidate);
   const canvasHandoffItem = useCanvasHandoffPaletteItem();
@@ -2166,24 +2166,25 @@ function OpenCommandPaletteDialog(props: {
   });
 
   actionItems.push(matterAttentionPaletteItem());
-  if (inboxEnabled)
-    actionItems.push({
-      kind: "action",
-      value: "action:decision-inbox",
-      title: gt`Decision inbox`,
-      searchTerms: ["needs you", "decisions", "waiting"],
-      icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/needs-you" });
-      },
-    });
+  actionItems.push({
+    kind: "action",
+    value: "action:needs-you",
+    title: gt`Needs you`,
+    description:
+      needsYouCount > 0 ? gt`${{ count: needsYouCount }} waiting` : gt`Nothing needs you`,
+    searchTerms: ["inbox", "decisions", "waiting", "approvals", "questions", "bots", "workflows"],
+    icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/needs-you" });
+    },
+  });
 
   actionItems.push({
     kind: "action",
     value: "action:tasks",
     searchTerms: ["tasks", "todo", "to do", "kanban", "board", "checklist"],
     title: gt`Open tasks`,
-    icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
+    icon: <InboxIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/tasks" });
     },

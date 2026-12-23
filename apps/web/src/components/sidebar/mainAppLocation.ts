@@ -7,9 +7,7 @@ import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRo
 
 function isCrewPage(pathname: string) {
   return (
-    pathname.startsWith("/bots/matter/") ||
-    pathname === "/bots/inbox" ||
-    /^\/(bots|cloud|aside)\/?$/.test(pathname)
+    pathname.startsWith("/bots/matter/") || /^\/(bots|cloud|aside|needs-you)\/?$/.test(pathname)
   );
 }
 
@@ -21,7 +19,6 @@ export function isAppModalPage(pathname: string) {
     pathname === "/usage" ||
     pathname === "/usage/" ||
     pathname === "/tasks" ||
-    pathname === "/needs-you" ||
     isCrewPage(pathname) ||
     isMatterDesignPage(pathname)
   );

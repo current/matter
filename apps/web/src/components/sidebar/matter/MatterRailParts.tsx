@@ -31,6 +31,7 @@ import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/e
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
 import { type NativeCrewBot, useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useBotInbox } from "../../bots/matter/inbox/botInbox";
+import { useNeedsYouCount } from "../../needsYou/needsYouStore";
 import { useBotPins } from "../../bots/matter/useBotPins";
 import { preloadMatterNewBot } from "../../bots/matter/matterNewBotStore";
 import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
@@ -47,13 +48,7 @@ import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
 import { crewRows, hostDotTone, shortHostLabel } from "./matterBots.logic";
-import {
-  CrewBotRow,
-  CrewInboxRow,
-  crewSpansComputers,
-  useBotDigests,
-  type CrewRow,
-} from "./MatterCrewBots";
+import { CrewBotRow, crewSpansComputers, useBotDigests, type CrewRow } from "./MatterCrewBots";
 import { MatterCrewArchivedRooms, MatterCrewRooms, MatterCrewRoomsMenu } from "./MatterCrewRooms";
 import {
   attachSidebarRowMotion,
@@ -293,8 +288,7 @@ export function useCrewBots() {
     loaded: state.loaded,
     native,
     setPinned,
-    inboxCount: inbox.count,
-    inboxKinds: inbox.kinds,
+    inbox,
   };
 }
 
@@ -309,6 +303,7 @@ function CrewHeaderMenus({
   cloud: boolean;
 }) {
   const gt = useGT();
+  const needsCount = useNeedsYouCount();
   const navigate = useNavigate();
   const { roomHosts, openNewBot } = crew.native;
   const roomHost = roomHosts.find((host) => host.writable && host.bots.length >= 2);
@@ -358,13 +353,11 @@ function CrewHeaderMenus({
               <>
                 <MatterMenuItem
                   icon={<InboxIcon aria-hidden />}
-                  label={gt`Bot inbox`}
+                  label={gt`Needs you`}
                   hint={
-                    crew.inboxCount > 0 ? (
-                      <span className="mk-menu-hint">{crew.inboxCount}</span>
-                    ) : undefined
+                    needsCount > 0 ? <span className="mk-menu-hint">{needsCount}</span> : undefined
                   }
-                  onClick={() => void navigate({ to: "/bots/inbox" })}
+                  onClick={() => void navigate({ to: "/needs-you" })}
                 />
                 <div className="mk-menu-sep" />
                 <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
@@ -413,16 +406,11 @@ function MatterCrewList({
 }) {
   const gt = useGT();
   const digestOf = useBotDigests();
-  const inboxPresence = useMatterPresence(
-    crew.inboxCount > 0 ? [{ count: crew.inboxCount, kinds: crew.inboxKinds }] : [],
-    () => "inbox",
-  );
   const listedPresence = useMatterPresence(listed, (row) => row.key);
   const morePresence = useMatterPresence(rest.length > 0 ? [rest.length] : [], () => "more");
   const restPresence = useMatterPresence(showAll ? rest : [], (row) => row.key);
   const showRooms = !needsOnly && bots;
   if (
-    inboxPresence.entries.length === 0 &&
     listedPresence.entries.length === 0 &&
     morePresence.entries.length === 0 &&
     restPresence.entries.length === 0 &&
@@ -432,17 +420,6 @@ function MatterCrewList({
   }
   return (
     <ul id={id}>
-      {inboxPresence.entries.map((entry) => (
-        <CrewInboxRow
-          key={entry.key}
-          count={entry.item.count}
-          kinds={entry.item.kinds}
-          presence={entry.phase}
-          onPresenceEnd={(phase) =>
-            phase === "exit" ? inboxPresence.exited(entry.key) : inboxPresence.entered(entry.key)
-          }
-        />
-      ))}
       {listedPresence.entries.map((entry) => (
         <CrewBotRow
           key={entry.key}
@@ -608,7 +585,7 @@ function CrewSectionPresence({
   );
 }
 
-/** Crew: the Bots section (the inbox, bots, rooms). Absent while no such add-on is on. */
+/** Crew: the Bots section (bots, rooms). Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
   needsOnly,
@@ -634,10 +611,10 @@ export function MatterCrew({
   const listed = visible.filter(kept);
   const rest = visible.filter((row, index) => !kept(row, index));
   const multiHost = crewSpansComputers(visible);
-  const waiting = crew.inboxCount > 0 || visible.some((row) => row.needsYou);
+  const waiting = visible.some((row) => row.needsYou);
   const needDotPresence = useMatterPresence(!open && waiting ? ["need"] : [], (key) => key);
   const ready = crew.loaded || visible.length > 0;
-  const hasListRows = crew.inboxCount > 0 || visible.length > 0 || (!needsOnly && bots);
+  const hasListRows = visible.length > 0 || (!needsOnly && bots);
   const [fold, setFold] = useState<{
     readonly open: boolean;
     readonly needsOnly: boolean;

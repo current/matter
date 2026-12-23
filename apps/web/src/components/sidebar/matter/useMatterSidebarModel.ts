@@ -21,6 +21,7 @@ import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
   matterBotMainThreadId,
+  type EnvironmentId,
   type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
   type ThreadId,
@@ -123,12 +124,21 @@ export interface MatterSidebarModel {
   readonly actions: MatterSidebarActions;
 }
 
+const NO_EXCLUDED: ReadonlyArray<EnvironmentId> = [];
+
 /** Everything the custom sidebars read, derived from the same stores upstream's sidebar uses. */
-export function useMatterSidebarModel(): MatterSidebarModel {
+export function useMatterSidebarModel({
+  everyComputer = false,
+}: {
+  /** Reads past the sidebar's environment filter. */
+  readonly everyComputer?: boolean;
+} = {}): MatterSidebarModel {
   const gt = useGT();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const excludedIds = useUiStateStore((state) => state.sidebarExcludedEnvironmentIds);
+  const excludedIds = useUiStateStore((state) =>
+    everyComputer ? NO_EXCLUDED : state.sidebarExcludedEnvironmentIds,
+  );
   const excludedEnvironmentIds = new Set(excludedIds);
   const quietThreads = useQuietThreadShells();
   const allLaunches = useMatterLaunchingThreads();
@@ -169,7 +179,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const routeTarget = useShownThreadRouteTarget().shownTarget;
   // Crew's own pages select their Crew row, not the thread they opened over.
   const crewPage = useLocation({
-    select: ({ pathname }) => /^\/(bots|cloud|aside)\/?$|^\/bots\/inbox$/.test(pathname),
+    select: ({ pathname }) => /^\/(bots|cloud|aside|needs-you)\/?$/.test(pathname),
   });
   // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
   const botPage = useMatch({

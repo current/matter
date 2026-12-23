@@ -75,7 +75,12 @@ export function DecisionPlanActions({
   };
   return feedback === null ? (
     <>
-      <Button size="sm" disabled={sending} onClick={() => void send()}>{gt`Approve plan`}</Button>
+      <Button
+        size="sm"
+        disabled={sending}
+        data-mbi-primary=""
+        onClick={() => void send()}
+      >{gt`Approve plan`}</Button>
       <Button
         variant="outline"
         size="sm"
