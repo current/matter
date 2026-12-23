@@ -50,7 +50,7 @@ export interface IslandSettings {
 }
 
 export const DEFAULT_ISLAND_SETTINGS: IslandSettings = {
-  enabled: true,
+  enabled: false,
   shortcut: "control",
   showNotifications: true,
   voiceOverlay: "orb",

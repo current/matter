@@ -243,6 +243,8 @@ export async function restoreBotBackup({
   const replyMode = validated.version === 2 ? validated.profile.replyMode : undefined;
   const dailyCheckIns = validated.version === 2 ? validated.profile.dailyCheckIns : undefined;
   check(isSelection(selection) && (!projectRequired || !!projectId));
+  const scheduleProject = projectId ?? scratchId;
+  check(!routines.length || !saveRoutine || !!scheduleProject);
   const input = {
     name: name.trim(),
     handle,
@@ -390,7 +392,6 @@ export async function restoreBotBackup({
     check(isScratchpadList(savedScratchpad) && sameScratchpadSet(scratchpad, savedScratchpad));
   }
 
-  const scheduleProject = projectId ?? scratchId;
   if (routines.length && saveRoutine && scheduleProject) {
     await verifyTarget();
     for (const [index, routine] of routines.entries()) {

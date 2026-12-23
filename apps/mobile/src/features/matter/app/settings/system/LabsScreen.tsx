@@ -9,7 +9,7 @@ import { useEnvironments } from "../../../../../state/environments";
 import { serverEnvironment } from "../../../../../state/server";
 import { useEnvironmentsWithScope } from "../../../../../state/session";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
-import { MEmptyState } from "../../ui/MEmptyState";
+import { LabsNavigationSection } from "../../navigation/NavigationSettingSection";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MCheckRow } from "../kit/MSettingsRows";
@@ -44,24 +44,17 @@ function useSupportingMachines(capability: MachineBetaCapability) {
   );
 }
 
-/** Betas each machine turns on for itself, so every connected machine that offers one has its own control. */
+/**
+ * This device's unfinished navigation styles, then the betas each machine turns on for itself, so
+ * every connected machine that offers one has its own control.
+ */
 export function LabsScreen() {
   const gt = useGT();
   const fastCheckout = useSupportingMachines("fastWorktreeCheckout");
   const feedback = useSupportingMachines("agentFeedback");
-  if (fastCheckout.length + feedback.length === 0) {
-    return (
-      <MGroupedScreen>
-        <MEmptyState
-          symbol="flask"
-          title={gt`No Betas`}
-          description={gt`Connect a machine that offers beta features to try them here.`}
-        />
-      </MGroupedScreen>
-    );
-  }
   return (
     <MGroupedScreen>
+      <LabsNavigationSection />
       <MachineBetaSection
         title={gt`Fast Worktree Checkout`}
         machines={fastCheckout}

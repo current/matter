@@ -407,6 +407,7 @@ struct MatterUsageWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "MatterUsage", provider: SnapshotProvider()) { entry in
       UsageWidgetView(entry: entry)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .containerBackground(for: .widget) { Color(uiColor: .systemBackground) }
         .widgetURL(entry.snapshot.usage.url.flatMap(URL.init(string:)))
     }
@@ -454,6 +455,8 @@ struct UsageWidgetView: View {
               Spacer(minLength: 2)
               Text(verbatim: "\(Int(account.left.rounded()))%")
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(account.left <= 25 ? UsageTone.color(account.left) : .primary)
             }
             .font(.caption.weight(.semibold))
@@ -491,6 +494,8 @@ struct UsageWidgetView: View {
             UsageBar(left: account.left)
             Text(verbatim: "\(Int(account.left.rounded()))%")
               .monospacedDigit()
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
               .foregroundStyle(account.left <= 25 ? UsageTone.color(account.left) : .primary)
               .frame(width: 36, alignment: .trailing)
             Text(Clock.reset(account.resetsAt, from: entry.date))

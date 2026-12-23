@@ -53,16 +53,6 @@ export function decodeVoiceTranscriptMessage(value: unknown): VoiceTranscriptMes
   };
 }
 
-/** The saved file's text, or an empty store when it is missing or unreadable. */
-export function parseVoiceTranscriptFile(text: string | null): VoiceTranscriptFile {
-  if (text === null) return EMPTY_VOICE_TRANSCRIPTS;
-  try {
-    return decodeVoiceTranscriptFile(JSON.parse(text));
-  } catch {
-    return EMPTY_VOICE_TRANSCRIPTS;
-  }
-}
-
 export const encodeVoiceTranscriptFile = (file: VoiceTranscriptFile) => JSON.stringify(file);
 
 export function decodeVoiceTranscriptFile(raw: unknown): VoiceTranscriptFile {

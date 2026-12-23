@@ -59,6 +59,7 @@ function entry(id: string, displayName: string, enabled = true): ProviderInstanc
     driverKind: ProviderDriverKind.make("claudeAgent"),
     displayName,
     enabled,
+    snapshot: { instanceId: ProviderInstanceId.make(id), auth: { status: "authenticated" } },
   } as ProviderInstanceEntry;
 }
 
@@ -162,10 +163,10 @@ describe("MatterDelegationSettings", () => {
     await expect.element(page.getByRole("checkbox", { name: /Claude pro/ })).not.toBeChecked();
   });
 
-  it("runs without a per-account limit by default and can set one", async () => {
+  it("runs three at once per account by default and can change it", async () => {
     await using _screen = await setup();
     const cap = page.getByRole("combobox", { name: "Subagents per account" });
-    await expect.element(cap).toHaveTextContent("No limit");
+    await expect.element(cap).toHaveTextContent("3");
     await userEvent.click(cap);
     await userEvent.click(page.getByRole("option", { name: "4" }));
     expect(state.updateSettings).toHaveBeenCalledWith({ mattrDelegationMaxPerAccount: 4 });
@@ -174,6 +175,6 @@ describe("MatterDelegationSettings", () => {
     await userEvent.click(
       page.getByRole("button", { name: "Reset subagents per account to default" }),
     );
-    expect(state.updateSettings).toHaveBeenLastCalledWith({ mattrDelegationMaxPerAccount: 0 });
+    expect(state.updateSettings).toHaveBeenLastCalledWith({ mattrDelegationMaxPerAccount: 3 });
   });
 });

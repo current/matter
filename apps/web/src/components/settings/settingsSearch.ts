@@ -1,4 +1,4 @@
-import { HOSTED_APP_CHANNEL } from "~/branding";
+import { APP_STAGE_LABEL, HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
@@ -68,6 +68,8 @@ export interface SettingsSearchItem {
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly releaseChannelOnly?: boolean;
+  /** Nightly and development builds of the desktop app. */
+  readonly liveUiOnly?: boolean;
   readonly secretProvidersOnly?: boolean;
   /** Shown when Tools is available on a connected environment. */
   readonly mcpGatewayOnly?: boolean;
@@ -394,6 +396,15 @@ const SETTINGS_SEARCH_ITEMS = [
     environmentOnly: true,
   },
   {
+    id: "matter-decision-inbox-prose",
+    targetId: "matter-decision-inbox",
+    title: msg("Find questions in completed replies"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("decision inbox prose extraction needs you questions completed replies")],
+    environmentOnly: true,
+  },
+  {
     id: "matter-multi-provider-delegation",
     title: msg("Multi-provider delegation"),
     to: "/settings/threads",
@@ -421,15 +432,73 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "matter-island-enabled",
+    title: msg("Notch island"),
+    to: "/settings/notifications",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("matter island notch floating pill enable disable")],
+  },
+  {
+    id: "matter-island-shortcut",
+    targetId: "matter-island",
+    title: msg("Global shortcut"),
+    to: "/settings/notifications",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("matter island global shortcut control option command shift space notch")],
+  },
+  {
+    id: "matter-island-notifications",
+    targetId: "matter-island",
+    title: msg("Agent status at the notch"),
+    to: "/settings/notifications",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("agent status at the notch matter island peek working notifications")],
+  },
+  {
+    id: "matter-island-voice-visual",
+    targetId: "matter-island",
+    title: msg("Voice visual"),
+    to: "/settings/notifications",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("matter island voice visual wave notch dictation")],
+  },
+  {
     id: "matter-addons",
     targetId: "addons",
     title: msg("Add-ons"),
     to: "/settings/addons",
     searchTerms: [
       msg(
-        "add-ons addons integrations optional features enable disable grok bot voice assistant bots",
+        "add-ons addons integrations optional features enable disable grok bot voice assistant bots gmail email calendar",
       ),
     ],
+  },
+  {
+    id: "matter-artifact-custom-domain",
+    title: msg("Artifact custom domain"),
+    to: "/settings/access",
+    environmentOnly: true,
+    searchTerms: [msg("share domain custom url reverse proxy cloudflare tunnel artifacts slug")],
+  },
+  {
+    id: "matter-global-voice-shortcut",
+    title: msg("Global shortcut"),
+    to: "/settings/voice",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("global shortcut right option mac hands free voice mode")],
+  },
+  {
+    id: "matter-global-voice-target",
+    title: msg("Talk to"),
+    to: "/settings/voice",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("talk to general assistant primary bot global voice mode")],
   },
   {
     id: "matter-voice-assistant",
@@ -441,6 +510,152 @@ const SETTINGS_SEARCH_ITEMS = [
         "voice mode hands free road trip driving assistant tts speech spoken briefings barge in smart routing",
       ),
     ],
+  },
+  {
+    id: "matter-voice-hands-free",
+    title: msg("Hands-Free Voice Mode"),
+    to: "/settings/voice",
+    searchTerms: [msg("open voice mode conversational co-pilot barge in")],
+  },
+  {
+    id: "matter-voice-orb-style",
+    title: msg("Voice Mode visual"),
+    to: "/settings/voice",
+    searchTerms: [msg("orb style cloud marble glow voice mode appearance")],
+  },
+  {
+    id: "matter-voice-overlay",
+    title: msg("Voice Mode over other apps"),
+    to: "/settings/voice",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("floating card notch overlay voice mode")],
+  },
+  {
+    id: "matter-voice-default-mode",
+    title: msg("Default voice routing"),
+    to: "/settings/voice",
+    searchTerms: [msg("smart assistant dictation voice routing")],
+  },
+  {
+    id: "matter-voice-tts-provider",
+    title: msg("Spoken voice (TTS)"),
+    to: "/settings/voice",
+    searchTerms: [
+      msg("tts provider elevenlabs deepgram openai macos browser speech spoken voice aura picker"),
+    ],
+  },
+  {
+    id: "matter-voice-elevenlabs-model",
+    targetId: "matter-voice-tts-provider",
+    title: msg("ElevenLabs model"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs tts turbo flash model voice")],
+  },
+  {
+    id: "matter-voice-elevenlabs-voice",
+    targetId: "matter-voice-tts-provider",
+    title: msg("ElevenLabs voice"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs voice library preset custom voice id")],
+  },
+  {
+    id: "matter-voice-elevenlabs-stability",
+    targetId: "matter-voice-tts-provider",
+    title: msg("Voice stability"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs stability expressive steady")],
+  },
+  {
+    id: "matter-voice-elevenlabs-similarity",
+    targetId: "matter-voice-tts-provider",
+    title: msg("Similarity boost"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs similarity boost voice")],
+  },
+  {
+    id: "matter-voice-elevenlabs-style",
+    targetId: "matter-voice-tts-provider",
+    title: msg("Style & emotion"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs style emotion cadence voice")],
+  },
+  {
+    id: "matter-voice-elevenlabs-speed",
+    targetId: "matter-voice-tts-provider",
+    title: msg("Voice speed"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs speaking pace speed voice")],
+  },
+  {
+    id: "matter-voice-elevenlabs-speaker-boost",
+    targetId: "matter-voice-tts-provider",
+    title: msg("Speaker boost"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs speaker boost clarity voice")],
+  },
+  {
+    id: "matter-voice-elevenlabs-key",
+    title: msg("ElevenLabs API key"),
+    to: "/settings/voice",
+    searchTerms: [msg("elevenlabs key secret api token voice")],
+  },
+  {
+    id: "matter-voice-deepgram-key",
+    title: msg("Deepgram API key"),
+    to: "/settings/voice",
+    searchTerms: [msg("deepgram key secret api token flux nova voice")],
+  },
+  {
+    id: "matter-voice-sound-cues",
+    title: msg("Voice & dictation sound cues"),
+    to: "/settings/voice",
+    searchTerms: [msg("audio cues dictation sound voice mode")],
+  },
+  {
+    id: "matter-voice-thinking-pulse",
+    targetId: "matter-voice-sound-cues",
+    title: msg("Voice Mode thinking pulse"),
+    to: "/settings/voice",
+    searchTerms: [msg("thinking sound cue pulse voice mode")],
+  },
+  {
+    id: "matter-voice-speak-replies",
+    title: msg("Speak assistant replies"),
+    to: "/settings/voice",
+    searchTerms: [msg("read aloud speak replies voice assistant")],
+  },
+  {
+    id: "matter-voice-silence-timeout",
+    title: msg("Pause before replying"),
+    to: "/settings/voice",
+    searchTerms: [msg("silence timeout fast balanced patient voice mode")],
+  },
+  {
+    id: "matter-voice-barge-in",
+    title: msg("Interrupt on speech (barge-in)"),
+    to: "/settings/voice",
+    searchTerms: [msg("barge in interrupt stop speaking voice mode")],
+  },
+  {
+    id: "matter-voice-proactive-briefings",
+    title: msg("Proactive spoken briefings"),
+    to: "/settings/voice",
+    searchTerms: [msg("spoken updates briefings voice mode")],
+  },
+  {
+    id: "matter-voice-announce-approvals",
+    targetId: "matter-voice-proactive-briefings",
+    title: msg("Announce approvals & questions"),
+    to: "/settings/voice",
+    searchTerms: [msg("spoken updates tool approval agent questions voice mode")],
+  },
+  {
+    id: "matter-voice-announce-completions",
+    targetId: "matter-voice-proactive-briefings",
+    title: msg("Announce thread completions & errors"),
+    to: "/settings/voice",
+    searchTerms: [msg("spoken updates completed failed threads voice mode")],
   },
   {
     id: "color-scheme",
@@ -696,6 +911,12 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "panel-animations",
     title: msg("Panel animations"),
     to: "/settings/appearance",
+  },
+  {
+    id: "matter-panel-animations",
+    title: msg("Animate panels"),
+    to: "/settings/appearance",
+    searchTerms: [msg("panel animations slide instant off sidebar motion duration transition")],
   },
   {
     id: "environment-identification",
@@ -1398,6 +1619,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "matter-claude-side-answers",
+    title: msg("Answer questions while Claude works"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    environmentOnly: true,
+    searchTerms: [msg("side answers quick answer btw steer queued busy claude usage follow-up")],
+  },
+  {
     id: "thread-title-instructions",
     title: msg("Thread title instructions"),
     to: "/settings/threads",
@@ -1423,6 +1652,14 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
     searchTerms: [msg("cli terminal shell path install command line")],
     desktopOnly: true,
+  },
+  {
+    id: "matter-live-ui",
+    title: msg("Load the interface from a local copy"),
+    to: "/settings/about",
+    searchTerms: [msg("live ui local frontend developer vite")],
+    desktopOnly: true,
+    liveUiOnly: true,
   },
   {
     id: "mobile-app",
@@ -2219,6 +2456,7 @@ export function settingsForThisPlatform(
     (item) =>
       (isElectron || item.desktopOnly !== true) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
+      (!item.liveUiOnly || APP_STAGE_LABEL === "Nightly" || APP_STAGE_LABEL === "Dev") &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );

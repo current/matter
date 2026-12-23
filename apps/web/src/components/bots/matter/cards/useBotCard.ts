@@ -21,6 +21,8 @@ export interface BotCardView {
 
 const LOADING: BotCardView = { card: null, load: "loading" };
 const ANSWER_MS = 20_000;
+/** An action waits for its provider, which can take a minute; giving up sooner cuts the send off. */
+const ACTION_ANSWER_MS = 90_000;
 // The stream carries a ping every 20 s: this long with nothing at all and it is dead.
 const SILENCE_MS = 60_000;
 const BATCH = 50;
@@ -249,7 +251,7 @@ export async function actOnBotCard(
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
-        answerWithinMs: ANSWER_MS,
+        answerWithinMs: ACTION_ANSWER_MS,
       },
     );
     const json = (await response.json().catch(() => null)) as {

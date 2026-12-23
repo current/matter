@@ -10,6 +10,7 @@ import {
   chooseHomeDraftProject,
   draftProjectLabel,
   parseDraftProjectAction,
+  draftShareImportTarget,
 } from "./draftComposerLogic";
 
 const MAC = EnvironmentId.make("mac");
@@ -249,5 +250,37 @@ describe("parseDraftProjectAction", () => {
     expect(parseDraftProjectAction("machine:mac")).toBeNull();
     expect(parseDraftProjectAction("model:x")).toBeNull();
     expect(parseDraftProjectAction("project")).toBeNull();
+  });
+});
+
+describe("draftShareImportTarget", () => {
+  const project = { environmentId: EnvironmentId.make("mac"), id: ProjectId.make("app") };
+  const share = {
+    schemaVersion: 1,
+    id: "share-photo",
+    createdAt: "2026-12-23T10:00:00.000Z",
+    text: "",
+    attachments: [],
+    warnings: [],
+  } as const;
+  const target = (next: Parameters<typeof draftShareImportTarget>[0]["share"]) =>
+    draftShareImportTarget({
+      share: next,
+      flowKey: "home",
+      draftKey: "draft",
+      project,
+      serverConfig: null,
+    });
+
+  it("imports the same photo again when it is shared again", () => {
+    const again = target({ ...share, createdAt: "2026-12-23T11:00:00.000Z" });
+    expect(again?.shareId).toBe(share.id);
+    expect(again).not.toEqual(target(share));
+  });
+
+  it("waits while the share is reserved for another project", () => {
+    const destination = { environmentId: "mac", projectId: "app" };
+    expect(target({ ...share, destination })).toEqual(target(share));
+    expect(target({ ...share, destination: { ...destination, projectId: "site" } })).toBeNull();
   });
 });

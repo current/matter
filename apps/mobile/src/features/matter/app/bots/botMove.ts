@@ -9,6 +9,7 @@ import {
   AuthAccessWriteScope,
   type MatterDesktopFile,
   type MatterBotWithActivity,
+  type ProjectId,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
@@ -103,10 +104,8 @@ export async function prepareMove(
   const routines = tasks(from, bot.id);
   tasks(to);
   if (routines.some((t) => t.lastRunStatus === "running")) throw new Error("Routine active");
-  const hasProject = !!(choices.placement.projectId ?? choices.placement.scratchId);
-  const portable = routines.filter(
-    (t) => !routineOmission(t, current, hasProject, inventory.artifacts),
-  );
+  // Without a project they go to the destination's Scratch project, opened as the move starts.
+  const portable = routines.filter((t) => !routineOmission(t, current, true, inventory.artifacts));
   if (
     portable.length &&
     !appAtomRegistry.get(serverEnvironment.upsertScheduledTask.permissionAtom(to.environmentId))
@@ -146,13 +145,17 @@ export async function runMove(
   options: {
     progress: (progress: MoveProgress) => void;
     staged: (id: string) => void;
+    openScratch: () => Promise<ProjectId>;
     upsert: (task: ScheduledTaskUpsertInput) => Promise<ScheduledTask>;
   },
 ) {
-  const { bot, choices, inventory, routines } = plan;
-  const { projectId, scratchId, selection } = choices.placement;
+  const { bot, choices, inventory, portable, routines } = plan;
+  const { projectId, selection } = choices.placement;
   const source = { environmentId: from.environmentId, botId: bot.id };
   await Promise.all([verifyMoveHost(from), verifyMoveHost(to)]);
+  const scratchId =
+    choices.placement.scratchId ??
+    (projectId === null && portable.length ? await options.openScratch() : null);
   const id = await transfer.moveMatterBot({
     source: { id: from.environmentId, config: from },
     destination: { id: to.environmentId, config: to },

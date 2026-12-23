@@ -161,15 +161,13 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
           .join(", ")}
         accessibilityHint={gt`Opens the pull request. Touch and hold for more actions.`}
         accessibilityActions={[
-          { name: "activate" },
           { name: "browser", label: gt`Open in Browser` },
           { name: "copy", label: gt`Copy Link` },
           { name: "share", label: gt`Share…` },
         ]}
         onAccessibilityAction={({ nativeEvent }) => {
           const action = nativeEvent.actionName;
-          if (action === "activate") act("open");
-          else if (action === "browser" || action === "copy" || action === "share") act(action);
+          if (action === "browser" || action === "copy" || action === "share") act(action);
         }}
         onPress={() => props.onOpen(entry)}
         style={({ pressed }) => [

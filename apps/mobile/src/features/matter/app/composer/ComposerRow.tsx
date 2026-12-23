@@ -58,7 +58,7 @@ export function useComposerQuietInk(): ColorValue {
  * A native menu in the current scheme. The menu bridge draws an action's symbol transparent
  * unless it names a colour, so every symbol takes the label ink (system red when destructive).
  */
-function ComposerMenu(props: {
+export function ComposerMenu(props: {
   readonly actions: MenuAction[];
   readonly onPick: (id: string) => void;
   readonly openOnLongPress?: boolean;

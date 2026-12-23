@@ -116,7 +116,9 @@ export function placementCurrent(id: EnvironmentId, placement: Placement) {
   );
   if (
     placement.projectId === null
-      ? !live.allowScratch || live.scratchId !== placement.scratchId
+      ? !live.allowScratch ||
+        // Creating the copy also creates a missing Scratch project.
+        (placement.scratchId !== null && live.scratchId !== placement.scratchId)
       : !live.projects.some((p) => p.id === placement.projectId)
   )
     return false;

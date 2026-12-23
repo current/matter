@@ -15,6 +15,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { useProjects } from "../../../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
+import { projectEnvironment } from "../../../state/projects";
 import { serverEnvironment } from "../../../state/server";
 import {
   readEnvironmentScope,
@@ -391,6 +392,7 @@ function RestoreCopy({
     allProjects.find((p) => p.environmentId === selected && isScratchProject(p, scratch))?.id ??
     null;
   const upsertRoutine = useAtomCommand(serverEnvironment.upsertScheduledTask);
+  const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const project = projects.find((p) => p.id === projectId);
   const needsProject = archive.projectRequired || !scratch;
   const choices = useMatterBotModelChoices(selected ?? ("" as EnvironmentId), projectId);
@@ -452,6 +454,14 @@ function RestoreCopy({
       search: { environmentId: selected, tab: "settings" },
     });
   }
+  // A computer that has never had a chat without a project has no Scratch project yet.
+  async function routineProject(environmentId: EnvironmentId) {
+    const known = projectId ?? scratchId;
+    if (known || !(archive.version === 2 && archive.routines?.length)) return known;
+    const opened = await openScratch({ environmentId, input: {} });
+    if (opened._tag === "Failure") throw new Error("Scratch project unavailable");
+    return opened.value.id;
+  }
   async function restore() {
     if (!ready || !config || !selected || !selection || !allowed(selected)) return;
     const signal = begin();
@@ -467,7 +477,7 @@ function RestoreCopy({
         handle,
         selection,
         projectId,
-        scratchId,
+        scratchId: await routineProject(selected),
         saveRoutine: async (input) => {
           const saved = await upsertRoutine({ environmentId: selected, input });
           if (saved._tag === "Failure") throw new Error("Routine save failed");

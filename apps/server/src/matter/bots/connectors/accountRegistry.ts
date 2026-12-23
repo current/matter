@@ -335,8 +335,9 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
     });
     return { entry, binding, invoke };
   });
-  yield* cards.registerEffect("account", (raw, card, bot, action) =>
-    Effect.gen(function* () {
+  yield* cards.registerEffect("account", (raw, card, bot, action) => {
+    let dispatched = false;
+    return Effect.gen(function* () {
       const { args, key, run, binding, outside = true } = yield* decodeStored(raw);
       if (!bot.enabled || bot.archivedAt || card.runId !== run) return yield* unavailable();
       let current = args;
@@ -371,7 +372,10 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
       const value = yield* gate.execute(
         { ...route, bot: bot.id, run, args: current, outside },
         key,
-        route.invoke,
+        Effect.suspend(() => {
+          dispatched = true;
+          return route.invoke;
+        }),
         unavailable,
         { cardId: card.id, always: card.kind === "confirm" && !!action.alwaysAllow },
       );
@@ -383,12 +387,14 @@ export const makeAccounts = Effect.fn("AccountRegistry.make")(function* (
             cause,
             message: isConnectorFailure(cause)
               ? cause.message
-              : "Account action unavailable. Verify the outcome before retrying.",
-            uncertain: isConnectorFailure(cause) ? cause.uncertain : true,
+              : dispatched
+                ? "Account action unavailable. Verify the outcome before retrying."
+                : "This account action isn't available, so nothing was sent or changed.",
+            uncertain: isConnectorFailure(cause) ? cause.uncertain : dispatched,
           }),
       ),
-    ),
-  );
+    );
+  });
   const call = Effect.fn("AccountRegistry.call")(function* (
     bot: MatterBot,
     threadId: ThreadId,

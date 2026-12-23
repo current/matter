@@ -41,8 +41,7 @@ export type VoiceNativeActionKind =
   | "set_volume"
   | "media"
   | "clipboard_read"
-  | "focus_app"
-  | "hush";
+  | "focus_app";
 
 export interface VoiceNativeAction {
   readonly kind: VoiceNativeActionKind;
@@ -50,8 +49,6 @@ export interface VoiceNativeAction {
   readonly target?: string;
   /** set_volume: 0–100; volume "up"/"down" steps are resolved by the server first. */
   readonly level?: number;
-  /** hush: arguments after `hush` (for example ["act", …]); never a shell string. */
-  readonly args?: ReadonlyArray<string>;
 }
 
 /** Helper → main. */

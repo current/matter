@@ -1,5 +1,6 @@
 import { MatterBotCardService } from "../cards/MatterBotCardService.ts";
 import {
+  AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   MatterBotGmailAccess,
@@ -47,7 +48,11 @@ export const layer = Layer.unwrap(
         method,
         `${base}${path}`,
         Effect.gen(function* () {
-          yield* authenticate(AuthOrchestrationReadScope, AuthSettingsWriteScope);
+          yield* authenticate(
+            AuthOrchestrationReadScope,
+            AuthSettingsWriteScope,
+            ...(method === "GET" ? [] : [AuthOrchestrationOperateScope]),
+          );
           if (!(yield* mail.enabled)) return json({ error: "disabled" }, 404);
           return yield* handler.pipe(
             Effect.catchTags({

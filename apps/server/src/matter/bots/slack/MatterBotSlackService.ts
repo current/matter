@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date-in-effect, effecttsgo/global-json-in-effect -- The token file is JSON written owner-only and atomically.
 import * as NodeCrypto from "node:crypto";
-import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import type {
@@ -31,6 +30,7 @@ import * as ServerConfig from "../../../config.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import { autoReplyRuleFor, createRuleTables } from "../cards/cardRules.ts";
+import * as StateFile from "../../stateFile.ts";
 import * as Service from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
 import * as Api from "./SlackApi.ts";
@@ -166,22 +166,18 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const readTokens = Effect.tryPromise({
-    try: async (): Promise<Tokens> => {
-      try {
-        const raw = JSON.parse(await NodeFSP.readFile(tokenFile, "utf8")) as Record<
-          string,
-          unknown
-        >;
-        const pick = (value: unknown) =>
-          typeof value === "string" && value.trim() ? value.trim() : null;
-        return { botToken: pick(raw.botToken), appToken: pick(raw.appToken) };
-      } catch {
-        return { botToken: null, appToken: null };
-      }
+  const tokensFile = yield* StateFile.makeNode<Tokens>({
+    filePath: tokenFile,
+    empty: { botToken: null, appToken: null },
+    decode: (json) => {
+      const pick = (value: unknown) =>
+        typeof value === "string" && value.trim() ? value.trim() : null;
+      return { botToken: pick(json.botToken), appToken: pick(json.appToken) };
     },
-    catch: storage,
   });
+  const tokensError = (error: StateFile.StateFileError) =>
+    new MatterBotSlackError({ reason: "storage", detail: error.message });
+  const readTokens = tokensFile.read.pipe(Effect.mapError(tokensError));
   const requireBotToken = readTokens.pipe(
     Effect.flatMap(({ botToken }) =>
       botToken
@@ -201,22 +197,11 @@ export const make = Effect.gen(function* () {
       // A wrong token fails here, before it is saved.
       if (input.botToken?.trim()) yield* api.authTest(botToken!);
       if (input.appToken?.trim()) yield* api.openConnection(appToken!);
-      yield* Effect.tryPromise({
-        try: async () => {
-          if (!botToken && !appToken) return void (await NodeFSP.rm(tokenFile, { force: true }));
-          const temp = `${tokenFile}.${NodeCrypto.randomUUID()}`;
-          try {
-            await NodeFSP.writeFile(temp, JSON.stringify({ botToken, appToken }) + "\n", {
-              flag: "wx",
-              mode: 0o600,
-            });
-            await NodeFSP.rename(temp, tokenFile);
-          } finally {
-            await NodeFSP.rm(temp, { force: true });
-          }
-        },
-        catch: storage,
-      });
+      yield* (
+        botToken || appToken
+          ? tokensFile.write(JSON.stringify({ botToken, appToken }) + "\n")
+          : tokensFile.remove
+      ).pipe(Effect.mapError(tokensError));
       yield* Queue.offer(wake, undefined);
       return yield* status();
     },

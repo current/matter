@@ -198,6 +198,7 @@ interface ClaudeHarnessOptions {
   readonly runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>;
   readonly promptSuggestions?: boolean;
   readonly backgroundCompaction?: boolean;
+  readonly claudeSideAnswers?: boolean;
 }
 
 interface ClaudeTurnOptions {
@@ -292,6 +293,9 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
     runtimePolicy: baseRuntimePolicy,
     promptSuggestions: Effect.succeed(options.promptSuggestions === true),
     backgroundCompaction: Effect.succeed(options.backgroundCompaction === true),
+    ...(options.claudeSideAnswers === undefined
+      ? {}
+      : { claudeSideAnswers: Effect.succeed(options.claudeSideAnswers) }),
   });
   const thread = yield* harness.ensureThread({
     threadId,
@@ -4446,6 +4450,48 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       );
       assert.equal((yield* h.awaitTerminal(1)).status, "completed");
     }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "skips side answers on steer and queued follow-ups when claudeSideAnswers is disabled",
+    () =>
+      Effect.gen(function* () {
+        const questions: Array<string> = [];
+        const h = yield* makeClaudeHarness({
+          claudeSideAnswers: false,
+          query: {
+            onAskSideQuestion: (question) =>
+              Effect.sync(() => {
+                questions.push(question);
+                return "Should not be asked.";
+              }),
+          },
+        });
+        const turn = yield* h.startTurn("Run the slow build.");
+        yield* h.claude.emitAndWait(F.assistantText("Building."));
+        yield* h.runtime.answerAside!({
+          threadId: turn.threadId,
+          runId: turn.runId,
+          providerThread: turn.providerThread,
+          providerTurnId: h.lastProviderTurn().id,
+          message: {
+            messageId: MessageId.make("queued-off"),
+            text: "how's it going?",
+            attachments: [],
+            createdBy: "user",
+            creationSource: "web",
+          },
+        });
+        yield* h.steerTurn(turn, "also check lint");
+        assert.lengthOf(questions, 0);
+        assert.notInclude(JSON.stringify(h.claude.offers()[1]?.message.content), "<side_answer>");
+        yield* h.claude.emitAndWait(F.commandLifecycle(h.claude.promptUuid(1), "started"));
+        yield* h.claude.emitAndWait(F.assistantText("Done."));
+        yield* h.claude.emitAndWait(
+          F.result({ result: "Done.", userMessageUuid: h.claude.promptUuid(1) }),
+        );
+        assert.equal((yield* h.awaitTerminal(1)).status, "completed");
+      }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect(

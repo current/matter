@@ -1,4 +1,4 @@
-import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProvider, ServerProviderUsageWindow, ServerSettings } from "@t3tools/contracts";
 
 import { modelUsageWindows } from "./usageLimits.ts";
 
@@ -69,4 +69,32 @@ export function rankByUsagePace(
   return providers
     .map((provider) => ({ provider, pace: usagePace(provider, now, model) }))
     .sort((a, b) => compareUsagePace(a.pace, b.pace));
+}
+
+const PAY_PER_USE_AUTH = /api[-_ ]?key|bedrock|vertex|foundry|openrouter/i;
+
+/** Whether an account looks billed per use: an API key or cloud sign-in, not a subscription. */
+export function isPayPerUseProvider(
+  provider: Pick<ServerProvider, "auth" | "usageLimits">,
+): boolean {
+  const { auth } = provider;
+  if (auth.type !== undefined && PAY_PER_USE_AUTH.test(auth.type)) return true;
+  // A subscription behind a proxy also names an endpoint, but it still reports usage windows.
+  if ((provider.usageLimits?.windows.length ?? 0) > 0) return false;
+  return Boolean(auth.endpoint) || PAY_PER_USE_AUTH.test(auth.label ?? "");
+}
+
+/** Whether delegation leaves this account out until the user ticks it. */
+export function payPerUseNeedsOptIn(
+  settings: Pick<
+    ServerSettings,
+    "mattrDelegationAllowPayPerUse" | "mattrDelegationAllowedPayPerUseInstanceIds"
+  >,
+  provider: Pick<ServerProvider, "instanceId" | "auth" | "usageLimits">,
+): boolean {
+  return (
+    !settings.mattrDelegationAllowPayPerUse &&
+    isPayPerUseProvider(provider) &&
+    !settings.mattrDelegationAllowedPayPerUseInstanceIds.includes(provider.instanceId)
+  );
 }

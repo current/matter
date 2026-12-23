@@ -166,7 +166,7 @@ function useHostStatus() {
   const gt = useGT();
   const environment = usePrimaryEnvironment();
   const updateStatus = useDesktopUpdateState()?.status;
-  const fullLabel = environment?.serverConfig?.environment.label ?? gt`This Mac`;
+  const fullLabel = environment?.serverConfig?.environment.label ?? gt`This computer`;
   const tone = hostDotTone(environment?.connection.phase, updateStatus);
   const status =
     tone === "error"

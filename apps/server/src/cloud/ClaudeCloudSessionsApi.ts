@@ -591,6 +591,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
   const hostEnv = yield* HostProcess.Environment;
   const hostUsername = yield* HostProcess.Username;
   const fsServices = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const serviceScope = yield* Effect.scope;
   const mapEvents = options?.mapEvents ?? mapClaudeCloudEvents;
 
   const tokenCache = yield* Ref.make<ReadonlyMap<ProviderInstanceId, CachedCredentials>>(new Map());
@@ -1259,7 +1260,8 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     >();
     inFlightFetches.set(id, deferred);
 
-    return yield* refreshTranscriptEntry(id, existing, instanceId).pipe(
+    // Runs in the service's scope: the caller that started it may go away while others wait.
+    yield* refreshTranscriptEntry(id, existing, instanceId).pipe(
       Effect.onExit((exit) =>
         Effect.gen(function* () {
           if (inFlightFetches.get(id) === deferred) {
@@ -1268,7 +1270,9 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
           yield* Deferred.done(deferred, exit);
         }),
       ),
+      Effect.forkIn(serviceScope),
     );
+    return yield* Deferred.await(deferred);
   });
 
   const getTranscript = Effect.fn("ClaudeCloudSessionsApi.getTranscript")(function* (input: {

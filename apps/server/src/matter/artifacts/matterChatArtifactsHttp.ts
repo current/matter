@@ -156,6 +156,8 @@ export const layer = Layer.unwrap(
               AuthOrchestrationReadScope,
               AuthAccessWriteScope,
             );
+          else if (method === "GET" && (yield* readQuery).get("trash") !== "true")
+            yield* authenticate(AuthOrchestrationReadScope);
           else yield* authenticate(AuthOrchestrationOperateScope, AuthOrchestrationReadScope);
           const { threadId, artifactId } = yield* HttpRouter.params;
           if (!isThreadId(threadId)) return INVALID_REQUEST;

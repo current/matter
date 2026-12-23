@@ -112,8 +112,7 @@ export function ChatRoomDeliveryRow(props: { readonly text: string }) {
           accessibilityLabel={latest ? gt`${{ from }}: ${{ message: latest }}` : from}
           accessibilityHint={toggleTitle}
           accessibilityState={{ expanded }}
-          accessibilityActions={[{ name: "activate" }]}
-          onAccessibilityAction={toggle}
+          onAccessibilityTap={toggle}
           style={styles.head}
         >
           {latest ? (

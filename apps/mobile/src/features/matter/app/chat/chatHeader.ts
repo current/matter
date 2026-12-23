@@ -250,12 +250,17 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
       ? () => root.navigate("BotComputer", { ...botParams, threadId: target.threadId, placement })
       : null;
   const more: AppBarMenuItem[] = [
-    {
-      id: "zen-mode",
-      title: zen ? gt`Exit Zen Mode` : gt`Zen Mode`,
-      icon: zen ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
-      onPress: () => setZenMode(!zen),
-    },
+    // Zen Mode starts from Labs; a chat only offers the way out.
+    ...(zen
+      ? [
+          {
+            id: "zen-mode",
+            title: gt`Exit Zen Mode`,
+            icon: "arrow.up.left.and.arrow.down.right",
+            onPress: () => setZenMode(false),
+          } satisfies AppBarMenuItem,
+        ]
+      : []),
     ...(owner === null &&
     shell &&
     canRead &&

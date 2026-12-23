@@ -69,7 +69,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 
 ## Chat
 
-- After each turn the empty composer suggests your likely next message. Press `Tab` or `→` to use it.
+- Turn on **Settings → Threads → Suggest next prompt** and the empty composer suggests your likely next message after each turn. Press `Tab` or `→` to use it.
 - Send a follow-up while Claude is working and you get a quick answer from the conversation so far. The work carries on and your message still goes through.
 - Reply to any message. The reply links back to the original.
 - When you send a message, the chat scrolls to leave room for the answer and holds its first line in view.
@@ -91,11 +91,11 @@ Settings → Appearance covers the window material (Liquid Glass, blur, transpar
 
 ## iPhone and iPad
 
-The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-ipad). It has the chat, composer, question and plan cards, tasks and voice mode, along with Home Screen widgets and Live Activities. You can navigate with a sidebar, a tab bar or a floating glass bar. It also adapts to the iPhone Duo's folding screen.
+The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-ipad). It has the chat, composer, question and plan cards, tasks and voice mode, along with Home Screen widgets and Live Activities. You can navigate with a sidebar or a tab bar, and Settings → Labs has three more styles to try. It also adapts to the iPhone Duo's folding screen.
 
 ## Matter Island and voice
 
-Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it.
+Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it. Turn it on from the welcome page or Settings → Notifications.
 
 Voice mode is an add-on for talking about the open chat or bot on a Mac or iPhone. Its button appears once your computer has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
 

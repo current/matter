@@ -69,6 +69,30 @@ export function matchVoiceAppName(
   return best;
 }
 
+const OPENING =
+  /\b(?:open|launch|go to|visit|pull up|bring up|take me|show|browse|navigate|load|search|google|look up)\b/i;
+const COMMON_SUBDOMAINS = new Set(["www", "docs", "mail", "help", "support", "app", "en", "m"]);
+
+/** Whether the user asked to open something and named this address's site. */
+export function heardVoiceUrl(utterance: string, url: URL): boolean {
+  if (!OPENING.test(utterance)) return false;
+  const words = normalize(utterance).split(" ");
+  const heard = (name: string) =>
+    words.some((_, start) =>
+      [1, 2, 3, 4].some((size) => words.slice(start, start + size).join("") === name),
+    );
+  const labels = url.hostname.split(".");
+  const names = labels.length > 1 ? labels.slice(0, -1) : labels;
+  return names.every(
+    (label, index) =>
+      (index < names.length - 1 && COMMON_SUBDOMAINS.has(label)) || heard(label.replace(/-/g, "")),
+  );
+}
+
+/** Whether the user's own words are about the clipboard. */
+export const heardVoiceClipboard = (utterance: string) =>
+  /\b(?:clip ?board|paste ?board|cop(?:y|ied)|pasted?)\b/i.test(utterance);
+
 const MEDIA: ReadonlyArray<readonly [RegExp, "play_pause" | "next" | "previous", string]> = [
   [/^(pause|play|resume|stop)( the)?( music| song| track| playback| it)?$/, "play_pause", "Done."],
   [

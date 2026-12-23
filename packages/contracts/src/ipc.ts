@@ -108,6 +108,12 @@ export const DesktopUpdateStatusSchema = Schema.Literals([
 export const DesktopRuntimeArchSchema = Schema.Literals(["arm64", "x64", "other"]);
 export const DesktopDockIconSchema = Schema.Literals(["dark", "dark-quartz", "light", "light-ink"]);
 export type DesktopDockIcon = typeof DesktopDockIconSchema.Type;
+export const DesktopMatterLiveUiStateSchema = Schema.Struct({
+  supported: Schema.Boolean,
+  enabled: Schema.Boolean,
+  active: Schema.Boolean,
+});
+export type DesktopMatterLiveUiState = typeof DesktopMatterLiveUiStateSchema.Type;
 export const DesktopThemeSchema = Schema.Literals(["light", "dark", "system"]);
 export const DesktopUpdateChannelSchema = Schema.Literals(["latest", "nightly"]);
 export const DesktopAppStageLabelSchema = Schema.Literals(["Alpha", "Beta", "Dev", "Nightly"]);
@@ -1237,6 +1243,8 @@ export interface DesktopBridge {
   pickThemeFiles: () => Promise<readonly PickedThemeFile[] | null>;
   /** macOS only. Omit the argument to read the saved icon. */
   dockIcon?: (icon?: DesktopDockIcon) => Promise<DesktopDockIcon>;
+  /** Nightly and dev builds only. Omit the argument to read Live UI state. */
+  matterLiveUi?: (enabled?: boolean) => Promise<DesktopMatterLiveUiState>;
   setTheme: (theme: DesktopTheme) => Promise<void>;
   showContextMenu: <T extends string>(
     items: readonly ContextMenuItem<T>[],

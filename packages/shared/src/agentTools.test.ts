@@ -127,7 +127,7 @@ describe("mcpServers patches", () => {
     expect(next.mcpServers).toEqual({ supabase: switched });
   });
 
-  it("needs provider management to define a server, not to switch one for a project", () => {
+  it("needs provider management to define a server or choose where shares are published, not to switch a server for a project", () => {
     expect(requiredScopesForServerSettingsPatch({ mcpServers: { linear } })).toEqual([
       AuthProvidersManageScope,
     ]);
@@ -141,6 +141,9 @@ describe("mcpServers patches", () => {
         projectSettingsOverrides: { [projectId]: { mcpServers: { linear: { enabled: false } } } },
       }),
     ).toEqual([AuthSettingsWriteScope]);
+    expect(
+      requiredScopesForServerSettingsPatch({ customShareDomain: "https://files.example.com" }),
+    ).toEqual([AuthSettingsWriteScope, AuthProvidersManageScope]);
     expect(requiredScopesForServerSettingsPatch({ disabledSkills: ["grill-me"] })).toEqual([
       AuthSettingsWriteScope,
     ]);

@@ -910,6 +910,10 @@
       "types": "./src/matterDesign/designCanvasTokens.ts",
       "import": "./src/matterDesign/designCanvasTokens.ts"
     },
+    "./matterDesign/designCssValue": {
+      "types": "./src/matterDesign/designCssValue.ts",
+      "import": "./src/matterDesign/designCssValue.ts"
+    },
     "./matterDesign/fontFileInfo": {
       "types": "./src/matterDesign/fontFileInfo.ts",
       "import": "./src/matterDesign/fontFileInfo.ts"
