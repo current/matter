@@ -14,6 +14,7 @@ export function SlugField({
   onChange,
   disabled,
   conflict,
+  preview,
 }: {
   origin: string;
   domain: string | null;
@@ -21,6 +22,8 @@ export function SlugField({
   onChange: (value: string) => void;
   disabled: boolean;
   conflict: boolean;
+  /** The address a slug will get, where it isn't the slug alone. */
+  preview?: ((slug: string) => string) | undefined;
 }) {
   const gt = useGT();
   const slug = artifactSlug(value);
@@ -49,7 +52,9 @@ export function SlugField({
           {error}
         </p>
       ) : slug ? (
-        <p className="wrap-anywhere select-text">{artifactLink(origin, domain, slug)}</p>
+        <p className="wrap-anywhere select-text">
+          {preview ? preview(slug) : artifactLink(origin, domain, slug)}
+        </p>
       ) : null}
     </div>
   );

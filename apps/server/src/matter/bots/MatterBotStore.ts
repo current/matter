@@ -67,10 +67,10 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
 }) {}
 
 export const SHARE_FAILURE_STATUS = {
-  share_sign_in: 409,
-  share_full: 409,
+  share_sign_in: 422,
+  share_full: 422,
   share_too_often: 429,
-  share_disabled: 409,
+  share_disabled: 422,
   share_unreachable: 503,
 } as const;
 

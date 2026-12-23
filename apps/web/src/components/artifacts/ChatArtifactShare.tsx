@@ -1,24 +1,33 @@
 import type {
   EnvironmentId,
+  MatterArtifactLinkHost,
   MatterChatArtifact,
   MatterChatArtifactShare,
 } from "@t3tools/contracts";
+import { hostedFailureText, shareLinkHost } from "@t3tools/client-runtime/matter/share-hosting";
 import {
   artifactShareOrigin,
   isPrivateArtifactShareOrigin,
 } from "@t3tools/shared/matterArtifactLinks";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon, DownloadIcon, Link2Icon, ShareIcon, UnlinkIcon } from "lucide-react";
 import { useState } from "react";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { artifactFile } from "../bots/matter/MatterBotArtifactShare";
-import { isArtifactApiError } from "../bots/matter/matterBotArtifactsApi";
+import { artifactErrorCode, isArtifactApiError } from "../bots/matter/matterBotArtifactsApi";
 import { useClientSettings } from "../../hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useMatterBotsQuery } from "../bots/matter/matterBotsApi";
 import { MatterSegmented } from "../matter/kit/MatterSegmented";
 import { downloadBlob } from "../matterDesign/lib/downloadBlob";
 import { Button } from "../ui/button";
+import {
+  HostedStorageNote,
+  hostedPreview,
+  ShareHostField,
+  ShareSignIn,
+  SignInButton,
+} from "./ShareHost.matter";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { CopyArtifactLink, SlugField } from "./ArtifactLinkFields";
@@ -120,6 +129,7 @@ function SendCopy({
 
 /** The server builds a link from the address it was asked at, which a proxy can hide from it. */
 function shareUrl(share: MatterChatArtifactShare, origin: string | null) {
+  if (share.hosted) return share.url;
   if (!share.slug && !share.token) return null;
   if (artifactShareOrigin(share.url)) return share.url;
   const { pathname, search } = new URL(share.fallbackUrl, "http://localhost");
@@ -128,6 +138,7 @@ function shareUrl(share: MatterChatArtifactShare, origin: string | null) {
 
 function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
   const gt = useGT();
+  const m = useMessages();
   const format = useClientSettings((settings) => settings.timestampFormat);
   const [reload, setReload] = useState(0);
   const status = useMatterBotsQuery(canShare ? String(reload) : null, (signal) =>
@@ -139,10 +150,18 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [issued, setIssued] = useState<MatterChatArtifactShare | null>(null);
+  const [picked, setPicked] = useState<MatterArtifactLinkHost | null>(null);
   const share = status.data?.share;
-  const created = share && !share.slug && share === issued;
+  const hosting = status.data?.hosting;
+  const linkHost = shareLinkHost(hosting, picked, share);
+  const hosted = linkHost === "matter" ? hosting : undefined;
+  const created = share && !share.slug && !share.hosted && share === issued;
   const hostOrigin = artifactShareOrigin(api.config.baseUrl);
-  const origin = (domain && artifactShareOrigin(domain)) || hostOrigin;
+  const ownOrigin = (domain && artifactShareOrigin(domain)) || hostOrigin;
+  const origin = hosted?.origin ?? ownOrigin;
+  const needsSignIn = hosted?.signedIn === false;
+  // Edits to a link already on the page host need the account too.
+  const canUpdate = share?.hosted ? hosting?.signedIn !== false : ownOrigin !== null;
   const url = share ? shareUrl(share, hostOrigin) : null;
   const value = draft ?? share?.slug ?? "";
   const slug = artifactSlug(value);
@@ -155,15 +174,16 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
         setReload((previous) => previous + 1);
       } else if (action === "revoke") {
         await api.revoke(item.id);
-        status.setData({ share: null });
+        status.setData({ ...status.data, share: null });
       } else {
         const next = await api.share(item.id, {
           expectedVersion: item.version,
           followLatest: true,
           expiresInDays: expiry === "never" ? null : Number(expiry),
           ...(slug ? { slug } : {}),
+          ...(hosted ? { host: "matter" as const } : {}),
         });
-        status.setData({ share: next });
+        status.setData({ ...status.data, share: next });
         setIssued(next);
       }
       setDraft(null);
@@ -171,7 +191,11 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
     } catch (cause) {
       if (action === "create" && isArtifactApiError(cause) && cause.status === 409 && slug)
         setConflict(true);
-      else setError(gt`Couldn’t update sharing. Check the link status and try again.`);
+      else
+        setError(
+          hostedFailureText(artifactErrorCode(cause), action === "revoke" ? "end" : action, m) ??
+            gt`Couldn’t update sharing. Check the link status and try again.`,
+        );
     }
     setPending(false);
   };
@@ -206,51 +230,74 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
               <CopyArtifactLink key={url} url={url} />
               {created ? <p>{gt`This is the only time you can copy this link.`}</p> : null}
             </>
-          ) : origin && !share.slug && !share.token ? (
+          ) : ownOrigin && !share.slug && !share.token ? (
             <p>{gt`Matter doesn’t keep a copy of this link. To share it again, replace it.`}</p>
           ) : (
             <ShareNeedsAddress environmentId={environmentId} />
           )}
         </>
-      ) : !origin ? (
-        <ShareNeedsAddress environmentId={environmentId} />
       ) : (
         <>
-          <p>
-            {isPrivateArtifactShareOrigin(origin)
-              ? gt`Only people who can reach ${{ host: new URL(origin).host }} can open this link. It includes future edits until it expires or you revoke it.`
-              : gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}
-          </p>
-          <SlugField
-            origin={origin}
-            domain={domain}
-            value={value}
-            onChange={(next) => {
-              setDraft(next);
-              setConflict(false);
-            }}
-            disabled={pending}
-            conflict={conflict}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2 text-foreground">
-            <span className="font-medium">{gt`Expires`}</span>
-            <MatterSegmented
-              label={gt`Expires`}
-              value={expiry}
+          {hosting ? (
+            <ShareHostField
+              hosting={hosting}
+              value={linkHost}
+              disabled={pending}
               onChange={(next) => {
-                if (!pending) setExpiry(next);
+                setPicked(next);
+                setConflict(false);
               }}
-              options={[
-                { value: "1", label: gt`24h` },
-                { value: "7", label: gt`7d` },
-                { value: "30", label: gt`30d` },
-                { value: "never", label: gt`Never` },
-              ]}
             />
-          </div>
-          {share && (!slug || slug !== share.slug) ? (
-            <p>{gt`The old link will stop working.`}</p>
           ) : null}
+          {hosted && needsSignIn ? (
+            <ShareSignIn
+              origin={hosted.origin}
+              environmentId={environmentId}
+              onSignedIn={() => setReload((previous) => previous + 1)}
+            />
+          ) : !origin ? (
+            <ShareNeedsAddress environmentId={environmentId} />
+          ) : (
+            <>
+              <p>
+                {isPrivateArtifactShareOrigin(origin)
+                  ? gt`Only people who can reach ${{ host: new URL(origin).host }} can open this link. It includes future edits until it expires or you revoke it.`
+                  : gt`Anyone with the link can view this artifact and future edits until the link expires or you revoke it.`}
+              </p>
+              {hosted ? <HostedStorageNote origin={hosted.origin} /> : null}
+              <SlugField
+                origin={origin}
+                domain={domain}
+                value={value}
+                onChange={(next) => {
+                  setDraft(next);
+                  setConflict(false);
+                }}
+                disabled={pending}
+                conflict={conflict}
+                preview={hosted ? hostedPreview(hosted.origin) : undefined}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-foreground">
+                <span className="font-medium">{gt`Expires`}</span>
+                <MatterSegmented
+                  label={gt`Expires`}
+                  value={expiry}
+                  onChange={(next) => {
+                    if (!pending) setExpiry(next);
+                  }}
+                  options={[
+                    { value: "1", label: gt`24h` },
+                    { value: "7", label: gt`7d` },
+                    { value: "30", label: gt`30d` },
+                    { value: "never", label: gt`Never` },
+                  ]}
+                />
+              </div>
+              {share && (!slug || slug !== share.slug || !hosted !== !share.hosted) ? (
+                <p>{gt`The old link will stop working.`}</p>
+              ) : null}
+            </>
+          )}
         </>
       )}
       {error ? (
@@ -258,16 +305,22 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
           {error}
         </p>
       ) : null}
-      {canShare && (share || origin) ? (
+      {canShare && (share || (origin && !needsSignIn)) ? (
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {share && draft === null ? (
             <>
-              {origin && share.version < item.version ? (
+              {share.version < item.version && !canUpdate && share.hosted && environmentId ? (
+                <SignInButton
+                  environmentId={environmentId}
+                  onSignedIn={() => setReload((previous) => previous + 1)}
+                />
+              ) : null}
+              {canUpdate && share.version < item.version ? (
                 <Button size="compact" disabled={pending} onClick={() => void change("refresh")}>
                   {gt`Update link`}
                 </Button>
               ) : null}
-              {origin ? (
+              {origin || hosting ? (
                 <Button
                   size="compact"
                   variant="outline"
@@ -298,14 +351,16 @@ function LinkForm({ api, environmentId, item, domain, canShare }: Props) {
                   }}
                 >{gt`Cancel`}</Button>
               ) : null}
-              <Button
-                size="compact"
-                disabled={pending || slug === null || conflict}
-                onClick={() => void change("create")}
-              >
-                <Link2Icon />
-                {share ? gt`Confirm replacement` : gt`Create link`}
-              </Button>
+              {origin && !needsSignIn ? (
+                <Button
+                  size="compact"
+                  disabled={pending || slug === null || conflict}
+                  onClick={() => void change("create")}
+                >
+                  <Link2Icon />
+                  {share ? gt`Confirm replacement` : gt`Create link`}
+                </Button>
+              ) : null}
             </>
           )}
         </div>

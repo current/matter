@@ -2,6 +2,7 @@ import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime
 
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { ArtifactDomainRow } from "./ArtifactDomainRow.matter";
+import { MatterSharedLinks } from "./MatterSharedLinks.matter";
 import { SessionPermissions } from "./SessionPermissions";
 import { Link, useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
@@ -1532,6 +1533,17 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   !canUpdateSettings ||
                   (accessPolicy !== undefined &&
                     isManagedSettingPath(accessPolicy, "customShareDomain"))
+                }
+                update={updateAccessSettings}
+              />
+              <MatterSharedLinks
+                key={accessEnvironmentId}
+                environmentId={accessEnvironmentId}
+                domain={accessServerConfig.settings.customShareDomain ?? null}
+                disabled={
+                  !canUpdateSettings ||
+                  (accessPolicy !== undefined &&
+                    isManagedSettingPath(accessPolicy, "matterArtifactLinkHost"))
                 }
                 update={updateAccessSettings}
               />
