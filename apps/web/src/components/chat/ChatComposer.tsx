@@ -188,6 +188,8 @@ import {
   MatterComposerTriggerButtons,
   MatterVoiceModeIcon,
 } from "./MatterComposerParts.matter";
+import type { ChatScrollView } from "./chatScrollView";
+import { MatterDictationPillPlace } from "./MatterChatScrollPill";
 import { MatterComposerReplyBar } from "./MatterComposerReplyBar.matter";
 import { MatterDesignComposerChip } from "../matterDesign/MatterDesignComposerChip";
 import {
@@ -410,7 +412,7 @@ import {
 } from "../../hooks/useSoftwareKeyboardOpen";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { TimelineScrollKey } from "./pageScrollController";
-import { usePanelAnimationSettings } from "../../panelAnimations";
+import { usePanelMotion } from "../../panelAnimations";
 import { readHostEnvironmentId } from "../../state/primaryEnvironment";
 import {
   readEnvironmentScope,
@@ -597,8 +599,8 @@ export interface ChatComposerProps {
   isPreparingWorktree: boolean;
   canSteer: boolean;
   bannerItems: readonly ComposerBannerStackItem[];
-  /** The Scroll to end button is showing just above the composer, where the level pill floats. */
-  scrollToEndShown?: boolean;
+  /** The chat whose Scroll to end button floats above the composer, where the level pill does. */
+  scrollToEnd?: ChatScrollView | null;
   /** Voice Mode's orb docked over the composer, or left it. */
   onVoiceDockedChange?: ((docked: boolean) => void) | undefined;
   resumeCompactionTokens: number | null;
@@ -2728,19 +2730,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (speechInput.state.phase === "transcribing" || speechInput.state.phase === "post-processing");
   const dictationPill =
     dictationLevelFloats && dictationGlow === "off" ? (
-      <div
-        data-chat-composer-dictation-pill="true"
-        className={cn(
-          "pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center",
-          // Both sit centered above the composer, so the pill moves above the button.
-          props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
-        )}
+      <MatterDictationPillPlace
+        scroll={props.scrollToEnd ?? null}
+        covered={composerSuggestionsVisible}
       >
         <ComposerDictationLevelPill
           ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
           live={speechInput.state.phase === "recording"}
         />
-      </div>
+      </MatterDictationPillPlace>
     ) : null;
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
   const downloadSpeechModel = useStableCallback(() => void speechInput.setup.download());
@@ -3657,8 +3655,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onShowMore={expandMobileComposer}
       />
     ) : null;
-  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
-    usePanelAnimationSettings();
+  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } = usePanelMotion();
   const composerMainSurfaceRef = useComposerRestingTransition(
     composerControlsCollapsed,
     restingComposerControlsRef,

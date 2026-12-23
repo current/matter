@@ -71,6 +71,7 @@ import type { MatterThreadItem } from "./matterSidebar.logic";
 import type {
   MatterMenuAnchor,
   MatterSidebarModel,
+  MatterSidebarRowModel,
   MatterSidebarProject,
 } from "./useMatterSidebarModel";
 
@@ -562,7 +563,7 @@ function canOperate(item: MatterThreadItem) {
 }
 
 /** F2 or a double-click on a row starts renaming it in place, as in upstream's sidebar. */
-export function renameTriggers(model: MatterSidebarModel, item: MatterThreadItem) {
+export function renameTriggers(model: MatterSidebarRowModel, item: MatterThreadItem) {
   if (item.cloud != null) return {};
   return {
     onKeyDown: (event: KeyboardEvent) => {
@@ -579,7 +580,7 @@ export function renameTriggers(model: MatterSidebarModel, item: MatterThreadItem
   };
 }
 
-function RenameInput({ model, item }: { model: MatterSidebarModel; item: MatterThreadItem }) {
+function RenameInput({ model, item }: { model: MatterSidebarRowModel; item: MatterThreadItem }) {
   const gt = useGT();
   const [title, setTitle] = useState(item.title);
   // Enter and Escape blur the input as it unmounts; that blur must not commit again.
@@ -626,7 +627,7 @@ export function MatterRowTitle({
   labelled = true,
   displayTitle,
 }: {
-  model: MatterSidebarModel;
+  model: MatterSidebarRowModel;
   item: MatterThreadItem;
   className: string;
   /** False when the title is the row's accessible name rather than a copy of its label. */

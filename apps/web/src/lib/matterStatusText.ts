@@ -137,18 +137,31 @@ function glide(
   return animation;
 }
 
+const unpinned = new Set<HTMLElement>();
+
+/** Reads every waiting row's phase before writing any, so rows that mount together share one style pass. */
+function pinWaitingBands() {
+  const now = performance.now() / BAND_PERIOD_MS;
+  const phases = [...unpinned].map((root) => {
+    const phase = getComputedStyle(root).getPropertyValue("--matter-shimmer-phase");
+    return [root, (((Number.parseFloat(phase) || 0) + now) % 1).toFixed(4)] as const;
+  });
+  unpinned.clear();
+  for (const [root, phase] of phases) root.style.setProperty("--matter-shimmer-phase", phase);
+}
+
 /**
  * Starts status-text.css's band where the clock has it, so a row that mounts again carries its
- * glint on. Pinned, or a sibling row leaving would change the phase and jump the band.
+ * glint on. Pinned, or a sibling row leaving would change the phase and jump the band. The microtask
+ * runs once the rows' commit is done, before it paints.
  */
 function pinBand(root: HTMLElement) {
-  const phase = getComputedStyle(root).getPropertyValue("--matter-shimmer-phase");
-  const now = performance.now() / BAND_PERIOD_MS;
-  root.style.setProperty(
-    "--matter-shimmer-phase",
-    (((Number.parseFloat(phase) || 0) + now) % 1).toFixed(4),
-  );
-  return () => root.style.removeProperty("--matter-shimmer-phase");
+  if (unpinned.size === 0) queueMicrotask(pinWaitingBands);
+  unpinned.add(root);
+  return () => {
+    unpinned.delete(root);
+    root.style.removeProperty("--matter-shimmer-phase");
+  };
 }
 
 /**

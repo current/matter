@@ -136,7 +136,11 @@ import {
   workspaceKind,
   type MatterTimelineSort,
 } from "./matterTimelineSidebar.logic";
-import type { MatterSidebarModel, MatterSidebarProject } from "./useMatterSidebarModel";
+import type {
+  MatterSidebarModel,
+  MatterSidebarProject,
+  MatterSidebarRowModel,
+} from "./useMatterSidebarModel";
 import {
   MatterRowTitle,
   menuAnchorOf,
@@ -178,6 +182,7 @@ import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesig
 
 const ALL_ACTIVITY = "__all__";
 const NO_ROWS: ReadonlyArray<MatterThreadItem> = [];
+const NO_CHILDREN: ReadonlyArray<MatterChildItem> = [];
 const METER_LIMIT = 5;
 const NO_SUBAGENT_COUNTS: ReadonlyMap<string, number> = new Map();
 const ROW_FOCUS_STOPS =
@@ -391,6 +396,11 @@ interface TimelineRowContext {
   readonly jumpLabels: ReadonlyMap<string, string> | null;
 }
 
+type TimelineSubagentContext = Pick<
+  TimelineRowContext,
+  "jumpLabels" | "showRowMenuButton" | "revealActiveRow"
+>;
+
 function hasNativeContextMenu(): boolean {
   return (
     typeof window !== "undefined" && window.desktopBridge !== undefined && readLocalApi() != null
@@ -399,7 +409,7 @@ function hasNativeContextMenu(): boolean {
 
 function openRowContextMenu(
   event: ReactMouseEvent,
-  model: MatterSidebarModel,
+  model: MatterSidebarRowModel,
   item: MatterThreadItem,
 ) {
   event.preventDefault();
@@ -488,6 +498,7 @@ function TimelineStatusMark({
   );
 }
 
+/** Picks out what one row shows, so a change to another row leaves `TimelineRowView` alone. */
 function TimelineRow({
   model,
   item,
@@ -501,19 +512,75 @@ function TimelineRow({
   context: TimelineRowContext;
   leaving?: boolean;
 }) {
-  const gt = useGT();
   const active = item.key === model.activeThreadKey;
   const holdsActive = context.hiddenActiveParent === item.key;
-  const state = timelineRowState(item, {
-    childNeedsYou: context.needsChildParents.has(item.key),
-    sort: context.sort,
-    nowMs: model.nowMs,
-  });
+  const revealKey = leaving ? null : active ? item.key : holdsActive ? model.activeThreadKey : null;
+  return (
+    <TimelineRowView
+      model={{ renamingKey: model.renamingKey, actions: model.actions }}
+      nowMs={model.nowMs}
+      item={item}
+      density={density}
+      leaving={leaving}
+      active={active}
+      holdsActive={holdsActive}
+      childNeedsYou={context.needsChildParents.has(item.key)}
+      sort={context.sort}
+      revealKey={revealKey}
+      revealActiveRow={revealKey === null ? null : context.revealActiveRow}
+      jumpLabel={leaving ? undefined : context.jumpLabels?.get(item.key)}
+      subagentsRunning={context.subagentCounts.get(item.key) ?? 0}
+      projectScoped={context.projectScoped}
+      project={
+        context.projectScoped || item.projectKey === null
+          ? undefined
+          : context.projectByKey.get(item.projectKey)
+      }
+      showRowMenuButton={context.showRowMenuButton}
+    />
+  );
+}
+
+function TimelineRowView({
+  model,
+  nowMs,
+  item,
+  density,
+  leaving,
+  active,
+  holdsActive,
+  childNeedsYou,
+  sort,
+  revealKey,
+  revealActiveRow,
+  jumpLabel,
+  subagentsRunning,
+  projectScoped,
+  project,
+  showRowMenuButton,
+}: {
+  model: MatterSidebarRowModel;
+  nowMs: number;
+  item: MatterThreadItem;
+  density: MatterTimelineSection["density"];
+  leaving: boolean;
+  active: boolean;
+  holdsActive: boolean;
+  childNeedsYou: boolean;
+  sort: MatterTimelineSort;
+  revealKey: string | null;
+  revealActiveRow: TimelineRowContext["revealActiveRow"] | null;
+  jumpLabel: string | undefined;
+  subagentsRunning: number;
+  projectScoped: boolean;
+  project: MatterSidebarProject | undefined;
+  showRowMenuButton: boolean;
+}) {
+  const gt = useGT();
+  const state = timelineRowState(item, { childNeedsYou, sort, nowMs });
   const kind = workspaceKind(item);
   const pr = item.pullRequest;
   const PrGlyph = pr === null ? null : PR_GLYPH[pr.state];
-  const revealKey = leaving ? null : active ? item.key : holdsActive ? model.activeThreadKey : null;
-  const jumpLabel = leaving ? undefined : context.jumpLabels?.get(item.key);
   const cloud = item.cloud != null;
   const launching = item.launching === true;
   const preparing = item.preparing === true;
@@ -521,11 +588,9 @@ function TimelineRow({
     item.ref,
     !leaving && state.tone === "running" && !cloud && !preparing,
   );
-  const quietFor = quietSince === null ? null : compactAge(quietSince, model.nowMs);
+  const quietFor = quietSince === null ? null : compactAge(quietSince, nowMs);
   const subagentCount =
-    state.tone === "running" || state.tone === "background"
-      ? (context.subagentCounts.get(item.key) ?? 0)
-      : 0;
+    state.tone === "running" || state.tone === "background" ? subagentsRunning : 0;
   // A quiet run's count stays in its summary: "+3" after No activity reads as activity.
   const subagentTail =
     subagentCount > 0 && quietFor === null ? (
@@ -615,10 +680,6 @@ function TimelineRow({
                 live: true,
               }
             : null;
-  const project =
-    context.projectScoped || item.projectKey === null
-      ? undefined
-      : context.projectByKey.get(item.projectKey);
   // The closed sidebar's rail shows this pin with the project's icon, so a list scoped to one
   // project, whose rows lead with the provider, has no glyph in common with it.
   const railPin =
@@ -629,7 +690,11 @@ function TimelineRow({
     (project !== undefined || item.projectKey === null);
   return (
     <div
-      ref={revealKey !== null ? (row) => context.revealActiveRow(row, revealKey) : undefined}
+      ref={
+        revealKey !== null && revealActiveRow !== null
+          ? (row) => revealActiveRow(row, revealKey)
+          : undefined
+      }
       className="mts-row mlf-row"
       data-matter-timeline-row={item.key}
       data-density={density}
@@ -702,7 +767,7 @@ function TimelineRow({
             <TimelineStatusMark kind={markKind} hold={leaving} />
           </span>
         )}
-        {context.showRowMenuButton && !launching ? (
+        {showRowMenuButton && !launching ? (
           <button
             type="button"
             className="mts-more"
@@ -724,7 +789,7 @@ function TimelineRow({
               <MatterProviderMark driver={item.driver} />
             </span>
           ) : null}
-          {!context.projectScoped ? (
+          {!projectScoped ? (
             <span className="mts-proj">{item.projectName ?? gt`No project`}</span>
           ) : null}
           {/* A cloud session's branch is a generated name: it gives way to the state word. */}
@@ -771,21 +836,25 @@ function TimelineRow({
 function TimelineSubagent({
   parentEnvironmentId,
   model,
+  nowMs,
+  activeThreadKey,
   item,
   context,
   presence,
   onPresenceEnd,
 }: {
-  model: MatterSidebarModel;
+  model: MatterSidebarRowModel;
+  nowMs: number;
+  activeThreadKey: string | null;
   parentEnvironmentId: EnvironmentId;
   item: MatterChildItem;
-  context: TimelineRowContext;
+  context: TimelineSubagentContext;
   presence?: MatterPresencePhase;
   onPresenceEnd?: (phase: MatterPresencePhase) => void;
 }) {
   const gt = useGT();
-  const active = item.key === model.activeThreadKey;
-  const status = subagentStatus(item, model.nowMs);
+  const active = item.key === activeThreadKey;
+  const status = subagentStatus(item, nowMs);
   const leaving = presence === "exit";
   const jumpLabel = context.jumpLabels?.get(item.key);
   const statusText =
@@ -905,6 +974,7 @@ function TimelineSubagent({
   );
 }
 
+/** Picks out one row's subagents, as `TimelineRow` does for the row. */
 function TimelineSubagents({
   model,
   parent,
@@ -914,14 +984,52 @@ function TimelineSubagents({
   parent: MatterThreadItem;
   context: TimelineRowContext;
 }) {
+  return (
+    <TimelineSubagentList
+      model={{ renamingKey: model.renamingKey, actions: model.actions }}
+      nowMs={model.nowMs}
+      activeThreadKey={model.activeThreadKey}
+      parent={parent}
+      active={context.subagents.get(parent.key) ?? NO_CHILDREN}
+      openFinished={
+        context.openFinishedChild?.ancestorKey === parent.key ? context.openFinishedChild : null
+      }
+      expanded={context.expandedSubagents.has(parent.key)}
+      jumpLabels={context.jumpLabels}
+      showRowMenuButton={context.showRowMenuButton}
+      revealActiveRow={context.revealActiveRow}
+      toggleSubagents={context.toggleSubagents}
+    />
+  );
+}
+
+function TimelineSubagentList({
+  model,
+  nowMs,
+  activeThreadKey,
+  parent,
+  active,
+  openFinished,
+  expanded,
+  jumpLabels,
+  showRowMenuButton,
+  revealActiveRow,
+  toggleSubagents,
+}: TimelineSubagentContext & {
+  model: MatterSidebarRowModel;
+  nowMs: number;
+  activeThreadKey: string | null;
+  parent: MatterThreadItem;
+  active: ReadonlyArray<MatterChildItem>;
+  openFinished: MatterChildItem | null;
+  expanded: boolean;
+  toggleSubagents: (parentKey: string) => void;
+}) {
   const gt = useGT();
-  const active = context.subagents.get(parent.key) ?? [];
-  const openFinished =
-    context.openFinishedChild?.ancestorKey === parent.key ? context.openFinishedChild : null;
-  const expanded = context.expandedSubagents.has(parent.key);
+  const context: TimelineSubagentContext = { jumpLabels, showRowMenuButton, revealActiveRow };
   const { rows, hiddenCount } = timelineSubagentRows(active, {
     expanded,
-    activeThreadKey: model.activeThreadKey,
+    activeThreadKey,
   });
   const children = openFinished === null ? rows : [...rows, openFinished];
   const presence = useMatterPresence(children, (child) => child.key);
@@ -960,6 +1068,8 @@ function TimelineSubagents({
           parentEnvironmentId={parent.ref.environmentId}
           key={entry.key}
           model={model}
+          nowMs={nowMs}
+          activeThreadKey={activeThreadKey}
           item={entry.item}
           context={context}
           presence={entry.phase}
@@ -998,7 +1108,7 @@ function TimelineSubagents({
                 ? gt`Show fewer subagents`
                 : gt`${plural({ count: shownMoreCount }, { one: part`Show ${{ count: shownMoreCount }} more running subagent`, other: part`Show ${{ count: shownMoreCount }} more running subagents` })}`
             }
-            onClick={() => context.toggleSubagents(parent.key)}
+            onClick={() => toggleSubagents(parent.key)}
           />
           <SubagentConnectorGlyph className="mts-conn" />
           <MatterLiveText className="mts-st" text={shownMoreLabel} hold={moreLeaving} />

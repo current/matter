@@ -1,4 +1,5 @@
 import { useStableCallback } from "../../hooks/useStableCallback";
+import type { PanelMotion } from "../../panelAnimations";
 import { useLayoutEffect, useRef } from "react";
 import {
   DRAFT_HERO_TRANSITION_ANIMATION_ID,
@@ -7,8 +8,7 @@ import {
 
 export function useDraftHeroLayoutTransition(
   isDraftHeroState: boolean,
-  animationsActive: boolean,
-  animationDurationMs: number,
+  { allowed, durationMs, isActive, onRelease }: PanelMotion,
 ) {
   const transitionGroupRef = useRef<HTMLDivElement | null>(null);
   const composerAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -18,6 +18,16 @@ export function useDraftHeroLayoutTransition(
   const captureComposerRect = useStableCallback(() => {
     previousComposerRectRef.current = composerAnchorRef.current?.getBoundingClientRect() ?? null;
   });
+
+  // Stable, so a navigation alone doesn't measure the composer while its new chat is laid out.
+  const canAnimate = useStableCallback(isActive);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a navigation cancels the running animation, and the composer is measured again once its route has painted
+  useLayoutEffect(() => {
+    animationRef.current?.cancel();
+    animationRef.current = null;
+    return onRelease(captureComposerRect);
+  }, [captureComposerRect, onRelease]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the committed composer rect and starts a FLIP Web Animation before paint
   useLayoutEffect(() => {
@@ -33,7 +43,8 @@ export function useDraftHeroLayoutTransition(
     const previousComposerRect = previousComposerRectRef.current;
     if (
       stateChanged &&
-      animationsActive &&
+      allowed &&
+      canAnimate() &&
       !mobileComposerTransitionActive &&
       transitionGroup &&
       previousComposerRect &&
@@ -49,7 +60,7 @@ export function useDraftHeroLayoutTransition(
             { transform: "translate3d(0, 0, 0)" },
           ],
           {
-            duration: animationDurationMs,
+            duration: durationMs,
             easing: DRAFT_HERO_TRANSITION_EASING,
           },
         );
@@ -64,7 +75,7 @@ export function useDraftHeroLayoutTransition(
     }
     previousStateRef.current = isDraftHeroState;
     previousComposerRectRef.current = nextComposerRect;
-  }, [animationDurationMs, animationsActive, isDraftHeroState]);
+  }, [allowed, canAnimate, durationMs, isDraftHeroState]);
 
   return { transitionGroupRef, composerAnchorRef, captureComposerRect } as const;
 }

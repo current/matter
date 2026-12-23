@@ -27,6 +27,12 @@ export type {
   MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 
+// A chat that hasn't changed keeps its object, and three models read the same list.
+const built = new WeakMap<
+  EnvironmentThreadShell,
+  { readonly input: ReadonlyArray<unknown>; readonly item: MatterThreadItem }
+>();
+
 export function toMatterThreadItem(
   thread: EnvironmentThreadShell,
   project: MatterProjectRef | null,
@@ -37,7 +43,17 @@ export function toMatterThreadItem(
     readonly launching?: boolean;
   },
 ): MatterThreadItem {
-  return buildMatterThreadItem(thread, project, nowIso, {
+  const input = [
+    project?.key,
+    project?.name,
+    nowIso,
+    driver,
+    options?.preparingWorktree,
+    options?.launching === true,
+  ] as const;
+  const known = built.get(thread);
+  if (known?.input.every((value, index) => value === input[index])) return known.item;
+  const item = buildMatterThreadItem(thread, project, nowIso, {
     status: resolveThreadListRowStatus(thread),
     unread: hasUnseenCompletion(thread),
     driver,
@@ -46,4 +62,6 @@ export function toMatterThreadItem(
       : { preparingWorktree: options.preparingWorktree }),
     ...(options?.launching === true ? { launching: true } : {}),
   });
+  built.set(thread, { input, item });
+  return item;
 }

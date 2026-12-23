@@ -28,6 +28,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
 import { usePanelOpenAfterPaint } from "../panelAnimations";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
+import { useMatterHeight, type MatterHeightSource } from "./chat/matterLiveHeight";
 
 const ThreadTerminalDrawer = lazyPanel(() => import("./ThreadTerminalDrawer"));
 export const preloadThreadTerminalDrawer = ThreadTerminalDrawer.preload;
@@ -48,7 +49,7 @@ interface PersistentThreadTerminalDrawerProps {
   threadRef: { environmentId: EnvironmentId; threadId: ThreadId };
   threadId: ThreadId;
   active: boolean;
-  composerHeight: number;
+  composerHeight: MatterHeightSource;
   launchContext: PersistentTerminalLaunchContext | null;
   onTerminalOpenChange: (open: boolean) => void;
   toggleShortcutLabel: string | undefined;
@@ -64,7 +65,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   threadRef,
   threadId,
   active,
-  composerHeight,
+  composerHeight: composerHeightSource,
   launchContext,
   onTerminalOpenChange,
   toggleShortcutLabel,
@@ -75,6 +76,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   keybindings,
   onAddTerminalContext,
 }: PersistentThreadTerminalDrawerProps) {
+  const composerHeight = useMatterHeight(composerHeightSource);
   const messages = useMessages();
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
   const terminalActions = useThreadTerminalActions(threadRef);

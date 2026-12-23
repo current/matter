@@ -125,6 +125,7 @@ import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import type { PanelMotion } from "../../panelAnimations";
 import { environmentPresentations } from "../../state/presentation";
 import {
   approvalRedirectNotice,
@@ -290,8 +291,7 @@ interface ComposerSendInput {
   readonly isSendBusy: boolean;
   readonly sendQueuesBehindSetup: boolean;
   readonly isDraftHeroState: boolean;
-  readonly panelAnimationsActive: boolean;
-  readonly panelAnimationDurationMs: number;
+  readonly panelMotion: PanelMotion;
   readonly keepFullHistory: boolean;
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
@@ -392,8 +392,7 @@ export function useComposerSend(input: ComposerSendInput) {
     isSendBusy,
     sendQueuesBehindSetup,
     isDraftHeroState,
-    panelAnimationsActive,
-    panelAnimationDurationMs,
+    panelMotion,
     keepFullHistory,
     freshSessionAvailable,
     onForkLatest,
@@ -1373,8 +1372,8 @@ export function useComposerSend(input: ComposerSendInput) {
           setDockedDraftHeroThreadKey(activeThreadKey);
         },
         {
-          active: panelAnimationsActive,
-          durationMs: panelAnimationDurationMs,
+          active: panelMotion.isActive(),
+          durationMs: panelMotion.durationMs,
         },
       );
       // Awaiting only a real transition keeps an inline dock in the same render as the send.

@@ -26,7 +26,7 @@ export function useThreadFindPositionReader({
   runlessWorkActive,
   toolCallVisibility,
   rows,
-  contentInsetEndAdjustment,
+  readContentInsetEnd,
 }: {
   readonly threadKey: string;
   readonly navigate: () => void;
@@ -39,7 +39,7 @@ export function useThreadFindPositionReader({
   readonly runlessWorkActive: boolean;
   readonly toolCallVisibility: ToolCallVisibility;
   readonly rows: MessagesTimelineRow[];
-  readonly contentInsetEndAdjustment: number;
+  readonly readContentInsetEnd: () => number;
 }) {
   const m = useMessages();
   // Layout effect so a find opened right after a thread switch reads this viewport.
@@ -98,12 +98,12 @@ export function useThreadFindPositionReader({
           }
           return folded?.id;
         },
-        contentInsetEndAdjustment,
+        readContentInsetEnd(),
       );
     };
     return attachThreadFindTimeline({ threadKey, readPosition: read, navigate });
   }, [
-    contentInsetEndAdjustment,
+    readContentInsetEnd,
     m,
     findFoldRunIds,
     isWorking,
