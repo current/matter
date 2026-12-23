@@ -33,7 +33,8 @@ const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
 Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows-mixed,
         status-rows-running, failed-step, side-answers, bot, bot-running, bot-landing, bot-room,
-        bot-room-live, settings, pins (pinned chats from two projects; start the app with this scene)
+        bot-room-live, settings, pins (pinned chats from two projects), approval, bot-approval,
+        question (a card waits on you); start the app with one of these four to have them
         (or --path </route> for any other page)
 
   --theme <light|dark>  Only that theme (default: both)
@@ -135,7 +136,9 @@ async function startApp({ scene, built }) {
     const baseDir = NodePath.join(home, "t3");
     const project = NodePath.join(home, "aurora");
     prepareHome({ home, baseDir, project });
-    const pinsProject = scene === "pins" ? NodePath.join(home, "borealis") : undefined;
+    const pinsProject = ["pins", "approval", "bot-approval", "question"].includes(scene)
+      ? NodePath.join(home, "borealis")
+      : undefined;
     if (pinsProject !== undefined) {
       NodeFS.mkdirSync(pinsProject);
       NodeFS.writeFileSync(
@@ -588,7 +591,7 @@ async function seed({ request, server, project, pinsProject, database }) {
     return threadId;
   };
   const thread = (...args) => launch({}, ...args);
-  const bot = async (name, shape, color, rolePrompt) =>
+  const bot = async (name, shape, color, rolePrompt, options = {}) =>
     (
       await advertised(() =>
         post("/api/mattr/native-bots", {
@@ -598,6 +601,7 @@ async function seed({ request, server, project, pinsProject, database }) {
           providerInstanceId: "replay-v1",
           model: name.toLowerCase(),
           dailyCheckIns: false,
+          ...options,
         }),
       )
     ).bot;
@@ -688,16 +692,27 @@ async function seed({ request, server, project, pinsProject, database }) {
   ]);
   const [chat, subagents, subagentsMany] = await chats;
   const [statusRows, statusRowsMixed, statusRowsRunning] = await statusChats;
+  const waiting = {};
   if (pinsProject !== undefined) {
     const borealis = await createProject("Borealis", pinsProject);
     const other = (title, options, model = "short") =>
       launch({ projectId: borealis, ...options }, title, "replay-v1", model, `${title}, please.`);
-    const pinned = [
-      await other("Approve the staging deploy", { runtimeMode: "approval-required" }, "approval"),
-      subagents,
-      chat,
-      await other("Tidy the onboarding copy"),
-    ];
+    const approval = await other(
+      "Approve the staging deploy",
+      { runtimeMode: "approval-required" },
+      "approval",
+    );
+    waiting.approval = [`/${environmentId}/${approval}`, /needs your approval|Staging is live/];
+    const question = await other("Ship the new build", {}, "asking");
+    waiting.question = [`/${environmentId}/${question}`, "Ship the new build"];
+    // Only a bot with a project may run commands, so only one of those asks to.
+    const otto = await bot("Otto", 6, "red", "Run the deploys.", {
+      projectId: borealis,
+      model: "approval",
+    });
+    await say(otto.id, "Ship the new build to staging.");
+    waiting["bot-approval"] = [`/bots/matter/${otto.id}`, /needs your approval|Staging is live/];
+    const pinned = [approval, subagents, chat, await other("Tidy the onboarding copy")];
     for (const title of ["Rename the export button", "Speed up search", "Fix the footer links"])
       await other(title);
     for (const title of ["Update the changelog", "Check the crash reports"])
@@ -731,7 +746,7 @@ async function seed({ request, server, project, pinsProject, database }) {
       settings: ["/settings/appearance", "Color scheme"],
       ...(pinsProject === undefined
         ? {}
-        : { pins: [`/${environmentId}/${chat}`, "ready for review"] }),
+        : { pins: [`/${environmentId}/${chat}`, "ready for review"], ...waiting }),
     },
     liveUntil: Date.now() + LIVE_RUN_MS - 60_000,
   };

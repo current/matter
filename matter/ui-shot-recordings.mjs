@@ -536,7 +536,8 @@ const subagentsMany = review(
 );
 
 const short = recording([say("Done. Nothing else needed changing.")]);
-const approval = recording([
+/** Asks before it runs a command, each turn anew. */
+const approvalTurn = [
   say("The script is ready. It needs your approval to run."),
   frame({
     sessionUpdate: "tool_call",
@@ -561,10 +562,13 @@ const approval = recording([
       },
     },
   },
-]);
+  frame({ sessionUpdate: "tool_call_update", toolCallId: "deploy", status: "completed" }),
+  say("Staging is live. The health check passed."),
+];
+const approval = recording(approvalTurn, approvalTurn);
 
-/** A bot that asks before it goes on, for its Talk. */
-const asking = recording([
+/** Asks where to go before it goes on, each turn anew. */
+const askingTurn = [
   {
     type: "emit_inbound",
     frame: {
@@ -591,7 +595,8 @@ const asking = recording([
     },
   },
   say("Thanks. The build is on its way."),
-]);
+];
+const asking = recording(askingTurn, askingTurn);
 
 // One failure put right by a later run of the same command, and one that is still there.
 const failedStep = recording([
