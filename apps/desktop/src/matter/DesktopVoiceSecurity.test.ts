@@ -276,6 +276,7 @@ describe("DesktopVoiceRuntime IPC sender trust", () => {
             list: Effect.succeed([]),
           } as unknown as DesktopBackendPool.DesktopBackendPool["Service"]),
           Layer.succeed(HostProcess.Environment, {}),
+          Layer.succeed(HostProcess.KernelRelease, "27.0.0"),
           Layer.succeed(DesktopIsland, {
             globalVoice: Effect.succeed({
               settings: () => ({ enabled: true, shortcut: "off" }),
