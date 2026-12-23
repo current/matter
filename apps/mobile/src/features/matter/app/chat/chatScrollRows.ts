@@ -35,7 +35,8 @@ export function transcriptScrollRows(
           row.kind === "user" && row.item.runId === run && row.item.inputIntent === "queued_turn",
       ) ?? user;
   }
-  const tail = rows.at(-1);
+  // A side answer sits by its message and ends nothing, so it is never the answer to read.
+  const tail = rows.findLast((row) => row.kind !== "assistant" || !row.sideAnswer);
   const reply = !liveWork && tail?.kind === "assistant" ? tail.item : null;
   return {
     user: user?.key ?? null,

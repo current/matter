@@ -4,6 +4,12 @@ import { getProjectionArrayReplacementIndex } from "../state/orchestrationV2Proj
 import type { ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
 import { linkRequestTargetName } from "../linkRequest.ts";
 import {
+  type MatterSideAnswer,
+  placeSideAnswers,
+  readSideAnswer,
+  takeSideAnswers,
+} from "../matter/sideAnswer.ts";
+import {
   selectRetainedTurnFoldAssistantIds,
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
@@ -156,6 +162,7 @@ export interface ThreadFeedMessage {
   readonly id: MessageId;
   readonly role: "user" | "assistant";
   readonly text: string;
+  readonly sideAnswer?: MatterSideAnswer;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly mediaSizes?: import("@t3tools/contracts").OrchestrationV2MessageMediaSizes | undefined;
   readonly runId: RunId | null;
@@ -191,6 +198,8 @@ type RawThreadFeedEntry = (
       readonly id: string;
       readonly createdAt: string;
       readonly message: ThreadFeedMessage;
+      /** A side answer drawn right under the message it answers. */
+      readonly underItsMessage?: true;
     }
   | {
       readonly type: "activity";
@@ -241,7 +250,9 @@ export type ThreadFeedEntry = ThreadFeedEntryContent & {
 };
 
 export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | undefined {
-  if (entry.type === "message") return entry.message.projectedItem?.item.ordinal;
+  // A side answer's place is its message's, wherever it was posted.
+  if (entry.type === "message")
+    return entry.underItsMessage ? undefined : entry.message.projectedItem?.item.ordinal;
   if (entry.type === "activity-group") {
     return entry.activities.at(-1)?.projectedItem.item.ordinal;
   }
@@ -1283,6 +1294,7 @@ function groupAdjacentActivities(
 ): ThreadFeedEntry[] {
   const grouped: ThreadFeedEntry[] = [];
   const pendingSteers: ThreadFeedEntry[] = [];
+  const heldSideAnswers: ThreadFeedEntry[] = [];
   let firstActivityEntry: Extract<RawThreadFeedEntry, { readonly type: "activity" }> | null = null;
   let openGroupActivities: ThreadFeedActivity[] = [];
   const flushGroup = () => {
@@ -1307,6 +1319,8 @@ function groupAdjacentActivities(
     }
     firstActivityEntry = null;
     openGroupActivities = [];
+    grouped.push(...heldSideAnswers);
+    heldSideAnswers.length = 0;
   };
 
   for (let entryIndex = 0; entryIndex < entries.length; entryIndex += 1) {
@@ -1336,6 +1350,15 @@ function groupAdjacentActivities(
     // An unread steer must not split a group of work the agent is still doing.
     if (entry.type === "message" && isPendingSteer(entry.message)) {
       pendingSteers.push(entry);
+      continue;
+    }
+    // Nor must the answer to it, which was posted among that work.
+    if (
+      entry.type === "message" &&
+      entry.message.sideAnswer !== undefined &&
+      firstActivityEntry !== null
+    ) {
+      heldSideAnswers.push(entry);
       continue;
     }
     if (entry.type !== "activity") {
@@ -2392,7 +2415,45 @@ function mobileAgentRows(
   return { counts: { active, total: agents.length }, visible, toggle, last };
 }
 
+const sideAnswersUnderMessages = new WeakMap<ThreadFeedEntry, ThreadFeedEntry>();
+
+function underItsMessage(entry: ThreadFeedEntry): ThreadFeedEntry {
+  let placed = sideAnswersUnderMessages.get(entry);
+  if (placed === undefined) {
+    placed = { ...(entry as Extract<ThreadFeedEntry, { type: "message" }>), underItsMessage: true };
+    sideAnswersUnderMessages.set(entry, placed);
+  }
+  return placed;
+}
+
+const messageIdOf = (entry: ThreadFeedEntry) =>
+  entry.type === "message" ? entry.message.id : null;
+
+/** Each side answer directly under the message it answers, around what `present` does to the rest. */
+export function pairSideAnswers(
+  feed: ReadonlyArray<ThreadFeedEntry>,
+  present: (rest: ReadonlyArray<ThreadFeedEntry>) => ReadonlyArray<ThreadFeedEntry> = (rest) =>
+    rest,
+): ReadonlyArray<ThreadFeedEntry> {
+  const { rest, answers } = takeSideAnswers(
+    feed,
+    (entry) => (entry.type === "message" ? (entry.message.sideAnswer?.messageId ?? null) : null),
+    messageIdOf,
+  );
+  return placeSideAnswers(present(rest), answers, messageIdOf, underItsMessage);
+}
+
 export function deriveThreadFeedPresentation(
+  feed: ReadonlyArray<ThreadFeedEntry>,
+  ...options: PresentationOptions
+): ReadonlyArray<ThreadFeedEntry> {
+  return pairSideAnswers(feed, (rest) => presentThreadFeed(rest, ...options));
+}
+
+type PresentationOptions =
+  Parameters<typeof presentThreadFeed> extends [unknown, ...infer Options] ? Options : never;
+
+function presentThreadFeed(
   feed: ReadonlyArray<ThreadFeedEntry>,
   latestRun: ThreadFeedLatestRun | null,
   expandedRunIds: ReadonlySet<RunId>,
@@ -3608,6 +3669,7 @@ export function buildThreadFeed(
     }
     if (item.type === "user_message" || item.type === "assistant_message") {
       const updatedAt = DateTime.formatIso(item.updatedAt);
+      const side = readSideAnswer(item);
       const entry: RawThreadFeedEntry = {
         type: "message",
         id: item.messageId,
@@ -3615,7 +3677,8 @@ export function buildThreadFeed(
         message: {
           id: item.messageId,
           role: item.type === "user_message" ? "user" : "assistant",
-          text: item.text,
+          text: side?.text ?? item.text,
+          ...(side === null ? {} : { sideAnswer: side.sideAnswer }),
           ...(item.type === "user_message" && item.context ? { context: item.context } : {}),
           attachments: item.attachments ?? [],
           ...(item.type === "assistant_message" && item.mediaSizes

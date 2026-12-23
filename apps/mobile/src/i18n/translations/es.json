@@ -3768,6 +3768,8 @@
   "3e6dabf84db3ba18": "Enviar respuestas",
   "fab1b6c87b210073": "Descartar sin responder",
   "c6fddc4b4b84daae": "Esta conexión no puede enviar respuestas.",
+  "921d43e26c93957c": ["Respuesta rápida a «", ["quote"], "»"],
+  "29546683b5f05f8f": "Respuesta rápida",
   "2cbc00fbd0a5f4eb": "¿Detener el flujo de trabajo?",
   "db2eeccf47a34fa3": "¿Detener el agente?",
   "70bba14fec24ad1c": ["Se detienen todos los agentes en ejecución de ", ["label"], "."],

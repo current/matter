@@ -46,6 +46,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 import { MatterReplyButton } from "../matter/replies/MatterReplyButton.matter";
 import { MatterReplyHighlight } from "../matter/replies/MatterReplyHighlight.matter";
+import { MatterSideAnswerLabel } from "../matter/cards/MatterSideAnswerLabel.matter";
 import { MatterSentReplyHeader } from "../matter/replies/MatterSentReplyHeader.matter";
 import { matterReplyBubbleText } from "../matter/replies/matterReplies";
 import {
@@ -2159,6 +2160,7 @@ type AssistantMessageRowProps = {
   readonly threadTitle: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly showAssistantMeta: boolean;
+  readonly underItsMessage: boolean;
   readonly failedRun: boolean;
   readonly markdownContentWidth: number;
   readonly markdownStyles: MarkdownStyleSet;
@@ -2207,6 +2209,9 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
       <MatterReplyHighlight messageId={message.id} />
+      {message.sideAnswer ? (
+        <MatterSideAnswerLabel quote={props.underItsMessage ? "" : message.sideAnswer.quote} />
+      ) : null}
       {renderedText.trim().length > 0 ? (
         <MatterStreamingMessageScope
           streaming={message.streaming === true}
@@ -2250,7 +2255,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
           />
-          {message.projectedItem ? (
+          {message.projectedItem && !message.sideAnswer ? (
             <AssistantForkButton
               environmentId={props.environmentId}
               iconColor={iconSubtleColor}
@@ -2698,7 +2703,8 @@ function renderFeedEntry(
     // Android does not reposition children after maxWidth clamps bubbles; definite width prevents wide-block overlap.
     const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);
     const showAssistantMeta =
-      entry.terminalAssistant && message.runId !== props.unsettledTurnId && !message.streaming;
+      message.sideAnswer !== undefined ||
+      (entry.terminalAssistant && message.runId !== props.unsettledTurnId && !message.streaming);
 
     if (isUser && props.workflowOpening?.messageId === message.id) {
       return (
@@ -3141,6 +3147,7 @@ function renderFeedEntry(
           threadTitle={props.threadTitle}
           attachments={attachments}
           showAssistantMeta={showAssistantMeta}
+          underItsMessage={entry.underItsMessage === true}
           failedRun={entry.failedRun}
           markdownContentWidth={props.markdownContentWidth}
           markdownStyles={styles}

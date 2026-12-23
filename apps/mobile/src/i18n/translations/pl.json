@@ -3891,6 +3891,8 @@
   "3e6dabf84db3ba18": "Prześlij odpowiedzi",
   "fab1b6c87b210073": "Odrzuć bez odpowiadania",
   "c6fddc4b4b84daae": "To połączenie nie może przesłać odpowiedzi.",
+  "921d43e26c93957c": ["Szybka odpowiedź na „", ["quote"], "”"],
+  "29546683b5f05f8f": "Szybka odpowiedź",
   "2cbc00fbd0a5f4eb": "Zatrzymać workflow?",
   "db2eeccf47a34fa3": "Zatrzymać agenta?",
   "70bba14fec24ad1c": ["Każdy działający agent w ", ["label"], " zatrzyma się."],

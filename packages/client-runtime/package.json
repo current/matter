@@ -420,6 +420,10 @@
       "types": "./src/matter/interactionMode.ts",
       "default": "./src/matter/interactionMode.ts"
     },
+    "./matter/side-answer": {
+      "types": "./src/matter/sideAnswer.ts",
+      "default": "./src/matter/sideAnswer.ts"
+    },
     "./matter/message-reply": {
       "types": "./src/matter/messageReply.ts",
       "default": "./src/matter/messageReply.ts"

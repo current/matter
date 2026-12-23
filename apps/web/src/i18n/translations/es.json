@@ -29467,6 +29467,15 @@
   "f5ab5f07f6647836": ["El perfil de conexión ", ["connectionId"], " no está disponible."],
   "f5abe37d221769d7": "Nuevo grupo…",
   "f5b10ff70104d5c9": "Abrir sala",
+  "e73650e7ce26cff8": [
+    "Respuesta rápida a «",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "»"
+  ],
+  "bb1e0a0cb5ae1212": "Respuesta rápida",
   "43893d92fdc218c6": [
     [
       "count",

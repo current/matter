@@ -210,6 +210,23 @@ const LIVE_COMMAND = {
     description: "Run the replay agent tests and unused-code check together",
   },
 };
+// Replay cuts long pauses short, so a step that stays running keeps reporting that it does.
+const liveCommand = (...beside) => [
+  frame({
+    sessionUpdate: "tool_call",
+    toolCallId: "live-command",
+    status: "in_progress",
+    ...LIVE_COMMAND,
+  }),
+  ...beside,
+  ...Array.from({ length: LIVE_MS / STEP_MS }, () =>
+    frame(
+      { sessionUpdate: "tool_call_update", toolCallId: "live-command", status: "in_progress" },
+      undefined,
+      STEP_MS,
+    ),
+  ),
+];
 // Ends on a notice, so the live row stands under its steps.
 const statusRowsRunning = recording(statusOpening, [
   tool("read", "Read src/chat/MessagesTimeline.tsx"),
@@ -226,22 +243,29 @@ const statusRowsRunning = recording(statusOpening, [
   ),
   tool("execute", "vp test run src/replay", "1 failed", { status: "failed" }),
   statusStep("active"),
-  // Replay cuts long pauses short, so a step that stays running keeps reporting that it does.
-  frame({
-    sessionUpdate: "tool_call",
-    toolCallId: "live-command",
-    status: "in_progress",
-    ...LIVE_COMMAND,
-  }),
-  statusStep("command-failed"),
-  ...Array.from({ length: LIVE_MS / STEP_MS }, () =>
-    frame(
-      { sessionUpdate: "tool_call_update", toolCallId: "live-command", status: "in_progress" },
-      undefined,
-      STEP_MS,
-    ),
-  ),
+  ...liveCommand(statusStep("command-failed")),
 ]);
+/** Side answers are stored where Claude posted them: above the message they answer. */
+const sideAnswers = recording(
+  [
+    tool("read", "Read src/export/csv.ts"),
+    tool("execute", "vp test run src/export", "Tests  18 passed (18)", { runMs: 80 }),
+    statusStep("side-answer-dates"),
+    tool("edit", "Edit src/export/csv.ts"),
+    statusStep("side-message-dates"),
+    tool("execute", "vp run check src/export", "Found 0 warnings and 0 errors.", { runMs: 80 }),
+    say("The export writes ISO dates now, and quotes any name that holds a comma."),
+  ],
+  [
+    tool("read", "Read src/export/pdf.ts"),
+    statusStep("side-answer-paper"),
+    tool("search", "Search for pageSize", "4 results"),
+    statusStep("side-message-paper"),
+    statusStep("side-answer-margins"),
+    statusStep("side-message-margins"),
+    ...liveCommand(statusStep("side-answer-queued")),
+  ],
+);
 const PILL_AGENT = {
   childThreadId: "thread:subagent:pill",
   title: "Scroll pill leftovers",
@@ -278,6 +302,7 @@ export const STATUS_ROW_AGENTS = {
     { ...ASKING_AGENT, status: "waiting", result: null },
   ],
   "status-rows-running": [CAPTURE_AGENT, { ...LONG_AGENT, status: "running", result: null }],
+  "side-answers": [],
 };
 const openAgent = (scene, { childThreadId, title }, status) => ({
   type: "subagent",
@@ -317,6 +342,63 @@ Object.assign(STATUS_ROW_ITEMS, {
   "row:waiting": openAgent("status-rows-mixed", ASKING_AGENT, "waiting"),
   "row:active": openAgent("status-rows-running", LONG_AGENT, "running"),
 });
+const sideMessage = (messageId, text, status) => ({
+  id: `turn-item:side:${messageId}`,
+  type: "user_message",
+  messageId,
+  text,
+  status,
+  inputIntent: "steer",
+  attachments: [],
+  createdBy: "user",
+  creationSource: "web",
+});
+const sideAnswer = (messageId, text) => {
+  const native = encodeURIComponent(`side-answer:${messageId}`);
+  return {
+    id: `turn-item:provider:claudeAgent:native-item:${native}`,
+    type: "assistant_message",
+    messageId: `message:provider:claudeAgent:native-item:${native}`,
+    text,
+    status: "completed",
+    streaming: false,
+    delivery: "async",
+  };
+};
+/** Waits in the queue for the live turn's end. */
+export const QUEUED_SIDE_MESSAGE = {
+  id: "side-message-queued",
+  text: "After that, can you check whether the spreadsheet export has the same problem?",
+};
+Object.assign(STATUS_ROW_ITEMS, {
+  "row:side-answer-dates": sideAnswer(
+    "side-message-dates",
+    '**Side answer** to "Do the dates stay in the reader\'s own format?" while the run continues\n\nNo. The file holds ISO dates, so every spreadsheet reads them the same way.',
+  ),
+  "row:side-message-dates": sideMessage(
+    "side-message-dates",
+    "Do the dates stay in the reader's own format?",
+    "completed",
+  ),
+  "row:side-answer-paper": sideAnswer(
+    "side-message-paper",
+    '**Side answer** to "Which paper size does it use?" while the run continues\n\nIt is fixed to A4 in `pdf.ts`. I haven\'t seen a setting for it.',
+  ),
+  "row:side-message-paper": sideMessage(
+    "side-message-paper",
+    "Which paper size does it use?",
+    "pending",
+  ),
+  "row:side-answer-margins": sideAnswer(
+    "side-message-margins",
+    '**Side answer** to "And the margins?" while the run continues\n\n18 mm on every side, from the same file.',
+  ),
+  "row:side-message-margins": sideMessage("side-message-margins", "And the margins?", "pending"),
+  "row:side-answer-queued": sideAnswer(
+    QUEUED_SIDE_MESSAGE.id,
+    '**Side answer** to "After that, can you check whether the spreadsheet export has…". Your message is queued.\n\nThe spreadsheet export shares `csv.ts`, so the date fix covers it. Names with commas were never a problem there.',
+  ),
+});
 /** When each turn began, in seconds before now, and how long it ran. */
 export const STATUS_ROW_TURNS = {
   "status-rows": [
@@ -332,6 +414,10 @@ export const STATUS_ROW_TURNS = {
   "status-rows-running": [
     [2_400, 94],
     [868, null],
+  ],
+  "side-answers": [
+    [900, 94],
+    [68, null],
   ],
 };
 
@@ -484,6 +570,7 @@ export const RECORDINGS = {
     "status-rows": statusRows,
     "status-rows-mixed": statusRowsMixed,
     "status-rows-running": statusRowsRunning,
+    "side-answers": sideAnswers,
     rex,
     milo,
     juno,

@@ -17,6 +17,7 @@ import * as NodeUtil from "node:util";
 
 import {
   ASKING_AGENT,
+  QUEUED_SIDE_MESSAGE,
   STATUS_ROW_AGENTS,
   STATUS_ROW_ITEMS,
   STATUS_ROW_TURNS,
@@ -31,7 +32,7 @@ const SHEET_FRAMES = 16;
 const HELP = `node matter/ui-shot.mjs [--scene <name>] [options]
 
 Scenes: chat, chat-scrolled, subagents, subagents-many, status-rows, status-rows-mixed,
-        status-rows-running, bot, bot-running, bot-landing, bot-room, bot-room-live,
+        status-rows-running, side-answers, bot, bot-running, bot-landing, bot-room, bot-room-live,
         settings, pins (pinned chats from two projects; start the app with this scene)
         (or --path </route> for any other page)
 
@@ -353,12 +354,13 @@ async function addStatusRows(database, scene, threadId) {
       .all(threadId)
       .map(({ id, payload_json }) => ({ id, payload: JSON.parse(payload_json) }));
   const turns = STATUS_ROW_TURNS[scene];
+  const lastSteps = new Set(["row:command-failed", "row:side-answer-queued"]);
   await until(`the ${scene} chat`, () => {
     const saved = rowsOf(runs);
     if (saved.length < turns.length) return false;
-    return scene !== "status-rows-running"
+    return turns.at(-1)[1] !== null
       ? saved.every(({ payload }) => payload.status === "completed")
-      : rowsOf(items).some(({ payload }) => payload.input === "row:command-failed");
+      : rowsOf(items).some(({ payload }) => lastSteps.has(payload.input));
   });
   // The last run's checkpoint follows its end.
   await NodeTimersPromises.setTimeout(1_500);
@@ -366,6 +368,8 @@ async function addStatusRows(database, scene, threadId) {
   const iso = (ms) => new Date(ms).toISOString();
   const saved = rowsOf(items);
   for (const [index, run] of rowsOf(runs).entries()) {
+    // A run still waiting in the queue.
+    if (turns[index] === undefined) continue;
     const [ago, seconds] = turns[index];
     const start = now - ago * 1000;
     const end = seconds === null ? now : start + seconds * 1000;
@@ -561,12 +565,13 @@ async function seed({ request, server, project, pinsProject, database }) {
         initialMessage: { text: first, attachments: [] },
       }),
     );
-    for (const text of rest) {
+    for (const message of rest) {
+      const { id, text } = typeof message === "string" ? { text: message } : message;
       await rpc("orchestration.dispatchCommand", {
         type: "message.dispatch",
         commandId: NodeCrypto.randomUUID(),
         threadId,
-        messageId: NodeCrypto.randomUUID(),
+        messageId: id ?? NodeCrypto.randomUUID(),
         text,
         attachments: [],
         dispatchMode: { type: "queue_after_active" },
@@ -631,6 +636,17 @@ async function seed({ request, server, project, pinsProject, database }) {
       return id;
     }),
   );
+  const sideAnswers = thread(
+    "Tidy the exports",
+    "replay-v1",
+    "side-answers",
+    "Fix the dates in the CSV export.",
+    "Now do the same for the PDF export.",
+    QUEUED_SIDE_MESSAGE,
+  ).then(async (id) => {
+    await addStatusRows(database, "side-answers", id);
+    return id;
+  });
   const [rex, milo, juno, nova] = await Promise.all([
     bot("Rex", 3, "blue", "Keep releases on track."),
     bot("Milo", 5, "orange", "Watch the support inbox."),
@@ -692,6 +708,7 @@ async function seed({ request, server, project, pinsProject, database }) {
       "status-rows": [`/${environmentId}/${statusRows}`, "Nothing is left open"],
       "status-rows-mixed": [`/${environmentId}/${statusRowsMixed}`, "One agent is done"],
       "status-rows-running": [`/${environmentId}/${statusRowsRunning}`, "Everything checks out"],
+      "side-answers": [`/${environmentId}/${await sideAnswers}`, "18 mm on every side"],
       bot: [`/bots/matter/${rex.id}`, "I can tag the release"],
       "bot-running": [`/bots/matter/${juno.id}`, "Starting with the changes"],
       // Each message sent here lands a reply and ends the run: film it with --do.
@@ -713,7 +730,9 @@ async function capture(app, options) {
   if (path === undefined) throw new Error(`Unknown scene ${options.scene}.\n\n${HELP}`);
   if (
     Date.now() > seeded.liveUntil &&
-    ["subagents", "subagents-many", "bot-running", "status-rows-running"].includes(options.scene)
+    ["subagents", "subagents-many", "bot-running", "status-rows-running", "side-answers"].includes(
+      options.scene,
+    )
   )
     throw new Error("The seeded live runs have ended. Run --stop, then --serve again.");
   NodeFS.mkdirSync(options.out, { recursive: true });

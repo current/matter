@@ -16,6 +16,7 @@ import type { ChatFileAttachment } from "../../types";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { MatterDirectReactions } from "./MatterDirectReactions.matter";
+import { useWithoutQueuedSideAnswers } from "./MatterSideAnswer.matter";
 import { MessagesTimeline } from "./MessagesTimeline";
 import { ThreadTimelinePdf } from "./ThreadTimelinePdf.matter";
 import type { ReadPdfDraft } from "../files/pdfPageDraft";
@@ -72,7 +73,8 @@ export function ThreadTimeline({
     }
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
-  const props = { ...timelineProps, syncing, timelineEntries: displayedEntries };
+  const timelineEntries = useWithoutQueuedSideAnswers(threadDetailRef, displayedEntries);
+  const props = { ...timelineProps, syncing, timelineEntries };
   const timeline = embedded ? (
     <EmbeddedTimeline
       key={props.routeThreadKey}

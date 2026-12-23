@@ -1315,6 +1315,51 @@ describe("buildThreadFeed", () => {
     ]);
   });
 
+  it("keeps each side answer directly under the message it answers", () => {
+    const steer = (name: string, second: number) => ({
+      ...userMessage(`2026-06-20T00:00:0${second}.000Z`),
+      id: TurnItemId.make(`item-${name}`),
+      messageId: MessageId.make(`message:${name}`),
+      inputIntent: "steer" as const,
+    });
+    const answer = (name: string, second: number) => ({
+      ...assistantMessage(`2026-06-20T00:00:0${second}.000Z`),
+      id: TurnItemId.make(
+        `turn-item:provider:claude:native-item:${encodeURIComponent(`side-answer:message:${name}`)}`,
+      ),
+      messageId: MessageId.make(`answer:${name}`),
+      delivery: "async" as const,
+      text: `**Side answer** to "${name}" while the run continues\n\nReply to ${name}`,
+    });
+    // Both were posted above their messages, with a step in between; the last one's message is gone.
+    const feed = buildThreadFeed(
+      [
+        userMessage(),
+        answer("one", 2),
+        answer("two", 3),
+        command("2026-06-20T00:00:04.000Z"),
+        steer("one", 5),
+        steer("two", 6),
+        answer("gone", 7),
+        assistantMessage("2026-06-20T00:00:09.000Z"),
+      ].map((item, position) => projected(item, position)),
+    );
+
+    const messages = deriveThreadFeedPresentation(feed, null, new Set()).flatMap((entry) =>
+      entry.type === "message" ? [entry.message] : [],
+    );
+    expect(messages.map((message) => message.id)).toEqual([
+      "message-user",
+      "message:one",
+      "answer:one",
+      "message:two",
+      "answer:two",
+      "answer:gone",
+      "message-assistant",
+    ]);
+    expect(messages[2]).toMatchObject({ text: "Reply to one", sideAnswer: { quote: "one" } });
+  });
+
   it("splits a settled turn's work fold at a steer", () => {
     const steer = {
       ...userMessage("2026-06-20T00:00:04.000Z"),

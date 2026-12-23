@@ -3785,6 +3785,8 @@
   "3e6dabf84db3ba18": "Envoyer les réponses",
   "fab1b6c87b210073": "Ignorer sans répondre",
   "c6fddc4b4b84daae": "Cette connexion ne peut pas envoyer de réponses.",
+  "921d43e26c93957c": ["Réponse rapide à « ", ["quote"], " »"],
+  "29546683b5f05f8f": "Réponse rapide",
   "2cbc00fbd0a5f4eb": "Arrêter le workflow ?",
   "db2eeccf47a34fa3": "Arrêter l’agent ?",
   "70bba14fec24ad1c": ["Tous les agents en cours dans ", ["label"], " s’arrêtent."],

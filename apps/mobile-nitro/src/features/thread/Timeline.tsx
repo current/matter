@@ -77,6 +77,7 @@ import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 import type { View as NativeView } from "nitro-ui-renderer/hybrids";
 
+import { SideAnswerLabel } from "./SideAnswerLabel.matter.tsx";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { openScheduledTask } from "../../navigation/rootNavigation.ts";
 import { copyText, openUrl } from "../../platform/native.ts";
@@ -900,6 +901,9 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   if (!hasText && attachments.length === 0) return null;
   return (
     <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
+      {message.sideAnswer ? (
+        <SideAnswerLabel quote={props.entry.underItsMessage ? "" : message.sideAnswer.quote} />
+      ) : null}
       {hasText ? (
         <MessageMarkdown
           threadRef={threadRef}
@@ -951,7 +955,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
               <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
             </Pressable>
           ) : null}
-          {message.projectedItem ? (
+          {message.projectedItem && !message.sideAnswer ? (
             <ForkButton threadRef={threadRef} projectedItem={message.projectedItem} />
           ) : null}
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>

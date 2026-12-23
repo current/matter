@@ -1,3 +1,4 @@
+import { readSideAnswer } from "@t3tools/client-runtime/matter/side-answer";
 import { hideBotTurnItem } from "@t3tools/shared/orchestrationV2Timeline";
 import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import { mSource, msg, plural, part } from "gt-react";
@@ -678,6 +679,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       item.status === "pending"
     )
       continue;
+    const side = readSideAnswer(item);
     if (
       item.type === "user_message" &&
       foldedAnswerRunIdByMessageId.get(item.messageId) === item.runId
@@ -709,7 +711,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       const message: ChatMessage = {
         id: item.messageId,
         role: item.type === "user_message" ? "user" : "assistant",
-        text: item.text,
+        text: side?.text ?? item.text,
+        ...(side === null ? {} : { sideAnswer: side.sideAnswer }),
         ...(item.type === "user_message" && item.context ? { context: item.context } : {}),
         ...((item.attachments?.length ?? 0) > 0
           ? {

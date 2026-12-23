@@ -66,7 +66,9 @@ function rowShape(row: MessagesTimelineRow): NextShape {
 function shapeAbove(row: MessagesTimelineRow): RowShape {
   const shape = rowShape(row);
   if (row.kind !== "message" || shape === "activity") return shape;
-  if (row.message.role === "assistant") return row.showAssistantMeta ? "replyWithActions" : shape;
+  if (row.message.role === "assistant") {
+    return row.showAssistantMeta || row.message.sideAnswer ? "replyWithActions" : shape;
+  }
   // Nothing sits under these messages, so they end on their own edge.
   if (isMatterBotCardReceipt(row.message.id)) return "block";
   const { attribution } = resolveUserMessagePresentation(row.message);

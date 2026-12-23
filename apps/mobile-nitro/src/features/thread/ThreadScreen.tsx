@@ -1739,7 +1739,12 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     const failedRunIds = failedFeedRunIds(feed, latestRun, feedCache);
     const lastAnswerByRun = new Map<RunId, string>();
     for (const entry of feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId)
+      if (
+        entry.type === "message" &&
+        entry.message.role === "assistant" &&
+        entry.message.runId &&
+        !entry.message.sideAnswer
+      )
         lastAnswerByRun.set(entry.message.runId, entry.message.id);
     }
     const terminalAnswers = new Set(lastAnswerByRun.values());
@@ -1761,11 +1766,12 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       const message = entry.type === "message" ? entry.message : null;
       const showAssistantMeta =
         message !== null &&
-        message.role === "assistant" &&
-        terminalAnswers.has(message.id) &&
-        !message.streaming &&
-        !(unsettledRunId !== null && message.runId === unsettledRunId) &&
-        !(message.runId !== null && failedRunIds.has(message.runId));
+        (message.sideAnswer !== undefined ||
+          (message.role === "assistant" &&
+            terminalAnswers.has(message.id) &&
+            !message.streaming &&
+            !(unsettledRunId !== null && message.runId === unsettledRunId) &&
+            !(message.runId !== null && failedRunIds.has(message.runId))));
       const compactionActive =
         entry.type === "activity-group" &&
         isContextCompactionActivityGroup(entry) &&

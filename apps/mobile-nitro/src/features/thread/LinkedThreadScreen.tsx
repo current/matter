@@ -8,6 +8,7 @@ import {
 import {
   buildThreadFeed,
   createThreadFeedCache,
+  pairSideAnswers,
   type ThreadFeedEntry,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -28,6 +29,7 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { Markdown } from "../markdown/Markdown.tsx";
+import { SideAnswerLabel } from "./SideAnswerLabel.matter.tsx";
 import { useFloatingBottom } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
@@ -71,7 +73,12 @@ function LinkedThreadEntry(props: { readonly entry: ThreadFeedEntry }) {
       </Text>
     </View>
   ) : (
-    <Markdown text={entry.message.text} />
+    <View layout={{ gap: 4 }}>
+      {entry.message.sideAnswer ? (
+        <SideAnswerLabel quote={entry.underItsMessage ? "" : entry.message.sideAnswer.quote} />
+      ) : null}
+      <Markdown text={entry.message.text} />
+    </View>
   );
 }
 
@@ -154,13 +161,15 @@ export function LinkedThreadScreen(props?: { readonly inspector?: LinkedThreadIn
   const feed =
     projection === null
       ? []
-      : buildThreadFeed(projection.visibleTurnItems, {
-          attempts: projection.attempts,
-          nodes: projection.nodes,
-          cache: feedCache,
-          resolve: m,
-          locale,
-        });
+      : pairSideAnswers(
+          buildThreadFeed(projection.visibleTurnItems, {
+            attempts: projection.attempts,
+            nodes: projection.nodes,
+            cache: feedCache,
+            resolve: m,
+            locale,
+          }),
+        );
   const working = projection !== null && isLinkedThreadWorking(projection);
   const showHistoryError =
     view !== null && view.thread.historyCursor !== null && view.history.failed;

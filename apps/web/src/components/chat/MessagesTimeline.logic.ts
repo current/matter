@@ -10,6 +10,7 @@ import {
   worktreeSetupSettledTurn,
 } from "@t3tools/client-runtime/worktree-setup";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
+import { placeSideAnswers, takeSideAnswers } from "@t3tools/client-runtime/matter/side-answer";
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import {
@@ -593,7 +594,8 @@ export interface StatusLine {
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
   switch (row.kind) {
     case "message":
-      return row.projectedItem?.item.ordinal;
+      // Its place is its message's, wherever it was posted.
+      return row.underItsMessage ? undefined : row.projectedItem?.item.ordinal;
     case "event":
       return row.subagents?.at(-1)?.item.ordinal ?? row.projectedItem.item.ordinal;
     case "work":
@@ -731,6 +733,8 @@ type MessagesTimelineRowContent =
       showAssistantMeta: boolean;
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
       assistantMetaBelow?: boolean;
+      /** A side answer drawn right under the message it answers. */
+      underItsMessage?: boolean;
       suppressEmptyResponse?: boolean;
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
@@ -2003,6 +2007,12 @@ export function deriveMessagesTimelineRows(
   // A pending steer hasn't started a reply yet. Keep the current tools and live
   // thinking row together until the provider places the steer in the transcript.
   const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
+  const side = takeSideAnswers(
+    input.timelineEntries,
+    (entry) => (entry.kind === "message" ? (entry.message.sideAnswer?.messageId ?? null) : null),
+    (entry) => (entry.kind === "message" ? entry.message.id : null),
+  );
+  input = { ...input, timelineEntries: side.rest };
   const isPendingSteer = (
     entry: TimelineEntry,
   ): entry is Extract<TimelineEntry, { kind: "message" }> =>
@@ -3046,8 +3056,19 @@ export function deriveMessagesTimelineRows(
       revertTurnCount: revertTurnCountByUserMessageId.get(steer.message.id),
     });
   }
-  const result = attachTrailingToolGroupsToAssistant(
-    attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
+  const result = placeSideAnswers<MessagesTimelineRow, TimelineEntry>(
+    attachTrailingToolGroupsToAssistant(
+      attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
+    ),
+    side.answers,
+    (row) => (row.kind === "message" ? row.message.id : null),
+    (entry) => ({
+      ...(entry as Extract<TimelineEntry, { kind: "message" }>),
+      underItsMessage: true,
+      showAssistantMeta: false,
+      showAssistantCopyButton: true,
+      assistantCopyStreaming: false,
+    }),
   );
   const newestUserMessageIndex = result.findLastIndex(
     (row) => row.kind === "message" && row.message.role === "user",
@@ -3608,6 +3629,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.projectedItem === bm.projectedItem &&
         a.showAssistantMeta === bm.showAssistantMeta &&
         a.assistantMetaBelow === bm.assistantMetaBelow &&
+        a.underItsMessage === bm.underItsMessage &&
         a.suppressEmptyResponse === bm.suppressEmptyResponse &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
         a.assistantCopyStreaming === bm.assistantCopyStreaming &&

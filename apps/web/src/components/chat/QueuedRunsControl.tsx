@@ -66,6 +66,7 @@ import { GuestMessageName } from "./guestMessageStyle";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useAutomationMessageHeader } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
+import { MatterQueuedSideAnswer } from "./MatterSideAnswer.matter";
 import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 
 export interface EditQueuedRunRequest {
@@ -532,6 +533,10 @@ export function QueuedRunsControl({
                   </>
                 )}
               </QueuedMessage>
+              <MatterQueuedSideAnswer
+                threadRef={scopeThreadRef(props.environmentId, props.threadId)}
+                messageId={item.messageId}
+              />
             </li>
           );
         })}

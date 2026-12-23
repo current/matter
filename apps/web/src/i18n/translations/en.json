@@ -29005,6 +29005,15 @@
   "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
   "f5abe37d221769d7": "New group…",
   "f5b10ff70104d5c9": "Open room",
+  "e73650e7ce26cff8": [
+    "Quick answer to “",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "”"
+  ],
+  "bb1e0a0cb5ae1212": "Quick answer",
   "43893d92fdc218c6": [
     [
       "count",

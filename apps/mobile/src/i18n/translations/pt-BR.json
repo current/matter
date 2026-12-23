@@ -3766,6 +3766,8 @@
   "3e6dabf84db3ba18": "Enviar respostas",
   "fab1b6c87b210073": "Dispensar sem responder",
   "c6fddc4b4b84daae": "Esta conexão não pode enviar respostas.",
+  "921d43e26c93957c": ["Resposta rápida a “", ["quote"], "”"],
+  "29546683b5f05f8f": "Resposta rápida",
   "2cbc00fbd0a5f4eb": "Parar o workflow?",
   "db2eeccf47a34fa3": "Parar o agente?",
   "70bba14fec24ad1c": ["Todos os agentes em execução em ", ["label"], " param."],

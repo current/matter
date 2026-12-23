@@ -430,6 +430,7 @@ export function ChatTranscript({
       folds,
       working,
       hideWork,
+      queued,
       artifactThreadId: props.chatArtifacts && !source ? thread.threadId : null,
       bot: botChat === null ? null : botChat.direct ? DIRECT_ROWS : BOT_ROWS,
     },

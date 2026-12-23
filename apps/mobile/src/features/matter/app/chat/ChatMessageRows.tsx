@@ -262,6 +262,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                 entry={row.entry}
                 reactable={reactionMessageId(row.entry, threadId) !== null}
                 item={row.item}
+                sideAnswer={row.sideAnswer}
                 final={row.final}
                 groups={row.groups}
               />
@@ -271,6 +272,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                   entry={row.entry}
                   reactable={reactionMessageId(row.entry, threadId) !== null}
                   item={row.item}
+                  sideAnswer={row.sideAnswer}
                   final={row.final}
                   groups={row.groups}
                   bubble={{
@@ -843,6 +845,24 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
   );
 }
 
+/** Heads a side answer. The quote names the message only where the two can't sit together. */
+function SideAnswerLabel(props: { readonly quote: string; readonly bubble: boolean }) {
+  const gt = useGT();
+  return (
+    <View style={[styles.sideAnswerLabel, props.bubble ? styles.sideAnswerBubbleLabel : null]}>
+      <MSymbol name="text.bubble" size={13} color="secondaryLabel" />
+      <MText
+        variant="footnote"
+        color="secondaryLabel"
+        numberOfLines={1}
+        style={styles.sideAnswerWords}
+      >
+        {props.quote ? gt`Quick answer to “${{ quote: props.quote }}”` : gt`Quick answer`}
+      </MText>
+    </View>
+  );
+}
+
 /**
  * An assistant reply. While it streams, only this row reads the live text. With work details
  * hidden, a tap on its text unfolds or folds its turn's work (`groups`).
@@ -850,6 +870,7 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
 function ChatAssistantRow(props: {
   readonly entry: ChatTurnEntry;
   readonly item: ChatAssistantItem;
+  readonly sideAnswer: { readonly quote: string } | undefined;
   readonly reactable: boolean;
   readonly final: boolean;
   readonly groups: ReadonlyArray<ChatWorkGroup>;
@@ -945,6 +966,7 @@ function ChatAssistantRow(props: {
   );
   const canFork =
     !botChat &&
+    !props.sideAnswer &&
     !item.streaming &&
     transcript.canReply &&
     transcript.externalEntries === null &&
@@ -1061,6 +1083,11 @@ function ChatAssistantRow(props: {
   return (
     <View>
       <MatterReplyHighlight messageId={item.messageId} />
+      {props.sideAnswer ? (
+        <After>
+          <SideAnswerLabel quote={props.sideAnswer.quote} bubble={bubble !== undefined} />
+        </After>
+      ) : null}
       {fitting && proseRuns !== null ? (
         <ProseFit
           fitKey={fitKey}
@@ -1642,6 +1669,9 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   captionRow: { alignItems: "flex-end" },
+  sideAnswerLabel: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 },
+  sideAnswerBubbleLabel: { paddingLeft: SENDER_NAME_INSET, marginBottom: 2 },
+  sideAnswerWords: { flexShrink: 1 },
   // Messages sets its receipt close under the bubble; the row's 6pt gap reads as a separate line.
   receiptRow: { marginTop: -3, marginBottom: 3 },
   receiptStatus: { fontWeight: "600" },

@@ -3746,6 +3746,8 @@
   "3e6dabf84db3ba18": "Antworten senden",
   "fab1b6c87b210073": "Ohne Antwort schließen",
   "c6fddc4b4b84daae": "Diese Verbindung kann keine Antworten absenden.",
+  "921d43e26c93957c": ["Kurze Antwort auf „", ["quote"], "“"],
+  "29546683b5f05f8f": "Kurze Antwort",
   "2cbc00fbd0a5f4eb": "Workflow stoppen?",
   "db2eeccf47a34fa3": "Agent stoppen?",
   "70bba14fec24ad1c": ["Alle laufenden Agenten in ", ["label"], " werden gestoppt."],

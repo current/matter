@@ -37,6 +37,7 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { MatterSideAnswerLabel } from "./MatterSideAnswer.matter";
 import { BotMessageAuthor } from "../bots/matter/chat/BotMessageRow";
 import { BotShowStepsButton } from "../bots/matter/chat/BotStepsToggle";
 
@@ -60,6 +61,9 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
       <div className="relative min-w-0 px-1 py-0.5">
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
         <BotMessageAuthor row={row} />
+        {row.message.sideAnswer ? (
+          <MatterSideAnswerLabel quote={row.underItsMessage ? "" : row.message.sideAnswer.quote} />
+        ) : null}
         <div
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}
@@ -126,7 +130,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         <DirectReaction
           item={row.projectedItem}
           messageId={row.message.id}
-          standalone={!row.showAssistantMeta}
+          standalone={!row.showAssistantMeta && !row.message.sideAnswer}
         />
         {!row.showAssistantMeta &&
         !row.assistantMetaBelow &&
@@ -135,12 +139,12 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             <AssistantStatusBadge status="interrupted" />
           </div>
         ) : null}
-        {row.showAssistantMeta ? (
+        {row.showAssistantMeta || row.message.sideAnswer ? (
           <AssistantMessageMeta
             className="mt-1.5"
             projectedItem={row.projectedItem}
             message={row.message}
-            showCopyButton={row.showAssistantCopyButton}
+            showCopyButton={row.showAssistantCopyButton || row.message.sideAnswer !== undefined}
             copyStreaming={row.assistantCopyStreaming}
           />
         ) : null}
@@ -314,7 +318,7 @@ function AssistantMessageMeta({
         showCopyButton={showCopyButton}
         streaming={copyStreaming}
       />
-      {projectedItem?.item.type === "assistant_message" ? (
+      {projectedItem?.item.type === "assistant_message" && !message.sideAnswer ? (
         <AssistantForkButton projectedItem={projectedItem} />
       ) : null}
       {!alwaysVisible ? (

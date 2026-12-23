@@ -161,6 +161,25 @@
   height: 11px;
 }
 
+/* ---------- side answer ---------- */
+
+/* The status rows' lane, gap and ink: an aside to the bubble above, not the run's reply. */
+[data-matter-side-answer-label] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-block-end: 2px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+[data-matter-side-answer-label] > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
 /* ---------- assistant markdown ---------- */
 
 .chat-markdown p,

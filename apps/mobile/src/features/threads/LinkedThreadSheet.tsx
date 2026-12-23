@@ -5,6 +5,7 @@ import {
   type ChatScrollState,
 } from "@t3tools/client-runtime/matter/chat-scroll";
 import { JumpToLatestButton } from "../matter/app/chat/JumpToLatestButton";
+import { MatterSideAnswerLabel } from "../matter/cards/MatterSideAnswerLabel.matter";
 import {
   StackActions,
   useIsFocused,
@@ -42,6 +43,7 @@ import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useEnvironments } from "../../state/environments";
 import {
   buildThreadFeed,
+  pairSideAnswers,
   createThreadFeedCache,
   formatItemFullDetail,
   type ThreadFeedActivity,
@@ -186,7 +188,14 @@ function LinkedThreadEntry(props: {
       </Text>
     </View>
   ) : (
-    <SelectableMarkdownText markdown={entry.message.text} textStyle={styles.nativeTextStyle} />
+    <View>
+      {entry.message.sideAnswer ? (
+        <MatterSideAnswerLabel
+          quote={entry.underItsMessage ? "" : entry.message.sideAnswer.quote}
+        />
+      ) : null}
+      <SelectableMarkdownText markdown={entry.message.text} textStyle={styles.nativeTextStyle} />
+    </View>
   );
 }
 
@@ -290,13 +299,15 @@ export function LinkedThreadView(props: {
   const feed =
     projection === null
       ? []
-      : buildThreadFeed(projection.visibleTurnItems, {
-          attempts: projection.attempts,
-          nodes: projection.nodes,
-          cache: feedCache,
-          resolve: m,
-          locale,
-        });
+      : pairSideAnswers(
+          buildThreadFeed(projection.visibleTurnItems, {
+            attempts: projection.attempts,
+            nodes: projection.nodes,
+            cache: feedCache,
+            resolve: m,
+            locale,
+          }),
+        );
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const position = useRef(initialChatScroll());
   const [pill, setPill] = useState<ChatScrollState["pill"]>(null);

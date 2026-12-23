@@ -3,6 +3,12 @@ import { hideBotTurnItem } from "@t3tools/shared/orchestrationV2Timeline";
 import { sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-status";
+import {
+  placeSideAnswers,
+  readSideAnswer,
+  sideAnswerMessageId,
+  takeSideAnswers,
+} from "@t3tools/client-runtime/matter/side-answer";
 import type { ThreadHistoryRow } from "@t3tools/client-runtime/state/thread-history-merge";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import { MessageId, type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
@@ -121,6 +127,11 @@ export type ChatRow = {
       readonly final: boolean;
       /** With work details hidden, its turn's work, which a tap on it unfolds or folds. */
       readonly groups: ReadonlyArray<ChatWorkGroup>;
+      /** A side answer, posted beside a running turn: it is nobody's reply but its message's. */
+      readonly sideAnswer?: {
+        /** Names the message only where that message isn't right above it. */
+        readonly quote: string;
+      };
       /** In a bot chat, the first of a run of the bot's messages: it carries the name. */
       readonly botLead?: boolean;
       /** In a bot chat, the last of a run of the bot's messages: it carries the avatar. */
@@ -179,6 +190,8 @@ export interface ChatRowOptions {
    * group starts folded.
    */
   readonly hideWork?: boolean;
+  /** Messages left out of `entries` because they wait in the queue. */
+  readonly queued?: ReadonlySet<string>;
   /**
    * A bot's chat: each run of work is one activity line, folded until the reader shows its steps,
    * the live one standing in the status line, and bot cards stay rows of their own.
@@ -263,10 +276,25 @@ export function buildChatRows(
 }
 
 export function buildChatTranscriptRows(
-  entries: ReadonlyArray<ChatTurnEntry>,
+  allEntries: ReadonlyArray<ChatTurnEntry>,
   pending: ReadonlyArray<ChatPendingMessage>,
   options: ChatRowOptions,
 ): ChatTranscriptRows {
+  // Side answers go back in under their messages once the turn's own rows stand.
+  const side = takeSideAnswers(
+    allEntries,
+    (entry) => sideAnswerMessageId(entry.item),
+    (entry) => (entry.item.type === "user_message" ? entry.item.messageId : null),
+  );
+  const toQueued: ChatTurnEntry[] = [];
+  const entries = !options.queued?.size
+    ? side.rest
+    : side.rest.filter((entry) => {
+        const messageId = sideAnswerMessageId(entry.item);
+        if (messageId === null || !options.queued!.has(messageId)) return true;
+        toQueued.push(entry);
+        return false;
+      });
   const rows: ChatRow[] = [];
   const delivered = new Set<string>();
   const bot = options.bot ?? null;
@@ -396,7 +424,7 @@ export function buildChatTranscriptRows(
     if (row === null) continue;
     flushRun(false, item);
     if (row.kind === "user" && !(bot?.direct && isSteerUserItem(row.item))) endTurn();
-    if (row.kind === "assistant" && row.item.text.trim().length > 0) {
+    if (row.kind === "assistant" && !row.sideAnswer && row.item.text.trim().length > 0) {
       own(row.key, unowned);
       unowned = [];
       lastReply = row.key;
@@ -409,6 +437,8 @@ export function buildChatTranscriptRows(
   for (const message of undelivered) {
     rows.push({ kind: "pending", key: `msg:${message.messageId}`, message });
   }
+  // The queue shows its messages elsewhere, so their answers wait at the end and name them.
+  for (const entry of toQueued) rows.push(...sideAnswerRows(entry, false));
 
   // An owned group hides while folded, and so does the live one, which the status line unfolds.
   // Work in a turn with no reply keeps its header, so nothing becomes unreachable.
@@ -436,8 +466,16 @@ export function buildChatTranscriptRows(
         return [row];
       });
 
+  const paired = placeSideAnswers(
+    visible,
+    new Map(
+      [...side.answers].map(([id, own]) => [id, own.flatMap((e) => sideAnswerRows(e, true))]),
+    ),
+    (row) => (row.kind === "user" ? row.item.messageId : null),
+    (row) => row,
+  );
   const shown =
-    bot === null ? visible : botRows(visible, liveGroup, hidden, botTail, bot.direct === true);
+    bot === null ? [...paired] : botRows(paired, liveGroup, hidden, botTail, bot.direct === true);
   return {
     rows: markSentRows(markFinalReplies(shown, options.working)),
     live: liveGroup,
@@ -641,11 +679,39 @@ function markFinalReplies(rows: ChatRow[], working: boolean): ChatRow[] {
     const row = rows[index]!;
     if (row.kind === "user" || row.kind === "pending") {
       turnEnded = true;
-    } else if (row.kind === "assistant") {
+    } else if (row.kind === "assistant" && !row.sideAnswer) {
       if (turnEnded && !row.item.streaming) rows[index] = { ...row, final: true };
       turnEnded = false;
     }
   }
+  return rows;
+}
+
+const sideAnswerRowsUnder = new WeakMap<ChatTurnEntry, ChatRow[]>();
+const sideAnswerRowsApart = new WeakMap<ChatTurnEntry, ChatRow[]>();
+
+/** A side answer's row. It never streams, so it keeps its identity while the turn beside it does. */
+function sideAnswerRows(entry: ChatTurnEntry, underItsMessage: boolean): ChatRow[] {
+  const cache = underItsMessage ? sideAnswerRowsUnder : sideAnswerRowsApart;
+  const kept = cache.get(entry);
+  if (kept !== undefined) return kept;
+  const { item } = entry;
+  const side = readSideAnswer(item);
+  const rows: ChatRow[] =
+    item.type !== "assistant_message" || side === null || !side.text.trim()
+      ? []
+      : [
+          {
+            kind: "assistant",
+            key: `item:${item.id}`,
+            entry,
+            item: { ...item, text: side.text },
+            final: false,
+            groups: NO_GROUPS,
+            sideAnswer: { quote: underItsMessage ? "" : side.sideAnswer.quote },
+          },
+        ];
+  cache.set(entry, rows);
   return rows;
 }
 
@@ -666,6 +732,7 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
       : null;
   }
   if (item.type === "assistant_message") {
+    if (sideAnswerMessageId(item) !== null) return sideAnswerRows(entry, false)[0] ?? null;
     return item.text.trim().length > 0 || (item.attachments?.length ?? 0) > 0
       ? { kind: "assistant", key: `item:${item.id}`, entry, item, final: false, groups: NO_GROUPS }
       : null;
