@@ -381,7 +381,7 @@ function TextGeneratorWizard({
               ? gt`Edit ${{ name: textGeneratorDisplayName(existing, messages) }}`
               : gt`Add a text generator`
           }
-          description={gt`Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this environment.`}
+          description={gt`Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this machine.`}
         >
           <WizardSteps
             steps={STEPS.map((step) => messages(step))}

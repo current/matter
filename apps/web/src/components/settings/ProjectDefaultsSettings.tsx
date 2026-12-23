@@ -165,8 +165,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       status={
         mixedModel
           ? automaticModel
-            ? gt`Automatic defaults differ. Select one environment or choose a shared model to edit effort.`
-            : gt`Defaults differ. Select one environment or choose a shared model to edit effort.`
+            ? gt`Automatic defaults differ. Select one machine or choose a shared model to edit effort.`
+            : gt`Defaults differ. Select one machine or choose a shared model to edit effort.`
           : (presentation.providerNote ?? effortDisabledReason)
       }
       resetAction={

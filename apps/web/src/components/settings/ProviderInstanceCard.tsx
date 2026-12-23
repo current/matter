@@ -1568,7 +1568,7 @@ export function ProviderInstanceCard({
       ) : null}
 
       <SettingsSection
-        title={gt`Environment`}
+        title={gt`Machine`}
         inert={readOnly || instanceLocks?.wholeEnvironment}
         aria-disabled={readOnly || instanceLocks?.wholeEnvironment || undefined}
         className={readOnly ? "opacity-50 select-none" : undefined}
@@ -1606,7 +1606,7 @@ export function ProviderInstanceCard({
           <div className="px-3 py-3 sm:px-4">
             <p className="mb-3 text-xs text-muted-foreground">
               <T>
-                Model preferences and custom models are saved on the selected environment and shared
+                Model preferences and custom models are saved on the selected machine and shared
                 across connected devices.
               </T>
             </p>

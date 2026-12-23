@@ -701,7 +701,7 @@ export function ProjectSourceControlAccountRow({
             reason={
               environmentLabel
                 ? gt`This connection lacks permission to change settings on ${{ environments: environmentLabel }}.`
-                : gt`This connection lacks permission to change settings on the selected environment.`
+                : gt`This connection lacks permission to change settings on the selected machine.`
             }
           >
             {picker}

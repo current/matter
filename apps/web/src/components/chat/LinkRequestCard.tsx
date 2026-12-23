@@ -142,8 +142,8 @@ function PendingLinkRequest(props: {
       <div className="flex min-w-0 flex-col gap-1" data-matter-request-head="">
         <p className="text-sm font-medium text-foreground">
           {item.url === undefined
-            ? gt`Link a machine to this environment`
-            : gt`Link ${{ target }} to this environment`}
+            ? gt`Link another machine to this one`
+            : gt`Link ${{ target }} to this machine`}
         </p>
         {item.reason.trim() ? <p className="text-sm text-muted-foreground">{item.reason}</p> : null}
       </div>
@@ -493,8 +493,8 @@ function LinkRequestDialog(props: {
             {useExisting ? (
               <p className="text-xs text-muted-foreground">
                 <T>
-                  This environment is already linked to <Var>{targetName}</Var>. The agent can use
-                  that link as it is; change its access in Settings → Environments.
+                  This machine is already linked to <Var>{targetName}</Var>. The agent can use that
+                  link as it is; change its access in Settings → Machines.
                 </T>
               </p>
             ) : null}

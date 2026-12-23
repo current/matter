@@ -166,7 +166,7 @@ function McpServerForm({
           {mode.kind === "import" ? (
             <T>Every agent gets it from T3 Code. The agent's own config stays as it is.</T>
           ) : (
-            <T>Every agent in this environment gets it.</T>
+            <T>Every agent on this machine gets it.</T>
           )}
         </DialogDescription>
       </DialogHeader>

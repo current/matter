@@ -1634,8 +1634,8 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
   return (
     <p className="text-xs text-muted-foreground">
       {cloudLink.data.holdWebhooksWhileOffline
-        ? gt`Held for up to 24 hours while this environment is offline. `
-        : gt`Forwarded live. Requests fail while this environment is offline. `}
+        ? gt`Held for up to 24 hours while this machine is offline. `
+        : gt`Forwarded live. Requests fail while this machine is offline. `}
       <Link to="/settings/access" className="underline underline-offset-2">
         <T>Change in Sharing & access</T>
       </Link>
@@ -2025,7 +2025,7 @@ function ScheduledTaskEditorForm({
             !supportsGmailQuery &&
             (matter.gmailQuery ||
               (task?.matterTrigger?.type === "gmail" && task.matterTrigger.query))
-          ? gt`Update this environment to save a filtered Gmail watch.`
+          ? gt`Update this machine to save a filtered Gmail watch.`
           : null;
   const eventProject = task?.matterTrigger?.type === "event" ? task.matterTrigger.projectId : null;
   const lockedEventProject = eventProject && eventProject !== bot?.projectId ? eventProject : null;
@@ -2209,7 +2209,7 @@ function ScheduledTaskEditorForm({
     if (schedule.type === "once" && !offersOnce) {
       reportFailure(
         gt`Once is not available here`,
-        gt`This environment runs an older T3 Code. Update it to schedule a one-time task, or pick another schedule.`,
+        gt`This machine runs an older T3 Code. Update it to schedule a one-time task, or pick another schedule.`,
       );
       return;
     }
@@ -2329,7 +2329,7 @@ function ScheduledTaskEditorForm({
         >
           {!connected ? (
             <p data-mns-form-note="error" className="text-sm text-destructive">
-              <T>Reconnect this environment before saving.</T>
+              <T>Reconnect this machine before saving.</T>
             </p>
           ) : null}
           <Field label={gt`Runs on`} htmlFor="scheduled-task-environment">
@@ -2358,7 +2358,7 @@ function ScheduledTaskEditorForm({
                       className="size-4"
                     />
                     <span dir={environment ? textDirection(environment.label) : undefined}>
-                      {environment?.label ?? gt`Unavailable environment`}
+                      {environment?.label ?? gt`Unavailable machine`}
                     </span>
                   </span>
                 </SelectValue>

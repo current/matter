@@ -28,7 +28,7 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
 }> = [
   {
     scope: AuthOrchestrationReadScope,
-    title: msg("View environment"),
+    title: msg("View machine"),
     description: msg("Read threads, status, checkpoints, and configuration."),
   },
   {
@@ -38,8 +38,8 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   },
   {
     scope: AuthSettingsWriteScope,
-    title: msg("Change environment settings"),
-    description: msg("Edit environment preferences and keybindings."),
+    title: msg("Change machine settings"),
+    description: msg("Edit machine preferences and keybindings."),
   },
   {
     scope: AuthProvidersManageScope,
@@ -48,8 +48,8 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   },
   {
     scope: AuthEnvironmentMaintainScope,
-    title: msg("Maintain environment"),
-    description: msg("Update the server and control environment processes."),
+    title: msg("Maintain machine"),
+    description: msg("Update the server and control machine processes."),
   },
   {
     scope: AuthPreviewOperateScope,
@@ -127,9 +127,9 @@ export function sessionPermissionsUnavailableMessage(
   resolve: M = mSource,
 ): string {
   if (!input.connected)
-    return resolve(msg("Connect to this environment to view this session’s permissions."));
+    return resolve(msg("Connect to this machine to view this session’s permissions."));
   if (input.rejected)
-    return resolve(msg("This environment did not accept your session. Reconnect to try again."));
+    return resolve(msg("This machine did not accept your session. Reconnect to try again."));
   return input.failed
     ? resolve(msg("Could not verify your permissions. Retrying automatically."))
     : resolve(msg("Checking permissions…"));

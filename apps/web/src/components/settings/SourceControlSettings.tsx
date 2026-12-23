@@ -435,14 +435,14 @@ function EmptySourceControlDiscovery({
   const hasError = error !== null;
 
   return (
-    <SettingsSection id={searchableSetting("source-control").id} title={gt`Server environment`}>
+    <SettingsSection id={searchableSetting("source-control").id} title={gt`Server machine`}>
       <Empty>
         <EmptyMedia variant="icon">
           <PullRequestGlyph.pullRequest />
         </EmptyMedia>
         <EmptyHeader>
           <EmptyTitle>
-            {hasError ? gt`Could not scan the server environment` : gt`Nothing detected yet`}
+            {hasError ? gt`Could not scan the server machine` : gt`Nothing detected yet`}
           </EmptyTitle>
           <EmptyDescription>
             {hasError
@@ -576,7 +576,7 @@ export function SourceControlSettingsPanel() {
           variant="ghost-muted"
           onClick={handleScan}
           disabled={discovery.isPending}
-          aria-label={gt`Rescan server environment`}
+          aria-label={gt`Rescan server machine`}
         >
           <RefreshIcon refreshing={discovery.isPending} />
         </Button>
@@ -596,11 +596,9 @@ export function SourceControlSettingsPanel() {
       </SettingsGroup>
       <ProjectDefaultsSettings category="source-control" />
       {environmentId === null && !configPending ? (
-        <SettingsSection id={searchableSetting("source-control").id} title={gt`Server environment`}>
+        <SettingsSection id={searchableSetting("source-control").id} title={gt`Server machine`}>
           <p className="px-4 py-3 text-sm text-muted-foreground">
-            <T>
-              Connect an environment to inspect its version control tools and hosting integrations.
-            </T>
+            <T>Connect a machine to inspect its version control tools and hosting integrations.</T>
           </p>
         </SettingsSection>
       ) : environmentId === null || isInitialScanPending ? (

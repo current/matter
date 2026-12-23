@@ -429,7 +429,7 @@ export function ArchivedThreadsPanel() {
                   : gt`Could not load archived threads`}
               </span>
             }
-            description={isLoadingArchive ? gt`Checking connected environments.` : archiveError}
+            description={isLoadingArchive ? gt`Checking connected machines.` : archiveError}
           />
         </SettingsSection>
       ) : (
@@ -486,7 +486,7 @@ export function ArchivedThreadsPanel() {
               <PageEmptyState
                 icon={<SearchIcon />}
                 title={gt`No matching archived threads`}
-                description={gt`Try another title, project, or environment.`}
+                description={gt`Try another title, project, or machine.`}
                 className="py-12"
               />
             </div>

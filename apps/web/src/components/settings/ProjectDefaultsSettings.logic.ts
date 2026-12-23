@@ -57,7 +57,7 @@ export function resolveDefaultModelSettingsPresentation(
 }
 
 function providerNote(entry: ProviderInstanceEntry | undefined, resolve: MessageResolver): string {
-  if (!entry) return resolve(msg("This provider is not available on this environment."));
+  if (!entry) return resolve(msg("This provider is not available on this machine."));
   if (!entry.enabled) return resolve(msg`${{ provider: entry.displayName }} is turned off.`);
   return resolve(msg`${{ provider: entry.displayName }} is unavailable.`);
 }

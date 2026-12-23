@@ -109,16 +109,16 @@ export function SidebarProjectScopeMenu({
   const filtered = selected.length < environments.length;
   const showEnvironmentFilter = environments.length > 1 || filtered;
   const environmentLabel = !filtered
-    ? gt`All environments`
+    ? gt`All machines`
     : selected.length === 0
-      ? gt`No environments`
+      ? gt`No machines`
       : selected.length === 1
         ? selected[0]!.label
         : gt`${plural(
             { count: selected.length },
             {
-              one: part`${{ count: selected.length }} environments`,
-              other: part`${{ count: selected.length }} environments`,
+              one: part`${{ count: selected.length }} machines`,
+              other: part`${{ count: selected.length }} machines`,
             },
           )}`;
 

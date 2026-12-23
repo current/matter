@@ -46,12 +46,12 @@ export function ManagedNotice({ children }: { children: ReactNode }) {
   );
 }
 
-/** "This environment is managed by <organization>", linking the support page when there is one. */
+/** "This machine is managed by <organization>", linking the support page when there is one. */
 export function ManagedByOrganization({ policy }: { policy: ManagedPolicySummary }) {
   return (
     <ManagedNotice>
       <T>
-        This environment is managed by <Var>{policy.organization}</Var>.
+        This machine is managed by <Var>{policy.organization}</Var>.
       </T>
       {policy.supportUrl ? (
         <>

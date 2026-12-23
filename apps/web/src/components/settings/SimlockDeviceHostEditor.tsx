@@ -146,8 +146,8 @@ export function SimlockDeviceHostEditor(props: {
             <DialogTitle>{props.isNew ? gt`Add Simlock host` : gt`Edit Simlock host`}</DialogTitle>
             <DialogDescription>
               {several
-                ? gt`Each selected environment's server leases devices from your Simlock gateway with its own agent token, and releases them when they close.`
-                : gt`The environment's server leases devices from your Simlock gateway and releases them when they close.`}
+                ? gt`Each selected machine's server leases devices from your Simlock gateway with its own agent token, and releases them when they close.`
+                : gt`The machine's server leases devices from your Simlock gateway and releases them when they close.`}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel data-mns-form="">
@@ -212,7 +212,7 @@ export function SimlockDeviceHostEditor(props: {
               <p data-mns-form-note="" className="text-xs text-muted-foreground">
                 {several ? (
                   <T>
-                    Leases, drives, and streams devices. Create one per environment with{" "}
+                    Leases, drives, and streams devices. Create one per machine with{" "}
                     <code>simlock --gateway token create --role agent</code>, or leave it blank to
                     add it later. A blank token uses the machine's{" "}
                     <code>AGENT_DEVICE_DAEMON_AUTH_TOKEN</code> when its{" "}

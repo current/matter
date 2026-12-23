@@ -24,7 +24,7 @@ export function PairingPendingSurface() {
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pairing with this environment`}
+        title={gt`Pairing with this machine`}
         description={gt`Validating the pairing link and preparing your session.`}
       />
     </StandalonePage>
@@ -92,7 +92,7 @@ export function PairingRouteSurface({
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pair with this environment`}
+        title={gt`Pair with this machine`}
         description={describeAuthGate(auth.bootstrapMethods, messages)}
       />
 
@@ -212,7 +212,7 @@ export function HostedPairingRouteSurface() {
       setMessage(
         request.label
           ? gt`${{ environment: request.label }} is saved in this browser.`
-          : gt`The environment is saved in this browser.`,
+          : gt`The machine is saved in this browser.`,
       );
       return;
     }
@@ -318,11 +318,11 @@ function describeAuthGate(
 ): string {
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
-      msg("This environment expects a trusted pairing credential before the app can connect."),
+      msg("This machine expects a trusted pairing credential before the app can connect."),
     );
   }
 
-  return resolve(msg("Enter a pairing token to start a session with this environment."));
+  return resolve(msg("Enter a pairing token to start a session with this machine."));
 }
 
 function describeSupportedMethods(
@@ -335,7 +335,7 @@ function describeSupportedMethods(
   ) {
     return resolve(
       msg(
-        "Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.",
+        "Desktop-managed pairing and one-time pairing tokens are both accepted for this machine.",
       ),
     );
   }
@@ -343,14 +343,14 @@ function describeSupportedMethods(
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
       msg(
-        "This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
+        "This machine is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
       ),
     );
   }
 
   return resolve(
     msg(
-      "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
+      "This machine accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
     ),
   );
 }

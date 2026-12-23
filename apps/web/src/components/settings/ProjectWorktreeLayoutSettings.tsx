@@ -120,13 +120,13 @@ function CheckoutWorktreeLayout({
         {policyDenial ?? (
           <T>
             This project's <code>t3.json</code> sets up worktree threads with its own commands. They
-            run on this environment's machine with your permissions, and only as approved here: a
-            command whose text changes needs approval again.
+            run on this machine with your permissions, and only as approved here: a command whose
+            text changes needs approval again.
           </T>
         )}
         {showCheckout ? (
           <span dir="ltr" className="mt-1 block truncate">
-            {member.environmentLabel ?? gt`Environment`} · {member.workspaceRoot}
+            {member.environmentLabel ?? gt`Machine`} · {member.workspaceRoot}
           </span>
         ) : null}
       </p>

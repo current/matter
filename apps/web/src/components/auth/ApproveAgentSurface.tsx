@@ -46,7 +46,7 @@ function connectTransport(
         kind: "error",
         message: isUnavailable(result.failure)
           ? result.failure.message
-          : (await getMessages())(msg("Could not reach this environment. Try again.")),
+          : (await getMessages())(msg("Could not reach this machine. Try again.")),
       };
     }
     onEnvironment({
@@ -154,7 +154,7 @@ export function ApproveAgentSurface() {
     return (
       <Message
         title={gt`Sign in to approve`}
-        description={gt`Sign in to T3 Connect with the account this environment is linked to.`}
+        description={gt`Sign in to T3 Connect with the account this machine is linked to.`}
       >
         <div className="mt-6">
           <Button type="button" onClick={openSignIn}>

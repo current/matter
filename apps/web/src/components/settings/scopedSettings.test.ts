@@ -275,7 +275,7 @@ describe("scoped settings writes", () => {
     const unsupported = [
       {
         label: server.label,
-        message: "This environment does not support this setting. Update T3 Code on it.",
+        message: "This machine does not support this setting. Update T3 Code on it.",
       },
     ];
 
@@ -461,7 +461,7 @@ describe("scoped settings writes", () => {
       planScopedSettingsPatch(project, environments, { enableProviderUpdateChecks: false }),
     ).toMatchObject({
       serverWrites: [],
-      unavailableReason: "This setting is environment-wide and cannot be overridden by a project.",
+      unavailableReason: "This setting is machine-wide and cannot be overridden by a project.",
     });
   });
 
@@ -476,8 +476,7 @@ describe("scoped settings writes", () => {
         clientPatch: {},
         hasClientWrite: false,
         serverWrites: [],
-        unavailableReason:
-          "This setting is environment-wide and cannot be overridden by a project.",
+        unavailableReason: "This setting is machine-wide and cannot be overridden by a project.",
       });
       expect(
         planScopedSettingsPatch(

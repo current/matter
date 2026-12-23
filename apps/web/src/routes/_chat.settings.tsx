@@ -100,8 +100,8 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
         eligibleEnvironmentIds={targetAvailability.eligibleEnvironmentIds}
       >
         {targetAvailability.eligibleEnvironmentIds.length > 0
-          ? gt`${{ title: m(searchTarget.title) }} requires a supporting environment. Choose one to continue.`
-          : gt`${{ title: m(searchTarget.title) }} requires a supporting environment. Connect or update an environment to continue.`}
+          ? gt`${{ title: m(searchTarget.title) }} requires a supporting machine. Choose one to continue.`
+          : gt`${{ title: m(searchTarget.title) }} requires a supporting machine. Connect or update a machine to continue.`}
       </SettingsScopeNotice>
     );
   }

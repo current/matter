@@ -435,16 +435,16 @@ export function planScopedSettingsPatch(
       : scope.kind === "unavailable"
         ? scope.message
         : unscopableKeys.length > 0
-          ? m(msg("This setting is environment-wide and cannot be overridden by a project."))
+          ? m(msg("This setting is machine-wide and cannot be overridden by a project."))
           : isProjectScope
             ? m(
                 msg(
-                  "Connect the selected checkouts, or update their environments, to save a project override.",
+                  "Connect the selected checkouts, or update their machines, to save a project override.",
                 ),
               )
             : scope.kind === "environment"
               ? m(msg`Connect ${{ environment: scope.label }} to save this setting.`)
-              : m(msg("Connect an environment to save this setting."));
+              : m(msg("Connect a machine to save this setting."));
   return { clientPatch, hasClientWrite, serverWrites, unavailableReason };
 }
 
@@ -516,7 +516,7 @@ export function planScopedSettingsClear(
         ? null
         : m(
             msg(
-              "Connect the selected checkouts, or update their environments, to reset this override.",
+              "Connect the selected checkouts, or update their machines, to reset this override.",
             ),
           ),
   };
@@ -591,7 +591,7 @@ export function planProjectOverridesClear(
     hasClientWrite: false,
     serverWrites,
     unavailableReason:
-      serverWrites.length > 0 ? null : m(msg("Connect the environments to reset these overrides.")),
+      serverWrites.length > 0 ? null : m(msg("Connect the machines to reset these overrides.")),
   };
 }
 
@@ -796,12 +796,8 @@ async function persistScopedSettingsPlan(
           message:
             environment.serverVersion !== undefined &&
             resolveVersionMismatch(environment.serverVersion) === null
-              ? m(
-                  msg(
-                    "This setting no longer exists in the T3 Code version this environment runs.",
-                  ),
-                )
-              : m(msg("This environment does not support this setting. Update T3 Code on it.")),
+              ? m(msg("This setting no longer exists in the T3 Code version this machine runs."))
+              : m(msg("This machine does not support this setting. Update T3 Code on it.")),
         },
       ];
     }

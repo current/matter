@@ -50,7 +50,7 @@ describe("device host connection checks", () => {
       { status: "connected", platforms: summary.platforms },
       { status: "local" },
       { status: "failed", error: "SSH key rejected" },
-      { status: "failed", error: "Environment disconnected" },
+      { status: "failed", error: "Machine disconnected" },
     ]);
   });
   it("validates SSH targets and normalizes optional identity files through the host contract", () => {

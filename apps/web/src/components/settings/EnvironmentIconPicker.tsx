@@ -30,10 +30,10 @@ function resolveEnvironmentIconPickerLock(
   resolve: MessageResolver = mSource,
 ): string | null {
   if (input.serverConfig === null) {
-    return resolve(msg("Connect to this environment to change its icon."));
+    return resolve(msg("Connect to this machine to change its icon."));
   }
   if (input.operateAccess !== "granted") {
-    return resolve(msg("Your session on this environment cannot change its settings."));
+    return resolve(msg("Your session on this machine cannot change its settings."));
   }
   return null;
 }

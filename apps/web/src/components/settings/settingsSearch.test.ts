@@ -205,7 +205,7 @@ describe("searchSettings", () => {
     });
   });
 
-  it("opens Labs search results under All environments", () => {
+  it("opens Labs search results under All machines", () => {
     const labsItems = filterAvailableSettingsSearchItems({
       hasCloudPublicConfig: true,
       hasEnvironment: true,

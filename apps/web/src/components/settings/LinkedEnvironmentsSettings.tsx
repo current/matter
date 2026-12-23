@@ -159,12 +159,12 @@ export function LinkedEnvironmentsSettings({
       }
     >
       {links.error ? (
-        <SettingsRow title={gt`Could not load linked environments`} description={links.error} />
+        <SettingsRow title={gt`Could not load linked machines`} description={links.error} />
       ) : !links.data ? (
-        <SettingsRow title={gt`Loading linked environments…`} role="status" />
+        <SettingsRow title={gt`Loading linked machines…`} role="status" />
       ) : links.data.links.length === 0 ? (
         <SettingsRow
-          title={gt`No linked environments`}
+          title={gt`No linked machines`}
           description={gt`Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.`}
         />
       ) : (
@@ -468,7 +468,7 @@ export function LinkEnvironmentDialog({
     const minted = await mintPairingCodeOn(targetId, access);
     if (Result.isSuccess(minted)) return minted.success;
     setMintFailed((failed) => new Set(failed).add(targetId));
-    failureToast(gt`Could not link the environment`, linkRequestFailureMessage(minted.failure, m));
+    failureToast(gt`Could not link the machine`, linkRequestFailureMessage(minted.failure, m));
     return null;
   };
   const submit = async () => {
@@ -557,7 +557,7 @@ export function LinkEnvironmentDialog({
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
       linkFailureToast(
-        gt`Could not link the environment`,
+        gt`Could not link the machine`,
         squashAtomCommandFailure(result),
         atomCommandFailureMessage(result, await getMessages()),
       );
@@ -576,7 +576,7 @@ export function LinkEnvironmentDialog({
         <DialogHeader>
           <DialogTitle>
             {source === null ? (
-              <T>Link an environment</T>
+              <T>Link a machine</T>
             ) : through !== null ? (
               gt`Link ${{ source: source.label }} to ${{ target: through.label }}`
             ) : machine === null ? (
@@ -588,7 +588,7 @@ export function LinkEnvironmentDialog({
           <DialogDescription>
             <T>
               Agents here can then launch, message and wait on threads there. It appears under
-              Authorized clients in that environment's Sharing & access, where it can be revoked.
+              Authorized clients on that machine's Sharing & access, where it can be revoked.
             </T>
           </DialogDescription>
         </DialogHeader>

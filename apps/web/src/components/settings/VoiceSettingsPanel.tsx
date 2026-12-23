@@ -572,7 +572,7 @@ function ProjectDictionaryRow() {
       description={
         isProjectScope
           ? gt`Used by everyone who dictates in ${{ label: scope.scope.label }}.`
-          : gt`Used by everyone who dictates on this environment.`
+          : gt`Used by everyone who dictates on this machine.`
       }
     >
       <div className="mt-3 pb-2">
@@ -649,11 +649,11 @@ function CleanupModelRow() {
       settingKeys={["speechPostProcessingModelSelection"]}
       {...setting("speech-post-processing-model")}
       title={gt`Cleanup model`}
-      description={gt`Model for transcript cleanup, such as a cheaper or faster one. When disabled, use the text generation model configured for this environment.`}
+      description={gt`Model for transcript cleanup, such as a cheaper or faster one. When disabled, use the text generation model configured for this machine.`}
       control={
         connectedEnvironments.length === 0 ? (
           <span className="text-sm text-muted-foreground">
-            <T>Connect an environment first.</T>
+            <T>Connect a machine first.</T>
           </span>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[32rem]/settings-row:justify-end">
@@ -936,7 +936,7 @@ function SpeechEngineRows({
       <SettingsRow
         {...setting("speech-hardware")}
         title={gt`Hardware`}
-        description={gt`Auto uses the environment’s GPU when it has one.`}
+        description={gt`Auto uses the machine’s GPU when it has one.`}
         control={
           <Select
             value={supported.acceleration}
@@ -979,7 +979,7 @@ function SpeechEngineRows({
       />
       <SettingsRow
         title={gt`Unload model`}
-        description={gt`Release the model’s memory on the environment after it sits idle.`}
+        description={gt`Release the model’s memory on the machine after it sits idle.`}
         control={
           <Select
             value={supported.modelUnloadTimeout}
@@ -1036,7 +1036,7 @@ function SpeechModelSummaryRow({
     return (
       <SettingsRow
         title={title}
-        description={gt`This environment can’t transcribe audio: ${{ reason: status.reason }}.`}
+        description={gt`This machine can’t transcribe audio: ${{ reason: status.reason }}.`}
       />
     );
   // With nothing installed, offer what first-use setup would: a model that hears their language.
@@ -1184,7 +1184,7 @@ function SpeechModelBrowser(props: {
       <SettingsRow
         {...setting("speech-models")}
         title={gt`Models`}
-        description={gt`This environment can’t transcribe audio: ${{ reason: status.reason }}.`}
+        description={gt`This machine can’t transcribe audio: ${{ reason: status.reason }}.`}
       />
     );
   return (
@@ -1281,7 +1281,7 @@ function SpeechModelBrowser(props: {
           <div className="w-full min-w-0 flex-1">
             <Input
               size="compact"
-              aria-label={gt`Path to a model file or folder already on this environment`}
+              aria-label={gt`Path to a model file or folder already on this machine`}
               placeholder={gt`Already downloaded elsewhere? Paste the model file or folder path`}
               dir="ltr"
               value={existingPath}
@@ -1367,7 +1367,7 @@ function TranscriptionTest(props: {
               <span className="text-xs text-muted-foreground">
                 {speech.status?.supported === false
                   ? speech.status.reason
-                  : gt`Waiting for the environment to connect`}
+                  : gt`Waiting for the machine to connect`}
               </span>
             )}
           </div>
@@ -1646,12 +1646,11 @@ export function VoiceSettingsPanel() {
                             <Var>{CLOUD_SPEECH_LABELS[destination.cloudProvider]}</Var>
                             <span className="text-muted-foreground">
                               {" "}
-                              via{" "}
-                              <Var>{chosenEnvironment?.label ?? gt`unavailable environment`}</Var>
+                              via <Var>{chosenEnvironment?.label ?? gt`unavailable machine`}</Var>
                             </span>
                           </T>
                         ) : destination.environmentId ? (
-                          (chosenEnvironment?.label ?? gt`Chosen environment (unavailable)`)
+                          (chosenEnvironment?.label ?? gt`Chosen machine (unavailable)`)
                         ) : destinationValue === UNSET && localDefaultEnvironment ? (
                           localDefaultEnvironment.label
                         ) : destination.offerFirstRunSetup ? (
@@ -1686,7 +1685,7 @@ export function VoiceSettingsPanel() {
                   {environmentChoices.length > 0 && (
                     <SelectGroup>
                       <SelectGroupLabel>
-                        <T>On an environment</T>
+                        <T>On a machine</T>
                       </SelectGroupLabel>
                       {environmentChoices.map(({ environment, value }) => (
                         <SelectItem key={value} value={value}>
@@ -1724,7 +1723,7 @@ export function VoiceSettingsPanel() {
                     (destination.cloudProvider &&
                       !cloudChoices.some((option) => option.value === destinationValue))) ? (
                     <SelectItem value={destinationValue}>
-                      <T>Chosen environment (unavailable)</T>
+                      <T>Chosen machine (unavailable)</T>
                     </SelectItem>
                   ) : null}
                 </SelectPopup>

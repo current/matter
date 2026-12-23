@@ -183,7 +183,7 @@ export function ProjectActionsSettings() {
       title={isEnvironmentScope ? gt`Default actions` : gt`Actions`}
       description={
         isEnvironmentScope
-          ? gt`Inherited by every project on this environment unless overridden.`
+          ? gt`Inherited by every project on this machine unless overridden.`
           : undefined
       }
       headerAction={

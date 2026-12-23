@@ -99,7 +99,7 @@ export function useProjectScriptSettings(
           Cause.fail(
             new EnvironmentAuthorizationError({
               requiredScope: AuthSettingsWriteScope,
-              message: m(msg("This connection cannot change environment settings.")),
+              message: m(msg("This connection cannot change machine settings.")),
             }),
           ),
         ),

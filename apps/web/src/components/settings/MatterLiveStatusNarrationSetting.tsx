@@ -26,7 +26,7 @@ function ScopedMatterLiveStatusNarrationSetting() {
       {...setting("matter-live-status-narration")}
       settingKeys={["matterLiveStatusNarrationEnabled"]}
       mixed={mixed}
-      description={gt`On the selected environment, sends a redacted thread title and activity snippet to a fast account to summarize running agents (up to 60/day).`}
+      description={gt`On the selected machine, sends a redacted thread title and activity snippet to a fast account to summarize running agents (up to 60/day).`}
       resetAction={
         mixed || enabled !== defaultEnabled ? (
           <SettingResetButton

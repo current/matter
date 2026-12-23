@@ -927,7 +927,7 @@ function DeviceIntegrationControls({
     const results = await Promise.allSettled(
       environments.map(async (environment) => {
         if (environment.connection.phase !== "connected" || !environment.serverConfig) {
-          throw new Error("Environment disconnected");
+          throw new Error("Machine disconnected");
         }
         if (!readEnvironmentScope(environment.environmentId, AuthSettingsWriteScope)) {
           throw new Error("This connection cannot change device settings.");
@@ -946,7 +946,7 @@ function DeviceIntegrationControls({
     if (failed.length > 0) {
       toastManager.add({
         type: "error",
-        title: gt`Device settings not saved on all environments`,
+        title: gt`Device settings not saved on all machines`,
         description: gt`Could not update ${{ environments: failed.map((environment) => environment.label).join(", ") }}.`,
       });
     }
@@ -1295,7 +1295,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
   const removeProfile = async (id: string) => {
     if (!settingsHydrated || importInFlightRef.current) return;
     if (!removalAvailable) {
-      setProfileRemovalError(gt`Connect to an environment before removing this profile.`);
+      setProfileRemovalError(gt`Connect to a machine before removing this profile.`);
       return;
     }
     setProfileRemovalError(null);
@@ -1449,7 +1449,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                   ))}
                   {primaryEnvironment == null ? (
                     <MenuItem disabled>
-                      <T>Connect to an environment to import cookies</T>
+                      <T>Connect to a machine to import cookies</T>
                     </MenuItem>
                   ) : null}
                 </>
@@ -1556,8 +1556,8 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                       <MenuSeparator />
                       <MenuItem disabled>
                         {environmentsReady
-                          ? gt`Connect to an environment to clear profile data`
-                          : gt`Checking environments…`}
+                          ? gt`Connect to a machine to clear profile data`
+                          : gt`Checking machines…`}
                       </MenuItem>
                     </>
                   ) : null}
@@ -1596,7 +1596,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
             ) : null}
             {!removalAvailable ? (
               <p className="text-sm text-muted-foreground">
-                <T>Connect to an environment to remove this profile and its data.</T>
+                <T>Connect to a machine to remove this profile and its data.</T>
               </p>
             ) : null}
           </AlertDialogHeader>

@@ -48,7 +48,7 @@ export const accessConfig: Record<
 };
 
 const ARM_DELAY_MS = 700;
-const UNSAFE_REDIRECT = msg("The environment returned an address this page will not open.");
+const UNSAFE_REDIRECT = msg("The machine returned an address this page will not open.");
 
 function followRedirect(url: string): boolean {
   const safe = agentRedirectUrl(url);
@@ -65,7 +65,7 @@ type Loaded =
   | { readonly status: "invalid"; readonly message: string }
   | { readonly status: "ready"; readonly details: AuthMcpApprovalDetails };
 
-const UNREACHABLE = msg("Could not reach this environment. Try again.");
+const UNREACHABLE = msg("Could not reach this machine. Try again.");
 const isApprovalError = Schema.is(AuthMcpApprovalError);
 
 export type McpApprovalAnswer<A> =
@@ -234,7 +234,7 @@ export function McpConsent({
       <StandalonePage>
         <ConnectAgentHeading
           title={gt`Checking the sign-in request`}
-          description={gt`One moment while this environment verifies the agent's request.`}
+          description={gt`One moment while this machine verifies the agent's request.`}
         />
         <Spinner className="mt-6" size="lg" tone="muted" />
       </StandalonePage>

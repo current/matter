@@ -196,7 +196,7 @@ function PendingSyncLabel() {
       render={<span />}
       label={
         <>
-          <T>Waiting to sync with its environment</T>
+          <T>Waiting to sync with its machine</T>
         </>
       }
     >

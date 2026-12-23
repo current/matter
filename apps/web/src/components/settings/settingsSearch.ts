@@ -134,7 +134,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/tools": msg("Tools"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
-  "/settings/connections": msg("Environments"),
+  "/settings/connections": msg("Machines"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
@@ -912,9 +912,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-identification",
-    title: msg("Environment identification"),
+    title: msg("Machine identification"),
     to: "/settings/appearance",
-    searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
+    searchTerms: [msg("dev nightly latest channel artwork pill label hide none"), "environment"],
   },
   {
     id: "interface-font",
@@ -2054,7 +2054,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
     searchTerms: [
       msg("Version Control"),
-      msg("Server environment"),
+      msg("Server machine"),
       `version control git ${SOURCE_CONTROL_HOST_TERMS} hosting integrations credentials scan server environment`,
     ],
   },
@@ -2160,17 +2160,21 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-icon",
-    title: msg("Environment icon"),
+    title: msg("Machine icon"),
     to: "/settings/access",
     targetId: "connections-environment",
-    searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
+    searchTerms: [
+      msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm"),
+      "environment",
+    ],
   },
   {
     id: "local-environment",
-    title: msg("Local environment"),
+    title: msg("Local machine"),
     to: "/settings/connections",
     searchTerms: [
       msg("wsl windows"),
+      "environment",
       msg("turn off on disable enable local server agents remote only restart"),
     ],
     desktopOnly: true,
@@ -2286,10 +2290,13 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "linked-environments",
     peerLinksOnly: true,
-    title: msg("Linked environments"),
+    title: msg("Linked machines"),
     to: "/settings/connections",
     targetId: "linked-environments",
-    searchTerms: [msg("link peer another machine vps agents work there handoff pairing code")],
+    searchTerms: [
+      msg("link peer another machine vps agents work there handoff pairing code"),
+      "environment",
+    ],
   },
   {
     id: "remote-environments",

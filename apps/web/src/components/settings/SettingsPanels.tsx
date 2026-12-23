@@ -560,7 +560,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.environmentIdentificationMode !==
     DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
-      ? [gt`Environment identification`]
+      ? [gt`Machine identification`]
       : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt`Language`] : []),
     ...(settings.usageLimitsShowUsed ? [gt`Show usage consumed`] : []),
@@ -1604,8 +1604,8 @@ export function ChatSettingsPanel() {
           {...setting("side-thread-open-target")}
           description={
             settings.sideThreadOpenTarget === "panel"
-              ? gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
-              : gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
+              ? gt`Where a click opens a subagent, a side chat, or a thread on a linked machine. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
+              : gt`Where a click opens a subagent, a side chat, or a thread on a linked machine. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
           }
           resetAction={
             settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget ? (
@@ -2417,7 +2417,7 @@ export function ThreadsSettingsPanel() {
                 {configPending ? (
                   <T>Loading…</T>
                 ) : (
-                  <T>Connect an environment to choose its text generation model.</T>
+                  <T>Connect a machine to choose its text generation model.</T>
                 )}
               </span>
             ) : !hasTextGenerationProvider ? (
@@ -2617,7 +2617,7 @@ export function MaintenanceSettingsPanel() {
           description={gt`Automatically resume interrupted threads after an update, crash, or computer restart on the selected machines.`}
           status={
             !configPending && !hasServerTargets
-              ? gt`All selected connected environments must support restart continuation.`
+              ? gt`All selected connected machines must support restart continuation.`
               : undefined
           }
           resetAction={
@@ -2723,7 +2723,7 @@ export function AboutSettingsPanel() {
         {primaryPolicy ? (
           <SettingsRow
             title={gt`Organization`}
-            description={gt`This environment is managed by ${{ organization: primaryPolicy.organization }}. Some settings and features follow its policy.`}
+            description={gt`This machine is managed by ${{ organization: primaryPolicy.organization }}. Some settings and features follow its policy.`}
             control={
               primaryPolicy.supportUrl ? (
                 <Button

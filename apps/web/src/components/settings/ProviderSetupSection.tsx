@@ -66,7 +66,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
     >
       <SettingsRow
         className="@max-lg/setup:[&>div:first-child]:flex @max-lg/setup:[&>div:first-child]:items-stretch @max-lg/setup:[&>div:first-child]:gap-3"
-        title={gt`Environment`}
+        title={gt`Machine`}
         description={gt`Device that runs this provider.`}
         control={
           <div className="flex min-w-0 flex-col gap-2 sm:items-end">
@@ -89,7 +89,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
       ) : props.provider?.setup === undefined ? (
         <SettingsRow
           title={gt`Update required`}
-          description={gt`Update this environment to manage ${{ name }}.`}
+          description={gt`Update this machine to manage ${{ name }}.`}
         />
       ) : (
         <ProviderSetupActions
@@ -245,9 +245,7 @@ function ProviderSetupActions({
             ) : null}
             {!installed && !provider.setup?.canInstall && !usesCustomBinary ? (
               <p className="text-muted-foreground">
-                <T>
-                  Automatic installation unavailable. Set a binary path or use another environment.
-                </T>
+                <T>Automatic installation unavailable. Set a binary path or use another machine.</T>
               </p>
             ) : null}
           </div>

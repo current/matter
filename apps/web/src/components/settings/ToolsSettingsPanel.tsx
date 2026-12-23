@@ -164,12 +164,12 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   const canEdit = canChange && !projectScoped;
   const writeDisabledReason =
     canManage && !canWriteSettings
-      ? gt`This connection lacks permission to change settings on the selected environment.`
+      ? gt`This connection lacks permission to change settings on the selected machine.`
       : undefined;
   const editDisabledReason =
     writeDisabledReason ??
     (canManage && projectScoped
-      ? gt`These servers apply to the whole environment. Select All projects to change them.`
+      ? gt`These servers apply to the whole machine. Select All projects to change them.`
       : undefined);
   const policy = useManagedPolicy(environmentId);
   // A locked server keeps its sign-in too: removing it would sign out, then fail to save.
@@ -519,7 +519,7 @@ function McpServerRows({
             canManage ? (
               <T>Add one here, or from the servers your agents use below.</T>
             ) : (
-              <T>No MCP servers configured on this environment.</T>
+              <T>No MCP servers configured on this machine.</T>
             )
           }
         />

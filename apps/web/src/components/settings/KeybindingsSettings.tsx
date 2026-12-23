@@ -1757,11 +1757,11 @@ export function KeybindingsSettingsPanel() {
       {!canWriteSettings ? (
         <p className="text-xs text-muted-foreground">
           {projectScoped
-            ? gt`Environment-wide setting. Select All projects to change it.`
+            ? gt`Machine-wide setting. Select All projects to change it.`
             : configPending
               ? gt`Loading…`
               : connectedEnvironments.length === 0
-                ? gt`Connect an environment to change keybindings.`
+                ? gt`Connect a machine to change keybindings.`
                 : gt`This connection can view keybindings but cannot change them.`}
         </p>
       ) : null}

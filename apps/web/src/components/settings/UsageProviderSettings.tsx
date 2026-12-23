@@ -130,7 +130,7 @@ function RemoveUsageProviderButton({
               </T>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <T>The saved connection and its credentials are removed from this environment.</T>
+              <T>The saved connection and its credentials are removed from this machine.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

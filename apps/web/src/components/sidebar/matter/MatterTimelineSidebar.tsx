@@ -1930,21 +1930,16 @@ export function MatterTimelineSidebar({
         </MenuPrimitive.Root>
         {environments.length > 1 || filteredEnvironments ? (
           <Popover>
-            <MatterTip label={gt`Filter environments`}>
+            <MatterTip label={gt`Filter machines`}>
               <PopoverTrigger
                 render={<button type="button" className="mts-ib" />}
-                aria-label={gt`Filter environments`}
+                aria-label={gt`Filter machines`}
                 aria-pressed={filteredEnvironments}
               >
                 <ServerIcon aria-hidden />
               </PopoverTrigger>
             </MatterTip>
-            <PopoverPopup
-              align="end"
-              padding="none"
-              width="sm"
-              aria-label={gt`Filter environments`}
-            >
+            <PopoverPopup align="end" padding="none" width="sm" aria-label={gt`Filter machines`}>
               <SidebarEnvironmentFilter
                 selectedCount={selectedCount}
                 environments={environments}
@@ -2030,7 +2025,7 @@ export function MatterTimelineSidebar({
                   gt`Nothing in ${{ project: scopeName }} needs you.`
                 )
               ) : filteredEnvironments && projectFilter === null ? (
-                <T>No threads in the selected environments</T>
+                <T>No threads in the selected machines</T>
               ) : projectFilter === null ? (
                 gt`No threads yet.`
               ) : (
@@ -2045,7 +2040,7 @@ export function MatterTimelineSidebar({
               >
                 <ServerIcon aria-hidden />
                 <span>
-                  <T>Show all environments</T>
+                  <T>Show all machines</T>
                 </span>
               </button>
             ) : null}

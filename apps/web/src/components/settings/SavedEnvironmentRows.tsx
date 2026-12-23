@@ -581,7 +581,7 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
               ? gt`Give this URL to a hosted agent, such as ChatGPT: ${{ url: mcpUrl }}`
               : loopback
                 ? gt`Give this URL to an agent running on this machine: ${{ url: mcpUrl }}`
-                : gt`Give this URL to an agent that can reach this environment: ${{ url: mcpUrl }}`
+                : gt`Give this URL to an agent that can reach this machine: ${{ url: mcpUrl }}`
       }
       control={
         <Button size="sm" variant="outline" onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
@@ -807,8 +807,8 @@ function ConfiguredCloudLinkRow({
         type: "success",
         title: gt`Relay switched`,
         description: configuredRelayHost
-          ? gt`This environment is now connected to ${{ host: configuredRelayHost }}.`
-          : gt`This environment is now connected to the configured relay.`,
+          ? gt`This machine is now connected to ${{ host: configuredRelayHost }}.`
+          : gt`This machine is now connected to the configured relay.`,
       });
     }
     setIsUpdating(false);
@@ -846,10 +846,10 @@ function ConfiguredCloudLinkRow({
             ? gt`T3 Connect tunnel disabled`
             : gt`T3 Connect unlinked`,
         description: enabled
-          ? gt`This environment is available through T3 Connect.`
+          ? gt`This machine is available through T3 Connect.`
           : publishAgentActivity
             ? gt`The managed tunnel was removed. Agent activity publishing stays on.`
-            : gt`This environment is no longer available through T3 Connect.`,
+            : gt`This machine is no longer available through T3 Connect.`,
       });
     }
     setIsUpdating(false);
@@ -864,8 +864,8 @@ function ConfiguredCloudLinkRow({
         type: "success",
         title: enabled ? gt`Agent activity enabled` : gt`Agent activity disabled`,
         description: enabled
-          ? gt`This environment publishes agent activity to your mobile clients.`
-          : gt`This environment will stop publishing agent activity.`,
+          ? gt`This machine publishes agent activity to your mobile clients.`
+          : gt`This machine will stop publishing agent activity.`,
       });
     }
     setIsUpdatingPreference(false);
@@ -883,8 +883,8 @@ function ConfiguredCloudLinkRow({
         type: "success",
         title: enabled ? gt`Webhooks held while offline` : gt`Webhooks no longer held`,
         description: enabled
-          ? gt`T3 Connect keeps webhook requests for up to 24 hours while this environment is offline.`
-          : gt`Requests to an offline environment now fail. Anything already held is still delivered.`,
+          ? gt`T3 Connect keeps webhook requests for up to 24 hours while this machine is offline.`
+          : gt`Requests to an offline machine now fail. Anything already held is still delivered.`,
       });
     }
     setIsUpdatingPreference(false);
@@ -905,21 +905,21 @@ function ConfiguredCloudLinkRow({
                   : gt`Connected to an older relay (${{ oldHost: linkedRelayHost }}). Reconnect to switch tunnels and guest links to ${{ newHost: configuredRelayHost }}.`}
               </span>
             ) : signedOut ? (
-              gt`Sign in to make this environment available to your other devices through T3 Connect.`
+              gt`Sign in to make this machine available to your other devices through T3 Connect.`
             ) : linkRevoked ? (
-              gt`This environment was removed from T3 Connect. Turn it on to link it again.`
+              gt`This machine was removed from T3 Connect. Turn it on to link it again.`
             ) : managedTunnelActive ? (
               reachability?.status === "unreachable" ? (
-                gt`T3 Connect is on, but other devices cannot reach this environment.`
+                gt`T3 Connect is on, but other devices cannot reach this machine.`
               ) : reachability?.status === "reachable" ? (
-                gt`This environment is available to your other devices through T3 Connect.`
+                gt`This machine is available to your other devices through T3 Connect.`
               ) : (
                 gt`T3 Connect is on. Reachability has not been checked yet.`
               )
             ) : managedTunnelOutOfSync ? (
-              gt`T3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it.`
+              gt`T3 Connect is out of sync. This machine is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it.`
             ) : (
-              gt`Make this environment available to your other devices through T3 Connect.`
+              gt`Make this machine available to your other devices through T3 Connect.`
             )
           }
           status={operationError ?? cloudLinkState.error ?? reachabilityStatus}
@@ -971,7 +971,7 @@ function ConfiguredCloudLinkRow({
       ) : linkRevoked ? (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt`This environment was removed from T3 Connect. Run \`t3 connect link\` on the host to link it again.`}
+          description={gt`This machine was removed from T3 Connect. Run \`t3 connect link\` on the host to link it again.`}
         />
       ) : (
         <SettingsRow
@@ -1006,11 +1006,11 @@ function ConfiguredCloudLinkRow({
       {managedTunnelActive && !signedOut ? (
         <SettingsRow
           title={setting("hold-webhooks-while-offline").title}
-          description={gt`Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: T3 Connect only forwards requests and stores nothing.`}
+          description={gt`Keep webhook requests for up to 24 hours while this machine is offline, then deliver them. Off: T3 Connect only forwards requests and stores nothing.`}
           managed={connectDenial}
           control={
             <CloudLinkSwitch
-              ariaLabel={gt`Hold webhook requests while this environment is offline`}
+              ariaLabel={gt`Hold webhook requests while this machine is offline`}
               checked={holdWebhooksWhileOffline}
               disabled={switchDisabled}
               disabledReason={disabledReason}
@@ -1090,7 +1090,7 @@ function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnable
       </EmptyMedia>
       <EmptyHeader>
         <EmptyTitle>
-          <T>No saved remote environments</T>
+          <T>No saved remote machines</T>
         </EmptyTitle>
         <EmptyDescription>
           {cloudEnabled

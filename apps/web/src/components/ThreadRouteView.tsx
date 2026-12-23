@@ -323,12 +323,12 @@ function UnreachableEnvironmentState() {
           <T>Thread unavailable</T>
         </EmptyTitle>
         <EmptyDescription>
-          <T>This thread is on an environment this app is not connected to.</T>
+          <T>This thread is on a machine this app is not connected to.</T>
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button render={<Link to="/settings/connections" />} size="sm">
-          <T>Open Environments</T>
+          <T>Open Machines</T>
         </Button>
       </EmptyContent>
     </Empty>

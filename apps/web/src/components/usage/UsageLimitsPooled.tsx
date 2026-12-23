@@ -859,7 +859,7 @@ export function UsageLimitsPooled({
       quotaSources.length === 0
         ? (empty ?? (
             <p className="text-sm text-muted-foreground">
-              <T>No provider on the selected environments reports subscription limits.</T>
+              <T>No provider on the selected machines reports subscription limits.</T>
             </p>
           ))
         : null}

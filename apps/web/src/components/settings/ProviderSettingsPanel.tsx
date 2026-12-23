@@ -473,8 +473,8 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
           title={isReady ? gt`No connected devices` : gt`Loading devices`}
           description={
             isReady
-              ? gt`Connect an execution environment before configuring providers.`
-              : gt`Reading connected execution environments.`
+              ? gt`Connect a machine before configuring providers.`
+              : gt`Reading connected machines.`
           }
         />
       ) : null}
@@ -869,7 +869,7 @@ export function EnvironmentProviderSettings({
       toastManager.add({
         type: "error",
         title: gt`Could not update provider instance`,
-        description: gt`This environment does not support this setting. Update T3 Code on it.`,
+        description: gt`This machine does not support this setting. Update T3 Code on it.`,
       });
       return false;
     }

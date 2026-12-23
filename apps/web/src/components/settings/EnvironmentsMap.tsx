@@ -1199,7 +1199,7 @@ function environmentStatusText(
     case "error":
       return gt`Links could not be loaded`;
     case "off":
-      return gt`Linked environments is off`;
+      return gt`Linked machines is off`;
     case "unknown":
       return gt`Links not readable from here`;
     case "loaded":
@@ -1600,7 +1600,7 @@ const FleetScene = memo(function FleetScene({
     <div
       role="group"
       aria-label={gt`Map of your machines`}
-      aria-description={gt`Arrow keys move between machines. Enter opens a machine's details, with its routes and links. Space selects a machine for linking several at once. Tab from an environment reaches its link button. Plus and minus zoom, zero fits the map.`}
+      aria-description={gt`Arrow keys move between machines. Enter opens a machine's details, with its routes and links. Space selects a machine for linking several at once. Tab from a machine reaches its link button. Plus and minus zoom, zero fits the map.`}
       onKeyDown={onKeyDown}
     >
       {layout.columns.map((column) => (
@@ -1853,10 +1853,10 @@ const FleetScene = memo(function FleetScene({
             ? range
             : stack.sources.length === 1 && only !== undefined
               ? gt`${{ access: m(accessConfig[only.access].label) }}. ${{ reachable: stack.reachable }} of ${{ count }} reachable`
-              : gt`${{ reachable: stack.reachable }} of ${{ count }} reachable, from ${{ sources: stack.sources.length }} environments`;
+              : gt`${{ reachable: stack.reachable }} of ${{ count }} reachable, from ${{ sources: stack.sources.length }} machines`;
         const spoken =
           group !== null
-            ? gt`${{ group }}: ${{ count }} environments with no links, ${{ range }}`
+            ? gt`${{ group }}: ${{ count }} machines with no links, ${{ range }}`
             : gt`${{ range }}, ${{ count }} machines linked from ${{
                 sources: stack.sources
                   .map((source) => nodeById.get(source.sourceId)?.label ?? "")

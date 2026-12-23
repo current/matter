@@ -396,7 +396,7 @@ export function SettingInheritance({
                         layer.effective ? "font-medium text-foreground" : "text-muted-foreground",
                       )}
                     >
-                      {layer.key === "environment" ? gt`Environment` : layer.label}
+                      {layer.key === "environment" ? gt`Machine` : layer.label}
                     </span>
                     <span
                       className={cn(
@@ -456,7 +456,7 @@ export function SettingInheritance({
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {winningLayer?.key === "environment"
-                              ? gt`Environment`
+                              ? gt`Machine`
                               : winningLayer?.label}
                           </span>
                           <ChevronRightIcon

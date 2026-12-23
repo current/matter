@@ -182,7 +182,7 @@ export function FleetDetails(props: FleetDetailsProps) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-3 py-2 sm:px-4">
           <p className="min-w-0 flex-1 text-muted-foreground">
             <span className="font-medium text-destructive">
-              <T>Could not load T3 Connect environments</T>
+              <T>Could not load T3 Connect machines</T>
             </span>{" "}
             {connectProblem.message}
           </p>
@@ -467,8 +467,8 @@ function StackDetails({
                 gt`${plural(
                   { count: members.length },
                   {
-                    one: part`${n} environment`,
-                    other: part`${n} environments`,
+                    one: part`${n} machine`,
+                    other: part`${n} machines`,
                   },
                 )}`,
                 gt({ context: "these environments take part in no link" })`No links`,
@@ -642,13 +642,13 @@ function linksNote(node: FleetEnvironmentNode, gt: GT): string | null {
   }
   switch (node.outgoing) {
     case "off":
-      return gt`To link from ${{ label: node.label }}, turn on Linked environments in its Labs settings.`;
+      return gt`To link from ${{ label: node.label }}, turn on Linked machines in its Labs settings.`;
     case "unknown":
       return gt`This app may not read the links ${{ label: node.label }} holds.`;
     case "error":
       return gt`Could not load the links ${{ label: node.label }} holds: ${{ error: node.outgoingError ?? "" }}`;
     case "loading":
-      return gt`Loading linked environments…`;
+      return gt`Loading linked machines…`;
     case "loaded":
       return null;
   }
@@ -712,7 +712,7 @@ function NodeDetails({
           {node.label}
         </Heading>
         <p className="text-muted-foreground">
-          {gt`Each line from here is a saved route to an environment.`}
+          {gt`Each line from here is a saved route to a machine.`}
         </p>
       </div>
     );

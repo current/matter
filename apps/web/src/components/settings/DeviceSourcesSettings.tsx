@@ -341,8 +341,8 @@ export function DeviceSourcesSettings(props: {
         ? gt`${plural(
             { count: failed.length },
             {
-              one: part`${{ host: host.label }}: ${{ count: failed.length }} of ${{ total: targets.length }} environments failed`,
-              other: part`${{ host: host.label }}: ${{ count: failed.length }} of ${{ total: targets.length }} environments failed`,
+              one: part`${{ host: host.label }}: ${{ count: failed.length }} of ${{ total: targets.length }} machines failed`,
+              other: part`${{ host: host.label }}: ${{ count: failed.length }} of ${{ total: targets.length }} machines failed`,
             },
           )}`
         : gt`${{ host: host.label }}: connection checks passed`,
@@ -353,7 +353,7 @@ export function DeviceSourcesSettings(props: {
               return `${target.label}: ${result?.status === "failed" ? result.error : gt({ context: "connection check result" })`failed`}`;
             })
             .join("\n")
-        : gt`Connected or already available locally on each selected environment.`,
+        : gt`Connected or already available locally on each selected machine.`,
     });
   };
 
@@ -396,8 +396,8 @@ export function DeviceSourcesSettings(props: {
     title: gt`Local simulators`,
     description:
       members.length > 1
-        ? gt`Simulators and emulators installed on each environment's own machine.`
-        : gt`Simulators and emulators installed on this environment's machine.`,
+        ? gt`Simulators and emulators installed on each machine.`
+        : gt`Simulators and emulators installed on this machine.`,
     environments: active.map((member) => {
       const local = member.state?.hosts.find((host) => host.kind === "local");
       const status = local
@@ -615,7 +615,7 @@ export function DeviceSourcesSettings(props: {
     <SettingsSection id="device-sources" title={gt`Device sources`} headerAction={addMenu}>
       {projectScope ? (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          <T>Environment-wide setting. Select All projects to change it.</T>
+          <T>Machine-wide setting. Select All projects to change it.</T>
         </p>
       ) : null}
       {rows.map((row) => (

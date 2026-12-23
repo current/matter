@@ -292,7 +292,7 @@ it("shows a catalog transport failure instead of empty model controls", async ()
         await expect
           .element(
             screen.getByText(
-              "Could not load speech models. Check the selected environment and provider configuration.",
+              "Could not load speech models. Check the selected machine and provider configuration.",
             ),
           )
           .toBeVisible();

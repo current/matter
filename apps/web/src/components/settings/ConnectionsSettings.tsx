@@ -222,7 +222,7 @@ function AccessSettings() {
             if (next !== null) setSelectedEnvironmentId(next);
           }}
         >
-          <SelectTrigger size="sm" className="w-auto max-w-72" aria-label={gt`Environment`}>
+          <SelectTrigger size="sm" className="w-auto max-w-72" aria-label={gt`Machine`}>
             <SelectValue>
               {(value: EnvironmentId) => {
                 const environment = candidates.find(
@@ -1335,8 +1335,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           <SettingsSection
             {...searchableSetting("connections-environment")}
             title={
-              accessEnvironment?.label ??
-              (desktopBridge ? gt`This machine` : gt`Primary environment`)
+              accessEnvironment?.label ?? (desktopBridge ? gt`This machine` : gt`Primary machine`)
             }
             icon={
               <EnvironmentMachineIcon
@@ -1996,7 +1995,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   ) : null}
                   {showOtherHeading ? (
                     <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
-                      <T context="section heading for unpinned environments">Other environments</T>
+                      <T context="section heading for unpinned environments">Other machines</T>
                     </div>
                   ) : null}
                   <SavedBackendListRow

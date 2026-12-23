@@ -189,8 +189,8 @@ export function EasDeviceHostEditor(props: {
             <DialogTitle>{props.isNew ? gt`Add Expo host` : gt`Edit Expo host`}</DialogTitle>
             <DialogDescription>
               <T>
-                The environment's server signs in to Expo and starts the sessions. Without a token
-                here it uses EXPO_TOKEN, then its eas login.
+                The machine's server signs in to Expo and starts the sessions. Without a token here
+                it uses EXPO_TOKEN, then its eas login.
               </T>
             </DialogDescription>
           </DialogHeader>

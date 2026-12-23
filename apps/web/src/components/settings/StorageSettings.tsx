@@ -624,7 +624,7 @@ function StorageCleanupScopeNotice() {
         )
         .map((environment) => environment.environmentId)}
     >
-      {gt`Update the selected environments to use storage cleanup, or choose a machine that supports it.`}
+      {gt`Update the selected machines to use storage cleanup, or choose a machine that supports it.`}
     </SettingsScopeNotice>
   );
 }

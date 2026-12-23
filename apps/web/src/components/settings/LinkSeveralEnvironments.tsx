@@ -212,7 +212,7 @@ export function LinkSeveralEnvironmentsDialog({
         <DialogHeader>
           <DialogTitle>
             {sourceLabel === undefined
-              ? gt`Link several environments`
+              ? gt`Link several machines`
               : gt`Link several machines from ${{ source: sourceLabel }}`}
           </DialogTitle>
           <DialogDescription>
@@ -238,7 +238,7 @@ export function LinkSeveralEnvironmentsDialog({
                 {presetOnly ? (
                   <T>This app is not connected to any of the machines you picked.</T>
                 ) : (
-                  <T>This app knows no other machines. Add them under Environments first.</T>
+                  <T>This app knows no other machines. Add them under Machines first.</T>
                 )}
               </p>
             ) : (

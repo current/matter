@@ -146,7 +146,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
   return (
     <>
       <SettingsRow
-        title={member.environmentLabel ?? gt`Environment`}
+        title={member.environmentLabel ?? gt`Machine`}
         description={member.workspaceRoot}
         control={
           <Button

@@ -249,7 +249,7 @@ export function ProjectSettingsPanel({
   if (members.length === 0)
     return (
       <p className="p-8 text-sm text-muted-foreground">
-        <T>This checkout is no longer available in the selected project and environment.</T>
+        <T>This checkout is no longer available in the selected project and machine.</T>
       </p>
     );
   const scopedGroup = scopeProjectSettingsGroup(selected, members);
@@ -491,7 +491,7 @@ function ProjectDetail({
           return members.map((member) => (
             <SettingsRow
               key={member.physicalProjectKey}
-              title={member.environmentLabel ?? gt`Environment`}
+              title={member.environmentLabel ?? gt`Machine`}
               description={member.workspaceRoot}
               control={checkoutControls(member)}
             />
@@ -503,7 +503,7 @@ function ProjectDetail({
         const labels = environment
           ? settingsScopeEnvironmentLabels(environment, environments)
           : {
-              primary: firstMember.environmentLabel ?? gt`Environment`,
+              primary: firstMember.environmentLabel ?? gt`Machine`,
               secondary: environmentId,
             };
         return (

@@ -43,11 +43,11 @@ function RenameEnvironmentForm({
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const blocked =
     serverConfig === null
-      ? gt`Connect to this environment to rename it.`
+      ? gt`Connect to this machine to rename it.`
       : serverConfig.environment.capabilities.environmentName !== true
-        ? gt`Update T3 Code on this environment to rename it.`
+        ? gt`Update T3 Code on this machine to rename it.`
         : !canWriteSettings
-          ? gt`Your session on this environment cannot change its settings.`
+          ? gt`Your session on this machine cannot change its settings.`
           : null;
   // Follows the live name until edited, so a rename from another device is not undone here.
   const [draft, setDraft] = useState<string | null>(null);
@@ -86,7 +86,7 @@ function RenameEnvironmentForm({
     >
       <DialogHeader>
         <DialogTitle>
-          <T>Rename environment</T>
+          <T>Rename machine</T>
         </DialogTitle>
       </DialogHeader>
       <DialogPanel data-mns-form="conn">

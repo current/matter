@@ -147,7 +147,7 @@ export const linkBackBlockLabel = (
   switch (blocked) {
     case "target_links_off":
       return resolve(
-        msg`${{ target: names.target }} cannot link back: Linked environments is off there.`,
+        msg`${{ target: names.target }} cannot link back: Linked machines is off there.`,
       );
     case "target_no_access":
       return resolve(
@@ -182,7 +182,7 @@ export const linkBatchFailureLabel = (failure: LinkBatchFailure, resolve: M = mS
     case "code_refused":
       return resolve(msg("Pairing code refused"));
     case "wrong_environment":
-      return resolve(msg("Another environment answered"));
+      return resolve(msg("Another machine answered"));
     case "no_code":
       return resolve(msg("Could not get a pairing code there"));
     case "other":

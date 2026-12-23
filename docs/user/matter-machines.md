@@ -20,7 +20,7 @@ A Linux machine needs a Matter server running from a checkout. The [Linux host g
 
 ## Link two machines
 
-1. In **Settings → Machines**, open the machine whose agents should reach the other one and find **Linked environments**.
+1. In **Settings → Machines**, open the machine whose agents should reach the other one and find **Linked machines**.
 2. Click **Link** and pick the other machine, or enter its address and a pairing code.
 3. If the other machine's agents should reach back, tick the box that links it back.
 

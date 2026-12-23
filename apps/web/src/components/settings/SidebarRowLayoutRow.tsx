@@ -741,7 +741,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
               aria-pressed={showsEnvironments === value}
               onClick={() => setSeveral(value)}
             >
-              {value ? gt`Multiple environments` : gt`One environment`}
+              {value ? gt`Multiple machines` : gt`One machine`}
             </Button>
           ))}
           <Button

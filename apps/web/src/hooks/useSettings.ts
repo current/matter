@@ -582,7 +582,7 @@ export function usePrimarySettingsAvailable(): boolean {
 
 function deniedSettingsDescription(environmentLabel: string | null | undefined, m: M): string {
   return environmentLabel == null
-    ? m(msg("This connection lacks permission to change settings on the selected environment."))
+    ? m(msg("This connection lacks permission to change settings on the selected machine."))
     : m(
         msg`This connection lacks permission to change settings on ${{ environments: environmentLabel }}.`,
       );

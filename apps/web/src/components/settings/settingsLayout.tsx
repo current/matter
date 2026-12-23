@@ -472,7 +472,7 @@ export function SettingsRow({
       }),
     );
   const inheritance: { state: SettingInheritanceState; summary: string } = mixed
-    ? { state: "mixed", summary: gt`Mixed across selected environments` }
+    ? { state: "mixed", summary: gt`Mixed across selected machines` }
     : source === "project"
       ? { state: "overridden", summary: gt`Overridden for this project` }
       : source === "t3.json"
@@ -482,11 +482,11 @@ export function SettingsRow({
               state: "inherited",
               summary:
                 inheritedFrom === null
-                  ? gt`Inherited from environment`
+                  ? gt`Inherited from machine`
                   : gt`Inherited from ${{ environment: inheritedFrom }}`,
             }
           : customized
-            ? { state: "environment", summary: gt`Set on the environment` }
+            ? { state: "environment", summary: gt`Set on the machine` }
             : { state: "default", summary: gt`Built-in default` };
   const renderedInheritance =
     context && serverScoped && settingKeys.length > 0 ? (
@@ -638,8 +638,8 @@ export function useSettingsControlLock({
     return environments
       ? gt`This connection lacks permission to change settings on ${{ environments }}.`
       : context
-        ? gt`This connection lacks permission to change settings on the selected environment.`
-        : gt`This connection lacks permission to change settings on the primary environment.`;
+        ? gt`This connection lacks permission to change settings on the selected machine.`
+        : gt`This connection lacks permission to change settings on the primary machine.`;
   };
   const reason =
     managed ??
@@ -650,11 +650,11 @@ export function useSettingsControlLock({
           ? context?.configPending
             ? gt`Loading…`
             : context && (context.environments.length > 0 || primarySettingsAvailable)
-              ? gt`Reconnect the selected environment to change this setting.`
+              ? gt`Reconnect the selected machine to change this setting.`
               : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE
           : lackingPermissionMessage()
         : environmentWide
-          ? gt`Environment-wide setting. Select All projects to change it.`
+          ? gt`Machine-wide setting. Select All projects to change it.`
           : deviceReadOnly
             ? gt`Saved on this device. Select All projects to change it.`
             : undefined);

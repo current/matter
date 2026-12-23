@@ -189,7 +189,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   [
     "Executable on this environment. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
     msg(
-      "Executable on this environment. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
+      "Executable on this machine. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
     ),
   ],
   [
@@ -205,7 +205,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["Path to the Kiro CLI binary.", msg("Path to the Kiro CLI binary.")],
   [
     "Path to the Muse Code binary on this environment. Sign in with muse login on that host.",
-    msg("Path to the Muse Code binary on this environment. Sign in with muse login on that host."),
+    msg("Path to the Muse Code binary on this machine. Sign in with muse login on that host."),
   ],
   ["Path to the OpenCode binary.", msg("Path to the OpenCode binary.")],
   [
@@ -335,7 +335,7 @@ export function deriveProviderSettingsFields(
                 ? packageFieldText(annotatedTitle, resolve)
                 : titleizeFieldKey(key),
           ...(isLocalAcp && key === "commandPath"
-            ? { description: resolve(msg("Executable name or path on this environment.")) }
+            ? { description: resolve(msg("Executable name or path on this machine.")) }
             : annotatedDescription !== undefined
               ? { description: packageFieldText(annotatedDescription, resolve) }
               : {}),
