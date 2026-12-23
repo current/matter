@@ -2,7 +2,7 @@
 
 Last updated December 23, 2026
 
-They cover two services: Matter Connect, which links your computers and phones to your Matter account, and shared pages, which puts a page you choose on share.matter.pm. Matter itself is an app that runs on your own computer, under the licence it comes with.
+These terms cover two services: Matter Connect, which links your computers and phones to your Matter account, and shared pages, which puts a page you choose on share.matter.pm. Matter itself is an app that runs on your own computer, under the licence it comes with.
 
 ## Your account
 
