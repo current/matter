@@ -40,6 +40,7 @@ import {
   withCloudEchoIds,
   type CloudEcho,
 } from "../cloud/claudeCloudTranscript.logic";
+import { ComputerUnavailable } from "../matter/ComputerUnavailable";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -99,6 +100,7 @@ async function settle<A>(
 export function AsideChatView({ sessionId }: { sessionId: string }) {
   const gt = useGT();
   const config = useMatterApiConfig();
+  const primaryEnvironment = usePrimaryEnvironment();
   const listed = useAsideSessionsState().sessions?.find((entry) => entry.id === sessionId);
   const transcript = useAsideTranscript(sessionId);
   const session = transcript.session ?? listed ?? null;
@@ -137,7 +139,12 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
 
       {/* Single child under WorkspacePageHeader so Matter's shell.css wraps the body in its card. */}
       <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-        {!transcript.loaded && !peekAsideLaunchEcho(sessionId) ? (
+        {config === null && !transcript.loaded && !peekAsideLaunchEcho(sessionId) ? (
+          <ComputerUnavailable
+            environment={primaryEnvironment}
+            offline={gt`It may be asleep. Your Aside chats are safe there.`}
+          />
+        ) : !transcript.loaded && !peekAsideLaunchEcho(sessionId) ? (
           <AsideLoading />
         ) : (
           <AsideChatBody

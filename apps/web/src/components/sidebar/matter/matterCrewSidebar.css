@@ -503,35 +503,48 @@
   color: var(--mts-muted);
 }
 
-/* The Bots header folds like the Timeline's sections: its chevron shows on hover or focus, and
-   stays while folded, beside the amber light when something inside waits on the user. */
-.mts .mfs-crew-head .mcb-head-fold {
+/* The Bots header opens the Bots page. Its chevron folds the rows like the Timeline's sections:
+   it shows on hover or focus, and stays while folded, beside the amber light when something
+   inside waits on the user. */
+.mts .mfs-crew-head .mfs-lab {
+  display: flex;
+}
+
+.mts .mfs-crew-head :is(.mcb-head-link, .mcb-head-fold) {
   display: flex;
   min-width: 0;
   min-height: 24px;
   align-items: center;
   gap: 6px;
-  margin: -5px -8px;
-  padding: 5px 8px;
+  margin: -5px 0 -5px -8px;
+  padding: 5px 4px 5px 8px;
   border-radius: 6px;
   color: inherit;
   font: inherit;
 }
 
-.mts .mfs-crew-head .mcb-head-fold:hover {
+.mts .mfs-crew-head .mcb-head-fold {
+  min-width: 24px;
+  justify-content: center;
+  margin-inline-start: -4px;
+  padding-inline: 4px;
+}
+
+.mts .mfs-crew-head :is(.mcb-head-link, .mcb-head-fold):hover,
+.mts .mfs-crew-head .mcb-head-link[aria-current="page"] {
   color: var(--mts-ink);
 }
 
-.mts .mfs-crew-head .mcb-head-fold:active {
+.mts .mfs-crew-head :is(.mcb-head-link, .mcb-head-fold):active {
   background: var(--mts-press);
 }
 
 .mts .mcb-head-fold .mts-cr {
-  margin-left: -3px;
   opacity: 0;
 }
 
-.mts .mcb-head-fold:is(:hover, :focus-visible, [aria-expanded="false"]) .mts-cr {
+.mts .mfs-lab:hover .mcb-head-fold .mts-cr,
+.mts .mcb-head-fold:is(:focus-visible, [aria-expanded="false"]) .mts-cr {
   opacity: 1;
 }
 

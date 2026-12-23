@@ -118,3 +118,4 @@ export * from "./readAloud.ts";
 export * from "./matterDecisions.ts";
 export * from "./matterGlobalVoice.ts";
 export * from "./matterVoiceSession.ts";
+export * from "./matterT3Import.ts";

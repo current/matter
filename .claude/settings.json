@@ -11,10 +11,13 @@
       "Read(~/.antimatter-signing/**)",
       "Read(~/.t3/userdata/secrets/**)",
       "Read(~/.antimatter/userdata/secrets/**)",
+      "Read(~/.matter/userdata/secrets/**)",
       "Read(~/.t3/userdata/*-secrets.json)",
       "Read(~/.antimatter/userdata/*-secrets.json)",
+      "Read(~/.matter/userdata/*-secrets.json)",
       "Edit(~/.t3/userdata/**/*.sqlite*)",
-      "Edit(~/.antimatter/userdata/**/*.sqlite*)"
+      "Edit(~/.antimatter/userdata/**/*.sqlite*)",
+      "Edit(~/.matter/userdata/**/*.sqlite*)"
     ]
   },
   "hooks": {

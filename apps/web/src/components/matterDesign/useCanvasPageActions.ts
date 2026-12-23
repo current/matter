@@ -11,6 +11,7 @@ import {
   type CanvasPageListItem,
 } from "@t3tools/shared/matterDesign/designCanvasPages";
 import { useGT } from "gt-react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { ensureLocalApi } from "~/localApi";
 import { randomUUID } from "~/lib/utils";
@@ -38,7 +39,7 @@ export function useCanvasPageActions(
     toastManager.add({
       type: "error",
       title: gt`Could not save the change. Retry before leaving.`,
-      description: cause instanceof Error ? cause.message : undefined,
+      description: matterErrorText(cause),
     });
   const attempt = async (operation: CanvasPageChangeInput["operation"]) => {
     try {

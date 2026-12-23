@@ -18,6 +18,7 @@ import * as Schema from "effect/Schema";
 import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 
 import * as ServerConfig from "../config.ts";
+import { MATTER_SERVICE_INSTALL_UNAVAILABLE_REASON } from "../matter/matterSelfUpdate.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { runStagedServicePreflight } from "./servicePreflight.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
@@ -37,7 +38,7 @@ import {
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
   type PinnedRuntimePaths,
-  type PinnedRuntimePreflightBlockedError,
+  PinnedRuntimePreflightBlockedError,
   type PinnedRuntimeProgress,
 } from "./pinnedRuntime.ts";
 import {
@@ -1490,13 +1491,18 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     }).pipe(
       Effect.mapError((error) =>
         error._tag === "PinnedRuntimeInstallError"
-          ? new BootServiceCommandError({
-              step: error.step,
-              exitCode: error.exitCode,
-              stdoutLength: error.stdoutLength,
-              stderrLength: error.stderrLength,
-              cause: error,
-            })
+          ? error.httpStatus === 404 && releaseBaseUrl === undefined
+            ? new PinnedRuntimePreflightBlockedError({
+                version: input.cliVersion,
+                reason: MATTER_SERVICE_INSTALL_UNAVAILABLE_REASON,
+              })
+            : new BootServiceCommandError({
+                step: error.step,
+                exitCode: error.exitCode,
+                stdoutLength: error.stdoutLength,
+                stderrLength: error.stderrLength,
+                cause: error,
+              })
           : error,
       ),
     );

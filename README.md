@@ -60,6 +60,8 @@ Matter is signed with its own certificate and is not notarized by apple. homebre
 xattr -dr com.apple.quarantine /Applications/Matter.app
 ```
 
+coming from t3 code? the welcome page can copy your projects, chats and settings into Matter. t3 code keeps its own.
+
 you also need at least one coding agent installed and signed in. to run Matter from a checkout, see [building from source](./docs/build-from-source.md).
 
 ## more

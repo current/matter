@@ -339,7 +339,7 @@ function ComputerSession({
           </div>
         )}
       </div>
-      {state && (state.desktopApps || supportsApps) && (
+      {state && (state.desktopApps || state.documents || supportsApps) && (
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-1.5">
           {state.desktopApps ? (
             <>
@@ -362,6 +362,7 @@ function ComputerSession({
                 config={config}
                 path={path}
                 allowUpload={seat !== "another-device"}
+                apps
               />
               {usingApps ? (
                 <span className="text-xs text-muted-foreground">{gt`Save in Documents. Offline apps close after an hour of inactivity.`}</span>
@@ -369,13 +370,25 @@ function ComputerSession({
                 <span className="text-xs text-muted-foreground">{gt`Apps running`}</span>
               ) : null}
             </>
-          ) : onSettings ? (
-            <Button
-              variant="ghost-muted"
-              size="sm"
-              onClick={onSettings}
-            >{gt`Enable desktop apps in Bot Settings`}</Button>
-          ) : null}
+          ) : (
+            <>
+              {supportsApps && onSettings ? (
+                <Button
+                  variant="ghost-muted"
+                  size="sm"
+                  onClick={onSettings}
+                >{gt`Enable desktop apps in Bot Settings`}</Button>
+              ) : null}
+              {state.documents ? (
+                <MatterComputerDocuments
+                  config={config}
+                  path={path}
+                  allowUpload={seat !== "another-device"}
+                  apps={false}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       )}
       {state?.site && (

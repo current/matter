@@ -1,3 +1,4 @@
+import { SHOWN_FAILED_STEPS } from "@t3tools/client-runtime/matter/failed-steps";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { use, useState } from "react";
 
@@ -71,10 +72,99 @@ const isOpenFold = (row: Row) =>
   (row.kind === "turn-fold" || row.kind === "attempt-fold" || row.kind === "work-toggle") &&
   row.expanded;
 
+type Outcome = "finished" | "failed" | "stopped";
+const outcomeOf = (status: string): Outcome =>
+  status === "failed"
+    ? "failed"
+    : status === "cancelled" || status === "interrupted"
+      ? "stopped"
+      : "finished";
+
+/** The subagents a row reports on, and how it says each ended. */
+function agentOutcomes(row: Row): Array<readonly [string, Outcome]> {
+  if (row.kind === "event")
+    return (row.subagents ?? [row.projectedItem]).flatMap(({ item }) =>
+      item.type === "subagent"
+        ? [[String(item.childThreadId ?? item.id), outcomeOf(item.status)] as const]
+        : [],
+    );
+  if (row.kind !== "work") return [];
+  return row.groupedEntries.flatMap(({ id, projectedItem }) => {
+    const item = projectedItem?.item;
+    if (item?.type !== "notification" || item.outcome === "updated") return [];
+    const { source } = item;
+    if (source.kind !== "subagent" && source.kind !== "delegated_task") return [];
+    const ids =
+      source.childThreadId != null
+        ? [String(source.childThreadId)]
+        : source.kind === "delegated_task"
+          ? source.taskIds.map(String)
+          : [id];
+    return ids.map((agent) => [agent, outcomeOf(item.outcome)] as const);
+  });
+}
+
+/** The failed steps a closed row holds, each as a row of its own. */
+const failedStepRows = (row: Row): Row[] =>
+  row.kind === "work" || ("expanded" in row && row.expanded)
+    ? []
+    : (row.failures?.shown ?? []).map((entry) => ({
+        kind: "work",
+        id: `failed-step:${entry.id}`,
+        createdAt: entry.createdAt,
+        groupedEntries: [entry],
+        isExpandedToolGroup: false,
+        failedStep: true,
+      }));
+
+/** Rows that are a failure themselves, which a line never folds; the newest few of a stretch. */
+function failedMembers(members: ReadonlyArray<Row>): ReadonlySet<Row> {
+  // A subagent and the notice that it ended are one agent; the later row speaks for it.
+  const lastWord = new Map<string, Row>();
+  for (const row of members) for (const [agent] of agentOutcomes(row)) lastWord.set(agent, row);
+  const failed = members.filter((row) => {
+    if (row.kind === "context-compaction") return row.failed === true;
+    if (row.kind === "work" && (row.failures?.shown.length ?? 0) > 0) return true;
+    const agents = agentOutcomes(row);
+    if (agents.length > 0)
+      return agents.some(([agent, outcome]) => outcome === "failed" && lastWord.get(agent) === row);
+    return (
+      row.kind === "work" &&
+      row.groupedEntries.some(({ projectedItem }) => {
+        const item = projectedItem?.item;
+        return item?.type === "notification" && item.outcome === "failed";
+      })
+    );
+  });
+  return new Set(failed.slice(-SHOWN_FAILED_STEPS));
+}
+
+const markFailed = (row: Row): Row => (row.kind === "work" ? { ...row, failedStep: true } : row);
+
+const withGap = (row: Row, next: Row | undefined): Row => {
+  const gapClass = matterTimelineGapClass(row, next);
+  return gapClass === row.gapClass ? row : { ...row, gapClass };
+};
+const spaced = (rows: ReadonlyArray<Row>, following: Row | undefined): Row[] =>
+  rows.map((row, index) => withGap(row, rows[index + 1] ?? following));
+
+/** Rows as they are, with the failed steps of the closed ones under them. */
+function withFailedSteps(
+  rows: ReadonlyArray<Row>,
+  following: Row | undefined,
+  failed: ReadonlySet<Row>,
+): Row[] {
+  const next = rows.flatMap((row) => [
+    failed.has(row) ? markFailed(row) : row,
+    ...failedStepRows(row),
+  ]);
+  return next.length === rows.length ? next : spaced(next, following);
+}
+
 /** One stretch of status rows; `rows` also holds what its open folds show, `members` doesn't. */
 interface Stretch {
   readonly members: Row[];
-  readonly rows: Row[];
+  readonly rows: ReadonlyArray<Row>;
   readonly end: number;
 }
 
@@ -97,17 +187,13 @@ function stretchFrom(rows: ReadonlyArray<Row>, start: number, requests: Requests
 }
 
 /** Marks a stretch's "Worked for" row when it has no glyph rows beside it to line up with. */
-function markAlone(stretch: Stretch): Row[] {
+function markAlone(stretch: Stretch): ReadonlyArray<Row> {
   const [only] = stretch.members;
   if (stretch.members.length !== 1 || !only) return stretch.rows;
   if (only.kind !== "turn-fold" && only.kind !== "attempt-fold") return stretch.rows;
+  if (failedStepRows(only).length > 0) return stretch.rows;
   return stretch.rows.map((row) => (row === only ? { ...row, alone: true } : row));
 }
-
-const withGap = (row: Row, next: Row | undefined): Row => {
-  const gapClass = matterTimelineGapClass(row, next);
-  return gapClass === row.gapClass ? row : { ...row, gapClass };
-};
 
 /**
  * The rows an open line shows, spaced for what follows them. The line already says how long its
@@ -118,12 +204,13 @@ function openedRows(line: StatusLine, rows: ReadonlyArray<Row>, following: Row |
   const turns = line.members.filter((row) => row.kind === "turn-fold");
   const said = turns.length === 1 && turns[0]!.expanded ? turns[0] : undefined;
   const shown = rows.filter((row) => row !== said);
-  return shown.map((row, index) => withGap(row, shown[index + 1] ?? following));
+  return spaced(withFailedSteps(shown, following, failedMembers(line.members)), following);
 }
 
 /**
  * Lays out the steps between two replies. "Quiet rows" keeps them all; "One line" folds each
  * stretch of two or more into a line, and a running turn's settled steps behind its live row.
+ * Either way a failed step stays in view under the row that folds the rest.
  */
 export function layOutStatusRows(
   rows: ReadonlyArray<Row>,
@@ -141,39 +228,67 @@ export function layOutStatusRows(
     const held = !oneTurn && input.expandedIds.has(id);
     return { id, members, expanded: held || members.some(isOpenFold) };
   };
+  /** A line and the rows under it: all its steps while it is open, else the failed ones. */
+  const foldLine = (stretch: Pick<Stretch, "members" | "rows">, following: Row | undefined) => {
+    const { members } = stretch;
+    if (members.length === 0) return { line: undefined, folded: 0, shown: [] };
+    const line = lineOf(members);
+    if (line.expanded)
+      return {
+        line,
+        folded: members.length,
+        shown: openedRows(line, stretch.rows, following),
+      };
+    const failed = failedMembers(members);
+    const folded = members.filter((row) => !failed.has(row));
+    const shown = members.flatMap((row) =>
+      failed.has(row) ? [markFailed(row)] : failedStepRows(row),
+    );
+    const shownFailures = shown.length - failed.size;
+    return {
+      line: { ...line, members: folded, ...(shownFailures > 0 ? { shownFailures } : {}) },
+      folded: folded.length,
+      shown: spaced(shown, following),
+    };
+  };
   const next: Row[] = [];
   for (let index = 0; index < rows.length;) {
     const before = stretchFrom(rows, index, input.requests);
     const row = rows[before.end];
     if (input.style === "one-line" && row?.kind === "working") {
       const after = stretchFrom(rows, before.end + 1, input.requests);
-      const members = [...before.members, ...after.members];
       const following = rows[after.end];
-      if (members.length === 0) next.push(row);
-      else {
-        const steps = lineOf(members);
-        const shown = openedRows(steps, [...before.rows, ...after.rows], following);
-        next.push({ ...withGap(row, shown[0] ?? following), steps } as Row, ...shown);
-      }
+      const { line, folded, shown } = foldLine(
+        {
+          members: [...before.members, ...after.members],
+          rows: [...before.rows, ...after.rows],
+        },
+        following,
+      );
+      const live = withGap(row, shown[0] ?? following);
+      next.push(line && folded > 0 ? ({ ...live, steps: line } as Row) : live, ...shown);
       index = after.end;
       continue;
     }
-    const [first] = before.members;
-    if (input.style === "one-line" && first && before.members.length > 1) {
-      const line = lineOf(before.members);
-      const base = {
-        ...line,
-        kind: "status-line" as const,
-        createdAt: first.createdAt ?? "",
-        historyEndOrdinal: before.members.reduce<number | undefined>((end, member) => {
-          const ordinal = timelineRowHistoryEndOrdinal(member);
-          return ordinal === undefined ? end : Math.max(end ?? ordinal, ordinal);
-        }, undefined),
-      };
-      const shown = openedRows(line, before.rows, row);
-      next.push(withGap(base, shown[0] ?? row), ...shown);
-    } else next.push(...markAlone(before));
-    if (row) next.push(row);
+    if (before.members.length > 0) {
+      const { line, folded, shown } =
+        input.style === "one-line"
+          ? foldLine(before, row)
+          : { line: undefined, folded: 0, shown: [] };
+      if (line && folded > 1) {
+        const base = {
+          ...line,
+          kind: "status-line" as const,
+          createdAt: before.members[0]!.createdAt ?? "",
+          historyEndOrdinal: before.members.reduce<number | undefined>((end, member) => {
+            const ordinal = timelineRowHistoryEndOrdinal(member);
+            return ordinal === undefined ? end : Math.max(end ?? ordinal, ordinal);
+          }, undefined),
+        };
+        next.push(withGap(base, shown[0] ?? row), ...shown);
+      } else next.push(...withFailedSteps(markAlone(before), row, failedMembers(before.members)));
+    }
+    if (row) next.push(...withFailedSteps([row], rows[before.end + 1], new Set()));
     index = before.end + 1;
   }
   return next;
@@ -182,16 +297,8 @@ export function layOutStatusRows(
 const lineIn = (row: Row): StatusLine | undefined =>
   row.kind === "status-line" ? row : row.kind === "working" ? row.steps : undefined;
 
-type Outcome = "finished" | "failed" | "stopped";
-const outcomeOf = (status: string): Outcome =>
-  status === "failed"
-    ? "failed"
-    : status === "cancelled" || status === "interrupted"
-      ? "stopped"
-      : "finished";
-
 /** What a line's steps came to, counted for its words. */
-export function statusLineTally(members: ReadonlyArray<Row>) {
+export function statusLineTally({ members, shownFailures = 0 }: StatusLine) {
   const labels: Array<{ readonly id: string; readonly label: string }> = [];
   // A subagent and the notice that it finished are one agent; the later word wins.
   const agents = new Map<string, Outcome>();
@@ -202,42 +309,36 @@ export function statusLineTally(members: ReadonlyArray<Row>) {
     switch (row.kind) {
       case "turn-fold":
         labels.push(row);
+        steps.failed += row.failures?.count ?? 0;
         break;
       case "attempt-fold":
         attempts += 1;
         break;
       case "work-toggle":
-        steps[row.hasFailure ? "failed" : "finished"] += row.hiddenCount;
+        steps.failed += row.failures?.count ?? 0;
+        steps.finished += row.hiddenCount - (row.failures?.count ?? 0);
         break;
       case "context-compaction":
         if (row.failed) compactionFailed = true;
         else compactions += 1;
         break;
       case "event":
-        for (const { item } of row.subagents ?? [row.projectedItem])
-          if (item.type === "subagent")
-            agents.set(item.childThreadId ?? item.id, outcomeOf(item.status));
+        for (const [agent, outcome] of agentOutcomes(row)) agents.set(agent, outcome);
         break;
       case "work":
-        for (const { id, projectedItem, toolLifecycleStatus } of row.groupedEntries) {
+        for (const [agent, outcome] of agentOutcomes(row)) agents.set(agent, outcome);
+        for (const { projectedItem } of row.groupedEntries) {
           const item = projectedItem?.item;
           if (item?.type !== "notification") {
-            steps[toolLifecycleStatus === "failed" ? "failed" : "finished"] += 1;
+            steps[row.failures ? "failed" : "finished"] += 1;
             continue;
           }
-          const { source } = item;
+          const { kind } = item.source;
           const outcome = outcomeOf(item.outcome);
           if (item.outcome === "updated") updates += 1;
-          else if (source.kind === "command") commands[outcome] += 1;
-          else if (source.kind === "subagent" || source.kind === "delegated_task") {
-            const ids =
-              source.childThreadId != null
-                ? [source.childThreadId]
-                : source.kind === "delegated_task"
-                  ? source.taskIds
-                  : [id];
-            for (const agent of ids) agents.set(agent, outcome);
-          } else if (outcome === "failed") commands.failed += 1;
+          else if (kind === "command") commands[outcome] += 1;
+          else if (kind === "subagent" || kind === "delegated_task") continue;
+          else if (outcome === "failed") commands.failed += 1;
           else updates += 1;
         }
         break;
@@ -245,9 +346,10 @@ export function statusLineTally(members: ReadonlyArray<Row>) {
   }
   const agentCounts = { finished: 0, failed: 0, stopped: 0 };
   for (const outcome of agents.values()) agentCounts[outcome] += 1;
-  const failed = agentCounts.failed + commands.failed + steps.failed + (compactionFailed ? 1 : 0);
-  const total =
-    failed +
+  const others =
+    agentCounts.failed +
+    commands.failed +
+    (compactionFailed ? 1 : 0) +
     agentCounts.finished +
     agentCounts.stopped +
     commands.finished +
@@ -257,6 +359,10 @@ export function statusLineTally(members: ReadonlyArray<Row>) {
     compactions +
     attempts +
     labels.length;
+  // Failed steps in view speak for themselves, unless the line would then have nothing to say.
+  if (others + steps.failed > shownFailures) steps.failed -= shownFailures;
+  const failed = agentCounts.failed + commands.failed + steps.failed + (compactionFailed ? 1 : 0);
+  const total = others + steps.failed;
   return {
     labels,
     agents: agentCounts,

@@ -839,7 +839,7 @@ function TurnCapRows({
         description={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines and runs that later fail.`}
         status={[
           reason,
-          waiting && gt`Waiting routines keep their retry times. See Health for details.`,
+          waiting && gt`Waiting routines keep their retry times. See Bots for details.`,
         ]
           .filter(Boolean)
           .join(" ")}

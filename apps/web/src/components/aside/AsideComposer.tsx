@@ -3,6 +3,7 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } fr
 
 import { composerRequiresModifier } from "~/composer-logic";
 import { usePrimarySettings } from "~/hooks/useSettings";
+import { useTextareaAutosize } from "~/hooks/useTextareaAutosize.matter";
 import { Spinner } from "../ui/spinner";
 import { isMacPlatform } from "~/lib/utils";
 import { ComposerBanner } from "../chat/ComposerBanner";
@@ -66,6 +67,7 @@ export function AsideComposer({
     draft,
   );
   const modifier = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
+  useTextareaAutosize(textareaRef);
 
   const submit = (interrupt: boolean, event?: FormEvent) => {
     event?.preventDefault();

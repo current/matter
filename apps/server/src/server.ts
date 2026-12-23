@@ -112,6 +112,7 @@ import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHt
 import * as WorktreeSpace from "./matter/worktreeSpace/WorktreeSpace.ts";
 import * as WorktreeSpaceHttp from "./matter/worktreeSpace/worktreeSpaceHttp.ts";
 import { layerMatterLiveStatus } from "./matter/liveStatus/matterLiveStatusHttp.ts";
+import { layerMatterT3Import } from "./matter/t3Import/matterT3ImportHttp.ts";
 import * as SpeechSynthesisStreams from "./speech/synthesisStreams.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -1125,6 +1126,7 @@ const layerMakeRoutes = Layer.mergeAll(
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     layerMatterLiveStatus.pipe(Layer.provide(ProjectionStoreV2.layer)),
     WorktreeSpaceHttp.layer,
+    layerMatterT3Import,
     MatterDelegationInstructions.layer,
     MatterDesign.layerTurnEnds.pipe(Layer.provideMerge(MatterDesign.layer)),
     MatterDelegationQueue.layer,

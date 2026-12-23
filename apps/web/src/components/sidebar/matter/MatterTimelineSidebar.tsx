@@ -183,7 +183,7 @@ const METER_LIMIT = 5;
 const NO_CLOUD_RUNS: ReadonlyMap<string, ReadonlyArray<MatterCloudRun>> = new Map();
 const NO_SUBAGENT_COUNTS: ReadonlyMap<string, number> = new Map();
 const ROW_FOCUS_STOPS =
-  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row, a.mcb-row, a.mcb-hit, button.mcb-more, button.mcb-head-fold";
+  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row, a.mcb-row, a.mcb-hit, button.mcb-more, a.mcb-head-link, button.mcb-head-fold";
 
 const PR_GLYPH: Record<MatterPullRequestState, typeof PullRequestOpenGlyph> = {
   open: PullRequestOpenGlyph,

@@ -2728,6 +2728,48 @@ it("keeps contiguous mid-turn tool calls in one group across a non-zero command 
   ]);
 });
 
+it("keeps an unresolved failed step in view under the row its steps are folded into", () => {
+  const step = (id: string, second: number, input: string, exitCode: number) => ({
+    ...base(id, `2026-06-20T00:00:0${second}.000Z`, second),
+    type: "command_execution" as const,
+    status: exitCode === 0 ? ("completed" as const) : ("failed" as const),
+    input,
+    output: "",
+    exitCode,
+  });
+  const feed = buildThreadFeed([
+    projected(userMessage(), 0),
+    projected(step("lint", 1, "pnpm lint", 1), 1),
+    projected(step("search", 2, "rg oldText", 1), 2),
+    projected(step("lint-again", 3, "pnpm lint", 0), 3),
+    projected(step("tests", 4, "pnpm test", 1), 4),
+    projected(assistantMessage("2026-06-20T00:00:06.000Z"), 5),
+  ]);
+  const latestRun = {
+    runId,
+    status: "completed" as const,
+    startedAt: "2026-06-20T00:00:01.000Z",
+    completedAt: "2026-06-20T00:00:06.000Z",
+  };
+  const steps = (rows: ReadonlyArray<ThreadFeedEntry>) =>
+    rows.flatMap((row) =>
+      row.type === "activity-group"
+        ? row.activities.map((activity) => activity.workEntry.command)
+        : [],
+    );
+  const folded = deriveThreadFeedPresentation(feed, latestRun, new Set());
+  expect(folded.map((row) => row.type)).toEqual([
+    "message",
+    "run-fold",
+    "activity-group",
+    "message",
+  ]);
+  expect(steps(folded)).toEqual(["pnpm test"]);
+  expect(steps(deriveThreadFeedPresentation(feed, latestRun, new Set([runId])))).toEqual([
+    "pnpm test",
+  ]);
+});
+
 it("settles superseded reasoning before splitting a settled trailing activity group", () => {
   const at = "2026-06-20T00:00:06.000Z";
   const trailingReasoning: OrchestrationV2TurnItem = {

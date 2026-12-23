@@ -166,7 +166,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const routeTarget = useShownThreadRouteTarget().shownTarget;
   // Crew's own pages select their Crew row, not the thread they opened over.
   const crewPage = useLocation({
-    select: ({ pathname }) => /^\/(cloud|aside)\/?$|^\/bots\/inbox$/.test(pathname),
+    select: ({ pathname }) => /^\/(bots|cloud|aside)\/?$|^\/bots\/inbox$/.test(pathname),
   });
   // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
   const botPage = useMatch({
@@ -422,7 +422,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     if (!readEnvironmentScope(moved.ref.environmentId, AuthOrchestrationOperateScope)) return;
     // Pins hidden by a project scope keep their keys reserved, so the drop never collides.
     const writes = planPinnedReorder({
-      orderedIds: orderedKeys,
+      orderedIds: orderedKeys.filter((key) => pinned.has(key)),
       keysById: new Map([...pinned].map(([key, item]) => [key, item.pinOrderKey ?? null])),
       movedId: movedKey,
     });

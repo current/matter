@@ -5,7 +5,6 @@ import { StyleSheet, View } from "react-native";
 
 import { BOT_PAGE_HEADER, BotModeCrew } from "../botmode/BotModeCrew";
 import { BotModeRooms } from "../botmode/BotModeRooms";
-import { BotModeToday } from "../botmode/BotModeToday";
 import { setBotModePage, useBotModeState } from "../botmode/botModeStore";
 import type { BotModePage } from "../botmode/botModeTypes";
 import { useBotModeContext } from "../botmode/useBotModeData";
@@ -13,8 +12,8 @@ import { selectionHaptic } from "../ui/haptics";
 import { useMatterTint, usePageMargins } from "../ui/tokens";
 
 /**
- * The Glass Bar's Bots: the crew, its rooms and today's brief under one large title, switched
- * with a segmented control as Music switches its library.
+ * The Glass Bar's Bots: the crew with its day and health, and its rooms, under one large title,
+ * switched with a segmented control as Music switches its library.
  */
 export function BarBotsScreen() {
   const gt = useGT();
@@ -25,7 +24,6 @@ export function BarBotsScreen() {
   const choices: { readonly value: BotModePage; readonly label: string }[] = [
     { value: "crew", label: gt({ context: "the page of every bot" })`Crew` },
     { value: "rooms", label: gt({ context: "group chats of bots" })`Rooms` },
-    { value: "today", label: gt({ context: "what the bots have for today" })`Today` },
   ];
   const header = (
     <View style={[styles.header, { paddingLeft: margins.left, paddingRight: margins.right }]}>
@@ -54,8 +52,6 @@ export function BarBotsScreen() {
       return <BotModeCrew context={context} header={header} />;
     case "rooms":
       return <BotModeRooms context={context} header={header} />;
-    case "today":
-      return <BotModeToday context={context} header={header} />;
   }
 }
 

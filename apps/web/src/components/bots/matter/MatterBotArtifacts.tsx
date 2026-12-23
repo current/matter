@@ -190,8 +190,7 @@ function ArtifactWorkspace({
     Date.parse(latest.updatedAt) <= Date.parse(completedAt);
   const expandLabel = expanded ? gt`Show chat` : gt`Expand artifacts`;
   const disabled = artifactErrorCode(list.error) === "disabled";
-  const unsupported =
-    isMatterBotRouteMissing(list.error) || list.error instanceof SyntaxError || !list.error;
+  const unsupported = isMatterBotRouteMissing(list.error) || list.error instanceof SyntaxError;
   const editable = canEdit && !unavailable && !list.error;
   const canManageLibrary = editable && !!items && !!scope && !selection && !editing;
   const create = (choice: ArtifactChoice) => {
@@ -382,13 +381,15 @@ function ArtifactWorkspace({
         <Empty size="compact">
           <EmptyHeader>
             <EmptyTitle>
-              {unsupported ? gt`Artifacts unavailable` : gt`Couldn’t load artifacts`}
+              {disabled || unsupported ? gt`Artifacts unavailable` : gt`Couldn’t load artifacts`}
             </EmptyTitle>
-            {unsupported ? (
+            {disabled ? (
               <EmptyDescription>
-                {disabled
-                  ? gt`Turn on Matter Bots on this computer to use artifacts.`
-                  : gt`Update Matter on the bot’s computer to use artifacts.`}
+                {gt`Turn on Matter Bots on this computer to use artifacts.`}
+              </EmptyDescription>
+            ) : unsupported ? (
+              <EmptyDescription>
+                {gt`Update Matter on the bot’s computer to use artifacts.`}
               </EmptyDescription>
             ) : null}
           </EmptyHeader>

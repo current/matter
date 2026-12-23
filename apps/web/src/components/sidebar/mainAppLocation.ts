@@ -9,7 +9,7 @@ function isCrewPage(pathname: string) {
   return (
     pathname.startsWith("/bots/matter/") ||
     pathname === "/bots/inbox" ||
-    /^\/(cloud|aside)\/?$/.test(pathname)
+    /^\/(bots|cloud|aside)\/?$/.test(pathname)
   );
 }
 

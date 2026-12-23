@@ -22,6 +22,7 @@ import {
 } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { msg, useGT, plural, part } from "gt-react";
 import { mSource as m } from "gt-react";
+import { matterErrorText } from "../../../addons/matterErrorText";
 
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore, type CanvasSelectionItem } from "../canvasStores";
@@ -226,7 +227,7 @@ export function useComponentChange(workId: string) {
       toastManager.add({
         type: "error",
         title: gt`Could not save the component`,
-        description: cause instanceof Error ? cause.message : undefined,
+        description: matterErrorText(cause),
       });
       return false;
     }

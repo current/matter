@@ -6,7 +6,13 @@ vi.mock("./matterProofFetch", () => ({ fetchWithProof }));
 
 import { EnvironmentId } from "@t3tools/contracts";
 import { matterBotsApi } from "../components/bots/matter/matterBotsApi";
-import { matterApiConfigFor, matterApiFetch, matterApiRequest } from "./matterApi";
+import {
+  MATTER_READ_TIMEOUT_MS,
+  matterApiConfigFor,
+  matterApiFetch,
+  matterApiRequest,
+} from "./matterApi";
+import { matterErrorText } from "./matterErrorText";
 
 const prepared = (
   httpAuthorization: PreparedConnection["httpAuthorization"],
@@ -66,7 +72,11 @@ describe("Matter API requests", () => {
     expect(fetchWithProof).toHaveBeenCalledWith(
       connection,
       "/api/mattr/phone/calls/call-1/hangup",
-      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      },
     );
     // A stream or a file takes the same path, with its own headers.
     fetchWithProof.mockImplementation(async () => new Response("data: {}\n\n"));
@@ -203,5 +213,29 @@ describe("Matter API requests", () => {
     await matterApiRequest(config, "/api/mattr/addons");
     expect(fetchWithProof).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up on a read that is never answered, but never on a write", async () => {
+    vi.useFakeTimers();
+    try {
+      const config = matterApiConfigFor(prepared({ _tag: "Bearer", token: "local-token" }));
+      fetchMock.mockImplementation(
+        (_input, init) =>
+          new Promise((_resolve, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+          ),
+      );
+      const settled: string[] = [];
+      const track = (name: string, request: Promise<unknown>) =>
+        void request.catch((error: unknown) => settled.push(`${name}: ${matterErrorText(error)}`));
+      track("read", matterApiRequest(config, "/api/mattr/tasks"));
+      track("write", matterApiRequest(config, "/api/mattr/cloud/launch", { method: "POST" }));
+      await vi.advanceTimersByTimeAsync(MATTER_READ_TIMEOUT_MS * 10);
+      expect(settled).toEqual([
+        "read: No answer yet. It may still be working, so check before you try again.",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

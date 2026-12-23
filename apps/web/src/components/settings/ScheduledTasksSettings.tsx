@@ -117,6 +117,7 @@ import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
+import { environmentCatalog } from "../../connection/catalog";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -808,6 +809,7 @@ function ScheduledTaskEnvironmentSection({
   const { scope } = useSettingsScope();
   const connected =
     environment.connection.phase === "connected" && environment.serverConfig !== null;
+  const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const tasksQuery = useEnvironmentQuery(
     connected
       ? serverEnvironment.scheduledTasksLive({
@@ -838,8 +840,18 @@ function ScheduledTaskEnvironmentSection({
           <ScheduledTaskRowsSkeleton />
         ) : !connected ? (
           <SettingsRow
-            title={gt`Environment disconnected`}
+            title={gt`${{ label: environment.label }} is offline`}
             description={gt`Reconnect ${{ label: environment.label }} to view its scheduled tasks.`}
+            control={
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={environment.connection.phase === "connecting"}
+                onClick={() => void retryNow(environment.environmentId)}
+              >
+                {gt`Reconnect`}
+              </Button>
+            }
           />
         ) : tasksQuery.error ? (
           <SettingsRow title={gt`Could not load scheduled tasks`} description={tasksQuery.error} />

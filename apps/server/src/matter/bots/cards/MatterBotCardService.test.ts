@@ -934,7 +934,7 @@ it.effect(
         "calendar_create_event",
       ]);
 
-      // A draft can only be saved: Send is refused before anything leaves, so nothing is in doubt.
+      // A mailbox that only takes drafts: the card never sends, and Save makes the one draft.
       const saveOnly = yield* decodeApproval(
         yield* accounts.call(
           bot,
@@ -950,17 +950,27 @@ it.effect(
           },
         ),
       );
-      const refused = yield* cards.act(
+      const saveOnlyId = saveOnly.matterCard.cardId;
+      const refused = yield* Effect.result(
+        cards.act(
+          botId,
+          saveOnlyId,
+          { ...request("send", 1), actionId: "act-send-save-only" },
+          "owner",
+        ),
+      );
+      expect(refused._tag).toBe("Failure");
+      expect((yield* cards.get(botId, saveOnlyId)).state).toBe("open");
+      expect(calls).toHaveLength(4);
+      const save = cards.act(
         botId,
-        saveOnly.matterCard.cardId,
-        { ...request("send", 1), actionId: "act-send-save-only" },
+        saveOnlyId,
+        { ...request("save_draft", 1), actionId: "act-save-only" },
         "owner",
       );
-      expect(refused.card).toMatchObject({
-        state: "failed",
-        result: { error: { uncertain: false } },
-      });
-      expect(calls).toHaveLength(4);
+      expect((yield* save).card.state).toBe("done");
+      yield* save;
+      expect(calls.slice(4)).toEqual(["gmail_create_draft"]);
     }).pipe(Effect.provide(h.layer));
   },
 );

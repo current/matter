@@ -2,6 +2,7 @@ import { formatPhoneNumber, type PhoneCall, type ThreadId } from "@t3tools/contr
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, PhoneIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 import { useMatterApiConfig } from "../../addons/matterApi";
 import {
@@ -161,7 +162,7 @@ function MatterPhoneCallRow({
             : kind === "takeover"
               ? gt`Could not take over the call`
               : gt`Could not send the instruction`,
-        description: cause instanceof Error ? cause.message : undefined,
+        description: matterErrorText(cause),
       });
     }
     setBusy(null);

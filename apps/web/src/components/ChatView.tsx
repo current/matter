@@ -2023,7 +2023,10 @@ export default function ChatView(props: ChatViewProps) {
     setOptimisticUserMessages: setHeldOptimisticUserMessages,
   });
   // Called before the derivation below: a hook between them stops React Compiler memoizing it.
-  const voiceTimelineMessages = useVoiceThreadMessages(isServerThread ? activeThreadId : null);
+  const voiceTimelineMessages = useVoiceThreadMessages(
+    environmentId,
+    isServerThread ? activeThreadId : null,
+  );
   const anchoredTimelineMessages = feedbackSubmissions.flatMap((submission) =>
     submission.status === "interrupted"
       ? []

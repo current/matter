@@ -251,7 +251,10 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
           sendToThread: (input) =>
             Effect.sync(() => {
               intros.push(input);
-              return { delivery: "started" } as Threads.ThreadManagementSendResult;
+              return {
+                delivery: "started",
+                message: { id: input.messageId },
+              } as Threads.ThreadManagementSendResult;
             }),
           getThreadShell: (id) => Effect.succeed(shells.get(id) ?? null),
           readShellSnapshot: () =>
@@ -394,6 +397,21 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       expect(yield* origin(nested.id)).toEqual({ kind: "topic", threadId: releases });
       expect(yield* origin(fork.id)).toBeNull();
       expect(yield* origin(forkWorker.id)).toBeNull();
+      // A sign-in and a note go back to the topic they came from, never into Main.
+      const before = intros.length;
+      yield* bots.computerSignedIn(bot.id, "example.org", "signin:1", nested.id);
+      yield* bots.computerSignedIn(bot.id, "example.org", "signin:2", fork.id);
+      yield* bots.message(bot.id, "Use the blue one.", "user", undefined, undefined, releases);
+      expect(
+        (yield* Effect.flip(
+          bots.message(bot.id, "Hi", "user", undefined, undefined, forkWorker.id),
+        )).reason,
+      ).toBe("not_found");
+      expect(intros.slice(before).map((sent) => sent.threadId)).toEqual([
+        releases,
+        mainId,
+        releases,
+      ]);
       expect(requestReads).toBe(0);
       const response = yield* call("reader", path);
       expect(yield* Effect.promise(() => response.json())).toEqual({

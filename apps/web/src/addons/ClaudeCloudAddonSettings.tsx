@@ -46,11 +46,13 @@ import {
   settle,
   updateClaudeCloudSettings,
 } from "./claudeCloudApi";
+import { AddonCardStatus } from "./AddonCardStatus";
 import { useMatterApiConfig } from "./matterApi";
+import { matterErrorText } from "./matterErrorText";
 
 const AUTOMATIC_ACCOUNT = "__automatic__";
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => matterErrorText(error);
 
 /**
  * Claude Cloud's card in Settings → Add-ons: account readiness, which account runs cloud
@@ -71,22 +73,27 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
     if (config === null) return;
     const controller = new AbortController();
     void fetchClaudeCloudStatus(config, { signal: controller.signal })
-      .then(setStatus)
+      .then((next) => {
+        setError(null);
+        setStatus(next);
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(errorText(cause));
       });
     return () => controller.abort();
   }, [config]);
 
+  const retryLoad = () => {
+    if (config === null) return;
+    setError(null);
+    void fetchClaudeCloudStatus(config)
+      .then(setStatus)
+      .catch((cause: unknown) => setError(errorText(cause)));
+  };
+
   if (status === null) {
-    return error ? (
-      <p className="text-xs text-destructive-foreground" role="alert">
-        {error}
-      </p>
-    ) : (
-      <p className="text-xs text-muted-foreground" role="status">
-        <T>Loading Claude Cloud…</T>
-      </p>
+    return (
+      <AddonCardStatus loading={gt`Loading Claude Cloud…`} error={error} onRetry={retryLoad} />
     );
   }
 

@@ -147,7 +147,10 @@ function Editor({
       ? gt`Waiting for files to upload…`
       : null;
   const stale = card.revision !== base.revision;
-  const canSend = actions.includes("send") && blocker === null && !busy && !stale;
+  // A mailbox the bot may only save drafts in keeps the edit here and never sends.
+  const sends = actions.includes("send") || !actions.includes("save_draft");
+  const canFinish =
+    (actions.includes("send") || (!sends && changed)) && blocker === null && !busy && !stale;
   const from = payload.from.kind === "agentmail" ? payload.from.address : payload.from.email;
 
   const draft = (): MatterBotCardDraftEdit => ({
@@ -268,16 +271,20 @@ function Editor({
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
         {
           type: "button",
-          label: gt({ context: "verb, button that sends a message" })`Send`,
-          icon: { type: "sfSymbol", name: "arrow.up" },
+          ...(sends
+            ? {
+                label: gt({ context: "verb, button that sends a message" })`Send`,
+                icon: { type: "sfSymbol" as const, name: "arrow.up" as const },
+              }
+            : { label: gt({ context: "button that keeps an edit" })`Save` }),
           variant: "prominent",
           tintColor: tintFill,
-          disabled: !canSend,
-          onPress: () => void sendRef.current("send"),
+          disabled: !canFinish,
+          onPress: () => void sendRef.current(sends ? "send" : "close"),
         },
       ],
     });
-  }, [navigation, gt, fields.subject, changed, canSend, tintFill]);
+  }, [navigation, gt, fields.subject, changed, canFinish, sends, tintFill]);
 
   const row = (
     label: string,

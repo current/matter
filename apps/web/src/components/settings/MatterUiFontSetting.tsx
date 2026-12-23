@@ -6,6 +6,7 @@ import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 
 import { isFontFamilyAvailable } from "../../appearanceFonts";
+import { isMacPlatform } from "../../lib/utils";
 import {
   applyMatterUiFont,
   DEFAULT_MATTER_UI_FONT,
@@ -56,6 +57,12 @@ export function MatterUiFontSetting({
 }: MatterUiFontSettingProps = {}) {
   const gt = useGT();
   const [font, setFont] = useMatterUiFont();
+  const isMac = isMacPlatform(navigator.platform);
+  const visibleFonts = isMac
+    ? MATTER_UI_FONTS
+    : MATTER_UI_FONTS.filter(
+        (definition) => definition.id !== "sf-pro-text" || font === "sf-pro-text",
+      );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches each bundled face so every tile previews in its own font.
   useEffect(() => {
@@ -99,8 +106,8 @@ export function MatterUiFontSetting({
           }}
           className="grid grid-cols-1 @min-[32rem]/settings-row:grid-cols-2 @min-[48rem]/settings-row:grid-cols-3"
         >
-          {MATTER_UI_FONTS.map((definition) => (
-            <MatterUiFontTile key={definition.id} definition={definition} />
+          {visibleFonts.map((definition) => (
+            <MatterUiFontTile key={definition.id} definition={definition} isMac={isMac} />
           ))}
         </RadioGroup>
       </div>
@@ -109,11 +116,18 @@ export function MatterUiFontSetting({
   );
 }
 
-function MatterUiFontTile({ definition }: { readonly definition: MatterUiFontDefinition }) {
+function MatterUiFontTile({
+  definition,
+  isMac,
+}: {
+  readonly definition: MatterUiFontDefinition;
+  readonly isMac: boolean;
+}) {
   const gt = useGT();
   const installed = matterUiFontLocalFamilies(definition).some(isInstalled);
   // Without the licensed face this pick renders exactly like the default, so it can't be picked.
   const unavailable = definition.standIn === SYSTEM_STAND_IN && !installed;
+  const label = definition.id === "system" && !isMac ? gt`System` : definition.name;
   const standInNote =
     definition.standIn === undefined
       ? null
@@ -136,7 +150,7 @@ function MatterUiFontTile({ definition }: { readonly definition: MatterUiFontDef
             className="block truncate text-sm font-medium text-foreground"
             style={{ fontFamily: definition.stack }}
           >
-            {definition.name}
+            {label}
           </span>
           <span className="block truncate text-2xs text-muted-foreground">
             {definition.usedBy}

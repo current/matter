@@ -462,6 +462,25 @@ it("prefers antigravity gemini-helium at medium thinking for new bots unless una
     ),
   ).toEqual(existingFallback);
   expect(newBotFallbackModel(entries, new Map(), existingFallback)).toEqual(existingFallback);
+
+  // A default whose provider isn't set up gives way to a model that can run here.
+  const other = antigravity(undefined, [
+    { slug: "gemini-first", name: "Gemini First", isCustom: false, capabilities: null },
+    {
+      slug: "gemini-usual",
+      name: "Gemini Usual",
+      isCustom: false,
+      isDefault: true,
+      capabilities: null,
+    },
+  ]);
+  expect(
+    newBotFallbackModel(
+      deriveProviderInstanceEntries([other]),
+      new Map([[agyId, other.models]]),
+      existingFallback,
+    ),
+  ).toEqual({ instanceId: agyId, model: "gemini-usual" });
 });
 
 it("exposes TraitsPicker effort controls for Antigravity, Codex, and Claude and saves option-only bot updates", () => {

@@ -15,6 +15,10 @@ Matter adds these to [T3 Code](https://github.com/pingdotgg/t3code). For the fea
 - [Other add-ons](#other-add-ons)
 - [Privacy](#privacy)
 
+## Coming from T3 Code
+
+A new Matter on a computer with T3 Code offers to import from it on the welcome page and in Settings → Projects. It copies your projects, chats, accounts, preferences and shortcuts, and T3 Code keeps everything it has. Saved keys, MCP servers and schedules are not copied. Import before you start your first chat in Matter, because it only fills an empty one.
+
 ## Threads that need you
 
 <p align="center">
@@ -76,6 +80,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 - While you dictate, light rises in the composer with your voice. **Settings → Appearance → Dictation glow** switches it to a dithered look or off.
 - Reply to any message. The reply links back to the original.
 - When you send a message, the chat scrolls to leave room for the answer and holds its first line in view.
+- Finished steps fold into one line. A step that failed stays under it in red, one click from its output.
 - The Commit button in the chat header commits, commits and pushes, or opens a pull request. It goes quiet when there is nothing to commit.
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.
@@ -111,9 +116,10 @@ Bots are an add-on: agents that keep their own memory and stay around between ta
 - Bots show results and ask questions through cards such as forms, time slots, tables and places.
 - An email or message from a bot is a draft that you edit and send, unless you have told Matter to send to that recipient without asking.
 - Bots can work through email, Slack, Telegram, Discord and iMessage, and connect to Gmail, Google Calendar, APIs and MCP servers. You set the permissions for each tool.
-- Each bot can have its own browser, which you can watch and take over, and a documents folder.
+- Each bot can have its own browser, which you can watch and take over, and a documents folder where its downloads land.
 - Rooms are group chats with two to six bots.
 - The bot inbox lists the cards, approvals and questions waiting on you across machines.
+- The Bots page lists every bot with its state, what is due today and any health problem.
 
 ## Matter Design
 

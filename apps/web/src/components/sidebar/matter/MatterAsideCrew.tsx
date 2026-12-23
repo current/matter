@@ -183,7 +183,7 @@ function MatterAsideCrewInner({
               aria-label={gt`Retry`}
               onClick={() => void refreshAsideList()}
             />
-            <span className="mfs-t">{error}</span>
+            <span className="mfs-t">{gt`Couldn't reach Aside`}</span>
             <span className="mfs-st" data-tone="needs">{gt`Retry`}</span>
           </div>
         ) : null

@@ -2,12 +2,10 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import type { BotIdentity, ProviderDriverKind } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
-  ActivityIcon,
   BotIcon,
-  CalendarDaysIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -18,7 +16,7 @@ import {
   SettingsIcon,
   UsersIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { openClaudeCloudDialog } from "../../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../../addons/matterApi";
@@ -33,7 +31,6 @@ import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/e
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
 import { type NativeCrewBot, useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useBotInbox } from "../../bots/matter/inbox/botInbox";
-import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
 import { useBotPins } from "../../bots/matter/useBotPins";
 import { preloadMatterNewBot } from "../../bots/matter/matterNewBotStore";
 import { openMatterNewRoom } from "../../bots/matter/matterNewRoomStore";
@@ -46,7 +43,6 @@ import {
 import { T3Wordmark } from "../../T3Wordmark";
 import { MatterLiveText } from "../../matter/MatterLiveText";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
-import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "../../ui/dialog";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
@@ -64,7 +60,7 @@ import {
   endWithoutPresenceTransition,
   onPresenceTransitionEnd,
 } from "./matterSidebarMotion";
-import { useMatterInboxProjectFilter, useMatterTimelineSubagents } from "./matterSidebarStore";
+import { useMatterTimelineSubagents } from "./matterSidebarStore";
 import { ChevronDownGlyph, ChevronGlyph } from "./MatterTimelineIcons";
 import { useTimelineFolds } from "./matterTimelineFolds";
 
@@ -302,69 +298,23 @@ export function useCrewBots() {
   };
 }
 
-const MatterBotDayBrief = lazy(() => import("../../bots/matter/MatterBotDayBrief"));
-
 type CrewHosts = ReturnType<typeof useCrewBots>["native"]["roomHosts"];
-
-function CrewTodayDialog({
-  hosts,
-  roster,
-  nowMs,
-  open,
-  setOpen,
-}: {
-  hosts: ReturnType<typeof useBotDayHosts>;
-  roster: CrewHosts;
-  nowMs: number;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
-  const gt = useGT();
-  return (
-    <Dialog open={open && hosts.length > 0} onOpenChange={setOpen}>
-      {open && hosts.length > 0 ? (
-        <DialogPopup>
-          <Suspense
-            fallback={
-              <DialogHeader>
-                <DialogTitle>{gt`Loading…`}</DialogTitle>
-              </DialogHeader>
-            }
-          >
-            <MatterBotDayBrief
-              hosts={hosts}
-              roster={roster}
-              nowMs={nowMs}
-              close={() => setOpen(false)}
-            />
-          </Suspense>
-        </DialogPopup>
-      ) : null}
-    </Dialog>
-  );
-}
 
 /** The Bots header: + starts a bot, a room or a session; … holds the pages Crew no longer lists. */
 function CrewHeaderMenus({
   crew,
   cloud,
-  today,
-  nowMs,
 }: {
   crew: ReturnType<typeof useCrewBots>;
   cloud: boolean;
-  today: boolean;
-  nowMs: number;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
   const { roomHosts, openNewBot } = crew.native;
   const roomHost = roomHosts.find((host) => host.writable && host.bots.length >= 2);
-  const dayHosts = useBotDayHosts(roomHosts, nowMs);
-  const [todayOpen, setTodayOpen] = useState(false);
   const [archivedHost, setArchivedHost] = useState<CrewHosts[number] | null>(null);
   const bots = roomHosts.length > 0;
-  const addsBots = openNewBot !== undefined || roomHost !== undefined;
+  const addsBots = openNewBot !== null || roomHost !== undefined;
   return (
     <span className="mfs-crew-acts">
       {addsBots || cloud ? (
@@ -406,13 +356,6 @@ function CrewHeaderMenus({
           <MatterMenuPopup align="end">
             {bots ? (
               <>
-                {today && dayHosts.length > 0 ? (
-                  <MatterMenuItem
-                    icon={<CalendarDaysIcon aria-hidden />}
-                    label={gt`Today`}
-                    onClick={() => setTodayOpen(true)}
-                  />
-                ) : null}
                 <MatterMenuItem
                   icon={<InboxIcon aria-hidden />}
                   label={gt`Bot inbox`}
@@ -422,11 +365,6 @@ function CrewHeaderMenus({
                     ) : undefined
                   }
                   onClick={() => void navigate({ to: "/bots/inbox" })}
-                />
-                <MatterMenuItem
-                  icon={<ActivityIcon aria-hidden />}
-                  label={gt`Fleet health`}
-                  onClick={() => void navigate({ to: "/bots/matter/health" })}
                 />
                 <div className="mk-menu-sep" />
                 <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
@@ -443,13 +381,6 @@ function CrewHeaderMenus({
           </MatterMenuPopup>
         </MenuPrimitive.Root>
       ) : null}
-      <CrewTodayDialog
-        hosts={dayHosts}
-        roster={roomHosts}
-        nowMs={nowMs}
-        open={todayOpen}
-        setOpen={setTodayOpen}
-      />
       {archivedHost ? (
         <MatterCrewArchivedRooms host={archivedHost} close={() => setArchivedHost(null)} />
       ) : null}
@@ -690,9 +621,9 @@ export function MatterCrew({
   const gt = useGT();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const { roomHosts, openNewBot } = crew.native;
-  const [projectFilter] = useMatterInboxProjectFilter();
   const bots = roomHosts.length > 0;
   const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
+  const onBotsPage = useLocation({ select: ({ pathname }) => /^\/bots\/?$/.test(pathname) });
   const [folds, setFolds] = useTimelineFolds();
   const open = folds["crew:bots"] ?? true;
   const [showAll, setShowAll] = useState(false);
@@ -738,6 +669,17 @@ export function MatterCrew({
     <CrewSectionGate shown={sectionShown} ready={ready} label={gt`Bots`}>
       <div className="mfs-crew-head">
         <h3 className="mfs-lab">
+          <Link
+            to="/bots"
+            className="mcb-head-link"
+            aria-label={gt`Open Bots`}
+            aria-current={onBotsPage ? "page" : undefined}
+          >
+            <span>{gt`Bots`}</span>
+            {visible.length > 0 ? (
+              <MatterLiveText className="mlf-count" text={String(visible.length)} />
+            ) : null}
+          </Link>
           <button
             type="button"
             className="mcb-head-fold"
@@ -748,10 +690,6 @@ export function MatterCrew({
             aria-controls={hasListRows ? listId : undefined}
             onClick={() => setFolds((current) => ({ ...current, "crew:bots": !open }))}
           >
-            <span>{gt`Bots`}</span>
-            {visible.length > 0 ? (
-              <MatterLiveText className="mlf-count" text={String(visible.length)} />
-            ) : null}
             {needDotPresence.entries.map((entry) => {
               const done = () =>
                 entry.phase === "exit"
@@ -772,14 +710,7 @@ export function MatterCrew({
             <ChevronGlyph className="mts-cr" />
           </button>
         </h3>
-        {needsOnly ? null : (
-          <CrewHeaderMenus
-            crew={crew}
-            cloud={cloudEnabled}
-            today={projectFilter === null}
-            nowMs={nowMs}
-          />
-        )}
+        {needsOnly ? null : <CrewHeaderMenus crew={crew} cloud={cloudEnabled} />}
       </div>
       {ready && bodyOpen ? (
         <div

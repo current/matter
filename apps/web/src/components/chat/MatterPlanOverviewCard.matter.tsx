@@ -44,6 +44,7 @@ import {
   parseMatterPlanOverview,
   type MatterPlanStep,
 } from "@t3tools/client-runtime/matter/plan-parser";
+import { matterErrorText } from "../../addons/matterErrorText";
 
 const COLLAPSED_STEP_COUNT = 3;
 const COUNTDOWN_TICK_MS = 250;
@@ -174,8 +175,7 @@ export function MatterPlanOverviewCard({
       stackedThreadToast({
         type: "error",
         title: gt`Could not approve plan`,
-        description:
-          error instanceof Error ? error.message : gt`An error occurred while approving.`,
+        description: matterErrorText(error, gt`An error occurred while approving.`),
       }),
     );
   };
