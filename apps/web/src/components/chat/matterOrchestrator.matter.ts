@@ -174,21 +174,41 @@ export function useMatterOrchestratorThread(
   const environmentId = ref?.environmentId ?? null;
   const threadId = ref?.threadId ?? null;
   const live = options.live === true;
+  const state = useSyncExternalStore(subscribe, () =>
+    ref === null ? null : (threads.get(keyOf(ref)) ?? null),
+  );
+  const enabled = state?.enabled === true;
   // A new run (or a run's new status) reads the ledger again.
   const loadKey =
     environmentId === null || threadId === null ? null : `${threadId}:${options.refreshKey ?? ""}`;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the ledger from the thread's server, again on each run change and while a turn runs
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the ledger from the thread's server on each run change
   useEffect(() => {
     if (config === null || environmentId === null || threadId === null || loadKey === null) return;
+    void loadThread(config, { environmentId, threadId });
+  }, [config, environmentId, threadId, loadKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the ask ledger while an Orchestrate turn is live and visible
+  useEffect(() => {
+    if (config === null || environmentId === null || threadId === null || !live || !enabled) return;
     const target = { environmentId, threadId };
-    void loadThread(config, target);
-    if (!live) return;
-    const timer = setInterval(() => void loadThread(config, target), LIVE_POLL_MS);
-    return () => clearInterval(timer);
-  }, [config, environmentId, threadId, live, loadKey]);
-  return useSyncExternalStore(subscribe, () =>
-    ref === null ? null : (threads.get(keyOf(ref)) ?? null),
-  );
+    const poll = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void loadThread(config, target);
+    };
+    const timer = setInterval(poll, LIVE_POLL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void loadThread(config, target);
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    };
+  }, [config, environmentId, threadId, live, enabled]);
+  return state;
 }
 
 /**
@@ -219,25 +239,44 @@ export function useMatterOrchestrateControl(ref: ScopedThreadRef) {
 }
 
 const listHolders = new Map<EnvironmentId, number>();
-const listTimers = new Map<EnvironmentId, ReturnType<typeof setInterval>>();
+const listCleanups = new Map<EnvironmentId, () => void>();
 
 /** One shared list read per environment while anything shows it, renewed each minute. */
 function holdList(config: MatterApiConfig, environmentId: EnvironmentId): () => void {
   const held = listHolders.get(environmentId) ?? 0;
   listHolders.set(environmentId, held + 1);
   if (held === 0) {
-    void loadEnabled(config, environmentId);
-    listTimers.set(
-      environmentId,
-      setInterval(() => void loadEnabled(config, environmentId), LIST_POLL_MS),
-    );
+    let lastLoadedAt = Date.now();
+    const read = () => {
+      lastLoadedAt = Date.now();
+      void loadEnabled(config, environmentId);
+    };
+    read();
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      read();
+    }, LIST_POLL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastLoadedAt >= LIST_POLL_MS) {
+        read();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    listCleanups.set(environmentId, () => {
+      clearInterval(timer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    });
   }
   return () => {
     const left = (listHolders.get(environmentId) ?? 1) - 1;
     listHolders.set(environmentId, left);
     if (left > 0) return;
-    clearInterval(listTimers.get(environmentId));
-    listTimers.delete(environmentId);
+    listCleanups.get(environmentId)?.();
+    listCleanups.delete(environmentId);
   };
 }
 
