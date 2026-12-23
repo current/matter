@@ -3089,22 +3089,20 @@ function ScheduledTaskEditorForm({
           </ScheduleGroup>
 
           {offersGateScripts && !usesWebhook ? (
-            <div className="space-y-2">
-              <Field label={gt`Gate script`} hint={gt`optional`} htmlFor="scheduled-task-gate">
-                <Input
-                  id="scheduled-task-gate"
-                  // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
-                  placeholder='test -n "$(git status --porcelain)"'
-                  value={draft.gateScript}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, gateScript: event.target.value }))
-                  }
-                />
-              </Field>
+            <Field label={gt`Gate script`} hint={gt`optional`} htmlFor="scheduled-task-gate">
+              <Input
+                id="scheduled-task-gate"
+                // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
+                placeholder='test -n "$(git status --porcelain)"'
+                value={draft.gateScript}
+                onChange={(event) =>
+                  setDraft((current) => ({ ...current, gateScript: event.target.value }))
+                }
+              />
               <p className="text-xs text-muted-foreground">
                 <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
               </p>
-            </div>
+            </Field>
           ) : null}
 
           {isRoutine && matter.kind !== "watch" && matter.kind !== "gmail" ? (
