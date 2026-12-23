@@ -10,6 +10,7 @@ import { HttpRouter } from "effect/http";
 
 import * as Auth from "../auth/EnvironmentAuth.ts";
 import * as ClaudeCloud from "../cloud/ClaudeCloudService.ts";
+import * as Aside from "../matter/aside/AsideService.ts";
 import * as Calendar from "../matter/bots/calendar/MatterBotCalendarService.ts";
 import * as CalendarHttp from "../matter/bots/calendar/matterBotCalendarHttp.ts";
 import * as Cards from "../matter/bots/cards/MatterBotCardService.ts";
@@ -46,6 +47,7 @@ const setup = Effect.fnUntraced(function* (enabled = true) {
           }),
           Layer.mock(Platform.BotsPlatformService)({}),
           Layer.mock(ClaudeCloud.ClaudeCloudService)({}),
+          Layer.mock(Aside.AsideService)({}),
           Layer.mock(Cards.MatterBotCardService)({}),
           Layer.mock(Phone.PhoneCallService)({
             enabled: Effect.succeed(enabled),
